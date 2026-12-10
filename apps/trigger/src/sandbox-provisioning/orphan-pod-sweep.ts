@@ -3,9 +3,11 @@ import { lockPodRetireIn } from '@dltech/atlas-control/postgres'
 import {
   ARCHIVED_SANDBOX_GRACE_MS,
   endPodTerminals,
+  linkedSandboxInstanceIds,
   podStillRetirableIn,
   recordSandboxRunClose,
   sweepPods,
+  type LinkedInstanceIds,
   type PodFence,
   type PodSweepScope,
   type PodSweepSummary,
@@ -28,6 +30,7 @@ export type OrphanPodSweepDeps = {
   podScopes: () => Promise<readonly PodSweepScope[]>
   softDeleteArchived: (args: { cutoff: Date; at: Date }) => Promise<number>
   markPreviewDeleting: (args: { podSessionId: string }) => Promise<void>
+  linkedInstanceIds?: LinkedInstanceIds | undefined
 }
 
 export type OrphanPodSweepRun = {
@@ -66,6 +69,7 @@ export async function runOrphanPodSweep(args: {
         scopes: await args.deps.podScopes(),
         pods,
         fence: retirementFenceOf(args.now),
+        linkedInstanceIds: args.deps.linkedInstanceIds ?? linkedSandboxInstanceIds,
         onRetired: async ({ podSessionId }) => {
           await args.deps
             .markPreviewDeleting({ podSessionId })

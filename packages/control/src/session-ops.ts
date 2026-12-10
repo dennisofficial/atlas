@@ -109,6 +109,32 @@ const archiveNestedDescendantsIn = async (params: {
   return archived
 }
 
+const restoreNestedDescendantsIn = async (params: {
+  tx: ControlTx
+  sessionId: string
+  archivedAt: string
+}): Promise<string[]> => {
+  const visited = new Set<string>([params.sessionId])
+  const restored: string[] = []
+  let level: string[] = [params.sessionId]
+  while (level.length > 0) {
+    const next: string[] = []
+    for (const parentId of level) {
+      for (const child of await params.tx.readNestedChildren({ sessionId: parentId })) {
+        if (visited.has(child.sessionId)) continue
+        visited.add(child.sessionId)
+        next.push(child.sessionId)
+        if (child.archivedAt !== params.archivedAt) continue
+        await params.tx.setSessionArchived({ sessionId: child.sessionId, archivedAt: null })
+        await params.tx.announce({ sessionId: child.sessionId })
+        restored.push(child.sessionId)
+      }
+    }
+    level = next
+  }
+  return restored
+}
+
 const endSubscriptionsOfSessionsIn = async (params: {
   tx: ControlTx
   sessionIds: readonly string[]
@@ -148,19 +174,24 @@ export const archiveIn = async (params: {
   sessionId: string
   archivedAt: string | null
   at: string
-}): Promise<void> => {
+}): Promise<string[]> => {
   const { tx, sessionId, archivedAt } = params
   const before = await tx.lockSession(sessionId)
   if (before === undefined) throw new Error(`unknown session ${sessionId}`)
-  const stamp = archivedAt === null ? null : (before.archivedAt ?? archivedAt)
+  const previous = before.archivedAt
+  const stamp = archivedAt === null ? null : (previous ?? archivedAt)
   if (!(await tx.setSessionArchived({ sessionId, archivedAt: stamp }))) {
     throw new Error(`unknown session ${sessionId}`)
   }
   if (stamp !== null) await releaseHolderIn({ tx, sessionId })
   await tx.announce({ sessionId })
-  if (stamp === null) return
+  if (stamp === null) {
+    if (previous === null) return []
+    return restoreNestedDescendantsIn({ tx, sessionId, archivedAt: previous })
+  }
   const descendants = await archiveNestedDescendantsIn({ tx, sessionId, archivedAt: stamp })
   await endSubscriptionsOfSessionsIn({ tx, sessionIds: [sessionId, ...descendants], at: params.at })
+  return descendants
 }
 
 export const markReadIn = async (params: {

@@ -451,8 +451,11 @@ export class ControlPlane {
     return this.store.transact((tx) => tx.readThread(params.threadId))
   }
 
-  async setSessionArchived(params: { sessionId: string; archivedAt: string | null }) {
-    await this.store.transact(async (tx) => archiveIn({ tx, ...params, at: await this.nowIn(tx) }))
+  async setSessionArchived(params: {
+    sessionId: string
+    archivedAt: string | null
+  }): Promise<string[]> {
+    return this.store.transact(async (tx) => archiveIn({ tx, ...params, at: await this.nowIn(tx) }))
   }
 
   async archiveSpawned(params: {

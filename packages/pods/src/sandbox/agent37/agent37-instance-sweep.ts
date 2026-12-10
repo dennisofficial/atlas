@@ -1,7 +1,8 @@
-import type { SandboxListing } from '../sandbox-provider'
+import type { RetiredSandboxListing, SandboxListing } from '../sandbox-provider'
 import { isAgent37Missing, type Agent37Client, type Agent37Instance } from './agent37-client'
 import { AGENT37_POD_SESSION_KEY, type Agent37InstanceIds } from './agent37-instances'
 import { sleepAgent37Instance } from './agent37-lifecycle'
+import { AGENT37_RETIRED_AT_KEY, AGENT37_RETIRED_POD_SESSION_KEY } from './agent37-retire'
 
 const pagesOf = async (client: Agent37Client): Promise<Agent37Instance[]> => {
   const instances: Agent37Instance[] = []
@@ -35,7 +36,9 @@ export const listAgent37Instances = async (args: {
   for (const instance of await pagesOf(args.client)) {
     const sandboxSessionId = instance.metadata?.[AGENT37_POD_SESSION_KEY]
     if (sandboxSessionId === undefined) {
-      unattributed.push(instance.id)
+      if (instance.metadata?.[AGENT37_RETIRED_POD_SESSION_KEY] === undefined) {
+        unattributed.push(instance.id)
+      }
       continue
     }
     listings.push({
@@ -104,4 +107,42 @@ export const removeAgent37Pod = async (args: {
     }
   }
   if (!leftAlone) await args.instances.forget({ podSessionId: args.podSessionId })
+}
+
+export const listRetiredAgent37Instances = async (args: {
+  client: Agent37Client
+}): Promise<readonly RetiredSandboxListing[]> => {
+  const retired: RetiredSandboxListing[] = []
+  for (const instance of await pagesOf(args.client)) {
+    const podSessionId = instance.metadata?.[AGENT37_RETIRED_POD_SESSION_KEY]
+    if (podSessionId === undefined) continue
+    if (instance.metadata?.[AGENT37_POD_SESSION_KEY] !== undefined) continue
+    const retiredAt = instance.metadata?.[AGENT37_RETIRED_AT_KEY]
+    retired.push({
+      instanceId: instance.id,
+      sandboxSessionId: podSessionId,
+      running: instance.status === 'running',
+      retiredAt: retiredAt === undefined ? undefined : Number(retiredAt),
+    })
+  }
+  return retired
+}
+
+export const removeRetiredAgent37Instance = async (args: {
+  client: Agent37Client
+  instanceId: string
+  log?: ((line: string) => void) | undefined
+}): Promise<void> => {
+  try {
+    if ((await args.client.get({ id: args.instanceId })).status === 'running') {
+      args.log?.(
+        `agent37 retired instance ${args.instanceId} is running, so the sweep sleeps it on an earlier pass`,
+      )
+      return
+    }
+    await args.client.remove({ id: args.instanceId })
+  } catch (failure) {
+    if (!isAgent37Missing(failure)) throw failure
+    args.log?.(`agent37 retired instance ${args.instanceId} is already gone`)
+  }
 }

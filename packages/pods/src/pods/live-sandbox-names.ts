@@ -70,6 +70,22 @@ export async function pods(args: { now: Date }): Promise<Pods> {
   return { live, retirable, sessionIdsByPod }
 }
 
+export const linkedSandboxInstanceIds = async (args: {
+  instanceIds: readonly string[]
+}): Promise<ReadonlySet<string>> => {
+  if (args.instanceIds.length === 0) return new Set()
+  const sessions = await db.orm.public.Session.where((session) =>
+    session.sandboxInstanceId.in([...args.instanceIds]),
+  )
+    .select('sandboxInstanceId')
+    .all()
+  return new Set(
+    sessions.flatMap((session) =>
+      session.sandboxInstanceId === null ? [] : [session.sandboxInstanceId],
+    ),
+  )
+}
+
 /** Re-checks one pod inside the transaction that holds its retirement fence. */
 export async function podStillRetirableIn(args: {
   tx: Tx

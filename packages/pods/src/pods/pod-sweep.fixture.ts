@@ -2,6 +2,7 @@ import {
   SandboxProvider,
   type DaemonEndpoint,
   type PodResizeOutcome,
+  type RetiredSandboxListing,
   type SandboxCredentials,
   type SandboxListing,
   type SandboxTarget,
@@ -23,17 +24,34 @@ export const listing = (args: {
   createdAt: args.createdAt ?? hoursAgo(25),
 })
 
+export const retiredListing = (args: {
+  instanceId: string
+  sandboxSessionId: string
+  running?: boolean
+  retiredAt?: number | undefined
+}): RetiredSandboxListing => ({
+  instanceId: args.instanceId,
+  sandboxSessionId: args.sandboxSessionId,
+  running: args.running ?? false,
+  retiredAt: args.retiredAt,
+})
+
 export class FakeSandboxProvider extends SandboxProvider {
   readonly stopped: string[] = []
   readonly deleted: string[] = []
   readonly credentialsSeen: SandboxCredentials[] = []
+  readonly retiredSlept: string[] = []
+  readonly retiredDeleted: string[] = []
 
   constructor(
     private readonly args: {
       listings?: readonly SandboxListing[]
+      retired?: readonly RetiredSandboxListing[]
       failList?: string
       failStop?: string
       failDelete?: string
+      failRetiredList?: string
+      failRetiredDelete?: string
     },
   ) {
     super()
@@ -43,6 +61,20 @@ export class FakeSandboxProvider extends SandboxProvider {
     this.credentialsSeen.push(args.credentials)
     if (this.args.failList !== undefined) throw new Error(this.args.failList)
     return this.args.listings ?? []
+  }
+
+  override async listRetired(): Promise<readonly RetiredSandboxListing[]> {
+    if (this.args.failRetiredList !== undefined) throw new Error(this.args.failRetiredList)
+    return this.args.retired ?? []
+  }
+
+  override async sleepRetired(args: { instanceId: string }): Promise<void> {
+    this.retiredSlept.push(args.instanceId)
+  }
+
+  override async deleteRetired(args: { instanceId: string }): Promise<void> {
+    if (this.args.failRetiredDelete !== undefined) throw new Error(this.args.failRetiredDelete)
+    this.retiredDeleted.push(args.instanceId)
   }
 
   async stop(args: { target: SandboxTarget }): Promise<void> {

@@ -5,6 +5,7 @@ import type {
   SandboxProvider,
 } from '../sandbox/sandbox-provider'
 import { ARCHIVED_SANDBOX_GRACE_MS } from './archived-sandbox-grace'
+import { type LinkedInstanceIds, sweepRetiredInstances } from './pod-sweep-retired'
 
 const WORK_CONCURRENCY = 4
 
@@ -88,6 +89,7 @@ export async function sweepPods(args: {
   scopes: readonly PodSweepScope[]
   pods: PodSweepPods
   fence: PodFence
+  linkedInstanceIds?: LinkedInstanceIds | undefined
   onRetired?: ((args: { podSessionId: string }) => Promise<void>) | undefined
   onStopped?: ((args: { podSessionId: string }) => Promise<void>) | undefined
   endTerminals?: ((args: { podSessionIds: readonly string[] }) => Promise<number>) | undefined
@@ -128,6 +130,17 @@ export async function sweepPods(args: {
     args.log(
       `${scope.label}: ${listings.length} pods, ${plan.delete.length} unreachable, ${plan.stop.length} to stop${args.dryRun ? ' (dry run)' : ''}`,
     )
+    await sweepRetiredInstances({
+      sandbox: scope.sandbox,
+      credentials: scope.credentials,
+      label: scope.label,
+      now: args.now,
+      graceMs: args.graceMs,
+      dryRun: args.dryRun,
+      log: args.log,
+      linkedInstanceIds: args.linkedInstanceIds,
+      summary,
+    })
     if (args.dryRun) continue
     const swept: string[] = []
     const failed = (podSessionId: string) => (failure: unknown) => {

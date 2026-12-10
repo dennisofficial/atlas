@@ -43,7 +43,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 - `sandboxProviderOf({ env, db })` builds the Agent37 provider from the env, or `null` when
   `env.agent37` is `null`.
-- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A wake has no
+- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`, plus
+  `listRetired`, `sleepRetired` and `deleteRetired` for the instances a replace left behind. A wake has no
   deadline of its own while Agent37 reports an in-progress status (`provisioning`, `starting`,
   `waking`, `restarting`, `updating`, `stopping`): it keeps polling every 500 ms until Agent37
   settles the instance. A read that times out or hits a network error is not an answer: the wait
@@ -74,8 +75,9 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   credential.
 - `podRetirerOf({ env, db, log? })` (or `sandboxRetirerOf({ client, unlink, log? })`) gives a
   `SandboxRetirer`. `retire` renames the Agent37 instance `atlas-retired-<podSessionId>`, clears its
-  metadata, sets `{ atlasRetiredPodSessionId }` and reads it back, so no sweep attributes, sleeps or
-  deletes it; it throws while the pod key is still there, and a 404 counts as retired. `unlink`
+  metadata, sets `{ atlasRetiredPodSessionId, atlasRetiredAt }` and reads it back, so no sweep
+  attributes the instance and a later sweep deletes it once its grace has passed; it throws while
+  the pod key is still there, and a 404 counts as retired. `unlink`
   (`unlinkAgent37Instance`) clears the session's instance link and
   status only while it still names that instance, marks `contextRestorePendingAt`, and announces.
 - `seedStatus` takes an optional `instanceId`; with it, a seed lands only while the row links that
@@ -174,6 +176,14 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `pods({ now })` gives the live pods, the retirable ones and their sessions.
 - `podStillRetirableIn({ tx, podSessionId, now })` re-checks one pod inside its fence.
 - `sweepPods` and `planPods` stop and delete the pods nothing can reach.
+- `linkedSandboxInstanceIds({ instanceIds })` gives the instance ids a session row still links, so
+  the retired sweep never sleeps or deletes a live pod.
+- `planRetiredInstances` and the retired half of `sweepPods` delete the instance a replace left
+  behind, only once `ARCHIVED_SANDBOX_GRACE_MS` has passed since its `atlasRetiredAt` — or at once
+  when the instance carries no stamp. A running one is slept on this pass and deleted on a later
+  one. A retired instance whose session row still links it is kept, so a replace that retired but
+  could not unlink never deletes the pod the session keeps using. Truly unattributed instances are
+  only logged.
 - `endPodTerminals({ podSessionIds })` closes the terminal rows of a retired pod.
 - `ARCHIVED_SANDBOX_GRACE_MS` is the six-hour grace both sweeps measure from `archivedAt`.
 

@@ -3,6 +3,8 @@ import { AGENT37_POD_SESSION_KEY } from './agent37-instances'
 
 export const AGENT37_RETIRED_POD_SESSION_KEY = 'atlasRetiredPodSessionId'
 
+export const AGENT37_RETIRED_AT_KEY = 'atlasRetiredAt'
+
 export const agent37RetiredNameOf = (podSessionId: string): string =>
   `atlas-retired-${podSessionId}`
 
@@ -19,6 +21,7 @@ const editRetired = async (args: {
   client: Agent37Client
   instanceId: string
   podSessionId: string
+  retiredAt: number
 }): Promise<void> => {
   await args.client.edit({
     id: args.instanceId,
@@ -27,7 +30,10 @@ const editRetired = async (args: {
   })
   await args.client.edit({
     id: args.instanceId,
-    metadata: { [AGENT37_RETIRED_POD_SESSION_KEY]: args.podSessionId },
+    metadata: {
+      [AGENT37_RETIRED_POD_SESSION_KEY]: args.podSessionId,
+      [AGENT37_RETIRED_AT_KEY]: String(args.retiredAt),
+    },
   })
   const retired = await args.client.get({ id: args.instanceId })
   if (retired.metadata?.[AGENT37_POD_SESSION_KEY] !== undefined) {
@@ -39,10 +45,11 @@ export const retireAgent37Instance = async (args: {
   client: Agent37Client
   instanceId: string
   podSessionId: string
+  at?: number | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<void> => {
   try {
-    await editRetired(args)
+    await editRetired({ ...args, retiredAt: args.at ?? Date.now() })
     args.log?.(`agent37 retired instance ${args.instanceId} of ${args.podSessionId}`)
   } catch (error) {
     if (!isAgent37Missing(error)) throw error
