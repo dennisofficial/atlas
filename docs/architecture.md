@@ -650,7 +650,6 @@ epoch: it posts one `stop` inbox entry with cause `archive` when the lease is he
 the holder ends the running turn as `stopped`, consumes the stop and releases with `wantsHolder`
 false. The holder is the only writer of the log, and it is what settles the dangling tool steps.
 The claim query admits an archived session only while it still holds an unconsumed archive stop
-(or the lease is held or wanted)
 (`packages/control/src/postgres/postgres-claim-candidates.ts`), so a holder that drained or was
 SIGKILLed still lets its successor run the archive release, while a message posted to an archived
 session waits in its inbox without waking it. The successor's first decision is the archive

@@ -9,6 +9,8 @@ import {
 } from '@dltech/atlas-core'
 
 import { scopeKeyOf } from '../calls/call-scope'
+import { settledWithin } from './crew/child-turns'
+import { ARCHIVE_SETTLE_CAP_MS } from './drain-cap'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { SessionRuntime } from './ports'
 import type { AppendBody } from './record/append-drafts'
@@ -87,9 +89,26 @@ export const settleArchivedCrewOf = async (args: {
   record: SessionRecord | undefined
   runtime: SessionRuntime | undefined
   stopAll(): Promise<void>
-}): Promise<void> => {
-  await args.stopAll()
+}): Promise<boolean> => {
+  let failure: unknown
+  const stopping = args.stopAll().catch((error: unknown) => {
+    failure = error
+  })
+  const settled = await settledWithin({
+    timers: args.deps.timers,
+    ms: ARCHIVE_SETTLE_CAP_MS,
+    done: stopping,
+  })
+  if (failure !== undefined) throw failure
+  if (!settled) {
+    args.deps.log?.warn({
+      source: 'holder.archive',
+      message: `settling the sub-agents of ${args.deps.sessionId} passed ${ARCHIVE_SETTLE_CAP_MS}ms; handing the session back`,
+    })
+    return false
+  }
   const { record, runtime } = args
-  if (record === undefined || runtime === undefined) return
+  if (record === undefined || runtime === undefined) return true
   payStopDebts({ record, calls: runtime.remoteCalls, runId: () => args.deps.ids.nextRunId() })
+  return true
 }

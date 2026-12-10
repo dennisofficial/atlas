@@ -26,6 +26,7 @@ export class HeldEnding {
   private drive: (() => void) | undefined
   private wasReleased = false
   private releasedAsArchived = false
+  private settlingAsArchived = false
   private handedBack = false
   private handedBackNeedsHolder: boolean | undefined
   private epochOfLease = 0
@@ -56,6 +57,14 @@ export class HeldEnding {
 
   get archivedRelease(): boolean {
     return this.releasedAsArchived
+  }
+
+  get archiveLatched(): boolean {
+    return this.settlingAsArchived
+  }
+
+  latchArchive(): void {
+    this.settlingAsArchived = true
   }
 
   get epoch(): number {

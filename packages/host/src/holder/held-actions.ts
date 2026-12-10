@@ -71,6 +71,7 @@ export class HeldActions {
       shellsOwedSince: this.shellsOwedSince,
       holdUntil: this.args.holdUntil(),
       lap: args.lap,
+      archiveLatched: ending.archiveLatched,
       request: () => this.args.request(),
     })
     if (snapshot === undefined) return
@@ -86,6 +87,7 @@ export class HeldActions {
     }
     if (action === EHeldAction.ReleaseArchived) {
       this.args.observation()?.invalidateRelease()
+      ending.latchArchive()
       this.args.takeOverFirstStep({ action: EFirstAction.Release, ...waiting })
       await this.releasedArchived({ entries, threadId: args.threadId })
       return
@@ -158,7 +160,11 @@ export class HeldActions {
     entries: readonly InboxEntry[]
     threadId: ThreadId
   }): Promise<void> {
-    await this.args.settleCrew()
+    const settled = await this.args.settleCrew()
+    if (!settled) {
+      await this.args.ending.handBack({ needsHolder: true })
+      return
+    }
     const record = this.args.record()
     await settleOperatorOnStop({ deps: this.args.deps, record, runtime: this.args.runtime() })
     if (!this.args.prepare.resumed) await this.args.prepare.failStopped()

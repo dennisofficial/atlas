@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { toThreadId } from '../../events/ids'
 import {
   ARCHIVE_STOP_PAYLOAD,
   EStopCause,
@@ -57,9 +58,9 @@ describe('isArchiveStopPayload', () => {
     expect(isArchiveStopPayload(entry({ payload: ARCHIVE_STOP_PAYLOAD, consumedSeq: 4 }))).toBe(
       false,
     )
-    expect(isArchiveStopPayload(entry({ payload: ARCHIVE_STOP_PAYLOAD, threadId: 't-1' }))).toBe(
-      false,
-    )
+    expect(
+      isArchiveStopPayload(entry({ payload: ARCHIVE_STOP_PAYLOAD, threadId: toThreadId('t-1') })),
+    ).toBe(false)
     expect(isArchiveStopPayload(entry({ payload: '{"cause":"archive","x":"\\u0000"}' }))).toBe(
       false,
     )

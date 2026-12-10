@@ -9,10 +9,13 @@ import {
 } from '@dltech/atlas-commands'
 import {
   chainEvents,
+  EAgentStatus,
   EInputConsumed,
   ETurnCause,
   ETurnOutcome,
+  INBOX_KIND_EVENT,
   INBOX_KIND_RETRY,
+  inboxEventPayloadOf,
   startHoldUntil,
   toCallId,
   toRunId,
@@ -296,5 +299,80 @@ describe('an archive stop in the inbox', () => {
     expect(endings).toHaveLength(1)
     expect(endings[0]).toMatchObject({ outcome: ETurnOutcome.Stopped })
     expect(await rig.plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 10 })).toEqual([])
+  }, 20_000)
+
+  it('stays released when queued work follows a release that throws, keeping one stopped turn', async () => {
+    const rig = await makeRig({
+      script: [
+        { calls: [{ callId: 'call-1', name: 'bash', input: { command: 'sleep 600' } }] },
+        { text: 'never reached' },
+      ],
+    })
+    await seedSession(rig)
+    await rig.plane.revoke({
+      sessionId: SESSION,
+      wantsHolder: true,
+      holdUntil: startHoldUntil({ now: Date.now() }),
+    })
+    await rig.holder.start()
+    await rig.post('work')
+    await rig.wake()
+
+    const dispatched = await flushUntil({
+      check: async () => (await eventsOf(rig)).some((event) => event.type === 'tool-dispatched'),
+      attempts: 200,
+      clock: rig.clock,
+      advanceMs: 100,
+    })
+    expect(dispatched).toBe(true)
+
+    const runtime = rig.runtimes[0]
+    if (runtime === undefined) throw new Error('no runtime')
+    const original = runtime.release
+    let failed = 0
+    runtime.release = async () => {
+      if (failed !== 0) return original()
+      failed += 1
+      throw new Error('sandbox stop failed')
+    }
+
+    await rig.post('later')
+    await rig.plane.post({
+      sessionId: SESSION,
+      kind: INBOX_KIND_EVENT,
+      payload: inboxEventPayloadOf({
+        event: {
+          type: 'agent-ended',
+          agentId: toThreadId('explore-1'),
+          agentType: 'explore',
+          intent: 'archive',
+          status: EAgentStatus.Finished,
+          prose: 'done',
+          turns: 1,
+          toolCalls: 1,
+        },
+        clientId: 'agent-ended:explore-1:1',
+      }),
+    })
+    const runsBefore = rig.runCount()
+
+    await archive(rig)
+    await rig.wake()
+    await waitForRelease(rig)
+    await rig.flush()
+
+    expect(failed).toBe(1)
+    const lease = await leaseOf(rig)
+    expect(lease.holderHostId).toBeNull()
+    expect(lease.wantsHolder).toBe(false)
+    expect(rig.runCount()).toBe(runsBefore)
+
+    const events = await eventsOf(rig)
+    expect(events.filter((event) => event.type === 'turn-started')).toHaveLength(1)
+    const endings = events.filter((event) => event.type === 'turn-ended')
+    expect(endings).toHaveLength(1)
+    expect(endings[0]).toMatchObject({ outcome: ETurnOutcome.Stopped })
+    const inbox = await rig.plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 10 })
+    expect(inbox.map((entry) => entry.kind).sort()).toEqual(['event', 'message'])
   }, 20_000)
 })

@@ -147,7 +147,10 @@ export class HeldSession {
       trace: this.runtime?.trace,
       outcome: () => this.ending.outcome,
       stopObservation: () => this.observation?.stop(),
-      closeCrew: () => this.crew?.close({ draining: this.draining }).catch(this.driveFault),
+      closeCrew: () =>
+        this.crew
+          ?.close({ draining: this.draining || this.ending.needsHolderOfHandBack === true })
+          .catch(this.driveFault),
       teardown: () =>
         teardownOf({
           deps: this.deps,
