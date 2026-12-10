@@ -64,6 +64,7 @@ const fencedRig = async (): Promise<{
         settleFence: args.settleFence ?? true,
         epoch: args.epoch,
         fenced,
+        archivedRelease: false,
       })
     },
   }
@@ -138,5 +139,33 @@ describe('teardownHeld on a fence', () => {
     expect(rig.log.entries).toMatchObject([
       { severity: ELogSeverity.Warn, source: 'holder.settle' },
     ])
+  })
+})
+
+describe('teardownHeld after an archive release', () => {
+  it('releases with no holder even though work is still pending', async () => {
+    const deps = {
+      sessionId: SESSION,
+      plane: {
+        currentLease: async () => {
+          throw new Error('an archive release must not ask the plane for a holder')
+        },
+      },
+    } as unknown as HeldSessionDeps
+
+    const outcome = await teardownHeld({
+      deps,
+      runtime: undefined,
+      record: undefined,
+      turnRunning: false,
+      kind: EHeldOutcome.Idle,
+      released: true,
+      settleFence: true,
+      epoch: 1,
+      fenced: {} as FencedSettlement,
+      archivedRelease: true,
+    })
+
+    expect(outcome).toEqual({ kind: EHeldOutcome.Idle, needsHolder: false })
   })
 })

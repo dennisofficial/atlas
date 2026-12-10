@@ -5,6 +5,8 @@ import { EFirstAction } from '@dltech/atlas-observability'
 import type { HeldActionArgs, Lapped } from './held-action-args'
 import { HeldActionTurns } from './held-action-turns'
 import { consumeStopOf } from './held-actions-stop'
+import { consumeArchiveStops } from './held-wait'
+import { settleOperatorOnStop } from './operator-stop'
 import { commandRunnerOf } from './held-command-runner'
 import { HeldDecide } from './held-decide'
 import type { DrainInput } from './held-early-intake'
@@ -114,6 +116,11 @@ export class HeldActions {
         this.args.request()
         return
       }
+      case EHeldAction.ReleaseArchived: {
+        this.args.observation()?.invalidateRelease()
+        await this.releasedArchived({ entries, threadId: args.threadId })
+        return
+      }
       case EHeldAction.Prepare: {
         this.args.observation()?.invalidateRelease()
         this.turnActions.prepare({ threadId: args.threadId, inboxHead, waiting })
@@ -144,6 +151,17 @@ export class HeldActions {
         return
       }
     }
+  }
+
+  private async releasedArchived(args: {
+    entries: readonly InboxEntry[]
+    threadId: ThreadId
+  }): Promise<void> {
+    const record = this.args.record()
+    await settleOperatorOnStop({ deps: this.args.deps, record, runtime: this.args.runtime() })
+    if (!this.args.prepare.resumed) await this.args.prepare.failStopped()
+    await consumeArchiveStops({ deps: this.args.deps, record, entries: args.entries })
+    await this.args.ending.releaseArchived({ threadId: args.threadId })
   }
 
   private async stopTurn(): Promise<void> {

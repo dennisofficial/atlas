@@ -50,7 +50,9 @@ const needingHolderIn = (tx: Tx) =>
                 AND e."type" IN ('workspace-prepared', 'user-said', 'workspace-prepare-failed',
                   'session-start-failed')))
           AND COALESCE(u."active", true)
-          AND s."archivedAt" IS NULL`.returnsRow({
+          AND (s."archivedAt" IS NULL OR EXISTS (SELECT 1 FROM "public"."InboxEntry" a
+            WHERE a."sessionId" = s."id" AND a."consumedSeq" IS NULL
+              AND a."threadId" IS NULL AND a."kind" = 'stop'))`.returnsRow({
     id: 'pg/text@1',
     epoch: 'pg/int4@1',
     createdAt: 'pg/timestamptz-date@1',

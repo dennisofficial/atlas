@@ -56,20 +56,14 @@ export const runPodSleep = async (args: {
   }
   if (await cleared()) return superseded()
   let power = await deps.power({ sessionId: session.sessionId })
-  if (session.archivedAt === null) {
-    let turnRunning = await deps.turnRunning({ session })
-    for (
-      let attempt = 0;
-      (turnRunning || power.live) && attempt < TURN_END_ATTEMPTS;
-      attempt += 1
-    ) {
-      await deps.wait({ ms: TURN_END_WAIT_MS })
-      if (await cleared()) return superseded()
-      turnRunning = await deps.turnRunning({ session })
-      power = await deps.power({ sessionId: session.sessionId })
-    }
-    if (turnRunning) return await fail(TURN_NEVER_ENDED)
+  let turnRunning = await deps.turnRunning({ session })
+  for (let attempt = 0; (turnRunning || power.live) && attempt < TURN_END_ATTEMPTS; attempt += 1) {
+    await deps.wait({ ms: TURN_END_WAIT_MS })
+    if (await cleared()) return superseded()
+    turnRunning = await deps.turnRunning({ session })
+    power = await deps.power({ sessionId: session.sessionId })
   }
+  if (turnRunning && session.archivedAt === null) return await fail(TURN_NEVER_ENDED)
   let revoked = await deps.release({ sessionId: session.sessionId, epoch: power.epoch })
   if (!revoked) {
     const current = await deps.power({ sessionId: session.sessionId })

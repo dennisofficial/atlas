@@ -644,13 +644,17 @@ holder-bound calls (`post`, `retry`, `wake`, `wakePod`, `holdPod`) and every com
 with `SessionArchivedError`. Rename stays allowed because a title is sidebar metadata the archived
 session never runs.
 
-**A2. The reconciler never places an archived session.** §12's rule becomes "unconsumed inbox
-entries, no live holder, and not archived". Archiving increments the epoch, so a worker mid-turn
-stops at its next append and the turn ends with an `archived` outcome. The claim query skips an
-archived session outright
-(`packages/control/src/postgres/postgres-claim-candidates.ts`), so a message posted to one waits
-in its inbox without waking it, and the session gains a holder only by being unarchived. Unarchive
-takes the pod's retirement lock first
+**A2. The reconciler never places an archived session, except to end an archive stop.** §12's rule
+becomes "unconsumed inbox entries, no live holder, and not archived". Archive does not bump the
+epoch: it posts one `stop` inbox entry with cause `archive` when the lease is held or wanted, and
+the holder ends the running turn as `stopped`, consumes the stop and releases with `wantsHolder`
+false. The holder is the only writer of the log, and it is what settles the dangling tool steps.
+The claim query admits an archived session only while it still holds an unconsumed stop
+(`packages/control/src/postgres/postgres-claim-candidates.ts`), so a holder that drained or was
+SIGKILLed still lets its successor run the archive release, while a message posted to an archived
+session waits in its inbox without waking it. The successor's first decision is the archive
+release, so it never prepares and never calls the model. The session gains a holder for messages
+only by being unarchived. Unarchive takes the pod's retirement lock first
 (`packages/control/src/postgres/postgres-pod-retire-lock.ts`), so it waits for a retirement in
 flight and the sweep re-reads the pod inside that lock before it stops or deletes it.
 

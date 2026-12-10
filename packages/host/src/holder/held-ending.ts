@@ -25,6 +25,7 @@ export class HeldEnding {
   private kind: EHeldOutcome | undefined
   private drive: (() => void) | undefined
   private wasReleased = false
+  private releasedAsArchived = false
   private handedBack = false
   private handedBackNeedsHolder: boolean | undefined
   private epochOfLease = 0
@@ -51,6 +52,10 @@ export class HeldEnding {
 
   get released(): boolean {
     return this.wasReleased
+  }
+
+  get archivedRelease(): boolean {
+    return this.releasedAsArchived
   }
 
   get epoch(): number {
@@ -158,6 +163,46 @@ export class HeldEnding {
     await laps.time({ name: 'runtimeRelease', work: () => runtime.release() })
     this.wasReleased = true
     this.finish(EHeldOutcome.Idle)
+  }
+
+  async releaseArchived(args: { threadId: ThreadId }): Promise<void> {
+    const runtime = this.args.runtime()
+    if (runtime === undefined) {
+      this.releasedAsArchived = true
+      this.wasReleased = true
+      return this.finish(EHeldOutcome.Idle)
+    }
+    await spanWith(runtime.trace, {
+      name: ESpan.Release,
+      root: true,
+      fields: { sessionId: this.args.sessionId },
+      run: async (span) => {
+        const laps = new LifecycleLaps(() => this.args.deps.timers.now())
+        try {
+          await laps.time({ name: 'beforeRelease', work: () => this.args.beforeRelease() })
+          if (!this.args.turns.turnRunning)
+            await laps.time({
+              name: 'closeTurn',
+              work: () =>
+                closeOpenTurn({
+                  deps: this.args.deps,
+                  record: this.args.record(),
+                  ending: ORPHAN_INTERRUPTED,
+                }),
+            })
+          await laps.time({ name: 'checkpoint', work: () => this.flushCheckpoint() })
+          await laps.time({ name: 'runtimeRelease', work: () => runtime.release() })
+          this.releasedAsArchived = true
+          this.wasReleased = true
+          this.finish(EHeldOutcome.Idle)
+        } finally {
+          span.set({
+            timings: laps.values(),
+            ...(this.kind === undefined ? {} : { extra: { outcome: this.kind } }),
+          })
+        }
+      },
+    })
   }
 
   private async flushCheckpoint(): Promise<void> {

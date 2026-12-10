@@ -1,4 +1,9 @@
-import { actionableInboxIds, type InboxEntry, type Lease } from '@dltech/atlas-core'
+import {
+  actionableInboxIds,
+  INBOX_KIND_STOP,
+  type InboxEntry,
+  type Lease,
+} from '@dltech/atlas-core'
 
 import { asksForHolderOf } from '../../claim-ops'
 import { activeFailureOf, hasPrepareHistory, idleHeadOf, type State } from './memory-state'
@@ -11,11 +16,18 @@ const targetedDemandOf = (params: { state: State; entries: readonly InboxEntry[]
     childThreadIsLive({ state: params.state, threadId: entry.threadId }),
   )
 
+const archivedStopOf = (params: { state: State; sessionId: string }): boolean =>
+  (params.state.inbox.get(params.sessionId) ?? []).some(
+    (entry) =>
+      entry.consumedSeq === null && entry.threadId === null && entry.kind === INBOX_KIND_STOP,
+  )
+
 const needingHolderIn = (params: { state: State; presentHosts: ReadonlySet<number> }): Lease[] => {
   const { state } = params
   return [...state.sessions.values()]
     .filter((row) => {
-      if (row.archivedAt !== null) return false
+      if (row.archivedAt !== null && !archivedStopOf({ state, sessionId: row.sessionId }))
+        return false
       const lease = state.leases.get(row.sessionId)
       if (lease !== undefined && lease.holderHostId !== null) {
         return !params.presentHosts.has(lease.holderHostId)

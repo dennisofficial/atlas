@@ -55,6 +55,7 @@ describe('SessionsService.archive parks the pod', () => {
       threadId: created.mainThreadId,
       bodies: [{ type: 'workspace-prepared' }],
     })
+    await plane.revoke({ sessionId: created.sessionId, wantsHolder: false })
     await archive({ service, sessionId: created.sessionId, archived: true })
 
     const { lease } = await plane.currentLease({ sessionId: created.sessionId })
@@ -71,7 +72,7 @@ describe('SessionsService.archive parks the pod', () => {
     ])
   })
 
-  it('takes a running turn off its holder instead of posting a stop', async () => {
+  it('posts an archive stop for a held session and leaves its lease in place', async () => {
     const { plane, service, dispatcher } = setup()
     const created = await service.create({ userId: 'user-a', projectId: 'proj-a' })
     await appendAsHolder({
@@ -85,16 +86,14 @@ describe('SessionsService.archive parks the pod', () => {
     const archived = await archive({ service, sessionId: created.sessionId, archived: true })
 
     expect(archived.archivedAt).toEqual(expect.any(String))
-    expect(await inboxKindsOf({ plane, sessionId: created.sessionId })).not.toContain(
-      INBOX_KIND_STOP,
-    )
+    expect(await inboxKindsOf({ plane, sessionId: created.sessionId })).toContain(INBOX_KIND_STOP)
     const current = await plane.currentLease({ sessionId: created.sessionId })
-    expect(current.lease.holderHostId).toBeNull()
-    expect(current.lease.epoch).toBeGreaterThan(held.lease.epoch)
+    expect(current.lease.epoch).toBe(held.lease.epoch)
+    expect(current.lease.holderHostId).toBe(held.lease.holderHostId)
     expect(dispatcher.dispatches).toEqual([
       {
-        payload: { sessionId: created.sessionId, epoch: current.lease.epoch },
-        idempotencyKey: `pod-sleep:${created.sessionId}:archived-${current.lease.epoch}`,
+        payload: { sessionId: created.sessionId, epoch: held.lease.epoch },
+        idempotencyKey: `pod-sleep:${created.sessionId}:archived-${held.lease.epoch}`,
       },
     ])
   })
