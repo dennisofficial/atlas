@@ -5,7 +5,13 @@ import { ETargetKind, ETargetOutcome, ETrackingTransport, nextDueOf } from '@dlt
 export const CLAIM_BATCH = 200
 export const CLAIM_LEASE_MS = 2 * 60 * 1_000
 
-export type ClaimedTarget = Row<'GithubTrackingTarget'> & { leaseToken: string }
+export const leaseNeedsRenewal = (args: { leaseUntil: Date; now: Date }): boolean =>
+  args.leaseUntil.getTime() - args.now.getTime() < CLAIM_LEASE_MS / 2
+
+export type ClaimedTarget = Row<'GithubTrackingTarget'> & {
+  leaseUntil: Date
+  leaseToken: string
+}
 
 export const claimedTargets = (args: { now: Date; limit: number }) =>
   db.transaction(async (tx) => {

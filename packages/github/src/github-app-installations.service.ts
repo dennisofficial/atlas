@@ -1,5 +1,6 @@
 import { db } from '@dltech/atlas-db'
 import { markReposTargetsDue } from './github-due-scheduler'
+import { onceInGithubSweep } from './github-sweep-memo'
 import { normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   GithubAppInstallationRepositoriesWebhookPayload,
@@ -42,6 +43,13 @@ export class GithubAppInstallationsService {
   private readonly known = new Map<string, number>()
 
   async installationForRepo(args: { repoFullName: string }): Promise<bigint | null> {
+    return onceInGithubSweep(
+      `installation-for-repo\u0000${normalizedPrRepo(args.repoFullName)}`,
+      () => this.readInstallationForRepo(args),
+    )
+  }
+
+  private async readInstallationForRepo(args: { repoFullName: string }): Promise<bigint | null> {
     const match = await db.orm.public.GithubAppInstallation.select('installationId')
       .where({ suspendedAt: null })
       .where((installation, { fns }) =>
