@@ -2,12 +2,12 @@
 
 ## Backlog (ranked)
 
-1. `apps/mobile/src/thread/session/boot-display.ts:12` imports `EBootStepState` from `@dltech/atlas-wire/web`; core owns it since 2026-11-27. Retarget (web done 2026-12-08).
-2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
-3. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
-4. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-5. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
-6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
+1. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
+2. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
+3. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+4. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
+5. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
+6. Mobile `thread/session/operator-answer.ts:7` (`MAX_OPERATOR_ANSWER_LENGTH`) and `thread/composer/dictation/dictation-availability-cache.ts:4` take API vocabulary from `wire/web`. Check whether `wire/web` still owns API DTOs before moving.
 7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
 8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 9. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
@@ -26,6 +26,11 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-10
+
+- Fixed: mobile `thread/session/boot-display.ts` mapped the v2 `BootView` states through v1 `EBootStepState` from `@dltech/atlas-wire/web`. It now takes the enum from `@dltech/atlas-core`, which owns it since 2026-11-27 and which `BootView` already uses; same pattern as web `sandbox-boot-props.ts`. The spec builds its views from core too.
+- Pinned by the existing `boot-display.spec.ts` (6 specs, passed on main first). Mutations: Interrupted→Running (fails 1), Error→Done (fails 3), Pending→Running (fails 1).
 
 ### 2026-12-09
 

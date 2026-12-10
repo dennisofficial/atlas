@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { BootView } from '@dltech/atlas-client/session'
+import { EBootStep, EBootStepState as ECoreBootStepState } from '@dltech/atlas-core'
 import { EBootStepState } from '@dltech/atlas-ui/sandbox-boot-copy'
-import { EBootStep, EBootStepState as EWireBootStepState } from '@dltech/atlas-wire/web'
 
 import { bootDisplayOf } from '../boot-display'
 
 const viewOf = (overrides: Partial<BootView> = {}): BootView => ({
   steps: [
-    { id: EBootStep.Provision, label: 'Sandbox started', state: EWireBootStepState.Done },
-    { id: EBootStep.Serve, label: 'Daemon started', state: EWireBootStepState.Done },
-    { id: EBootStep.Clone, label: 'Cloning repository', state: EWireBootStepState.Running },
-    { id: EBootStep.Setup, label: 'Running setup script', state: EWireBootStepState.Pending },
+    { id: EBootStep.Provision, label: 'Sandbox started', state: ECoreBootStepState.Done },
+    { id: EBootStep.Serve, label: 'Daemon started', state: ECoreBootStepState.Done },
+    { id: EBootStep.Clone, label: 'Cloning repository', state: ECoreBootStepState.Running },
+    { id: EBootStep.Setup, label: 'Running setup script', state: ECoreBootStepState.Pending },
   ],
-  state: EWireBootStepState.Running,
+  state: ECoreBootStepState.Running,
   ...overrides,
 })
 
@@ -36,10 +36,10 @@ describe('bootDisplayOf', () => {
   it('summarises a finished boot with its recorded elapsed time and stays closed', () => {
     const display = bootDisplayOf({
       view: viewOf({
-        state: EWireBootStepState.Done,
+        state: ECoreBootStepState.Done,
         elapsedMs: 4_200,
         steps: [
-          { id: EBootStep.Provision, label: 'Sandbox started', state: EWireBootStepState.Done },
+          { id: EBootStep.Provision, label: 'Sandbox started', state: ECoreBootStepState.Done },
         ],
       }),
       now: 1_000_000,
@@ -52,15 +52,15 @@ describe('bootDisplayOf', () => {
   it('prefers the view title, opens on failure and offers a retry', () => {
     const display = bootDisplayOf({
       view: viewOf({
-        state: EWireBootStepState.Error,
+        state: ECoreBootStepState.Error,
         title: 'Setup script failed',
         error: 'bun install exited 1',
         steps: [
-          { id: EBootStep.Provision, label: 'Sandbox started', state: EWireBootStepState.Done },
+          { id: EBootStep.Provision, label: 'Sandbox started', state: ECoreBootStepState.Done },
           {
             id: EBootStep.Setup,
             label: 'Running setup script',
-            state: EWireBootStepState.Error,
+            state: ECoreBootStepState.Error,
             detail: 'bun install exited 1',
             command: 'bun install',
             output: 'boom',
@@ -81,10 +81,10 @@ describe('bootDisplayOf', () => {
   it('lifts the failure to the header when no step carries it', () => {
     const display = bootDisplayOf({
       view: viewOf({
-        state: EWireBootStepState.Error,
+        state: ECoreBootStepState.Error,
         error: 'The sandbox failed to start.',
         steps: [
-          { id: EBootStep.Provision, label: 'Starting sandbox', state: EWireBootStepState.Error },
+          { id: EBootStep.Provision, label: 'Starting sandbox', state: ECoreBootStepState.Error },
         ],
       }),
       now: 0,
@@ -95,18 +95,18 @@ describe('bootDisplayOf', () => {
   it('keeps the group open when a clone child failed', () => {
     const display = bootDisplayOf({
       view: viewOf({
-        state: EWireBootStepState.Done,
+        state: ECoreBootStepState.Done,
         elapsedMs: 1_000,
         steps: [
           {
             id: EBootStep.Clone,
             label: 'Cloning repository',
-            state: EWireBootStepState.Done,
+            state: ECoreBootStepState.Done,
             children: [
               {
                 id: 'dltech/atlas',
                 label: 'atlas',
-                state: EWireBootStepState.Error,
+                state: ECoreBootStepState.Error,
                 detail: 'repository not found',
               },
             ],
@@ -129,12 +129,12 @@ describe('bootDisplayOf', () => {
   it('reads an interrupted step as running and titles the restart', () => {
     const display = bootDisplayOf({
       view: viewOf({
-        state: EWireBootStepState.Interrupted,
+        state: ECoreBootStepState.Interrupted,
         steps: [
           {
             id: EBootStep.Setup,
             label: 'Setup restarted, running again',
-            state: EWireBootStepState.Interrupted,
+            state: ECoreBootStepState.Interrupted,
           },
         ],
       }),
