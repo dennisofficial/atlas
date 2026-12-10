@@ -86,6 +86,7 @@ export class HeldActions {
     }
     if (action === EHeldAction.ReleaseArchived) {
       this.args.observation()?.invalidateRelease()
+      this.args.takeOverFirstStep({ action: EFirstAction.Release, ...waiting })
       await this.releasedArchived({ entries, threadId: args.threadId })
       return
     }
@@ -157,6 +158,7 @@ export class HeldActions {
     entries: readonly InboxEntry[]
     threadId: ThreadId
   }): Promise<void> {
+    await this.args.settleCrew()
     const record = this.args.record()
     await settleOperatorOnStop({ deps: this.args.deps, record, runtime: this.args.runtime() })
     if (!this.args.prepare.resumed) await this.args.prepare.failStopped()

@@ -1,5 +1,5 @@
 import {
-  EStopCause,
+  ARCHIVE_STOP_PAYLOAD,
   ESubscriptionActor,
   ESubscriptionEnd,
   effortRungOf,
@@ -173,7 +173,7 @@ const requestArchiveStopIn = async (params: {
     tx: params.tx,
     sessionId: params.sessionId,
     kind: INBOX_KIND_STOP,
-    payload: JSON.stringify({ cause: EStopCause.Archive }),
+    payload: ARCHIVE_STOP_PAYLOAD,
     at: params.at,
   })
 }

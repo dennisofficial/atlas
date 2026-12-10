@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EStopCause, hasUnconsumedArchiveStop, stopCauseOf, type InboxEntry } from '../inbox'
+import {
+  ARCHIVE_STOP_PAYLOAD,
+  EStopCause,
+  hasUnconsumedArchiveStop,
+  isArchiveStopPayload,
+  stopCauseOf,
+  type InboxEntry,
+} from '../inbox'
 
 const entry = (over: Partial<InboxEntry>): InboxEntry => ({
   sessionId: 's-1',
@@ -40,5 +47,22 @@ describe('hasUnconsumedArchiveStop', () => {
     ).toBe(false)
     expect(hasUnconsumedArchiveStop([entry({})])).toBe(false)
     expect(hasUnconsumedArchiveStop([])).toBe(false)
+  })
+})
+
+describe('isArchiveStopPayload', () => {
+  it('matches only the exact archive stop payload', () => {
+    expect(ARCHIVE_STOP_PAYLOAD).toBe('{"cause":"archive"}')
+    expect(isArchiveStopPayload(entry({ payload: ARCHIVE_STOP_PAYLOAD }))).toBe(true)
+    expect(isArchiveStopPayload(entry({ payload: ARCHIVE_STOP_PAYLOAD, consumedSeq: 4 }))).toBe(
+      false,
+    )
+    expect(isArchiveStopPayload(entry({ payload: ARCHIVE_STOP_PAYLOAD, threadId: 't-1' }))).toBe(
+      false,
+    )
+    expect(isArchiveStopPayload(entry({ payload: '{"cause":"archive","x":"\\u0000"}' }))).toBe(
+      false,
+    )
+    expect(isArchiveStopPayload(entry({ payload: '{}' }))).toBe(false)
   })
 })

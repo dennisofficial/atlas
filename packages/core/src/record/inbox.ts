@@ -37,6 +37,14 @@ export const stopPayloadSchema = z.object({
   cause: z.enum(EStopCause).optional(),
 })
 
+export const ARCHIVE_STOP_PAYLOAD = `{"cause":"${EStopCause.Archive}"}`
+
+export const isArchiveStopPayload = (entry: InboxEntry): boolean =>
+  entry.consumedSeq === null &&
+  entry.threadId === null &&
+  entry.kind === INBOX_KIND_STOP &&
+  entry.payload === ARCHIVE_STOP_PAYLOAD
+
 const parsedPayload = (payload: string): unknown => {
   try {
     return JSON.parse(payload)

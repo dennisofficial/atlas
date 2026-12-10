@@ -67,6 +67,7 @@ export enum EFirstAction {
   Prepare = 'prepare',
   Command = 'command',
   Wait = 'wait',
+  Release = 'release',
 }
 
 export enum ESandboxStart {

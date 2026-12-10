@@ -11,6 +11,8 @@ import {
   type ThreadId,
   type ToolOutcome,
 } from '@dltech/atlas-core'
+import { ControlPlane } from '@dltech/atlas-control'
+import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
   composePlugins,
   definePlugin,
@@ -21,7 +23,7 @@ import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testi
 import { z } from 'zod'
 
 import { DRAIN_IN_FLIGHT_CAP_MS, DRAIN_STREAM_ABORT_CAP_MS } from '../drain-cap'
-import { flushUntil, makeRig, seedSession, SESSION, THREAD_ID } from './holder-rig'
+import { FakeClock, flushUntil, makeRig, seedSession, SESSION, THREAD_ID } from './holder-rig'
 
 const CHILD_BRIEF = 'ARCHIVE-CHILD-BRIEF stay up'
 const SPAWN_PROBE = 'archive_spawn_probe'
@@ -202,4 +204,50 @@ describe('a takeover of an archived session with an unfinished sub-agent', () =>
     ).filter((entry) => entry.kind === INBOX_KIND_STOP)
     expect(remainingStops).toEqual([])
   }, 25_000)
+})
+
+const failingInboxPlane = (args: {
+  plane: ControlPlane
+  state: { fail: boolean; reads: number }
+}): ControlPlane =>
+  new Proxy(args.plane, {
+    get: (target, property) => {
+      const value = Reflect.get(target, property)
+      if (property !== 'readInbox') return typeof value === 'function' ? value.bind(target) : value
+      return async (params: Parameters<ControlPlane['readInbox']>[0]) => {
+        args.state.reads += 1
+        if (args.state.fail) throw new Error('the inbox is unreachable')
+        return await target.readInbox(params)
+      }
+    },
+  })
+
+describe('a takeover whose inbox reads keep failing', () => {
+  it('stops retrying once a drain hands the session back', async () => {
+    const clock = new FakeClock()
+    const store = new InMemoryControlStore({ clock: () => new Date(clock.now()).toISOString() })
+    const state = { fail: true, reads: 0 }
+    const plane = failingInboxPlane({ plane: new ControlPlane({ store }), state })
+    const rig = await makeRig({ plane, store, clock })
+    await seedSession(rig)
+    await rig.plane.revoke({ sessionId: SESSION, wantsHolder: true })
+    await rig.holder.start()
+    await rig.wake()
+    for (let round = 0; round < 4; round += 1) {
+      clock.advance(6_000)
+      await rig.flush()
+    }
+    expect(state.reads).toBeGreaterThan(0)
+
+    await rig.holder.drain()
+    await rig.flush()
+    const settled = state.reads
+    for (let round = 0; round < 10; round += 1) {
+      clock.advance(10_000)
+      await rig.flush()
+    }
+
+    expect(state.reads).toBe(settled)
+    expect(rig.holder.heldIds()).toEqual([])
+  }, 20_000)
 })

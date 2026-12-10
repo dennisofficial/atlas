@@ -1,12 +1,5 @@
-import {
-  crashLooped,
-  hasUnconsumedArchiveStop,
-  type HeldOutcome,
-  type Lease,
-  type ThreadId,
-} from '@dltech/atlas-core'
+import { crashLooped, type HeldOutcome, type Lease, type ThreadId } from '@dltech/atlas-core'
 import { PauseSignal } from '@dltech/atlas-agent'
-import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { FencedSettlement } from './fenced-settlement'
 import type { SessionRuntime } from './ports'
@@ -28,7 +21,7 @@ import { cleanupHeld, teardownOf } from './held-cleanup'
 import type { HeldObservation } from './held-observation'
 import { HeldActions } from './held-actions'
 import { HeldStartHold } from './held-start-hold'
-import { readInboxPages } from './held-inbox'
+import { archiveStopPendingOf } from './archive-stop-read'
 import { heldSessionWiringOf } from './held-session-wiring'
 import { wireHeldRun } from './held-wiring'
 import { HeldDrain, abortCallsWaitingOnTheWorkspace } from './held-drain'
@@ -209,26 +202,34 @@ export class HeldSession {
     this.crew = crew
     this.observation = observation
     takeOver.observationStarted()
-    const archiveStopPending = await this.archiveStopPendingOf()
-    await runTurnPrelude({
-      takeOver,
-      settle: () =>
-        settleAndAdoptOf({
-          crew,
-          deps,
-          runtime,
-          record,
-          threadId,
-          continueChildren: !archiveStopPending,
-        }),
-      commands: archiveStopPending ? async () => undefined : wired.recoverCommands,
+    const archiveStopPending = await archiveStopPendingOf({
+      deps: this.deps,
+      sessionId: this.sessionId,
+      stopped: () => this.stoppedBeforeTurn(),
+      signal: AbortSignal.any([this.lifetimeAbort.signal, this.wakeAbort.signal]),
+      timers: this.deps.timers,
     })
-    if (runtime.workspaceGate !== undefined) {
-      this.prepare.followWorkspace({ record, threadId, attempt: runtime.workspaceGate.result })
+    if (!this.stoppedBeforeTurn()) {
+      await runTurnPrelude({
+        takeOver,
+        settle: () =>
+          settleAndAdoptOf({
+            crew,
+            deps,
+            runtime,
+            record,
+            threadId,
+            continueChildren: !archiveStopPending,
+          }),
+        commands: archiveStopPending ? async () => undefined : wired.recoverCommands,
+      })
+      if (runtime.workspaceGate !== undefined) {
+        this.prepare.followWorkspace({ record, threadId, attempt: runtime.workspaceGate.result })
+      }
+      runtime.workspaceGate?.hold(wired.branchesStarted)
+      this.restore.afterWorkspace({ gate: runtime.workspaceGate, target: { record, threadId } })
+      void wired.branchesStarted.then(() => takeOver.branchesSettled())
     }
-    runtime.workspaceGate?.hold(wired.branchesStarted)
-    this.restore.afterWorkspace({ gate: runtime.workspaceGate, target: { record, threadId } })
-    void wired.branchesStarted.then(() => takeOver.branchesSettled())
     const completion = this.ending.waitForDrive()
     if (this.lifetimeAbort.signal.aborted || this.ending.outcome !== undefined) return
     const reconciler = heldReconcilerOf({
@@ -245,28 +246,13 @@ export class HeldSession {
     await completion
   }
 
-  private async archiveStopPendingOf(): Promise<boolean> {
-    let failures = 0
-    for (;;) {
-      try {
-        const entries = await readInboxPages({
-          plane: this.deps.plane,
-          sessionId: this.sessionId,
-          forThread: null,
-        })
-        return hasUnconsumedArchiveStop(entries)
-      } catch (error) {
-        if (this.lifetimeAbort.signal.aborted) return false
-        failures += 1
-        this.deps.log?.warn({
-          source: 'holder.archive',
-          message: `reading ${this.sessionId} to find an archive stop failed`,
-          ...logFieldsOf({ error }),
-        })
-        const delay = Math.min(250 * 2 ** (failures - 1), 5_000)
-        await new Promise<void>((resolve) => this.deps.timers.setTimeout(resolve, delay))
-      }
-    }
+  private stoppedBeforeTurn(): boolean {
+    return (
+      this.draining ||
+      this.lifetimeAbort.signal.aborted ||
+      this.wakeAbort.signal.aborted ||
+      this.ending.outcome !== undefined
+    )
   }
 
   private async lapped<T>(args: { lap: ETakeoverLap; work: () => Promise<T> }): Promise<T> {

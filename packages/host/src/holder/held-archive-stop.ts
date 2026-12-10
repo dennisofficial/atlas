@@ -81,3 +81,15 @@ export const closeArchivedTurnOf = async (args: {
     drafts: [...ended, ...consumed],
   })
 }
+
+export const settleArchivedCrewOf = async (args: {
+  deps: HeldSessionDeps
+  record: SessionRecord | undefined
+  runtime: SessionRuntime | undefined
+  stopAll(): Promise<void>
+}): Promise<void> => {
+  await args.stopAll()
+  const { record, runtime } = args
+  if (record === undefined || runtime === undefined) return
+  payStopDebts({ record, calls: runtime.remoteCalls, runId: () => args.deps.ids.nextRunId() })
+}

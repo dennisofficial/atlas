@@ -26,6 +26,7 @@ export type HeldActionArgs = {
   observation(): HeldObservation | undefined
   childrenRunning(): number
   runningAgents(): readonly string[]
+  settleCrew(): Promise<void>
   rotationPending(): Promise<boolean>
   holdUntil(): string | null
   clearHold(): Promise<void>

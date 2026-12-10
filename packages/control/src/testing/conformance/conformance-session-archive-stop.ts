@@ -133,6 +133,26 @@ export function describeControlPlaneSessionArchiveStop(params: ConformanceParams
       expect(await claimedOf()).not.toContain(SESSION)
     })
 
+    it('does not throw on an archived session holding a stop whose payload is malformed JSON', async () => {
+      await seedSession({ offsetMs: 0 })
+      await plane.post({ sessionId: SESSION, kind: INBOX_KIND_STOP, payload: '{not json' })
+      await archive(5000)
+
+      expect(await claimedOf()).not.toContain(SESSION)
+    })
+
+    it('does not throw on an archived session holding a stop whose JSON holds a NUL escape', async () => {
+      await seedSession({ offsetMs: 0 })
+      await plane.post({
+        sessionId: SESSION,
+        kind: INBOX_KIND_STOP,
+        payload: '{"cause":"archive","x":"\\u0000"}',
+      })
+      await archive(5000)
+
+      expect(await claimedOf()).not.toContain(SESSION)
+    })
+
     it('skips an archived session with an operator stop and a message', async () => {
       await seedSession({ offsetMs: 0 })
       await plane.post({ sessionId: SESSION, kind: INBOX_KIND_STOP, payload: '{}' })
