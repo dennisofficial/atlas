@@ -1,6 +1,7 @@
 import { resetAnalytics } from './analytics/analytics'
 import { api, cloudCall } from './api-client'
 import { apiUrl } from './api-base-url'
+import { clearCloudCache } from './query-client'
 
 export enum EAuthErrorCode {
   InvalidToken = 'INVALID_TOKEN',
@@ -197,6 +198,7 @@ export async function signOut(): Promise<void> {
   const response = await postJson({ path: '/api/auth/sign-out', body: {} })
   if (!response.ok) await failWith(response, 'Sign-out failed')
   resetAnalytics()
+  clearCloudCache()
 }
 
 export async function requestPasswordReset(args: { email: string; origin: string }): Promise<void> {

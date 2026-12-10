@@ -8,9 +8,15 @@ import {
 
 const SIDEBAR_FALLBACK_MS = 5000
 
+export enum ESidebarSource {
+  Cache = 'cache',
+  Network = 'network',
+}
+
 let metrics: NavigationMetrics | undefined
 let navigationStart = 0
 let sidebarReadyAt: number | undefined
+let sidebarSource: ESidebarSource | undefined
 let sent = false
 let fallback: ReturnType<typeof setTimeout> | undefined
 
@@ -24,6 +30,7 @@ function send(): void {
   const props: Record<string, unknown> = { ...metrics }
   if (sidebarReadyAt !== undefined) {
     props.first_sidebar_ms = elapsedMs({ from: navigationStart, to: sidebarReadyAt })
+    props.sidebar_source = sidebarSource
   }
   track('app_loaded', props)
 }
@@ -39,9 +46,10 @@ export function recordPageLoad(timing: NavigationTimingLike): void {
   fallback = setTimeout(send, SIDEBAR_FALLBACK_MS)
 }
 
-export function markSidebarReady(at = performance.now()): void {
+export function markSidebarReady(args: { source: ESidebarSource; at?: number }): void {
   if (sent || sidebarReadyAt !== undefined) return
-  sidebarReadyAt = at
+  sidebarReadyAt = args.at ?? performance.now()
+  sidebarSource = args.source
   if (metrics !== undefined) send()
 }
 
@@ -50,6 +58,7 @@ export function resetAppLoadForTests(): void {
   metrics = undefined
   navigationStart = 0
   sidebarReadyAt = undefined
+  sidebarSource = undefined
   sent = false
   fallback = undefined
 }
