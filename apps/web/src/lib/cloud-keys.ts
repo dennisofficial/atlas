@@ -1,3 +1,4 @@
+export const SESSION_QUERY_KEY = 'session-user'
 export const PROJECTS_KEY = 'projects'
 export const SESSIONS_KEY = 'sessions'
 export const SESSION_COMMANDS_KEY = 'session-commands'

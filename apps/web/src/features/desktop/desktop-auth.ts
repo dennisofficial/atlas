@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { resetAnalytics } from '@/lib/analytics/analytics'
+import { clearCloudCache } from '@/lib/query-client'
 
 export enum EDesktopAuthState {
   Idle = 'idle',
@@ -38,4 +39,5 @@ export async function desktopAuthStatus(): Promise<DesktopAuthStatus> {
 export async function desktopSignOut(): Promise<void> {
   await request({ path: '/desktop/auth/sign-out', method: 'POST' })
   resetAnalytics()
+  clearCloudCache()
 }

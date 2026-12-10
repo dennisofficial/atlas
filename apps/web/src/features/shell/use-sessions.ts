@@ -3,15 +3,13 @@
 import { createSessionsFeed, gcSessionLog, type SessionsFeed } from '@dltech/atlas-client/stream'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect } from 'react'
 
 import { fetchSessions } from '@/features/sessions/data/sessions-api'
 import { sessionLog, sessionStream } from '@/features/sessions/data/session-stream'
 import { track } from '@/lib/analytics/analytics'
 import { sidebarSnapshotProps } from '@/lib/analytics/perf'
 import { SESSIONS_KEY } from '@/lib/cloud-keys'
-
-import { readSessionsCache, writeSessionsCache } from './sidebar-cache'
 
 const NONE: readonly SessionSummary[] = []
 
@@ -45,18 +43,10 @@ export function useSessions(): readonly SessionSummary[] {
     queryFn: fetchSessions,
     staleTime: Infinity,
   })
-  useLayoutEffect(() => {
-    if (queryClient.getQueryData([SESSIONS_KEY]) !== undefined) return
-    const cached = readSessionsCache()
-    if (cached === undefined) return
-    queryClient.setQueryData([SESSIONS_KEY], cached)
-    void queryClient.invalidateQueries({ queryKey: [SESSIONS_KEY], refetchType: 'none' })
-  }, [queryClient])
   useEffect(() => feedOf(queryClient).retain(), [queryClient])
   const rows = query.data
   useEffect(() => {
     if (rows === undefined) return
-    writeSessionsCache(rows)
     void gcSessionLog({
       log: sessionLog(),
       sessions: rows.map((row) => ({

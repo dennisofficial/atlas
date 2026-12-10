@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 
 import { CloudApiError } from './cloud-api'
+import { forgetCloudCache } from './cloud-cache'
 
 export const STALE_TIME_MS = 30_000
 export const RETRY_LIMIT = 1
@@ -33,4 +34,5 @@ export const sharedQueryClient = (): QueryClient => {
 
 export const clearCloudCache = (): void => {
   browserClient?.clear()
+  forgetCloudCache()
 }
