@@ -53,7 +53,9 @@ afterEach(() => {
 const keypairOf = async (): Promise<SigningKey> => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-signing-keygen-'))
   scratch.push(dir)
-  const keygen = Bun.spawn(['ssh-keygen', '-t', 'ed25519', '-N', '', '-q', '-f', join(dir, 'k')])
+  const keygen = Bun.spawn(['ssh-keygen', '-t', 'ed25519', '-N', '', '-q', '-f', join(dir, 'k')], {
+    cwd: dir,
+  })
   expect(await keygen.exited).toBe(0)
   return {
     publicKey: (await Bun.file(join(dir, 'k.pub')).text()).trim(),

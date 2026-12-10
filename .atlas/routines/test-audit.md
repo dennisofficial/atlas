@@ -22,24 +22,26 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-09.
-1. **A change to any core or host file reruns hundreds of specs.** In the last 5 main runs (to
-   48104226437) the top `changed: f:` files were `core/src/record/views/prompt-marks.ts` (3,079),
-   `protocol/src/stream-client.ts` (1,143), `client/src/transcript/prompt-rail.ts` (863),
-   `host/src/holder/held-session-wiring.ts` (483). Earlier: `core/src/notify/index.ts` (2,269),
-   `harness-settings.ts` (1,182), `daemon-port.ts` (792). Specs
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-10.
+1. **A change to any core or host file reruns hundreds of specs.** 8,573 of 8,728 reruns in the
+   5 main runs to 48436618009 were `changed: f:`: `core/src/pod/pod-metrics-window.ts` (4,415),
+   `core/src/assembly/pipeline.ts` (2,129), `models/src/listing/codex-version.ts` (878),
+   `control/src/control-plane.ts` (711). Earlier: `prompt-marks.ts` (3,079),
+   `core/src/notify/index.ts` (2,269), `harness-settings.ts` (1,182). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
    unseen; prove it on a core-only change first. `harness-settings.ts` reaches most specs through
    `settings-registry.ts`, so measure the gain on `daemon-port.ts` before building it.
-2. **Never-cached specs, by cost** (139 `not caching` lines in 5 runs to 48104226437, 28 files,
+2. **Never-cached specs, by cost** (140 `not caching` lines in 5 runs to 48436618009, 28 files,
    all `started a child process`). Per run: `fresh-database-migrate` ~9.7s, `pg-host-watch` ~9.5s,
-   `f13-kill-before-run` ~6.3s, `branches.e2e` ~4.4s. `bunx prisma db sign`/`migrate` (the 4
-   `packages/db` migration specs and ~12 api Postgres specs); `ssh-keygen` (6 api ssh-signing-key specs, 1–4s); fake
+   `f13-kill-before-run` ~6.3s, `branches.e2e` ~4.4s. `bunx prisma db sign` runs once per test
+   process and lands on whichever Postgres spec opens the database first (~9 api specs, the 4
+   `packages/db` migration specs); move it to a preload or global setup. Fake
    `cloudflared` in `/tmp` spawned with a repo cwd (`tunnel-supervisor` 10s, `previews` 7.4s);
-   `blocking-rg` (`read-deadline`); `tar` (2 mac payload specs); `cat` on stdin (`managed`,
-   `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); a test script in `process-exit`.
+   `blocking-rg` (`read-deadline`); `tar` (2 mac payload specs, the spawns are in product code);
+   bare `cat` on stdin (`managed`, `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); a test
+   script in `process-exit`.
 3. **Handoff fault specs are the slowest files** (5 main runs to 48104226437, summed):
    `handoff-long-wake` 383s (one test 33s), `handoff-pod-replaced` 244s, `handoff-wake` 229s,
    `handoff-prepared-reuse` 229s, `f37-crash-quarantine` 140s (one test 34–36s). They rerun on
@@ -51,8 +53,10 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-09.
    `handoff-mcp-call.fault.spec.ts` (host B waits for an initialize answer sent to host A, likely a
    product bug); new on PR run 47295531532 shard 1 (a version-constant bump): `agent-host.e2e.spec.ts:181`
    drained mid-turn handoff (61s) and F37 poison session (`fault-rig.ts:125`, 62s).
-5. **`github-subscriptions` "heartbeat pushes the expiry out five minutes" hit the 5s timeout** on PR
-   run 47277346704 shard 1. First seen.
+5. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
+   7.1s on main 48306780739 shard 3 (normally 0.36–0.97s: the file's cold start). Also
+   `github-subscriptions` "heartbeat pushes the expiry out five minutes" (PR run 47277346704).
+   `handoff-context-restore` SIGKILL (backlog 4) failed main 48405768900 shard 3 the same way.
 6. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
@@ -129,6 +133,18 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-09.
 - **Unreachable call mutations:** with `PERFECT_FLAGS` the simulator never sends a stale `hello`
   (`daemonRun` checks the epoch first) or an ack without a recorded result, so breaking those
   branches of `step.ts` keeps the exhaustive cases green by design.
+- **The ed25519 type check in `openssh-key.ts:92`** is backed by the 32-byte public key check at
+  `:94`; an rsa key fails both, so dropping one stays green by design.
+
+## 2026-12-10
+
+- **The 6 ssh-keygen specs are now cached** (former backlog 2). `ssh-keygen` ran with the repo as
+  its cwd, which the spawn classifier cannot rule out as an input. `ssh-key.fixtures.ts` and
+  `signing.e2e.spec.ts` now run it in the key's temp dir. Local: 11.0s, then a second incremental
+  run reused 5 of 6 (the sixth paid the per-process `prisma db sign`, backlog 2).
+- 3 mutations; 2 red (all 19 fixture users, both signing.e2e cases), 1 ruled out. Listed in #3622.
+- Main test job, last 5 runs: 2.6–6.8 min per shard; api slowest in every shard (96–187s).
+  0 env reruns. Reds: 48405768900 (`handoff-context-restore` SIGKILL), 48306780739 (`mcp-icon-brand`).
 
 ## 2026-12-09
 
