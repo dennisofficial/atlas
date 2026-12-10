@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { buildMemoryGroups, memoryKeyInput } from '@dltech/atlas-client/settings'
 import {
   EFileIconStyle,
   EMemoryScope,
@@ -13,7 +14,6 @@ import { docOf } from '../instructions-api'
 import { appearanceChanges, appearanceFrom } from '../interface-settings'
 import { splitCommandLine } from '../../command-line'
 import { toMcpServer, transportOf } from '../mcp-api'
-import { buildGroups, memoryKeyInput } from '../memory-api'
 import { modelsChanges, modelsDraftFrom } from '../models-settings'
 
 describe('file encoding', () => {
@@ -59,7 +59,7 @@ describe('memory mapping', () => {
   })
 
   it('groups global first, then one group per project group and project in the rows', () => {
-    const groups = buildGroups({
+    const groups = buildMemoryGroups({
       memories: [
         summary({ project: 'a/b', name: 'p1' }),
         summary({ project: null, name: 'g' }),
@@ -81,9 +81,9 @@ describe('memory mapping', () => {
   })
 
   it('always offers an empty global group', () => {
-    expect(buildGroups({ memories: [], groupNames: new Map() }).map((group) => group.id)).toEqual([
-      'global',
-    ])
+    expect(
+      buildMemoryGroups({ memories: [], groupNames: new Map() }).map((group) => group.id),
+    ).toEqual(['global'])
   })
 
   it('builds the entry input', () => {

@@ -18,5 +18,3 @@ export const openMcpServer = (args: {
   }
   return { ...toMcpSpec(stored), updatedAt: args.updatedAt.toISOString() }
 }
-
-export { assertValidName as assertMcpServerName }

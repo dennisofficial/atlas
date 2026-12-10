@@ -8,8 +8,6 @@ export { EViewportKind, type Viewport }
 
 export const NEW_TAB_URL = 'atlas://new-tab'
 
-export const MAX_HISTORY = MAX_BROWSER_HISTORY
-
 export type FrameLoad = { url: string; seq: number }
 
 export type BrowserTab = Omit<BrowserTabState, 'load' | 'sleptAt' | 'title' | 'viewport'> & {
@@ -119,7 +117,7 @@ const sameUrl = (left: string, right: string): boolean => {
 
 const pushed = (args: { tab: BrowserTab; url: string }): BrowserTab => {
   const { tab, url } = args
-  const history = [...tab.history.slice(0, tab.index + 1), url].slice(-MAX_HISTORY)
+  const history = [...tab.history.slice(0, tab.index + 1), url].slice(-MAX_BROWSER_HISTORY)
   return { ...tab, history, index: history.length - 1 }
 }
 
@@ -173,7 +171,7 @@ export const withViewport = (args: { tab: BrowserTab; viewport: Viewport }): Bro
   return unchanged ? tab : { ...tab, viewport }
 }
 
-const HALF_HISTORY = Math.floor((MAX_HISTORY - 1) / 2)
+const HALF_HISTORY = Math.floor((MAX_BROWSER_HISTORY - 1) / 2)
 
 const boundedHistory = (args: {
   entries: string[]
@@ -181,9 +179,9 @@ const boundedHistory = (args: {
 }): { entries: string[]; index: number } => {
   const { entries } = args
   const index = Math.min(Math.max(args.index, 0), entries.length - 1)
-  if (entries.length <= MAX_HISTORY) return { entries, index }
-  const start = Math.min(Math.max(index - HALF_HISTORY, 0), entries.length - MAX_HISTORY)
-  return { entries: entries.slice(start, start + MAX_HISTORY), index: index - start }
+  if (entries.length <= MAX_BROWSER_HISTORY) return { entries, index }
+  const start = Math.min(Math.max(index - HALF_HISTORY, 0), entries.length - MAX_BROWSER_HISTORY)
+  return { entries: entries.slice(start, start + MAX_BROWSER_HISTORY), index: index - start }
 }
 
 export function withNativeHistory(args: {

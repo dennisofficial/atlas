@@ -3,7 +3,7 @@ import { EGithubCallSource } from './github-call-log'
 import { GithubConfig } from './github-config'
 import type { GithubSecretCipher } from './github-ports'
 import { db } from '@dltech/atlas-db'
-import { HOOK_EVENTS as GITHUB_HOOK_EVENTS } from './github-hook-events'
+import { HOOK_EVENTS } from './github-hook-events'
 import { ERepoHookStatus } from './github-realtime.types'
 import { GithubAppInstallationsService } from './github-app-installations.service'
 import { GithubHookTeardown } from './github-hook-teardown'
@@ -18,7 +18,6 @@ import { withGithubRequestBudget } from './github-request-budget'
 import { markRepoTargetsDue } from './github-due-scheduler'
 import { hookSweepPass } from './github-hook-sweep-pass'
 
-export const HOOK_EVENTS = GITHUB_HOOK_EVENTS
 const VERIFY_HOOK_TTL_MS = 5 * 60 * 1_000
 const REPO_HOOK_PRIMARY_KEY = 'GithubRepoHook_pkey'
 

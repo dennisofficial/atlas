@@ -7,7 +7,6 @@ import type { Agent37InstanceIds } from './agent37-instances'
 import type { Agent37Resolved } from './agent37-resolve'
 import type { Agent37Instance } from './agent37-types'
 
-export const AGENT37_DAEMON_PORT = DAEMON_PORT
 export const AGENT37_SIGNED_TTL_SECONDS = 7 * 24 * 60 * 60
 
 // https://www.agent37.com/docs/agents-api/urls — every port answers at
@@ -26,7 +25,7 @@ export const agent37EndpointOf = async (args: {
 }): Promise<DaemonEndpoint> => {
   const signed = await args.client.signedUrl({
     id: args.instanceId,
-    port: AGENT37_DAEMON_PORT,
+    port: DAEMON_PORT,
     ttlSeconds: AGENT37_SIGNED_TTL_SECONDS,
   })
   return {
