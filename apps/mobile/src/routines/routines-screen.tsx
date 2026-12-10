@@ -11,7 +11,7 @@ import { Alert } from 'react-native'
 import { useAuth } from '../auth/auth-provider'
 import { TabScroll } from '../layout/tab-scroll'
 import { handleNewRoutine } from '../navigation/new-routine-button'
-import { EResourceState } from '../settings/api-resource-state'
+import { EResourceState, shownResourceStateOf } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
 import { ActionRow, Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
@@ -19,6 +19,7 @@ import { confirmDeleteRoutine } from './confirm-delete-routine'
 import { RoutineRow } from './routine-row'
 import { editRoutineRouteOf, routineDetailRouteOf, sessionRouteOf } from './routine-routes'
 import { usePullRefresh } from './use-pull-refresh'
+import { useRoutineRunWatch } from './use-routine-run-watch'
 import { useRoutinesResource } from './use-routines'
 
 const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
@@ -26,7 +27,11 @@ const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
 
 export const RoutinesScreen = () => {
   const { api } = useAuth()
-  const { routines, projects, sessions, client, state, reload } = useRoutinesResource({ api })
+  const { routines, projects, sessions, client, state, loaded, reload } = useRoutinesResource({
+    api,
+  })
+  const liveSessions = useRoutineRunWatch({ api, routines: loaded }) ?? sessions
+  const shownState = shownResourceStateOf({ state, loaded: loaded !== null })
   const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
   const now = Date.now()
 
@@ -75,7 +80,10 @@ export const RoutinesScreen = () => {
           routine={routine}
           state={routineStateOf({
             routine,
-            sessionState: pushedSessionStateOf({ sessionId: routine.lastSessionId, sessions }),
+            sessionState: pushedSessionStateOf({
+              sessionId: routine.lastSessionId,
+              sessions: liveSessions,
+            }),
           })}
           now={now}
           onOpen={() => router.push(routineDetailRouteOf({ routineId: routine.routineId }))}
@@ -90,8 +98,8 @@ export const RoutinesScreen = () => {
 
   return (
     <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
-      <StatusRows state={state} onRetry={reload} failure="Routines could not be loaded." />
-      {state === EResourceState.Ready && routines.length === 0 ? (
+      <StatusRows state={shownState} onRetry={reload} failure="Routines could not be loaded." />
+      {shownState === EResourceState.Ready && routines.length === 0 ? (
         <Section title="Routines">
           <NoteRow text="No routines yet. Agents create them with the routine tool, or create one here." />
           <ActionRow label="New routine" onPress={handleNewRoutine} />

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ESessionStatus } from '@dltech/atlas-core'
 import type { Routine, SessionSummary } from '@dltech/atlas-protocol'
 
-import { routineFeedInvalidationsOf, routineRunsOf } from '../routine-feed'
+import { createRoutineRunWatch, routineFeedInvalidationsOf, routineRunsOf } from '../routine-feed'
 
 const routine = (overrides: Partial<Routine> = {}): Routine => ({
   routineId: 'rte-1',
@@ -102,5 +102,27 @@ describe('routineFeedInvalidationsOf', () => {
   it('names a routine once even when two of its runs changed together', () => {
     const runs = routineRunsOf([session(), session({ sessionId: 'ses-5' })])
     expect(routineFeedInvalidationsOf({ seen: [], runs, routines: [routine()] })).toEqual(['rte-1'])
+  })
+})
+
+describe('createRoutineRunWatch', () => {
+  it('takes the first feed as the baseline and names nothing', () => {
+    const watch = createRoutineRunWatch()
+    expect(watch.observe({ sessions: [session()], routines: [routine()] })).toEqual([])
+  })
+
+  it('names the routine whose run appeared after the baseline', () => {
+    const watch = createRoutineRunWatch()
+    watch.observe({ sessions: [], routines: [routine()] })
+    expect(watch.observe({ sessions: [session()], routines: [routine()] })).toEqual(['rte-1'])
+    expect(watch.observe({ sessions: [session()], routines: [routine()] })).toEqual([])
+  })
+
+  it('names the routine again when its run settles', () => {
+    const watch = createRoutineRunWatch()
+    const claimed = [routine({ lastSessionId: 'ses-2' })]
+    watch.observe({ sessions: [session()], routines: claimed })
+    const idle = session({ status: { state: ESessionStatus.Idle } })
+    expect(watch.observe({ sessions: [idle], routines: claimed })).toEqual(['rte-1'])
   })
 })

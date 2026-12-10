@@ -21,6 +21,7 @@ export type IRoutineDetailResource = {
   runs: readonly RoutineRunRow[]
   state: EResourceState
   runsState: EResourceState
+  runsLoaded: boolean
   client: RoutinesApi | null
   reload: () => void
 }
@@ -56,6 +57,7 @@ export const useRoutineDetailResource = ({
     runs: runs.data ?? [],
     state: detail.state,
     runsState: runs.state,
+    runsLoaded: runs.data !== null,
     client,
     reload,
   }

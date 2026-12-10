@@ -1,6 +1,7 @@
-import { isRoutineSessionLive } from '@dltech/atlas-client/routines'
 import type { ESessionStatus } from '@dltech/atlas-core'
 import type { Routine, SessionSummary } from '@dltech/atlas-protocol'
+
+import { isRoutineSessionLive } from './routine-state'
 
 export type RoutineFeedRun = {
   routineId: string
@@ -36,4 +37,24 @@ export const routineFeedInvalidationsOf = (args: {
     if (appeared || settled) routineIds.add(run.routineId)
   }
   return [...routineIds]
+}
+
+export type RoutineRunWatch = {
+  observe: (args: {
+    sessions: readonly SessionSummary[]
+    routines: readonly Routine[]
+  }) => readonly string[]
+}
+
+export const createRoutineRunWatch = (): RoutineRunWatch => {
+  let seen: readonly RoutineFeedRun[] | null = null
+  return {
+    observe: ({ sessions, routines }) => {
+      const runs = routineRunsOf(sessions)
+      const previous = seen
+      seen = runs
+      if (previous === null) return []
+      return routineFeedInvalidationsOf({ seen: previous, runs, routines })
+    },
+  }
 }

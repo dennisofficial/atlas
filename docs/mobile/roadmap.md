@@ -120,8 +120,10 @@ in the same PR.
     the modal; Edit sits in the detail bar, the detail's Actions and the row's long-press menu. The
     schedule rows (Repeat, On, At, How often) sit under the "When" sentence, and the time of day
     is a native SwiftUI time picker
-  - [ ] 5. Live state: a row turns to working and the list refreshes when a run starts or
-    settles, as web's `useRoutineRunWatch` does
+  - [x] 5. Live state: a row turns to working and the list refreshes when a run starts or
+    settles, as web's `useRoutineRunWatch` does. The list and the detail follow the live sessions
+    feed, and `createRoutineRunWatch` in `packages/client/src/routines/routine-feed.ts`, shared
+    with web, names the routines to reload. A live reload keeps the rows in place, with no spinner
   - [ ] 6. Group headers as web's: the routine count beside the project name, and a tap that
     folds the group and keeps it folded
 - [x] Artifacts tab: the list, the artifact detail and the data value editor
