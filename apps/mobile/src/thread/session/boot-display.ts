@@ -1,3 +1,4 @@
+import { EBootStepState as ECoreBootStepState } from '@dltech/atlas-core'
 import {
   bootViewAt,
   type BootStepChild,
@@ -9,14 +10,13 @@ import {
   sandboxBootDisplayOf,
   type SandboxBootDisplay,
 } from '@dltech/atlas-ui/sandbox-boot-copy'
-import { EBootStepState as EWireBootStepState } from '@dltech/atlas-wire/web'
 
-const BOOT_STATE: Record<EWireBootStepState, EBootStepState> = {
-  [EWireBootStepState.Pending]: EBootStepState.Pending,
-  [EWireBootStepState.Running]: EBootStepState.Running,
-  [EWireBootStepState.Done]: EBootStepState.Done,
-  [EWireBootStepState.Error]: EBootStepState.Error,
-  [EWireBootStepState.Interrupted]: EBootStepState.Interrupted,
+const BOOT_STATE: Record<ECoreBootStepState, EBootStepState> = {
+  [ECoreBootStepState.Pending]: EBootStepState.Pending,
+  [ECoreBootStepState.Running]: EBootStepState.Running,
+  [ECoreBootStepState.Done]: EBootStepState.Done,
+  [ECoreBootStepState.Error]: EBootStepState.Error,
+  [ECoreBootStepState.Interrupted]: EBootStepState.Interrupted,
 }
 
 export type BootChildDisplay = {
