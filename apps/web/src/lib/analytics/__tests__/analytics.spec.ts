@@ -147,6 +147,7 @@ describe('superPropsOf', () => {
     expect(superPropsOf({ host: { atlasDesktop: {} }, commit: '5e0c2e2abc1234' })).toEqual({
       surface: 'mac',
       interface_version: '5e0c2e2',
+      automated: false,
     })
   })
 
@@ -154,7 +155,17 @@ describe('superPropsOf', () => {
     expect(superPropsOf({ host: {}, commit: '' })).toEqual({
       surface: 'web',
       interface_version: '',
+      automated: false,
     })
+  })
+
+  it('marks a browser driven by automation, such as an agent browser, as automated', () => {
+    expect(superPropsOf({ host: { navigator: { webdriver: true } }, commit: '' }).automated).toBe(
+      true,
+    )
+    expect(superPropsOf({ host: { navigator: { webdriver: false } }, commit: '' }).automated).toBe(
+      false,
+    )
   })
 })
 

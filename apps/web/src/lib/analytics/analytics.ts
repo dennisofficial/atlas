@@ -14,6 +14,7 @@ const BENIGN_EXCEPTION_PREFIXES = ['ResizeObserver loop']
 export interface SuperProps {
   surface: 'mac' | 'web'
   interface_version: string
+  automated: boolean
 }
 
 export interface TrackOptions {
@@ -39,10 +40,18 @@ export function isAnalyticsEnabled(env: AnalyticsEnv = buildEnv): boolean {
   return env.NODE_ENV === 'production' || env.NEXT_PUBLIC_POSTHOG_ENABLED === '1'
 }
 
+const isAutomatedHost = (host: object): boolean =>
+  'navigator' in host &&
+  typeof host.navigator === 'object' &&
+  host.navigator !== null &&
+  'webdriver' in host.navigator &&
+  host.navigator.webdriver === true
+
 export function superPropsOf({ host, commit }: { host: object; commit: string }): SuperProps {
   return {
     surface: isDesktopHost(host) ? 'mac' : 'web',
     interface_version: commit.slice(0, SHORT_SHA_LENGTH),
+    automated: isAutomatedHost(host),
   }
 }
 
