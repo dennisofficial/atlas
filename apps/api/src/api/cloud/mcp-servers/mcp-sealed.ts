@@ -1,5 +1,5 @@
 import type { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import { assertValidName, toMcpSpec } from './mcp-servers.service'
+import { toMcpSpec } from './mcp-servers.service'
 import type { McpServerDto, McpSpecDraft } from './mcp-servers.types'
 
 export const sealMcpSpec = (args: {
@@ -18,5 +18,3 @@ export const openMcpServer = (args: {
   }
   return { ...toMcpSpec(stored), updatedAt: args.updatedAt.toISOString() }
 }
-
-export { assertValidName as assertMcpServerName }

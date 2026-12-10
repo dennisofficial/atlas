@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
+import { MAX_BROWSER_HISTORY } from '@dltech/atlas-protocol'
+
 import {
-  MAX_HISTORY,
   NEW_TAB_URL,
   activeTabOf,
   freshBrowser,
@@ -51,11 +52,11 @@ describe('withNativeHistory', () => {
 
   it('keeps the last entries bounded and shifts the index with them', () => {
     const tab = activeTabOf(openTab({ state: freshBrowser(), url: A }))!
-    const entries = Array.from({ length: MAX_HISTORY + 10 }, (_, at) => `${A}p${at}`)
-    const next = withNativeHistory({ tab, history: { entries, index: MAX_HISTORY + 5 } })
-    expect(next.history).toHaveLength(MAX_HISTORY)
+    const entries = Array.from({ length: MAX_BROWSER_HISTORY + 10 }, (_, at) => `${A}p${at}`)
+    const next = withNativeHistory({ tab, history: { entries, index: MAX_BROWSER_HISTORY + 5 } })
+    expect(next.history).toHaveLength(MAX_BROWSER_HISTORY)
     expect(next.history[0]).toBe(`${A}p10`)
-    expect(next.index).toBe(MAX_HISTORY - 5)
+    expect(next.index).toBe(MAX_BROWSER_HISTORY - 5)
   })
 
   it('clamps an index the snapshot reports out of range', () => {
@@ -82,14 +83,14 @@ describe('withNativeHistory', () => {
 
   it('keeps the active entry when the snapshot is longer than the window', () => {
     const tab = activeTabOf(openTab({ state: freshBrowser(), url: A }))!
-    const entries = Array.from({ length: MAX_HISTORY + 10 }, (_, at) => `${A}p${at}`)
+    const entries = Array.from({ length: MAX_BROWSER_HISTORY + 10 }, (_, at) => `${A}p${at}`)
     const nearStart = withNativeHistory({ tab, history: { entries, index: 2 } })
-    expect(nearStart.history).toHaveLength(MAX_HISTORY)
+    expect(nearStart.history).toHaveLength(MAX_BROWSER_HISTORY)
     expect(nearStart.index).toBe(2)
     expect(nearStart.history[nearStart.index]).toBe(`${A}p2`)
 
     const middle = withNativeHistory({ tab, history: { entries, index: 30 } })
-    expect(middle.history).toHaveLength(MAX_HISTORY)
+    expect(middle.history).toHaveLength(MAX_BROWSER_HISTORY)
     expect(middle.history[middle.index]).toBe(`${A}p30`)
   })
 

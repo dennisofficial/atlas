@@ -6,7 +6,8 @@ import { db } from '@dltech/atlas-db'
 import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { resolveProjectGrantId } from '../access-grants/access-grant-membership'
-import { assertMcpServerName, openMcpServer, sealMcpSpec } from '../mcp-servers/mcp-sealed'
+import { openMcpServer, sealMcpSpec } from '../mcp-servers/mcp-sealed'
+import { assertValidName } from '../mcp-servers/mcp-servers.service'
 import { putCloudServer } from '../mcp-servers/mcp-servers-put'
 import type { McpServerDto, McpSpecDraft } from '../mcp-servers/mcp-servers.types'
 import { assertEnvName, openSecretValue, sealSecretValue } from '../secrets/sealed-secret'
@@ -145,7 +146,7 @@ export class ProjectResourcesService {
   }
 
   async removeMcpServer(args: Scope & { name: string }): Promise<void> {
-    assertMcpServerName(args.name)
+    assertValidName(args.name)
     await this.projects.read(args)
     await db.orm.public.McpServer.where({
       projectId: args.projectId,

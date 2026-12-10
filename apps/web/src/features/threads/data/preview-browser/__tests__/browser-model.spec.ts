@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
+import { MAX_BROWSER_HISTORY } from '@dltech/atlas-protocol'
+
 import {
   EViewportKind,
-  MAX_HISTORY,
   NEW_TAB_URL,
   activateTab,
   activeTabOf,
@@ -157,12 +158,12 @@ describe('browser-model', () => {
 
   it('caps history at the most recent entries', () => {
     let tab = freshBrowser().tabs[0]!
-    for (let step = 0; step < MAX_HISTORY + 10; step += 1) {
+    for (let step = 0; step < MAX_BROWSER_HISTORY + 10; step += 1) {
       tab = navigated({ tab, url: `https://x.test/${step}` })
     }
-    expect(tab.history).toHaveLength(MAX_HISTORY)
-    expect(tab.index).toBe(MAX_HISTORY - 1)
-    expect(currentUrlOf(tab)).toBe(`https://x.test/${MAX_HISTORY + 9}`)
+    expect(tab.history).toHaveLength(MAX_BROWSER_HISTORY)
+    expect(tab.index).toBe(MAX_BROWSER_HISTORY - 1)
+    expect(currentUrlOf(tab)).toBe(`https://x.test/${MAX_BROWSER_HISTORY + 9}`)
   })
 
   it('sets the viewport', () => {
@@ -224,10 +225,10 @@ describe('reconciled', () => {
 
   it('caps history like navigated does', () => {
     let tab = freshBrowser().tabs[0]!
-    for (let step = 0; step < MAX_HISTORY + 5; step += 1) {
+    for (let step = 0; step < MAX_BROWSER_HISTORY + 5; step += 1) {
       tab = reconciled({ tab, url: `https://x.test/${step}` })
     }
-    expect(tab.history).toHaveLength(MAX_HISTORY)
-    expect(tab.index).toBe(MAX_HISTORY - 1)
+    expect(tab.history).toHaveLength(MAX_BROWSER_HISTORY)
+    expect(tab.index).toBe(MAX_BROWSER_HISTORY - 1)
   })
 })

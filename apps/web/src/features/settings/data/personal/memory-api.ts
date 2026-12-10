@@ -5,15 +5,11 @@ import {
   type MemoryScopeGroup,
   buildMemoryGroups,
   memoryKeyInput,
-  summaryToEntry,
 } from '@dltech/atlas-client/settings'
 
 import { api, cloudCall } from '@/lib/api-client'
 
-export { memoryKeyInput, summaryToEntry, buildMemoryGroups }
 export type { MemoryDraft, MemoryKey }
-
-export const buildGroups = buildMemoryGroups
 
 export async function fetchMemoryGroups(): Promise<MemoryScopeGroup[]> {
   const [body, groups] = await Promise.all([

@@ -2,9 +2,8 @@
 
 ## Backlog (ranked)
 
-1. Single-file renames: github `HOOK_EVENTS` re-alias (`github-hook-lifecycle.service.ts:21`), pods `AGENT37_DAEMON_PORT`, web `buildGroups` (`memory-api.ts:16`), web `MAX_HISTORY` (`browser-model.ts:11`), api `assertMcpServerName` (`mcp-sealed.ts:22`).
-2. pods `sandboxRetirerOf` (`sandbox-retirer.ts:15`): one caller, no spec; inline into `podRetirerOf` after pinning it.
-3. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
+1. pods `sandboxRetirerOf` (`sandbox-retirer.ts:15`): one caller, no spec; inline into `podRetirerOf` after pinning it.
+2. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -130,3 +129,11 @@
 - Deleted six dead or spec-only aliases: core `parsePinnedModels`/`encodePinnedModels` (+ wire re-export), wire `contextFilesListReplySchema`/`contextFileReadReplySchema`, `readMentionFileParamsSchema`/`ReadMentionFileParams`, `admitAvailabilityInputSchema`/`AdmitAvailabilityInput`, mcp `mcpRosterRows` (README now names `rowsOf`).
 - Three wire specs now assert through the canonical names; mutation-checked each (strictObject→object: 1 fail each; decode fallback `['x']`: 1 fail).
 - Open PRs #3603/#3602/#3601/#3600 touched none of these files.
+
+### 2026-12-10
+
+- Dropped five rename aliases: github `HOOK_EVENTS` re-export from the lifecycle service, pods `AGENT37_DAEMON_PORT`, web `buildGroups` (+ unused `buildMemoryGroups`/`summaryToEntry`/`memoryKeyInput` re-exports), web `MAX_HISTORY`, api `assertMcpServerName`.
+- Callers and specs use the canonical names (`HOOK_EVENTS` from `github-hook-events`, `DAEMON_PORT`, `buildMemoryGroups`, `MAX_BROWSER_HISTORY`, `assertValidName`).
+- New `project-resources.router.spec.ts` case pins the invalid-name 400 on `removeMcpServer`.
+- Mutation-checked each site: name check dropped (1 fail), last hook event dropped (1), port +1 (3), history slice +1 (2), native window +20 (2).
+- No other open PRs at claim time.

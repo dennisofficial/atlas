@@ -200,6 +200,11 @@ describe('project resources router', () => {
     await mutate({ path: 'removeMcpServer', input: { projectId, name: 'linear' } }).expect(200)
   })
 
+  it('refuses to remove an MCP server under an invalid name', async () => {
+    const projectId = await createProjectAs({ app, token: 'session-a' })
+    await mutate({ path: 'removeMcpServer', input: { projectId, name: 'bad name' } }).expect(400)
+  })
+
   it('answers 404 on every sub-route for a project that is not the caller’s', async () => {
     const projectId = await createProjectAs({ app, token: 'session-a' })
     const token = 'session-b'
