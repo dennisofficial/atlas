@@ -26,6 +26,8 @@ export type { CrewRoomArgs } from './crew-spawn'
 
 class UnknownChild extends Error {}
 
+type AdoptedStart = { run: ChildRun; child: OpenChild; continueChildren: boolean }
+
 export class CrewRoom {
   private readonly runs = new Map<ThreadId, ChildRun>()
   private readonly spawner: CrewSpawn
@@ -64,13 +66,10 @@ export class CrewRoom {
     })
     const failed = opened.find((entry) => entry.error !== undefined)
     if (failed !== undefined) throw failed.error
+    const { continueChildren } = args
     for (const entry of opened) {
-      if (entry.run !== undefined)
-        await this.startAdopted({
-          run: entry.run,
-          child: entry.child,
-          continueChildren: args.continueChildren,
-        })
+      if (entry.run === undefined) continue
+      await this.startAdopted({ run: entry.run, child: entry.child, continueChildren })
     }
   }
 
@@ -110,11 +109,7 @@ export class CrewRoom {
     return adopted.run
   }
 
-  private async startAdopted(args: {
-    run: ChildRun
-    child: OpenChild
-    continueChildren: boolean
-  }): Promise<void> {
+  private async startAdopted(args: AdoptedStart): Promise<void> {
     if (!args.continueChildren) args.run.markSettleOnly()
     await args.run.finishAdopted()
     if (args.child.keepIdle === true || !args.continueChildren) return
@@ -222,10 +217,7 @@ export class CrewRoom {
   }
 
   async close(args: { draining: boolean }): Promise<void> {
-    if (args.draining) {
-      await this.pauseAll()
-      return
-    }
+    if (args.draining) return await this.pauseAll()
     await this.stopAll()
   }
 
