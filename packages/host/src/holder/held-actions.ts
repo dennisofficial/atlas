@@ -6,6 +6,7 @@ import type { HeldActionArgs, Lapped } from './held-action-args'
 import { HeldActionTurns } from './held-action-turns'
 import { consumeStopOf } from './held-actions-stop'
 import { consumeArchiveStops } from './held-wait'
+import { stopOutstandingCallsOf } from './held-archive-stop'
 import { settleOperatorOnStop } from './operator-stop'
 import { commandRunnerOf } from './held-command-runner'
 import { HeldDecide } from './held-decide'
@@ -84,6 +85,11 @@ export class HeldActions {
       this.args.observation()?.invalidateRelease()
       return this.stopTurn()
     }
+    if (action === EHeldAction.ReleaseArchived) {
+      this.args.observation()?.invalidateRelease()
+      await this.releasedArchived({ entries, threadId: args.threadId })
+      return
+    }
     const pending = snapshot.wakeRetryPending
     const retries = {
       pending,
@@ -114,11 +120,6 @@ export class HeldActions {
           resumeAfterSeq: this.turnActions.resumeAfterSeq,
         })
         this.args.request()
-        return
-      }
-      case EHeldAction.ReleaseArchived: {
-        this.args.observation()?.invalidateRelease()
-        await this.releasedArchived({ entries, threadId: args.threadId })
         return
       }
       case EHeldAction.Prepare: {
@@ -160,6 +161,12 @@ export class HeldActions {
     const record = this.args.record()
     await settleOperatorOnStop({ deps: this.args.deps, record, runtime: this.args.runtime() })
     if (!this.args.prepare.resumed) await this.args.prepare.failStopped()
+    await stopOutstandingCallsOf({
+      deps: this.args.deps,
+      record,
+      runtime: this.args.runtime(),
+      threadId: args.threadId,
+    })
     await consumeArchiveStops({ deps: this.args.deps, record, entries: args.entries })
     await this.args.ending.releaseArchived({ threadId: args.threadId })
   }

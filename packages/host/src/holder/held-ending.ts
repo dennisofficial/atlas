@@ -19,7 +19,7 @@ import type { Reconciler } from './reconciler'
 import { CHECKPOINT_FLUSH_CAP_MS, ECheckpointReason } from './record/checkpoint-writer'
 import type { SessionRecord } from './record/record-adapter'
 import { startFailureOutcome } from './start-failure-record'
-import { ORPHAN_INTERRUPTED } from './turn-boundary'
+import { ORPHAN_INTERRUPTED, STOPPED_BY_OPERATOR } from './turn-boundary'
 
 export class HeldEnding {
   private kind: EHeldOutcome | undefined
@@ -187,7 +187,7 @@ export class HeldEnding {
                 closeOpenTurn({
                   deps: this.args.deps,
                   record: this.args.record(),
-                  ending: ORPHAN_INTERRUPTED,
+                  ending: STOPPED_BY_OPERATOR,
                 }),
             })
           await laps.time({ name: 'checkpoint', work: () => this.flushCheckpoint() })
