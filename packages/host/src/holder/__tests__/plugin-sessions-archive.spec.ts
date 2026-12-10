@@ -96,6 +96,28 @@ describe('podSessionsOf archive', () => {
     expect(parked).toEqual([child.sessionId])
   })
 
+  it('parks the pod of every nested descendant the archive cascades to', async () => {
+    const { plane, sessions, parked, idleChild } = await rig()
+    const child = await idleChild(true)
+    await plane.spawnPeer({
+      spawnerSessionId: child.sessionId,
+      sessionId: 'grandchild',
+      mainThreadId: 't-grandchild',
+      title: 'Grandchild',
+    })
+    await plane.spawnPeer({
+      spawnerSessionId: child.sessionId,
+      sessionId: 'flat',
+      mainThreadId: 't-flat',
+      title: 'Flat',
+      nested: false,
+    })
+
+    await sessions.archive({ sessionId: child.sessionId })
+
+    expect(parked).toEqual([child.sessionId, 'grandchild'])
+  })
+
   it('refuses a session it did not spawn and parks nothing', async () => {
     const { plane, sessions, parked } = await rig()
     await plane.createSession({ ...SPAWNER, sessionId: 'mine', mainThreadId: 't-mine' })

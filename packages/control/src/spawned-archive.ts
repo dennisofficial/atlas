@@ -5,7 +5,13 @@ import type { ControlSessionRow, ControlStorePort, ControlTx } from './port'
 import { archiveIn } from './session-ops'
 
 export type SpawnedArchive =
-  | { archived: true; archivedAt: string; already: boolean; title: string | null }
+  | {
+      archived: true
+      archivedAt: string
+      already: boolean
+      title: string | null
+      descendants: readonly string[]
+    }
   | { refused: string }
 
 const unknownInProject = (sessionId: string): SpawnedArchive => ({
@@ -19,7 +25,13 @@ const notSpawnedHere = (sessionId: string): SpawnedArchive => ({
 const alreadyArchivedOf = (target: ControlSessionRow): SpawnedArchive | undefined =>
   target.archivedAt === null
     ? undefined
-    : { archived: true, archivedAt: target.archivedAt, already: true, title: target.title }
+    : {
+        archived: true,
+        archivedAt: target.archivedAt,
+        already: true,
+        title: target.title,
+        descendants: [],
+      }
 
 const spawnerRefusalOf = (args: {
   caller: ControlSessionRow
@@ -58,7 +70,7 @@ export const archiveSpawnedOf = async (params: {
     if (relocked !== undefined) return relocked
     const meanwhile = locked === undefined ? undefined : alreadyArchivedOf(locked)
     if (meanwhile !== undefined) return meanwhile
-    await archiveIn({ tx, sessionId: params.sessionId, archivedAt: at, at })
+    const descendants = await archiveIn({ tx, sessionId: params.sessionId, archivedAt: at, at })
     await postIn({
       tx,
       sessionId: params.sessionId,
@@ -74,6 +86,12 @@ export const archiveSpawnedOf = async (params: {
       at,
       senderSessionId: caller.sessionId,
     })
-    return { archived: true, archivedAt: at, already: false, title: locked?.title ?? null }
+    return {
+      archived: true,
+      archivedAt: at,
+      already: false,
+      title: locked?.title ?? null,
+      descendants,
+    }
   })
 }

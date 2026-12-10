@@ -37,8 +37,8 @@ a thread's event log.
 ### Run a session
 
 - `createSession`, `createSessionWithMessage`, `setSessionModel`, `renameSession`,
-  `titleUntitledSession`, `setSessionArchived`, `markSessionRead`.
-- `archiveSpawned({ fromSessionId, sessionId })`: archive a session the caller spawned and record `session-archived` in its inbox. Returns a `SpawnedArchive` whose success carries the archived session's `title`, or null when it has none.
+  `titleUntitledSession`, `setSessionArchived`, `markSessionRead`. `setSessionArchived` archives every unarchived nested descendant of the session, recursively, at the same stamp, and returns their ids; unarchiving it restores exactly the nested descendants whose `archivedAt` equals the session's own stamp. Sessions spawned with `spawn_session` (`nested: false`) are never touched.
+- `archiveSpawned({ fromSessionId, sessionId })`: archive a session the caller spawned and record `session-archived` in its inbox. Returns a `SpawnedArchive` whose success carries the archived session's `title`, or null when it has none, and the ids of the nested descendants the cascade archived in `descendants`.
 - `listSessions`, `listSessionDigests`, `countSessionBuckets`, `readSession`, `sessionsOf`,
   `readSessionBusy`. `ControlSessionRow` and `ControlSessionDigest` are the rows that `listSessions`
   and `listSessionDigests` return.

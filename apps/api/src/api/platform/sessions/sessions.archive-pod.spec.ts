@@ -135,6 +135,38 @@ describe('SessionsService.archive parks the pod', () => {
     expect(dispatcher.dispatches).toHaveLength(0)
   })
 
+  it('parks the pod of every nested descendant the archive cascades to', async () => {
+    const { plane, service, dispatcher } = setup()
+    const created = await service.create({ userId: 'user-a', projectId: 'proj-a' })
+    await plane.spawnPeer({
+      spawnerSessionId: created.sessionId,
+      sessionId: 'child',
+      mainThreadId: 'child-thread',
+      title: 'Child',
+    })
+    await plane.spawnPeer({
+      spawnerSessionId: 'child',
+      sessionId: 'grandchild',
+      mainThreadId: 'grandchild-thread',
+      title: 'Grandchild',
+    })
+    await plane.spawnPeer({
+      spawnerSessionId: created.sessionId,
+      sessionId: 'flat',
+      mainThreadId: 'flat-thread',
+      title: 'Flat',
+      nested: false,
+    })
+
+    await archive({ service, sessionId: created.sessionId, archived: true })
+
+    const parked = dispatcher.dispatches.map(
+      (dispatch) => (dispatch.payload as { sessionId: string }).sessionId,
+    )
+    expect(parked).toEqual([created.sessionId, 'child', 'grandchild'])
+    expect((await plane.readSession({ sessionId: 'flat' }))?.archivedAt).toBeNull()
+  })
+
   it('still archives when the sleep cannot be dispatched', async () => {
     const dispatcher = new FakePodResizeDispatcher()
     dispatcher.failure = new Error('trigger is down')

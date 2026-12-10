@@ -338,18 +338,30 @@ export class SessionsService {
   }): Promise<SessionArchiveOutput> {
     const session = await this.requireOwnedSession(args)
     const archivedAt = args.archived ? new Date().toISOString() : null
-    await this.plane.setSessionArchived({
+    const cascaded = await this.plane.setSessionArchived({
       sessionId: args.sessionId,
       archivedAt,
     })
-    if (args.archived) await this.podPower.parkArchived({ session })
-    await this.markPreviewTunnel({ session, archived: args.archived })
+    await this.parkAndMark({ session, archived: args.archived })
+    for (const descendantId of cascaded) {
+      const descendant = await this.plane.readSession({ sessionId: descendantId })
+      if (descendant !== undefined)
+        await this.parkAndMark({ session: descendant, archived: args.archived })
+    }
     this.analytics?.capture({
       userId: args.userId,
       event: args.archived ? 'session_archived' : 'session_unarchived',
       properties: { session_id: args.sessionId },
     })
     return { archivedAt }
+  }
+
+  private async parkAndMark(args: {
+    session: ControlSessionRow
+    archived: boolean
+  }): Promise<void> {
+    if (args.archived) await this.podPower.parkArchived({ session: args.session })
+    await this.markPreviewTunnel({ session: args.session, archived: args.archived })
   }
 
   private async markPreviewTunnel(args: {

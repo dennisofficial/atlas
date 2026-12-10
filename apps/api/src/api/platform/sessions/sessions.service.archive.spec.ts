@@ -45,7 +45,7 @@ describe('SessionsService archive cascade', () => {
     await service.archive({ userId: 'user-a', sessionId: created.sessionId, archived: false })
 
     expect((await plane.readSession({ sessionId: created.sessionId }))?.archivedAt).toBeNull()
-    expect((await plane.readSession({ sessionId: 'child' }))?.archivedAt).toBe(stamp)
-    expect((await plane.readSession({ sessionId: 'grandchild' }))?.archivedAt).toBe(stamp)
+    expect((await plane.readSession({ sessionId: 'child' }))?.archivedAt).toBeNull()
+    expect((await plane.readSession({ sessionId: 'grandchild' }))?.archivedAt).toBeNull()
   })
 })

@@ -158,7 +158,7 @@ export function describeControlPlaneSessionArchive(params: ConformanceParams): v
       )
     })
 
-    it('unarchives only the session it is given', async () => {
+    it('unarchives the nested descendants the cascade archived and nothing else', async () => {
       await seedSession({ sessionId: SESSION, offsetMs: 0 })
       await plane.spawnPeer({
         spawnerSessionId: SESSION,
@@ -166,11 +166,43 @@ export function describeControlPlaneSessionArchive(params: ConformanceParams): v
         mainThreadId: 't-peer-1',
         title: 'Peer session',
       })
+      const earlier = after({ iso: T0, offsetMs: 2000 })
+      await plane.setSessionArchived({ sessionId: 'peer-1', archivedAt: earlier })
+      await plane.spawnPeer({
+        spawnerSessionId: 'peer-1',
+        sessionId: 'leaf-a',
+        mainThreadId: 't-leaf-a',
+        title: 'Leaf session',
+      })
       const stamp = after({ iso: T0, offsetMs: 5000 })
       await plane.setSessionArchived({ sessionId: SESSION, archivedAt: stamp })
+      expect(await archivedAtOf('leaf-a')).toBe(stamp)
+
       await plane.setSessionArchived({ sessionId: SESSION, archivedAt: null })
-      expect((await plane.readSession({ sessionId: SESSION }))?.archivedAt).toBeNull()
-      expect((await plane.readSession({ sessionId: 'peer-1' }))?.archivedAt).toBe(stamp)
+
+      expect(await archivedAtOf(SESSION)).toBeNull()
+      expect(await archivedAtOf('leaf-a')).toBeNull()
+      expect(await archivedAtOf('peer-1')).toBe(earlier)
+    })
+
+    it('leaves an independent spawned session archived when its spawner is unarchived', async () => {
+      await seedSession({ sessionId: SESSION, offsetMs: 0 })
+      await plane.spawnPeer({
+        spawnerSessionId: SESSION,
+        sessionId: 'flat',
+        mainThreadId: 't-flat',
+        title: 'Flat session',
+        nested: false,
+      })
+      const earlier = after({ iso: T0, offsetMs: 2000 })
+      await plane.setSessionArchived({ sessionId: 'flat', archivedAt: earlier })
+      const stamp = after({ iso: T0, offsetMs: 5000 })
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: stamp })
+
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: null })
+
+      expect(await archivedAtOf(SESSION)).toBeNull()
+      expect(await archivedAtOf('flat')).toBe(earlier)
     })
 
     it('keeps an archived root stamp on a repeat archive and still archives its loose descendants', async () => {

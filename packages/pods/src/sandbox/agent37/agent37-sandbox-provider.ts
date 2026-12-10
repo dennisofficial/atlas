@@ -11,14 +11,21 @@ import {
   type DaemonEndpoint,
   type DaemonHello,
   type PodResizeOutcome,
+  type RetiredSandboxListing,
   type SandboxCredentials,
   type SandboxListing,
   type SandboxTarget,
 } from '../sandbox-provider'
 
 import { verifyAgent37Daemon } from './agent37-daemon-verify'
-import { listAgent37Instances, removeAgent37Pod, sleepAgent37Pod } from './agent37-instance-sweep'
-import { agent37SleptForMsOf } from './agent37-lifecycle'
+import {
+  listAgent37Instances,
+  listRetiredAgent37Instances,
+  removeAgent37Pod,
+  removeRetiredAgent37Instance,
+  sleepAgent37Pod,
+} from './agent37-instance-sweep'
+import { agent37SleptForMsOf, sleepAgent37Instance } from './agent37-lifecycle'
 import { resizeAgent37Instance } from './agent37-resize'
 import { agent37ResizeProbe } from './agent37-resize-state'
 import { agent37DaemonToken } from './agent37-instances'
@@ -190,5 +197,33 @@ export class Agent37SandboxProvider extends SandboxProvider {
   async list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]> {
     const client = this.clientOf(args.credentials.apiKey)
     return listAgent37Instances({ client, log: this.args.log })
+  }
+
+  override async listRetired(args: {
+    credentials: SandboxCredentials
+  }): Promise<readonly RetiredSandboxListing[]> {
+    return listRetiredAgent37Instances({ client: this.clientOf(args.credentials.apiKey) })
+  }
+
+  override async sleepRetired(args: {
+    credentials: SandboxCredentials
+    instanceId: string
+  }): Promise<void> {
+    await sleepAgent37Instance({
+      client: this.clientOf(args.credentials.apiKey),
+      id: args.instanceId,
+      ...(this.args.log === undefined ? {} : { log: this.args.log }),
+    })
+  }
+
+  override async deleteRetired(args: {
+    credentials: SandboxCredentials
+    instanceId: string
+  }): Promise<void> {
+    await removeRetiredAgent37Instance({
+      client: this.clientOf(args.credentials.apiKey),
+      instanceId: args.instanceId,
+      ...(this.args.log === undefined ? {} : { log: this.args.log }),
+    })
   }
 }

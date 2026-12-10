@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { planPods } from '../pod-sweep'
-import { NOW, hoursAgo, listing } from '../pod-sweep.fixture'
+import { planRetiredInstances } from '../pod-sweep-retired'
+import { NOW, hoursAgo, listing, retiredListing } from '../pod-sweep.fixture'
 
 describe('planPods', () => {
   it('stops a running pod whose sessions are all archived, and deletes a stopped one', () => {
@@ -70,5 +71,77 @@ describe('planPods', () => {
         now: new Date(NOW.getTime() + 24 * 60 * 60 * 1_000),
       }).delete,
     ).toEqual(['pod-fresh'])
+  })
+})
+
+describe('planRetiredInstances', () => {
+  it('keeps a retired instance inside the grace from its retire', () => {
+    const plan = planRetiredInstances({
+      instances: [
+        retiredListing({
+          instanceId: 'i-old',
+          sandboxSessionId: 'ses-live',
+          retiredAt: hoursAgo(1),
+        }),
+      ],
+      now: NOW,
+    })
+
+    expect(plan).toEqual({ sleep: [], remove: [] })
+  })
+
+  it('removes a retired instance once the grace from its retire has passed', () => {
+    const plan = planRetiredInstances({
+      instances: [
+        retiredListing({
+          instanceId: 'i-old',
+          sandboxSessionId: 'ses-live',
+          retiredAt: hoursAgo(7),
+        }),
+      ],
+      now: NOW,
+    })
+
+    expect(plan.remove).toEqual(['i-old'])
+  })
+
+  it('sleeps a running retired instance on this pass and deletes it on a later one', () => {
+    const plan = planRetiredInstances({
+      instances: [
+        retiredListing({
+          instanceId: 'i-old',
+          sandboxSessionId: 'ses-live',
+          running: true,
+          retiredAt: hoursAgo(7),
+        }),
+      ],
+      now: NOW,
+    })
+
+    expect(plan).toEqual({ sleep: ['i-old'], remove: [] })
+  })
+
+  it('treats an unstamped legacy instance as past the grace and deletes it', () => {
+    const plan = planRetiredInstances({
+      instances: [retiredListing({ instanceId: 'i-legacy', sandboxSessionId: 'ses-live' })],
+      now: NOW,
+    })
+
+    expect(plan.remove).toEqual(['i-legacy'])
+  })
+
+  it('waits the full retire grace even when the pod session is archived long past it', () => {
+    const plan = planRetiredInstances({
+      instances: [
+        retiredListing({
+          instanceId: 'i-old',
+          sandboxSessionId: 'ses-archived',
+          retiredAt: hoursAgo(1),
+        }),
+      ],
+      now: NOW,
+    })
+
+    expect(plan).toEqual({ sleep: [], remove: [] })
   })
 })

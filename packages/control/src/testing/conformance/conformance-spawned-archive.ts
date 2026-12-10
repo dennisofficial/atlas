@@ -96,6 +96,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archivedAt: LATER,
         already: false,
         title: 'Peer session',
+        descendants: [LEAF],
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
       expect(await archivedAtOf(LEAF)).toBe(LATER)
@@ -118,6 +119,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archivedAt: LATER,
         already: false,
         title: 'Peer session',
+        descendants: [],
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
     })
@@ -171,6 +173,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archivedAt: LATER,
         already: false,
         title: 'Peer session',
+        descendants: [],
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
       expect(await recordsOf(PEER)).toHaveLength(1)
@@ -187,6 +190,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archivedAt: LATER,
         already: true,
         title: 'Peer session',
+        descendants: [],
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
       expect(await recordsOf(PEER)).toHaveLength(1)
@@ -201,6 +205,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archivedAt: LATER,
         already: false,
         title: null,
+        descendants: [],
       })
     })
 

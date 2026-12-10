@@ -52,6 +52,13 @@ export type SandboxListing = {
   createdAt: number
 }
 
+export type RetiredSandboxListing = {
+  instanceId: string
+  sandboxSessionId: string
+  running: boolean
+  retiredAt?: number | undefined
+}
+
 export abstract class SandboxProvider {
   abstract wake(args: {
     target: SandboxTarget
@@ -74,6 +81,21 @@ export abstract class SandboxProvider {
   abstract delete(args: { target: SandboxTarget }): Promise<void>
   /** Every pod sandbox this provider created for the credentials, all pages of them. */
   abstract list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]>
+  /** Every sandbox this provider holds after its pod was replaced off it, all pages of them. */
+  async listRetired(_args: {
+    credentials: SandboxCredentials
+  }): Promise<readonly RetiredSandboxListing[]> {
+    return []
+  }
+  /** Idempotent: a retired sandbox that is already gone is success. */
+  async deleteRetired(_args: {
+    credentials: SandboxCredentials
+    instanceId: string
+  }): Promise<void> {}
+  async sleepRetired(_args: {
+    credentials: SandboxCredentials
+    instanceId: string
+  }): Promise<void> {}
   async instanceIdOf(_args: { target: SandboxTarget }): Promise<string | undefined> {
     return undefined
   }
