@@ -14,7 +14,7 @@
 - `packages/pods`: `@dltech/atlas-pods/sandbox/sandbox-provider` resolves through the `./*` export.
 - `packages/db`: `.agents/skills/prisma-8/SKILL.md` is relative to `packages/db/`.
 
-- `packages/pods`: the six-hour grace both sweeps measure from `archivedAt` still holds after #2722 (archive sleeps at once).
+- `packages/pods`: the six-hour grace: `planPods` measures from `archivedAt`, `planRetiredInstances` from `atlasRetiredAt` (#3613, `src/pods/pod-sweep-retired.ts:30-33`).
 - `plugins/crew`: "names its group size" counts the step's `agent_spawn` calls (`src/pod/spawn-group.ts:18-22`).
 - `plugins/services`: "one for each port" is the newest row per port (`src/client/index.ts:59-69`).
 - `packages/notifications`: presence TTL 90 s (`packages/core/src/notify/presence.ts:5`).
@@ -82,6 +82,10 @@
 - `plugins/web`: without a reader key `web_fetch` reads the page directly (`src/pod/read/jina-reader.ts:15`, `src/pod/fetch-tool.ts:263`).
 - `packages/api-router`: the `follow` input list omits `protocolVersion`; the transport sets it (`src/stream.ts:133`).
 - `packages/core`: the long `HostState` line names only exports, `FOLD_CASES` and `ADVANCED_BY_EVERY_EVENT` included.
+- `packages/pods`: the retired sweep never sleeps or deletes a linked pod, and sleeps a running retired instance before a later delete (`src/pods/pod-sweep-retired.ts:38,96-114`).
+- `plugins/mcp`: "three transports" counts `ProxyClient` (`proxy: true`, `src/pod/clients.ts:87-96`); spec kinds are only `stdio` and `http`.
+- `packages/host`: the five step-keyed artifact calls are `create`, `beginPublish`, `commitPublish`, `data.set`, `data.delete` (`src/holder/pod-artifacts.ts:23-60`).
+- `plugins/crew`: a stop of a child that already ended is `done` (`packages/host/src/holder/crew/crew-room.ts:134-135`).
 
 ## Runs
 
@@ -177,3 +181,10 @@
 - Corrected 3 READMEs: client prompt rail exports, ui-native `TextSpan` props, web `web_fetch` render timeout (90 s).
 - Left to #3603 (claims the README): api-router `follow` input omits `cacheStore?` (`src/stream.ts:20`).
 - Possible bugs: `ApiCredentials` and `SessionStreamOlderPage` still not exported from api-router.
+
+### 2026-12-10
+
+- Window: 26 h. 12 changed READMEs; skipped `packages/core` (#3616). Rotation: `plugins/artifacts` (no drift), `plugins/crew`.
+- Corrected 9 READMEs. Most fixes: #3607 routine form exports (client), `follow` `cacheStore?` (api-router), #3612 additional-repo touch and two host views (instructions), `SessionArchive` `refused` (plugin-sdk).
+- Wrong claims: pods retired grace from `archivedAt`, wire `EConfigLayer` `repo` layer, models `defaultMainModelOf` fallback, crew example named a built-in type, mcp `rowsOf` tier.
+- No drift: control, host, artifacts, ui-native, web. No new possible bugs.

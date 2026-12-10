@@ -42,10 +42,10 @@ A repository agent type is a Markdown file with frontmatter and a prompt body:
 
 ```text
 ---
-name: reviewer
-description: Checks a change for correctness and for the conventions of this repository.
+name: conventions
+description: Checks a change for the conventions of this repository.
 ---
-Review the change you are given. Report each finding with its path and line. Do not fix it.
+Read the change you are given. Report each finding with its path and line. Do not fix it.
 ```
 
 The name takes lowercase letters, digits and dashes, and it starts with a letter. A built-in name

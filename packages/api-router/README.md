@@ -52,7 +52,7 @@ reaches the API through this package. No client imports `apps/api`.
   `SessionStreamTransport`. The transport adds its `surface`, its `browser` and its protocol
   version (`STREAM_PROTOCOL_VERSION`) to every `follow` input. The `follow`
   call takes `sessionId`, `threadId?`, `afterSeq?`,
-  `afterHash?`, `tailViewKey?`, `cache?` (`EStreamCacheOutcome`), `hydrateMs?`, `writeFailures?`, `degraded?`, `skippedEvents?`, `unreadableBase?`, `writeError?` and `hydrateError?`, and it resumes from a sequence and hash. Cache telemetry is forwarded unchanged. `list(handlers)`
+  `afterHash?`, `tailViewKey?`, `cache?` (`EStreamCacheOutcome`), `cacheStore?`, `hydrateMs?`, `writeFailures?`, `degraded?`, `skippedEvents?`, `unreadableBase?`, `writeError?` and `hydrateError?`, and it resumes from a sequence and hash. Cache telemetry is forwarded unchanged. `list(handlers)`
   follows the session list. `events({ sessionId, threadId?, afterSeq, limit })` reads one page of
   older events, and returns the events and the next sequence.
 - `SessionStreamFollowInput`, `SessionStreamTransport`: the follow input and the transport type.

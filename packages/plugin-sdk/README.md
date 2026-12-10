@@ -83,7 +83,7 @@ the hashes `session_hash` and `thread_hash`.
 
 `ctx.sessions.list({allProjects, includeArchived})` answers a `SessionRoster`. It holds the caller's
 project, the projects of the listed sessions and the `SessionBrief` rows, each with its `project`.
-`sessions.archive` answers the archived session's `title`, or null when it has none.
+`sessions.archive` answers a `SessionArchive`: `archived` with the session's `title` (which may be null), or a `refused` reason.
 `ctx.view<T>(name)` reads the fold of a host view in constant time and never touches the log. A
 host view is a `PluginViewFold` that a plugin lists in the optional `hostViews` slot (or the core
 lists: `resources` and `latch`, built by `hostViewsOf({ hostViews, resources })`). The host folds
