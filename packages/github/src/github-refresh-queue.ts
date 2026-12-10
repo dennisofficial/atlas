@@ -13,6 +13,7 @@ import {
   CLAIM_BATCH,
   claimedTargets,
   type ClaimedTarget,
+  leaseNeedsRenewal,
   renewClaim,
   settleTarget,
 } from './github-due-scheduler'
@@ -88,8 +89,14 @@ async function sweepQueue(args: {
   const claimed = await claimedTargets({ now: args.now, limit: args.limit ?? CLAIM_BATCH })
   const attempted = new Set<string>()
   for (const target of claimed) {
-    const held = await renewClaim({ id: target.id, leaseToken: target.leaseToken, now: new Date() })
-    if (held === 0) continue
+    if (leaseNeedsRenewal({ leaseUntil: target.leaseUntil, now: new Date() })) {
+      const held = await renewClaim({
+        id: target.id,
+        leaseToken: target.leaseToken,
+        now: new Date(),
+      })
+      if (held === 0) continue
+    }
     const identity = `${normalizedPrRepo(target.repoFullName)}#${target.prNumber}`
     const duplicate = target.prNumber > 0 && attempted.has(identity)
     if (target.prNumber > 0) attempted.add(identity)
