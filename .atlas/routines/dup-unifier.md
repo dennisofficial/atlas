@@ -14,6 +14,7 @@
 - `normalizedPrRepo` (case-insensitive `github.com/` strip, then lowercase): control `postgres/postgres-subscriptions.ts` lease key now calls core instead of its inline copy.
 - Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
 - `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted; mobile `transcript-rail-model` calls core), plugin web `titleOf`, tui `services.tsx` heading command.
+- Code-point-safe clip (`limit` code points with `…` last, nothing at limit ≤ 0): client `transcript/tools/reading.ts` `clip` and tui `list-panel.tsx` `truncate` now use core `clipCodePoints` (`packages/core/src/text/clip-code-points.ts`).
 - `atlasB64` request-body decoders in specs: web `lib/__tests__/trpc-body.ts` and mac `host/__tests__/trpc-body.ts` (deleted), web `cloud-settings` and `operator-request-dock` `bodyOf`, and 4 mobile `*-api.spec.ts` inline decoders now use `@dltech/atlas-api-router/testing` (`trpcBodyOf`, `unwrappedBodyOf`), beside the encoder in `api-router/src/atlas-b64-body.ts`.
 
 ## Ruled out (intentional divergence — do not re-investigate)
@@ -30,6 +31,7 @@
 - `repoFullNameOf` vs core `normalizedPrRepo` (case-insensitive strip, then lowercase): different jobs (display name vs match key); folding them changes the case callers show.
 - Any pair across tiers that only looks similar (`agent` retry-ledger vs `client` connection-machine).
 - `atlasB64` decoders that stay: api `_lib/atlas-b64-body.ts` (Express middleware with a 400 path; the api does not depend on api-router, which is generated from it), api-router `client.spec` `decodedBody` (an independent Buffer oracle for the encoder; using the shared decoder there would make the round trip circular), api specs' `encoded` (encoders, not decoders).
+- tui sidebar `cells.ts` `truncateCells`: at 1 cell it shows the first character, not `…`, so it is not `clipCodePoints`. Core `clipText` counts UTF-16 units; switching it to code points changes output for astral text.
 
 ## Backlog (ranked)
 
@@ -38,8 +40,7 @@
 3. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
 4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
 5. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
-6. `trpcBodyOf` test decoder: harness and serve are deleted; re-check tui `composition/__tests__/trpc-body.ts` against the `api-router` spec's inline variant.
-7. Code-point-safe clips: tui `list-panel.tsx:78` (`Math.max(0, cells - 1)`, spreads code points) vs client `transcript/tools/reading.ts:44`; check whether one helper serves both.
+6. plugins/skills trimmed-ellipsis clips: `core/suggestion-context.ts` `clipped` (trims input first) vs `core/listing.ts` `truncated` (no input trim, `maximum ≤ 1` guard); check whether every caller's input makes them agree.
 
 ## Runs
 
@@ -150,3 +151,11 @@
 - New item: 9 spec-side decoders of the `atlasB64` request body (web 4, mac 1, mobile 4) → `@dltech/atlas-api-router/testing`, next to the encoder it inverts. On every body a client sends (one `atlasB64` key, non-empty string) all copies agree, except mobile's `atob`, which read UTF-8 as Latin-1: a latent spec bug, now fixed.
 - Pinned: client.spec already round-trips non-ASCII through an independent Buffer decoder; new decoder table spec; new mobile non-ASCII path case.
 - Mutation-checked 5 ways (Latin-1 decode, extra keys allowed, never unwrap, empty text parsed, encoder without UTF-8); each fails; restored byte for byte (sha256).
+
+### 2026-12-10
+
+- No open PRs at claim time (#3616 is this run). Backlog item 6 is gone: tui `trpc-body.ts` no longer exists.
+- Backlog item 7: client `clip` and tui list-panel `truncate` → core `clipCodePoints`. They agree for every limit ≥ 1; only tui guarded limit ≤ 0, and client always passes 72, so the guarded form serves both.
+- Pinned first: client `commandLabel` 72/73-character, astral and multi-line cases; tui list-panel render of fit, cut, astral and 1-cell details; all green on main. Then a core table spec.
+- Mutation-checked 6 ways (`<` for `<=`, keep `limit`, UTF-16 count, no guard, tui limit +1, client limit +1); each fails; restored byte for byte (sha256).
+- A render spec cannot see the tui 0-cell guard (`clipSpans` clips the row anyway), so only the core spec pins it.

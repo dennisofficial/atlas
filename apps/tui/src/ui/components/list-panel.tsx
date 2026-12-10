@@ -1,3 +1,4 @@
+import { clipCodePoints } from '@dltech/atlas-core'
 import type { KeyEvent } from '@opentui/core'
 import React from 'react'
 
@@ -47,7 +48,10 @@ function Row(props: {
   }
   const gap = Math.max(1, props.cells - 2 - [...props.row.label].length)
   const detail: Span = {
-    text: props.row.detail === undefined ? '' : truncate(props.row.detail, Math.max(0, gap - 2)),
+    text:
+      props.row.detail === undefined
+        ? ''
+        : clipCodePoints({ text: props.row.detail, limit: gap - 2 }),
     fg: theme.hint,
   }
   const band = props.selected ? theme.hoverBg : click.wash.bg
@@ -69,13 +73,6 @@ function Row(props: {
     </box>
   )
 }
-
-const truncate = (text: string, cells: number): string =>
-  cells <= 0
-    ? ''
-    : [...text].length <= cells
-      ? text
-      : `${[...text].slice(0, Math.max(0, cells - 1)).join('')}…`
 
 export function ListPanel(props: {
   title: string

@@ -5,7 +5,7 @@
  * return, and a transcript written by an older build has to keep rendering.
  */
 
-import { parseUnifiedDiff, type DiffFile } from '@dltech/atlas-core'
+import { clipCodePoints, parseUnifiedDiff, type DiffFile } from '@dltech/atlas-core'
 
 import { ECallState, type ToolCall } from '../tool-runs'
 
@@ -40,9 +40,6 @@ export const plural = (many: number, one: string, rest = `${one}s`): string =>
 
 const COMMAND_MAX = 72
 
-export const clip = (text: string, max: number): string =>
-  [...text].length <= max ? text : `${[...text].slice(0, max - 1).join('')}…`
-
 /**
  * What the MODEL said a command does.
  *
@@ -58,7 +55,10 @@ export function commandLabel(call: ToolCall): string {
   if (command === undefined) return call.name
 
   const first = command.split('\n')[0] ?? ''
-  return clip(command.includes('\n') ? `${first} …` : first, COMMAND_MAX)
+  return clipCodePoints({
+    text: command.includes('\n') ? `${first} …` : first,
+    limit: COMMAND_MAX,
+  })
 }
 
 export function targetOf(args: { call: ToolCall; cwd: string }): string | undefined {
