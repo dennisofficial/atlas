@@ -19,7 +19,8 @@ describe('settling the crew of an archived session', () => {
       deps: depsOf(clock),
       record: undefined,
       runtime: undefined,
-      stopAll: async () => undefined,
+      requestStop: async () => undefined,
+      settleIdle: async () => undefined,
     })
 
     expect(settled).toBe(true)
@@ -31,7 +32,8 @@ describe('settling the crew of an archived session', () => {
       deps: depsOf(clock),
       record: undefined,
       runtime: undefined,
-      stopAll: () => new Promise<void>(() => undefined),
+      requestStop: () => new Promise<void>(() => undefined),
+      settleIdle: async () => undefined,
     })
 
     clock.advance(ARCHIVE_SETTLE_CAP_MS - 1)
@@ -39,5 +41,34 @@ describe('settling the crew of an archived session', () => {
     clock.advance(1)
 
     expect(await pending).toBe(false)
+  })
+
+  it('settles idle children to completion even past the settle cap', async () => {
+    const clock = new FakeClock()
+    const gate = Promise.withResolvers<void>()
+    let idleDone = false
+    const pending = settleArchivedCrewOf({
+      deps: depsOf(clock),
+      record: undefined,
+      runtime: undefined,
+      requestStop: async () => undefined,
+      settleIdle: async () => {
+        await gate.promise
+        idleDone = true
+      },
+    })
+
+    for (let round = 0; round < 10; round += 1) await Promise.resolve()
+    clock.advance(ARCHIVE_SETTLE_CAP_MS + 1)
+    let settledEarly: boolean | undefined
+    void pending.then((value) => {
+      settledEarly = value
+    })
+    for (let round = 0; round < 10; round += 1) await Promise.resolve()
+    expect(settledEarly).toBeUndefined()
+
+    gate.resolve()
+    expect(await pending).toBe(true)
+    expect(idleDone).toBe(true)
   })
 })

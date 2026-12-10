@@ -88,16 +88,17 @@ export const settleArchivedCrewOf = async (args: {
   deps: HeldSessionDeps
   record: SessionRecord | undefined
   runtime: SessionRuntime | undefined
-  stopAll(): Promise<void>
+  requestStop(): Promise<void>
+  settleIdle(): Promise<void>
 }): Promise<boolean> => {
   let failure: unknown
-  const stopping = args.stopAll().catch((error: unknown) => {
+  const running = args.requestStop().catch((error: unknown) => {
     failure = error
   })
   const settled = await settledWithin({
     timers: args.deps.timers,
     ms: ARCHIVE_SETTLE_CAP_MS,
-    done: stopping,
+    done: running,
   })
   if (failure !== undefined) throw failure
   if (!settled) {
@@ -107,6 +108,7 @@ export const settleArchivedCrewOf = async (args: {
     })
     return false
   }
+  await args.settleIdle()
   const { record, runtime } = args
   if (record === undefined || runtime === undefined) return true
   payStopDebts({ record, calls: runtime.remoteCalls, runId: () => args.deps.ids.nextRunId() })

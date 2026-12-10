@@ -115,6 +115,7 @@ export class CrewRoom {
     child: OpenChild
     continueChildren: boolean
   }): Promise<void> {
+    if (!args.continueChildren) args.run.markSettleOnly()
     await args.run.finishAdopted()
     if (args.child.keepIdle === true || !args.continueChildren) return
     await args.run.continueTurn()
@@ -204,12 +205,20 @@ export class CrewRoom {
     }
   }
 
-  async stopAll(): Promise<void> {
+  async requestStopAll(): Promise<void> {
     const all = [...this.runs.values()]
-    await Promise.all(all.map((run) => run.stop(EKilledBy.SessionEnd)))
+    await Promise.all(all.map((run) => run.requestStop(EKilledBy.SessionEnd)))
     await Promise.all(all.map((run) => run.done))
-    await Promise.all(all.map((run) => run.endIdle(EKilledBy.SessionEnd)))
+  }
+
+  async settleIdleAll(): Promise<void> {
+    await Promise.all([...this.runs.values()].map((run) => run.endIdle(EKilledBy.SessionEnd)))
     this.disposeAll()
+  }
+
+  async stopAll(): Promise<void> {
+    await this.requestStopAll()
+    await this.settleIdleAll()
   }
 
   async close(args: { draining: boolean }): Promise<void> {

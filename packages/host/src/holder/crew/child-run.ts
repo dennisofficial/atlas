@@ -79,6 +79,7 @@ export class ChildRun {
   private failure: string | undefined
   private readonly group: GroupRunState
   private awaitingAdoptSettle = false
+  private settleOnly = false
   private reopened = false
   private waiting = false
   private closing = false
@@ -170,6 +171,10 @@ export class ChildRun {
       run.endedAt = args.settled.endedAt
     }
     return { ok: true, run }
+  }
+
+  markSettleOnly(): void {
+    this.settleOnly = true
   }
 
   async finishAdopted(): Promise<void> {
@@ -265,6 +270,10 @@ export class ChildRun {
     return snapshot
   }
 
+  requestStop(by: EKilledBy): Promise<void> {
+    return this.lifecycle.stop(by)
+  }
+
   async endIdle(by: EKilledBy): Promise<void> {
     if (this.ending !== undefined || this.pump !== undefined) return
     await this.end({ status: EAgentStatus.Stopped, failure: undefined, killedBy: by })
@@ -338,6 +347,7 @@ export class ChildRun {
   }
 
   private begin(args: DriveArgs): void {
+    if (this.settleOnly) return
     this.group.started()
     this.pump = this.drive(args).catch((error: unknown) => {
       this.args.deps.log?.error({
