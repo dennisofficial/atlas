@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ECallState } from '../../tool-runs'
-import { detailOf, dictatedContentOf, reasonOf } from '../reading'
+import { commandLabel, detailOf, dictatedContentOf, reasonOf } from '../reading'
 import { aCall } from './fixture'
+
+describe('what a command without a description is labelled', () => {
+  const labelOf = (command: string): string =>
+    commandLabel(aCall({ name: 'bash', input: { command } }))
+
+  it('keeps a command of up to 72 characters as it is', () => {
+    expect(labelOf('c'.repeat(72))).toBe('c'.repeat(72))
+  })
+
+  it('cuts a longer command so the ellipsis is the 72nd character', () => {
+    expect(labelOf('c'.repeat(73))).toBe(`${'c'.repeat(71)}…`)
+  })
+
+  it('counts a character outside the basic plane as one', () => {
+    expect(labelOf('😀'.repeat(72))).toBe('😀'.repeat(72))
+    expect(labelOf('😀'.repeat(73))).toBe(`${'😀'.repeat(71)}…`)
+  })
+
+  it('marks a multi-line command after its first line, then clips', () => {
+    expect(labelOf('ls\npwd')).toBe('ls …')
+    expect(labelOf(`${'c'.repeat(70)}\npwd`)).toBe(`${'c'.repeat(70)} …`)
+    expect(labelOf(`${'c'.repeat(71)}\npwd`)).toBe(`${'c'.repeat(71)}…`)
+  })
+})
 
 describe('what an opened call has to show', () => {
   it('shows what a command printed on BOTH streams, not only stdout', () => {
