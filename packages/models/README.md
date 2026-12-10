@@ -84,7 +84,8 @@ package.
 ### Resolve the session model
 
 - `defaultMainModelOf(inputs)`: returns the main `ModelChoice` of a session from its settings and
-  accounts. `SHIPPED_DEFAULT_REF` is the fallback.
+  accounts. It falls back to `SHIPPED_DEFAULT_REF` for an Anthropic account or no reachable
+  account, and otherwise to the first card of the next reachable provider.
 - `sessionModelOf({ settings, accounts, activeAccounts, ask, current? })`: resolves an explicit
   request against the same settings. The `ask` is a `SessionModelAsk`: `{ ref?: string, effort?,
   fast? }`. The `ref` is a stored `provider/model` string. A `ref` that is not a `provider/model`

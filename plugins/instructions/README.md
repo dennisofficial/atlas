@@ -20,7 +20,7 @@ Records the instruction files as pinned context: the core puts the opening versi
 
 | Import                                   | Use it for                                                                   |
 | ---------------------------------------- | ---------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-instructions/core` | `instructionsCoreSlots`: the nested host view, with no events or commands.   |
+| `@dltech/atlas-plugin-instructions/core` | `instructionsCoreSlots`: the two host views, with no events or commands.     |
 | `@dltech/atlas-plugin-instructions/pod`  | `instructionsPodOf(options)`, the resource, the hooks and the block headers. |
 
 ## Capabilities
@@ -39,19 +39,20 @@ Records the instruction files as pinned context: the core puts the opening versi
 
 ### Pod tier (`instructionsPodOf`)
 
-| Kind     | Name                               | What it adds                                                                               |
-| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| Resource | `instructions`                     | Reads the personal, group and project text, the repository root and each `AGENTS.md` file. |
-| Hook     | `instructions-blocks` (beforeTurn) | Records the personal, group and project blocks and the root-to-project `AGENTS.md` chain.  |
-| Hook     | `instructions-touch` (afterTool)   | Records the nested `AGENTS.md` of a directory that the tool touched.                       |
+| Kind     | Name                               | What it adds                                                                                                   |
+| -------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Resource | `instructions`                     | Reads the personal, group and project text, the repository root and each `AGENTS.md` file.                     |
+| Hook     | `instructions-blocks` (beforeTurn) | Records the personal, group and project blocks and the root-to-project `AGENTS.md` chain.                      |
+| Hook     | `instructions-touch` (afterTool)   | Records a nested `AGENTS.md` after a touched directory, and one in an additional repository on a touched path. |
 
 The resource declares the cloud setting `PersonalInstructions`. It watches the project directory for files named `AGENTS.md`.
 
 ### Core tier (`instructionsCoreSlots`)
 
-Declares no events, no views and no commands. It declares one host view, `instructions.nested`
-(`nestedInstructionsView`): the digest of the recorded content of each nested `AGENTS.md`, so the
-`instructions-touch` hook reads it with `ctx.view` and not from the log.
+Declares no events, no views and no commands. It declares two host views, `instructions.nested`
+(`nestedInstructionsView`) and `instructions.descent` (`descentInstructionsView`). The nested view
+holds the digest of the recorded content of each nested `AGENTS.md`, so the `instructions-touch`
+hook reads it with `ctx.view` and not from the log.
 
 ## Usage
 

@@ -143,9 +143,8 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
   `groupId`.
 - `groupInstructionSchema`, `groupInstructionSaveSchema`: the one instruction document of a group
   and its save, at most `GROUP_INSTRUCTION_CHAR_LIMIT` characters.
-- `EConfigLayer`, `configLayerSchema`: the five layers from lowest to highest, `built-in`,
-  `personal`, `group`, `project` and `repo`. `@dltech/atlas-core` owns the enum, and wire re-exports
-  it.
+- `EConfigLayer`, `configLayerSchema`: the four layers from lowest to highest, `built-in`,
+  `personal`, `group` and `project`. `@dltech/atlas-core` owns the enum, and wire re-exports it.
 - `configLayerOwnerSchema`: the id and name of the row a layer comes from.
 - `accessGrantLayeredListSchema`: a scope's grants one layer at a time, lowest to highest, each
   secret and file carrying the layer that overrides it. `layeredSettingsSchema` answers the same for

@@ -185,7 +185,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   could not unlink never deletes the pod the session keeps using. Truly unattributed instances are
   only logged.
 - `endPodTerminals({ podSessionIds })` closes the terminal rows of a retired pod.
-- `ARCHIVED_SANDBOX_GRACE_MS` is the six-hour grace both sweeps measure from `archivedAt`.
+- `ARCHIVED_SANDBOX_GRACE_MS` is the six-hour grace both sweeps use. `planPods` measures it from `archivedAt`; `planRetiredInstances` measures it from `atlasRetiredAt`.
 
 ### Keep sleeping pods warm
 

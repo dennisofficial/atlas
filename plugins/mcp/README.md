@@ -6,7 +6,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 - The configuration reader for the cloud rows. The plugin does not read a repository's `.mcp.json`.
 - The merge of the sources into one server list, and the rejections when an entry is bad.
-- The `stdio` and `http` transports, and the connection to each server.
+- The `stdio` and `http` transports, their Mac proxy path, and the connection to each server.
 - The bridged tools `mcp__<server>__<tool>`.
 - The `operator_mcp_sign_in` tool for an `http` server that needs a sign-in, or whose last sign-in was refused.
 - The `mcp` view: one row for each server with its transport, status, tool count and layer.
@@ -55,7 +55,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 ### Read the roster
 
-- `MCP_VIEW`, `mcpRosterOfEvents(events)` and `rowsOf(snapshot)`: the view name `mcp`, and its rows from the events and from a tools snapshot.
+- `MCP_VIEW`, `mcpRosterOfEvents(events)` and `rowsOf(snapshot)` (`/pod`): the view name `mcp`, and its rows from the events and from a tools snapshot.
 - `mcpServerRowsSchema`: the rows of a `mcp` view.
 - Each row carries `icon` (`{ light?, dark?, lightEdge?, darkEdge? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
 - `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the icon of each roster server by name, and whether two such maps are equal.
