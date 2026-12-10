@@ -1,7 +1,13 @@
 import { and, type Tx } from '@dltech/atlas-db'
 
 import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../checkpoint-ops'
-import type { CheckpointRow, CheckpointWrite, ThreadSummaryRow } from '../port'
+import type {
+  CheckpointHeader,
+  CheckpointKey,
+  CheckpointRow,
+  CheckpointWrite,
+  ThreadSummaryRow,
+} from '../port'
 import { iso } from './postgres-rows'
 
 type CheckpointModelRow = {
@@ -19,13 +25,26 @@ type CheckpointModelRow = {
   createdAt: Date
 }
 
-const toCheckpointRow = (row: CheckpointModelRow): CheckpointRow => ({
+const HEADER_COLUMNS = [
+  'threadId',
+  'atSeq',
+  'headHash',
+  'foldVersion',
+  'digest',
+  'stateBytes',
+  'eventsFolded',
+  'pendingInputs',
+  'owesEnding',
+  'epoch',
+  'createdAt',
+] as const
+
+const toCheckpointHeader = (row: Omit<CheckpointModelRow, 'state'>): CheckpointHeader => ({
   threadId: row.threadId,
   atSeq: row.atSeq,
   headHash: row.headHash,
   foldVersion: row.foldVersion,
   digest: row.digest,
-  state: row.state,
   stateBytes: row.stateBytes,
   eventsFolded: row.eventsFolded,
   pendingInputs: row.pendingInputs,
@@ -34,19 +53,40 @@ const toCheckpointRow = (row: CheckpointModelRow): CheckpointRow => ({
   createdAt: iso(row.createdAt),
 })
 
-export const readCheckpointRowsIn = async (params: {
+const toCheckpointRow = (row: CheckpointModelRow): CheckpointRow => ({
+  ...toCheckpointHeader(row),
+  state: row.state,
+})
+
+export const readCheckpointHeadersIn = async (params: {
   tx: Tx
   threadId: string
   foldVersion: string
   limit: number
-}): Promise<CheckpointRow[]> => {
+}): Promise<CheckpointHeader[]> => {
   const rows = await params.tx.orm.public.ThreadCheckpoint.where((row) =>
     and(row.threadId.eq(params.threadId), row.foldVersion.eq(params.foldVersion)),
   )
+    .select(...HEADER_COLUMNS)
     .orderBy((row) => row.atSeq.desc())
     .limit(params.limit)
     .all()
-  return rows.map(toCheckpointRow)
+  return rows.map(toCheckpointHeader)
+}
+
+export const readCheckpointRowIn = async (params: {
+  tx: Tx
+  key: CheckpointKey
+}): Promise<CheckpointRow | undefined> => {
+  const { key } = params
+  const row = await params.tx.orm.public.ThreadCheckpoint.where((existing) =>
+    and(
+      existing.threadId.eq(key.threadId),
+      existing.foldVersion.eq(key.foldVersion),
+      existing.atSeq.eq(key.atSeq),
+    ),
+  ).first()
+  return row === null || row === undefined ? undefined : toCheckpointRow(row)
 }
 
 export const upsertCheckpointIn = async (params: {

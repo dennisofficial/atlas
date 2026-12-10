@@ -28,8 +28,16 @@ describe('RecordCache claimed from a checkpoint with spilled fact values', () =>
       foldVersion: foldKeyOf({ views: [] }),
     })
     const row = rows[0]
+    const full =
+      row === undefined
+        ? undefined
+        : await plane.readCheckpoint({
+            threadId: THREAD,
+            foldVersion: row.foldVersion,
+            atSeq: row.atSeq,
+          })
     const decoded = decodeHostState({
-      json: row?.state ?? '',
+      json: full?.state ?? '',
       digest: row?.digest ?? '',
       foldVersion: row?.foldVersion ?? '',
       expected: foldKeyOf({ views: [] }),

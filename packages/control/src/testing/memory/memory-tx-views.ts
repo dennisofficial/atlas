@@ -1,4 +1,5 @@
 import type {
+  CheckpointKey,
   CheckpointWrite,
   ControlTx,
   PrHead,
@@ -11,7 +12,8 @@ import type {
 import {
   pruneCheckpointsIn,
   queuedThreadIdsIn,
-  readCheckpointRowsIn,
+  readCheckpointHeadersIn,
+  readCheckpointRowIn,
   readThreadSummariesIn,
   sweepStaleCheckpointsIn,
   upsertCheckpointIn,
@@ -47,8 +49,12 @@ export class MemoryTxViews {
     })
   }
 
-  async readCheckpointRows(params: Parameters<ControlTx['readCheckpointRows']>[0]) {
-    return readCheckpointRowsIn({ state: this.state, ...params })
+  async readCheckpointHeaders(params: Parameters<ControlTx['readCheckpointHeaders']>[0]) {
+    return readCheckpointHeadersIn({ state: this.state, ...params })
+  }
+
+  async readCheckpointRow(key: CheckpointKey) {
+    return readCheckpointRowIn({ state: this.state, key })
   }
 
   async upsertCheckpoint(row: CheckpointWrite): Promise<boolean> {

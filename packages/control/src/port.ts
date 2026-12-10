@@ -91,6 +91,10 @@ export type CheckpointRow = {
   createdAt: string
 }
 
+export type CheckpointHeader = Omit<CheckpointRow, 'state'>
+
+export type CheckpointKey = Pick<CheckpointRow, 'threadId' | 'foldVersion' | 'atSeq'>
+
 export type CheckpointWrite = Omit<CheckpointRow, 'createdAt'>
 
 export type CheckpointMeta = Pick<
@@ -558,11 +562,12 @@ export interface ControlTx {
     threadIds: readonly string[]
   }): Promise<DigestViewRows>
   writeSessionView(row: SessionViewRow): Promise<void>
-  readCheckpointRows(params: {
+  readCheckpointHeaders(params: {
     threadId: string
     foldVersion: string
     limit: number
-  }): Promise<CheckpointRow[]>
+  }): Promise<CheckpointHeader[]>
+  readCheckpointRow(key: CheckpointKey): Promise<CheckpointRow | undefined>
   upsertCheckpoint(row: CheckpointWrite): Promise<boolean>
   pruneCheckpoints(params: {
     threadId: string
