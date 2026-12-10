@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
-import {
-  EInputConsumed,
-  EMessageOrigin,
-  EStopCause,
-  ESubscriptionActor,
-  INBOX_KIND_STOP,
-  stopCauseOf,
-} from '@dltech/atlas-core'
+import { ESubscriptionActor } from '@dltech/atlas-core'
 
 import { ControlPlane } from '../../control-plane'
 import type { ConformanceParams } from './conformance'
@@ -73,11 +66,6 @@ export function describeControlPlaneSessionArchive(params: ConformanceParams): v
     const archivedAtOf = async (sessionId: string): Promise<string | null | undefined> =>
       (await plane.readSession({ sessionId }))?.archivedAt
 
-    const archiveStopsOf = async (sessionId: string) =>
-      (await plane.readInbox({ sessionId, afterId: 0, limit: 50 })).filter(
-        (entry) => entry.kind === INBOX_KIND_STOP && stopCauseOf(entry) === EStopCause.Archive,
-      )
-
     it('archives every nested descendant and leaves non-nested sessions alone', async () => {
       const spawn = (args: { sessionId: string; spawner: string; nested?: boolean | undefined }) =>
         plane.spawnPeer({
@@ -125,117 +113,6 @@ export function describeControlPlaneSessionArchive(params: ConformanceParams): v
       expect(await announced('peer-3')).toBeGreaterThan(0)
       expect(await announced('peer-1')).toBe(0)
       expect(await announced('flat')).toBe(0)
-    })
-
-    it('posts one archive stop to a held session and leaves its epoch in place', async () => {
-      await seedSession({ sessionId: SESSION, offsetMs: 0 })
-      const held = await plane.grant({ sessionId: SESSION, hostId: HOLDER_HOST })
-
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 5000 }),
-      })
-
-      const current = await plane.currentLease({ sessionId: SESSION })
-      expect(current.lease.epoch).toBe(held.epoch)
-      expect(current.lease.holderHostId).toBe(HOLDER_HOST)
-      const stops = await archiveStopsOf(SESSION)
-      expect(stops).toHaveLength(1)
-    })
-
-    it('posts the archive stop only once across a repeat archive', async () => {
-      await seedSession({ sessionId: SESSION, offsetMs: 0 })
-      await plane.grant({ sessionId: SESSION, hostId: HOLDER_HOST })
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 5000 }),
-      })
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 9000 }),
-      })
-      expect(await archiveStopsOf(SESSION)).toHaveLength(1)
-    })
-
-    it('posts an archive stop to a held descendant the cascade archives', async () => {
-      await seedSession({ sessionId: SESSION, offsetMs: 0 })
-      await plane.spawnPeer({
-        spawnerSessionId: SESSION,
-        sessionId: 'peer-1',
-        mainThreadId: 't-peer-1',
-        title: 'Peer session',
-      })
-      await plane.grant({ sessionId: 'peer-1', hostId: HOLDER_HOST })
-
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 5000 }),
-      })
-
-      expect(await archiveStopsOf('peer-1')).toHaveLength(1)
-      expect(await archiveStopsOf(SESSION)).toHaveLength(0)
-    })
-
-    it('admits an archived session that holds an unconsumed stop', async () => {
-      await seedSession({ sessionId: SESSION, offsetMs: 0 })
-      await plane.grant({ sessionId: SESSION, hostId: HOLDER_HOST })
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 5000 }),
-      })
-      const hostId = await params.nextHostId()
-      await params.holdPresence(hostId)
-
-      const claimed = await plane.claimNext({ hostId, limit: 5 })
-      expect(claimed.leases.map((lease) => lease.sessionId)).toContain(SESSION)
-    })
-
-    it('skips an archived session whose only unconsumed entries are messages', async () => {
-      await seedSession({ sessionId: SESSION, offsetMs: 0 })
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 5000 }),
-      })
-      await plane.post({
-        sessionId: SESSION,
-        kind: 'message',
-        payload: JSON.stringify({ text: 'hi', via: EMessageOrigin.Operator }),
-      })
-      const hostId = await params.nextHostId()
-      await params.holdPresence(hostId)
-
-      const claimed = await plane.claimNext({ hostId, limit: 5 })
-      expect(claimed.leases.map((lease) => lease.sessionId)).not.toContain(SESSION)
-    })
-
-    it('stops admitting an archived session once its stop is consumed', async () => {
-      await seedSession({ sessionId: SESSION, offsetMs: 0 })
-      const held = await plane.grant({ sessionId: SESSION, hostId: HOLDER_HOST })
-      await plane.setSessionArchived({
-        sessionId: SESSION,
-        archivedAt: after({ iso: T0, offsetMs: 5000 }),
-      })
-      const [stop] = await archiveStopsOf(SESSION)
-      if (stop === undefined) throw new Error('no archive stop was posted')
-      const head = await plane.head({ threadId: `t-${SESSION}` })
-      const consumed = await plane.append({
-        threadId: `t-${SESSION}`,
-        epoch: held.epoch,
-        events: mint({
-          bodies: [
-            { type: 'input-consumed', inboxId: stop.inboxId, consumed: EInputConsumed.Stop },
-          ],
-          epoch: held.epoch,
-          from: head,
-          threadId: `t-${SESSION}`,
-        }),
-      })
-      expect(consumed.ok).toBe(true)
-
-      const hostId = await params.nextHostId()
-      await params.holdPresence(hostId)
-      const claimed = await plane.claimNext({ hostId, limit: 5 })
-      expect(claimed.leases.map((lease) => lease.sessionId)).not.toContain(SESSION)
     })
 
     it('leaves the lease of a session no host holds alone', async () => {

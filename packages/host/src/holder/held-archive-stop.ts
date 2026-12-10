@@ -1,10 +1,21 @@
-import { pendingCallsOf, type PendingCall, type ThreadId } from '@dltech/atlas-core'
+import {
+  EInputConsumed,
+  INBOX_KIND_STOP,
+  openTurnOfState,
+  pendingCallsOf,
+  type InboxEntry,
+  type PendingCall,
+  type ThreadId,
+} from '@dltech/atlas-core'
 
 import { scopeKeyOf } from '../calls/call-scope'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { SessionRuntime } from './ports'
+import type { AppendBody } from './record/append-drafts'
 import type { SessionRecord } from './record/record-adapter'
 import { payStopDebts, stopOwedDraftOf } from './stop-debts'
+import { turnEndDraftsFrom } from './turn-end-drafts'
+import { STOPPED_BY_OPERATOR } from './turn-boundary'
 
 const interruptedDraftOf = (call: PendingCall) => ({
   type: 'tool-result' as const,
@@ -37,5 +48,36 @@ export const stopOutstandingCallsOf = async (args: {
     threadId: record.threadId,
     runId: runId(),
     drafts: calls.map(interruptedDraftOf),
+  })
+}
+
+export const closeArchivedTurnOf = async (args: {
+  deps: HeldSessionDeps
+  record: SessionRecord | undefined
+  entries: readonly InboxEntry[]
+}): Promise<void> => {
+  const { deps, record } = args
+  if (record === undefined) return
+  const open = openTurnOfState(record.eventCache().hostState())
+  const ended: AppendBody[] =
+    open === null
+      ? []
+      : await turnEndDraftsFrom({
+          cache: record.eventCache(),
+          turnId: open.turnId,
+          ending: STOPPED_BY_OPERATOR,
+        })
+  const consumed: AppendBody[] = args.entries
+    .filter((entry) => entry.kind === INBOX_KIND_STOP && entry.consumedSeq === null)
+    .map((entry) => ({
+      type: 'input-consumed' as const,
+      inboxId: entry.inboxId,
+      consumed: EInputConsumed.Stop,
+    }))
+  if (ended.length === 0 && consumed.length === 0) return
+  await record.append({
+    threadId: record.threadId,
+    runId: deps.ids.nextRunId(),
+    drafts: [...ended, ...consumed],
   })
 }

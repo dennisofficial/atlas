@@ -22,7 +22,18 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { flushUntil, makeRig, seedSession, SESSION, THREAD, THREAD_ID } from './holder-rig'
+import { ControlPlane, type AppendHook } from '@dltech/atlas-control'
+import { InMemoryControlStore } from '@dltech/atlas-control/testing'
+
+import {
+  flushUntil,
+  FakeClock,
+  makeRig,
+  seedSession,
+  SESSION,
+  THREAD,
+  THREAD_ID,
+} from './holder-rig'
 
 const ping = defineCommand({
   spec: {
@@ -133,6 +144,39 @@ const waitForRelease = async (rig: Rig): Promise<void> => {
   expect(released).toBe(true)
 }
 
+const archivedOnFailingTurnClose = async (args: {
+  bodies: readonly RecordEventBody[]
+  failing: { on: boolean }
+}): Promise<Rig> => {
+  const clock = new FakeClock()
+  const store = new InMemoryControlStore({ clock: () => new Date(clock.now()).toISOString() })
+  const hook: AppendHook = {
+    name: 'fail-turn-ended',
+    appliesTo: (event) => event.type === 'turn-ended',
+    handle: async () => {
+      if (!args.failing.on) return
+      throw new Error('the appender died while closing the turn')
+    },
+  }
+  const plane = new ControlPlane({
+    store,
+    clock: () => new Date(clock.now()).toISOString(),
+    appendHooks: [hook],
+  })
+  const rig = await makeRig({ plane, store, clock, appendRetryMs: 50 })
+  await seedSession(rig)
+  await seedBodies({ rig, bodies: args.bodies })
+  await rig.plane.revoke({
+    sessionId: SESSION,
+    wantsHolder: true,
+    holdUntil: startHoldUntil({ now: Date.now() }),
+  })
+  await archive(rig)
+  await rig.holder.start()
+  await rig.wake()
+  return rig
+}
+
 describe('an archive stop in the inbox', () => {
   it('releases the archived session before a queued command runs, leaving it unconsumed', async () => {
     const rig = await holding()
@@ -204,4 +248,53 @@ describe('an archive stop in the inbox', () => {
     expect(endings).toHaveLength(1)
     expect(endings[0]).toMatchObject({ outcome: ETurnOutcome.Stopped })
   }, 15_000)
+
+  it('keeps the archive stop unconsumed when closing the turn fails, and a second holder ends it once', async () => {
+    const failing = { on: true }
+    const rig = await archivedOnFailingTurnClose({
+      failing,
+      bodies: [
+        { type: 'turn-started', turnId: 'turn-open', cause: ETurnCause.Input },
+        { type: 'tool-dispatched', callId: toCallId('c1'), name: 'bash' },
+      ],
+    })
+    const held = await flushUntil({
+      check: async () => rig.holder.heldIds().length === 1,
+      attempts: 200,
+      clock: rig.clock,
+      advanceMs: 10,
+    })
+    expect(held).toBe(true)
+    const lost = await flushUntil({
+      check: async () => rig.holder.heldIds().length === 0,
+      attempts: 200,
+      clock: rig.clock,
+      advanceMs: 1_000,
+    })
+    expect(lost).toBe(true)
+    await rig.flush()
+
+    expect((await eventsOf(rig)).filter((event) => event.type === 'turn-ended')).toEqual([])
+    const remaining = await rig.plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 10 })
+    expect(remaining.map((entry) => entry.consumedSeq)).toEqual([null])
+
+    failing.on = false
+    const next = await makeRig({
+      plane: rig.plane,
+      store: rig.store,
+      bus: rig.bus,
+      clock: rig.clock,
+      daemon: rig.daemon,
+      appendRetryMs: 50,
+    })
+    await next.holder.start()
+    await next.wake()
+    await waitForRelease(next)
+    await next.flush()
+
+    const endings = (await eventsOf(rig)).filter((event) => event.type === 'turn-ended')
+    expect(endings).toHaveLength(1)
+    expect(endings[0]).toMatchObject({ outcome: ETurnOutcome.Stopped })
+    expect(await rig.plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 10 })).toEqual([])
+  }, 20_000)
 })

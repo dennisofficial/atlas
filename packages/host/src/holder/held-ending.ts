@@ -19,7 +19,7 @@ import type { Reconciler } from './reconciler'
 import { CHECKPOINT_FLUSH_CAP_MS, ECheckpointReason } from './record/checkpoint-writer'
 import type { SessionRecord } from './record/record-adapter'
 import { startFailureOutcome } from './start-failure-record'
-import { ORPHAN_INTERRUPTED, STOPPED_BY_OPERATOR } from './turn-boundary'
+import { ORPHAN_INTERRUPTED } from './turn-boundary'
 
 export class HeldEnding {
   private kind: EHeldOutcome | undefined
@@ -180,16 +180,6 @@ export class HeldEnding {
         const laps = new LifecycleLaps(() => this.args.deps.timers.now())
         try {
           await laps.time({ name: 'beforeRelease', work: () => this.args.beforeRelease() })
-          if (!this.args.turns.turnRunning)
-            await laps.time({
-              name: 'closeTurn',
-              work: () =>
-                closeOpenTurn({
-                  deps: this.args.deps,
-                  record: this.args.record(),
-                  ending: STOPPED_BY_OPERATOR,
-                }),
-            })
           await laps.time({ name: 'checkpoint', work: () => this.flushCheckpoint() })
           await laps.time({ name: 'runtimeRelease', work: () => runtime.release() })
           this.releasedAsArchived = true

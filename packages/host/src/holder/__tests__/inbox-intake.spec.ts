@@ -503,6 +503,13 @@ describe('InboxIntake retry and unknown entries', () => {
     expect(rig.appends.at(-1)).toEqual([posted(2, { text: 'm2' }), said(2)])
   })
 
+  it('drains nothing while an unconsumed archive stop sits in the inbox', async () => {
+    const rig = rigOf([entry(1, { cause: 'archive' }, 'stop'), entry(2)])
+    const drain = await rig.intake.prepare()
+    expect(drain).toEqual({ drafts: [], wakesTurn: false })
+    expect(rig.appends).toEqual([])
+  })
+
   it('rejects when the inbox read fails instead of draining nothing', async () => {
     const intake = rigOf([], {
       source: async () => {

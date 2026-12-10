@@ -5,8 +5,7 @@ import { EFirstAction } from '@dltech/atlas-observability'
 import type { HeldActionArgs, Lapped } from './held-action-args'
 import { HeldActionTurns } from './held-action-turns'
 import { consumeStopOf } from './held-actions-stop'
-import { consumeArchiveStops } from './held-wait'
-import { stopOutstandingCallsOf } from './held-archive-stop'
+import { closeArchivedTurnOf, stopOutstandingCallsOf } from './held-archive-stop'
 import { settleOperatorOnStop } from './operator-stop'
 import { commandRunnerOf } from './held-command-runner'
 import { HeldDecide } from './held-decide'
@@ -167,7 +166,7 @@ export class HeldActions {
       runtime: this.args.runtime(),
       threadId: args.threadId,
     })
-    await consumeArchiveStops({ deps: this.args.deps, record, entries: args.entries })
+    await closeArchivedTurnOf({ deps: this.args.deps, record, entries: args.entries })
     await this.args.ending.releaseArchived({ threadId: args.threadId })
   }
 

@@ -1,5 +1,12 @@
-import { crashLooped, type HeldOutcome, type Lease, type ThreadId } from '@dltech/atlas-core'
+import {
+  crashLooped,
+  hasUnconsumedArchiveStop,
+  type HeldOutcome,
+  type Lease,
+  type ThreadId,
+} from '@dltech/atlas-core'
 import { PauseSignal } from '@dltech/atlas-agent'
+import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { FencedSettlement } from './fenced-settlement'
 import type { SessionRuntime } from './ports'
@@ -21,6 +28,7 @@ import { cleanupHeld, teardownOf } from './held-cleanup'
 import type { HeldObservation } from './held-observation'
 import { HeldActions } from './held-actions'
 import { HeldStartHold } from './held-start-hold'
+import { readInboxPages } from './held-inbox'
 import { heldSessionWiringOf } from './held-session-wiring'
 import { wireHeldRun } from './held-wiring'
 import { HeldDrain, abortCallsWaitingOnTheWorkspace } from './held-drain'
@@ -201,10 +209,19 @@ export class HeldSession {
     this.crew = crew
     this.observation = observation
     takeOver.observationStarted()
+    const archiveStopPending = await this.archiveStopPendingOf()
     await runTurnPrelude({
       takeOver,
-      settle: () => settleAndAdoptOf({ crew, deps, runtime, record, threadId }),
-      commands: wired.recoverCommands,
+      settle: () =>
+        settleAndAdoptOf({
+          crew,
+          deps,
+          runtime,
+          record,
+          threadId,
+          continueChildren: !archiveStopPending,
+        }),
+      commands: archiveStopPending ? async () => undefined : wired.recoverCommands,
     })
     if (runtime.workspaceGate !== undefined) {
       this.prepare.followWorkspace({ record, threadId, attempt: runtime.workspaceGate.result })
@@ -226,6 +243,30 @@ export class HeldSession {
     this.hold.watch()
     reconciler.request()
     await completion
+  }
+
+  private async archiveStopPendingOf(): Promise<boolean> {
+    let failures = 0
+    for (;;) {
+      try {
+        const entries = await readInboxPages({
+          plane: this.deps.plane,
+          sessionId: this.sessionId,
+          forThread: null,
+        })
+        return hasUnconsumedArchiveStop(entries)
+      } catch (error) {
+        if (this.lifetimeAbort.signal.aborted) return false
+        failures += 1
+        this.deps.log?.warn({
+          source: 'holder.archive',
+          message: `reading ${this.sessionId} to find an archive stop failed`,
+          ...logFieldsOf({ error }),
+        })
+        const delay = Math.min(250 * 2 ** (failures - 1), 5_000)
+        await new Promise<void>((resolve) => this.deps.timers.setTimeout(resolve, delay))
+      }
+    }
   }
 
   private async lapped<T>(args: { lap: ETakeoverLap; work: () => Promise<T> }): Promise<T> {

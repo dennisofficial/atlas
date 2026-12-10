@@ -1,4 +1,5 @@
 import {
+  hasUnconsumedArchiveStop,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
   logPendingInputIdsOfState,
@@ -139,6 +140,7 @@ export class InboxIntake implements AgentIntake {
 
   private async drain(pass: AnswerPass): Promise<PendingDrain> {
     const fetched = await this.fetch()
+    if (hasUnconsumedArchiveStop(fetched)) return { drafts: [], wakesTurn: false }
     const entries = await this.holdByRotation(fetched)
     const staged = new Set(fetched.map((entry) => entry.inboxId))
     const resolved = await this.withdrawsOf(entries)

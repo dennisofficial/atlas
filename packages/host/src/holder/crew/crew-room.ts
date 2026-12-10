@@ -46,15 +46,31 @@ export class CrewRoom {
   }
 
   async adoptAll(children: readonly OpenChild[]): Promise<void> {
+    await this.adoptList({ children, continueChildren: true })
+  }
+
+  async adoptAllSettled(children: readonly OpenChild[]): Promise<void> {
+    await this.adoptList({ children, continueChildren: false })
+  }
+
+  private async adoptList(args: {
+    children: readonly OpenChild[]
+    continueChildren: boolean
+  }): Promise<void> {
     const opened = await pooledMap({
-      items: children,
+      items: args.children,
       limit: CHILD_READ_CONCURRENCY,
       work: (child) => this.openedOf(child),
     })
     const failed = opened.find((entry) => entry.error !== undefined)
     if (failed !== undefined) throw failed.error
     for (const entry of opened) {
-      if (entry.run !== undefined) await this.startAdopted({ run: entry.run, child: entry.child })
+      if (entry.run !== undefined)
+        await this.startAdopted({
+          run: entry.run,
+          child: entry.child,
+          continueChildren: args.continueChildren,
+        })
     }
   }
 
@@ -70,7 +86,7 @@ export class CrewRoom {
 
   async adopt(child: OpenChild): Promise<void> {
     const run = await this.openAdopted(child)
-    if (run !== undefined) await this.startAdopted({ run, child })
+    if (run !== undefined) await this.startAdopted({ run, child, continueChildren: true })
   }
 
   private async openAdopted(child: OpenChild): Promise<ChildRun | undefined> {
@@ -94,9 +110,13 @@ export class CrewRoom {
     return adopted.run
   }
 
-  private async startAdopted(args: { run: ChildRun; child: OpenChild }): Promise<void> {
+  private async startAdopted(args: {
+    run: ChildRun
+    child: OpenChild
+    continueChildren: boolean
+  }): Promise<void> {
     await args.run.finishAdopted()
-    if (args.child.keepIdle === true) return
+    if (args.child.keepIdle === true || !args.continueChildren) return
     await args.run.continueTurn()
   }
 

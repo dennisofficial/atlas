@@ -10,11 +10,15 @@ import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 
 export const settleAndAdoptOf = async (args: {
-  crew: { adoptAll(children: readonly OpenChild[]): Promise<void> }
+  crew: {
+    adoptAll(children: readonly OpenChild[]): Promise<void>
+    adoptAllSettled(children: readonly OpenChild[]): Promise<void>
+  }
   deps: HeldSessionDeps
   runtime: SessionRuntime
   record: SessionRecord
   threadId: ThreadId
+  continueChildren: boolean
 }): Promise<void> => {
   await settleCrashedOf(args)
   wireStopDebts({
@@ -23,7 +27,9 @@ export const settleAndAdoptOf = async (args: {
     runId: () => args.deps.ids.nextRunId(),
     ...(args.deps.log === undefined ? {} : { log: args.deps.log }),
   })
-  await args.crew.adoptAll(await adoptChildrenOf(args))
+  const children = await adoptChildrenOf(args)
+  if (args.continueChildren) await args.crew.adoptAll(children)
+  else await args.crew.adoptAllSettled(children)
   relayOwedTeammateFailuresOf({ deps: args.deps, record: args.record })
 }
 

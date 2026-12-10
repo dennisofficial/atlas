@@ -35,20 +35,3 @@ export const consumeStops = async (args: {
     await consume({ inboxId, consumed: EInputConsumed.Discarded })
   }
 }
-
-export const consumeArchiveStops = async (args: {
-  deps: HeldSessionDeps
-  record: SessionRecord | undefined
-  entries: readonly InboxEntry[]
-}): Promise<void> => {
-  const { deps, record } = args
-  if (record === undefined) return
-  for (const entry of args.entries) {
-    if (entry.kind !== INBOX_KIND_STOP) continue
-    await record.append({
-      threadId: record.threadId,
-      runId: deps.ids.nextRunId(),
-      drafts: [{ type: 'input-consumed', inboxId: entry.inboxId, consumed: EInputConsumed.Stop }],
-    })
-  }
-}
