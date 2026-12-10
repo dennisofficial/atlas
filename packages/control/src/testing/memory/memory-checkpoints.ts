@@ -1,5 +1,11 @@
 import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../../checkpoint-ops'
-import type { CheckpointRow, CheckpointWrite, ThreadSummaryRow } from '../../port'
+import type {
+  CheckpointHeader,
+  CheckpointKey,
+  CheckpointRow,
+  CheckpointWrite,
+  ThreadSummaryRow,
+} from '../../port'
 import type { State } from './memory-state'
 
 const rowsOf = (params: { state: State; threadId: string }): CheckpointRow[] =>
@@ -16,6 +22,24 @@ export const readCheckpointRowsIn = (params: {
     .sort((left, right) => right.atSeq - left.atSeq)
     .slice(0, params.limit)
     .map((row) => ({ ...row }))
+
+export const readCheckpointHeadersIn = (params: {
+  state: State
+  threadId: string
+  foldVersion: string
+  limit: number
+}): CheckpointHeader[] => readCheckpointRowsIn(params).map(({ state: _state, ...header }) => header)
+
+export const readCheckpointRowIn = (params: {
+  state: State
+  key: CheckpointKey
+}): CheckpointRow | undefined => {
+  const { key } = params
+  const row = rowsOf({ state: params.state, threadId: key.threadId }).find(
+    (candidate) => candidate.foldVersion === key.foldVersion && candidate.atSeq === key.atSeq,
+  )
+  return row === undefined ? undefined : { ...row }
+}
 
 export const upsertCheckpointIn = (params: {
   state: State

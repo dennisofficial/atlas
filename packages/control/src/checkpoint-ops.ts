@@ -3,7 +3,13 @@ import { createHash } from 'node:crypto'
 import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS, type LogHead } from '@dltech/atlas-core'
 
 import { UnknownThreadError } from './errors'
-import type { CheckpointRow, CheckpointWrite, ControlTx, ThreadRow, ThreadSummaryRow } from './port'
+import type {
+  CheckpointHeader,
+  CheckpointWrite,
+  ControlTx,
+  ThreadRow,
+  ThreadSummaryRow,
+} from './port'
 
 export const STALE_CHECKPOINT_AGE_MS = 60 * 60 * 1000
 
@@ -17,7 +23,7 @@ export enum ECheckpointRefusal {
 
 export type CheckpointWriteResult = { written: boolean; refusal?: ECheckpointRefusal | undefined }
 
-export type CheckpointRead = { head: LogHead; visibility: string; rows: CheckpointRow[] }
+export type CheckpointRead = { head: LogHead; visibility: string; rows: CheckpointHeader[] }
 
 const encoder = new TextEncoder()
 
@@ -36,12 +42,12 @@ export const readCheckpointsIn = async (params: {
 }): Promise<CheckpointRead> => {
   const { tx, threadId } = params
   const thread = await requireThread({ tx, threadId })
-  const candidates = await tx.readCheckpointRows({
+  const candidates = await tx.readCheckpointHeaders({
     threadId,
     foldVersion: params.foldVersion,
     limit: KEPT_CHECKPOINT_ROWS,
   })
-  const rows: CheckpointRow[] = []
+  const rows: CheckpointHeader[] = []
   for (const row of candidates) {
     const cursor = await tx.readEventCursor({ threadId, seq: row.atSeq })
     if (cursor !== undefined && cursor.hash === row.headHash) rows.push(row)

@@ -32,6 +32,8 @@ export { ControlStorePort, SeqConflictError } from './port'
 export { ECheckpointRefusal } from './checkpoint-ops'
 export type { CheckpointRead, CheckpointWriteResult } from './checkpoint-ops'
 export type {
+  CheckpointHeader,
+  CheckpointKey,
   CheckpointMeta,
   CheckpointRow,
   CheckpointWrite,

@@ -69,6 +69,8 @@ import {
   type CreateTerminalParams,
   type EndTerminalParams,
   type TerminalEndedReason,
+  type CheckpointKey,
+  type CheckpointRow,
   type CheckpointWrite,
   type ThreadSummaryRow,
 } from './port'
@@ -635,6 +637,10 @@ export class ControlPlane {
     foldVersion: string
   }): Promise<CheckpointRead> {
     return this.store.transact((tx) => readCheckpointsIn({ tx, ...params }))
+  }
+
+  async readCheckpoint(key: CheckpointKey): Promise<CheckpointRow | undefined> {
+    return this.store.transact((tx) => tx.readCheckpointRow(key))
   }
 
   async writeCheckpoint(params: CheckpointWrite): Promise<CheckpointWriteResult> {

@@ -65,6 +65,7 @@ import {
   type MarkReadViews,
   type SessionBranchRow,
   type SessionPullRequestRow,
+  type CheckpointKey,
   type CheckpointWrite,
   type DigestViewRows,
   type SessionViewRow,
@@ -108,7 +109,8 @@ import { commitAppendIn, openAppendIn } from './postgres-append'
 import {
   pruneCheckpointsIn,
   queuedThreadIdsIn,
-  readCheckpointRowsIn,
+  readCheckpointHeadersIn,
+  readCheckpointRowIn,
   readThreadSummariesIn,
   sweepStaleCheckpointsIn,
   upsertCheckpointIn,
@@ -724,8 +726,12 @@ export class PostgresTx implements ControlTx {
     await writeSessionViewIn({ tx: this.tx, row })
   }
 
-  async readCheckpointRows(params: Parameters<ControlTx['readCheckpointRows']>[0]) {
-    return readCheckpointRowsIn({ tx: this.tx, ...params })
+  async readCheckpointHeaders(params: Parameters<ControlTx['readCheckpointHeaders']>[0]) {
+    return readCheckpointHeadersIn({ tx: this.tx, ...params })
+  }
+
+  async readCheckpointRow(key: CheckpointKey) {
+    return readCheckpointRowIn({ tx: this.tx, key })
   }
 
   async upsertCheckpoint(row: CheckpointWrite): Promise<boolean> {

@@ -17,6 +17,16 @@ const countReads = (plane: ControlPlane): { pages: () => number } => {
   return { pages: () => pages }
 }
 
+const countStateReads = (plane: ControlPlane): { atSeqs: number[] } => {
+  const atSeqs: number[] = []
+  const readCheckpoint = plane.readCheckpoint.bind(plane)
+  plane.readCheckpoint = (key) => {
+    atSeqs.push(key.atSeq)
+    return readCheckpoint(key)
+  }
+  return { atSeqs }
+}
+
 const fullFold = async (plane: ControlPlane) =>
   (await RecordCache.load({ plane, threadId: THREAD, windowed: false })).hostState()
 
@@ -90,6 +100,36 @@ describe('RecordCache claimed from a checkpoint', () => {
 
     expect(report.path).toBe(ERecordLoadPath.CheckpointOlder)
     expect(report.checkpointAtSeq).toBe(20)
+    expect(cache.hostState()).toEqual(await fullFold(plane))
+  })
+
+  it('reads the state of the newest row only when that row claims', async () => {
+    const { plane } = await seeded(40, [20, 30, 40])
+    const states = countStateReads(plane)
+
+    const { report } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
+
+    expect(report.checkpointAtSeq).toBe(40)
+    expect(states.atSeqs).toEqual([40])
+  })
+
+  it('reads the state of an older row only after the newer one fails', async () => {
+    const { plane, epoch } = await seeded(60, [20, 50])
+    await appendTo({ plane, epoch, bodies: [{ type: 'history-rewound', toSeq: 30 }] })
+    const states = countStateReads(plane)
+
+    await RecordCache.loadMeasured({ plane, threadId: THREAD })
+
+    expect(states.atSeqs).toEqual([50, 20])
+  })
+
+  it('does a full fold when the row is pruned between its header and its state', async () => {
+    const { plane } = await seeded(40, [40])
+    plane.readCheckpoint = async () => undefined
+
+    const { cache, report } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
+
+    expect(report.path).toBe(ERecordLoadPath.Cold)
     expect(cache.hostState()).toEqual(await fullFold(plane))
   })
 

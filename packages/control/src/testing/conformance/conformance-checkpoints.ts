@@ -63,7 +63,7 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
     const readRows = (foldVersion: string) =>
       params
         .makeStore()
-        .transact((tx) => tx.readCheckpointRows({ threadId: THREAD, foldVersion, limit: 10 }))
+        .transact((tx) => tx.readCheckpointHeaders({ threadId: THREAD, foldVersion, limit: 10 }))
 
     it('reads back what it wrote with the head and the visibility', async () => {
       expect(await write(10)).toEqual({ written: true })
@@ -71,7 +71,21 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
       expect(read.head.seq).toBe(20)
       expect(typeof read.visibility).toBe('string')
       expect(read.rows.map((row) => row.atSeq)).toEqual([10])
-      expect(read.rows[0]?.state).toBe(JSON.stringify({ at: 10 }))
+      expect(read.rows[0]).not.toHaveProperty('state')
+      const row = await harness.plane.readCheckpoint({
+        threadId: THREAD,
+        foldVersion: VERSION,
+        atSeq: 10,
+      })
+      expect(row?.state).toBe(JSON.stringify({ at: 10 }))
+      expect(row?.digest).toBe(read.rows[0]?.digest)
+    })
+
+    it('reads no row at a sequence or fold version it never wrote', async () => {
+      await write(10)
+      const key = { threadId: THREAD, foldVersion: VERSION, atSeq: 10 }
+      expect(await harness.plane.readCheckpoint({ ...key, atSeq: 11 })).toBeUndefined()
+      expect(await harness.plane.readCheckpoint({ ...key, foldVersion: '2' })).toBeUndefined()
     })
 
     it('reads nothing for another fold version', async () => {
@@ -109,9 +123,13 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
         stateBytes: state.length,
       })
       expect(outcome).toEqual({ written: true })
-      const read = await harness.plane.readCheckpoints({ threadId: THREAD, foldVersion: VERSION })
-      expect(read.rows[0]?.state).toBe(state)
-      expect(read.rows[0]?.stateBytes).toBe(state.length)
+      const row = await harness.plane.readCheckpoint({
+        threadId: THREAD,
+        foldVersion: VERSION,
+        atSeq: 10,
+      })
+      expect(row?.state).toBe(state)
+      expect(row?.stateBytes).toBe(state.length)
     })
 
     it('refuses a state that does not match its digest', async () => {
