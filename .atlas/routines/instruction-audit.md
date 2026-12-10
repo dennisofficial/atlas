@@ -5,7 +5,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
 R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04; R29–R30 added 2026-12-07.
-Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose) and 2026-12-09.
+Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose), 2026-12-09 and 2026-12-10.
 
 ## Rules
 
@@ -51,10 +51,10 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
 
 ## Backlog (ranked)
 
-1. R1 — 46 production source files over 300 lines (2026-12-09, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
-   Largest: `packages/control/src/control-plane.ts` (1173), `testing/conformance/conformance-sessions.ts` (1028),
-   `postgres/postgres-store.ts` (977), `packages/protocol/src/api.ts` (741). Pure `core` next: `images/png.ts` (459),
-   `events/body.ts` (385). `packages/core/src/index.ts` (415) is a barrel. One split per run.
+1. R1 — 45 production source files over 300 lines (2026-12-10, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
+   Largest: `packages/control/src/control-plane.ts` (1176), `testing/conformance/conformance-sessions.ts` (1028),
+   `postgres/postgres-store.ts` (977), `packages/protocol/src/api.ts` (741). Pure `core` next: `events/body.ts` (385),
+   `events/schema.ts` (351), `repair/repair-episode.ts` (324). `packages/core/src/index.ts` (416) is a barrel. One split per run.
 2. R13 — needs a type-scale decision first: 27 `text-[10px]`/`text-[11px]` hits (e.g. `sessions/panel/details/rows.tsx:32`,
    `sessions/terminal/terminal-strip.tsx:142`) have no `--text-*` token in `packages/ui/src/styles/theme.css`. Proposed to
    Dennis 2026-12-08: add `text-2xs`/`text-3xs` tokens there, then replace. Remaining 46 are layout values (grid, calc, dvh).
@@ -76,6 +76,15 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-10
+
+- No instruction edits since 2026-12-09. Rule list unchanged.
+- Fixed R1 (and its R5 JSDoc) for `packages/core/src/images/png.ts` (459 → 24 lines): `png-bytes.ts` (types, byte and
+  chunk helpers), `png-decode.ts`, `png-encode.ts`, `rgba-downscale.ts`; `png.ts` keeps `downscalePng` and re-exports.
+  New `png-formats.spec.ts` (colour types, packed depths, filters 0-4, refusals, encoder filter choice and sha256,
+  fractional downscale) passed on main's file; mutations (byte-step unfilter, grey+alpha alpha, unsigned filter score,
+  cover 1, interlace accepted) each failed, restored byte for byte.
 
 ### 2026-12-09
 
