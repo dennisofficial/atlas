@@ -5,7 +5,7 @@ import {
   routineStateOf,
 } from '@dltech/atlas-client/routines'
 import { router, Stack } from 'expo-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
@@ -13,6 +13,7 @@ import { useModels } from '../composer/use-models'
 import { TabScroll } from '../layout/tab-scroll'
 import { useContentWidth } from '../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../navigation/header-options'
+import { shownResourceStateOf } from '../settings/api-resource-state'
 import { HeaderAction } from '../settings/header-action'
 import { StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
@@ -27,6 +28,7 @@ import {
 import { editRoutineRouteOf, sessionRouteOf } from './routine-routes'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutineDetailResource } from './use-routine-detail'
+import { useRoutineRunWatch } from './use-routine-run-watch'
 
 const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
   Alert.alert(title, error instanceof Error ? error.message : undefined)
@@ -37,7 +39,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
   const barWidth = useContentWidth()
   const { api } = useAuth()
   const { models } = useModels()
-  const { detail, runs, state, runsState, client, reload } = useRoutineDetailResource({
+  const { detail, runs, state, runsState, runsLoaded, client, reload } = useRoutineDetailResource({
     api,
     routineId,
   })
@@ -49,6 +51,8 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
   useReloadOnFocus(reload)
 
   const routine = detail?.routine ?? null
+  const watched = useMemo(() => (routine === null ? null : [routine]), [routine])
+  const liveSessions = useRoutineRunWatch({ api, routines: watched })
 
   const handleRunNow = async () => {
     if (client === null || routine === null) return
@@ -97,7 +101,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
     if (detail === null || routine === null) return null
     const sessionState = pushedSessionStateOf({
       sessionId: routine.lastSessionId,
-      sessions: detail.sessions,
+      sessions: liveSessions ?? detail.sessions,
     })
     const projectName =
       detail.projects.find((project) => project.id === routine.projectId)?.name ?? routine.projectId
@@ -130,7 +134,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
         />
         <RoutineRunsSection
           runs={runs}
-          state={runsState}
+          state={shownResourceStateOf({ state: runsState, loaded: runsLoaded })}
           timeZone={routine.timezone}
           onRetry={reload}
           onOpenSession={handleOpenSession}

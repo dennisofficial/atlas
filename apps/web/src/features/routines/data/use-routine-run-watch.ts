@@ -1,14 +1,14 @@
 'use client'
 
+import { createRoutineRunWatch } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useSessions } from '@/features/shell/use-sessions'
 import { ROUTINES_KEY } from '@/lib/cloud-keys'
 import { useInvalidateCloud } from '@/lib/use-invalidate-cloud'
 
-import { type RoutineFeedRun, routineFeedInvalidationsOf, routineRunsOf } from '../routine-feed'
 import { routineRunsKeyOf } from './routines-api'
 
 const loadedRoutines = (client: QueryClient): readonly Routine[] | undefined =>
@@ -18,17 +18,13 @@ export function useRoutineRunWatch(): void {
   const client = useQueryClient()
   const invalidate = useInvalidateCloud()
   const sessions = useSessions()
-  const seen = useRef<readonly RoutineFeedRun[] | null>(null)
+  const [watch] = useState(createRoutineRunWatch)
 
   useEffect(() => {
     const routines = loadedRoutines(client)
     if (routines === undefined) return
-    const runs = routineRunsOf(sessions)
-    const previous = seen.current
-    seen.current = runs
-    if (previous === null) return
-    const routineIds = routineFeedInvalidationsOf({ seen: previous, runs, routines })
+    const routineIds = watch.observe({ sessions, routines })
     if (routineIds.length === 0) return
     void invalidate([ROUTINES_KEY, ...routineIds.map(routineRunsKeyOf)])
-  }, [client, invalidate, sessions])
+  }, [client, invalidate, sessions, watch])
 }

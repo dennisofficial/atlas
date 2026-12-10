@@ -171,6 +171,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `routineModelLineOf({ routine, models })`: the `RoutineModelLine`: the model label ("Account default" when none is pinned) and its effort and fast details.
 - `routineCurrentRunOf({ routine, sessionState, now, timeZone })`: the live last session as a `RoutineCurrentRun`, with its "started 07:00, 3m ago" line, or `null`.
 - `ROUTINE_RECENT_RUN_LIMIT`: how many recent runs a routine detail shows.
+- `createRoutineRunWatch()`: `observe({ sessions, routines })` on each live sessions feed returns the routines to reload, those whose run appeared or settled since the last feed. The first feed is the baseline. `routineRunsOf(sessions)` and `routineFeedInvalidationsOf({ seen, runs, routines })` are its steps.
 
 ### Edit a routine
 

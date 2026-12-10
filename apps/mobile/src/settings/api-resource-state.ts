@@ -25,6 +25,14 @@ export const initialApiResourceState = <T>(): IApiResourceState<T> => ({
   data: null,
 })
 
+export const shownResourceStateOf = ({
+  state,
+  loaded,
+}: {
+  state: EResourceState
+  loaded: boolean
+}): EResourceState => (state === EResourceState.Loading && loaded ? EResourceState.Ready : state)
+
 export const apiResourceReducer = <T>(
   current: IApiResourceState<T>,
   action: TResourceAction<T>,
