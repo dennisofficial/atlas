@@ -5,7 +5,6 @@ import {
   type MemoryScopeGroup,
   buildMemoryGroups,
   memoryKeyInput,
-  summaryToEntry,
 } from '@dltech/atlas-client/settings'
 
 import { api, cloudCall } from '@/lib/api-client'
