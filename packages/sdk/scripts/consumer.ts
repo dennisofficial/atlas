@@ -9,6 +9,7 @@ import {
   type ToolRun,
   type ToolOutcome,
 } from '@byatlas/agent-sdk'
+import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
 import { z } from 'zod'
 
 const inputSchema = z.object({ query: z.string() }).strict()
@@ -37,3 +38,9 @@ export const customModel = (): Agent => createAgent({ model: compatible.chatMode
 
 export const buildAgent = (): Agent =>
   createAgent({ model: compatible.chatModel('other-model'), tools: [new EchoTool()] })
+
+export const withPrebuiltTools = (): Agent =>
+  createAgent({
+    model: compatible.chatModel('tool-model'),
+    tools: { ...fileTools({ root: process.cwd() }), ...bashTool({ cwd: process.cwd() }) },
+  })

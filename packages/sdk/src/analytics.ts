@@ -24,18 +24,12 @@ export type AgentCreatedProperties = {
 
 export type TurnEndedProperties = Pick<
   TurnSpend,
-  | 'status'
-  | 'providerId'
-  | 'modelId'
-  | 'steps'
-  | 'durationMs'
-  | 'inputTokens'
-  | 'outputTokens'
-  | 'cacheReadTokens'
-> & {
-  toolCalls: number
-  failureKind?: string | undefined
-}
+  'status' | 'providerId' | 'modelId' | 'steps' | 'durationMs'
+> &
+  Partial<Pick<TurnSpend, 'inputTokens' | 'outputTokens' | 'cacheReadTokens'>> & {
+    toolCalls: number
+    failureKind?: string | undefined
+  }
 
 export type SdkAnalytics = {
   captureAgentCreated(properties: AgentCreatedProperties): void

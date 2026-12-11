@@ -1,5 +1,11 @@
 import { attachmentsOf, mediaFilesOf, uploadsOf } from '../../attachments'
-import { agentSaid, laneNameOf, operatorSaid, replyHintOf } from '../../context/envelope'
+import {
+  agentSaid,
+  envelopeOf,
+  laneNameOf,
+  operatorSaid,
+  replyHintOf,
+} from '../../context/envelope'
 import { EMessageOrigin, saidBy } from '../../events/body'
 import type { EventOfType } from '../../events/envelope'
 import type { UserContentPart } from '../../message/parts'
@@ -24,12 +30,15 @@ export function saidContent({
   const said = [event.text, ...named].join('\n')
   const from = saidBy(event)
   const fromOperator = from === EMessageOrigin.Operator && event.sender === undefined
-  const text = fromOperator
-    ? operatorSaid({ text: said })
-    : agentSaid({
-        from: laneNameOf({ origin: from, sender: event.sender?.session }).phrase,
-        text: replyHintOf({ from, sender: event.sender?.session, said }),
-      })
+  const text =
+    event.lane !== undefined
+      ? envelopeOf({ lane: event.lane, source: event.sender?.session, body: said })
+      : fromOperator
+        ? operatorSaid({ text: said })
+        : agentSaid({
+            from: laneNameOf({ origin: from, sender: event.sender?.session }).phrase,
+            text: replyHintOf({ from, sender: event.sender?.session, said }),
+          })
 
   return [
     { type: 'text', text },

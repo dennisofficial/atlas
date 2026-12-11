@@ -34,6 +34,25 @@ The SDK adapts every AI SDK tool with the conservative effect `EToolEffect.Destr
 path claim `TOUCHES_PATHS_IT_CANNOT_NAME`. The SDK cannot know what the tool does, so it claims the
 most careful value.
 
+## Prebuilt tools
+
+`@byatlas/agent-sdk/tools` ships plain AI SDK tools you can pass as is. They use Node built-ins and
+run in your process; there is no daemon.
+- `fileTools({ root })` returns `read`, `grep`, `glob`, `write` and `edit`. Every path is resolved
+  inside `root`; an absolute path, a `..` escape or a symlink that leaves the root is refused.
+  `read` numbers the lines with `offset` and `limit`. `edit` replaces one exact, unique string.
+- `bashTool({ cwd, timeoutMs?, env? })` returns `bash`. It runs `bash -lc` in `cwd`, returns the exit
+  code and the tail of stdout and stderr, and kills the process group when the turn aborts.
+
+```ts
+import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
+
+const tools = {
+  ...fileTools({ root: process.cwd() }),
+  ...bashTool({ cwd: process.cwd(), timeoutMs: 30_000 }),
+}
+```
+
 ## Full control with `SchemaTool`
 
 Extend `SchemaTool` when you need to set the effect, the path claim, or the exact model text.
@@ -121,4 +140,5 @@ model is discarded after an interrupt.
 
 ---
 
-Example: [`examples/custom-tool.ts`](../examples/custom-tool.ts)
+Example: [`examples/custom-tool.ts`](../examples/custom-tool.ts) · Prebuilt:
+[`examples/prebuilt-tools.ts`](../examples/prebuilt-tools.ts)

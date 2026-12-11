@@ -30,7 +30,7 @@ import { recordLogOf } from './record-log'
 import { sdkRetry } from './retry'
 import { SdkRecord } from './store-record'
 import { inMemoryStore } from './store'
-import { SpendLedger } from './spend-ledger'
+import { SpendLedger, turnCostOf } from './spend-ledger'
 import { SwitchableModelPort } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
@@ -47,7 +47,19 @@ export { SdkEventNotDeclaredError, SdkUnsupportedError } from './errors'
 /** Build a plugin with the unused slots filled from `tools`, `hooks`, `prompts` and `events`. */
 export { defineSdkPlugin, type SdkPluginArgs } from './define-plugin'
 /** The agent handle, its options, and the model shapes it accepts. */
-export type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
+export type {
+  Agent,
+  CreateAgentOptions,
+  ModelAnswer,
+  ModelSource,
+  SendInput,
+  TurnResult,
+} from './types'
+/** The lane a `send` message is placed in: core's `ELane`, restricted to the four send lanes. */
+export { ELane } from '@dltech/atlas-core'
+export type { SendLane } from './lanes'
+/** A turn's tokens, and its dollars when the model declares a price. */
+export type { TurnCost } from './spend-ledger'
 /** Supplies compaction, and the loop dependency type that `overrides` picks from. */
 export type { ContextRelief, TurnDeps } from '@dltech/atlas-agent'
 
@@ -181,7 +193,10 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
   const reportTurn = (outcome: TurnOutcome): void => {
     if (analytics === undefined) return
     try {
-      const spend = spendLedger.lastForRun(outcome.runId)
+      const cost = turnCostOf({
+        spend: spendLedger.lastForRun(outcome.runId),
+        cost: model.traits().cost,
+      })
       const identity = model.identity
       const toolCalls = record
         .eventsOf(threadId)
@@ -191,12 +206,12 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
         status: outcome.status,
         providerId: identity.id,
         modelId: identity.modelId,
-        steps: spend?.steps ?? 0,
+        steps: cost.steps,
         toolCalls,
-        durationMs: spend?.durationMs ?? 0,
-        inputTokens: spend?.inputTokens ?? 0,
-        outputTokens: spend?.outputTokens ?? 0,
-        cacheReadTokens: spend?.cacheReadTokens ?? 0,
+        durationMs: cost.durationMs,
+        ...(cost.inputTokens === undefined ? {} : { inputTokens: cost.inputTokens }),
+        ...(cost.outputTokens === undefined ? {} : { outputTokens: cost.outputTokens }),
+        ...(cost.cacheReadTokens === undefined ? {} : { cacheReadTokens: cost.cacheReadTokens }),
         ...(failureKind === undefined ? {} : { failureKind }),
       })
     } catch {}
@@ -219,13 +234,23 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
       }
     },
   })
+  const readText = async (): Promise<string | undefined> =>
+    lastAssistantText(recordLogOf({ schema: recordSchema, events: await record.rows(threadId) }))
   return {
-    send: (input) => driver.send(input),
+    send: async (input) => {
+      const outcome = await driver.send(input)
+      const row = spendLedger.lastForRun(outcome.runId)
+      return {
+        ...outcome,
+        text: outcome.status === ETurnStatus.Completed ? await readText() : undefined,
+        spend:
+          row === undefined ? undefined : turnCostOf({ spend: row, cost: model.traits().cost }),
+      }
+    },
     interrupt: () => driver.interrupt(),
     on: (kind, listener) => hub.on(kind, listener),
     events: () => hub.events(),
     history: async () => recordLogOf({ schema: recordSchema, events: await record.rows(threadId) }),
-    lastText: async () =>
-      lastAssistantText(recordLogOf({ schema: recordSchema, events: await record.rows(threadId) })),
+    lastText: () => readText(),
   }
 }

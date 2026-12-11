@@ -19,13 +19,18 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 - The loop itself, its retries, dispatch and outcomes: `@dltech/atlas-agent`.
 - The model adapters: `@dltech/atlas-model-runtime`.
 - The plugin contract and slot composition: `@dltech/atlas-plugin-sdk`.
-- Standard local tools (read/write/edit/bash): they live in `apps/api` over a daemon.
+- The daemon-backed standard tools the pod uses: they live in `apps/api`. The SDK ships its own
+  lightweight `@byatlas/agent-sdk/tools` over Node built-ins instead.
 
 ## Entry points
 
-| Import               | Use it for                                            |
-| -------------------- | ----------------------------------------------------- |
-| `@byatlas/agent-sdk` | `createAgent`, stores, events, plugins and the types. |
+| Import                     | Use it for                                            |
+| -------------------------- | ----------------------------------------------------- |
+| `@byatlas/agent-sdk`       | `createAgent`, stores, events, plugins and the types. |
+| `@byatlas/agent-sdk/tools` | Prebuilt AI SDK tools: `fileTools` and `bashTool`.    |
+
+The workspace names are `@dltech/atlas-sdk` and `@dltech/atlas-sdk/tools`; the npm package renames
+them to `@byatlas/agent-sdk`.
 
 ## Capabilities
 
@@ -51,8 +56,11 @@ provider and model id for analytics, and reuses the built port while the model o
 - `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd?, analytics? })`
   returns an `Agent`. `model` is a Vercel AI SDK model, a core `ModelPort`, or a function
   returning either.
-- `agent.send(text | { text })` runs a turn when idle, or steers the running turn at its next step.
-  It resolves to a `TurnOutcome`.
+- `agent.send(text | { text, lane?, from? })` runs a turn when idle, or steers the running turn at its
+  next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
+  when the turn completed, and `spend`, the turn's cost. `lane` places the message in the `user`,
+  `agent`, `notice` or `untrusted` lane; a changed `from` names the sender, the notice kind or the
+  untrusted source.
 - `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve
   with the interrupted outcome.
 - `agent.on(kind, listener)` subscribes to one event kind; `agent.events()` is an async iterator
@@ -85,6 +93,9 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
   type no plugin declares is rejected with `SdkEventNotDeclaredError`.
 - `EStage`, `PromptFragment` and `PromptContext` are re-exported, so a plugin's `hooks` and
   `prompts` name no `@dltech/*` package.
+- `@byatlas/agent-sdk/tools` ships plain AI SDK tools: `fileTools({ root })` (read, grep, glob,
+  write, edit, every path kept inside `root`) and `bashTool({ cwd, timeoutMs?, env? })`. Pass them in
+  `tools` like any other AI SDK tool.
 
 ### Extend the loop
 

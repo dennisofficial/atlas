@@ -6,11 +6,21 @@ import type { Plugin } from '@dltech/atlas-plugin-sdk'
 
 import type { AgentEvent, AgentEventOf } from './events'
 import type { AnalyticsOption } from './analytics'
+import type { SendLane } from './lanes'
+import type { TurnCost } from './spend-ledger'
 import type { EventStore } from './store'
 
 export type ModelAnswer = LanguageModelV4 | ModelPort
 
 export type ModelSource = ModelAnswer | (() => ModelAnswer | Promise<ModelAnswer>)
+
+/** A `send` message: plain text, or an object that names its lane and the text. */
+export type SendInput =
+  | string
+  | (Parameters<typeof saidBody>[0] & { lane?: SendLane | undefined; from?: string | undefined })
+
+/** The turn outcome plus the final assistant text and the turn's spend, when known. */
+export type TurnResult = TurnOutcome & { text: string | undefined; spend: TurnCost | undefined }
 
 export type CreateAgentOptions = {
   /** The model, or a function that returns one before every step. */
@@ -51,7 +61,7 @@ export type CreateAgentOptions = {
 
 export type Agent = {
   /** Run a turn when idle, or steer the running turn at its next step. */
-  send(input: string | Parameters<typeof saidBody>[0]): Promise<TurnOutcome>
+  send(input: SendInput): Promise<TurnResult>
   /** Abort the running turn and resolve its `send` with the interrupted outcome. */
   interrupt(): void
   /** Subscribe to one event kind and return an unsubscribe function. */

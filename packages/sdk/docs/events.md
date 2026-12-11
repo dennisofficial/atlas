@@ -33,6 +33,17 @@ for await (const event of agent.events()) {
 | `event`       | `event` (one core `Event`)                    | A record event is appended to the thread. |
 | `turn-end`    | `outcome` (a `TurnOutcome`)                   | The turn ends. Fires once per turn.       |
 
+## Tool output versus a tool result
+
+`tool-output` is a streamed notice that a tool call settled; it is not the durable result. The
+completion you can read back is the stored `tool-result` record event, delivered by `on('event')`:
+
+```ts
+agent.on('event', (event) => {
+  if (event.event.type === 'tool-result') console.log(event.event.name, event.event.modelText)
+})
+```
+
 ## Stream chunks
 
 `chunk` carries a `Chunk`. Read `chunk.type`:

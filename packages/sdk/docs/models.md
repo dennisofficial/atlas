@@ -101,6 +101,12 @@ class EchoModel extends ModelPort {
 const agent = createAgent({ model: new EchoModel() })
 ```
 
+Return `usage` from `step` so the spend ledger and the `sdk turn ended` analytics know the cost. A
+step that reports no `usage` is recorded as unknown, not as zero.
+
+A custom `ModelPort` prices its tokens by returning `cost` from `traits()`. `outcome.spend.costUsd`
+is then set; without `cost`, the dollars are omitted and the tokens are still reported.
+
 ---
 
 Example: [`examples/switch-models.ts`](../examples/switch-models.ts),

@@ -1,9 +1,11 @@
-import { saidBody, type ThreadId } from '@dltech/atlas-core'
+import { type ThreadId } from '@dltech/atlas-core'
 import { ETurnStatus, OPERATOR_STOP_REASON } from '@dltech/atlas-agent'
 import type { LoopTurnRunner, TurnOutcome } from '@dltech/atlas-agent'
 
 import type { EventHub } from './events'
 import type { SdkIntake } from './intake'
+import { laneDraftOf } from './lanes'
+import type { SendInput } from './types'
 
 export type TurnDriverArgs = {
   runner: LoopTurnRunner
@@ -26,8 +28,8 @@ export class TurnDriver {
     this.args = args
   }
 
-  send(input: string | Parameters<typeof saidBody>[0]): Promise<TurnOutcome> {
-    const body = typeof input === 'string' ? saidBody({ text: input }) : saidBody(input)
+  send(input: SendInput): Promise<TurnOutcome> {
+    const body = laneDraftOf(input)
     if (this.aborting && this.running !== undefined) return this.running.promise
     this.args.intake.enqueue({ drafts: [body] })
     if (this.running !== undefined) return this.running.promise

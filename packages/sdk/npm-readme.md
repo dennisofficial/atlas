@@ -45,9 +45,9 @@ when the turn ends.
 
 - [Getting started](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/getting-started.md): install, first agent, stream text, read the reply.
 - [Models](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/models.md): any AI SDK model, a per-step model function, a custom provider.
-- [Tools](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/tools.md): write a tool, deferred tools, abort.
+- [Tools](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/tools.md): write a tool, prebuilt `fileTools` and `bashTool`, deferred tools, abort.
 - [Plugins](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/plugins.md): add tools, hooks and prompts; `webPlugin`.
-- [Conversations](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/conversations.md): steering, interrupts, turn outcomes, history.
+- [Conversations](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/conversations.md): steering, interrupts, message lanes, `outcome.text`, history.
 - [Events](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/events.md): every event type and its payload.
 - [Storage](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/storage.md): in-memory and file stores, a custom store, resume.
 - [Sub-agents](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/sub-agents.md): the delegate-tool recipe.

@@ -24,6 +24,8 @@ const peerDependencies = Object.fromEntries(
 )
 
 const hasTypes = existsSync(join(distDir, 'index.d.ts'))
+const hasTools = existsSync(join(distDir, 'tools.js'))
+const hasToolsTypes = existsSync(join(distDir, 'tools.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -36,7 +38,7 @@ const manifest = {
   type: 'module',
   main: './index.js',
   module: './index.js',
-  files: ['index.js', 'index.d.ts', 'README.md', 'LICENSE'],
+  files: ['index.js', 'index.d.ts', 'tools.js', 'tools.d.ts', 'README.md', 'LICENSE'],
   repository: {
     type: 'git',
     url: 'git+https://github.com/dennisofficial/atlas.git',
@@ -48,6 +50,14 @@ const manifest = {
       ...(hasTypes ? { types: './index.d.ts' } : {}),
       import: './index.js',
     },
+    ...(hasTools
+      ? {
+          './tools': {
+            ...(hasToolsTypes ? { types: './tools.d.ts' } : {}),
+            import: './tools.js',
+          },
+        }
+      : {}),
   },
   engines: { node: '>=20' },
   dependencies,
