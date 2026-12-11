@@ -8,7 +8,16 @@ import { toLease } from './postgres-rows'
 const needingHolderIn = (tx: Tx) =>
   tx.raw
     .sql`SELECT s."id" AS "id", s."createdAt" AS "createdAt", l."retryAfter" AS "retryAfter", l."epoch" AS "epoch"
-        FROM "public"."Session" s
+        FROM (
+          SELECT "id", "createdAt", "userId", "mainThreadId" FROM "public"."Session"
+            WHERE "archivedAt" IS NULL
+          UNION ALL
+          SELECT "id", "createdAt", "userId", "mainThreadId" FROM "public"."Session"
+            WHERE "archivedAt" IS NOT NULL
+              AND "id" IN (SELECT a."sessionId" FROM "public"."InboxEntry" a
+                WHERE a."consumedSeq" IS NULL AND a."threadId" IS NULL
+                  AND a."kind" = 'stop' AND a."payload" = ${ARCHIVE_STOP_PAYLOAD})
+        ) s
         JOIN "public"."Lease" l ON l."sessionId" = s."id"
         LEFT JOIN "public"."User" u ON u."id" = s."userId"
         WHERE (l."holderHostId" IS NULL
@@ -49,11 +58,7 @@ const needingHolderIn = (tx: Tx) =>
               WHERE e."threadId" = s."mainThreadId"
                 AND e."type" IN ('workspace-prepared', 'user-said', 'workspace-prepare-failed',
                   'session-start-failed')))
-          AND COALESCE(u."active", true)
-          AND (s."archivedAt" IS NULL OR EXISTS (SELECT 1 FROM "public"."InboxEntry" a
-            WHERE a."sessionId" = s."id" AND a."consumedSeq" IS NULL
-              AND a."threadId" IS NULL AND a."kind" = 'stop'
-              AND a."payload" = ${ARCHIVE_STOP_PAYLOAD}))`.returnsRow({
+          AND COALESCE(u."active", true)`.returnsRow({
     id: 'pg/text@1',
     epoch: 'pg/int4@1',
     createdAt: 'pg/timestamptz-date@1',

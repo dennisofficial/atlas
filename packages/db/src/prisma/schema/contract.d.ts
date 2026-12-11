@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'5587478fa8ff48a526a99b3b88f088b894cf596fc08279d4b9657e5501c3aa3c'>;
+  StorageHashBase<'589d999b6d328539340e406724aec059d4f3f1b95206d335e673ddd7fa7f8a7a'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -4887,6 +4887,13 @@ type ContractBase = Omit<
               };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'InboxEntry_archive_stop_c856d36a';
+                  readonly prefix: 'InboxEntry_archive_stop';
+                  readonly columns: readonly ['sessionId'];
+                  readonly where: '("consumedSeq" IS NULL AND "threadId" IS NULL AND "kind" = \'stop\')';
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'V2InboxEntry_consumedSeq_sessionId_idx_58d8d6fc';
                   readonly columns: readonly ['consumedSeq', 'sessionId'];
