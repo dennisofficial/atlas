@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { DelegationFragment } from '../agents'
 import { ContextFolderFragment } from '../context-folder'
 import { EnvelopeContractFragment } from '../envelope-contract'
+import { OutputShapeFragment } from '../output'
 import { TaskListFragment } from '../plan'
 import { DestructiveActionsFragment, GitEtiquetteFragment } from '../safety'
 import { WorkLoopFragment } from '../scope'
@@ -94,6 +95,20 @@ describe('DestructiveActionsFragment', () => {
     expect(new DestructiveActionsFragment().text()).toContain(
       'a sub-agent leaves the target alone and reports it',
     )
+  })
+})
+
+describe('OutputShapeFragment', () => {
+  it('asks for a mermaid chart when the shape of the data is the point', () => {
+    const text = new OutputShapeFragment().text().replace(/\n/gu, ' ')
+    expect(text).toContain('Show data as a chart when its shape is the point')
+    expect(text).toContain('xychart-beta for bars and lines, pie for shares')
+  })
+
+  it('keeps a table for exact values and charts only real numbers', () => {
+    const text = new OutputShapeFragment().text().replace(/\n/gu, ' ')
+    expect(text).toContain('Use a table when the reader needs the exact values')
+    expect(text).toContain('Chart only numbers that you measured or read')
   })
 })
 
