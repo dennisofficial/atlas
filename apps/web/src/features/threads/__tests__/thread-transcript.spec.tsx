@@ -660,26 +660,58 @@ describe('a typed command in the transcript', () => {
   })
 })
 
+const landedSpawn = {
+  kind: ETranscriptKind.Spawn as const,
+  id: 'evt_3',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  status: EAgentStatus.Finished,
+  brief: 'Audit the vault',
+  result: 'Found 3 issues',
+  at: '2026-10-28T10:00:03.000Z',
+  endedAt: '2026-10-28T10:00:09.000Z',
+}
+
+const endingReport = {
+  kind: ETranscriptKind.Report as const,
+  id: 'evt_8',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  elapsed: '5s',
+  failed: false,
+  ending: true as const,
+  report: 'Found 3 issues',
+  at: '2026-10-28T10:00:09.000Z',
+}
+
 describe('a spawned agent in the transcript', () => {
-  it('shows the spawn row without a model badge', async () => {
-    await mount(null, [
-      ...items,
-      {
-        kind: ETranscriptKind.Spawn,
-        id: 'evt_3',
-        agentId: 'thr_child',
-        agentType: 'explore',
-        intent: 'vault audit',
-        status: EAgentStatus.Finished,
-        brief: 'Audit the vault',
-        result: 'Found 3 issues',
-        at: '2026-10-28T10:00:03.000Z',
-        endedAt: '2026-10-28T10:00:09.000Z',
-      },
-    ])
+  it('replaces the landing report with the spawn row', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [...items, endingReport],
+      spawns: { docked: [], landedIds: new Set(['thr_child']), spawns: [landedSpawn] },
+    })
 
     expect(document.body.textContent).toContain('vault audit')
     expect(document.body.textContent).toContain('Found 3 issues')
-    expect(document.body.querySelector('[data-slot="badge"]')).toBeNull()
+    expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('reported')
+  })
+
+  it('keeps no spawn row inside a turn and draws the dock after the last turn', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [...items, { ...landedSpawn, status: EAgentStatus.Running, endedAt: undefined }],
+      spawns: {
+        docked: [{ ...landedSpawn, status: EAgentStatus.Running, endedAt: undefined }],
+        landedIds: new Set(),
+        spawns: [landedSpawn],
+      },
+    })
+
+    expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
+    expect(document.body.querySelector('[data-chat-item-id="spawn-dock"]')).not.toBeNull()
   })
 })

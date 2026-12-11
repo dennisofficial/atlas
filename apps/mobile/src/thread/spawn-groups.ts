@@ -3,9 +3,11 @@ import {
   ESpawnTone,
   spawnRunsOf,
   spawnToneOf,
+  type SpawnItem,
 } from '@dltech/atlas-client/transcript'
 
 import { ERowKind, type SpawnGroupRow, type SpawnRow, type ThreadRow } from './row-types'
+import { spawnRowOf } from './spawn-rows'
 
 const SPAWN_GROUP_PREFIX = 'spawn-group:'
 
@@ -62,4 +64,18 @@ export function groupedSpawnRowsOf({
     const members = run.rows.filter(isSpawnRow)
     return [groupRowOf({ members, overrideOf })]
   })
+}
+
+export function dockRowsOf({
+  docked,
+  overrideOf,
+}: {
+  docked: readonly SpawnItem[]
+  overrideOf: (key: string) => boolean | undefined
+}): ThreadRow[] {
+  const members = docked.map(spawnRowOf)
+  const first = members[0]
+  if (first === undefined) return []
+  if (members.length === 1) return [first]
+  return [groupRowOf({ members, overrideOf })]
 }

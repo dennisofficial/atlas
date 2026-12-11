@@ -639,7 +639,7 @@ const spawnOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
 })
 
 describe('rowsOf for a sub-agent spawn', () => {
-  it('replaces the agent_spawn call with a spawn row carrying the brief', () => {
+  it('keeps the agent_spawn call inside the work row instead of a spawn row', () => {
     const rows = rowsOf({
       entries: [
         said('u1', 'go'),
@@ -650,129 +650,67 @@ describe('rowsOf for a sub-agent spawn', () => {
       spawns: [spawnOf()],
       atOf: () => '2026-11-08T20:00:00.000Z',
     })
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Work])
+    const work = rows[1]
+    if (work?.kind !== ERowKind.Work) throw new Error('expected a work row')
+    const item = work.items[0]
+    if (item?.kind !== EEntryKind.ToolsRan) throw new Error('expected a tool run')
+    expect(item.run.calls.map((call) => call.name)).toEqual(['agent_spawn'])
+  })
+
+  it('replaces a landed sub-agent ending with its settled spawn row and absorbs the notice', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: () => '2026-11-08T20:00:00.000Z',
+    })
     expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Spawn])
     expect(rows[1]).toMatchObject({
       kind: ERowKind.Spawn,
       id: 'evt_spawn',
       agentId: 'thr_child',
-      brief: 'Audit the vault',
-      status: EAgentStatus.Running,
+      status: EAgentStatus.Finished,
     })
   })
 
-  it('keeps a sibling tool call in its own work row', () => {
+  it('keeps an ending as a notice when the sub-agent is still docked', () => {
     const rows = rowsOf({
       entries: [
-        said('u1', 'go'),
-        tools(
-          'r1',
-          runOf({
-            key: 'run-1',
-            calls: [
-              toolCallOf({ callId: 'call_1', name: 'bash', input: { command: 'ls' } }),
-              spawnCall({ agentId: 'thr_child' }),
-            ],
-          }),
-        ),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
       ],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf()],
-      atOf: () => '2026-11-08T20:00:00.000Z',
+      spawns: [spawnOf({ agentId: 'thr_child' })],
+      landedIds: new Set(),
     })
-    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Work, ERowKind.Spawn])
-    const work = rows[1]
-    if (work?.kind !== ERowKind.Work) throw new Error('expected a work row')
-    expect(work.items).toHaveLength(1)
-    const item = work.items[0]
-    if (item?.kind !== EEntryKind.ToolsRan) throw new Error('expected a tool run')
-    expect(item.run.calls.map((call) => call.name)).toEqual(['bash'])
+    expect(rows[0]?.kind).toBe(ERowKind.Notice)
   })
 
-  it('inserts a spawn with no tool call by its event time', () => {
-    const rows = rowsOf({
-      entries: [said('u1', 'hello'), reply('m1', 'hi there')],
-      working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf()],
-      atOf: (id) =>
-        new Map([
-          ['u1', '2026-11-08T20:00:00.000Z'],
-          ['m1', '2026-11-08T20:00:06.000Z'],
-        ]).get(id),
-    })
-    expect(rows.map((row) => row.kind)).toEqual([
-      ERowKind.Message,
-      ERowKind.Spawn,
-      ERowKind.Message,
-    ])
-  })
-
-  it('places a spawn after a thought-only work row from an earlier turn', () => {
-    const rows = rowsOf({
-      entries: [
-        said('u1', 'audit the vault'),
-        thought('t1', 'I should spawn an explorer'),
-        reply('m1', 'started it'),
-        said('u2', 'carry on'),
-      ],
-      working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf({ at: '2026-11-08T20:00:04.000Z' })],
-      atOf: (id) =>
-        new Map([
-          ['u1', '2026-11-08T20:00:00.000Z'],
-          ['t1', '2026-11-08T20:00:01.000Z'],
-          ['m1', '2026-11-08T20:00:02.000Z'],
-          ['u2', '2026-11-08T20:00:03.000Z'],
-        ]).get(id),
-    })
-    expect(rows.map((row) => row.id)).toEqual(['u1', 'work:t1', 'm1', 'u2', 'evt_spawn'])
-  })
-
-  it('places a spawn after the image row of an earlier tool run', () => {
-    const rows = rowsOf({
-      entries: [
-        said('u1', 'look at the shot'),
-        tools(
-          'r1',
-          runOf({
-            key: 'run-1',
-            calls: [
-              toolCallOf({
-                callId: 'call_pic',
-                name: 'read',
-                output: { path: '/atlas/home/shot.png', mediaType: 'image/png' },
-                image: {
-                  kind: 'media',
-                  media: { hash: 'h1', mediaType: 'image/png', size: 10, width: 1600, height: 800 },
-                },
-              }),
-            ],
-          }),
-        ),
-        reply('m1', 'that is the failure'),
-      ],
-      working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf({ at: '2026-11-08T20:00:03.000Z' })],
-      atOf: (id) =>
-        new Map([
-          ['u1', '2026-11-08T20:00:00.000Z'],
-          ['r1', '2026-11-08T20:00:01.000Z'],
-          ['m1', '2026-11-08T20:00:02.000Z'],
-        ]).get(id),
-    })
-    expect(rows.map((row) => row.kind)).toEqual([
-      ERowKind.Message,
-      ERowKind.Work,
-      ERowKind.Images,
-      ERowKind.Message,
-      ERowKind.Spawn,
-    ])
-  })
-
-  it('shows a teammate agent as a spawn row too', () => {
+  it('shows a teammate agent as a spawn row still', () => {
     const rows = rowsOf({
       entries: [
         tools(

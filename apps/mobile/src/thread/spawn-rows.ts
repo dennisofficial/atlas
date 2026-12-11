@@ -1,3 +1,4 @@
+import { isTeammateType } from '@dltech/atlas-core'
 import {
   claimSpawn,
   type SpawnItem,
@@ -11,6 +12,13 @@ export type AnchoredRow = { row: ThreadRow; at: string | undefined }
 
 export const spawnPoolOf = (spawns: readonly SpawnItem[] | undefined): Map<string, SpawnItem> =>
   new Map((spawns ?? []).map((spawn) => [spawn.agentId, spawn]))
+
+export const teammatePoolOf = (spawns: readonly SpawnItem[] | undefined): Map<string, SpawnItem> =>
+  new Map(
+    (spawns ?? [])
+      .filter((spawn) => isTeammateType(spawn.agentType))
+      .map((spawn) => [spawn.agentId, spawn]),
+  )
 
 export function claimCallsOf(args: {
   calls: readonly ToolCall[]
@@ -26,7 +34,7 @@ export function claimCallsOf(args: {
   return calls
 }
 
-const spawnRowOf = (spawn: SpawnItem): SpawnRow => ({ kind: ERowKind.Spawn, ...spawn })
+export const spawnRowOf = (spawn: SpawnItem): SpawnRow => ({ kind: ERowKind.Spawn, ...spawn })
 
 export const agentOpenerOf = (args: {
   row: SpawnRow

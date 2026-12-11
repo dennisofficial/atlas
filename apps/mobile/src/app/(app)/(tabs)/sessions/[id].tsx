@@ -41,9 +41,11 @@ import { SessionModelControls } from '../../../../thread/session/session-model-c
 import { useSessionHeaderOptions } from '../../../../thread/session/use-session-header-options'
 import { useSessionScreen } from '../../../../thread/session/use-session-screen'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import type { ThreadRow } from '../../../../thread/rows'
 
 const NO_ROWS: readonly ThreadRow[] = []
+const NO_DOCKED: readonly SpawnItem[] = []
 
 export default function SessionScreen() {
   const theme = useTheme()
@@ -118,6 +120,7 @@ export default function SessionScreen() {
         <McpIconsProvider icons={session.mcpIcons}>
           <Transcript
             rows={session.loaded ? transcriptRows : NO_ROWS}
+            docked={session.loaded ? session.docked : NO_DOCKED}
             working={session.loaded && session.turnRunning}
             waking={session.loaded && session.waking}
             placeholder={placeholder}

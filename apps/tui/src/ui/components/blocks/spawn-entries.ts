@@ -1,9 +1,4 @@
-import {
-  claimSpawn,
-  EEntryKind,
-  type SpawnItem,
-  type TranscriptEntry,
-} from '@dltech/atlas-client/transcript'
+import { EEntryKind, type SpawnItem, type TranscriptEntry } from '@dltech/atlas-client/transcript'
 
 export enum ESpawnDisplayKind {
   Entry = 'entry',
@@ -22,41 +17,14 @@ type EntryToken = { kind: 'entry'; key: string; entry: TranscriptEntry }
 
 type Token = SpawnToken | EntryToken
 
+export const DOCK_KEY = 'spawn-dock'
+
 const spawnKeysOf = (item: SpawnItem): string => `spawn:${item.agentId}`
 
-function tokensOfTools(args: {
-  entry: Extract<TranscriptEntry, { kind: EEntryKind.ToolsRan }>
-  pool: Map<string, SpawnItem>
-}): Token[] {
-  const tokens: Token[] = []
-  let segment: number[] = []
-  let segmentIndex = 0
-
-  const flush = (): void => {
-    if (segment.length === 0) return
-    const calls = segment.map((at) => args.entry.run.calls[at]).filter((call) => call !== undefined)
-    segment = []
-    if (calls.length === 0) return
-    const key = segmentIndex === 0 ? args.entry.key : `${args.entry.key}:${segmentIndex}`
-    tokens.push({
-      kind: 'entry',
-      key,
-      entry: { ...args.entry, key, run: { ...args.entry.run, calls } },
-    })
-    segmentIndex += 1
-  }
-
-  args.entry.run.calls.forEach((call, at) => {
-    const spawn = claimSpawn({ call, pool: args.pool })
-    if (spawn === undefined) {
-      segment.push(at)
-      return
-    }
-    flush()
-    tokens.push({ kind: 'spawn', item: spawn })
-  })
-  flush()
-  return tokens
+const endedAgentIdOf = (entry: TranscriptEntry): string | undefined => {
+  if (entry.kind === EEntryKind.AgentEnded) return entry.agentId
+  if (entry.kind === EEntryKind.AgentReported) return entry.agentId
+  return undefined
 }
 
 function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
@@ -92,22 +60,40 @@ function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
   return entries
 }
 
+function dockDisplayOf(docked: readonly SpawnItem[]): SpawnDisplayEntry | undefined {
+  const first = docked[0]
+  if (first === undefined) return undefined
+  if (docked.length === 1) return { kind: ESpawnDisplayKind.Spawn, key: DOCK_KEY, item: first }
+  return { kind: ESpawnDisplayKind.Group, key: DOCK_KEY, items: [...docked] }
+}
+
 export function spawnDisplayEntriesOf(args: {
   entries: readonly TranscriptEntry[]
   spawns: readonly SpawnItem[]
+  docked?: readonly SpawnItem[]
+  landedIds?: ReadonlySet<string>
 }): SpawnDisplayEntry[] {
   const pool = new Map(args.spawns.map((spawn) => [spawn.agentId, spawn]))
+  const landedIds = args.landedIds ?? new Set<string>()
+  const placed = new Set<string>()
   const tokens: Token[] = []
 
   for (const entry of args.entries) {
-    if (entry.kind === EEntryKind.ToolsRan) {
-      tokens.push(...tokensOfTools({ entry, pool }))
-      continue
+    const agentId = endedAgentIdOf(entry)
+    if (agentId !== undefined && landedIds.has(agentId)) {
+      if (placed.has(agentId)) continue
+      const item = pool.get(agentId)
+      if (item !== undefined) {
+        placed.add(agentId)
+        tokens.push({ kind: 'spawn', item })
+        continue
+      }
     }
     tokens.push({ kind: 'entry', key: entry.key, entry })
   }
 
-  for (const leftover of pool.values()) tokens.push({ kind: 'spawn', item: leftover })
-
-  return groupedOf(tokens)
+  const displays = groupedOf(tokens)
+  const dock = dockDisplayOf(args.docked ?? [])
+  if (dock !== undefined) displays.push(dock)
+  return displays
 }

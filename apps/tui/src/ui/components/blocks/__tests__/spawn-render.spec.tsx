@@ -132,4 +132,24 @@ describe('the spawn group mounts', () => {
     expect(frame).toContain('4 sub-agents')
     expect(frame).not.toContain('Move all ubuntu-latest jobs to runbox')
   })
+
+  it('caps the expanded list and offers Show all', async () => {
+    const many: SpawnItem[] = Array.from({ length: 12 }, (_, index) =>
+      itemOf({
+        agentId: `m${index}`,
+        intent: `member ${index + 1} task`,
+        status: EAgentStatus.Finished,
+        at: at(0),
+        endedAt: at(1),
+      }),
+    )
+    const frame = await frameOf(
+      <SpawnGroupBlock items={many} cells={100} now={NOW} open onToggle={() => undefined} />,
+      100,
+    )
+    expect(frame).toContain('12 sub-agents')
+    expect(frame).toContain('member 5 task')
+    expect(frame).not.toContain('member 6 task')
+    expect(frame).toContain('Show all 12')
+  })
 })

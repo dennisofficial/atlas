@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+
 import { isTeammateType } from '@dltech/atlas-core'
 import { EAgentDisplay } from '@dltech/atlas-ui/ai/agent-status'
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
@@ -21,9 +23,11 @@ import {
   spawnDetailOf,
   spawnElapsedOf,
   spawnGroupSummaryOf,
+  spawnCapOf,
   spawnModelOf,
   spawnRunsOf,
   spawnToneOf,
+  SPAWN_LIST_CAP,
 } from '@dltech/atlas-client/transcript'
 import { brandOfProvider } from '@dltech/atlas-ui/brand'
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -104,7 +108,14 @@ export function SpawnGroupView({
   now: number
   onOpenAgent: ((id: string) => void) | null
 }) {
+  const [showAll, setShowAll] = useState(false)
   const summary = spawnGroupSummaryOf({ items, now })
+  const capped = spawnCapOf({
+    members: items,
+    isRunning: (item) => spawnToneOf(item.status) === ESpawnTone.Running,
+    shown: SPAWN_LIST_CAP,
+  })
+  const visible = showAll ? items : capped.visible
   return (
     <SubagentGroup
       title={summary.title}
@@ -113,9 +124,19 @@ export function SpawnGroupView({
       running={summary.running}
       marks={items.map(markOf)}
     >
-      {items.map((item) => (
+      {visible.map((item) => (
         <SpawnRowView key={item.id} item={item} now={now} onOpenAgent={onOpenAgent} />
       ))}
+      {showAll || capped.hidden === 0 ? null : (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="mt-0.5 self-start text-muted-foreground"
+          onClick={() => setShowAll(true)}
+        >
+          {`Show all ${items.length}`}
+        </Button>
+      )}
     </SubagentGroup>
   )
 }

@@ -53,6 +53,53 @@ describe('SubagentGroup markup', () => {
     expect(html).toContain('first row body')
     expect(html).not.toContain('hidden=""')
   })
+
+  it('shows at most five model tiles and folds the rest into a count tile', () => {
+    const many: SubagentGroupProps['marks'] = Array.from({ length: 9 }, (_, index) => ({
+      key: `mark-${index}`,
+      monogram: 'x',
+      running: false,
+    }))
+    const html = renderToStaticMarkup(
+      <SubagentGroup {...props} marks={many} running={false}>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect((html.match(/rounded-md bg-muted/g) ?? []).length).toBe(6)
+    expect(html).toContain('+4')
+  })
+
+  it('takes a tile cap from the caller', () => {
+    const many: SubagentGroupProps['marks'] = Array.from({ length: 4 }, (_, index) => ({
+      key: `mark-${index}`,
+      monogram: 'x',
+      running: false,
+    }))
+    const html = renderToStaticMarkup(
+      <SubagentGroup {...props} marks={many} running={false} tileCap={2}>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect((html.match(/rounded-md bg-muted/g) ?? []).length).toBe(3)
+    expect(html).toContain('+2')
+  })
+
+  it('keeps the header on one line and hides the counts before the title and span', () => {
+    const html = renderToStaticMarkup(
+      <SubagentGroup {...props} running={false}>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect(html).toContain('@container')
+    expect(html).toContain('whitespace-nowrap text-sm')
+    expect(html).toContain(
+      'hidden shrink-0 whitespace-nowrap text-xs text-muted-foreground @min-[24rem]:inline',
+    )
+    expect(html).toContain('ml-auto shrink-0 whitespace-nowrap')
+  })
 })
 
 describe('SubagentGroup auto-open', () => {

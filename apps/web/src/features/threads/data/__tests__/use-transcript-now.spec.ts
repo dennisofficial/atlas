@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxWakeOutcome, ETurnCause, type RecordEventBody } from '@dltech/atlas-core'
+import {
+  EAgentStatus,
+  ESandboxWakeOutcome,
+  ETurnCause,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
@@ -51,5 +56,24 @@ describe('the transcript clock', () => {
 
   it('ticks while the turn is working, whatever the rows say', () => {
     expect(transcriptClockTicks({ items: [], working: true })).toBe(true)
+  })
+
+  it('ticks while a docked sub-agent still runs', () => {
+    expect(
+      transcriptClockTicks({
+        items: [],
+        working: false,
+        spawns: [
+          {
+            id: 'evt_3',
+            agentId: 'thr_child',
+            agentType: 'explore',
+            intent: 'vault audit',
+            status: EAgentStatus.Running,
+            at: '2026-12-04T14:48:47.901Z',
+          },
+        ],
+      }),
+    ).toBe(true)
   })
 })

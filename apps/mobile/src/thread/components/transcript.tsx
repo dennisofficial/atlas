@@ -1,5 +1,6 @@
 import type { BootView } from '@dltech/atlas-client/session'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import { space } from '@dltech/atlas-ui/tokens'
 import { type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
@@ -38,6 +39,7 @@ const NO_RETRY = () => undefined
 
 export const Transcript = ({
   rows: allRows,
+  docked,
   working,
   waking = false,
   placeholder,
@@ -62,6 +64,7 @@ export const Transcript = ({
   onRetryWake,
 }: {
   rows: readonly ThreadRow[]
+  docked: readonly SpawnItem[]
   working: boolean
   waking?: boolean
   placeholder?: ReactElement | undefined
@@ -96,6 +99,7 @@ export const Transcript = ({
   })
   const { rows: groupedRows, handleToggleGroup } = useSpawnGroups({
     rows: foldedRows,
+    docked,
     threadId,
   })
   const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({

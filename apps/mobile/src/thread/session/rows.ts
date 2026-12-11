@@ -10,8 +10,10 @@ import {
   deriveTranscript,
   overlayStepOf,
   podStartFactsOf,
+  spawnDockOf,
   spawnItemsOf,
   stabilisedBy,
+  type SpawnItem,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 import type { Attachment } from '@dltech/atlas-core'
@@ -28,6 +30,7 @@ export type ThreadModel = {
 
 export type ThreadView = {
   rows: readonly ThreadRow[]
+  docked: readonly SpawnItem[]
   working: boolean
   turnRunning: boolean
   waking: boolean
@@ -96,6 +99,7 @@ export const viewOf = (args: {
   const spawns = spawnItemsOf({
     events: transcriptEventsOf(args.snapshot.events, eventTypes),
   })
+  const dock = spawnDockOf({ items: spawns, events: args.snapshot.events })
   const rows = stabilisedBy({
     previous: args.previous ?? [],
     next: rowsOf({
@@ -104,6 +108,7 @@ export const viewOf = (args: {
       now: args.now,
       pod: podStartFactsOf(args.snapshot.status),
       spawns,
+      landedIds: dock.landedIds,
       atOf: (id) => atByEntry.get(id),
     }),
     keyOf: (row) => row.id,
@@ -113,6 +118,7 @@ export const viewOf = (args: {
   )
   return {
     rows,
+    docked: dock.docked,
     working: isSessionWorking(args.snapshot.status),
     turnRunning,
     waking: isWakingSandbox(args.snapshot.status),

@@ -1,6 +1,8 @@
 import { ESandboxWakeState } from '@dltech/atlas-core'
+import { spawnRunning } from '@dltech/atlas-client/transcript'
 
 import { anySpawnRunning } from './transcript-agents'
+import type { SpawnItem } from './transcript-agents'
 import { ETranscriptKind, type TranscriptRow } from './transcript'
 import { useNow } from './use-now'
 
@@ -15,9 +17,15 @@ const wakeRowOpenIn = (items: readonly TranscriptRow[]): boolean =>
 export const transcriptClockTicks = (args: {
   items: readonly TranscriptRow[]
   working: boolean
-}): boolean => args.working || wakeRowOpenIn(args.items) || anySpawnRunning(args.items)
+  spawns?: readonly SpawnItem[]
+}): boolean =>
+  args.working ||
+  wakeRowOpenIn(args.items) ||
+  anySpawnRunning(args.items) ||
+  (args.spawns ?? []).some(spawnRunning)
 
 export const useTranscriptNow = (args: {
   items: readonly TranscriptRow[]
   working: boolean
+  spawns?: readonly SpawnItem[]
 }): number => useNow(transcriptClockTicks(args))

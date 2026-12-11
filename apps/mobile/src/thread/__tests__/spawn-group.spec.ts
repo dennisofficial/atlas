@@ -40,10 +40,17 @@ const jsxElementsOf = ({ path, tag }: { path: string; tag: string }): IJsxElemen
 describe('the sub-agent group', () => {
   it('has one header pressable that toggles the group', () => {
     const pressables = jsxElementsOf({ path: GROUP, tag: 'Pressable' })
+    const header = pressables.find((element) => element.attributes.get('onPress') === '{onToggle}')
 
-    expect(pressables).toHaveLength(1)
-    expect(pressables[0]?.attributes.get('onPress')).toBe('{onToggle}')
-    expect(pressables[0]?.attributes.get('accessibilityState')).toBe('{{ expanded: group.open }}')
+    expect(header).toBeDefined()
+    expect(header?.attributes.get('accessibilityState')).toBe('{{ expanded: group.open }}')
+  })
+
+  it('offers a show-all pressable for the hidden settled members', () => {
+    const source = readFileSync(join(SRC, GROUP), 'utf8')
+
+    expect(source).toContain('Show all')
+    expect(source).toContain('SPAWN_LIST_CAP')
   })
 
   it('shows the model tiles, the span and a rotating chevron', () => {

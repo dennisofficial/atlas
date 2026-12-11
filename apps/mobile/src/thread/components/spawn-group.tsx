@@ -9,12 +9,19 @@ import {
   useTheme,
   withAlpha,
 } from '@dltech/atlas-ui-native'
+import {
+  SPAWN_LIST_CAP,
+  spawnCapOf,
+  spawnToneOf,
+  ESpawnTone,
+} from '@dltech/atlas-client/transcript'
 import { ChevronRight } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import type { SpawnGroupRow } from '../rows'
-import { type SpawnTile, spawnGroupModelOf } from '../spawn-row-model'
+import { type SpawnTile, spawnGroupHeaderLayoutOf, spawnGroupModelOf } from '../spawn-row-model'
+import { useContentWidth } from '../../layout/use-content-width'
 import { SpawnPulse } from './spawn-pulse'
 import { SpawnRowView } from './spawn-row'
 
@@ -22,7 +29,7 @@ const TICK_MS = 1_000
 const TILE_SIZE = 24
 const TILE_OVERLAP = -4
 
-const SpawnTileView = ({ tile }: { tile: SpawnTile }) => {
+const TileFace = ({ tile }: { tile: SpawnTile }) => {
   const theme = useTheme()
   const content =
     tile.brand === undefined ? (
@@ -32,9 +39,25 @@ const SpawnTileView = ({ tile }: { tile: SpawnTile }) => {
     ) : (
       <BrandMark brand={tile.brand} size={16} color={theme.foreground} />
     )
+  return tile.live ? <SpawnPulse active>{content}</SpawnPulse> : content
+}
+
+const SpawnTileView = ({ tile }: { tile: SpawnTile }) => {
+  const theme = useTheme()
   return (
     <View style={[styles.tile, { backgroundColor: theme.muted, borderColor: theme.background }]}>
-      {tile.live ? <SpawnPulse active>{content}</SpawnPulse> : content}
+      <TileFace tile={tile} />
+    </View>
+  )
+}
+
+const MoreTile = ({ count }: { count: number }) => {
+  const theme = useTheme()
+  return (
+    <View style={[styles.tile, { backgroundColor: theme.muted, borderColor: theme.background }]}>
+      <Text size={ETextRole.Xs} family={EFontFamily.Mono} color={theme.mutedForeground}>
+        {`+${count}`}
+      </Text>
     </View>
   )
 }
@@ -50,7 +73,15 @@ export const SpawnGroupView = ({
 }) => {
   const theme = useTheme()
   const [now, setNow] = useState(() => Date.now())
+  const [showAll, setShowAll] = useState(false)
   const model = spawnGroupModelOf({ items: group.members, now })
+  const layout = spawnGroupHeaderLayoutOf({ width: useContentWidth() })
+  const { visible, hidden } = spawnCapOf({
+    members: group.members,
+    isRunning: (member) => spawnToneOf(member.status) === ESpawnTone.Running,
+    shown: SPAWN_LIST_CAP,
+  })
+  const members = showAll ? group.members : visible
 
   useEffect(() => {
     if (!group.running) return undefined
@@ -78,13 +109,20 @@ export const SpawnGroupView = ({
               <SpawnTileView tile={tile} />
             </View>
           ))}
+          {model.more > 0 ? (
+            <View style={styles.overlap}>
+              <MoreTile count={model.more} />
+            </View>
+          ) : null}
         </View>
         <Text size={ETextRole.Sm} numberOfLines={1} style={styles.title}>
           {model.title}
         </Text>
-        <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1} style={styles.counts}>
-          {model.counts}
-        </Text>
+        {layout.counts ? (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1} style={styles.counts}>
+            {model.counts}
+          </Text>
+        ) : null}
         <View style={styles.spacer} />
         <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1} style={styles.span}>
           {model.span}
@@ -95,9 +133,20 @@ export const SpawnGroupView = ({
       </Pressable>
       {group.open ? (
         <View style={styles.members}>
-          {group.members.map((member) => (
+          {members.map((member) => (
             <SpawnRowView key={member.id} row={member} onOpenAgent={onOpenAgent} />
           ))}
+          {hidden > 0 && !showAll ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setShowAll(true)}
+              style={styles.showAll}
+            >
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1}>
+                {`Show all ${group.members.length}`}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -132,10 +181,11 @@ const styles = StyleSheet.create({
     width: TILE_SIZE,
   },
   title: {
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
   },
   counts: {
-    flexShrink: 1,
+    flexShrink: 0,
   },
   spacer: {
     flex: 1,
@@ -146,5 +196,8 @@ const styles = StyleSheet.create({
   },
   members: {
     gap: space(2),
+  },
+  showAll: {
+    paddingLeft: space(6),
   },
 })

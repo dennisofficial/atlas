@@ -356,6 +356,7 @@ export function transcriptViewOf(args: {
   durable: DurableTranscript
   live: readonly InFlightStep[]
   outputs?: ReadonlyMap<CallId, string>
+  claimSpawns?: boolean
   reveal?: RevealGate | null
   thinking?: EThinkingVisibility
   sessionNameOf?: SessionNameOf | undefined
@@ -370,7 +371,10 @@ export function transcriptViewOf(args: {
     ...(args.reveal === undefined ? {} : { reveal: args.reveal }),
   })
   const { stamps, fast: fastEvents, repairs } = args.durable
-  const pool = new Map(args.durable.spawns.map((spawn) => [spawn.agentId, spawn]))
+  const pool =
+    args.claimSpawns === false
+      ? new Map<string, SpawnItem>()
+      : new Map(args.durable.spawns.map((spawn) => [spawn.agentId, spawn]))
   const rows: TranscriptRow[] = []
   let index = 0
   while (index < model.entries.length) {

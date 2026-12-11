@@ -2,6 +2,7 @@ import type { FilesChanged } from '@dltech/atlas-core'
 import {
   ESpawnTone,
   formatElapsed,
+  SPAWN_TILE_CAP,
   spawnDetailOf,
   spawnElapsedOf,
   spawnGroupSummaryOf,
@@ -83,6 +84,7 @@ export type SpawnGroupModel = {
   span: string
   running: boolean
   tiles: readonly SpawnTile[]
+  more: number
 }
 
 const tileOf = (item: SpawnItem): SpawnTile => {
@@ -104,11 +106,23 @@ export function spawnGroupModelOf({
   now: number
 }): SpawnGroupModel {
   const summary = spawnGroupSummaryOf({ items, now })
+  const shown = items.slice(0, SPAWN_TILE_CAP)
   return {
     title: summary.title,
     counts: summary.counts,
     span: formatElapsed(summary.spanMs),
     running: summary.running,
-    tiles: items.map(tileOf),
+    tiles: shown.map(tileOf),
+    more: items.length - shown.length,
   }
+}
+
+const WIDE_HEADER_WIDTH = 560
+
+export type SpawnGroupHeaderLayout = {
+  counts: boolean
+}
+
+export function spawnGroupHeaderLayoutOf({ width }: { width: number }): SpawnGroupHeaderLayout {
+  return { counts: width >= WIDE_HEADER_WIDTH }
 }

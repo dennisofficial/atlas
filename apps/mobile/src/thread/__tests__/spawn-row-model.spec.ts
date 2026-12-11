@@ -6,6 +6,7 @@ import { EBrand } from '@dltech/atlas-ui/brand'
 
 import {
   ESpawnGlyph,
+  spawnGroupHeaderLayoutOf,
   spawnGroupModelOf,
   spawnRowLayoutOf,
   spawnRowModelOf,
@@ -164,5 +165,26 @@ describe('spawnGroupModelOf', () => {
       letter: 'R',
       live: false,
     })
+  })
+
+  it('caps the header tiles at five and counts the rest', () => {
+    const items = Array.from({ length: 7 }, (_value, index) =>
+      spawnOf({ agentId: `agent_${index}` }),
+    )
+
+    const model = spawnGroupModelOf({ items, now: 0 })
+
+    expect(model.tiles).toHaveLength(5)
+    expect(model.more).toBe(2)
+  })
+})
+
+describe('spawnGroupHeaderLayoutOf', () => {
+  it('shows the counts on a wide header', () => {
+    expect(spawnGroupHeaderLayoutOf({ width: 896 })).toEqual({ counts: true })
+  })
+
+  it('hides the counts first at phone width', () => {
+    expect(spawnGroupHeaderLayoutOf({ width: 390 })).toEqual({ counts: false })
   })
 })

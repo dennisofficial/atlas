@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus } from '@dltech/atlas-core'
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
 
 import {
   ERowKind,
@@ -9,7 +10,7 @@ import {
   type SpawnRow,
   type ThreadRow,
 } from '../rows'
-import { groupedSpawnRowsOf, spawnGroupKeyOf, toggledOverrideOf } from '../spawn-groups'
+import { dockRowsOf, groupedSpawnRowsOf, spawnGroupKeyOf, toggledOverrideOf } from '../spawn-groups'
 
 const spawnOf = (extra: Partial<SpawnRow> = {}): SpawnRow => ({
   kind: ERowKind.Spawn,
@@ -141,5 +142,60 @@ describe('toggledOverrideOf', () => {
 describe('spawnGroupKeyOf', () => {
   it('falls back to the row id when the first member has no agent id', () => {
     expect(spawnGroupKeyOf([spawnOf({ agentId: '', id: 'evt_x' })])).toBe('spawn-group:evt_x')
+  })
+})
+
+const itemOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
+  id: 'evt_spawn',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  status: EAgentStatus.Running,
+  at: '2026-11-08T20:00:03.000Z',
+  ...extra,
+})
+
+describe('dockRowsOf', () => {
+  it('is empty when nothing is docked', () => {
+    expect(dockRowsOf({ docked: [], overrideOf: overrideNever })).toEqual([])
+  })
+
+  it('renders a lone docked agent as a plain row', () => {
+    const rows = dockRowsOf({ docked: [itemOf()], overrideOf: overrideNever })
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.kind).toBe(ERowKind.Spawn)
+  })
+
+  it('groups two or more docked agents, open while one runs', () => {
+    const rows = dockRowsOf({
+      docked: [
+        itemOf({ agentId: 'first' }),
+        itemOf({ agentId: 'second', status: EAgentStatus.Finished }),
+      ],
+      overrideOf: overrideNever,
+    })
+
+    expect(rows).toHaveLength(1)
+    const group = rows[0]
+    if (group?.kind !== ERowKind.SpawnGroup) throw new Error('expected a group')
+    expect(group.id).toBe('spawn-group:first')
+    expect(group.members.map((member) => member.agentId)).toEqual(['first', 'second'])
+    expect(group.open).toBe(true)
+  })
+
+  it('collapses a settled dock group unless the operator opens it', () => {
+    const docked = [
+      itemOf({ agentId: 'first', status: EAgentStatus.Finished }),
+      itemOf({ agentId: 'second', status: EAgentStatus.Failed }),
+    ]
+    const untouched = dockRowsOf({ docked, overrideOf: overrideNever })
+    const opened = dockRowsOf({
+      docked,
+      overrideOf: overrideFor('spawn-group:first', true),
+    })
+
+    expect(untouched[0]?.kind === ERowKind.SpawnGroup ? untouched[0].open : true).toBe(false)
+    expect(opened[0]?.kind === ERowKind.SpawnGroup ? opened[0].open : false).toBe(true)
   })
 })

@@ -304,6 +304,24 @@ describe('SpawnGroupView', () => {
     expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
     expect(document.getElementById('agent-spawn-thr_child_2')).not.toBeNull()
   })
+
+  it('caps the list and reveals the rest from a Show all row', async () => {
+    const many = Array.from({ length: 8 }, (_, index) => ({
+      ...spawn,
+      id: `evt_${index}`,
+      agentId: `thr_child_${index}`,
+      intent: `audit ${index}`,
+    }))
+    await mount({
+      panel: panelOf({}),
+      element: <SpawnGroupView items={many} now={0} onOpenAgent={null} />,
+    })
+    expect(document.getElementById('agent-spawn-thr_child_4')).not.toBeNull()
+    expect(document.getElementById('agent-spawn-thr_child_5')).toBeNull()
+    await click(buttonNamed('Show all 8'))
+    expect(document.getElementById('agent-spawn-thr_child_7')).not.toBeNull()
+    expect(buttonNamed('Show all 8')).toBeUndefined()
+  })
 })
 
 describe('ReportNotice', () => {

@@ -107,3 +107,39 @@ export const Running: Story = {
   },
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
 }
+
+const MANY_MARKS = Array.from({ length: 9 }, (_, index) => ({
+  key: `mark-${index}`,
+  monogram: 'abcdefghi'.charAt(index).toUpperCase(),
+  running: index === 0,
+}))
+
+export const Capped: Story = {
+  args: {
+    title: '9 sub-agents',
+    counts: '1 running, 8 done',
+    running: true,
+    marks: MANY_MARKS,
+    defaultOpen: undefined,
+  },
+  render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
+}
+
+export const NarrowWidth: Story = {
+  args: {
+    title: '4 sub-agents',
+    counts: '2 running, 2 done',
+    span: '3m 17s',
+    running: true,
+    defaultOpen: undefined,
+    marks: MARKS.map((mark, index) => ({ ...mark, running: index < 2 })),
+  },
+  decorators: [
+    (Story) => (
+      <div className="w-[21rem] max-w-full">
+        <Story />
+      </div>
+    ),
+  ],
+  render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
+}

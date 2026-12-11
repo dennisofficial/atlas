@@ -195,14 +195,11 @@ const childEnded = {
 }
 
 describe('viewOf for a sub-agent spawn', () => {
-  it('keeps a spawn that outlives the turn as a running row', () => {
-    const rows = viewAt({ snapshot: snapshotOf([said, answered, spawned]) }).rows
-    expect(rows.map((row) => row.kind)).toEqual([
-      ERowKind.Message,
-      ERowKind.Message,
-      ERowKind.Spawn,
-    ])
-    expect(rows[2]).toMatchObject({
+  it('keeps a running sub-agent in the dock rather than the log', () => {
+    const view = viewAt({ snapshot: snapshotOf([said, answered, spawned]) })
+    expect(view.rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Message])
+    expect(view.docked).toHaveLength(1)
+    expect(view.docked[0]).toMatchObject({
       agentId: 'thr_child',
       agentType: 'explore',
       intent: 'vault audit',
@@ -210,9 +207,9 @@ describe('viewOf for a sub-agent spawn', () => {
     })
   })
 
-  it('takes the result from the ending that lands later', () => {
-    const rows = viewAt({ snapshot: snapshotOf([said, answered, spawned, childEnded]) }).rows
-    const spawn = rows.find((row) => row.kind === ERowKind.Spawn)
+  it('takes the result from the ending that lands later into the docked item', () => {
+    const view = viewAt({ snapshot: snapshotOf([said, answered, spawned, childEnded]) })
+    const spawn = view.docked.find((item) => item.agentId === 'thr_child')
     expect(spawn).toMatchObject({
       status: EAgentStatus.Finished,
       result: 'Found 3 issues',
@@ -220,12 +217,12 @@ describe('viewOf for a sub-agent spawn', () => {
     })
   })
 
-  it('holds the identity of a spawn row across a clock tick', () => {
+  it('keeps a docked sub-agent docked across a clock tick', () => {
     const snapshot = snapshotOf([said, answered, spawned])
     const first = viewAt({ snapshot })
     const ticked = viewAt({ snapshot, now: NOW + 1_000, previous: first.rows })
-    const spawn = first.rows.find((row) => row.kind === ERowKind.Spawn)
-    expect(spawn).toBeDefined()
-    expect(ticked.rows.find((row) => row.kind === ERowKind.Spawn)).toBe(spawn)
+
+    expect(ticked.docked.map((item) => item.agentId)).toEqual(['thr_child'])
+    expect(ticked.docked[0]?.status).toBe(EAgentStatus.Running)
   })
 })

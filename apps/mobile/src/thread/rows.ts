@@ -14,9 +14,17 @@ import {
   ERowKind,
   type MessageRow,
   type SessionNameOf,
+  type SpawnRow,
   type ThreadRow,
 } from './row-types'
-import { type AnchoredRow, claimCallsOf, spawnPoolOf, withSpawnRows } from './spawn-rows'
+import {
+  type AnchoredRow,
+  claimCallsOf,
+  spawnPoolOf,
+  spawnRowOf,
+  teammatePoolOf,
+  withSpawnRows,
+} from './spawn-rows'
 import { picturesIn } from './tool-pictures'
 import { type Building, latestStamp, workRowOf } from './work-rows'
 
@@ -65,19 +73,32 @@ const agentMessageOf = (
   return { text: entry.report, caption: entry.caption, attachments }
 }
 
+const landedSpawnRowOf = (args: {
+  entry: TranscriptEntry
+  landedIds: ReadonlySet<string> | undefined
+  pool: Map<string, SpawnItem>
+}): SpawnRow | null => {
+  if (args.entry.kind !== EEntryKind.AgentEnded) return null
+  if (args.landedIds === undefined || !args.landedIds.has(args.entry.agentId)) return null
+  const spawn = args.pool.get(args.entry.agentId)
+  return spawn === undefined ? null : spawnRowOf(spawn)
+}
+
 export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
   now: number
   pod?: PodStartFacts | undefined
   spawns?: readonly SpawnItem[] | undefined
+  landedIds?: ReadonlySet<string> | undefined
   atOf?: (id: string) => string | undefined
 }): ThreadRow[] {
   const atOfEvent = args.atOf ?? (() => undefined)
   const atOf = (key: string) => atOfEvent(eventIdOfEntryKey(key))
   const latestWakeKey = args.entries.findLast((entry) => entry.kind === EEntryKind.SandboxWake)?.key
   const rows: AnchoredRow[] = []
-  const pool = spawnPoolOf(args.spawns)
+  const allPool = spawnPoolOf(args.spawns)
+  const pool = teammatePoolOf(args.spawns)
   const claimed: SpawnItem[] = []
   let anchor: string | undefined
   let building: Building | null = null
@@ -130,6 +151,12 @@ export function rowsOf(args: {
         report: true,
         caption: agentMessage.caption,
       })
+      continue
+    }
+    const landed = landedSpawnRowOf({ entry, landedIds: args.landedIds, pool: allPool })
+    if (landed !== null) {
+      flush()
+      push(landed)
       continue
     }
     switch (entry.kind) {

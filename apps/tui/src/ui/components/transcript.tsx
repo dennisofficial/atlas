@@ -74,6 +74,8 @@ function DerivedTranscript(props: {
   marks?: readonly RailPromptMark[]
   onLoadThrough?: (seq: number) => Promise<number>
   spawns?: readonly SpawnItem[]
+  docked?: readonly SpawnItem[]
+  landedIds?: ReadonlySet<string>
   onOpenAgent?: (agentId: string) => void
 }): React.ReactNode {
   useAppearance()
@@ -81,8 +83,14 @@ function DerivedTranscript(props: {
   const turn = props.turn ?? IDLE_TURN
   const anchorKey = props.anchorKey ?? null
   const displays = useMemo(
-    () => spawnDisplayEntriesOf({ entries: model.entries, spawns: props.spawns ?? [] }),
-    [model.entries, props.spawns],
+    () =>
+      spawnDisplayEntriesOf({
+        entries: model.entries,
+        spawns: props.spawns ?? [],
+        ...(props.docked === undefined ? {} : { docked: props.docked }),
+        ...(props.landedIds === undefined ? {} : { landedIds: props.landedIds }),
+      }),
+    [model.entries, props.spawns, props.docked, props.landedIds],
   )
   const anchorIndex = displays.findIndex((entry) => entry.key === anchorKey)
   const peekKeys = useMemo(

@@ -12,7 +12,7 @@ import { isSameTurn } from '../data/same-turn'
 import type { TranscriptSummarise } from '../data/summarise'
 import { turnFoldOf } from '../data/turn-fold'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Turn } from '../data/transcript-turns'
-import { ReportMessage, ReportNotice, SpawnRunsView } from './transcript-agents'
+import { ReportMessage, ReportNotice } from './transcript-agents'
 import { TranscriptNotice } from './transcript-notice'
 import { TranscriptRequest } from './transcript-request'
 import { TranscriptSignIn } from './transcript-sign-in'
@@ -91,9 +91,6 @@ function AgentTurnView({
           onOpenChanges={actions.openChanges}
           resume={actions.resume}
         />
-      )}
-      {turn.spawns.length === 0 ? null : (
-        <SpawnRunsView rows={turn.spawns} now={now} onOpenAgent={actions.openAgent} />
       )}
       {answer === null ? null : (
         <SegmentView

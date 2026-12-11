@@ -6,7 +6,7 @@ import { called, clocked, result, said } from '@dltech/atlas-client/transcript-t
 
 import { deriveTranscript } from '../../../../store'
 import { Transcript } from '../../transcript'
-import { spawnDisplayEntriesOf } from '../spawn-entries'
+import { DOCK_KEY } from '../spawn-entries'
 import { frameOf } from '../../../__tests__/transcript-fixture'
 
 const AT = '2026-08-26T12:00:00.000Z'
@@ -32,44 +32,47 @@ const rawEvent = (body: Record<string, unknown>): Event => {
   }) as Event
 }
 
-const spawned = (): Event =>
+const spawned = (agentId: string, intent: string): Event =>
   rawEvent({
     type: 'agent-spawned',
-    agentId: 'thr_child',
+    agentId,
     agentType: 'builder',
-    intent: 'Move ubuntu-latest jobs to runbox',
+    intent,
     mode: 'fresh',
   })
 
+const spawnCall = (agentId: string, intent: string, n: number): Event[] =>
+  clocked([
+    {
+      draft: called({ n, name: 'agent_spawn', input: { agentType: 'builder', intent } }),
+      at: AT,
+    },
+    {
+      draft: result({ n, name: 'agent_spawn', output: { agentId, intent, agentType: 'builder' } }),
+      at: AT,
+    },
+  ])
+
+const ended = (agentId: string, intent: string, prose: string): Event =>
+  rawEvent({
+    type: 'agent-ended',
+    agentId,
+    agentType: 'builder',
+    intent,
+    status: EAgentStatus.Finished,
+    prose,
+    turns: 1,
+    toolCalls: 3,
+  })
+
 const spawnLog = (): Event[] => [
-  spawned(),
-  ...clocked([
-    { draft: said('Spinning up a builder.'), at: AT },
-    {
-      draft: called({
-        n: 1,
-        name: 'agent_spawn',
-        input: { agentType: 'builder', intent: 'Move ubuntu-latest jobs to runbox' },
-      }),
-      at: AT,
-    },
-    {
-      draft: result({
-        n: 1,
-        name: 'agent_spawn',
-        output: {
-          agentId: 'thr_child',
-          agentType: 'builder',
-          intent: 'Move ubuntu-latest jobs to runbox',
-        },
-      }),
-      at: AT,
-    },
-  ]),
+  spawned('thr_child', 'Move ubuntu-latest jobs to runbox'),
+  ...clocked([{ draft: said('Spinning up a builder.'), at: AT }]),
+  ...spawnCall('thr_child', 'Move ubuntu-latest jobs to runbox', 1),
 ]
 
 describe('a spawn in the transcript', () => {
-  it('renders a spawn row instead of a "Spawned" tool row', async () => {
+  it('renders the agent_spawn call as an ordinary "Spawned" tool row', async () => {
     const events = spawnLog()
     const model = deriveTranscript({ events, signals: [] })
     const spawns = spawnItemsOf({ events })
@@ -79,12 +82,10 @@ describe('a spawn in the transcript', () => {
       100,
     )
 
-    expect(frame).toContain('Move ubuntu-latest jobs to runbox')
-    expect(frame).toContain('builder')
-    expect(frame).not.toContain('Spawned')
+    expect(frame).toContain('Spawned')
   })
 
-  it('shows a finished spawn with its elapsed time', async () => {
+  it('shows a just-finished spawn in the dock with its elapsed and files', async () => {
     const events = [
       ...spawnLog(),
       rawEvent({
@@ -103,7 +104,15 @@ describe('a spawn in the transcript', () => {
     const spawns = spawnItemsOf({ events })
 
     const frame = await frameOf(
-      <Transcript model={model} width={100} now={NOW} cwd={CWD} spawns={spawns} />,
+      <Transcript
+        model={model}
+        width={100}
+        now={NOW}
+        cwd={CWD}
+        spawns={spawns}
+        docked={spawns}
+        landedIds={new Set()}
+      />,
       100,
     )
 
@@ -112,7 +121,40 @@ describe('a spawn in the transcript', () => {
   })
 })
 
-const groupItems = (): SpawnItem[] => [
+const landedLog = (): Event[] => [
+  spawned('thr_a', 'read the tracing tree'),
+  spawned('thr_b', 'inventory the client'),
+  ...spawnCall('thr_a', 'read the tracing tree', 1),
+  ...spawnCall('thr_b', 'inventory the client', 2),
+  ended('thr_a', 'read the tracing tree', 'traced it'),
+  ended('thr_b', 'inventory the client', 'inventoried it'),
+]
+
+describe('a landed sub-agent', () => {
+  it('renders its ending as a collapsed spawn group instead of the notice rows', async () => {
+    const events = landedLog()
+    const model = deriveTranscript({ events, signals: [] })
+    const spawns = spawnItemsOf({ events })
+
+    const frame = await frameOf(
+      <Transcript
+        model={model}
+        width={100}
+        now={NOW}
+        cwd={CWD}
+        spawns={spawns}
+        docked={[]}
+        landedIds={new Set(['thr_a', 'thr_b'])}
+      />,
+      100,
+    )
+
+    expect(frame).toContain('2 sub-agents')
+    expect(frame).not.toContain('finished after')
+  })
+})
+
+const dockItems = (): SpawnItem[] => [
   {
     id: 'evt_a',
     agentId: 'thr_a',
@@ -129,40 +171,68 @@ const groupItems = (): SpawnItem[] => [
     status: EAgentStatus.Running,
     at: AT,
   },
+  {
+    id: 'evt_c',
+    agentId: 'thr_c',
+    agentType: 'explore',
+    intent: 'move the jobs',
+    status: EAgentStatus.Finished,
+    at: AT,
+    endedAt: AT,
+  },
+  {
+    id: 'evt_d',
+    agentId: 'thr_d',
+    agentType: 'explore',
+    intent: 'audit the tree',
+    status: EAgentStatus.Finished,
+    at: AT,
+    endedAt: AT,
+  },
 ]
 
-describe('a spawn group override', () => {
-  it('survives a remount because the override lives above the block', async () => {
-    const spawns = groupItems()
+describe('the spawn dock', () => {
+  it('renders 2 running + 2 just-finished members as an open group', async () => {
     const model = deriveTranscript({ events: [], signals: [] })
-    const display = spawnDisplayEntriesOf({ entries: model.entries, spawns })[0]
-    const key = display?.key ?? ''
-    const open = new Map<string, boolean>([[key, false]])
-
-    const controlled = (): React.ReactNode => (
+    const docked = dockItems()
+    const frame = await frameOf(
       <Transcript
         model={model}
         width={100}
         now={NOW}
         cwd={CWD}
-        spawns={spawns}
-        spawnOpen={open}
-        onToggleSpawn={() => undefined}
-      />
-    )
-
-    const openByDefault = await frameOf(
-      <Transcript model={model} width={100} now={NOW} cwd={CWD} spawns={spawns} />,
+        spawns={docked}
+        docked={docked}
+        landedIds={new Set()}
+      />,
       100,
     )
-    expect(openByDefault).toContain('read the tracing tree')
 
-    const first = await frameOf(controlled(), 100)
-    expect(first).toContain('2 sub-agents')
-    expect(first).not.toContain('read the tracing tree')
+    expect(frame).toContain('4 sub-agents')
+    expect(frame).toContain('2 running, 2 done')
+    expect(frame).toContain('read the tracing tree')
+    expect(frame).toContain('audit the tree')
+  })
 
-    const second = await frameOf(controlled(), 100)
-    expect(second).toContain('2 sub-agents')
-    expect(second).not.toContain('read the tracing tree')
-  }, 30_000)
+  it('keeps the dock group closed when the operator toggles it shut', async () => {
+    const model = deriveTranscript({ events: [], signals: [] })
+    const docked = dockItems()
+    const frame = await frameOf(
+      <Transcript
+        model={model}
+        width={100}
+        now={NOW}
+        cwd={CWD}
+        spawns={docked}
+        docked={docked}
+        landedIds={new Set()}
+        spawnOpen={new Map([[DOCK_KEY, false]])}
+        onToggleSpawn={() => undefined}
+      />,
+      100,
+    )
+
+    expect(frame).toContain('4 sub-agents')
+    expect(frame).not.toContain('read the tracing tree')
+  })
 })
