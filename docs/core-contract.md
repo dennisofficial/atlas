@@ -83,7 +83,14 @@ type EventBody =
       droppedCharacters: number
       remainingCharacters: number
     }
-  | { type: 'agent-spawned'; agentId: string; agentType: string; intent: string; mode: EAgentStart }
+  | {
+      type: 'agent-spawned'
+      agentId: string
+      agentType: string
+      intent: string
+      mode: EAgentStart
+      model?: { ref: string; label: string }
+    }
   | {
       type: 'agent-ended'
       agentId: string

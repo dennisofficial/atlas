@@ -29,7 +29,7 @@ const envelope = (seq: number) => ({
 const eventOf = (args: { seq: number; body: Record<string, unknown> }): Event =>
   recordEventSchema.parse({ ...envelope(args.seq), ...args.body }) as Event
 
-const spawned = (args: { seq: number; agentId?: string }) =>
+const spawned = (args: { seq: number; agentId?: string; model?: { ref: string; label: string } }) =>
   eventOf({
     seq: args.seq,
     body: {
@@ -38,6 +38,7 @@ const spawned = (args: { seq: number; agentId?: string }) =>
       agentType: 'explore',
       intent: 'vault audit',
       mode: 'fresh',
+      ...(args.model === undefined ? {} : { model: args.model }),
     },
   })
 
@@ -119,6 +120,17 @@ describe('spawnItemsOf', () => {
       status: EAgentStatus.Running,
       at: '2026-10-22T10:00:03.000Z',
     })
+  })
+
+  it('carries the model the spawn recorded', () => {
+    const model = { ref: 'anthropic/claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }
+    const [item] = spawnItemsOf({ events: [spawned({ seq: 3, model })] })
+    expect(item).toMatchObject({ model })
+  })
+
+  it('omits the model a spawn did not record', () => {
+    const [item] = spawnItemsOf({ events: [spawned({ seq: 3 })] })
+    expect(item).not.toHaveProperty('model')
   })
 
   it('takes status, result and the ending time from agent-ended', () => {
