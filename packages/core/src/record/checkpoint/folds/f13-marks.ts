@@ -55,16 +55,17 @@ const withRelayFact = (args: {
 const RELAY_KINDS: readonly string[] = [TEAMMATE_RELAY_OWED_KIND, TEAMMATE_RELAY_PAID_KIND]
 
 export const step = (fold: MarksFold, input: StepInput): MarksFold => {
-  if (!isCached(input)) return fold
   const { event } = input
+  if (event.type === 'pod-ran-out-of-memory') {
+    return { ...fold, oomIncidentIds: newest(fold.oomIncidentIds, event.incidentId) }
+  }
+  if (!isCached(input)) return fold
   switch (event.type) {
     case 'input-posted':
       if (fold.firstPostedInboxId !== undefined || event.kind !== EInputKind.Message) return fold
       return { ...fold, firstPostedInboxId: event.inboxId }
     case 'worktree-entered':
       return fold.holdsWorktree ? fold : { ...fold, holdsWorktree: true }
-    case 'pod-ran-out-of-memory':
-      return { ...fold, oomIncidentIds: newest(fold.oomIncidentIds, event.incidentId) }
     case 'model-fell-back':
       if (event.agentId === undefined) return fold
       return { ...fold, fellBackAgents: newest(fold.fellBackAgents, event.agentId) }

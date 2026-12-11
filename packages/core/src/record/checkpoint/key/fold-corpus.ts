@@ -173,6 +173,19 @@ const SCENARIOS: readonly Scenario[] = [
     ],
   },
   {
+    name: 'interaction:summary-keeps-oom-mark',
+    events: [
+      ...OPEN_TURN,
+      CORE_SAMPLES['pod-ran-out-of-memory'],
+      {
+        ...RECORD_SAMPLES['history-summarised'],
+        fromSeq: 1,
+        throughSeq: OPEN_TURN.length + 1,
+      },
+      { type: 'user-said', text: 'continue', inboxId: 2 },
+    ],
+  },
+  {
     name: 'interaction:rotation-then-turn',
     events: [
       ...ANSWERED_CALL,
