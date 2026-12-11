@@ -42,12 +42,21 @@ type ArchiveCase = {
 
 const randomSuffix = (): string => Math.random().toString(36).slice(2, 8)
 
-const interruptedResult = (rows: Awaited<ReturnType<typeof readEvents>>): boolean =>
+type EventRows = Awaited<ReturnType<typeof readEvents>>
+
+const interruptedResult = (rows: EventRows): boolean =>
   rows.some(
     (row) =>
       row.type === 'tool-result' &&
       callIdOf(row) === CALL_ID &&
       (row.event as { interrupted?: boolean }).interrupted === true,
+  )
+
+const consumedStopsOf = (rows: EventRows): EventRows =>
+  rows.filter(
+    (row) =>
+      row.type === 'input-consumed' &&
+      (row.event as { consumed?: string }).consumed === EInputConsumed.Stop,
   )
 
 describe.skipIf(REDIS_URL === undefined)('archive ends a turn that is mid-bash', () => {
@@ -123,11 +132,11 @@ describe.skipIf(REDIS_URL === undefined)('archive ends a turn that is mid-bash',
     sessionId: string
   }): Promise<void> => {
     await waitFor({
-      check: async () =>
-        (await readEvents({ plane: rig.plane, threadId: args.threadId })).some(
-          (row) => row.type === 'turn-ended',
-        ),
-      what: 'the stopped turn-ended row',
+      check: async () => {
+        const rows = await readEvents({ plane: rig.plane, threadId: args.threadId })
+        return rows.some((row) => row.type === 'turn-ended') && consumedStopsOf(rows).length > 0
+      },
+      what: 'the stopped turn-ended row and the consumed stop',
       timeoutMs: 30_000,
     })
     const rows = await readEvents({ plane: rig.plane, threadId: args.threadId })
@@ -137,12 +146,7 @@ describe.skipIf(REDIS_URL === undefined)('archive ends a turn that is mid-bash',
     expect(outcomes).toEqual([ETurnOutcome.Stopped])
     expect(rows.filter((row) => row.type === 'turn-started')).toHaveLength(1)
     expect(rows.some((row) => row.type === 'assistant-said')).toBe(false)
-    const consumedStops = rows.filter(
-      (row) =>
-        row.type === 'input-consumed' &&
-        (row.event as { consumed?: string }).consumed === EInputConsumed.Stop,
-    )
-    expect(consumedStops).toHaveLength(1)
+    expect(consumedStopsOf(rows)).toHaveLength(1)
     const inbox = await rig.plane.readInbox({ sessionId: args.sessionId, afterId: 0, limit: 20 })
     expect(
       inbox.some((entry) => entry.kind === INBOX_KIND_STOP && entry.consumedSeq === null),
