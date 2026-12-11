@@ -65,6 +65,7 @@ const decidedOf = (events: readonly RecordEvent[]): EHeldAction =>
     draining: false,
     turn: 'idle',
     stopPending: false,
+    archiveStopPending: false,
     messagePending: false,
     bookkeepingPending: false,
     resumable: resumableOf(events),

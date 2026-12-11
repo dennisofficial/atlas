@@ -11,6 +11,7 @@ const base: HeldSnapshot = {
   draining: false,
   turn: 'idle',
   stopPending: false,
+  archiveStopPending: false,
   messagePending: false,
   bookkeepingPending: false,
   parked: false,
@@ -265,6 +266,31 @@ const cases: { name: string; snapshot: HeldSnapshot; action: EHeldAction }[] = [
     name: 'a stop on a parked session is consumed first',
     snapshot: { ...base, parked: true, stopPending: true },
     action: EHeldAction.ConsumeStop,
+  },
+  {
+    name: 'an archive stop during a turn aborts the turn',
+    snapshot: { ...base, turn: 'running', archiveStopPending: true },
+    action: EHeldAction.AbortTurn,
+  },
+  {
+    name: 'an archive stop while idle releases the archived session',
+    snapshot: { ...base, archiveStopPending: true },
+    action: EHeldAction.ReleaseArchived,
+  },
+  {
+    name: 'an archive stop beats a pending message instead of starting a turn',
+    snapshot: { ...base, archiveStopPending: true, messagePending: true, idleDue: true },
+    action: EHeldAction.ReleaseArchived,
+  },
+  {
+    name: 'an archive stop wins over a resumable log and the hold',
+    snapshot: { ...base, archiveStopPending: true, resumable: true, ...HOLD },
+    action: EHeldAction.ReleaseArchived,
+  },
+  {
+    name: 'an archive stop and an operator stop abort a running turn',
+    snapshot: { ...base, turn: 'running', archiveStopPending: true, stopPending: true },
+    action: EHeldAction.AbortTurn,
   },
   {
     name: 'a pending rotation waits instead of releasing the pod',

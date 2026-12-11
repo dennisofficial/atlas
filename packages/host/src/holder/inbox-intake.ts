@@ -1,10 +1,10 @@
 import {
+  hasUnconsumedArchiveStop,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
   logPendingInputIdsOfState,
   postedInboxIdsOfState,
   supersededRewindIdsOfState,
-  unheldDraftOf,
   type EventDraft,
   type HostState,
   type InboxEntry,
@@ -14,14 +14,9 @@ import {
 } from '@dltech/atlas-core'
 import type { AgentIntake, PendingDrain } from '@dltech/atlas-agent'
 
-import {
-  boundaryOpenOf,
-  consumeQuietly,
-  runLoggedCommands,
-  turnOpenOf,
-  type CommandGlue,
-} from './command-intake-glue'
+import { consumeQuietly, runLoggedCommands, type CommandGlue } from './command-intake-glue'
 import { CommandIntake, isCommandKind } from './command-intake'
+import { commandGlueOf, releaseDraftOf } from './inbox-intake-glue'
 import { EIntakeScope, intakeThreadOf, skipsInChildScope } from './intake-scope'
 import { heldEntriesOf } from './intake-rotation'
 import {
@@ -36,7 +31,7 @@ import { AnswerPodWait, type AnswerPass, type IntakePreparation } from './answer
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
 import { runIntakeCommands } from './inbox-run-commands'
 import { consumedInboxIdsOf, loggedDrainablesOf, skillsForPassOf } from './logged-drainables'
-import { drainLoggedNotices, releaseNothingDraft, type DraftRelease } from './notice-drain'
+import { drainLoggedNotices, type DraftRelease } from './notice-drain'
 import { recoverUnfinishedCommands } from './recover-unfinished-commands'
 import {
   drainDraftsOf,
@@ -139,6 +134,7 @@ export class InboxIntake implements AgentIntake {
 
   private async drain(pass: AnswerPass): Promise<PendingDrain> {
     const fetched = await this.fetch()
+    if (hasUnconsumedArchiveStop(fetched)) return { drafts: [], wakesTurn: false }
     const entries = await this.holdByRotation(fetched)
     const staged = new Set(fetched.map((entry) => entry.inboxId))
     const resolved = await this.withdrawsOf(entries)
@@ -221,21 +217,18 @@ export class InboxIntake implements AgentIntake {
   }
 
   private releaseOf(): DraftRelease {
-    const running = this.args.crewRunning
-    if (this.args.scope !== EIntakeScope.Main || running === undefined) return releaseNothingDraft
-    return (input) => (running() === 0 ? unheldDraftOf(input) : input)
+    return releaseDraftOf({ scope: this.args.scope, crewRunning: this.args.crewRunning })
   }
 
   private commandGlue(): CommandGlue {
-    return {
+    return commandGlueOf({
       commandIntake: this.commandIntake,
-      appendDrafts: (drafts) => this.appendDrafts(drafts),
-      turnOpen: () => turnOpenOf({ record: this.args.record, threadId: this.args.threadId }),
-      boundaryOpen: () =>
-        boundaryOpenOf({ record: this.args.record, threadId: this.args.threadId }),
+      record: this.args.record,
+      threadId: this.args.threadId,
       now: this.args.now ?? Date.now,
       log: this.args.log,
-    }
+      appendDrafts: (drafts) => this.appendDrafts(drafts),
+    })
   }
 
   private async window(): Promise<readonly RecordEvent[]> {

@@ -234,6 +234,23 @@ export const killOnDaemon = async (args: { rig: HolderRig; shellId: string }): P
   })
 }
 
+export const slowKillsOnPod = (args: {
+  rig: HolderRig
+  clock: { setTimeout(handler: () => void, ms: number): unknown }
+  delayMs: number
+}): (() => void) => {
+  const calls = lastRuntime(args.rig).remoteCalls
+  const invoke = calls.invoke.bind(calls)
+  calls.invoke = async (call) => {
+    if (call.op.op === 'shells.kill')
+      await new Promise<void>((resolve) => args.clock.setTimeout(resolve, args.delayMs))
+    return await invoke(call)
+  }
+  return () => {
+    calls.invoke = invoke
+  }
+}
+
 export const failKillsOnPod = (rig: HolderRig): (() => void) => {
   const calls = lastRuntime(rig).remoteCalls
   const invoke = calls.invoke.bind(calls)

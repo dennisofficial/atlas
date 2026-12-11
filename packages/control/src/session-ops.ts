@@ -1,16 +1,17 @@
 import {
+  ARCHIVE_STOP_PAYLOAD,
   ESubscriptionActor,
   ESubscriptionEnd,
   effortRungOf,
+  INBOX_KIND_STOP,
   parseRef,
-  revoke,
   type ModelChoice,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
 import { ECredentialSource } from '@dltech/atlas-protocol'
 
-import { LeaseConflictError } from './errors'
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
+import { postIn } from './inbox-ops'
 import { endSubscriptionsIn } from './subscription-endings'
 import type { ControlSessionRow, ControlTx, SessionModelRow } from './port'
 
@@ -84,6 +85,7 @@ const archiveNestedDescendantsIn = async (params: {
   tx: ControlTx
   sessionId: string
   archivedAt: string
+  at: string
 }): Promise<string[]> => {
   const visited = new Set<string>([params.sessionId])
   const archived: string[] = []
@@ -101,6 +103,7 @@ const archiveNestedDescendantsIn = async (params: {
           archivedAt: params.archivedAt,
         })
         await params.tx.announce({ sessionId: child.sessionId })
+        await requestArchiveStopIn({ tx: params.tx, sessionId: child.sessionId, at: params.at })
         archived.push(child.sessionId)
       }
     }
@@ -159,14 +162,20 @@ const endSubscriptionsOfSessionsIn = async (params: {
   })
 }
 
-const releaseHolderIn = async (params: { tx: ControlTx; sessionId: string }): Promise<void> => {
+const requestArchiveStopIn = async (params: {
+  tx: ControlTx
+  sessionId: string
+  at: string
+}): Promise<void> => {
   const lease = await params.tx.lockLease(params.sessionId)
   if (lease === undefined || (lease.holderHostId === null && !lease.wantsHolder)) return
-  const written = await params.tx.writeLease({
-    lease: revoke({ lease, wantsHolder: false }),
-    expectedEpoch: lease.epoch,
+  await postIn({
+    tx: params.tx,
+    sessionId: params.sessionId,
+    kind: INBOX_KIND_STOP,
+    payload: ARCHIVE_STOP_PAYLOAD,
+    at: params.at,
   })
-  if (!written) throw new LeaseConflictError(params.sessionId)
 }
 
 export const archiveIn = async (params: {
@@ -183,13 +192,19 @@ export const archiveIn = async (params: {
   if (!(await tx.setSessionArchived({ sessionId, archivedAt: stamp }))) {
     throw new Error(`unknown session ${sessionId}`)
   }
-  if (stamp !== null) await releaseHolderIn({ tx, sessionId })
+  if (stamp !== null && previous === null)
+    await requestArchiveStopIn({ tx, sessionId, at: params.at })
   await tx.announce({ sessionId })
   if (stamp === null) {
     if (previous === null) return []
     return restoreNestedDescendantsIn({ tx, sessionId, archivedAt: previous })
   }
-  const descendants = await archiveNestedDescendantsIn({ tx, sessionId, archivedAt: stamp })
+  const descendants = await archiveNestedDescendantsIn({
+    tx,
+    sessionId,
+    archivedAt: stamp,
+    at: params.at,
+  })
   await endSubscriptionsOfSessionsIn({ tx, sessionIds: [sessionId, ...descendants], at: params.at })
   return descendants
 }

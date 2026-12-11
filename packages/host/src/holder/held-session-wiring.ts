@@ -6,6 +6,7 @@ import { ContextRestoreGate } from './context/context-restore-gate'
 import type { CrewRoom } from './crew'
 import { FencedSettlement } from './fenced-settlement'
 import { HeldActions } from './held-actions'
+import { settleArchivedCrewOf } from './held-archive-stop'
 import type { HeldActionArgs } from './held-action-args'
 import { HeldDrain } from './held-drain'
 import { HeldEnding } from './held-ending'
@@ -127,6 +128,14 @@ export const heldSessionWiringOf = (args: {
         .crew()
         ?.runningAgents()
         .map((agent) => agent.agentId) ?? [],
+    settleCrew: () =>
+      settleArchivedCrewOf({
+        deps: args.deps,
+        record: args.record(),
+        runtime: args.runtime(),
+        requestStop: () => args.crew()?.requestStopAll() ?? Promise.resolve(),
+        settleIdle: () => args.crew()?.settleIdleAll() ?? Promise.resolve(),
+      }),
     rotationPending: () => rotation.hasPending(),
     holdUntil: () => hold.current(),
     clearHold: () => hold.clear(),

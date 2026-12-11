@@ -32,6 +32,7 @@ export class HeldDecide {
     shellsOwedSince: number | undefined
     holdUntil: string | null
     lap: Lapped
+    archiveLatched: boolean
     request(): void
   }): Promise<HeldSnapshot | undefined> {
     const probe = new AbortController()
@@ -55,6 +56,7 @@ export class HeldDecide {
             rotationPending: args.rotationPending,
             shellsOwedSince: args.shellsOwedSince,
             holdUntil: args.holdUntil,
+            archiveLatched: args.archiveLatched,
             signal: probe.signal,
           }),
       })

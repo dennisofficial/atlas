@@ -226,15 +226,27 @@ describe('runPodSleep', () => {
     expect(slept).toEqual(['pod-1'])
   })
 
-  it('sleeps an archived pod without waiting for a turn the archive took off its holder', async () => {
+  it('waits for the turn an archive took off its holder to end, then sleeps', async () => {
     const { output, slept, waits } = await runOf({
+      session: { ...SESSION, archivedAt: '2026-11-23T01:43:02.832Z' },
+      parkedAt: undefined,
+      turnRunning: [true, false],
+    })
+
+    expect(output).toEqual({ outcome: EPodSleepOutcome.Slept })
+    expect(waits).toHaveLength(1)
+    expect(slept).toEqual(['pod-1'])
+  })
+
+  it('sleeps an archived pod even when its turn never ends', async () => {
+    const { output, slept, written } = await runOf({
       session: { ...SESSION, archivedAt: '2026-11-23T01:43:02.832Z' },
       parkedAt: undefined,
       turnRunning: [true],
     })
 
     expect(output).toEqual({ outcome: EPodSleepOutcome.Slept })
-    expect(waits).toEqual([])
+    expect(written).toEqual([])
     expect(slept).toEqual(['pod-1'])
   })
 })

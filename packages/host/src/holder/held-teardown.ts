@@ -21,6 +21,7 @@ export const teardownHeld = async (args: {
   settleFence: boolean
   epoch: number
   fenced: FencedSettlement
+  archivedRelease: boolean
 }): Promise<HeldOutcome> => {
   const { deps, runtime, kind } = args
   runtime?.pluginScope?.dispose()
@@ -41,6 +42,7 @@ export const teardownHeld = async (args: {
   if (kind === EHeldOutcome.Drained && args.handedBackNeedsHolder !== undefined) {
     return { kind, needsHolder: args.handedBackNeedsHolder }
   }
+  if (kind === EHeldOutcome.Idle && args.archivedRelease) return { kind, needsHolder: false }
   if (!readsNeedsHolder(kind)) return { kind, needsHolder: true }
   return {
     kind,

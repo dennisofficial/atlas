@@ -9,6 +9,7 @@ import {
   failureHoldsResume,
   failedRunHoldsResumeOfState,
   heldByRotationIdsOf,
+  hasUnconsumedArchiveStop,
   isMessageInputKind,
   heldEndingIdsOfState,
   holdActive,
@@ -97,6 +98,7 @@ export const readHeldAction = async (args: {
   rotationPending: boolean
   shellsOwedSince: number | undefined
   holdUntil: string | null
+  archiveLatched: boolean
   signal: AbortSignal
 }): Promise<{
   entries: InboxEntry[]
@@ -215,6 +217,7 @@ export const readHeldAction = async (args: {
       draining: args.draining,
       turn: args.turnRunning ? 'running' : 'idle',
       stopPending: actionable.some(isStop),
+      archiveStopPending: args.archiveLatched || hasUnconsumedArchiveStop(actionable),
       messagePending,
       bookkeepingPending,
       resumable,

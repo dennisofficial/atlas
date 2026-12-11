@@ -5,6 +5,8 @@ import { EFirstAction } from '@dltech/atlas-observability'
 import type { HeldActionArgs, Lapped } from './held-action-args'
 import { HeldActionTurns } from './held-action-turns'
 import { consumeStopOf } from './held-actions-stop'
+import { closeArchivedTurnOf, stopOutstandingCallsOf } from './held-archive-stop'
+import { settleOperatorOnStop } from './operator-stop'
 import { commandRunnerOf } from './held-command-runner'
 import { HeldDecide } from './held-decide'
 import type { DrainInput } from './held-early-intake'
@@ -69,6 +71,7 @@ export class HeldActions {
       shellsOwedSince: this.shellsOwedSince,
       holdUntil: this.args.holdUntil(),
       lap: args.lap,
+      archiveLatched: ending.archiveLatched,
       request: () => this.args.request(),
     })
     if (snapshot === undefined) return
@@ -81,6 +84,13 @@ export class HeldActions {
     if (action === EHeldAction.AbortTurn) {
       this.args.observation()?.invalidateRelease()
       return this.stopTurn()
+    }
+    if (action === EHeldAction.ReleaseArchived) {
+      this.args.observation()?.invalidateRelease()
+      ending.latchArchive()
+      this.args.takeOverFirstStep({ action: EFirstAction.Release, ...waiting })
+      await this.releasedArchived({ entries, threadId: args.threadId })
+      return
     }
     const pending = snapshot.wakeRetryPending
     const retries = {
@@ -144,6 +154,28 @@ export class HeldActions {
         return
       }
     }
+  }
+
+  private async releasedArchived(args: {
+    entries: readonly InboxEntry[]
+    threadId: ThreadId
+  }): Promise<void> {
+    const settled = await this.args.settleCrew()
+    if (!settled) {
+      await this.args.ending.handBack({ needsHolder: true })
+      return
+    }
+    const record = this.args.record()
+    await settleOperatorOnStop({ deps: this.args.deps, record, runtime: this.args.runtime() })
+    if (!this.args.prepare.resumed) await this.args.prepare.failStopped()
+    await stopOutstandingCallsOf({
+      deps: this.args.deps,
+      record,
+      runtime: this.args.runtime(),
+      threadId: args.threadId,
+    })
+    await closeArchivedTurnOf({ deps: this.args.deps, record, entries: args.entries })
+    await this.args.ending.releaseArchived({ threadId: args.threadId })
   }
 
   private async stopTurn(): Promise<void> {

@@ -91,6 +91,7 @@ export const snapshotOf = async (args: {
     rotationPending: args.rotationPending === true,
     shellsOwedSince: undefined,
     holdUntil: args.holdUntil ?? null,
+    archiveLatched: false,
     signal: new AbortController().signal,
   })
 }

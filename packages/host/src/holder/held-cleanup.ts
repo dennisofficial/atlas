@@ -30,6 +30,7 @@ export const teardownOf = (args: {
     settleFence: args.settleFence,
     epoch: args.ending.epoch,
     fenced: args.fenced,
+    archivedRelease: args.ending.archivedRelease,
   })
 
 export const cleanupHeld = (args: {

@@ -1,5 +1,5 @@
 import type { Tx } from '@dltech/atlas-db'
-import { INBOX_KIND_RECORD, type Lease } from '@dltech/atlas-core'
+import { ARCHIVE_STOP_PAYLOAD, INBOX_KIND_RECORD, type Lease } from '@dltech/atlas-core'
 import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import { COMMAND_KIND_LIKE } from '../claim-ops'
@@ -50,7 +50,10 @@ const needingHolderIn = (tx: Tx) =>
                 AND e."type" IN ('workspace-prepared', 'user-said', 'workspace-prepare-failed',
                   'session-start-failed')))
           AND COALESCE(u."active", true)
-          AND s."archivedAt" IS NULL`.returnsRow({
+          AND (s."archivedAt" IS NULL OR EXISTS (SELECT 1 FROM "public"."InboxEntry" a
+            WHERE a."sessionId" = s."id" AND a."consumedSeq" IS NULL
+              AND a."threadId" IS NULL AND a."kind" = 'stop'
+              AND a."payload" = ${ARCHIVE_STOP_PAYLOAD}))`.returnsRow({
     id: 'pg/text@1',
     epoch: 'pg/int4@1',
     createdAt: 'pg/timestamptz-date@1',

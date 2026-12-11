@@ -26,6 +26,8 @@ export type { CrewRoomArgs } from './crew-spawn'
 
 class UnknownChild extends Error {}
 
+type AdoptedStart = { run: ChildRun; child: OpenChild; continueChildren: boolean }
+
 export class CrewRoom {
   private readonly runs = new Map<ThreadId, ChildRun>()
   private readonly spawner: CrewSpawn
@@ -46,15 +48,28 @@ export class CrewRoom {
   }
 
   async adoptAll(children: readonly OpenChild[]): Promise<void> {
+    await this.adoptList({ children, continueChildren: true })
+  }
+
+  async adoptAllSettled(children: readonly OpenChild[]): Promise<void> {
+    await this.adoptList({ children, continueChildren: false })
+  }
+
+  private async adoptList(args: {
+    children: readonly OpenChild[]
+    continueChildren: boolean
+  }): Promise<void> {
     const opened = await pooledMap({
-      items: children,
+      items: args.children,
       limit: CHILD_READ_CONCURRENCY,
       work: (child) => this.openedOf(child),
     })
     const failed = opened.find((entry) => entry.error !== undefined)
     if (failed !== undefined) throw failed.error
+    const { continueChildren } = args
     for (const entry of opened) {
-      if (entry.run !== undefined) await this.startAdopted({ run: entry.run, child: entry.child })
+      if (entry.run === undefined) continue
+      await this.startAdopted({ run: entry.run, child: entry.child, continueChildren })
     }
   }
 
@@ -70,7 +85,7 @@ export class CrewRoom {
 
   async adopt(child: OpenChild): Promise<void> {
     const run = await this.openAdopted(child)
-    if (run !== undefined) await this.startAdopted({ run, child })
+    if (run !== undefined) await this.startAdopted({ run, child, continueChildren: true })
   }
 
   private async openAdopted(child: OpenChild): Promise<ChildRun | undefined> {
@@ -94,9 +109,10 @@ export class CrewRoom {
     return adopted.run
   }
 
-  private async startAdopted(args: { run: ChildRun; child: OpenChild }): Promise<void> {
+  private async startAdopted(args: AdoptedStart): Promise<void> {
+    if (!args.continueChildren) args.run.markSettleOnly()
     await args.run.finishAdopted()
-    if (args.child.keepIdle === true) return
+    if (args.child.keepIdle === true || !args.continueChildren) return
     await args.run.continueTurn()
   }
 
@@ -184,19 +200,24 @@ export class CrewRoom {
     }
   }
 
-  async stopAll(): Promise<void> {
+  async requestStopAll(): Promise<void> {
     const all = [...this.runs.values()]
-    await Promise.all(all.map((run) => run.stop(EKilledBy.SessionEnd)))
+    await Promise.all(all.map((run) => run.requestStop(EKilledBy.SessionEnd)))
     await Promise.all(all.map((run) => run.done))
-    await Promise.all(all.map((run) => run.endIdle(EKilledBy.SessionEnd)))
+  }
+
+  async settleIdleAll(): Promise<void> {
+    await Promise.all([...this.runs.values()].map((run) => run.endIdle(EKilledBy.SessionEnd)))
     this.disposeAll()
   }
 
+  async stopAll(): Promise<void> {
+    await this.requestStopAll()
+    await this.settleIdleAll()
+  }
+
   async close(args: { draining: boolean }): Promise<void> {
-    if (args.draining) {
-      await this.pauseAll()
-      return
-    }
+    if (args.draining) return await this.pauseAll()
     await this.stopAll()
   }
 

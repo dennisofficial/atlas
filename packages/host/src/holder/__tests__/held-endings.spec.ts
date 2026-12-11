@@ -5,6 +5,7 @@ import {
   EAgentStatus,
   EHeldAction,
   INBOX_KIND_EVENT,
+  INBOX_KIND_STOP,
   chainEvents,
   toRunId,
   toThreadId,
@@ -124,6 +125,7 @@ const actionOf = async (args: {
     rotationPending: args.rotationPending === true,
     shellsOwedSince: undefined,
     holdUntil: null,
+    archiveLatched: false,
     signal: new AbortController().signal,
   })
   return action
@@ -235,5 +237,38 @@ describe('a pending rotation over the last sub-agent output', () => {
     })
 
     expect(action).toBe(EHeldAction.StartTurn)
+  })
+})
+
+const archiveStopOf = (inboxId: number): InboxEntry => ({
+  sessionId: 'session-1',
+  inboxId,
+  kind: INBOX_KIND_STOP,
+  payload: JSON.stringify({ cause: 'archive' }),
+  postedAt: new Date(NOW).toISOString(),
+  consumedSeq: null,
+  threadId: null,
+  senderSessionId: null,
+})
+
+describe('an archive stop in the inbox', () => {
+  it('releases the archived session when the turn is idle', async () => {
+    const action = await actionOf({
+      entries: [archiveStopOf(1)],
+      bodies: [],
+      childrenRunning: 0,
+    })
+
+    expect(action).toBe(EHeldAction.ReleaseArchived)
+  })
+
+  it('beats a pending message, so the archived session never starts a turn', async () => {
+    const action = await actionOf({
+      entries: [archiveStopOf(1), entryOf({ inboxId: 2, event: reportedDraft(A) })],
+      bodies: [],
+      childrenRunning: 0,
+    })
+
+    expect(action).toBe(EHeldAction.ReleaseArchived)
   })
 })
