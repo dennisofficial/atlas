@@ -7,7 +7,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The stream connection: follow a session, follow the session list, a watchdog that stalls a catch-up making no durable progress, and a backoff reconnect after a transient stream error.
 - The client session log: one snapshot plus the events after it, in memory or in IndexedDB.
 - The session window, the overlay of live steps, and the derived session views.
-- The pod channel contract: the delta channel type and its frame codecs.
+- The pod channel contract: the delta channel type, its signals and the turn outcome.
 - The transcript model: the rows of a turn, the tool runs and the thinking folds. Session action rows quote the name of the session they act on, and use an unnamed description rather than an id.
 - The crew readout and the sidebar partition: sub-agent state, background work, teammate nesting.
 - The session rewind, the composer image upload and draft, the message input and the Atlas Cloud device login.
@@ -29,7 +29,7 @@ The headless client library that web, the TUI and the mobile app share.
 | Import                                          | Use it for                                                                                                                                                                             |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@dltech/atlas-client/stream`                   | The stream connection, the session follower, the log, the window and the overlay.                                                                                                      |
-| `@dltech/atlas-client/channel`                  | The pod delta channel type and the frame codecs.                                                                                                                                       |
+| `@dltech/atlas-client/channel`                  | The pod delta channel type, its signals and the turn outcome.                                                                                                                          |
 | `@dltech/atlas-client/chat`                     | The chat transport, the step chunks and the step messages.                                                                                                                             |
 | `@dltech/atlas-client/crew`                     | The crew readout, the sub-agent state and the background work.                                                                                                                         |
 | `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.             |
@@ -330,10 +330,8 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Read the pod channel
 
-- `encodeFrame`, `decodeClientFrame`, `EServeFrame`, `EClientFrame`: the client side of the frame codec.
 - `EConnectionView`, `ConnectionView`: the state and detail of the pod link. `wakesOnSend(state)` says that a send wakes the sandbox. `isTransitioning(state)` says that a spinner shows.
-- `ECapability`, `supports({ capabilities, capability })`: what the attached serve advertises. Hide a feature that the serve does not advertise.
-- `EClientRequest`, `ChannelSignal`, `StepSignal`, `TurnOutcome`: the request names, the signals and a turn's outcome.
+- `ChannelSignal`, `StepSignal`, `TurnOutcome`, `ETurnStatus`: the signals and a turn's outcome.
 
 ### Read a tool call
 
