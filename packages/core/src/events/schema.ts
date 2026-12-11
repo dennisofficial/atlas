@@ -1,22 +1,15 @@
 import { z } from 'zod'
 
-import { jsonValueSchema } from '../json/schema'
-
 import { attachmentSchema } from '../attachments/attachment-schema'
 import { diagramRepairedSchema } from '../diagrams/diagram-body'
-import { EExecutionLocation } from '../execution/location'
 import { EFinishReason } from '../stream/chunk'
 import { ETldrStatus } from '../tldr/status'
-import { ESetupPhase } from '../workspace/setup-notice'
 import {
   EAssistantPlaceholder,
   ECompactionAnchor,
-  EDecision,
-  ELocationChangeCause,
   EMessageOrigin,
   EOperatorInputOutcome,
   EResumePoint,
-  EWorktreeExit,
   type EventBody,
   type ResumeDiscard,
 } from './body'
@@ -28,17 +21,17 @@ import {
   saidMediaSchema,
   saidUploadSchema,
   stepUsageSchema,
-  toolResultPartSchema,
 } from './part-schema'
 import { agentEventSchemas } from './agent-schema'
+import { podEventSchemas } from './pod-schema'
 import { policyEventSchemas } from './policy-schema'
 import { prEventSchemas } from './pr-schema'
 import { runEventSchemas } from './run-schema'
-import { oomMemorySchema, shellEventSchemas } from './shell-schema'
-import { EOomScope } from '../pod/pod-oom'
-import { EPodResizeNotice } from '../pod/pod-resize-notice'
+import { shellEventSchemas } from './shell-schema'
+import { toolEventSchemas } from './tool-schema'
+import { workspaceEventSchemas } from './workspace-schema'
 import { runFailureSchema } from './run-failure'
-import { threadIdSchema, callIdSchema, eventIdSchema, runIdSchema } from './ids'
+import { threadIdSchema, eventIdSchema, runIdSchema } from './ids'
 import {
   modelWaitCauseSchema,
   waitEpisodeRefSchema,
@@ -94,63 +87,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     usage: stepUsageSchema.optional(),
     attachments: z.array(attachmentSchema).optional(),
   }),
-  // Zod 4 requires a z.unknown() key to be present, where Zod 3 inferred it optional. A tool call or
-  // result whose input or output is undefined loses the key to JSON.stringify, so both must say .optional()
-  // or the stored row stops decoding.
-  z.object({
-    type: z.literal('tool-called'),
-    callId: callIdSchema,
-    name: z.string(),
-    input: z.unknown().optional(),
-    ordinal: z.number().int().nonnegative(),
-    precedingParts: z.number().int().nonnegative().optional(),
-    cwd: z.string().optional(),
-    usage: stepUsageSchema.optional(),
-  }),
-  z.object({
-    type: z.literal('tool-dispatched'),
-    callId: callIdSchema,
-    name: z.string(),
-    bootId: z.string().min(1).optional(),
-    detached: z.literal(true).optional(),
-  }),
-  z.object({
-    type: z.literal('tool-parked'),
-    callId: callIdSchema,
-    name: z.string(),
-    request: jsonValueSchema.optional(),
-  }),
-  z.object({
-    type: z.literal('tool-result'),
-    callId: callIdSchema,
-    name: z.string(),
-    output: z.unknown().optional(),
-    modelText: z.string().optional(),
-    modelParts: z.array(toolResultPartSchema).optional(),
-    error: z.object({ message: z.string() }).optional(),
-    interrupted: z.boolean().optional(),
-    discoveredTools: z.array(z.string()).optional(),
-    qualityReviews: z.array(z.unknown()).optional(),
-    usage: stepUsageSchema.optional(),
-  }),
-  z.object({
-    type: z.literal('tool-denied'),
-    callId: callIdSchema,
-    name: z.string(),
-    reason: z.string(),
-    interrupted: z.boolean().optional(),
-  }),
-  z.object({
-    type: z.literal('approval-requested'),
-    callId: callIdSchema,
-    reason: z.string(),
-  }),
-  z.object({
-    type: z.literal('approval-answered'),
-    callId: callIdSchema,
-    decision: z.enum(EDecision),
-    editedInput: z.unknown().optional(),
-  }),
+  ...toolEventSchemas,
   z.object({
     type: z.literal('context-loaded'),
     slot: z.string(),
@@ -165,40 +102,11 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     contextTokens: z.number().int().nonnegative().optional(),
   }),
   z.object({ type: z.literal('mcp-sign-in-granted'), server: z.string().min(1) }),
-  z.object({
-    type: z.literal('pod-ran-out-of-memory'),
-    incidentId: z.string().min(1),
-    scope: z.enum(EOomScope),
-    command: z.string().min(1).optional(),
-    processes: z.number().int().positive(),
-    memory: oomMemorySchema,
-  }),
-  z.object({
-    type: z.literal('pod-resize-started'),
-    vcpus: z.number().int().positive(),
-    memoryGb: z.number().int().positive(),
-    diskGb: z.number().int().positive().optional(),
-    generation: z.number().int().nonnegative(),
-  }),
-  z.object({
-    type: z.literal('pod-resized'),
-    vcpus: z.number().int().positive(),
-    memoryGb: z.number().int().positive(),
-    diskGb: z.number().int().positive().optional(),
-    generation: z.number().int().nonnegative(),
-    outcome: z.enum(EPodResizeNotice),
-    error: z.string().optional(),
-  }),
+  ...podEventSchemas,
   z.object({
     type: z.literal('session-archived'),
     bySessionId: z.string().min(1),
     byTitle: z.string().optional(),
-  }),
-  z.object({
-    type: z.literal('sandbox-setup-reported'),
-    text: z.string(),
-    failed: z.boolean(),
-    phase: z.enum(ESetupPhase).optional(),
   }),
   z.object({
     type: z.literal('turn-failed'),
@@ -216,28 +124,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     steps: z.number().int().nonnegative(),
     fault: z.string().optional(),
   }),
-  z.object({
-    type: z.literal('worktree-entered'),
-    path: z.string().min(1),
-    branch: z.string().min(1),
-    base: z.string().min(1).optional(),
-    adopted: z.boolean().optional(),
-  }),
-  z.object({
-    type: z.literal('worktree-exited'),
-    path: z.string().min(1),
-    action: z.enum(EWorktreeExit),
-    returnTo: z.string().min(1).optional(),
-  }),
-  z.object({
-    type: z.literal('location-changed'),
-    from: z.enum(EExecutionLocation),
-    to: z.enum(EExecutionLocation),
-    cwd: z.string().min(1).optional(),
-    remoteUrl: z.string().min(1).nullable().optional(),
-    branch: z.string().min(1).nullable().optional(),
-    cause: z.enum(ELocationChangeCause).optional(),
-  }),
+  ...workspaceEventSchemas,
   z.object({
     type: z.literal('rotation-pending'),
     agents: z
@@ -281,17 +168,6 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     requestId: z.string().min(1),
     outcome: z.enum(EOperatorInputOutcome),
     bytes: z.number().int().nonnegative().optional(),
-  }),
-  z.object({
-    type: z.literal('directory-changed'),
-    path: z.string().min(1),
-    repo: z.string().min(1).nullable().optional(),
-  }),
-  z.object({
-    type: z.literal('checkout-observed'),
-    path: z.string().min(1),
-    branch: z.string().min(1).nullable(),
-    detached: z.boolean(),
   }),
   z.object({
     type: z.literal('history-compacted'),
