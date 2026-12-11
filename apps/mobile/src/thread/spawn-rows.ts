@@ -36,6 +36,27 @@ export function claimCallsOf(args: {
 
 export const spawnRowOf = (spawn: SpawnItem): SpawnRow => ({ kind: ERowKind.Spawn, ...spawn })
 
+const anchoredOf = (spawn: SpawnItem): AnchoredRow => {
+  const row = spawnRowOf(spawn)
+  return { row, at: row.at }
+}
+
+export const landedRestOf = (args: {
+  landedIds: ReadonlySet<string> | undefined
+  pool: Map<string, SpawnItem>
+  rendered: ReadonlySet<string>
+}): AnchoredRow[] => {
+  if (args.landedIds === undefined) return []
+  const rest: AnchoredRow[] = []
+  for (const agentId of args.landedIds) {
+    if (args.rendered.has(agentId)) continue
+    const spawn = args.pool.get(agentId)
+    if (spawn === undefined) continue
+    rest.push({ row: spawnRowOf(spawn), at: spawn.endedAt ?? spawn.at })
+  }
+  return rest
+}
+
 export const agentOpenerOf = (args: {
   row: SpawnRow
   onOpenAgent?: ((agentId: string) => void) | undefined
@@ -48,11 +69,9 @@ export const withSpawnRows = (args: {
   rows: readonly AnchoredRow[]
   pool: Map<string, SpawnItem>
   claimed: readonly SpawnItem[]
+  extra?: readonly AnchoredRow[] | undefined
 }): ThreadRow[] =>
   withInserted({
     items: args.rows,
-    inserted: [...args.claimed, ...args.pool.values()].map((spawn) => {
-      const row = spawnRowOf(spawn)
-      return { row, at: row.at }
-    }),
+    inserted: [...[...args.claimed, ...args.pool.values()].map(anchoredOf), ...(args.extra ?? [])],
   }).map((anchored) => anchored.row)

@@ -225,4 +225,35 @@ describe('viewOf for a sub-agent spawn', () => {
     expect(ticked.docked.map((item) => item.agentId)).toEqual(['thr_child'])
     expect(ticked.docked[0]?.status).toBe(EAgentStatus.Running)
   })
+
+  it('places a landed sub-agent at its ending when the ending row was not relayed', () => {
+    const snapshot = snapshotOf([
+      said,
+      { ...envelope(2), type: 'turn-started', turnId: 'turn_1', cause: 'input' },
+      spawned,
+      { ...childEnded, id: 'evt_4', seq: 4, at: '2026-11-08T20:00:04.000Z', relayed: false },
+      { ...envelope(5), type: 'turn-ended', turnId: 'turn_1', outcome: 'completed', by: 'agent' },
+      { ...envelope(6), type: 'turn-started', turnId: 'turn_2', cause: 'input' },
+      {
+        ...envelope(7),
+        type: 'assistant-said',
+        parts: [{ type: 'text', text: 'picked it up' }],
+      },
+    ])
+
+    const view = viewAt({ snapshot })
+
+    expect(view.docked).toEqual([])
+    expect(view.rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Spawn,
+      ERowKind.Message,
+    ])
+    expect(view.rows[1]).toMatchObject({
+      kind: ERowKind.Spawn,
+      agentId: 'thr_child',
+      status: EAgentStatus.Finished,
+      result: 'Found 3 issues',
+    })
+  })
 })

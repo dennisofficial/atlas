@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   chainEvents,
+  EAgentStart,
   EResumePoint,
   ETurnCause,
   ETurnEndedBy,
@@ -131,6 +132,33 @@ const shapeOf = (snapshot: SessionSnapshot) =>
 describe('sessionTranscriptOf', () => {
   it('is empty for an empty session', () => {
     expect(sessionTranscriptOf(snapshotOf({})).items).toEqual([])
+  })
+
+  it('keeps a teammate spawn row but leaves a sub-agent spawn to the feed', () => {
+    const events = mint([
+      {
+        type: 'agent-spawned',
+        agentId: toThreadId('thr_mate'),
+        agentType: 'teammate',
+        intent: 'Lexer rewrite',
+        mode: EAgentStart.Fresh,
+      },
+      {
+        type: 'agent-spawned',
+        agentId: toThreadId('thr_child'),
+        agentType: 'explore',
+        intent: 'vault audit',
+        mode: EAgentStart.Fresh,
+      },
+    ])
+
+    const spawns = sessionTranscriptOf(snapshotOf({ events })).items.filter(
+      (item) => item.kind === ETranscriptKind.Spawn,
+    )
+
+    expect(spawns.map((item) => item.kind === ETranscriptKind.Spawn && item.agentId)).toEqual([
+      'thr_mate',
+    ])
   })
 
   it('renders user messages, replies and tool runs from the event log', () => {

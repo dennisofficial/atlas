@@ -714,4 +714,32 @@ describe('a spawned agent in the transcript', () => {
     expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
     expect(document.body.querySelector('[data-chat-item-id="spawn-dock"]')).not.toBeNull()
   })
+
+  it('renders a teammate spawn row inside its turn', async () => {
+    const teammate = {
+      ...landedSpawn,
+      id: 'evt_9',
+      agentId: 'thr_teammate',
+      agentType: 'teammate',
+      intent: 'Lexer rewrite',
+    }
+    await mountWith({
+      rewind: null,
+      rows: [...items, teammate],
+      spawns: { docked: [], landedIds: new Set(), spawns: [] },
+    })
+
+    expect(document.getElementById('agent-spawn-thr_teammate')).not.toBeNull()
+    expect(document.body.textContent).toContain('Lexer rewrite')
+  })
+
+  it('keeps a sub-agent spawn out of its turn when the feed does not land it', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [...items, landedSpawn],
+      spawns: { docked: [], landedIds: new Set(), spawns: [] },
+    })
+
+    expect(document.getElementById('agent-spawn-thr_child')).toBeNull()
+  })
 })

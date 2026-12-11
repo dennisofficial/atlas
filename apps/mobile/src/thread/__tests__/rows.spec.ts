@@ -691,7 +691,7 @@ describe('rowsOf for a sub-agent spawn', () => {
     })
   })
 
-  it('keeps an ending as a notice when the sub-agent is still docked', () => {
+  it('absorbs a docked sub-agent ending so only its dock row reports it', () => {
     const rows = rowsOf({
       entries: [
         {
@@ -704,10 +704,133 @@ describe('rowsOf for a sub-agent spawn', () => {
       ],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(),
+    })
+    expect(rows).toEqual([])
+  })
+
+  it('keeps a mid-run report of a still-running sub-agent', () => {
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentReported],
+          key: 'r1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'half way',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [spawnOf({ agentId: 'thr_child' })],
       landedIds: new Set(),
     })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      kind: ERowKind.Notice,
+      title: 'A sub-agent reported',
+      body: 'half way',
+    })
+  })
+
+  it('keeps an ending as a notice when the sub-agent is not a known spawn', () => {
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_unknown',
+          agentType: 'explore',
+          report: 'all done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [],
+      landedIds: new Set(),
+    })
     expect(rows[0]?.kind).toBe(ERowKind.Notice)
+  })
+
+  it('inserts a landed sub-agent at its ending when no ending row exists', () => {
+    const at = new Map([
+      ['u1', '2026-11-08T20:00:00.000Z'],
+      ['u2', '2026-11-08T20:00:06.000Z'],
+    ])
+    const rows = rowsOf({
+      entries: [said('u1', 'go'), said('u2', 'again')],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:04.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: (id) => at.get(id),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Spawn,
+      ERowKind.Message,
+    ])
+    expect(rows[1]).toMatchObject({
+      kind: ERowKind.Spawn,
+      id: 'evt_spawn',
+      agentId: 'thr_child',
+      status: EAgentStatus.Finished,
+    })
+  })
+
+  it('renders a landed sub-agent once when its ending row also exists', () => {
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+    })
+    expect(rows.filter((row) => row.kind === ERowKind.Spawn)).toHaveLength(1)
+  })
+
+  it('leaves a docked sub-agent without an ending row out of the log', () => {
+    const rows = rowsOf({
+      entries: [said('u1', 'go')],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:04.000Z',
+        }),
+      ],
+      landedIds: new Set(),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message])
   })
 
   it('shows a teammate agent as a spawn row still', () => {

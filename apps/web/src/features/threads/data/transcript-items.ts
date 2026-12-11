@@ -19,6 +19,7 @@ import {
 import {
   applyDiagramRepairs,
   diagramRepairsByMessage,
+  isTeammateType,
   projectDirectoryOf,
   repairsForMessage,
   type Attachment,
@@ -371,10 +372,13 @@ export function transcriptViewOf(args: {
     ...(args.reveal === undefined ? {} : { reveal: args.reveal }),
   })
   const { stamps, fast: fastEvents, repairs } = args.durable
-  const pool =
+  const pool = new Map(
     args.claimSpawns === false
-      ? new Map<string, SpawnItem>()
-      : new Map(args.durable.spawns.map((spawn) => [spawn.agentId, spawn]))
+      ? args.durable.spawns
+          .filter((spawn) => isTeammateType(spawn.agentType))
+          .map((spawn) => [spawn.agentId, spawn])
+      : args.durable.spawns.map((spawn) => [spawn.agentId, spawn]),
+  )
   const rows: TranscriptRow[] = []
   let index = 0
   while (index < model.entries.length) {

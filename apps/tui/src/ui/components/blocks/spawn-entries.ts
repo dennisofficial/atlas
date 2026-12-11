@@ -1,3 +1,4 @@
+import { isTeammateType } from '@dltech/atlas-core'
 import { EEntryKind, type SpawnItem, type TranscriptEntry } from '@dltech/atlas-client/transcript'
 
 export enum ESpawnDisplayKind {
@@ -21,10 +22,26 @@ export const DOCK_KEY = 'spawn-dock'
 
 const spawnKeysOf = (item: SpawnItem): string => `spawn:${item.agentId}`
 
-const endedAgentIdOf = (entry: TranscriptEntry): string | undefined => {
-  if (entry.kind === EEntryKind.AgentEnded) return entry.agentId
-  if (entry.kind === EEntryKind.AgentReported) return entry.agentId
-  return undefined
+const endingAgentIdOf = (entry: TranscriptEntry): string | undefined =>
+  entry.kind === EEntryKind.AgentEnded ? entry.agentId : undefined
+
+const timeOf = (at: string | undefined): number => {
+  if (at === undefined) return Number.POSITIVE_INFINITY
+  const time = Date.parse(at)
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time
+}
+
+const endsAfter = (token: Token, at: number): boolean =>
+  token.kind === 'entry' &&
+  token.entry.kind === EEntryKind.TurnEnded &&
+  timeOf(token.entry.endedAt) > at
+
+function insertByEndedAt(tokens: Token[], item: SpawnItem): void {
+  const at = timeOf(item.endedAt)
+  const index = tokens.findIndex((token) => endsAfter(token, at))
+  const token: Token = { kind: 'spawn', item }
+  if (index === -1) tokens.push(token)
+  else tokens.splice(index, 0, token)
 }
 
 function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
@@ -67,30 +84,54 @@ function dockDisplayOf(docked: readonly SpawnItem[]): SpawnDisplayEntry | undefi
   return { kind: ESpawnDisplayKind.Group, key: DOCK_KEY, items: [...docked] }
 }
 
+function missingLandedOf(args: {
+  landedIds: ReadonlySet<string>
+  pool: ReadonlyMap<string, SpawnItem>
+  placed: ReadonlySet<string>
+}): SpawnItem[] {
+  const missing: SpawnItem[] = []
+  for (const agentId of args.landedIds) {
+    if (args.placed.has(agentId)) continue
+    const item = args.pool.get(agentId)
+    if (item !== undefined) missing.push(item)
+  }
+  return missing.sort((left, right) => timeOf(left.endedAt) - timeOf(right.endedAt))
+}
+
 export function spawnDisplayEntriesOf(args: {
   entries: readonly TranscriptEntry[]
   spawns: readonly SpawnItem[]
   docked?: readonly SpawnItem[]
   landedIds?: ReadonlySet<string>
 }): SpawnDisplayEntry[] {
-  const pool = new Map(args.spawns.map((spawn) => [spawn.agentId, spawn]))
+  const pool = new Map(
+    args.spawns
+      .filter((spawn) => !isTeammateType(spawn.agentType))
+      .map((spawn) => [spawn.agentId, spawn]),
+  )
   const landedIds = args.landedIds ?? new Set<string>()
   const placed = new Set<string>()
   const tokens: Token[] = []
 
   for (const entry of args.entries) {
-    const agentId = endedAgentIdOf(entry)
-    if (agentId !== undefined && landedIds.has(agentId)) {
+    const agentId = endingAgentIdOf(entry)
+    const item = agentId === undefined ? undefined : pool.get(agentId)
+    if (
+      agentId !== undefined &&
+      item !== undefined &&
+      (landedIds.has(agentId) || item.endedAt !== undefined)
+    ) {
       if (placed.has(agentId)) continue
-      const item = pool.get(agentId)
-      if (item !== undefined) {
+      if (landedIds.has(agentId)) {
         placed.add(agentId)
         tokens.push({ kind: 'spawn', item })
-        continue
       }
+      continue
     }
     tokens.push({ kind: 'entry', key: entry.key, entry })
   }
+
+  for (const item of missingLandedOf({ landedIds, pool, placed })) insertByEndedAt(tokens, item)
 
   const displays = groupedOf(tokens)
   const dock = dockDisplayOf(args.docked ?? [])

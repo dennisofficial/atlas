@@ -19,7 +19,12 @@ import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
-import { EMPTY_SPAWN_FEED, feedRowsOf, type SpawnFeed } from './data/transcript-spawn-feed'
+import {
+  EMPTY_SPAWN_FEED,
+  EFeedRow,
+  feedRowsOf,
+  type SpawnFeed,
+} from './data/transcript-spawn-feed'
 import { useTranscriptNow } from './data/use-transcript-now'
 import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
@@ -210,7 +215,7 @@ export function ThreadTranscript({
             </ChatItem>
           )}
           {feedRows.map((row) =>
-            row.kind === 'turn' ? (
+            row.kind === EFeedRow.Turn ? (
               <ChatItem key={chatKeyOf(row.turn)} id={row.turn.id}>
                 <GalleryTurn turnId={row.turn.id}>
                   <TurnView

@@ -6,7 +6,7 @@ import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 import type { SpawnItem } from '../transcript-agents'
 import { ETranscriptKind } from '../transcript-kind'
 import { feedRowsOf, spawnFeedOf, type SpawnFeed } from '../transcript-spawn-feed'
-import { ETurnKind, type Turn } from '../transcript-turns'
+import { ETurnKind, ESegmentKind, type Turn } from '../transcript-turns'
 
 const spawnOf = (args: {
   agentId: string
@@ -49,6 +49,27 @@ const turnOf = (id: string): Turn => ({
   running: false,
 })
 
+const turnAt = (id: string, at: string): Turn => ({
+  kind: ETurnKind.Agent,
+  id,
+  segments: [
+    {
+      kind: ESegmentKind.Message,
+      id: `${id}:message`,
+      item: {
+        kind: ETranscriptKind.Agent,
+        id: `${id}:said`,
+        text: 'working',
+        streaming: false,
+        at,
+      },
+      final: true,
+    },
+  ],
+  spawns: [],
+  running: false,
+})
+
 const feedOf = (args: {
   spawns: SpawnItem[]
   docked: SpawnItem[]
@@ -85,6 +106,48 @@ describe('feedRowsOf', () => {
 
     expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
     expect(rows[1]).toMatchObject({ id: landedSpawn.id, spawns: [landedSpawn] })
+  })
+
+  it('inserts a landed sub-agent whose unrelayed ending left no report row', () => {
+    const rows = feedRowsOf({
+      turns: [turnAt('t1', '2026-12-11T10:00:00.000Z'), turnAt('t2', '2026-12-11T10:10:00.000Z')],
+      feed: feedOf({ spawns: [landedSpawn], docked: [], landed: ['a'] }),
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
+    expect(rows[1]).toMatchObject({ id: landedSpawn.id, spawns: [landedSpawn] })
+  })
+
+  it('inserts a landed sub-agent whose ending carried empty prose', () => {
+    const silent = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:05:00.000Z',
+    })
+    const rows = feedRowsOf({
+      turns: [turnAt('t1', '2026-12-11T10:00:00.000Z'), turnAt('t2', '2026-12-11T10:10:00.000Z')],
+      feed: feedOf({ spawns: [silent], docked: [], landed: ['a'] }),
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
+    expect(rows[1]).toMatchObject({ spawns: [silent] })
+  })
+
+  it('inserts a landed stopped sub-agent that reported no ending row', () => {
+    const stopped = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Stopped,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:05:00.000Z',
+    })
+    const rows = feedRowsOf({
+      turns: [turnAt('t1', '2026-12-11T10:00:00.000Z'), turnAt('t2', '2026-12-11T10:10:00.000Z')],
+      feed: feedOf({ spawns: [stopped], docked: [], landed: ['a'] }),
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
+    expect(rows[1]).toMatchObject({ spawns: [stopped] })
   })
 
   it('absorbs the ending report of a docked sub-agent', () => {

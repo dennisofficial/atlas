@@ -12,7 +12,7 @@ import { isSameTurn } from '../data/same-turn'
 import type { TranscriptSummarise } from '../data/summarise'
 import { turnFoldOf } from '../data/turn-fold'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Turn } from '../data/transcript-turns'
-import { ReportMessage, ReportNotice } from './transcript-agents'
+import { ReportMessage, ReportNotice, SpawnRunsView } from './transcript-agents'
 import { TranscriptNotice } from './transcript-notice'
 import { TranscriptRequest } from './transcript-request'
 import { TranscriptSignIn } from './transcript-sign-in'
@@ -67,6 +67,7 @@ function AgentTurnView({
   const answer = final?.kind === ESegmentKind.Message && final.final ? final : null
   const body = answer === null ? turn.segments : turn.segments.slice(0, -1)
   const fold = turnFoldOf(turn)
+  const teammates = turn.spawns.filter((spawn) => isTeammateType(spawn.agentType))
   return (
     <div className="relative flex flex-col gap-4">
       {turn.fast === true && fold === null ? (
@@ -91,6 +92,9 @@ function AgentTurnView({
           onOpenChanges={actions.openChanges}
           resume={actions.resume}
         />
+      )}
+      {teammates.length === 0 ? null : (
+        <SpawnRunsView rows={teammates} now={now} onOpenAgent={actions.openAgent} />
       )}
       {answer === null ? null : (
         <SegmentView

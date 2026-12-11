@@ -385,10 +385,13 @@ The headless client library that web, the TUI and the mobile app share.
   consecutive spawns; the summary reads `3 sub-agents`, the per-tone counts and the wall-clock span
   from the earliest start to the latest end or to now.
 - `spawnDockOf({ items, events })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
-  `SPAWN_LIST_CAP`: the sub-agent dock. From a spawn item's `endedAt` and the main thread's agent
-  turn spans it splits the spawns into the bottom `docked` set (every running one, plus every ended
-  one whose ending landed in the latest turn or in no turn yet) and the `landedIds` that render in
-  the log where their ending row sits. Running members come oldest spawn first, ended members
+  `SPAWN_LIST_CAP`: the sub-agent dock. It reads only the `depth === 0` events, walks them in log
+  order (seq) to find, for each agent's ending, the turn open at that point or else the next turn
+  that started after it, and splits the spawns into the bottom `docked` set (every running one, plus
+  every ended one whose landing turn is the latest or has not started yet) and the `landedIds` that
+  render in the log where their ending row sits. Timestamps never decide the landing turn, so an
+  ending that shares its instant with the turn it closed still lands on the next turn. Running
+  members come oldest spawn first, ended members
   newest ending first; teammates are neither docked nor landed. The cap keeps every running member
   and the first `shown` settled ones, hiding the rest. Both caps are five.
 - `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. An `AgentEnded` or `AgentReported` row carries its `agentType` beside `caption` and `report`, so a surface tells a teammate from a sub-agent. An `AgentEnded` row also carries `files`: the number of files the sub-agent changed, with the added and removed lines. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds. A `SandboxWakeEntry` also carries `stage`, `sleptForMs`, `failure` (`provider`, `deadline`, `error`) and `sandboxReason`.

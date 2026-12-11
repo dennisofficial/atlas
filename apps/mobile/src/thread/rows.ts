@@ -14,12 +14,12 @@ import {
   ERowKind,
   type MessageRow,
   type SessionNameOf,
-  type SpawnRow,
   type ThreadRow,
 } from './row-types'
 import {
   type AnchoredRow,
   claimCallsOf,
+  landedRestOf,
   spawnPoolOf,
   spawnRowOf,
   teammatePoolOf,
@@ -73,15 +73,13 @@ const agentMessageOf = (
   return { text: entry.report, caption: entry.caption, attachments }
 }
 
-const landedSpawnRowOf = (args: {
+const currentEndingSpawnOf = (args: {
   entry: TranscriptEntry
-  landedIds: ReadonlySet<string> | undefined
   pool: Map<string, SpawnItem>
-}): SpawnRow | null => {
+}): SpawnItem | null => {
   if (args.entry.kind !== EEntryKind.AgentEnded) return null
-  if (args.landedIds === undefined || !args.landedIds.has(args.entry.agentId)) return null
   const spawn = args.pool.get(args.entry.agentId)
-  return spawn === undefined ? null : spawnRowOf(spawn)
+  return spawn === undefined || spawn.endedAt === undefined ? null : spawn
 }
 
 export function rowsOf(args: {
@@ -100,6 +98,7 @@ export function rowsOf(args: {
   const allPool = spawnPoolOf(args.spawns)
   const pool = teammatePoolOf(args.spawns)
   const claimed: SpawnItem[] = []
+  const ended = new Set<string>()
   let anchor: string | undefined
   let building: Building | null = null
 
@@ -153,10 +152,14 @@ export function rowsOf(args: {
       })
       continue
     }
-    const landed = landedSpawnRowOf({ entry, landedIds: args.landedIds, pool: allPool })
-    if (landed !== null) {
-      flush()
-      push(landed)
+    const ending = currentEndingSpawnOf({ entry, pool: allPool })
+    if (ending !== null) {
+      const first = !ended.has(ending.agentId)
+      ended.add(ending.agentId)
+      if (first && args.landedIds?.has(ending.agentId) === true) {
+        flush()
+        push(spawnRowOf(ending))
+      }
       continue
     }
     switch (entry.kind) {
@@ -288,7 +291,12 @@ export function rowsOf(args: {
   }
 
   flush()
-  return withSpawnRows({ rows, pool, claimed })
+  return withSpawnRows({
+    rows,
+    pool,
+    claimed,
+    extra: landedRestOf({ landedIds: args.landedIds, pool: allPool, rendered: ended }),
+  })
 }
 
 export type { ToolRun }
