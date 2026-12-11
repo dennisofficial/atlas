@@ -2,8 +2,7 @@
 
 ## Backlog (ranked)
 
-1. pods `sandboxRetirerOf` (`sandbox-retirer.ts:15`): one caller, no spec; inline into `podRetirerOf` after pinning it.
-2. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
+1. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -137,3 +136,10 @@
 - New `project-resources.router.spec.ts` case pins the invalid-name 400 on `removeMcpServer`.
 - Mutation-checked each site: name check dropped (1 fail), last hook event dropped (1), port +1 (3), history slice +1 (2), native window +20 (2).
 - No other open PRs at claim time.
+
+### 2026-12-11
+
+- Inlined pods `sandboxRetirerOf` (`packages/pods/src/sandbox/sandbox-retirer.ts`) into `podRetirerOf`, its only caller; dropped its pass-through `unlink` wrapper and the README mention.
+- Pinned `podRetirerOf` in new `sandbox/__tests__/sandbox-retirer.spec.ts` (no credential, live client key + log, unlink, newer instance kept).
+- Mutation-checked: guard dropped (1 fail), wrong key (1), log dropped (1), unlink always false (1).
+- Open PRs #3630/#3627 touched none of these files.

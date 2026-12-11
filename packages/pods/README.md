@@ -73,8 +73,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the provider and the config
   source for a pod. Both throw `SandboxNotConfiguredError` when the session has no usable
   credential.
-- `podRetirerOf({ env, db, log? })` (or `sandboxRetirerOf({ client, unlink, log? })`) gives a
-  `SandboxRetirer`. `retire` renames the Agent37 instance `atlas-retired-<podSessionId>`, clears its
+- `podRetirerOf({ env, db, log? })` gives a `SandboxRetirer`. `retire` renames the Agent37 instance `atlas-retired-<podSessionId>`, clears its
   metadata, sets `{ atlasRetiredPodSessionId, atlasRetiredAt }` and reads it back, so no sweep
   attributes the instance and a later sweep deletes it once its grace has passed; it throws while
   the pod key is still there, and a 404 counts as retired. `unlink`
