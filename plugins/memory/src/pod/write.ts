@@ -38,7 +38,8 @@ export const writeMemory = async (args: {
         created: saved.revision === 1,
         ...(notice === undefined ? {} : { reconcile: true }),
       },
-      modelText: notice === undefined ? remembered : `${remembered}\n\n${notice}`,
+      modelText: notice === undefined ? remembered : `${remembered}\n\n${notice.body}`,
+      ...(notice === undefined ? {} : { envelope: notice }),
     }
   } catch (error) {
     return memoryRefusal(error)

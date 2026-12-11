@@ -1,8 +1,9 @@
 import {
+  ELane,
   OOM_ADVICE,
   memoryLimitNote,
   ONLY_OPERATOR_RAISES_MEMORY,
-  untrustedEnvelope,
+  type LaneText,
   type OomMemory,
 } from '@dltech/atlas-core'
 
@@ -71,14 +72,18 @@ export function renderBackgroundedText(args: {
   shellId: string
   merged: string
   timeoutMs: number
-}): string {
+}): LaneText {
   const sections: string[] = []
-  if (args.merged.length > 0)
-    sections.push(untrustedEnvelope({ source: 'bash', body: args.merged }))
+  if (args.merged.length > 0) sections.push(args.merged)
   sections.push(
     `\`${args.command}\` is still running after ${args.timeoutMs / 1000} s, so it continues as background shell ${args.shellId} instead of being killed. Its ending is delivered to you with the output from here on. Use shell_output({ shellId: "${args.shellId}" }) for unread output. Use shell_kill to stop it. Do not wait on it: take other work, or end the turn and be woken.`,
   )
-  return sections.join('\n\n')
+  return {
+    text: sections.join('\n\n'),
+    ...(args.merged.length > 0
+      ? { envelope: { lane: ELane.Untrusted, source: 'bash', body: args.merged } }
+      : {}),
+  }
 }
 
 export function renderStartedText(args: {
@@ -113,10 +118,9 @@ export function renderModelText(args: {
   memory: OomMemory | undefined
   timeoutMs: number
   maximumTimeoutMs: number
-}): string {
+}): LaneText {
   const sections: string[] = []
-  if (args.merged.length > 0)
-    sections.push(untrustedEnvelope({ source: 'bash', body: args.merged }))
+  if (args.merged.length > 0) sections.push(args.merged)
   if (args.timedOut) {
     sections.push(
       `The command was killed after exceeding its ${args.timeoutMs} ms timeout. This sandbox could not keep it running in the background. If it needs longer than ${args.maximumTimeoutMs} ms, start it with \`background: true\`. Its ending is delivered to you whenever it lands.`,
@@ -128,6 +132,11 @@ export function renderModelText(args: {
     )
   }
   if (args.exitCode !== 0) sections.push(`Exit code: ${args.exitCode}`)
-  if (sections.length === 0) return 'The command completed with no output.'
-  return sections.join('\n\n')
+  if (sections.length === 0) return { text: 'The command completed with no output.' }
+  return {
+    text: sections.join('\n\n'),
+    ...(args.merged.length > 0
+      ? { envelope: { lane: ELane.Untrusted, source: 'bash', body: args.merged } }
+      : {}),
+  }
 }

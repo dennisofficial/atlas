@@ -13,23 +13,24 @@ const page = {
 
 describe('renderFetchedPage', () => {
   it('says nothing about a redirect when there was none', () => {
-    expect(renderFetchedPage(page)).not.toContain('Redirected')
+    expect(renderFetchedPage(page).text).not.toContain('Redirected')
   })
 
   it('names both urls when the page actually moved', () => {
     const moved = renderFetchedPage({ ...page, finalUrl: 'https://example.com/docs.md' })
-    expect(moved).toContain('Redirected to: https://example.com/docs.md')
+    expect(moved.text).toContain('Redirected to: https://example.com/docs.md')
   })
 
   it('admits when the page was cut rather than letting it read as whole', () => {
-    expect(renderFetchedPage({ ...page, truncated: true })).toContain('cut off')
+    expect(renderFetchedPage({ ...page, truncated: true }).text).toContain('cut off')
   })
 
-  it('always hands the body over inside the envelope', () => {
+  it('hands the body over plainly and names the lane for the assembly to wrap', () => {
     const rendered = renderFetchedPage({ ...page, title: 'A Title' })
-    expect(rendered).toContain('Title: A Title')
-    expect(rendered).toContain('<system-untrusted source="https://example.com/">')
-    expect(rendered).toContain('the body')
+    expect(rendered.text).toContain('Title: A Title')
+    expect(rendered.text).toContain('the body')
+    expect(rendered.text).not.toContain('<system-untrusted')
+    expect(rendered.envelope).toMatchObject({ source: 'https://example.com/', body: 'the body' })
   })
 })
 
@@ -43,19 +44,20 @@ describe('renderFindings', () => {
     ],
   }
 
-  it('numbers the results and wraps the lot once', () => {
+  it('numbers the results and marks the lot as one untrusted lane', () => {
     const rendered = renderFindings(findings)
-    expect(rendered).toContain('1. Glob')
-    expect(rendered).toContain('https://bun.com/glob')
-    expect(rendered).toContain('native globbing')
-    expect(rendered).toContain('2. Ref')
-    expect(rendered).toContain('the whole page text')
-    expect(rendered.split('<system-untrusted').length - 1).toBe(1)
+    expect(rendered.text).toContain('1. Glob')
+    expect(rendered.text).toContain('https://bun.com/glob')
+    expect(rendered.text).toContain('native globbing')
+    expect(rendered.text).toContain('2. Ref')
+    expect(rendered.text).toContain('the whole page text')
+    expect(rendered.text).not.toContain('<system-untrusted')
+    expect(rendered.envelope?.source).toBe('duckduckgo search: bun glob')
   })
 
   it('says plainly when a search found nothing, without an empty envelope', () => {
     const rendered = renderFindings({ ...findings, results: [] })
-    expect(rendered).toContain('No results')
-    expect(rendered).not.toContain('system-untrusted')
+    expect(rendered.text).toContain('No results')
+    expect(rendered.envelope).toBeUndefined()
   })
 })

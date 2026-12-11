@@ -32,6 +32,13 @@ export function resultDraft(args: {
       name: args.call.name,
       output: args.result.output,
       modelText: args.result.modelText,
+      ...(args.result.envelope === undefined
+        ? {}
+        : {
+            envelopeLane: args.result.envelope.lane,
+            envelopeSource: args.result.envelope.source,
+            envelopeBody: args.result.envelope.body,
+          }),
       ...(args.result.modelParts === undefined ? {} : { modelParts: args.result.modelParts }),
       ...(args.result.discoveredTools === undefined
         ? {}

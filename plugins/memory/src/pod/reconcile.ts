@@ -1,7 +1,8 @@
 import {
+  ELane,
   indexPressureOf,
   reconcileNoticeOf,
-  systemNotice,
+  type Envelope,
   type ReconcileEntry,
 } from '@dltech/atlas-core'
 import { crossLatch, type MemorySnapshot, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
@@ -23,7 +24,7 @@ const entriesOf = (snapshot: MemorySnapshot): readonly ReconcileEntry[] =>
 export const reconcileNoticeAfterChange = async (args: {
   ctx: Pick<PluginPodContext, 'control' | 'append' | 'view' | 'log'>
   mayFire: boolean
-}): Promise<string | undefined> => {
+}): Promise<Envelope | undefined> => {
   try {
     const snapshot = await args.ctx.control.memory.list()
     const indexChars = memoryIndexOf(snapshot).length
@@ -36,7 +37,7 @@ export const reconcileNoticeAfterChange = async (args: {
     })
     if (!fire) return undefined
     const content = reconcileNoticeOf({ pressure, indexChars, entries: entriesOf(snapshot) })
-    return systemNotice({ kind: 'memory-reconcile', content })
+    return { lane: ELane.Notice, source: 'memory-reconcile', body: content }
   } catch (error) {
     args.ctx.log(`memory: the reconcile check failed: ${String(error)}`)
     return undefined

@@ -1,6 +1,7 @@
 import { z, type ZodType } from 'zod'
 
 import type { Assembled } from '../assembly/assembled'
+import type { Envelope } from '../context/envelope'
 import { EWorktreeExit } from '../events/body'
 import type { StepReading } from '../events/body'
 import type { CallId, ThreadId } from '../events/ids'
@@ -79,6 +80,8 @@ export type ToolCall = {
 
 export type ModelPart = UserContentPart
 
+export type LaneText = { text: string; envelope?: Envelope | undefined }
+
 /** Names, ids and counts only: a tool's span detail is never sent to the model. */
 export type ToolSpanDetail = Readonly<Record<string, string | number | boolean>>
 
@@ -94,6 +97,7 @@ export type ToolOutcome =
       ok: true
       output: unknown
       modelText: string
+      envelope?: Envelope | undefined
       modelParts?: readonly ModelPart[] | undefined
       spanDetail?: ToolSpanDetail | undefined
       discoveredTools?: readonly string[] | undefined

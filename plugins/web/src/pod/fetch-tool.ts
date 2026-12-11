@@ -1,5 +1,6 @@
 import {
   EContentKind,
+  ELane,
   essenceOf,
   EToolEffect,
   findInPage,
@@ -7,8 +8,8 @@ import {
   renderFound,
   SchemaTool,
   TAKES_NO_PATHS,
-  untrustedEnvelope,
   type FetchedPage,
+  type LaneText,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
@@ -71,6 +72,14 @@ const fileText = (page: FetchedPage): string => {
 
 const withNote = (note: string | undefined, text: string): string =>
   note === undefined ? text : [note, text].join('\n\n')
+
+const withNoteText = (
+  note: string | undefined,
+  rendered: LaneText,
+): { modelText: string; envelope?: LaneText['envelope'] } => ({
+  modelText: withNote(note, rendered.text),
+  ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
+})
 
 const isFile = (page: FetchedPage): boolean =>
   page.kind === EContentKind.Image || page.kind === EContentKind.Binary
@@ -164,7 +173,7 @@ export class WebFetchTool extends SchemaTool<typeof inputSchema> {
       return {
         ok: true,
         output: { ...page, format, cached },
-        modelText: withNote(note, renderFetchedPage(page)),
+        ...withNoteText(note, renderFetchedPage(page)),
       }
     }
 
@@ -172,7 +181,13 @@ export class WebFetchTool extends SchemaTool<typeof inputSchema> {
     if (!found.ok) return { ok: false, reason: found.reason }
 
     const heading = renderFound({ found: found.found, pattern })
-    const envelope = untrustedEnvelope({ source: page.finalUrl, body: found.found.excerpt })
+    const rendered: LaneText =
+      found.found.matched === 0
+        ? { text: heading }
+        : {
+            text: [heading, found.found.excerpt].join('\n\n'),
+            envelope: { lane: ELane.Untrusted, source: page.finalUrl, body: found.found.excerpt },
+          }
 
     return {
       ok: true,
@@ -184,10 +199,7 @@ export class WebFetchTool extends SchemaTool<typeof inputSchema> {
         matched: found.found.matched,
         body: found.found.excerpt,
       },
-      modelText: withNote(
-        note,
-        found.found.matched === 0 ? heading : [heading, envelope].join('\n\n'),
-      ),
+      ...withNoteText(note, rendered),
     }
   }
 

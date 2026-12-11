@@ -125,6 +125,6 @@ describe('bash out-of-memory result', () => {
       maximumTimeoutMs: 2,
     })
 
-    expect(text).toBe('Exit code: 1')
+    expect(text).toEqual({ text: 'Exit code: 1' })
   })
 })
