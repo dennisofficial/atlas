@@ -33,6 +33,26 @@ console.log(await resumed.lastText())
 
 A row that does not parse as a core event is skipped. A malformed line does not stop the load.
 
+## Resume restores the conversation, not the configuration
+
+The store keeps the messages, not the agent's setup. On resume, pass the same `createAgent` options
+again: the `systemPrompt`, the `tools`, the model, the plugins. Build the agent from one function so
+a resume cannot drift from the first run.
+
+```ts
+const build = (store: EventStore) =>
+  createAgent({
+    model: anthropic('claude-opus-4-5'),
+    systemPrompt: 'You are a careful engineer.',
+    tools: { ...fileTools({ root: process.cwd() }) },
+    store,
+    threadId: 'demo',
+  })
+
+await build(store).send('Remember that my name is Ada.')
+console.log(await build(store).lastText())
+```
+
 ## Many threads in one store
 
 A store holds many threads. The `threadId` selects the thread, so pass the same store to every

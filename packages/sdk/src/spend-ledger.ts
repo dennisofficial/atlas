@@ -1,4 +1,4 @@
-import type { RunId, ThreadId } from '@dltech/atlas-core'
+import type { ModelCost, RunId, ThreadId } from '@dltech/atlas-core'
 
 import { TurnLedgerPort, type ThreadTreeSpend, type TurnSpend } from '@dltech/atlas-agent'
 
@@ -21,5 +21,49 @@ export class SpendLedger extends TurnLedgerPort {
 
   lastForRun(runId: RunId): TurnSpend | undefined {
     return this.byRun.get(runId)
+  }
+}
+
+/**
+ * A run's cost. Tokens are absent when no step reported usage, and dollars are absent when the model
+ * declares no price, so both unknowns read the same way: the field is left out, never set to zero.
+ */
+export type TurnCost = {
+  steps: number
+  durationMs: number
+  inputTokens?: number | undefined
+  outputTokens?: number | undefined
+  cacheReadTokens?: number | undefined
+  costUsd?: number | undefined
+}
+
+const PER_MILLION = 1_000_000
+
+const dollarsOf = ({ spend, cost }: { spend: TurnSpend; cost: ModelCost }): number => {
+  const input = (spend.inputTokens / PER_MILLION) * cost.inputPerMillion
+  const output = (spend.outputTokens / PER_MILLION) * cost.outputPerMillion
+  const cacheRead = (spend.cacheReadTokens / PER_MILLION) * (cost.cacheReadPerMillion ?? 0)
+  const cacheWrite = (spend.cacheWriteTokens / PER_MILLION) * (cost.cacheWritePerMillion ?? 0)
+  return input + output + cacheRead + cacheWrite
+}
+
+/** Read a ledger row as a cost, keeping tokens and dollars out when they are unknown. */
+export const turnCostOf = ({
+  spend,
+  cost,
+}: {
+  spend: TurnSpend | undefined
+  cost: ModelCost | undefined
+}): TurnCost => {
+  if (spend === undefined) return { steps: 0, durationMs: 0 }
+  const usageKnown = spend.inputTokens > 0 || spend.outputTokens > 0
+  if (!usageKnown) return { steps: spend.steps, durationMs: spend.durationMs }
+  return {
+    steps: spend.steps,
+    durationMs: spend.durationMs,
+    inputTokens: spend.inputTokens,
+    outputTokens: spend.outputTokens,
+    cacheReadTokens: spend.cacheReadTokens,
+    ...(cost === undefined ? {} : { costUsd: dollarsOf({ spend, cost }) }),
   }
 }

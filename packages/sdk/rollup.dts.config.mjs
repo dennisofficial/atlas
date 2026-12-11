@@ -28,29 +28,38 @@ const packages = {
   '@dltech/atlas-wire/web': types('packages/wire/src/web/index'),
 }
 
-export default defineConfig({
-  input: types('packages/sdk/src/index'),
-  external: [
-    /^ai$/,
-    /^ai\//,
-    /^@ai-sdk\//,
-    /^zod$/,
-    /^@prisma\//,
-    (id) => id.includes('prisma/schema/contract'),
-  ],
-  plugins: [
-    alias({
-      entries: [
-        {
-          find: /^\.\/prisma\/schema\/contract$/,
-          replacement: `${root}packages/db/src/prisma/schema/contract.d.ts`,
-        },
-        ...Object.entries(packages)
-          .sort(([a], [b]) => b.length - a.length)
-          .map(([find, replacement]) => ({ find, replacement })),
-      ],
-    }),
-    dts({ respectExternal: true }),
-  ],
-  output: { file: `${root}packages/sdk/dist/index.d.ts`, format: 'es' },
+const external = [
+  /^ai$/,
+  /^ai\//,
+  /^@ai-sdk\//,
+  /^zod$/,
+  /^@prisma\//,
+  (id) => id.includes('prisma/schema/contract'),
+]
+
+const plugins = [
+  alias({
+    entries: [
+      {
+        find: /^\.\/prisma\/schema\/contract$/,
+        replacement: `${root}packages/db/src/prisma/schema/contract.d.ts`,
+      },
+      ...Object.entries(packages)
+        .sort(([a], [b]) => b.length - a.length)
+        .map(([find, replacement]) => ({ find, replacement })),
+    ],
+  }),
+  dts({ respectExternal: true }),
+]
+
+const bundle = (entry, file) => ({
+  input: types(entry),
+  external,
+  plugins,
+  output: { file: `${root}packages/sdk/dist/${file}`, format: 'es' },
 })
+
+export default defineConfig([
+  bundle('packages/sdk/src/index', 'index.d.ts'),
+  bundle('packages/sdk/src/prebuilt/index', 'tools.d.ts'),
+])

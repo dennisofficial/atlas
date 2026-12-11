@@ -40,6 +40,23 @@ interrupted outcome. A queued steer does not replay on a later turn.
 agent.interrupt()
 ```
 
+## Stop the agent from your own rule
+
+You can watch the record and stop the turn when your own condition holds. Filter for the stored
+`tool-result` event, check the result, then call `interrupt()`. Tools already dispatched finish and
+commit their result, so the turn ends `interrupted` with `committed: true` and no further model step
+starts.
+
+```ts
+agent.on('event', (event) => {
+  if (event.event.type !== 'tool-result') return
+  if (isTooRisky(event.event.modelText)) agent.interrupt()
+})
+
+const outcome = await agent.send('Deploy the change.')
+console.log(outcome.status, outcome.text)
+```
+
 ## Turn outcomes
 
 `send` resolves with a `TurnOutcome`. Read `outcome.status`, an `ETurnStatus` value.
@@ -57,6 +74,45 @@ agent.interrupt()
 
 A `failed` outcome also carries `cause` and, when known, `failure`.
 
+`send` resolves with the `TurnOutcome` plus `text` and `spend`.
+
+| Field   | Meaning                                                                                   |
+| ------- | ----------------------------------------------------------------------------------------- |
+| `text`  | The final assistant text when the status is `completed`; `undefined` otherwise.           |
+| `spend` | The turn's `TurnCost`, or `undefined` when no step ran. A field is left out when unknown. |
+
+`spend` carries `steps`, `durationMs`, and the tokens (`inputTokens`, `outputTokens`,
+`cacheReadTokens`). It also carries `costUsd` when the model declares its price. A token field is
+absent when no step reported usage, and `costUsd` is absent when the price is unknown; either way
+the field is left out, never set to zero.
+
+After an interrupt, read `outcome.text` for that turn's partial result; `lastText()` still returns
+the last assistant message stored in the thread.
+
+## Message lanes
+
+`send` places a message in a lane. The lane decides the envelope tag the model sees, so it can tell
+your instruction from a notice, another agent, or untrusted data. The text you store stays plain;
+the envelope is built when the messages are assembled for the model.
+
+| Lane        | Envelope                        | Use it for                                     |
+| ----------- | ------------------------------- | ---------------------------------------------- |
+| `user`      | `<operator-said>`               | The person's own message. This is the default. |
+| `agent`     | `<agent-said from="…">`         | A message from another agent or session.       |
+| `notice`    | `<system-notice kind="…">`      | Something that happened, such as a build.      |
+| `untrusted` | `<system-untrusted source="…">` | Text from a stranger, such as a web page.      |
+
+```ts
+import { ELane } from '@byatlas/agent-sdk'
+
+await agent.send('What is the price?')
+await agent.send({ text: 'Build finished.', lane: ELane.Notice, from: 'ci' })
+await agent.send({ text: pageText, lane: ELane.Untrusted, from: pageUrl })
+```
+
+`from` is the sender for `agent`, the kind for `notice`, and the source for `untrusted`. A plain
+string is the `user` lane.
+
 ## Read the thread
 
 `history()` returns the stored record of the thread as `RecordEvent[]`. `lastText()` returns the
@@ -70,4 +126,4 @@ const text = await agent.lastText()
 ---
 
 Example: [`examples/basic.ts`](../examples/basic.ts) · Store and resume:
-[Storage](./storage.md)
+[Storage](./storage.md) · Message lanes: [`examples/lanes.ts`](../examples/lanes.ts)

@@ -4,6 +4,7 @@ import { attachmentSchema } from '../attachments/attachment-schema'
 import { diagramRepairedSchema } from '../diagrams/diagram-body'
 import { EFinishReason } from '../stream/chunk'
 import { ETldrStatus } from '../tldr/status'
+import { ELane } from '../context/envelope'
 import {
   EAssistantPlaceholder,
   ECompactionAnchor,
@@ -66,6 +67,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     text: z.string(),
     sender: z.object({ session: z.string().min(1) }).optional(),
     via: z.enum(EMessageOrigin).optional(),
+    lane: z.enum(ELane).optional(),
     requestId: z.string().min(1).optional(),
     inboxId: z.number().int().min(1).optional(),
     clientId: z.string().min(1).optional(),

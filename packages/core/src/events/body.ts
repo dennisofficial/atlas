@@ -1,4 +1,5 @@
 import type { ContextPart } from '../assembly/context-breakdown'
+import type { ELane } from '../context/envelope'
 import type { Attachment } from '../attachments/attachment'
 import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
 import type { DiagramRepairedBody } from '../diagrams/diagram-body'
@@ -115,6 +116,7 @@ export type EventBody =
       text: string
       sender?: { session: string } | undefined
       via?: EMessageOrigin | undefined
+      lane?: ELane | undefined
       requestId?: string | undefined
       inboxId?: number | undefined
       clientId?: string | undefined
