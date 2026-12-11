@@ -81,8 +81,17 @@ start_simlock() {
   simlock doctor || true
 }
 
+ensure_posthog_cli_stub() {
+  section "posthog-cli stub"
+  mkdir -p "$HOME/.posthog"
+  printf '#!/bin/sh\necho "posthog-cli 99.0.0"\n' > "$HOME/.posthog/posthog-cli"
+  chmod +x "$HOME/.posthog/posthog-cli"
+  echo "dev builds skip bundling, so source maps are never uploaded"
+}
+
 ensure_shell_path
 ensure_bun
+ensure_posthog_cli_stub
 ensure_packages
 configure_simlock
 start_simlock

@@ -146,6 +146,10 @@ write_kcpassword() {
 ensure_ssh() {
   section "SSH"
   if ! nc -z -G 3 127.0.0.1 22 2>/dev/null; then
+    launchctl enable system/com.openssh.sshd
+    launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || true
+  fi
+  if ! nc -z -G 3 127.0.0.1 22 2>/dev/null; then
     TODO+=("Turn on Remote Login: System Settings > General > Sharing > Remote Login.")
     return
   fi

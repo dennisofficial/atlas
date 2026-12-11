@@ -12,8 +12,16 @@ LOCK="$ROOT/build.lock"
 SCHEME=Atlas
 BUNDLE_ID=io.byatlas.atlas
 KEEP_BASELINES=6
+RECIPE=2
 
 eval "$(grep '^export PATH' "$HOME/.zprofile")"
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+PREPARE_LEASE=""
+
+release_prepare_lease() {
+  [ -z "$PREPARE_LEASE" ] || simlock release "$PREPARE_LEASE" >/dev/null 2>&1 || true
+}
+trap release_prepare_lease EXIT
 
 fail() { echo "error: $*" >&2; exit 1; }
 log() { echo "[build] $*" >&2; }
@@ -47,7 +55,7 @@ baseline_name() {
   local xcode device_slug
   xcode="$(xcodebuild -version | tail -1 | awk '{print $3}')"
   device_slug="$(echo "$DEVICE" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/-$//')"
-  echo "atlas-${1:0:12}-$(echo "$xcode" | tr 'A-Z' 'a-z')-$device_slug"
+  echo "atlas-${1:0:12}-r$RECIPE-$(echo "$xcode" | tr 'A-Z' 'a-z')-$device_slug"
 }
 
 has_baseline() {
@@ -55,8 +63,8 @@ has_baseline() {
 }
 
 build_app() {
-  local out="$APPS/$1.app"
-  if [ -d "$out" ]; then echo "$out"; return; fi
+  local out="$APPS/$1-r$RECIPE.app"
+  [ ! -d "$out" ] || return 0
   cd "$SRC/apps/mobile"
   log "adding expo-dev-client for this build only"
   bunx expo install expo-dev-client >/dev/null
@@ -67,11 +75,11 @@ build_app() {
   log "xcodebuild"
   xcodebuild -workspace "ios/$SCHEME.xcworkspace" -scheme "$SCHEME" -configuration Debug \
     -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-    -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO build -quiet >&2
+    -derivedDataPath "$DERIVED" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    PROVISIONING_PROFILE_SPECIFIER= SKIP_BUNDLING=1 build -quiet >&2
   rm -rf "$out"
   cp -R "$DERIVED/Build/Products/Debug-iphonesimulator/$SCHEME.app" "$out"
   cd "$SRC" && git checkout -q --force -- . && git clean -q -fd -- apps/mobile
-  echo "$out"
 }
 
 save_baseline() {
@@ -79,11 +87,13 @@ save_baseline() {
   log "leasing a $DEVICE to prepare $name"
   grant="$(simlock lease --platform ios --device "$DEVICE" --detach --ttl 20m | grep '"lease"' | tail -1)"
   lease="$(bun -e "console.log(JSON.parse(process.argv[1]).lease.id)" "$grant")"
+  PREPARE_LEASE="$lease"
   udid="$(bun -e "console.log(JSON.parse(process.argv[1]).device.driverDeviceId)" "$grant")"
   simlock simctl install "$udid" "$app"
   simlock simctl launch "$udid" "$BUNDLE_ID" >/dev/null
   sleep 5
   simlock baseline save "$name" --lease "$lease" --note "dev client at $SHA" >/dev/null
+  PREPARE_LEASE=""
 }
 
 prune_baselines() {
@@ -98,11 +108,12 @@ prune_baselines() {
 take_lock
 checkout
 FP="$(fingerprint)"
+[[ "$FP" =~ ^[0-9a-f]{40}$ ]] || fail "could not compute the fingerprint"
 NAME="$(baseline_name "$FP")"
 log "fingerprint $FP"
 if ! has_baseline "$NAME"; then
-  APP="$(build_app "$FP")"
-  save_baseline "$NAME" "$APP"
+  build_app "$FP"
+  save_baseline "$NAME" "$APPS/$FP-r$RECIPE.app"
   prune_baselines
 fi
 echo "$NAME"
