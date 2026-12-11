@@ -252,6 +252,7 @@ cohesive packages where each feature's code sits in one place.
 | `protocol`      | Wire schemas for the three directions (today's `wire`, without sandbox provisioning I/O or the ticket HMAC implementation)  |
 | `agent`         | The loop every agent runs: turn runner, retries, intake, tool dispatch, model port. Knows nothing about pods or leases      |
 | `model-runtime` | AI SDK model adapters: provider models, the ModelPort over the AI SDK, failure normalisation                                |
+| `sdk`           | The public in-process SDK: `createAgent` over the loop, stores, npm build                                                   |
 | `pod`           | Hosts agents in a pod: holds the lease, local record cache, replication, inbox consumption (0018 called this `runtime`)     |
 | `control`       | The CP library: record, inbox, leases, view materialization. Adapters: Postgres (hosted by `apps/api`), SQLite (D2)         |
 | `client`        | The client SDK and headless React hooks shared by web, TUI and Mac: session stream, view cache, commands                    |
