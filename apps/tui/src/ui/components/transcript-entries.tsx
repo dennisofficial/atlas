@@ -21,6 +21,8 @@ export function mountedEntriesOf(args: {
   openedSubsets: OpenedSubsets
   openedInjections: OpenedInjections
   onToggle: (key: string) => void
+  spawnOpen: ReadonlyMap<string, boolean>
+  onToggleSpawn: (key: string, open: boolean) => void
   onBeginSignIn?: (entry: SignInEntry) => void
   cwd: string
   faded: boolean
@@ -63,6 +65,8 @@ export function mountedEntriesOf(args: {
             openedSubsets={args.openedSubsets}
             openedInjections={args.openedInjections}
             onToggle={args.onToggle}
+            spawnOpen={args.spawnOpen}
+            onToggleSpawn={args.onToggleSpawn}
             cwd={args.cwd}
             now={args.now}
             latestWakeKey={latestWakeKey}
@@ -91,6 +95,8 @@ function DisplayView(props: {
   openedSubsets: OpenedSubsets
   openedInjections: OpenedInjections
   onToggle: (key: string) => void
+  spawnOpen: ReadonlyMap<string, boolean>
+  onToggleSpawn: (key: string, open: boolean) => void
   onBeginSignIn?: (entry: SignInEntry) => void
   cwd: string
   now: number
@@ -114,6 +120,8 @@ function DisplayView(props: {
         items={props.display.items}
         cells={props.width}
         now={props.now}
+        open={props.spawnOpen.get(props.display.key)}
+        onToggle={(open) => props.onToggleSpawn(props.display.key, open)}
         {...(props.onOpenAgent === undefined ? {} : { onOpen: props.onOpenAgent })}
       />
     )

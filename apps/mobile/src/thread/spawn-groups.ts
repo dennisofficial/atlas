@@ -15,14 +15,28 @@ export const spawnGroupKeyOf = (members: readonly SpawnRow[]): string => {
   return `${SPAWN_GROUP_PREFIX}${anchor}`
 }
 
+export const toggledOverrideOf = ({
+  overrides,
+  key,
+  open,
+}: {
+  overrides: ReadonlyMap<string, boolean>
+  key: string
+  open: boolean
+}): ReadonlyMap<string, boolean> => {
+  const next = new Map(overrides)
+  next.set(key, !open)
+  return next
+}
+
 const isSpawnRow = (row: ThreadRow): row is SpawnRow => row.kind === ERowKind.Spawn
 
 const groupRowOf = ({
   members,
-  isOpen,
+  overrideOf,
 }: {
   members: readonly SpawnRow[]
-  isOpen: (key: string) => boolean
+  overrideOf: (key: string) => boolean | undefined
 }): SpawnGroupRow => {
   const key = spawnGroupKeyOf(members)
   const running = members.some((member) => spawnToneOf(member.status) === ESpawnTone.Running)
@@ -31,21 +45,21 @@ const groupRowOf = ({
     id: key,
     members,
     running,
-    open: running || isOpen(key),
+    open: overrideOf(key) ?? running,
   }
 }
 
 export function groupedSpawnRowsOf({
   rows,
-  isOpen,
+  overrideOf,
 }: {
   rows: readonly ThreadRow[]
-  isOpen: (key: string) => boolean
+  overrideOf: (key: string) => boolean | undefined
 }): ThreadRow[] {
   const runs = spawnRunsOf({ rows, isSpawn: isSpawnRow })
   return runs.flatMap((run) => {
     if (run.kind === ESpawnRunKind.Row) return [run.row]
     const members = run.rows.filter(isSpawnRow)
-    return [groupRowOf({ members, isOpen })]
+    return [groupRowOf({ members, overrideOf })]
   })
 }

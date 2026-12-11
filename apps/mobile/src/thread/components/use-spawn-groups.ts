@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { ThreadRow } from '../rows'
-import { groupedSpawnRowsOf } from '../spawn-groups'
+import { groupedSpawnRowsOf, toggledOverrideOf } from '../spawn-groups'
 
-const NONE: ReadonlySet<string> = new Set()
+const NONE: ReadonlyMap<string, boolean> = new Map()
 
 export const useSpawnGroups = ({
   rows,
@@ -12,24 +12,19 @@ export const useSpawnGroups = ({
   rows: readonly ThreadRow[]
   threadId: string | undefined
 }) => {
-  const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(NONE)
+  const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(NONE)
 
   useEffect(() => {
-    setOpenKeys(NONE)
+    setOverrides(NONE)
   }, [threadId])
 
   const grouped = useMemo(
-    () => groupedSpawnRowsOf({ rows, isOpen: (key) => openKeys.has(key) }),
-    [rows, openKeys],
+    () => groupedSpawnRowsOf({ rows, overrideOf: (key) => overrides.get(key) }),
+    [rows, overrides],
   )
 
-  const handleToggleGroup = useCallback((args: { key: string; running: boolean }) => {
-    if (args.running) return
-    setOpenKeys((current) => {
-      const next = new Set(current)
-      if (!next.delete(args.key)) next.add(args.key)
-      return next
-    })
+  const handleToggleGroup = useCallback((args: { key: string; open: boolean }) => {
+    setOverrides((current) => toggledOverrideOf({ overrides: current, ...args }))
   }, [])
 
   return { rows: grouped, handleToggleGroup }

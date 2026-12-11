@@ -1,13 +1,19 @@
-import React, { useMemo } from 'react'
+import type { TextNodeRenderable } from '@opentui/core'
+import React, { useEffect, useMemo, useRef } from 'react'
 
-import { ESpawnTone, spawnToneOf, type SpawnItem } from '@dltech/atlas-client/transcript'
+import {
+  ESpawnTone,
+  spawnElapsedOf,
+  spawnToneOf,
+  type SpawnItem,
+} from '@dltech/atlas-client/transcript'
 
 import { useClickRegion } from '../../hooks/use-click-region'
-import { useShimmerClock } from '../../hooks/use-shimmer-clock'
+import { subscribeTicker } from '../../hooks/use-shimmer-clock'
 import { theme } from '../../theme'
 import { SpinnerGlyph } from '../shimmer-line'
-import { Spans } from '../spans'
-import { spawnMarkOf, spawnRowHeadSpansOf, truncateSpansOf } from './spawn-lines'
+import { Spans, type Span } from '../spans'
+import { ELAPSED_RESERVE_CELLS, spawnMarkOf, spawnRowHeadOf, truncateSpansOf } from './spawn-lines'
 
 const TICK_MS = 1_000
 
@@ -22,7 +28,6 @@ export function SpawnRowBlock(props: {
   onOpen?: ((agentId: string) => void) | undefined
 }): React.ReactNode {
   const running = spawnToneOf(props.item.status) === ESpawnTone.Running
-  const now = useShimmerClock({ active: running, intervalMs: TICK_MS }) || props.now
 
   const mark = spawnMarkOf(props.item)
   const region = useClickRegion(
@@ -30,22 +35,46 @@ export function SpawnRowBlock(props: {
       ? undefined
       : () => props.onOpen?.(props.item.agentId),
   )
-  const { line, detail } = useMemo(
-    () => spawnRowHeadSpansOf({ item: props.item, now, cells: props.cells - MARK_GAP.length - 1 }),
-    [props.item, now, props.cells],
+  const head = useMemo(
+    () =>
+      spawnRowHeadOf({
+        item: props.item,
+        now: props.now,
+        cells: props.cells - MARK_GAP.length - 1,
+      }),
+    [props.item, props.now, props.cells],
   )
-  const head = line.map((span) => ({ ...span, ...region.wash }))
+
+  const elapsedRef = useRef<TextNodeRenderable>(null)
+  const latest = useRef(props)
+  latest.current = props
+
+  useEffect(() => {
+    if (!running) return
+
+    const write = (now: number): void => {
+      const node = elapsedRef.current
+      if (node === null) return
+      node.children = [
+        spawnElapsedOf({ item: latest.current.item, now }).padEnd(ELAPSED_RESERVE_CELLS),
+      ]
+    }
+    write(Date.now())
+    return subscribeTicker({ intervalMs: TICK_MS, onTick: write })
+  }, [running, props.item])
+
+  const washOf = (span: Span): Span => ({ ...span, ...region.wash })
   const detailSpans =
-    detail === null
+    head.detail === null
       ? null
       : truncateSpansOf({
           spans: [
-            detail.fg === undefined
-              ? { text: `${DETAIL_INDENT}${detail.text}` }
-              : { text: `${DETAIL_INDENT}${detail.text}`, fg: detail.fg },
+            head.detail.fg === undefined
+              ? { text: `${DETAIL_INDENT}${head.detail.text}` }
+              : { text: `${DETAIL_INDENT}${head.detail.text}`, fg: head.detail.fg },
           ],
           cells: props.cells,
-        }).map((span) => ({ ...span, ...region.wash }))
+        }).map(washOf)
 
   return (
     <box flexDirection="column" flexShrink={0} {...region.handlers}>
@@ -62,7 +91,15 @@ export function SpawnRowBlock(props: {
             {`${mark.text}${MARK_GAP}`}
           </span>
         )}
-        <Spans spans={head} />
+        <Spans spans={head.before.map(washOf)} />
+        <span
+          ref={elapsedRef}
+          {...(head.elapsed.fg === undefined ? {} : { fg: head.elapsed.fg })}
+          {...region.wash}
+        >
+          {head.elapsed.text}
+        </span>
+        {head.after.length === 0 ? null : <Spans spans={head.after.map(washOf)} />}
       </text>
       {detailSpans === null ? null : (
         <text wrapMode="none" width={props.cells} flexShrink={0}>

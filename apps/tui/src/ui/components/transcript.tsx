@@ -68,6 +68,8 @@ function DerivedTranscript(props: {
   onResume?: () => void
   opened?: ReadonlySet<string>
   onToggle?: (key: string) => void
+  spawnOpen?: ReadonlyMap<string, boolean>
+  onToggleSpawn?: (key: string, open: boolean) => void
   onNearTop?: () => void
   marks?: readonly RailPromptMark[]
   onLoadThrough?: (seq: number) => Promise<number>
@@ -166,6 +168,20 @@ function DerivedTranscript(props: {
 
   const opened = props.opened ?? ownOpened
   const handleToggle = props.onToggle ?? handleOwnToggle
+
+  const [ownSpawnOpen, setOwnSpawnOpen] = useState<ReadonlyMap<string, boolean>>(
+    () => new Map<string, boolean>(),
+  )
+  const handleOwnSpawnToggle = useCallback((key: string, open: boolean) => {
+    setOwnSpawnOpen((current) => {
+      const next = new Map(current)
+      next.set(key, open)
+      return next
+    })
+  }, [])
+  const spawnOpen = props.spawnOpen ?? ownSpawnOpen
+  const handleToggleSpawn = props.onToggleSpawn ?? handleOwnSpawnToggle
+
   const openedSubsets = useMemo((): OpenedSubsets => new WeakMap(), [])
   const openedInjections = useMemo((): OpenedInjections => new WeakMap(), [])
 
@@ -187,6 +203,8 @@ function DerivedTranscript(props: {
     openedSubsets,
     openedInjections,
     onToggle: handleToggle,
+    spawnOpen,
+    onToggleSpawn: handleToggleSpawn,
     ...(props.onBeginSignIn === undefined ? {} : { onBeginSignIn: props.onBeginSignIn }),
     cwd: props.cwd,
     now: props.now,

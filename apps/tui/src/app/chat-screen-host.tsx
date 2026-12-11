@@ -246,6 +246,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         backLabel={panes.crew.backLabel}
         message={agent.message}
         onBack={props.onBack}
+        onOpenAgent={panes.crew.handleSelect}
       />
     )
   }

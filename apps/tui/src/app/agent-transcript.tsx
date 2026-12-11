@@ -20,6 +20,7 @@ export function AgentTranscriptScreen(props: {
   backLabel: string | null
   message: string | null
   onBack: () => void
+  onOpenAgent?: ((agentId: string) => void) | undefined
 }): React.ReactNode {
   const transcript = useSessionTranscript({
     client: props.client,
@@ -62,6 +63,7 @@ export function AgentTranscriptScreen(props: {
         onNearTop={() => void transcript.loadOlder()}
         cloudConnected={transcript.connection === ESessionConnection.Live}
         spawns={spawns}
+        {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}
       />
       <NoticeStack width={props.width} />
     </box>

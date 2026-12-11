@@ -44,7 +44,7 @@ const ThreadRowContent = ({
   workHint?: string | undefined
   onRetryWake?: (() => void) | undefined
   onToggleFold?: ((id: string) => void) | undefined
-  onToggleGroup?: ((args: { key: string; running: boolean }) => void) | undefined
+  onToggleGroup?: ((args: { key: string; open: boolean }) => void) | undefined
 }) => (
   <>
     {row.kind === ERowKind.Message ? (
@@ -66,7 +66,7 @@ const ThreadRowContent = ({
       <SpawnGroupView
         group={row}
         onOpenAgent={onOpenAgent}
-        onToggle={() => onToggleGroup?.({ key: row.id, running: row.running })}
+        onToggle={() => onToggleGroup?.({ key: row.id, open: row.open })}
       />
     ) : null}
     {isStoppedRow(row) ? (

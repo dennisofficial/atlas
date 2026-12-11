@@ -9,7 +9,7 @@ import {
   type SpawnRow,
   type ThreadRow,
 } from '../rows'
-import { groupedSpawnRowsOf, spawnGroupKeyOf } from '../spawn-groups'
+import { groupedSpawnRowsOf, spawnGroupKeyOf, toggledOverrideOf } from '../spawn-groups'
 
 const spawnOf = (extra: Partial<SpawnRow> = {}): SpawnRow => ({
   kind: ERowKind.Spawn,
@@ -24,16 +24,32 @@ const spawnOf = (extra: Partial<SpawnRow> = {}): SpawnRow => ({
 
 const imagesOf = (id: string): ImagesRow => ({ kind: ERowKind.Images, id, images: [] })
 
-const isOpenNever = () => false
+const overrideNever = () => undefined
 
-const groupsIn = (rows: readonly ThreadRow[]): SpawnGroupRow[] =>
-  groupedSpawnRowsOf({ rows, isOpen: isOpenNever }).filter(
+const running = (): ThreadRow[] => [spawnOf({ id: 's1' }), spawnOf({ id: 's2' })]
+
+const settled = (): ThreadRow[] => [
+  spawnOf({ id: 's1', status: EAgentStatus.Finished }),
+  spawnOf({ id: 's2', status: EAgentStatus.Failed }),
+]
+
+const groupsIn = ({
+  rows,
+  overrideOf = overrideNever,
+}: {
+  rows: readonly ThreadRow[]
+  overrideOf?: (key: string) => boolean | undefined
+}): SpawnGroupRow[] =>
+  groupedSpawnRowsOf({ rows, overrideOf }).filter(
     (row): row is SpawnGroupRow => row.kind === ERowKind.SpawnGroup,
   )
 
+const overrideFor = (key: string, value: boolean) => (candidate: string) =>
+  candidate === key ? value : undefined
+
 describe('groupedSpawnRowsOf', () => {
   it('leaves a lone spawn as a plain row', () => {
-    const rows = groupedSpawnRowsOf({ rows: [spawnOf()], isOpen: isOpenNever })
+    const rows = groupedSpawnRowsOf({ rows: [spawnOf()], overrideOf: overrideNever })
 
     expect(rows).toHaveLength(1)
     expect(rows[0]?.kind).toBe(ERowKind.Spawn)
@@ -42,11 +58,11 @@ describe('groupedSpawnRowsOf', () => {
   it('collects two or more consecutive spawns into one group keyed on the first agent', () => {
     const rows = groupedSpawnRowsOf({
       rows: [spawnOf({ id: 's1', agentId: 'first' }), spawnOf({ id: 's2', agentId: 'second' })],
-      isOpen: isOpenNever,
+      overrideOf: overrideNever,
     })
 
     expect(rows).toHaveLength(1)
-    const [group] = groupsIn(rows)
+    const [group] = groupsIn({ rows })
     expect(group?.id).toBe('spawn-group:first')
     expect(group?.members.map((member) => member.id)).toEqual(['s1', 's2'])
   })
@@ -54,30 +70,71 @@ describe('groupedSpawnRowsOf', () => {
   it('keeps a run apart when another row separates it', () => {
     const rows = groupedSpawnRowsOf({
       rows: [spawnOf({ id: 's1' }), imagesOf('img'), spawnOf({ id: 's2' })],
-      isOpen: isOpenNever,
+      overrideOf: overrideNever,
     })
 
     expect(rows.map((row) => row.kind)).toEqual([ERowKind.Spawn, ERowKind.Images, ERowKind.Spawn])
   })
 
-  it('opens a group while a member runs, whatever the stored toggle says', () => {
-    const [group] = groupsIn([spawnOf({ id: 's1' }), spawnOf({ id: 's2' })])
+  it('opens a running group when the operator has not touched it', () => {
+    const [group] = groupsIn({ rows: running() })
 
     expect(group?.running).toBe(true)
     expect(group?.open).toBe(true)
   })
 
-  it('follows the stored toggle once every member settles', () => {
-    const settled = [
-      spawnOf({ id: 's1', status: EAgentStatus.Finished }),
-      spawnOf({ id: 's2', status: EAgentStatus.Failed }),
-    ]
+  it('stays collapsed once the operator collapses a running group', () => {
+    const [group] = groupsIn({
+      rows: running(),
+      overrideOf: overrideFor('spawn-group:thr_child', false),
+    })
 
-    const closed = groupedSpawnRowsOf({ rows: settled, isOpen: isOpenNever })
-    const opened = groupedSpawnRowsOf({ rows: settled, isOpen: () => true })
+    expect(group?.running).toBe(true)
+    expect(group?.open).toBe(false)
+  })
 
-    expect(groupsIn(closed)[0]?.open).toBe(false)
-    expect(groupsIn(opened)[0]?.open).toBe(true)
+  it('collapses a running group when it settles untouched', () => {
+    const [group] = groupsIn({ rows: settled() })
+
+    expect(group?.running).toBe(false)
+    expect(group?.open).toBe(false)
+  })
+
+  it('stays open once the operator opens a settled group', () => {
+    const [group] = groupsIn({
+      rows: settled(),
+      overrideOf: overrideFor('spawn-group:thr_child', true),
+    })
+
+    expect(group?.running).toBe(false)
+    expect(group?.open).toBe(true)
+  })
+})
+
+describe('toggledOverrideOf', () => {
+  it('collapses an open running group and keeps it collapsed while it runs', () => {
+    const collapsed = toggledOverrideOf({
+      overrides: new Map(),
+      key: 'spawn-group:thr_child',
+      open: true,
+    })
+    const [group] = groupsIn({ rows: running(), overrideOf: (key) => collapsed.get(key) })
+
+    expect(collapsed.get('spawn-group:thr_child')).toBe(false)
+    expect(group?.running).toBe(true)
+    expect(group?.open).toBe(false)
+  })
+
+  it('opens a settled group and keeps it open', () => {
+    const opened = toggledOverrideOf({
+      overrides: new Map(),
+      key: 'spawn-group:thr_child',
+      open: false,
+    })
+    const [group] = groupsIn({ rows: settled(), overrideOf: (key) => opened.get(key) })
+
+    expect(opened.get('spawn-group:thr_child')).toBe(true)
+    expect(group?.open).toBe(true)
   })
 })
 

@@ -66,6 +66,43 @@ describe('spawnRowHeadSpansOf', () => {
     expect(textOf(line).length).toBeLessThanOrEqual(40)
   })
 
+  it('reserves room for the model and agent type by truncating a long intent', () => {
+    const { line } = spawnRowHeadSpansOf({
+      item: itemOf({
+        intent: 'A'.repeat(400),
+        model: { ref: 'anthropic/claude-opus-5-5', label: 'Claude Opus 5.5' },
+        status: EAgentStatus.Finished,
+        at: at(2),
+        endedAt: at(20),
+      }),
+      now,
+      cells: 60,
+    })
+    const text = textOf(line)
+    expect(text).toContain('Opus 5.5')
+    expect(text).toContain('builder')
+    expect(text).toContain('…')
+    expect([...text].length).toBeLessThanOrEqual(60)
+  })
+
+  it('drops the agent type before the model when the line cannot hold both', () => {
+    const { line } = spawnRowHeadSpansOf({
+      item: itemOf({
+        intent: 'A'.repeat(400),
+        model: { ref: 'anthropic/claude-opus-5-5', label: 'Claude Opus 5.5' },
+        status: EAgentStatus.Finished,
+        at: at(2),
+        endedAt: at(20),
+      }),
+      now,
+      cells: 20,
+    })
+    const text = textOf(line)
+    expect(text).toContain('Opus 5.5')
+    expect(text).not.toContain('builder')
+    expect([...text].length).toBeLessThanOrEqual(20)
+  })
+
   it('returns the failure reason as an error-toned detail line', () => {
     const { detail } = spawnRowHeadSpansOf({
       item: itemOf({
