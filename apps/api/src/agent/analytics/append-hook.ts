@@ -1,4 +1,10 @@
-import { EFinishReason, programNameOf, type RecordEvent } from '@dltech/atlas-core'
+import {
+  EFinishReason,
+  EWaitEpisodeKind,
+  programNameOf,
+  type RecordEvent,
+  type WaitEpisodeRef,
+} from '@dltech/atlas-core'
 import type { AppendHook, ControlTx } from '@dltech/atlas-control'
 import type { ProductAnalytics, ProductAnalyticsProperties } from '@dltech/atlas-observability'
 import { reasonClassOf } from '@dltech/atlas-observability'
@@ -15,6 +21,8 @@ const TRACKED: ReadonlySet<EventType> = new Set<EventType>([
   'pull-request-linked',
   'pod-ran-out-of-memory',
   'background-shell-ended',
+  'model-waiting',
+  'model-wait-cleared',
 ])
 
 type EventType = RecordEvent['type']
@@ -32,6 +40,11 @@ const retryAfterMsOf = (args: { retryAt: string | undefined; at: string }): numb
   if (Number.isNaN(waitMs)) return null
   return Math.max(0, waitMs)
 }
+
+const episodeModelOf = (episode: WaitEpisodeRef): { providerId: string; modelId: string | null } =>
+  episode.kind === EWaitEpisodeKind.Credential
+    ? { providerId: episode.key.providerId, modelId: episode.key.modelId }
+    : { providerId: episode.providerId, modelId: episode.modelId }
 
 const mappedOf = (event: RecordEvent): Mapped | undefined => {
   switch (event.type) {
@@ -120,6 +133,34 @@ const mappedOf = (event: RecordEvent): Mapped | undefined => {
           program: programNameOf(event.command),
         },
       }
+    case 'model-waiting':
+      return {
+        event: 'model_waiting',
+        properties: {
+          cause: event.waiting.cause,
+          episode_kind: event.waiting.episode.kind,
+          provider_id: event.waiting.providerId,
+          model_id: event.waiting.modelId,
+          reason: event.waiting.reason,
+          reset_in_ms: retryAfterMsOf({
+            retryAt: event.waiting.resetAt ?? undefined,
+            at: event.at,
+          }),
+          threads: event.waiting.affectedThreadIds.length,
+        },
+      }
+    case 'model-wait-cleared': {
+      const model = episodeModelOf(event.episode)
+      return {
+        event: 'model_wait_cleared',
+        properties: {
+          cause: event.cause,
+          episode_kind: event.episode.kind,
+          provider_id: model.providerId,
+          model_id: model.modelId,
+        },
+      }
+    }
     default:
       return undefined
   }
