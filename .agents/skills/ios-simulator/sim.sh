@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+shopt -s inherit_errexit
 
 AGENT_DEVICE_VERSION=0.21.48
 DAEMON_URL=https://sim.byatlas.dev/v1/agent-device
@@ -68,12 +69,23 @@ pushed_sha() {
   git -C "$REPO_ROOT" rev-parse origin/main
 }
 
+trusted_build_script() {
+  local path=infra/mac-mini/sim-host/build-dev-client.sh
+  if git -C "$REPO_ROOT" cat-file -e "origin/main:$path" 2>/dev/null; then
+    git -C "$REPO_ROOT" show "origin/main:$path"
+    return
+  fi
+  cat "$REPO_ROOT/$path"
+}
+
 build() {
   local device="${1:-$DEFAULT_DEVICE}" sha fingerprint baseline
   sha="$(pushed_sha)"
   fingerprint="$(local_fingerprint)"
   note "native build for $sha on the Mac (a few seconds if cached, about 10 minutes if not)"
-  baseline="$(mac 'bash -s' -- "$sha" "\"$device\"" < "$REPO_ROOT/infra/mac-mini/sim-host/build-dev-client.sh" | tail -1)"
+  baseline="$(trusted_build_script | mac "bash -s -- $(printf '%q %q' "$sha" "$device")" | tail -1)"
+  [[ "$baseline" =~ ^atlas-[a-z0-9-]+$ ]] || fail "the Mac build failed; its log is above"
+  [[ "$fingerprint" =~ ^[0-9a-f]{40}$ ]] || fail "could not compute the native fingerprint of this checkout"
   case "$baseline" in
     "atlas-${fingerprint:0:12}-"*) ;;
     *) note "warning: your checkout's native fingerprint ${fingerprint:0:12} differs from $baseline; push your native changes and run build again" ;;
@@ -110,7 +122,9 @@ open_app() {
   agent_device connect proxy --daemon-base-url "$DAEMON_URL" >/dev/null
   note "leasing $baseline as session $AGENT_DEVICE_SESSION"
   lease_baseline "$baseline"
+  trap 'note "open failed; releasing the simulator"; close_lease' ERR
   agent_device open "$(dev_client_url "$metro")"
+  trap - ERR
   agent_device alert accept >/dev/null 2>&1 || true
   note "the app is loading its JS from $metro; a cold Metro takes 2 to 3 minutes"
 }

@@ -51,11 +51,16 @@ fingerprint() {
   bunx expo-updates fingerprint:generate --platform ios 2>/dev/null | bun -e 'console.log((await Bun.stdin.json()).hash)'
 }
 
+app_key() {
+  local xcode
+  xcode="$(xcodebuild -version | tail -1 | awk '{print $3}' | tr 'A-Z' 'a-z')"
+  echo "atlas-${1:0:12}-r$RECIPE-$xcode"
+}
+
 baseline_name() {
-  local xcode device_slug
-  xcode="$(xcodebuild -version | tail -1 | awk '{print $3}')"
+  local device_slug
   device_slug="$(echo "$DEVICE" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/-$//')"
-  echo "atlas-${1:0:12}-r$RECIPE-$(echo "$xcode" | tr 'A-Z' 'a-z')-$device_slug"
+  echo "$1-$device_slug"
 }
 
 has_baseline() {
@@ -63,7 +68,7 @@ has_baseline() {
 }
 
 build_app() {
-  local out="$APPS/$1-r$RECIPE.app"
+  local out="$APPS/$1.app"
   [ ! -d "$out" ] || return 0
   cd "$SRC/apps/mobile"
   log "adding expo-dev-client for this build only"
@@ -99,9 +104,9 @@ save_baseline() {
 prune_baselines() {
   simlock baseline list --json 2>/dev/null | bun -e "
     const j = await Bun.stdin.json()
-    const list = (Array.isArray(j) ? j : (j.baselines ?? [])).filter((b) => b.name.startsWith('atlas-'))
-    list.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
-    for (const b of list.slice($KEEP_BASELINES)) console.log(b.name)
+    const list = (Array.isArray(j) ? j : (j.baselines ?? [])).filter((b) => b.name.startsWith('atlas-') && b.name !== '$1')
+    list.sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? '')))
+    for (const b of list.slice($KEEP_BASELINES - 1)) console.log(b.name)
   " | while read -r old; do simlock baseline remove "$old" --yes >/dev/null || true; done
 }
 
@@ -109,11 +114,12 @@ take_lock
 checkout
 FP="$(fingerprint)"
 [[ "$FP" =~ ^[0-9a-f]{40}$ ]] || fail "could not compute the fingerprint"
-NAME="$(baseline_name "$FP")"
+KEY="$(app_key "$FP")"
+NAME="$(baseline_name "$KEY")"
 log "fingerprint $FP"
 if ! has_baseline "$NAME"; then
-  build_app "$FP"
-  save_baseline "$NAME" "$APPS/$FP-r$RECIPE.app"
-  prune_baselines
+  build_app "$KEY"
+  save_baseline "$NAME" "$APPS/$KEY.app"
+  prune_baselines "$NAME"
 fi
 echo "$NAME"

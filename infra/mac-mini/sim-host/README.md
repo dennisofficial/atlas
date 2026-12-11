@@ -19,7 +19,9 @@ needs no EAS cloud simulator or build. Agents use it through the `ios-simulator`
   (`packages/previews/src/preview-sweep.ts`) deletes every such tunnel without a preview. Both
   hostnames have a Workers route without a script, so the preview worker on `*.byatlas.dev` leaves
   them alone.
-- **Builds** run on the Mac, one at a time (`build-dev-client.sh`). A build checks out a commit that
+- **Builds** run on the Mac, one at a time (`build-dev-client.sh`). `sim.sh` sends the copy of that
+  script on `origin/main`, never the one in the agent's working tree, so a fork's checkout cannot
+  change it. A build checks out a commit that
   is on a branch of `dennisofficial/atlas`, never a fork's commit. It adds `expo-dev-client` for the
   build only, so the production fingerprint stays the same. It builds a Debug simulator app, signed
   ad hoc so keychain entitlements work. It installs the app on a fresh simulator and saves that as a
