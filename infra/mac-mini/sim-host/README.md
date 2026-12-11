@@ -26,8 +26,25 @@ needs no EAS cloud simulator or build. Agents use it through the `ios-simulator`
   build only, so the production fingerprint stays the same. It builds a Debug simulator app, signed
   ad hoc so keychain entitlements work. It installs the app on a fresh simulator and saves that as a
   Simlock baseline named `atlas-<fingerprint>-r<recipe>-<xcode build>-<device>`. Agents lease a copy
-  of the baseline, and the app loads its JS from Metro in the agent's own pod. The newest 6 baselines
-  stay.
+  of the baseline, and the app loads its JS from Metro in the agent's own pod. The 20 most recently
+  used baselines stay; `~/atlas-builds/used/<name>` records each one's last use.
+- **Slim simulators.** Baselines are leased in Simlock's slim mode, with the `icloud`, `web` and
+  `store` services kept (keychain, Safari sign-in sheets, push). In full mode the iOS 27.2 wallpaper
+  extensions (`*PosterExtension`) burn about one core each, so two full simulators pegged all 14
+  cores. Slim boots in about 4 s and idles near zero.
+
+## Capacity (load test, 2026-12-11)
+
+Seven slim simulators on the M4 Pro (14 cores, 48 GB), each with the app loaded from Metro:
+
+| State                             | CPU    | Free RAM | `snapshot -i` in all 7 at once |
+| --------------------------------- | ------ | -------- | ------------------------------ |
+| All 7 loading JS                  | 72-98% | 43 GB    | 2.5-3.5 s                      |
+| Settled                           | 51%    | 44 GB    | 1.0-1.3 s                      |
+| Settled, cold Xcode build running | 100%   | 44 GB    | 1.4-2.1 s                      |
+
+Leasing took 9-37 s each, and a cold build took 3 min 22 s next to them. RAM is not the limit; CPU
+is. Raise `capacity.config` only after the same test with more simulators.
 
 ## Credentials
 

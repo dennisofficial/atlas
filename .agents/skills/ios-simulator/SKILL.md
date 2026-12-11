@@ -47,8 +47,9 @@ that grant.
 
 - **agent-device 0.21.48 only.** `sim.sh` pins it. 0.22 cannot download screenshots through
   Simlock 0.11 (401 `LEASE_OUTPUT_MISMATCH`). Upgrade the Mac and `sim.sh` together.
-- **One device per session name.** `sim.sh` names the session after the pod. For a second
-  simulator in the same pod, set `AGENT_DEVICE_SESSION` to another name for every command.
+- **One device per session name.** `sim.sh` names the session after the pod and the Atlas thread,
+  so each sub-agent gets its own simulator. To hold two simulators in one thread, set
+  `AGENT_DEVICE_SESSION` to another name for every command.
 - **Fast refresh works**: Metro watches your files, so save and the app reloads.
 - **Taps**: use `rect` frames from `snapshot -i --raw`. `gesture pan` scrolls; `scroll` does not.
   SwiftUI Menu items need rect taps.
@@ -59,6 +60,10 @@ that grant.
   `printf %s "$APP_REVIEW_PASSWORD" | sim.sh fill @<ref> --text-stdin`, press Sign in, and press
   Not Now on the Save Password sheet. That account has no model account, so turns fail with
   CredentialsUnavailableError.
+- **Slim simulators.** Wallpapers, widgets, Siri, Spotlight, Photos, Health and similar system
+  services are off, so 7 simulators fit on the Mac. iCloud, keychain, Safari sign-in sheets and
+  push stay on. The app itself runs unchanged. A check that needs a disabled system service needs
+  a full-mode baseline: ask the operator.
 - **iPhone Duo**: `sim.sh open <url> "iPhone Duo"`. Unfolding killed agent-device control on EAS
   (2026-11-28); set up the screen before you unfold, or test folded.
 - **Full Mac**: `open` waits in Simlock's queue. Cloudflare cuts each wait at about 2 minutes
