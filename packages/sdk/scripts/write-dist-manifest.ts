@@ -1,11 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packagePath = join(here, '..', 'package.json')
 const distDir = join(here, '..', 'dist')
+const readmePath = join(here, '..', 'npm-readme.md')
 
 const source: {
   name: string
@@ -25,7 +26,7 @@ const manifest = {
   type: 'module',
   main: './index.js',
   module: './index.js',
-  files: ['index.js', 'index.d.ts'],
+  files: ['index.js', 'index.d.ts', 'README.md'],
   repository: {
     type: 'git',
     url: 'git+https://github.com/dennisofficial/atlas.git',
@@ -43,3 +44,4 @@ const manifest = {
 }
 
 await writeFile(join(distDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+copyFileSync(readmePath, join(distDir, 'README.md'))

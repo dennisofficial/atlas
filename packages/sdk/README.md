@@ -44,6 +44,7 @@ const agent = createAgent({ model: anthropic('claude-opus-4-5') })
 Keys, provider settings and output limits are configured on the AI SDK provider itself; it reads
 its own environment variables. The SDK runs the model through its `AiSdkModelPort`, reads its
 provider and model id for analytics, and reuses the built port while the model object is unchanged.
+`ModelPort` and the types its `step` needs are re-exported, so you can subclass your own port.
 
 ### Run an agent
 
@@ -83,6 +84,8 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
   with the other slots empty, so a tool, a hook and a prompt fragment need no slot boilerplate. A
   plugin that appends its own event type declares it in `events` and calls `ctx.append`; an event
   type no plugin declares is rejected with `SdkEventNotDeclaredError`.
+- `EStage`, `PromptFragment` and `PromptContext` are re-exported, so a plugin's `hooks` and
+  `prompts` name no `@dltech/*` package.
 
 ### Extend the loop
 
@@ -138,33 +141,10 @@ model is a normal `createAgent` call.
 
 ### Analytics
 
-Anonymous usage analytics are on by default. They go to the Atlas PostHog project, keyed by one
-random UUID per process (shared by every agent in it, unless you set `distinctId`). Nothing there
-identifies a person or a machine. Every event also carries `atlas_version` (the SDK version) and
-`surface: 'sdk'`, and PostHog builds no person profile for it.
-
-Two events are sent:
-- `sdk agent created` — `sdkVersion`, `runtime` (`node` or `bun`), `runtimeVersion`, `os`, `arch`,
-  `toolCount`, `pluginNames` (the SDK's own built-in plugin names, such as `web`),
-  `customPluginCount` (how many plugins you passed that the SDK did not ship), `storeKind`.
-- `sdk turn ended` — `sdkVersion`, `status`, `providerId`, `modelId`, `steps`, `toolCalls`,
-  `durationMs`, `inputTokens`, `outputTokens`, `cacheReadTokens`, and `failureKind` on a failed
-  turn.
-
-Never sent: prompts, message text, tool names or inputs or outputs, file paths, the working
-directory, thread ids, error messages or credentials. Capture is fire-and-forget: it never throws
-and never blocks or slows a turn, and a PostHog failure is swallowed. A short script that runs one
-turn exits on its own within a second of the last turn.
-
-Three ways to opt out:
-- `createAgent({ model, analytics: false })`.
-- Set `DO_NOT_TRACK=1` (the cross-tool convention).
-- Set `ATLAS_TELEMETRY_DISABLED=1`.
-
-The two env vars win over the default sink; an explicit `ProductAnalytics` you pass as `analytics`
-replaces the sink and is used even when an env opt-out is set. `analytics: { distinctId }` sets the
-distinct id on the default sink. Analytics are also off under the repo's test-runner signal
-(`NODE_ENV=test` or `ATLAS_TESTING=1`), so a spec never reaches PostHog.
+Anonymous usage analytics are on by default and never carry prompt, message, tool or file
+content. Opt out with `analytics: false`, `DO_NOT_TRACK=1` or `ATLAS_TELEMETRY_DISABLED=1`. The two
+payloads, the never-sent list, the custom sink and the test-runner rule are in
+[`docs/analytics.md`](docs/analytics.md).
 
 ### Build
 
@@ -177,14 +157,13 @@ packs the tarball, installs it in a temp directory, typechecks a strict `consume
 
 ## Limits
 
-- No built-in compaction: pass `contextRelief` to supply one.
-- No built-in sub-agents: build them as tools, as in [Sub-agents](#sub-agents).
-- Plugins run only their pod slot. A member that needs the daemon or control plane (`call`,
-  `control`, `messages`, `classifier`, `sessions`, `worktrees`, `analytics`, `resources`, `view`,
-  `onDaemonEvent`) throws `SdkUnsupportedError`.
-- Rewound `tool_search` results are not excluded from tool selection.
-- `interrupt()` drops steers that were not yet taken in; their `send` resolves with the interrupted
-  outcome and they do not replay on a later turn.
+The known limits, and the workaround for each, are in [`docs/limits.md`](docs/limits.md).
+
+## See also
+
+- [The npm README](npm-readme.md) is the page a developer sees on npm.
+- [`docs/`](docs/) has one task-first guide per topic, each with a runnable example.
+- [`examples/`](examples/) holds the complete example files the guides excerpt.
 
 ## Release
 

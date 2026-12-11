@@ -12,14 +12,23 @@ export type ModelAnswer = LanguageModelV4 | ModelPort
 export type ModelSource = ModelAnswer | (() => ModelAnswer | Promise<ModelAnswer>)
 
 export type CreateAgentOptions = {
+  /** The model, or a function that returns one before every step. */
   model: ModelSource
+  /** The system prompt placed before the thread. */
   systemPrompt?: string | undefined
+  /** The tools the model can call. */
   tools?: readonly ToolDefinition[] | undefined
+  /** The plugins that add tools, hooks, prompts and events. */
   plugins?: readonly Plugin[] | undefined
+  /** The thread store. Defaults to an in-memory store. */
   store?: EventStore | undefined
+  /** Analytics control: `false`, a distinct id, or a custom sink. */
   analytics?: AnalyticsOption | undefined
+  /** The thread id inside the store. Defaults to `main`. */
   threadId?: string | undefined
+  /** Supplies compaction when the thread nears the context window. */
   contextRelief?: ContextRelief | undefined
+  /** Replace individual loop dependencies. Each value wins over the default. */
   overrides?:
     | Partial<
         Pick<
@@ -35,14 +44,21 @@ export type CreateAgentOptions = {
         >
       >
     | undefined
+  /** The working directory for the agent. Defaults to `process.cwd()`. */
   cwd?: string | undefined
 }
 
 export type Agent = {
+  /** Run a turn when idle, or steer the running turn at its next step. */
   send(input: string | Parameters<typeof saidBody>[0]): Promise<TurnOutcome>
+  /** Abort the running turn and resolve its `send` with the interrupted outcome. */
   interrupt(): void
+  /** Subscribe to one event kind and return an unsubscribe function. */
   on<K extends AgentEvent['type']>(kind: K, listener: (event: AgentEventOf<K>) => void): () => void
+  /** Read the live event stream. It never ends on its own. */
   events(): AsyncIterable<AgentEvent>
+  /** Read the stored record of the thread. */
   history(): Promise<readonly RecordEvent[]>
+  /** Read the text of the last assistant message, or `undefined`. */
   lastText(): Promise<string | undefined>
 }
