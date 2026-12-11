@@ -3,15 +3,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 
-import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import { EAgentStatus } from '@dltech/atlas-core'
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
 
+import { ERowKind } from '../row-types'
 import { agentOpenerOf } from '../spawn-rows'
 import type { SpawnRow } from '../rows'
-import { ERowKind } from '../row-types'
 
 const SRC = join(import.meta.dir, '../..')
-const CARD = 'thread/components/spawn-card.tsx'
+const ROW = 'thread/components/spawn-row.tsx'
 
 interface IJsxElement {
   attributes: Map<string, string>
@@ -23,11 +23,12 @@ const jsxElementsOf = ({ path, tag }: { path: string; tag: string }): IJsxElemen
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const elements: IJsxElement[] = []
   const visit = (node: ts.Node) => {
-    const opening = ts.isJsxElement(node) ? node.openingElement : node
-    if (
-      (ts.isJsxOpeningElement(opening) || ts.isJsxSelfClosingElement(opening)) &&
-      opening.tagName.getText() === tag
-    ) {
+    const opening = ts.isJsxElement(node)
+      ? node.openingElement
+      : ts.isJsxSelfClosingElement(node)
+        ? node
+        : undefined
+    if (opening !== undefined && opening.tagName.getText() === tag) {
       elements.push({
         attributes: new Map(
           opening.attributes.properties
@@ -54,25 +55,34 @@ const spawnOf = (extra: Partial<SpawnItem> = {}): SpawnRow => ({
   ...extra,
 })
 
-describe('the sub-agent card', () => {
-  it('opens the sub-agent screen from the card line and keeps no toggled body', () => {
-    const steps = jsxElementsOf({ path: CARD, tag: 'Step' })
+describe('the sub-agent row', () => {
+  it('is one pressable line that opens the agent and never an ActivityIndicator', () => {
+    const source = readFileSync(join(SRC, ROW), 'utf8')
+    const pressables = jsxElementsOf({ path: ROW, tag: 'Pressable' })
 
-    expect(steps).toHaveLength(1)
-    expect(steps[0]?.attributes.get('onPress')).toBe('{handleOpenAgent}')
-    expect(steps[0]?.selfClosing).toBe(true)
-    expect(jsxElementsOf({ path: CARD, tag: 'AgentOpenLink' })).toHaveLength(0)
+    expect(source).not.toContain('ActivityIndicator')
+    expect(pressables).toHaveLength(1)
+    expect(pressables[0]?.attributes.get('onPress')).toBe('{handleOpen}')
+    expect(pressables[0]?.attributes.get('accessibilityRole')).toBe('"button"')
   })
 
-  it('gives the title two lines and moves the elapsed time and the files to a second line', () => {
-    const [step] = jsxElementsOf({ path: CARD, tag: 'Step' })
-    const detail = step?.attributes.get('detail') ?? ''
+  it('draws the status glyph, the model mark, the files and the chevron', () => {
+    expect(jsxElementsOf({ path: ROW, tag: 'Spinner' }).length).toBeGreaterThan(0)
+    expect(jsxElementsOf({ path: ROW, tag: 'BrandMark' }).length).toBeGreaterThan(0)
+    expect(jsxElementsOf({ path: ROW, tag: 'FilesChangedSummary' }).length).toBeGreaterThan(0)
 
-    expect(step?.attributes.get('titleLines')).toBe('{2}')
-    expect(step?.attributes.get('description')).toBeUndefined()
-    expect(step?.attributes.get('meta')).toBeUndefined()
-    expect(detail).toContain('spawnElapsedOf')
-    expect(detail).toContain('FilesChangedSummary')
+    const chevrons = jsxElementsOf({ path: ROW, tag: 'Icon' })
+    expect(chevrons.some((element) => element.attributes.get('icon') === '{ChevronRight}')).toBe(
+      true,
+    )
+  })
+
+  it('keeps the title and the detail to a single line each', () => {
+    const single = jsxElementsOf({ path: ROW, tag: 'Text' }).filter(
+      (element) => element.attributes.get('numberOfLines') === '{1}',
+    )
+
+    expect(single.length).toBeGreaterThanOrEqual(2)
   })
 })
 

@@ -1,17 +1,31 @@
 'use client'
 
-import { EAgentStatus, isTeammateType } from '@dltech/atlas-core'
+import { isTeammateType } from '@dltech/atlas-core'
 import { EAgentDisplay } from '@dltech/atlas-ui/ai/agent-status'
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
-import { Subagent } from '@dltech/atlas-ui/ai/subagent'
+import { SubagentGroup, type SubagentGroupMark } from '@dltech/atlas-ui/ai/subagent-group'
+import {
+  ESubagentRowStatus,
+  SubagentRow,
+  type SubagentRowModel,
+} from '@dltech/atlas-ui/ai/subagent-row'
 import { SubagentReports } from '@dltech/atlas-ui/ai/subagent-report'
 import {
   agentMessageCaption,
+  ESpawnDetailTone,
+  ESpawnRunKind,
+  ESpawnTone,
   formatElapsed,
   messageTimeOf,
-  spanMsOf,
+  spawnDetailOf,
+  spawnElapsedOf,
+  spawnGroupSummaryOf,
+  spawnModelOf,
+  spawnRunsOf,
+  spawnToneOf,
 } from '@dltech/atlas-client/transcript'
+import { brandOfProvider } from '@dltech/atlas-ui/brand'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-agents'
@@ -21,14 +35,21 @@ import { CapturedSourcesProvider } from './captured-sources'
 import { LiveFileFallbackProvider } from './live-file-fallback'
 import { TranscriptMarkdown } from './transcript-markdown'
 
-function outcomeOf(item: SpawnItem) {
-  if (item.status === EAgentStatus.Running) return undefined
-  if (item.errorText !== undefined) return <p className="text-destructive">{item.errorText}</p>
-  if (item.result === undefined) return undefined
-  return <TranscriptMarkdown>{item.result}</TranscriptMarkdown>
+const ROW_STATUS: Record<ESpawnTone, ESubagentRowStatus> = {
+  [ESpawnTone.Running]: ESubagentRowStatus.Running,
+  [ESpawnTone.Done]: ESubagentRowStatus.Done,
+  [ESpawnTone.Stopped]: ESubagentRowStatus.Stopped,
+  [ESpawnTone.Failed]: ESubagentRowStatus.Failed,
 }
 
-export function SpawnCard({
+function rowModelOf(item: SpawnItem): SubagentRowModel | undefined {
+  const model = spawnModelOf(item)
+  if (model === null) return undefined
+  const brand = brandOfProvider(model.providerId)
+  return brand === undefined ? { label: model.label } : { brand, label: model.label }
+}
+
+export function SpawnRowView({
   item,
   now,
   onOpenAgent,
@@ -37,31 +58,92 @@ export function SpawnCard({
   now: number
   onOpenAgent: ((id: string) => void) | null
 }) {
-  const running = item.status === EAgentStatus.Running
-  const handleShowAll = () => onOpenAgent?.(item.agentId)
-  const elapsed = formatElapsed(
-    spanMsOf({ startedAt: item.at, endedAt: item.endedAt, now, running }),
-  )
+  const tone = spawnToneOf(item.status)
+  const detail = spawnDetailOf(item)
+  const handleOpen = () => onOpenAgent?.(item.agentId)
   return (
-    <div id={spawnDomId(item.agentId)} className="-m-1 rounded-md p-1">
-      <Subagent
-        name={`${item.agentType} (${item.intent})`}
-        running={running}
-        elapsed={elapsed}
-        prompt={item.brief}
-        {...(item.files === undefined ? {} : { files: item.files })}
-        result={
-          <div className="flex flex-col items-start gap-3">
-            {outcomeOf(item)}
-            {onOpenAgent === null ? null : (
-              <Button variant="ghost" size="xs" onClick={handleShowAll}>
-                Show in agent detail
-              </Button>
-            )}
-          </div>
-        }
-        defaultOpen={false}
-      />
+    <SubagentRow
+      id={spawnDomId(item.agentId)}
+      title={item.intent}
+      status={ROW_STATUS[tone]}
+      model={rowModelOf(item)}
+      agentType={item.agentType}
+      elapsed={spawnElapsedOf({ item, now })}
+      files={tone === ESpawnTone.Running ? undefined : item.files}
+      detail={
+        detail === null
+          ? undefined
+          : {
+              text: detail.text,
+              error: detail.tone === ESpawnDetailTone.Error,
+              live: detail.live,
+            }
+      }
+      onOpen={onOpenAgent === null ? undefined : handleOpen}
+    />
+  )
+}
+
+function markOf(item: SpawnItem): SubagentGroupMark {
+  const model = spawnModelOf(item)
+  const brand = model === null ? undefined : brandOfProvider(model.providerId)
+  return {
+    key: item.id,
+    ...(brand === undefined ? {} : { brand }),
+    monogram: (model?.label ?? item.agentType).charAt(0),
+    running: spawnToneOf(item.status) === ESpawnTone.Running,
+  }
+}
+
+export function SpawnGroupView({
+  items,
+  now,
+  onOpenAgent,
+}: {
+  items: SpawnItem[]
+  now: number
+  onOpenAgent: ((id: string) => void) | null
+}) {
+  const summary = spawnGroupSummaryOf({ items, now })
+  return (
+    <SubagentGroup
+      title={summary.title}
+      counts={summary.counts}
+      span={formatElapsed(summary.spanMs)}
+      running={summary.running}
+      marks={items.map(markOf)}
+    >
+      {items.map((item) => (
+        <SpawnRowView key={item.id} item={item} now={now} onOpenAgent={onOpenAgent} />
+      ))}
+    </SubagentGroup>
+  )
+}
+
+export function SpawnRunsView({
+  rows,
+  now,
+  onOpenAgent,
+}: {
+  rows: SpawnItem[]
+  now: number
+  onOpenAgent: ((id: string) => void) | null
+}) {
+  const runs = spawnRunsOf({ rows, isSpawn: () => true })
+  return (
+    <div className="flex flex-col gap-3">
+      {runs.map((run) =>
+        run.kind === ESpawnRunKind.Group ? (
+          <SpawnGroupView
+            key={run.rows[0]?.id}
+            items={run.rows}
+            now={now}
+            onOpenAgent={onOpenAgent}
+          />
+        ) : (
+          <SpawnRowView key={run.row.id} item={run.row} now={now} onOpenAgent={onOpenAgent} />
+        ),
+      )}
     </div>
   )
 }

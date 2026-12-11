@@ -661,7 +661,7 @@ describe('a typed command in the transcript', () => {
 })
 
 describe('a spawned agent in the transcript', () => {
-  it('shows the brief with no model badge', async () => {
+  it('shows the spawn row without a model badge', async () => {
     await mount(null, [
       ...items,
       {
@@ -678,7 +678,8 @@ describe('a spawned agent in the transcript', () => {
       },
     ])
 
-    expect(document.body.textContent).toContain('Audit the vault')
+    expect(document.body.textContent).toContain('vault audit')
+    expect(document.body.textContent).toContain('Found 3 issues')
     expect(document.body.querySelector('[data-slot="badge"]')).toBeNull()
   })
 })

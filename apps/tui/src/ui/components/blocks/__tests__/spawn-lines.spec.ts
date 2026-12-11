@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'bun:test'
+
+import { EAgentStatus } from '@dltech/atlas-core'
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
+
+import { spawnGroupHeadSpansOf, spawnRowHeadSpansOf, truncateSpansOf } from '../spawn-lines'
+
+const itemOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
+  id: 'evt_1',
+  agentId: 'thr_child',
+  agentType: 'builder',
+  intent: 'Move ubuntu-latest to agent37',
+  status: EAgentStatus.Running,
+  at: '2026-10-22T10:00:00.000Z',
+  ...extra,
+})
+
+const textOf = (spans: readonly { text: string }[]): string =>
+  spans.map((span) => span.text).join('')
+
+const at = (seconds: number): string => `2026-10-22T10:00:${String(seconds).padStart(2, '0')}.000Z`
+const now = Date.parse(at(59))
+
+describe('spawnRowHeadSpansOf', () => {
+  it('reads title, model, agent type and elapsed on one line', () => {
+    const { line } = spawnRowHeadSpansOf({
+      item: itemOf({
+        model: { ref: 'anthropic/claude-opus-5-5', label: 'Claude Opus 5.5' },
+        status: EAgentStatus.Finished,
+        at: at(2),
+        endedAt: at(20),
+      }),
+      now,
+      cells: 100,
+    })
+    const text = textOf(line)
+    expect(text).toContain('Move ubuntu-latest to agent37')
+    expect(text).toContain('Opus 5.5')
+    expect(text).toContain('builder')
+    expect(text).toContain('18s')
+  })
+
+  it('shows files changed with diff inks when present and settled', () => {
+    const { line } = spawnRowHeadSpansOf({
+      item: itemOf({
+        status: EAgentStatus.Finished,
+        at: at(2),
+        endedAt: at(20),
+        files: { count: 11, added: 58, removed: 60 },
+      }),
+      now,
+      cells: 120,
+    })
+    const text = textOf(line)
+    expect(text).toContain('11 files')
+    expect(text).toContain('+58')
+    expect(text).toMatch(/\u221260/)
+  })
+
+  it('keeps the head within the cell budget', () => {
+    const { line } = spawnRowHeadSpansOf({
+      item: itemOf({ intent: 'A'.repeat(400) }),
+      now,
+      cells: 40,
+    })
+    expect(textOf(line).length).toBeLessThanOrEqual(40)
+  })
+
+  it('returns the failure reason as an error-toned detail line', () => {
+    const { detail } = spawnRowHeadSpansOf({
+      item: itemOf({
+        status: EAgentStatus.Failed,
+        errorText: 'Typecheck failed in apps/web after 3 attempts',
+      }),
+      now,
+      cells: 100,
+    })
+    expect(detail?.text).toBe('Typecheck failed in apps/web after 3 attempts')
+    expect(detail?.fg).toBe('#e5534b')
+  })
+
+  it('is null detail when the spawn has nothing to say', () => {
+    const { detail } = spawnRowHeadSpansOf({ item: itemOf(), now, cells: 100 })
+    expect(detail).toBeNull()
+  })
+})
+
+describe('spawnGroupHeadSpansOf', () => {
+  it('titles the group with a plural count and per-tone counts', () => {
+    const items = [
+      itemOf({ agentId: 'a', status: EAgentStatus.Running, at: at(1) }),
+      itemOf({ agentId: 'b', status: EAgentStatus.Finished, at: at(1), endedAt: at(10) }),
+      itemOf({ agentId: 'c', status: EAgentStatus.Finished, at: at(1), endedAt: at(10) }),
+      itemOf({ agentId: 'd', status: EAgentStatus.Failed, at: at(1), endedAt: at(10) }),
+    ]
+    const text = textOf(spawnGroupHeadSpansOf({ items, now, cells: 100, expanded: true }))
+    expect(text).toContain('4 sub-agents')
+    expect(text).toContain('1 running, 2 done, 1 failed')
+  })
+
+  it('draws the open toggle when expanded and the closed toggle when not', () => {
+    const items = [itemOf({ agentId: 'a' }), itemOf({ agentId: 'b' })]
+    expect(textOf(spawnGroupHeadSpansOf({ items, now, cells: 100, expanded: true }))).toContain('▾')
+    expect(textOf(spawnGroupHeadSpansOf({ items, now, cells: 100, expanded: false }))).toContain(
+      '▸',
+    )
+  })
+
+  it('uses the singular for a lone member', () => {
+    const text = textOf(
+      spawnGroupHeadSpansOf({ items: [itemOf()], now, cells: 100, expanded: false }),
+    )
+    expect(text).toContain('1 sub-agent')
+  })
+})
+
+describe('truncateSpansOf', () => {
+  it('keeps a string that already fits', () => {
+    expect(truncateSpansOf({ spans: [{ text: 'short' }], cells: 10 })).toEqual([{ text: 'short' }])
+  })
+
+  it('cuts a long string to the budget with an ellipsis', () => {
+    const kept = truncateSpansOf({ spans: [{ text: 'abcdefghij' }], cells: 5 })
+    expect(textOf(kept)).toBe('abcd…')
+  })
+
+  it('clips across styled spans and stops at the budget', () => {
+    const kept = truncateSpansOf({
+      spans: [
+        { text: 'abc', fg: '#111' },
+        { text: 'defg', fg: '#222' },
+      ],
+      cells: 5,
+    })
+    expect(textOf(kept)).toBe('abcd…')
+  })
+})

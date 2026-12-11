@@ -1,4 +1,5 @@
 import { ESessionConnection } from '@dltech/atlas-client/stream'
+import { spawnItemsOf } from '@dltech/atlas-client/transcript'
 import React from 'react'
 
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -27,6 +28,10 @@ export function AgentTranscriptScreen(props: {
     title: props.name,
     now: props.now,
   })
+  const spawns = React.useMemo(
+    () => spawnItemsOf({ events: transcript.events }),
+    [transcript.events],
+  )
 
   return (
     <box flexDirection="column" flexGrow={1} width={props.width}>
@@ -56,6 +61,7 @@ export function AgentTranscriptScreen(props: {
         turn={transcript.turn}
         onNearTop={() => void transcript.loadOlder()}
         cloudConnected={transcript.connection === ESessionConnection.Live}
+        spawns={spawns}
       />
       <NoticeStack width={props.width} />
     </box>

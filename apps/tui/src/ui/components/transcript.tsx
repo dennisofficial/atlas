@@ -3,8 +3,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
-import { type RunAttention, type SignInEntry } from '@dltech/atlas-client/transcript'
+import {
+  type RunAttention,
+  type SignInEntry,
+  type SpawnItem,
+} from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
+import { spawnDisplayEntriesOf } from './blocks/spawn-entries'
 import type { BackgroundWork } from '@dltech/atlas-client/crew'
 import { useAppearance } from '../hooks/use-appearance'
 import { useEntryWindow } from '../hooks/use-entry-window'
@@ -66,12 +71,18 @@ function DerivedTranscript(props: {
   onNearTop?: () => void
   marks?: readonly RailPromptMark[]
   onLoadThrough?: (seq: number) => Promise<number>
+  spawns?: readonly SpawnItem[]
+  onOpenAgent?: (agentId: string) => void
 }): React.ReactNode {
   useAppearance()
   const { model } = props
   const turn = props.turn ?? IDLE_TURN
   const anchorKey = props.anchorKey ?? null
-  const anchorIndex = model.entries.findIndex((entry) => entry.key === anchorKey)
+  const displays = useMemo(
+    () => spawnDisplayEntriesOf({ entries: model.entries, spawns: props.spawns ?? [] }),
+    [model.entries, props.spawns],
+  )
+  const anchorIndex = displays.findIndex((entry) => entry.key === anchorKey)
   const peekKeys = useMemo(
     () =>
       new Set(
@@ -83,7 +94,7 @@ function DerivedTranscript(props: {
   )
   const scroller = useRef<ScrollBoxRenderable | null>(null)
   const windowing = useEntryWindow({
-    entries: model.entries,
+    entries: displays,
     scroller,
     anchorIndex,
     width: props.width,
@@ -92,7 +103,7 @@ function DerivedTranscript(props: {
 
   const firstKey = useRef<string | null>(null)
   React.useLayoutEffect(() => {
-    const first = model.entries[0]?.key ?? null
+    const first = displays[0]?.key ?? null
     const previous = firstKey.current
     firstKey.current = first
     if (previous === null || first === previous) return
@@ -100,7 +111,7 @@ function DerivedTranscript(props: {
     const box = scroller.current
     if (box === null) return
     windowing.pinToKey({ key: previous, offset: box.scrollTop })
-  }, [model.entries, windowing])
+  }, [displays, windowing])
   const railTick = useRef<() => void>(() => undefined)
   const follow = useTranscriptFollow({
     scroller,
@@ -168,7 +179,7 @@ function DerivedTranscript(props: {
     )
 
   const mounted = mountedEntriesOf({
-    entries: model.entries,
+    entries: displays,
     sections: windowing.sections,
     width: bodyWidth,
     anchorIndex,
@@ -178,6 +189,8 @@ function DerivedTranscript(props: {
     onToggle: handleToggle,
     ...(props.onBeginSignIn === undefined ? {} : { onBeginSignIn: props.onBeginSignIn }),
     cwd: props.cwd,
+    now: props.now,
+    ...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent }),
     ...(props.podStart === undefined ? {} : { podStart: props.podStart }),
     faded: props.disconnected === true || props.stale === true,
   })

@@ -32,6 +32,7 @@ export {
   type RotationRow,
   type SessionNameOf,
   type SignInRow,
+  type SpawnGroupRow,
   type SpawnRow,
   type ThoughtItem,
   type ThreadRow,

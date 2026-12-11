@@ -8,6 +8,7 @@ export enum ERowKind {
   Message = 'message',
   Work = 'work',
   Spawn = 'spawn',
+  SpawnGroup = 'spawn-group',
   Notice = 'notice',
   Images = 'images',
   SignIn = 'sign-in',
@@ -72,6 +73,14 @@ export type WorkRow = {
 
 export type SpawnRow = SpawnItem & { kind: ERowKind.Spawn }
 
+export type SpawnGroupRow = {
+  kind: ERowKind.SpawnGroup
+  id: string
+  members: readonly SpawnRow[]
+  open: boolean
+  running: boolean
+}
+
 export type NoticeRow = {
   kind: ERowKind.Notice
   id: string
@@ -126,6 +135,7 @@ export type ThreadRow =
   | MessageRow
   | WorkRow
   | SpawnRow
+  | SpawnGroupRow
   | NoticeRow
   | ImagesRow
   | SignInRow

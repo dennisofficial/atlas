@@ -10,7 +10,8 @@ import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
 import { RotationRowView } from './rotation-row'
 import { SignInRowView } from './sign-in-row'
-import { SpawnCardView } from './spawn-card'
+import { SpawnGroupView } from './spawn-group'
+import { SpawnRowView } from './spawn-row'
 import { StoppedLineView } from './stopped-line-row'
 import { WorkRowView } from './work-row'
 
@@ -28,6 +29,7 @@ const ThreadRowContent = ({
   workHint,
   onRetryWake,
   onToggleFold,
+  onToggleGroup,
 }: {
   row: ThreadRow
   threadId: string | undefined
@@ -42,6 +44,7 @@ const ThreadRowContent = ({
   workHint?: string | undefined
   onRetryWake?: (() => void) | undefined
   onToggleFold?: ((id: string) => void) | undefined
+  onToggleGroup?: ((args: { key: string; running: boolean }) => void) | undefined
 }) => (
   <>
     {row.kind === ERowKind.Message ? (
@@ -58,7 +61,14 @@ const ThreadRowContent = ({
     {row.kind === ERowKind.Work ? (
       <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
     ) : null}
-    {row.kind === ERowKind.Spawn ? <SpawnCardView row={row} onOpenAgent={onOpenAgent} /> : null}
+    {row.kind === ERowKind.Spawn ? <SpawnRowView row={row} onOpenAgent={onOpenAgent} /> : null}
+    {row.kind === ERowKind.SpawnGroup ? (
+      <SpawnGroupView
+        group={row}
+        onOpenAgent={onOpenAgent}
+        onToggle={() => onToggleGroup?.({ key: row.id, running: row.running })}
+      />
+    ) : null}
     {isStoppedRow(row) ? (
       <StoppedLineView
         pending={resume?.pending === true}

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
+import { spawnItemsOf } from '@dltech/atlas-client/transcript'
 
 import { ArchivedBanner } from '../ui/components/archived-banner'
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -118,6 +119,7 @@ export function ChatScreen(props: {
     events: transcript.rawEvents,
   })
   const railed = railMarks.length > 0
+  const spawns = useMemo(() => spawnItemsOf({ events: transcript.events }), [transcript.events])
 
   return (
     <KeyRegistryContext.Provider value={registry}>
@@ -182,6 +184,8 @@ export function ChatScreen(props: {
                 : { onDismissFailure: attention.handleDismiss })}
               {...(attention.handleResume === null ? {} : { onResume: attention.handleResume })}
               onBeginSignIn={props.onBeginSignIn}
+              spawns={spawns}
+              onOpenAgent={props.onSelectSubagent}
             />
             {operator.state === null ? null : (
               <OperatorInputOverlay

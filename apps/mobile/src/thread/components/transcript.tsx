@@ -28,6 +28,7 @@ import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
 import { useTranscriptRail } from './use-transcript-rail'
 import { useTranscriptTail } from './use-transcript-tail'
+import { useSpawnGroups } from './use-spawn-groups'
 import { useTurnFolds } from './use-turn-folds'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
 
@@ -93,8 +94,12 @@ export const Transcript = ({
     running: working,
     threadId,
   })
-  const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({
+  const { rows: groupedRows, handleToggleGroup } = useSpawnGroups({
     rows: foldedRows,
+    threadId,
+  })
+  const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({
+    rows: groupedRows,
     threadId,
   })
   const awaitingFirstReveal = rows.length > 0
@@ -126,13 +131,13 @@ export const Transcript = ({
     showEarlier,
     reveal,
     revealPrepended,
-    firstRowId: foldedRows[0]?.id,
+    firstRowId: groupedRows[0]?.id,
     onLoadOlder,
   })
-  const railMarks = useMemo(() => marks ?? railRowMarksOf(foldedRows), [foldedRows, marks])
+  const railMarks = useMemo(() => marks ?? railRowMarksOf(groupedRows), [groupedRows, marks])
   const rail = useTranscriptRail({
     scrollRows: rows,
-    allRows: foldedRows,
+    allRows: groupedRows,
     marks: railMarks,
     listRef,
     topInset: railTopInset,
@@ -146,7 +151,7 @@ export const Transcript = ({
   })
   const gallery = useTranscriptGallery({
     rows: allRows,
-    visibleRows: foldedRows,
+    visibleRows: groupedRows,
     sessionId,
     threadId,
     onOpenFold: handleOpenFold,
@@ -175,6 +180,7 @@ export const Transcript = ({
           workHint={workHint}
           onRetryWake={onRetryWake}
           onToggleFold={handleToggleFold}
+          onToggleGroup={handleToggleGroup}
         />
       </View>
     ),
@@ -189,6 +195,7 @@ export const Transcript = ({
       workHint,
       onRetryWake,
       handleToggleFold,
+      handleToggleGroup,
       rail.handleItemLayout,
     ],
   )
