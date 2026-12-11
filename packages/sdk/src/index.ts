@@ -7,6 +7,7 @@ import {
   deferredListingHook,
 } from '@dltech/atlas-agent'
 import { createAgentModel, normalizeProviderFailure } from '@dltech/atlas-model-runtime'
+import type { CreateAgentModelArgs } from '@dltech/atlas-model-runtime'
 import {
   EMPTY_CONTROL,
   definePlugin,
@@ -17,8 +18,8 @@ import {
 import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
 import { webPodOf } from '@dltech/atlas-plugin-web/pod'
 
-import { ModelAuthCredentials, type ModelAuth } from './auth'
-import { EAgentEvent, EventHub, agentEventOfOutput } from './events'
+import { EnvCredentials, ModelAuthCredentials, type ModelAuth } from './auth'
+import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
 import { lastAssistantText } from './last-text'
@@ -31,35 +32,18 @@ import { inMemoryStore } from './store'
 import { SwitchableModelPort } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
-import type { Agent, CreateAgentOptions, ModelOptions } from './types'
+import type { Agent, CreateAgentOptions } from './types'
 
-export { EAgentEvent } from './events'
 export type { AgentEvent, AgentEventOf } from './events'
 export type { EventStore, StoredEvent } from './store'
 export { fileStore, inMemoryStore } from './store'
 export { SdkEventNotDeclaredError, SdkUnsupportedError } from './errors'
 export { MissingCredentialsError } from './errors'
 export { TokenCredentials, ModelAuthCredentials } from './auth'
-export type { ModelAuth, OauthToken, ProviderId } from './auth'
+export type { ModelAuth, OauthToken } from './auth'
 export { defineSdkPlugin, type SdkPluginArgs } from './define-plugin'
-export type {
-  Agent,
-  CreateAgentOptions,
-  ModelAnswer,
-  ModelOptions,
-  ModelSource,
-  SdkOverrides,
-} from './types'
-export type {
-  ApplyLoopCut,
-  ContextRelief,
-  LoopWatch,
-  NormalizeFailure,
-  RetryDeps,
-  TurnLedgerDeps,
-} from '@dltech/atlas-agent'
-export type { LogPort, TracePort } from '@dltech/atlas-observability'
-export type { ChunkFilter } from '@dltech/atlas-core'
+export type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
+export type { ContextRelief, TurnDeps } from '@dltech/atlas-agent'
 
 export {
   SchemaTool,
@@ -78,26 +62,25 @@ export { definePlugin, type Plugin } from '@dltech/atlas-plugin-sdk'
 export { createAgentModel, StaticKeyCredentials } from '@dltech/atlas-model-runtime'
 
 const buildPort = (args: {
-  options: ModelOptions
+  options: CreateAgentModelArgs
   env: Record<string, string | undefined>
   latestAuth: () => ModelAuth | undefined
 }): ModelPort => {
   const ref = parseRef(args.options.name)
   if (ref === undefined) return createAgentModel(args.options)
   const credentials = new ModelAuthCredentials({
-    providerId: ref.providerId,
-    env: args.env,
     latestAuth: args.latestAuth,
+    fallback: new EnvCredentials({ providerId: ref.providerId, env: args.env }),
   })
   const { name, effort, fast, maxTokens, fetch } = args.options
-  return createAgentModel({ name, effort, fast, maxTokens, fetch, credentials })
+  return createAgentModel({ name, effort, fast, maxTokens, fetch, auth: credentials })
 }
 
-export const webPlugin = (options?: { jinaKey?: () => string | undefined }): Plugin =>
+export const webPlugin = (options?: Parameters<typeof webPodOf>[0]): Plugin =>
   definePlugin({
     name: 'web',
     ...webCoreSlots,
-    pod: webPodOf({ jinaKey: options?.jinaKey ?? (() => undefined) }),
+    pod: webPodOf(options ?? { jinaKey: () => undefined }),
     control: EMPTY_CONTROL,
     client: { hooks: [] },
     transport: 'none',
@@ -125,7 +108,7 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
     store: options.store ?? inMemoryStore(),
     bodySchema: createEventBodySchema({ pluginBodies: plugins.flatMap((plugin) => plugin.events) }),
     onEvents: (events) => {
-      for (const event of events) hub.emit({ type: EAgentEvent.Event, event })
+      for (const event of events) hub.emit({ type: 'event', event })
     },
   })
   const intake = new SdkIntake()
@@ -168,10 +151,7 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
     hooks,
     intake,
     output: {
-      emit: (event) => {
-        const mapped = agentEventOfOutput(event)
-        if (mapped !== undefined) hub.emit(mapped)
-      },
+      emit: (event) => hub.emit(event),
     },
     launchDirectory: cwd,
     normalizeFailure: normalizeProviderFailure,

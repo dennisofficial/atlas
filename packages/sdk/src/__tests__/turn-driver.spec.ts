@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { ETurnStatus } from '@dltech/atlas-agent'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
-import { EAgentEvent, createAgent } from '../index'
+import { createAgent } from '../index'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -42,7 +42,7 @@ describe('interrupt settlement', () => {
     const freshTurn = new Promise<void>((resolve) => {
       freshDone = resolve
     })
-    agent.on(EAgentEvent.TurnEnd, (event) => {
+    agent.on('turn-end', (event) => {
       statuses.push(event.outcome.status)
       if (event.outcome.status === ETurnStatus.Interrupted) {
         void agent.send('after interrupt')

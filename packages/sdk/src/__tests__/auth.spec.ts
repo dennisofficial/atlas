@@ -5,7 +5,7 @@ import { EEffort } from '@dltech/atlas-core'
 import { createProviderModel } from '@dltech/atlas-model-runtime'
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 
-import { ModelAuthCredentials, type ModelAuth } from '../auth'
+import { EnvCredentials, ModelAuthCredentials, type ModelAuth } from '../auth'
 import { MissingCredentialsError } from '../errors'
 import { createAgent } from '../index'
 
@@ -123,9 +123,8 @@ const portModel = (args: {
   createProviderModel({
     ref: args.ref,
     credentials: new ModelAuthCredentials({
-      providerId: args.ref.providerId,
-      env: args.env ?? {},
       latestAuth: args.auth,
+      fallback: new EnvCredentials({ providerId: args.ref.providerId, env: args.env ?? {} }),
     }),
     effort: () => EEffort.Medium,
     fetch: args.fetch,
@@ -193,11 +192,7 @@ describe('model auth credentials', () => {
   })
 
   test('a missing env key names the provider and the variable', async () => {
-    const port = new ModelAuthCredentials({
-      providerId: 'anthropic',
-      env: {},
-      latestAuth: () => undefined,
-    })
+    const port = new EnvCredentials({ providerId: 'anthropic', env: {} })
 
     await expect(port.read()).rejects.toThrow(MissingCredentialsError)
     await expect(port.read()).rejects.toThrow('ANTHROPIC_API_KEY')

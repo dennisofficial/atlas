@@ -17,4 +17,10 @@ export {
   type CreateAgentModelArgs,
 } from './create-agent-model'
 export { StaticKeyCredentials } from './static-key-credentials'
+export {
+  ModelAuthCredentials,
+  TokenCredentials,
+  type ModelAuth,
+  type OauthToken,
+} from './model-auth'
 export { mediaHashesOf, type MediaSource } from './media-source'

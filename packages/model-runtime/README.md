@@ -28,16 +28,26 @@ An agent loop runs a `ModelPort`.
 
 ### Build a model port
 
-- `createAgentModel({ name, effort, fast, maxTokens, apiKey, credentials, fetch })`: the quick path.
-  `name` is `"<provider>/<model>"`. It returns a core `ModelPort`. Pass an `apiKey` or a
-  `credentials` port, not both. It throws `MissingCredentialsError` when it has neither.
+- `createAgentModel({ name, effort, fast, maxTokens, auth, fetch })`: the quick path.
+  `name` is `"<provider>/<model>"`. It returns a core `ModelPort`. `auth` is a `ModelAuth`. It
+  throws `MissingCredentialsError` when it has no `auth`.
 - `createProviderModel({ ref, credentials, effort, fast, fetch })`: the provider `LanguageModelV4`
   for a core `ModelRef`, without the `ModelPort` wrapper.
 - `new AiSdkModelPort({ model, card, identity, auth, mediaSource, log, maxOutputTokens })`: wrap a
   `LanguageModelV4` as a `ModelPort`. `maxOutputTokens`, when set, caps the output tokens of every
   step.
+### Model auth
+
+- `ModelAuth`: the credential a provider uses. One of `{ apiKey }`, `{ accessToken }` (a plan OAuth
+  token), `{ accessToken: () => Promise<OauthToken> }` (a token that may refresh), or a core
+  `CredentialPort`.
+- `OauthToken`: `{ accessToken }`, optionally `expiresAt` (ISO string) and `providerAccountId`.
 - `StaticKeyCredentials`: a core `CredentialPort` over one API key. `read` returns an
   `EAuthKind.ApiKey` credential and `discard` does nothing.
+- `TokenCredentials`: a core `CredentialPort` over an `OauthToken` function. It caches the token
+  until `expiresAt`, and `discard` drops it so the next read calls the function again.
+- `ModelAuthCredentials({ latestAuth, fallback })`: reads the latest `ModelAuth` before each call
+  and swaps the port when it changes; an `undefined` auth uses `fallback`.
 
 ### Normalise a failure
 
@@ -56,7 +66,7 @@ import { createAgentModel } from '@dltech/atlas-model-runtime'
 
 const model = createAgentModel({
   name: 'anthropic/claude-haiku-4-5',
-  apiKey: process.env.ANTHROPIC_API_KEY,
+  auth: { apiKey: process.env.ANTHROPIC_API_KEY },
   maxTokens: 4096,
 })
 ```

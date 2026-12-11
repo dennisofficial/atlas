@@ -9,12 +9,12 @@ import {
 import { generatedCatalogue } from '@dltech/atlas-models'
 
 import { AiSdkModelPort } from './ai-sdk-model-port'
+import { portFor, type ModelAuth } from './model-auth'
 import { createProviderModel } from './providers'
-import { StaticKeyCredentials } from './static-key-credentials'
 
 export class MissingCredentialsError extends Error {
   constructor() {
-    super('createAgentModel needs an apiKey or a credentials port for the provider.')
+    super('createAgentModel needs auth for the provider.')
     this.name = 'MissingCredentialsError'
   }
 }
@@ -26,15 +26,13 @@ export type CreateAgentModelArgs = {
   effort?: EEffort | undefined
   fast?: boolean | undefined
   maxTokens?: number | undefined
-  apiKey?: string | undefined
-  credentials?: CredentialPort | undefined
   fetch?: typeof fetch | undefined
+  auth?: ModelAuth | undefined
 }
 
 const credentialsFor = (args: CreateAgentModelArgs): CredentialPort => {
-  if (args.credentials !== undefined) return args.credentials
-  if (args.apiKey !== undefined) return new StaticKeyCredentials(args.apiKey)
-  throw new MissingCredentialsError()
+  if (args.auth === undefined) throw new MissingCredentialsError()
+  return portFor(args.auth)
 }
 
 export const createAgentModel = (args: CreateAgentModelArgs): ModelPort => {

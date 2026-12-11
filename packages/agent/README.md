@@ -33,7 +33,8 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - `LoopTurnRunner`: the runner. Construct it with `TurnDeps`.
 - `TurnRunner`: the abstract port with `say`, `runTurn` and `resume`.
-- `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer.
+- `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer. The
+  package exports the type so a caller that supplies overrides (the SDK) picks the fields by name.
 - `TurnOutcome`, `ETurnStatus`: how a turn ends: `completed`, `paused`, `idle`, `interrupted`,
   `failed`, `waiting-for-model`, `parked` or `relocation-paused`.
 - `PauseSignal`: pause a running turn at the next step boundary. `say`, `runTurn` and `resume` take it

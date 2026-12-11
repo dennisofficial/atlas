@@ -12,7 +12,7 @@ import { ETurnStatus } from '@dltech/atlas-agent'
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
 import { z } from 'zod'
 
-import { EAgentEvent, createAgent, type AgentEvent } from '../index'
+import { createAgent, type AgentEvent } from '../index'
 
 const emptySchema = z.object({}).strict()
 
@@ -70,7 +70,7 @@ const collectUntilTurnEnd = async (iterable: AsyncIterable<AgentEvent>): Promise
   const collected: AgentEvent[] = []
   for await (const event of iterable) {
     collected.push(event)
-    if (event.type === EAgentEvent.TurnEnd) break
+    if (event.type === 'turn-end') break
   }
   return collected
 }
@@ -81,8 +81,10 @@ describe('agent turns', () => {
     const agent = createAgent({ model })
     const deltas: string[] = []
     const ends: string[] = []
-    agent.on(EAgentEvent.TextDelta, (event) => deltas.push(event.text))
-    agent.on(EAgentEvent.TurnEnd, (event) => ends.push(event.outcome.status))
+    agent.on('chunk', (event) => {
+      if (event.chunk.type === 'text-delta') deltas.push(event.chunk.text)
+    })
+    agent.on('turn-end', (event) => ends.push(event.outcome.status))
 
     const pump = collectUntilTurnEnd(agent.events())
     const outcome = await agent.send('hi')
@@ -91,8 +93,8 @@ describe('agent turns', () => {
     expect(outcome.status).toBe(ETurnStatus.Completed)
     expect(deltas.join('')).toBe('hello world')
     expect(ends.at(-1)).toBe(ETurnStatus.Completed)
-    expect(events.some((event) => event.type === EAgentEvent.TextDelta)).toBe(true)
-    expect(events.at(-1)?.type).toBe(EAgentEvent.TurnEnd)
+    expect(events.some((event) => event.type === 'chunk')).toBe(true)
+    expect(events.at(-1)?.type).toBe('turn-end')
   })
 
   test('a tool result appears as an event of type tool-result', async () => {
@@ -102,7 +104,7 @@ describe('agent turns', () => {
     ])
     const agent = createAgent({ model, tools: [new EchoTool()] })
     const results: string[] = []
-    agent.on(EAgentEvent.Event, (event) => {
+    agent.on('event', (event) => {
       if (event.event.type === 'tool-result') results.push(event.event.name)
     })
 
@@ -162,7 +164,7 @@ describe('agent turns', () => {
     const secondTurn = new Promise<void>((resolve) => {
       secondDone = resolve
     })
-    agent.on(EAgentEvent.TurnEnd, (event) => {
+    agent.on('turn-end', (event) => {
       ends.push(event.outcome.status)
       if (ends.length === 1) {
         void agent.send('again')

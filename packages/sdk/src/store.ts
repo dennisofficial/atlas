@@ -1,9 +1,9 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { Event, EventEnvelope, PluginEventBody } from '@dltech/atlas-core'
+import type { EventBody, PluginEventBody, Stamped } from '@dltech/atlas-core'
 
-export type StoredEvent = Event | (PluginEventBody & EventEnvelope)
+export type StoredEvent = Stamped<EventBody | PluginEventBody>
 
 export type EventStore = {
   load(threadId: string): Promise<readonly unknown[]>

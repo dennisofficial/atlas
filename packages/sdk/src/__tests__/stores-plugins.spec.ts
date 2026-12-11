@@ -20,7 +20,7 @@ import {
 } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
-import { EAgentEvent, createAgent, fileStore, webPlugin } from '../index'
+import { createAgent, fileStore, webPlugin } from '../index'
 
 const emptySchema = z.object({}).strict()
 
@@ -124,7 +124,7 @@ describe('plugins', () => {
     ])
     const agent = createAgent({ model, plugins: [callerPlugin] })
     const failed: string[] = []
-    agent.on(EAgentEvent.Event, (event) => {
+    agent.on('event', (event) => {
       if (event.event.type === 'tool-result' && event.event.error !== undefined)
         failed.push(event.event.name)
     })
@@ -142,7 +142,7 @@ describe('plugins', () => {
     ])
     const agent = createAgent({ model, plugins: [historyPlugin] })
     const outputs: unknown[] = []
-    agent.on(EAgentEvent.Event, (event) => {
+    agent.on('event', (event) => {
       if (event.event.type === 'tool-result' && event.event.name === 'history')
         outputs.push(event.event.output)
     })

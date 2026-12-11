@@ -1,21 +1,14 @@
-import type { HookChainArgs } from '@dltech/atlas-agent'
-import type { PromptFragment, ToolDefinition } from '@dltech/atlas-core'
 import {
   EMPTY_CONTROL,
   definePlugin,
   type Plugin,
-  type PluginPodContext,
+  type PluginSlots,
   type PodSlot,
 } from '@dltech/atlas-plugin-sdk'
-import type { z } from 'zod'
 
-export type SdkPluginArgs = {
-  name: string
-  tools?: ((ctx: PluginPodContext) => readonly ToolDefinition[]) | undefined
-  hooks?: ((ctx: PluginPodContext) => HookChainArgs) | undefined
-  prompts?: readonly PromptFragment[] | undefined
-  events?: readonly z.ZodType[] | undefined
-}
+export type SdkPluginArgs = { name: string } & Pick<PodSlot, 'tools' | 'hooks'> &
+  Partial<Pick<PodSlot, 'prompts'>> &
+  Partial<Pick<PluginSlots, 'events'>>
 
 export const defineSdkPlugin = (args: SdkPluginArgs): Plugin => {
   const pod: PodSlot = {

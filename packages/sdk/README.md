@@ -50,7 +50,7 @@ returned `ModelPort` is used as is. An answer with no `auth` falls back to the p
 missing env var throws `MissingCredentialsError`, naming the provider and the variable, at the first
 model call for that provider.
 
-`auth` forms, on `ModelOptions`:
+`auth` forms, on the model answer:
 
 | Value                              | Use it for                                         |
 | ---------------------------------- | -------------------------------------------------- |
@@ -66,10 +66,11 @@ createAgent({
 ```
 
 
-An `OauthToken` is `{ accessToken, expiresAt?, accountId? }`. `expiresAt` (an ISO string) caches the
-token until it passes; a refused token is dropped so the next read calls the function again.
-`accountId` is the provider account (ChatGPT needs it). The env fallback reads `ANTHROPIC_API_KEY`,
-`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `INFERENCE_API_KEY` or `AI_GATEWAY_API_KEY` by provider.
+An `OauthToken` is `{ accessToken, expiresAt?, providerAccountId? }`. `expiresAt` (an ISO string)
+caches the token until it passes; a refused token is dropped so the next read calls the function again.
+`providerAccountId` is the provider account (ChatGPT needs it). The env fallback reads
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `INFERENCE_API_KEY` or
+`AI_GATEWAY_API_KEY` by provider.
 
 Plan tokens are meant for the vendors' own CLIs. Check the provider's terms before you use one.
 
@@ -88,9 +89,10 @@ Plan tokens are meant for the vendors' own CLIs. Check the provider's terms befo
 
 ### Events
 
-`EAgentEvent` carries `step-start`, `text-delta`, `reasoning-delta`, `tool-input-delta`, `step-end`,
-`tool-output`, `retrying`, `event` (one core `Event` as it is appended) and `turn-end` (the
-`TurnOutcome`).
+The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`, `step-end`,
+`tool-output`, `retrying`), plus `{ type: 'event', event }` (one core `Event` as it is appended) and
+`{ type: 'turn-end', outcome }` (the `TurnOutcome`). `agent.on(kind, listener)` is typed by
+`AgentEvent['type']`, so the listener receives the narrow member for its kind.
 
 ### Stores
 

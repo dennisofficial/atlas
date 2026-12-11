@@ -2,7 +2,7 @@ import { saidBody, type ThreadId } from '@dltech/atlas-core'
 import { ETurnStatus, OPERATOR_STOP_REASON } from '@dltech/atlas-agent'
 import type { LoopTurnRunner, TurnOutcome } from '@dltech/atlas-agent'
 
-import { EAgentEvent, type EventHub } from './events'
+import type { EventHub } from './events'
 import type { SdkIntake } from './intake'
 
 export type TurnDriverArgs = {
@@ -25,10 +25,10 @@ export class TurnDriver {
     this.args = args
   }
 
-  send(input: string | { text: string }): Promise<TurnOutcome> {
-    const text = typeof input === 'string' ? input : input.text
+  send(input: string | Parameters<typeof saidBody>[0]): Promise<TurnOutcome> {
+    const body = typeof input === 'string' ? saidBody({ text: input }) : saidBody(input)
     if (this.aborting && this.running !== undefined) return this.running.promise
-    this.args.intake.enqueue({ drafts: [saidBody({ text })] })
+    this.args.intake.enqueue({ drafts: [body] })
     if (this.running !== undefined) return this.running.promise
     return this.start()
   }
@@ -67,11 +67,11 @@ export class TurnDriver {
           this.aborting = false
           this.args.intake.clear()
           if (this.running?.controller === controller) this.running = undefined
-          this.args.hub.emit({ type: EAgentEvent.TurnEnd, outcome })
+          this.args.hub.emit({ type: 'turn-end', outcome })
           return outcome
         }
         this.aborting = false
-        this.args.hub.emit({ type: EAgentEvent.TurnEnd, outcome })
+        this.args.hub.emit({ type: 'turn-end', outcome })
         if (this.args.intake.pending === 0) return outcome
         outcome = await this.step(controller)
       }

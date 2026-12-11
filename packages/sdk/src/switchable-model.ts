@@ -6,13 +6,14 @@ import {
   type ModelTraits,
 } from '@dltech/atlas-core'
 
-import type { ModelAuth } from './auth'
-import type { ModelAnswer, ModelOptions } from './types'
+import type { CreateAgentModelArgs, ModelAuth } from '@dltech/atlas-model-runtime'
 
-const keyOf = (options: ModelOptions): string =>
+import type { ModelAnswer } from './types'
+
+const keyOf = (options: CreateAgentModelArgs): string =>
   `${options.name}|${options.effort ?? ''}|${options.fast ?? ''}|${options.maxTokens ?? ''}`
 
-const isOptions = (answer: ModelAnswer): answer is ModelOptions => !('step' in answer)
+const isOptions = (answer: ModelAnswer): answer is CreateAgentModelArgs => !('step' in answer)
 
 export class SwitchableModelPort extends ModelPort {
   private readonly cache = new Map<string, ModelPort>()
@@ -22,7 +23,7 @@ export class SwitchableModelPort extends ModelPort {
   constructor(
     private readonly args: {
       source: () => ModelAnswer | Promise<ModelAnswer>
-      build: (options: ModelOptions) => ModelPort
+      build: (options: CreateAgentModelArgs) => ModelPort
     },
   ) {
     super()

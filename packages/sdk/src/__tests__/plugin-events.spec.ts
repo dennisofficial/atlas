@@ -15,7 +15,7 @@ import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
-import { EAgentEvent, createAgent, defineSdkPlugin, fileStore } from '../index'
+import { createAgent, defineSdkPlugin, fileStore } from '../index'
 
 const emptySchema = z.object({}).strict()
 const customBody = z.object({ type: z.literal('custom.event'), detail: z.string() })
@@ -102,7 +102,7 @@ describe('plugin events', () => {
     ])
     const agent = createAgent({ model, plugins: [pluginAppending({ type: 'nope' })] })
     const failures: string[] = []
-    agent.on(EAgentEvent.Event, (event) => {
+    agent.on('event', (event) => {
       if (event.event.type === 'tool-result' && event.event.error !== undefined) {
         failures.push(event.event.error.message)
       }

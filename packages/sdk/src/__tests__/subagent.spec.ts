@@ -12,7 +12,7 @@ import { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { z } from 'zod'
 
-import { EAgentEvent, createAgent, type EventStore } from '../index'
+import { createAgent, type EventStore } from '../index'
 
 const taskSchema = z.object({ task: z.string() }).strict()
 
@@ -65,7 +65,7 @@ describe('sub-agents', () => {
     ])
     const agent = createAgent({ model, tools: [tool], store })
     const results: unknown[] = []
-    agent.on(EAgentEvent.Event, (event) => {
+    agent.on('event', (event) => {
       if (event.event.type === 'tool-result' && event.event.name === 'delegate')
         results.push(event.event.output)
     })

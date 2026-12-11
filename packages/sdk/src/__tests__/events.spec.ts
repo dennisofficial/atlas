@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EAgentEvent, createAgent, type AgentEvent } from '../index'
+import { createAgent, type AgentEvent } from '../index'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
 const collectUntilTurnEnd = async (iterable: AsyncIterable<AgentEvent>): Promise<AgentEvent[]> => {
   const collected: AgentEvent[] = []
   for await (const event of iterable) {
     collected.push(event)
-    if (event.type === EAgentEvent.TurnEnd) break
+    if (event.type === 'turn-end') break
   }
   return collected
 }
@@ -23,9 +23,9 @@ describe('event stream', () => {
 
     const typesOf = (events: readonly AgentEvent[]): string[] => events.map((event) => event.type)
     expect(typesOf(firstEvents)).toEqual(typesOf(secondEvents))
-    expect(firstEvents.some((event) => event.type === EAgentEvent.TextDelta)).toBe(true)
-    expect(secondEvents.some((event) => event.type === EAgentEvent.TextDelta)).toBe(true)
-    expect(firstEvents.at(-1)?.type).toBe(EAgentEvent.TurnEnd)
-    expect(secondEvents.at(-1)?.type).toBe(EAgentEvent.TurnEnd)
+    expect(firstEvents.some((event) => event.type === 'chunk')).toBe(true)
+    expect(secondEvents.some((event) => event.type === 'chunk')).toBe(true)
+    expect(firstEvents.at(-1)?.type).toBe('turn-end')
+    expect(secondEvents.at(-1)?.type).toBe('turn-end')
   })
 })
