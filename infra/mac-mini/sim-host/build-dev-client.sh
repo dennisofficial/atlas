@@ -11,8 +11,10 @@ APPS="$ROOT/apps"
 LOCK="$ROOT/build.lock"
 SCHEME=Atlas
 BUNDLE_ID=io.byatlas.atlas
-KEEP_BASELINES=6
-RECIPE=2
+KEEP_BASELINES=20
+USED="$ROOT/used"
+RECIPE=3
+SLIM_KEEPS=icloud,web,store
 
 eval "$(grep '^export PATH' "$HOME/.zprofile")"
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
@@ -90,7 +92,7 @@ build_app() {
 save_baseline() {
   local name="$1" app="$2" grant lease udid
   log "leasing a $DEVICE to prepare $name"
-  grant="$(simlock lease --platform ios --device "$DEVICE" --detach --ttl 20m | grep '"lease"' | tail -1)"
+  grant="$(simlock lease --platform ios --device "$DEVICE" --mode slim --except "$SLIM_KEEPS" --detach --ttl 20m | grep '"lease"' | tail -1)"
   lease="$(bun -e "console.log(JSON.parse(process.argv[1]).lease.id)" "$grant")"
   PREPARE_LEASE="$lease"
   udid="$(bun -e "console.log(JSON.parse(process.argv[1]).device.driverDeviceId)" "$grant")"
@@ -101,13 +103,22 @@ save_baseline() {
   PREPARE_LEASE=""
 }
 
+mark_used() {
+  mkdir -p "$USED"
+  touch "$USED/$1"
+}
+
 prune_baselines() {
-  simlock baseline list --json 2>/dev/null | bun -e "
+  simlock baseline list --json 2>/dev/null | USED="$USED" bun -e "
+    const { statSync } = await import('node:fs')
+    const usedAt = (name) => { try { return statSync(process.env.USED + '/' + name).mtimeMs } catch { return 0 } }
     const j = await Bun.stdin.json()
     const list = (Array.isArray(j) ? j : (j.baselines ?? [])).filter((b) => b.name.startsWith('atlas-') && b.name !== '$1')
-    list.sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? '')))
+    list.sort((a, b) => usedAt(b.name) - usedAt(a.name) || String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? '')))
     for (const b of list.slice($KEEP_BASELINES - 1)) console.log(b.name)
-  " | while read -r old; do simlock baseline remove "$old" --yes >/dev/null || true; done
+  " | while read -r old; do
+    simlock baseline remove "$old" --yes >/dev/null 2>&1 && rm -f "$USED/$old" || true
+  done
 }
 
 take_lock
@@ -122,4 +133,5 @@ if ! has_baseline "$NAME"; then
   save_baseline "$NAME" "$APPS/$KEY.app"
   prune_baselines "$NAME"
 fi
+mark_used "$NAME"
 echo "$NAME"

@@ -13,7 +13,14 @@ QUEUE_ATTEMPTS=5
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 export AGENT_DEVICE_DAEMON_AUTH_TOKEN="${AGENT_DEVICE_DAEMON_AUTH_TOKEN:-${SIM_AGENT_TOKEN:-}}"
-export AGENT_DEVICE_SESSION="${AGENT_DEVICE_SESSION:-sim-$(hostname | tr -cd 'a-zA-Z0-9-' | tail -c 40)}"
+default_session() {
+  local pod thread=""
+  pod="$(hostname | tr -cd 'a-zA-Z0-9-' | tail -c 24)"
+  [ -z "${ATLAS_THREAD_DIR:-}" ] || thread="-$(basename "$ATLAS_THREAD_DIR" | tr -cd 'a-zA-Z0-9' | head -c 8)"
+  echo "sim-$pod$thread"
+}
+
+export AGENT_DEVICE_SESSION="${AGENT_DEVICE_SESSION:-$(default_session)}"
 
 fail() { echo "error: $*" >&2; exit 1; }
 note() { echo "[sim] $*" >&2; }
@@ -58,7 +65,7 @@ local_fingerprint() {
 }
 
 pushed_sha() {
-  git -C "$REPO_ROOT" fetch -q origin
+  git -C "$REPO_ROOT" fetch -q origin 2>/dev/null || note "git fetch failed; using the refs this checkout already has"
   local head
   head="$(git -C "$REPO_ROOT" rev-parse HEAD)"
   if [ -n "$(git -C "$REPO_ROOT" branch -r --contains "$head")" ]; then
