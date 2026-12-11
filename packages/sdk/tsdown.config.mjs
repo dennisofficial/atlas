@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 
 import { defineConfig } from 'tsdown'
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+const version = process.env.SDK_VERSION ?? pkg.version
 
 export default defineConfig({
   entry: ['src/index.ts'],

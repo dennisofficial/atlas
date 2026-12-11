@@ -21,10 +21,16 @@ const hasTypes = existsSync(join(distDir, 'index.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
-  version: source.version,
+  version: process.env.SDK_VERSION ?? source.version,
   type: 'module',
   main: './index.js',
   module: './index.js',
+  files: ['index.js', 'index.d.ts'],
+  repository: {
+    type: 'git',
+    url: 'git+https://github.com/dennisofficial/atlas.git',
+    directory: 'packages/sdk',
+  },
   ...(hasTypes ? { types: './index.d.ts' } : {}),
   exports: {
     '.': {

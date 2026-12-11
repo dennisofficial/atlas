@@ -185,3 +185,16 @@ packs the tarball, installs it in a temp directory, typechecks a strict `consume
 - Rewound `tool_search` results are not excluded from tool selection.
 - `interrupt()` drops steers that were not yet taken in; their `send` resolves with the interrupted
   outcome and they do not replay on a later turn.
+
+## Release
+
+CI publishes `@byatlas/agent-sdk` on its own. A merge to `main` that changes the SDK's workspace
+closure triggers the `sdk-release` job once the required `ci` check passes; a merge that touches
+nothing the SDK ships skips it. The version comes from the commit titles since the last `sdk-v*`
+tag: `feat` bumps the minor, `fix` and anything else bump the patch, and `!` is breaking. Each
+publish is tagged `sdk-vX.Y.Z`, and the tag is the base for the next version.
+
+Publishing uses npm trusted publishing: the job runs on a GitHub-hosted runner with
+`id-token: write` and publishes with the npm CLI from a copy of `dist/`, so no npm token is stored
+in CI and provenance is attached automatically. `bun run build && bun run smoke` runs in the
+`check` job, so a broken bundle fails before merge.

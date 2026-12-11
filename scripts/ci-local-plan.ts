@@ -34,6 +34,12 @@ function checkSteps(): LocalStep[] {
     { job: ECiJob.Check, name: 'lint and format', cwd: '.', command: 'bun run lint' },
     {
       job: ECiJob.Check,
+      name: 'build and smoke the sdk',
+      cwd: 'packages/sdk',
+      command: 'bun run build && bun run smoke',
+    },
+    {
+      job: ECiJob.Check,
       name: 'typecheck (cold)',
       cwd: '.',
       command: 'bun run typecheck --force -- --incremental false',
