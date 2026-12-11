@@ -67,11 +67,32 @@ export const agentEventOfOutput = (event: AgentOutputEvent): AgentEvent | undefi
 
 type Handler = (event: AgentEvent) => void
 
+class EventStream {
+  private readonly queue: AgentEvent[] = []
+  private waiter: ((event: AgentEvent) => void) | undefined
+
+  push(event: AgentEvent): void {
+    if (this.waiter !== undefined) {
+      const resume = this.waiter
+      this.waiter = undefined
+      resume(event)
+      return
+    }
+    this.queue.push(event)
+  }
+
+  next(): Promise<AgentEvent> {
+    const buffered = this.queue.shift()
+    if (buffered !== undefined) return Promise.resolve(buffered)
+    return new Promise<AgentEvent>((resolve) => {
+      this.waiter = resolve
+    })
+  }
+}
+
 export class EventHub {
   private readonly listeners = new Set<Handler>()
-  private readonly buffer: AgentEvent[] = []
-  private waiter: ((event: AgentEvent) => void) | undefined
-  private iterators = 0
+  private readonly streams = new Set<EventStream>()
 
   on<K extends EAgentEvent>(kind: K, listener: (event: AgentEventOf<K>) => void): () => void {
     const handler: Handler = (event) => {
@@ -85,31 +106,17 @@ export class EventHub {
   }
 
   emit(event: AgentEvent): void {
-    if (this.waiter !== undefined) {
-      const resume = this.waiter
-      this.waiter = undefined
-      resume(event)
-    } else if (this.iterators > 0) {
-      this.buffer.push(event)
-    }
+    for (const stream of this.streams) stream.push(event)
     for (const handler of this.listeners) handler(event)
   }
 
   async *events(): AsyncIterable<AgentEvent> {
-    this.iterators += 1
+    const stream = new EventStream()
+    this.streams.add(stream)
     try {
-      for (;;) {
-        const buffered = this.buffer.shift()
-        if (buffered !== undefined) {
-          yield buffered
-          continue
-        }
-        yield await new Promise<AgentEvent>((resolve) => {
-          this.waiter = resolve
-        })
-      }
+      for (;;) yield await stream.next()
     } finally {
-      this.iterators -= 1
+      this.streams.delete(stream)
     }
   }
 }

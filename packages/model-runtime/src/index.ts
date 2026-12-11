@@ -1,6 +1,12 @@
 export { AiSdkModelPort } from './ai-sdk-model-port'
 export { tracedLanguageModel } from './traced-language-model'
 export { createProviderModel } from './providers'
+export {
+  GATEWAY_PROVIDER_ID,
+  INFERENCE_PROVIDER_ID,
+  OPENAI_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+} from './provider-ids'
 export { EFastRefusal, type FastRefusal } from './providers/fast-fallback'
 export { CLAUDE_CODE_VERSION } from './providers/anthropic-subscription-attribution'
 export { normalizeProviderFailure } from './failure'

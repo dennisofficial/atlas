@@ -10,11 +10,16 @@ export type TurnDriverArgs = {
   intake: SdkIntake
   hub: EventHub
   threadId: ThreadId
+  interruptedOutcome: () => TurnOutcome
+  resolveModel: () => Promise<void>
 }
+
+type Running = { promise: Promise<TurnOutcome>; controller: AbortController }
 
 export class TurnDriver {
   private readonly args: TurnDriverArgs
-  private running: { promise: Promise<TurnOutcome>; controller: AbortController } | undefined
+  private running: Running | undefined
+  private aborting = false
 
   constructor(args: TurnDriverArgs) {
     this.args = args
@@ -22,15 +27,16 @@ export class TurnDriver {
 
   send(input: string | { text: string }): Promise<TurnOutcome> {
     const text = typeof input === 'string' ? input : input.text
+    if (this.aborting && this.running !== undefined) return this.running.promise
     this.args.intake.enqueue({ drafts: [saidBody({ text })] })
     if (this.running !== undefined) return this.running.promise
     return this.start()
   }
 
   interrupt(): void {
-    if (this.running === undefined) return
+    if (this.running === undefined || this.aborting) return
+    this.aborting = true
     this.running.controller.abort(OPERATOR_STOP_REASON)
-    this.args.intake.clear()
   }
 
   private start(): Promise<TurnOutcome> {
@@ -40,23 +46,38 @@ export class TurnDriver {
     return promise
   }
 
-  private async drive(controller: AbortController): Promise<TurnOutcome> {
+  private async step(controller: AbortController): Promise<TurnOutcome> {
     try {
-      let outcome = await this.args.runner.runTurn({
+      return await this.args.runner.runTurn({
         threadId: this.args.threadId,
         signal: controller.signal,
       })
-      this.args.hub.emit({ type: EAgentEvent.TurnEnd, outcome })
-      while (outcome.status !== ETurnStatus.Interrupted && this.args.intake.pending > 0) {
-        outcome = await this.args.runner.runTurn({
-          threadId: this.args.threadId,
-          signal: controller.signal,
-        })
+    } catch (error) {
+      if (controller.signal.aborted) return this.args.interruptedOutcome()
+      throw error
+    }
+  }
+
+  private async drive(controller: AbortController): Promise<TurnOutcome> {
+    try {
+      await this.args.resolveModel()
+      let outcome = await this.step(controller)
+      for (;;) {
+        if (outcome.status === ETurnStatus.Interrupted) {
+          this.aborting = false
+          this.args.intake.clear()
+          if (this.running?.controller === controller) this.running = undefined
+          this.args.hub.emit({ type: EAgentEvent.TurnEnd, outcome })
+          return outcome
+        }
+        this.aborting = false
         this.args.hub.emit({ type: EAgentEvent.TurnEnd, outcome })
+        if (this.args.intake.pending === 0) return outcome
+        outcome = await this.step(controller)
       }
-      return outcome
     } finally {
-      this.running = undefined
+      this.aborting = false
+      if (this.running?.controller === controller) this.running = undefined
     }
   }
 }

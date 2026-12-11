@@ -28,3 +28,10 @@ export class EchoTool extends SchemaTool<typeof inputSchema> {
 export const effort: EEffort = EEffort.High
 
 export const start = (options: CreateAgentOptions): Agent => createAgent(options)
+
+export const buildAgent = (): Agent =>
+  createAgent({
+    model: () => ({ name: 'anthropic/claude-opus-4-5', effort: EEffort.High }),
+    auth: (provider) => (provider === 'anthropic' ? { apiKey: 'sk-test' } : undefined),
+    tools: [new EchoTool()],
+  })

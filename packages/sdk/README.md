@@ -29,17 +29,60 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 
 ## Capabilities
 
+### Switch models and credentials
+
+`model` is a model, a `ModelPort`, or a function the SDK calls before every model step. `auth` is a
+per-provider map or a function the SDK calls on every credential read. A changed answer takes
+effect on the next step: swap mid-turn or between turns by changing your own state.
+
+```ts
+const agent = createAgent({
+  model: () =>
+    useFast ? { name: 'anthropic/claude-haiku-4-5' } : { name: 'anthropic/claude-opus-4-5' },
+  auth: (provider) => JSON.parse(readFileSync(`/keys/${provider}.json`, 'utf8')), // { apiKey } | { accessToken } | undefined for the env fallback
+})
+```
+
+An unchanged model answer reuses the built port (keyed by name, effort, fast and maxTokens). A
+returned `ModelPort` is used as is. A provider missing from `auth` (or `auth` returning `undefined`)
+falls back to its env var; a missing both throws `MissingCredentialsError`, naming the provider and
+the variable, at the first model call for that provider.
+
+`auth` forms, per provider:
+
+| Value                              | Use it for                                         |
+| ---------------------------------- | -------------------------------------------------- |
+| `{ apiKey: 'sk-...' }`             | A provider API key.                                |
+| `{ accessToken: 'oat-...' }`       | A plan OAuth token, used as is.                    |
+| `{ accessToken: async () => tok }` | A plan token that may refresh; refetched on a 401. |
+| a core `CredentialPort`            | Full control, such as account rotation.            |
+
+```ts
+createAgent({
+  model: { name: 'anthropic/claude-opus-4-5' },
+  auth: { anthropic: { apiKey: process.env.ANTHROPIC_API_KEY } },
+})
+```
+
+An `OauthToken` is `{ accessToken, expiresAt?, accountId? }`. `expiresAt` (an ISO string) caches the
+token until it passes; a refused token is dropped so the next read calls the function again.
+`accountId` is the provider account (ChatGPT needs it). The env fallback reads `ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `INFERENCE_API_KEY` or `AI_GATEWAY_API_KEY` by provider.
+
+Plan tokens are meant for the vendors' own CLIs. Check the provider's terms before you use one.
+
 ### Run an agent
 
-- `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, cwd? })`
-  returns an `Agent`. `model` is either `{ name, effort?, fast?, maxTokens?, apiKey?, credentials? }`
-  (passed to `createAgentModel`) or a core `ModelPort`.
+- `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd? })`
+  returns an `Agent`. `model` is either `{ name, effort?, fast?, maxTokens?, auth? }` (mapped onto
+  `createAgentModel`) or a core `ModelPort`.
 - `agent.send(text | { text })` runs a turn when idle, or steers the running turn at its next step.
   It resolves to a `TurnOutcome`.
 - `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve
   with the interrupted outcome.
 - `agent.on(kind, listener)` subscribes to one event kind; `agent.events()` is an async iterator
-  that never ends on its own. `agent.history()` reads the stored log.
+  that never ends on its own. `agent.history()` reads the stored log; `agent.lastText()` returns the
+  text of the last assistant message in the thread, or `undefined`.
 
 ### Events
 
@@ -61,6 +104,62 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
 - `webPlugin({ jinaKey? })` is a ready plugin with `web_search` and `web_fetch`.
+- `defineSdkPlugin({ name, tools?(ctx), hooks?(ctx), prompts?, events? })` builds a full `Plugin`
+  with the other slots empty, so a tool, a hook and a prompt fragment need no slot boilerplate. A
+  plugin that appends its own event type declares it in `events` and calls `ctx.append`; an event
+  type no plugin declares is rejected with `SdkEventNotDeclaredError`.
+
+### Extend the loop
+
+`overrides` replaces individual loop dependencies; each is spread into the runner last, so it wins
+over the SDK default. The names and the types a caller needs are re-exported:
+
+```ts
+createAgent({
+  model,
+  overrides: { retry, normalizeFailure, watchLoop, applyLoopCut, onChunk, spend, trace, logPort },
+})
+```
+
+### Sub-agents
+
+There are no built-in sub-agents; build one as a tool. The tool creates a child `createAgent` with
+the same store and its own `threadId`, forwards the tool signal to `child.interrupt()`, and returns
+the child's last message:
+
+```ts
+class DelegateTool extends SchemaTool<typeof taskSchema> {
+  readonly name = 'delegate'
+  readonly description = 'runs a child agent and returns its last message'
+  readonly effect = EToolEffect.Read
+  readonly inputSchema = taskSchema
+  override readonly pathFields = TAKES_NO_PATHS
+
+  constructor(private readonly store: EventStore) {
+    super()
+  }
+
+  protected override async run(args: ToolRun<typeof taskSchema>): Promise<ToolOutcome> {
+    const child = createAgent({
+      model: childModel,
+      store: this.store,
+      threadId: `child-${args.idempotencyKey}`,
+    })
+    const onAbort = (): void => child.interrupt()
+    args.signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      await child.send(args.input.task)
+      const text = await child.lastText()
+      return { ok: true, output: text ?? null, modelText: text ?? '' }
+    } finally {
+      args.signal.removeEventListener('abort', onAbort)
+    }
+  }
+}
+```
+
+The child shares the store, so its history is durable and resumable; giving it its own tools and
+model is a normal `createAgent` call.
 
 ### Build
 
@@ -70,3 +169,14 @@ third-party runtime deps stay external. The declarations are emitted with `tsc -
 tsconfig.dts.json` into `dist/types` and bundled to `dist/index.d.ts` with rollup. `bun run smoke`
 packs the tarball, installs it in a temp directory, typechecks a strict `consumer.ts` with `tsc
 --noEmit` (`moduleResolution: nodenext`) and runs the bundle under `node`.
+
+## Limits
+
+- No built-in compaction: pass `contextRelief` to supply one.
+- No built-in sub-agents: build them as tools, as in [Sub-agents](#sub-agents).
+- Plugins run only their pod slot. A member that needs the daemon or control plane (`call`,
+  `control`, `messages`, `classifier`, `sessions`, `worktrees`, `analytics`, `resources`, `view`,
+  `onDaemonEvent`) throws `SdkUnsupportedError`.
+- Rewound `tool_search` results are not excluded from tool selection.
+- `interrupt()` drops steers that were not yet taken in; their `send` resolves with the interrupted
+  outcome and they do not replay on a later turn.

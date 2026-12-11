@@ -1,12 +1,6 @@
 import {
-  eventBodySchema,
-  chainHash,
-  GENESIS_HASH,
-  type Event,
   type EventBody,
-  type EventDraft,
   type PromptFragment,
-  type RecordEvent,
   type RunId,
   type ThreadId,
   type ToolDefinition,
@@ -36,6 +30,7 @@ import {
 
 import { SdkUnsupportedError } from './errors'
 import type { SdkIntake } from './intake'
+import { recordLogOf } from './record-log'
 import type { SdkRecord } from './store-record'
 
 const unsupported =
@@ -62,24 +57,6 @@ const control: PodControl = {
   subscriptions: EMPTY_SUBSCRIPTIONS,
   artifacts: EMPTY_ARTIFACTS,
 } as PodControl
-
-const draftsOf = (drafts: readonly unknown[]): EventDraft[] =>
-  drafts.filter((draft): draft is EventDraft => eventBodySchema.safeParse(draft).success)
-
-const recordLogOf = (args: {
-  schema: ReturnType<typeof eventSchemaOf>
-  events: readonly Event[]
-}): readonly RecordEvent[] => {
-  let prevHash = GENESIS_HASH
-  const log: RecordEvent[] = []
-  for (const event of args.events) {
-    const parsed = args.schema.safeParse({ ...event, epoch: 0, prevHash })
-    if (!parsed.success) continue
-    log.push(parsed.data)
-    prevHash = chainHash(parsed.data)
-  }
-  return log
-}
 
 export type PluginComposition = {
   composed: ComposedPod
@@ -113,15 +90,14 @@ export const buildPlugins = (args: {
     worktrees: EMPTY_WORKTREES,
     resources: EMPTY_POD_RESOURCES,
     append: async (drafts: Parameters<PluginPodContext['append']>[0]) => {
-      await record.append({ threadId, runId: args.newRunId(), drafts: draftsOf(drafts) })
+      await record.appendBodies({ threadId, runId: args.newRunId(), drafts })
     },
     notify: async (event: EventBody) => {
       intake.enqueue({ drafts: [event] })
     },
     view: unsupported('view'),
-    history: async () =>
-      recordLogOf({ schema: eventSchema, events: await record.composedEvents({ threadId }) }),
-    events: () => recordLogOf({ schema: eventSchema, events: record.eventsOf(threadId) }),
+    history: async () => recordLogOf({ schema: eventSchema, events: await record.rows(threadId) }),
+    events: () => recordLogOf({ schema: eventSchema, events: record.rawRowsOf(threadId) }),
     call: unsupported('call'),
     live: () => undefined,
     onDaemonEvent: unsupported('onDaemonEvent'),
