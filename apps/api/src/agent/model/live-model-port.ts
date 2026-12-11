@@ -15,7 +15,7 @@ import {
 import type { ModelConfig } from '../config/agent-host-config'
 import type { ResolvedRoleModel } from '../config/model-config'
 import type { AccountRotation } from './account-rotation'
-import type { AiSdkModelPort } from './ai-sdk-model-port'
+import type { AiSdkModelPort } from '@dltech/atlas-model-runtime'
 
 const configKeyOf = (config: ModelConfig): string =>
   config.configured === false

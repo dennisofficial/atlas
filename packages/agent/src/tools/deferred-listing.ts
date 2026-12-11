@@ -1,4 +1,3 @@
-import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
 import {
   EPinnedKey,
   EPinnedSlot,
@@ -8,6 +7,7 @@ import {
   toolNamesByServerOf,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
+import type { RegisteredBeforeTurn } from '../hooks/registry'
 
 const LISTING_INTRO = [
   `These tools can be found and loaded with ${TOOL_SEARCH_NAME}.`,

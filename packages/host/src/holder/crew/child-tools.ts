@@ -1,7 +1,5 @@
-import { ToolRegistry } from '@dltech/atlas-agent'
+import { ToolRegistry, withDiscoveryTools } from '@dltech/atlas-agent'
 import type { ToolDeclaration, ToolDefinition } from '@dltech/atlas-core'
-
-import { withDiscoveryTools } from '../discovery'
 
 export class DeniedToolRegistry extends ToolRegistry {
   private readonly denied: ReadonlySet<string>

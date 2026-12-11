@@ -9,7 +9,7 @@ import {
 } from '@dltech/atlas-core'
 import { ELogSeverity, LogPort, type LogEntry } from '@dltech/atlas-observability'
 
-import { EFastRefusal } from '../../model/providers/fast-fallback'
+import { EFastRefusal } from '@dltech/atlas-model-runtime'
 import { fastRefusalHandler, type FastRefusalSessions } from '../fast-refusal'
 
 const CHOICE: ModelChoice = {

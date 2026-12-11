@@ -1,0 +1,264 @@
+import {
+  eventBodySchema,
+  eventEnvelopeSchema,
+  loopStateOf,
+  rowsOwnedBy,
+  stampEvent,
+  toEventId,
+  type Event,
+  type EventBody,
+  type EventDraft,
+  type EventEnvelope,
+  type FactRecord,
+  type IdPort,
+  type PluginEventBody,
+  type RunId,
+  type ThreadId,
+} from '@dltech/atlas-core'
+import type { z } from 'zod'
+
+import { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
+
+import { SdkEventNotDeclaredError } from './errors'
+import type { EventStore, StoredEvent } from './store'
+
+const seqOf = (row: unknown): number | undefined => {
+  if (typeof row !== 'object' || row === null) return undefined
+  const seq = (row as { seq?: unknown }).seq
+  return typeof seq === 'number' ? seq : undefined
+}
+
+const envelopeOf = (row: unknown): EventEnvelope | undefined => {
+  const parsed = eventEnvelopeSchema.safeParse(row)
+  return parsed.success ? parsed.data : undefined
+}
+
+const typeOf = (draft: unknown): string => {
+  if (typeof draft === 'object' && draft !== null && 'type' in draft) {
+    const type = (draft as { type?: unknown }).type
+    if (typeof type === 'string') return type
+  }
+  return 'unknown'
+}
+
+export type SdkRecordArgs = {
+  ids: IdPort
+  store: EventStore
+  bodySchema: z.ZodType<EventBody | PluginEventBody>
+  onEvents?: ((events: readonly Event[]) => void) | undefined
+}
+
+export class SdkRecord extends AgentRecordPort implements ModelContextPort {
+  private readonly rowsByThread = new Map<ThreadId, unknown[]>()
+  private readonly highWater = new Map<ThreadId, number>()
+  private readonly factsByThread = new Map<ThreadId, FactRecord[]>()
+  private readonly hydrated = new Map<ThreadId, Promise<void>>()
+  private readonly chains = new Map<ThreadId, Promise<unknown>>()
+  private readonly args: SdkRecordArgs
+  private skipped = 0
+
+  constructor(args: SdkRecordArgs) {
+    super()
+    this.args = args
+  }
+
+  skippedRows(): number {
+    return this.skipped
+  }
+
+  eventsOf(threadId: ThreadId): readonly Event[] {
+    const rows = this.rowsByThread.get(threadId) ?? []
+    const events: Event[] = []
+    for (const row of rows) {
+      const envelope = envelopeOf(row)
+      const body = eventBodySchema.safeParse(row)
+      if (envelope === undefined || !body.success) continue
+      events.push(stampEvent({ draft: body.data, envelope }))
+    }
+    return events
+  }
+
+  rawRowsOf(threadId: ThreadId): readonly unknown[] {
+    return this.rowsByThread.get(threadId) ?? []
+  }
+
+  async rows(threadId: ThreadId): Promise<readonly unknown[]> {
+    await this.ensureHydrated(threadId)
+    return this.rawRowsOf(threadId)
+  }
+
+  private factsOf(threadId: ThreadId): readonly FactRecord[] {
+    return this.factsByThread.get(threadId) ?? []
+  }
+
+  private ensureHydrated(threadId: ThreadId): Promise<void> {
+    const existing = this.hydrated.get(threadId)
+    if (existing !== undefined) return existing
+    const loading = this.hydrate(threadId)
+    this.hydrated.set(threadId, loading)
+    return loading
+  }
+
+  private async hydrate(threadId: ThreadId): Promise<void> {
+    const rows = await this.args.store.load(threadId)
+    const kept: unknown[] = []
+    let high = 0
+    for (const row of rows) {
+      const seq = seqOf(row)
+      if (seq !== undefined && seq > high) high = seq
+      if (envelopeOf(row) === undefined || !this.args.bodySchema.safeParse(row).success) {
+        this.skipped += 1
+        continue
+      }
+      kept.push(row)
+    }
+    this.rowsByThread.set(threadId, kept)
+    this.highWater.set(threadId, high)
+  }
+
+  private serialize<T>(threadId: ThreadId, run: () => Promise<T>): Promise<T> {
+    const previous = this.chains.get(threadId) ?? Promise.resolve()
+    const next = previous.then(run, run)
+    this.chains.set(
+      threadId,
+      next.then(
+        () => undefined,
+        () => undefined,
+      ),
+    )
+    return next
+  }
+
+  private envelopesFor(args: {
+    threadId: ThreadId
+    runId: RunId
+    parentRunId?: RunId | undefined
+    depth?: number | undefined
+    count: number
+  }): EventEnvelope[] {
+    const base = this.highWater.get(args.threadId) ?? 0
+    const at = new Date().toISOString()
+    const envelopes: EventEnvelope[] = []
+    for (let index = 0; index < args.count; index += 1) {
+      envelopes.push({
+        id: toEventId(String(this.args.ids.nextEventId())),
+        seq: base + 1 + index,
+        threadId: args.threadId,
+        runId: args.runId,
+        ...(args.parentRunId === undefined ? {} : { parentRunId: args.parentRunId }),
+        depth: args.depth ?? 0,
+        at,
+      })
+    }
+    return envelopes
+  }
+
+  private async commit(args: {
+    threadId: ThreadId
+    rows: readonly StoredEvent[]
+    nextSeq: number
+  }): Promise<void> {
+    const previousRows = this.rowsByThread.get(args.threadId) ?? []
+    const previousSeq = this.highWater.get(args.threadId) ?? 0
+    this.rowsByThread.set(args.threadId, [...previousRows, ...args.rows])
+    this.highWater.set(args.threadId, args.nextSeq)
+    try {
+      await this.args.store.append({ threadId: args.threadId, events: args.rows })
+    } catch (error) {
+      this.rowsByThread.set(args.threadId, previousRows)
+      this.highWater.set(args.threadId, previousSeq)
+      throw error
+    }
+  }
+
+  append: AgentRecordPort['append'] = async (args) =>
+    this.serialize(args.threadId, () => this.writeDrafts(args))
+
+  private async writeDrafts(args: {
+    threadId: ThreadId
+    runId: RunId
+    parentRunId?: RunId | undefined
+    depth?: number | undefined
+    drafts: readonly EventDraft[]
+    signal?: AbortSignal | undefined
+  }): Promise<Event[]> {
+    await this.ensureHydrated(args.threadId)
+    args.signal?.throwIfAborted()
+    const envelopes = this.envelopesFor({ ...args, count: args.drafts.length })
+    const stamped: Event[] = []
+    for (let index = 0; index < args.drafts.length; index += 1) {
+      const draft = args.drafts[index]
+      const envelope = envelopes[index]
+      if (draft === undefined || envelope === undefined) continue
+      stamped.push(stampEvent({ draft, envelope }))
+    }
+    const base = this.highWater.get(args.threadId) ?? 0
+    await this.commit({ threadId: args.threadId, rows: stamped, nextSeq: base + stamped.length })
+    this.args.onEvents?.(stamped)
+    return stamped
+  }
+
+  appendBodies = async (args: {
+    threadId: ThreadId
+    runId: RunId
+    drafts: readonly unknown[]
+  }): Promise<void> => this.serialize(args.threadId, () => this.writeBodies(args))
+
+  private async writeBodies(args: {
+    threadId: ThreadId
+    runId: RunId
+    drafts: readonly unknown[]
+  }): Promise<void> {
+    await this.ensureHydrated(args.threadId)
+    const bodies: (EventBody | PluginEventBody)[] = args.drafts.map((draft) => {
+      const parsed = this.args.bodySchema.safeParse(draft)
+      if (!parsed.success) throw new SdkEventNotDeclaredError(typeOf(draft))
+      return parsed.data
+    })
+    const envelopes = this.envelopesFor({
+      threadId: args.threadId,
+      runId: args.runId,
+      count: bodies.length,
+    })
+    const rows: StoredEvent[] = []
+    const core: Event[] = []
+    for (let index = 0; index < bodies.length; index += 1) {
+      const body = bodies[index]
+      const envelope = envelopes[index]
+      if (body === undefined || envelope === undefined) continue
+      rows.push(stampEvent({ draft: body, envelope }))
+      const coreBody = eventBodySchema.safeParse(body)
+      if (coreBody.success) core.push(stampEvent({ draft: coreBody.data, envelope }))
+    }
+    const base = this.highWater.get(args.threadId) ?? 0
+    await this.commit({ threadId: args.threadId, rows, nextSeq: base + rows.length })
+    if (core.length > 0) this.args.onEvents?.(core)
+  }
+
+  ownEvents: AgentRecordPort['ownEvents'] = async ({ threadId, afterSeq }) => {
+    await this.ensureHydrated(threadId)
+    return this.eventsOf(threadId).filter((event) => event.seq > (afterSeq ?? 0))
+  }
+
+  composedEvents: AgentRecordPort['composedEvents'] = async ({ threadId }) => {
+    await this.ensureHydrated(threadId)
+    return [...this.eventsOf(threadId)]
+  }
+
+  read: ModelContextPort['read'] = async ({ threadId }) => {
+    await this.ensureHydrated(threadId)
+    return { events: [...this.eventsOf(threadId)] }
+  }
+
+  override factsOfKind: AgentRecordPort['factsOfKind'] = async ({ threadId, kind }) =>
+    this.factsOf(threadId).filter((fact) => fact.kind === kind)
+
+  override appendFacts: AgentRecordPort['appendFacts'] = async ({ threadId, facts }) => {
+    this.factsByThread.set(threadId, [...this.factsOf(threadId), ...facts])
+  }
+
+  loopState: AgentRecordPort['loopState'] = async ({ threadId }) => {
+    await this.ensureHydrated(threadId)
+    return loopStateOf({ events: rowsOwnedBy({ events: this.eventsOf(threadId), threadId }) })
+  }
+}

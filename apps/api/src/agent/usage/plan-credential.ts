@@ -2,7 +2,7 @@ import { CredentialPort, EAuthKind, toAccountId, type Credential } from '@dltech
 import { accountCredentialOf } from '@dltech/atlas-credentials'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 
-import { CredentialError, ECredentialFailure } from '../model/credential-error'
+import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
 import type { ModelTokenService } from '../tokens/model-token-service'
 import type { UsageAccountRow } from './usage-accounts'
 

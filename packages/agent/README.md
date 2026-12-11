@@ -33,7 +33,8 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - `LoopTurnRunner`: the runner. Construct it with `TurnDeps`.
 - `TurnRunner`: the abstract port with `say`, `runTurn` and `resume`.
-- `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer.
+- `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer. The
+  package exports the type so a caller that supplies overrides (the SDK) picks the fields by name.
 - `TurnOutcome`, `ETurnStatus`: how a turn ends: `completed`, `paused`, `idle`, `interrupted`,
   `failed`, `waiting-for-model`, `parked` or `relocation-paused`.
 - `PauseSignal`: pause a running turn at the next step boundary. `say`, `runTurn` and `resume` take it
@@ -91,6 +92,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   rules and annotators the main step uses, and without `beforeStep` so a once-only hook never runs
   for it. Its optional `beforeAnnotators` shapes the messages the tool will not send before the
   annotators place cache breakpoints, so the breakpoints land on the tail that survives.
+- `withDiscoveryTools(registry)`, `ToolSearchTool`: add `tool_search`, which finds a tool declared `deferred` and makes it callable on the next step. `deferredListingHook({ declarations })` is the `beforeTurn` hook that pins the list of deferred tool names.
 - `TurnDeps.onceLedger`: an `OnceLedger` runs one keyed decision once, so a retry does not repeat it.
 - A used-up credential is not retried as it is: the step asks `ModelPort.failover` for another account of the same provider and kind and runs the step again, once per account.
 

@@ -1,4 +1,3 @@
-import { ToolRegistry } from '@dltech/atlas-agent'
 import {
   EToolEffect,
   SchemaTool,
@@ -11,6 +10,7 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
+import { ToolRegistry } from './registry'
 
 const SEARCH_DESCRIPTION = [
   'Find a tool that is available but not loaded, without spending prompt space on every schema.',

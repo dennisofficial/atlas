@@ -10,7 +10,7 @@ import type { SessionModelAsk } from '@dltech/atlas-models'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { modelLabelOf } from '../config/model-labels'
-import { EFastRefusal, type FastRefusal } from '../model/providers/fast-fallback'
+import { EFastRefusal, type FastRefusal } from '@dltech/atlas-model-runtime'
 
 export type FastRefusalSessions = {
   readSession(args: { sessionId: string }): Promise<{ modelFast: boolean } | undefined>

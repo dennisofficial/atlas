@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import {
   EToolEffect,
   TOOL_SEARCH_NAME,
@@ -12,6 +11,7 @@ import {
 import { z } from 'zod'
 
 import { withDiscoveryTools } from '../discovery'
+import { InMemoryToolRegistry } from '../registry'
 
 class ProbeTool extends ToolDefinition {
   readonly description: string

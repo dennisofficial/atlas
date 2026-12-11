@@ -32,7 +32,7 @@ import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import { signerAttachmentUrls, signerUrls } from '../media/media-urls'
 import { MediaSigner } from '../media/media-signer'
-import { AiSdkModelPort } from '../model/ai-sdk-model-port'
+import { AiSdkModelPort } from '@dltech/atlas-model-runtime'
 import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { startDaemon, type RigDaemon } from '../testing/rig-daemon'
 import { SandboxSaidUploads } from '../uploads/sandbox-said-uploads'

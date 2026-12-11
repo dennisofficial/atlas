@@ -23,7 +23,7 @@ import type { ResolvedRoleModel } from '../../config/model-config'
 import { AgentHostCredentialPort } from '../../config/agent-host-credential-port'
 import type { IssuedModelToken } from '../../tokens/oauth-types'
 import { fakeModelSourceOf } from '../../testing/model-source'
-import { AiSdkModelPort } from '../ai-sdk-model-port'
+import { AiSdkModelPort } from '@dltech/atlas-model-runtime'
 import { LiveModelPort } from '../live-model-port'
 
 type Configured = Extract<ModelConfig, { configured: true }>

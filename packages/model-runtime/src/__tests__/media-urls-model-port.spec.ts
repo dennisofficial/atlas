@@ -12,7 +12,7 @@ import {
   type ModelCard,
 } from '@dltech/atlas-core'
 
-import type { MediaSource } from '../../media/media-urls'
+import type { MediaSource } from '../media-source'
 import { AiSdkModelPort } from '../ai-sdk-model-port'
 
 const media: MediaRef = {

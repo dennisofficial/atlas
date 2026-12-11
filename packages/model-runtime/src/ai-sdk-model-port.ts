@@ -31,7 +31,7 @@ import { StreamEndedWithoutFinish } from './stream-ended-without-finish'
 import { isV4Model, withResponseDeadline } from './response-deadline'
 import { toInstructions } from './instructions'
 import { providerIdentityOf } from './provider-identity'
-import { mediaHashesOf, type MediaSource } from '../media/media-urls'
+import { mediaHashesOf, type MediaSource } from './media-source'
 import {
   toModelMessages,
   type MediaBytes,

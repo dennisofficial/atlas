@@ -29,8 +29,8 @@ jobs:
       - name: bump the pinned version and open a PR on drift
         run: |
           set -euo pipefail
-          (cd apps/api && bun run generate:claude-code-version)
-          attribution=apps/api/src/agent/model/providers/anthropic-subscription-attribution.ts
+          (cd packages/model-runtime && bun run generate:claude-code-version)
+          attribution=packages/model-runtime/src/providers/anthropic-subscription-attribution.ts
           if git diff --quiet -- "$attribution"; then
             echo "claude code attribution version is fresh"
             exit 0
