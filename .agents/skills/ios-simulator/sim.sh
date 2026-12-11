@@ -8,6 +8,7 @@ SSH_KEY="$HOME/.ssh/atlas_mac_sim"
 TOOLS="${XDG_CACHE_HOME:-$HOME/.cache}/atlas-ios-sim"
 DEFAULT_DEVICE="iPhone 18 Pro Max"
 KEEPALIVE_SECONDS=120
+QUEUE_ATTEMPTS=5
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 export AGENT_DEVICE_DAEMON_AUTH_TOKEN="${AGENT_DEVICE_DAEMON_AUTH_TOKEN:-${SIM_AGENT_TOKEN:-}}"
@@ -86,6 +87,21 @@ dev_client_url() {
   echo "atlas://expo-development-client/?url=$encoded"
 }
 
+lease_baseline() {
+  local baseline="$1" attempt output
+  for attempt in $(seq 1 "$QUEUE_ATTEMPTS"); do
+    if output="$(agent_device open --platform ios --device-baseline "$baseline" 2>&1)"; then
+      echo "$output"
+      return
+    fi
+    case "$output" in
+      *"error code: 524"*) note "the Mac is full; waited about 2 minutes in its queue ($attempt/$QUEUE_ATTEMPTS)" ;;
+      *) echo "$output" >&2; fail "could not lease a simulator" ;;
+    esac
+  done
+  fail "the Mac stayed full for about $((QUEUE_ATTEMPTS * 2)) minutes; try again later"
+}
+
 open_app() {
   local metro="${1:-}" device="${2:-$DEFAULT_DEVICE}" baseline
   [[ "$metro" =~ ^https:// ]] || fail "usage: sim.sh open <https metro url> [device]"
@@ -93,10 +109,10 @@ open_app() {
   baseline="$(build "$device")"
   agent_device connect proxy --daemon-base-url "$DAEMON_URL" >/dev/null
   note "leasing $baseline as session $AGENT_DEVICE_SESSION"
-  agent_device open --platform ios --device-baseline "$baseline"
+  lease_baseline "$baseline"
   agent_device open "$(dev_client_url "$metro")"
   agent_device alert accept >/dev/null 2>&1 || true
-  note "the app is loading its JS from $metro; the first load takes about a minute"
+  note "the app is loading its JS from $metro; a cold Metro takes 2 to 3 minutes"
 }
 
 keepalive() {
@@ -119,6 +135,7 @@ case "$command" in
   open) open_app "$@" ;;
   keepalive) keepalive ;;
   close) close_lease ;;
-  -h|--help|help) usage ;;
+  -h|--help) usage ;;
+  help) [ $# -gt 0 ] && agent_device help "$@" || usage ;;
   *) agent_device "$command" "$@" ;;
 esac

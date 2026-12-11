@@ -27,7 +27,10 @@ that grant.
    native change must be pushed first: the Mac builds only commits on a branch of
    dennisofficial/atlas.
 3. The app shows the developer menu once. Press its Close button, or Continue on the first
-   launch, before anything else. The first JS load takes about a minute.
+   launch, before anything else. A cold Metro takes 2 to 3 minutes for the first JS load: the
+   screen shows "Bundling N%", then "Downloading". Watch it with `sim.sh screenshot` until the
+   sign-in screen shows. A snapshot during the load can show the dev launcher or only a few
+   nodes. Later reloads take seconds.
 4. Keep the lease while you read code or wait: a lease ends after 5 minutes without a command.
    Start `.agents/skills/ios-simulator/sim.sh keepalive` as an ad-hoc service. It stops by
    itself when the lease ends.
@@ -58,6 +61,7 @@ that grant.
   CredentialsUnavailableError.
 - **iPhone Duo**: `sim.sh open <url> "iPhone Duo"`. Unfolding killed agent-device control on EAS
   (2026-11-28); set up the screen before you unfold, or test folded.
-- **Full Mac**: `open` waits in Simlock's queue. If it fails with a 524 or a capacity message,
-  wait a minute and run it again.
+- **Full Mac**: `open` waits in Simlock's queue. Cloudflare cuts each wait at about 2 minutes
+  (a 524), Simlock then drops the request, and `sim.sh open` asks again, up to 5 times. It prints
+  each wait.
 - **The Mac itself**: setup and maintenance live in `infra/mac-mini/sim-host/README.md`.
