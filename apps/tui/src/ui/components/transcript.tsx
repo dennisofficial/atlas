@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ScrollBoxRenderable } from '@opentui/core'
 
+import type { RecordEvent } from '@dltech/atlas-core'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import {
   type RunAttention,
@@ -74,6 +75,7 @@ function DerivedTranscript(props: {
   marks?: readonly RailPromptMark[]
   onLoadThrough?: (seq: number) => Promise<number>
   spawns?: readonly SpawnItem[]
+  events?: readonly RecordEvent[]
   docked?: readonly SpawnItem[]
   landedIds?: ReadonlySet<string>
   onOpenAgent?: (agentId: string) => void
@@ -87,10 +89,11 @@ function DerivedTranscript(props: {
       spawnDisplayEntriesOf({
         entries: model.entries,
         spawns: props.spawns ?? [],
+        ...(props.events === undefined ? {} : { events: props.events }),
         ...(props.docked === undefined ? {} : { docked: props.docked }),
         ...(props.landedIds === undefined ? {} : { landedIds: props.landedIds }),
       }),
-    [model.entries, props.spawns, props.docked, props.landedIds],
+    [model.entries, props.spawns, props.events, props.docked, props.landedIds],
   )
   const anchorIndex = displays.findIndex((entry) => entry.key === anchorKey)
   const peekKeys = useMemo(

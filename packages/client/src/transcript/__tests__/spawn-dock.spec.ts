@@ -100,6 +100,23 @@ const ended = (args: { seq: number; seconds: number; agentId: string }): RecordE
     },
   })
 
+const deliveredEnded = (args: { seq: number; seconds: number; agentId: string }): RecordEvent =>
+  eventOf({
+    seq: args.seq,
+    at: at(args.seconds),
+    body: {
+      type: 'agent-ended',
+      agentId: args.agentId,
+      agentType: 'explore',
+      intent: 'vault audit',
+      status: EAgentStatus.Finished,
+      prose: 'Found 3 issues',
+      turns: 2,
+      toolCalls: 5,
+      notice: { id: 'notice-1', stage: 'delivered' },
+    },
+  })
+
 const dockOf = (events: readonly RecordEvent[]) =>
   spawnDockOf({ items: spawnItemsOf({ events: events as readonly Event[] }), events })
 
@@ -244,6 +261,20 @@ describe('spawnDockOf', () => {
     const dock = dockOf(events)
     expect(idsOf(dock.docked)).toEqual(['a'])
     expect(dock.landedIds.size).toBe(0)
+  })
+
+  it('keeps the landing of an earlier ending when a delivery copy arrives in a later turn', () => {
+    const events = [
+      turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
+      spawned({ seq: 2, seconds: 2, agentId: 'a' }),
+      ended({ seq: 3, seconds: 8, agentId: 'a' }),
+      turnEnded({ seq: 4, turnId: 't1', seconds: 10 }),
+      turnStarted({ seq: 5, turnId: 't2', seconds: 20 }),
+      deliveredEnded({ seq: 6, seconds: 22, agentId: 'a' }),
+    ]
+    const dock = dockOf(events)
+    expect(dock.docked).toEqual([])
+    expect([...dock.landedIds]).toEqual(['a'])
   })
 })
 

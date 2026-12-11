@@ -1,4 +1,4 @@
-import { isTeammateType, type RecordEvent } from '@dltech/atlas-core'
+import { isTeammateType, recordsLifecycle, type RecordEvent } from '@dltech/atlas-core'
 
 import type { SpawnItem } from './spawns'
 
@@ -43,6 +43,7 @@ function landingsOf(events: readonly RecordEvent[]): Landings {
       continue
     }
     if (event.type === 'agent-ended') {
+      if (!recordsLifecycle(event)) continue
       const turn = open.at(-1)
       byAgent.set(
         event.agentId,

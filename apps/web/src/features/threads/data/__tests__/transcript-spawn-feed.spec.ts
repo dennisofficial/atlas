@@ -25,7 +25,12 @@ const spawnOf = (args: {
   ...(args.endedAt === undefined ? {} : { endedAt: args.endedAt }),
 })
 
-const reportTurnOf = (args: { agentId: string; turnId: string; ending: boolean }): Turn => ({
+const reportTurnOf = (args: {
+  agentId: string
+  turnId: string
+  ending: boolean
+  at?: string
+}): Turn => ({
   kind: ETurnKind.Report,
   id: args.turnId,
   item: {
@@ -38,6 +43,7 @@ const reportTurnOf = (args: { agentId: string; turnId: string; ending: boolean }
     failed: false,
     ...(args.ending ? { ending: true as const } : {}),
     report: 'done',
+    ...(args.at === undefined ? {} : { at: args.at }),
   },
 })
 
@@ -209,6 +215,54 @@ describe('feedRowsOf', () => {
     expect(
       feedRowsOf({ turns: [turnOf('t1')], feed: feedOf({ spawns: [], docked: [], landed: [] }) }),
     ).toEqual([{ kind: 'turn', id: 't1', turn: turnOf('t1') }])
+  })
+
+  it('lands a restarted sub-agent once, at its current ending, keeping the earlier ending as a turn', () => {
+    const restarted = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T09:55:00.000Z',
+      endedAt: '2026-12-11T10:20:00.000Z',
+    })
+    const rows = feedRowsOf({
+      turns: [
+        turnAt('t1', '2026-12-11T10:00:00.000Z'),
+        reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true, at: '2026-12-11T10:05:00.000Z' }),
+        turnAt('t2', '2026-12-11T10:10:00.000Z'),
+        reportTurnOf({ agentId: 'a', turnId: 'r2', ending: true, at: '2026-12-11T10:20:00.000Z' }),
+        turnAt('t3', '2026-12-11T10:30:00.000Z'),
+      ],
+      feed: feedOf({ spawns: [restarted], docked: [], landed: ['a'] }),
+    })
+
+    expect(rows.filter((row) => row.kind === 'spawns')).toEqual([
+      { kind: 'spawns', id: restarted.id, spawns: [restarted] },
+    ])
+    expect(rows.map((row) => row.id)).toEqual(['t1', 'r1', 't2', restarted.id, 't3'])
+  })
+
+  it('drops a delivery copy of the current ending instead of drawing a second row', () => {
+    const landed = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:20:00.000Z',
+    })
+    const rows = feedRowsOf({
+      turns: [
+        turnAt('t1', '2026-12-11T10:00:00.000Z'),
+        reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true, at: '2026-12-11T10:20:00.000Z' }),
+        reportTurnOf({
+          agentId: 'a',
+          turnId: 'r-delivered',
+          ending: true,
+          at: '2026-12-11T10:25:00.000Z',
+        }),
+      ],
+      feed: feedOf({ spawns: [landed], docked: [], landed: ['a'] }),
+    })
+
+    expect(rows.map((row) => row.id)).toEqual(['t1', landed.id])
   })
 })
 

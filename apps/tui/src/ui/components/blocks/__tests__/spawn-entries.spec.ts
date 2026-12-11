@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EAgentStatus } from '@dltech/atlas-core'
+import {
+  EAgentRestart,
+  EAgentStatus,
+  ENoticeStage,
+  recordEventSchema,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 import {
   EAuthor,
   ECallState,
@@ -26,7 +32,13 @@ const spawnItemOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
   ...extra,
 })
 
-const callOf = (args: { callId: string; name: string; output?: unknown }): ToolCall => ({
+const callOf = (args: {
+  callId: string
+  name: string
+  output?: unknown
+  at?: string
+  settledAt?: string
+}): ToolCall => ({
   callId: args.callId as ToolCall['callId'],
   name: args.name,
   input: {},
@@ -34,8 +46,8 @@ const callOf = (args: { callId: string; name: string; output?: unknown }): ToolC
   modelText: '',
   state: ECallState.Ok,
   note: null,
-  at: '2026-10-22T10:00:00.000Z',
-  settledAt: '2026-10-22T10:00:01.000Z',
+  at: args.at ?? '2026-10-22T10:00:00.000Z',
+  settledAt: args.settledAt ?? '2026-10-22T10:00:01.000Z',
   attachments: [],
 })
 
@@ -97,6 +109,65 @@ const turnEndedEntryOf = (args: { key: string; endedAt: string }): TurnEndedEntr
   endedAt: args.endedAt,
   interrupted: false,
 })
+
+const AT = '2026-10-22T10:00:00.000Z'
+
+let eventSeq = 0
+
+const recordOf = (body: Record<string, unknown>): RecordEvent => {
+  eventSeq += 1
+  return recordEventSchema.parse({
+    id: `evt_${eventSeq}`,
+    seq: eventSeq,
+    threadId: 'thr_main',
+    runId: 'run_1',
+    depth: 0,
+    at: AT,
+    epoch: 0,
+    prevHash: '0'.repeat(64),
+    ...body,
+  }) as RecordEvent
+}
+
+const spawnedEventOf = (agentId: string): RecordEvent =>
+  recordOf({
+    type: 'agent-spawned',
+    agentId,
+    agentType: 'builder',
+    intent: 'Move jobs',
+    mode: 'fresh',
+  })
+
+const endingEventOf = (args: {
+  agentId: string
+  at: string
+  prose: string
+  notice?: { id: string; stage: ENoticeStage }
+  relayed?: boolean
+}): RecordEvent =>
+  recordOf({
+    type: 'agent-ended',
+    agentId: args.agentId,
+    agentType: 'builder',
+    intent: 'Move jobs',
+    status: EAgentStatus.Finished,
+    prose: args.prose,
+    turns: 1,
+    toolCalls: 1,
+    at: args.at,
+    ...(args.notice === undefined ? {} : { notice: args.notice }),
+    ...(args.relayed === undefined ? {} : { relayed: args.relayed }),
+  })
+
+const restartedEventOf = (args: { agentId: string; at: string }): RecordEvent =>
+  recordOf({
+    type: 'agent-restarted',
+    agentId: args.agentId,
+    agentType: 'builder',
+    intent: 'Move jobs',
+    via: EAgentRestart.Message,
+    at: args.at,
+  })
 
 describe('spawnDisplayEntriesOf placement', () => {
   it('leaves an agent_spawn tool call in the run as an ordinary entry', () => {
@@ -202,7 +273,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(spawns).toHaveLength(1)
   })
 
-  it('inserts a landed agent without an ending at its endedAt among turn ends', () => {
+  it('inserts a landed agent that ended between turns before the next turn’s content', () => {
     const finished = spawnItemOf({
       agentId: 'thr_a',
       status: EAgentStatus.Finished,
@@ -221,6 +292,29 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Entry,
+    ])
+  })
+
+  it('inserts a landed agent without an ending ahead of a tool call that ran after it', () => {
+    const finished = spawnItemOf({
+      agentId: 'thr_a',
+      status: EAgentStatus.Finished,
+      endedAt: '2026-10-22T10:02:00.000Z',
+    })
+    const displays = spawnDisplayEntriesOf({
+      entries: [
+        turnEndedEntryOf({ key: 'te-1', endedAt: '2026-10-22T10:01:00.000Z' }),
+        toolsEntryOf([
+          callOf({ callId: 'call-late', name: 'read_file', at: '2026-10-22T10:03:00.000Z' }),
+        ]),
+      ],
+      spawns: [finished],
+      landedIds: new Set(['thr_a']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Spawn,
       ESpawnDisplayKind.Entry,
@@ -249,6 +343,147 @@ describe('spawnDisplayEntriesOf placement', () => {
     const last = displays.at(-1)
     expect(last?.kind).toBe(ESpawnDisplayKind.Group)
     expect(last?.key).toBe(DOCK_KEY)
+  })
+
+  it('absorbs the last ending of a restarted agent and keeps the earlier ending’s row', () => {
+    const displays = spawnDisplayEntriesOf({
+      entries: [
+        endedEntryOf({ agentId: 'thr_a', key: 'first-ending' }),
+        saidEntryOf('between lives'),
+        endedEntryOf({ agentId: 'thr_a', key: 'second-ending' }),
+      ],
+      spawns: [
+        spawnItemOf({
+          agentId: 'thr_a',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-10-22T10:05:00.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_a']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Spawn,
+    ])
+    expect(displays[0]?.key).toBe('first-ending')
+  })
+
+  it('lands a restarted agent once at its current ending and keeps the earlier ending’s row', () => {
+    const spawned = spawnedEventOf('thr_a')
+    const firstArrival = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:01:00.000Z',
+      prose: 'first life',
+      notice: { id: 'n1', stage: ENoticeStage.Arrived },
+    })
+    const firstDelivery = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:01:00.000Z',
+      prose: 'first life',
+      notice: { id: 'n1', stage: ENoticeStage.Delivered },
+    })
+    const restarted = restartedEventOf({ agentId: 'thr_a', at: '2026-10-22T10:02:00.000Z' })
+    const secondArrival = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:05:00.000Z',
+      prose: 'second life',
+      notice: { id: 'n2', stage: ENoticeStage.Arrived },
+    })
+    const secondDelivery = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:05:00.000Z',
+      prose: 'second life',
+      notice: { id: 'n2', stage: ENoticeStage.Delivered },
+    })
+    const displays = spawnDisplayEntriesOf({
+      entries: [
+        endedEntryOf({ agentId: 'thr_a', key: firstDelivery.id }),
+        saidEntryOf('between lives'),
+        endedEntryOf({ agentId: 'thr_a', key: secondDelivery.id }),
+      ],
+      spawns: [
+        spawnItemOf({
+          agentId: 'thr_a',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-10-22T10:05:00.000Z',
+        }),
+      ],
+      events: [spawned, firstArrival, firstDelivery, restarted, secondArrival, secondDelivery],
+      landedIds: new Set(['thr_a']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Spawn,
+    ])
+    expect(displays[0]?.key).toBe(firstDelivery.id)
+    expect(displays[2]?.key).toBe('spawn:thr_a')
+  })
+
+  it('absorbs a delivery copy of the current ending instead of rendering a second row', () => {
+    const spawned = spawnedEventOf('thr_a')
+    const arrival = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:01:00.000Z',
+      prose: 'done',
+      notice: { id: 'n1', stage: ENoticeStage.Arrived },
+    })
+    const delivery = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:01:00.000Z',
+      prose: 'done',
+      notice: { id: 'n1', stage: ENoticeStage.Delivered },
+    })
+    const displays = spawnDisplayEntriesOf({
+      entries: [
+        endedEntryOf({ agentId: 'thr_a', key: arrival.id }),
+        endedEntryOf({ agentId: 'thr_a', key: delivery.id }),
+      ],
+      spawns: [
+        spawnItemOf({
+          agentId: 'thr_a',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-10-22T10:01:00.000Z',
+        }),
+      ],
+      events: [spawned, arrival, delivery],
+      landedIds: new Set(['thr_a']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Spawn])
+  })
+
+  it('keeps an earlier ending’s row when the current ending is never rendered', () => {
+    const spawned = spawnedEventOf('thr_a')
+    const firstDelivery = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:01:00.000Z',
+      prose: 'first life',
+      notice: { id: 'n1', stage: ENoticeStage.Delivered },
+    })
+    const quiet = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:05:00.000Z',
+      prose: 'second life',
+      relayed: false,
+    })
+    const displays = spawnDisplayEntriesOf({
+      entries: [endedEntryOf({ agentId: 'thr_a', key: firstDelivery.id })],
+      spawns: [
+        spawnItemOf({
+          agentId: 'thr_a',
+          status: EAgentStatus.Stopped,
+          endedAt: '2026-10-22T10:05:00.000Z',
+        }),
+      ],
+      events: [spawned, firstDelivery, quiet],
+      landedIds: new Set(['thr_a']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Spawn,
+    ])
+    expect(displays[0]?.key).toBe(firstDelivery.id)
   })
 
   it('adds no dock when nothing is docked', () => {

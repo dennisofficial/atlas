@@ -869,4 +869,79 @@ describe('rowsOf for a sub-agent spawn', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ kind: ERowKind.Spawn, agentType: 'teammate' })
   })
+
+  it('lands a restarted sub-agent once at its latest ending and keeps the earlier ending as a notice', () => {
+    const at = new Map([
+      ['u1', '2026-11-08T20:00:00.000Z'],
+      ['end-1', '2026-11-08T20:00:04.000Z'],
+      ['end-2', '2026-11-08T20:00:09.000Z'],
+    ])
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'first life done',
+        },
+        reply('m1', 'restarting it'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-2',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'restarted done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: (id) => at.get(id),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Notice,
+      ERowKind.Message,
+      ERowKind.Spawn,
+    ])
+    const spawn = rows[3]
+    expect(spawn).toMatchObject({ kind: ERowKind.Spawn, agentId: 'thr_child' })
+  })
+
+  it('keeps a failed teammate ending as its failure notice', () => {
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-t',
+          agentId: 'ses_teammate',
+          agentType: 'teammate',
+          report: 'boom',
+          failed: true,
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'ses_teammate',
+          agentType: 'teammate',
+          status: EAgentStatus.Failed,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(),
+    })
+    const notice = rows.find((row) => row.kind === ERowKind.Notice)
+    expect(notice).toMatchObject({ kind: ERowKind.Notice, tone: ENoticeTone.Failed })
+  })
 })

@@ -189,6 +189,7 @@ export function ChatScreen(props: {
               {...(attention.handleResume === null ? {} : { onResume: attention.handleResume })}
               onBeginSignIn={props.onBeginSignIn}
               spawns={spawns}
+              events={transcript.rawEvents}
               docked={dock.docked}
               landedIds={dock.landedIds}
               onOpenAgent={props.onSelectSubagent}

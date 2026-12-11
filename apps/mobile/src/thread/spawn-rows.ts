@@ -1,8 +1,10 @@
 import { isTeammateType } from '@dltech/atlas-core'
 import {
   claimSpawn,
+  EEntryKind,
   type SpawnItem,
   type ToolCall,
+  type TranscriptEntry,
   withInserted,
 } from '@dltech/atlas-client/transcript'
 
@@ -35,6 +37,27 @@ export function claimCallsOf(args: {
 }
 
 export const spawnRowOf = (spawn: SpawnItem): SpawnRow => ({ kind: ERowKind.Spawn, ...spawn })
+
+export const lastEndingKeyOf = (entries: readonly TranscriptEntry[]): Map<string, string> => {
+  const last = new Map<string, string>()
+  for (const entry of entries) {
+    if (entry.kind === EEntryKind.AgentEnded) last.set(entry.agentId, entry.key)
+  }
+  return last
+}
+
+export const currentEndingSpawnOf = (args: {
+  entry: TranscriptEntry
+  pool: Map<string, SpawnItem>
+  lastEndingKeys: ReadonlyMap<string, string>
+}): SpawnItem | null => {
+  if (args.entry.kind !== EEntryKind.AgentEnded) return null
+  if (args.lastEndingKeys.get(args.entry.agentId) !== args.entry.key) return null
+  const spawn = args.pool.get(args.entry.agentId)
+  if (spawn === undefined || spawn.endedAt === undefined) return null
+  if (isTeammateType(spawn.agentType)) return null
+  return spawn
+}
 
 const anchoredOf = (spawn: SpawnItem): AnchoredRow => {
   const row = spawnRowOf(spawn)

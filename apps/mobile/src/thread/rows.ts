@@ -19,7 +19,9 @@ import {
 import {
   type AnchoredRow,
   claimCallsOf,
+  currentEndingSpawnOf,
   landedRestOf,
+  lastEndingKeyOf,
   spawnPoolOf,
   spawnRowOf,
   teammatePoolOf,
@@ -73,15 +75,6 @@ const agentMessageOf = (
   return { text: entry.report, caption: entry.caption, attachments }
 }
 
-const currentEndingSpawnOf = (args: {
-  entry: TranscriptEntry
-  pool: Map<string, SpawnItem>
-}): SpawnItem | null => {
-  if (args.entry.kind !== EEntryKind.AgentEnded) return null
-  const spawn = args.pool.get(args.entry.agentId)
-  return spawn === undefined || spawn.endedAt === undefined ? null : spawn
-}
-
 export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
@@ -97,6 +90,7 @@ export function rowsOf(args: {
   const rows: AnchoredRow[] = []
   const allPool = spawnPoolOf(args.spawns)
   const pool = teammatePoolOf(args.spawns)
+  const lastEndingKeys = lastEndingKeyOf(args.entries)
   const claimed: SpawnItem[] = []
   const ended = new Set<string>()
   let anchor: string | undefined
@@ -152,11 +146,10 @@ export function rowsOf(args: {
       })
       continue
     }
-    const ending = currentEndingSpawnOf({ entry, pool: allPool })
+    const ending = currentEndingSpawnOf({ entry, pool: allPool, lastEndingKeys })
     if (ending !== null) {
-      const first = !ended.has(ending.agentId)
       ended.add(ending.agentId)
-      if (first && args.landedIds?.has(ending.agentId) === true) {
+      if (args.landedIds?.has(ending.agentId) === true) {
         flush()
         push(spawnRowOf(ending))
       }

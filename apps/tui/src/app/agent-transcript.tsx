@@ -67,6 +67,7 @@ export function AgentTranscriptScreen(props: {
         onNearTop={() => void transcript.loadOlder()}
         cloudConnected={transcript.connection === ESessionConnection.Live}
         spawns={spawns}
+        events={transcript.rawEvents}
         docked={dock.docked}
         landedIds={dock.landedIds}
         {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}

@@ -94,24 +94,69 @@ const insertUnreported = (args: {
   return marks
 }
 
+const instantOf = (at: string | undefined): number | undefined => {
+  if (at === undefined) return undefined
+  const time = Date.parse(at)
+  return Number.isNaN(time) ? undefined : time
+}
+
+const reportAtOf = (turn: Turn | undefined): string | undefined =>
+  turn?.kind === ETurnKind.Report ? turn.item.at : undefined
+
+const landedEndingsOf = (args: {
+  turns: readonly Turn[]
+  feed: SpawnFeed
+  byId: ReadonlyMap<string, SpawnItem>
+}): { absorb: Map<number, SpawnItem>; drop: Set<number> } => {
+  const indexesByAgent = new Map<string, number[]>()
+  args.turns.forEach((turn, index) => {
+    if (turn.kind !== ETurnKind.Report || turn.item.ending !== true) return
+    const agentId = turn.item.agentId
+    if (!args.feed.landedIds.has(agentId) || !args.byId.has(agentId)) return
+    indexesByAgent.set(agentId, [...(indexesByAgent.get(agentId) ?? []), index])
+  })
+  const absorb = new Map<number, SpawnItem>()
+  const drop = new Set<number>()
+  for (const [agentId, indexes] of indexesByAgent) {
+    const spawn = args.byId.get(agentId)
+    const first = indexes[0]
+    if (spawn === undefined || first === undefined) continue
+    const endedAt = instantOf(spawn.endedAt)
+    const exact = indexes.find((index) => {
+      const at = instantOf(reportAtOf(args.turns[index]))
+      return at !== undefined && at === endedAt
+    })
+    const anchor = exact ?? indexes[indexes.length - 1] ?? first
+    absorb.set(anchor, spawn)
+    for (const index of indexes) {
+      if (index === anchor) continue
+      const at = instantOf(reportAtOf(args.turns[index]))
+      if (at !== undefined && endedAt !== undefined && at >= endedAt) drop.add(index)
+    }
+  }
+  return { absorb, drop }
+}
+
 const marksOf = (args: { turns: readonly Turn[]; feed: SpawnFeed }): Mark[] => {
   const byId = new Map(args.feed.spawns.map((spawn) => [spawn.agentId, spawn]))
   const consumed = new Set<string>()
+  const { absorb, drop } = landedEndingsOf({ turns: args.turns, feed: args.feed, byId })
   const marks: Mark[] = []
-  for (const turn of args.turns) {
+  args.turns.forEach((turn, index) => {
+    const spawn = absorb.get(index)
+    if (spawn !== undefined) {
+      consumed.add(spawn.agentId)
+      marks.push({ kind: EMark.Spawn, spawn, at: spawnAtOf(spawn) })
+      return
+    }
+    if (drop.has(index)) return
     if (turn.kind !== ETurnKind.Report || turn.item.ending !== true) {
       marks.push({ kind: EMark.Turn, turn, at: turnStartAt(turn) })
-      continue
+      return
     }
-    const spawn = byId.get(turn.item.agentId)
-    if (spawn === undefined) {
-      marks.push({ kind: EMark.Turn, turn, at: turnStartAt(turn) })
-      continue
-    }
-    if (!args.feed.landedIds.has(turn.item.agentId)) continue
-    consumed.add(turn.item.agentId)
-    marks.push({ kind: EMark.Spawn, spawn, at: spawnAtOf(spawn) })
-  }
+    if (!args.feed.landedIds.has(turn.item.agentId) && byId.has(turn.item.agentId)) return
+    marks.push({ kind: EMark.Turn, turn, at: turnStartAt(turn) })
+  })
   return insertUnreported({ marks, feed: args.feed, consumed })
 }
 

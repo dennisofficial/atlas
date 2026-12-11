@@ -216,6 +216,7 @@ function AgentPanelBody({
               <ThreadTranscript
                 sessionId={sessionId}
                 items={transcriptItems}
+                spawns={transcript.spawns}
                 failureCard={null}
                 failedLabel={null}
                 podStart={podStartFactsOf(status)}
