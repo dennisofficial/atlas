@@ -1,4 +1,4 @@
-import { HookChain, ToolRegistry } from '@dltech/atlas-agent'
+import { HookChain, ToolRegistry, withDiscoveryTools } from '@dltech/atlas-agent'
 import {
   EModelFallbackReason,
   TEAMMATE_AGENT_TYPE,
@@ -19,7 +19,6 @@ import { worktreesOf } from './checkouts'
 import { cloudSyncHooksOf, type CloudSyncHooks } from './cloud-sync-hook'
 import { ComposedPodRegistry } from './composed-registry'
 import { modelFellBackDraft } from './crew/model-fell-back'
-import { withDiscoveryTools } from './discovery'
 import type { HeldSessionDeps } from './held-session-deps'
 import { fireLive } from './ports'
 import { pluginCallOf } from './plugin-call'

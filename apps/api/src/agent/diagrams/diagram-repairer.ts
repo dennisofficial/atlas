@@ -4,7 +4,7 @@ import type { TracePort } from '@dltech/atlas-observability'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 
 import { sessionModelSourceOf } from '../config/config-reader'
-import { tracedLanguageModel } from '../model/traced-language-model'
+import { tracedLanguageModel } from '@dltech/atlas-model-runtime'
 import { providerModelOf } from '../runtime/model-port'
 import { sessionTraceOf } from '../runtime/session-trace'
 import { ModelTokenService } from '../tokens/model-token-service'

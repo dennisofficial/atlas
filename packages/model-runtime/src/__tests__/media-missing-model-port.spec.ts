@@ -5,7 +5,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 
 import type { Assembled, MediaRef, ModelCard } from '@dltech/atlas-core'
 
-import type { MediaSource } from '../../media/media-urls'
+import type { MediaSource } from '../media-source'
 import { AiSdkModelPort } from '../ai-sdk-model-port'
 
 const URL_CARD: ModelCard = {

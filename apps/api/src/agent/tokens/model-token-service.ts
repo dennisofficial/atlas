@@ -1,6 +1,6 @@
 import { authorityOf, type AccountSecret } from '@dltech/atlas-core'
 
-import { CredentialError, ECredentialFailure } from '../model/credential-error'
+import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { refreshAnthropicGrant, type TokenFetch } from './anthropic-token-endpoint'
 import { refreshOpenAiGrant } from './openai-token-endpoint'

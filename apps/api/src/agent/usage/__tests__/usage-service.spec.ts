@@ -2,7 +2,7 @@ import { EAuthKind, EAuthProvider } from '@dltech/atlas-core'
 import { NotFoundException } from '@nestjs/common'
 import { describe, expect, it } from 'bun:test'
 
-import { CredentialError, ECredentialFailure } from '../../model/credential-error'
+import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
 import { USAGE_FLOOR_MS } from '../usage-service'
 import {
   ACCOUNT,

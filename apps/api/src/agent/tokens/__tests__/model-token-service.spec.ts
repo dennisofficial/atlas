@@ -3,7 +3,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import type { Db } from '@dltech/atlas-db'
 
 import { cipher, seedOwner } from '../../config/__tests__/config-reader.fixture'
-import { CredentialError, ECredentialFailure } from '../../model/credential-error'
+import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
 import { ModelTokenService } from '../model-token-service'
 import { OauthConnectionStore } from '../oauth-connection-store'
 import type { StoredTokens } from '../oauth-types'

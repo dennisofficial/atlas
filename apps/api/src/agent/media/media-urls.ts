@@ -1,38 +1,16 @@
 import {
   EUploadState,
   isOwnedUpload,
-  type MediaPart,
   type MediaUrlLookup,
   type MediaUrlResolver,
-  type Message,
 } from '@dltech/atlas-core'
 
+import type { MediaSource } from '@dltech/atlas-model-runtime'
+
+export { mediaHashesOf } from '@dltech/atlas-model-runtime'
+export type { MediaSource } from '@dltech/atlas-model-runtime'
+
 import type { MediaSigner } from './media-signer'
-
-/**
- * How the model is handed the pictures an event only references: a signed url where it takes one,
- * the bytes themselves where it takes only those, and which hashes the store no longer has.
- */
-export type MediaSource = {
-  urlsFor(hashes: readonly string[]): Promise<ReadonlyMap<string, string>>
-  bytesFor(hashes: readonly string[]): Promise<ReadonlyMap<string, string>>
-  missingOf(hashes: readonly string[]): Promise<string[]>
-}
-
-const hashesIn = (parts: readonly { type: string }[]): string[] =>
-  parts.filter((part): part is MediaPart => part.type === 'media').map((part) => part.media.hash)
-
-const hashesOfMessage = (message: Message): string[] => {
-  if (message.role === 'assistant') return []
-  if (message.role === 'user') return hashesIn(message.content)
-  return message.content.flatMap((result) =>
-    result.output.type === 'content' ? hashesIn(result.output.value) : [],
-  )
-}
-
-export const mediaHashesOf = (messages: readonly Message[]): string[] => [
-  ...new Set(messages.flatMap(hashesOfMessage)),
-]
 
 export const signerUrls = (args: { signer: MediaSigner; userId: string }): MediaSource => ({
   async urlsFor(hashes) {

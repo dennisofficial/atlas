@@ -46,6 +46,7 @@
     "@dltech/atlas-jobs": "workspace:*",
     "@dltech/atlas-media": "workspace:*",
     "@dltech/atlas-memory": "workspace:*",
+    "@dltech/atlas-model-runtime": "workspace:*",
     "@dltech/atlas-models": "workspace:*",
     "@dltech/atlas-native-commands": "workspace:*",
     "@dltech/atlas-notifications": "workspace:*",

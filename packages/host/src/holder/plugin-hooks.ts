@@ -1,9 +1,13 @@
-import { HookChain, type HookChainArgs, type ToolRegistry } from '@dltech/atlas-agent'
+import {
+  deferredListingHook,
+  HookChain,
+  type HookChainArgs,
+  type ToolRegistry,
+} from '@dltech/atlas-agent'
 import { projectDirectoryOfState } from '@dltech/atlas-core'
 import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import type { CloudSyncHooks } from './cloud-sync-hook'
-import { deferredListingHook } from './deferred-listing'
 import { todayHook } from './today-hook'
 import { MirrorPlanHook } from './plan-mirror'
 import {

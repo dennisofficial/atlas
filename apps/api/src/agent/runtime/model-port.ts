@@ -16,11 +16,9 @@ import type { ModelCredential } from '../config/agent-host-config'
 import type { ModelSource, ResolvedRoleModel } from '../config/model-config'
 import type { MediaSigner } from '../media/media-signer'
 import { signerUrls } from '../media/media-urls'
-import { AiSdkModelPort } from '../model/ai-sdk-model-port'
 import { accountRotationFor } from '../model/account-rotation'
 import { LiveModelPort } from '../model/live-model-port'
-import type { FastRefusal } from '../model/providers/fast-fallback'
-import { createProviderModel } from '../model/providers'
+import { AiSdkModelPort, createProviderModel, type FastRefusal } from '@dltech/atlas-model-runtime'
 import type { ModelTokenService } from '../tokens/model-token-service'
 
 type PortDeps = {
