@@ -20,9 +20,11 @@ An agent loop runs a `ModelPort`.
 
 ## Entry points
 
-| Import                        | Use it for                                                       |
-| ----------------------------- | ---------------------------------------------------------------- |
-| `@dltech/atlas-model-runtime` | The adapters, the `ModelPort`, the factory and failure handling. |
+| Import                                     | Use it for                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `@dltech/atlas-model-runtime`              | The adapters, the `ModelPort`, the factory and failure handling. |
+| `@dltech/atlas-model-runtime/ai-sdk-model` | `createAiSdkModelPort` alone, without the provider factory.      |
+| `@dltech/atlas-model-runtime/failure`      | `normalizeProviderFailure` alone.                                |
 
 ## Capabilities
 

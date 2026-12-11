@@ -15,6 +15,8 @@ const packages = {
   '@dltech/atlas-credentials': types('packages/credentials/src/index'),
   '@dltech/atlas-db': types('packages/db/src/index'),
   '@dltech/atlas-model-runtime': types('packages/model-runtime/src/index'),
+  '@dltech/atlas-model-runtime/ai-sdk-model': types('packages/model-runtime/src/ai-sdk-model'),
+  '@dltech/atlas-model-runtime/failure': types('packages/model-runtime/src/failure'),
   '@dltech/atlas-models': types('packages/models/src/index'),
   '@dltech/atlas-observability': types('packages/observability/src/index'),
   '@dltech/atlas-plugin-sdk': types('packages/plugin-sdk/src/index'),

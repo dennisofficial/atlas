@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./ai-sdk-model": "./src/ai-sdk-model.ts",
+    "./failure": "./src/failure.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

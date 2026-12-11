@@ -7,7 +7,7 @@ import {
   deferredListingHook,
   type TurnOutcome,
 } from '@dltech/atlas-agent'
-import { normalizeProviderFailure } from '@dltech/atlas-model-runtime'
+import { normalizeProviderFailure } from '@dltech/atlas-model-runtime/failure'
 import {
   EMPTY_CONTROL,
   definePlugin,
@@ -19,6 +19,7 @@ import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
 import { webPodOf } from '@dltech/atlas-plugin-web/pod'
 
 import { createSdkAnalytics } from './analytics'
+import { toolDefinitionsOf } from './ai-tools'
 import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
@@ -35,14 +36,22 @@ import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
 import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
 
+/** One event from the agent: a step event, a record `event`, or a `turn-end`. */
 export type { AgentEvent, AgentEventOf } from './events'
+/** The store the agent reads and appends thread rows to. */
 export type { EventStore, StoredEvent } from './store'
+/** Keep the thread in memory, or in one JSONL file per thread. */
 export { fileStore, inMemoryStore } from './store'
+/** A plugin appended an event type that no plugin declares, or a member needs the daemon. */
 export { SdkEventNotDeclaredError, SdkUnsupportedError } from './errors'
+/** Build a plugin with the unused slots filled from `tools`, `hooks`, `prompts` and `events`. */
 export { defineSdkPlugin, type SdkPluginArgs } from './define-plugin'
+/** The agent handle, its options, and the model shapes it accepts. */
 export type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
+/** Supplies compaction, and the loop dependency type that `overrides` picks from. */
 export type { ContextRelief, TurnDeps } from '@dltech/atlas-agent'
 
+/** The tool base classes, the effect and path-claim values, and the tool run and outcome types. */
 export {
   SchemaTool,
   TAKES_NO_PATHS,
@@ -53,8 +62,22 @@ export {
   type ToolOutcome,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
+/** The turn status values and the outcome that `send` resolves with. */
 export { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
+/** Build a full plugin with every slot; the SDK runs only its pod slot. */
 export { definePlugin, type Plugin } from '@dltech/atlas-plugin-sdk'
+/** The hook stage that a plugin hook names in its `order.stage`. */
+export { EStage } from '@dltech/atlas-core'
+/** Add prompt text to every turn: subclass it with an `id` and `text`, then pass an instance in a plugin's `prompts`. */
+export { PromptFragment, type PromptContext } from '@dltech/atlas-core'
+/** Implement a model backend: subclass it with an `identity` and a `step` that returns a `ModelStepResult`. */
+export {
+  ModelPort,
+  EFinishReason,
+  type ModelStepResult,
+  type ProviderIdentity,
+  type Assembled,
+} from '@dltech/atlas-core'
 
 const isModelFunction = (source: ModelSource): source is () => ModelAnswer | Promise<ModelAnswer> =>
   typeof source === 'function'
@@ -64,6 +87,7 @@ const sourceOf = (model: ModelSource): (() => ModelAnswer | Promise<ModelAnswer>
 
 const BUILTIN_PLUGIN_NAMES: ReadonlySet<string> = new Set(['web'])
 
+/** A ready plugin with the `web_search` and `web_fetch` tools. */
 export const webPlugin = (options?: Parameters<typeof webPodOf>[0]): Plugin =>
   definePlugin({
     name: 'web',
@@ -74,6 +98,7 @@ export const webPlugin = (options?: Parameters<typeof webPodOf>[0]): Plugin =>
     transport: 'none',
   })
 
+/** Build an agent from the options and load its thread from the store. */
 export const createAgent = (options: CreateAgentOptions): Agent => {
   const ids = new RandomIds()
   const source = sourceOf(options.model)
@@ -106,7 +131,7 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
     newRunId: () => ids.nextRunId(),
   })
   const tooling = buildTooling({
-    definitions: [...(options.tools ?? []), ...plugin.tools],
+    definitions: [...toolDefinitionsOf(options.tools), ...plugin.tools],
     selected: () => selectedToolNames(record.eventsOf(threadId)),
   })
   const hooks = new HookChain(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { neutraliseEnvelopeTags, untrustedEnvelope } from '../untrusted'
+import { encodeEnvelopeBody, untrustedEnvelope } from '../untrusted'
 
 describe('untrustedEnvelope', () => {
   it('names the source it came from', () => {
@@ -28,8 +28,8 @@ describe('untrustedEnvelope', () => {
   })
 
   it('neutralises whatever the casing', () => {
-    expect(neutraliseEnvelopeTags('</SYSTEM-UNTRUSTED>')).not.toContain('</SYSTEM-UNTRUSTED>')
-    expect(neutraliseEnvelopeTags('<System-Untrusted>')).not.toContain('<System-Untrusted>')
+    expect(encodeEnvelopeBody('</SYSTEM-UNTRUSTED>')).not.toContain('</SYSTEM-UNTRUSTED>')
+    expect(encodeEnvelopeBody('<System-Untrusted>')).not.toContain('<System-Untrusted>')
   })
 
   it('escapes a quote in the source so the attribute cannot be broken out of', () => {

@@ -32,19 +32,22 @@ const RESERVED_TAGS = [
   ENVELOPE_AGENT_TAG,
 ] as const
 
-/**
- * Content that writes a reserved closing tag into itself would otherwise end the envelope early
- * and continue as though the harness were talking. The tag halves are rewritten with a
- * non-breaking hyphen, which reads identically and parses as ordinary prose. This neutralises
- * both genuine accidents (a page quoting Atlas output) and deliberate forgeries inside the
- * untrusted lane.
- */
-export function neutraliseEnvelopeTags(body: string): string {
-  let out = body
-  for (const tag of RESERVED_TAGS) {
-    out = out.replaceAll(new RegExp(`<(/?)${tag}`, 'gi'), `<$1${tag.replace('-', '‑')}`)
-  }
-  return out
+const TAG_ALTERNATION = RESERVED_TAGS.join('|')
+
+const ENCODE_ENTITY = new RegExp(`((?:&amp;)*)&lt;(/?(?:${TAG_ALTERNATION}))`, 'gi')
+const ENCODE_RAW = new RegExp(`<(/?(?:${TAG_ALTERNATION}))`, 'gi')
+const DECODE = new RegExp(`((?:&amp;)*)&lt;(/?(?:${TAG_ALTERNATION}))`, 'gi')
+
+/** Escape a reserved tag opening, with one `&amp;` per existing level, so a body cannot close its envelope early. */
+export function encodeEnvelopeBody(body: string): string {
+  return body.replace(ENCODE_ENTITY, '&amp;$1&lt;$2').replace(ENCODE_RAW, '&lt;$1')
+}
+
+/** Undo `encodeEnvelopeBody` exactly. */
+export function decodeEnvelopeBody(body: string): string {
+  return body.replace(DECODE, (match, run: string, tag: string) =>
+    run === '' ? `<${tag}` : `${run.slice('&amp;'.length)}&lt;${tag}`,
+  )
 }
 
 export type Envelope = { lane: ELane; source?: string | undefined; body: string }
@@ -62,7 +65,7 @@ const attributesFor = (args: {
 export function envelopeOf({ lane, source, body }: Envelope): string {
   return [
     `<${lane}${renderAttributes(attributesFor({ lane, source }))}>`,
-    neutraliseEnvelopeTags(body),
+    encodeEnvelopeBody(body),
     `</${lane}>`,
   ].join('\n')
 }

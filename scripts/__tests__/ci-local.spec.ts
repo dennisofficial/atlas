@@ -56,6 +56,7 @@ describe('ci:local plan', () => {
     expect(commands).toContain('bun scripts/ci-test-shard.ts 1/1')
     expect(commands).toContain('bun test ./scripts')
     expect(commands).toContain('bun run build')
+    expect(commands).toContain('bun run build && bun run smoke')
     expect(commands.some((command) => command.includes('hermes-check/check.ts --vm'))).toBe(true)
   })
 })

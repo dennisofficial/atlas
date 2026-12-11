@@ -1,1 +1,1 @@
-export { neutraliseEnvelopeTags, untrustedEnvelope } from '../context/envelope'
+export { encodeEnvelopeBody, untrustedEnvelope } from '../context/envelope'

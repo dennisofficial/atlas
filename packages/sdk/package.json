@@ -14,28 +14,32 @@
     "exit-time": "node scripts/exit-time.mjs"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.87",
-    "@ai-sdk/gateway": "4.0.125",
-    "@ai-sdk/openai": "^4.0.122",
-    "@ai-sdk/openai-compatible": "^3.0.77",
-    "@ai-sdk/provider": "4.0.39",
     "@dltech/atlas-agent": "workspace:*",
     "@dltech/atlas-core": "workspace:*",
     "@dltech/atlas-model-runtime": "workspace:*",
     "@dltech/atlas-observability": "workspace:*",
     "@dltech/atlas-plugin-sdk": "workspace:*",
     "@dltech/atlas-plugin-web": "workspace:*",
-    "ai": "^7.0.180",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "^6.5.438",
     "posthog-node": "^5.54.1",
     "turndown": "^7.2.4",
     "zod": "^4.4.3"
   },
+  "peerDependencies": {
+    "@ai-sdk/provider": "^4.0.0",
+    "ai": "^7.0.0"
+  },
   "devDependencies": {
+    "@ai-sdk/anthropic": "^4.0.87",
+    "@ai-sdk/gateway": "^4.0.125",
+    "@ai-sdk/openai": "^4.0.122",
+    "@ai-sdk/openai-compatible": "^3.0.77",
+    "@ai-sdk/provider": "^4.0.39",
     "@rollup/plugin-alias": "^6.1.0",
     "@types/bun": "latest",
     "@types/turndown": "^5.0.6",
+    "ai": "^7.0.180",
     "rollup": "^4.70.2",
     "rollup-plugin-dts": "^6.5.1",
     "tsdown": "^0.23.10",

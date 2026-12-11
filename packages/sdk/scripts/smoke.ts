@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const distDir = join(here, '..', 'dist')
+const examplesDir = join(here, '..', 'examples')
 
 const packOutput = execFileSync('bun', ['pm', 'pack'], { cwd: distDir, encoding: 'utf8' })
 const tarball = packOutput
@@ -18,6 +19,16 @@ if (tarball === undefined) throw new Error(`bun pm pack produced no tarball:\n${
 const workdir = mkdtempSync(join(tmpdir(), 'atlas-sdk-smoke-'))
 copyFileSync(join(here, 'node-smoke.mjs'), join(workdir, 'smoke.mjs'))
 copyFileSync(join(here, 'consumer.ts'), join(workdir, 'consumer.ts'))
+mkdirSync(join(workdir, 'examples'), { recursive: true })
+for (const file of readdirSync(examplesDir)) {
+  if (!file.endsWith('.ts')) continue
+  copyFileSync(join(examplesDir, file), join(workdir, 'examples', file))
+}
+writeFileSync(
+  join(workdir, 'examples', 'package.json'),
+  `${JSON.stringify({ type: 'module' })}\n`,
+  'utf8',
+)
 writeFileSync(
   join(workdir, 'tsconfig.json'),
   `${JSON.stringify(
@@ -29,9 +40,9 @@ writeFileSync(
         strict: true,
         skipLibCheck: true,
         noEmit: true,
-        types: [],
+        types: ['node'],
       },
-      files: ['consumer.ts'],
+      include: ['consumer.ts', 'examples/**/*.ts'],
     },
     null,
     2,
@@ -39,7 +50,22 @@ writeFileSync(
   'utf8',
 )
 execFileSync('bun', ['add', join(distDir, tarball)], { cwd: workdir, stdio: 'inherit' })
-execFileSync('bun', ['add', '-d', 'typescript'], { cwd: workdir, stdio: 'inherit' })
+execFileSync(
+  'bun',
+  [
+    'add',
+    '-d',
+    'typescript',
+    '@types/node',
+    '@ai-sdk/anthropic',
+    '@ai-sdk/openai',
+    '@ai-sdk/openai-compatible',
+  ],
+  {
+    cwd: workdir,
+    stdio: 'inherit',
+  },
+)
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
 const output = execFileSync('node', ['smoke.mjs'], { cwd: workdir, encoding: 'utf8' })
 process.stdout.write(output)

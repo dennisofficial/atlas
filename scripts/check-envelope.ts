@@ -14,6 +14,10 @@ type ReservedTag = (typeof RESERVED_TAGS)[number]
 
 const PROSE_MENTIONS = new Map<string, readonly ReservedTag[]>([
   ['apps/api/src/agent/runtime/prompt-fragments/envelope-contract.ts', RESERVED_TAGS],
+  [
+    'packages/sdk/src/prompt.ts',
+    ['operator-said', 'system-context', 'system-notice', 'system-untrusted'],
+  ],
   ['packages/core/src/policy/classifier/brief.ts', ['system-untrusted']],
   ['packages/core/src/policy/classifier/critique.ts', ['system-untrusted']],
 ])
