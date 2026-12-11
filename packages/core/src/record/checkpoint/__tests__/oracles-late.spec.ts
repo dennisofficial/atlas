@@ -118,7 +118,7 @@ describe('each late fold equals its batch oracle', () => {
       )
       expect(new Set(state.marks.oomIncidentIds)).toEqual(
         new Set(
-          cached.flatMap((event) =>
+          log.flatMap((event) =>
             event.type === 'pod-ran-out-of-memory' ? [event.incidentId] : [],
           ),
         ),
