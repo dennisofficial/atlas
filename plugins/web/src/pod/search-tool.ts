@@ -65,10 +65,13 @@ export class WebSearchTool extends SchemaTool<typeof inputSchema> {
       results: outcome.results,
     }
 
+    const rendered = renderFindings(findings)
+
     return {
       ok: true,
       output: findings,
-      modelText: renderFindings(findings),
+      modelText: rendered.text,
+      ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
     }
   }
 }

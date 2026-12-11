@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { ELane } from '../context/envelope'
 import { jsonValueSchema } from '../json/schema'
 import { EDecision } from './tool-body'
 import { callIdSchema } from './ids'
@@ -38,6 +39,9 @@ export const toolEventSchemas = [
     name: z.string(),
     output: z.unknown().optional(),
     modelText: z.string().optional(),
+    envelopeLane: z.enum(ELane).optional(),
+    envelopeSource: z.string().optional(),
+    envelopeBody: z.string().optional(),
     modelParts: z.array(toolResultPartSchema).optional(),
     error: z.object({ message: z.string() }).optional(),
     interrupted: z.boolean().optional(),

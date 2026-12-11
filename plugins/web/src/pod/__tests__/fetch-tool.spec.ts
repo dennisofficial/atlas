@@ -64,7 +64,8 @@ describe('WebFetchTool', () => {
 
     expect(outcome.ok).toBe(true)
     expect(String(outcome.modelText)).toContain('line two with atlas')
-    expect(String(outcome.modelText)).toContain('untrusted')
+    expect(String(outcome.modelText)).not.toContain('<system-untrusted')
+    expect(outcome.envelope).toMatchObject({ source: 'https://example.com/doc' })
     expect(calls).toHaveLength(1)
     expect(direct.calls).toHaveLength(0)
   })

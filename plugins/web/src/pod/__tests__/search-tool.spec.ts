@@ -33,7 +33,8 @@ describe('WebSearchTool', () => {
 
     expect(outcome.ok).toBe(true)
     expect(String(outcome.modelText)).toContain('https://example.com/atlas')
-    expect(String(outcome.modelText)).toContain('untrusted')
+    expect(String(outcome.modelText)).not.toContain('<system-untrusted')
+    expect(outcome.envelope).toMatchObject({ source: 'jina search: atlas agent' })
     expect(outcome.output).toMatchObject({ backend: 'jina', query: 'atlas agent' })
   })
 
