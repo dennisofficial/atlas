@@ -51,6 +51,26 @@ describe('PosthogProductAnalytics', () => {
     ])
   })
 
+  it('labels the surface and skips person profiles for anonymous SDK events', () => {
+    const { client, captures } = fakeClient()
+    const analytics = new PosthogProductAnalytics({
+      client,
+      version: '0.1.0',
+      surface: 'sdk',
+      personProfiles: false,
+    })
+
+    analytics.capture({ userId: 'anon-1', event: 'sdk agent created' })
+
+    expect(captures).toEqual([
+      {
+        distinctId: 'anon-1',
+        event: 'sdk agent created',
+        properties: { atlas_version: '0.1.0', surface: 'sdk', $process_person_profile: false },
+      },
+    ])
+  })
+
   it('keeps the server base properties when a caller sets its own', () => {
     const { client, captures } = fakeClient()
     const analytics = new PosthogProductAnalytics({ client, version: '1.2.3' })

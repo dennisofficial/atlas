@@ -12,6 +12,7 @@ export type TurnDriverArgs = {
   threadId: ThreadId
   interruptedOutcome: () => TurnOutcome
   resolveModel: () => Promise<void>
+  reportTurn: (outcome: TurnOutcome) => void
 }
 
 type Running = { promise: Promise<TurnOutcome>; controller: AbortController }
@@ -67,10 +68,12 @@ export class TurnDriver {
           this.aborting = false
           this.args.intake.clear()
           if (this.running?.controller === controller) this.running = undefined
+          this.args.reportTurn(outcome)
           this.args.hub.emit({ type: 'turn-end', outcome })
           return outcome
         }
         this.aborting = false
+        this.args.reportTurn(outcome)
         this.args.hub.emit({ type: 'turn-end', outcome })
         if (this.args.intake.pending === 0) return outcome
         outcome = await this.step(controller)

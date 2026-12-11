@@ -1,3 +1,4 @@
+export * from './posthog-config'
 export * from './posthog-error-reporter'
 export * from './posthog-product-analytics'
 export * from './posthog-telemetry'

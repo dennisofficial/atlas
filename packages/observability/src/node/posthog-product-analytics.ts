@@ -23,11 +23,18 @@ const FLUSH_TIMEOUT_MS = 2000
 export class PosthogProductAnalytics extends ProductAnalytics {
   private readonly client: PostHog
   private readonly base: ProductAnalyticsProperties
+  private readonly personProfiles: boolean
 
-  constructor(args: { client: PostHog; version: string }) {
+  constructor(args: {
+    client: PostHog
+    version: string
+    surface?: string | undefined
+    personProfiles?: boolean | undefined
+  }) {
     super()
     this.client = args.client
-    this.base = { atlas_version: args.version, surface: 'server' }
+    this.base = { atlas_version: args.version, surface: args.surface ?? 'server' }
+    this.personProfiles = args.personProfiles ?? true
   }
 
   capture(args: { userId: string; event: string; properties?: ProductAnalyticsProperties }): void {
@@ -38,7 +45,7 @@ export class PosthogProductAnalytics extends ProductAnalytics {
         properties: {
           ...args.properties,
           ...this.base,
-          $process_person_profile: true,
+          $process_person_profile: this.personProfiles,
         },
       })
     } catch {

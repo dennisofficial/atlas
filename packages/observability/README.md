@@ -93,7 +93,8 @@ await trace.span({ name: ESpan.Turn, root: true, run: () => turn() })
 - `serverObservability({ version, env? })`, `ServerObservability`, `PosthogTracer`,
   `PosthogProductAnalytics`, `PosthogTelemetry`. `serverObservability` returns `analytics`, `errors`
   and `traceFor(distinctId)` over one PostHog client. It returns null implementations when
-  `telemetryEnabled` is false.
+  `telemetryEnabled` is false. `new PosthogProductAnalytics({ client, version, surface?, personProfiles? })`
+  sets `surface` (default `server`) and whether PostHog builds person profiles (default `true`).
 - `telemetryDistinctId({ atlasHome, env? })`: the stable id, kept in `telemetry.json`. It takes the
   id from `ATLAS_TELEMETRY_IDENTITY` when that value is a UUID.
 - `persistedTelemetryDistinctId({ atlasHome })`: reads the stored id, and never makes one.

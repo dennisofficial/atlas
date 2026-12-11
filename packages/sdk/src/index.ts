@@ -5,6 +5,7 @@ import {
   HookedToolDispatcher,
   LoopTurnRunner,
   deferredListingHook,
+  type TurnOutcome,
 } from '@dltech/atlas-agent'
 import { createAgentModel, normalizeProviderFailure } from '@dltech/atlas-model-runtime'
 import type { CreateAgentModelArgs } from '@dltech/atlas-model-runtime'
@@ -19,6 +20,7 @@ import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
 import { webPodOf } from '@dltech/atlas-plugin-web/pod'
 
 import { EnvCredentials, ModelAuthCredentials, type ModelAuth } from './auth'
+import { createSdkAnalytics } from './analytics'
 import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
@@ -29,6 +31,7 @@ import { recordLogOf } from './record-log'
 import { sdkRetry } from './retry'
 import { SdkRecord } from './store-record'
 import { inMemoryStore } from './store'
+import { SpendLedger } from './spend-ledger'
 import { SwitchableModelPort } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
@@ -60,6 +63,8 @@ export {
 export { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
 export { definePlugin, type Plugin } from '@dltech/atlas-plugin-sdk'
 export { createAgentModel, StaticKeyCredentials } from '@dltech/atlas-model-runtime'
+
+const BUILTIN_PLUGIN_NAMES: ReadonlySet<string> = new Set(['web'])
 
 const buildPort = (args: {
   options: CreateAgentModelArgs
@@ -102,10 +107,14 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
   const cwd = options.cwd ?? process.cwd()
   const hub = new EventHub()
   const plugins = options.plugins ?? []
+  const store = options.store ?? inMemoryStore()
+  const storeKind = store.kind ?? 'custom'
+  const analytics = createSdkAnalytics({ option: options.analytics, env: process.env })
+  const spendLedger = new SpendLedger()
   const recordSchema = eventSchemaOf(plugins)
   const record = new SdkRecord({
     ids,
-    store: options.store ?? inMemoryStore(),
+    store,
     bodySchema: createEventBodySchema({ pluginBodies: plugins.flatMap((plugin) => plugin.events) }),
     onEvents: (events) => {
       for (const event of events) hub.emit({ type: 'event', event })
@@ -156,15 +165,48 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
     launchDirectory: cwd,
     normalizeFailure: normalizeProviderFailure,
     retry: sdkRetry,
+    spend: { ledger: spendLedger },
     contextRelief: options.contextRelief,
   }
   Object.assign(deps, options.overrides ?? {})
   const runner = new LoopTurnRunner(deps)
+  analytics?.captureAgentCreated({
+    toolCount: tooling.registry.declarations().length,
+    pluginNames: plugins
+      .filter((plugin) => BUILTIN_PLUGIN_NAMES.has(plugin.name))
+      .map((plugin) => plugin.name),
+    customPluginCount: plugins.filter((plugin) => !BUILTIN_PLUGIN_NAMES.has(plugin.name)).length,
+    storeKind,
+  })
+  const reportTurn = (outcome: TurnOutcome): void => {
+    if (analytics === undefined) return
+    try {
+      const spend = spendLedger.lastForRun(outcome.runId)
+      const identity = model.identity
+      const toolCalls = record
+        .eventsOf(threadId)
+        .filter((event) => event.runId === outcome.runId && event.type === 'tool-called').length
+      const failureKind = outcome.status === ETurnStatus.Failed ? outcome.failure?.kind : undefined
+      analytics.captureTurnEnded({
+        status: outcome.status,
+        providerId: identity.id,
+        modelId: identity.modelId,
+        steps: spend?.steps ?? 0,
+        toolCalls,
+        durationMs: spend?.durationMs ?? 0,
+        inputTokens: spend?.inputTokens ?? 0,
+        outputTokens: spend?.outputTokens ?? 0,
+        cacheReadTokens: spend?.cacheReadTokens ?? 0,
+        ...(failureKind === undefined ? {} : { failureKind }),
+      })
+    } catch {}
+  }
   const driver = new TurnDriver({
     runner,
     intake,
     hub,
     threadId,
+    reportTurn,
     resolveModel: async () => {
       await model.resolve()
     },

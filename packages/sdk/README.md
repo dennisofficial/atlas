@@ -76,7 +76,7 @@ Plan tokens are meant for the vendors' own CLIs. Check the provider's terms befo
 
 ### Run an agent
 
-- `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd? })`
+- `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd?, analytics? })`
   returns an `Agent`. `model` is `{ name, auth?, effort?, fast?, maxTokens? }` (mapped onto
   `createAgentModel`), a core `ModelPort`, or a function returning either.
 - `agent.send(text | { text })` runs a turn when idle, or steers the running turn at its next step.
@@ -164,6 +164,36 @@ class DelegateTool extends SchemaTool<typeof taskSchema> {
 
 The child shares the store, so its history is durable and resumable; giving it its own tools and
 model is a normal `createAgent` call.
+
+### Analytics
+
+Anonymous usage analytics are on by default. They go to the Atlas PostHog project, keyed by one
+random UUID per process (shared by every agent in it, unless you set `distinctId`). Nothing there
+identifies a person or a machine. Every event also carries `atlas_version` (the SDK version) and
+`surface: 'sdk'`, and PostHog builds no person profile for it.
+
+Two events are sent:
+- `sdk agent created` — `sdkVersion`, `runtime` (`node` or `bun`), `runtimeVersion`, `os`, `arch`,
+  `toolCount`, `pluginNames` (the SDK's own built-in plugin names, such as `web`),
+  `customPluginCount` (how many plugins you passed that the SDK did not ship), `storeKind`.
+- `sdk turn ended` — `sdkVersion`, `status`, `providerId`, `modelId`, `steps`, `toolCalls`,
+  `durationMs`, `inputTokens`, `outputTokens`, `cacheReadTokens`, and `failureKind` on a failed
+  turn.
+
+Never sent: prompts, message text, tool names or inputs or outputs, file paths, the working
+directory, thread ids, error messages or credentials. Capture is fire-and-forget: it never throws
+and never blocks or slows a turn, and a PostHog failure is swallowed. A short script that runs one
+turn exits on its own within a second of the last turn.
+
+Three ways to opt out:
+- `createAgent({ model, analytics: false })`.
+- Set `DO_NOT_TRACK=1` (the cross-tool convention).
+- Set `ATLAS_TELEMETRY_DISABLED=1`.
+
+The two env vars win over the default sink; an explicit `ProductAnalytics` you pass as `analytics`
+replaces the sink and is used even when an env opt-out is set. `analytics: { distinctId }` sets the
+distinct id on the default sink. Analytics are also off under the repo's test-runner signal
+(`NODE_ENV=test` or `ATLAS_TESTING=1`), so a spec never reaches PostHog.
 
 ### Build
 

@@ -4,6 +4,7 @@ import type { CreateAgentModelArgs } from '@dltech/atlas-model-runtime'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
 
 import type { AgentEvent, AgentEventOf } from './events'
+import type { AnalyticsOption } from './analytics'
 import type { EventStore } from './store'
 
 export type ModelAnswer = CreateAgentModelArgs | ModelPort
@@ -16,6 +17,7 @@ export type CreateAgentOptions = {
   tools?: readonly ToolDefinition[] | undefined
   plugins?: readonly Plugin[] | undefined
   store?: EventStore | undefined
+  analytics?: AnalyticsOption | undefined
   threadId?: string | undefined
   contextRelief?: ContextRelief | undefined
   overrides?:

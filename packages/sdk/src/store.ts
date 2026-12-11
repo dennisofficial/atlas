@@ -6,6 +6,7 @@ import type { EventBody, PluginEventBody, Stamped } from '@dltech/atlas-core'
 export type StoredEvent = Stamped<EventBody | PluginEventBody>
 
 export type EventStore = {
+  readonly kind?: 'memory' | 'file' | 'custom' | undefined
   load(threadId: string): Promise<readonly unknown[]>
   append(args: { threadId: string; events: readonly StoredEvent[] }): Promise<void>
 }
@@ -13,6 +14,7 @@ export type EventStore = {
 export const inMemoryStore = (): EventStore => {
   const byThread = new Map<string, StoredEvent[]>()
   return {
+    kind: 'memory',
     load: async (threadId) => [...(byThread.get(threadId) ?? [])],
     append: async ({ threadId, events }) => {
       byThread.set(threadId, [...(byThread.get(threadId) ?? []), ...events])
@@ -46,6 +48,7 @@ export const fileStore = (directory: string): EventStore => {
     await appendFile(threadFile(directory, args.threadId), lines, 'utf8')
   }
   return {
+    kind: 'file',
     load: async (threadId) => {
       try {
         return parseLines(await readFile(threadFile(directory, threadId), 'utf8'))

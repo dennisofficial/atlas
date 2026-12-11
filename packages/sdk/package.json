@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "build": "tsdown && bun scripts/build-types.ts && bun scripts/write-dist-manifest.ts",
-    "smoke": "bun scripts/smoke.ts"
+    "smoke": "bun scripts/smoke.ts",
+    "exit-time": "node scripts/exit-time.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.87",
@@ -27,6 +28,7 @@
     "ai": "^7.0.180",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "^6.5.438",
+    "posthog-node": "^5.54.1",
     "turndown": "^7.2.4",
     "zod": "^4.4.3"
   },

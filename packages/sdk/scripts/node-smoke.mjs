@@ -22,6 +22,6 @@ const model = {
   }),
 }
 
-const agent = createAgent({ model, tools: [new PingTool()] })
+const agent = createAgent({ model, tools: [new PingTool()], analytics: false })
 const outcome = await agent.send('hi')
 console.log(outcome.status)
