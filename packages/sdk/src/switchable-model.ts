@@ -8,60 +8,28 @@ import {
   type ModelTraits,
 } from '@dltech/atlas-core'
 
-import {
-  createAiSdkModelPort,
-  type CreateAgentModelArgs,
-  type ModelAuth,
-} from '@dltech/atlas-model-runtime'
+import { createAiSdkModelPort } from '@dltech/atlas-model-runtime'
 
-import { isAiSdkModel, isModelOptions, isModelPort } from './model-answer'
+import { isModelPort } from './model-answer'
 import type { ModelAnswer } from './types'
 
-const keyOf = (options: CreateAgentModelArgs): string =>
-  `${options.name}|${options.effort ?? ''}|${options.fast ?? ''}|${options.maxTokens ?? ''}`
-
 export class SwitchableModelPort extends ModelPort {
-  private readonly cache = new Map<string, ModelPort>()
   private readonly aiSdkCache = new WeakMap<LanguageModelV4, ModelPort>()
   private current: ModelPort | undefined
-  private latest: ModelAnswer | undefined
 
-  constructor(
-    private readonly args: {
-      source: () => ModelAnswer | Promise<ModelAnswer>
-      build: (options: CreateAgentModelArgs) => ModelPort
-    },
-  ) {
+  constructor(private readonly source: () => ModelAnswer | Promise<ModelAnswer>) {
     super()
   }
 
-  latestAuth(): ModelAuth | undefined {
-    if (this.latest === undefined || !isModelOptions(this.latest)) return undefined
-    return this.latest.auth
-  }
-
   async resolve(): Promise<ModelPort> {
-    const answer = await this.args.source()
-    this.latest = answer
+    const answer = await this.source()
     if (isModelPort(answer)) {
       this.current = answer
       return answer
     }
-    if (isAiSdkModel(answer)) {
-      const port = this.aiSdkPort(answer)
-      this.current = port
-      return port
-    }
-    const key = keyOf(answer)
-    const cached = this.cache.get(key)
-    if (cached !== undefined) {
-      this.current = cached
-      return cached
-    }
-    const built = this.args.build(answer)
-    this.cache.set(key, built)
-    this.current = built
-    return built
+    const port = this.aiSdkPort(answer)
+    this.current = port
+    return port
   }
 
   private aiSdkPort(model: LanguageModelV4): ModelPort {

@@ -28,26 +28,13 @@ An agent loop runs a `ModelPort`.
 
 ### Build a model port
 
-- `createAgentModel({ name, effort, fast, maxTokens, auth, fetch })`: the quick path.
-  `name` is `"<provider>/<model>"`. It returns a core `ModelPort`. `auth` is a `ModelAuth`. It
-  throws `MissingCredentialsError` when it has no `auth`.
 - `createProviderModel({ ref, credentials, effort, fast, fetch })`: the provider `LanguageModelV4`
-  for a core `ModelRef`, without the `ModelPort` wrapper.
-- `new AiSdkModelPort({ model, card, identity, auth, mediaSource, log, maxOutputTokens })`: wrap a
-  `LanguageModelV4` as a `ModelPort`. `maxOutputTokens`, when set, caps the output tokens of every
-  step.
-### Model auth
-
-- `ModelAuth`: the credential a provider uses. One of `{ apiKey }`, `{ accessToken }` (a plan OAuth
-  token), `{ accessToken: () => Promise<OauthToken> }` (a token that may refresh), or a core
-  `CredentialPort`.
-- `OauthToken`: `{ accessToken }`, optionally `expiresAt` (ISO string) and `providerAccountId`.
-- `StaticKeyCredentials`: a core `CredentialPort` over one API key. `read` returns an
-  `EAuthKind.ApiKey` credential and `discard` does nothing.
-- `TokenCredentials`: a core `CredentialPort` over an `OauthToken` function. It caches the token
-  until `expiresAt`, and `discard` drops it so the next read calls the function again.
-- `ModelAuthCredentials({ latestAuth, fallback })`: reads the latest `ModelAuth` before each call
-  and swaps the port when it changes; an `undefined` auth uses `fallback`.
+  for a core `ModelRef`.
+- `new AiSdkModelPort({ model, card, identity, auth, mediaSource, log })`: wrap a
+  `LanguageModelV4` as a `ModelPort`. Output limits and provider settings are configured on the AI
+  SDK model, such as with `wrapLanguageModel` and `defaultSettingsMiddleware`.
+- `createAiSdkModelPort(model)`: an `AiSdkModelPort` that looks up the model's catalogue card for
+  its traits.
 
 ### Normalise a failure
 
@@ -62,13 +49,10 @@ An agent loop runs a `ModelPort`.
 ## Usage
 
 ```ts
-import { createAgentModel } from '@dltech/atlas-model-runtime'
+import { anthropic } from '@ai-sdk/anthropic'
+import { createAiSdkModelPort } from '@dltech/atlas-model-runtime'
 
-const model = createAgentModel({
-  name: 'anthropic/claude-haiku-4-5',
-  auth: { apiKey: process.env.ANTHROPIC_API_KEY },
-  maxTokens: 4096,
-})
+const model = createAiSdkModelPort(anthropic('claude-haiku-4-5'))
 ```
 
 ## Rules

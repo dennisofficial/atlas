@@ -17,13 +17,3 @@ export class SdkEventNotDeclaredError extends Error {
     this.type = type
   }
 }
-
-export class MissingCredentialsError extends Error {
-  readonly providerId: string
-
-  constructor(providerId: string, detail: string) {
-    super(`no credentials for ${providerId}: ${detail}`)
-    this.name = 'MissingCredentialsError'
-    this.providerId = providerId
-  }
-}

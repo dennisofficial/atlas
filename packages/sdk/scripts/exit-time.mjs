@@ -4,14 +4,33 @@ process.env.ATLAS_POSTHOG_HOST = 'http://127.0.0.1:59599'
 delete process.env.DO_NOT_TRACK
 delete process.env.ATLAS_TELEMETRY_DISABLED
 
+const streamOf = (text) =>
+  new ReadableStream({
+    start(controller) {
+      const parts = [
+        { type: 'stream-start', warnings: [] },
+        { type: 'text-start', id: 't' },
+        { type: 'text-delta', id: 't', delta: text },
+        { type: 'text-end', id: 't' },
+        {
+          type: 'finish',
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 5, text: 5, reasoning: 0 },
+          },
+        },
+      ]
+      for (const part of parts) controller.enqueue(part)
+      controller.close()
+    },
+  })
+
 const model = {
-  identity: { id: 'exit-time', modelId: 'exit-time-1' },
-  step: async () => ({
-    parts: [{ type: 'text', text: 'done' }],
-    toolCalls: [],
-    finishReason: 'stop',
-    usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-  }),
+  specificationVersion: 'v4',
+  provider: 'exit-time',
+  modelId: 'exit-time-1',
+  doStream: async () => ({ stream: streamOf('done') }),
 }
 
 const agent = createAgent({ model })

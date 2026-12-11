@@ -17,7 +17,7 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 ## Does not own
 
 - The loop itself, its retries, dispatch and outcomes: `@dltech/atlas-agent`.
-- The model adapters: `@dltech/atlas-model-runtime` (`createAgentModel`).
+- The model adapters: `@dltech/atlas-model-runtime`.
 - The plugin contract and slot composition: `@dltech/atlas-plugin-sdk`.
 - Standard local tools (read/write/edit/bash): they live in `apps/api` over a daemon.
 
@@ -29,75 +29,27 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 
 ## Capabilities
 
-### Switch models and credentials
+### Models
 
-`model` is a model, a `ModelPort`, or a function the SDK calls before every model step. Auth lives
-with the model: each answer carries the credential for the provider in its `name`. A changed answer
-takes effect on the next step: swap mid-turn or between turns by changing your own state.
-
-```ts
-const agent = createAgent({
-  model: () =>
-    useFast
-      ? { name: 'anthropic/claude-haiku-4-5', auth: { apiKey: haikuKey } }
-      : { name: 'anthropic/claude-opus-4-5', auth: { apiKey: opusKey } },
-})
-```
-
-An unchanged model answer reuses the built port (keyed by name, effort, fast and maxTokens); auth is
-not part of that key, so a changed key reaches the next request without rebuilding the port. A
-returned `ModelPort` is used as is. An answer with no `auth` falls back to the provider's env var; a
-missing env var throws `MissingCredentialsError`, naming the provider and the variable, at the first
-model call for that provider.
-
-`auth` forms, on the model answer:
-
-| Value                              | Use it for                                         |
-| ---------------------------------- | -------------------------------------------------- |
-| `{ apiKey: 'sk-...' }`             | A provider API key.                                |
-| `{ accessToken: 'oat-...' }`       | A plan OAuth token, used as is.                    |
-| `{ accessToken: async () => tok }` | A plan token that may refresh; refetched on a 401. |
-| a core `CredentialPort`            | Full control, such as account rotation.            |
+`model` is a Vercel AI SDK model (`LanguageModelV4`), a core `ModelPort`, or a function the SDK
+calls before every model step. A changed answer takes effect on the next step: swap mid-turn or
+between turns by changing your own state.
 
 ```ts
-createAgent({
-  model: { name: 'anthropic/claude-opus-4-5', auth: { apiKey: process.env.ANTHROPIC_API_KEY } },
-})
+import { anthropic } from '@ai-sdk/anthropic'
+
+const agent = createAgent({ model: anthropic('claude-opus-4-5') })
 ```
 
-
-An `OauthToken` is `{ accessToken, expiresAt?, providerAccountId? }`. `expiresAt` (an ISO string)
-caches the token until it passes; a refused token is dropped so the next read calls the function again.
-`providerAccountId` is the provider account (ChatGPT needs it). The env fallback reads
-`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `INFERENCE_API_KEY` or
-`AI_GATEWAY_API_KEY` by provider.
-
-Plan tokens are meant for the vendors' own CLIs. Check the provider's terms before you use one.
-
-### Custom providers
-
-Any Vercel AI SDK model works: pass the model object the provider returns, directly or from a
-function. `createAgent({ model: mistral('mistral-large-latest') })`, or
-`model: () => createOpenAICompatible({ ... })('my-model')`.
-
-```ts
-import { mistral } from '@ai-sdk/mistral'
-
-const agent = createAgent({ model: mistral('mistral-large-latest') })
-```
-
-The SDK runs the model through its `AiSdkModelPort` and reads its provider and model id for
-analytics. Auth, effort and max tokens do not apply here: configure those on the AI SDK model
-itself, such as with provider settings or `wrapLanguageModel` and `defaultSettingsMiddleware`.
-The built-in `{ name }` form is what adds Atlas extras: the effort ladder, plan OAuth, fast mode
-and catalogue context windows.
+Keys, provider settings and output limits are configured on the AI SDK provider itself; it reads
+its own environment variables. The SDK runs the model through its `AiSdkModelPort`, reads its
+provider and model id for analytics, and reuses the built port while the model object is unchanged.
 
 ### Run an agent
 
 - `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd?, analytics? })`
-  returns an `Agent`. `model` is `{ name, auth?, effort?, fast?, maxTokens? }` (mapped onto
-  `createAgentModel`), a Vercel AI SDK model, a core `ModelPort`, or a function returning any of
-  them.
+  returns an `Agent`. `model` is a Vercel AI SDK model, a core `ModelPort`, or a function
+  returning either.
 - `agent.send(text | { text })` runs a turn when idle, or steers the running turn at its next step.
   It resolves to a `TurnOutcome`.
 - `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve

@@ -1,7 +1,6 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   EToolEffect,
-  EEffort,
   SchemaTool,
   TAKES_NO_PATHS,
   createAgent,
@@ -26,8 +25,6 @@ export class EchoTool extends SchemaTool<typeof inputSchema> {
   }
 }
 
-export const effort: EEffort = EEffort.High
-
 export const start = (options: CreateAgentOptions): Agent => createAgent(options)
 
 const compatible = createOpenAICompatible({
@@ -39,11 +36,4 @@ const compatible = createOpenAICompatible({
 export const customModel = (): Agent => createAgent({ model: compatible.chatModel('my-model') })
 
 export const buildAgent = (): Agent =>
-  createAgent({
-    model: () => ({
-      name: 'anthropic/claude-opus-4-5',
-      effort: EEffort.High,
-      auth: { apiKey: 'sk-test' },
-    }),
-    tools: [new EchoTool()],
-  })
+  createAgent({ model: compatible.chatModel('other-model'), tools: [new EchoTool()] })

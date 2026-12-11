@@ -5,7 +5,6 @@ import { MockLanguageModelV4 } from 'ai/test'
 
 import { toEventId, type Assembled } from '@dltech/atlas-core'
 import { ETurnStatus } from '@dltech/atlas-agent'
-import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { ProductAnalytics, type ProductAnalyticsProperties } from '@dltech/atlas-observability'
 
 import { createAgent } from '../index'
@@ -89,40 +88,28 @@ describe('a custom AI SDK model', () => {
   })
 })
 
-describe('switching to a custom AI SDK model', () => {
-  test('a function moves from a built-in model answer to a custom model between turns', async () => {
-    const builtIn = new ScriptedModel([{ text: 'built-in reply' }])
-    let answer: ModelAnswer = { name: 'anthropic/claude-sonnet-4-6' }
-    const model = new SwitchableModelPort({
-      source: () => answer,
-      build: () => builtIn,
-    })
+describe('switching between AI SDK models', () => {
+  test('a function moves between two AI SDK models between turns', async () => {
+    let answer: ModelAnswer = customModel('first reply')
+    const model = new SwitchableModelPort(() => answer)
     const signal = new AbortController().signal
 
     const first = await model.step({ assembled, tools: [], signal })
-    answer = customModel('custom reply')
+    answer = customModel('second reply')
     const second = await model.step({ assembled, tools: [], signal })
 
-    expect(first.parts).toEqual([{ type: 'text', text: 'built-in reply' }])
-    expect(second.parts).toEqual([{ type: 'text', text: 'custom reply' }])
+    expect(first.parts).toEqual([{ type: 'text', text: 'first reply' }])
+    expect(second.parts).toEqual([{ type: 'text', text: 'second reply' }])
     expect(model.identity).toEqual({ id: 'mock-provider', modelId: 'mock-model-id' })
   })
 
   test('the same custom model object reuses its port', async () => {
-    const built: ModelAnswer[] = []
     const model = customModel('reply')
-    const switchable = new SwitchableModelPort({
-      source: () => model,
-      build: (options) => {
-        built.push(options)
-        return new ScriptedModel([])
-      },
-    })
+    const switchable = new SwitchableModelPort(() => model)
 
     const one = await switchable.resolve()
     const two = await switchable.resolve()
 
     expect(one).toBe(two)
-    expect(built).toEqual([])
   })
 })

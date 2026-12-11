@@ -13,13 +13,33 @@ class PingTool extends SchemaTool {
   }
 }
 
+const streamOf = (text) =>
+  new ReadableStream({
+    start(controller) {
+      const parts = [
+        { type: 'stream-start', warnings: [] },
+        { type: 'text-start', id: 't' },
+        { type: 'text-delta', id: 't', delta: text },
+        { type: 'text-end', id: 't' },
+        {
+          type: 'finish',
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+        },
+      ]
+      for (const part of parts) controller.enqueue(part)
+      controller.close()
+    },
+  })
+
 const model = {
-  identity: { id: 'smoke', modelId: 'smoke-1' },
-  step: async () => ({
-    parts: [{ type: 'text', text: 'hello from the sdk' }],
-    toolCalls: [],
-    finishReason: 'stop',
-  }),
+  specificationVersion: 'v4',
+  provider: 'smoke',
+  modelId: 'smoke-1',
+  doStream: async () => ({ stream: streamOf('hello from the sdk') }),
 }
 
 const agent = createAgent({ model, tools: [new PingTool()], analytics: false })

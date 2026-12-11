@@ -72,7 +72,6 @@ export async function runModelStream(args: {
   mediaUrls?: MediaUrls | undefined
   mediaBytes?: MediaBytes | undefined
   missingMedia?: MissingMedia | undefined
-  maxOutputTokens?: number | undefined
   onUsage?: ((usage: ModelUsage) => void) | undefined
 }): Promise<ModelStepResult> {
   const discovered = withDiscoveredTools({ prompt: args.prompt, tools: args.tools })
@@ -96,7 +95,6 @@ export async function runModelStream(args: {
     stopWhen: stepCountIs(1),
     abortSignal: args.signal,
     maxRetries: RETRIES_BELONG_TO_THE_POLICY,
-    ...(args.maxOutputTokens === undefined ? {} : { maxOutputTokens: args.maxOutputTokens }),
     timeout: { firstChunkMs: timeout.firstChunkMs, chunkMs: timeout.chunkMs },
     onError: reportNothing,
     ...(args.toolChoice === undefined ? {} : { toolChoice: args.toolChoice }),
@@ -153,7 +151,6 @@ export type AiSdkModelPortArgs = {
   mediaSource?: MediaSource | undefined
   log?: LogPort | undefined
   auth?: EAuthKind | undefined
-  maxOutputTokens?: number | undefined
 }
 
 export class AiSdkModelPort extends ModelPort {
@@ -163,7 +160,6 @@ export class AiSdkModelPort extends ModelPort {
   private readonly mediaSource: MediaSource | undefined
   private readonly log: LogPort | undefined
   private readonly auth: EAuthKind | undefined
-  private readonly maxOutputTokens: number | undefined
   private readonly missingMedia = new Set<string>()
 
   constructor(args: AiSdkModelPortArgs) {
@@ -174,7 +170,6 @@ export class AiSdkModelPort extends ModelPort {
     this.mediaSource = args.mediaSource
     this.log = args.log
     this.auth = args.auth
-    this.maxOutputTokens = args.maxOutputTokens
   }
 
   get identity(): ProviderIdentity {
@@ -209,7 +204,6 @@ export class AiSdkModelPort extends ModelPort {
         mediaUrls,
         mediaBytes,
         missingMedia: this.missingMedia,
-        ...(this.maxOutputTokens === undefined ? {} : { maxOutputTokens: this.maxOutputTokens }),
         tools,
         signal,
         ...(onChunk === undefined ? {} : { onChunk }),
