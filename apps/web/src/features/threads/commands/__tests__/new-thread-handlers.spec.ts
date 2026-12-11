@@ -13,7 +13,6 @@ import {
 import { dispatchSubmission, EDispatch } from '../dispatch'
 import { NO_SHELLS_YET, newThreadCommandHandlers } from '../new-thread-command-handlers'
 import { mergeSkillSpecs } from '../skill-specs'
-import { NOTHING_TO_COMPACT } from '../web-command-handlers'
 
 const rig = () => {
   const log = { model: 0, search: 0, cleared: 0, navigated: [] as string[] }
@@ -39,7 +38,7 @@ const rig = () => {
 describe('new thread command handlers', () => {
   it('runs compact and shells with notices', async () => {
     const { run } = rig()
-    expect(await run('/compact')).toEqual({ type: EDispatch.Ran, notice: NOTHING_TO_COMPACT })
+    expect(await run('/compact')).toEqual({ type: EDispatch.Ran, notice: 'Nothing to compact' })
     expect(await run('/shells')).toEqual({ type: EDispatch.Ran, notice: NO_SHELLS_YET })
   })
 
@@ -57,6 +56,13 @@ describe('new thread command handlers', () => {
     await run('/settings')
     await run('/new')
     expect(log).toEqual({ model: 1, search: 1, cleared: 1, navigated: ['/settings'] })
+  })
+
+  it('points mcp at the settings', async () => {
+    expect(await rig().run('/mcp signin')).toEqual({
+      type: EDispatch.Ran,
+      notice: "Sign in at Settings → Integrations, or the project's MCP settings",
+    })
   })
 
   it('reports the skill count', async () => {

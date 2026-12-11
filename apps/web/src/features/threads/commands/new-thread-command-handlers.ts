@@ -13,9 +13,10 @@ import {
 
 import { MCP_SETTINGS_HINT } from './mcp-notice'
 import { skillCountNotice } from './skill-specs'
-import { NOTHING_TO_COMPACT, SETTINGS_HREF } from './web-command-handlers'
 
 export const NO_SHELLS_YET = 'No shells yet'
+const NOTHING_TO_COMPACT = 'Nothing to compact'
+const SETTINGS_HREF = '/settings'
 
 export type NewThreadCommandDeps = {
   openModelPicker: () => void

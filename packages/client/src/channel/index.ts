@@ -1,4 +1,3 @@
-export * from './channel-wire'
 export * from './connection-view'
 export * from './delta-channel-types'
 export * from './signal'
