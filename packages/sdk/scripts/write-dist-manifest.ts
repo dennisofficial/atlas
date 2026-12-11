@@ -30,12 +30,13 @@ const manifest = {
   version: process.env.SDK_VERSION ?? source.version,
   description: 'Run the Atlas agent loop in-process with the Vercel AI SDK.',
   keywords: ['agent', 'ai-sdk', 'llm', 'tools'],
+  license: 'MIT',
   homepage: 'https://github.com/dennisofficial/atlas/tree/main/packages/sdk#readme',
   bugs: { url: 'https://github.com/dennisofficial/atlas/issues' },
   type: 'module',
   main: './index.js',
   module: './index.js',
-  files: ['index.js', 'index.d.ts', 'README.md'],
+  files: ['index.js', 'index.d.ts', 'README.md', 'LICENSE'],
   repository: {
     type: 'git',
     url: 'git+https://github.com/dennisofficial/atlas.git',
@@ -55,3 +56,4 @@ const manifest = {
 
 await writeFile(join(distDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
 copyFileSync(readmePath, join(distDir, 'README.md'))
+copyFileSync(join(here, '..', 'LICENSE'), join(distDir, 'LICENSE'))
