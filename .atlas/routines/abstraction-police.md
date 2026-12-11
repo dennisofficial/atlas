@@ -3,16 +3,17 @@
 ## Backlog (ranked)
 
 1. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
-2. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
-3. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-4. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
-5. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
-6. Mobile `thread/session/operator-answer.ts:7` (`MAX_OPERATOR_ANSWER_LENGTH`) and `thread/composer/dictation/dictation-availability-cache.ts:4` take API vocabulary from `wire/web`. Check whether `wire/web` still owns API DTOs before moving.
+2. `packages/wire/src/channel-wire.ts` serve frames, codecs, subprotocol and `capabilities.ts` have no consumer outside wire since 2026-12-11 (check wire's own specs and `scripts/check-wire-skew.ts`). Delete them with `runtime-checkpoint.ts` (no consumer since 2026-11-30).
+3. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
+4. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+5. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
+6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
 7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
 8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
-9. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
 
 ## Ruled out
+
+- Mobile and web importing API DTOs from `@dltech/atlas-wire/web` (`MAX_OPERATOR_ANSWER_LENGTH`, `DictationAvailabilityReply`): wire/web is the API contract, kept by `docs/slices/v1-retirement.md:102` (2026-12-11).
 
 - Web `features/threads/context-viewer/*`: live; `sessions/files/{context,workspace}-file-view.tsx` render it (2026-12-08).
 - `packages/github` → wire: gone since 2026-11-26; github depends on core only for its vocabulary.
@@ -26,6 +27,13 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-11
+
+- Fixed: web `webCommandHandlers` (`threads/commands/web-command-handlers.ts`) sent v1 `EClientRequest` ops through a request dep that nothing provides: no production caller. Deleted it, its 2 specs and the MCP reply formatter in `mcp-notice.ts`. The live new-thread handlers keep their constants locally.
+- `packages/client/src/channel/channel-wire.ts` re-exported the v1 serve frame codecs, capabilities, `EClientRequest` and `turnOutcomeFromWire` with no consumer outside client. Deleted it and its spec; README updated.
+- Pinned in `new-thread-handlers.spec.ts` (passed on main first): literal compact notice, `/mcp` hint. Mutations: compact notice text, hint text, `/mcp` returns bare RAN (each fails 1 spec).
+- Item 6 (mobile wire/web) ruled out: wire/web owns API DTOs.
 
 ### 2026-12-10
 
