@@ -7,7 +7,7 @@ import {
   deferredListingHook,
   type TurnOutcome,
 } from '@dltech/atlas-agent'
-import { normalizeProviderFailure } from '@dltech/atlas-model-runtime'
+import { normalizeProviderFailure } from '@dltech/atlas-model-runtime/failure'
 import {
   EMPTY_CONTROL,
   definePlugin,
@@ -19,6 +19,7 @@ import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
 import { webPodOf } from '@dltech/atlas-plugin-web/pod'
 
 import { createSdkAnalytics } from './analytics'
+import { toolDefinitionsOf } from './ai-tools'
 import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
@@ -130,7 +131,7 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
     newRunId: () => ids.nextRunId(),
   })
   const tooling = buildTooling({
-    definitions: [...(options.tools ?? []), ...plugin.tools],
+    definitions: [...toolDefinitionsOf(options.tools), ...plugin.tools],
     selected: () => selectedToolNames(record.eventsOf(threadId)),
   })
   const hooks = new HookChain(

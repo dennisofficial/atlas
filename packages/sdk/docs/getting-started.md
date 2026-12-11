@@ -6,7 +6,7 @@ final text.
 ## Install
 
 ```sh
-npm i @byatlas/agent-sdk ai @ai-sdk/anthropic
+npm i @byatlas/agent-sdk ai @ai-sdk/anthropic zod
 ```
 
 The SDK requires Node 20 or later, or Bun. Set the provider key that the AI SDK provider reads. For
@@ -60,6 +60,28 @@ agent.on('chunk', (event) => {
 ```
 
 Read every event in [Events](./events.md).
+
+## Add a tool
+
+Pass a record of AI SDK tools. The key is the name the model calls.
+
+```ts
+import { tool } from 'ai'
+import { z } from 'zod'
+
+const weather = tool({
+  description: 'Return the current weather for a city.',
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => `${city} is 18 C`,
+})
+
+const agent = createAgent({
+  model: anthropic('claude-opus-4-5'),
+  tools: { weather },
+})
+```
+
+Read [Tools](./tools.md) for effects, deferred tools and full control with `SchemaTool`.
 
 ---
 

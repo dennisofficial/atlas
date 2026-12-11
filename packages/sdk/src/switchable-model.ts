@@ -8,7 +8,7 @@ import {
   type ModelTraits,
 } from '@dltech/atlas-core'
 
-import { createAiSdkModelPort } from '@dltech/atlas-model-runtime'
+import { createAiSdkModelPort } from '@dltech/atlas-model-runtime/ai-sdk-model'
 
 import { isModelPort } from './model-answer'
 import type { ModelAnswer } from './types'

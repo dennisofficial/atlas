@@ -1,46 +1,76 @@
 # Tools
 
-A tool is a class that extends `SchemaTool`. It declares a zod input schema and a `run` method.
-The model calls it by name, and its result returns to the model.
+The model calls a tool by name and reads its result. Pass the tools in `createAgent({ tools })`.
+Use the AI SDK `tool()` helper, or extend `SchemaTool` when you want full control.
 
-## Write a tool
+## Write a tool with `tool()`
+
+```ts
+import { anthropic } from '@ai-sdk/anthropic'
+import { createAgent } from '@byatlas/agent-sdk'
+import { tool } from 'ai'
+import { z } from 'zod'
+
+const weather = tool({
+  description: 'Return the current weather for a city.',
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => ({ city, celsius: 18 }),
+})
+
+const agent = createAgent({
+  model: anthropic('claude-opus-4-5'),
+  tools: { weather },
+})
+```
+
+The record key is the name the model calls. The description and the input schema are what the
+model sees.
+
+`execute` receives the input and returns a result. A string result is the model text as is. Any
+other value becomes JSON in the model text. A thrown error becomes a failed tool result whose
+`message` is the reason the model reads.
+
+The SDK adapts every AI SDK tool with the conservative effect `EToolEffect.Destructive`, and the
+path claim `TOUCHES_PATHS_IT_CANNOT_NAME`. The SDK cannot know what the tool does, so it claims the
+most careful value.
+
+## Full control with `SchemaTool`
+
+Extend `SchemaTool` when you need to set the effect, the path claim, or the exact model text.
 
 ```ts
 import {
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
-  createAgent,
   type ToolOutcome,
   type ToolRun,
 } from '@byatlas/agent-sdk'
 import { z } from 'zod'
 
-const weatherSchema = z.object({ city: z.string() }).strict()
+const countSchema = z.object({ text: z.string() }).strict()
 
-class WeatherTool extends SchemaTool<typeof weatherSchema> {
-  readonly name = 'weather'
-  readonly description = 'Return the current weather for a city.'
+class CountTool extends SchemaTool<typeof countSchema> {
+  readonly name = 'count'
+  readonly description = 'Count the words in a text.'
   readonly effect = EToolEffect.Read
-  readonly inputSchema = weatherSchema
+  readonly inputSchema = countSchema
   override readonly pathFields = TAKES_NO_PATHS
 
-  protected override async run(args: ToolRun<typeof weatherSchema>): Promise<ToolOutcome> {
-    return {
-      ok: true,
-      output: { city: args.input.city, celsius: 18 },
-      modelText: `18 C in ${args.input.city}`,
-    }
+  protected override async run(args: ToolRun<typeof countSchema>): Promise<ToolOutcome> {
+    const words = args.input.text.trim().split(/\s+/).length
+    return { ok: true, output: { words }, modelText: `${words} words` }
   }
 }
 
 const agent = createAgent({
   model: anthropic('claude-opus-4-5'),
-  tools: [new WeatherTool()],
+  tools: [new CountTool()],
 })
 ```
 
-Pass the tools in `createAgent({ tools })`. The name and the description are what the model sees.
+Pass an array of `ToolDefinition` instances for this form. The name and the description are what
+the model sees.
 
 ## Tool members
 
@@ -86,7 +116,8 @@ at least one tool is deferred. The discovered tool is callable on the next step.
 ## Abort
 
 `ToolRun.signal` aborts when the turn is interrupted. Pass it to your work, or check it before a
-slow step. The result that reaches the model is discarded after an interrupt.
+slow step. An AI SDK tool receives the same signal as `abortSignal`. The result that reaches the
+model is discarded after an interrupt.
 
 ---
 

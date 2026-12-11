@@ -63,6 +63,43 @@ export function defaultRules({
   ]
 }
 
+export function plainRules({
+  prompt,
+  launchDirectory,
+  pins = PINNED_SYSTEM_SLOTS,
+}: {
+  prompt: PromptSource
+  launchDirectory: string
+  pins?: readonly PinnedContextSlot[] | undefined
+}): readonly Rule[] {
+  return [
+    systemPrompt({ prompt, launchDirectory }),
+    pinnedSystemContext({ pins }),
+    messagesFromEvents({ pins }),
+    rotatedHandoff(),
+    noticeOrder(),
+    compactedHistory(),
+    opensOnUserTurn(),
+    corruptImagesDropped(),
+    imagesInContext(),
+  ]
+}
+
+export function plainPipeline({
+  prompt,
+  launchDirectory,
+  pins,
+}: {
+  prompt: PromptSource
+  launchDirectory: string
+  pins?: readonly PinnedContextSlot[] | undefined
+}): AssemblyPipeline {
+  return {
+    rules: plainRules({ prompt, launchDirectory, pins }),
+    annotators: defaultAnnotators(),
+  }
+}
+
 export function defaultAnnotators(): readonly Annotator[] {
   return [
     cacheBreakpoints(),

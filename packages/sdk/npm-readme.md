@@ -7,7 +7,7 @@ plane, database or daemon.
 ## Install
 
 ```sh
-npm i @byatlas/agent-sdk ai @ai-sdk/anthropic
+npm i @byatlas/agent-sdk ai @ai-sdk/anthropic zod
 ```
 
 Set your provider key as the AI SDK provider expects. For Anthropic, set `ANTHROPIC_API_KEY`.
@@ -17,13 +17,22 @@ Set your provider key as the AI SDK provider expects. For Anthropic, set `ANTHRO
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
 import { createAgent } from '@byatlas/agent-sdk'
+import { tool } from 'ai'
+import { z } from 'zod'
+
+const weather = tool({
+  description: 'Return the current weather for a city.',
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => `${city} is 18 C`,
+})
 
 const agent = createAgent({
   model: anthropic('claude-opus-4-5'),
   systemPrompt: 'You are a concise assistant.',
+  tools: { weather },
 })
 
-const outcome = await agent.send('What is the capital of France?')
+const outcome = await agent.send('What is the weather in Paris?')
 
 console.log(outcome.status)
 console.log(await agent.lastText())

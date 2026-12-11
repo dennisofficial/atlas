@@ -17,6 +17,10 @@
       "@dltech/atlas-credentials": ["../../packages/credentials/src/index.ts"],
       "@dltech/atlas-db": ["../../packages/db/src/index.ts"],
       "@dltech/atlas-model-runtime": ["../../packages/model-runtime/src/index.ts"],
+      "@dltech/atlas-model-runtime/ai-sdk-model": [
+        "../../packages/model-runtime/src/ai-sdk-model.ts"
+      ],
+      "@dltech/atlas-model-runtime/failure": ["../../packages/model-runtime/src/failure.ts"],
       "@dltech/atlas-models": ["../../packages/models/src/index.ts"],
       "@dltech/atlas-observability": ["../../packages/observability/src/index.ts"],
       "@dltech/atlas-plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],

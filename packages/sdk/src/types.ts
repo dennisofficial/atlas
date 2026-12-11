@@ -1,4 +1,5 @@
 import type { LanguageModelV4 } from '@ai-sdk/provider'
+import type { ToolSet } from 'ai'
 import { saidBody, type ModelPort, type RecordEvent, type ToolDefinition } from '@dltech/atlas-core'
 import type { ContextRelief, TurnDeps, TurnOutcome } from '@dltech/atlas-agent'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
@@ -16,8 +17,8 @@ export type CreateAgentOptions = {
   model: ModelSource
   /** The system prompt placed before the thread. */
   systemPrompt?: string | undefined
-  /** The tools the model can call. */
-  tools?: readonly ToolDefinition[] | undefined
+  /** The tools the model can call: an AI SDK `ToolSet`, or `ToolDefinition` classes. */
+  tools?: ToolSet | readonly ToolDefinition[] | undefined
   /** The plugins that add tools, hooks, prompts and events. */
   plugins?: readonly Plugin[] | undefined
   /** The thread store. Defaults to an in-memory store. */

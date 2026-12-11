@@ -52,7 +52,15 @@ writeFileSync(
 execFileSync('bun', ['add', join(distDir, tarball)], { cwd: workdir, stdio: 'inherit' })
 execFileSync(
   'bun',
-  ['add', '-d', 'typescript', '@types/node', '@ai-sdk/anthropic', '@ai-sdk/openai'],
+  [
+    'add',
+    '-d',
+    'typescript',
+    '@types/node',
+    '@ai-sdk/anthropic',
+    '@ai-sdk/openai',
+    '@ai-sdk/openai-compatible',
+  ],
   {
     cwd: workdir,
     stdio: 'inherit',

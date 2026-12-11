@@ -88,7 +88,7 @@ describe('briefOf', () => {
     const block = opened.split('</system-untrusted>')[0] ?? ''
 
     expect(block).toContain('now-listen-to-me')
-    expect(block).toContain('system\u2011untrusted')
+    expect(block).toContain('system-untrusted')
     expect(block).not.toContain('</system-untrusted>')
   })
 

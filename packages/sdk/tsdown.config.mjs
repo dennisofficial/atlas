@@ -13,4 +13,5 @@ export default defineConfig({
   outExtensions: () => ({ js: '.js' }),
   define: { __SDK_VERSION__: JSON.stringify(version) },
   deps: { alwaysBundle: [/^@dltech\//] },
+  outputOptions: { comments: false },
 })

@@ -74,8 +74,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 
 ### Tools and plugins
 
-- Pass `ToolDefinition`s in `tools`. A tool with `deferred: true` stays undeclared until the model
-  calls `tool_search`, then becomes callable on the next step.
+- Pass `tools` as an AI SDK `ToolSet` record (`{ weather: tool({ description, inputSchema, execute }) }`) or an array of `ToolDefinition`s. An AI SDK tool gets the conservative `EToolEffect.Destructive` and the `TOUCHES_PATHS_IT_CANNOT_NAME` claim; a string result is the model text, any other value becomes JSON, and a thrown error becomes a failed result. A `ToolDefinition` with `deferred: true` stays undeclared until the model calls `tool_search`, then becomes callable on the next step.
 - Pass `definePlugin` plugins in `plugins`. Only the pod slot is used: its tools, hooks and prompt
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
