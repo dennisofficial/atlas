@@ -16,6 +16,7 @@
 - `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted; mobile `transcript-rail-model` calls core), plugin web `titleOf`, tui `services.tsx` heading command.
 - Code-point-safe clip (`limit` code points with `…` last, nothing at limit ≤ 0): client `transcript/tools/reading.ts` `clip` and tui `list-panel.tsx` `truncate` now use core `clipCodePoints` (`packages/core/src/text/clip-code-points.ts`).
 - `atlasB64` request-body decoders in specs: web `lib/__tests__/trpc-body.ts` and mac `host/__tests__/trpc-body.ts` (deleted), web `cloud-settings` and `operator-request-dock` `bodyOf`, and 4 mobile `*-api.spec.ts` inline decoders now use `@dltech/atlas-api-router/testing` (`trpcBodyOf`, `unwrappedBodyOf`), beside the encoder in `api-router/src/atlas-b64-body.ts`.
+- Skills plugin trimmed-ellipsis clip: `core/listing.ts` `truncated` and `core/suggestion-context.ts` `clipped` → one `clipped` in `plugins/skills/src/core/clipped.ts` (input trim + `maximum ≤ 1` guard).
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -32,15 +33,19 @@
 - Any pair across tiers that only looks similar (`agent` retry-ledger vs `client` connection-machine).
 - `atlasB64` decoders that stay: api `_lib/atlas-b64-body.ts` (Express middleware with a 400 path; the api does not depend on api-router, which is generated from it), api-router `client.spec` `decodedBody` (an independent Buffer oracle for the encoder; using the shared decoder there would make the round trip circular), api specs' `encoded` (encoders, not decoders).
 - tui sidebar `cells.ts` `truncateCells`: at 1 cell it shows the first character, not `…`, so it is not `clipCodePoints`. Core `clipText` counts UTF-16 units; switching it to code points changes output for astral text.
+- Duration formatters: client `format-elapsed.ts` `formatElapsed` (`0s` under 1 s, `1h 1m` past an hour) vs web `artifacts/artifact-format.ts` `formatDuration` (`900 ms`, `1.5s`, `61m 40s`, `—` for null) differ on inputs callers hit; ui `sandbox-boot-copy.ts` `formatElapsed` (seconds with one decimal) is a different job.
 
 ## Backlog (ranked)
 
-1. wire `upload-name.ts:15` `\s+` fold, inside a longer cleaner chain (v1 side; wire already depends on core).
-2. Relative time, two ladders: client `relativeTime` (ms, weeks from 14 d, months from 8 w, no years, invalid → `just now`) vs client `relativeTimeOf` (rounded seconds, weeks from 7 d, years, invalid → `—`). Labels differ on ages callers hit, so merging them is a product call.
-3. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
-4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
-5. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
-6. plugins/skills trimmed-ellipsis clips: `core/suggestion-context.ts` `clipped` (trims input first) vs `core/listing.ts` `truncated` (no input trim, `maximum ≤ 1` guard); check whether every caller's input makes them agree.
+1. Error-message extraction `e instanceof Error ? e.message : String(e)`: about 25 named copies (`messageOf`, `reasonOf`, `errorMessageOf`, `describeError` in host, pods, previews, web, tui, api, plugins) plus ~140 inline. Web `errorMessageOf` and `artifact-format.ts:33` take a fallback; check each before folding. Home: core. Split into several small PRs by package.
+2. `isRecord` guards: 9 copies with `!Array.isArray` (core `tools/parameters`, `tools/deferred-input`, `shells/fallback-shell-name`, `events/part-schema`, artifacts `link`, client `tools/reading`, 2 in bun-test-incremental, prototype). Client `stable-entries.ts:3`, `stream/session-log-record.ts:14` and control `session-view-codec.ts:4` omit it (arrays pass); check those callers before folding.
+3. `plural`: client `tools/reading.ts:38` and tui `tool-created-file.tsx:38` use `toLocaleString` (`1,234`); core `pod-busy.ts:49`, web `summarise.ts:8`, tui `rewind-model.ts:182` do not. Web and tui rewind copies are identical: start there.
+4. wire `upload-name.ts:15` `\s+` fold, inside a longer cleaner chain (v1 side; wire already depends on core).
+5. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
+6. Relative time, two ladders: client `relativeTime` vs client `relativeTimeOf`. Labels differ on ages callers hit, so merging them is a product call.
+7. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64`. Not behaviour-preserving; needs a product call.
+8. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
+9. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile.ts:16` `utcDayOf` and tui `threads-model.ts:68` (2 copies, low value).
 
 ## Runs
 
@@ -159,3 +164,11 @@
 - Pinned first: client `commandLabel` 72/73-character, astral and multi-line cases; tui list-panel render of fit, cut, astral and 1-cell details; all green on main. Then a core table spec.
 - Mutation-checked 6 ways (`<` for `<=`, keep `limit`, UTF-16 count, no guard, tui limit +1, client limit +1); each fails; restored byte for byte (sha256).
 - A render spec cannot see the tui 0-cell guard (`clipSpans` clips the row anyway), so only the core spec pins it.
+
+### 2026-12-11
+
+- Open PRs #3630 (core events split), #3627 (models) touch none of these files. #3634 is this run.
+- Backlog item 6: skills `truncated` (listing) and `clipped` (suggestion) → one `clipped`. They agree for every trimmed text and maximum ≥ 2; listing input is always trimmed (`skillSummaryOf`), its maximum is ≥ 96 in production, suggestion caps are 1200/800. So trim + guard serves both.
+- Pinned first: listing exact cap, cap 1 and 0; suggestion state and view trim, exact cap, cap + 1 and cut-end trim; all green on main. Then a `clipped` table spec.
+- Mutation-checked 5 ways (no input trim, no guard, no `trimEnd`, `<` for `<=`, view pending unclipped); each fails; restored byte for byte (sha256). The pending clip is re-clipped on read, so only the folded state shows it.
+- Explore pass added backlog items 1–3 and 9 and ruled out duration formatters.

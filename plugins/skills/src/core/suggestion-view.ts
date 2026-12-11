@@ -12,12 +12,12 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 
+import { clipped } from './clipped'
 import {
   SKILL_SUGGEST_AGENT_CHARS,
   SKILL_SUGGEST_OPERATOR_CHARS,
   SKILL_SUGGEST_TURNS,
   SKILL_SUGGESTION_SLOT,
-  clipped,
   isOperatorSaid,
   loadedNameOf,
   replyTextOf,

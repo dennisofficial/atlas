@@ -6,7 +6,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 - The providers `github.pull-request` and `github.workflow-run`, and the labels that the `subscription` tool shows for them.
 - `parseTargetInput` and `parseRunTargetInput`: the pull request and the run references that a caller can pass.
-- The pull request notice list (`PULL_REQUEST_NOTICES`): a subscription delivers every notice; there is no filter.
+- The pull request notice list: a subscription delivers every notice, with no filter.
 - The `subscription` tool: `subscribe`, `unsubscribe` and `list`.
 - The `subscriptions` view fold for GitHub rows.
 - The policy hook that denies a `bash` call which watches or polls CI.
@@ -24,12 +24,12 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 ## Entry points
 
-| Import                                | Use it for                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `@dltech/atlas-plugin-github/core`    | The providers, `parseTargetInput`, `parseRunTargetInput`, the presenters and the `subscriptions` fold. |
-| `@dltech/atlas-plugin-github/pod`     | `githubPod`: the `subscription` tool, the CI hook, the prompt fragment and `githubIdentityLookup`.     |
-| `@dltech/atlas-plugin-github/control` | `githubControl` and `trackingTargetHook`: the hook that records the tracking targets.                  |
-| `@dltech/atlas-plugin-github/client`  | `githubClient`: the client hook for the `subscription-*` events.                                       |
+| Import                                | Use it for                                                                                                                                   |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-github/core`    | The providers, `parseTargetInput`, `parseRunTargetInput`, the presenters and the `subscriptions` fold.                                       |
+| `@dltech/atlas-plugin-github/pod`     | `githubPod`: the `subscription` tool, the CI hook, the prompt fragment and `githubIdentityLookup`.                                           |
+| `@dltech/atlas-plugin-github/control` | `githubControl`, `trackingTargetHook` and `TRACKING_TARGET_TTL_MS`: the hook that records the tracking targets, and the time one stays live. |
+| `@dltech/atlas-plugin-github/client`  | `githubClient`: the client hook for the `subscription-*` events.                                                                             |
 
 ## Capabilities
 
@@ -37,6 +37,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 - `GITHUB_PROVIDER` and `GITHUB_RUN_PROVIDER`: the two provider names.
 - `parseTargetInput(raw)`: reads `#123`, `owner/repo#123`, a pull request URL, or a blank string for the pull request of the project directory.
+- `labelOf(target)` and `runLabelOf(target)`: the short label that the tool and a surface show for a pull request or a run.
 - `parseRunTargetInput(raw)`: reads `#<run id>`, `owner/repo#<run id>`, a run URL, `<workflow>@<branch>`, or a blank string for the newest run of this push. A bare workflow file with an extension, such as `deploy.yml`, selects that workflow on the branch of the checkout. A bare name with no extension is refused. In `<workflow>@<branch>`, a name with no extension gets `.yml`. A selector waits for one run: the first completed, not cancelled run of that workflow on that branch that covers the branch tip when the agent subscribes. Then the subscription ends. The pod pins the tip as the selector's `sha` and `committedAt`, and a selector that stores neither is a legacy row that waits for the first later run. `runTargetOfSelector`, `runSelectorOf` and `runTargetKey` write and read `#workflow:<workflow>@<branch>@<sha>@<committedAt epoch ms>`; `noCommitError` is the refusal when the branch has no readable commit.
 - A blank run target with no run for the pushed commit is refused and points at
   `<workflow>@<branch>`.

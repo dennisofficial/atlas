@@ -55,3 +55,11 @@ export const storedSessionOf = (
 export const replayedSessionOf = (
   result: JsonValue,
 ): { sessionId: string; inboxId: number } & SessionModelRow => storedSessionSchema.parse(result)
+
+const storedRunNowSchema = z.object({ sessionId: z.string() }).nullable()
+
+export const storedRunNowOf = (started: { sessionId: string } | undefined): JsonValue =>
+  started === undefined ? null : { sessionId: started.sessionId }
+
+export const replayedRunNowOf = (result: JsonValue): { sessionId: string } | undefined =>
+  storedRunNowSchema.parse(result) ?? undefined

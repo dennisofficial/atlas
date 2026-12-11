@@ -150,6 +150,42 @@ export function describeControlPlaneRoutines(params: RoutinesConformanceParams):
       })
       expect((await harness.plane.readSession({ sessionId: 'composed' }))?.routineId).toBeNull()
     })
+
+    it('records a run-now as a run without moving the next occurrence', async () => {
+      const harness = makeHarness(params.makeStore())
+      await harness.plane.createRoutine(routineOf({ routineId: 'digest', nextRunAt: at(60) }))
+      const started = await harness.plane.runRoutineNow({
+        routineId: 'digest',
+        userId: 'user-1',
+        sessionId: 'now-session',
+        mainThreadId: 'now-thread',
+      })
+      expect(started).toEqual({ sessionId: 'now-session' })
+      const row = await harness.plane.readRoutine({ routineId: 'digest', userId: 'user-1' })
+      expect(row).toMatchObject({ nextRunAt: at(60), lastSessionId: 'now-session' })
+      expect(row?.lastRunAt).not.toBeNull()
+      const runs = await harness.plane.listRoutineRuns({ routineId: 'digest', limit: 10 })
+      expect(runs).toMatchObject([
+        { outcome: 'started', sessionId: 'now-session', scheduledFor: row?.lastRunAt },
+      ])
+      expect((await harness.plane.readSession({ sessionId: 'now-session' }))?.routineId).toBe(
+        'digest',
+      )
+    })
+
+    it('starts nothing for a run-now of a routine the user does not own', async () => {
+      const harness = makeHarness(params.makeStore())
+      await harness.plane.createRoutine(routineOf({ routineId: 'digest', nextRunAt: at(60) }))
+      const started = await harness.plane.runRoutineNow({
+        routineId: 'digest',
+        userId: 'user-2',
+        sessionId: 'stray-session',
+        mainThreadId: 'stray-thread',
+      })
+      expect(started).toBeUndefined()
+      expect(await harness.plane.readSession({ sessionId: 'stray-session' })).toBeUndefined()
+      expect(await harness.plane.listRoutineRuns({ routineId: 'digest', limit: 10 })).toEqual([])
+    })
   })
 
   describeControlPlaneRoutineCrud(params)

@@ -1,3 +1,4 @@
+import type { EServiceStatus } from '../services/status'
 import type { EKilledBy, EShellEndCause, EShellStatus } from '../shells/status'
 import type { OomMemory } from '../pod/pod-oom'
 import type { NoticeStamp } from './notice-stage'
@@ -70,4 +71,40 @@ export type BackgroundShellEventBody =
       silentForMs: number
       checkInMs: number
       tail: string
+    }
+
+export type ServiceEventBody =
+  | {
+      type: 'service-started'
+      serviceId: string
+      agentId?: string | undefined
+      name?: string | undefined
+      pid?: number | undefined
+      port?: number | undefined
+      url?: string | undefined
+      declarationHash?: string | undefined
+      cwd?: string | undefined
+      root?: string | undefined
+      branch?: string | undefined
+      command: string
+      description?: string | undefined
+      replaces?: string | undefined
+      bootId?: string | undefined
+    }
+  | {
+      type: 'service-ended'
+      serviceId: string
+      agentId?: string | undefined
+      command: string
+      description?: string | undefined
+      bootId?: string | undefined
+      status: EServiceStatus
+      killedBy?: EKilledBy | undefined
+      exitCode?: number | undefined
+      cause?: EShellEndCause | undefined
+      logPath?: string | undefined
+      memory?: OomMemory | undefined
+      tail: string
+      restarting?: true | undefined
+      notice?: NoticeStamp | undefined
     }

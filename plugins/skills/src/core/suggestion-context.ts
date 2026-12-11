@@ -8,6 +8,8 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 
+import { clipped } from './clipped'
+
 export type SkillSuggestionTurn = {
   operator: string
   agent: string | undefined
@@ -41,14 +43,6 @@ type Reading = {
 }
 
 export const skillSuggestionTriggerOf = (inboxId: number): string => `inbox:${inboxId}`
-
-const ELLIPSIS = '…'
-
-export const clipped = (args: { text: string; maximum: number }): string => {
-  const text = args.text.trim()
-  if (text.length <= args.maximum) return text
-  return `${text.slice(0, args.maximum - 1).trimEnd()}${ELLIPSIS}`
-}
 
 export const isOperatorSaid = (event: RecordEvent): event is OperatorSaid =>
   event.type === 'user-said' && saidBy(event) === EMessageOrigin.Operator

@@ -105,7 +105,7 @@ export async function runTrackedTurn(
     if (parkedCallId !== undefined)
       return { status: ETurnStatus.Parked, runId, callId: parkedCallId }
 
-    if (reliefSince({ events, seq: position.seenThrough })) {
+    if (reliefSince({ events, seq: position.seenThrough ?? turnStartSeq })) {
       position.resetAssembly()
       position.seenThrough = state.lastSeq
       continue

@@ -48,7 +48,7 @@ export const ENV_NAMES_MARKER = '\u0000names'
 export const SESSION_ONLY_ENV =
   /^(_|PWD|OLDPWD|SHLVL|TERM|TERM_PROGRAM(_VERSION)?|TERM_SESSION_ID|COLORTERM|TMUX|TMUX_PANE|STY|WINDOWID|COLUMNS|LINES|LS_COLORS|SSH_\w+|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|SUDO_COMMAND|BUN_TEST_INCREMENTAL\w*|GITHUB_\w+|ACTIONS_\w+|RUNNER_\w+|ImageOS|ImageVersion|SGX_AESM_ADDR|HCA_CLOUD_PROVIDER|BUN_TEST_WORKER_ID|JEST_WORKER_ID)$/
 
-const SKIPPED_IN_TREES = new Set(['node_modules', '.git'])
+export const SKIPPED_IN_TREES = new Set(['node_modules', '.git'])
 
 export function sha256(data: string | Buffer, length = 16) {
   return createHash('sha256').update(data).digest('hex').slice(0, length)

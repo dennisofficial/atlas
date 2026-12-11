@@ -5,7 +5,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
 R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04; R29–R30 added 2026-12-07.
-Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose), 2026-12-09 and 2026-12-10.
+Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose), 2026-12-09, 2026-12-10 and 2026-12-11.
 
 ## Rules
 
@@ -51,10 +51,10 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
 
 ## Backlog (ranked)
 
-1. R1 — 45 production source files over 300 lines (2026-12-10, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
-   Largest: `packages/control/src/control-plane.ts` (1176), `testing/conformance/conformance-sessions.ts` (1028),
-   `postgres/postgres-store.ts` (977), `packages/protocol/src/api.ts` (741). Pure `core` next: `events/body.ts` (385),
-   `events/schema.ts` (351), `repair/repair-episode.ts` (324). `packages/core/src/index.ts` (416) is a barrel. One split per run.
+1. R1 — 44 production source files over 300 lines (2026-12-11, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
+   Largest: `packages/control/src/control-plane.ts` (1182), `testing/conformance/conformance-sessions.ts` (1028),
+   `postgres/postgres-store.ts` (983), `testing/memory/memory-tx.ts` (751), `packages/protocol/src/api.ts` (741). Pure
+   `core` next: `repair/repair-episode.ts` (324). `packages/core/src/index.ts` (417) is a barrel. One split per run.
 2. R13 — needs a type-scale decision first: 27 `text-[10px]`/`text-[11px]` hits (e.g. `sessions/panel/details/rows.tsx:32`,
    `sessions/terminal/terminal-strip.tsx:142`) have no `--text-*` token in `packages/ui/src/styles/theme.css`. Proposed to
    Dennis 2026-12-08: add `text-2xs`/`text-3xs` tokens there, then replace. Remaining 46 are layout values (grid, calc, dvh).
@@ -76,6 +76,16 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-11
+
+- Instruction edits since 2026-12-10: `docs/architecture.md` A2 (archive posts a stop, no epoch bump): prose. Rule list
+  unchanged.
+- Fixed R1 for `packages/core/src/events/body.ts` (385 → 244) and `events/schema.ts` (351 → 227): tool, pod and workspace
+  bodies and schemas moved to `tool-*`, `pod-*`, `workspace-*` modules; service bodies to `shell-body.ts` beside their
+  schemas. A scratch dump showed `z.toJSONSchema(eventBodySchema)` and `CORE_EVENT_TYPES` identical to main. New
+  `event-body-groups.spec.ts` passed on main's schema; 5 mutations (required `input`, dropped `qualityReviews`, zero
+  vcpus, non-null `remoteUrl`, dropped workspace schemas) each failed, restored byte for byte.
 
 ### 2026-12-10
 

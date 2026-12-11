@@ -43,6 +43,21 @@ describe('renderSkillListing', () => {
     expect(rendered).toBe(`- review: ${'d'.repeat(9)}…`)
   })
 
+  it('keeps a summary exactly at the cap', () => {
+    const rendered = renderSkillListing({
+      entries: [entry('review', 'd'.repeat(10))],
+      maxDescriptionChars: 10,
+    })
+    expect(rendered).toBe(`- review: ${'d'.repeat(10)}`)
+  })
+
+  it('cuts without an ellipsis at a cap of one or less', () => {
+    const one = renderSkillListing({ entries: [entry('review', 'abc')], maxDescriptionChars: 1 })
+    const none = renderSkillListing({ entries: [entry('review', 'abc')], maxDescriptionChars: 0 })
+    expect(one).toBe('- review: a')
+    expect(none).toBe('- review')
+  })
+
   it('trims the space before the ellipsis', () => {
     const rendered = renderSkillListing({
       entries: [entry('review', 'abcd efgh ijkl')],

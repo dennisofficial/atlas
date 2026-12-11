@@ -22,45 +22,45 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-10.
-1. **A change to any core or host file reruns hundreds of specs.** 8,573 of 8,728 reruns in the
-   5 main runs to 48436618009 were `changed: f:`: `core/src/pod/pod-metrics-window.ts` (4,415),
-   `core/src/assembly/pipeline.ts` (2,129), `models/src/listing/codex-version.ts` (878),
-   `control/src/control-plane.ts` (711). Earlier: `prompt-marks.ts` (3,079),
-   `core/src/notify/index.ts` (2,269), `harness-settings.ts` (1,182). Specs
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-11.
+1. **A `bun.lock` change reruns every spec.** The lockfile is in the global key, so 48606217724
+   (#3625 added a web dependency) found `no cached result` for all 3,685 files: 271–440s per shard
+   against 131–209s on a cached run. 13 of 309 main commits since 12-01 changed `bun.lock`. A fix
+   keys each project on the lockfile entries of its own dependency closure. Risk: a hoisted or
+   peer package outside the traced closure; prove it with a web-only bump that leaves api cached.
+2. **A change to any core or host file reruns hundreds of specs.** 5,095 of 8,888 reruns in the
+   5 main runs to 48686476195 were `changed: f:`: `core/src/images/png.ts` (2,393),
+   `core/src/execution/held-session-decision.ts` (1,617), `control/src/session-ops.ts` (342).
+   Earlier: `pod-metrics-window.ts`, `pipeline.ts`, `prompt-marks.ts`. Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
-   unseen; prove it on a core-only change first. `harness-settings.ts` reaches most specs through
-   `settings-registry.ts`, so measure the gain on `daemon-port.ts` before building it.
-2. **Never-cached specs, by cost** (140 `not caching` lines in 5 runs to 48436618009, 28 files,
-   all `started a child process`). Per run: `fresh-database-migrate` ~9.7s, `pg-host-watch` ~9.5s,
-   `f13-kill-before-run` ~6.3s, `branches.e2e` ~4.4s. `bunx prisma db sign` runs once per test
-   process and lands on whichever Postgres spec opens the database first (~9 api specs, the 4
-   `packages/db` migration specs); move it to a preload or global setup. Fake
-   `cloudflared` in `/tmp` spawned with a repo cwd (`tunnel-supervisor` 10s, `previews` 7.4s);
-   `blocking-rg` (`read-deadline`); `tar` (2 mac payload specs, the spawns are in product code);
-   bare `cat` on stdin (`managed`, `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); a test
-   script in `process-exit`.
-3. **Handoff fault specs are the slowest files** (5 main runs to 48104226437, summed):
-   `handoff-long-wake` 383s (one test 33s), `handoff-pod-replaced` 244s, `handoff-wake` 229s,
-   `handoff-prepared-reuse` 229s, `f37-crash-quarantine` 140s (one test 34–36s). They rerun on
-   real input changes; measure where one test spends its 30s before touching it.
-4. **Handoff and lease faults time out (flaky).** New: `handoff-context-restore.fault.spec.ts`
-   "survives host A being SIGKILLed mid-work" (main 48010273789 shard 3, 64s; restore hit
-   `FencedError … closed its daemon link` at `context-restore.ts:45`, then `handoff-suite.ts:199`). F24 stalled pool (`lease-fault-support.ts:23`,
-   main 46824933119); `handoff-resume.fault.spec.ts` and the MCP case of
-   `handoff-mcp-call.fault.spec.ts` (host B waits for an initialize answer sent to host A, likely a
-   product bug); new on PR run 47295531532 shard 1 (a version-constant bump): `agent-host.e2e.spec.ts:181`
-   drained mid-turn handoff (61s) and F37 poison session (`fault-rig.ts:125`, 62s).
-5. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
+   unseen; prove it on a core-only change first.
+3. **Never-cached specs, by cost** (110 `not caching` lines in 5 runs to 48686476195, all
+   `started a child process`). The 60 prisma lines are fixed (2026-12-11); recheck which api
+   specs stay uncached, since the template sign landed on whichever opened the database first.
+   Left: `f10-kill-mid-model-stream` ~20s, `tunnel-supervisor` 9.9s (fake `cloudflared` in
+   `/tmp` with a repo cwd), `pg-host-watch` 8.8s, `f13-kill-before-run` 7.4s, `branches.e2e`
+   4.5s; `tar` ×10 (2 mac payload specs, spawns in product code); bare `cat` ×10 (`managed`,
+   `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); `blocking-rg` (`read-deadline`).
+4. **Handoff and lease faults time out (flaky).** `handoff-context-restore.fault.spec.ts`
+   "survives host A being SIGKILLed mid-work" failed 4 main runs (48010273789, 48405768900,
+   48606217724 shard 3, 48686476195 shard 4), each ~64s: "timed out waiting for the restore to
+   consume the marker" at `handoff-suite.ts:202` after `FencedError … closed its daemon link` at
+   `context-restore.ts:45`. Likely a product race, not a slow shard. Also F24 stalled pool
+   (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
+   `agent-host.e2e.spec.ts:181`.
+5. **Handoff fault specs are the slowest files.** Slowest cases in the last 5 main runs:
+   `f37-crash-quarantine` 37.4s, `handoff-long-wake` 33s ×3, `f47-panel-hold` 25.5s,
+   `agent-host.e2e` drained handoff 23.7s, `handoff-wake` 20.7s ×2. They rerun on real input
+   changes; measure where one test spends its 30s before touching it.
+6. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
    7.1s on main 48306780739 shard 3 (normally 0.36–0.97s: the file's cold start). Also
    `github-subscriptions` "heartbeat pushes the expiry out five minutes" (PR run 47277346704).
-   `handoff-context-restore` SIGKILL (backlog 4) failed main 48405768900 shard 3 the same way.
-6. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+7. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
-7. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
+8. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
@@ -68,7 +68,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-10.
    `ops/services/__tests__/port-probe.spec.ts:67`, new `plugin-resources-ready-failure.spec.ts:46-52`
    and `fold-key.spec.ts:90-97` (<100 ms budget, min of 5). Same shape: a fixed tick budget against an
    async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
-8. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
+9. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
@@ -77,18 +77,18 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-10.
    `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
    `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-9. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
-   `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
-   `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
-10. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
+10. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+    `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
+    `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
+11. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
     `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
     `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
-11. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+12. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
-12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-13. **Env value reruns.** 0 `changed: env` in 5 main runs to 48104226437; recheck weekly.
-14. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
+13. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+14. **Env value reruns.** 0 `changed: env` in 5 main runs to 48686476195; recheck weekly.
+15. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
     time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
 
 ## Ruled out — do not re-investigate
@@ -135,6 +135,21 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-10.
   branches of `step.ts` keeps the exhaustive cases green by design.
 - **The ed25519 type check in `openssh-key.ts:92`** is backed by the 32-byte public key check at
   `:94`; an rsa key fails both, so dropping one stays green by design.
+- **Any edit under `packages/db` reruns the specs that ran prisma** (`.agents/` docs included): the
+  CLI's inputs are the whole project tree by design; narrowing it to the config's globs is not worth it.
+- **48606217724's full rerun was not a lost cache**: `bun.lock` changed, so the global key did
+  (backlog 1).
+
+## 2026-12-11
+
+- **The prisma CLI no longer makes a spec uncacheable** (former backlog 2, 60 of 110 `not
+  caching` lines). `spawn.ts` reads `prisma`/`bunx prisma`/`bun x|run prisma` in a directory with
+  `prisma.config.ts` as reading every file below it plus its listing. Local `packages/db`, fresh
+  template: second incremental run before 5 run (31.3s), after 0 run (0.2s). A new file under
+  `migrations/` reran the 5; a `README.md` edit reran the 4 that ran prisma in that pass.
+- 5 mutations, each red; listed in #3636.
+- Main test job, last 5 runs: 128–209s per shard when api is cached, 225–440s when it reruns
+  (api 120–196s). Reds: 48606217724, 48686476195, both `handoff-context-restore` SIGKILL. 0 env reruns.
 
 ## 2026-12-10
 

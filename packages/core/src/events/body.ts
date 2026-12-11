@@ -1,26 +1,24 @@
 import type { ContextPart } from '../assembly/context-breakdown'
 import type { Attachment } from '../attachments/attachment'
+import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
 import type { DiagramRepairedBody } from '../diagrams/diagram-body'
-import type { EExecutionLocation } from '../execution/location'
-import type { JsonValue } from '../json/value'
-import type { ReasoningPart, TextPart, UserContentPart } from '../message/parts'
-import type { EOomScope, OomMemory } from '../pod/pod-oom'
-import type { EPodResizeNotice } from '../pod/pod-resize-notice'
-import type { EServiceStatus } from '../services/status'
+import type { ReasoningPart, TextPart } from '../message/parts'
 import type { EModelWaitCause, WaitEpisodeRef, WaitingForModel } from '../model-recovery/waiting'
-import type { EKilledBy, EShellEndCause } from '../shells/status'
 import type { EFinishReason, ModelUsage } from '../stream/chunk'
 import type { ETldrStatus } from '../tldr/status'
-import type { ESetupPhase } from '../workspace/setup-notice'
-import type { CallId } from './ids'
-import type { NoticeStamp } from './notice-stage'
 import type { RunFailure } from './run-failure'
 import type { AgentEventBody } from './agent-body'
+import type { PodEventBody } from './pod-body'
 import type { PolicyEventBody } from './policy-body'
 import type { PrEventBody } from './pr-body'
 import type { RunEventBody } from './run-body'
-import type { BackgroundShellEventBody } from './shell-body'
+import type { BackgroundShellEventBody, ServiceEventBody } from './shell-body'
 import type { SubscriptionEventBody } from './subscription-body'
+import type { ToolEventBody } from './tool-body'
+import type { WorkspaceEventBody } from './workspace-body'
+
+export { EDecision } from './tool-body'
+export { ELocationChangeCause, EWorktreeExit } from './workspace-body'
 
 /** What the provider reported for the model call that wrote this event, and the window it ran in. */
 export type StepReading = ModelUsage & {
@@ -35,20 +33,6 @@ export type StepReading = ModelUsage & {
 export enum ECompactionAnchor {
   Prefix = 'prefix',
   Suffix = 'suffix',
-}
-
-export enum EDecision {
-  Allow = 'allow',
-  Deny = 'deny',
-}
-
-export enum EWorktreeExit {
-  Keep = 'keep',
-  Remove = 'remove',
-}
-
-export enum ELocationChangeCause {
-  SandboxExpired = 'sandbox-expired',
 }
 
 export enum EOperatorInputOutcome {
@@ -119,8 +103,6 @@ export type LegacyCodeQualityReviewedBody = { type: 'code-quality-reviewed' }
 
 export type AssistantPart = TextPart | ReasoningPart
 
-import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
-
 export type RotationPendingAgent = {
   agentId: string
   agentType?: string | undefined
@@ -154,50 +136,7 @@ export type EventBody =
       usage?: StepReading | undefined
       attachments?: readonly Attachment[] | undefined
     }
-  | {
-      type: 'tool-called'
-      callId: CallId
-      name: string
-      input?: unknown
-      ordinal: number
-      precedingParts?: number | undefined
-      cwd?: string | undefined
-      usage?: StepReading | undefined
-    }
-  | {
-      type: 'tool-dispatched'
-      callId: CallId
-      name: string
-      bootId?: string | undefined
-      detached?: true | undefined
-    }
-  | {
-      type: 'tool-parked'
-      callId: CallId
-      name: string
-      request?: JsonValue | undefined
-    }
-  | {
-      type: 'tool-result'
-      callId: CallId
-      name: string
-      output?: unknown
-      modelText?: string | undefined
-      modelParts?: readonly UserContentPart[] | undefined
-      error?: { message: string } | undefined
-      interrupted?: boolean | undefined
-      discoveredTools?: readonly string[] | undefined
-      usage?: StepReading | undefined
-    }
-  | {
-      type: 'tool-denied'
-      callId: CallId
-      name: string
-      reason: string
-      interrupted?: boolean | undefined
-    }
-  | { type: 'approval-requested'; callId: CallId; reason: string }
-  | { type: 'approval-answered'; callId: CallId; decision: EDecision; editedInput?: unknown }
+  | ToolEventBody
   | {
       type: 'context-loaded'
       slot: string
@@ -207,37 +146,8 @@ export type EventBody =
     }
   | { type: 'nudge'; text: string; lifetimeSteps: number; contextTokens?: number | undefined }
   | { type: 'mcp-sign-in-granted'; server: string }
-  | {
-      type: 'pod-resize-started'
-      vcpus: number
-      memoryGb: number
-      diskGb?: number | undefined
-      generation: number
-    }
-  | {
-      type: 'pod-ran-out-of-memory'
-      incidentId: string
-      scope: EOomScope
-      command?: string | undefined
-      processes: number
-      memory: OomMemory
-    }
-  | {
-      type: 'pod-resized'
-      vcpus: number
-      memoryGb: number
-      diskGb?: number | undefined
-      generation: number
-      outcome: EPodResizeNotice
-      error?: string | undefined
-    }
+  | PodEventBody
   | { type: 'session-archived'; bySessionId: string; byTitle?: string | undefined }
-  | {
-      type: 'sandbox-setup-reported'
-      text: string
-      failed: boolean
-      phase?: ESetupPhase | undefined
-    }
   | {
       type: 'turn-failed'
       message: string
@@ -253,23 +163,7 @@ export type EventBody =
       steps: number
       fault?: string | undefined
     }
-  | {
-      type: 'worktree-entered'
-      path: string
-      branch: string
-      base?: string | undefined
-      adopted?: boolean | undefined
-    }
-  | { type: 'worktree-exited'; path: string; action: EWorktreeExit; returnTo?: string | undefined }
-  | {
-      type: 'location-changed'
-      from: EExecutionLocation
-      to: EExecutionLocation
-      cwd?: string | undefined
-      remoteUrl?: string | null | undefined
-      branch?: string | null | undefined
-      cause?: ELocationChangeCause | undefined
-    }
+  | WorkspaceEventBody
   | {
       type: 'rotation-pending'
       agents: readonly RotationPendingAgent[]
@@ -306,9 +200,8 @@ export type EventBody =
       outcome: EOperatorInputOutcome
       bytes?: number | undefined
     }
-  | { type: 'directory-changed'; path: string; repo?: string | null | undefined }
-  | { type: 'checkout-observed'; path: string; branch: string | null; detached: boolean }
   | BackgroundShellEventBody
+  | ServiceEventBody
   | AgentEventBody
   | {
       type: 'resume-marked'
@@ -323,40 +216,6 @@ export type EventBody =
   | PrEventBody
   | RunEventBody
   | DiagramRepairedBody
-  | {
-      type: 'service-started'
-      serviceId: string
-      agentId?: string | undefined
-      name?: string | undefined
-      pid?: number | undefined
-      port?: number | undefined
-      url?: string | undefined
-      declarationHash?: string | undefined
-      cwd?: string | undefined
-      root?: string | undefined
-      branch?: string | undefined
-      command: string
-      description?: string | undefined
-      replaces?: string | undefined
-      bootId?: string | undefined
-    }
-  | {
-      type: 'service-ended'
-      serviceId: string
-      agentId?: string | undefined
-      command: string
-      description?: string | undefined
-      bootId?: string | undefined
-      status: EServiceStatus
-      killedBy?: EKilledBy | undefined
-      exitCode?: number | undefined
-      cause?: EShellEndCause | undefined
-      logPath?: string | undefined
-      memory?: OomMemory | undefined
-      tail: string
-      restarting?: true | undefined
-      notice?: NoticeStamp | undefined
-    }
   | {
       type: 'history-compacted'
       anchor: ECompactionAnchor
