@@ -23,11 +23,13 @@ function setup(files: Record<string, string>) {
   const repoRoot = makeDir(files)
   const outside = makeDir({})
   const recorded: string[] = []
+  const trees: string[] = []
   const { classify } = createSpawnClassifier({
     repoRoot,
     recordFile: (path) => recorded.push(path),
+    recordTree: (path) => trees.push(path),
   })
-  return { repoRoot, outside, recorded, classify }
+  return { repoRoot, outside, recorded, trees, classify }
 }
 
 describe('spawn classifier', () => {
@@ -149,6 +151,54 @@ describe('spawn classifier: shell wrappers', () => {
     expect(classify([['/bin/sh', '-c', 'sleep 30'], { cwd: repoRoot }]).uncacheable).toBe(false)
     expect(classify([['sh', '-c', 'cat package.json'], { cwd: repoRoot }]).uncacheable).toBe(true)
     expect(classify([['sh', '-c', 'sleep 1; cat x'], { cwd: repoRoot }]).uncacheable).toBe(true)
+  })
+})
+
+describe('spawn classifier: the prisma cli', () => {
+  const PROJECT = {
+    'other/data.json': '{}',
+    'db/prisma.config.ts': 'export default {}',
+    'db/schema/user.prisma': 'model User {}',
+    'db/migrations/app/0001/ops.json': '[]',
+    'db/node_modules/prisma/cli.js': '',
+  }
+
+  test('reads every file of the project it runs in, and its listing', () => {
+    const { repoRoot, recorded, trees, classify } = setup(PROJECT)
+    const cwd = join(repoRoot, 'db')
+    const verdict = classify([['bunx', 'prisma', 'db', 'sign', '--no-advance-ref'], { cwd }])
+    expect(verdict.uncacheable).toBe(false)
+    expect(trees).toEqual([cwd])
+    expect(recorded.sort()).toEqual(
+      ['migrations/app/0001/ops.json', 'prisma.config.ts', 'schema/user.prisma'].map((path) =>
+        join(cwd, path),
+      ),
+    )
+  })
+
+  test('is recognised through bunx, bun x, bun run and its own binary', () => {
+    const { repoRoot, classify } = setup(PROJECT)
+    const cwd = join(repoRoot, 'db')
+    for (const argv of [
+      ['bunx', '--bun', 'prisma', 'db', 'verify', '--strict'],
+      ['bun', 'x', 'prisma', 'db', 'verify'],
+      ['bun', 'run', '--bun', 'prisma', 'db', 'migrate', '--to', 'db'],
+      [join(cwd, 'node_modules/.bin/prisma'), 'db', 'verify'],
+    ]) {
+      expect(classify([argv, { cwd }]).uncacheable).toBe(false)
+    }
+  })
+
+  test('stays uncacheable outside a prisma project or when it names a path beyond it', () => {
+    const { repoRoot, classify } = setup(PROJECT)
+    const cwd = join(repoRoot, 'db')
+    expect(classify([['bunx', 'prisma', 'db', 'verify'], { cwd: repoRoot }]).uncacheable).toBe(true)
+    expect(
+      classify([['bunx', 'prisma', 'db', 'verify', '--config', '../other/data.json'], { cwd }])
+        .uncacheable,
+    ).toBe(true)
+    expect(classify([['bun', 'run', 'migrate'], { cwd }]).uncacheable).toBe(true)
+    expect(classify([['bunx', 'drizzle-kit', 'push'], { cwd }]).uncacheable).toBe(true)
   })
 })
 

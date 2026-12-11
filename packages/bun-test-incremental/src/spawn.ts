@@ -8,16 +8,21 @@
  *  - `setsid`, `nohup`, the sandbox workload prelude (`sh -c '…exec "$@"' sh cmd`) and a
  *    `sh -c` of plain words are classified by the command they wrap;
  *  - `git -C <dir>` runs in `<dir>`; `ln`, `mkdir`, `touch` and `cp` read only the paths they name;
+ *  - the prisma CLI (`prisma`, `bunx prisma`, `bun x|run prisma`) run in a directory that holds
+ *    `prisma.config.ts` reads that project: every file below it, and its listing;
  *  - anything else, including any unknown program run with a repo cwd, makes the test file
  *    uncacheable.
  * Runtime reads inside a child script stay invisible; the nightly full run guards that gap.
  */
 import fs from 'node:fs'
-import { basename, isAbsolute, resolve } from 'node:path'
+import { basename, isAbsolute, join, resolve } from 'node:path'
+import { SKIPPED_IN_TREES } from './fingerprint'
 import { traceImports } from './import-graph'
 import { unwrapShell } from './shell-wrappers'
 
 const realpathSync = fs.realpathSync.bind(fs)
+const readdirSync = fs.readdirSync.bind(fs)
+const existsSync = fs.existsSync.bind(fs)
 
 const NO_FILESYSTEM = new Set([
   'ps',
@@ -37,6 +42,7 @@ const NAMED_PATHS_ONLY = new Set(['ln', 'mkdir', 'touch', 'cp'])
 const PROCESS_WRAPPERS = new Set(['setsid', 'nohup'])
 const SCRIPT_RUNNERS = new Set(['bun', 'node'])
 const SCRIPT = /\.[cm]?[jt]sx?$/
+const PRISMA_CONFIG = 'prisma.config.ts'
 
 export type SpawnVerdict = { command: string; uncacheable: boolean }
 
@@ -69,6 +75,23 @@ function spawnShape(args: unknown[]) {
   return { argv: wrapped > 0 ? argv.slice(wrapped) : argv, cwd }
 }
 
+function packageBinary(argv: string[]) {
+  const program = basename(argv[0] ?? '')
+  const operands = argv.slice(1).filter((token) => !token.startsWith('-'))
+  if (program === 'bunx') return operands[0]
+  if (program === 'bun' && (operands[0] === 'x' || operands[0] === 'run')) return operands[1]
+  return program
+}
+
+function filesBelow(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (SKIPPED_IN_TREES.has(entry.name)) return []
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return filesBelow(path)
+    return entry.isFile() ? [path] : []
+  })
+}
+
 function gitDirectory(params: { argv: string[]; cwd: string }) {
   const { argv, cwd } = params
   let directory = cwd
@@ -85,8 +108,9 @@ function gitDirectory(params: { argv: string[]; cwd: string }) {
 export function createSpawnClassifier(params: {
   repoRoot: string | undefined
   recordFile: (path: string) => void
+  recordTree: (path: string) => void
 }) {
-  const { repoRoot, recordFile } = params
+  const { repoRoot, recordFile, recordTree } = params
   const insideRepo = (path: string) =>
     Boolean(repoRoot) && (path === repoRoot || path.startsWith(`${repoRoot}/`))
 
@@ -119,6 +143,13 @@ export function createSpawnClassifier(params: {
     }
     const named = repoPathsIn(argv.slice(1), cwd).filter((path) => !path.includes('/node_modules/'))
     if (named.length === 0 && !insideRepo(cwd)) return { command, uncacheable: false }
+    const prismaProject =
+      packageBinary(argv) === 'prisma' && existsSync(join(cwd, PRISMA_CONFIG)) && insideRepo(cwd)
+    if (prismaProject && named.every((path) => path.startsWith(`${cwd}/`))) {
+      recordTree(cwd)
+      for (const file of filesBelow(cwd)) recordFile(file)
+      return { command, uncacheable: false }
+    }
     const script = named.find((path) => SCRIPT.test(path))
     if (SCRIPT_RUNNERS.has(program) && script && repoRoot) {
       const graph = traceImports({ entry: realpath(script), repoRoot })
