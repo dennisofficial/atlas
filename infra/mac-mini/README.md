@@ -9,11 +9,11 @@ Atlas runner adds on top. Nothing here is installed yet.
 Both macOS jobs live in `.github/workflows/ci.yml`.
 - `mac-app-rehearsal` (`runs-on: macos-latest`) runs on every pull request whose change reaches
   `apps/mac`, and is unsigned. It proves the web export, the payload, the host bundle and
-  `electron-builder` packaging still work. The `mac-reach` job decides that on `ubuntu-latest` first,
+  `electron-builder` packaging still work. The `mac-reach` job decides that on a Linux runner first,
   so a pull request the app does not see never waits for a macOS runner.
 - `mac-release` runs only for a release the `release` job cut, and signs and notarizes.
 
-`.github/workflows/release.yml` has no macOS job, only `ubuntu-latest`.
+`.github/workflows/release.yml` has no macOS job, only Linux jobs.
 
 ## What the runner needs
 
