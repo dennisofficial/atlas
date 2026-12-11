@@ -157,7 +157,11 @@ ensure_ssh() {
 ensure_tunnel() {
   section "Cloudflare Tunnel"
   local cloudflared=/opt/homebrew/bin/cloudflared
-  if [ ! -f /Library/LaunchDaemons/com.cloudflare.cloudflared.plist ]; then
+  local plist=/Library/LaunchDaemons/com.cloudflare.cloudflared.plist
+  if [ -f "$plist" ] && ! grep -qF "$TUNNEL_TOKEN" "$plist"; then
+    "$cloudflared" service uninstall
+  fi
+  if [ ! -f "$plist" ]; then
     "$cloudflared" service install "$TUNNEL_TOKEN"
   fi
   launchctl print system/com.cloudflare.cloudflared >/dev/null 2>&1 && echo "running"
