@@ -102,7 +102,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Resolve a setting
 
 - `ESettingId`, `ATLAS_SETTINGS`, `SETTING_PAGES`: the catalogue of settings. The accent defaults to graphite; sky, clay, slate, moss and plum remain available.
-- `resolveSettings({...})`: the effective value of each setting, with the layer that won. `EConfigLayer`, `CONFIG_LAYER_ORDER`, `layeredByKey({layers, keyOf})` and `effectiveByKey({layers, keyOf})` layer any other domain by key, from built-in to repo, and name the layer that overrides an item.
+- `resolveSettings({...})`: the effective value of each setting, with the layer that won. `EConfigLayer`, `CONFIG_LAYER_ORDER`, `layeredByKey({layers, keyOf})` and `effectiveByKey({layers, keyOf})` layer any other domain by key, from built-in to project, and name the layer that overrides an item.
 - `toggleValueOf`, `choiceValueOf`, `textValueOf`: read one resolved value.
 
 ### Bind a port
@@ -148,7 +148,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   `clearHoldIfEpoch` drops the instant, and refuses with a stale epoch when the lease has moved
   on since the holder read it.
 - `activeStartFailure(events)`: the latest `session-start-failed` row that no later message, prepare, run failure or `session-start-retried` row ends, or `undefined`. `startRetriedDraftsOf({events, inboxId})`: the `session-start-retried` draft that a new inbox entry records while a start failure is active.
-- `consume({entry, seq})`, `InboxEntry`, `InboxRefusal`: the inbox rules. A consumed entry is refused. `INBOX_KIND_WAKE_RETRY` marks the entry that retries a sandbox wake which the provider could not start, so the holder wakes again with no message. `EStopCause`, `stopCauseOf(entry)`, `hasUnconsumedArchiveStop(entries)`: the cause a stop entry carries, where `archive` ends an archived session and an absent or unreadable payload is `operator`, and whether a list holds an unconsumed archive stop.
+- `consume({entry, seq})`, `InboxEntry`, `InboxRefusal`: the inbox rules. A consumed entry is refused. `INBOX_KIND_WAKE_RETRY` marks the entry that retries a sandbox wake which the provider could not start, so the holder wakes again with no message. `EStopCause`, `stopCauseOf(entry)`, `hasUnconsumedArchiveStop(entries)`, `ARCHIVE_STOP_PAYLOAD`, `isArchiveStopPayload(entry)`: the cause a stop entry carries, where `archive` ends an archived session and an absent or unreadable payload is `operator`, and whether a list holds an unconsumed archive stop. `ARCHIVE_STOP_PAYLOAD` is the payload that writes such a stop, so a query can match it.
 - `decideHeldAction({...})`, `HeldOutcome`, `EExecutionLocation`: the host's next action. An unconsumed archive stop (`HeldSnapshot.archiveStopPending`) aborts a running turn and otherwise asks for `EHeldAction.ReleaseArchived`, a forced release with no holder. `resumePointOf({events})`, `EResumePoint`: how a stopped turn resumes, or the reason it cannot; `resumeMarkedDraft({...})` stamps the resume.
 - `retryReopenDraftsOf({events})`: the drafts that reopen a turn that a provider error cut. It returns one `resume-marked` draft that discards the cut reply, or no draft. It returns no draft when a `user-said`, `assistant-said`, `nudge` or `resume-marked` row follows the failure, when the loop waits for a reply, or when no reply was cut.
 - `endingHeld({input, crew})`: whether a clean sub-agent ending waits for a sibling spawned in the same assistant step. `crew` holds `CrewRoomMember` values: `agentId`, `agentType`, `group` and `running`. `heldDraftOf({...})` stamps `held: true` on that ending, and `unheldDraftOf(draft)` strips it.
@@ -282,6 +282,15 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `SESSION_TITLE_INSTRUCTION`, `sanitizedTitle(generated)`: the instruction for the namer model, and a generated title cut to a short title, or `null` for an empty or refused one.
 - `sessionExcerptOf({ events, limit? })`: the first prose line of a session and the newest lines that fit `limit`, with `SESSION_EXCERPT_GAP` between them when lines are skipped. `limit` defaults to `SESSION_EXCERPT_CHARACTER_LIMIT` (6,000 characters).
+
+### Clip and flatten text
+
+- `clipText({ text, limit })`: cut the text to `limit` UTF-16 code units and end a cut with `…`.
+- `clipCodePoints({ text, limit })`: cut the text to `limit` code points and end a cut with `…`, so a
+  character outside the basic plane stays whole.
+- `oneLine(text)`: replace each run of whitespace with one space, then trim both ends.
+- `codeSpanRanges(text)`, `rangesCover({ ranges, at })`: the ranges that the Markdown code spans of
+  a line cover, and whether a position falls inside one.
 
 ### Nest teammates under their spawner
 
