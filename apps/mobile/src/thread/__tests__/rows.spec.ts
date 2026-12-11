@@ -639,7 +639,7 @@ const spawnOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
 })
 
 describe('rowsOf for a sub-agent spawn', () => {
-  it('replaces the agent_spawn call with a spawn row carrying the brief', () => {
+  it('keeps the agent_spawn call inside the work row instead of a spawn row', () => {
     const rows = rowsOf({
       entries: [
         said('u1', 'go'),
@@ -650,129 +650,190 @@ describe('rowsOf for a sub-agent spawn', () => {
       spawns: [spawnOf()],
       atOf: () => '2026-11-08T20:00:00.000Z',
     })
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Work])
+    const work = rows[1]
+    if (work?.kind !== ERowKind.Work) throw new Error('expected a work row')
+    const item = work.items[0]
+    if (item?.kind !== EEntryKind.ToolsRan) throw new Error('expected a tool run')
+    expect(item.run.calls.map((call) => call.name)).toEqual(['agent_spawn'])
+  })
+
+  it('replaces a landed sub-agent ending with its settled spawn row and absorbs the notice', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: () => '2026-11-08T20:00:00.000Z',
+    })
     expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Spawn])
     expect(rows[1]).toMatchObject({
       kind: ERowKind.Spawn,
       id: 'evt_spawn',
       agentId: 'thr_child',
-      brief: 'Audit the vault',
-      status: EAgentStatus.Running,
+      status: EAgentStatus.Finished,
     })
   })
 
-  it('keeps a sibling tool call in its own work row', () => {
+  it('absorbs a docked sub-agent ending so only its dock row reports it', () => {
     const rows = rowsOf({
       entries: [
-        said('u1', 'go'),
-        tools(
-          'r1',
-          runOf({
-            key: 'run-1',
-            calls: [
-              toolCallOf({ callId: 'call_1', name: 'bash', input: { command: 'ls' } }),
-              spawnCall({ agentId: 'thr_child' }),
-            ],
-          }),
-        ),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
       ],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf()],
-      atOf: () => '2026-11-08T20:00:00.000Z',
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(),
     })
-    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Work, ERowKind.Spawn])
-    const work = rows[1]
-    if (work?.kind !== ERowKind.Work) throw new Error('expected a work row')
-    expect(work.items).toHaveLength(1)
-    const item = work.items[0]
-    if (item?.kind !== EEntryKind.ToolsRan) throw new Error('expected a tool run')
-    expect(item.run.calls.map((call) => call.name)).toEqual(['bash'])
+    expect(rows).toEqual([])
   })
 
-  it('inserts a spawn with no tool call by its event time', () => {
+  it('keeps a mid-run report of a still-running sub-agent', () => {
     const rows = rowsOf({
-      entries: [said('u1', 'hello'), reply('m1', 'hi there')],
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentReported],
+          key: 'r1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'half way',
+        },
+      ],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf()],
-      atOf: (id) =>
-        new Map([
-          ['u1', '2026-11-08T20:00:00.000Z'],
-          ['m1', '2026-11-08T20:00:06.000Z'],
-        ]).get(id),
+      spawns: [spawnOf({ agentId: 'thr_child' })],
+      landedIds: new Set(),
+    })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      kind: ERowKind.Notice,
+      title: 'A sub-agent reported',
+      body: 'half way',
+    })
+  })
+
+  it('keeps an ending as a notice when the sub-agent is not a known spawn', () => {
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_unknown',
+          agentType: 'explore',
+          report: 'all done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [],
+      landedIds: new Set(),
+    })
+    expect(rows[0]?.kind).toBe(ERowKind.Notice)
+  })
+
+  it('inserts a landed sub-agent at its ending when no ending row exists', () => {
+    const at = new Map([
+      ['u1', '2026-11-08T20:00:00.000Z'],
+      ['u2', '2026-11-08T20:00:06.000Z'],
+    ])
+    const rows = rowsOf({
+      entries: [said('u1', 'go'), said('u2', 'again')],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:04.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: (id) => at.get(id),
     })
     expect(rows.map((row) => row.kind)).toEqual([
       ERowKind.Message,
       ERowKind.Spawn,
       ERowKind.Message,
     ])
+    expect(rows[1]).toMatchObject({
+      kind: ERowKind.Spawn,
+      id: 'evt_spawn',
+      agentId: 'thr_child',
+      status: EAgentStatus.Finished,
+    })
   })
 
-  it('places a spawn after a thought-only work row from an earlier turn', () => {
+  it('renders a landed sub-agent once when its ending row also exists', () => {
     const rows = rowsOf({
       entries: [
-        said('u1', 'audit the vault'),
-        thought('t1', 'I should spawn an explorer'),
-        reply('m1', 'started it'),
-        said('u2', 'carry on'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
       ],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf({ at: '2026-11-08T20:00:04.000Z' })],
-      atOf: (id) =>
-        new Map([
-          ['u1', '2026-11-08T20:00:00.000Z'],
-          ['t1', '2026-11-08T20:00:01.000Z'],
-          ['m1', '2026-11-08T20:00:02.000Z'],
-          ['u2', '2026-11-08T20:00:03.000Z'],
-        ]).get(id),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
     })
-    expect(rows.map((row) => row.id)).toEqual(['u1', 'work:t1', 'm1', 'u2', 'evt_spawn'])
+    expect(rows.filter((row) => row.kind === ERowKind.Spawn)).toHaveLength(1)
   })
 
-  it('places a spawn after the image row of an earlier tool run', () => {
+  it('leaves a docked sub-agent without an ending row out of the log', () => {
     const rows = rowsOf({
-      entries: [
-        said('u1', 'look at the shot'),
-        tools(
-          'r1',
-          runOf({
-            key: 'run-1',
-            calls: [
-              toolCallOf({
-                callId: 'call_pic',
-                name: 'read',
-                output: { path: '/atlas/home/shot.png', mediaType: 'image/png' },
-                image: {
-                  kind: 'media',
-                  media: { hash: 'h1', mediaType: 'image/png', size: 10, width: 1600, height: 800 },
-                },
-              }),
-            ],
-          }),
-        ),
-        reply('m1', 'that is the failure'),
-      ],
+      entries: [said('u1', 'go')],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
-      spawns: [spawnOf({ at: '2026-11-08T20:00:03.000Z' })],
-      atOf: (id) =>
-        new Map([
-          ['u1', '2026-11-08T20:00:00.000Z'],
-          ['r1', '2026-11-08T20:00:01.000Z'],
-          ['m1', '2026-11-08T20:00:02.000Z'],
-        ]).get(id),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:04.000Z',
+        }),
+      ],
+      landedIds: new Set(),
     })
-    expect(rows.map((row) => row.kind)).toEqual([
-      ERowKind.Message,
-      ERowKind.Work,
-      ERowKind.Images,
-      ERowKind.Message,
-      ERowKind.Spawn,
-    ])
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message])
   })
 
-  it('shows a teammate agent as a spawn row too', () => {
+  it('shows a teammate agent as a spawn row still', () => {
     const rows = rowsOf({
       entries: [
         tools(
@@ -807,5 +868,80 @@ describe('rowsOf for a sub-agent spawn', () => {
     })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ kind: ERowKind.Spawn, agentType: 'teammate' })
+  })
+
+  it('lands a restarted sub-agent once at its latest ending and keeps the earlier ending as a notice', () => {
+    const at = new Map([
+      ['u1', '2026-11-08T20:00:00.000Z'],
+      ['end-1', '2026-11-08T20:00:04.000Z'],
+      ['end-2', '2026-11-08T20:00:09.000Z'],
+    ])
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'first life done',
+        },
+        reply('m1', 'restarting it'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-2',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'restarted done',
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: (id) => at.get(id),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Notice,
+      ERowKind.Message,
+      ERowKind.Spawn,
+    ])
+    const spawn = rows[3]
+    expect(spawn).toMatchObject({ kind: ERowKind.Spawn, agentId: 'thr_child' })
+  })
+
+  it('keeps a failed teammate ending as its failure notice', () => {
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-t',
+          agentId: 'ses_teammate',
+          agentType: 'teammate',
+          report: 'boom',
+          failed: true,
+        },
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          agentId: 'ses_teammate',
+          agentType: 'teammate',
+          status: EAgentStatus.Failed,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(),
+    })
+    const notice = rows.find((row) => row.kind === ERowKind.Notice)
+    expect(notice).toMatchObject({ kind: ERowKind.Notice, tone: ENoticeTone.Failed })
   })
 })

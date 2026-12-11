@@ -7,6 +7,7 @@ import type { BootView } from '@dltech/atlas-client/session'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 import type { QueuedTranscript } from '@/features/sessions/data/queued-transcript'
 import { ETranscriptKind, type TranscriptRow } from '../data/transcript-items'
+import type { SpawnFeed } from '../data/transcript-spawn-feed'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../panel/thread-panel-context'
 import {
   ThreadTranscript,
@@ -46,6 +47,7 @@ type MountArgs = {
   summarise?: TranscriptSummarise | null
   client?: QueryClient
   rows?: TranscriptRow[]
+  spawns?: SpawnFeed
   failureCard?: RunFailureCardProps | null
   failedLabel?: string | null
   working?: boolean
@@ -64,6 +66,7 @@ export const treeOf = (args: MountArgs) => (
       <ThreadTranscript
         sessionId="ses-transcript"
         items={args.rows ?? items}
+        {...(args.spawns === undefined ? {} : { spawns: args.spawns })}
         failureCard={args.failureCard ?? null}
         failedLabel={args.failedLabel ?? null}
         working={args.working ?? false}

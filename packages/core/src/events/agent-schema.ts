@@ -20,6 +20,7 @@ export const agentEventSchemas = [
     mode: z.enum(EAgentStart),
     group: z.string().optional(),
     callId: z.string().min(1).optional(),
+    model: z.object({ ref: z.string().min(1), label: z.string() }).optional(),
     worktree: z
       .object({
         path: z.string(),

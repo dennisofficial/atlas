@@ -2,8 +2,12 @@ import type { SessionSnapshot } from '@dltech/atlas-client/stream'
 import type { RevealGate } from '@dltech/atlas-client/transcript'
 import { useMemo } from 'react'
 
-import type { SessionNameOf, ThreadTranscriptView } from '@/features/threads/data/transcript-items'
-import { sessionDurableOf, sessionTranscriptWith } from './session-transcript'
+import type { SessionNameOf } from '@/features/threads/data/transcript-items'
+import {
+  sessionDurableOf,
+  sessionTranscriptWith,
+  type SessionTranscript,
+} from './session-transcript'
 
 export const useSessionTranscript = ({
   snapshot,
@@ -13,17 +17,18 @@ export const useSessionTranscript = ({
   snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay'>
   reveal?: RevealGate | null | undefined
   sessionNameOf?: SessionNameOf | undefined
-}): ThreadTranscriptView => {
+}): SessionTranscript => {
   const durable = useMemo(() => sessionDurableOf(snapshot.events), [snapshot.events])
   return useMemo(
     () =>
       sessionTranscriptWith({
         durable,
+        events: snapshot.events,
         foldable: snapshot.foldable,
         overlay: snapshot.overlay,
         ...(reveal === undefined ? {} : { reveal }),
         sessionNameOf,
       }),
-    [durable, snapshot.foldable, snapshot.overlay, reveal, sessionNameOf],
+    [durable, snapshot.events, snapshot.foldable, snapshot.overlay, reveal, sessionNameOf],
   )
 }

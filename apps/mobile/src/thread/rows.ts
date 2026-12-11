@@ -16,7 +16,17 @@ import {
   type SessionNameOf,
   type ThreadRow,
 } from './row-types'
-import { type AnchoredRow, claimCallsOf, spawnPoolOf, withSpawnRows } from './spawn-rows'
+import {
+  type AnchoredRow,
+  claimCallsOf,
+  currentEndingSpawnOf,
+  landedRestOf,
+  lastEndingKeyOf,
+  spawnPoolOf,
+  spawnRowOf,
+  teammatePoolOf,
+  withSpawnRows,
+} from './spawn-rows'
 import { picturesIn } from './tool-pictures'
 import { type Building, latestStamp, workRowOf } from './work-rows'
 
@@ -32,6 +42,7 @@ export {
   type RotationRow,
   type SessionNameOf,
   type SignInRow,
+  type SpawnGroupRow,
   type SpawnRow,
   type ThoughtItem,
   type ThreadRow,
@@ -70,14 +81,18 @@ export function rowsOf(args: {
   now: number
   pod?: PodStartFacts | undefined
   spawns?: readonly SpawnItem[] | undefined
+  landedIds?: ReadonlySet<string> | undefined
   atOf?: (id: string) => string | undefined
 }): ThreadRow[] {
   const atOfEvent = args.atOf ?? (() => undefined)
   const atOf = (key: string) => atOfEvent(eventIdOfEntryKey(key))
   const latestWakeKey = args.entries.findLast((entry) => entry.kind === EEntryKind.SandboxWake)?.key
   const rows: AnchoredRow[] = []
-  const pool = spawnPoolOf(args.spawns)
+  const allPool = spawnPoolOf(args.spawns)
+  const pool = teammatePoolOf(args.spawns)
+  const lastEndingKeys = lastEndingKeyOf(args.entries)
   const claimed: SpawnItem[] = []
+  const ended = new Set<string>()
   let anchor: string | undefined
   let building: Building | null = null
 
@@ -129,6 +144,15 @@ export function rowsOf(args: {
         report: true,
         caption: agentMessage.caption,
       })
+      continue
+    }
+    const ending = currentEndingSpawnOf({ entry, pool: allPool, lastEndingKeys })
+    if (ending !== null) {
+      ended.add(ending.agentId)
+      if (args.landedIds?.has(ending.agentId) === true) {
+        flush()
+        push(spawnRowOf(ending))
+      }
       continue
     }
     switch (entry.kind) {
@@ -260,7 +284,12 @@ export function rowsOf(args: {
   }
 
   flush()
-  return withSpawnRows({ rows, pool, claimed })
+  return withSpawnRows({
+    rows,
+    pool,
+    claimed,
+    extra: landedRestOf({ landedIds: args.landedIds, pool: allPool, rendered: ended }),
+  })
 }
 
 export type { ToolRun }

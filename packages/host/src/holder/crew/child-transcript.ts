@@ -10,6 +10,7 @@ import {
   type RecordBody,
   type RunFailure,
   type ThreadId,
+  refKey,
 } from '@dltech/atlas-core'
 import type { WorktreeEntryInfo } from '@dltech/atlas-plugin-sdk'
 
@@ -77,6 +78,10 @@ export class ChildTranscript {
         mode: EAgentStart.Fresh,
         ...(this.args.group === undefined ? {} : { group: this.args.group }),
         ...(args.callId === undefined ? {} : { callId: args.callId }),
+        model: {
+          ref: refKey(this.args.model.ref),
+          label: this.args.runtime.modelLabelOf(this.args.model.ref),
+        },
         ...(args.worktree === undefined ? {} : { worktree: worktreeDraftOf(args.worktree) }),
       },
       ...this.unavailableDrafts(),

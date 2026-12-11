@@ -406,6 +406,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           <ThreadTranscript
                             sessionId={sessionId}
                             items={queuedTranscript.transcript}
+                            spawns={view.spawns}
                             marks={railMarks}
                             onRevealMark={handleRevealMark}
                             failureCard={failure.card}

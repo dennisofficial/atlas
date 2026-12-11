@@ -19,6 +19,8 @@ export type AgentEventBody =
       group?: string | undefined
       /** The tool call whose body started this sub-agent, when the holder recorded that call's step. */
       callId?: string | undefined
+      /** The model the sub-agent resolved at spawn, as its ref key and the label the picker shows. */
+      model?: { ref: string; label: string } | undefined
       worktree?:
         | { path: string; branch: string; base?: string | undefined; adopted?: boolean | undefined }
         | undefined

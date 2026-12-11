@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useCallback } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import { useContentWidth } from '../../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../../navigation/header-options'
 import { SessionSkeleton } from '../../../thread/components/session-skeleton'
@@ -14,6 +15,7 @@ import type { ThreadRow } from '../../../thread/rows'
 import { useAgentScreen } from '../../../thread/session/use-agent-screen'
 
 const NO_ROWS: readonly ThreadRow[] = []
+const NO_DOCKED: readonly SpawnItem[] = []
 
 export default function AgentScreen() {
   const theme = useTheme()
@@ -54,6 +56,7 @@ export default function AgentScreen() {
       <McpIconsProvider icons={agent.mcpIcons}>
         <Transcript
           rows={agent.loaded ? agent.rows : NO_ROWS}
+          docked={agent.loaded ? agent.docked : NO_DOCKED}
           working={agent.loaded && agent.turnRunning}
           placeholder={placeholder}
           now={agent.now}

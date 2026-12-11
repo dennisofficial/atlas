@@ -1,0 +1,183 @@
+import { isTeammateType, type RecordEvent } from '@dltech/atlas-core'
+import { ESpawnRunKind, spawnDockOf, spawnRunsOf } from '@dltech/atlas-client/transcript'
+
+import type { SpawnItem } from './transcript-agents'
+import { ESegmentKind, ETurnKind, type Segment, type Turn } from './transcript-turns'
+
+export type SpawnFeed = {
+  docked: readonly SpawnItem[]
+  landedIds: ReadonlySet<string>
+  spawns: readonly SpawnItem[]
+}
+
+export const EMPTY_SPAWN_FEED: SpawnFeed = { docked: [], landedIds: new Set(), spawns: [] }
+
+export const spawnFeedOf = (args: {
+  spawns: readonly SpawnItem[]
+  events: readonly RecordEvent[]
+}): SpawnFeed => {
+  const dock = spawnDockOf({ items: args.spawns, events: args.events })
+  const byId = new Map(args.spawns.map((spawn) => [spawn.agentId, spawn]))
+  const docked = dock.docked.flatMap((item) => {
+    const own = byId.get(item.agentId)
+    return own === undefined ? [] : [own]
+  })
+  return {
+    docked,
+    landedIds: dock.landedIds,
+    spawns: args.spawns.filter((spawn) => !isTeammateType(spawn.agentType)),
+  }
+}
+
+export const DOCK_ROW_ID = 'spawn-dock'
+
+export enum EFeedRow {
+  Turn = 'turn',
+  Spawns = 'spawns',
+}
+
+export type FeedRow =
+  | { kind: EFeedRow.Turn; id: string; turn: Turn }
+  | { kind: EFeedRow.Spawns; id: string; spawns: SpawnItem[] }
+
+enum EMark {
+  Turn = 'turn',
+  Spawn = 'spawn',
+}
+
+type Mark =
+  | { kind: EMark.Turn; turn: Turn; at: string | undefined }
+  | { kind: EMark.Spawn; spawn: SpawnItem; at: string | undefined }
+
+const timeOf = (at: string | undefined): number => {
+  const time = at === undefined ? Number.NaN : Date.parse(at)
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time
+}
+
+const segmentAtOf = (segment: Segment): string | undefined =>
+  segment.kind === ESegmentKind.Message
+    ? segment.item.at
+    : segment.kind === ESegmentKind.Work
+      ? segment.startedAt
+      : segment.at
+
+const earliestOf = (stamps: ReadonlyArray<string | undefined>): string | undefined =>
+  stamps.reduce<string | undefined>((earliest, stamp) => {
+    if (stamp === undefined) return earliest
+    if (earliest === undefined) return stamp
+    return Date.parse(stamp) < Date.parse(earliest) ? stamp : earliest
+  }, undefined)
+
+const turnStartAt = (turn: Turn): string | undefined =>
+  turn.kind === ETurnKind.Agent
+    ? earliestOf([...turn.segments.map(segmentAtOf), ...turn.spawns.map((spawn) => spawn.at)])
+    : turn.item.at
+
+const spawnAtOf = (spawn: SpawnItem): string | undefined => spawn.endedAt ?? spawn.at
+
+const insertUnreported = (args: {
+  marks: Mark[]
+  feed: SpawnFeed
+  consumed: ReadonlySet<string>
+}): Mark[] => {
+  const missing = args.feed.spawns
+    .filter((spawn) => args.feed.landedIds.has(spawn.agentId) && !args.consumed.has(spawn.agentId))
+    .sort((left, right) => timeOf(spawnAtOf(left)) - timeOf(spawnAtOf(right)))
+  const marks = [...args.marks]
+  for (const spawn of missing) {
+    const at = spawnAtOf(spawn)
+    const landAt = timeOf(at)
+    const index = marks.findIndex((mark) => timeOf(mark.at) > landAt)
+    const mark: Mark = { kind: EMark.Spawn, spawn, at }
+    marks.splice(index === -1 ? marks.length : index, 0, mark)
+  }
+  return marks
+}
+
+const instantOf = (at: string | undefined): number | undefined => {
+  if (at === undefined) return undefined
+  const time = Date.parse(at)
+  return Number.isNaN(time) ? undefined : time
+}
+
+const reportAtOf = (turn: Turn | undefined): string | undefined =>
+  turn?.kind === ETurnKind.Report ? turn.item.at : undefined
+
+const landedEndingsOf = (args: {
+  turns: readonly Turn[]
+  feed: SpawnFeed
+  byId: ReadonlyMap<string, SpawnItem>
+}): { absorb: Map<number, SpawnItem>; drop: Set<number> } => {
+  const indexesByAgent = new Map<string, number[]>()
+  args.turns.forEach((turn, index) => {
+    if (turn.kind !== ETurnKind.Report || turn.item.ending !== true) return
+    const agentId = turn.item.agentId
+    if (!args.feed.landedIds.has(agentId) || !args.byId.has(agentId)) return
+    indexesByAgent.set(agentId, [...(indexesByAgent.get(agentId) ?? []), index])
+  })
+  const absorb = new Map<number, SpawnItem>()
+  const drop = new Set<number>()
+  for (const [agentId, indexes] of indexesByAgent) {
+    const spawn = args.byId.get(agentId)
+    const first = indexes[0]
+    if (spawn === undefined || first === undefined) continue
+    const endedAt = instantOf(spawn.endedAt)
+    const exact = indexes.find((index) => {
+      const at = instantOf(reportAtOf(args.turns[index]))
+      return at !== undefined && at === endedAt
+    })
+    const anchor = exact ?? indexes[indexes.length - 1] ?? first
+    absorb.set(anchor, spawn)
+    for (const index of indexes) {
+      if (index === anchor) continue
+      const at = instantOf(reportAtOf(args.turns[index]))
+      if (at !== undefined && endedAt !== undefined && at >= endedAt) drop.add(index)
+    }
+  }
+  return { absorb, drop }
+}
+
+const marksOf = (args: { turns: readonly Turn[]; feed: SpawnFeed }): Mark[] => {
+  const byId = new Map(args.feed.spawns.map((spawn) => [spawn.agentId, spawn]))
+  const consumed = new Set<string>()
+  const { absorb, drop } = landedEndingsOf({ turns: args.turns, feed: args.feed, byId })
+  const marks: Mark[] = []
+  args.turns.forEach((turn, index) => {
+    const spawn = absorb.get(index)
+    if (spawn !== undefined) {
+      consumed.add(spawn.agentId)
+      marks.push({ kind: EMark.Spawn, spawn, at: spawnAtOf(spawn) })
+      return
+    }
+    if (drop.has(index)) return
+    if (turn.kind !== ETurnKind.Report || turn.item.ending !== true) {
+      marks.push({ kind: EMark.Turn, turn, at: turnStartAt(turn) })
+      return
+    }
+    if (!args.feed.landedIds.has(turn.item.agentId) && byId.has(turn.item.agentId)) return
+    marks.push({ kind: EMark.Turn, turn, at: turnStartAt(turn) })
+  })
+  return insertUnreported({ marks, feed: args.feed, consumed })
+}
+
+const rowsOfMark = (mark: Mark): FeedRow[] => {
+  if (mark.kind === EMark.Turn) return [{ kind: EFeedRow.Turn, id: mark.turn.id, turn: mark.turn }]
+  return [{ kind: EFeedRow.Spawns, id: mark.spawn.id, spawns: [mark.spawn] }]
+}
+
+const rowsOfRun = (run: ReturnType<typeof spawnRunsOf<Mark>>[number]): FeedRow[] => {
+  if (run.kind === ESpawnRunKind.Row) return rowsOfMark(run.row)
+  const spawns = run.rows.flatMap((mark) => (mark.kind === EMark.Spawn ? [mark.spawn] : []))
+  const head = spawns[0]
+  return head === undefined ? [] : [{ kind: EFeedRow.Spawns, id: head.id, spawns }]
+}
+
+export function feedRowsOf(args: { turns: readonly Turn[]; feed: SpawnFeed }): FeedRow[] {
+  const marks = marksOf(args)
+  const grouped = spawnRunsOf({
+    rows: marks,
+    isSpawn: (mark) => mark.kind === EMark.Spawn,
+  }).flatMap(rowsOfRun)
+  if (args.feed.docked.length === 0) return grouped
+  return [...grouped, { kind: EFeedRow.Spawns, id: DOCK_ROW_ID, spawns: [...args.feed.docked] }]
+}

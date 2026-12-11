@@ -1,16 +1,19 @@
 import React from 'react'
 
-import { EEntryKind, type SignInEntry, type TranscriptEntry } from '@dltech/atlas-client/transcript'
+import { EEntryKind, type SignInEntry } from '@dltech/atlas-client/transcript'
 
 import type { MountSection } from '../entry-window'
 import { latestWakeOf, type PodStartSignal } from '../pod-start-signal'
+import { ESpawnDisplayKind, type SpawnDisplayEntry } from './blocks/spawn-entries'
+import { SpawnGroupBlock } from './blocks/spawn-group-block'
+import { SpawnRowBlock } from './blocks/spawn-row-block'
 import { openedInjectionsOf, type OpenedInjections } from './blocks/system-context-expansion'
 import { openedSubsetOf, type OpenedSubsets } from './blocks/tool-run-expansion'
 import { EntryView } from './entry-view'
 import { NewDivider, UNSEEN_ANCHOR_ID } from './new-divider'
 
 export function mountedEntriesOf(args: {
-  entries: readonly TranscriptEntry[]
+  entries: readonly SpawnDisplayEntry[]
   sections: readonly MountSection[]
   width: number
   anchorIndex: number
@@ -18,13 +21,17 @@ export function mountedEntriesOf(args: {
   openedSubsets: OpenedSubsets
   openedInjections: OpenedInjections
   onToggle: (key: string) => void
+  spawnOpen: ReadonlyMap<string, boolean>
+  onToggleSpawn: (key: string, open: boolean) => void
   onBeginSignIn?: (entry: SignInEntry) => void
   cwd: string
   faded: boolean
+  now: number
+  onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
 }): React.ReactNode[] {
   const mounted: React.ReactNode[] = []
-  const latestWakeKey = latestWakeOf(args.entries)?.key ?? null
+  const latestWakeKey = latestWakeOf(entryStatesOf(args.entries))?.key ?? null
 
   args.sections.forEach((section, sectionIndex) => {
     if (section.kind === 'spacer') {
@@ -33,46 +40,39 @@ export function mountedEntriesOf(args: {
     }
 
     for (let index = section.span.start; index < section.span.end; index += 1) {
-      const entry = args.entries[index]
-      if (entry === undefined) continue
+      const display = args.entries[index]
+      if (display === undefined) continue
 
       mounted.push(
-        <box key={entry.key} id={entry.key} flexDirection="column" opacity={args.faded ? 0.4 : 1}>
+        <box
+          key={display.key}
+          id={display.key}
+          flexDirection="column"
+          opacity={args.faded ? 0.4 : 1}
+        >
           {index === args.anchorIndex ? (
             <box id={UNSEEN_ANCHOR_ID} flexDirection="column">
               {index > 0 ? <NewDivider width={args.width} /> : null}
             </box>
           ) : null}
-          <EntryView
-            entry={entry}
+          <DisplayView
+            display={display}
+            previous={args.entries[index - 1]}
             width={args.width}
-            expanded={args.opened.has(entry.key)}
-            {...(entry.kind === EEntryKind.ToolsRan
-              ? {
-                  opened: openedSubsetOf({
-                    cache: args.openedSubsets,
-                    run: entry.run,
-                    opened: args.opened,
-                  }),
-                }
-              : {})}
-            {...(entry.kind === EEntryKind.SystemContext
-              ? {
-                  opened: openedInjectionsOf({
-                    cache: args.openedInjections,
-                    entry,
-                    opened: args.opened,
-                  }),
-                }
-              : {})}
+            anchorIndex={args.anchorIndex}
+            previousIndex={index - 1}
+            opened={args.opened}
+            openedSubsets={args.openedSubsets}
+            openedInjections={args.openedInjections}
             onToggle={args.onToggle}
-            {...(args.onBeginSignIn === undefined ? {} : { onBeginSignIn: args.onBeginSignIn })}
+            spawnOpen={args.spawnOpen}
+            onToggleSpawn={args.onToggleSpawn}
             cwd={args.cwd}
-            {...(entry.kind === EEntryKind.SandboxWake && args.podStart !== undefined
-              ? { podStart: args.podStart }
-              : {})}
-            latestWake={entry.kind === EEntryKind.SandboxWake && entry.key === latestWakeKey}
-            continues={args.entries[index - 1]?.kind === EEntryKind.ToolsRan}
+            now={args.now}
+            latestWakeKey={latestWakeKey}
+            {...(args.onBeginSignIn === undefined ? {} : { onBeginSignIn: args.onBeginSignIn })}
+            {...(args.onOpenAgent === undefined ? {} : { onOpenAgent: args.onOpenAgent })}
+            {...(args.podStart === undefined ? {} : { podStart: args.podStart })}
           />
         </box>,
       )
@@ -80,4 +80,88 @@ export function mountedEntriesOf(args: {
   })
 
   return mounted
+}
+
+const entryStatesOf = (displays: readonly SpawnDisplayEntry[]) =>
+  displays.flatMap((display) => (display.kind === ESpawnDisplayKind.Entry ? [display.entry] : []))
+
+function DisplayView(props: {
+  display: SpawnDisplayEntry
+  previous: SpawnDisplayEntry | undefined
+  previousIndex: number
+  anchorIndex: number
+  width: number
+  opened: ReadonlySet<string>
+  openedSubsets: OpenedSubsets
+  openedInjections: OpenedInjections
+  onToggle: (key: string) => void
+  spawnOpen: ReadonlyMap<string, boolean>
+  onToggleSpawn: (key: string, open: boolean) => void
+  onBeginSignIn?: (entry: SignInEntry) => void
+  cwd: string
+  now: number
+  latestWakeKey: string | null
+  onOpenAgent?: ((agentId: string) => void) | undefined
+  podStart?: PodStartSignal
+}): React.ReactNode {
+  if (props.display.kind === ESpawnDisplayKind.Spawn) {
+    return (
+      <SpawnRowBlock
+        item={props.display.item}
+        cells={props.width}
+        now={props.now}
+        {...(props.onOpenAgent === undefined ? {} : { onOpen: props.onOpenAgent })}
+      />
+    )
+  }
+  if (props.display.kind === ESpawnDisplayKind.Group) {
+    return (
+      <SpawnGroupBlock
+        items={props.display.items}
+        cells={props.width}
+        now={props.now}
+        open={props.spawnOpen.get(props.display.key)}
+        onToggle={(open) => props.onToggleSpawn(props.display.key, open)}
+        {...(props.onOpenAgent === undefined ? {} : { onOpen: props.onOpenAgent })}
+      />
+    )
+  }
+
+  const entry = props.display.entry
+  return (
+    <EntryView
+      entry={entry}
+      width={props.width}
+      expanded={props.opened.has(entry.key)}
+      {...(entry.kind === EEntryKind.ToolsRan
+        ? {
+            opened: openedSubsetOf({
+              cache: props.openedSubsets,
+              run: entry.run,
+              opened: props.opened,
+            }),
+          }
+        : {})}
+      {...(entry.kind === EEntryKind.SystemContext
+        ? {
+            opened: openedInjectionsOf({
+              cache: props.openedInjections,
+              entry,
+              opened: props.opened,
+            }),
+          }
+        : {})}
+      onToggle={props.onToggle}
+      {...(props.onBeginSignIn === undefined ? {} : { onBeginSignIn: props.onBeginSignIn })}
+      cwd={props.cwd}
+      {...(entry.kind === EEntryKind.SandboxWake && props.podStart !== undefined
+        ? { podStart: props.podStart }
+        : {})}
+      latestWake={entry.kind === EEntryKind.SandboxWake && entry.key === props.latestWakeKey}
+      continues={
+        props.previous?.kind === ESpawnDisplayKind.Entry &&
+        props.previous.entry.kind === EEntryKind.ToolsRan
+      }
+    />
+  )
 }

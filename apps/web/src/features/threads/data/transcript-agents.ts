@@ -31,6 +31,7 @@ export type ReportItem = {
   intent: string
   elapsed: string
   failed: boolean
+  ending?: true
   report?: string
   errorText?: string
   attachments?: readonly Attachment[] | undefined
@@ -99,11 +100,14 @@ function reportItemOf(args: {
     return {
       ...base,
       failed: true,
+      ending: true,
       errorText: event.failureCause ?? prose ?? FAILED_FALLBACK,
       ...captured,
     }
   }
-  return prose === undefined ? null : { ...base, failed: false, report: prose, ...captured }
+  return prose === undefined
+    ? null
+    : { ...base, failed: false, ending: true, report: prose, ...captured }
 }
 
 export function reportItemsOf(events: readonly Event[]): Map<string, ReportItem> {

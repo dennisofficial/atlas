@@ -25,6 +25,7 @@ export type SpawnItem = {
   files?: FilesChanged
   result?: string
   errorText?: string
+  model?: { ref: string; label: string }
 }
 
 type History = {
@@ -84,6 +85,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
     intent: spawn.intent,
     status,
     at: spawn.at,
+    ...(spawn.model === undefined ? {} : { model: spawn.model }),
     ...(ended === undefined ? {} : { endedAt: ended.at }),
     ...(files === undefined ? {} : { files }),
     ...(result === undefined || failed ? {} : { result }),

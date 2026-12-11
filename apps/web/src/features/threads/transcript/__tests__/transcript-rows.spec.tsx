@@ -13,7 +13,7 @@ import {
   type SpawnItem,
 } from '../../data/transcript-items'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../../panel/thread-panel-context'
-import { ReportNotice, SpawnCard } from '../transcript-agents'
+import { ReportNotice, SpawnGroupView, SpawnRowView } from '../transcript-agents'
 import { ToolRow } from '../transcript-tool-row'
 
 beforeAll(async () => {
@@ -235,24 +235,24 @@ describe('ToolRow without actions', () => {
   })
 })
 
-describe('SpawnCard', () => {
-  it('carries the spawn DOM id and shows the brief', async () => {
+describe('SpawnRowView', () => {
+  it('carries the spawn DOM id, the intent and the result detail', async () => {
     await mount({
       panel: panelOf({}),
-      element: <SpawnCard item={spawn} now={0} onOpenAgent={null} />,
+      element: <SpawnRowView item={spawn} now={0} onOpenAgent={null} />,
     })
     expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
-    expect(document.body.textContent).toContain('Audit the vault')
+    expect(document.body.textContent).toContain('vault audit')
     expect(document.body.textContent).toContain('Found 3 issues')
   })
 
-  it('opens the agent from Show in agent detail', async () => {
+  it('opens the agent from the whole row', async () => {
     const openAgent = mock((_id: string) => undefined)
     await mount({
       panel: panelOf({ openAgent }),
-      element: <SpawnCard item={spawn} now={0} onOpenAgent={openAgent} />,
+      element: <SpawnRowView item={spawn} now={0} onOpenAgent={openAgent} />,
     })
-    await click(buttonNamed('Show in agent detail'))
+    await click(document.querySelector('button'))
     expect(openAgent).toHaveBeenCalledWith('thr_child')
   })
 
@@ -260,7 +260,7 @@ describe('SpawnCard', () => {
     await mount({
       panel: panelOf({}),
       element: (
-        <SpawnCard
+        <SpawnRowView
           item={{ ...spawn, files: { count: 7, added: 484, removed: 328 } }}
           now={0}
           onOpenAgent={null}
@@ -276,10 +276,51 @@ describe('SpawnCard', () => {
     await mount({
       panel: panelOf({}),
       element: (
-        <SpawnCard item={{ ...spawn, status: EAgentStatus.Running }} now={0} onOpenAgent={null} />
+        <SpawnRowView
+          item={{ ...spawn, status: EAgentStatus.Running }}
+          now={0}
+          onOpenAgent={null}
+        />
       ),
     })
     expect(document.querySelector('[data-slot="files-changed"]')).toBeNull()
+  })
+})
+
+describe('SpawnGroupView', () => {
+  it('groups consecutive spawns behind one header', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <SpawnGroupView
+          items={[spawn, { ...spawn, id: 'evt_4', agentId: 'thr_child_2', intent: 'second audit' }]}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
+    })
+    expect(document.body.textContent).toContain('2 sub-agents')
+    expect(document.body.textContent).toContain('2 done')
+    expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
+    expect(document.getElementById('agent-spawn-thr_child_2')).not.toBeNull()
+  })
+
+  it('caps the list and reveals the rest from a Show all row', async () => {
+    const many = Array.from({ length: 8 }, (_, index) => ({
+      ...spawn,
+      id: `evt_${index}`,
+      agentId: `thr_child_${index}`,
+      intent: `audit ${index}`,
+    }))
+    await mount({
+      panel: panelOf({}),
+      element: <SpawnGroupView items={many} now={0} onOpenAgent={null} />,
+    })
+    expect(document.getElementById('agent-spawn-thr_child_4')).not.toBeNull()
+    expect(document.getElementById('agent-spawn-thr_child_5')).toBeNull()
+    await click(buttonNamed('Show all 8'))
+    expect(document.getElementById('agent-spawn-thr_child_7')).not.toBeNull()
+    expect(buttonNamed('Show all 8')).toBeUndefined()
   })
 })
 

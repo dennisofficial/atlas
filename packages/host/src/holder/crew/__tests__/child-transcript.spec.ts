@@ -83,6 +83,7 @@ describe('ChildTranscript', () => {
           agentType: ROLE,
           intent: 'probe',
           mode: EAgentStart.Fresh,
+          model: { ref: refKey(MAIN.ref), label: label(MAIN.ref) },
         },
         {
           type: 'model-fell-back',
@@ -94,6 +95,15 @@ describe('ChildTranscript', () => {
         },
       ],
     ])
+  })
+
+  it('records the resolved child model on the spawn it writes', async () => {
+    const { transcript, appends } = transcriptOf(MAIN, [])
+    await transcript.spawned({ worktree: undefined })
+    expect(appends[0]?.[0]).toMatchObject({
+      type: 'agent-spawned',
+      model: { ref: 'anthropic/claude-sonnet-4-5', label: label(MAIN.ref) },
+    })
   })
 
   it('spawns alone when the child model is reachable', async () => {

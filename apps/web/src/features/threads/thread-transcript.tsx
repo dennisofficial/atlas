@@ -19,6 +19,12 @@ import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
+import {
+  EMPTY_SPAWN_FEED,
+  EFeedRow,
+  feedRowsOf,
+  type SpawnFeed,
+} from './data/transcript-spawn-feed'
 import { useTranscriptNow } from './data/use-transcript-now'
 import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
@@ -27,6 +33,7 @@ import { BackgroundWaitLine } from './transcript/background-wait-line'
 import { RepairCard, type RepairCardProps } from './transcript/repair-card'
 import { RunFailureCard, type RunFailureCardProps } from './transcript/run-failure-card'
 import { QueuedRowItem } from './transcript/queued-row'
+import { SpawnRunsView } from './transcript/transcript-agents'
 import {
   TurnView,
   type TranscriptRewind,
@@ -62,6 +69,7 @@ function TickingSandboxBoot({ view, onRetry }: { view: BootView; onRetry?: () =>
 export function ThreadTranscript({
   sessionId,
   items,
+  spawns,
   failureCard,
   repairCard,
   failedLabel,
@@ -86,6 +94,7 @@ export function ThreadTranscript({
 }: {
   sessionId: string
   items: readonly TranscriptRow[]
+  spawns?: SpawnFeed
   marks?: readonly RailPromptMark[]
   onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
   failureCard: RunFailureCardProps | null
@@ -110,7 +119,8 @@ export function ThreadTranscript({
   topInset?: string
 }) {
   const { user } = useSessionUser()
-  const now = useTranscriptNow({ items, working })
+  const feed = spawns ?? EMPTY_SPAWN_FEED
+  const now = useTranscriptNow({ items, working, spawns: feed.spawns })
   const handleRetryWake = useCallback(() => {
     void requestPodWake(sessionId).catch(() => undefined)
   }, [sessionId])
@@ -119,6 +129,7 @@ export function ThreadTranscript({
     () => turnsOf({ items, working, waking, turnStartedAt }),
     [items, working, waking, turnStartedAt],
   )
+  const feedRows = useMemo(() => feedRowsOf({ turns, feed }), [turns, feed])
   const markByKey = useMemo(() => new Map(marks.map((mark) => [mark.key, mark])), [marks])
   const railPositions = useRef<{ key: string; positions: number[] }>({ key: '', positions: [] })
   const chatRef = useRef<ChatHandle | null>(null)
@@ -203,18 +214,24 @@ export function ThreadTranscript({
               <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
             </ChatItem>
           )}
-          {turns.map((turn) => (
-            <ChatItem key={chatKeyOf(turn)} id={turn.id}>
-              <GalleryTurn turnId={turn.id}>
-                <TurnView
-                  turn={turn}
-                  now={isLiveTurn(turn) || turn.kind === ETurnKind.Notice ? now : 0}
-                  userName={userName}
-                  actions={actions}
-                />
-              </GalleryTurn>
-            </ChatItem>
-          ))}
+          {feedRows.map((row) =>
+            row.kind === EFeedRow.Turn ? (
+              <ChatItem key={chatKeyOf(row.turn)} id={row.turn.id}>
+                <GalleryTurn turnId={row.turn.id}>
+                  <TurnView
+                    turn={row.turn}
+                    now={isLiveTurn(row.turn) || row.turn.kind === ETurnKind.Notice ? now : 0}
+                    userName={userName}
+                    actions={actions}
+                  />
+                </GalleryTurn>
+              </ChatItem>
+            ) : (
+              <ChatItem key={row.id} id={row.id}>
+                <SpawnRunsView rows={row.spawns} now={now} onOpenAgent={actions.openAgent} />
+              </ChatItem>
+            ),
+          )}
           {repairCard === undefined || repairCard === null ? null : (
             <ChatItem id="turn-failure">
               <RepairCard {...repairCard} />

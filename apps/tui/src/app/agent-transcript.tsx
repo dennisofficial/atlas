@@ -1,4 +1,5 @@
 import { ESessionConnection } from '@dltech/atlas-client/stream'
+import { spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
 import React from 'react'
 
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -19,6 +20,7 @@ export function AgentTranscriptScreen(props: {
   backLabel: string | null
   message: string | null
   onBack: () => void
+  onOpenAgent?: ((agentId: string) => void) | undefined
 }): React.ReactNode {
   const transcript = useSessionTranscript({
     client: props.client,
@@ -27,6 +29,14 @@ export function AgentTranscriptScreen(props: {
     title: props.name,
     now: props.now,
   })
+  const spawns = React.useMemo(
+    () => spawnItemsOf({ events: transcript.events }),
+    [transcript.events],
+  )
+  const dock = React.useMemo(
+    () => spawnDockOf({ items: spawns, events: transcript.rawEvents }),
+    [spawns, transcript.rawEvents],
+  )
 
   return (
     <box flexDirection="column" flexGrow={1} width={props.width}>
@@ -56,6 +66,11 @@ export function AgentTranscriptScreen(props: {
         turn={transcript.turn}
         onNearTop={() => void transcript.loadOlder()}
         cloudConnected={transcript.connection === ESessionConnection.Live}
+        spawns={spawns}
+        events={transcript.rawEvents}
+        docked={dock.docked}
+        landedIds={dock.landedIds}
+        {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}
       />
       <NoticeStack width={props.width} />
     </box>

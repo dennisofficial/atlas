@@ -1,5 +1,6 @@
 import type { BootView } from '@dltech/atlas-client/session'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
+import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import { space } from '@dltech/atlas-ui/tokens'
 import { type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
@@ -14,20 +15,21 @@ import { useKeyboard } from '../../layout/use-keyboard'
 import { usesGlassHeader } from '../../navigation/glass-header'
 import type { AgentLinks } from '../session/agent-links'
 import type { BackgroundWait } from '../session/background-wait'
-import { BackgroundWaitRow } from './background-wait-row'
 import { BootRowView } from './boot-row'
-import { QueuedTurns, type QueuedTurnsProps } from './queued-turns'
+import type { QueuedTurnsProps } from './queued-turns'
 import { ScrollToEndButton } from './scroll-to-end-button'
 import { showWorkingOf } from './show-working'
-import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
+import { transcriptFooterOf } from './transcript-footer'
+import { EmptyTranscript } from './transcript-placeholders'
 import { TranscriptGalleryProvider, useTranscriptGallery } from './transcript-gallery'
 import { TranscriptRail } from './transcript-rail'
 import { railRowMarksOf } from './transcript-rail-model'
-import { ThreadRowView } from './thread-row'
+import { TranscriptRow } from './transcript-row'
 import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
 import { useTranscriptRail } from './use-transcript-rail'
 import { useTranscriptTail } from './use-transcript-tail'
+import { useSpawnGroups } from './use-spawn-groups'
 import { useTurnFolds } from './use-turn-folds'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
 
@@ -37,6 +39,7 @@ const NO_RETRY = () => undefined
 
 export const Transcript = ({
   rows: allRows,
+  docked,
   working,
   waking = false,
   placeholder,
@@ -61,6 +64,7 @@ export const Transcript = ({
   onRetryWake,
 }: {
   rows: readonly ThreadRow[]
+  docked: readonly SpawnItem[]
   working: boolean
   waking?: boolean
   placeholder?: ReactElement | undefined
@@ -93,8 +97,13 @@ export const Transcript = ({
     running: working,
     threadId,
   })
-  const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({
+  const { rows: groupedRows, handleToggleGroup } = useSpawnGroups({
     rows: foldedRows,
+    docked,
+    threadId,
+  })
+  const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({
+    rows: groupedRows,
     threadId,
   })
   const awaitingFirstReveal = rows.length > 0
@@ -126,13 +135,13 @@ export const Transcript = ({
     showEarlier,
     reveal,
     revealPrepended,
-    firstRowId: foldedRows[0]?.id,
+    firstRowId: groupedRows[0]?.id,
     onLoadOlder,
   })
-  const railMarks = useMemo(() => marks ?? railRowMarksOf(foldedRows), [foldedRows, marks])
+  const railMarks = useMemo(() => marks ?? railRowMarksOf(groupedRows), [groupedRows, marks])
   const rail = useTranscriptRail({
     scrollRows: rows,
-    allRows: foldedRows,
+    allRows: groupedRows,
     marks: railMarks,
     listRef,
     topInset: railTopInset,
@@ -146,7 +155,7 @@ export const Transcript = ({
   })
   const gallery = useTranscriptGallery({
     rows: allRows,
-    visibleRows: foldedRows,
+    visibleRows: groupedRows,
     sessionId,
     threadId,
     onOpenFold: handleOpenFold,
@@ -162,21 +171,21 @@ export const Transcript = ({
   const showWorking = showWorkingOf({ rows, working, waking })
   const renderRow = useCallback<ListRenderItem<ThreadRow>>(
     ({ item }) => (
-      <View style={styles.item} onLayout={(event) => rail.handleItemLayout({ id: item.id, event })}>
-        <ThreadRowView
-          row={item}
-          threadId={threadId}
-          sessionId={sessionId}
-          agentLinks={agentLinks}
-          sessionNameOf={sessionNameOf}
-          onOpenAgent={onOpenAgent}
-          messageActions={messageActions}
-          resume={resume}
-          workHint={workHint}
-          onRetryWake={onRetryWake}
-          onToggleFold={handleToggleFold}
-        />
-      </View>
+      <TranscriptRow
+        row={item}
+        threadId={threadId}
+        sessionId={sessionId}
+        agentLinks={agentLinks}
+        sessionNameOf={sessionNameOf}
+        onOpenAgent={onOpenAgent}
+        messageActions={messageActions}
+        resume={resume}
+        workHint={workHint}
+        onRetryWake={onRetryWake}
+        onToggleFold={handleToggleFold}
+        onToggleGroup={handleToggleGroup}
+        onItemLayout={rail.handleItemLayout}
+      />
     ),
     [
       threadId,
@@ -189,6 +198,7 @@ export const Transcript = ({
       workHint,
       onRetryWake,
       handleToggleFold,
+      handleToggleGroup,
       rail.handleItemLayout,
     ],
   )
@@ -200,26 +210,16 @@ export const Transcript = ({
 
   const hasQueued = queued !== undefined && queued.queued.rows.length > 0
   const waiting = !working && background !== undefined && background !== null
-  const footer =
-    !showWorking && !hasQueued && !waiting && ending === undefined ? undefined : (
-      <>
-        {ending}
-        {showWorking ? <WorkingFooter /> : null}
-        {waiting ? (
-          <View style={styles.item}>
-            <BackgroundWaitRow wait={background} />
-          </View>
-        ) : null}
-        {queued === undefined ? null : (
-          <QueuedTurns
-            {...queued}
-            threadId={threadId}
-            sessionId={sessionId}
-            sessionNameOf={sessionNameOf}
-          />
-        )}
-      </>
-    )
+  const footer = transcriptFooterOf({
+    ending,
+    working: showWorking,
+    waiting,
+    background,
+    queued,
+    threadId,
+    sessionId,
+    sessionNameOf,
+  })
 
   const emptyView =
     placeholder ??
