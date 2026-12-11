@@ -13,6 +13,12 @@ export class OutputShapeFragment extends PromptFragment {
       'diagram. Wrap a node label in double quotes when it holds punctuation such as ()[]{}:;#. Keep',
       'sequence-message text to plain words. Do not use semicolons, # or arrow-like sequences such as',
       '-> in it.',
+      'Show data as a chart when its shape is the point: a trend, a comparison, a share or a ranking.',
+      'Readers take in a picture faster than rows of numbers. Draw the chart in a ```mermaid fence:',
+      'xychart-beta for bars and lines, pie for shares, quadrantChart for items placed on two axes,',
+      'timeline or gantt for dates. Quote a title or a label that holds a space, and put the unit in',
+      'the axis title. Use a table when the reader needs the exact values. Chart only numbers that you',
+      'measured or read.',
       'Write math as $$…$$, inline or on its own line. Write a lone $ as plain text, because the client',
       'reads it as a price.',
     ].join('\n')
