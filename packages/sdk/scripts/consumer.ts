@@ -1,3 +1,4 @@
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   EToolEffect,
   EEffort,
@@ -28,6 +29,14 @@ export class EchoTool extends SchemaTool<typeof inputSchema> {
 export const effort: EEffort = EEffort.High
 
 export const start = (options: CreateAgentOptions): Agent => createAgent(options)
+
+const compatible = createOpenAICompatible({
+  name: 'custom',
+  baseURL: 'https://example.com/v1',
+  apiKey: 'sk-test',
+})
+
+export const customModel = (): Agent => createAgent({ model: compatible.chatModel('my-model') })
 
 export const buildAgent = (): Agent =>
   createAgent({

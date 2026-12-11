@@ -74,11 +74,30 @@ caches the token until it passes; a refused token is dropped so the next read ca
 
 Plan tokens are meant for the vendors' own CLIs. Check the provider's terms before you use one.
 
+### Custom providers
+
+Any Vercel AI SDK model works: pass the model object the provider returns, directly or from a
+function. `createAgent({ model: mistral('mistral-large-latest') })`, or
+`model: () => createOpenAICompatible({ ... })('my-model')`.
+
+```ts
+import { mistral } from '@ai-sdk/mistral'
+
+const agent = createAgent({ model: mistral('mistral-large-latest') })
+```
+
+The SDK runs the model through its `AiSdkModelPort` and reads its provider and model id for
+analytics. Auth, effort and max tokens do not apply here: configure those on the AI SDK model
+itself, such as with provider settings or `wrapLanguageModel` and `defaultSettingsMiddleware`.
+The built-in `{ name }` form is what adds Atlas extras: the effort ladder, plan OAuth, fast mode
+and catalogue context windows.
+
 ### Run an agent
 
 - `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd?, analytics? })`
   returns an `Agent`. `model` is `{ name, auth?, effort?, fast?, maxTokens? }` (mapped onto
-  `createAgentModel`), a core `ModelPort`, or a function returning either.
+  `createAgentModel`), a Vercel AI SDK model, a core `ModelPort`, or a function returning any of
+  them.
 - `agent.send(text | { text })` runs a turn when idle, or steers the running turn at its next step.
   It resolves to a `TurnOutcome`.
 - `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve

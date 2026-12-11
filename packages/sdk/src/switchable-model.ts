@@ -1,3 +1,5 @@
+import type { LanguageModelV4 } from '@ai-sdk/provider'
+
 import {
   EFailover,
   ModelPort,
@@ -6,17 +8,21 @@ import {
   type ModelTraits,
 } from '@dltech/atlas-core'
 
-import type { CreateAgentModelArgs, ModelAuth } from '@dltech/atlas-model-runtime'
+import {
+  createAiSdkModelPort,
+  type CreateAgentModelArgs,
+  type ModelAuth,
+} from '@dltech/atlas-model-runtime'
 
+import { isAiSdkModel, isModelOptions, isModelPort } from './model-answer'
 import type { ModelAnswer } from './types'
 
 const keyOf = (options: CreateAgentModelArgs): string =>
   `${options.name}|${options.effort ?? ''}|${options.fast ?? ''}|${options.maxTokens ?? ''}`
 
-const isOptions = (answer: ModelAnswer): answer is CreateAgentModelArgs => !('step' in answer)
-
 export class SwitchableModelPort extends ModelPort {
   private readonly cache = new Map<string, ModelPort>()
+  private readonly aiSdkCache = new WeakMap<LanguageModelV4, ModelPort>()
   private current: ModelPort | undefined
   private latest: ModelAnswer | undefined
 
@@ -30,16 +36,21 @@ export class SwitchableModelPort extends ModelPort {
   }
 
   latestAuth(): ModelAuth | undefined {
-    if (this.latest === undefined || !isOptions(this.latest)) return undefined
+    if (this.latest === undefined || !isModelOptions(this.latest)) return undefined
     return this.latest.auth
   }
 
   async resolve(): Promise<ModelPort> {
     const answer = await this.args.source()
     this.latest = answer
-    if (!isOptions(answer)) {
+    if (isModelPort(answer)) {
       this.current = answer
       return answer
+    }
+    if (isAiSdkModel(answer)) {
+      const port = this.aiSdkPort(answer)
+      this.current = port
+      return port
     }
     const key = keyOf(answer)
     const cached = this.cache.get(key)
@@ -51,6 +62,14 @@ export class SwitchableModelPort extends ModelPort {
     this.cache.set(key, built)
     this.current = built
     return built
+  }
+
+  private aiSdkPort(model: LanguageModelV4): ModelPort {
+    const cached = this.aiSdkCache.get(model)
+    if (cached !== undefined) return cached
+    const port = createAiSdkModelPort(model)
+    this.aiSdkCache.set(model, port)
+    return port
   }
 
   override get identity() {

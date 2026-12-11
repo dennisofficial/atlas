@@ -1,4 +1,5 @@
 export { AiSdkModelPort } from './ai-sdk-model-port'
+export { createAiSdkModelPort } from './ai-sdk-model'
 export { tracedLanguageModel } from './traced-language-model'
 export { createProviderModel } from './providers'
 export {

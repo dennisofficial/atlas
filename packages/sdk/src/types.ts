@@ -1,3 +1,4 @@
+import type { LanguageModelV4 } from '@ai-sdk/provider'
 import { saidBody, type ModelPort, type RecordEvent, type ToolDefinition } from '@dltech/atlas-core'
 import type { ContextRelief, TurnDeps, TurnOutcome } from '@dltech/atlas-agent'
 import type { CreateAgentModelArgs } from '@dltech/atlas-model-runtime'
@@ -7,7 +8,7 @@ import type { AgentEvent, AgentEventOf } from './events'
 import type { AnalyticsOption } from './analytics'
 import type { EventStore } from './store'
 
-export type ModelAnswer = CreateAgentModelArgs | ModelPort
+export type ModelAnswer = CreateAgentModelArgs | LanguageModelV4 | ModelPort
 
 export type ModelSource = ModelAnswer | (() => ModelAnswer | Promise<ModelAnswer>)
 
