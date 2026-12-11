@@ -18,7 +18,8 @@ import { Pressable, StyleSheet, View } from 'react-native'
 
 import type { SpawnRow } from '../rows'
 import { agentOpenerOf } from '../spawn-rows'
-import { ESpawnGlyph, spawnRowModelOf } from '../spawn-row-model'
+import { ESpawnGlyph, spawnRowLayoutOf, spawnRowModelOf } from '../spawn-row-model'
+import { useContentWidth } from '../../layout/use-content-width'
 import { SpawnPulse } from './spawn-pulse'
 
 const TICK_MS = 1_000
@@ -35,7 +36,15 @@ const GlyphView = ({ glyph }: { glyph: ESpawnGlyph }) => {
   return <Icon icon={Circle} color={theme.mutedForeground} size={GLYPH_SIZE} />
 }
 
-const ModelLabel = ({ providerId, label }: { providerId: string; label: string }) => {
+const ModelLabel = ({
+  providerId,
+  label,
+  showLabel,
+}: {
+  providerId: string
+  label: string
+  showLabel: boolean
+}) => {
   const theme = useTheme()
   const brand = brandOfProvider(providerId)
   return (
@@ -43,9 +52,16 @@ const ModelLabel = ({ providerId, label }: { providerId: string; label: string }
       {brand === undefined ? null : (
         <BrandMark brand={brand} size={14} color={theme.mutedForeground} />
       )}
-      <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1} style={styles.modelLabel}>
-        {label}
-      </Text>
+      {showLabel ? (
+        <Text
+          size={ETextRole.Xs}
+          tone={ETextTone.Muted}
+          numberOfLines={1}
+          style={styles.modelLabel}
+        >
+          {label}
+        </Text>
+      ) : null}
     </View>
   )
 }
@@ -60,6 +76,7 @@ export const SpawnRowView = ({
   const theme = useTheme()
   const [now, setNow] = useState(() => Date.now())
   const model = spawnRowModelOf({ item: row, now })
+  const layout = spawnRowLayoutOf({ width: useContentWidth() })
   const live = model.glyph === ESpawnGlyph.Running
   const handleOpen = agentOpenerOf({ row, onOpenAgent })
 
@@ -86,16 +103,22 @@ export const SpawnRowView = ({
             {model.title}
           </Text>
           {model.model === null ? null : (
-            <ModelLabel providerId={model.model.providerId} label={model.model.label} />
+            <ModelLabel
+              providerId={model.model.providerId}
+              label={model.model.label}
+              showLabel={layout.modelLabel}
+            />
           )}
-          <Text
-            size={ETextRole.Xs}
-            color={withAlpha({ color: theme.mutedForeground, alpha: 0.6 })}
-            numberOfLines={1}
-            style={styles.agentType}
-          >
-            {model.agentType}
-          </Text>
+          {layout.agentType ? (
+            <Text
+              size={ETextRole.Xs}
+              color={withAlpha({ color: theme.mutedForeground, alpha: 0.6 })}
+              numberOfLines={1}
+              style={styles.agentType}
+            >
+              {model.agentType}
+            </Text>
+          ) : null}
         </View>
         <View style={styles.tail}>
           <Text
@@ -106,7 +129,9 @@ export const SpawnRowView = ({
           >
             {model.elapsed}
           </Text>
-          {model.files === undefined ? null : <FilesChangedSummary files={model.files} />}
+          {model.files === undefined || !layout.files ? null : (
+            <FilesChangedSummary files={model.files} />
+          )}
           <Icon icon={ChevronRight} color={theme.mutedForeground} size={GLYPH_SIZE} />
         </View>
       </View>

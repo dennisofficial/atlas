@@ -82,3 +82,13 @@ export const NoModel: Story = {
 export const NoOpen: Story = {
   args: { onOpen: undefined },
 }
+
+export const NarrowWidth: Story = {
+  decorators: [
+    (Story) => (
+      <div className="w-[22rem] max-w-full">
+        <Story />
+      </div>
+    ),
+  ],
+}

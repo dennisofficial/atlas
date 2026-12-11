@@ -4,7 +4,12 @@ import { EAgentStatus } from '@dltech/atlas-core'
 import { ESpawnDetailTone, formatElapsed, type SpawnItem } from '@dltech/atlas-client/transcript'
 import { EBrand } from '@dltech/atlas-ui/brand'
 
-import { ESpawnGlyph, spawnGroupModelOf, spawnRowModelOf } from '../spawn-row-model'
+import {
+  ESpawnGlyph,
+  spawnGroupModelOf,
+  spawnRowLayoutOf,
+  spawnRowModelOf,
+} from '../spawn-row-model'
 
 const START = '2026-11-08T20:00:00.000Z'
 const at = (seconds: number): string => new Date(Date.parse(START) + seconds * 1000).toISOString()
@@ -89,6 +94,32 @@ describe('spawnRowModelOf', () => {
 
   it('has no model when the spawn carries none', () => {
     expect(spawnRowModelOf({ item: spawnOf(), now: 0 }).model).toBeNull()
+  })
+})
+
+describe('spawnRowLayoutOf', () => {
+  it('keeps every label and the files summary on a wide row', () => {
+    expect(spawnRowLayoutOf({ width: 600 })).toEqual({
+      agentType: true,
+      modelLabel: true,
+      files: true,
+    })
+  })
+
+  it('drops the agent type and model label on a phone-width row but keeps files', () => {
+    expect(spawnRowLayoutOf({ width: 390 })).toEqual({
+      agentType: false,
+      modelLabel: false,
+      files: true,
+    })
+  })
+
+  it('drops the files summary on a very narrow row', () => {
+    expect(spawnRowLayoutOf({ width: 360 })).toEqual({
+      agentType: false,
+      modelLabel: false,
+      files: false,
+    })
   })
 })
 

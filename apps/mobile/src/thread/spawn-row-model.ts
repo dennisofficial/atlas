@@ -37,6 +37,24 @@ const glyphOf = (tone: ESpawnTone): ESpawnGlyph => {
   return ESpawnGlyph.Running
 }
 
+const NARROW_WIDTH = 512
+const VERY_NARROW_WIDTH = 384
+
+export type SpawnRowLayout = {
+  agentType: boolean
+  modelLabel: boolean
+  files: boolean
+}
+
+export function spawnRowLayoutOf({ width }: { width: number }): SpawnRowLayout {
+  const narrow = width < NARROW_WIDTH
+  const veryNarrow = width < VERY_NARROW_WIDTH
+  return {
+    agentType: !narrow,
+    modelLabel: !narrow,
+    files: !veryNarrow,
+  }
+}
 export function spawnRowModelOf({ item, now }: { item: SpawnItem; now: number }): SpawnRowModel {
   const tone = spawnToneOf(item.status)
   const running = tone === ESpawnTone.Running

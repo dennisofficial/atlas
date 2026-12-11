@@ -75,13 +75,19 @@ export function SubagentRow({
         {model === undefined ? null : (
           <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground/70">
             {model.brand === undefined ? null : <BrandMark brand={model.brand} size="sm" />}
-            {model.label}
+            <span className="hidden @min-[32rem]:inline">{model.label}</span>
           </span>
         )}
-        <span className="shrink-0 text-xs text-muted-foreground/50">{agentType}</span>
+        <span className="hidden shrink-0 text-xs text-muted-foreground/50 @min-[32rem]:inline">
+          {agentType}
+        </span>
         <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-xs tabular-nums text-muted-foreground">
           <span>{elapsed}</span>
-          {files === undefined ? null : <FilesChangedSummary {...files} />}
+          {files === undefined ? null : (
+            <span className="hidden @min-[24rem]:inline-flex">
+              <FilesChangedSummary {...files} />
+            </span>
+          )}
           <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/50" />
         </span>
       </span>
@@ -101,7 +107,7 @@ export function SubagentRow({
 
   if (onOpen === undefined) {
     return (
-      <div id={id} className="flex w-full flex-col gap-0.5 rounded-md px-1 py-1">
+      <div id={id} className="@container flex w-full flex-col gap-0.5 rounded-md px-1 py-1">
         {content}
       </div>
     )
@@ -112,7 +118,7 @@ export function SubagentRow({
       id={id}
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col gap-0.5 rounded-md px-1 py-1 text-left outline-none hover:bg-foreground/[0.04] focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="@container flex w-full flex-col gap-0.5 rounded-md px-1 py-1 text-left outline-none hover:bg-foreground/[0.04] focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {content}
     </button>

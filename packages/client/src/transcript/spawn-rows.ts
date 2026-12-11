@@ -37,11 +37,34 @@ export enum ESpawnDetailTone {
 
 export type SpawnDetail = { text: string; tone: ESpawnDetailTone; live: boolean }
 
+const HORIZONTAL_RULE = /^(?:[-*_]\s*){3,}$/
+const CODE_FENCE = /^(?:`{3,}|~{3,})/
+const BLOCK_MARKER = /^(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/
+const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g
+const LINK = /\[([^\]]*)\]\([^)]*\)/g
+const INLINE_CODE = /`+([^`]*)`+/g
+
+const stripEmphasis = (text: string): string =>
+  text
+    .replace(/\*\*\*(.+?)\*\*\*/g, '$1')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/(?<![\w])__(.+?)__(?![\w])/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/(?<![\w])_(.+?)_(?![\w])/g, '$1')
+
+function plainTextOf(line: string): string {
+  if (HORIZONTAL_RULE.test(line) || CODE_FENCE.test(line)) return ''
+  const withoutBlock = line.replace(BLOCK_MARKER, '')
+  const withoutMedia = withoutBlock.replace(IMAGE, '$1').replace(LINK, '$1')
+  const withoutCode = withoutMedia.replace(INLINE_CODE, '$1')
+  return stripEmphasis(withoutCode).trim()
+}
+
 function firstLineOf(text: string | undefined): string | undefined {
   if (text === undefined) return undefined
   for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (trimmed !== '') return trimmed
+    const plain = plainTextOf(line.trim())
+    if (plain !== '') return plain
   }
   return undefined
 }

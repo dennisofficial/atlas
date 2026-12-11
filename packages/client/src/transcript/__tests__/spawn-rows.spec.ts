@@ -104,6 +104,48 @@ describe('spawnDetailOf', () => {
     )
   })
 
+  it('strips bold, inline code and emphasis markers from the first line', () => {
+    expect(
+      spawnDetailOf(
+        itemOf({ result: '**Functionally clean at `a768e63a`. All five checks pass.**' }),
+      )?.text,
+    ).toBe('Functionally clean at a768e63a. All five checks pass.')
+    expect(
+      spawnDetailOf(
+        itemOf({
+          status: EAgentStatus.Finished,
+          result: 'Done. Pushed to `db-local-migrate-check` at **7e096064**.',
+        }),
+      )?.text,
+    ).toBe('Done. Pushed to db-local-migrate-check at 7e096064.')
+  })
+
+  it('strips headings, list markers and quotes and renders links as their text', () => {
+    expect(
+      spawnDetailOf(itemOf({ result: '## Review the [diff](https://x.test) now' }))?.text,
+    ).toBe('Review the diff now')
+    expect(spawnDetailOf(itemOf({ result: '- *italic* item' }))?.text).toBe('italic item')
+    expect(spawnDetailOf(itemOf({ result: '> quoted opening line' }))?.text).toBe(
+      'quoted opening line',
+    )
+    expect(spawnDetailOf(itemOf({ result: '1. first ordered step' }))?.text).toBe(
+      'first ordered step',
+    )
+  })
+
+  it('keeps underscores inside a snake_case word', () => {
+    expect(spawnDetailOf(itemOf({ result: 'Edited db_local_migrate_check.ts' }))?.text).toBe(
+      'Edited db_local_migrate_check.ts',
+    )
+  })
+
+  it('skips a horizontal rule or code fence and takes the next real line', () => {
+    expect(spawnDetailOf(itemOf({ result: '---\n\n**Settled.** Ran the suite' }))?.text).toBe(
+      'Settled. Ran the suite',
+    )
+    expect(spawnDetailOf(itemOf({ result: '```ts\nconst x = 1\n```' }))?.text).toBe('const x = 1')
+  })
+
   it('is null for empty and whitespace text', () => {
     expect(spawnDetailOf(itemOf({ result: '' }))).toBeNull()
     expect(spawnDetailOf(itemOf({ result: '   \n\t \n' }))).toBeNull()
