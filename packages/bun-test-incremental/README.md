@@ -83,7 +83,9 @@ BUN_TEST_INCREMENTAL=1 bun test
   value. A record keeps an 8-bit tag of each value it read, too short to recover a secret. The store
   keeps the four newest passing records of each spec.
 - A spec that starts an unknown program with a repository working directory always runs again. The
-  recorder cannot see what that program reads.
+  recorder cannot see what that program reads. A prisma CLI run in a directory that holds
+  `prisma.config.ts` is known: it reads every file below that directory, so those files become
+  inputs of the spec.
 - Keep `BUN_TEST_INCREMENTAL` out of a nested `bun test` that a spec spawns as the thing under test.
 
 ## See also

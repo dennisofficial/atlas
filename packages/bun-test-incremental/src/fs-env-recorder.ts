@@ -44,6 +44,7 @@ function installSpawn(context: RecorderContext) {
   const spawns = createSpawnClassifier({
     repoRoot: context.repoRoot,
     recordFile: (path) => context.current()?.observe({ path, sink: EPathSink.Files }),
+    recordTree: (path) => context.current()?.observe({ path, sink: EPathSink.Trees }),
   })
   const marking = (fn: Fn) =>
     function (this: unknown, ...args: unknown[]) {
