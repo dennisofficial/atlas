@@ -56,7 +56,7 @@ ensure_homebrew() {
 
 sim_password() {
   if [ ! -s "$PASSWORD_FILE" ]; then
-    openssl rand -base64 24 | tr -d '/+=' > "$PASSWORD_FILE"
+    openssl rand -hex 11 > "$PASSWORD_FILE"
     chmod 600 "$PASSWORD_FILE"
     if id "$SIM_USER" >/dev/null 2>&1; then
       sysadminctl -resetPasswordFor "$SIM_USER" -newPassword "$(cat "$PASSWORD_FILE")"
@@ -71,8 +71,10 @@ ensure_user() {
   password="$(sim_password)"
   if ! id "$SIM_USER" >/dev/null 2>&1; then
     sysadminctl -addUser "$SIM_USER" -fullName "Atlas Simulators" -password "$password" -home "$SIM_HOME"
-    createhomedir -c -u "$SIM_USER" >/dev/null
   fi
+  dscl . -passwd "/Users/$SIM_USER" "$password"
+  [ -d "$SIM_HOME" ] || createhomedir -c -u "$SIM_USER" >/dev/null
+  [ -d "$SIM_HOME" ] || { echo "Home $SIM_HOME was not created"; exit 1; }
   install -d -m 700 -o "$SIM_USER" -g staff "$SIM_HOME/.ssh"
   local keys="$SIM_HOME/.ssh/authorized_keys"
   touch "$keys"
@@ -113,13 +115,43 @@ ensure_autologin() {
   fi
   local current
   current="$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null || true)"
-  if [ "$current" != "$SIM_USER" ]; then
-    sysadminctl -autologin set -userName "$SIM_USER" -password "$(sim_password)"
+  if [ "$current" != "$SIM_USER" ] || [ ! -f /etc/kcpassword ]; then
+    sysadminctl -autologin set -userName "$SIM_USER" -password "$(sim_password)" || true
+  fi
+  if [ ! -f /etc/kcpassword ]; then
+    write_kcpassword "$(sim_password)"
+    defaults write /Library/Preferences/com.apple.loginwindow autoLoginUser "$SIM_USER"
+  fi
+  current="$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null || true)"
+  if [ "$current" != "$SIM_USER" ] || [ ! -f /etc/kcpassword ]; then
+    TODO+=("Automatic login did not turn on. Set it in System Settings > Users & Groups > Automatically log in as $SIM_USER; the password is in $PASSWORD_FILE.")
+    return
   fi
   if [ "$(stat -f %Su /dev/console)" != "$SIM_USER" ]; then
     TODO+=("Reboot once so $SIM_USER logs in: sudo reboot")
   fi
   echo "automatic login: $SIM_USER"
+}
+
+write_kcpassword() {
+  KC_PASSWORD="$1" /usr/bin/perl -e '
+    my @key = (0x7D, 0x89, 0x52, 0x23, 0xD2, 0xBC, 0xDD, 0xEA, 0xA3, 0xB9, 0x1F);
+    my @bytes = unpack("C*", $ENV{KC_PASSWORD});
+    push @bytes, 0 while @bytes % 12;
+    print pack("C*", map { $bytes[$_] ^ $key[$_ % @key] } 0 .. $#bytes);
+  ' > /etc/kcpassword
+  chmod 600 /etc/kcpassword
+}
+
+ensure_ssh() {
+  section "SSH"
+  if ! nc -z -G 3 127.0.0.1 22 2>/dev/null; then
+    TODO+=("Turn on Remote Login: System Settings > General > Sharing > Remote Login.")
+    return
+  fi
+  sshd -T 2>/dev/null | grep -iE '^(listenaddress|allowusers|allowgroups|passwordauthentication|authorizedkeysfile) ' || true
+  tail -5 /Library/Logs/com.cloudflare.cloudflared.err.log 2>/dev/null || true
+  echo "listening on 22"
 }
 
 ensure_tunnel() {
@@ -136,6 +168,7 @@ ensure_homebrew
 ensure_user
 ensure_xcode
 ensure_tunnel
+ensure_ssh
 ensure_autologin
 
 section "Done"
