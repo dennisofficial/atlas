@@ -42,15 +42,11 @@ const fakePlane = (rows: readonly RoutineRow[] = []) => {
       routines.set(row.routineId, row)
       return row
     },
-    createSessionWithMessage: async (args) => {
-      sessions.push({ userId: args.userId, projectId: args.projectId, routineId: args.routineId })
-      return {
-        sessionId: args.sessionId,
-        inboxId: 1,
-        modelRef: 'anthropic/claude-sonnet-4-6',
-        modelEffort: 'high',
-        modelFast: false,
-      }
+    runRoutineNow: async (args) => {
+      const row = routines.get(args.routineId)
+      if (row === undefined || row.userId !== args.userId) return undefined
+      sessions.push({ userId: args.userId, projectId: row.projectId, routineId: row.routineId })
+      return { sessionId: args.sessionId }
     },
     deleteRoutine: async ({ routineId, userId, projectId }) => {
       const row = routines.get(routineId)

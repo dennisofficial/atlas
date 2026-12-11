@@ -91,6 +91,77 @@ const busyStateOf = async (params: {
 const laterOccurrence = (params: { scheduledFor: string; now: string }): string =>
   Date.parse(params.now) > Date.parse(params.scheduledFor) ? params.now : params.scheduledFor
 
+const startRoutineSessionIn = async (params: {
+  tx: ControlTx
+  routine: RoutineRow
+  sessionId: string
+  mainThreadId: string
+  scheduledFor: string
+  at: string
+}): Promise<void> => {
+  const { tx, routine, sessionId, at } = params
+  await createSessionIn({
+    tx,
+    sessionId,
+    mainThreadId: params.mainThreadId,
+    userId: routine.userId,
+    projectId: routine.projectId,
+    title: routine.name,
+    model: {
+      ref: routine.modelRef ?? undefined,
+      effort: routine.modelEffort ?? undefined,
+      fast: routine.modelFast ?? undefined,
+    },
+    routineId: routine.routineId,
+    at,
+  })
+  await postIn({
+    tx,
+    sessionId,
+    kind: INBOX_KIND_MESSAGE,
+    payload: JSON.stringify({ text: routine.prompt, via: EMessageOrigin.Routine }),
+    at,
+  })
+  await tx.insertRoutineRun({
+    id: randomUUID(),
+    routineId: routine.routineId,
+    scheduledFor: params.scheduledFor,
+    outcome: 'started',
+    sessionId,
+    at,
+  })
+}
+
+export const runRoutineNowIn = async (params: {
+  tx: ControlTx
+  routineId: string
+  userId: string
+  sessionId: string
+  mainThreadId: string
+  at: string
+}): Promise<{ sessionId: string } | undefined> => {
+  const { tx, sessionId, at } = params
+  const routine = await tx.lockRoutine(params.routineId)
+  if (routine === undefined || routine.userId !== params.userId) return undefined
+  await startRoutineSessionIn({
+    tx,
+    routine,
+    sessionId,
+    mainThreadId: params.mainThreadId,
+    scheduledFor: at,
+    at,
+  })
+  await tx.advanceRoutine({
+    routineId: routine.routineId,
+    expectedNextRunAt: routine.nextRunAt,
+    nextRunAt: routine.nextRunAt,
+    lastRunAt: at,
+    lastSessionId: sessionId,
+    at,
+  })
+  return { sessionId }
+}
+
 export const runRoutineIn = async (
   params: RunRoutineParams & {
     tx: ControlTx
@@ -138,36 +209,7 @@ export const runRoutineIn = async (
   if (busy !== undefined) return skip(busy, true)
 
   const { sessionId, mainThreadId } = params.createSessionId()
-  await createSessionIn({
-    tx,
-    sessionId,
-    mainThreadId,
-    userId: routine.userId,
-    projectId: routine.projectId,
-    title: routine.name,
-    model: {
-      ref: routine.modelRef ?? undefined,
-      effort: routine.modelEffort ?? undefined,
-      fast: routine.modelFast ?? undefined,
-    },
-    routineId,
-    at: now,
-  })
-  await postIn({
-    tx,
-    sessionId,
-    kind: INBOX_KIND_MESSAGE,
-    payload: JSON.stringify({ text: routine.prompt, via: EMessageOrigin.Routine }),
-    at: now,
-  })
-  await tx.insertRoutineRun({
-    id: randomUUID(),
-    routineId,
-    scheduledFor,
-    outcome: 'started',
-    sessionId,
-    at: now,
-  })
+  await startRoutineSessionIn({ tx, routine, sessionId, mainThreadId, scheduledFor, at: now })
   await tx.advanceRoutine({
     routineId,
     expectedNextRunAt: routine.nextRunAt,

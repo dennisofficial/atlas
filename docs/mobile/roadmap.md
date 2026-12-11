@@ -124,10 +124,10 @@ in the same PR.
     settles, as web's `useRoutineRunWatch` does. The list and the detail follow the live sessions
     feed, and `createRoutineRunWatch` in `packages/client/src/routines/routine-feed.ts`, shared
     with web, names the routines to reload. A live reload keeps the rows in place, with no spinner
-  - [ ] 7. Run now records its run, as a scheduled run does: `lastSessionId`, `lastRunAt` and a
-    `RoutineRun` row, without moving the next run. Today `routineRunNowOf`
-    (`packages/control/src/routine-service.ts`) only creates the session, so on web and iOS a
-    run-now row never turns to working and the run never shows in Recent runs
+  - [x] 7. Run now records its run, as a scheduled run does: `lastSessionId`, `lastRunAt` and a
+    `RoutineRun` row, without moving the next run. `runRoutineNow` on the control plane
+    (`packages/control/src/routine-ops.ts`) writes all three in the session's transaction, so on
+    web and iOS a run-now row turns to working and the run shows in Recent runs
   - [ ] 8. Search the routines, as web's routine search does: `headerSearchBarOptions` on the
     Routines tab
   - [ ] 6. Group headers as web's: the routine count beside the project name, and a tap that

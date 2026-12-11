@@ -88,15 +88,22 @@ import { readEventsIn, type ReadEventsPage, type ReadEventsTimings } from './rea
 import { readPromptsIn, type PromptMarksRead } from './prompts-read'
 import { sessionViewKeyFor } from './session-view-key'
 import { readTailBaseIn, TAIL_BASE_ATTEMPTS, type TailBase } from './tail-base'
-import { runRoutineIn, type RunRoutineParams, type RunRoutineResult } from './routine-ops'
+import {
+  runRoutineIn,
+  runRoutineNowIn,
+  type RunRoutineParams,
+  type RunRoutineResult,
+} from './routine-ops'
 import {
   removalReceiptOf,
   replayedMaybeRoutineOf,
   replayedRemovalOf,
   replayedRoutineOf,
+  replayedRunNowOf,
   replayedSessionOf,
   storedMaybeRoutineOf,
   storedRoutineOf,
+  storedRunNowOf,
   storedSessionOf,
 } from './routine-receipts'
 import {
@@ -1092,6 +1099,25 @@ export class ControlPlane {
         ...params,
         eventSchema: this.eventSchema,
         pluginViews: this.pluginViews,
+      }),
+    )
+  }
+
+  async runRoutineNow(params: {
+    routineId: string
+    userId: string
+    sessionId: string
+    mainThreadId: string
+    receipt?: EffectReceiptKey | undefined
+  }): Promise<{ sessionId: string } | undefined> {
+    const { receipt, ...run } = params
+    return this.store.transact(async (tx) =>
+      onceInReceipt({
+        tx,
+        receipt,
+        decode: replayedRunNowOf,
+        encode: storedRunNowOf,
+        run: async () => runRoutineNowIn({ tx, ...run, at: await this.nowIn(tx) }),
       }),
     )
   }

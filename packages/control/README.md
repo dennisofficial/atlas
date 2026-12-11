@@ -146,11 +146,13 @@ a thread's event log.
 ### Run a routine
 
 - `createRoutine`, `updateRoutine`, `deleteRoutine`, `listRoutines`, `readRoutine`,
-  `listRoutineRuns`, `runRoutine`.
+  `listRoutineRuns`, `runRoutine`, `runRoutineNow`. A run-now records its run as a scheduled run
+  does (a `started` run row, `lastRunAt` and `lastSessionId`) and keeps `nextRunAt`.
 - `routineCreateOf(plane)`, `routineGetOf`, `routineListOf`, `routineUpdateOf`, `routineRemoveOf`,
   `routineRunNowOf`, `routineRunsOf`: the same operations over a `RoutinePlane`.
 - `MINIMUM_ROUTINE_GAP_MINUTES` (5), `RoutineInvalidError`, `RoutineNotFoundError`.
-- `createRoutine`, `updateRoutine`, `deleteRoutine`, `createSessionWithMessage`, `routineCreateOf`,
+- `createRoutine`, `updateRoutine`, `deleteRoutine`, `createSessionWithMessage`, `runRoutineNow`,
+  `routineCreateOf`,
   `routineUpdateOf`, `routineRemoveOf` and `routineRunNowOf` take an optional `receipt` (`{ threadId, stepKey }`). A repeat call with the same receipt
   returns the first result. `readEffectReceipt(receipt)` reads a stored result.
 

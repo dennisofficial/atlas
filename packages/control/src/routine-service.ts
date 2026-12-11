@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
-import { EMessageOrigin, type JsonValue } from '@dltech/atlas-core'
+import type { JsonValue } from '@dltech/atlas-core'
 import {
-  INBOX_KIND_MESSAGE,
   type Routine,
   type RoutineCreateInput,
   type RoutineListOutput,
@@ -22,7 +21,7 @@ import {
 import type { ControlPlane } from './control-plane'
 import type { EffectReceiptKey } from './port'
 import type { RoutinePatch } from './routine-crud'
-import { replayedMaybeRoutineOf, replayedSessionOf } from './routine-receipts'
+import { replayedMaybeRoutineOf, replayedRunNowOf } from './routine-receipts'
 import type { RoutineRow, RoutineRunRow as ControlRoutineRunRow } from './routine-rows'
 
 export const MINIMUM_ROUTINE_GAP_MINUTES = 5
@@ -44,12 +43,12 @@ export class RoutineNotFoundError extends Error {
 export type RoutinePlane = Pick<
   ControlPlane,
   | 'createRoutine'
-  | 'createSessionWithMessage'
   | 'deleteRoutine'
   | 'listRoutineRuns'
   | 'listRoutines'
   | 'readRoutine'
   | 'readEffectReceipt'
+  | 'runRoutineNow'
   | 'updateRoutine'
 >
 
@@ -253,28 +252,17 @@ export const routineRunNowOf = async (
   const replayed = await replayedOf({
     plane: args.plane,
     receipt: args.receipt,
-    decode: replayedSessionOf,
+    decode: replayedRunNowOf,
   })
   if (replayed !== undefined) return { sessionId: replayed.sessionId }
   const row = await routineIn({ ...args, routineId: args.routineId })
-  const sessionId = randomUUID()
-  const created = await args.plane.createSessionWithMessage({
+  const started = await args.plane.runRoutineNow({
     receipt: args.receipt,
-    sessionId,
-    mainThreadId: randomUUID(),
-    userId: args.userId,
-    projectId: row.projectId,
-    title: row.name,
-    model: {
-      ref: row.modelRef ?? undefined,
-      effort: row.modelEffort ?? undefined,
-      fast: row.modelFast ?? undefined,
-    },
     routineId: row.routineId,
-    message: {
-      kind: INBOX_KIND_MESSAGE,
-      payload: JSON.stringify({ text: row.prompt, via: EMessageOrigin.Routine }),
-    },
+    userId: args.userId,
+    sessionId: randomUUID(),
+    mainThreadId: randomUUID(),
   })
-  return { sessionId: created.sessionId }
+  if (started === undefined) throw new RoutineNotFoundError(row.routineId)
+  return { sessionId: started.sessionId }
 }
