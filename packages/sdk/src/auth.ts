@@ -38,12 +38,6 @@ export type ProviderId =
   | typeof INFERENCE_PROVIDER_ID
   | typeof GATEWAY_PROVIDER_ID
 
-export type ProviderAuth = Partial<Record<ProviderId, ModelAuth>>
-
-export type AuthSource =
-  | ProviderAuth
-  | ((provider: string) => ModelAuth | undefined | Promise<ModelAuth | undefined>)
-
 const FAR_FUTURE = '9999-12-31T23:59:59.999Z'
 
 const oauthCredentialOf = (token: OauthToken): OauthCredential => ({
@@ -120,21 +114,21 @@ const portFor = (args: {
   return new TokenCredentials(auth.accessToken)
 }
 
-class ProviderCredentials extends CredentialPort {
+export class ModelAuthCredentials extends CredentialPort {
   private current: { auth: ModelAuth | undefined; port: CredentialPort } | undefined
 
   constructor(
     private readonly args: {
       providerId: string
       env: Record<string, string | undefined>
-      auth: () => ModelAuth | undefined | Promise<ModelAuth | undefined>
+      latestAuth: () => ModelAuth | undefined
     },
   ) {
     super()
   }
 
-  private async resolve(): Promise<CredentialPort> {
-    const auth = await this.args.auth()
+  private resolve(): CredentialPort {
+    const auth = this.args.latestAuth()
     if (this.current === undefined || this.current.auth !== auth) {
       this.current = {
         auth,
@@ -145,37 +139,10 @@ class ProviderCredentials extends CredentialPort {
   }
 
   async read(request?: CredentialRequest): Promise<Credential> {
-    return (await this.resolve()).read(request)
+    return this.resolve().read(request)
   }
 
   async discard(credential: Credential): Promise<void> {
-    await (await this.resolve()).discard(credential)
-  }
-}
-
-export type CredentialRegistry = {
-  port(providerId: string): CredentialPort
-}
-
-export const createCredentialRegistry = (args: {
-  auth?: AuthSource | undefined
-  env: Record<string, string | undefined>
-}): CredentialRegistry => {
-  const resolveAuth = (provider: string): ModelAuth | undefined | Promise<ModelAuth | undefined> =>
-    typeof args.auth === 'function' ? args.auth(provider) : args.auth?.[provider as ProviderId]
-  const ports = new Map<string, ProviderCredentials>()
-  const port = (providerId: string): CredentialPort => {
-    const existing = ports.get(providerId)
-    if (existing !== undefined) return existing
-    const created = new ProviderCredentials({
-      providerId,
-      env: args.env,
-      auth: () => resolveAuth(providerId),
-    })
-    ports.set(providerId, created)
-    return created
-  }
-  return {
-    port,
+    await this.resolve().discard(credential)
   }
 }

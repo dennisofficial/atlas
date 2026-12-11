@@ -12,13 +12,15 @@ import type { LogPort, TracePort } from '@dltech/atlas-observability'
 import type { CreateAgentModelArgs } from '@dltech/atlas-model-runtime'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
 
-import type { AuthSource, ModelAuth, OauthToken, ProviderAuth, ProviderId } from './auth'
+import type { ModelAuth, OauthToken, ProviderId } from './auth'
 import type { AgentEvent, AgentEventOf, EAgentEvent } from './events'
 import type { EventStore } from './store'
 
-export type { AuthSource, ModelAuth, OauthToken, ProviderAuth, ProviderId }
+export type { ModelAuth, OauthToken, ProviderId }
 
-export type ModelOptions = Omit<CreateAgentModelArgs, 'apiKey' | 'credentials'>
+export type ModelOptions = Omit<CreateAgentModelArgs, 'apiKey' | 'credentials'> & {
+  auth?: ModelAuth | undefined
+}
 
 export type ModelAnswer = ModelOptions | ModelPort
 
@@ -37,7 +39,6 @@ export type SdkOverrides = Partial<{
 
 export type CreateAgentOptions = {
   model: ModelSource
-  auth?: AuthSource | undefined
   systemPrompt?: string | undefined
   tools?: readonly ToolDefinition[] | undefined
   plugins?: readonly Plugin[] | undefined

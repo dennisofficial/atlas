@@ -1,17 +1,20 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EEffort } from '@dltech/atlas-core'
 import { ETurnStatus } from '@dltech/atlas-agent'
+import { EEffort } from '@dltech/atlas-core'
 import { createProviderModel } from '@dltech/atlas-model-runtime'
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 
-import { createCredentialRegistry } from '../auth'
+import { ModelAuthCredentials, type ModelAuth } from '../auth'
 import { MissingCredentialsError } from '../errors'
 import { createAgent } from '../index'
 
-const REF = { providerId: 'anthropic', modelId: 'claude-sonnet-4-6' }
+const ANTHROPIC_REF = { providerId: 'anthropic', modelId: 'claude-sonnet-4-6' }
 
-const STREAM = [
+const sseOf = (events: readonly unknown[]): string =>
+  events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
+
+const ANTHROPIC_STREAM = sseOf([
   {
     type: 'message_start',
     message: { id: 'm1', model: 'claude-sonnet-4-6', usage: { input_tokens: 3, output_tokens: 0 } },
@@ -21,9 +24,44 @@ const STREAM = [
   { type: 'content_block_stop', index: 0 },
   { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
   { type: 'message_stop' },
-]
-  .map((event) => `data: ${JSON.stringify(event)}\n\n`)
-  .join('')
+])
+
+const OPENAI_RESPONSE = { id: 'r1', created_at: 1, model: 'gpt-5.6' }
+const OPENAI_STREAM = sseOf([
+  { type: 'response.created', response: OPENAI_RESPONSE },
+  {
+    type: 'response.output_item.added',
+    output_index: 0,
+    item: { type: 'message', id: 'msg1', role: 'assistant', status: 'in_progress', content: [] },
+  },
+  {
+    type: 'response.output_text.delta',
+    item_id: 'msg1',
+    output_index: 0,
+    content_index: 0,
+    delta: 'hi',
+  },
+  {
+    type: 'response.output_item.done',
+    output_index: 0,
+    item: {
+      type: 'message',
+      id: 'msg1',
+      role: 'assistant',
+      status: 'completed',
+      content: [{ type: 'output_text', text: 'hi', annotations: [] }],
+    },
+  },
+  {
+    type: 'response.completed',
+    response: {
+      ...OPENAI_RESPONSE,
+      status: 'completed',
+      output: [],
+      usage: { input_tokens: 3, output_tokens: 3, total_tokens: 6 },
+    },
+  },
+])
 
 const CALL_OPTIONS: LanguageModelV4CallOptions = {
   prompt: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }],
@@ -32,14 +70,22 @@ const CALL_OPTIONS: LanguageModelV4CallOptions = {
 type Reply = { status?: number; body: string; contentType?: string }
 
 const fakeFetch = (replies: readonly Reply[]) => {
-  const requests: { headers: Record<string, string>; body: unknown }[] = []
+  const requests: {
+    url: string
+    headers: Record<string, string>
+    body: unknown
+  }[] = []
   const handler = async (input: string | URL | Request, init?: RequestInit) => {
     const headers: Record<string, string> = {}
     new Headers(init?.headers).forEach((value, key) => {
       headers[key.toLowerCase()] = value
     })
     const raw = typeof init?.body === 'string' ? init.body : undefined
-    requests.push({ headers, body: raw === undefined ? undefined : JSON.parse(raw) })
+    requests.push({
+      url: typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      headers,
+      body: raw === undefined ? undefined : JSON.parse(raw),
+    })
     const reply = replies[Math.min(requests.length - 1, replies.length - 1)]
     if (reply === undefined) throw new Error('no reply queued')
     return new Response(reply.body, {
@@ -68,17 +114,29 @@ const refused = {
   }),
 }
 
-describe('credential registry', () => {
+const portModel = (args: {
+  ref: { providerId: string; modelId: string }
+  auth: () => ModelAuth | undefined
+  env?: Record<string, string | undefined>
+  fetch: typeof fetch
+}) =>
+  createProviderModel({
+    ref: args.ref,
+    credentials: new ModelAuthCredentials({
+      providerId: args.ref.providerId,
+      env: args.env ?? {},
+      latestAuth: args.auth,
+    }),
+    effort: () => EEffort.Medium,
+    fetch: args.fetch,
+  })
+
+describe('model auth credentials', () => {
   test('an api key becomes the x-api-key header', async () => {
-    const registry = createCredentialRegistry({
-      auth: { anthropic: { apiKey: 'sk-ant-1' } },
-      env: {},
-    })
-    const http = fakeFetch([{ body: STREAM }])
-    const model = createProviderModel({
-      ref: REF,
-      credentials: registry.port('anthropic'),
-      effort: () => EEffort.Medium,
+    const http = fakeFetch([{ body: ANTHROPIC_STREAM }])
+    const model = portModel({
+      ref: ANTHROPIC_REF,
+      auth: () => ({ apiKey: 'sk-ant-1' }),
       fetch: http.fetch,
     })
 
@@ -89,15 +147,10 @@ describe('credential registry', () => {
   })
 
   test('an oauth access token becomes a bearer with the oauth beta header', async () => {
-    const registry = createCredentialRegistry({
-      auth: { anthropic: { accessToken: 'oat-1' } },
-      env: {},
-    })
-    const http = fakeFetch([{ body: STREAM }])
-    const model = createProviderModel({
-      ref: REF,
-      credentials: registry.port('anthropic'),
-      effort: () => EEffort.Medium,
+    const http = fakeFetch([{ body: ANTHROPIC_STREAM }])
+    const model = portModel({
+      ref: ANTHROPIC_REF,
+      auth: () => ({ accessToken: 'oat-1' }),
       fetch: http.fetch,
     })
 
@@ -108,19 +161,13 @@ describe('credential registry', () => {
     expect(http.requests[0]?.headers['x-api-key']).toBeUndefined()
   })
 
-  test('an auth function swaps the header on the next request', async () => {
-    let key = 'one'
-    const registry = createCredentialRegistry({ auth: () => ({ apiKey: key }), env: {} })
-    const http = fakeFetch([{ body: STREAM }, { body: STREAM }])
-    const model = createProviderModel({
-      ref: REF,
-      credentials: registry.port('anthropic'),
-      effort: () => EEffort.Medium,
-      fetch: http.fetch,
-    })
+  test('a changed auth object swaps the header on the next request', async () => {
+    let auth: ModelAuth = { apiKey: 'one' }
+    const http = fakeFetch([{ body: ANTHROPIC_STREAM }, { body: ANTHROPIC_STREAM }])
+    const model = portModel({ ref: ANTHROPIC_REF, auth: () => auth, fetch: http.fetch })
 
     await drain((await model.doStream(CALL_OPTIONS)).stream)
-    key = 'two'
+    auth = { apiKey: 'two' }
     await drain((await model.doStream(CALL_OPTIONS)).stream)
 
     expect(http.requests.map((request) => request.headers['x-api-key'])).toEqual(['one', 'two'])
@@ -132,14 +179,9 @@ describe('credential registry', () => {
       calls += 1
       return { accessToken: `oat-${calls}` }
     }
-    const registry = createCredentialRegistry({ auth: { anthropic: { accessToken } }, env: {} })
-    const http = fakeFetch([refused, { body: STREAM }])
-    const model = createProviderModel({
-      ref: REF,
-      credentials: registry.port('anthropic'),
-      effort: () => EEffort.Medium,
-      fetch: http.fetch,
-    })
+    const auth: ModelAuth = { accessToken }
+    const http = fakeFetch([refused, { body: ANTHROPIC_STREAM }])
+    const model = portModel({ ref: ANTHROPIC_REF, auth: () => auth, fetch: http.fetch })
 
     await drain((await model.doStream(CALL_OPTIONS)).stream)
 
@@ -151,20 +193,27 @@ describe('credential registry', () => {
   })
 
   test('a missing env key names the provider and the variable', async () => {
-    const registry = createCredentialRegistry({ env: {} })
+    const port = new ModelAuthCredentials({
+      providerId: 'anthropic',
+      env: {},
+      latestAuth: () => undefined,
+    })
 
-    await expect(registry.port('anthropic').read()).rejects.toThrow(MissingCredentialsError)
-    await expect(registry.port('anthropic').read()).rejects.toThrow('ANTHROPIC_API_KEY')
+    await expect(port.read()).rejects.toThrow(MissingCredentialsError)
+    await expect(port.read()).rejects.toThrow('ANTHROPIC_API_KEY')
   })
 })
 
-describe('agent auth function', () => {
-  test('swaps the auth header on the next request', async () => {
+describe('agent model auth', () => {
+  test('a model function whose auth changes swaps the header without rebuilding the port', async () => {
     let key = 'one'
-    const http = fakeFetch([{ body: STREAM }, { body: STREAM }])
+    const http = fakeFetch([{ body: ANTHROPIC_STREAM }, { body: ANTHROPIC_STREAM }])
     const agent = createAgent({
-      model: { name: 'anthropic/claude-sonnet-4-6', fetch: http.fetch },
-      auth: () => ({ apiKey: key }),
+      model: () => ({
+        name: 'anthropic/claude-sonnet-4-6',
+        auth: { apiKey: key },
+        fetch: http.fetch,
+      }),
     })
 
     const first = await agent.send('hi')
@@ -174,5 +223,23 @@ describe('agent auth function', () => {
     expect(first.status).toBe(ETurnStatus.Completed)
     expect(second.status).toBe(ETurnStatus.Completed)
     expect(http.requests.map((request) => request.headers['x-api-key'])).toEqual(['one', 'two'])
+  })
+
+  test('switching from an anthropic model to an openai model carries each its own auth', async () => {
+    let useOpenAi = false
+    const http = fakeFetch([{ body: ANTHROPIC_STREAM }, { body: OPENAI_STREAM }])
+    const agent = createAgent({
+      model: () =>
+        useOpenAi
+          ? { name: 'openai/gpt-5.6', auth: { apiKey: 'sk-openai' }, fetch: http.fetch }
+          : { name: 'anthropic/claude-sonnet-4-6', auth: { apiKey: 'sk-ant' }, fetch: http.fetch },
+    })
+
+    await agent.send('hi')
+    useOpenAi = true
+    await agent.send('hi again')
+
+    expect(http.requests[0]?.headers['x-api-key']).toBe('sk-ant')
+    expect(http.requests[1]?.headers.authorization).toBe('Bearer sk-openai')
   })
 })

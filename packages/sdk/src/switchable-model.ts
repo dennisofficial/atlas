@@ -6,14 +6,18 @@ import {
   type ModelTraits,
 } from '@dltech/atlas-core'
 
+import type { ModelAuth } from './auth'
 import type { ModelAnswer, ModelOptions } from './types'
 
 const keyOf = (options: ModelOptions): string =>
   `${options.name}|${options.effort ?? ''}|${options.fast ?? ''}|${options.maxTokens ?? ''}`
 
+const isOptions = (answer: ModelAnswer): answer is ModelOptions => !('step' in answer)
+
 export class SwitchableModelPort extends ModelPort {
   private readonly cache = new Map<string, ModelPort>()
   private current: ModelPort | undefined
+  private latest: ModelAnswer | undefined
 
   constructor(
     private readonly args: {
@@ -24,9 +28,15 @@ export class SwitchableModelPort extends ModelPort {
     super()
   }
 
+  latestAuth(): ModelAuth | undefined {
+    if (this.latest === undefined || !isOptions(this.latest)) return undefined
+    return this.latest.auth
+  }
+
   async resolve(): Promise<ModelPort> {
     const answer = await this.args.source()
-    if ('step' in answer) {
+    this.latest = answer
+    if (!isOptions(answer)) {
       this.current = answer
       return answer
     }

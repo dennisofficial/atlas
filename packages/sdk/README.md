@@ -31,24 +31,26 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 
 ### Switch models and credentials
 
-`model` is a model, a `ModelPort`, or a function the SDK calls before every model step. `auth` is a
-per-provider map or a function the SDK calls on every credential read. A changed answer takes
-effect on the next step: swap mid-turn or between turns by changing your own state.
+`model` is a model, a `ModelPort`, or a function the SDK calls before every model step. Auth lives
+with the model: each answer carries the credential for the provider in its `name`. A changed answer
+takes effect on the next step: swap mid-turn or between turns by changing your own state.
 
 ```ts
 const agent = createAgent({
   model: () =>
-    useFast ? { name: 'anthropic/claude-haiku-4-5' } : { name: 'anthropic/claude-opus-4-5' },
-  auth: (provider) => JSON.parse(readFileSync(`/keys/${provider}.json`, 'utf8')), // { apiKey } | { accessToken } | undefined for the env fallback
+    useFast
+      ? { name: 'anthropic/claude-haiku-4-5', auth: { apiKey: haikuKey } }
+      : { name: 'anthropic/claude-opus-4-5', auth: { apiKey: opusKey } },
 })
 ```
 
-An unchanged model answer reuses the built port (keyed by name, effort, fast and maxTokens). A
-returned `ModelPort` is used as is. A provider missing from `auth` (or `auth` returning `undefined`)
-falls back to its env var; a missing both throws `MissingCredentialsError`, naming the provider and
-the variable, at the first model call for that provider.
+An unchanged model answer reuses the built port (keyed by name, effort, fast and maxTokens); auth is
+not part of that key, so a changed key reaches the next request without rebuilding the port. A
+returned `ModelPort` is used as is. An answer with no `auth` falls back to the provider's env var; a
+missing env var throws `MissingCredentialsError`, naming the provider and the variable, at the first
+model call for that provider.
 
-`auth` forms, per provider:
+`auth` forms, on `ModelOptions`:
 
 | Value                              | Use it for                                         |
 | ---------------------------------- | -------------------------------------------------- |
@@ -59,10 +61,10 @@ the variable, at the first model call for that provider.
 
 ```ts
 createAgent({
-  model: { name: 'anthropic/claude-opus-4-5' },
-  auth: { anthropic: { apiKey: process.env.ANTHROPIC_API_KEY } },
+  model: { name: 'anthropic/claude-opus-4-5', auth: { apiKey: process.env.ANTHROPIC_API_KEY } },
 })
 ```
+
 
 An `OauthToken` is `{ accessToken, expiresAt?, accountId? }`. `expiresAt` (an ISO string) caches the
 token until it passes; a refused token is dropped so the next read calls the function again.
@@ -74,8 +76,8 @@ Plan tokens are meant for the vendors' own CLIs. Check the provider's terms befo
 ### Run an agent
 
 - `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd? })`
-  returns an `Agent`. `model` is either `{ name, effort?, fast?, maxTokens?, auth? }` (mapped onto
-  `createAgentModel`) or a core `ModelPort`.
+  returns an `Agent`. `model` is `{ name, auth?, effort?, fast?, maxTokens? }` (mapped onto
+  `createAgentModel`), a core `ModelPort`, or a function returning either.
 - `agent.send(text | { text })` runs a turn when idle, or steers the running turn at its next step.
   It resolves to a `TurnOutcome`.
 - `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve

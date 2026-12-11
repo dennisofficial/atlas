@@ -17,7 +17,7 @@ import {
 import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
 import { webPodOf } from '@dltech/atlas-plugin-web/pod'
 
-import { createCredentialRegistry, type CredentialRegistry } from './auth'
+import { ModelAuthCredentials, type ModelAuth } from './auth'
 import { EAgentEvent, EventHub, agentEventOfOutput } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
@@ -39,18 +39,11 @@ export type { EventStore, StoredEvent } from './store'
 export { fileStore, inMemoryStore } from './store'
 export { SdkEventNotDeclaredError, SdkUnsupportedError } from './errors'
 export { MissingCredentialsError } from './errors'
-export { TokenCredentials, createCredentialRegistry } from './auth'
-export type {
-  CredentialRegistry,
-  ModelAuth,
-  OauthToken,
-  ProviderAuth,
-  ProviderId,
-} from './auth'
+export { TokenCredentials, ModelAuthCredentials } from './auth'
+export type { ModelAuth, OauthToken, ProviderId } from './auth'
 export { defineSdkPlugin, type SdkPluginArgs } from './define-plugin'
 export type {
   Agent,
-  AuthSource,
   CreateAgentOptions,
   ModelAnswer,
   ModelOptions,
@@ -84,10 +77,20 @@ export { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
 export { definePlugin, type Plugin } from '@dltech/atlas-plugin-sdk'
 export { createAgentModel, StaticKeyCredentials } from '@dltech/atlas-model-runtime'
 
-const buildPort = (options: ModelOptions, registry: CredentialRegistry): ModelPort => {
-  const ref = parseRef(options.name)
-  if (ref === undefined) return createAgentModel(options)
-  return createAgentModel({ ...options, credentials: registry.port(ref.providerId) })
+const buildPort = (args: {
+  options: ModelOptions
+  env: Record<string, string | undefined>
+  latestAuth: () => ModelAuth | undefined
+}): ModelPort => {
+  const ref = parseRef(args.options.name)
+  if (ref === undefined) return createAgentModel(args.options)
+  const credentials = new ModelAuthCredentials({
+    providerId: ref.providerId,
+    env: args.env,
+    latestAuth: args.latestAuth,
+  })
+  const { name, effort, fast, maxTokens, fetch } = args.options
+  return createAgentModel({ name, effort, fast, maxTokens, fetch, credentials })
 }
 
 export const webPlugin = (options?: { jinaKey?: () => string | undefined }): Plugin =>
@@ -102,11 +105,15 @@ export const webPlugin = (options?: { jinaKey?: () => string | undefined }): Plu
 
 export const createAgent = (options: CreateAgentOptions): Agent => {
   const ids = new RandomIds()
-  const registry = createCredentialRegistry({ auth: options.auth, env: process.env })
   const source = typeof options.model === 'function' ? options.model : () => options.model
-  const model = new SwitchableModelPort({
+  const model: SwitchableModelPort = new SwitchableModelPort({
     source,
-    build: (resolved) => buildPort(resolved, registry),
+    build: (resolved) =>
+      buildPort({
+        options: resolved,
+        env: process.env,
+        latestAuth: () => model.latestAuth(),
+      }),
   })
   const threadId = toThreadId(options.threadId ?? 'main')
   const cwd = options.cwd ?? process.cwd()
