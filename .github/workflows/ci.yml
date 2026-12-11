@@ -18,7 +18,7 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -63,7 +63,7 @@ jobs:
   # skips the compile instead of paying for it. Everything else here is unchanged from when these
   # steps lived in `check`.
   binaries:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox' }}
     env:
       REACH_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -114,7 +114,7 @@ jobs:
   # changed. Main pushes skip it: web-ota.yml builds and smokes the payload there for real.
   web-build:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -161,7 +161,7 @@ jobs:
   # reads a PR's — never move this to pull_request_target.
   # tests-nightly.yml runs everything nightly and fails if the cache ever hid a failure.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox/cpu=4/mem=16/disk=60' }}
     strategy:
       fail-fast: false
       matrix:
@@ -338,7 +338,7 @@ jobs:
   # of the exported iOS bundle in a real Hermes VM, built from the tag of the hermesc that exports
   # the bundle and cached by that tag. A change apps/mobile does not import skips it.
   mobile-hermes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox/cpu=4/mem=16/disk=60' }}
     env:
       REACH_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -364,7 +364,7 @@ jobs:
         id: hermes
         run: |
           echo "tag=$(bun apps/mobile/scripts/hermes-check/check.ts --hermes-tag)" >> "$GITHUB_OUTPUT"
-          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-runbox}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6
         if: steps.reach.outputs.run == 'true'
@@ -377,7 +377,7 @@ jobs:
         if: steps.reach.outputs.run == 'true' && steps.vm.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ninja-build libicu-dev
+          sudo apt-get install -y -qq cmake ninja-build libicu-dev
           apps/mobile/scripts/hermes-check/build-vm.sh "${{ steps.hermes.outputs.tag }}" ~/.hermes-vm
 
       - name: load every route module under Hermes
@@ -391,7 +391,7 @@ jobs:
   # and sometimes are never acquired; a PR the app does not see should not wait for one.
   mac-reach:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox' }}
     outputs:
       run: ${{ steps.reach.outputs.run }}
     steps:
@@ -492,7 +492,7 @@ jobs:
     # One constant name: the ci-watchdog re-dispatches a stalled pull-request run, and a dispatched
     # run reports workflow_dispatch here, so an event-dependent name would never satisfy the required
     # `ci` check on the pull request it was sent to rescue.
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox' }}
     needs: [check, binaries, web-build, test, mobile-hermes, mac-reach, mac-app-rehearsal]
     if: always()
     steps:
@@ -520,7 +520,7 @@ jobs:
           echo "all CI checks passed"
 
   release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'runbox' }}
     needs: [ci]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.ci.result == 'success' }}
     permissions:

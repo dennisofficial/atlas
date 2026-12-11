@@ -30,7 +30,7 @@ env:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: runbox/cpu=8/mem=64/disk=200
     steps:
       - uses: actions/checkout@v7
 

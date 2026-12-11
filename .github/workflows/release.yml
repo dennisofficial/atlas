@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: runbox
     permissions:
       contents: read
       actions: read
@@ -72,7 +72,7 @@ jobs:
   # a deploy is never triggered while the previous one is still building or migrating, and a burst of
   # merges deploys only the newest commit.
   render-deploy:
-    runs-on: ubuntu-latest
+    runs-on: runbox
     steps:
       - name: deploy this commit on Render
         run: |
@@ -89,7 +89,7 @@ jobs:
   render-live:
     needs: render-deploy
     if: ${{ !cancelled() && !failure() }}
-    runs-on: ubuntu-latest
+    runs-on: runbox
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -109,7 +109,7 @@ jobs:
   web-live:
     needs: render-live
     if: ${{ !cancelled() && !failure() && vars.VERCEL_WEB_PROJECT != '' }}
-    runs-on: ubuntu-latest
+    runs-on: runbox
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
@@ -127,7 +127,7 @@ jobs:
   deploy-preview-worker:
     needs: changes
     if: needs.changes.outputs.deploy-preview-worker == 'true'
-    runs-on: ubuntu-latest
+    runs-on: runbox
     defaults:
       run:
         working-directory: apps/preview-worker
@@ -154,7 +154,7 @@ jobs:
   deploy-github-hook-relay:
     needs: changes
     if: needs.changes.outputs.deploy-github-hook-relay == 'true'
-    runs-on: ubuntu-latest
+    runs-on: runbox
     defaults:
       run:
         working-directory: apps/github-hook-relay
@@ -181,7 +181,7 @@ jobs:
   deploy-artifacts-worker:
     needs: changes
     if: needs.changes.outputs.deploy-artifacts-worker == 'true'
-    runs-on: ubuntu-latest
+    runs-on: runbox
     defaults:
       run:
         working-directory: apps/artifacts-host
@@ -216,7 +216,7 @@ jobs:
   deploy-install-worker:
     needs: changes
     if: needs.changes.outputs.deploy-install-worker == 'true'
-    runs-on: ubuntu-latest
+    runs-on: runbox
     steps:
       - uses: actions/checkout@v7
 

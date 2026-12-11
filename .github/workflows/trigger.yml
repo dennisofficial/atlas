@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: runbox
     steps:
       - uses: actions/checkout@v7
 

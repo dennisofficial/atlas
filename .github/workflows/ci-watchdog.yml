@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   requeue:
-    runs-on: ubuntu-latest
+    runs-on: runbox
     steps:
       - name: Cancel and re-dispatch pull-request runs that never started
         env:
