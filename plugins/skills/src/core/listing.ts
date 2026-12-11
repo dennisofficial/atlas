@@ -1,3 +1,5 @@
+import { clipped } from './clipped'
+
 export type SkillListingEntry = {
   name: string
   description: string
@@ -11,7 +13,6 @@ export const SKILL_LISTING_MAX_DESCRIPTION_CHARS = 1536
 export const SKILL_LISTING_MIN_DESCRIPTION_CHARS = 96
 
 const WHEN_TO_USE_LEAD = 'Use when:'
-const ELLIPSIS = '…'
 
 export const skillSummaryOf = (entry: SkillListingEntry): string => {
   const description = entry.description.trim()
@@ -21,19 +22,13 @@ export const skillSummaryOf = (entry: SkillListingEntry): string => {
   return `${description} ${WHEN_TO_USE_LEAD} ${whenToUse}`
 }
 
-const truncated = (args: { text: string; maximum: number }): string => {
-  if (args.text.length <= args.maximum) return args.text
-  if (args.maximum <= 1) return args.text.slice(0, Math.max(0, args.maximum))
-  return `${args.text.slice(0, args.maximum - 1).trimEnd()}${ELLIPSIS}`
-}
-
 const lineOf = (args: {
   entry: SkillListingEntry
   maximum: number
   described: boolean
 }): string => {
   if (!args.described) return `- ${args.entry.name}`
-  const combined = truncated({ text: skillSummaryOf(args.entry), maximum: args.maximum })
+  const combined = clipped({ text: skillSummaryOf(args.entry), maximum: args.maximum })
   return combined === '' ? `- ${args.entry.name}` : `- ${args.entry.name}: ${combined}`
 }
 

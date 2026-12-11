@@ -152,6 +152,23 @@ describe('skillSuggestionStateOf', () => {
     expect(state?.turns[0]?.agent?.length).toBe(SKILL_SUGGEST_AGENT_CHARS)
   })
 
+  it('trims each turn, keeps one at its cap, and clips one past it with the cut end trimmed', () => {
+    const state = skillSuggestionStateOf({
+      events: [
+        operator(`  ${'o'.repeat(SKILL_SUGGEST_OPERATOR_CHARS)}\n`),
+        reply(`${'a'.repeat(SKILL_SUGGEST_AGENT_CHARS - 2)}  b`),
+        operator(`${'p'.repeat(SKILL_SUGGEST_OPERATOR_CHARS + 1)}`),
+      ],
+    })
+    expect(state?.turns).toEqual([
+      {
+        operator: 'o'.repeat(SKILL_SUGGEST_OPERATOR_CHARS),
+        agent: `${'a'.repeat(SKILL_SUGGEST_AGENT_CHARS - 2)}…`,
+      },
+      { operator: `${'p'.repeat(SKILL_SUGGEST_OPERATOR_CHARS - 1)}…`, agent: undefined },
+    ])
+  })
+
   it('lists loaded skills lowercased and unique, and ignores a non-string name', () => {
     const state = skillSuggestionStateOf({
       events: [

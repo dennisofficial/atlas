@@ -1,5 +1,6 @@
 import { EContextSlot, EMessageOrigin } from '@dltech/atlas-core'
 import {
+  chainedOf,
   foldedViewOf,
   listedByContext,
   viewLogOf,
@@ -7,7 +8,11 @@ import {
 } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
-import { skillSuggestionStateOf } from '../suggestion-context'
+import {
+  SKILL_SUGGEST_AGENT_CHARS,
+  SKILL_SUGGEST_OPERATOR_CHARS,
+  skillSuggestionStateOf,
+} from '../suggestion-context'
 import {
   SKILL_SUGGESTION_VIEW,
   recordedSuggestionIn,
@@ -84,6 +89,34 @@ describe('the skill suggestion view', () => {
     )
     expect(states.filter((state) => state !== undefined).length).toBeGreaterThan(4)
     expect(states.filter((state) => state === undefined).length).toBeGreaterThan(0)
+  })
+
+  it('trims each turn and clips it past its cap with the cut end trimmed', () => {
+    const log = chainedOf([
+      { type: 'user-said', text: `  ${'o'.repeat(SKILL_SUGGEST_OPERATOR_CHARS - 2)} xy  ` },
+      {
+        type: 'assistant-said',
+        parts: [{ type: 'text', text: `${'a'.repeat(SKILL_SUGGEST_AGENT_CHARS - 2)}  b` }],
+      },
+      {
+        type: 'input-posted',
+        inboxId: 4,
+        kind: 'message',
+        postedAt: '',
+        message: { text: ` ${'p'.repeat(SKILL_SUGGEST_OPERATOR_CHARS)} ` },
+      },
+    ])
+    const state = foldOf(log)
+    expect(state.pending.pending.map((entry) => entry.message?.text)).toEqual([
+      'p'.repeat(SKILL_SUGGEST_OPERATOR_CHARS),
+    ])
+    expect(skillSuggestionStateIn(state)?.turns).toEqual([
+      {
+        operator: `${'o'.repeat(SKILL_SUGGEST_OPERATOR_CHARS - 2)}…`,
+        agent: `${'a'.repeat(SKILL_SUGGEST_AGENT_CHARS - 2)}…`,
+      },
+      { operator: 'p'.repeat(SKILL_SUGGEST_OPERATOR_CHARS), agent: undefined },
+    ])
   })
 
   it('answers nothing for an empty log', () => {
