@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "../..",
+    "outDir": "./dist/types",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@dltech/atlas-agent": ["../../packages/agent/src/index.ts"],
+      "@dltech/atlas-classifier": ["../../packages/classifier/src/index.ts"],
+      "@dltech/atlas-client/transcript": ["../../packages/client/src/transcript/index.ts"],
+      "@dltech/atlas-commands": ["../../packages/commands/src/index.ts"],
+      "@dltech/atlas-control": ["../../packages/control/src/index.ts"],
+      "@dltech/atlas-core": ["../../packages/core/src/index.ts"],
+      "@dltech/atlas-credentials": ["../../packages/credentials/src/index.ts"],
+      "@dltech/atlas-db": ["../../packages/db/src/index.ts"],
+      "@dltech/atlas-model-runtime": ["../../packages/model-runtime/src/index.ts"],
+      "@dltech/atlas-models": ["../../packages/models/src/index.ts"],
+      "@dltech/atlas-observability": ["../../packages/observability/src/index.ts"],
+      "@dltech/atlas-plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
+      "@dltech/atlas-plugin-web/core": ["../../plugins/web/src/core/index.ts"],
+      "@dltech/atlas-plugin-web/pod": ["../../plugins/web/src/pod/index.ts"],
+      "@dltech/atlas-protocol": ["../../packages/protocol/src/index.ts"],
+      "@dltech/atlas-protocol/mac-link": ["../../packages/protocol/src/mac-link.ts"],
+      "@dltech/atlas-schedule": ["../../packages/schedule/src/index.ts"],
+      "@dltech/atlas-wire/web": ["../../packages/wire/src/web/index.ts"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["src/__tests__"]
+}

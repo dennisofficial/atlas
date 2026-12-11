@@ -551,7 +551,7 @@ array-literal position. `packages/agent/src/tools/dispatch.ts` is the only calle
 `AfterTool`. The remaining phases are wired elsewhere rather than unwired:
 `packages/agent/src/hooks/registry.ts` is a `HookChain` class whose `beforeTurn`, `beforeStep`,
 `beforeRequest`, `onChunk` and `afterTurn` methods are called by the turn runner and
-`AiSdkModelPort` (`apps/api/src/agent/model/ai-sdk-model-port.ts`), and its `afterShell` method by
+`AiSdkModelPort` (`packages/model-runtime/src/ai-sdk-model-port.ts`), and its `afterShell` method by
 the shell registry.
 
 **`dissenters` is computed and currently discarded.** `tool-denied` carries only `reason`, so the

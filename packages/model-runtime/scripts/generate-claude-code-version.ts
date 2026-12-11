@@ -1,9 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
-import { CLAUDE_CODE_VERSION } from '../src/agent/model/providers/anthropic-subscription-attribution'
+import { CLAUDE_CODE_VERSION } from '../src/providers/anthropic-subscription-attribution'
 
 const ATTRIBUTION_PATH = new URL(
-  '../src/agent/model/providers/anthropic-subscription-attribution.ts',
+  '../src/providers/anthropic-subscription-attribution.ts',
   import.meta.url,
 )
 

@@ -1,0 +1,54 @@
+import alias from '@rollup/plugin-alias'
+import { defineConfig } from 'rollup'
+import { dts } from 'rollup-plugin-dts'
+
+const root = new URL('../../', import.meta.url).pathname
+const types = (path) => `${root}packages/sdk/dist/types/${path}.d.ts`
+
+const packages = {
+  '@dltech/atlas-agent': types('packages/agent/src/index'),
+  '@dltech/atlas-classifier': types('packages/classifier/src/index'),
+  '@dltech/atlas-client/transcript': types('packages/client/src/transcript/index'),
+  '@dltech/atlas-commands': types('packages/commands/src/index'),
+  '@dltech/atlas-control': types('packages/control/src/index'),
+  '@dltech/atlas-core': types('packages/core/src/index'),
+  '@dltech/atlas-credentials': types('packages/credentials/src/index'),
+  '@dltech/atlas-db': types('packages/db/src/index'),
+  '@dltech/atlas-model-runtime': types('packages/model-runtime/src/index'),
+  '@dltech/atlas-models': types('packages/models/src/index'),
+  '@dltech/atlas-observability': types('packages/observability/src/index'),
+  '@dltech/atlas-plugin-sdk': types('packages/plugin-sdk/src/index'),
+  '@dltech/atlas-plugin-web/core': types('plugins/web/src/core/index'),
+  '@dltech/atlas-plugin-web/pod': types('plugins/web/src/pod/index'),
+  '@dltech/atlas-protocol': types('packages/protocol/src/index'),
+  '@dltech/atlas-protocol/mac-link': types('packages/protocol/src/mac-link'),
+  '@dltech/atlas-schedule': types('packages/schedule/src/index'),
+  '@dltech/atlas-wire/web': types('packages/wire/src/web/index'),
+}
+
+export default defineConfig({
+  input: types('packages/sdk/src/index'),
+  external: [
+    /^ai$/,
+    /^ai\//,
+    /^@ai-sdk\//,
+    /^zod$/,
+    /^@prisma\//,
+    (id) => id.includes('prisma/schema/contract'),
+  ],
+  plugins: [
+    alias({
+      entries: [
+        {
+          find: /^\.\/prisma\/schema\/contract$/,
+          replacement: `${root}packages/db/src/prisma/schema/contract.d.ts`,
+        },
+        ...Object.entries(packages)
+          .sort(([a], [b]) => b.length - a.length)
+          .map(([find, replacement]) => ({ find, replacement })),
+      ],
+    }),
+    dts({ respectExternal: true }),
+  ],
+  output: { file: `${root}packages/sdk/dist/index.d.ts`, format: 'es' },
+})

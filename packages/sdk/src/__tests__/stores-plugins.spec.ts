@@ -57,6 +57,37 @@ const callerPlugin = definePlugin({
   transport: 'none',
 })
 
+class HistoryTool extends SchemaTool<typeof emptySchema> {
+  readonly name = 'history'
+  readonly description = 'reads the record through the plugin context'
+  readonly effect = EToolEffect.Read
+  readonly inputSchema = z.object({}).strict()
+  override readonly pathFields = TAKES_NO_PATHS
+
+  constructor(private readonly ctx: PluginPodContext) {
+    super()
+  }
+
+  protected override async run(_args: ToolRun<typeof emptySchema>): Promise<ToolOutcome> {
+    const log = await this.ctx.history()
+    return { ok: true, output: log.map((event) => event.type), modelText: 'read' }
+  }
+}
+
+const historyPlugin = definePlugin({
+  name: 'history',
+  events: [],
+  views: [],
+  commands: [],
+  pod: {
+    prompts: [],
+    tools: (ctx: PluginPodContext) => [new HistoryTool(ctx)],
+  } satisfies PodSlot,
+  control: EMPTY_CONTROL,
+  client: { hooks: [] },
+  transport: 'none',
+})
+
 describe('stores', () => {
   test('fileStore resumes a thread across agents and skips an unknown row', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'atlas-sdk-'))
@@ -102,6 +133,24 @@ describe('plugins', () => {
 
     expect(outcome.status).toBe(ETurnStatus.Completed)
     expect(failed).toEqual(['caller'])
+  })
+
+  test('a plugin reads the record through ctx.history as RecordEvents', async () => {
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'h1', name: 'history', input: {} }] },
+      { text: 'done' },
+    ])
+    const agent = createAgent({ model, plugins: [historyPlugin] })
+    const outputs: unknown[] = []
+    agent.on(EAgentEvent.Event, (event) => {
+      if (event.event.type === 'tool-result' && event.event.name === 'history')
+        outputs.push(event.event.output)
+    })
+
+    const outcome = await agent.send('go')
+
+    expect(outcome.status).toBe(ETurnStatus.Completed)
+    expect(JSON.stringify(outputs[0])).toContain('user-said')
   })
 
   test('webPlugin registers the web_search and web_fetch declarations', async () => {

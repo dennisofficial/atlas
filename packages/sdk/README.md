@@ -64,6 +64,9 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 
 ### Build
 
-`bun run build` produces `dist/` with `index.js` (ESM) and a generated `dist/package.json`. All
-`@dltech/*` code is inlined; only third-party runtime deps stay external. `bun run smoke` packs the
-tarball, installs it in a temp directory and runs it under `node`.
+`bun run build` produces `dist/` with `index.js` (ESM), a bundled `index.d.ts` and a generated
+`dist/package.json` that sets `types`/`exports.types`. All `@dltech/*` code is inlined; only
+third-party runtime deps stay external. The declarations are emitted with `tsc -p
+tsconfig.dts.json` into `dist/types` and bundled to `dist/index.d.ts` with rollup. `bun run smoke`
+packs the tarball, installs it in a temp directory, typechecks a strict `consumer.ts` with `tsc
+--noEmit` (`moduleResolution: nodenext`) and runs the bundle under `node`.

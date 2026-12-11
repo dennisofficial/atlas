@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "build": "tsdown && bun scripts/write-dist-manifest.ts",
+    "build": "tsdown && bun scripts/build-types.ts && bun scripts/write-dist-manifest.ts",
     "smoke": "bun scripts/smoke.ts"
   },
   "dependencies": {
@@ -31,8 +31,11 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@rollup/plugin-alias": "^6.1.0",
     "@types/bun": "latest",
     "@types/turndown": "^5.0.6",
+    "rollup": "^4.70.2",
+    "rollup-plugin-dts": "^6.5.1",
     "tsdown": "^0.23.10",
     "unrun": "^0.3.1"
   }

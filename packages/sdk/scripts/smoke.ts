@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,29 @@ if (tarball === undefined) throw new Error(`bun pm pack produced no tarball:\n${
 
 const workdir = mkdtempSync(join(tmpdir(), 'atlas-sdk-smoke-'))
 copyFileSync(join(here, 'node-smoke.mjs'), join(workdir, 'smoke.mjs'))
+copyFileSync(join(here, 'consumer.ts'), join(workdir, 'consumer.ts'))
+writeFileSync(
+  join(workdir, 'tsconfig.json'),
+  `${JSON.stringify(
+    {
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        strict: true,
+        skipLibCheck: true,
+        noEmit: true,
+        types: [],
+      },
+      files: ['consumer.ts'],
+    },
+    null,
+    2,
+  )}\n`,
+  'utf8',
+)
 execFileSync('bun', ['add', join(distDir, tarball)], { cwd: workdir, stdio: 'inherit' })
+execFileSync('bun', ['add', '-d', 'typescript'], { cwd: workdir, stdio: 'inherit' })
+execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
 const output = execFileSync('node', ['smoke.mjs'], { cwd: workdir, encoding: 'utf8' })
 process.stdout.write(output)

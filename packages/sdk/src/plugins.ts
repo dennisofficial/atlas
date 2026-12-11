@@ -1,5 +1,7 @@
 import {
   eventBodySchema,
+  chainHash,
+  GENESIS_HASH,
   type Event,
   type EventBody,
   type EventDraft,
@@ -24,6 +26,7 @@ import {
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
   composePod,
+  eventSchemaOf,
   type ComposedPod,
   type Plugin,
   type PluginPodContext,
@@ -63,10 +66,20 @@ const control: PodControl = {
 const draftsOf = (drafts: readonly unknown[]): EventDraft[] =>
   drafts.filter((draft): draft is EventDraft => eventBodySchema.safeParse(draft).success)
 
-// The plugin pod type is the host's richer RecordEvent log; the SDK stores plain core Events,
-// which are the only bodies it ever writes, so the projection is exactly the stored log.
-const asPluginLog = (events: readonly Event[]): readonly RecordEvent[] =>
-  events as unknown as readonly RecordEvent[]
+const recordLogOf = (args: {
+  schema: ReturnType<typeof eventSchemaOf>
+  events: readonly Event[]
+}): readonly RecordEvent[] => {
+  let prevHash = GENESIS_HASH
+  const log: RecordEvent[] = []
+  for (const event of args.events) {
+    const parsed = args.schema.safeParse({ ...event, epoch: 0, prevHash })
+    if (!parsed.success) continue
+    log.push(parsed.data)
+    prevHash = chainHash(parsed.data)
+  }
+  return log
+}
 
 export type PluginComposition = {
   composed: ComposedPod
@@ -87,6 +100,7 @@ export const buildPlugins = (args: {
 }): PluginComposition => {
   const composed = composePod(args.plugins.map((plugin) => plugin.pod))
   const { record, intake, threadId } = args
+  const eventSchema = eventSchemaOf(args.plugins)
   const context = {
     sessionId: args.sessionId,
     workspaceDirectory: args.workspaceDirectory,
@@ -105,8 +119,9 @@ export const buildPlugins = (args: {
       intake.enqueue({ drafts: [event] })
     },
     view: unsupported('view'),
-    history: async () => asPluginLog(await record.composedEvents({ threadId })),
-    events: () => asPluginLog(record.eventsOf(threadId)),
+    history: async () =>
+      recordLogOf({ schema: eventSchema, events: await record.composedEvents({ threadId }) }),
+    events: () => recordLogOf({ schema: eventSchema, events: record.eventsOf(threadId) }),
     call: unsupported('call'),
     live: () => undefined,
     onDaemonEvent: unsupported('onDaemonEvent'),
