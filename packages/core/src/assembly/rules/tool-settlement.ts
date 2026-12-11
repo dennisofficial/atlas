@@ -1,3 +1,4 @@
+import { envelopeOf, type Envelope } from '../../context/envelope'
 import type { EventOfType } from '../../events/envelope'
 import type { EventRef } from '../../events/envelope'
 import type { ToolCallPart, ToolResultPart } from '../../message/parts'
@@ -13,6 +14,22 @@ export const UNSETTLED_CALL = 'This tool call did not complete and returned no r
 const unrenderable = (output: unknown): string => `(unrenderable ${typeof output} output)`
 
 const readableText = (text: string): string => (text.trim() === '' ? NOTHING_TO_SAY : text)
+
+function wrapEnvelope(args: { text: string; envelope: Envelope }): string {
+  const rendered = envelopeOf(args.envelope)
+  if (args.envelope.body === '') return `${args.text}${rendered}`
+  const at = args.text.indexOf(args.envelope.body)
+  if (at < 0) return args.text
+  return [args.text.slice(0, at), rendered, args.text.slice(at + args.envelope.body.length)].join(
+    '',
+  )
+}
+
+function envelopeOfEvent(event: Settlement): Envelope | undefined {
+  if (event.type !== 'tool-result') return undefined
+  if (event.envelopeLane === undefined || event.envelopeBody === undefined) return undefined
+  return { lane: event.envelopeLane, source: event.envelopeSource, body: event.envelopeBody }
+}
 
 function renderOutput(output: unknown): string {
   if (typeof output === 'string') return readableText(output)
@@ -46,7 +63,12 @@ function settlementOutput(event: Settlement): ToolResultPart['output'] {
   if (event.modelParts !== undefined && event.modelParts.length > 0) {
     return { type: 'content', value: event.modelParts }
   }
-  if (event.modelText !== undefined) return { type: 'text', value: readableText(event.modelText) }
+  if (event.modelText !== undefined) {
+    const envelope = envelopeOfEvent(event)
+    const text =
+      envelope === undefined ? event.modelText : wrapEnvelope({ text: event.modelText, envelope })
+    return { type: 'text', value: readableText(text) }
+  }
   return { type: 'text', value: renderOutput(event.output) }
 }
 

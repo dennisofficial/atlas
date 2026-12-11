@@ -32,14 +32,16 @@ const forget = (name: string) => ({ action: 'delete', scope: 'global', name })
 const setUp = () => {
   const memory = fakeMemory()
   const { ctx, log } = rig(memory.port)
-  const run = async (input: unknown) => textOf(await invoke({ ctx, name: 'memory', input }))
+  const run = async (input: unknown) => await invoke({ ctx, name: 'memory', input })
   return { memory, ctx, log, run }
 }
 
 describe('the reconcile nudge', () => {
   it('stays quiet while the index is under the advisory limit', async () => {
     const { run, log } = setUp()
-    expect(await run(write('one'))).toBe('Remembered one (global, revision 1).')
+    const outcome = await run(write('one'))
+    expect(textOf(outcome)).toBe('Remembered one (global, revision 1).')
+    expect(outcome.ok && outcome.envelope).toBeUndefined()
     expect(log).toEqual([])
   })
 
@@ -48,25 +50,33 @@ describe('the reconcile nudge', () => {
     fill({ memory, count: 70, prefix: 'a' })
 
     const first = await run(write('crossing'))
-    expect(first).toContain('kind="memory-reconcile"')
-    expect(first).toContain('advisory limit of 12000 characters')
-    expect(first).toContain('- 2026-11-09 global a-0')
+    const firstText = textOf(first)
+    expect(firstText).not.toContain('<system‑notice')
+    expect(firstText).toContain('advisory limit of 12000 characters')
+    expect(firstText).toContain('- 2026-11-09 global a-0')
+    expect(first.ok && first.envelope).toMatchObject({ source: 'memory-reconcile' })
     expect(log.map((event) => event.type)).toEqual(['fact-recorded'])
 
-    expect(await run(write('again'))).toBe('Remembered again (global, revision 1).')
+    const again = await run(write('again'))
+    expect(textOf(again)).toBe('Remembered again (global, revision 1).')
+    expect(again.ok && again.envelope).toBeUndefined()
 
     fill({ memory, count: 40, prefix: 'b' })
     const higher = await run(write('higher'))
-    expect(higher).toContain('Reconcile the memory now')
-    expect(await run(write('still'))).not.toContain('memory-reconcile')
+    expect(textOf(higher)).toContain('Reconcile the memory now')
+    expect(higher.ok && higher.envelope).toMatchObject({ source: 'memory-reconcile' })
+
+    const still = await run(write('still'))
+    expect(still.ok && still.envelope).toBeUndefined()
   })
 
   it('re-arms only after the index drops below the advisory limit', async () => {
     const { memory, run, log } = setUp()
     fill({ memory, count: 70, prefix: 'a' })
-    expect(await run(write('crossing'))).toContain('memory-reconcile')
+    const crossing = await run(write('crossing'))
+    expect(crossing.ok && crossing.envelope).toMatchObject({ source: 'memory-reconcile' })
 
-    expect(await run(forget('a-0'))).toBe('Forgot a-0 (global).')
+    expect(textOf(await run(forget('a-0')))).toBe('Forgot a-0 (global).')
     expect(log).toHaveLength(1)
 
     for (let index = 1; index < 10; index += 1) await run(forget(`a-${index}`))
@@ -77,12 +87,13 @@ describe('the reconcile nudge', () => {
     })
 
     fill({ memory, count: 10, prefix: 'c' })
-    expect(await run(write('crossing-again'))).toContain('memory-reconcile')
+    const crossingAgain = await run(write('crossing-again'))
+    expect(crossingAgain.ok && crossingAgain.envelope).toMatchObject({ source: 'memory-reconcile' })
   })
 
   it('refuses a description over the budget without writing', async () => {
     const { memory, run } = setUp()
-    const reason = await run(write('long', 'd'.repeat(201)))
+    const reason = textOf(await run(write('long', 'd'.repeat(201))))
     expect(reason).toContain('The description has 201 characters. The limit is 200 characters')
     expect(memory.rows.size).toBe(0)
   })

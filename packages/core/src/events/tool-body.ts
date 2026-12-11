@@ -1,3 +1,4 @@
+import type { ELane } from '../context/envelope'
 import type { JsonValue } from '../json/value'
 import type { UserContentPart } from '../message/parts'
 import type { StepReading } from './body'
@@ -38,6 +39,9 @@ export type ToolEventBody =
       name: string
       output?: unknown
       modelText?: string | undefined
+      envelopeLane?: ELane | undefined
+      envelopeSource?: string | undefined
+      envelopeBody?: string | undefined
       modelParts?: readonly UserContentPart[] | undefined
       error?: { message: string } | undefined
       interrupted?: boolean | undefined

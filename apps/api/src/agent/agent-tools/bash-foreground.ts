@@ -138,6 +138,12 @@ export async function runForeground(args: {
   const merged = mergeStreams({ stdout: read.stdout, stderr: read.stderr })
 
   if (read.outcome.kind === EProcessOutcome.Backgrounded) {
+    const rendered = renderBackgroundedText({
+      command: args.command,
+      shellId: read.outcome.shellId,
+      merged: merged.text,
+      timeoutMs: args.timeoutMs,
+    })
     return {
       ok: true,
       output: {
@@ -150,12 +156,8 @@ export async function runForeground(args: {
         stderr: render(read.stderr),
         truncated: merged.truncated,
       },
-      modelText: renderBackgroundedText({
-        command: args.command,
-        shellId: read.outcome.shellId,
-        merged: merged.text,
-        timeoutMs: args.timeoutMs,
-      }),
+      modelText: rendered.text,
+      ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
       spanDetail: detailOf({ outcome: EBashExecOutcome.Timeout }),
     }
   }
@@ -186,6 +188,17 @@ export async function runForeground(args: {
   const withExitCode =
     exec === EBashExecOutcome.Ok || exec === EBashExecOutcome.Exit || exec === EBashExecOutcome.Oom
 
+  const rendered = renderModelText({
+    command: args.command,
+    merged: merged.text,
+    exitCode,
+    timedOut,
+    oomKilled,
+    memory,
+    timeoutMs: args.timeoutMs,
+    maximumTimeoutMs: args.maximumTimeoutMs,
+  })
+
   return {
     ok: true,
     output: {
@@ -198,16 +211,8 @@ export async function runForeground(args: {
       timedOut,
       ...(oomKilled ? { oomKilled: true } : {}),
     },
-    modelText: renderModelText({
-      command: args.command,
-      merged: merged.text,
-      exitCode,
-      timedOut,
-      oomKilled,
-      memory,
-      timeoutMs: args.timeoutMs,
-      maximumTimeoutMs: args.maximumTimeoutMs,
-    }),
+    modelText: rendered.text,
+    ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
     spanDetail: detailOf({
       outcome: exec,
       ...(withExitCode ? { exitCode } : {}),

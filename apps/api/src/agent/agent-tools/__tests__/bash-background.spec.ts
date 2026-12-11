@@ -59,7 +59,7 @@ describe('a bash call that outlives its wait window', () => {
     expect(outcome.ok && outcome.modelText).toContain(
       `continues as background shell ${String(output.shellId)}`,
     )
-    expect(outcome.ok && outcome.modelText).toContain('<system-untrusted source="bash">')
+    expect(outcome.ok && outcome.envelope).toMatchObject({ source: 'bash', body: 'compiling' })
     expect(outcome.ok && outcome.modelText).toContain(
       `shell_output({ shellId: "${String(output.shellId)}" })`,
     )

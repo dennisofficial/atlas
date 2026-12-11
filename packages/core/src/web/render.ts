@@ -1,6 +1,7 @@
+import { ELane } from '../context/envelope'
+import type { LaneText } from '../tools/tool'
 import type { EContentKind } from './content-type'
 import type { WebSearchFindings } from './search'
-import { untrustedEnvelope } from '../context/envelope'
 
 const SNIPPET_CELLS = 400
 
@@ -19,24 +20,24 @@ export type FetchedPage = {
   redirects?: readonly string[] | undefined
 }
 
-export function renderFetchedPage(page: FetchedPage): string {
+export function renderFetchedPage(page: FetchedPage): LaneText {
   const heading = [
     page.title === undefined ? undefined : `Title: ${page.title}`,
     page.finalUrl === page.url ? undefined : `Redirected to: ${page.finalUrl}`,
     page.truncated ? 'The page was longer than the limit and has been cut off.' : undefined,
   ].filter((line): line is string => line !== undefined)
 
-  const envelope = untrustedEnvelope({ source: page.finalUrl, body: page.body })
-  return heading.length === 0 ? envelope : [heading.join('\n'), envelope].join('\n\n')
+  const text = heading.length === 0 ? page.body : [heading.join('\n'), page.body].join('\n\n')
+  return { text, envelope: { lane: ELane.Untrusted, source: page.finalUrl, body: page.body } }
 }
 
 /**
  * Results are wrapped as one envelope rather than one per result, because a search that returns page
  * text is otherwise mostly delimiter.
  */
-export function renderFindings(findings: WebSearchFindings): string {
+export function renderFindings(findings: WebSearchFindings): LaneText {
   if (findings.results.length === 0) {
-    return `No results for "${findings.query}" from ${findings.backend}.`
+    return { text: `No results for "${findings.query}" from ${findings.backend}.` }
   }
 
   const body = findings.results
@@ -49,5 +50,12 @@ export function renderFindings(findings: WebSearchFindings): string {
     })
     .join('\n\n')
 
-  return untrustedEnvelope({ source: `${findings.backend} search: ${findings.query}`, body })
+  return {
+    text: body,
+    envelope: {
+      lane: ELane.Untrusted,
+      source: `${findings.backend} search: ${findings.query}`,
+      body,
+    },
+  }
 }
