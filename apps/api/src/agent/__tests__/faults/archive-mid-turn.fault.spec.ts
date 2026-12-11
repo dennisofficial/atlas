@@ -130,6 +130,16 @@ describe.skipIf(REDIS_URL === undefined)('archive ends a turn that is mid-bash',
       what: 'the stopped turn-ended row',
       timeoutMs: 30_000,
     })
+    await waitFor({
+      check: async () =>
+        (await readEvents({ plane: rig.plane, threadId: args.threadId })).some(
+          (row) =>
+            row.type === 'input-consumed' &&
+            (row.event as { consumed?: string }).consumed === EInputConsumed.Stop,
+        ),
+      what: 'the consumed archive stop',
+      timeoutMs: 30_000,
+    })
     const rows = await readEvents({ plane: rig.plane, threadId: args.threadId })
     const outcomes = rows
       .filter((row) => row.type === 'turn-ended')
