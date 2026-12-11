@@ -86,6 +86,10 @@
 - `plugins/mcp`: "three transports" counts `ProxyClient` (`proxy: true`, `src/pod/clients.ts:87-96`); spec kinds are only `stdio` and `http`.
 - `packages/host`: the five step-keyed artifact calls are `create`, `beginPublish`, `commitPublish`, `data.set`, `data.delete` (`src/holder/pod-artifacts.ts:23-60`).
 - `plugins/crew`: a stop of a child that already ended is `done` (`packages/host/src/holder/crew/crew-room.ts:134-135`).
+- `packages/control`: `CheckpointHeader`, `CheckpointKey` and `describeControlPlaneSessionArchiveStop` stay unlisted; only the host consumes the types, and `/testing` does not re-export the conformance.
+- `packages/host`: `ARCHIVE_SETTLE_CAP_MS` (`src/holder/drain-cap.ts:6`) is not exported; the README drain list is complete.
+- `plugins/sessions`: "its turn stops" on archive holds since #3629 (`src/pod/archive-tool.ts:20-21`).
+- `plugins/github`: `githubCoreSlots` declares no views while the plugin owns the `subscriptions` fold; this is the open `SUBSCRIPTIONS_VIEW` item, not drift.
 
 ## Runs
 
@@ -188,3 +192,10 @@
 - Corrected 9 READMEs. Most fixes: #3607 routine form exports (client), `follow` `cacheStore?` (api-router), #3612 additional-repo touch and two host views (instructions), `SessionArchive` `refused` (plugin-sdk).
 - Wrong claims: pods retired grace from `archivedAt`, wire `EConfigLayer` `repo` layer, models `defaultMainModelOf` fallback, crew example named a built-in type, mcp `rowsOf` tier.
 - No drift: control, host, artifacts, ui-native, web. No new possible bugs.
+
+### 2026-12-11
+
+- Window: 26 h. 15 changed READMEs plus `plugins/sessions` (#3629 archive). Rotation: `plugins/github`, `plugins/images` (no drift).
+- Corrected 2 READMEs: core `EConfigLayer` order ends at `project`, #3629 `ARCHIVE_STOP_PAYLOAD`/`isArchiveStopPayload`, #3616 text clips (`clipCodePoints`, `clipText`, `oneLine`, `codeSpanRanges`); github `TRACKING_TARGET_TTL_MS`, `labelOf`/`runLabelOf`.
+- Removed github `PULL_REQUEST_NOTICES` (not exported from `/pod`). Dropped `packages/client` from the claim for #3635 (no drift).
+- Possible bugs: github ci-watch refusal still names a `subscribe` tool; `SessionStreamOlderPage` still not exported from api-router.
