@@ -13,4 +13,5 @@ model InboxEntry {
   @@id([sessionId, inboxId], map: "V2InboxEntry_pkey")
   @@index([consumedSeq, sessionId], map: "V2InboxEntry_consumedSeq_sessionId_idx_58d8d6fc")
   @@index([threadId, sessionId, consumedSeq], map: "V2InboxEntry_thread_open")
+  @@index([sessionId], where: sql`("consumedSeq" IS NULL AND "threadId" IS NULL AND "kind" = 'stop')`, name: "InboxEntry_archive_stop")
 }
