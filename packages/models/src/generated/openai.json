@@ -621,5 +621,35 @@
       "xhigh": "xhigh",
       "max": "max"
     }
+  },
+  {
+    "ref": {
+      "providerId": "openai",
+      "modelId": "gpt-6.3-astra"
+    },
+    "label": "GPT-6.3 Astra",
+    "api": "openai-responses",
+    "contextWindow": 1050000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf",
+      "audio"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 8,
+      "outputPerMillion": 40,
+      "cacheReadPerMillion": 0.4,
+      "cacheWritePerMillion": 10
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
   }
 ]
