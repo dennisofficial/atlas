@@ -297,12 +297,13 @@ const fastEventsOf = (events: readonly Event[]): ReadonlySet<string> =>
 
 export const durableTranscriptOf = (args: {
   events: readonly Event[]
+  lifecycle?: readonly Event[] | undefined
   pluginEntries?: readonly TranscriptEntryFold[] | undefined
 }): DurableTranscript => ({
   entries: durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
   directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
   stamps: new Map(summariesAtTarget(args.events).map((event) => [event.id as string, event.at])),
-  spawns: spawnItemsOf(args.events),
+  spawns: spawnItemsOf({ events: args.events, lifecycle: args.lifecycle }),
   reports: [...reportItemsOf(args.events).values()],
   fast: fastEventsOf(args.events),
   repairs: diagramRepairsByMessage(args.events),

@@ -12,11 +12,25 @@ export type SpawnFeed = {
 
 export const EMPTY_SPAWN_FEED: SpawnFeed = { docked: [], landedIds: new Set(), spawns: [] }
 
+const mergedOf = (args: {
+  events: readonly RecordEvent[]
+  lifecycle: readonly RecordEvent[]
+}): RecordEvent[] => {
+  const bySeq = new Map<number, RecordEvent>()
+  for (const event of args.lifecycle) bySeq.set(event.seq, event)
+  for (const event of args.events) bySeq.set(event.seq, event)
+  return [...bySeq.values()].sort((left, right) => left.seq - right.seq)
+}
+
 export const spawnFeedOf = (args: {
   spawns: readonly SpawnItem[]
   events: readonly RecordEvent[]
+  lifecycle?: readonly RecordEvent[] | undefined
 }): SpawnFeed => {
-  const dock = spawnDockOf({ items: args.spawns, events: args.events })
+  const dock = spawnDockOf({
+    items: args.spawns,
+    events: mergedOf({ events: args.events, lifecycle: args.lifecycle ?? [] }),
+  })
   const byId = new Map(args.spawns.map((spawn) => [spawn.agentId, spawn]))
   const docked = dock.docked.flatMap((item) => {
     const own = byId.get(item.agentId)

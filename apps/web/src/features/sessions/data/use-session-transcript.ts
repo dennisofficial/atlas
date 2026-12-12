@@ -18,7 +18,10 @@ export const useSessionTranscript = ({
   reveal?: RevealGate | null | undefined
   sessionNameOf?: SessionNameOf | undefined
 }): SessionTranscript => {
-  const durable = useMemo(() => sessionDurableOf(snapshot.events), [snapshot.events])
+  const durable = useMemo(
+    () => sessionDurableOf({ events: snapshot.events, foldable: snapshot.foldable }),
+    [snapshot.events, snapshot.foldable],
+  )
   return useMemo(
     () =>
       sessionTranscriptWith({

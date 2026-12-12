@@ -395,7 +395,7 @@ describe('agent notices stamped at arrival and delivery', () => {
       ended(5, stamp('n1', 'arrived')),
       ended(9, stamp('n1', 'delivered')),
     ]
-    const [spawn] = spawnItemsOf(eventsFromWire(events))
+    const [spawn] = spawnItemsOf({ events: eventsFromWire(events) })
     expect(spawn).toMatchObject({
       status: EAgentStatus.Finished,
       endedAt: '2026-10-22T10:00:05.000Z',
