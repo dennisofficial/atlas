@@ -23,6 +23,10 @@ mock.module('../../../auth/auth-provider', () => ({
   useAuth: () => ({ api, user: { id: 'u1' } }),
 }))
 
+const { memorySyncKv } = await import('../../../storage/sync-kv')
+const kv = memorySyncKv()
+mock.module('../../../storage/device-sync-kv', () => ({ deviceSyncKv: () => kv }))
+
 mock.module('../session-stream', () => ({
   sessionStream: () => ({
     followSessions: () => ({
@@ -123,7 +127,7 @@ describe('useSessionRows across session feed ticks', () => {
     await mounted.tick(changed)
 
     expect(mounted.rows()).not.toBe(heldRows)
-    expect(mounted.rows()?.[0]).toBe(first[0] as StreamSessionRow)
+    expect(mounted.rows()?.[0]).toBe(heldRows?.[0] as StreamSessionRow)
     await mounted.unmount()
   })
 })
