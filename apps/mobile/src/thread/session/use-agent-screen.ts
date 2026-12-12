@@ -45,7 +45,7 @@ export function useAgentScreen(args: {
     [parent.snapshot.foldable, agentId],
   )
   const working = agent?.running ?? false
-  const view = useThreadView({ snapshot: child.snapshot, now })
+  const view = useThreadView({ snapshot: child.snapshot })
   const resume = useSessionResume({
     sessionId,
     agentId,

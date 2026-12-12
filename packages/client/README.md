@@ -309,9 +309,10 @@ The headless client library that web, the TUI and the mobile app share.
   `SessionLog` implementations. `createSqliteSessionLog({ db })` keeps one behind a `SqliteExecutor`. The optional `SessionLog.storeId()` answers a random id created once and kept inside the store itself (the IndexedDB `meta` store, the SQLite `session_log_meta` table), so an evicted store answers a new id; the stream connection sends it as the follow input's `cacheStore`, and a store that cannot open answers none.
   IndexedDB logs reuse one connection and ask the browser for persistent storage on open, so it does not evict the cache under pressure; open and read/write failures reject, while browsers without IndexedDB use the empty fallback. `restoredWindowResultOf` distinguishes restored, empty, unusable and failed cache loads, and a restored result carries the snapshot's `completeFrom`. A write that runs out of quota degrades the writer without deleting another session's log.
 - Catch-up pages stay off the rendered snapshot until live, with a five-second safety flush. Restored windows and tail bases render at once.
+- Live messages notify the snapshot's listeners at most once every `COALESCE_FLUSH_MS` (50 ms), so a burst such as a 256-frame shell replay renders once. A reader that calls `getSnapshot` still sees the newest state.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `withOlderEvents`, `OLDER_PAGE`: the paged window. It holds every visible event, with no render cap; a page only re-runs the visibility filter over earlier events when visibility changed.
-- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`.
+- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`. The same log hands back the same list, and a grown log keeps the same object for each earlier event, so object-keyed caches such as `createTranscriptFold` stay warm.
 - `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf({ status, now? })`, `sandboxWaitLabelOf({ since?, now? })`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start. A sandbox wake has no work hint and no status line, because its transcript entry is the one place that names it; a first start takes `now` and counts the wait from its `since`.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
@@ -357,6 +358,8 @@ The headless client library that web, the TUI and the mobile app share.
   shows for the call.
 
 ### Build the transcript
+
+- `createTranscriptFold()`: one durable fold per thread view. It answers what `durableEntries` answers, and it reuses the entries of every event whose inputs did not change, so a log that grows by a few events costs a few events plus the prepasses, not a full rebuild. Hand it the same event objects each time (`transcriptEventsOf` keeps them).
 
 - `deriveTranscript(args)`, `assembleTranscript(args)`, `durableEntries(args)`, `TranscriptEntry`,
   `EEntryKind`: the transcript rows and the durable rows of a thread; `pluginEntries` adds a plugin's

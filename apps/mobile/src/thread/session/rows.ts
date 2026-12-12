@@ -7,16 +7,25 @@ import {
   type SessionSnapshot,
 } from '@dltech/atlas-client/stream'
 import {
-  deriveTranscript,
+  assembleTranscript,
+  failureDismissedForTail,
+  latestRunFailure,
+  liveSteps,
   overlayStepOf,
+  persistedFailureOf,
   podStartFactsOf,
   spawnDockOf,
   spawnItemsOf,
   stabilisedBy,
+  type DurableRunFailure,
+  type SpawnDock,
   type SpawnItem,
+  type StepFailure,
   type TranscriptEntry,
+  type TranscriptFold,
 } from '@dltech/atlas-client/transcript'
 import type { Attachment } from '@dltech/atlas-core'
+import { projectDirectoryOf } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, rowsOf, type ThreadRow } from '../rows'
 import { backgroundWaitOf, type BackgroundWait } from './background-wait'
@@ -26,6 +35,17 @@ export type ThreadModel = {
   entries: readonly TranscriptEntry[]
   streaming: boolean
   failure: string | null
+}
+
+export type ThreadDurable = {
+  entries: readonly TranscriptEntry[]
+  directory: string
+  durableFailure: DurableRunFailure | null
+  persistedFailure: StepFailure | null
+  failureDismissed: boolean
+  atByEntry: ReadonlyMap<string, string>
+  spawns: readonly SpawnItem[]
+  dock: SpawnDock
 }
 
 export type ThreadView = {
@@ -57,7 +77,7 @@ const stagedRowOf = (entry: {
 })
 
 const stagedSplitOf = (args: {
-  snapshot: SessionSnapshot
+  snapshot: Pick<SessionSnapshot, 'events' | 'status'>
   staged: readonly { clientId: string; text: string; attachments: readonly Attachment[] }[]
 }) =>
   stagedPlacementOf({
@@ -67,17 +87,73 @@ const stagedSplitOf = (args: {
   })
 
 export const stagedRowsOf = (args: {
-  snapshot: SessionSnapshot
+  snapshot: Pick<SessionSnapshot, 'events' | 'status'>
   staged: readonly { clientId: string; text: string; attachments: readonly Attachment[] }[]
-  now: number
 }): ThreadRow[] => stagedSplitOf(args).transcript.map(stagedRowOf)
 
-export const modelOf = (args: { snapshot: SessionSnapshot }): ThreadModel => {
-  const model = deriveTranscript({
-    events: transcriptEventsOf(args.snapshot.events, eventTypes),
-    signals: [],
-    steps: overlayStepOf(args.snapshot.overlay),
-    pluginEntries: entryFolds,
+export const durableThreadOf = (args: {
+  snapshot: Pick<SessionSnapshot, 'events' | 'foldable'>
+  fold: TranscriptFold
+}): ThreadDurable => {
+  const { snapshot } = args
+  const events = transcriptEventsOf(snapshot.events, eventTypes)
+  const spawns = spawnItemsOf({
+    events,
+    lifecycle: transcriptEventsOf(snapshot.foldable, eventTypes),
+  })
+  return {
+    entries: args.fold({ events, pluginEntries: entryFolds }),
+    directory: projectDirectoryOf({ events, launchDirectory: '' }),
+    durableFailure: latestRunFailure(events),
+    persistedFailure: persistedFailureOf(events),
+    failureDismissed: failureDismissedForTail(events),
+    atByEntry: new Map(snapshot.events.map((event) => [event.id, event.at])),
+    spawns,
+    dock: spawnDockOf({ items: spawns, events: snapshot.events, lifecycle: snapshot.foldable }),
+  }
+}
+
+export type ThreadDurableOf = (args: {
+  snapshot: Pick<SessionSnapshot, 'events' | 'foldable'>
+}) => ThreadDurable
+
+export const createThreadDurable = (fold: TranscriptFold): ThreadDurableOf => {
+  let last:
+    | {
+        events: SessionSnapshot['events']
+        foldable: SessionSnapshot['foldable']
+        durable: ThreadDurable
+      }
+    | undefined
+  return (args) => {
+    if (
+      last !== undefined &&
+      last.events === args.snapshot.events &&
+      last.foldable === args.snapshot.foldable
+    ) {
+      return last.durable
+    }
+    const durable = durableThreadOf({ snapshot: args.snapshot, fold })
+    last = { events: args.snapshot.events, foldable: args.snapshot.foldable, durable }
+    return durable
+  }
+}
+
+export const threadModelOf = (args: {
+  durable: ThreadDurable
+  overlay: SessionSnapshot['overlay']
+  events: SessionSnapshot['events']
+}): ThreadModel => {
+  const model = assembleTranscript({
+    durable: args.durable.entries,
+    live: liveSteps({
+      steps: overlayStepOf(args.overlay),
+      events: transcriptEventsOf(args.events, eventTypes),
+    }),
+    directory: args.durable.directory,
+    durableFailure: args.durable.durableFailure,
+    persistedFailure: args.durable.persistedFailure,
+    failureDismissed: args.durable.failureDismissed,
   })
   return {
     entries: model.entries,
@@ -87,34 +163,21 @@ export const modelOf = (args: { snapshot: SessionSnapshot }): ThreadModel => {
 }
 
 export const viewOf = (args: {
+  durable: ThreadDurable
   model: ThreadModel
   snapshot: SessionSnapshot
-  now: number
   previous?: readonly ThreadRow[] | undefined
 }): ThreadView => {
   const turnRunning = isTurnRunning(args.snapshot.status)
-  const atByEntry = new Map<string, string>(
-    args.snapshot.events.map((event) => [event.id, event.at]),
-  )
-  const spawns = spawnItemsOf({
-    events: transcriptEventsOf(args.snapshot.events, eventTypes),
-    lifecycle: transcriptEventsOf(args.snapshot.foldable, eventTypes),
-  })
-  const dock = spawnDockOf({
-    items: spawns,
-    events: args.snapshot.events,
-    lifecycle: args.snapshot.foldable,
-  })
   const rows = stabilisedBy({
     previous: args.previous ?? [],
     next: rowsOf({
       entries: args.model.entries,
       working: turnRunning,
-      now: args.now,
       pod: podStartFactsOf(args.snapshot.status),
-      spawns,
-      landedIds: dock.landedIds,
-      atOf: (id) => atByEntry.get(id),
+      spawns: args.durable.spawns,
+      landedIds: args.durable.dock.landedIds,
+      atOf: (id) => args.durable.atByEntry.get(id),
     }),
     keyOf: (row) => row.id,
   })
@@ -123,7 +186,7 @@ export const viewOf = (args: {
   )
   return {
     rows,
-    docked: dock.docked,
+    docked: args.durable.dock.docked,
     working: isSessionWorking(args.snapshot.status),
     turnRunning,
     waking: isWakingSandbox(args.snapshot.status),

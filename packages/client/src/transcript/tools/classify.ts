@@ -9,6 +9,7 @@
 import { mcpServerTitleOf } from '@dltech/atlas-core'
 
 import { ECallState, type ToolCall } from '../tool-runs'
+import { memoizedClassify } from './classify-cache'
 import { awaitingApproval, denied } from './call-state'
 import { agentCall } from './agents'
 import { readShell } from './bash'
@@ -21,8 +22,6 @@ import {
   commandLabel,
   count,
   detailOf,
-  dictatedContentOf,
-  diffStatOf,
   hostOf,
   inputOf,
   lineCount,
@@ -163,7 +162,7 @@ function advisorCall(call: ToolCall): Classification {
   }
 }
 
-export function classify(args: { call: ToolCall; cwd: string }): Classification {
+export function classifyUncached(args: { call: ToolCall; cwd: string }): Classification {
   const { call } = args
   const mcp = mcpOf(call.name)
 
@@ -181,6 +180,10 @@ export function classify(args: { call: ToolCall; cwd: string }): Classification 
    * panel can show is the sentence the model was handed.
    */
   return marked({ ...settled, failed: true, note: 'failed', detail: EDetail.Reason }, mcp)
+}
+
+export function classify(args: { call: ToolCall; cwd: string }): Classification {
+  return memoizedClassify({ ...args, compute: classifyUncached })
 }
 
 /** The server and tool an MCP call belongs to, in the words a row shows them. */

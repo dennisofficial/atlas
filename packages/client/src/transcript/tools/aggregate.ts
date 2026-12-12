@@ -133,7 +133,9 @@ const alone = (segment: Segment): Segment => {
   return { kind: 'alone', key: segment.key, read: only, repeats: 1 }
 }
 
-const count = (value: number): string => value.toLocaleString('en-US')
+const COUNT_FORMAT = new Intl.NumberFormat('en-US')
+
+const count = (value: number): string => COUNT_FORMAT.format(value)
 
 /**
  * The clause order, fixed rather than first-seen.

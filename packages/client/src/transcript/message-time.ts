@@ -32,9 +32,22 @@ const labelOf = ({ date, today }: { date: Date; today: Date }): string => {
   return MONTH_DAY_YEAR.format(date)
 }
 
+const labels = new Map<string, string>()
+const LABEL_CACHE_LIMIT = 4096
+
+const dayKeyOf = (date: Date): string =>
+  `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+
 export function messageTimeOf(args: { at: string | undefined; now: number }): string | undefined {
   if (args.at === undefined) return undefined
+  const today = new Date(args.now)
+  const key = `${args.at}|${dayKeyOf(today)}`
+  const cached = labels.get(key)
+  if (cached !== undefined) return cached
   const date = new Date(args.at)
   if (Number.isNaN(date.getTime())) return undefined
-  return labelOf({ date, today: new Date(args.now) })
+  const label = labelOf({ date, today })
+  if (labels.size >= LABEL_CACHE_LIMIT) labels.clear()
+  labels.set(key, label)
+  return label
 }

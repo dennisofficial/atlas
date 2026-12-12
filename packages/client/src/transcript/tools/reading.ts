@@ -33,7 +33,9 @@ export const records = (value: unknown): readonly Record<string, unknown>[] =>
 export const relativise = (path: string, cwd: string): string =>
   cwd.length > 0 && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
 
-export const count = (value: number): string => value.toLocaleString('en-US')
+const COUNT_FORMAT = new Intl.NumberFormat('en-US')
+
+export const count = (value: number): string => COUNT_FORMAT.format(value)
 
 export const plural = (many: number, one: string, rest = `${one}s`): string =>
   `${count(many)} ${many === 1 ? one : rest}`
@@ -99,11 +101,21 @@ export function dictatedContentOf(call: ToolCall): string | undefined {
   return undefined
 }
 
+const diffCache = new Map<string, DiffFile | null>()
+
 export function diffOf(call: ToolCall): DiffFile | null {
   const patch = str(outputOf(call).diff)
   if (patch === undefined) return null
+  const held = diffCache.get(patch)
+  if (held !== undefined) return held
   const [file] = parseUnifiedDiff(patch)
-  return file ?? null
+  const value = file ?? null
+  if (diffCache.size >= 512) {
+    const oldest = diffCache.keys().next().value
+    if (oldest !== undefined) diffCache.delete(oldest)
+  }
+  diffCache.set(patch, value)
+  return value
 }
 
 export function diffStatOf(call: ToolCall): { added: number; removed: number } | null {

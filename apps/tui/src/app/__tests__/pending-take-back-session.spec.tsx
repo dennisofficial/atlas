@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { useRef } from 'react'
 
 import { withdrawStore } from '@dltech/atlas-client/session'
+import { COALESCE_FLUSH_MS } from '@dltech/atlas-client/stream'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
 import { mountProbe } from '../../ui/hooks/__tests__/mention-reader-fixture'
@@ -102,6 +103,7 @@ describe('a direct switch from one session to another', () => {
           live: true,
         })
       })
+      await harness.act(() => Bun.sleep(COALESCE_FLUSH_MS * 2))
 
       expect(probe.problems).toEqual([ALREADY_SENT])
       expect(withdrawStore.intentsOf(SESSION_B)).toEqual([])

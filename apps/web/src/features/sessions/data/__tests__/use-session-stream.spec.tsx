@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
 import {
+  COALESCE_FLUSH_MS,
   createStreamConnection,
   ESessionConnection,
   memorySessionLog,
@@ -35,7 +36,7 @@ const setup = () => {
     transport: fakes.transport,
     scheduler: clock.scheduler,
   })
-  return { connection, follows: fakes.follows }
+  return { connection, follows: fakes.follows, clock }
 }
 
 const mount = async (params: {
@@ -74,7 +75,7 @@ const mount = async (params: {
 
 describe('useSessionStream', () => {
   it('subscribes on mount, renders events and aborts on unmount', async () => {
-    const { connection, follows } = setup()
+    const { connection, follows, clock } = setup()
     const { host, root, loadOlder } = await mount({ connection, sessionId: 'session-1' })
 
     expect(await loadOlder()).toBe(0)
@@ -94,6 +95,7 @@ describe('useSessionStream', () => {
         connectionId: 'c1',
       })
       subscription.handlers.handleFrame(eventsMessage({ id: 's1', events, live: true }))
+      clock.advance(COALESCE_FLUSH_MS)
       await settle()
     })
     expect(host.textContent).toBe(`${ESessionConnection.Live}|hello`)

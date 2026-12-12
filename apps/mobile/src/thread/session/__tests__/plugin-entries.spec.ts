@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
+import { createTranscriptFold } from '@dltech/atlas-client/transcript'
 
 import { ERowKind } from '../../rows'
 import { eventSchema } from '../registered-plugins'
-import { modelOf, viewOf } from '../rows'
+import { durableThreadOf, threadModelOf, viewOf } from '../rows'
 import { wisprSignInEvents } from './wispr-sign-in-events'
 
 const snapshotOf = (raw: readonly unknown[]): SessionSnapshot => ({
@@ -27,7 +28,9 @@ const snapshotOf = (raw: readonly unknown[]): SessionSnapshot => ({
 describe('plugin entries on mobile', () => {
   it('shows the MCP sign-in card from a real operator_mcp_sign_in call', () => {
     const snapshot = snapshotOf(wisprSignInEvents)
-    const view = viewOf({ model: modelOf({ snapshot }), snapshot, now: Date.now() })
+    const durable = durableThreadOf({ snapshot, fold: createTranscriptFold() })
+    const model = threadModelOf({ durable, overlay: snapshot.overlay, events: snapshot.events })
+    const view = viewOf({ durable, model, snapshot })
     expect(view.rows.find((row) => row.kind === ERowKind.SignIn)).toMatchObject({
       kind: ERowKind.SignIn,
       id: 'f6b04a4f-6776-4473-ada8-8f8615fd1c04:443',

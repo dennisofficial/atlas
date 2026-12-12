@@ -252,4 +252,17 @@ describe('transcriptEventsOf', () => {
       output: { stdout: 'a' },
     })
   })
+
+  it('hands back the same list for the same log, and a fresh one once the log grows', () => {
+    const events = mintEvents({ bodies: [said('hello')] })
+
+    const first = transcriptEventsOf(events)
+    const again = transcriptEventsOf(events)
+    const grown = transcriptEventsOf([...events, ...mintEvents({ bodies: [said('more')] })])
+
+    expect(again).toBe(first)
+    expect(grown).not.toBe(first)
+    expect(grown).toHaveLength(first.length + 1)
+    expect(grown[0]).toBe(first[0])
+  })
 })

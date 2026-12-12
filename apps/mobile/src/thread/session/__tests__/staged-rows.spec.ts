@@ -42,7 +42,7 @@ const STAGED = [{ clientId: 'client-a', text: 'first', attachments: [] }]
 
 describe('stagedRowsOf', () => {
   it('puts a staged message at the end of the transcript while the agent is idle', () => {
-    const rows = stagedRowsOf({ snapshot: snapshotOf({}), staged: STAGED, now: 0 })
+    const rows = stagedRowsOf({ snapshot: snapshotOf({}), staged: STAGED })
     expect(rows).toHaveLength(1)
     expect(rows[0]?.kind).toBe(ERowKind.Message)
     expect(rows[0]?.id).toBe('client-a')
@@ -61,7 +61,6 @@ describe('stagedRowsOf', () => {
     const rows = stagedRowsOf({
       snapshot: snapshotOf({}),
       staged: [{ clientId: 'client-a', text: '', attachments: [media] }],
-      now: 0,
     })
     expect(rows[0]?.kind === ERowKind.Message ? rows[0].attachments : []).toEqual([media])
   })
@@ -70,7 +69,6 @@ describe('stagedRowsOf', () => {
     const rows = stagedRowsOf({
       snapshot: snapshotOf({ working: true }),
       staged: STAGED,
-      now: 0,
     })
     expect(rows).toEqual([])
   })
@@ -81,7 +79,6 @@ describe('stagedRowsOf', () => {
         events: [{ ...envelope(1), type: 'user-said', text: 'first', clientId: 'client-a' }],
       }),
       staged: STAGED,
-      now: 0,
     })
     expect(rows).toEqual([])
   })

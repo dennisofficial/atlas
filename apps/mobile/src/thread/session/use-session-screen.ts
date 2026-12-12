@@ -109,7 +109,7 @@ export function useSessionScreen(args: {
   const commands = useSessionCommands({ api, sessionId, events: snapshot.foldable, reportHidden })
   const operator = useOperatorRequest({ api, sessionId, snapshot })
   const [now, setNow] = useState(() => Date.now())
-  const view = useThreadView({ snapshot, now })
+  const view = useThreadView({ snapshot })
   const mcpIcons = useMcpIcons(snapshot.view)
   const feed = useDetailsFeed({ snapshot, working: view.working })
   const rail = useSessionRail({ snapshot, rows: view.rows, loadThrough })
@@ -147,8 +147,8 @@ export function useSessionScreen(args: {
   useQuickStopRestore({ sessionId, quickStops: snapshot.quickStops, sent, restore })
 
   const stagedRows = useMemo(
-    () => (staged.length === 0 ? [] : stagedRowsOf({ snapshot, staged, now })),
-    [snapshot, staged, now],
+    () => (staged.length === 0 ? [] : stagedRowsOf({ snapshot, staged })),
+    [snapshot.events, snapshot.status, staged],
   )
   const restoreQueued = useCallback(
     (queued: QueuedRestore) => restore({ text: queued.text, attachments: queued.attachments }),
@@ -183,7 +183,7 @@ export function useSessionScreen(args: {
   })
   const queued = useMemo(
     () => queuedTranscriptOf({ snapshot, staged, now, hiddenInboxIds: withdraw.hiddenInboxIds }),
-    [snapshot, staged, now, withdraw.hiddenInboxIds],
+    [snapshot.pending, snapshot.events, snapshot.status, staged, now, withdraw.hiddenInboxIds],
   )
   const header = useMemo(
     () => sessionHeaderOf({ summary, fallbackTitle }),
