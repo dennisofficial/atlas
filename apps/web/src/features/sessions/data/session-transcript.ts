@@ -3,6 +3,7 @@ import {
   EThinkingVisibility,
   overlayStepOf,
   type RevealGate,
+  type TranscriptFold,
 } from '@dltech/atlas-client/transcript'
 import { resumePointOf } from '@dltech/atlas-core'
 
@@ -30,11 +31,13 @@ export type SessionTranscript = ThreadTranscriptView & { spawns: SpawnFeed }
 export const sessionDurableOf = (args: {
   events: SessionSnapshot['events']
   foldable?: SessionSnapshot['foldable'] | undefined
+  fold?: TranscriptFold | undefined
 }): DurableTranscript =>
   durableTranscriptOf({
     events: transcriptEventsOf(args.events, sessionEventTypes),
     lifecycle: transcriptEventsOf(args.foldable ?? [], sessionEventTypes),
     pluginEntries: sessionEntryFolds,
+    fold: args.fold,
   })
 
 const spawnFeedOfEvents = (args: {

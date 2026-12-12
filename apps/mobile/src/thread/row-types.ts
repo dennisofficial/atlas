@@ -1,5 +1,12 @@
 import type { Attachment } from '@dltech/atlas-core'
-import type { EEntryKind, FilesChanged, SpawnItem, ToolRun } from '@dltech/atlas-client/transcript'
+import type {
+  EEntryKind,
+  FilesChanged,
+  PodStartFacts,
+  SandboxWakeEntry,
+  SpawnItem,
+  ToolRun,
+} from '@dltech/atlas-client/transcript'
 
 import type { ENoticeTone } from './notice-fields'
 import type { ToolPictureView } from './tool-pictures'
@@ -66,7 +73,7 @@ export type WorkRow = {
   items: readonly WorkItem[]
   stepCount: number
   running: boolean
-  elapsed: string
+  durationMs: number | undefined
   startedAt: string | undefined
   endedAt: string | undefined
 }
@@ -94,6 +101,13 @@ export type NoticeRow = {
   replacePod?: true
   attachments?: readonly Attachment[]
   files?: FilesChanged
+  wakeWaiting?: WakeWaiting
+}
+
+export type WakeWaiting = {
+  entry: SandboxWakeEntry
+  pod: PodStartFacts | undefined
+  latest: boolean
 }
 
 export type ImagesRow = {

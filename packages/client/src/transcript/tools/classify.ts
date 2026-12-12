@@ -163,7 +163,7 @@ function advisorCall(call: ToolCall): Classification {
   }
 }
 
-export function classify(args: { call: ToolCall; cwd: string }): Classification {
+function classifyUncached(args: { call: ToolCall; cwd: string }): Classification {
   const { call } = args
   const mcp = mcpOf(call.name)
 
@@ -181,6 +181,35 @@ export function classify(args: { call: ToolCall; cwd: string }): Classification 
    * panel can show is the sentence the model was handed.
    */
   return marked({ ...settled, failed: true, note: 'failed', detail: EDetail.Reason }, mcp)
+}
+
+type Classified = { callId: string; state: ECallState; cwd: string; value: Classification }
+
+const classified = new WeakMap<object, Classified>()
+
+const keyObjectOf = (call: ToolCall): object | null => {
+  const output = call.output
+  if (typeof output === 'object' && output !== null) return output
+  const input = call.input
+  if (typeof input === 'object' && input !== null) return input
+  return null
+}
+
+export function classify(args: { call: ToolCall; cwd: string }): Classification {
+  const key = keyObjectOf(args.call)
+  if (key === null) return classifyUncached(args)
+  const held = classified.get(key)
+  if (
+    held !== undefined &&
+    held.callId === args.call.callId &&
+    held.state === args.call.state &&
+    held.cwd === args.cwd
+  ) {
+    return held.value
+  }
+  const value = classifyUncached(args)
+  classified.set(key, { callId: args.call.callId, state: args.call.state, cwd: args.cwd, value })
+  return value
 }
 
 /** The server and tool an MCP call belongs to, in the words a row shows them. */

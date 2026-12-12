@@ -56,7 +56,7 @@ describe('sending during held catch-up on mobile', () => {
         },
         onPosted: (message) => staged.push(message),
       })
-      const rows = stagedRowsOf({ snapshot, staged, now: 0 })
+      const rows = stagedRowsOf({ snapshot, staged })
       const queued = queuedTranscriptOf({ snapshot, staged, now: 0 })
       const visible = [...rows, ...queued.rows.map((entry) => entry.row)]
       expect(posted).toEqual(['send while catching up'])

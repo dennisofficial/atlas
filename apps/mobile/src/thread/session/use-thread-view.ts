@@ -1,17 +1,25 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import type { SessionSnapshot } from '@dltech/atlas-client/stream'
+import { createTranscriptFold } from '@dltech/atlas-client/transcript'
 
 import type { ThreadRow } from '../rows'
-import { modelOf, viewOf, type ThreadView } from './rows'
+import { createThreadDurable, threadModelOf, viewOf, type ThreadView } from './rows'
 
-export const useThreadView = (args: { snapshot: SessionSnapshot; now: number }): ThreadView => {
-  const { snapshot, now } = args
-  const model = useMemo(() => modelOf({ snapshot }), [snapshot])
+export const useThreadView = (args: { snapshot: SessionSnapshot }): ThreadView => {
+  const { snapshot } = args
+  const [durableOf] = useState(() => createThreadDurable(createTranscriptFold()))
+  const durable = durableOf({
+    snapshot: { events: snapshot.events, foldable: snapshot.foldable },
+  })
+  const model = useMemo(
+    () => threadModelOf({ durable, overlay: snapshot.overlay, events: snapshot.events }),
+    [durable, snapshot.overlay, snapshot.events],
+  )
   const settled = useRef<readonly ThreadRow[]>([])
   return useMemo(() => {
-    const view = viewOf({ model, snapshot, now, previous: settled.current })
+    const view = viewOf({ durable, model, snapshot, previous: settled.current })
     settled.current = view.rows
     return view
-  }, [model, snapshot, now])
+  }, [durable, model, snapshot])
 }

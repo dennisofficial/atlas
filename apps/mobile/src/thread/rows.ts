@@ -78,7 +78,6 @@ const agentMessageOf = (
 export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
-  now: number
   pod?: PodStartFacts | undefined
   spawns?: readonly SpawnItem[] | undefined
   landedIds?: ReadonlySet<string> | undefined
@@ -100,8 +99,7 @@ export function rowsOf(args: {
 
   const flush = () => {
     if (building === null) return
-    if (building.items.length > 0)
-      rows.push({ row: workRowOf({ building, now: args.now }), at: building.at })
+    if (building.items.length > 0) rows.push({ row: workRowOf({ building }), at: building.at })
     building = null
   }
 
@@ -271,7 +269,6 @@ export function rowsOf(args: {
       default: {
         const notice = noticeRowOf({
           entry,
-          now: args.now,
           at: anchor,
           ...(args.pod === undefined ? {} : { pod: args.pod }),
           latest: entry.key === latestWakeKey,

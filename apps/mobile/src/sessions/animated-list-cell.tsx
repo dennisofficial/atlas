@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native'
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated'
 
@@ -21,12 +21,16 @@ export const AnimatedListCell = ({
   style?: StyleProp<ViewStyle>
 }) => {
   const onActiveLayout = useActiveCellLayout(item)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    setSettled(true)
+  }, [])
   const handleLayout = (event: LayoutChangeEvent) => {
     onLayout?.(event)
     onActiveLayout?.(event)
   }
   return (
-    <Animated.View layout={MOVE} onLayout={handleLayout} style={style}>
+    <Animated.View layout={settled ? MOVE : undefined} onLayout={handleLayout} style={style}>
       {children}
     </Animated.View>
   )

@@ -2,7 +2,7 @@ import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
 import { ETextRole, ETextTone, Text, useTheme, Spinner } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { RefreshControl, SectionList, StyleSheet, View } from 'react-native'
 import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,18 +19,18 @@ import type { ISessionEntry } from './session-groups'
 import { publishSessionPartition } from './session-info-store'
 import { SectionHeader } from './section-header'
 import { headerCardEdgesOf, rowCardEdgesOf, selectedGroupKeyOf } from './selected-card'
-import { BucketProjectLabel, SessionRow } from './session-row'
+import { BucketProjectLabel } from './session-row'
 import { LIST_EDGE_INSET, LIST_ROW_GAP } from './session-row-layout'
 import { EItemKind, type SectionItem, sectionsOf } from './session-sections'
 import { SearchField } from './search-field'
+import { SessionRowCell, type TArchiveRequest } from './session-row-cell'
 import { useSessionsDrawer } from './sessions-drawer-state'
-import { SessionRowMenu } from './session-row-menu'
-import { SwipeableSessionRow } from './swipeable-session-row'
 import { useArchiveSession } from './use-archive-session'
 import { useRenameSession } from './use-rename-session'
 import { useToggledSections } from './use-toggled-sections'
 import { ELoadState, useSessions } from './use-sessions'
 import { useProjectPhoto } from '../projects/use-project-photo'
+import { useStableCallback } from '../thread/session/stable-values'
 
 const handleNewSession = (projectId: string | null) =>
   router.push({ pathname: '/new', params: { project: projectId ?? NO_PROJECT_PRESELECTION } })
@@ -145,47 +145,46 @@ export const SessionsList = ({
     </View>
   )
 
-  const renderItem = ({ item, surface }: { item: SectionItem; surface: string }) => {
-    if (item.kind === EItemKind.ProjectLabel) return <BucketProjectLabel name={item.name} />
-    if (item.kind === EItemKind.EmptyProject) {
-      return <EmptyProjectRow onStartSession={() => handleNewSession(item.projectId)} />
-    }
-    if (item.kind === EItemKind.DoneToggle) {
-      return (
-        <IndentGuides depth={item.depth}>
-          <DoneToggle count={item.count} open={item.open} onPress={() => handleToggle(item.key)} />
-        </IndentGuides>
-      )
-    }
-    const archived = item.entry.archivedAt !== null
-    const handleRowArchive = () => void handleArchive({ entry: item.entry, archived: !archived })
-    const handleRowRename = () => handleRename(item.entry)
-    const handleRowDetails = () => handleOpenDetails(item.entry.id)
-    return (
-      <IndentGuides depth={item.depth}>
-        <SwipeableSessionRow surface={surface} archived={archived} onArchive={handleRowArchive}>
-          <SessionRowMenu
-            surface={surface}
-            archived={archived}
-            onArchive={handleRowArchive}
-            onDetails={handleRowDetails}
-            onRename={handleRowRename}
-          >
-            <SessionRow
-              entry={item.entry}
-              now={now}
-              selected={item.entry.id === activeId}
-              archived={archived}
-              onPress={() => onOpen(item.entry)}
-              onArchive={handleRowArchive}
-              onDetails={handleRowDetails}
-              onRename={handleRowRename}
+  const openSession = useStableCallback((entry: ISessionEntry) => onOpen(entry))
+  const archiveSession = useStableCallback((request: TArchiveRequest) => {
+    void handleArchive(request)
+  })
+  const renameSession = useStableCallback((entry: ISessionEntry) => handleRename(entry))
+  const handleKeyExtractor = useCallback((item: SectionItem) => item.key, [])
+
+  const renderItem = useCallback(
+    ({ item, surface }: { item: SectionItem; surface: string }) => {
+      if (item.kind === EItemKind.ProjectLabel) return <BucketProjectLabel name={item.name} />
+      if (item.kind === EItemKind.EmptyProject) {
+        return <EmptyProjectRow onStartSession={() => handleNewSession(item.projectId)} />
+      }
+      if (item.kind === EItemKind.DoneToggle) {
+        return (
+          <IndentGuides depth={item.depth}>
+            <DoneToggle
+              count={item.count}
+              open={item.open}
+              onPress={() => handleToggle(item.key)}
             />
-          </SessionRowMenu>
-        </SwipeableSessionRow>
-      </IndentGuides>
-    )
-  }
+          </IndentGuides>
+        )
+      }
+      return (
+        <SessionRowCell
+          entry={item.entry}
+          depth={item.depth}
+          surface={surface}
+          now={now}
+          selected={item.entry.id === activeId}
+          onOpen={openSession}
+          onArchive={archiveSession}
+          onRename={renameSession}
+          onDetails={handleOpenDetails}
+        />
+      )
+    },
+    [activeId, archiveSession, now, openSession, renameSession, handleToggle],
+  )
 
   return (
     <ActiveCellProvider value={cellReport}>
@@ -204,7 +203,7 @@ export const SessionsList = ({
             // Do not remove. https://github.com/react/react-native/issues/56061
             scrollsToTop={false}
             sections={sections}
-            keyExtractor={(item) => item.key}
+            keyExtractor={handleKeyExtractor}
             CellRendererComponent={AnimatedListCell}
             stickySectionHeadersEnabled={false}
             ListHeaderComponent={header}

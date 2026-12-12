@@ -90,7 +90,6 @@ const rowOfEvent = (args: { event: Event; now: number }): ThreadRow | null => {
   const rows = rowsOf({
     entries: model.entries,
     working: false,
-    now: args.now,
     atOf: () => args.event.at,
   })
   return rows.at(-1) ?? null

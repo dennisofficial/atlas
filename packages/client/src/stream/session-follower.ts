@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import { isSetupOutputCallId, type StreamServerMessage } from '@dltech/atlas-protocol'
 
 import { EStreamConnectionState } from './connection-machine'
-import { EMPTY_FRAME_FACTS, derivedViewOf, retryDeadlineMsOf } from './derived-session-view'
+import { EMPTY_FRAME_FACTS, retryDeadlineMsOf } from './derived-session-view'
 import { createFollowerBackfill } from './follower-backfill'
 import { createFollowerFrames } from './follower-frames'
 import { hydrateFollower, type FollowerHydration } from './follower-hydrate'
@@ -71,7 +71,6 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     window: EMPTY_WINDOW,
     overlay: EMPTY_OVERLAY_STATE,
     frame: EMPTY_FRAME_FACTS,
-    derived: { status: undefined, view: undefined },
     prompts: [],
     setupOutput: '',
     shells: {},
@@ -92,20 +91,13 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
   let retryTimer: unknown
   let health = { skippedEvents: 0, unreadableBase: 0 }
 
-  const apply = (next: Inner): void => {
-    inner = {
-      ...next,
-      derived: derivedViewOf({ window: next.window, frame: next.frame, now: scheduler.now() }),
-    }
+  const settle = (next: Inner, publish: () => void): void => {
+    inner = next
     scheduleRetryWake()
+    publish()
   }
 
-  const settle = (next: Inner, flush: () => void): void => {
-    apply(next)
-    flush()
-  }
-
-  const commit = (next: Inner): void => settle(next, render.flush)
+  const commit = (next: Inner): void => settle(next, render.schedule)
   const deferCommit = (next: Inner): void => settle(next, render.defer)
   const scheduleRetryWake = (): void => {
     if (retryTimer !== undefined) {

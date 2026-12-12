@@ -7,6 +7,7 @@ import {
   type StreamServerMessage,
 } from '@dltech/atlas-protocol'
 
+import { COALESCE_FLUSH_MS } from '../follower-render'
 import { EStreamConnectionState } from '../connection-machine'
 import { memorySessionLog, type SessionLog } from '../session-log'
 import { createSessionFollower, ESessionConnection } from '../session-follower'
@@ -214,8 +215,8 @@ describe('the session follower', () => {
     expect(snapshot.overlay).toBeUndefined()
   })
 
-  it('keeps one snapshot object until something changes and notifies listeners', () => {
-    const { follower } = setup()
+  it('keeps one snapshot object until it flushes, then notifies once', () => {
+    const { follower, clock } = setup()
     const first = follower.getSnapshot()
     expect(follower.getSnapshot()).toBe(first)
     let calls = 0
@@ -223,12 +224,16 @@ describe('the session follower', () => {
     follower.handleMessage(
       eventsMessage({ id: 's1', events: mintUserEvents({ count: 1 }), live: true }),
     )
-    expect(calls).toBe(1)
+    expect(calls).toBe(0)
     expect(follower.getSnapshot()).not.toBe(first)
+    clock.advance(COALESCE_FLUSH_MS)
+    expect(calls).toBe(1)
     follower.handleMessage({ type: 'pong' })
+    clock.advance(COALESCE_FLUSH_MS)
     expect(calls).toBe(1)
     unsubscribe()
     follower.handleMessage(statusView({ at: 1 }))
+    clock.advance(COALESCE_FLUSH_MS)
     expect(calls).toBe(1)
   })
 

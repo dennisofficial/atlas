@@ -64,7 +64,7 @@ const work = (
   items,
   stepCount: items.length,
   running,
-  elapsed: '1s',
+  durationMs: undefined,
   startedAt: stamp(startedAt),
   endedAt: stamp(startedAt + 1),
 })
