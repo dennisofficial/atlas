@@ -80,17 +80,19 @@ export const tabHeaderOptionsOf = ({
   title,
   barWidth,
   actions = [],
+  searchable = false,
 }: {
   title: string
   barWidth: number
   actions?: readonly TabHeaderAction[]
+  searchable?: boolean
 }): NativeStackNavigationOptions => ({
   title,
   ...leadingHeaderOptionsOf({
     lead: <AccountButton />,
     title: <TabHeaderTitle title={title} />,
     glassTitle: true,
-    titleButtons: 2 + actions.length,
+    titleButtons: 2 + actions.length + (searchable ? 1 : 0),
     barWidth,
   }),
   headerLeft: Platform.OS === 'ios' ? undefined : () => <AccountButton />,

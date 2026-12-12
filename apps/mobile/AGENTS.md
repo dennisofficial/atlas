@@ -56,6 +56,11 @@ web spinner), never `ActivityIndicator`.
 - **Search:** use `headerSearchBarOptions` with `placement: 'integratedButton'` on a screen that
   has a native bar, so search is a round bar button that expands into the field. Keep the JS
   `SearchField` only where there is no native bar, for example the sessions panel inside a session.
+  On iOS 27 the close button beside that field empties it without calling any search bar delegate,
+  so neither `onCancelButtonPress` nor `onChangeText` fires and the list stays filtered by a hidden
+  query (software-mansion/react-native-screens#5075). `patches/react-native-screens@4.30.1.patch`
+  reports the emptied text from `didDismissSearchController:`, as upstream #5128 does. Keep the
+  patch until a react-native-screens release carries that fix.
 - **Tabs:** the four destinations are `NativeTabs` triggers under `src/app/(app)/(tabs)/`. Each tab
   root is its own `Stack` (`TabRootStack`, `src/navigation/tab-root-stack.tsx`) with
   `animation: 'none'` and no back button, so only a nested page slides in. Settings is pushed from
