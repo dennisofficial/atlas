@@ -10,10 +10,12 @@ export const TabRootStack = ({
   title,
   actions,
   pushed = [],
+  searchable = false,
 }: {
   title: string
   actions?: readonly TabHeaderAction[]
   pushed?: readonly string[]
+  searchable?: boolean
 }) => {
   const theme = useTheme()
   const contentWidth = useContentWidth()
@@ -32,7 +34,7 @@ export const TabRootStack = ({
       <Stack.Screen
         name="index"
         options={{
-          ...tabHeaderOptionsOf({ title, barWidth: contentWidth, actions }),
+          ...tabHeaderOptionsOf({ title, barWidth: contentWidth, actions, searchable }),
           animation: 'none',
         }}
       />

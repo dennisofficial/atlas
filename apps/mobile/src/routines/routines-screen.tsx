@@ -3,9 +3,11 @@ import {
   type RoutineGroup,
   routineGroupsOf,
   routineStateOf,
+  searchRoutineGroupsOf,
 } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
-import { router } from 'expo-router'
+import { Stack, router } from 'expo-router'
+import { useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
@@ -33,6 +35,8 @@ export const RoutinesScreen = () => {
   const liveSessions = useRoutineRunWatch({ api, routines: loaded }) ?? sessions
   const shownState = shownResourceStateOf({ state, loaded: loaded !== null })
   const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const [query, setQuery] = useState('')
+  const groups = searchRoutineGroupsOf({ groups: routineGroupsOf({ routines, projects }), query })
   const now = Date.now()
 
   useReloadOnFocus(reload)
@@ -98,6 +102,16 @@ export const RoutinesScreen = () => {
 
   return (
     <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <Stack.Screen
+        options={{
+          headerSearchBarOptions: {
+            placement: 'integratedButton',
+            placeholder: 'Search routines',
+            onChangeText: (event) => setQuery(event.nativeEvent.text),
+            onCancelButtonPress: () => setQuery(''),
+          },
+        }}
+      />
       <StatusRows state={shownState} onRetry={reload} failure="Routines could not be loaded." />
       {shownState === EResourceState.Ready && routines.length === 0 ? (
         <Section title="Routines">
@@ -105,7 +119,12 @@ export const RoutinesScreen = () => {
           <ActionRow label="New routine" onPress={handleNewRoutine} />
         </Section>
       ) : null}
-      {routineGroupsOf({ routines, projects }).map(renderGroup)}
+      {routines.length > 0 && groups.length === 0 ? (
+        <Section title="Routines">
+          <NoteRow text="No routines match. Clear the search to see all routines." />
+        </Section>
+      ) : null}
+      {groups.map(renderGroup)}
     </TabScroll>
   )
 }

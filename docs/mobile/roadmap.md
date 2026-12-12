@@ -128,8 +128,10 @@ in the same PR.
     `RoutineRun` row, without moving the next run. `runRoutineNow` on the control plane
     (`packages/control/src/routine-ops.ts`) writes all three in the session's transaction, so on
     web and iOS a run-now row turns to working and the run shows in Recent runs
-  - [ ] 8. Search the routines, as web's routine search does: `headerSearchBarOptions` on the
-    Routines tab
+  - [x] 8. Search the routines: a native search button (`headerSearchBarOptions`,
+    `integratedButton`) on the Routines tab keeps the routines whose name, or whose project's
+    name, holds the text (`searchRoutineGroupsOf` in `packages/client/src/routines`). Web has no
+    routine search: its search palette finds sessions and projects only
   - [ ] 6. Group headers as web's: the routine count beside the project name, and a tap that
     folds the group and keeps it folded
 - [x] Artifacts tab: the list, the artifact detail and the data value editor
