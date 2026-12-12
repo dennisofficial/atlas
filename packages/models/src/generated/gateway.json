@@ -3716,7 +3716,7 @@
     "cost": {
       "inputPerMillion": 1.25,
       "outputPerMillion": 10,
-      "cacheReadPerMillion": 0.125
+      "cacheReadPerMillion": 0.13
     },
     "effort": {
       "minimal": "minimal",
@@ -3754,33 +3754,6 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "openai/gpt-5-fast"
-    },
-    "label": "GPT-5 (Fast)",
-    "api": "ai-gateway",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 2.5,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.25
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
       "modelId": "openai/gpt-5-mini"
     },
     "label": "GPT-5 mini",
@@ -3796,34 +3769,7 @@
     "cost": {
       "inputPerMillion": 0.25,
       "outputPerMillion": 2,
-      "cacheReadPerMillion": 0.025
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "openai/gpt-5-mini-fast"
-    },
-    "label": "GPT-5 mini (Fast)",
-    "api": "ai-gateway",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 0.45,
-      "outputPerMillion": 3.6,
-      "cacheReadPerMillion": 0.045
+      "cacheReadPerMillion": 0.03
     },
     "effort": {
       "minimal": "minimal",
@@ -3850,35 +3796,12 @@
     "cost": {
       "inputPerMillion": 0.05,
       "outputPerMillion": 0.4,
-      "cacheReadPerMillion": 0.005
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "minimal": "minimal",
       "low": "low",
       "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "openai/gpt-5-pro"
-    },
-    "label": "GPT-5 pro",
-    "api": "ai-gateway",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 272000,
-    "cost": {
-      "inputPerMillion": 15,
-      "outputPerMillion": 120
-    },
-    "effort": {
       "high": "high"
     }
   },
@@ -5020,6 +4943,64 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "openai/gpt-6.3-astra"
+    },
+    "label": "GPT-6.3 Astra",
+    "api": "ai-gateway",
+    "contextWindow": 1050000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 8,
+      "outputPerMillion": 40,
+      "cacheReadPerMillion": 0.4,
+      "cacheWritePerMillion": 10
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "openai/gpt-6.3-astra-fast"
+    },
+    "label": "GPT-6.3 Astra (Fast)",
+    "api": "ai-gateway",
+    "contextWindow": 1050000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 16,
+      "outputPerMillion": 80,
+      "cacheReadPerMillion": 0.8,
+      "cacheWritePerMillion": 20
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "openai/gpt-oss-120b"
     },
     "label": "GPT OSS 120B",
@@ -5139,58 +5120,6 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "openai/o3"
-    },
-    "label": "o3",
-    "api": "ai-gateway",
-    "contextWindow": 200000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 100000,
-    "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 8,
-      "cacheReadPerMillion": 0.5
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "openai/o3-fast"
-    },
-    "label": "o3 (Fast)",
-    "api": "ai-gateway",
-    "contextWindow": 200000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 100000,
-    "cost": {
-      "inputPerMillion": 3.5,
-      "outputPerMillion": 14,
-      "cacheReadPerMillion": 0.875
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
       "modelId": "openai/o3-mini"
     },
     "label": "o3-mini",
@@ -5205,31 +5134,6 @@
       "inputPerMillion": 1.1,
       "outputPerMillion": 4.4,
       "cacheReadPerMillion": 0.55
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "openai/o3-pro"
-    },
-    "label": "o3 Pro",
-    "api": "ai-gateway",
-    "contextWindow": 200000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 100000,
-    "cost": {
-      "inputPerMillion": 20,
-      "outputPerMillion": 80
     },
     "effort": {
       "low": "low",
@@ -5303,9 +5207,9 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.125,
+      "inputPerMillion": 0.07,
       "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.015
+      "cacheReadPerMillion": 0.03
     },
     "effort": {
       "off": "none",
