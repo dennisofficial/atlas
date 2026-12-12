@@ -199,6 +199,36 @@ describe('spawnItemsOf', () => {
     expect(item).toMatchObject({ files: filesChanged })
   })
 
+  it('reads an ending the lifecycle holds but the visible events do not', () => {
+    const [item] = spawnItemsOf({ events: [spawned({ seq: 3 })], lifecycle: [ended({ seq: 9 })] })
+    expect(item).toMatchObject({
+      status: EAgentStatus.Finished,
+      result: 'Found 3 issues',
+      endedAt: '2026-10-22T10:00:09.000Z',
+    })
+    if (item === undefined) throw new Error('expected a spawn')
+    expect(spawnElapsedOf({ item, now: Date.parse('2026-10-22T12:00:00.000Z') })).toBe('6s')
+  })
+
+  it('reads a progress report and a restart from the lifecycle', () => {
+    const [reportedOnly] = spawnItemsOf({
+      events: [spawned({ seq: 3 })],
+      lifecycle: [reported({ seq: 5 })],
+    })
+    expect(reportedOnly).toMatchObject({ status: EAgentStatus.Running, result: 'Halfway there' })
+    const [restartedLater] = spawnItemsOf({
+      events: [spawned({ seq: 3 })],
+      lifecycle: [ended({ seq: 5 }), restarted({ seq: 6 })],
+    })
+    expect(restartedLater).toMatchObject({ status: EAgentStatus.Running })
+    expect(restartedLater).not.toHaveProperty('endedAt')
+  })
+
+  it('builds no item for a spawn only the lifecycle holds', () => {
+    const items = spawnItemsOf({ events: [], lifecycle: [spawned({ seq: 3 }), ended({ seq: 9 })] })
+    expect(items).toEqual([])
+  })
+
   it('keeps one item per agent when an agent restarted', () => {
     const items = spawnItemsOf({
       events: [spawned({ seq: 3 }), ended({ seq: 5 }), restarted({ seq: 6 }), ended({ seq: 9 })],

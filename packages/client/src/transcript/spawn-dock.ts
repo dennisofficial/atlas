@@ -64,11 +64,26 @@ const startTimeOf = (item: SpawnItem): number => timeOf(item.at) ?? Number.NEGAT
 
 const endedTimeOf = (item: SpawnItem): number => timeOf(item.endedAt) ?? Number.NEGATIVE_INFINITY
 
+const mergedOf = (args: {
+  events: readonly RecordEvent[]
+  lifecycle: readonly RecordEvent[]
+}): RecordEvent[] => {
+  const bySeq = new Map<number, RecordEvent>()
+  for (const event of args.lifecycle) bySeq.set(event.seq, event)
+  for (const event of args.events) bySeq.set(event.seq, event)
+  return [...bySeq.values()].sort((left, right) => left.seq - right.seq)
+}
+
 export function spawnDockOf(args: {
   items: readonly SpawnItem[]
   events: readonly RecordEvent[]
+  lifecycle?: readonly RecordEvent[] | undefined
 }): SpawnDock {
-  const landings = landingsOf(args.events.filter((event) => event.depth === 0))
+  const landings = landingsOf(
+    mergedOf({ events: args.events, lifecycle: args.lifecycle ?? [] }).filter(
+      (event) => event.depth === 0,
+    ),
+  )
   const latest = landings.turnCount - 1
   const docked: SpawnItem[] = []
   const landedIds = new Set<string>()

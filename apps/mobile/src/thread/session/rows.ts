@@ -98,8 +98,13 @@ export const viewOf = (args: {
   )
   const spawns = spawnItemsOf({
     events: transcriptEventsOf(args.snapshot.events, eventTypes),
+    lifecycle: transcriptEventsOf(args.snapshot.foldable, eventTypes),
   })
-  const dock = spawnDockOf({ items: spawns, events: args.snapshot.events })
+  const dock = spawnDockOf({
+    items: spawns,
+    events: args.snapshot.events,
+    lifecycle: args.snapshot.foldable,
+  })
   const rows = stabilisedBy({
     previous: args.previous ?? [],
     next: rowsOf({
