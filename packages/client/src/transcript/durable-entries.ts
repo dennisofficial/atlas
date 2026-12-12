@@ -22,14 +22,12 @@ import type { TranscriptEntry } from './transcript-model'
 import { turnsBySeq } from './turn-rows'
 import type { TurnSpend } from './turn-spend'
 
-export function durableEntries(
-  args: {
-    events: readonly Event[]
-    turns?: readonly TurnSpend[] | undefined
-    pluginEntries?: readonly TranscriptEntryFold[] | undefined
-  },
-  fragments?: FragmentCache,
-): TranscriptEntry[] {
+export function durableEntries(args: {
+  events: readonly Event[]
+  turns?: readonly TurnSpend[] | undefined
+  pluginEntries?: readonly TranscriptEntryFold[] | undefined
+  fragments?: FragmentCache | undefined
+}): TranscriptEntry[] {
   const events = summariesAtTarget(args.events.filter((event) => !isNoticeArrival(event)))
   const repeated = new Set([...redundantEndingIds(events), ...supersededEndingIds(events)])
   const dropped = droppedShellEndingIds({ events, repeated })
@@ -56,8 +54,8 @@ export function durableEntries(
     latestTldrPerAnchor(events).map((footer): [number, TldrFooter] => [footer.throughSeq, footer]),
   )
 
-  const fragmentOf = createFragments(
-    {
+  const fragmentOf = createFragments({
+    ctx: {
       repeated,
       dropped,
       opened,
@@ -68,8 +66,8 @@ export function durableEntries(
       footers,
       turns,
     },
-    fragments ?? new WeakMap(),
-  )
+    store: args.fragments ?? new WeakMap(),
+  })
 
   return inOneBreath(withPodOomsGrouped(events.flatMap((event) => fragmentOf(event))))
 }

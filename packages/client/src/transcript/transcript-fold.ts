@@ -26,7 +26,7 @@ export const createTranscriptFold = (): TranscriptFold => {
     ) {
       return last.entries
     }
-    const entries = durableEntries(input, fragments)
+    const entries = durableEntries({ ...input, fragments })
     last = { input, entries }
     return entries
   }
