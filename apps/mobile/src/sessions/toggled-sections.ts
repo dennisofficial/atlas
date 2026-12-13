@@ -25,12 +25,18 @@ export type ToggledSectionsStore = {
   subscribe: (listener: Listener) => () => void
 }
 
-export const createToggledSectionsStore = ({ kv }: { kv: SyncKv }): ToggledSectionsStore => {
+export const createToggledSectionsStore = ({
+  kv,
+  key: storageKey = TOGGLED_SECTIONS_KEY,
+}: {
+  kv: SyncKv
+  key?: string
+}): ToggledSectionsStore => {
   const listeners = new Set<Listener>()
   let snapshot: { raw: string | null; keys: ReadonlySet<string> } | undefined
 
   const get = (): ReadonlySet<string> => {
-    const raw = kv.get(TOGGLED_SECTIONS_KEY)
+    const raw = kv.get(storageKey)
     if (snapshot?.raw === raw) return snapshot.keys
     snapshot = { raw, keys: new Set(keysOf(raw)) }
     return snapshot.keys
@@ -43,7 +49,7 @@ export const createToggledSectionsStore = ({ kv }: { kv: SyncKv }): ToggledSecti
       const others = [...current].filter((held) => held !== key)
       const next = current.has(key) ? others : [...others, key]
       kv.set({
-        key: TOGGLED_SECTIONS_KEY,
+        key: storageKey,
         value: JSON.stringify(next.slice(-TOGGLED_SECTIONS_LIMIT)),
       })
       for (const listener of listeners) listener()

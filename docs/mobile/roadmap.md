@@ -132,8 +132,10 @@ in the same PR.
     `integratedButton`) on the Routines tab keeps the routines whose name, or whose project's
     name, holds the text (`searchRoutineGroupsOf` in `packages/client/src/routines`). Web has no
     routine search: its search palette finds sessions and projects only
-  - [ ] 6. Group headers as web's: the routine count beside the project name, and a tap that
-    folds the group and keeps it folded
+  - [x] 6. Group headers as web's: the routine count beside the project name, and a tap that
+    folds the group and keeps it folded. The fold is stored on the device (`atlas-sidebar`
+    kv, `collapsed-routine-groups`), and a search opens a folded group to show its matches
+    (`routineGroupOpenOf` in `packages/client/src/routines`, which web uses too)
 - [x] Artifacts tab: the list, the artifact detail and the data value editor
 - [x] Services and previews: the Details card lists services with Stop, Restart, Open preview and
   the service log

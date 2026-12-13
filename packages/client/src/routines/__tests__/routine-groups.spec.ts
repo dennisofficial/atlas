@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import type { Routine } from '@dltech/atlas-protocol'
 
-import { routineGroupsOf } from '../routine-groups'
+import { routineGroupOpenOf, routineGroupsOf } from '../routine-groups'
 
 const project = (id: string, name: string): { id: string; name: string } => ({ id, name })
 
@@ -50,5 +50,22 @@ describe('routineGroupsOf', () => {
     const groups = routineGroupsOf({ routines: [routine('a', 'gone')], projects: [] })
 
     expect(groups).toEqual([{ key: 'gone', name: 'gone', routines: [routine('a', 'gone')] }])
+  })
+})
+
+describe('routineGroupOpenOf', () => {
+  const collapsed = new Set(['folded'])
+
+  it('opens a group that was never folded', () => {
+    expect(routineGroupOpenOf({ key: 'open', collapsed })).toBe(true)
+  })
+
+  it('keeps a folded group closed', () => {
+    expect(routineGroupOpenOf({ key: 'folded', collapsed })).toBe(false)
+    expect(routineGroupOpenOf({ key: 'folded', collapsed, query: '  ' })).toBe(false)
+  })
+
+  it('opens a folded group while a search shows its matches', () => {
+    expect(routineGroupOpenOf({ key: 'folded', collapsed, query: 'deploy' })).toBe(true)
   })
 })
