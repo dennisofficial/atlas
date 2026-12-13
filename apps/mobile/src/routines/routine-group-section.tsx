@@ -3,11 +3,13 @@ import {
   EFontWeight,
   ETextRole,
   ETextTone,
+  Icon,
   Rule,
   Text,
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { radius, space } from '@dltech/atlas-ui/tokens'
+import { FolderGit2 } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
@@ -39,6 +41,7 @@ export const RoutineGroupSection = ({
           pressed ? { backgroundColor: theme.sidebarAccent } : null,
         ]}
       >
+        <Icon icon={FolderGit2} color={theme.mutedForeground} size={16} />
         <Text
           size={ETextRole.Sm}
           weight={EFontWeight.Medium}
