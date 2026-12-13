@@ -1,6 +1,7 @@
 import {
   pushedSessionStateOf,
   type RoutineGroup,
+  routineGroupOpenOf,
   routineGroupsOf,
   routineStateOf,
   searchRoutineGroupsOf,
@@ -18,8 +19,10 @@ import { NoteRow } from '../settings/note-row'
 import { ActionRow, Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { confirmDeleteRoutine } from './confirm-delete-routine'
+import { RoutineGroupSection } from './routine-group-section'
 import { RoutineRow } from './routine-row'
 import { editRoutineRouteOf, routineDetailRouteOf, sessionRouteOf } from './routine-routes'
+import { useCollapsedRoutineGroups } from './use-collapsed-routine-groups'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutineRunWatch } from './use-routine-run-watch'
 import { useRoutinesResource } from './use-routines'
@@ -37,6 +40,7 @@ export const RoutinesScreen = () => {
   const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
   const [query, setQuery] = useState('')
   const groups = searchRoutineGroupsOf({ groups: routineGroupsOf({ routines, projects }), query })
+  const { collapsed, toggle: handleToggleGroup } = useCollapsedRoutineGroups()
   const now = Date.now()
 
   useReloadOnFocus(reload)
@@ -77,7 +81,13 @@ export const RoutinesScreen = () => {
     })
 
   const renderGroup = (group: RoutineGroup) => (
-    <Section key={group.key} title={group.name}>
+    <RoutineGroupSection
+      key={group.key}
+      name={group.name}
+      count={group.routines.length}
+      open={routineGroupOpenOf({ key: group.key, collapsed, query })}
+      onToggle={() => handleToggleGroup(group.key)}
+    >
       {group.routines.map((routine) => (
         <RoutineRow
           key={routine.routineId}
@@ -97,7 +107,7 @@ export const RoutinesScreen = () => {
           onDelete={() => handleDelete(routine)}
         />
       ))}
-    </Section>
+    </RoutineGroupSection>
   )
 
   return (

@@ -7,6 +7,7 @@ import {
   metaLineOf,
   pushedSessionStateOf,
   type RoutineGroup,
+  routineGroupOpenOf,
   routineGroupsOf,
   routineStateOf,
 } from '@dltech/atlas-client/routines'
@@ -158,7 +159,7 @@ export function RoutineGroups({
           name={group.name}
           routines={group.routines}
           activeRoutineId={activeRoutineId}
-          open={!collapsed.has(group.key)}
+          open={routineGroupOpenOf({ key: group.key, collapsed })}
           now={now}
           onOpenChange={(next) => collapsed.set({ key: group.key, present: !next })}
         />
