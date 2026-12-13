@@ -738,7 +738,7 @@
     "maxOutputTokens": 943718,
     "cost": {
       "inputPerMillion": 0.32,
-      "outputPerMillion": 3
+      "outputPerMillion": 2.8
     },
     "effort": {
       "low": "low",
@@ -786,7 +786,7 @@
     "maxOutputTokens": 943718,
     "cost": {
       "inputPerMillion": 0.304,
-      "outputPerMillion": 2.85
+      "outputPerMillion": 2.66
     },
     "effort": {
       "low": "low",
@@ -1179,6 +1179,56 @@
   {
     "ref": {
       "providerId": "inference",
+      "modelId": "gpt-6.2-astra"
+    },
+    "label": "gpt-6.2-astra",
+    "api": "openai-completions",
+    "contextWindow": 922000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 8,
+      "outputPerMillion": 40
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "gpt-6.3-astra"
+    },
+    "label": "gpt-6.3-astra",
+    "api": "openai-completions",
+    "contextWindow": 922000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 8,
+      "outputPerMillion": 40
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
       "modelId": "grok-4.5"
     },
     "label": "grok-4.5",
@@ -1443,7 +1493,7 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.07,
+      "inputPerMillion": 1.18,
       "outputPerMillion": 15
     },
     "effort": {
@@ -1493,8 +1543,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.8,
-      "outputPerMillion": 9
+      "inputPerMillion": 1.45,
+      "outputPerMillion": 7.25
     },
     "effort": {
       "off": "none",
@@ -1518,8 +1568,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 2.7,
-      "outputPerMillion": 13.5
+      "inputPerMillion": 2.4,
+      "outputPerMillion": 12
     },
     "effort": {
       "off": "none",
@@ -1543,8 +1593,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.44,
-      "outputPerMillion": 7.2
+      "inputPerMillion": 1.16,
+      "outputPerMillion": 5.8
     },
     "effort": {
       "off": "none",
