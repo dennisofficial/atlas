@@ -36,10 +36,10 @@ describe('RotateContextTool', () => {
     expect(outcome.modelText).toBe(ROTATE_CONTEXT_MODEL_TEXT)
   })
 
-  it('refuses instructions over 2000 characters', async () => {
-    const outcome = await invoke({ instructions: 'x'.repeat(2001) })
+  it('accepts long instructions', async () => {
+    const outcome = await invoke({ instructions: 'x'.repeat(20_000) })
 
-    expect(outcome.ok).toBe(false)
+    expect(outcome.ok).toBe(true)
   })
 
   it('refuses an unknown field', async () => {
