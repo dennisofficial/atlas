@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  EClientRequest,
-  searchWorkspaceFilesParamsSchema,
-  searchWorkspaceFilesReplySchema,
-} from '../index'
+import { searchWorkspaceFilesParamsSchema, searchWorkspaceFilesReplySchema } from '../index'
 
 describe('file search wire schemas', () => {
-  it('names the op', () => {
-    expect(String(EClientRequest.SearchWorkspaceFiles)).toBe('search-workspace-files')
-  })
-
   it('wants a query and an optional bounded limit', () => {
     expect(searchWorkspaceFilesParamsSchema.safeParse({ query: 'a' }).success).toBe(true)
     expect(searchWorkspaceFilesParamsSchema.safeParse({ query: 'a', limit: 200 }).success).toBe(

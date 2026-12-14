@@ -3,7 +3,7 @@
 ## Backlog (ranked)
 
 1. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
-2. `packages/wire/src/channel-wire.ts` serve frames, codecs, subprotocol and `capabilities.ts` have no consumer outside wire since 2026-12-11 (check wire's own specs and `scripts/check-wire-skew.ts`). Delete them with `runtime-checkpoint.ts` (no consumer since 2026-11-30).
+2. Wire payload schemas that only the v1 serve channel read (`request-wire.ts`, `said-wire.ts` take-back/say-to-agent params, `rotation-wire.ts`, `subscription-wire.ts` op params, `terminal-wire.ts` output/exit, `signal-wire.ts`, `channel-ticket.ts`): check each for a consumer outside wire, delete the dead ones. `core/src/attachments/legacy-send-fields.ts:11` still cites the deleted `ECapability.Attachments`; check whether the legacy send fields are still read.
 3. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
 4. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
 5. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
@@ -27,6 +27,11 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-14
+
+- Fixed: `packages/wire` still exported the v1 serve channel contract with no consumer outside wire: frames and codecs (`channel-wire.ts`), capabilities, runtime checkpoint, sandbox rotation receipts, `agent-compat.ts` downgrades, and the `wire-skew` check with `scripts/check-wire-skew.ts` (dropped from `lint`). Deleted them and 6 specs; stripped frame/op-name asserts from 12 payload specs. `said-wire`/`turn-outcome-wire` are now exported from both entries directly. README updated.
+- Pinned in new `entry-exports.spec.ts` (passed on main first): 10 live payload exports exist on root and web. Mutations: drop the said-wire web export (fails 4), drop the turn-outcome root export (fails 6).
 
 ### 2026-12-11
 

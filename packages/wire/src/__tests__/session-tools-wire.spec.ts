@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  decodeServeFrame,
   EChangeScope,
-  EClientRequest,
-  encodeFrame,
-  EServeFrame,
   pendingEditReplySchema,
   readGitChangesParamsSchema,
   serviceSnapshotWireSchema,
@@ -15,8 +11,7 @@ import {
 } from '../index'
 
 describe('git changes wire', () => {
-  it('names the op and accepts exactly the three scopes', () => {
-    expect(String(EClientRequest.ReadGitChanges)).toBe('read-git-changes')
+  it('accepts exactly the three scopes', () => {
     for (const scope of Object.values(EChangeScope)) {
       expect(readGitChangesParamsSchema.safeParse({ scope }).success).toBe(true)
     }
@@ -33,22 +28,6 @@ describe('terminal wire', () => {
     expect(
       terminalResizeParamsSchema.safeParse({ terminalId: 't', cols: 9999, rows: 1 }).success,
     ).toBe(false)
-  })
-
-  it('round-trips output and exit frames', () => {
-    const output = {
-      kind: EServeFrame.TerminalOutput,
-      terminalId: 'term_1',
-      data: 'hi\r\n',
-    } as const
-    const exit = {
-      kind: EServeFrame.TerminalExit,
-      terminalId: 'term_1',
-      exitCode: 0,
-      signal: null,
-    } as const
-    expect(decodeServeFrame(encodeFrame(output))).toEqual(output)
-    expect(decodeServeFrame(encodeFrame(exit))).toEqual(exit)
   })
 })
 

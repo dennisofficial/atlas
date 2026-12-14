@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  CHANNEL_PROTOCOL_VERSION,
-  EClientRequest,
   listMentionFilesParamsSchema,
   listMentionFilesReplySchema,
   mentionFileExistsParamsSchema,
@@ -11,13 +9,6 @@ import {
 } from '../index'
 
 describe('mention wire schemas', () => {
-  it('names the ops and speaks the current protocol', () => {
-    expect(String(EClientRequest.ListMentionFiles)).toBe('list-mention-files')
-    expect(String(EClientRequest.MentionFileExists)).toBe('mention-file-exists')
-    expect(String(EClientRequest.ReadMentionFile)).toBe('read-mention-file')
-    expect(CHANNEL_PROTOCOL_VERSION).toBe(33)
-  })
-
   it('wants exactly a thread and a directory or path', () => {
     expect(
       listMentionFilesParamsSchema.safeParse({ threadId: 't', directory: 'src' }).success,
