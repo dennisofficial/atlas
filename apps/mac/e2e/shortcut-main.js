@@ -13,6 +13,7 @@ import { createInputDriver, createOsDriver } from './os-driver.js'
 import { proveAppHistory } from './shortcut-scenario-app-history.js'
 import { proveModals } from './shortcut-scenario-modals.js'
 import { proveCloseHandoff } from './shortcut-scenario-close-handoff.js'
+import { proveFirstClick } from './shortcut-scenario-first-click.js'
 import { proveNavigation } from './shortcut-scenario-navigation.js'
 import { proveNoop } from './shortcut-scenario-noop.js'
 import { provePageTools } from './shortcut-scenario-tools.js'
@@ -181,6 +182,7 @@ async function run() {
       keyboardTool: process.env.ATLAS_MAC_KEYBOARD,
     })
     result.contentBounds = win.getContentBounds()
+    result.inputSettles = input.settles()
     if (process.env.ATLAS_SHORTCUT_SCENARIO === 'app-history') {
       result.appHistory = await proveAppHistory({
         probe,
@@ -189,6 +191,23 @@ async function run() {
         win,
       })
       writeReport({ file: 'app-history-report.json' })
+      app.exit(0)
+      return
+    }
+    if (process.env.ATLAS_SHORTCUT_SCENARIO === 'first-click') {
+      result.firstClick = await proveFirstClick({
+        probe,
+        input,
+        origin: server.origin,
+        win,
+        native: nativeOf,
+        os,
+        activateWindow: () => {
+          app.focus({ steal: true })
+          win.focus()
+        },
+      })
+      writeReport({ file: 'first-click-report.json' })
       app.exit(0)
       return
     }

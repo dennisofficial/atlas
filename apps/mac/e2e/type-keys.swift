@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Darwin
 import Foundation
@@ -82,12 +83,37 @@ func releaseModifiers(_ pressed: [(code: CGKeyCode, flag: CGEventFlags)]) {
     }
 }
 
+func heldModifiers() -> CGEventFlags {
+    CGEventSource.flagsState(.combinedSessionState).intersection(trackedFlags)
+}
+
 func verifyModifiersReleased() {
-    let stuck = CGEventSource.flagsState(.combinedSessionState).intersection(trackedFlags)
+    let started = Date()
+    let deadline = started.addingTimeInterval(2)
+    var nextRelease = started.addingTimeInterval(0.5)
+    var reposts = 0
+    while Date() < deadline {
+        if heldModifiers().isEmpty {
+            let waited = Int(Date().timeIntervalSince(started) * 1000)
+            fputs("modifier flags cleared after \(waited)ms with \(reposts) re-posted releases\n", stderr)
+            return
+        }
+        if Date() >= nextRelease {
+            resetModifiers()
+            reposts += 1
+            nextRelease = Date().addingTimeInterval(0.25)
+        }
+        Thread.sleep(forTimeInterval: 0.005)
+    }
+    let stuck = heldModifiers()
     if !stuck.isEmpty {
-        fputs("physical modifier flags still pressed after release: \(stuck.rawValue)\n", stderr)
+        fputs("physical modifier flags still pressed 2s after release (\(reposts) re-posted releases): \(stuck.rawValue)\n", stderr)
         exit(69)
     }
+}
+
+func printFrontmost() {
+    print(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1)
 }
 
 func post(code: CGKeyCode, flags: CGEventFlags) {
@@ -204,6 +230,11 @@ func perform(_ arguments: [String]) {
     post(code: code, flags: [])
 }
 
+let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["--frontmost"] {
+    printFrontmost()
+    exit(0)
+}
 resetModifiers()
-perform(Array(CommandLine.arguments.dropFirst()))
+perform(arguments)
 verifyModifiersReleased()

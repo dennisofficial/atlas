@@ -6,6 +6,7 @@ import { nativeImage } from 'electron'
 
 import {
   chordCommandOf,
+  frontmostCommandOf,
   mouseButtonCommandOf,
   pressCommandOf,
   typingCommandOf,
@@ -135,6 +136,12 @@ const toScreen = (box, point) => ({
 })
 
 export function createInputDriver({ platform, box, keyboardTool }) {
+  const settles = []
+  const noteSettle = ({ action, stderr }) => {
+    const match = /cleared after (\d+)ms with (\d+) re-posted/.exec(stderr)
+    if (match === null) return
+    settles.push({ action, ms: Number(match[1]), reposts: Number(match[2]) })
+  }
   const click = async (point) => {
     const at = toScreen(box(), point)
     const result =
@@ -151,16 +158,19 @@ export function createInputDriver({ platform, box, keyboardTool }) {
   const type = async (text) => {
     const result = await run(typingCommandOf({ platform, text, keyboardTool }))
     if (result.code !== 0) throw new Error(`type failed: ${result.stderr.trim()}`)
+    noteSettle({ action: 'type', stderr: result.stderr })
     await sleep(120)
   }
   const press = async (key) => {
     const result = await run(pressCommandOf({ platform, key, keyboardTool }))
     if (result.code !== 0) throw new Error(`key ${key} failed: ${result.stderr.trim()}`)
+    noteSettle({ action: `key ${key}`, stderr: result.stderr })
     await sleep(120)
   }
   const chord = async ({ key, shift, alt, control }) => {
     const result = await run(chordCommandOf({ platform, key, shift, alt, control, keyboardTool }))
     if (result.code !== 0) throw new Error(`chord ${key} failed: ${result.stderr.trim()}`)
+    noteSettle({ action: `chord ${key}`, stderr: result.stderr })
     await sleep(120)
   }
   const mouseButton = async ({ button, point }) => {
@@ -172,7 +182,13 @@ export function createInputDriver({ platform, box, keyboardTool }) {
       throw new Error(`mouse ${button} failed at ${at.x},${at.y}: ${result.stderr.trim()}`)
     await sleep(150)
   }
-  return { click, type, press, chord, mouseButton }
+  const frontmostPid = async () => {
+    if (platform !== 'darwin') return process.pid
+    const result = await run(frontmostCommandOf({ keyboardTool }))
+    if (result.code !== 0) throw new Error(`frontmost query failed: ${result.stderr.trim()}`)
+    return Number(result.stdout.toString().trim())
+  }
+  return { click, type, press, chord, mouseButton, frontmostPid, settles: () => settles }
 }
 
 export { sleep }

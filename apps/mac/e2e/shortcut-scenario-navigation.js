@@ -54,6 +54,8 @@ export async function proveNavigation({
       stage,
       windowFocused: win.isFocused() === true,
       pageContentsFocused: pageA.isFocused() === true,
+      frontmost: { pid: await input.frontmostPid().catch(String), app: process.pid },
+      bounds: win.getContentBounds(),
       native: native(),
       host: { active: host?.active ?? null, activeId: host?.model?.activeId ?? null },
       page,
@@ -68,7 +70,10 @@ export async function proveNavigation({
         const page = await probe.pageState(pageA)
         const host = await probe.host()
         const slots = native()
+        const frontmost = await input.frontmostPid()
+        if (frontmost !== process.pid) activateWindow()
         return win.isFocused() === true &&
+          frontmost === process.pid &&
           pageA.isFocused() === true &&
           page.focused === true &&
           slots.overlay === false &&

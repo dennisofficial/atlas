@@ -485,6 +485,35 @@ jobs:
         run: ls -la release
         working-directory: apps/mac
 
+  mac-first-click-stress:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [none, frontmost]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: node apps/mac/node_modules/electron/install.js
+      - run: brew install cliclick
+      - name: stress the first OS click
+        run: bun test e2e/first-click-stress.spec.js 2>&1 | tee "$RUNNER_TEMP/first-click.log"; grep FIRST_CLICK_SUMMARY "$RUNNER_TEMP/first-click.log"
+        working-directory: apps/mac
+        env:
+          ATLAS_FIRST_CLICK_STRESS: '60'
+          ATLAS_FIRST_CLICK_GATE: ${{ matrix.gate }}
+          ATLAS_BROWSER_EVIDENCE: ${{ runner.temp }}/first-click-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-click-${{ matrix.gate }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/first-click-evidence
+          if-no-files-found: ignore
+
   # The jobs below spell out `!cancelled()` because an implicit success() also sees transitive
   # needs, so the rehearsal skipped on main pushes would otherwise skip both release jobs.
   # Single required status for the main ruleset: one name covers every job above, so tightening

@@ -2,10 +2,24 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   chordCommandOf,
+  frontmostCommandOf,
   mouseButtonCommandOf,
   pressCommandOf,
   typingCommandOf,
 } from '../e2e/input-commands.js'
+
+describe('native OS frontmost application', () => {
+  it('asks the native helper for the frontmost process', () => {
+    expect(frontmostCommandOf({ keyboardTool: '/tmp/native-keys' })).toEqual({
+      command: '/tmp/native-keys',
+      args: ['--frontmost'],
+    })
+  })
+
+  it('fails clearly if the native helper was not built', () => {
+    expect(() => frontmostCommandOf({})).toThrow('not built')
+  })
+})
 
 describe('native OS key presses', () => {
   it('posts physical macOS ArrowDown through the native keyboard helper', () => {
