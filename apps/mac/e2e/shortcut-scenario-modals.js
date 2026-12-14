@@ -27,7 +27,7 @@ export async function proveModals({ probe, input, win }) {
 
   const page = probe.pageOfPath(pathOfUrl(activeUrlOf(sheet)))
   assert(page !== undefined, 'the sheet browser has no native page')
-  const field = await probe.clickPage({ contents: page, selector: '#field', bounds })
+  const field = await probe.pointAtPage({ contents: page, selector: '#field', bounds, input })
   await input.click(field)
   await probe.waitFor({
     read: async () => (await probe.pageState(page)).focused,

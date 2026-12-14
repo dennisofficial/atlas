@@ -82,7 +82,7 @@ export async function proveNavigation({
     throw new Error(`${error.message}\n${JSON.stringify(await fieldTrace('activation'))}`)
   }
 
-  const field = await probe.clickPage({ contents: pageA, selector: '#field', bounds })
+  const field = await probe.pointAtPage({ contents: pageA, selector: '#field', bounds, input })
   const initialNative = native()
   const beforeClick = await probe.pageState(pageA)
   await input.click(field)
@@ -136,7 +136,7 @@ export async function proveNavigation({
   )
 
   const tabId = initial.model.activeId
-  const link = await probe.clickPage({ contents: pageA, selector: '#link', bounds })
+  const link = await probe.pointAtPage({ contents: pageA, selector: '#link', bounds, input })
   await input.click(link)
   let anchorLast
   let onB

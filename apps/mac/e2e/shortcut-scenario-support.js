@@ -67,6 +67,18 @@ const PAGE_STATE = `({
   focused: document.hasFocus(),
 })`
 
+const POINTER_SPY = `(() => {
+  if (window.__osPointer === undefined) {
+    window.addEventListener('mousemove', (event) => {
+      window.__osPointer = { x: event.clientX, y: event.clientY }
+    }, true)
+  }
+  window.__osPointer = null
+  return true
+})()`
+
+const POINTER_SEEN = 'window.__osPointer ?? null'
+
 export const clickVisible = async ({ input, rect, bounds, label }) => {
   assert(rect !== null && rect !== undefined, `missing visible control ${label}`)
   assert(rect.width > 0 && rect.height > 0, `hidden control ${label}`)
@@ -148,7 +160,7 @@ export function createProbe({ win, origin, webContents }) {
   const pageOfPath = (path) =>
     pages().find((contents) => new URL(contents.getURL()).pathname === path)
   const pageState = (contents) => contents.executeJavaScript(PAGE_STATE)
-  const clickPage = async ({ contents, selector, bounds }) => {
+  const pointAtPage = async ({ contents, selector, bounds, input }) => {
     const rect = await rectIn({ contents, selector })
     assert(rect !== null, `missing page element ${selector}`)
     const state = await host()
@@ -164,6 +176,16 @@ export function createProbe({ win, origin, webContents }) {
         `page point ${JSON.stringify(point)} is outside content bounds ${JSON.stringify(box)}`,
       )
     }
+    await contents.executeJavaScript(POINTER_SPY)
+    await waitFor({
+      read: async () => {
+        await input.hover({ x: point.x - 3, y: point.y })
+        await input.hover(point)
+        const seen = await contents.executeJavaScript(POINTER_SEEN)
+        return seen !== null && Math.abs(seen.x - rect.cx) <= 3 && Math.abs(seen.y - rect.cy) <= 3
+      },
+      message: `the page never saw the OS pointer over ${selector}`,
+    })
     return point
   }
   return {
@@ -175,6 +197,6 @@ export function createProbe({ win, origin, webContents }) {
     pages,
     pageOfPath,
     pageState,
-    clickPage,
+    pointAtPage,
   }
 }

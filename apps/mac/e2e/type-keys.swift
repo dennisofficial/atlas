@@ -82,10 +82,26 @@ func releaseModifiers(_ pressed: [(code: CGKeyCode, flag: CGEventFlags)]) {
     }
 }
 
+func heldModifiers() -> CGEventFlags {
+    CGEventSource.flagsState(.combinedSessionState).intersection(trackedFlags)
+}
+
 func verifyModifiersReleased() {
-    let stuck = CGEventSource.flagsState(.combinedSessionState).intersection(trackedFlags)
+    let deadline = Date().addingTimeInterval(2)
+    var nextRelease = Date().addingTimeInterval(0.5)
+    var reposts = 0
+    while Date() < deadline {
+        if heldModifiers().isEmpty { return }
+        if Date() >= nextRelease {
+            resetModifiers()
+            reposts += 1
+            nextRelease = Date().addingTimeInterval(0.25)
+        }
+        Thread.sleep(forTimeInterval: 0.005)
+    }
+    let stuck = heldModifiers()
     if !stuck.isEmpty {
-        fputs("physical modifier flags still pressed after release: \(stuck.rawValue)\n", stderr)
+        fputs("physical modifier flags still pressed 2s after release (\(reposts) re-posted releases): \(stuck.rawValue)\n", stderr)
         exit(69)
     }
 }

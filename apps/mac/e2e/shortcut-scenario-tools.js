@@ -9,7 +9,7 @@ import {
 const focusPage = async ({ probe, input, path, bounds }) => {
   const page = probe.pageOfPath(path)
   assert(page !== undefined, `no native page exists for ${path}`)
-  const field = await probe.clickPage({ contents: page, selector: '#field', bounds })
+  const field = await probe.pointAtPage({ contents: page, selector: '#field', bounds, input })
   await input.click(field)
   await probe.waitFor({
     read: async () => (await probe.pageState(page)).focused,
@@ -63,7 +63,12 @@ export async function provePageTools({ probe, input, origin, win, commands, nati
     if (activePath !== '') {
       const current = probe.pageOfPath(activePath)
       if (current !== undefined) {
-        const field = await probe.clickPage({ contents: current, selector: '#field', bounds })
+        const field = await probe.pointAtPage({
+          contents: current,
+          selector: '#field',
+          bounds,
+          input,
+        })
         await input.click(field)
         await probe.waitFor({
           read: async () => (await probe.pageState(current)).focused,

@@ -217,17 +217,19 @@ export async function proveAppHistory({ probe, input, origin, win }) {
     accept: (page) => page !== undefined,
     message: 'the session native page never loaded /a',
   })
-  const link = await probe.clickPage({
+  const link = await probe.pointAtPage({
     contents: guest,
     selector: '#link',
     bounds: () => win.getContentBounds(),
+    input,
   })
   await input.click(link)
   await waitGuest({ page: guest, path: '/b', message: 'the guest link never reached /b' })
-  const field = await probe.clickPage({
+  const field = await probe.pointAtPage({
     contents: guest,
     selector: '#field',
     bounds: () => win.getContentBounds(),
+    input,
   })
   await input.click(field)
   await waitFor({
