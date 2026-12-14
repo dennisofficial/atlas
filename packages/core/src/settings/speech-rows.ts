@@ -8,12 +8,12 @@ import { ESettingId } from './setting-id'
 import { ESettingKind } from './value'
 
 const VOICE_OPTIONS = [
-  { value: ESpeechVoice.Harper, label: 'Harper', detail: 'warm' },
-  { value: ESpeechVoice.Ethan, label: 'Ethan' },
-  { value: ESpeechVoice.Grant, label: 'Grant' },
-  { value: ESpeechVoice.Sage, label: 'Sage' },
-  { value: ESpeechVoice.Emily, label: 'Emily' },
-  { value: ESpeechVoice.Harry, label: 'Harry' },
+  { value: ESpeechVoice.Harry, label: 'Harry', detail: 'British' },
+  { value: ESpeechVoice.Emily, label: 'Emily', detail: 'British' },
+  { value: ESpeechVoice.Harper, label: 'Harper', detail: 'American' },
+  { value: ESpeechVoice.Ethan, label: 'Ethan', detail: 'American' },
+  { value: ESpeechVoice.Grant, label: 'Grant', detail: 'American' },
+  { value: ESpeechVoice.Sage, label: 'Sage', detail: 'American' },
 ] as const
 
 export const SPEECH_ROWS: readonly SettingDefinition[] = [
@@ -23,7 +23,7 @@ export const SPEECH_ROWS: readonly SettingDefinition[] = [
     group: 'Read aloud',
     label: 'Voice',
     description:
-      'Which voice reads replies aloud. Only voices that support Zero Data Retention are offered, because the gateway refuses the rest. Synthesis uses your own AI Gateway key.',
+      'Which voice reads replies aloud, on every device you use. Only voices that support Zero Data Retention are offered, because the gateway refuses the rest. Synthesis uses your own AI Gateway key.',
     kind: ESettingKind.Choice,
     fallback: DEFAULT_SPEECH_VOICE,
     options: VOICE_OPTIONS,

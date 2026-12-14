@@ -22,6 +22,13 @@ describe('speech settings mapper', () => {
     })
   })
 
+  it('reads Harry at 1.5x for a user who never chose', () => {
+    expect(speechSettingsFrom(new Map())).toEqual({
+      voice: ESpeechVoice.Harry,
+      rate: ESpeechRate.OneAndHalf,
+    })
+  })
+
   it('writes the chosen voice and rate', () => {
     const saved = speechSettingsFrom(new Map())
     const draft = { ...saved, voice: ESpeechVoice.Ethan, rate: ESpeechRate.Double }

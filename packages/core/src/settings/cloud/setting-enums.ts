@@ -51,7 +51,7 @@ export enum ESpeechVoice {
   Harry = 'harry',
 }
 
-export const DEFAULT_SPEECH_VOICE = ESpeechVoice.Harper
+export const DEFAULT_SPEECH_VOICE = ESpeechVoice.Harry
 
 export enum ESpeechRate {
   Normal = '1',
