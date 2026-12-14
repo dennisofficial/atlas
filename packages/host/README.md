@@ -114,7 +114,7 @@ only what it can rebuild or drop.
 
 ### Call the daemon
 
-- `RemoteCalls`: the client of the daemon link. `open`, `ready`, `linked`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `handoff`, `bootId`, `close`. Each `on*` method returns an unsubscribe function: `onEvent`, `onReady`, `onScopeCancelled`, `onClose`.
+- `RemoteCalls`: the client of the daemon link. `open`, `ready`, `linked`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `handoff`, `bootId`, `close`. Each `on*` method returns an unsubscribe function. `onEvent` hands each `EventFrame` to its listener, `onReady` gets the `RemoteHello` that opens the link, `onScopeCancelled` gets a `ScopeCancelled`, and `onClose` gets the `RemoteCloseReason`.
 - `ready()` waits for the link the wake promised under `DAEMON_READY_DEADLINE_MS` (2 minutes), the
   same bound the pod's daemon has in `@dltech/atlas-pods`, and rejects with `ReadyTimeoutError`. A call
   made while the link is down waits `READY_TIMEOUT_MS` (60 s) instead.
