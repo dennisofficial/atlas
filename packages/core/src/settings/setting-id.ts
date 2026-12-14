@@ -19,6 +19,8 @@ export enum ESettingId {
   WebSearchBackend = 'web.searchBackend',
   WebSearchKey = 'web.searchKey',
   ImageModel = 'images.model',
+  SpeechVoice = 'speech.voice',
+  SpeechRate = 'speech.rate',
   ModelId = 'model.id',
   ModelEffort = 'model.effort',
   ModelFast = 'model.fast',

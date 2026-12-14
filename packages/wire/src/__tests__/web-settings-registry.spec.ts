@@ -89,6 +89,10 @@ describe('cloud setting registry', () => {
       ['web.notifications.quietTo', '24:00', false],
       ['web.notifications.event.finished.push', false, true],
       ['web.notifications.event.finished.push', 'no', false],
+      ['speech.voice', 'harper', true],
+      ['speech.voice', 'barry', false],
+      ['speech.rate', '1.5', true],
+      ['speech.rate', '3', false],
     ]
     for (const [key, value, ok] of cases) {
       expect(validateCloudSetting({ key, stored: stored(value) }).ok).toBe(ok)
@@ -129,6 +133,8 @@ describe('cloud setting registry', () => {
       ESettingConsumer.Api,
     )
     expect(CLOUD_SETTING_REGISTRY.get('web.appearance.theme')?.consumer).toBe(ESettingConsumer.None)
+    expect(CLOUD_SETTING_REGISTRY.get('speech.voice')?.consumer).toBe(ESettingConsumer.None)
+    expect(CLOUD_SETTING_REGISTRY.get('speech.rate')?.consumer).toBe(ESettingConsumer.None)
   })
 
   it('every fallback satisfies its own schema', () => {

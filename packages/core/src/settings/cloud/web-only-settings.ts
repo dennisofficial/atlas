@@ -3,7 +3,11 @@ import { z } from 'zod'
 import type { CloudSettingEntry } from './setting-entry'
 import { ESettingConsumer, settingEntry } from './setting-entry'
 import {
+  DEFAULT_SPEECH_RATE,
+  DEFAULT_SPEECH_VOICE,
   EFileIconStyle,
+  ESpeechRate,
+  ESpeechVoice,
   ETheme,
   NOTIFY_CHANNEL_IDS,
   NOTIFY_EVENT_IDS,
@@ -73,4 +77,10 @@ export const WEB_ONLY_SETTING_ENTRIES = [
   }),
   webEntry({ key: 'web.notifications.timezone', schema: z.string(), fallback: '' }),
   webEntry({ key: 'web.routine.timezone', schema: z.string(), fallback: '' }),
+  webEntry({
+    key: 'speech.voice',
+    schema: z.enum(ESpeechVoice),
+    fallback: DEFAULT_SPEECH_VOICE,
+  }),
+  webEntry({ key: 'speech.rate', schema: z.enum(ESpeechRate), fallback: DEFAULT_SPEECH_RATE }),
 ]

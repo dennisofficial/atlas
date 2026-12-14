@@ -49,6 +49,8 @@ account through `gatewayKeyOf` and mints the transcription token with it. The AP
 never falls back to one. `dictation.availability` tells surfaces whether to show the mic. `dictation.token` refuses
 a user with no key with a 412 carrying `DICTATION_NEEDS_GATEWAY_KEY_CODE`.
 
+**Read aloud uses the caller's own AI Gateway key.** `src/api/cloud/speech` synthesizes a reply sentence with `microsoft/mai-voice-2.1-flash` through the caller's own gateway key, from `generateSpeech` in `ai`. It caches the mp3 in Vercel Blob under `speech/<userId>/<sha256(model|voice|text)>` and answers a presigned URL the client plays without a header. `speech.availability` tells surfaces whether to show the speaker, and `speech.synthesize` refuses a user with no key with a 412 carrying `SPEECH_NEEDS_GATEWAY_KEY_CODE`. The API holds no AI key of its own here either.
+
 ## One app: `src/api` and `src/agent`
 
 `main.ts` is the only entry. It hydrates the tier, validates env, asserts that the agent can boot, then
