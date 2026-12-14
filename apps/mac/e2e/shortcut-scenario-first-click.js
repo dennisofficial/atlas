@@ -25,12 +25,40 @@ const nativeRectOf = ({ win, contents }) => {
 }
 
 const countDowns = (contents) => {
-  const count = { downs: 0 }
+  const count = { downs: 0, ups: 0, moves: 0, log: [] }
+  const started = Date.now()
   contents.on('input-event', (_event, input) => {
     if (input.type === 'mouseDown') count.downs += 1
+    if (input.type === 'mouseUp') count.ups += 1
+    if (input.type === 'mouseMove') count.moves += 1
+    if (input.type.startsWith('mouse') && input.type !== 'mouseMove' && count.log.length < 12) {
+      count.log.push({
+        type: input.type,
+        x: input.x,
+        y: input.y,
+        clickCount: input.clickCount,
+        t: Date.now() - started,
+      })
+    }
   })
   return count
 }
+
+const PAGE_SPY = `(() => {
+  if (window.__spy !== undefined) return true
+  window.__spy = { pointerdown: 0, mousedown: 0, mouseup: 0, click: 0, mousemove: 0, focus: 0, blur: 0, target: null }
+  for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'mousemove']) {
+    window.addEventListener(type, (event) => {
+      window.__spy[type] += 1
+      if (type === 'pointerdown') window.__spy.target = event.target?.id || event.target?.tagName || null
+    }, true)
+  }
+  window.addEventListener('focus', () => { window.__spy.focus += 1 }, true)
+  window.addEventListener('blur', () => { window.__spy.blur += 1 }, true)
+  return true
+})()`
+
+const spyOf = (contents) => contents.executeJavaScript('window.__spy ?? null')
 
 const within = async ({ read, timeout }) => {
   const started = Date.now()
@@ -55,6 +83,7 @@ export async function proveFirstClick({ probe, input, origin, win, native, activ
   assert(pageA !== undefined, 'no native page exists for /a')
   const host = countDowns(win.webContents)
   const page = countDowns(pageA)
+  await pageA.executeJavaScript(PAGE_SPY)
   const gate = process.env.ATLAS_FIRST_CLICK_GATE ?? 'none'
   activateWindow()
   pageA.focus()
@@ -90,7 +119,14 @@ export async function proveFirstClick({ probe, input, origin, win, native, activ
     slot: hostState.slot,
     nativeRect: nativeRectOf({ win, contents: pageA }),
     contentBounds: win.getContentBounds(),
+    spyBefore: await spyOf(pageA),
   }
+  if (gate === 'hover') {
+    await input.hover(field)
+    await sleep(150)
+  }
+  if (gate === 'wait') await sleep(1000)
+  const movesBefore = page.moves
   await input.click(field)
   const domMs = await within({
     read: async () => (await probe.pageState(pageA)).clicks > before.clicks,
@@ -100,6 +136,10 @@ export async function proveFirstClick({ probe, input, origin, win, native, activ
     domMs,
     hostDowns: host.downs,
     pageDowns: page.downs,
+    pageUps: page.ups,
+    pageMovesDuringClick: page.moves - movesBefore,
+    log: [...page.log],
+    spy: await spyOf(pageA),
     frontAfter: await input.frontmostPid(),
     active: (await probe.pageState(pageA)).active,
   }

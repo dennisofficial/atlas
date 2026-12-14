@@ -155,6 +155,15 @@ export function createInputDriver({ platform, box, keyboardTool }) {
       throw new Error(`click failed at ${at.x},${at.y}: ${result.stderr.trim()}`)
     await sleep(120)
   }
+  const hover = async (point) => {
+    const at = toScreen(box(), point)
+    const result =
+      platform === 'darwin'
+        ? await run({ command: 'cliclick', args: [`m:${at.x},${at.y}`] })
+        : await run({ command: 'xdotool', args: ['mousemove', String(at.x), String(at.y)] })
+    if (result.code !== 0)
+      throw new Error(`hover failed at ${at.x},${at.y}: ${result.stderr.trim()}`)
+  }
   const type = async (text) => {
     const result = await run(typingCommandOf({ platform, text, keyboardTool }))
     if (result.code !== 0) throw new Error(`type failed: ${result.stderr.trim()}`)
@@ -188,7 +197,7 @@ export function createInputDriver({ platform, box, keyboardTool }) {
     if (result.code !== 0) throw new Error(`frontmost query failed: ${result.stderr.trim()}`)
     return Number(result.stdout.toString().trim())
   }
-  return { click, type, press, chord, mouseButton, frontmostPid, settles: () => settles }
+  return { click, hover, type, press, chord, mouseButton, frontmostPid, settles: () => settles }
 }
 
 export { sleep }

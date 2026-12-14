@@ -97,6 +97,14 @@ describe.skipIf(ITERATIONS === 0)('first OS click stress', () => {
         firstMissedPageDown: runs.filter(
           (run) => run.first?.domMs === null && run.first.pageDowns > 0,
         ).length,
+        firstMissedPageUp: runs.filter((run) => run.first?.domMs === null && run.first.pageUps > 0)
+          .length,
+        firstMissedSpyPointer: runs.filter(
+          (run) => run.first?.domMs === null && (run.first.spy?.pointerdown ?? 0) > 0,
+        ).length,
+        firstMissedSpyUp: runs.filter(
+          (run) => run.first?.domMs === null && (run.first.spy?.mouseup ?? 0) > 0,
+        ).length,
         secondMissed: runs.filter((run) => run.second?.domMs === null).length,
         notFrontBefore: runs.filter(
           (run) => run.frontBefore !== undefined && run.frontBefore !== run.pid,

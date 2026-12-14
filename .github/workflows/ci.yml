@@ -492,8 +492,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gate: [none, frontmost]
-        shard: [1, 2]
+        gate: [none, hover, wait]
+        shard: [1]
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2.2.0
@@ -504,7 +504,7 @@ jobs:
         run: bun test e2e/first-click-stress.spec.js 2>&1 | tee "$RUNNER_TEMP/first-click.log"; grep FIRST_CLICK_SUMMARY "$RUNNER_TEMP/first-click.log"
         working-directory: apps/mac
         env:
-          ATLAS_FIRST_CLICK_STRESS: '60'
+          ATLAS_FIRST_CLICK_STRESS: '70'
           ATLAS_FIRST_CLICK_GATE: ${{ matrix.gate }}
           ATLAS_BROWSER_EVIDENCE: ${{ runner.temp }}/first-click-evidence
       - uses: actions/upload-artifact@v4
