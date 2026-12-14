@@ -6,6 +6,7 @@ import type {
   SandboxWakeEntry,
   SpawnItem,
   ToolRun,
+  WorkSegmentSummary,
 } from '@dltech/atlas-client/transcript'
 
 import type { ENoticeTone } from './notice-fields'
@@ -71,7 +72,7 @@ export type WorkRow = {
   kind: ERowKind.Work
   id: string
   items: readonly WorkItem[]
-  stepCount: number
+  summary: WorkSegmentSummary
   running: boolean
   durationMs: number | undefined
   startedAt: string | undefined

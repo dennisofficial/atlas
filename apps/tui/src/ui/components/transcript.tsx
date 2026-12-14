@@ -28,6 +28,7 @@ import type { OpenedInjections } from './blocks/system-context-expansion'
 import type { OpenedSubsets } from './blocks/tool-run-expansion'
 import { JumpToBottom, UNSEEN_ANCHOR_ID } from './new-divider'
 import { mountedEntriesOf } from './transcript-entries'
+import { turnSummariesOf } from '../turn-summary'
 import { TranscriptRail, RAIL_WIDTH } from './transcript-rail'
 import { PeekLine } from './peek-line'
 import type { RetryWait } from '../retry-countdown'
@@ -195,6 +196,10 @@ function DerivedTranscript(props: {
 
   const openedSubsets = useMemo((): OpenedSubsets => new WeakMap(), [])
   const openedInjections = useMemo((): OpenedInjections => new WeakMap(), [])
+  const turnSummaries = useMemo(
+    () => turnSummariesOf({ entries: model.entries, cwd: props.cwd }),
+    [model.entries, props.cwd],
+  )
 
   const peekLine =
     viewport.tailing || peeked === null ? null : (
@@ -222,6 +227,7 @@ function DerivedTranscript(props: {
     ...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent }),
     ...(props.podStart === undefined ? {} : { podStart: props.podStart }),
     faded: props.disconnected === true || props.stale === true,
+    turnSummaries,
   })
 
   return (
@@ -254,6 +260,7 @@ function DerivedTranscript(props: {
             turn={turn}
             width={bodyWidth}
             now={props.now}
+            cwd={props.cwd}
             rotating={props.rotating}
             attention={props.attention}
             accountLabel={props.accountLabel}

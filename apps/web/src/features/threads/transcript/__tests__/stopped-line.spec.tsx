@@ -48,7 +48,7 @@ const thinking = (stopped: boolean, resume?: ResumePoint | null): Segment => ({
       ...(resume === undefined ? {} : { resume }),
     },
   ],
-  stepCount: 1,
+  summary: { actions: 'Thought', failures: 0, live: null },
   running: false,
 })
 
@@ -141,7 +141,7 @@ describe('resuming a stopped turn from the transcript', () => {
               resume: CLEAN,
             },
           ],
-          stepCount: 2,
+          summary: { actions: 'Thought', failures: 0, live: null },
           running: false,
         },
       ],

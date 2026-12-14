@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
+import { EWorkAction } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { ETranscriptKind, type TranscriptRow } from '../data/transcript-items'
@@ -52,6 +53,13 @@ const tools = (id: string, second: number): TranscriptRow => ({
       kind: EToolKind.Shell,
       state: EToolState.Done,
       label: 'ls',
+      work: {
+        action: EWorkAction.Command,
+        path: null,
+        running: false,
+        failed: false,
+        live: 'Running ls',
+      },
     },
   ],
   at: at(second),
@@ -141,6 +149,13 @@ describe('ended turn fold', () => {
           state: EToolState.Done,
           label: 'edit a.ts',
           path: 'a.ts',
+          work: {
+            action: EWorkAction.Edit,
+            path: 'a.ts',
+            running: false,
+            failed: false,
+            live: 'Editing a.ts',
+          },
         },
       ],
       at: at(5),

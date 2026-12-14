@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { Attachment } from '@dltech/atlas-core'
+import { EWorkAction } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { markdownImagesOf } from '../markdown-images'
@@ -42,6 +43,13 @@ const readTool: TranscriptItem = {
       kind: EToolKind.Read,
       state: EToolState.Done,
       label: 'read',
+      work: {
+        action: EWorkAction.Read,
+        path: null,
+        running: false,
+        failed: false,
+        live: 'Reading a file',
+      },
       image: { id: 'call-1#image', picture, alt: 'read.png' },
     },
   ],

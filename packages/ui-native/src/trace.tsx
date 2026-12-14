@@ -18,6 +18,26 @@ export enum ETraceStatus {
 const toneOf = (status: ETraceStatus | undefined): ETextTone =>
   status === ETraceStatus.Error ? ETextTone.Destructive : ETextTone.Muted
 
+const trailingAt = (args: {
+  trailing: ReactNode
+  openable: boolean
+  expanded: boolean
+  color: string
+}): ReactNode => {
+  const chevron = args.openable ? (
+    <View style={{ transform: [{ rotate: args.expanded ? '90deg' : '0deg' }] }}>
+      <Icon icon={ChevronRight} color={args.color} size={16} />
+    </View>
+  ) : null
+  if (args.trailing === undefined || args.trailing === null) return chevron ?? undefined
+  return (
+    <View style={styles.trailing}>
+      {args.trailing}
+      {chevron}
+    </View>
+  )
+}
+
 export const Trace = ({
   children,
   style,
@@ -105,6 +125,7 @@ export const Step = ({
   children,
   contentStyle,
   onPress,
+  trailing,
 }: {
   icon?: ReactNode
   title: ReactNode
@@ -113,6 +134,7 @@ export const Step = ({
   status?: ETraceStatus | undefined
   meta?: ReactNode
   detail?: ReactNode | undefined
+  trailing?: ReactNode
   defaultOpen?: boolean
   autoOpen?: boolean
   children?: ReactNode
@@ -144,13 +166,7 @@ export const Step = ({
       status={status}
       meta={meta}
       detail={detail}
-      trailing={
-        openable ? (
-          <View style={{ transform: [{ rotate: expanded ? '90deg' : '0deg' }] }}>
-            <Icon icon={ChevronRight} color={theme.mutedForeground} size={16} />
-          </View>
-        ) : undefined
-      }
+      trailing={trailingAt({ trailing, openable, expanded, color: theme.mutedForeground })}
     />
   )
 
@@ -218,6 +234,11 @@ const styles = StyleSheet.create({
   },
   meta: {
     flexShrink: 0,
+  },
+  trailing: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(2),
   },
   content: {
     borderLeftWidth: StyleSheet.hairlineWidth,

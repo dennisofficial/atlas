@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
 import { isSessionWorking, isTurnRunning } from '@dltech/atlas-client/stream'
-import { spanMsOf, turnStartedAtOf } from '@dltech/atlas-client/transcript'
+import {
+  spanMsOf,
+  turnStartedAtOf,
+  EWorkAction,
+  type WorkCall,
+} from '@dltech/atlas-client/transcript'
 import { ESessionStatus } from '@dltech/atlas-core'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
@@ -37,6 +42,14 @@ const thought = (id: string, at?: string): TranscriptItem => ({
   heldOpen: false,
   ...(at === undefined ? {} : { at }),
 })
+const WORK_COMMAND: WorkCall = {
+  action: EWorkAction.Command,
+  path: null,
+  running: false,
+  failed: false,
+  live: 'Running ls',
+}
+
 const tools = (id: string, count: number, at?: string): TranscriptItem => ({
   kind: ETranscriptKind.Tools,
   id,
@@ -45,6 +58,7 @@ const tools = (id: string, count: number, at?: string): TranscriptItem => ({
     kind: EToolKind.Shell,
     state: EToolState.Done,
     label: 'ls',
+    work: WORK_COMMAND,
   })),
   ...(at === undefined ? {} : { at }),
 })
@@ -88,8 +102,8 @@ describe('agent messages are never grouped into work', () => {
     ])
     const work = turn?.segments.filter((segment) => segment.kind === ESegmentKind.Work)
     expect(work).toMatchObject([
-      { startedAt: 't0', endedAt: 't2', stepCount: 2 },
-      { startedAt: 't2', endedAt: 't3', stepCount: 1 },
+      { startedAt: 't0', endedAt: 't2', summary: { actions: 'Ran 2 commands' } },
+      { startedAt: 't2', endedAt: 't3', summary: { actions: 'Ran 1 command' } },
     ])
   })
 
@@ -112,7 +126,7 @@ describe('turnsOf', () => {
     const [turn] = agentTurns(turns)
     expect(shapeOf(turn?.segments)).toEqual(['work:th1,tl1', 'message:a1'])
     expect(turn?.segments[0]).toMatchObject({
-      stepCount: 3,
+      summary: { actions: 'Ran 2 commands' },
       startedAt: 't0',
       endedAt: 't3',
       running: false,
@@ -167,7 +181,7 @@ describe('turnsOf', () => {
       {
         kind: ESegmentKind.Work,
         items: [],
-        stepCount: 0,
+        summary: { actions: '' },
         running: true,
         startedAt: 't0',
       },
@@ -243,6 +257,7 @@ describe('work duration', () => {
     kind: EToolKind.Shell,
     state: EToolState.Done,
     label: 'ls',
+    work: WORK_COMMAND,
     at,
     settledAt,
   })
@@ -417,7 +432,11 @@ describe('a turn that has just begun', () => {
       turnStartedAt,
     })
     const tail = tailWorkOf(turns)
-    expect(tail).toMatchObject({ stepCount: 0, running: true, startedAt: turnStartedAt })
+    expect(tail).toMatchObject({
+      summary: { actions: '' },
+      running: true,
+      startedAt: turnStartedAt,
+    })
     expect(tail === undefined ? undefined : elapsedOf(tail)).toBe(2000)
   })
 

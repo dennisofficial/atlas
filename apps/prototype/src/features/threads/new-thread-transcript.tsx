@@ -35,7 +35,7 @@ function Turn({ message, visibleSteps, replyWords, onOpenFile }: TurnProps) {
         duration={done ? '9s' : `${Math.max(visibleSteps, 1)}s`}
         running={!done}
         defaultOpen
-        stepCount={visibleSteps}
+        summary={`${visibleSteps} steps`}
       >
         <Steps steps={FIRST_TURN_STEPS.slice(0, visibleSteps)} onOpenFile={onOpenFile} />
       </WorkSummary>
