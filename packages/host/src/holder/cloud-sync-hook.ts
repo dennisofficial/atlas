@@ -12,7 +12,14 @@ import {
   type CloudSynced,
   type ToolDefinition,
 } from '@dltech/atlas-core'
-import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
+import {
+  ECloudSyncPhase,
+  ESpan,
+  logFieldsOf,
+  spanWith,
+  type LogPort,
+  type TracePort,
+} from '@dltech/atlas-observability'
 
 import type { WorkspaceGate } from '../calls/workspace-gate'
 import type { SessionRecord } from './record/record-adapter'
@@ -34,6 +41,7 @@ type CloudSyncPusherArgs = {
   podReady(): boolean
   gate?: WorkspaceGate | undefined
   log?: LogPort | undefined
+  trace?: TracePort | undefined
 }
 
 const pushWhenPrepared = (args: { gate: WorkspaceGate; push: () => Promise<void> }): void => {
@@ -45,6 +53,15 @@ const pushWhenPrepared = (args: { gate: WorkspaceGate; push: () => Promise<void>
 
 const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => {
   let pushing: Promise<void> = Promise.resolve()
+  let inFlight = 0
+  const behind = (previous: Promise<void>): Promise<void> =>
+    inFlight === 0
+      ? previous
+      : spanWith(args.trace, {
+          name: ESpan.CloudSync,
+          fields: { phase: ECloudSyncPhase.Queue },
+          run: () => previous,
+        })
   const push = async (): Promise<void> => {
     if (args.syncCloud === undefined) return
     try {
@@ -63,7 +80,11 @@ const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => 
     }
   }
   return () => {
-    pushing = pushing.then(push)
+    const next = behind(pushing).then(push)
+    inFlight += 1
+    pushing = next.finally(() => {
+      inFlight -= 1
+    })
     return pushing
   }
 }
