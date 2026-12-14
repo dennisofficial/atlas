@@ -90,6 +90,14 @@
 - `packages/host`: `ARCHIVE_SETTLE_CAP_MS` (`src/holder/drain-cap.ts:6`) is not exported; the README drain list is complete.
 - `plugins/sessions`: "its turn stops" on archive holds since #3629 (`src/pod/archive-tool.ts:20-21`).
 - `plugins/github`: `githubCoreSlots` declares no views while the plugin owns the `subscriptions` fold; this is the open `SUBSCRIPTIONS_VIEW` item, not drift.
+- `packages/model-runtime`: `createProviderModel` omits `accountId` from its listed args on purpose; `onFastRefused` has its own section. `UnsupportedProviderError` is not a package-entry export.
+- `packages/sdk`: the first line `@dltech/atlas-sdk` is the workspace `name`; `@byatlas/agent-sdk` is the publish name (`scripts/write-dist-manifest.ts:44`). Lane labels (user, agent, notice, untrusted) name `ELane` members.
+- `packages/sdk`: `PathOutsideRootError` from `/tools` has no outside consumer; it stays unlisted.
+- `packages/core`: `envelopeOf`, `untrustedEnvelope`, `encodeEnvelopeBody`, `decodeEnvelopeBody` have no outside consumer; they stay unlisted.
+- `packages/agent`: `resultDraft`, `parkedDraftOf`, `draftsFor`, `DiscoveryToolsRegistry`, `deferredListingTextOf` have no outside consumer; they stay unlisted.
+- `packages/observability`: `PosthogTracer`, `PosthogTelemetry`, `serverTraceOptions`, the `ATLAS_TELEMETRY*_ENV` constants have no outside consumer; they stay unlisted.
+- `packages/control`: `/testing` re-exports only the five conformance suites the README names (`src/testing/index.ts`).
+- `plugins/web`: `web_fetch` timeout 30 s, 90 s with `render`, at most 120 s (`src/pod/read/jina-reader.ts:7,27`, `src/pod/fetch-page.ts:24-26`).
 
 ## Runs
 
@@ -199,3 +207,11 @@
 - Corrected 2 READMEs: core `EConfigLayer` order ends at `project`, #3629 `ARCHIVE_STOP_PAYLOAD`/`isArchiveStopPayload`, #3616 text clips (`clipCodePoints`, `clipText`, `oneLine`, `codeSpanRanges`); github `TRACKING_TARGET_TTL_MS`, `labelOf`/`runLabelOf`.
 - Removed github `PULL_REQUEST_NOTICES` (not exported from `/pod`). Dropped `packages/client` from the claim for #3635 (no drift).
 - Possible bugs: github ci-watch refusal still names a `subscribe` tool; `SessionStreamOlderPage` still not exported from api-router.
+
+### 2026-12-14
+
+- Window: 74 h (Monday). 17 changed READMEs. Rotation: `packages/media`, `packages/memory` (no drift).
+- Corrected 10 READMEs. Most fixes: #3648 envelopes (core `ToolOutcome.envelope`, lane section; web intro), #3644 model-runtime (`tracedLanguageModel` args, fast refusal, credential, media exports), client #3654/#3659/#3662 (`lifecycle?`, routine search and groups), sdk `webPlugin` options.
+- Omitted exports added: agent `RetryDeps`, `ModelWaitObserver`, `ThreadTreeSpend`; control routine row types; host link frame types; observability `recordsOutsideTrace`, `POSTHOG_KEY`/`POSTHOG_HOST`.
+- Open: about 120 `@dltech/atlas-client` exports with outside consumers are still unlisted (stream staged outcomes, crew subagent helpers, settings constants, transcript live steps). Check them in a rotation run.
+- Possible bugs: `ModelWaitObserver.blocked` has no caller; model-runtime "reads no clock" but `src/auth-repair.ts:8` and `src/providers/codex-turn-state.ts:27` call `Date.now`.

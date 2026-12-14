@@ -90,13 +90,38 @@ const transcriptEventOf = (args: {
   }
 }
 
+type CachedEvents = { pluginTypes: ReadonlySet<string>; events: Event[] }
+
+type CachedEvent = { pluginTypes: ReadonlySet<string>; transcript: Event | null }
+
+const cache = new WeakMap<readonly RecordEvent[], CachedEvents>()
+
+const eventCache = new WeakMap<RecordEvent, CachedEvent>()
+
+const stableTranscriptEventOf = (args: {
+  event: RecordEvent
+  pluginTypes: ReadonlySet<string>
+  wakes: ReadonlyMap<number, SandboxWake>
+}): Event | null => {
+  if (args.event.type === 'sandbox-wake-started') return transcriptEventOf(args)
+  const cached = eventCache.get(args.event)
+  if (cached !== undefined && cached.pluginTypes === args.pluginTypes) return cached.transcript
+  const transcript = transcriptEventOf(args)
+  eventCache.set(args.event, { pluginTypes: args.pluginTypes, transcript })
+  return transcript
+}
+
 export const transcriptEventsOf = (
   events: readonly RecordEvent[],
   pluginTypes: ReadonlySet<string> = NO_PLUGIN_TYPES,
 ): Event[] => {
+  const cached = cache.get(events)
+  if (cached !== undefined && cached.pluginTypes === pluginTypes) return cached.events
   const wakes = new Map(sandboxWakesOf(events).map((wake) => [wake.startedSeq, wake]))
-  return events.flatMap((event) => {
-    const mapped = transcriptEventOf({ event, pluginTypes, wakes })
-    return mapped === null ? [] : [mapped]
+  const mapped = events.flatMap((event) => {
+    const transcript = stableTranscriptEventOf({ event, pluginTypes, wakes })
+    return transcript === null ? [] : [transcript]
   })
+  cache.set(events, { pluginTypes, events: mapped })
+  return mapped
 }

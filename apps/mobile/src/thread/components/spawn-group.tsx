@@ -16,16 +16,16 @@ import {
   ESpawnTone,
 } from '@dltech/atlas-client/transcript'
 import { ChevronRight } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import type { SpawnGroupRow } from '../rows'
+import { useClockNow } from '../clock'
 import { type SpawnTile, spawnGroupHeaderLayoutOf, spawnGroupModelOf } from '../spawn-row-model'
 import { useContentWidth } from '../../layout/use-content-width'
 import { SpawnPulse } from './spawn-pulse'
 import { SpawnRowView } from './spawn-row'
 
-const TICK_MS = 1_000
 const TILE_SIZE = 24
 const TILE_OVERLAP = -4
 
@@ -72,8 +72,8 @@ export const SpawnGroupView = ({
   onToggle: () => void
 }) => {
   const theme = useTheme()
-  const [now, setNow] = useState(() => Date.now())
   const [showAll, setShowAll] = useState(false)
+  const now = useClockNow(group.running)
   const model = spawnGroupModelOf({ items: group.members, now })
   const layout = spawnGroupHeaderLayoutOf({ width: useContentWidth() })
   const { visible, hidden } = spawnCapOf({
@@ -82,12 +82,6 @@ export const SpawnGroupView = ({
     shown: SPAWN_LIST_CAP,
   })
   const members = showAll ? group.members : visible
-
-  useEffect(() => {
-    if (!group.running) return undefined
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [group.running])
 
   return (
     <View

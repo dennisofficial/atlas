@@ -54,6 +54,15 @@ describe('createToggledSectionsStore', () => {
     expect(createToggledSectionsStore({ kv }).get().size).toBe(0)
   })
 
+  it('keeps a store under its own key apart from the sessions sections', () => {
+    const kv = memorySyncKv()
+    createToggledSectionsStore({ kv, key: 'collapsed-routine-groups' }).toggle('project-a')
+    expect(createToggledSectionsStore({ kv }).get().size).toBe(0)
+    expect([...createToggledSectionsStore({ kv, key: 'collapsed-routine-groups' }).get()]).toEqual([
+      'project-a',
+    ])
+  })
+
   it('keeps only the most recent toggles', () => {
     const kv = memorySyncKv()
     const store = createToggledSectionsStore({ kv })

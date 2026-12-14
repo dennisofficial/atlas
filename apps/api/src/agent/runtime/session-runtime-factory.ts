@@ -242,6 +242,7 @@ export const createSessionRuntimeFactory = (
       mountedFiles = outcomes
     }
     const readCloudVersions = args.cloudVersions
+    const trace = sessionTraceOf({ traceFor: args.traceFor, userId: config.userId, sessionId })
     const cloudVersions = cloudVersionsReaderOf({
       read: readCloudVersions === undefined ? undefined : () => readCloudVersions({ threadId }),
       log: args.log,
@@ -271,6 +272,7 @@ export const createSessionRuntimeFactory = (
             }),
             onFilesMounted,
             log: args.log,
+            trace,
           })
     const mountCheckout = cloudCheckoutMounterOf({
       source: args.projectFiles,
@@ -372,7 +374,6 @@ export const createSessionRuntimeFactory = (
             log: args.log,
           })
 
-    const trace = sessionTraceOf({ traceFor: args.traceFor, userId: config.userId, sessionId })
     try {
       models = sessionModelsOf({
         override: args.modelFor,

@@ -13,6 +13,10 @@ import { referencedByDraft } from './referenced-uploads'
 
 const prefixOf = (userId: string): string => `${COMPOSER_UPLOADS_PREFIX}${userId}/`
 
+// @vercel/blob 2.8 presign decodes its delegation token with atob (Latin-1), so a non-ASCII
+// pathname never matches the signed scope and presign throws.
+const asciiPathSegment = (name: string): string => name.replace(/[^\x20-\x7e]/gu, '_')
+
 function assertOwnPathname(args: { userId: string; pathname: string }): void {
   if (!args.pathname.startsWith(prefixOf(args.userId))) {
     throw new BadRequestException('pathname does not belong to this account')
@@ -32,7 +36,7 @@ export class ComposerUploadsService {
     if (args.size > MAX_UPLOAD_BYTES) throw new PayloadTooLargeException('file is too large')
     const uploadId = randomUUID()
     const name = safeUploadName(args.name)
-    const pathname = `${prefixOf(args.userId)}${uploadId}/${name}`
+    const pathname = `${prefixOf(args.userId)}${uploadId}/${asciiPathSegment(name)}`
     const { uploadUrl, validUntil } = await this.blobs.presignUpload({
       pathname,
       maximumSizeInBytes: MAX_UPLOAD_BYTES,

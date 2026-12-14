@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ECallState } from '../../tool-runs'
-import { commandLabel, detailOf, dictatedContentOf, reasonOf } from '../reading'
+import {
+  commandLabel,
+  detailOf,
+  dictatedContentOf,
+  inputOf,
+  outputOf,
+  reasonOf,
+  records,
+} from '../reading'
 import { aCall } from './fixture'
 
 describe('what a command without a description is labelled', () => {
@@ -49,6 +57,23 @@ describe('what an opened call has to show', () => {
 
     expect(reasonOf(call)).toBe('outside the workspace')
     expect(reasonOf(aCall({ name: 'read' }))).toBe('')
+  })
+})
+
+describe('what a call carries when its input or output is not an object', () => {
+  it.each([
+    ['a list', ['ls']],
+    ['null', null],
+    ['text', 'ls'],
+  ])('reads %s as an empty record', (_, value) => {
+    const call = aCall({ name: 'bash', input: value, output: value })
+
+    expect(inputOf(call)).toEqual({})
+    expect(outputOf(call)).toEqual({})
+  })
+
+  it('keeps only the object entries of a list', () => {
+    expect(records([{ path: 'a.ts' }, ['b.ts'], null, 'c.ts'])).toEqual([{ path: 'a.ts' }])
   })
 })
 

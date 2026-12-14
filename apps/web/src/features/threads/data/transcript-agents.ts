@@ -46,8 +46,11 @@ export const anySpawnRunning = (rows: readonly { kind: ETranscriptKind }[]): boo
 
 export const spawnDomId = (agentId: string): string => `agent-spawn-${agentId}`
 
-export const spawnItemsOf = (events: readonly Event[]): SpawnItem[] =>
-  spawnItemsOfShared({ events }).map((item) => ({ kind: ETranscriptKind.Spawn, ...item }))
+export const spawnItemsOf = (args: {
+  events: readonly Event[]
+  lifecycle?: readonly Event[] | undefined
+}): SpawnItem[] =>
+  spawnItemsOfShared(args).map((item) => ({ kind: ETranscriptKind.Spawn, ...item }))
 
 export const claimSpawn = (args: {
   call: ToolCall

@@ -42,7 +42,6 @@ export type FollowedState = {
   window: SessionWindow
   overlay: OverlayState
   frame: FrameFacts
-  derived: DerivedView
   prompts: readonly PromptMark[]
   setupOutput: string
   shells: Readonly<Record<string, ShellTail>>
@@ -60,21 +59,24 @@ export const connectionOf = (inner: Pick<FollowedState, 'phase' | 'live'>): ESes
   return inner.live ? ESessionConnection.Live : ESessionConnection.CatchingUp
 }
 
-export const snapshotOf = (inner: FollowedState): SessionSnapshot => ({
-  events: inner.window.events,
-  foldable: inner.window.foldable,
-  quickStops: inner.window.quickStops.evidence,
-  pending: inner.window.pending,
-  cursor: inner.window.cursor,
-  status: inner.derived.status,
-  view: inner.derived.view,
-  prompts: inner.prompts,
-  overlay: inner.overlay.open,
-  setupOutput: inner.setupOutput,
-  shells: inner.shells,
-  connection: connectionOf(inner),
-  error: inner.error,
-  skipped: inner.skipped,
-  writerAhead: inner.writerAhead,
-  fromCache: inner.fromCache,
+export const snapshotOf = (args: {
+  inner: FollowedState
+  derived: DerivedView
+}): SessionSnapshot => ({
+  events: args.inner.window.events,
+  foldable: args.inner.window.foldable,
+  quickStops: args.inner.window.quickStops.evidence,
+  pending: args.inner.window.pending,
+  cursor: args.inner.window.cursor,
+  status: args.derived.status,
+  view: args.derived.view,
+  prompts: args.inner.prompts,
+  overlay: args.inner.overlay.open,
+  setupOutput: args.inner.setupOutput,
+  shells: args.inner.shells,
+  connection: connectionOf(args.inner),
+  error: args.inner.error,
+  skipped: args.inner.skipped,
+  writerAhead: args.inner.writerAhead,
+  fromCache: args.inner.fromCache,
 })

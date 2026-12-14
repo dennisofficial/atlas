@@ -159,6 +159,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. `ArtifactDataEntry` is the wire row.
 - `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: the draft of one entry, with the actions `Loaded`, `Edited`, `SaveStarted`, `Saved`, `SaveFailed` and `Reverted`. `Saved` takes the text that the server kept, so an edit during the save stays dirty.
 - `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
+- `artifactStatusLabelOf(status)`, `artifactHostOf(url)`: the label of an artifact status, and the host name of an artifact URL.
 
 ### Show a routine
 
@@ -166,6 +167,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `ERoutineState`, `routineStateOf({ routine, sessionState })`, `pushedSessionStateOf({ sessionId, sessions })`, `isRoutineSessionLive(state)`: working, idle, skipped or off, from the routine and the state of its last session.
 - `metaLineOf({ routine, state, now, timeZone })`: the one line under a routine name, such as `Every day at 07:00, next in 3h`.
 - `routineGroupsOf({ routines, projects })`: the routines grouped by project, in project order, as a `RoutineGroup` list. A project needs only `id` and `name`.
+- `routineGroupOpenOf({ key, collapsed, query? })`: whether a group shows its rows. A non-empty `query` opens every group.
+- `searchRoutineGroupsOf({ groups, query })`: the groups that hold the query in the group name or in a routine name. A group that matches by its name keeps every routine. A blank query keeps every group.
 - `relativeOf({ from, to })`, `dateAt({ iso, timeZone })`, `clockAt({ iso, timeZone })`: the time labels.
 - `ROUTINE_RUN_OUTCOME_WORD`: the word of each run outcome.
 - `routineModelLineOf({ routine, models })`: the `RoutineModelLine`: the model label ("Account default" when none is pinned) and its effort and fast details.
@@ -309,9 +312,10 @@ The headless client library that web, the TUI and the mobile app share.
   `SessionLog` implementations. `createSqliteSessionLog({ db })` keeps one behind a `SqliteExecutor`. The optional `SessionLog.storeId()` answers a random id created once and kept inside the store itself (the IndexedDB `meta` store, the SQLite `session_log_meta` table), so an evicted store answers a new id; the stream connection sends it as the follow input's `cacheStore`, and a store that cannot open answers none.
   IndexedDB logs reuse one connection and ask the browser for persistent storage on open, so it does not evict the cache under pressure; open and read/write failures reject, while browsers without IndexedDB use the empty fallback. `restoredWindowResultOf` distinguishes restored, empty, unusable and failed cache loads, and a restored result carries the snapshot's `completeFrom`. A write that runs out of quota degrades the writer without deleting another session's log.
 - Catch-up pages stay off the rendered snapshot until live, with a five-second safety flush. Restored windows and tail bases render at once.
+- Live messages notify the snapshot's listeners at most once every `COALESCE_FLUSH_MS` (50 ms), so a burst such as a 256-frame shell replay renders once. A reader that calls `getSnapshot` still sees the newest state.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `withOlderEvents`, `OLDER_PAGE`: the paged window. It holds every visible event, with no render cap; a page only re-runs the visibility filter over earlier events when visibility changed.
-- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`.
+- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`. The same log hands back the same list, and a grown log keeps the same object for each earlier event, so object-keyed caches such as `createTranscriptFold` stay warm.
 - `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf({ status, now? })`, `sandboxWaitLabelOf({ since?, now? })`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start. A sandbox wake has no work hint and no status line, because its transcript entry is the one place that names it; a first start takes `now` and counts the wait from its `since`.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
@@ -358,6 +362,8 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Build the transcript
 
+- `createTranscriptFold()`: one durable fold per thread view. It answers what `durableEntries` answers, and it reuses the entries of every event whose inputs did not change, so a log that grows by a few events costs a few events plus the prepasses, not a full rebuild. Hand it the same event objects each time (`transcriptEventsOf` keeps them).
+
 - `deriveTranscript(args)`, `assembleTranscript(args)`, `durableEntries(args)`, `TranscriptEntry`,
   `EEntryKind`: the transcript rows and the durable rows of a thread; `pluginEntries` adds a plugin's
   rows. `deriveTranscript` folds the log's directory and passes it as `directory`, which places a
@@ -370,12 +376,13 @@ The headless client library that web, the TUI and the mobile app share.
   when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
   reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
-- `spawnItemsOf({ events })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
+- `spawnItemsOf({ events, lifecycle? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result
   and files, the `agent_spawn` call each one claims, the insert of unclaimed spawns and reports by
   time, and the card's running state, elapsed clock and title. A `SpawnItem` carries the `model`
-  (`{ ref, label }`) its spawn recorded, when the event had one.
+  (`{ ref, label }`) its spawn recorded, when the event had one. The optional `lifecycle` events
+  supply the history that a compaction hides from the window, such as an ending.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,
   `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every surface shares. The tone
@@ -384,7 +391,7 @@ The headless client library that web, the TUI and the mobile app share.
   brief while a spawn runs or the failure cause in the error tone; the runs group two or more
   consecutive spawns; the summary reads `3 sub-agents`, the per-tone counts and the wall-clock span
   from the earliest start to the latest end or to now.
-- `spawnDockOf({ items, events })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
+- `spawnDockOf({ items, events, lifecycle? })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
   `SPAWN_LIST_CAP`: the sub-agent dock. It reads only the `depth === 0` events, walks them in log
   order (seq) to find, for each agent's ending, the turn open at that point or else the next turn
   that started after it, and splits the spawns into the bottom `docked` set (every running one, plus
@@ -393,7 +400,9 @@ The headless client library that web, the TUI and the mobile app share.
   ending that shares its instant with the turn it closed still lands on the next turn. Running
   members come oldest spawn first, ended members
   newest ending first; teammates are neither docked nor landed. The cap keeps every running member
-  and the first `shown` settled ones, hiding the rest. Both caps are five.
+  and the first `shown` settled ones, hiding the rest. Both caps are five. The optional `lifecycle`
+  events carry the endings that a compaction hides from the window, so such a sub-agent still lands
+  where it ended.
 - `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. An `AgentEnded` or `AgentReported` row carries its `agentType` beside `caption` and `report`, so a surface tells a teammate from a sub-agent. An `AgentEnded` row also carries `files`: the number of files the sub-agent changed, with the added and removed lines. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds. A `SandboxWakeEntry` also carries `stage`, `sleptForMs`, `failure` (`provider`, `deadline`, `error`) and `sandboxReason`.
 - `podStartFactsOf(status)`, `wakeRowViewOf({ entry, latest, pod, now })`, `podStartHintOf({ pod, openWake, now })`, `POD_START_FAILED_TITLE`, `POD_FILES_SAFE`, `podStartFailedBodyOf(reason)`, `POD_START_SLOW_AFTER_MS`, `POD_START_SLOW_NOTE`, `podStartStatusLineOf({ pod, elapsedMs })`, `POD_DEADLINE_NO_REASON`, `POD_DEADLINE_RETRY`, `EWakeRowAction`, `EWakeRowTone`: the one pod-start row the side panel and the transcript share. `PodStartFacts` carries the raw Agent37 status (`agent37Status`). An open row never fails on a clock: its body is the status line (`Agent37 reports the pod waking for 27 min 0 s.`, plus `This is taking longer than usual.` past `POD_START_SLOW_AFTER_MS`, plus any Agent37 note). The latest open row fails only when the live pod status says Agent37 failed it, so it says `Agent37 couldn't start this pod` in the panel's words and offers `Retry`; a closed row reads `failure` and `sandboxReason` from the record and never shows the model-facing reason as its body. A `deadline` row means Atlas stopped waiting after Agent37 reported running, reads as attention rather than error and names Atlas. `podStartHintOf` returns the same status line while the pod is starting, counted from the wake's own `startedAt` because `pod.power.since` is a read stamp. `WakeRowView.replacePod` is true on a row that offers `Retry` for a failed start (the latest failed row, or the latest open row once Agent37 reports the pod failed), and on the latest waking row once the wake has run `POD_START_SLOW_AFTER_MS`, so a surface shows `Replace pod` beside `Retry` and on a slow waking row.
 - `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. `runFailureViewOf({ attention, accountLabelOf, pending? })`: the title, detail, meta and the labelled, ordered actions of the run failure card (`RunFailureAction`, `runFailureActionsOf(args)`). Switch model is always offered. `attentionKeyOf(args)`, `activePendingOf(args)`, `PendingRemedy`, `PENDING_LABELS`: the pending Retry or Resume of one failure.

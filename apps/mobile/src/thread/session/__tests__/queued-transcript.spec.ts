@@ -128,7 +128,7 @@ const deliveredRowOf = (event: unknown): ThreadRow | undefined => {
     pluginEntries: entryFolds,
     now: () => new Date(NOW),
   })
-  return rowsOf({ entries: model.entries, working: false, now: NOW }).at(-1)
+  return rowsOf({ entries: model.entries, working: false }).at(-1)
 }
 
 describe('queuedTranscriptOf', () => {

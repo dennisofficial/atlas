@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
 import { spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
+import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 
 import { ArchivedBanner } from '../ui/components/archived-banner'
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -37,6 +38,7 @@ import { modelWithAttentionFailure, type RunAttentionControl } from './use-run-a
 import { EPodWake, type PodWake } from './use-session-wake'
 import { podStartSignalOf, WAKE_RETRY_HINT, WAKE_RETRY_HINT_WITH_KEY } from '../ui/pod-start-signal'
 import { ComposerPane } from './composer-pane'
+import { eventTypes } from './registered-plugins'
 import { ReplacePodConfirm } from './replace-pod-confirm'
 
 const BACK_HINT = '   esc back'
@@ -119,10 +121,22 @@ export function ChatScreen(props: {
     events: transcript.rawEvents,
   })
   const railed = railMarks.length > 0
-  const spawns = useMemo(() => spawnItemsOf({ events: transcript.events }), [transcript.events])
+  const spawns = useMemo(
+    () =>
+      spawnItemsOf({
+        events: transcript.events,
+        lifecycle: transcriptEventsOf(transcript.foldable, eventTypes),
+      }),
+    [transcript.events, transcript.foldable],
+  )
   const dock = useMemo(
-    () => spawnDockOf({ items: spawns, events: transcript.rawEvents }),
-    [spawns, transcript.rawEvents],
+    () =>
+      spawnDockOf({
+        items: spawns,
+        events: transcript.rawEvents,
+        lifecycle: transcript.foldable,
+      }),
+    [spawns, transcript.rawEvents, transcript.foldable],
   )
 
   return (

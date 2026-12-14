@@ -9,8 +9,7 @@ const ENDS_THE_WORK_ROW = EEntryKind.TurnEnded
 
 const SKIPPED_ON_THEIR_OWN: ReadonlySet<EEntryKind> = new Set([ENDS_THE_WORK_ROW])
 
-const rowsFor = (entries: readonly TranscriptEntry[]) =>
-  rowsOf({ entries, working: false, now: Date.parse('2026-11-27T10:00:00.000Z') })
+const rowsFor = (entries: readonly TranscriptEntry[]) => rowsOf({ entries, working: false })
 
 describe('rowsOf covers every entry kind', () => {
   for (const kind of Object.values(EEntryKind)) {

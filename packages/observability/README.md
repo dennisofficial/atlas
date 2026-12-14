@@ -54,18 +54,19 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   then it opens a new trace there and nests like any other span inside one.
 - `traceModelCall({ trace, call, provider, model, fields?, run })`: the one `model.call` span every
   model request goes through, whatever its port. `call` is the `ModelCallTag` (`purpose`,
-  `threadId?`). `run` gets a `ModelCallHandle`, whose `usage(partial)` sets the token fields.
-  `usageFieldsOf(usage)` maps a usage to the span fields.
+  `threadId?`). `run` gets a `ModelCallHandle`, whose `usage(usage: ModelCallUsage)` sets the token
+  fields. `usageFieldsOf(usage)` maps a usage to the span fields.
 - Root spans today: a turn, the API's prompt post, and the holder's take-over, wake wait, prepare,
   drain, idle release, the idle release's final observation and cleanup.
 - `spanWith(trace, request)`: runs a span when a tracer exists, and runs the work alone when it does
   not. `request` is a `SpanRequest`. `NULL_SPAN_HANDLE`, `NullTracer`: the empty implementation.
+- `recordsOutsideTrace(request)`: says if a `SpanRequest` records a span while no trace is active.
 - `RecordingTracer` from `/testing`: a `TracePort` that keeps each `RecordedSpan` in `spans`.
 - `ScopedTracer({ inner, fields })`: a `TracePort` that adds `fields` to every span it opens. A
   span's own value for a field wins. The agent host scopes each session's tracer to its `sessionId`.
-- `ESpan`, `EResourceWait`, `EResourceRefresh`, `ESpanMark`, `ESpanOutcome`, `ETurnEntry`, `EWake`,
-  `ESpanSpeed`, `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`, `EPreparePhase`, `SpanFields`,
-  `SpanHandle`: the span vocabulary.
+- `ESpan`, `EResourceWait`, `EResourceRefresh`, `ECloudSyncPhase`, `ESpanMark`, `ESpanOutcome`,
+  `ETurnEntry`, `EWake`, `ESpanSpeed`, `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`,
+  `EPreparePhase`, `SpanFields`, `SpanHandle`: the span vocabulary.
 - `spanAttributesOf(fields)`, `markAttributeOf(mark)`, `errorClassOf(error)`: the attribute helpers.
 
 ```ts
@@ -98,6 +99,7 @@ await trace.span({ name: ESpan.Turn, root: true, run: () => turn() })
 - `telemetryDistinctId({ atlasHome, env? })`: the stable id, kept in `telemetry.json`. It takes the
   id from `ATLAS_TELEMETRY_IDENTITY` when that value is a UUID.
 - `persistedTelemetryDistinctId({ atlasHome })`: reads the stored id, and never makes one.
+- `POSTHOG_KEY`, `POSTHOG_HOST`: the PostHog project key and host that the SDK sends its events to.
 - `Observability`, `nullObservability()`: the pair of ports.
 
 ## Usage

@@ -66,6 +66,19 @@ describe('typed deferred input', () => {
     })
   })
 
+  it('hands back input that is not an object as it came', () => {
+    const list = ['update', 'false']
+    expect(typed(list)).toBe(list)
+    expect(typed(null)).toBeNull()
+    expect(typed('false')).toBe('false')
+  })
+
+  it('leaves input alone when the raw schema properties are a list', () => {
+    const declaration: ToolDeclaration = { ...routineLike, jsonSchema: { properties: ['verbose'] } }
+    const input = { 0: 'true' }
+    expect(typedDeferredInputOf({ declaration, input })).toBe(input)
+  })
+
   it('follows a raw JSON schema an MCP server declared', () => {
     const declaration: ToolDeclaration = {
       ...routineLike,

@@ -1,13 +1,11 @@
 import { z } from 'zod'
 
+import { isRecord } from '../json/is-record'
 import { oneLine } from '../text/one-line'
 
 const FALLBACK_NAME_CHARACTERS = 80
 
 const ELLIPSIS = '…'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isNamed = (input: Record<string, unknown>): boolean => {
   const name = input['description']

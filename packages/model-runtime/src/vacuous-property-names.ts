@@ -1,15 +1,14 @@
 import { asSchema, jsonSchema, type JSONSchema7, type Schema } from 'ai'
 import type { ZodType } from 'zod'
 
+import { isRecord } from '@dltech/atlas-core'
+
 const NAMED_SUBSCHEMA_KEYWORDS = new Set([
   'properties',
   'patternProperties',
   '$defs',
   'definitions',
 ])
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isVacuousPropertyNames = (value: unknown): boolean =>
   isRecord(value) && Object.keys(value).length === 1 && value['type'] === 'string'

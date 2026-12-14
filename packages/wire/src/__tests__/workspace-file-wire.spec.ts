@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  EClientRequest,
-  readWorkspaceFileParamsSchema,
-  readWorkspaceFileReplySchema,
-} from '../index'
+import { readWorkspaceFileParamsSchema, readWorkspaceFileReplySchema } from '../index'
 
 describe('workspace file wire schemas', () => {
-  it('names the op', () => {
-    expect(String(EClientRequest.ReadWorkspaceFile)).toBe('read-workspace-file')
-  })
-
   it('wants exactly a path', () => {
     expect(readWorkspaceFileParamsSchema.safeParse({ path: 'a.ts' }).success).toBe(true)
     expect(readWorkspaceFileParamsSchema.safeParse({}).success).toBe(false)

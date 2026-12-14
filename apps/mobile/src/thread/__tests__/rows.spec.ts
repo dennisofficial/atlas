@@ -92,8 +92,7 @@ const turnEnded = (key: string, durationMs: number): TranscriptEntry => ({
   interrupted: false,
 })
 
-const rowsNow = (entries: TranscriptEntry[], working = false) =>
-  rowsOf({ entries, working, now: Date.parse('2026-11-08T20:00:10.000Z') })
+const rowsNow = (entries: TranscriptEntry[], working = false) => rowsOf({ entries, working })
 
 describe('rowsOf', () => {
   it('keeps a user message and the reply in order', () => {
@@ -357,7 +356,7 @@ describe('rowsOf', () => {
     if (work?.kind !== ERowKind.Work) return
     expect(work.items).toHaveLength(2)
     expect(work.stepCount).toBe(2)
-    expect(work.elapsed).toBe('9s')
+    expect(work.durationMs).toBe(9000)
     expect(work.running).toBe(false)
   })
 
@@ -480,7 +479,6 @@ describe('rowsOf', () => {
     const rows = rowsOf({
       entries,
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       atOf: (id) =>
         new Map([
           ['u1', '2026-11-08T20:00:00.000Z'],
@@ -655,7 +653,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         tools('r1', runOf({ key: 'run-1', calls: [spawnCall({ agentId: 'thr_child' })] })),
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [spawnOf()],
       atOf: () => '2026-11-08T20:00:00.000Z',
     })
@@ -680,7 +677,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'thr_child',
@@ -712,7 +708,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'thr_child',
@@ -737,7 +732,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [spawnOf({ agentId: 'thr_child' })],
       landedIds: new Set(),
     })
@@ -761,7 +755,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [],
       landedIds: new Set(),
     })
@@ -776,7 +769,6 @@ describe('rowsOf for a sub-agent spawn', () => {
     const rows = rowsOf({
       entries: [said('u1', 'go'), said('u2', 'again')],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'thr_child',
@@ -812,7 +804,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'thr_child',
@@ -829,7 +820,6 @@ describe('rowsOf for a sub-agent spawn', () => {
     const rows = rowsOf({
       entries: [said('u1', 'go')],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'thr_child',
@@ -865,7 +855,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         ),
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           id: 'evt_t',
@@ -905,7 +894,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'thr_child',
@@ -939,7 +927,6 @@ describe('rowsOf for a sub-agent spawn', () => {
         },
       ],
       working: false,
-      now: Date.parse('2026-11-08T20:00:10.000Z'),
       spawns: [
         spawnOf({
           agentId: 'ses_teammate',

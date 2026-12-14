@@ -48,6 +48,21 @@ describe('ComposerUploadsRouter', () => {
       expect(blobs.presigned).toHaveLength(1)
     })
 
+    it('keeps a non-ascii name for display and stores it under an ascii pathname', async () => {
+      const res = await call('presign', 'session-a', {
+        name: 'Отчёт café 😀.png',
+        size: 12,
+        mediaType: 'image/png',
+      }).expect(200)
+
+      const reply = composerUploadPresignReplySchema.parse(dataOf(res.body))
+      expect(reply.upload.name).toBe('Отчёт café 😀.png')
+      expect(reply.upload.pathname).toBe(
+        `composer-uploads/user-a/${reply.upload.uploadId}/_____ caf_ _.png`,
+      )
+      expect(blobs.presigned[0]?.pathname).toBe(reply.upload.pathname)
+    })
+
     it('rejects an oversize file and an anonymous caller', async () => {
       const input = {
         name: 'big.bin',

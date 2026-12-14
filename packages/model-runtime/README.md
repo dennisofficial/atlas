@@ -20,11 +20,11 @@ An agent loop runs a `ModelPort`.
 
 ## Entry points
 
-| Import                                     | Use it for                                                       |
-| ------------------------------------------ | ---------------------------------------------------------------- |
-| `@dltech/atlas-model-runtime`              | The adapters, the `ModelPort`, the factory and failure handling. |
-| `@dltech/atlas-model-runtime/ai-sdk-model` | `createAiSdkModelPort` alone, without the provider factory.      |
-| `@dltech/atlas-model-runtime/failure`      | `normalizeProviderFailure` alone.                                |
+| Import                                     | Use it for                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `@dltech/atlas-model-runtime`              | The adapters, the `ModelPort`, the factory and the failure types. |
+| `@dltech/atlas-model-runtime/ai-sdk-model` | `createAiSdkModelPort` alone, without the provider factory.       |
+| `@dltech/atlas-model-runtime/failure`      | `normalizeProviderFailure` alone.                                 |
 
 ## Capabilities
 
@@ -38,6 +38,29 @@ An agent loop runs a `ModelPort`.
 - `createAiSdkModelPort(model)`: an `AiSdkModelPort` that looks up the model's catalogue card for
   its traits.
 
+### Handle a fast refusal
+
+- `EFastRefusal` and `FastRefusal`: the refusal of a fast request. `createProviderModel` calls
+  `onFastRefused` with one when the provider refuses a fast request. The call then runs at standard
+  speed.
+
+### Read a credential
+
+- `CredentialError` and `ECredentialFailure`: throw one from a `CredentialPort` when a credential is
+  missing, unreadable or expired. `CredentialError.providerRefused` says the provider refused the
+  credential.
+
+### Resolve media
+
+- `MediaSource`: the port that answers URLs, bytes and missing hashes for a hash list. Pass it as the
+  `mediaSource` argument of `AiSdkModelPort`.
+- `mediaHashesOf(messages)`: the media hashes in a message list, for a `MediaSource`.
+
+### Attribute a Claude subscription call
+
+- `CLAUDE_CODE_VERSION`: the Claude Code version in the `x-anthropic-billing-header` that the
+  Anthropic adapter adds to a Claude plan request.
+
 ### Normalise a failure
 
 - `normalizeProviderFailure({ cause, message, providerId, modelId, cancelled, nowMs })`: turn a
@@ -45,7 +68,7 @@ An agent loop runs a `ModelPort`.
 
 ### Trace a provider call
 
-- `tracedLanguageModel({ inner, trace, ... })`: wrap a `LanguageModelV4` so each generate or stream
+- `tracedLanguageModel({ model, trace, call })`: wrap a `LanguageModelV4` so each generate or stream
   call is one observability span.
 
 ## Usage

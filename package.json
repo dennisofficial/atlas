@@ -23,7 +23,7 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "eval": "bun run --cwd evals eval:run",
-    "lint": "biome ci . && bun scripts/check-wire-skew.ts && bun scripts/check-daemon-link-skew.ts && bun scripts/check-package-split.ts && bun scripts/check-envelope.ts && bun scripts/check-package-readmes.ts && bun scripts/check-api-image-context.ts",
+    "lint": "biome ci . && bun scripts/check-daemon-link-skew.ts && bun scripts/check-package-split.ts && bun scripts/check-envelope.ts && bun scripts/check-package-readmes.ts && bun scripts/check-api-image-context.ts",
     "ci:local": "bun scripts/ci-local.ts",
     "format": "biome check --write ."
   },
@@ -51,6 +51,7 @@
   },
   "patchedDependencies": {
     "expo-router@58.0.30": "patches/expo-router@58.0.30.patch",
-    "@bsky.app/react-native-uitextview@2.7.3": "patches/@bsky.app%2Freact-native-uitextview@2.7.3.patch"
+    "@bsky.app/react-native-uitextview@2.7.3": "patches/@bsky.app%2Freact-native-uitextview@2.7.3.patch",
+    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch"
   }
 }

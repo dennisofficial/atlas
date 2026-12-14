@@ -1,0 +1,79 @@
+diff --git a/ios/RNSSearchBar.h b/ios/RNSSearchBar.h
+index 32efddb55b0522aee21df09351c53957680d2abf..b014b60e0aa09f3e68928f6c2560b94e26c9e0ba 100644
+--- a/ios/RNSSearchBar.h
++++ b/ios/RNSSearchBar.h
+@@ -14,9 +14,9 @@
+ 
+ @interface RNSSearchBar :
+ #if defined(__cplusplus)
+-    RCTViewComponentView <UISearchBarDelegate, RCTRNSSearchBarViewProtocol>
++    RCTViewComponentView <UISearchBarDelegate, UISearchControllerDelegate, RCTRNSSearchBarViewProtocol>
+ #else
+-    UIView <UISearchBarDelegate>
++    UIView <UISearchBarDelegate, UISearchControllerDelegate>
+ #endif
+ 
+ @property (nonatomic) BOOL hideWhenScrolling;
+diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
+index 2345734e9142c5f2ace02ba4f1e6463e53783e29..e5bc940e028b93f0eb10e4f79d35ccf80c5444b2 100644
+--- a/ios/RNSSearchBar.mm
++++ b/ios/RNSSearchBar.mm
+@@ -17,6 +17,7 @@ namespace react = facebook::react;
+ @implementation RNSSearchBar {
+   UISearchController *_controller;
+   UIColor *_textColor;
++  NSString *_lastKnownText;
+ 
+   // We use those booleans to log a warning if user attempts to restore
+   // default behavior after setting explicit value for the prop.
+@@ -46,6 +47,8 @@ namespace react = facebook::react;
+ #endif
+ 
+   _controller.searchBar.delegate = self;
++  _controller.delegate = self;
++  _lastKnownText = @"";
+ 
+   _isObscureBackgroundSet = NO;
+   _isHideNavigationBarSet = NO;
+@@ -91,6 +94,7 @@ namespace react = facebook::react;
+ 
+ - (void)emitOnChangeTextEventWithText:(NSString *)text
+ {
++  _lastKnownText = [text copy];
+   if (_eventEmitter != nullptr) {
+     std::dynamic_pointer_cast<const react::RNSSearchBarEventEmitter>(_eventEmitter)
+         ->onChangeText(react::RNSSearchBarEventEmitter::OnChangeText{.text = RCTStringFromNSString(text)});
+@@ -269,6 +273,16 @@ namespace react = facebook::react;
+   [self hideCancelButton];
+ }
+ 
++- (void)didDismissSearchController:(UISearchController *)searchController
++{
++  if (@available(iOS 27.0, *)) {
++    NSString *text = searchController.searchBar.text ?: @"";
++    if (![_lastKnownText isEqualToString:text]) {
++      [self emitOnChangeTextEventWithText:text];
++    }
++  }
++}
++
+ - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText
+ {
+   [self emitOnChangeTextEventWithText:_controller.searchBar.text];
+@@ -303,7 +317,7 @@ namespace react = facebook::react;
+ 
+ - (void)clearText
+ {
+-  [_controller.searchBar setText:@""];
++  [self setText:@""];
+ }
+ 
+ - (void)toggleCancelButton:(BOOL)flag
+@@ -316,6 +330,7 @@ namespace react = facebook::react;
+ - (void)setText:(NSString *)text
+ {
+   [_controller.searchBar setText:text];
++  _lastKnownText = [_controller.searchBar.text ?: @"" copy];
+ }
+ 
+ - (void)cancelSearch

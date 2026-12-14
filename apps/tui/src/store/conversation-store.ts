@@ -3,6 +3,7 @@ import type { ChannelSignal, Unsubscribe } from '@dltech/atlas-client/channel'
 import type { TurnSpend } from '@dltech/atlas-client/transcript'
 import {
   assembleTranscript,
+  createTranscriptFold,
   persistedFailureOf,
   SHIPPED_THINKING,
   type EThinkingVisibility,
@@ -11,7 +12,6 @@ import {
 
 import { IDLE_TURN, type TurnClock } from '../ui/turn-clock'
 import type { ConversationStore, ConversationStoreArgs } from './conversation-store-types'
-import { createDurableCache } from './durable-cache'
 import { createLogWindow, sameLogSummary, type LogSummary } from './log-window'
 import { logSummaryOf } from './log-summary-of'
 import { createOutputTails } from './output-tails'
@@ -54,7 +54,7 @@ export function createConversationStore(args: ConversationStoreArgs): Conversati
   let pendingTldr: PendingTldr | null = pendingTldrOf(args.threadId) ?? null
   const tracker = createStepTracker()
   const tails = createOutputTails()
-  const durableOf = createDurableCache()
+  const durableOf = createTranscriptFold()
   let projected: readonly Event[] | null = null
 
   const logWindow = createLogWindow({ effects: args.effects ?? (() => undefined) })

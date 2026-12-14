@@ -17,6 +17,7 @@
 - Code-point-safe clip (`limit` code points with `…` last, nothing at limit ≤ 0): client `transcript/tools/reading.ts` `clip` and tui `list-panel.tsx` `truncate` now use core `clipCodePoints` (`packages/core/src/text/clip-code-points.ts`).
 - `atlasB64` request-body decoders in specs: web `lib/__tests__/trpc-body.ts` and mac `host/__tests__/trpc-body.ts` (deleted), web `cloud-settings` and `operator-request-dock` `bodyOf`, and 4 mobile `*-api.spec.ts` inline decoders now use `@dltech/atlas-api-router/testing` (`trpcBodyOf`, `unwrappedBodyOf`), beside the encoder in `api-router/src/atlas-b64-body.ts`.
 - Skills plugin trimmed-ellipsis clip: `core/listing.ts` `truncated` and `core/suggestion-context.ts` `clipped` → one `clipped` in `plugins/skills/src/core/clipped.ts` (input trim + `maximum ≤ 1` guard).
+- `isRecord` (non-null object, not an array): core `tools/parameters`, `tools/deferred-input`, `shells/fallback-shell-name`, client `tools/reading`, plugin services `core/declared`, sdk `ai-tools`, web `thread-memory`, tui `account-file`, model-runtime `vacuous-property-names` now use core `isRecord` (`packages/core/src/json/is-record.ts`).
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -34,11 +35,12 @@
 - `atlasB64` decoders that stay: api `_lib/atlas-b64-body.ts` (Express middleware with a 400 path; the api does not depend on api-router, which is generated from it), api-router `client.spec` `decodedBody` (an independent Buffer oracle for the encoder; using the shared decoder there would make the round trip circular), api specs' `encoded` (encoders, not decoders).
 - tui sidebar `cells.ts` `truncateCells`: at 1 cell it shows the first character, not `…`, so it is not `clipCodePoints`. Core `clipText` counts UTF-16 units; switching it to code points changes output for astral text.
 - Duration formatters: client `format-elapsed.ts` `formatElapsed` (`0s` under 1 s, `1h 1m` past an hour) vs web `artifacts/artifact-format.ts` `formatDuration` (`900 ms`, `1.5s`, `61m 40s`, `—` for null) differ on inputs callers hit; ui `sandbox-boot-copy.ts` `formatElapsed` (seconds with one decimal) is a different job.
+- `isRecord` copies that cannot call core: `apps/artifacts-host` `route-object.ts`, prototype `mcp-import.ts` and `bridge-messages.ts`, `bun-test-incremental` `global-key.ts` and `store.ts` (no core dependency); the prisma upgrade scripts under `packages/db/.agents/skills` (vendored skill files; they also check the prototype).
 
 ## Backlog (ranked)
 
 1. Error-message extraction `e instanceof Error ? e.message : String(e)`: about 25 named copies (`messageOf`, `reasonOf`, `errorMessageOf`, `describeError` in host, pods, previews, web, tui, api, plugins) plus ~140 inline. Web `errorMessageOf` and `artifact-format.ts:33` take a fallback; check each before folding. Home: core. Split into several small PRs by package.
-2. `isRecord` guards: 9 copies with `!Array.isArray` (core `tools/parameters`, `tools/deferred-input`, `shells/fallback-shell-name`, `events/part-schema`, artifacts `link`, client `tools/reading`, 2 in bun-test-incremental, prototype). Client `stable-entries.ts:3`, `stream/session-log-record.ts:14` and control `session-view-codec.ts:4` omit it (arrays pass); check those callers before folding.
+2. `isRecord` without `!Array.isArray` (arrays pass): client `stable-entries.ts:2`, `stream/session-log-record.ts:13`, control `session-view-codec.ts:3`, mobile `settings-store.ts:22`, model-runtime `started-usage.ts:9`, `provider-error.ts:15`. Check whether any caller can receive an array before folding into core `isRecord`. Also: model-runtime `dynamic-tools.ts:43` (narrows `JsonValue`, needs a generic) and 2 spec-local copies in core `record/**/__tests__`.
 3. `plural`: client `tools/reading.ts:38` and tui `tool-created-file.tsx:38` use `toLocaleString` (`1,234`); core `pod-busy.ts:49`, web `summarise.ts:8`, tui `rewind-model.ts:182` do not. Web and tui rewind copies are identical: start there.
 4. wire `upload-name.ts:15` `\s+` fold, inside a longer cleaner chain (v1 side; wire already depends on core).
 5. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
@@ -172,3 +174,11 @@
 - Pinned first: listing exact cap, cap 1 and 0; suggestion state and view trim, exact cap, cap + 1 and cut-end trim; all green on main. Then a `clipped` table spec.
 - Mutation-checked 5 ways (no input trim, no guard, no `trimEnd`, `<` for `<=`, view pending unclipped); each fails; restored byte for byte (sha256). The pending clip is re-clipped on read, so only the folded state shows it.
 - Explore pass added backlog items 1–3 and 9 and ruled out duration formatters.
+
+### 2026-12-14
+
+- Open PR #3656 (codex version) touches none of these files. #3664 is this run.
+- Backlog item 2: 9 byte-identical `isRecord` guards (3 core, client, plugin services, sdk, web, tui, model-runtime) → core `isRecord` in `json/is-record.ts`. Same expression, so the truth table matches for every input.
+- Pinned first: array, null and scalar cases in every caller spec but sdk (no typed AI SDK tool reaches null; arrays give the same output there), plus a new model-runtime `withoutVacuousPropertyNames` spec; all green on main. Then a core table spec.
+- Mutation-checked 4 ways (arrays pass, null passes, tui preferences and model-runtime subschema back to a lax check); each fails; restored byte for byte (sha256).
+- `events/part-schema` and artifacts `link` copies listed last run no longer exist.

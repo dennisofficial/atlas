@@ -61,8 +61,7 @@ const reply = (key: string, text: string): TranscriptEntry => ({
   muted: false,
 })
 
-const rowsNow = (entries: TranscriptEntry[]) =>
-  rowsOf({ entries, working: false, now: Date.parse('2026-11-08T20:00:10.000Z') })
+const rowsNow = (entries: TranscriptEntry[]) => rowsOf({ entries, working: false })
 
 describe('picturesIn', () => {
   it('keeps the media picture of an image read, named by its file', () => {

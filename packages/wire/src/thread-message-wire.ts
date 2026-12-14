@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { attachmentsWireSchema } from './attachment-wire'
-import { saidImageWireSchema } from './channel-wire'
+import { saidImageWireSchema } from './said-wire'
 import { MAX_MESSAGE_UPLOADS, saidUploadWireSchema } from './upload-wire'
 
 export enum EThreadMessageState {

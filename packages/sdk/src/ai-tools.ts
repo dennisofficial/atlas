@@ -3,15 +3,13 @@ import { z, type ZodType } from 'zod'
 
 import {
   EToolEffect,
+  isRecord,
   TOUCHES_PATHS_IT_CANNOT_NAME,
   ToolDefinition,
   type PathFieldClaim,
   type ToolInvocation,
   type ToolOutcome,
 } from '@dltech/atlas-core'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isZodSchema = (value: unknown): value is ZodType =>
   isRecord(value) && typeof value['safeParse'] === 'function'

@@ -93,8 +93,30 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
   }
 }
 
-export function spawnItemsOf(args: { events: readonly Event[] }): SpawnItem[] {
-  const history = historyOf(args.events)
+const lifecycleKeyOf = (event: Event): string => `${event.type}:${String(event.id)}`
+
+const mergedLifecycleOf = (args: {
+  events: readonly Event[]
+  lifecycle: readonly Event[]
+}): Event[] => {
+  const seen = new Set<string>()
+  const merged: Event[] = []
+  for (const event of [...args.events, ...args.lifecycle]) {
+    const key = lifecycleKeyOf(event)
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(event)
+  }
+  return merged.sort((left, right) => left.seq - right.seq)
+}
+
+export function spawnItemsOf(args: {
+  events: readonly Event[]
+  lifecycle?: readonly Event[] | undefined
+}): SpawnItem[] {
+  const history = historyOf(
+    mergedLifecycleOf({ events: args.events, lifecycle: args.lifecycle ?? [] }),
+  )
   return args.events.flatMap((event) =>
     event.type === 'agent-spawned' && history.firstSpawn.get(event.agentId) === event
       ? [spawnItemOf({ spawn: event, history })]

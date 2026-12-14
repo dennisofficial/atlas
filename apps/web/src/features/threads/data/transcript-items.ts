@@ -13,6 +13,7 @@ import {
   type RevealGate,
   type ToolCall,
   type TranscriptEntry,
+  type TranscriptFold,
   summariesAtTarget,
   type TranscriptEntryFold,
 } from '@dltech/atlas-client/transcript'
@@ -280,7 +281,7 @@ function atOf(args: {
 }
 
 export type DurableTranscript = {
-  entries: TranscriptEntry[]
+  entries: readonly TranscriptEntry[]
   /** The directory the session last stood in, folded from the log, '' when it never says. */
   directory: string
   stamps: ReadonlyMap<string, string>
@@ -299,12 +300,16 @@ const fastEventsOf = (events: readonly Event[]): ReadonlySet<string> =>
 
 export const durableTranscriptOf = (args: {
   events: readonly Event[]
+  lifecycle?: readonly Event[] | undefined
   pluginEntries?: readonly TranscriptEntryFold[] | undefined
+  fold?: TranscriptFold | undefined
 }): DurableTranscript => ({
-  entries: durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
+  entries:
+    args.fold?.({ events: args.events, pluginEntries: args.pluginEntries }) ??
+    durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
   directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
   stamps: new Map(summariesAtTarget(args.events).map((event) => [event.id as string, event.at])),
-  spawns: spawnItemsOf(args.events),
+  spawns: spawnItemsOf({ events: args.events, lifecycle: args.lifecycle }),
   reports: [...reportItemsOf(args.events).values()],
   fast: fastEventsOf(args.events),
   repairs: diagramRepairsByMessage(args.events),

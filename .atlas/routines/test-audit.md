@@ -22,32 +22,32 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-11.
-1. **A `bun.lock` change reruns every spec.** The lockfile is in the global key, so 48606217724
-   (#3625 added a web dependency) found `no cached result` for all 3,685 files: 271–440s per shard
-   against 131–209s on a cached run. 13 of 309 main commits since 12-01 changed `bun.lock`. A fix
-   keys each project on the lockfile entries of its own dependency closure. Risk: a hoisted or
-   peer package outside the traced closure; prove it with a web-only bump that leaves api cached.
-2. **A change to any core or host file reruns hundreds of specs.** 5,095 of 8,888 reruns in the
-   5 main runs to 48686476195 were `changed: f:`: `core/src/images/png.ts` (2,393),
-   `core/src/execution/held-session-decision.ts` (1,617), `control/src/session-ops.ts` (342).
-   Earlier: `pod-metrics-window.ts`, `pipeline.ts`, `prompt-marks.ts`. Specs
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
+1. **A change to any core or host file reruns hundreds of specs.** In the 5 main runs to
+   49113072380, one file caused each big rerun: `client/src/transcript/spawn-dock.ts` (565),
+   `client/src/stream/follower-render.ts` (402), `model-runtime/.../anthropic-subscription-attribution.ts`
+   (269), `api/.../prompt-fragments/output.ts` (255). Earlier: `core/src/images/png.ts` (2,393),
+   `held-session-decision.ts` (1,617). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
    unseen; prove it on a core-only change first.
-3. **Never-cached specs, by cost** (110 `not caching` lines in 5 runs to 48686476195, all
-   `started a child process`). The 60 prisma lines are fixed (2026-12-11); recheck which api
-   specs stay uncached, since the template sign landed on whichever opened the database first.
+2. **A root `package.json` change reruns every spec.** It stays hashed whole: d6cc18e21 (only
+   `patchedDependencies`) and 66fd026ed reran all 3,718 files. Hash only the fields a resolver
+   or runner reads (`workspaces`, `overrides`, `patchedDependencies`, `trustedDependencies`, root
+   deps); `scripts` and metadata are not inputs.
+3. **Never-cached specs, by cost** (~35 `not caching` lines in 5 runs to 49113072380, all
+   `started a child process`; 10–11 `no cached result` reruns per run).
    Left: `f10-kill-mid-model-stream` ~20s, `tunnel-supervisor` 9.9s (fake `cloudflared` in
    `/tmp` with a repo cwd), `pg-host-watch` 8.8s, `f13-kill-before-run` 7.4s, `branches.e2e`
    4.5s; `tar` ×10 (2 mac payload specs, spawns in product code); bare `cat` ×10 (`managed`,
    `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); `blocking-rg` (`read-deadline`).
-4. **Handoff and lease faults time out (flaky).** `handoff-context-restore.fault.spec.ts`
-   "survives host A being SIGKILLed mid-work" failed 4 main runs (48010273789, 48405768900,
-   48606217724 shard 3, 48686476195 shard 4), each ~64s: "timed out waiting for the restore to
-   consume the marker" at `handoff-suite.ts:202` after `FencedError … closed its daemon link` at
-   `context-restore.ts:45`. Likely a product race, not a slow shard. Also F24 stalled pool
+4. **Handoff and lease faults time out (flaky).** Red on main 48976449822 shard 4
+   (`handoff-context-restore` "survives the pod restarting mid-work", 64s, same `FencedError … closed
+   its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
+   shard 2 (F36 "answers the late message within a tick", 33.5s, `lease-fault-support.ts:23`).
+   Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
+   48606217724, 48686476195), each ~64s. Likely a product race, not a slow shard. Also F24 stalled pool
    (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
    `agent-host.e2e.spec.ts:181`.
 5. **Handoff fault specs are the slowest files.** Slowest cases in the last 5 main runs:
@@ -87,7 +87,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-11.
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
 13. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-14. **Env value reruns.** 0 `changed: env` in 5 main runs to 48686476195; recheck weekly.
+14. **Env value reruns.** 0 `changed: env` in 5 main runs to 49113072380; recheck weekly.
 15. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
     time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
 
@@ -138,7 +138,21 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-11.
 - **Any edit under `packages/db` reruns the specs that ran prisma** (`.agents/` docs included): the
   CLI's inputs are the whole project tree by design; narrowing it to the config's globs is not worth it.
 - **48606217724's full rerun was not a lost cache**: `bun.lock` changed, so the global key did
-  (backlog 1).
+  (fixed 2026-12-14). The CI cache key has no `hashFiles('bun.lock')`, so a lock change keeps the cache.
+- **Phantom deps under the lockfile closure**: a package importing an undeclared dependency gets
+  the hoisted `node_modules/.bun/node_modules` copy, which a project's closure does not see. No
+  name list can cover an undeclared import; failures are never cached and the nightly forces.
+
+## 2026-12-14
+
+- **A `bun.lock` change no longer reruns every project** (former backlog 1). `lockfile-closure.ts`
+  keys each project on the lock entries it can resolve (walked up each key path), the manifests of
+  its linked workspaces and their patches. Replay of the 25 main commits since 12-01 that touched a
+  lock or manifest: api stays cached on 12, core on 22, client on 19; mobile-only bumps no longer
+  rerun api, web, tui or core. A spec that reads a workspace outside its closure is never cached.
+- 10 mutations, each red; listed in #3668. Main 48976449822 (bun.lock + root package.json) reran all 3,718.
+- Main test job, last 5 runs: 3m16s–5m38s per shard. Reds: 48976449822 (`handoff-context-restore`
+  pod restart), 49113072380 (F36). 0 env reruns.
 
 ## 2026-12-11
 

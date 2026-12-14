@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
+import { createTranscriptFold } from '@dltech/atlas-client/transcript'
 import { EAgentStatus, ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../../rows'
 import { eventSchema } from '../registered-plugins'
-import { modelOf, viewOf } from '../rows'
-
-const NOW = Date.parse('2026-11-08T20:00:10.000Z')
+import { createThreadDurable, durableThreadOf, threadModelOf, viewOf } from '../rows'
 
 const envelope = (seq: number) => ({
   id: `evt_${seq}`,
@@ -61,15 +60,19 @@ const requestAnswered = {
   output: { outcome: 'delivered', path: '/x', bytes: 4 },
 }
 
-const viewAt = (args: {
-  snapshot: SessionSnapshot
-  now?: number
-  previous?: readonly ThreadRow[]
-}) =>
+const durableOf = (snapshot: SessionSnapshot) =>
+  durableThreadOf({ snapshot, fold: createTranscriptFold() })
+
+const modelOf = (snapshot: SessionSnapshot) => {
+  const durable = durableOf(snapshot)
+  return threadModelOf({ durable, overlay: snapshot.overlay, events: snapshot.events })
+}
+
+const viewAt = (args: { snapshot: SessionSnapshot; previous?: readonly ThreadRow[] }) =>
   viewOf({
-    model: modelOf({ snapshot: args.snapshot }),
+    durable: durableOf(args.snapshot),
+    model: modelOf(args.snapshot),
     snapshot: args.snapshot,
-    now: args.now ?? NOW,
     previous: args.previous,
   })
 
@@ -141,22 +144,38 @@ describe('viewOf', () => {
   })
 })
 
-describe('viewOf across a clock tick', () => {
-  it('keeps every row when only the clock moved', () => {
+describe('viewOf across commits', () => {
+  it('keeps every row when nothing in the snapshot moved', () => {
     const snapshot = snapshotOf([said, answered])
-    const model = modelOf({ snapshot })
-    const first = viewOf({ model, snapshot, now: NOW })
+    const first = viewAt({ snapshot })
 
-    const ticked = viewOf({ model, snapshot, now: NOW + 1_000, previous: first.rows })
+    const again = viewAt({ snapshot, previous: first.rows })
 
-    expect(ticked.rows).toBe(first.rows)
+    expect(again.rows).toBe(first.rows)
+  })
+
+  it('re-uses the durable part when only the overlay moved', () => {
+    const snapshot = snapshotOf([said, answered])
+    const durableOf = createThreadDurable(createTranscriptFold())
+    const first = durableOf({ snapshot })
+    const overlaid: SessionSnapshot = {
+      ...snapshot,
+      overlay: {
+        key: { runId: 'run_1', step: 1, attempt: 0 },
+        afterSeq: 2,
+        blocks: [],
+        ended: false,
+      },
+    }
+
+    expect(durableOf({ snapshot: overlaid })).toBe(first)
   })
 
   it('holds the identity of a row that a new event left untouched', () => {
     const first = viewAt({ snapshot: snapshotOf([said]) })
     const grown = snapshotOf([said, answered])
 
-    const next = viewAt({ snapshot: grown, now: NOW + 1_000, previous: first.rows })
+    const next = viewAt({ snapshot: grown, previous: first.rows })
 
     expect(next.rows).toHaveLength(2)
     expect(next.rows[0]).toBe(first.rows[0])
@@ -167,7 +186,7 @@ describe('viewOf across a clock tick', () => {
     const first = viewAt({ snapshot: snapshotOf([said]) })
     const corrected = snapshotOf([{ ...said, text: 'hello again' }])
 
-    const next = viewAt({ snapshot: corrected, now: NOW + 1_000, previous: first.rows })
+    const next = viewAt({ snapshot: corrected, previous: first.rows })
 
     expect(next.rows[0]).not.toBe(first.rows[0])
   })
@@ -220,7 +239,7 @@ describe('viewOf for a sub-agent spawn', () => {
   it('keeps a docked sub-agent docked across a clock tick', () => {
     const snapshot = snapshotOf([said, answered, spawned])
     const first = viewAt({ snapshot })
-    const ticked = viewAt({ snapshot, now: NOW + 1_000, previous: first.rows })
+    const ticked = viewAt({ snapshot, previous: first.rows })
 
     expect(ticked.docked.map((item) => item.agentId)).toEqual(['thr_child'])
     expect(ticked.docked[0]?.status).toBe(EAgentStatus.Running)

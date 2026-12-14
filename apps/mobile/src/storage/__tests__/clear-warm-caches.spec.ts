@@ -7,6 +7,7 @@ const resets: string[] = []
 
 mock.module('../device-sync-kv', () => ({ deviceSyncKv: () => kv }))
 mock.module('../../thread/session/warm-session-rows', () => ({
+  warmSessionRowsOf: () => undefined,
   resetWarmSessionRows: () => resets.push('rows'),
 }))
 

@@ -3,7 +3,8 @@
  * what it can see:
  *  - a program that touches no files (ps, echo), or one run outside the repo whose arguments
  *    name no repo path (ssh-keygen -f /tmp/k, git in a temp dir), cannot read repo inputs;
- *    binaries and files under node_modules are covered by the lockfile in the global key;
+ *    binaries and files under node_modules are covered by the project's lockfile closure in the
+ *    global key;
  *  - `bun|node <repo script>` reads that script's static import graph, which is recorded;
  *  - `setsid`, `nohup`, the sandbox workload prelude (`sh -c '…exec "$@"' sh cmd`) and a
  *    `sh -c` of plain words are classified by the command they wrap;

@@ -83,12 +83,17 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `ToolDefinition`: abstract class with `name`, `description`, `effect`, `inputSchema`, `invoke`.
 - `SchemaTool`: a `ToolDefinition` that parses its input against its schema.
 - `EToolEffect`: `Read`, `Write`, `Destructive`. `ToolCall`, `ToolRun`: a call and its run.
-- `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view. An outcome may carry `usage`, the tokens and cost that a tool spent on another model, so the session spend counts it.
+- `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view. An outcome may carry `usage`, the tokens and cost that a tool spent on another model, so the session spend counts it. It may also carry `envelope`, so the model reads that part of the result wrapped in its lane while the record keeps `modelText` as plain text.
 - `ThreadRequestPort`, `ThreadRequest`: a tool reassembles the thread's own request for a given provider identity, so it can ask another model what the main model sees.
 - `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
 - `toolSearchAnswerOf({declarations, query})`, `toolSearchTextOf({declarations, query})`, `activeDeclarationsOf({declarations, selected})`: the answer `tool_search` gives from the deferred tools that hold every query word, and the declarations a step offers. The answer carries the text the model reads and `discoveredTools`, the at-most-five names it showed; an empty query or a query that matches nothing lists every deferred name and discovers none. `activeDeclarationsOf` keeps every eager declaration and appends the selected deferred ones in first-discovery order, so a discovered tool is callable without reloading the catalogue. `selectedToolNamesOfState(state)` reads that selection back from a `HostState`.
+
+### Place text on a model lane
+
+- `ELane`, `Envelope`: the lane that a model reads a message in, and the `{ lane, source?, body }` that a tool or a renderer puts on one.
+- `renderFetchedPage(page)`, `renderFindings(findings)`: the `LaneText` (`{ text, envelope? }`) of a fetched page or a search result. Their input is `FetchedPage` or `WebSearchFindings`.
 
 ### Write a prompt fragment and order a hook
 
@@ -291,6 +296,11 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `oneLine(text)`: replace each run of whitespace with one space, then trim both ends.
 - `codeSpanRanges(text)`, `rangesCover({ ranges, at })`: the ranges that the Markdown code spans of
   a line cover, and whether a position falls inside one.
+
+### Read untyped JSON
+
+- `isRecord(value)`: whether a value is a non-null object that is not an array, narrowed to
+  `Record<string, unknown>`.
 
 ### Nest teammates under their spawner
 

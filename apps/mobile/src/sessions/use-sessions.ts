@@ -1,7 +1,7 @@
 import { createSessionsFeed, gcSessionLog } from '@dltech/atlas-client/stream'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../auth/auth-provider'
 import { sessionLog } from '../thread/session/session-cache'
@@ -16,6 +16,7 @@ import {
 } from './archive-overrides'
 import { type LoadedSessions, loadSessions } from './load-sessions'
 import { type ISessionPartition, partitionSessions } from './session-groups'
+import { stableSessionRowsOf } from './stable-session-rows'
 
 export enum ELoadState {
   Loading = 'loading',
@@ -38,12 +39,19 @@ export const useSessions = () => {
   const [refreshing, setRefreshing] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [archiveOverrides, setArchiveOverrides] = useState<TArchiveOverrides>(NO_ARCHIVE_OVERRIDES)
+  const heldLive = useRef<readonly StreamSessionRow[] | undefined>(undefined)
 
   useEffect(() => {
     if (api === undefined) return undefined
+    heldLive.current = undefined
     return createSessionsFeed({
       follow: () => sessionStream(api).followSessions(),
-      write: setLive,
+      write: (rows) => {
+        const stable = stableSessionRowsOf({ previous: heldLive.current, next: rows })
+        if (stable === heldLive.current) return
+        heldLive.current = stable
+        setLive(stable)
+      },
     }).retain()
   }, [api])
 
@@ -56,6 +64,7 @@ export const useSessions = () => {
       setArchiveOverrides((current) =>
         settledArchiveOverrides({ overrides: current, sessions: fresh.sessions }),
       )
+      heldLive.current = undefined
       setLive(undefined)
       setNow(loadedAt)
       setLoadState(ELoadState.Ready)

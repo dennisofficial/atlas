@@ -39,7 +39,7 @@ const work = (id: string, items: readonly WorkItem[]): WorkRow => ({
   items,
   stepCount: items.length,
   running: false,
-  elapsed: '',
+  durationMs: undefined,
   startedAt: undefined,
   endedAt: undefined,
 })

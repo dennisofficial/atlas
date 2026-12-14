@@ -244,6 +244,7 @@ export const cloudSyncOf = (args: {
     podReady: () => podReadyOf(runtime),
     ...(runtime.workspaceGate === undefined ? {} : { gate: runtime.workspaceGate }),
     log: args.deps.log,
+    trace: runtime.trace,
   })
 }
 
