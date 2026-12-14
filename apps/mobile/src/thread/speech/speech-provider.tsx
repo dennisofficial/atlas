@@ -5,11 +5,7 @@ import {
   splitSentences,
   type TSpeechRate,
 } from '@dltech/atlas-core'
-import {
-  ESpeechFailure,
-  type ISpeechControllerArgs,
-  SpeechPlayerController,
-} from '@dltech/atlas-client/speech'
+import { type ISpeechControllerArgs, SpeechPlayerController } from '@dltech/atlas-client/speech'
 import {
   speechRateOf,
   speechRateSettingOf,
@@ -28,13 +24,17 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { router } from 'expo-router'
 import { Alert, AppState } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
 import { useSettings } from '../../settings/settings-provider'
+import { speechFailureNoticeOf } from './speech-failure-notice'
 import { createExpoSpeechAudio } from './speech-audio'
 
 const NO_SPEECH: ISpeech | undefined = undefined
+
+const openGatewayKey = (): void => router.push('/settings/providers')
 
 export interface ISpeech {
   activeKey: string | null
@@ -103,8 +103,15 @@ export const SpeechProvider = ({ children }: { children: ReactNode }) => {
       rate: rateRef.current,
       voice,
       onFailure: ({ failure, message }) => {
-        if (failure !== ESpeechFailure.NeedsGatewayKey) return
-        Alert.alert('Read aloud needs a gateway key', message, [{ text: 'OK' }])
+        const notice = speechFailureNoticeOf({ failure, message })
+        Alert.alert(
+          notice.title,
+          notice.message,
+          notice.actions.map((action) => ({
+            text: action.text,
+            onPress: action.opensGatewayKey ? openGatewayKey : undefined,
+          })),
+        )
       },
       onRateChange: ({ rate: next }) => {
         void saveRef.current({ [SPEECH_SETTING_KEYS.rate]: speechRateSettingOf(next) })

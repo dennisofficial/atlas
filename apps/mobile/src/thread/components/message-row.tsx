@@ -13,9 +13,8 @@ import {
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { ESpeechClip } from '@dltech/atlas-core'
 import { Terminal } from 'lucide-react-native'
-import { type ElementRef, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
@@ -46,9 +45,7 @@ import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
 import { useAttachmentOpen } from './use-attachment-open'
 import { useAttachmentSources } from './use-attachment-sources'
-import { useSpeechFollowRequest } from '../speech/speech-follow-context'
-import { useSpeech } from '../speech/speech-provider'
-import { EReadAloudGlyph } from '../speech/read-aloud-glyph'
+import { useMessageReadAloud } from '../speech/use-message-read-aloud'
 import { useMessageActions } from './use-message-actions'
 
 const NO_ACTIONS: readonly EMessageAction[] = []
@@ -113,43 +110,21 @@ export const MessageRowView = ({
   queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
 }) => {
-  const speech = useSpeech()
-  const follow = useSpeechFollowRequest()
-  const messageNodeRef = useRef<ElementRef<typeof View>>(null)
-  const readAloud = speech?.available === true && row.author === EMessageAuthor.Atlas
-  const activeKey = speech?.activeKey ?? null
-  const playing = speech?.state.playing === true
-  const followRef = useRef(follow)
-  followRef.current = follow
-  const speechRef = useRef(speech)
-  speechRef.current = speech
-  useEffect(() => {
-    const current = speechRef.current
-    const request = followRef.current
-    if (request === undefined || current === undefined) return
-    if (current.activeMessageId !== row.id || !current.state.playing) return
-    const count = current.state.segments.length
-    const focusFraction = count === 0 ? 0 : (current.state.index + 0.5) / count
-    request({ node: messageNodeRef.current, messageId: row.id, focusFraction })
-  }, [row.id, activeKey, playing])
-  const readAloudGlyph = (): EReadAloudGlyph => {
-    if (speech === undefined || speech.activeMessageId !== row.id) return EReadAloudGlyph.Idle
-    if (speech.state.clips[speech.state.index] === ESpeechClip.Loading)
-      return EReadAloudGlyph.Loading
-    return speech.state.playing ? EReadAloudGlyph.Playing : EReadAloudGlyph.Paused
-  }
-  const handleReadAloud = useCallback(() => {
-    speech?.open({ messageId: row.id, markdown: row.text })
-  }, [speech, row.id, row.text])
+  const {
+    messageNodeRef,
+    readAloud,
+    glyph,
+    markdown: speechMarkdown,
+    handleReadAloud,
+  } = useMessageReadAloud({ row })
   const { actions, copied, handleAction } = useMessageActions({
     row,
     queued: queuedLabel !== undefined,
     handlers: messageActions,
     queuedActions,
     readAloud,
-    onReadAloud: speech === undefined ? undefined : handleReadAloud,
+    onReadAloud: handleReadAloud,
   })
-  const speechMarkdown = speech?.markdownFor(row.id)
   const sources = useAttachmentSources({ threadId, sessionId, attachments: row.attachments })
   const fileLinkPress = useSessionFileLinkPress({ sessionId })
   const theme = useTheme()
@@ -245,7 +220,7 @@ export const MessageRowView = ({
           align="start"
           actions={actions}
           copied={copied}
-          readAloud={readAloudGlyph()}
+          readAloud={glyph}
           onAction={handleAction}
         />
       </View>

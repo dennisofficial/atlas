@@ -32,10 +32,8 @@ import { useTranscriptTail } from './use-transcript-tail'
 import { useSpawnGroups } from './use-spawn-groups'
 import { useTurnFolds } from './use-turn-folds'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
-import { EFollowScroll, followFocusYOf, followScrollOf } from '../speech/follow-scroll'
-import { SpeechFollowContext, type ISpeechFollowRequest } from '../speech/speech-follow-context'
-
-const FOLLOW_PAUSE_MS = 4_000
+import { SpeechFollowContext } from '../speech/speech-follow-context'
+import { useTranscriptSpeechFollow } from '../speech/use-transcript-speech-follow'
 
 const keyOf = (row: ThreadRow): string => row.id
 
@@ -166,40 +164,14 @@ export const Transcript = ({
     onCentre: rail.centreRow,
   })
   const viewportRef = useRef<ElementRef<typeof View>>(null)
-  const followPausedUntil = useRef(0)
-  const centreRow = rail.centreRow
-  const handleFollow = useCallback(
-    ({ node, messageId, focusFraction }: ISpeechFollowRequest) => {
-      const viewport = viewportRef.current
-      if (node === null || viewport === null) return
-      if (Date.now() < followPausedUntil.current) return
-      node.measureInWindow((_x, top, _width, height) => {
-        viewport.measureInWindow((_vx, vTop, _vw, vHeight) => {
-          const visible = {
-            top: vTop + railTopInset,
-            bottom: vTop + vHeight - Math.max(bottomInset, nativeBottom),
-          }
-          if (
-            followScrollOf({ block: { top, bottom: top + height }, visible }) === EFollowScroll.None
-          )
-            return
-          centreRow({
-            rowId: messageId,
-            focusY: followFocusYOf({ height, fraction: focusFraction }),
-            animated: true,
-          })
-        })
-      })
-    },
-    [bottomInset, centreRow, nativeBottom, railTopInset],
-  )
-  const handleScrollBeginDrag = useCallback(
-    (event: Parameters<typeof rail.handleScrollBeginDrag>[0]) => {
-      followPausedUntil.current = Date.now() + FOLLOW_PAUSE_MS
-      rail.handleScrollBeginDrag(event)
-    },
-    [rail.handleScrollBeginDrag],
-  )
+  const { handleFollow, handleScrollBeginDrag } = useTranscriptSpeechFollow({
+    viewportRef,
+    centreRow: rail.centreRow,
+    railTopInset,
+    bottomInset,
+    nativeBottom,
+    handleRailScrollBeginDrag: rail.handleScrollBeginDrag,
+  })
   const insets = useMemo(() => {
     const padding = listBottomPaddingOf({ clearance: bottomInset, nativeBottom })
     return {
@@ -324,8 +296,5 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space(4),
     paddingTop: space(1),
-  },
-  item: {
-    paddingVertical: space(1.5),
   },
 })
