@@ -3,6 +3,7 @@ import {
   EWaitEpisodeKind,
   programNameOf,
   type RecordEvent,
+  saidBy,
   type WaitEpisodeRef,
 } from '@dltech/atlas-core'
 import type { AppendHook, ControlTx } from '@dltech/atlas-control'
@@ -55,6 +56,7 @@ const mappedOf = (event: RecordEvent): Mapped | undefined => {
         properties: {
           has_attachments: (attachments?.length ?? 0) > 0,
           kind: event.kind,
+          origin: event.message === undefined ? null : saidBy(event.message),
         },
       }
     }
