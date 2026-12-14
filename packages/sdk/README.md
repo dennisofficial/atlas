@@ -178,9 +178,11 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 
 ## Release
 
-CI publishes `@byatlas/agent-sdk` on its own. A merge to `main` that changes the SDK's workspace
-closure triggers the `sdk-release` job once the required `ci` check passes; a merge that touches
-nothing the SDK ships skips it. The version comes from the commit titles since the last `sdk-v*`
+CI publishes `@byatlas/agent-sdk` on its own. After each merge to `main`, once the required `ci`
+check passes, the `sdk-release` job rebuilds the last release's version from the new commit. It
+packs that build and compares it with the package on npm. When every file matches byte for byte,
+nothing the SDK ships changed and the job publishes nothing. When a file differs, the job builds
+the new version and publishes it. The version comes from the commit titles since the last `sdk-v*`
 tag: `feat` bumps the minor, `fix` and anything else bump the patch, and `!` is breaking. Each
 publish is tagged `sdk-vX.Y.Z`, and the tag is the base for the next version.
 

@@ -58,3 +58,4 @@ if (next === null) {
 const version = formatSemver(next)
 console.log(`version=${version}`)
 console.log(`tag=${SDK_TAG_PREFIX}${version}`)
+console.log(`previous=${latest === null ? '' : formatSemver(latest.version)}`)
