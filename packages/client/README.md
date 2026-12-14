@@ -405,11 +405,27 @@ The headless client library that web, the TUI and the mobile app share.
   place the marks on a transcript rail and give the mark that an `EPromptStep` moves to.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
-- `turnFoldSpanOf({ parts, running })`: where an ended agent turn folds, as a `TurnFoldSpan`
-  (`bodyLength`, `shownWhenFolded`, `startedAt?`, `endedAt?`, `durationMs`, `files`), or null while it
-  must stay open. `shownWhenFolded` names the body parts that stay out of the fold: every image, and
-  the message that follows an image. `parts` is a `TurnPart` list, discriminated by `ETurnPart`
-  (Work, Message, Images).
+- `turnFoldSpanOf({ parts, running, opening, closing })`: where an ended agent turn folds, as a
+  `TurnFoldSpan`, or null while it must stay open. `parts` is a `TurnPart` list, discriminated by
+  `ETurnPart` (Work, Message, Images). `opening` (`ETurnOpening`: Prompt, Steer, Request) and
+  `closing` (`ETurnClosing`: End, Steer, Request) decide the body: an ended turn folds every part
+  before its final answer, and a turn ended on stopped work or closed by a steer or a request folds
+  all of it. A running turn never folds. The span carries `label`
+  (`ETurnFoldLabel`: Worked, Continued, Stopped), `bodyLength` (parts before the fold, the rest
+  stays visible), `shownWhenFolded` (the body parts shown whole: every image, the message after an
+  image, and a retained reply), `keptCalls` (the failed calls no later success recovered, as
+  `KeptCall` part and call indices), `endsOnStoppedWork`, `startedAt?`, `endedAt?`, `durationMs` and
+  `files`. `turnFoldLabelText({ label, duration })` names the fold for the divider. A reply alone,
+  work with no answer, an unsettled part, a streaming part and a fold that would hide one part or
+  none keep the turn open.
+- `retainedReplyIndexes({ body, closing, answer, stopped })`: the body messages shown while folded
+  anyway: the last message of a request or steered turn when only work follows it, and a substantial
+  reply that signalled the work behind a thin answer. `isShortInterimNarration(text)`,
+  `isThinReply(text)` and `looksLikeInterimNarration(text)` are the text tests it builds on, with
+  `RICH_STRUCTURE_RE`, `LIST_ITEM_RE`, `MIN_ANSWER_LENGTH`, `MAX_HOUSEKEEPING_TOOLS` and
+  `HOUSEKEEPING_TOOLS` beside them.
+- `keptCallsOf(body)`: the failed `FoldCall`s of a body that no later call of the same name
+  recovered, as `KeptCall` part and call indices.
 - `editStatOf(call)`: one file-changing `ToolCall` as an `EditStat` (`path`, `added`, `removed`), or
   null. `filesChangedOf(edits)`: the `FilesChanged` summary (`count`, `added`, `removed`) of a turn's
   edits. `isUnsettledCall(call)`: a call that is still pending or awaits approval.

@@ -1,6 +1,8 @@
 import { ECallState, type ToolCall } from './tool-runs'
 import { ECallKind, callKindOf } from './tools/call-kind'
 import { diffStatOf, dictatedContentOf, inputOf, str } from './tools/reading'
+import { keptCallsOf } from './turn-fold-calls'
+import { retainedReplyIndexes } from './turn-fold-replies'
 
 export enum ETurnPart {
   Work = 'work',
@@ -8,28 +10,68 @@ export enum ETurnPart {
   Images = 'images',
 }
 
+export enum ETurnOpening {
+  Prompt = 'prompt',
+  Steer = 'steer',
+  Request = 'request',
+}
+
+export enum ETurnClosing {
+  End = 'end',
+  Steer = 'steer',
+  Request = 'request',
+}
+
+export enum ETurnFoldLabel {
+  Worked = 'worked',
+  Continued = 'continued',
+  Stopped = 'stopped',
+}
+
 export type EditStat = { path: string; added: number; removed: number }
+
+export type FoldCall = { name: string; failed: boolean }
 
 export type TurnPart =
   | {
       kind: ETurnPart.Work
       startedAt?: string | undefined
+      endedAt?: string | undefined
       stopped: boolean
       unsettled: boolean
       edits: readonly EditStat[]
+      calls: readonly FoldCall[]
     }
-  | { kind: ETurnPart.Message; at?: string | undefined; streaming: boolean; stopped: boolean }
+  | {
+      kind: ETurnPart.Message
+      at?: string | undefined
+      text: string
+      streaming: boolean
+      stopped: boolean
+    }
   | { kind: ETurnPart.Images; at?: string | undefined }
+
+export type KeptCall = { part: number; call: number }
 
 export type FilesChanged = { count: number; added: number; removed: number }
 
 export type TurnFoldSpan = {
+  label: ETurnFoldLabel
   bodyLength: number
   shownWhenFolded: readonly number[]
-  startedAt?: string
-  endedAt?: string
+  keptCalls: readonly KeptCall[]
+  endsOnStoppedWork: boolean
+  startedAt?: string | undefined
+  endedAt?: string | undefined
   durationMs: number
   files: FilesChanged | null
+}
+
+export type TurnFoldArgs = {
+  parts: readonly TurnPart[]
+  running: boolean
+  opening: ETurnOpening
+  closing: ETurnClosing
 }
 
 const UNSETTLED_CALL_STATES: readonly ECallState[] = [
@@ -66,10 +108,16 @@ export function filesChangedOf(edits: readonly EditStat[]): FilesChanged | null 
 const startOf = (part: TurnPart): string | undefined =>
   part.kind === ETurnPart.Work ? part.startedAt : part.at
 
-const isSettledPart = (part: TurnPart): boolean => {
-  if (part.kind === ETurnPart.Message) return !part.stopped && !part.streaming
-  if (part.kind === ETurnPart.Work) return !part.stopped && !part.unsettled
-  return true
+const endOf = (part: TurnPart): string | undefined =>
+  part.kind === ETurnPart.Work ? (part.endedAt ?? part.startedAt) : part.at
+
+const isStoppedPart = (part: TurnPart): boolean =>
+  part.kind === ETurnPart.Images ? false : part.stopped
+
+const blocksFold = (part: TurnPart): boolean => {
+  if (part.kind === ETurnPart.Work) return part.unsettled
+  if (part.kind === ETurnPart.Message) return part.streaming
+  return false
 }
 
 const spanMsOf = (args: { startedAt: string | undefined; endedAt: string | undefined }): number => {
@@ -77,6 +125,18 @@ const spanMsOf = (args: { startedAt: string | undefined; endedAt: string | undef
   const end = Date.parse(args.endedAt ?? '')
   if (Number.isNaN(start) || Number.isNaN(end)) return 0
   return Math.max(0, end - start)
+}
+
+const latestEndOf = (parts: readonly TurnPart[]): string | undefined => {
+  let latest: { raw: string; ms: number } | undefined
+  for (const part of parts) {
+    const raw = endOf(part)
+    if (raw === undefined) continue
+    const ms = Date.parse(raw)
+    if (Number.isNaN(ms)) continue
+    if (latest === undefined || ms > latest.ms) latest = { raw, ms }
+  }
+  return latest?.raw
 }
 
 const isCaptionOf = (args: { part: TurnPart | undefined; before: TurnPart | undefined }): boolean =>
@@ -87,24 +147,86 @@ const shownWhenFoldedOf = (body: readonly TurnPart[]): number[] =>
     part.kind === ETurnPart.Images || isCaptionOf({ part, before: body[index - 1] }) ? [index] : [],
   )
 
-/** Where an ended agent turn folds: every part before its final answer, or null when it must stay open. */
-export function turnFoldSpanOf(args: {
-  parts: readonly TurnPart[]
-  running: boolean
-}): TurnFoldSpan | null {
-  if (args.running) return null
-  const answer = args.parts.at(-1)
-  if (answer?.kind !== ETurnPart.Message || answer.streaming || answer.stopped) return null
-  const body = args.parts.slice(0, -1)
-  const first = body[0]
-  if (first === undefined || !body.every(isSettledPart)) return null
-  const startedAt = startOf(first)
+type AnswerPart = Extract<TurnPart, { kind: ETurnPart.Message }>
+
+type FoldSelection = {
+  body: readonly TurnPart[]
+  answer: AnswerPart | undefined
+  stopped: boolean
+  endsOnStoppedWork: boolean
+}
+
+const endedSelectionOf = (args: TurnFoldArgs): FoldSelection | null => {
+  const last = args.parts.at(-1)
+  if (last === undefined) return null
+  if (args.closing !== ETurnClosing.End) {
+    const stopped = isStoppedPart(last)
+    return {
+      body: args.parts,
+      answer: undefined,
+      stopped,
+      endsOnStoppedWork: stopped && last.kind === ETurnPart.Work,
+    }
+  }
+  if (last.kind === ETurnPart.Work) {
+    if (!last.stopped) return null
+    return { body: args.parts, answer: undefined, stopped: true, endsOnStoppedWork: true }
+  }
+  if (last.kind !== ETurnPart.Message || last.streaming) return null
   return {
+    body: args.parts.slice(0, -1),
+    answer: last,
+    stopped: last.stopped,
+    endsOnStoppedWork: false,
+  }
+}
+
+const selectionOf = (args: TurnFoldArgs): FoldSelection | null =>
+  args.running ? null : endedSelectionOf(args)
+
+const labelOf = (args: { stopped: boolean; opening: ETurnOpening }): ETurnFoldLabel => {
+  if (args.stopped) return ETurnFoldLabel.Stopped
+  return args.opening === ETurnOpening.Prompt ? ETurnFoldLabel.Worked : ETurnFoldLabel.Continued
+}
+
+export function turnFoldSpanOf(args: TurnFoldArgs): TurnFoldSpan | null {
+  const selection = selectionOf(args)
+  if (selection === null) return null
+  const body = selection.body
+  const first = body[0]
+  if (first === undefined) return null
+  if (!body.some((part) => part.kind === ETurnPart.Work)) return null
+  if (body.some(blocksFold)) return null
+  const stopped = selection.stopped
+  const startedAt = startOf(first)
+  const endedAt = selection.answer === undefined ? latestEndOf(body) : selection.answer.at
+  const retained = retainedReplyIndexes({
+    body,
+    closing: args.closing,
+    answer: selection.answer,
+    stopped,
+  })
+  const shownWhenFolded = [...new Set([...shownWhenFoldedOf(body), ...retained])].sort(
+    (left, right) => left - right,
+  )
+  if (body.length - shownWhenFolded.length <= 1) return null
+  return {
+    label: labelOf({ stopped, opening: args.opening }),
     bodyLength: body.length,
-    shownWhenFolded: shownWhenFoldedOf(body),
+    shownWhenFolded,
+    keptCalls: keptCallsOf(body),
+    endsOnStoppedWork: selection.endsOnStoppedWork,
     ...(startedAt === undefined ? {} : { startedAt }),
-    ...(answer.at === undefined ? {} : { endedAt: answer.at }),
-    durationMs: spanMsOf({ startedAt, endedAt: answer.at }),
+    ...(endedAt === undefined ? {} : { endedAt }),
+    durationMs: spanMsOf({ startedAt, endedAt }),
     files: filesChangedOf(body.flatMap((part) => (part.kind === ETurnPart.Work ? part.edits : []))),
   }
+}
+
+export function turnFoldLabelText(args: { label: ETurnFoldLabel; duration: string }): string {
+  if (args.label === ETurnFoldLabel.Stopped) {
+    return args.duration === '' ? 'You stopped' : `You stopped after ${args.duration}`
+  }
+  const verb = args.label === ETurnFoldLabel.Worked ? 'Worked' : 'Continued'
+  return args.duration === '' ? verb : `${verb} for ${args.duration}`
 }
