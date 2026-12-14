@@ -24,7 +24,7 @@ import {
   withoutDatedDuplicates,
 } from '@dltech/atlas-models'
 import { EModelProviderStatus, type ModelEntry, type ModelsResponse } from '@dltech/atlas-wire/web'
-import { brandOfProvider } from '@dltech/atlas-ui/brand'
+import { brandOfModel } from '@dltech/atlas-ui/brand'
 import { EEffort, type ModelOption } from '@dltech/atlas-ui/ai/model-selector'
 
 export type AccountSummary = { provider: string; status: string }
@@ -97,7 +97,7 @@ const labelledEfforts = (
 }
 
 function optionOf({ card, note }: { card: ModelCard; note?: string }): ModelOption {
-  const brand = brandOfProvider(card.ref.providerId)
+  const brand = brandOfModel(card.ref)
   const rate = outputPriceLabel(card.cost)
   return {
     ...imagesOf(card.imageTier),
@@ -190,7 +190,9 @@ function optionOfEntry(args: {
   note?: string
 }): ModelOption {
   const { providerId, entry } = args
-  const brand = brandOfProvider(providerId)
+  const parsed = parseRef(entry.id)
+  const modelId = parsed?.modelId ?? entry.id
+  const brand = brandOfModel({ providerId, modelId })
   const rate = rateOfEntry(entry)
   return {
     ...imagesOf(entry.imageTier),

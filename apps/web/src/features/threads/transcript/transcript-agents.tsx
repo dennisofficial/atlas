@@ -29,7 +29,7 @@ import {
   spawnToneOf,
   SPAWN_LIST_CAP,
 } from '@dltech/atlas-client/transcript'
-import { brandOfProvider } from '@dltech/atlas-ui/brand'
+import { brandOfModel } from '@dltech/atlas-ui/brand'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-agents'
@@ -49,7 +49,7 @@ const ROW_STATUS: Record<ESpawnTone, ESubagentRowStatus> = {
 function rowModelOf(item: SpawnItem): SubagentRowModel | undefined {
   const model = spawnModelOf(item)
   if (model === null) return undefined
-  const brand = brandOfProvider(model.providerId)
+  const brand = brandOfModel(model)
   return brand === undefined ? { label: model.label } : { brand, label: model.label }
 }
 
@@ -90,7 +90,7 @@ export function SpawnRowView({
 
 function markOf(item: SpawnItem): SubagentGroupMark {
   const model = spawnModelOf(item)
-  const brand = model === null ? undefined : brandOfProvider(model.providerId)
+  const brand = model === null ? undefined : brandOfModel(model)
   return {
     key: item.id,
     ...(brand === undefined ? {} : { brand }),

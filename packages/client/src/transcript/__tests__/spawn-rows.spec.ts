@@ -44,12 +44,13 @@ describe('spawnModelOf', () => {
       spawnModelOf(
         itemOf({ model: { ref: 'anthropic/claude-sonnet-4-5', label: 'Claude Sonnet 4.5' } }),
       ),
-    ).toEqual({ providerId: 'anthropic', label: 'Sonnet 4.5' })
+    ).toEqual({ providerId: 'anthropic', modelId: 'claude-sonnet-4-5', label: 'Sonnet 4.5' })
   })
 
   it('keeps a label that carries no Claude prefix', () => {
     expect(spawnModelOf(itemOf({ model: { ref: 'openai/gpt-5', label: 'GPT-5' } }))).toEqual({
       providerId: 'openai',
+      modelId: 'gpt-5',
       label: 'GPT-5',
     })
   })

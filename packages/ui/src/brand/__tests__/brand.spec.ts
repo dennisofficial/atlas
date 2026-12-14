@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { BRAND_PATHS, brandOfProvider, EBrand } from '../index'
+import { BRAND_PATHS, brandOfModel, brandOfProvider, EBrand } from '../index'
 
 describe('brandOfProvider', () => {
   it('maps every connected model provider to its brand', () => {
@@ -14,6 +14,48 @@ describe('brandOfProvider', () => {
   it('gives no brand to a provider it does not know', () => {
     expect(brandOfProvider('google')).toBeUndefined()
     expect(brandOfProvider('')).toBeUndefined()
+  })
+})
+
+describe('brandOfModel', () => {
+  it('shows the upstream vendor mark for a gateway-routed model', () => {
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'deepseek/deepseek-chat' })).toBe(
+      EBrand.DeepSeek,
+    )
+  })
+
+  it('strips a leading tilde from an OpenRouter vendor', () => {
+    expect(brandOfModel({ providerId: 'openrouter', modelId: '~anthropic/claude-opus-4-5' })).toBe(
+      EBrand.Anthropic,
+    )
+  })
+
+  it('maps the xAI, Moonshot, Qwen, Zai, Mistral and Meta vendor aliases', () => {
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'x-ai/grok-4' })).toBe(EBrand.Grok)
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'xai/grok-4' })).toBe(EBrand.Grok)
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'moonshotai/kimi-k2' })).toBe(EBrand.Kimi)
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'alibaba/qwen-3' })).toBe(EBrand.Qwen)
+    expect(brandOfModel({ providerId: 'openrouter', modelId: 'z-ai/glm-4.5' })).toBe(EBrand.Zai)
+    expect(brandOfModel({ providerId: 'openrouter', modelId: 'mistralai/mistral-large' })).toBe(
+      EBrand.Mistral,
+    )
+    expect(brandOfModel({ providerId: 'openrouter', modelId: 'meta-llama/llama-4' })).toBe(
+      EBrand.Meta,
+    )
+  })
+
+  it('falls back to the router mark for an unknown vendor', () => {
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'mystery/model-1' })).toBe(EBrand.Vercel)
+    expect(brandOfModel({ providerId: 'openrouter', modelId: 'mystery/model-1' })).toBe(
+      EBrand.OpenRouter,
+    )
+  })
+
+  it('maps a direct provider with no vendor prefix', () => {
+    expect(brandOfModel({ providerId: 'anthropic', modelId: 'claude-opus-4-5' })).toBe(
+      EBrand.Anthropic,
+    )
+    expect(brandOfModel({ providerId: 'openai', modelId: 'gpt-5' })).toBe(EBrand.OpenAI)
   })
 })
 

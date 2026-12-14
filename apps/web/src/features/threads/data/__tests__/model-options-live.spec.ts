@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EBrand } from '@dltech/atlas-ui/brand'
 import { EModelProviderStatus, type ModelsResponse } from '@dltech/atlas-wire/web'
 
 import { modelOptionsFromResponse } from '../model-options'
@@ -198,5 +199,28 @@ describe('context window labels', () => {
     })
 
     expect(models.map((model) => model.context)).toEqual(windows.map(([, label]) => label))
+  })
+
+  it('shows the upstream vendor mark for a gateway-routed model', () => {
+    const { models } = modelOptionsFromResponse({
+      response: response([
+        {
+          id: 'gateway',
+          label: 'Vercel AI Gateway',
+          status: EModelProviderStatus.Connected,
+          live: true,
+          models: [
+            {
+              id: 'gateway/deepseek/deepseek-chat',
+              label: 'DeepSeek Chat',
+              contextWindow: 128_000,
+              efforts: [],
+            },
+          ],
+        },
+      ]),
+    })
+
+    expect(models[0]?.brand).toBe(EBrand.DeepSeek)
   })
 })

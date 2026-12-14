@@ -7,7 +7,7 @@ import {
   parseRef,
 } from '@dltech/atlas-core'
 import { defaultModelId, generatedCatalogue } from '@dltech/atlas-models'
-import { brandOfProvider, type EBrand } from '@dltech/atlas-ui/brand'
+import { brandOfModel, type EBrand } from '@dltech/atlas-ui/brand'
 import type { ModelsResponse } from '@dltech/atlas-wire/web'
 
 export const DEFAULT_EFFORT = 'medium'
@@ -66,19 +66,24 @@ export const modelOptionsOf = (response: ModelsResponse): IModelOption[] =>
   response.providers
     .filter((provider) => provider.status === 'connected')
     .flatMap((provider) => {
-      const brand = brandOfProvider(provider.id)
-      return provider.models.map((model) => ({
-        id: model.id,
-        label: labelOf(model.label),
-        provider: provider.label,
-        providerId: provider.id,
-        monogram: provider.label.charAt(0).toUpperCase(),
-        ...(brand === undefined ? {} : { brand }),
-        efforts: model.efforts,
-        context: contextWindowLabel(model.contextWindow),
-        rate: rateOf(model),
-        fast: model.fast === true,
-      }))
+      return provider.models.map((model) => {
+        const brand = brandOfModel({
+          providerId: provider.id,
+          modelId: parseRef(model.id)?.modelId ?? model.id,
+        })
+        return {
+          id: model.id,
+          label: labelOf(model.label),
+          provider: provider.label,
+          providerId: provider.id,
+          monogram: provider.label.charAt(0).toUpperCase(),
+          ...(brand === undefined ? {} : { brand }),
+          efforts: model.efforts,
+          context: contextWindowLabel(model.contextWindow),
+          rate: rateOf(model),
+          fast: model.fast === true,
+        }
+      })
     })
 
 export const modelGroupsOf = (models: readonly IModelOption[]): readonly IModelGroup[] => {

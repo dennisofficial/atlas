@@ -67,6 +67,10 @@ The package ships TypeScript source with no build step.
 
 - `EBrand`, `BRAND_PATHS`, `BrandPath`: every brand mark, as a titled path for a 24x24 viewBox.
 - `brandOfProvider(providerId)`: the brand of a model provider, or `undefined` when it has none.
+- `brandOfModel({ providerId, modelId })`: the brand of the model's upstream vendor, read from the
+  `vendor/` prefix of a routed `modelId` (gateway, OpenRouter), and the provider's own brand when
+  there is no prefix or the vendor has no mark. A vendor may show a different mark than the router
+  that served it: a DeepSeek model routed through the gateway shows DeepSeek, not Vercel.
   Both the web and the native surface read the mark from here.
 
 ### Embed a browser viewport

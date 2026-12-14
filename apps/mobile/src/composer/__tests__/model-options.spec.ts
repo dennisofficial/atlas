@@ -87,6 +87,28 @@ describe('modelOptionsOf', () => {
     expect(opus?.monogram).toBe('A')
   })
 
+  it('shows the upstream vendor mark for a gateway-routed model', () => {
+    const [deepseek] = modelOptionsOf({
+      providers: [
+        {
+          id: 'gateway',
+          label: 'Vercel AI Gateway',
+          status: EModelProviderStatus.Connected,
+          live: true,
+          models: [
+            {
+              id: 'gateway/deepseek/deepseek-chat',
+              label: 'DeepSeek Chat',
+              contextWindow: 128_000,
+              efforts: [],
+            },
+          ],
+        },
+      ],
+    })
+    expect(deepseek?.brand).toBe(EBrand.DeepSeek)
+  })
+
   it('carries the output rate when the provider publishes one', () => {
     const [opus, gpt] = modelOptionsOf(response)
     expect(opus?.rate).toBe('$75.00/M')

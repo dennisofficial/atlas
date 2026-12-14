@@ -12,7 +12,7 @@ import {
   type SpawnItem,
   type SpawnModel,
 } from '@dltech/atlas-client/transcript'
-import { brandOfProvider, type EBrand } from '@dltech/atlas-ui/brand'
+import { brandOfModel, type EBrand } from '@dltech/atlas-ui/brand'
 
 export enum ESpawnGlyph {
   Running = 'running',
@@ -92,7 +92,7 @@ const tileOf = (item: SpawnItem): SpawnTile => {
   const source = model === null ? item.agentType : model.label
   return {
     key: item.agentId.length === 0 ? item.id : item.agentId,
-    brand: model === null ? undefined : brandOfProvider(model.providerId),
+    brand: model === null ? undefined : brandOfModel(model),
     letter: source.trim().charAt(0).toUpperCase(),
     live: spawnToneOf(item.status) === ESpawnTone.Running,
   }
