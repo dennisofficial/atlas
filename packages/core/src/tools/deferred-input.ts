@@ -1,11 +1,9 @@
 import { z } from 'zod'
 
+import { isRecord } from '../json/is-record'
 import type { ToolDeclaration } from './tool'
 
 type JsonType = 'string' | 'number' | 'integer' | 'boolean' | 'null' | 'object' | 'array'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const jsonTypeOf = (value: unknown): JsonType => {
   if (value === null) return 'null'

@@ -33,6 +33,8 @@ describe('parseThreadMemories', () => {
     expect(parseThreadMemories({ raw: null, schema })).toEqual({})
     expect(parseThreadMemories({ raw: '{not json', schema })).toEqual({})
     expect(parseThreadMemories({ raw: '[1]', schema })).toEqual({})
+    expect(parseThreadMemories({ raw: '[{"transcript":60}]', schema })).toEqual({})
+    expect(parseThreadMemories({ raw: 'null', schema })).toEqual({})
   })
 
   it('drops only the thread whose entry no longer fits the schema', () => {
