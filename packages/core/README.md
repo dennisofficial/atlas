@@ -292,6 +292,11 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `codeSpanRanges(text)`, `rangesCover({ ranges, at })`: the ranges that the Markdown code spans of
   a line cover, and whether a position falls inside one.
 
+### Read untyped JSON
+
+- `isRecord(value)`: whether a value is a non-null object that is not an array, narrowed to
+  `Record<string, unknown>`.
+
 ### Nest teammates under their spawner
 
 - `nestPeers(rows)`, `PeerRow`, `PeerTreeNode`: session rows as a tree by `spawnedBy`, the same nesting on the sidebar and in `list_sessions`. A row with `nested: false`, a row with no spawner, a row whose spawner is not in the rows and a row whose spawner is archived all become a root.

@@ -5,12 +5,9 @@
  * return, and a transcript written by an older build has to keep rendering.
  */
 
-import { clipCodePoints, parseUnifiedDiff, type DiffFile } from '@dltech/atlas-core'
+import { clipCodePoints, isRecord, parseUnifiedDiff, type DiffFile } from '@dltech/atlas-core'
 
 import { ECallState, type ToolCall } from '../tool-runs'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const outputOf = (call: ToolCall): Record<string, unknown> =>
   isRecord(call.output) ? call.output : {}

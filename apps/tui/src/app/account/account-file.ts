@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { ATLAS_DIRECTORY_NAME } from '@dltech/atlas-core'
+import { ATLAS_DIRECTORY_NAME, isRecord } from '@dltech/atlas-core'
 
 export const ACCOUNT_FILE_NAME = 'account.json'
 
@@ -42,9 +42,6 @@ export const accountPathOf = (args: {
   env: Record<string, string | undefined>
   home: string
 }): string => join(accountHomeOf(args), ACCOUNT_FILE_NAME)
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const parseAccount = (raw: string): AccountFile | null => {
   let parsed: unknown

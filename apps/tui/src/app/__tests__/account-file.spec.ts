@@ -68,6 +68,18 @@ describe('account file', () => {
     expect(parseAccount(JSON.stringify({ ...ACCOUNT, token: '' }))).toBeNull()
     expect(parseAccount(JSON.stringify({ ...ACCOUNT, token: undefined }))).toBeNull()
     expect(parseAccount(JSON.stringify([]))).toBeNull()
+    expect(parseAccount('null')).toBeNull()
+  })
+
+  test('parseAccount replaces preferences that are not an object with empty ones', () => {
+    expect(parseAccount(JSON.stringify({ ...ACCOUNT, preferences: ['dark'] }))).toEqual({
+      ...ACCOUNT,
+      preferences: {},
+    })
+    expect(parseAccount(JSON.stringify({ ...ACCOUNT, preferences: null }))).toEqual({
+      ...ACCOUNT,
+      preferences: {},
+    })
   })
 
   test('parseAccount accepts a null email and fills empty preferences', () => {
