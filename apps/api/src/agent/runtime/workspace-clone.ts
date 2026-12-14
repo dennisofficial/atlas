@@ -6,6 +6,7 @@ import type { WorkspaceConfig } from '../config/agent-host-config'
 import { cloneAdditionalRepos } from './workspace-clone-additional'
 import { branchFlagsOf, CLONE_TIMEOUT_MS, run } from './workspace-git'
 import { repoOfRemoteUrl, type RepoProgress } from './workspace-repos'
+import { isOccupied, makeStagingDir, placeStagedClone } from './workspace-staging'
 import {
   exists,
   fail,
@@ -15,8 +16,6 @@ import {
   type Deps,
   type Sentinels,
 } from './workspace-state'
-
-const STAGING_DIR = '.atlas-workspace-staging'
 
 const SSH_REMOTE = /^(?:ssh:\/\/)?git@([^/:]+)[:/](.+)$/
 
@@ -32,29 +31,18 @@ const credentialFlagsOf = (args: { tokenPath: string | null }): string[] => {
   return ['-c', `credential.helper=${helper}`]
 }
 
-const moveStagedClone = async (args: {
-  deps: Deps
-  staging: string
-  launchDirectory: string
-}): Promise<boolean> => {
-  const { deps, staging, launchDirectory } = args
-  const present = await deps.files.stat({ path: launchDirectory }).then(
-    () => true,
-    () => false,
-  )
-  if (!present) {
-    await deps.files.rename({ from: staging, to: launchDirectory })
-    return true
-  }
-  const entries = await deps.files.readDirectory({ path: launchDirectory })
-  if (entries.length === 0) {
-    await deps.files.rename({ from: staging, to: launchDirectory })
-    return true
-  }
+const refuseOccupied = async (args: { deps: Deps; launchDirectory: string }): Promise<boolean> => {
+  const { deps, launchDirectory } = args
+  if (!(await isOccupied({ files: deps.files, path: launchDirectory }))) return false
   const message = 'workspace is not empty and has no materialized sentinel; leaving it untouched'
   report({ deps, message, detail: launchDirectory })
   fail({ deps, message: `workspace clone skipped: ${message}`, detail: launchDirectory })
-  await deps.files.removeFile({ path: staging }).catch(() => undefined)
+  return true
+}
+
+const failClone = (args: { deps: Deps; detail: string }): false => {
+  report({ deps: args.deps, message: 'workspace clone failed', detail: args.detail })
+  fail({ deps: args.deps, message: 'workspace clone failed', detail: args.detail })
   return false
 }
 
@@ -63,13 +51,13 @@ const clonePrimary = async (args: {
   remoteUrl: string
   baseBranch: string | null
   credentialFlags: readonly string[]
-  staging: string
   launchDirectory: string
   scrub: (text: string) => string
 }): Promise<boolean> => {
-  const { deps, staging, launchDirectory } = args
-  await deps.files.removeFile({ path: staging })
-  await deps.files.mkdir({ path: staging })
+  const { deps, launchDirectory } = args
+  if (await refuseOccupied({ deps, launchDirectory })) return false
+  const staging = await makeStagingDir({ deps, parent: dirname(launchDirectory) })
+  if (staging === null) return failClone({ deps, detail: 'no staging directory could be created' })
   const cloned = await run({
     processes: deps.processes,
     cmd: [
@@ -87,13 +75,11 @@ const clonePrimary = async (args: {
     signal: deps.signal,
   })
   if (!cloned.ok) {
-    const detail = args.scrub(cloned.output)
-    report({ deps, message: 'workspace clone failed', detail })
-    fail({ deps, message: 'workspace clone failed', detail })
     await deps.files.removeFile({ path: staging }).catch(() => undefined)
-    return false
+    return failClone({ deps, detail: args.scrub(cloned.output) })
   }
-  return moveStagedClone({ deps, staging, launchDirectory })
+  if (await placeStagedClone({ files: deps.files, staging, target: launchDirectory })) return true
+  return failClone({ deps, detail: `the clone could not be moved to ${launchDirectory}` })
 }
 
 const ensurePrimary = async (args: {
@@ -124,7 +110,6 @@ const ensurePrimary = async (args: {
     remoteUrl: workspace.remoteUrl,
     baseBranch: workspace.baseBranch,
     credentialFlags: args.credentialFlags,
-    staging: join(dirname(launchDirectory), STAGING_DIR),
     launchDirectory,
     scrub: args.scrub,
   })

@@ -8,6 +8,16 @@ import {
   type SpawnCommand,
 } from '@dltech/atlas-core'
 
+import { STAGING_PREFIX, STAGING_SHELL } from '../workspace-staging'
+
+let stagedDirs = 0
+
+export const stagingAnswerOf = (cmd: readonly string[]): string | undefined => {
+  if (cmd[0] !== STAGING_SHELL || cmd[3] !== 'atlas-staging') return undefined
+  stagedDirs += 1
+  return `${cmd[4]}/${STAGING_PREFIX}-fake${stagedDirs}\n`
+}
+
 export class RecordingProcessPort extends ProcessPort {
   readonly spawned: SpawnCommand[] = []
 
@@ -25,7 +35,7 @@ export class RecordingProcessPort extends ProcessPort {
   override spawn(args: SpawnCommand): ProcessHandle {
     this.spawned.push(args)
     const encoder = new TextEncoder()
-    const answer = this.script.stdoutOf?.(args)
+    const answer = this.script.stdoutOf?.(args) ?? stagingAnswerOf(args.cmd)
     const chunks =
       answer === undefined ? (args.cmd[0] === 'sh' ? (this.script.chunks ?? []) : []) : [answer]
     const outcome = this.script.outcomeOf?.(args)
@@ -147,6 +157,7 @@ export class GatedClones extends ProcessPort {
   override spawn(args: SpawnCommand): ProcessHandle {
     this.spawned.push(args)
     const repo = clonedRepoOf(args.cmd)
+    const staged = stagingAnswerOf(args.cmd)
     let finish: (code: number) => void = () => {}
     const exited = new Promise<number>((resolve) => {
       finish = resolve
@@ -156,6 +167,7 @@ export class GatedClones extends ProcessPort {
     return {
       stdout: new ReadableStream<Uint8Array>({
         start: (sink) => {
+          if (staged !== undefined) sink.enqueue(new TextEncoder().encode(staged))
           void exited.then(() => sink.close())
         },
       }),
