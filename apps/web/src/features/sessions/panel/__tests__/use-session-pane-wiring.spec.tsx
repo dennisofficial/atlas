@@ -41,6 +41,7 @@ beforeAll(() => {
 })
 
 afterAll(async () => {
+  Reflect.deleteProperty(window, 'atlasDesktop')
   await unregisterDom()
   mock.module('next/navigation', () => realNavigation)
   mock.module('@/lib/api-client', () => realApiClient)
