@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { accessSync, constants, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,13 +22,18 @@ const PROGRESS_MS = 250
 export type SpeechAudioDeps = {
   binaries: ReadonlySet<string>
   fetchBytes: (url: string) => Promise<Uint8Array>
-  writeClip: (bytes: Uint8Array) => string
-  removeClip: (path: string) => void
+  writeClip: (args: { url: string; bytes: Uint8Array }) => string
+  removeClips: () => void
   launch: (command: PlayerCommand) => PlayerProcess
   now: () => number
 }
 
 type Clip = { path: string; durationMs: number | null }
+
+export type TempClips = {
+  writeClip: SpeechAudioDeps['writeClip']
+  removeClips: SpeechAudioDeps['removeClips']
+}
 
 const launchProcess = (command: PlayerCommand): PlayerProcess => {
   const child = spawn(command.command, [...command.args], { stdio: 'ignore' })
@@ -51,15 +57,23 @@ const launchProcess = (command: PlayerCommand): PlayerProcess => {
   }
 }
 
-const tempClip = (): { writeClip: SpeechAudioDeps['writeClip']; removeClip: () => void } => {
-  const directory = mkdtempSync(join(tmpdir(), 'atlas-speech-'))
-  const clipPath = join(directory, 'clip.mp3')
+export const clipNameOf = (url: string): string =>
+  `${createHash('sha1').update(url).digest('hex').slice(0, 16)}.mp3`
+
+export function createTempClips(directoryOf: () => string = () => tmpdir()): TempClips {
+  let directory: string | null = null
   return {
-    writeClip: (bytes) => {
-      writeFileSync(clipPath, bytes)
-      return clipPath
+    writeClip: ({ url, bytes }) => {
+      directory ??= mkdtempSync(join(directoryOf(), 'atlas-speech-'))
+      const path = join(directory, clipNameOf(url))
+      writeFileSync(path, bytes)
+      return path
     },
-    removeClip: () => rmSync(directory, { force: true, recursive: true }),
+    removeClips: () => {
+      if (directory === null) return
+      rmSync(directory, { force: true, recursive: true })
+      directory = null
+    },
   }
 }
 
@@ -131,13 +145,23 @@ export function createProcessAudio(
     }, PROGRESS_MS)
   }
 
-  const clipFor = async (url: string): Promise<Clip | null> => {
+  const clipFor = async (url: string, mine: number): Promise<Clip | null> => {
     const known = held.get(url)
     if (known !== undefined) return known
     const bytes = await deps.fetchBytes(url)
-    const clip = { path: deps.writeClip(bytes), durationMs: mp3DurationMs(bytes) }
+    if (mine !== generation) return null
+    const clip = { path: deps.writeClip({ url, bytes }), durationMs: mp3DurationMs(bytes) }
+    if (mine !== generation) {
+      deps.removeClips()
+      return null
+    }
     held.set(url, clip)
     return clip
+  }
+
+  const dropClips = (): void => {
+    deps.removeClips()
+    held.clear()
   }
 
   return {
@@ -146,7 +170,7 @@ export function createProcessAudio(
       stopChild()
       rate = args.rate
       fromMs = args.fromMs
-      void clipFor(args.url).then(
+      void clipFor(args.url, mine).then(
         (clip) => {
           if (mine !== generation) return
           current = clip
@@ -182,15 +206,13 @@ export function createProcessAudio(
       stopChild()
       current = null
       fromMs = 0
-      for (const clip of held.values()) deps.removeClip(clip.path)
-      held.clear()
+      dropClips()
     },
     dispose: () => {
       generation += 1
       stopChild()
       current = null
-      for (const clip of held.values()) deps.removeClip(clip.path)
-      held.clear()
+      dropClips()
     },
   }
 }
@@ -199,13 +221,13 @@ export function processSpeechAudio(
   events: ISpeechAudioEvents,
   binaries: ReadonlySet<string>,
 ): ISpeechAudio {
-  const temp = tempClip()
+  const temp = createTempClips()
   const audio = createProcessAudio(
     {
       binaries,
       fetchBytes: async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
       writeClip: temp.writeClip,
-      removeClip: temp.removeClip,
+      removeClips: temp.removeClips,
       launch: launchProcess,
       now: () => Date.now(),
     },

@@ -6,6 +6,7 @@ import {
   ESpeechClip,
   initialSpeechPlayerState,
   type ISpeechPlayerState,
+  speechPositionMs,
   speechPlayerReducer,
   speechSegmentsOf,
 } from '@dltech/atlas-core'
@@ -16,9 +17,7 @@ import {
   PAUSED_GLYPH,
   PLAYING_GLYPH,
   SpeechPlayerLine,
-  SPEECH_HINTS,
   speechGlyphOf,
-  speechSpansOf,
   speechTimesOf,
 } from '../speech-player-line'
 
@@ -36,6 +35,16 @@ const opened = (args: { rate: 1 | 1.25 | 1.5 | 1.75 | 2 }): ISpeechPlayerState =
 
 const withElapsed = (state: ISpeechPlayerState, elapsedMs: number): ISpeechPlayerState =>
   speechPlayerReducer(state, { type: ESpeechAction.Progress, elapsedMs })
+
+const renderLine = async (state: ISpeechPlayerState, width: number) => {
+  const setup = await testRender(
+    <box flexDirection="column" width={width} height={3}>
+      <SpeechPlayerLine state={state} width={width} positionMs={() => speechPositionMs(state)} />
+    </box>,
+    { width, height: 3 },
+  )
+  return setup
+}
 
 describe('speechGlyphOf', () => {
   it('shows pause while playing, play while paused and a spinner while the clip loads', () => {
@@ -63,40 +72,10 @@ describe('speechTimesOf', () => {
   })
 })
 
-describe('speechSpansOf', () => {
-  it('draws the glyph, both clocks, the rate chip, the sentence and the hints', () => {
-    const state = opened({ rate: 1.5 })
-    const text = speechSpansOf({ state, width: 160 })
-      .map((span) => span.text)
-      .join('')
-    expect(text).toContain(PLAYING_GLYPH)
-    expect(text).toContain('1.5×')
-    expect(text).toContain(state.segments[0]?.display ?? 'missing')
-    expect(text).toContain(SPEECH_HINTS)
-  })
-
-  it('clips the sentence to the room left on the line', () => {
-    const spans = speechSpansOf({ state: opened({ rate: 1.5 }), width: 100 })
-    const clip = spans[2]?.text ?? ''
-    expect(clip.trimEnd().endsWith('…')).toBe(true)
-    expect(clip.length).toBeLessThan(30)
-  })
-
-  it('drops the sentence entirely when the hints leave no room for it', () => {
-    const spans = speechSpansOf({ state: opened({ rate: 1.5 }), width: 60 })
-    expect(spans[2]?.text.trim()).toBe('')
-  })
-})
-
 describe('SpeechPlayerLine', () => {
   it('renders one row carrying the times, the speed and the sentence', async () => {
     const state = withElapsed(opened({ rate: 1.5 }), 3_000)
-    const setup = await testRender(
-      <box flexDirection="column" width={160} height={3}>
-        <SpeechPlayerLine state={state} width={160} />
-      </box>,
-      { width: 160, height: 3 },
-    )
+    const setup = await renderLine(state, 160)
     try {
       await setup.flush()
       const lines = setup.captureCharFrame().split('\n')
@@ -105,6 +84,43 @@ describe('SpeechPlayerLine', () => {
       expect(lines[row]).toContain('0:02 / 0:02')
       expect(lines[row]).toContain('The first sentence here.')
       expect(lines[row]?.includes('ctrl+s play') === true).toBe(true)
+    } finally {
+      await teardown(setup)
+    }
+  }, 30_000)
+
+  it('ticks the elapsed clock from the live position without a re-render', async () => {
+    let position = 0
+    const state = opened({ rate: 1 })
+    const setup = await testRender(
+      <box flexDirection="column" width={160} height={3}>
+        <SpeechPlayerLine state={state} width={160} positionMs={() => position} />
+      </box>,
+      { width: 160, height: 3 },
+    )
+    try {
+      await setup.flush()
+      position = 12_000
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await setup.flush()
+      const lines = setup.captureCharFrame().split('\n')
+      const row = lines.find((line) => line.includes('1×'))
+      expect(row).toContain('0:12')
+    } finally {
+      await teardown(setup)
+    }
+  }, 30_000)
+
+  it('clips the sentence to the room left on the line', async () => {
+    const state = opened({ rate: 1.5 })
+    const setup = await renderLine(state, 100)
+    try {
+      await setup.flush()
+      const row = setup
+        .captureCharFrame()
+        .split('\n')
+        .find((line) => line.includes('1.5×'))
+      expect(row?.includes('…')).toBe(true)
     } finally {
       await teardown(setup)
     }

@@ -5,6 +5,7 @@ import {
   initialSpeechPlayerState,
   type ISpeechPlayerState,
   type SettingsResolution,
+  speechPositionMs,
   type TSpeechRate,
 } from '@dltech/atlas-core'
 import { ESpeechFailure, SpeechPlayerController } from '@dltech/atlas-client/speech'
@@ -17,11 +18,21 @@ import { playerKindOf, SPEECH_PLAYER_MISSING } from './speech/player-command'
 
 export type SpeechPlayerControl = {
   state: ISpeechPlayerState
+  positionMs: () => number
   isOpen: () => boolean
   openReply: () => void
   toggle: () => void
   handleKey: (key: KeyEvent) => boolean
 }
+
+const structurallySame = (a: ISpeechPlayerState, b: ISpeechPlayerState): boolean =>
+  a.messageId === b.messageId &&
+  a.index === b.index &&
+  a.playing === b.playing &&
+  a.rate === b.rate &&
+  a.segments === b.segments &&
+  a.clips === b.clips &&
+  a.durationsMs === b.durationsMs
 
 export const SPEECH_NEEDS_KEY_NOTICE =
   'Read aloud needs your AI Gateway key — add it in settings (ctrl+a)'
@@ -81,12 +92,35 @@ export function useSpeechPlayer(args: {
 
   useEffect(() => {
     if (controller === null) return undefined
-    setState(controller.getState())
-    const unsubscribe = controller.subscribe(() => setState(controller.getState()))
+    let seen = controller.getState()
+    setState(seen)
+    const sync = (): void => {
+      const next = controller.getState()
+      if (structurallySame(seen, next)) return
+      seen = next
+      setState(next)
+    }
+    const unsubscribe = controller.subscribe(sync)
     return () => {
       unsubscribe()
       controller.dispose()
     }
+  }, [controller])
+
+  useEffect(() => {
+    controller?.setVoice({ voice: speech.voice })
+  }, [controller, speech.voice])
+
+  useEffect(() => {
+    if (controller === null) return
+    const next = speechRateOf(speech.rate)
+    if (controller.getState().rate === next) return
+    controller.setRate({ rate: next })
+  }, [controller, speech.rate])
+
+  const positionMs = useCallback((): number => {
+    if (controller === null) return 0
+    return speechPositionMs(controller.getState())
   }, [controller])
 
   const isOpen = useCallback((): boolean => state.messageId !== null, [state.messageId])
@@ -155,7 +189,7 @@ export function useSpeechPlayer(args: {
   )
 
   return useMemo(
-    () => ({ state, isOpen, openReply, toggle, handleKey }),
-    [handleKey, isOpen, openReply, state, toggle],
+    () => ({ state, positionMs, isOpen, openReply, toggle, handleKey }),
+    [handleKey, isOpen, openReply, positionMs, state, toggle],
   )
 }

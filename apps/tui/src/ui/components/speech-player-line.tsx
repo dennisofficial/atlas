@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react'
+import type { TextNodeRenderable } from '@opentui/core'
+import React, { useEffect, useRef } from 'react'
 
 import {
   ESpeechClip,
@@ -7,8 +8,8 @@ import {
   speechTotalMs,
 } from '@dltech/atlas-core'
 
+import { subscribeTicker } from '../hooks/use-shimmer-clock'
 import { theme } from '../theme'
-import { Spans, type Span } from './spans'
 
 export const PLAYING_GLYPH = '❚❚'
 
@@ -17,6 +18,8 @@ export const PAUSED_GLYPH = '▶'
 export const LOADING_GLYPH = '⠿'
 
 export const SPEECH_HINTS = 'ctrl+s play  ctrl+←→ sentence  ctrl+⇧←→ speed  ctrl+x stop'
+
+export const SPEECH_TICK_MS = 250
 
 const clockOf = (ms: number): string => {
   const seconds = Math.max(0, Math.round(ms / 1000))
@@ -43,32 +46,46 @@ const clipTo = (text: string, room: number): string => {
   return `${flat.slice(0, room - 1)}…`
 }
 
-export function speechSpansOf(args: { state: ISpeechPlayerState; width: number }): readonly Span[] {
-  const times = speechTimesOf(args.state)
-  const head = `${speechGlyphOf(args.state)} ${times.elapsed} / ${times.total}`
-  const chip = ` ${args.state.rate}× `
-  const tail = `  ${SPEECH_HINTS}`
-  const room = args.width - head.length - chip.length - tail.length - 4
-  return [
-    { text: `${head} `, fg: theme.accent },
-    { text: chip, fg: theme.body, bg: theme.hoverBg },
-    { text: ` ${clipTo(sentenceOf(args.state), room)}`, fg: theme.dim },
-    { text: tail, fg: theme.hint },
-  ]
-}
-
 export function SpeechPlayerLine(props: {
   state: ISpeechPlayerState
   width: number
+  positionMs: () => number
 }): React.ReactNode {
-  const spans = useMemo(
-    () => speechSpansOf({ state: props.state, width: props.width }),
-    [props.state, props.width],
-  )
+  const elapsedRef = useRef<TextNodeRenderable>(null)
+  const latest = useRef(props)
+  latest.current = props
+
+  const times = speechTimesOf(props.state)
+  const glyph = speechGlyphOf(props.state)
+  const chip = ` ${props.state.rate}× `
+  const tail = `  ${SPEECH_HINTS}`
+  const headLength = `${glyph} ${times.elapsed} / ${times.total}`.length
+  const room = props.width - headLength - chip.length - tail.length - 4
+  const sentence = clipTo(sentenceOf(props.state), room)
+
+  useEffect(() => {
+    const write = (): void => {
+      const node = elapsedRef.current
+      if (node === null) return
+      node.children = [clockOf(latest.current.positionMs() / latest.current.state.rate)]
+    }
+    write()
+    return subscribeTicker({ intervalMs: SPEECH_TICK_MS, onTick: write })
+  }, [])
+
   return (
     <box flexDirection="column" flexShrink={0} paddingLeft={2} paddingRight={2}>
       <text>
-        <Spans spans={spans} />
+        <span fg={theme.accent}>{`${glyph} `}</span>
+        <span ref={elapsedRef} fg={theme.accent}>
+          {times.elapsed}
+        </span>
+        <span fg={theme.accent}>{` / ${times.total} `}</span>
+        <span fg={theme.body} bg={theme.hoverBg}>
+          {chip}
+        </span>
+        <span fg={theme.dim}>{` ${sentence}`}</span>
+        <span fg={theme.hint}>{tail}</span>
       </text>
     </box>
   )

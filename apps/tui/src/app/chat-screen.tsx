@@ -236,7 +236,11 @@ export function ChatScreen(props: {
               <SlashMenu width={contentWidth} state={menu.state} onSelect={props.onMenuSelect} />
             )}
             {props.speech.state.messageId === null ? null : (
-              <SpeechPlayerLine state={props.speech.state} width={contentWidth} />
+              <SpeechPlayerLine
+                state={props.speech.state}
+                width={contentWidth}
+                positionMs={props.speech.positionMs}
+              />
             )}
             <ComposerPane
               draft={composer.draft}
