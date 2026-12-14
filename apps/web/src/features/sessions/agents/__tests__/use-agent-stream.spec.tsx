@@ -2,7 +2,11 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
-import { createStreamConnection, ESessionConnection } from '@dltech/atlas-client/stream'
+import {
+  COALESCE_FLUSH_MS,
+  createStreamConnection,
+  ESessionConnection,
+} from '@dltech/atlas-client/stream'
 import {
   createFakeScheduler,
   createFakeTransport,
@@ -81,6 +85,7 @@ describe('useAgentStream', () => {
         connectionId: 'c1',
       })
       subscription.handlers.handleFrame(eventsMessage({ id: 's1', events, live: true }))
+      clock.advance(COALESCE_FLUSH_MS)
       await settle()
     })
     expect(host.textContent).toBe(`${ESessionConnection.Live}|working`)

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   channelSignalSchema,
-  EClientRequest,
   readSessionFilesParamsSchema,
   readSessionFilesReplySchema,
   sessionManifestReplySchema,
@@ -11,11 +10,6 @@ import {
 const sha = 'a'.repeat(64)
 
 describe('the session-mirror wire contract', () => {
-  it('names the manifest and file-read ops', () => {
-    expect<string>(EClientRequest.ReadSessionManifest).toBe('read-session-manifest')
-    expect<string>(EClientRequest.ReadSessionFiles).toBe('read-session-files')
-  })
-
   it('carries a revisioned manifest of hashed files', () => {
     const reply = sessionManifestReplySchema.parse({
       revision: 7,

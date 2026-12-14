@@ -3,10 +3,13 @@ import { describe, expect, it } from 'bun:test'
 import {
   chainEvents,
   EAgentStart,
+  EAgentStatus,
+  ECompactionAnchor,
   EResumePoint,
   ETurnCause,
   ETurnEndedBy,
   ETurnOutcome,
+  foldableEvents,
   toCallId,
   toRunId,
   toThreadId,
@@ -15,7 +18,12 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
-import { overlayStepOf, runKey, tailRunOfSteps } from '@dltech/atlas-client/transcript'
+import {
+  overlayStepOf,
+  runKey,
+  spawnGroupSummaryOf,
+  tailRunOfSteps,
+} from '@dltech/atlas-client/transcript'
 import { EBlockKind } from '@dltech/atlas-core'
 import { EStreamBlockKind } from '@dltech/atlas-protocol'
 
@@ -128,6 +136,64 @@ const shapeOf = (snapshot: SessionSnapshot) =>
     }
     return [item.kind]
   })
+
+const AGENT = 'thr_child'
+
+const spawnWithHiddenEnding = (): RecordEvent[] =>
+  mint([
+    {
+      type: 'agent-spawned',
+      agentId: AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      mode: 'fresh',
+    },
+    { type: 'user-said', text: 'keep going' },
+    {
+      type: 'agent-ended',
+      agentId: AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      status: EAgentStatus.Finished,
+      prose: 'Found 3 issues',
+      turns: 2,
+      toolCalls: 5,
+    },
+    {
+      type: 'history-summarised',
+      fromSeq: 2,
+      throughSeq: 3,
+      anchor: ECompactionAnchor.Prefix,
+      summary: 'the middle',
+    },
+  ])
+
+describe('a sub-agent whose ending a compaction span hides', () => {
+  it('reads the ending from the foldable log, not from the visible events', () => {
+    const all = spawnWithHiddenEnding()
+    const visible = visibleEvents(all)
+    expect(visible.map((event) => event.type)).not.toContain('agent-ended')
+    const view = sessionTranscriptOf(snapshotOf({ events: visible, foldable: foldableEvents(all) }))
+    expect(view.spawns.spawns[0]).toMatchObject({
+      agentId: AGENT,
+      status: EAgentStatus.Finished,
+    })
+  })
+
+  it('stops the group card counting from the spawn time', () => {
+    const all = spawnWithHiddenEnding()
+    const view = sessionTranscriptOf(
+      snapshotOf({ events: visibleEvents(all), foldable: foldableEvents(all) }),
+    )
+    const summary = spawnGroupSummaryOf({
+      items: view.spawns.spawns,
+      now: Date.parse('2026-11-06T10:00:00.000Z'),
+    })
+    expect(summary.running).toBe(false)
+    expect(summary.counts).toBe('1 done')
+    expect(summary.spanMs).toBe(0)
+  })
+})
 
 describe('sessionTranscriptOf', () => {
   it('is empty for an empty session', () => {

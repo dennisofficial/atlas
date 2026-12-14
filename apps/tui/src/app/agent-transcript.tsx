@@ -1,5 +1,6 @@
 import { ESessionConnection } from '@dltech/atlas-client/stream'
 import { spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
+import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 import React from 'react'
 
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -7,6 +8,7 @@ import { Spans } from '../ui/components/spans'
 import { Transcript } from '../ui/components/transcript'
 import { theme } from '../ui/theme'
 import type { SessionClient } from './session-client'
+import { eventTypes } from './registered-plugins'
 import { useSessionTranscript } from './use-session-transcript'
 
 export function AgentTranscriptScreen(props: {
@@ -30,12 +32,21 @@ export function AgentTranscriptScreen(props: {
     now: props.now,
   })
   const spawns = React.useMemo(
-    () => spawnItemsOf({ events: transcript.events }),
-    [transcript.events],
+    () =>
+      spawnItemsOf({
+        events: transcript.events,
+        lifecycle: transcriptEventsOf(transcript.foldable, eventTypes),
+      }),
+    [transcript.events, transcript.foldable],
   )
   const dock = React.useMemo(
-    () => spawnDockOf({ items: spawns, events: transcript.rawEvents }),
-    [spawns, transcript.rawEvents],
+    () =>
+      spawnDockOf({
+        items: spawns,
+        events: transcript.rawEvents,
+        lifecycle: transcript.foldable,
+      }),
+    [spawns, transcript.rawEvents, transcript.foldable],
   )
 
   return (

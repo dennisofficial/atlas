@@ -1,3 +1,4 @@
+import { isRecord } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
 export const MAX_REMEMBERED_THREADS = 200
@@ -13,9 +14,6 @@ const jsonOf = (raw: string): unknown => {
     return undefined
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function parseThreadMemories<T>(args: {
   raw: string | null

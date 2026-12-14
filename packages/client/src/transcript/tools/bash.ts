@@ -45,9 +45,11 @@ type Matcher = {
   read: (shell: Staged) => Classification
 }
 
+const LINE_COUNT_FORMAT = new Intl.NumberFormat('en-US')
+
 const lines = (text: string): number => (text.length === 0 ? 0 : text.trim().split('\n').length)
 
-const count = (value: number): string => value.toLocaleString('en-US')
+const count = (value: number): string => LINE_COUNT_FORMAT.format(value)
 
 const gathered = (args: {
   gather: EGather

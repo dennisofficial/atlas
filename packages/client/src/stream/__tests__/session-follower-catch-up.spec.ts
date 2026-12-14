@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { EStreamResetReason } from '@dltech/atlas-protocol'
 
 import { EStreamConnectionState } from '../connection-machine'
-import { CATCH_UP_HOLD_MS } from '../follower-render'
+import { CATCH_UP_HOLD_MS, COALESCE_FLUSH_MS } from '../follower-render'
 import { memorySessionLog, type SessionLog } from '../session-log'
 import { createSessionFollower, ESessionConnection } from '../session-follower'
 import { createFakeScheduler, eventsMessage, headOf, mintUserEvents, settle } from './support'
@@ -27,6 +27,7 @@ describe('the session follower catch-up render', () => {
   it('holds every catch-up page back from listeners until the live frame', () => {
     const { follower, clock, calls } = setup()
     const events = mintUserEvents({ count: 6 })
+    const first = follower.getSnapshot()
 
     follower.handleMessage(eventsMessage({ id: 's1', events: events.slice(0, 2), live: false }))
     clock.advance(1_000)
@@ -39,8 +40,11 @@ describe('the session follower catch-up render', () => {
     expect(seqs(follower)).toEqual([])
 
     follower.handleMessage(eventsMessage({ id: 's1', events: events.slice(5), live: true }))
+    expect(calls()).toBe(0)
 
+    clock.advance(COALESCE_FLUSH_MS)
     expect(calls()).toBe(1)
+    expect(follower.getSnapshot()).not.toBe(first)
     expect(seqs(follower)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
@@ -63,28 +67,35 @@ describe('the session follower catch-up render', () => {
     expect(seqs(follower)).toEqual([1, 2, 3, 4])
   })
 
-  it('notifies for every live frame once catch-up has settled', () => {
-    const { follower, calls } = setup()
+  it('coalesces the live frames of a burst into one notification', () => {
+    const { follower, clock, calls } = setup()
     const events = mintUserEvents({ count: 3 })
 
     follower.handleMessage(eventsMessage({ id: 's1', events: events.slice(0, 2), live: false }))
     expect(calls()).toBe(0)
 
     follower.handleMessage(eventsMessage({ id: 's1', events: events.slice(2), live: true }))
-    expect(calls()).toBe(1)
+    expect(calls()).toBe(0)
 
     const live = mintUserEvents({ count: 1, from: headOf(events) })
     follower.handleMessage(eventsMessage({ id: 's1', events: live, live: true }))
-    expect(calls()).toBe(2)
-
     const late = mintUserEvents({ count: 1, from: headOf(live) })
     follower.handleMessage(eventsMessage({ id: 's1', events: late, live: false }))
-    expect(calls()).toBe(3)
+    expect(calls()).toBe(0)
     expect(seqs(follower)).toEqual([1, 2, 3, 4, 5])
+
+    clock.advance(COALESCE_FLUSH_MS)
+    expect(calls()).toBe(1)
+
+    const later = mintUserEvents({ count: 1, from: headOf(late) })
+    follower.handleMessage(eventsMessage({ id: 's1', events: later, live: true }))
+    clock.advance(COALESCE_FLUSH_MS)
+    expect(calls()).toBe(2)
+    expect(seqs(follower)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
   it('renders the held pages when the connection changes', () => {
-    const { follower, calls } = setup()
+    const { follower, clock, calls } = setup()
 
     follower.handleMessage(
       eventsMessage({ id: 's1', events: mintUserEvents({ count: 2 }), live: false }),
@@ -92,6 +103,7 @@ describe('the session follower catch-up render', () => {
     expect(calls()).toBe(0)
 
     follower.setConnection(EStreamConnectionState.Open)
+    clock.advance(COALESCE_FLUSH_MS)
 
     expect(calls()).toBe(1)
     expect(seqs(follower)).toEqual([1, 2])
@@ -112,7 +124,9 @@ describe('the session follower catch-up render', () => {
       reason: EStreamResetReason.Fork,
       tailFrom: 0,
     })
+    expect(calls()).toBe(0)
 
+    clock.advance(COALESCE_FLUSH_MS)
     expect(calls()).toBe(1)
     clock.advance(CATCH_UP_HOLD_MS)
     expect(calls()).toBe(1)

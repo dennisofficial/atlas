@@ -36,6 +36,12 @@ describe('withFallbackShellName', () => {
     expect(schema.safeParse({}).success).toBe(false)
   })
 
+  it('refuses input that is not an object without throwing', () => {
+    expect(schema.safeParse(null).success).toBe(false)
+    expect(schema.safeParse(['ls']).success).toBe(false)
+    expect(schema.safeParse('ls').success).toBe(false)
+  })
+
   it('publishes the name first and required, so a model writes one before its command', () => {
     const declared = z.toJSONSchema(schema)
 

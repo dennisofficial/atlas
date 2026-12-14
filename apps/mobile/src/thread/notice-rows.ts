@@ -1,12 +1,13 @@
-import { type Attachment } from '@dltech/atlas-core'
+import { type Attachment, ESandboxWakeState } from '@dltech/atlas-core'
 import {
   EEntryKind,
   type PodStartFacts,
+  type SandboxWakeEntry,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 
 import { type NoticeFields, noticeFieldsOf } from './notice-fields'
-import { ERowKind, type NoticeRow } from './row-types'
+import { ERowKind, type NoticeRow, type WakeWaiting } from './row-types'
 
 const isBlank = (fields: { title: string; body: string }): boolean =>
   fields.title.trim().length === 0 && fields.body.trim().length === 0
@@ -36,21 +37,38 @@ const noticeOf = (args: {
   ...(args.fields.files === undefined ? {} : { files: args.fields.files }),
 })
 
+const waitingOf = (args: {
+  entry: TranscriptEntry
+  pod: PodStartFacts | undefined
+  latest: boolean | undefined
+}): WakeWaiting | undefined => {
+  const { entry } = args
+  if (entry.kind !== EEntryKind.SandboxWake) return undefined
+  if (entry.state !== ESandboxWakeState.Waking) return undefined
+  return { entry, pod: args.pod, latest: args.latest === true }
+}
+
+const startedAtOf = (entry: SandboxWakeEntry): number => {
+  const started = Date.parse(entry.startedAt)
+  return Number.isNaN(started) ? 0 : started
+}
+
 export const noticeRowOf = (args: {
   entry: TranscriptEntry
-  now: number
   at: string | undefined
   pod?: PodStartFacts | undefined
   latest?: boolean | undefined
 }): NoticeRow | null => {
+  const waiting = waitingOf({ entry: args.entry, pod: args.pod, latest: args.latest })
   const fields = noticeFieldsOf({
     entry: args.entry,
-    now: args.now,
+    now: waiting === undefined ? 0 : startedAtOf(waiting.entry),
     ...(args.pod === undefined ? {} : { pod: args.pod }),
     latest: args.latest === true,
   })
   const { attachments } = reportAttachmentsOf(args.entry)
   if (fields === null) return null
   if (isBlank(fields) && attachments === undefined) return null
-  return noticeOf({ id: args.entry.key, at: args.at, fields, attachments })
+  const row = noticeOf({ id: args.entry.key, at: args.at, fields, attachments })
+  return waiting === undefined ? row : { ...row, wakeWaiting: waiting }
 }

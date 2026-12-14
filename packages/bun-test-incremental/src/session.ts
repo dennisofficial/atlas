@@ -8,6 +8,7 @@ import { installRecorder } from './fs-env-recorder'
 import { computeGlobalKey } from './global-key'
 import { type IncrementalConfig } from './config'
 import { loaderFor, traceImports } from './import-graph'
+import { foreignInput } from './lockfile-closure'
 import { isPartialRun } from './partial-run'
 import { buildEntry, dependencyKeys, readKeys, snapshotInputs } from './record'
 import { countMiss, emptyStats, report } from './stats'
@@ -47,7 +48,7 @@ export function startSession(config: IncrementalConfig) {
   ResultStore.claim(cacheDir)
   const mode = config.mode === EMode.Clear ? EMode.Force : config.mode
   const project = relative(repoRoot, projectRoot) || '.'
-  const { key: globalKey } = computeGlobalKey({
+  const { key: globalKey, closure } = computeGlobalKey({
     repoRoot,
     projectRoot,
     pluginDir: PLUGIN_DIR,
@@ -92,12 +93,17 @@ export function startSession(config: IncrementalConfig) {
       return
     }
     if (partialRun) return
-    const entry = buildEntry({
+    const built = buildEntry({
       file: record,
       repoRoot,
       hasher: new Hasher(repoRoot),
       env: baselineEnv,
     })
+    const foreign =
+      typeof built === 'string' || closure === undefined
+        ? undefined
+        : foreignInput({ closure, keys: Object.keys(built.deps) })
+    const entry = foreign ?? built
     if (typeof entry === 'string') {
       stats.notRecorded++
       console.log(`[incremental] not caching ${test}: ${entry}`)

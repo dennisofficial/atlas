@@ -1,14 +1,13 @@
 import { z, type ZodType } from 'zod'
 
+import { isRecord } from '../json/is-record'
+
 export type ToolParameters = {
   required: readonly string[]
   optional: readonly string[]
 }
 
 const NOTHING: ToolParameters = { required: [], optional: [] }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const namesOf = (value: unknown): readonly string[] =>
   Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []

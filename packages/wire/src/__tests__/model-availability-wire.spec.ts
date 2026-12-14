@@ -131,6 +131,5 @@ describe('model availability wire', () => {
   it('exports the same schemas from the browser-safe web entry', () => {
     expect(webEntry.waitingForModelWireSchema).toBe(waitingForModelWireSchema)
     expect(webEntry.EAvailabilityControlResult).toBe(EAvailabilityControlResult)
-    expect(webEntry.downgradeAgentSnapshot).toBeFunction()
   })
 })

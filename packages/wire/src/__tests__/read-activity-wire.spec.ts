@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  capabilitiesSchema,
-  ECapability,
-  EClientRequest,
-  SERVE_CAPABILITIES,
-  readActivityParamsSchema,
-  readActivityReplySchema,
-  type ReadActivityReply,
-} from '../index'
+import { readActivityParamsSchema, readActivityReplySchema, type ReadActivityReply } from '../index'
 
 const idle = {
   runtimeId: 'runtime-1',
@@ -20,15 +12,6 @@ const idle = {
 }
 
 describe('read-activity wire', () => {
-  it('advertises the additive operation while accepting absent and unknown capabilities', () => {
-    expect(String(EClientRequest.ReadActivity)).toBe('read-activity')
-    expect(SERVE_CAPABILITIES).toContain(ECapability.ReadActivity)
-    expect(capabilitiesSchema.parse([])).toEqual([])
-    expect(capabilitiesSchema.parse(['future-op', 'read-activity'])).toEqual([
-      ECapability.ReadActivity,
-    ])
-  })
-
   it('rejects empty runtime and outcome identities', () => {
     expect(readActivityReplySchema.safeParse({ ...idle, runtimeId: '' }).success).toBe(false)
     for (const identity of [

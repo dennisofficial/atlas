@@ -1,11 +1,14 @@
 import {
   pushedSessionStateOf,
   type RoutineGroup,
+  routineGroupOpenOf,
   routineGroupsOf,
   routineStateOf,
+  searchRoutineGroupsOf,
 } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
-import { router } from 'expo-router'
+import { Stack, router } from 'expo-router'
+import { useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
@@ -16,8 +19,10 @@ import { NoteRow } from '../settings/note-row'
 import { ActionRow, Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { confirmDeleteRoutine } from './confirm-delete-routine'
+import { RoutineGroupSection } from './routine-group-section'
 import { RoutineRow } from './routine-row'
 import { editRoutineRouteOf, routineDetailRouteOf, sessionRouteOf } from './routine-routes'
+import { useCollapsedRoutineGroups } from './use-collapsed-routine-groups'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutineRunWatch } from './use-routine-run-watch'
 import { useRoutinesResource } from './use-routines'
@@ -33,6 +38,9 @@ export const RoutinesScreen = () => {
   const liveSessions = useRoutineRunWatch({ api, routines: loaded }) ?? sessions
   const shownState = shownResourceStateOf({ state, loaded: loaded !== null })
   const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const [query, setQuery] = useState('')
+  const groups = searchRoutineGroupsOf({ groups: routineGroupsOf({ routines, projects }), query })
+  const { collapsed, toggle: handleToggleGroup } = useCollapsedRoutineGroups()
   const now = Date.now()
 
   useReloadOnFocus(reload)
@@ -73,7 +81,13 @@ export const RoutinesScreen = () => {
     })
 
   const renderGroup = (group: RoutineGroup) => (
-    <Section key={group.key} title={group.name}>
+    <RoutineGroupSection
+      key={group.key}
+      name={group.name}
+      count={group.routines.length}
+      open={routineGroupOpenOf({ key: group.key, collapsed, query })}
+      onToggle={() => handleToggleGroup(group.key)}
+    >
       {group.routines.map((routine) => (
         <RoutineRow
           key={routine.routineId}
@@ -93,11 +107,21 @@ export const RoutinesScreen = () => {
           onDelete={() => handleDelete(routine)}
         />
       ))}
-    </Section>
+    </RoutineGroupSection>
   )
 
   return (
     <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <Stack.Screen
+        options={{
+          headerSearchBarOptions: {
+            placement: 'integratedButton',
+            placeholder: 'Search routines',
+            onChangeText: (event) => setQuery(event.nativeEvent.text),
+            onCancelButtonPress: () => setQuery(''),
+          },
+        }}
+      />
       <StatusRows state={shownState} onRetry={reload} failure="Routines could not be loaded." />
       {shownState === EResourceState.Ready && routines.length === 0 ? (
         <Section title="Routines">
@@ -105,7 +129,12 @@ export const RoutinesScreen = () => {
           <ActionRow label="New routine" onPress={handleNewRoutine} />
         </Section>
       ) : null}
-      {routineGroupsOf({ routines, projects }).map(renderGroup)}
+      {routines.length > 0 && groups.length === 0 ? (
+        <Section title="Routines">
+          <NoteRow text="No routines match. Clear the search to see all routines." />
+        </Section>
+      ) : null}
+      {groups.map(renderGroup)}
     </TabScroll>
   )
 }

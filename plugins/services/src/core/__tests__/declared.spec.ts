@@ -45,6 +45,15 @@ describe('declared services', () => {
     })
   })
 
+  it.each([
+    ['empty', ''],
+    ['null', '~'],
+    ['a list', '- web'],
+    ['a scalar', 'services'],
+  ])('refuses a document that is %s as having no services key', (_, content) => {
+    expect(declaredServicesOf(content)).toEqual({ ok: false, reason: 'has no services key' })
+  })
+
   it('names the service whose entry is bad', () => {
     const parsed = declaredServicesOf(
       ['services:', '  web:', '    command: bun dev', '    port: 99999'].join('\n'),

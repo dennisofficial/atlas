@@ -40,7 +40,7 @@ const work = (id: string, items: readonly WorkItem[]): WorkRow => ({
   items,
   summary: workSummaryOf(stepsOf(items)),
   running: false,
-  elapsed: '',
+  durationMs: undefined,
   startedAt: undefined,
   endedAt: undefined,
 })

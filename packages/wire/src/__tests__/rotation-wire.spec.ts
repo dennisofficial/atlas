@@ -2,23 +2,14 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   channelSignalSchema,
-  decodeServeFrame,
-  EClientRequest,
-  encodeFrame,
-  EServeFrame,
   EWireRotationPhase,
   rotateReplySchema,
   rotateRequestParamsSchema,
   rotationStateWireSchema,
   threadIdWireSchema,
-  type ServeFrame,
 } from '../index'
 
 describe('rotation wire schemas', () => {
-  it('names the rotate op', () => {
-    expect(String(EClientRequest.Rotate)).toBe('rotate')
-  })
-
   it('round-trips a rotate request with and without instructions', () => {
     const withText = {
       threadId: threadIdWireSchema.parse('thread-1'),
@@ -83,18 +74,5 @@ describe('the rotation-changed signal', () => {
     }
 
     expect(channelSignalSchema.parse(JSON.parse(JSON.stringify(signal)))).toEqual(signal)
-  })
-
-  it('decodes inside a Signal serve frame', () => {
-    const frame: ServeFrame = {
-      kind: EServeFrame.Signal,
-      seq: 7,
-      signal: {
-        type: 'rotation-changed',
-        rotation: { phase: EWireRotationPhase.Failed, reason: 'no room' },
-      },
-    }
-
-    expect(decodeServeFrame(encodeFrame(frame))).toEqual(frame)
   })
 })

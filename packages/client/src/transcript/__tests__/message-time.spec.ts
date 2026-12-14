@@ -62,4 +62,13 @@ describe('messageTimeOf', () => {
     expect(messageTimeOf({ at: undefined, now })).toBeUndefined()
     expect(messageTimeOf({ at: 'not a date', now })).toBeUndefined()
   })
+
+  it('rereads a message on a later day instead of repeating the first label', () => {
+    const at = sentAt({ month: 10, day: 16, hour: 9, minute: 30 })
+    const tomorrow = new Date(2026, 10, 17, 10, 0).getTime()
+
+    expect(messageTimeOf({ at, now })).toBe('9:30 AM')
+    expect(messageTimeOf({ at, now: tomorrow })).toBe('Yesterday 9:30 AM')
+    expect(messageTimeOf({ at, now })).toBe('9:30 AM')
+  })
 })

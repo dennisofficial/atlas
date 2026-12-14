@@ -1,7 +1,7 @@
 # @dltech/atlas-plugin-web
 
 Two tools that reach the web from a pod, `web_search` and `web_fetch`, and a prompt fragment that
-points the model at `agent-browser` through bash. Each tool puts what it returns inside the
+points the model at `agent-browser` through bash. The model sees each tool result inside the
 untrusted-content envelope. The API composes it as the `web` plugin.
 
 ## Owns

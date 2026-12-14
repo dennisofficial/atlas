@@ -1,5 +1,6 @@
 import {
   declarationHash,
+  isRecord,
   serviceDeclarationSchema,
   serviceDependenciesOf,
   serviceNameSchema,
@@ -31,9 +32,6 @@ const issuesOf = (issues: readonly { path: readonly PropertyKey[]; message: stri
       return field === '' ? issue.message : `${field}: ${issue.message}`
     })
     .join('; ')
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const declaredNames = (services: ReadonlyMap<string, ServiceDeclaration>): string =>
   services.size === 0 ? 'none' : [...services.keys()].sort().join(', ')

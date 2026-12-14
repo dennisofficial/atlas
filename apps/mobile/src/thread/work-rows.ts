@@ -44,21 +44,27 @@ const stepsIn = (item: WorkItem): WorkStep[] =>
 
 export const stepsOf = (items: readonly WorkItem[]): WorkStep[] => items.flatMap(stepsIn)
 
-const elapsedOf = (args: { building: Building; now: number }): string => {
-  if (args.building.durationMs !== undefined) return formatElapsed(args.building.durationMs)
-  const startedAt = stampOf(args.building.startedAt)
+export const elapsedOf = (args: {
+  durationMs: number | undefined
+  startedAt: string | undefined
+  endedAt: string | undefined
+  running: boolean
+  now: number
+}): string => {
+  if (args.durationMs !== undefined) return formatElapsed(args.durationMs)
+  const startedAt = stampOf(args.startedAt)
   if (startedAt === undefined) return ''
-  const endedAt = args.building.running ? args.now : (stampOf(args.building.endedAt) ?? args.now)
+  const endedAt = args.running ? args.now : (stampOf(args.endedAt) ?? args.now)
   return formatElapsed(Math.max(0, endedAt - startedAt))
 }
 
-export const workRowOf = (args: { building: Building; now: number }): WorkRow => ({
+export const workRowOf = (args: { building: Building }): WorkRow => ({
   kind: ERowKind.Work,
   id: `work:${args.building.items[0]?.id ?? 'empty'}`,
   items: args.building.items,
   summary: workSummaryOf(stepsOf(args.building.items)),
   running: args.building.running,
-  elapsed: elapsedOf({ building: args.building, now: args.now }),
+  durationMs: args.building.durationMs,
   startedAt: args.building.startedAt,
   endedAt: args.building.endedAt,
 })

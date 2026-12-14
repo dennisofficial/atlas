@@ -31,14 +31,11 @@ import type {
 } from '@dltech/atlas-protocol'
 import {
   createStreamConnection,
+  systemStreamScheduler,
   type OverlayBlock,
   type StreamConnection,
 } from '@dltech/atlas-client/stream'
-import {
-  createFakeScheduler,
-  createFakeTransport,
-  eventsMessage,
-} from '@dltech/atlas-client/stream-fixture'
+import { createFakeTransport, eventsMessage } from '@dltech/atlas-client/stream-fixture'
 
 import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
@@ -285,7 +282,6 @@ export const fakeSessionClient = (args: {
   accounts?: readonly AccountRow[] | undefined
 }): FakeSessionClient => {
   const fake = createFakeTransport()
-  const scheduler = createFakeScheduler()
   let lastRows: readonly StreamSessionRow[] | null = null
   let replays = 0
   const transport = {
@@ -304,7 +300,7 @@ export const fakeSessionClient = (args: {
   }
   const connection: StreamConnection = createStreamConnection({
     transport,
-    scheduler: scheduler.scheduler,
+    scheduler: systemStreamScheduler,
     networkSignal: NO_NETWORK_SIGNAL,
     eventSchema: eventSchema,
     knownEventTypes: eventTypes,

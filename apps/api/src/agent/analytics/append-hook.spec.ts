@@ -5,6 +5,7 @@ import {
   EAgentStatus,
   EFinishReason,
   EKilledBy,
+  EMessageOrigin,
   EOomScope,
   ERunFailureKind,
   EShellEndCause,
@@ -61,8 +62,34 @@ describe('analytics append hook', () => {
           project_id: PROJECT,
           has_attachments: false,
           kind: 'message',
+          origin: null,
         },
       },
+    ])
+  })
+
+  it('carries the origin of a posted message', async () => {
+    const epoch = await seed(plane)
+    await append(plane, epoch, [
+      {
+        type: 'input-posted',
+        inboxId: 1,
+        kind: 'message',
+        postedAt: NOW,
+        message: { text: 'nightly', via: EMessageOrigin.Routine },
+      },
+      {
+        type: 'input-posted',
+        inboxId: 2,
+        kind: 'message',
+        postedAt: NOW,
+        message: { text: 'hi' },
+      },
+    ])
+
+    expect(analytics.captured.map((entry) => entry.properties.origin)).toEqual([
+      EMessageOrigin.Routine,
+      EMessageOrigin.Operator,
     ])
   })
 

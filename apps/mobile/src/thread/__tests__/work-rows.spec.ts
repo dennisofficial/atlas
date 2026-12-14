@@ -1,111 +1,120 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ECallState, EEntryKind, type ToolCall } from '@dltech/atlas-client/transcript'
-import { toCallId } from '@dltech/atlas-core'
+import {
+  ECallState,
+  EEntryKind,
+  type ToolCall,
+  type ToolRun,
+  workSummaryOf,
+} from '@dltech/atlas-client/transcript'
 
-import type { Building } from '../work-rows'
-import type { ToolsItem, ThoughtItem } from '../row-types'
-import { ERowKind } from '../row-types'
-import { workRowOf } from '../work-rows'
+import { ERowKind, type WorkItem } from '../rows'
+import { type Building, elapsedOf, stepsOf, workRowOf } from '../work-rows'
 
-const call = ({
-  callId,
-  name,
-  ...overrides
-}: Omit<Partial<ToolCall>, 'callId'> & { callId: string; name: string }): ToolCall => ({
-  callId: toCallId(callId),
-  name,
+const stamp = (seconds: number): string =>
+  new Date(Date.parse('2026-11-08T20:00:00.000Z') + seconds * 1000).toISOString()
+
+const call: ToolCall = {
+  callId: 'call_1' as ToolCall['callId'],
+  name: 'bash',
   input: {},
   output: 'ok',
   modelText: '',
   state: ECallState.Ok,
   note: null,
-  at: '2026-11-08T20:00:00.000Z',
-  settledAt: '2026-11-08T20:00:02.000Z',
+  at: stamp(0),
+  settledAt: stamp(1),
   attachments: [],
-  ...overrides,
-})
+}
 
-const toolsItem = (id: string, calls: ToolCall[], streaming = false): ToolsItem => ({
+const item = (): WorkItem => ({
   kind: EEntryKind.ToolsRan,
-  id,
-  run: {
-    key: `run_${id}`,
-    openedBy: calls[0]?.callId ?? toCallId('call_1'),
-    calls,
-  },
-  streaming,
+  id: 'run-1',
+  run: { key: 'run-1', openedBy: call.callId, calls: [call] } as ToolRun,
+  streaming: false,
 })
 
-const thoughtItem = (id: string, streaming = false): ThoughtItem => ({
-  kind: EEntryKind.ModelThought,
-  id,
-  text: 'thinking',
-  streaming,
-  stopped: false,
-})
-
-const building = (items: Building['items'], running = false): Building => ({
-  items,
+const building = (extra: Partial<Building> = {}): Building => ({
+  items: [item()],
   at: undefined,
-  startedAt: '2026-11-08T20:00:00.000Z',
-  endedAt: '2026-11-08T20:00:05.000Z',
+  startedAt: stamp(0),
+  endedAt: undefined,
   durationMs: undefined,
-  running,
+  running: true,
+  ...extra,
+})
+
+describe('elapsedOf', () => {
+  it('reads the settled duration of an ended turn', () => {
+    expect(
+      elapsedOf({
+        durationMs: 9_000,
+        startedAt: stamp(0),
+        endedAt: stamp(9),
+        running: false,
+        now: Date.parse(stamp(600)),
+      }),
+    ).toBe('9s')
+  })
+
+  it('counts up from the start while the work runs', () => {
+    const at = (seconds: number): string =>
+      elapsedOf({
+        durationMs: undefined,
+        startedAt: stamp(0),
+        endedAt: undefined,
+        running: true,
+        now: Date.parse(stamp(seconds)),
+      })
+    expect(at(3)).toBe('3s')
+    expect(at(4)).toBe('4s')
+  })
+
+  it('stops at the last stamp once the work ended without a duration', () => {
+    const args = {
+      durationMs: undefined,
+      startedAt: stamp(0),
+      endedAt: stamp(5),
+      running: false,
+      now: Date.parse(stamp(60)),
+    }
+    expect(elapsedOf(args)).toBe('5s')
+  })
+
+  it('has nothing to say without a start', () => {
+    expect(
+      elapsedOf({
+        durationMs: undefined,
+        startedAt: undefined,
+        endedAt: undefined,
+        running: true,
+        now: Date.parse(stamp(3)),
+      }),
+    ).toBe('')
+  })
 })
 
 describe('workRowOf', () => {
-  it('summarises the calls a work segment made', () => {
-    const row = workRowOf({
-      building: building([
-        thoughtItem('t1'),
-        toolsItem('r1', [
-          call({ callId: 'call_1', name: 'read', input: { path: 'a.ts' } }),
-          call({ callId: 'call_2', name: 'bash', input: { command: 'bun test' } }),
-        ]),
-      ]),
-      now: Date.parse('2026-11-08T20:00:09.000Z'),
+  it('carries the stamps a row needs instead of a rendered duration', () => {
+    const row = workRowOf({ building: building() })
+
+    expect(row).toEqual({
+      kind: ERowKind.Work,
+      id: 'work:run-1',
+      items: [item()],
+      summary: workSummaryOf(stepsOf([item()])),
+      running: true,
+      durationMs: undefined,
+      startedAt: stamp(0),
+      endedAt: undefined,
     })
-    expect(row.kind).toBe(ERowKind.Work)
-    expect(row.summary).toEqual({ actions: 'Read 1 file, ran 1 command', failures: 0, live: null })
-    expect(row.elapsed).toBe('5s')
+    expect(row).not.toHaveProperty('elapsed')
   })
 
-  it('says what a segment only thought about', () => {
-    const row = workRowOf({ building: building([thoughtItem('t1')]), now: 0 })
-    expect(row.summary.actions).toBe('Thought')
-  })
+  it('reads the same for two snapshots that only a moving clock separated', () => {
+    const first = workRowOf({ building: building() })
+    const second = workRowOf({ building: building() })
 
-  it('leaves the actions empty for a segment with no items', () => {
-    const row = workRowOf({ building: building([]), now: 0 })
-    expect(row.summary.actions).toBe('')
-  })
-
-  it('counts the failures and names the running call', () => {
-    const row = workRowOf({
-      building: building(
-        [
-          toolsItem('r1', [
-            call({
-              callId: 'call_1',
-              name: 'read',
-              input: { path: 'a.ts' },
-              state: ECallState.Failed,
-            }),
-            call({
-              callId: 'call_2',
-              name: 'bash',
-              input: { command: 'bun test' },
-              state: ECallState.Pending,
-              settledAt: null,
-            }),
-          ]),
-        ],
-        true,
-      ),
-      now: 0,
-    })
-    expect(row.summary.failures).toBe(1)
-    expect(row.summary.live).toBe('Running bun test')
+    expect(second).toEqual(first)
   })
 })

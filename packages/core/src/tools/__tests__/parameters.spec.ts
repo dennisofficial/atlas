@@ -35,6 +35,15 @@ describe('parametersOf', () => {
     expect(parameters).toEqual({ required: ['query'], optional: [] })
   })
 
+  it('falls back to the zod schema when the raw schema or its properties are not an object', () => {
+    const inputSchema = z.object({ path: z.string() })
+    const fromZod = { required: ['path'], optional: [] }
+
+    expect(parametersOf({ inputSchema, jsonSchema: null })).toEqual(fromZod)
+    expect(parametersOf({ inputSchema, jsonSchema: ['path'] })).toEqual(fromZod)
+    expect(parametersOf({ inputSchema, jsonSchema: { properties: ['verbose'] } })).toEqual(fromZod)
+  })
+
   it('says nothing about a schema that declares no parameters', () => {
     expect(parametersOf({ inputSchema: z.record(z.string(), z.unknown()) })).toEqual({
       required: [],

@@ -14,12 +14,15 @@ import {
 import { CircleX } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
+import { useClockNow } from '../clock'
 import type { WorkItem, WorkRow } from '../rows'
+import { elapsedOf } from '../work-rows'
 import { ToolRowView } from './tool-row'
 
-const labelOf = (row: WorkRow): string => {
-  if (row.elapsed.length === 0) return row.running ? 'Working' : 'Worked'
-  return row.running ? `Working for ${row.elapsed}` : `Worked for ${row.elapsed}`
+const labelOf = (args: { row: WorkRow; elapsed: string }): string => {
+  const { row, elapsed } = args
+  if (elapsed.length === 0) return row.running ? 'Working' : 'Worked'
+  return row.running ? `Working for ${elapsed}` : `Worked for ${elapsed}`
 }
 
 const descriptionOf = (args: { row: WorkRow; hint: string | undefined }): string => {
@@ -68,11 +71,19 @@ export const WorkRowView = ({
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
+  const now = useClockNow(row.running)
+  const elapsed = elapsedOf({
+    durationMs: row.durationMs,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt,
+    running: row.running,
+    now,
+  })
   return (
     <Trace>
       <Step
         icon={row.running ? <Spinner color={theme.mutedForeground} /> : undefined}
-        title={labelOf(row)}
+        title={labelOf({ row, elapsed })}
         description={descriptionOf({ row, hint })}
         autoOpen={row.running}
         trailing={row.summary.failures > 0 ? <Failures count={row.summary.failures} /> : undefined}

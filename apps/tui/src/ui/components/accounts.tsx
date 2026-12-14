@@ -19,7 +19,7 @@ import { clipSpans } from './sidebar/cells'
 import { ActionsModal, LoginPickerModal } from './accounts-modal'
 import { AccountsPrompt, Wrapped } from './accounts-prompt'
 import { BottomDrawer, drawerCells, DrawerGap, DrawerHints, DRAWER_PAD } from './drawer'
-import { Spans, type Span } from './spans'
+import { Spans } from './spans'
 
 export const ACCOUNTS_HEADING = 'Model providers'
 
@@ -51,47 +51,30 @@ const LIST_WIDTH = 28
 const panelCells = (args: { cells: number }): number =>
   Math.max(20, args.cells - DRAWER_PAD * 2 - 1 - LIST_WIDTH - 4)
 
-function LoginLine(props: {
-  account: Account
-  active: boolean
-  cells: number
-  meters?: ((account: Account) => readonly Span[] | undefined) | undefined
-}): React.ReactNode {
+function LoginLine(props: { account: Account; active: boolean; cells: number }): React.ReactNode {
   const detail = accountDetail(props.account)
   const expired = props.account.status !== EAccountStatus.Active
-  const meters = props.meters?.(props.account)
 
   return (
-    <>
-      <text>
-        <Spans
-          spans={clipSpans({
-            spans: [
-              {
-                text: `${props.active ? glyph.active : glyph.available} `,
-                fg: props.active ? theme.accent : expired ? theme.dim : theme.hint,
-              },
-              { text: props.account.label, fg: expired ? theme.dim : theme.hover },
-              ...(detail.length === 0 ? [] : [{ text: `   ${detail}`, fg: theme.hint }]),
-            ],
-            cells: props.cells,
-          })}
-        />
-      </text>
-      {meters === undefined || meters.length === 0 ? null : (
-        <text>
-          <Spans spans={clipSpans({ spans: [{ text: '  ' }, ...meters], cells: props.cells })} />
-        </text>
-      )}
-    </>
+    <text>
+      <Spans
+        spans={clipSpans({
+          spans: [
+            {
+              text: `${props.active ? glyph.active : glyph.available} `,
+              fg: props.active ? theme.accent : expired ? theme.dim : theme.hint,
+            },
+            { text: props.account.label, fg: expired ? theme.dim : theme.hover },
+            ...(detail.length === 0 ? [] : [{ text: `   ${detail}`, fg: theme.hint }]),
+          ],
+          cells: props.cells,
+        })}
+      />
+    </text>
   )
 }
 
-function DetailPanel(props: {
-  row: ProviderRow
-  cells: number
-  meters?: ((account: Account) => readonly Span[] | undefined) | undefined
-}): React.ReactNode {
+function DetailPanel(props: { row: ProviderRow; cells: number }): React.ReactNode {
   const active = activeOf(props.row)
   const others = othersOf(props.row)
 
@@ -121,12 +104,7 @@ function DetailPanel(props: {
         <>
           <box height={1} />
           <text fg={theme.meta}>{'ACTIVE LOGIN'}</text>
-          <LoginLine
-            account={active}
-            active
-            cells={props.cells}
-            {...(props.meters === undefined ? {} : { meters: props.meters })}
-          />
+          <LoginLine account={active} active cells={props.cells} />
         </>
       )}
       {others.length === 0 ? null : (
@@ -177,7 +155,6 @@ function ProviderList(props: {
 }
 
 export function Accounts(props: {
-  meters?: (account: Account) => readonly Span[] | undefined
   width: number
   state: AccountsState
   overlay?: boolean
@@ -224,13 +201,7 @@ export function Accounts(props: {
       ) : (
         <box flexDirection="row" paddingLeft={DRAWER_PAD} paddingRight={DRAWER_PAD} gap={1}>
           <ProviderList state={props.state} onPick={props.onPick} />
-          {row === undefined ? null : (
-            <DetailPanel
-              row={row}
-              cells={panelCells({ cells })}
-              {...(props.meters === undefined ? {} : { meters: props.meters })}
-            />
-          )}
+          {row === undefined ? null : <DetailPanel row={row} cells={panelCells({ cells })} />}
         </box>
       )}
       {props.state.notice === null ? null : (

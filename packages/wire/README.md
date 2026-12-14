@@ -1,16 +1,11 @@
 # @dltech/atlas-wire
 
-The contract that crosses a seam. It holds the websocket channel frames, the HTTP request and
-response payloads, and the constants that both sides must agree on. `apps/api` and every client
+The contract that crosses a seam. It holds the HTTP request and response payloads, the request
+payload schemas, and the constants that both sides must agree on. `apps/api` and every client
 read it.
 
 ## Owns
 
-- The channel frames: `serveFrameSchema`, `clientFrameSchema`, `encodeFrame`, `decodeServeFrame` and
-  `decodeClientFrame`.
-- The protocol handshake: `CHANNEL_SUBPROTOCOL`, `CHANNEL_PROTOCOL_VERSION`,
-  `CHANNEL_PROTOCOL_MIN_VERSION`, `protocolSkewOf` and `negotiatedProtocolOf`.
-- Capability negotiation: `ECapability`, `capabilitySetOf`, `supports` and the downgrade helpers.
 - The HTTP request and response schemas that the API and its clients share.
 - The pod boot progress events and the pod status.
 - The channel ticket that a client presents to a pod.
@@ -25,31 +20,19 @@ read it.
 
 | Import                   | Use it for                                                                                                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-wire`     | The full contract: frames, payload schemas, capabilities and channel tickets.                                                                                          |
+| `@dltech/atlas-wire`     | The full contract: payload schemas and channel tickets.                                                                                                                |
 | `@dltech/atlas-wire/web` | The browser-safe subset: thread, session, project, project group, settings, model, memory, MCP, secret, file, access grant, artifact, GitHub and notification schemas. |
 
 ## Capabilities
 
-### Speak the channel
+### Address a thread
 
-- `serveFrameSchema`, `clientFrameSchema`, `ServeFrame`, `ClientFrame`: the frame unions.
-- `EServeFrame`, `EClientFrame`, `EClientRequest`: the frame and request kinds.
-- `encodeFrame(frame)`, `decodeServeFrame(raw)`, `decodeClientFrame(raw)`: the JSON helpers. A
-  decode returns `null` for an unknown frame.
-- `CHANNEL_PROTOCOL_VERSION` (33), `CHANNEL_PROTOCOL_MIN_VERSION` (29): the newest and oldest
-  protocol this build speaks.
-- `protocolSkewOf(peer)`, `negotiatedProtocolOf(peer)`: the overlap of two protocol ranges.
-- `bearerSubprotocolOf(token)`, `tokenFromSubprotocols(list)`: the token in the subprotocol.
+- `saidImageWireSchema`, `saidFileWireSchema`: an image or a file that a message carries.
+- `ETurnStatus`, `turnOutcomeWireSchema`, `sendIdWireSchema`, `toSendId`: how a turn ended and
+  the id of the send that started it.
 - `mintChannelTicket({ serveToken, threadId, ttlSeconds, nowMs })`,
   `channelTicketThread({ serveToken, ticket, nowMs })`, `channelTicketValid`: a ticket that is
   signed with the serve token and names one thread. A thread read returns `null` for a bad ticket.
-
-### Negotiate a capability
-
-- `ECapability`: the named capabilities, for example `attachments` and `model-availability-controls`.
-- `capabilitySetOf(advertised)`, `supports({ capabilities, capability })`, `SERVE_CAPABILITIES`.
-- `downgradeServeFrame({ frame, capabilities })`, `downgradeRoster`, `downgradeAgentOutcome`,
-  `downgradeTurnOutcome`: the older-peer forms of a frame.
 
 ### Share an HTTP payload
 
@@ -169,20 +152,6 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 
 ## Usage
 
-Encoding a frame for a peer:
-
-```ts
-import {
-  downgradeServeFrame,
-  encodeFrame,
-  type CapabilitySet,
-  type ServeFrame,
-} from '@dltech/atlas-wire'
-
-export const encodeForPeer = (args: { frame: ServeFrame; capabilities: CapabilitySet }): string =>
-  encodeFrame(downgradeServeFrame(args))
-```
-
 From `apps/web/src/features/shell/thread-pull-requests.ts`:
 
 ```ts
@@ -199,10 +168,6 @@ export function threadPullRequestsOf(args: {
 
 ## Rules
 
-- Add a capability for an additive change. Do not bump `CHANNEL_PROTOCOL_VERSION`. Bump it only for
-  a changed frame shape.
-- Keep the previous protocol in `CHANNEL_PROTOCOL_MIN_VERSION` until no sandbox runs it.
-  `scripts/check-wire-skew.ts` fails a change that drops the protocol the base spoke.
 - Import `@dltech/atlas-wire/web` in a browser bundle. Do not import the root subpath there. It
   loads `node:crypto` for the channel ticket.
 - `apps/api` sets `moduleResolution: Bundler` and reads the `types` entry, which points at `src`.
@@ -212,6 +177,4 @@ export function threadPullRequestsOf(args: {
 
 ## See also
 
-- `docs/decisions/0017-wire-protocol-skew.md`: the capability and skew rules, with the incident that
-  forced them.
-- `packages/wire/src/capabilities.ts`: the capability list and its comments.
+- `docs/decisions/0017-wire-protocol-skew.md`: the v1 serve channel skew rules, kept as history.

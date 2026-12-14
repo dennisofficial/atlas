@@ -2,8 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   createThreadInputSchema,
-  clientFrameSchema,
-  EClientFrame,
   MAX_MESSAGE_IMAGES,
   MAX_MESSAGE_UPLOADS,
   threadMessageRequestSchema,
@@ -88,12 +86,5 @@ describe('uploads on a thread message', () => {
     expect(threadMessageRequestSchema.safeParse({ sendId: 's', text: 'hi', uploads }).success).toBe(
       false,
     )
-  })
-
-  it('accepts uploads on a Send frame and rejects too many', () => {
-    const frame = { kind: EClientFrame.Send, sendId: 's1', text: 'hi', uploads: [upload] }
-    expect(clientFrameSchema.safeParse(frame).success).toBe(true)
-    const many = Array.from({ length: MAX_MESSAGE_UPLOADS + 1 }, () => upload)
-    expect(clientFrameSchema.safeParse({ ...frame, uploads: many }).success).toBe(false)
   })
 })

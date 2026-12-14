@@ -1,4 +1,4 @@
-import { ESpawnDetailTone } from '@dltech/atlas-client/transcript'
+import { ESpawnDetailTone, ESpawnTone, spawnToneOf } from '@dltech/atlas-client/transcript'
 import { brandOfProvider } from '@dltech/atlas-ui/brand'
 import { space } from '@dltech/atlas-ui/tokens'
 import {
@@ -13,16 +13,15 @@ import {
   withAlpha,
 } from '@dltech/atlas-ui-native'
 import { Circle, CircleCheck, CircleX, ChevronRight } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import type { SpawnRow } from '../rows'
+import { useClockNow } from '../clock'
 import { agentOpenerOf } from '../spawn-rows'
 import { ESpawnGlyph, spawnRowLayoutOf, spawnRowModelOf } from '../spawn-row-model'
 import { useContentWidth } from '../../layout/use-content-width'
 import { SpawnPulse } from './spawn-pulse'
 
-const TICK_MS = 1_000
 const GLYPH_SIZE = 16
 
 const GlyphView = ({ glyph }: { glyph: ESpawnGlyph }) => {
@@ -74,17 +73,11 @@ export const SpawnRowView = ({
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
-  const [now, setNow] = useState(() => Date.now())
+  const live = spawnToneOf(row.status) === ESpawnTone.Running
+  const now = useClockNow(live)
   const model = spawnRowModelOf({ item: row, now })
   const layout = spawnRowLayoutOf({ width: useContentWidth() })
-  const live = model.glyph === ESpawnGlyph.Running
   const handleOpen = agentOpenerOf({ row, onOpenAgent })
-
-  useEffect(() => {
-    if (!live) return undefined
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [live])
 
   const detail = model.detail
   const detailColor =

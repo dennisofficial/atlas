@@ -6,6 +6,16 @@ export interface RoutineGroup {
   routines: readonly Routine[]
 }
 
+export const routineGroupOpenOf = ({
+  key,
+  collapsed,
+  query = '',
+}: {
+  key: string
+  collapsed: Pick<ReadonlySet<string>, 'has'>
+  query?: string
+}): boolean => query.trim().length > 0 || !collapsed.has(key)
+
 export const routineGroupsOf = (args: {
   routines: readonly Routine[]
   projects: readonly { id: string; name: string }[]

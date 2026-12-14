@@ -32,6 +32,14 @@ export enum ESpan {
   ResourceRefresh = 'resource.refresh',
   ContextRotation = 'context.rotation',
   ContextNudge = 'context.nudge',
+  CloudSync = 'cloud.sync',
+}
+
+export enum ECloudSyncPhase {
+  Queue = 'queue',
+  Versions = 'versions',
+  Files = 'files',
+  Signing = 'signing',
 }
 
 export enum EResourceRefresh {

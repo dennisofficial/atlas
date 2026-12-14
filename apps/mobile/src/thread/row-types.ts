@@ -2,6 +2,8 @@ import type { Attachment } from '@dltech/atlas-core'
 import type {
   EEntryKind,
   FilesChanged,
+  PodStartFacts,
+  SandboxWakeEntry,
   SpawnItem,
   ToolRun,
   WorkSegmentSummary,
@@ -72,7 +74,7 @@ export type WorkRow = {
   items: readonly WorkItem[]
   summary: WorkSegmentSummary
   running: boolean
-  elapsed: string
+  durationMs: number | undefined
   startedAt: string | undefined
   endedAt: string | undefined
 }
@@ -100,6 +102,13 @@ export type NoticeRow = {
   replacePod?: true
   attachments?: readonly Attachment[]
   files?: FilesChanged
+  wakeWaiting?: WakeWaiting
+}
+
+export type WakeWaiting = {
+  entry: SandboxWakeEntry
+  pod: PodStartFacts | undefined
+  latest: boolean
 }
 
 export type ImagesRow = {

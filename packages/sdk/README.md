@@ -86,7 +86,8 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - Pass `definePlugin` plugins in `plugins`. Only the pod slot is used: its tools, hooks and prompt
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
-- `webPlugin({ jinaKey? })` is a ready plugin with `web_search` and `web_fetch`.
+- `webPlugin(options?)` is a ready plugin with the `web_search` and `web_fetch` tools. Pass
+  `{ jinaKey: () => process.env.JINA_API_KEY }` to use a Jina key.
 - `defineSdkPlugin({ name, tools?(ctx), hooks?(ctx), prompts?, events? })` builds a full `Plugin`
   with the other slots empty, so a tool, a hook and a prompt fragment need no slot boilerplate. A
   plugin that appends its own event type declares it in `events` and calls `ctx.append`; an event

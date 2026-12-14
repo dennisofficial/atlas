@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ECloudSyncKey, type CloudSynced } from '@dltech/atlas-core'
+import { ECloudSyncPhase, ESpan } from '@dltech/atlas-observability'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
 import { ECloudSetting } from '@dltech/atlas-plugin-sdk'
 
 import { cloudSyncOf, cloudVersionsReaderOf } from '../cloud-sync'
@@ -8,7 +10,9 @@ import { EProjectFileState, type ProjectFileOutcome } from '../project-files'
 
 const WRITTEN: ProjectFileOutcome[] = [{ path: '.env', state: EProjectFileState.Written }]
 
-const rigOf = (args: { versions?: { files: string; signing: string } | undefined } = {}) => {
+const rigOf = (
+  args: { versions?: { files: string; signing: string } | undefined; trace?: RecordingTracer } = {},
+) => {
   const log: string[] = []
   let mounted: readonly ProjectFileOutcome[] = []
   const state = { versions: args.versions, failFiles: false, failSigning: false }
@@ -26,6 +30,7 @@ const rigOf = (args: { versions?: { files: string; signing: string } | undefined
     onFilesMounted: (outcomes) => {
       mounted = outcomes
     },
+    trace: args.trace,
   })
   return { sync, log, state, mounted: () => mounted }
 }
@@ -132,6 +137,44 @@ describe('cloud sync at turn start', () => {
       podReady: true,
     })
     expect(mounted()).toEqual([])
+  })
+})
+
+describe('cloud sync spans', () => {
+  const phasesOf = (trace: RecordingTracer) =>
+    trace.named(ESpan.CloudSync).map((span) => ({
+      phase: span.fields.phase,
+      parent: span.parent?.name,
+      errorClass: span.errorClass,
+    }))
+
+  it('records only the versions read when nothing changed', async () => {
+    const trace = new RecordingTracer()
+    const { sync } = rigOf({ versions: { files: '1:10', signing: '1:1' }, trace })
+    await trace.span({
+      name: ESpan.Hook,
+      root: true,
+      run: () => sync({ recorded: recordedAt({ files: '1:10', signing: '1:1' }), podReady: true }),
+    })
+    expect(phasesOf(trace)).toEqual([
+      { phase: ECloudSyncPhase.Versions, parent: ESpan.Hook, errorClass: undefined },
+    ])
+  })
+
+  it('records the files mount and the signing rewrite, with the class of a failure', async () => {
+    const trace = new RecordingTracer()
+    const { sync, state } = rigOf({ versions: { files: '2:20', signing: '2:9' }, trace })
+    state.failFiles = true
+    await trace.span({
+      name: ESpan.Hook,
+      root: true,
+      run: () => sync({ recorded: recordedAt({ files: '1:10', signing: '1:1' }), podReady: true }),
+    })
+    expect(phasesOf(trace)).toEqual([
+      { phase: ECloudSyncPhase.Versions, parent: ESpan.Hook, errorClass: undefined },
+      { phase: ECloudSyncPhase.Files, parent: ESpan.Hook, errorClass: 'Error' },
+      { phase: ECloudSyncPhase.Signing, parent: ESpan.Hook, errorClass: undefined },
+    ])
   })
 })
 

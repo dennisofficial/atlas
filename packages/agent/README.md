@@ -45,6 +45,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   lease goes back and tool work never holds it.
   A tool call that throws `CallHandedOffError` also ends the turn `relocation-paused`.
 - `TurnDeps.uploads`: a `SaidUploadsPort` places on disk the files a said message or an agent report carries. The loop asks it only for the files the log holds no placement fact for, and appends one `upload-placement` fact per placed file through `AgentRecordPort.appendFacts`.
+- `TurnDeps.retry`, `RetryDeps`: the retry policy of a step, its sleep, its jitter, its clock-jump detector and its log. `TurnDeps.waitState`, `ModelWaitObserver`: the port that the loop tells when a model call waits and when the model admits the step.
 
 ### Trace a turn
 
@@ -101,11 +102,11 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
 - `composeIntake(sources)`: merge several intake sources into one.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
-- `TurnDeps.contextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
+- `TurnDeps.contextRelief`, `ContextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
 
 ### Record the spend and the failure
 
-- `TurnLedgerPort`, `TurnSpend`: record what a turn cost.
+- `TurnLedgerPort`, `TurnSpend`, `ThreadTreeSpend`: record what a turn cost, and what a thread and the agents it delegated to cost in all.
 - `ModelStreamError`, `StreamStallError`, `MessageConversionError`, `ModelAdmissionBlockedError`:
   the failures a provider raises.
 - `TurnFault`, `causeChainOf(error)`, `runFailureWith({...})`: name the failure for the record.

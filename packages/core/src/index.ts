@@ -3,6 +3,7 @@ export const CORE_PACKAGE_NAME = '@dltech/atlas-core'
 export * from './json/schema'
 export * from './json/value'
 export * from './json/partial'
+export * from './json/is-record'
 export * from './provider'
 export * from './browser-return'
 
