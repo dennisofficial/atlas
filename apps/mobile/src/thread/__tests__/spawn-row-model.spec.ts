@@ -90,7 +90,11 @@ describe('spawnRowModelOf', () => {
       now: 0,
     })
 
-    expect(model.model).toEqual({ providerId: 'anthropic', label: 'Opus 5.5' })
+    expect(model.model).toEqual({
+      providerId: 'anthropic',
+      modelId: 'claude-opus-4-5',
+      label: 'Opus 5.5',
+    })
   })
 
   it('has no model when the spawn carries none', () => {

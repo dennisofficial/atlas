@@ -1,5 +1,5 @@
 import { ESpawnDetailTone, ESpawnTone, spawnToneOf } from '@dltech/atlas-client/transcript'
-import { brandOfProvider } from '@dltech/atlas-ui/brand'
+import { brandOfModel } from '@dltech/atlas-ui/brand'
 import { space } from '@dltech/atlas-ui/tokens'
 import {
   BrandMark,
@@ -37,15 +37,17 @@ const GlyphView = ({ glyph }: { glyph: ESpawnGlyph }) => {
 
 const ModelLabel = ({
   providerId,
+  modelId,
   label,
   showLabel,
 }: {
   providerId: string
+  modelId: string
   label: string
   showLabel: boolean
 }) => {
   const theme = useTheme()
-  const brand = brandOfProvider(providerId)
+  const brand = brandOfModel({ providerId, modelId })
   return (
     <View style={styles.model}>
       {brand === undefined ? null : (
@@ -98,6 +100,7 @@ export const SpawnRowView = ({
           {model.model === null ? null : (
             <ModelLabel
               providerId={model.model.providerId}
+              modelId={model.model.modelId}
               label={model.model.label}
               showLabel={layout.modelLabel}
             />

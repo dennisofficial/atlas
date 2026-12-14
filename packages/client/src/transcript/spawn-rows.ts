@@ -16,7 +16,7 @@ export function spawnToneOf(status: EAgentStatus): ESpawnTone {
   return ESpawnTone.Running
 }
 
-export type SpawnModel = { providerId: string; label: string }
+export type SpawnModel = { providerId: string; modelId: string; label: string }
 
 const ANTHROPIC_LABEL_PREFIX = 'Claude '
 
@@ -27,7 +27,7 @@ export function spawnModelOf(item: SpawnItem): SpawnModel | null {
   if (item.model === undefined) return null
   const ref = parseRef(item.model.ref)
   if (ref === undefined) return null
-  return { providerId: ref.providerId, label: shortLabelOf(item.model.label) }
+  return { providerId: ref.providerId, modelId: ref.modelId, label: shortLabelOf(item.model.label) }
 }
 
 export enum ESpawnDetailTone {
