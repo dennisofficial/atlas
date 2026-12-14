@@ -8,7 +8,11 @@ import { GIT_STATUS_OUTPUT } from '../fixtures/agent'
 const meta = {
   title: 'AI/Work Summary',
   component: WorkSummary,
-  args: { duration: '33m', stepCount: 3, children: null },
+  args: {
+    duration: '33m',
+    summary: 'Read 6 files, searched the code 3 times',
+    children: null,
+  },
   decorators: [
     (Story) => (
       <div className="w-[40rem] max-w-full">
@@ -51,11 +55,19 @@ export const FinishedOpen: Story = {
 }
 
 export const Running: Story = {
-  args: { duration: '2m', running: true, stepCount: 3 },
+  args: { duration: '2m', running: true, live: 'Running bun test packages/client' },
   render: (args) => (
     <WorkSummary {...args}>
       <Steps />
       <Tool kind={EToolKind.Shell} label="bun run build" state={EToolState.Running} />
     </WorkSummary>
   ),
+}
+
+export const WithFailure: Story = {
+  args: {
+    summary: 'Changed 3 files, ran 4 commands and 5 other actions',
+    failures: 1,
+  },
+  render: Finished.render,
 }

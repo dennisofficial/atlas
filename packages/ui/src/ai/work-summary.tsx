@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react'
-import { LoaderCircleIcon } from 'lucide-react'
+import { CircleXIcon, LoaderCircleIcon } from 'lucide-react'
 
 import { Trace } from '#components/trace'
 import { Step } from './internal/step'
@@ -7,7 +7,9 @@ import { Step } from './internal/step'
 export interface WorkSummaryProps {
   duration: string
   running?: boolean
-  stepCount?: number
+  summary?: string
+  live?: string
+  failures?: number
   hint?: string
   defaultOpen?: boolean
   children: ReactNode
@@ -22,19 +24,30 @@ export function workSummaryTitle({ duration, running }: TitleInput): string {
   return running ? `Working for ${duration}` : `Worked for ${duration}`
 }
 
-function stepCountLabel(stepCount: number | undefined): string | undefined {
-  if (stepCount === undefined) return undefined
-  return stepCount === 1 ? '1 step' : `${stepCount} steps`
+function FailureCount({ failures }: { failures: number }) {
+  return (
+    <span
+      role="img"
+      aria-label={`${failures} failed`}
+      className="flex items-center gap-1 text-destructive"
+    >
+      <CircleXIcon className="size-3.5" />
+      {failures}
+    </span>
+  )
 }
 
 export function WorkSummary({
   duration,
   running = false,
-  stepCount,
+  summary,
+  live,
+  failures,
   hint,
   defaultOpen,
   children,
 }: WorkSummaryProps) {
+  const description = running ? (hint ?? live ?? summary) : summary
   return (
     <div
       data-slot="work-summary"
@@ -48,8 +61,13 @@ export function WorkSummary({
           <Step
             icon={running ? <LoaderCircleIcon className="animate-spin" /> : undefined}
             title={workSummaryTitle({ duration, running })}
-            description={running && hint !== undefined ? hint : stepCountLabel(stepCount)}
+            description={description === '' ? undefined : description}
             status={running ? 'running' : undefined}
+            trailing={
+              failures !== undefined && failures > 0 ? (
+                <FailureCount failures={failures} />
+              ) : undefined
+            }
             autoOpen={defaultOpen === undefined ? running : undefined}
             defaultOpen={defaultOpen}
             contentClassName="flex flex-col contain-inline-size *:not-has-[>[data-slot=tool-line]]:py-1.5 **:data-[slot=tool-line]:-ml-2"

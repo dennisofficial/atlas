@@ -10,11 +10,11 @@ import {
   type SpawnItem,
 } from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
-import { EFoldRowKind, foldedRowsOf, type FoldRow } from '../../store/turn-folds'
-import { spawnDisplayEntriesOf, ESpawnDisplayKind } from './blocks/spawn-entries'
+import { spawnDisplayEntriesOf } from './blocks/spawn-entries'
 import type { BackgroundWork } from '@dltech/atlas-client/crew'
 import { useAppearance } from '../hooks/use-appearance'
 import { useEntryWindow } from '../hooks/use-entry-window'
+import { useFoldedRows } from '../hooks/use-folded-rows'
 import { useRailJump } from '../hooks/use-rail-jump'
 import { useRailMarks } from '../hooks/use-rail-marks'
 import { useTranscriptFollow } from '../hooks/use-transcript-follow'
@@ -28,7 +28,8 @@ import type { PodStartSignal } from '../pod-start-signal'
 import type { OpenedInjections } from './blocks/system-context-expansion'
 import type { OpenedSubsets } from './blocks/tool-run-expansion'
 import { JumpToBottom, UNSEEN_ANCHOR_ID } from './new-divider'
-import { mountedEntriesOf, type TranscriptRow } from './transcript-entries'
+import { mountedEntriesOf } from './transcript-entries'
+import { turnSummariesOf } from '../turn-summary'
 import { TranscriptRail, RAIL_WIDTH } from './transcript-rail'
 import { PeekLine } from './peek-line'
 import type { RetryWait } from '../retry-countdown'
@@ -108,24 +109,7 @@ function DerivedTranscript(props: {
   const opened = props.opened ?? ownOpened
   const handleToggle = props.onToggle ?? handleOwnToggle
 
-  const folded = useMemo(
-    () =>
-      foldedRowsOf<TranscriptRow>({
-        rows: displays,
-        entryOf: (row) => (row.kind === ESpawnDisplayKind.Entry ? row.entry : undefined),
-        rowOf: (entry) => ({ kind: ESpawnDisplayKind.Entry, key: entry.key, entry }),
-        running: model.streaming,
-        openFolds: opened,
-        foldRowOf: (fold, open): FoldRow => ({
-          kind: EFoldRowKind.Fold,
-          key: fold.id,
-          label: fold.label,
-          open,
-          files: fold.span.files,
-        }),
-      }),
-    [displays, model.streaming, opened],
-  )
+  const folded = useFoldedRows({ displays, running: model.streaming, opened })
   const anchorIndex = folded.findIndex((entry) => entry.key === anchorKey)
   const peekKeys = useMemo(
     () =>
@@ -214,6 +198,10 @@ function DerivedTranscript(props: {
 
   const openedSubsets = useMemo((): OpenedSubsets => new WeakMap(), [])
   const openedInjections = useMemo((): OpenedInjections => new WeakMap(), [])
+  const turnSummaries = useMemo(
+    () => turnSummariesOf({ entries: model.entries, cwd: props.cwd }),
+    [model.entries, props.cwd],
+  )
 
   const peekLine =
     viewport.tailing || peeked === null ? null : (
@@ -241,6 +229,7 @@ function DerivedTranscript(props: {
     ...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent }),
     ...(props.podStart === undefined ? {} : { podStart: props.podStart }),
     faded: props.disconnected === true || props.stale === true,
+    turnSummaries,
   })
 
   return (
@@ -273,6 +262,7 @@ function DerivedTranscript(props: {
             turn={turn}
             width={bodyWidth}
             now={props.now}
+            cwd={props.cwd}
             rotating={props.rotating}
             attention={props.attention}
             accountLabel={props.accountLabel}

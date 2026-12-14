@@ -5,10 +5,11 @@ import {
   EEntryKind,
   type ToolCall,
   type ToolRun,
+  workSummaryOf,
 } from '@dltech/atlas-client/transcript'
 
 import { ERowKind, type WorkItem } from '../rows'
-import { type Building, elapsedOf, workRowOf } from '../work-rows'
+import { type Building, elapsedOf, stepsOf, workRowOf } from '../work-rows'
 
 const stamp = (seconds: number): string =>
   new Date(Date.parse('2026-11-08T20:00:00.000Z') + seconds * 1000).toISOString()
@@ -101,7 +102,7 @@ describe('workRowOf', () => {
       kind: ERowKind.Work,
       id: 'work:run-1',
       items: [item()],
-      stepCount: 1,
+      summary: workSummaryOf(stepsOf([item()])),
       running: true,
       durationMs: undefined,
       startedAt: stamp(0),

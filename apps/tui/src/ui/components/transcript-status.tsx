@@ -10,6 +10,7 @@ import { settledAtOf, type RunAttention } from '@dltech/atlas-client/transcript'
 import type { PendingRow, TranscriptModel } from '../../store'
 import type { PodStartSignal } from '../pod-start-signal'
 import type { TurnClock } from '../turn-clock'
+import { turnSummaryOf } from '../turn-summary'
 import { PendingBlock } from './blocks/pending-block'
 import { RunAttentionSection } from './blocks/run-attention-section'
 import { RotatingLine, type Rotating } from './rotating-line'
@@ -22,6 +23,7 @@ export function TranscriptStatus(props: {
   turn: TurnClock
   width: number
   now: number
+  cwd: string
   rotating?: Rotating | null | undefined
   attention?: RunAttention | null | undefined
   accountLabel?: string | undefined
@@ -44,6 +46,11 @@ export function TranscriptStatus(props: {
   pending?: readonly PendingRow[] | undefined
 }): React.ReactNode {
   const { model, turn } = props
+  const live = React.useMemo(
+    () =>
+      turnSummaryOf({ entries: model.entries, index: model.entries.length, cwd: props.cwd }).live,
+    [model.entries, props.cwd],
+  )
 
   return (
     <>
@@ -94,6 +101,7 @@ export function TranscriptStatus(props: {
             {...(props.podStart === undefined ? {} : { podStart: props.podStart })}
             sandboxSince={props.sandboxSince ?? null}
             retry={turn.retry}
+            live={live}
           />
         </box>
       ) : props.reconnecting === true && props.stale !== true ? (

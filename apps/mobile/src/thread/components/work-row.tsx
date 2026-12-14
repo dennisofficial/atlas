@@ -1,6 +1,17 @@
-import { EEntryKind } from '@dltech/atlas-client/transcript'
+import { EEntryKind, failuresLabelOf } from '@dltech/atlas-client/transcript'
 import { space } from '@dltech/atlas-ui/tokens'
-import { Reasoning, Step, Trace, useTheme, Spinner } from '@dltech/atlas-ui-native'
+import {
+  ETextRole,
+  ETextTone,
+  Icon,
+  Reasoning,
+  Step,
+  Text,
+  Trace,
+  useTheme,
+  Spinner,
+} from '@dltech/atlas-ui-native'
+import { CircleX } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
 import { useClockNow } from '../clock'
@@ -14,7 +25,22 @@ const labelOf = (args: { row: WorkRow; elapsed: string }): string => {
   return row.running ? `Working for ${elapsed}` : `Worked for ${elapsed}`
 }
 
-const stepsLabelOf = (count: number): string => `${count} ${count === 1 ? 'step' : 'steps'}`
+const descriptionOf = (args: { row: WorkRow; hint: string | undefined }): string => {
+  if (!args.row.running) return args.row.summary.actions
+  return args.hint ?? args.row.summary.live ?? args.row.summary.actions
+}
+
+const Failures = ({ count }: { count: number }) => {
+  const theme = useTheme()
+  return (
+    <View style={styles.failures} accessibilityLabel={failuresLabelOf(count)}>
+      <Icon icon={CircleX} color={theme.destructive} size={14} />
+      <Text size={ETextRole.Sm} tone={ETextTone.Destructive} selectable>
+        {count}
+      </Text>
+    </View>
+  )
+}
 
 const ItemView = ({
   item,
@@ -58,8 +84,9 @@ export const WorkRowView = ({
       <Step
         icon={row.running ? <Spinner color={theme.mutedForeground} /> : undefined}
         title={labelOf({ row, elapsed })}
-        description={row.running && hint !== undefined ? hint : stepsLabelOf(row.stepCount)}
+        description={descriptionOf({ row, hint })}
         autoOpen={row.running}
+        trailing={row.summary.failures > 0 ? <Failures count={row.summary.failures} /> : undefined}
       >
         {row.items.map((item) => (
           <ItemView key={item.id} item={item} onOpenAgent={onOpenAgent} />
@@ -72,5 +99,10 @@ export const WorkRowView = ({
 const styles = StyleSheet.create({
   tools: {
     gap: space(2),
+  },
+  failures: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(1),
   },
 })

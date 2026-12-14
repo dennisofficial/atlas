@@ -11,6 +11,8 @@ import {
   targetOf,
   type ToolCall,
   type ToolPicture,
+  type WorkCall,
+  workCallOf,
 } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
@@ -40,6 +42,7 @@ export type ToolCallItem = {
   kind: EToolKind
   state: EToolState
   label: string
+  work: WorkCall
   title?: string
   /** The server and tool an MCP call belongs to, when the row can draw them apart. */
   mcp?: { server: string; key: string; tool: string }
@@ -142,6 +145,7 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
     ...(classified.mcp === undefined ? {} : { mcp: classified.mcp }),
     ...(kind === undefined && TITLED_STATES.includes(state) ? { title: classified.line } : {}),
     label: targetOf({ call, cwd: call.cwd ?? '' }) ?? str(inputOf(call).url) ?? call.name,
+    work: workCallOf({ call, cwd: call.cwd ?? '' }),
     ...(path === undefined ? {} : { path }),
     ...(change === undefined ? {} : { change }),
     ...(image === undefined ? {} : { image }),

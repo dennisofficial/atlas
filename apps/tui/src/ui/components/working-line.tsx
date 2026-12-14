@@ -9,6 +9,7 @@ import { EKeyGroup, EKeyLayer, useKeyBindings } from '../keys'
 import { type PodStartSignal, REPLACE_POD_HINT } from '../pod-start-signal'
 import { retryLabel, type RetryWait } from '../retry-countdown'
 import { formatElapsed, formatTokens, glyph, theme } from '../theme'
+import { lowerFirst } from '../turn-summary'
 import { ShimmerLine, SpinnerGlyph } from './shimmer-line'
 
 export enum EWorkingVerb {
@@ -41,6 +42,7 @@ export function WorkingLine(props: {
   sandboxSince?: string | null | undefined
   podStart?: PodStartSignal | undefined
   reconnectingAs?: string | undefined
+  live?: string | null | undefined
 }): React.ReactNode {
   const { retry } = props
   const onReconnect = props.verb === EWorkingVerb.Disconnected ? props.onReconnect : undefined
@@ -168,7 +170,10 @@ export function WorkingLine(props: {
   }
 
   const tokens = props.outputTokens > 0 ? `↓ ${formatTokens(props.outputTokens)} tokens   ` : ''
-  const label = `${verb} for ${formatElapsed(props.elapsedMs)} (${tokens}esc to interrupt)`
+  const live = props.live ?? null
+  const doing =
+    live === null || live.toLowerCase() === verb.toLowerCase() ? '' : `, ${lowerFirst(live)}`
+  const label = `${verb} for ${formatElapsed(props.elapsedMs)}${doing} (${tokens}esc to interrupt)`
 
   return (
     <box flexDirection="column">

@@ -1,6 +1,10 @@
 import React from 'react'
 
-import { EEntryKind, type SignInEntry } from '@dltech/atlas-client/transcript'
+import {
+  EEntryKind,
+  type SignInEntry,
+  type WorkSegmentSummary,
+} from '@dltech/atlas-client/transcript'
 
 import { EFoldRowKind, type FoldRow } from '../../store/turn-folds'
 import type { MountSection } from '../entry-window'
@@ -33,6 +37,7 @@ export function mountedEntriesOf(args: {
   now: number
   onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
+  turnSummaries?: ReadonlyMap<string, WorkSegmentSummary> | undefined
 }): React.ReactNode[] {
   const mounted: React.ReactNode[] = []
   const latestWakeKey = latestWakeOf(entryStatesOf(args.entries))?.key ?? null
@@ -77,6 +82,7 @@ export function mountedEntriesOf(args: {
             {...(args.onBeginSignIn === undefined ? {} : { onBeginSignIn: args.onBeginSignIn })}
             {...(args.onOpenAgent === undefined ? {} : { onOpenAgent: args.onOpenAgent })}
             {...(args.podStart === undefined ? {} : { podStart: args.podStart })}
+            {...(args.turnSummaries === undefined ? {} : { turnSummaries: args.turnSummaries })}
           />
         </box>,
       )
@@ -107,6 +113,7 @@ function DisplayView(props: {
   latestWakeKey: string | null
   onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
+  turnSummaries?: ReadonlyMap<string, WorkSegmentSummary> | undefined
 }): React.ReactNode {
   if (props.display.kind === EFoldRowKind.Fold) {
     return (
@@ -173,6 +180,9 @@ function DisplayView(props: {
         ? { podStart: props.podStart }
         : {})}
       latestWake={entry.kind === EEntryKind.SandboxWake && entry.key === props.latestWakeKey}
+      {...(entry.kind === EEntryKind.TurnEnded && props.turnSummaries !== undefined
+        ? { turnSummary: props.turnSummaries.get(entry.key) }
+        : {})}
       continues={
         props.previous?.kind === ESpawnDisplayKind.Entry &&
         props.previous.entry.kind === EEntryKind.ToolsRan

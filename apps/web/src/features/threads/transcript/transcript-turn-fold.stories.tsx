@@ -1,4 +1,5 @@
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
+import { EWorkAction } from '@dltech/atlas-client/transcript'
 
 import { ETranscriptKind, type ToolCallItem, type TranscriptRow } from '../data/transcript-items'
 import { turnsOf } from '../data/transcript-turns'
@@ -67,6 +68,13 @@ const shell = (
   kind: EToolKind.Shell,
   state,
   label,
+  work: {
+    action: EWorkAction.Other,
+    path: null,
+    running: false,
+    failed: state === EToolState.Error,
+    live: label,
+  },
   ...(state === EToolState.Error ? { errorText: 'exit 1' } : {}),
 })
 

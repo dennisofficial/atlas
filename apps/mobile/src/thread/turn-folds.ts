@@ -9,6 +9,7 @@ import {
   isUnsettledCall,
   turnFoldLabelText,
   turnFoldSpanOf,
+  workSummaryOf,
   type EditStat,
   type FoldCall,
   type ToolCall,
@@ -22,8 +23,10 @@ import {
   type FoldRow,
   type MessageRow,
   type ThreadRow,
+  type WorkItem,
   type WorkRow,
 } from './row-types'
+import { stepsOf } from './work-rows'
 
 type RunRow = MessageRow | WorkRow | Extract<ThreadRow, { kind: ERowKind.Images }>
 
@@ -97,20 +100,21 @@ const keptWorkRowOf = (args: { row: WorkRow; indexes: readonly number[] }): Work
   const first = kept[0]
   if (first === undefined) return undefined
   const id = `${KEPT_PREFIX}${args.row.id}`
+  const items: WorkItem[] = [
+    {
+      kind: EEntryKind.ToolsRan,
+      id,
+      run: { key: id, openedBy: first.callId, calls: kept },
+      streaming: false,
+    },
+  ]
   return {
     kind: ERowKind.Work,
     id,
-    items: [
-      {
-        kind: EEntryKind.ToolsRan,
-        id,
-        run: { key: id, openedBy: first.callId, calls: kept },
-        streaming: false,
-      },
-    ],
-    stepCount: kept.length,
+    items,
+    summary: workSummaryOf(stepsOf(items)),
     running: false,
-    elapsed: args.row.elapsed,
+    durationMs: args.row.durationMs,
     startedAt: args.row.startedAt,
     endedAt: args.row.endedAt,
   }

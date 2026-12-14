@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EWorkAction, type WorkCall } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { ETranscriptKind, type TranscriptItem } from '../transcript-items'
@@ -18,6 +19,20 @@ const agent = (id: string, at: string): TranscriptItem => ({
   streaming: false,
   at,
 })
+const WORK_COMMAND: WorkCall = {
+  action: EWorkAction.Command,
+  path: null,
+  running: false,
+  failed: false,
+  live: 'Running ls',
+}
+const WORK_READ: WorkCall = {
+  action: EWorkAction.Read,
+  path: 'shot.png',
+  running: false,
+  failed: false,
+  live: 'Reading shot.png',
+}
 const tools = (id: string, count: number, at: string): TranscriptItem => ({
   kind: ETranscriptKind.Tools,
   id,
@@ -26,6 +41,7 @@ const tools = (id: string, count: number, at: string): TranscriptItem => ({
     kind: EToolKind.Shell,
     state: EToolState.Done,
     label: 'ls',
+    work: WORK_COMMAND,
   })),
   at,
 })
@@ -38,6 +54,7 @@ const read = (id: string, at: string): TranscriptItem => ({
       kind: EToolKind.Read,
       state: EToolState.Done,
       label: 'shot.png',
+      work: WORK_READ,
       image: {
         id: `${id}-0#image`,
         picture: {
@@ -82,8 +99,8 @@ describe('read images break out of work groups', () => {
     ])
     const work = turn?.segments.filter((segment) => segment.kind === ESegmentKind.Work)
     expect(work).toMatchObject([
-      { startedAt: 't0', endedAt: 't2', stepCount: 3 },
-      { startedAt: 't2', endedAt: 't4', stepCount: 1 },
+      { startedAt: 't0', endedAt: 't2', summary: { actions: 'Ran 2 commands, read 1 file' } },
+      { startedAt: 't2', endedAt: 't4', summary: { actions: 'Ran 1 command' } },
     ])
   })
 

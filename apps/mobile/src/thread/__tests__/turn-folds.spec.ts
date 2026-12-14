@@ -5,6 +5,7 @@ import {
   EEntryKind,
   type ToolCall,
   type ToolRun,
+  workSummaryOf,
 } from '@dltech/atlas-client/transcript'
 
 import {
@@ -18,6 +19,7 @@ import {
   type WorkRow,
 } from '../rows'
 import { foldedRowsOf, foldHidingRowOf } from '../turn-folds'
+import { stepsOf } from '../work-rows'
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -64,7 +66,7 @@ const work = (
   kind: ERowKind.Work,
   id: `work:${id}`,
   items,
-  stepCount: items.length,
+  summary: workSummaryOf(stepsOf(items)),
   running,
   durationMs: undefined,
   startedAt: stamp(startedAt),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EWorkAction, type WorkCall } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { ETurnFoldLabel } from '@dltech/atlas-client/transcript'
 
@@ -38,11 +39,19 @@ const thought = (id: string, second: number, stopped?: true): TranscriptItem => 
   ...(stopped === undefined ? {} : { stopped }),
   at: at(second),
 })
+const WORK_COMMAND: WorkCall = {
+  action: EWorkAction.Command,
+  path: null,
+  running: false,
+  failed: false,
+  live: 'Running ls',
+}
 const call = (id: string, extra: Partial<ToolCallItem> = {}): ToolCallItem => ({
   id,
   kind: EToolKind.Shell,
   state: EToolState.Done,
   label: 'ls',
+  work: WORK_COMMAND,
   ...extra,
 })
 const tools = (id: string, second: number, calls: ToolCallItem[] = [call(`${id}-0`)]) =>
