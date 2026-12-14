@@ -75,8 +75,11 @@ describe('SpeechRouter', () => {
   })
 
   it('answers a second identical request from the cache', async () => {
-    await synthesize('token-a', { text: 'Hello there.', voice: 'harper' })
-    const reply = await synthesize('token-a', { text: 'Hello there.', voice: 'harper' })
+    await synthesize('token-a', { text: 'Cached on the first call.', voice: 'harper' })
+    const reply = await synthesize('token-a', {
+      text: 'Cached on the first call.',
+      voice: 'harper',
+    })
 
     expect(reply.body.result.data.cached).toBe(true)
     expect(calls).toHaveLength(1)

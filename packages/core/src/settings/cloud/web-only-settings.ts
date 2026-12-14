@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { CloudSettingEntry } from './setting-entry'
 import { ESettingConsumer, settingEntry } from './setting-entry'
 import {
-  DEFAULT_SPEECH_RATE,
+  DEFAULT_SPEECH_RATE_SETTING,
   DEFAULT_SPEECH_VOICE,
   EFileIconStyle,
   ESpeechRate,
@@ -82,5 +82,9 @@ export const WEB_ONLY_SETTING_ENTRIES = [
     schema: z.enum(ESpeechVoice),
     fallback: DEFAULT_SPEECH_VOICE,
   }),
-  webEntry({ key: 'speech.rate', schema: z.enum(ESpeechRate), fallback: DEFAULT_SPEECH_RATE }),
+  webEntry({
+    key: 'speech.rate',
+    schema: z.enum(ESpeechRate),
+    fallback: DEFAULT_SPEECH_RATE_SETTING,
+  }),
 ]

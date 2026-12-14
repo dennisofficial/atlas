@@ -61,7 +61,7 @@ export enum ESpeechRate {
   Double = '2',
 }
 
-export const DEFAULT_SPEECH_RATE = ESpeechRate.OneAndHalf
+export const DEFAULT_SPEECH_RATE_SETTING = ESpeechRate.OneAndHalf
 
 export const NOTIFY_EVENT_IDS = [
   'finished',

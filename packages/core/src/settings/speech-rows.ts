@@ -1,4 +1,8 @@
-import { DEFAULT_SPEECH_RATE, DEFAULT_SPEECH_VOICE, ESpeechVoice } from './cloud/setting-enums'
+import {
+  DEFAULT_SPEECH_RATE_SETTING,
+  DEFAULT_SPEECH_VOICE,
+  ESpeechVoice,
+} from './cloud/setting-enums'
 import { ESettingPage, type SettingDefinition } from './definition'
 import { ESettingId } from './setting-id'
 import { ESettingKind } from './value'
@@ -32,7 +36,7 @@ export const SPEECH_ROWS: readonly SettingDefinition[] = [
     description:
       'How fast replies are read aloud. The audio is cached at its normal speed and the player applies this on top, so changing it never asks the gateway again.',
     kind: ESettingKind.Choice,
-    fallback: DEFAULT_SPEECH_RATE,
+    fallback: DEFAULT_SPEECH_RATE_SETTING,
     options: [
       { value: '1', label: '1\u00d7', detail: 'normal' },
       { value: '1.25', label: '1.25\u00d7' },
