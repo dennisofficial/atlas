@@ -21,7 +21,6 @@ export class SpeechRouter {
   @Query({
     input: speechAvailabilityInputSchema,
     output: speechAvailabilityReplySchema,
-    meta: meta({ throttle: { limit: 240, ttlMs: 60_000 } }),
   })
   availability(@Ctx() ctx: SessionTrpcCtx): Promise<SpeechAvailabilityReply> {
     return this.speech.availability({ userId: ctx.auth.userId })
