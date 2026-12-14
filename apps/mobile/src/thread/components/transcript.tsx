@@ -2,7 +2,7 @@ import type { BootView } from '@dltech/atlas-client/session'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import { space } from '@dltech/atlas-ui/tokens'
-import { type ReactElement, useCallback, useMemo, useRef } from 'react'
+import { type ElementRef, type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FlatList, type ListRenderItem, Platform, StyleSheet, View } from 'react-native'
@@ -32,6 +32,8 @@ import { useTranscriptTail } from './use-transcript-tail'
 import { useSpawnGroups } from './use-spawn-groups'
 import { useTurnFolds } from './use-turn-folds'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
+import { SpeechFollowContext } from '../speech/speech-follow-context'
+import { useTranscriptSpeechFollow } from '../speech/use-transcript-speech-follow'
 
 const keyOf = (row: ThreadRow): string => row.id
 
@@ -161,6 +163,15 @@ export const Transcript = ({
     onOpenFold: handleOpenFold,
     onCentre: rail.centreRow,
   })
+  const viewportRef = useRef<ElementRef<typeof View>>(null)
+  const { handleFollow, handleScrollBeginDrag } = useTranscriptSpeechFollow({
+    viewportRef,
+    centreRow: rail.centreRow,
+    railTopInset,
+    bottomInset,
+    nativeBottom,
+    handleRailScrollBeginDrag: rail.handleScrollBeginDrag,
+  })
   const insets = useMemo(() => {
     const padding = listBottomPaddingOf({ clearance: bottomInset, nativeBottom })
     return {
@@ -229,46 +240,48 @@ export const Transcript = ({
 
   return (
     <TranscriptGalleryProvider value={gallery}>
-      <View style={styles.root}>
-        <FlatList
-          ref={listRef}
-          data={rows}
-          keyExtractor={keyOf}
-          // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
-          // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
-          // Do not remove. https://github.com/react/react-native/issues/56061
-          scrollsToTop={false}
-          renderItem={renderRow}
-          contentInsetAdjustmentBehavior="automatic"
-          scrollToOverflowEnabled
-          style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
-          contentContainerStyle={insets.content}
-          scrollIndicatorInsets={insets.indicator}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={!rail.visible}
-          onScroll={rail.handleScroll}
-          onScrollToIndexFailed={rail.handleScrollToIndexFailed}
-          onScrollBeginDrag={rail.handleScrollBeginDrag}
-          onScrollEndDrag={handleScrollEndDrag}
-          onMomentumScrollBegin={rail.handleMomentumScrollBegin}
-          onMomentumScrollEnd={handleMomentumScrollEnd}
-          scrollEventThrottle={16}
-          initialNumToRender={TAIL_WINDOW_ROWS}
-          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-          onContentSizeChange={handleTailContentSizeChange}
-          onLayout={handleLayout}
-          ListHeaderComponent={header ?? undefined}
-          ListEmptyComponent={emptyView}
-          ListFooterComponent={footer}
-        />
-        <ScrollToEndButton
-          bottom={Math.max(bottomInset, nativeBottom) + space(4)}
-          onPress={handleJumpToTail}
-          visible={scrollToEndVisible}
-        />
-        <TranscriptRail {...rail.railProps} />
-      </View>
+      <SpeechFollowContext.Provider value={handleFollow}>
+        <View ref={viewportRef} style={styles.root}>
+          <FlatList
+            ref={listRef}
+            data={rows}
+            keyExtractor={keyOf}
+            // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
+            // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
+            // Do not remove. https://github.com/react/react-native/issues/56061
+            scrollsToTop={false}
+            renderItem={renderRow}
+            contentInsetAdjustmentBehavior="automatic"
+            scrollToOverflowEnabled
+            style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
+            contentContainerStyle={insets.content}
+            scrollIndicatorInsets={insets.indicator}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={!rail.visible}
+            onScroll={rail.handleScroll}
+            onScrollToIndexFailed={rail.handleScrollToIndexFailed}
+            onScrollBeginDrag={handleScrollBeginDrag}
+            onScrollEndDrag={handleScrollEndDrag}
+            onMomentumScrollBegin={rail.handleMomentumScrollBegin}
+            onMomentumScrollEnd={handleMomentumScrollEnd}
+            scrollEventThrottle={16}
+            initialNumToRender={TAIL_WINDOW_ROWS}
+            maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+            onContentSizeChange={handleTailContentSizeChange}
+            onLayout={handleLayout}
+            ListHeaderComponent={header ?? undefined}
+            ListEmptyComponent={emptyView}
+            ListFooterComponent={footer}
+          />
+          <ScrollToEndButton
+            bottom={Math.max(bottomInset, nativeBottom) + space(4)}
+            onPress={handleJumpToTail}
+            visible={scrollToEndVisible}
+          />
+          <TranscriptRail {...rail.railProps} />
+        </View>
+      </SpeechFollowContext.Provider>
     </TranscriptGalleryProvider>
   )
 }
@@ -283,8 +296,5 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space(4),
     paddingTop: space(1),
-  },
-  item: {
-    paddingVertical: space(1.5),
   },
 })

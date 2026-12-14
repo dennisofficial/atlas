@@ -14,6 +14,12 @@ export { CodeBlock, type ICodeBlockProps, type IMdCodeBlock } from './markdown/c
 export { shouldHighlight } from './markdown/code-highlight'
 export { useCodeHighlight } from './markdown/use-code-highlight'
 export { type IMarkdownProps, type IRenderDiagramArgs, Markdown } from './markdown/markdown'
+export {
+  type IMarkdownSpeech,
+  type ISpeechKeyerLike,
+  type ISpeechSentence,
+  speechKeysOf,
+} from './markdown/speech'
 export type {
   IMdFileArgs,
   IMdImageArgs,

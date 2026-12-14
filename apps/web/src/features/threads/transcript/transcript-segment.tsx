@@ -1,8 +1,10 @@
 'use client'
 
-import { memo } from 'react'
+import { memo, useRef } from 'react'
 
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
+import { EReadAloudState } from '@dltech/atlas-ui/ai/read-aloud-action'
+import { ESpeechClip } from '@dltech/atlas-core'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Reasoning } from '@dltech/atlas-ui/ai/reasoning'
 import { WorkSummary } from '@dltech/atlas-ui/ai/work-summary'
@@ -22,11 +24,55 @@ import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
 import { LiveFileFallbackProvider } from './live-file-fallback'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
+import { rehypeSpeechSentences } from '../speech/rehype-speech-sentences'
+import { useSpeechPlayerOptional } from '../speech/speech-player-provider'
+import { useSpeechHighlight } from '../speech/use-speech-highlight'
 import { TranscriptMarkdown } from './transcript-markdown'
 import { TranscriptToolPicture } from './transcript-tool-picture'
 import { ToolRow } from './transcript-tool-row'
 
 const AGENT_AUTHOR = 'Atlas'
+
+const SPEECH_PLUGINS = [rehypeSpeechSentences()]
+
+type ReadAloudControl = { state: EReadAloudState; onToggle: () => void }
+
+function readAloudOf(args: {
+  open: boolean
+  speech: ReturnType<typeof useSpeechPlayerOptional>
+  messageId: string
+  markdown: string
+}): ReadAloudControl | undefined {
+  const { open, speech, messageId, markdown } = args
+  if (speech === null || !speech.available) return undefined
+  if (!open) {
+    return { state: EReadAloudState.Idle, onToggle: () => speech.open({ messageId, markdown }) }
+  }
+  const { state } = speech
+  if (state.playing) return { state: EReadAloudState.Playing, onToggle: speech.toggle }
+  const loading = state.clips[state.index] === ESpeechClip.Loading
+  return {
+    state: loading ? EReadAloudState.Loading : EReadAloudState.Paused,
+    onToggle: speech.toggle,
+  }
+}
+
+function readAloudPropsOf(args: {
+  open: boolean
+  speech: ReturnType<typeof useSpeechPlayerOptional>
+  messageId: string | null
+  streaming: boolean
+  markdown: string
+}): { readAloud?: ReadAloudControl } {
+  if (args.streaming || args.messageId === null) return {}
+  const control = readAloudOf({
+    open: args.open,
+    speech: args.speech,
+    messageId: args.messageId,
+    markdown: args.markdown,
+  })
+  return control === undefined ? {} : { readAloud: control }
+}
 
 function WorkItemView({
   item,
@@ -72,6 +118,10 @@ export function SegmentView({
   const messageId =
     segment.kind === ESegmentKind.Message ? eventIdOfEntryKey(segment.item.id) : null
   const panel = useOptionalThreadPanel()
+  const speech = useSpeechPlayerOptional()
+  const open = speech !== null && messageId !== null && speech.state.messageId === messageId
+  const markdownRoot = useRef<HTMLDivElement | null>(null)
+  useSpeechHighlight({ root: markdownRoot, scope: open ? speech : null })
   const attachments = useAttachmentSources({
     sessionId: panel?.threadId,
     attachments: segment.kind === ESegmentKind.Message ? segment.item.attachments : undefined,
@@ -90,6 +140,13 @@ export function SegmentView({
           streaming={item.streaming}
           caret={false}
           copyText={item.text}
+          {...readAloudPropsOf({
+            open,
+            speech,
+            messageId,
+            streaming: item.streaming,
+            markdown: item.text,
+          })}
         >
           <LiveFileFallbackProvider allow={item.sender === undefined}>
             <CapturedSourcesProvider
@@ -97,13 +154,16 @@ export function SegmentView({
               views={attachments.views}
               query={attachments.query}
             >
-              <TranscriptMarkdown
-                isAnimating={item.streaming}
-                repairDiagrams={!item.streaming}
-                {...(messageId === null ? {} : { messageId })}
-              >
-                {item.text}
-              </TranscriptMarkdown>
+              <div ref={markdownRoot}>
+                <TranscriptMarkdown
+                  isAnimating={item.streaming}
+                  repairDiagrams={!item.streaming}
+                  {...(open ? { rehypePlugins: SPEECH_PLUGINS } : {})}
+                  {...(messageId === null ? {} : { messageId })}
+                >
+                  {item.text}
+                </TranscriptMarkdown>
+              </div>
             </CapturedSourcesProvider>
           </LiveFileFallbackProvider>
           <MessageAttachments attachments={cards} />

@@ -3,9 +3,16 @@ import type { KeyEvent } from '@opentui/core'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type { SessionClient } from './session-client'
+import type { SettingDefinition, SettingValue, SettingsResolution } from '@dltech/atlas-core'
+
+export type ChatSpeechSettings = {
+  resolution: SettingsResolution
+  write: (args: { definition: SettingDefinition; value: SettingValue }) => Promise<boolean>
+}
 
 export type ChatScreenHostProps = {
   client: SessionClient
+  settings: ChatSpeechSettings
   sessionId: string
   title: string | null
   width: number

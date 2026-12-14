@@ -315,6 +315,17 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `mcpServerTitleOf(name)`: the display name of an MCP server, shared by every surface. A known server gets its brand spelling (`posthog` gives `PostHog`, `wispr-flow` gives `Wispr Flow`), matched without case and without a `-mcp` or `_mcp` suffix. Any other name is title-cased word by word, split on `-`, `_` and spaces. Show it where a reader meets a server. Keep the raw name for keys, icon lookups and actions.
 
+### Read a reply aloud
+
+- `splitSentences(text)`: the sentences of one block of display text. It keeps abbreviations, decimals, versions and file names whole, and splits a piece over 280 characters.
+- `spokenFormOf(display)`: the text a voice says. It turns a URL into `link`, an arrow into `to`, `≈` into `about` and `×` into `x`, and it drops emoji and leftover Markdown symbols.
+- `ESpeechSegment` (`prose`, `code`, `table`, `diagram`), `ISpeechSegment` (`key`, `kind`, `display`, `spoken`): one spoken piece and its kind.
+- `speechSegmentsOf(markdown)`: the segments of a reply, in document order. A code block, a mermaid diagram and a table become one skipped segment each. `plainInlineOf(markdownInline)` flattens one line of inline Markdown to the text a renderer shows.
+- `createSpeechKeyer()`, `ISpeechKeyer`: the key of each segment. `prose(display)` gives `s:<normalized>#<n>` and `block(kind)` gives `<kind>#<n>`, so a renderer marks each sentence with the same key that `speechSegmentsOf` produced.
+- `ESpeechClip`, `ESpeechAction`, `SpeechAction`, `ISpeechPlayerState`, `initialSpeechPlayerState`, `speechPlayerReducer`: the player state and its reducer.
+- `SPEECH_RATES`, `TSpeechRate`, `DEFAULT_SPEECH_RATE`, `SPEECH_WORDS_PER_SECOND`, `SPEECH_RESTART_THRESHOLD_MS`: the speed ladder and the player constants.
+- `segmentDurationMs`, `speechPositionMs`, `speechTotalMs`, `speechTicks`, `speechSeekIndexAt`, `clipsToFetch`, `activeSpeechKey`, `isSpeechKeyDone`, `nextSpeechRate`: the player selectors. `clipsToFetch` names the idle clips to load ahead, and `isSpeechKeyDone` says whether a key sits before the current segment.
+
 ## Usage
 
 ```ts

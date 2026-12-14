@@ -22,6 +22,7 @@ import { Message, MessageContent, MessageFooter } from '#components/message'
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip'
 
 import { InboundBubble } from './internal/inbound-bubble'
+import { EReadAloudState, ReadAloudAction } from './read-aloud-action'
 import {
   hasSummariseAction,
   SummariseAction,
@@ -31,6 +32,8 @@ import { readingClasses } from '../tokens'
 import { MessageAttachments, type MessageAttachment } from './message-images'
 
 export type { MessageAttachment, MessageImage } from './message-images'
+
+export type ReadAloudControl = { state: EReadAloudState; onToggle: () => void }
 
 export enum EFeedback {
   Good = 'good',
@@ -61,6 +64,7 @@ export interface AgentMessageProps {
   feedback?: EFeedback
   onFeedback?: (feedback: EFeedback) => void
   onRetry?: () => void
+  readAloud?: ReadAloudControl
 }
 
 interface ActionButtonProps {
@@ -230,8 +234,9 @@ export function AgentMessage({
   feedback,
   onFeedback,
   onRetry,
+  readAloud,
 }: AgentMessageProps) {
-  const showActions = Boolean(copyText || onFeedback || onRetry) && !streaming
+  const showActions = Boolean(copyText || onFeedback || onRetry || readAloud) && !streaming
 
   return (
     <Message>
@@ -256,6 +261,7 @@ export function AgentMessage({
               {showActions ? (
                 <ActionGroup>
                   {copyText ? <CopyAction text={copyText} /> : null}
+                  {readAloud === undefined ? null : <ReadAloudAction {...readAloud} />}
                   {onFeedback ? (
                     <>
                       <ActionButton

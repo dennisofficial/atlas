@@ -45,6 +45,7 @@ import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
 import { useAttachmentOpen } from './use-attachment-open'
 import { useAttachmentSources } from './use-attachment-sources'
+import { useMessageReadAloud } from '../speech/use-message-read-aloud'
 import { useMessageActions } from './use-message-actions'
 
 const NO_ACTIONS: readonly EMessageAction[] = []
@@ -109,11 +110,20 @@ export const MessageRowView = ({
   queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
 }) => {
+  const {
+    messageNodeRef,
+    readAloud,
+    glyph,
+    markdown: speechMarkdown,
+    handleReadAloud,
+  } = useMessageReadAloud({ row })
   const { actions, copied, handleAction } = useMessageActions({
     row,
     queued: queuedLabel !== undefined,
     handlers: messageActions,
     queuedActions,
+    readAloud,
+    onReadAloud: handleReadAloud,
   })
   const sources = useAttachmentSources({ threadId, sessionId, attachments: row.attachments })
   const fileLinkPress = useSessionFileLinkPress({ sessionId })
@@ -180,7 +190,7 @@ export const MessageRowView = ({
   if (row.author === EMessageAuthor.Atlas) {
     const caption = senderLabelOf({ row, sessionNameOf })
     return (
-      <View style={styles.message}>
+      <View ref={messageNodeRef} style={styles.message}>
         {caption === undefined ? (
           <Markdown
             value={row.text}
@@ -188,6 +198,7 @@ export const MessageRowView = ({
             renderDiagram={renderDiagram}
             sources={markdownSources}
             onCopyCode={copyCode}
+            speech={speechMarkdown}
             {...linkProps}
           />
         ) : (
@@ -198,6 +209,7 @@ export const MessageRowView = ({
               renderDiagram={renderDiagram}
               sources={markdownSources}
               onCopyCode={copyCode}
+              speech={speechMarkdown}
               {...linkProps}
             />
           </InboundBubble>
@@ -208,6 +220,7 @@ export const MessageRowView = ({
           align="start"
           actions={actions}
           copied={copied}
+          readAloud={glyph}
           onAction={handleAction}
         />
       </View>

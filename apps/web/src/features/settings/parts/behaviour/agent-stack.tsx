@@ -16,6 +16,29 @@ import type { AutosaveRun } from '../../layout/use-autosave'
 import { SaveFooter, SettingsRow, SettingsSection, SettingsStack } from '../../settings-layout'
 import { ChoiceSelect } from '../agent-choice-select'
 import { SettingFieldRows } from '../setting-fields'
+import {
+  ATLAS_SETTINGS,
+  ESettingId,
+  ESettingKind,
+  ESpeechRate,
+  type ESpeechVoice,
+} from '@dltech/atlas-core'
+import { speechSettingsChanges, speechSettingsFrom } from '@dltech/atlas-client/settings'
+import type { ChoiceItem } from '../../fixtures/settings-choice'
+
+const speechRowOf = <TValue extends string>(id: ESettingId) => {
+  const row = ATLAS_SETTINGS.find((entry) => entry.id === id)
+  const definition = row?.kind === ESettingKind.Choice ? row : undefined
+  return {
+    description: definition?.description ?? '',
+    items: (definition?.options ?? []).map(
+      (option): ChoiceItem<TValue> => ({ value: option.value as TValue, label: option.label }),
+    ),
+  }
+}
+
+const VOICE_ROW = speechRowOf<ESpeechVoice>(ESettingId.SpeechVoice)
+const RATE_ROW = speechRowOf<ESpeechRate>(ESettingId.SpeechRate)
 
 const TIMEZONE_INPUT_ID = 'agent-routine-timezone'
 
@@ -42,6 +65,13 @@ export function AgentStack({
     save,
     run,
   })
+  const speech = usePendingSettings({
+    values,
+    fromValues: speechSettingsFrom,
+    toChanges: speechSettingsChanges,
+    save,
+    run,
+  })
   const routine = useSettingsDraft({
     values,
     fromValues: routineSettingsFrom,
@@ -65,6 +95,32 @@ export function AgentStack({
               items={IMAGE_MODEL_ITEMS}
               value={agent.value.imageModel}
               onChange={(imageModel) => agent.setValue({ ...agent.value, imageModel })}
+            />
+          }
+        />
+      </SettingsSection>
+      <SettingsSection title="Read aloud">
+        <SettingsRow
+          title="Voice"
+          description={VOICE_ROW.description}
+          control={
+            <ChoiceSelect
+              label="Voice"
+              items={VOICE_ROW.items}
+              value={speech.value.voice}
+              onChange={(voice) => speech.setValue({ ...speech.value, voice })}
+            />
+          }
+        />
+        <SettingsRow
+          title="Speed"
+          description={RATE_ROW.description}
+          control={
+            <ChoiceSelect
+              label="Speed"
+              items={RATE_ROW.items}
+              value={speech.value.rate}
+              onChange={(rate) => speech.setValue({ ...speech.value, rate })}
             />
           }
         />

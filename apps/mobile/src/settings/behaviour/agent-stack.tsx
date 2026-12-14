@@ -8,6 +8,19 @@ import {
   fieldValuesFrom,
   routineSettingsFrom,
 } from '@dltech/atlas-client/settings'
+import {
+  type ISpeechSettings,
+  speechSettingsChanges,
+  speechSettingsFrom,
+} from '@dltech/atlas-client/settings'
+import {
+  ATLAS_SETTINGS,
+  ESettingId,
+  ESettingKind,
+  ESpeechRate,
+  ESpeechVoice,
+  type SettingDefinition,
+} from '@dltech/atlas-core'
 import type { SettingScalar } from '@dltech/atlas-wire/web'
 
 import { ChoiceRow } from '../choice-row'
@@ -27,6 +40,18 @@ export const AgentStack = () => {
   const agent = agentSettingsFrom(settings.values)
   const fields = fieldValuesFrom({ fields: CONTEXT_FIELDS, values: settings.values })
   const routine = routineSettingsFrom(settings.values)
+  const speech = speechSettingsFrom(settings.values)
+  const optionsOf = (id: ESettingId) => {
+    const row = ATLAS_SETTINGS.find((entry: SettingDefinition) => entry.id === id)
+    return row?.kind === ESettingKind.Choice ? row.options : []
+  }
+  const voiceRow = ATLAS_SETTINGS.find(
+    (row: SettingDefinition) => row.id === ESettingId.SpeechVoice,
+  )
+  const speedRow = ATLAS_SETTINGS.find((row: SettingDefinition) => row.id === ESettingId.SpeechRate)
+  const handleSpeech = (next: ISpeechSettings) => {
+    void save(speechSettingsChanges({ saved: speech, draft: next }))
+  }
 
   const handleImageModel = (imageModel: (typeof agent)['imageModel']) => {
     void save(agentSettingsChanges({ saved: agent, draft: { ...agent, imageModel } }))
@@ -49,6 +74,28 @@ export const AgentStack = () => {
           value={agent.imageModel}
           options={IMAGE_MODEL_ITEMS}
           onChange={handleImageModel}
+        />
+      </Section>
+      <Section title="Read aloud">
+        <ChoiceRow
+          label={voiceRow?.label ?? 'Voice'}
+          detail={voiceRow?.description}
+          value={speech.voice}
+          options={optionsOf(ESettingId.SpeechVoice)}
+          onChange={(value) => {
+            const voice = Object.values(ESpeechVoice).find((entry) => entry === value)
+            if (voice !== undefined) handleSpeech({ ...speech, voice })
+          }}
+        />
+        <ChoiceRow
+          label={speedRow?.label ?? 'Speed'}
+          detail={speedRow?.description}
+          value={speech.rate}
+          options={optionsOf(ESettingId.SpeechRate)}
+          onChange={(value) => {
+            const rate = Object.values(ESpeechRate).find((entry) => entry === value)
+            if (rate !== undefined) handleSpeech({ ...speech, rate })
+          }}
         />
       </Section>
       <Section title="Context and skills">

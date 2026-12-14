@@ -416,3 +416,9 @@ export * from './user-layer/tree-paths'
 
 export * from './sandbox/sandbox-status-refresh'
 export * from './sandbox-cost'
+
+export * from './speech/sentences'
+export * from './speech/spoken'
+export * from './speech/keyer'
+export * from './speech/segments'
+export * from './speech/player'

@@ -18,6 +18,7 @@ import type { SessionComposer } from './use-session-composer'
 import type { SessionPanesControl } from './use-session-panes'
 import { EPodWake, type PodWake } from './use-session-wake'
 import type { FooterStripControl } from './use-footer-strip'
+import type { SpeechPlayerControl } from './use-speech-player'
 
 const global = (binding: Omit<KeyBinding, 'layer'>): KeyBinding => ({
   ...binding,
@@ -37,6 +38,7 @@ export function useChatKeys(args: {
   rewind: RewindControl
   panes: SessionPanesControl
   footerStrip: FooterStripControl
+  speech: SpeechPlayerControl
   working: boolean
   onToggleSidebar: () => void
   onBack: () => void
@@ -129,6 +131,7 @@ export function useChatKeys(args: {
         onEscape: handleEscape,
         onPreviousPrompt: () => stepPrompt(EPromptStep.Previous),
         onNextPrompt: () => stepPrompt(EPromptStep.Next),
+        onReadAloud: args.speech.openReply,
       }),
       ...extra,
     ],
@@ -165,6 +168,7 @@ export function useChatKeys(args: {
       if (operator.state !== null) return operator.handleKey(key)
       if (menu.handleKey(key)) return true
       if (args.footerStrip.handleEnter()) return true
+      if (args.speech.handleKey(key)) return true
       if (composer.handleKey(key)) return true
       if (rewind.handleKey(key)) return true
       return chatPressHandled({ press: key, bindings, match: chordMatches })

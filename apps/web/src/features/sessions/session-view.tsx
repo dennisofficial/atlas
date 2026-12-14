@@ -35,6 +35,8 @@ import { ThreadComposer } from '@/features/threads/thread-composer'
 import { ThreadTranscript } from '@/features/threads/thread-transcript'
 import { SummariseDialog } from '@/features/threads/transcript/summarise-dialog'
 import { RewindDialog } from '@/features/threads/transcript/rewind-dialog'
+import { SpeechPlayerBar } from '@/features/threads/speech/speech-player-bar'
+import { SpeechPlayerProvider } from '@/features/threads/speech/speech-player-provider'
 import { track } from '@/lib/analytics/analytics'
 import { sessionOpenedProps } from '@/lib/analytics/perf'
 
@@ -353,167 +355,172 @@ export function SessionView({ sessionId }: { sessionId: string }) {
         >
           <ThreadPanelProvider value={panel}>
             <SessionCheckoutScope>
-              <div className="relative flex min-h-0 flex-1 flex-col">
-                <SessionHeader
-                  sessionId={sessionId}
-                  state={headerStateOfSession(snapshot.status)}
-                  routineId={listed?.routineId ?? null}
-                  title={listed?.title ?? null}
-                  naming={listed?.naming ?? false}
-                  branch={model.branch}
-                  entries={model.entries}
-                  subscriptions={model.subscriptionRows}
-                  shells={model.shells}
-                  shellTails={wiring.shellTails}
-                  crew={model.crew}
-                  crewRows={model.crewRows}
-                  previews={model.previews}
-                  paneCollapsed={pane.collapsed}
-                  onTogglePane={pane.toggleCollapsed}
-                  onOpenPane={pane.openPane}
-                  detailsOpen={pane.detailsShown}
-                  onToggleDetails={pane.toggleDetails}
-                  onOpenDetails={pane.openDetails}
-                  onOpenPreview={wiring.openBrowser}
-                />
-                <ArchivedBanner sessionId={sessionId} archived={archived} />
-                <SessionPaneLayout
-                  tab={pane.tab}
-                  setTab={pane.setTab}
-                  sheetOpen={pane.sheetOpen}
-                  setSheetOpen={sheetOpenChange}
-                  layout={pane.layout}
-                  rememberLayout={pane.rememberLayout}
-                  collapsed={pane.collapsed}
-                  setCollapsed={pane.setCollapsed}
-                >
-                  <div className="@container relative flex min-h-0 flex-1 flex-col">
-                    <SessionDetailsCard
-                      open={pane.detailsShown}
-                      onOpenChanges={() => pane.openTab(ESessionPaneTab.Changes)}
-                      viewedContextPath={viewer.path}
-                      onViewContextFile={viewer.toggle}
-                    />
-                    <div className="@container relative min-h-0 flex-1">
-                      <SessionFileViewer
-                        sessionId={sessionId}
-                        target={viewer.target}
-                        reserveDetails={pane.detailsShown}
-                        onClose={viewer.close}
+              <SpeechPlayerProvider>
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <SessionHeader
+                    sessionId={sessionId}
+                    state={headerStateOfSession(snapshot.status)}
+                    routineId={listed?.routineId ?? null}
+                    title={listed?.title ?? null}
+                    naming={listed?.naming ?? false}
+                    branch={model.branch}
+                    entries={model.entries}
+                    subscriptions={model.subscriptionRows}
+                    shells={model.shells}
+                    shellTails={wiring.shellTails}
+                    crew={model.crew}
+                    crewRows={model.crewRows}
+                    previews={model.previews}
+                    paneCollapsed={pane.collapsed}
+                    onTogglePane={pane.toggleCollapsed}
+                    onOpenPane={pane.openPane}
+                    detailsOpen={pane.detailsShown}
+                    onToggleDetails={pane.toggleDetails}
+                    onOpenDetails={pane.openDetails}
+                    onOpenPreview={wiring.openBrowser}
+                  />
+                  <ArchivedBanner sessionId={sessionId} archived={archived} />
+                  <SessionPaneLayout
+                    tab={pane.tab}
+                    setTab={pane.setTab}
+                    sheetOpen={pane.sheetOpen}
+                    setSheetOpen={sheetOpenChange}
+                    layout={pane.layout}
+                    rememberLayout={pane.rememberLayout}
+                    collapsed={pane.collapsed}
+                    setCollapsed={pane.setCollapsed}
+                  >
+                    <div className="@container relative flex min-h-0 flex-1 flex-col">
+                      <SessionDetailsCard
+                        open={pane.detailsShown}
+                        onOpenChanges={() => pane.openTab(ESessionPaneTab.Changes)}
+                        viewedContextPath={viewer.path}
+                        onViewContextFile={viewer.toggle}
                       />
-                      <div className={`isolate h-full ${detailsCardReserveOf(pane.detailsShown)}`}>
-                        <SessionDiagramRepairProvider repairDiagram={repairDiagram}>
-                          <ThreadTranscript
-                            sessionId={sessionId}
-                            items={queuedTranscript.transcript}
-                            spawns={view.spawns}
-                            marks={railMarks}
-                            onRevealMark={handleRevealMark}
-                            failureCard={failure.card}
-                            repairCard={failure.repairCard}
-                            failedLabel={failure.failedLabel}
-                            podStart={podStart}
-                            working={isTurnRunning(snapshot.status)}
-                            waking={isWakingSandbox(snapshot.status)}
-                            workHint={workHint}
-                            turnStartedAt={turnStartedAt}
-                            background={background}
-                            onRetryBoot={() => void handleRetry()}
-                            onOpenPodSize={handleOpenPodSize}
-                            rewind={rewind}
-                            summarise={summarise.transcript}
-                            resume={resume}
-                            boot={boot}
-                            queued={{
-                              ...queuedTranscript.queued,
-                              onRetry: (clientId) => void composer.handleRetry(clientId),
-                              waitLabel: blocking?.copy.queued,
-                            }}
-                            onLoadOlder={loadOlder}
-                            lastSentClientId={composer.lastSentClientId}
-                            topInset={archived ? ARCHIVED_BANNER_TOP_INSET : '3.5rem'}
-                          />
-                        </SessionDiagramRepairProvider>
-                      </div>
-                    </div>
-                    <div className="@container shrink-0">
-                      <div className={detailsCardReserveOf(pane.detailsShown)}>
+                      <div className="@container relative min-h-0 flex-1">
+                        <SessionFileViewer
+                          sessionId={sessionId}
+                          target={viewer.target}
+                          reserveDetails={pane.detailsShown}
+                          onClose={viewer.close}
+                        />
                         <div
-                          className={`mx-auto flex w-full ${readingClasses.measure} shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--safe-area-bottom))] ${COMPOSER_MORPH_CLASS}`}
+                          className={`isolate h-full ${detailsCardReserveOf(pane.detailsShown)}`}
                         >
-                          <OperatorRequestDock
-                            sessionId={sessionId}
-                            request={operatorRequest}
-                            events={snapshot.foldable}
-                            sandboxWaking={isWakingSandbox(snapshot.status)}
-                          />
-                          {snapshot.skipped > 0 ? (
-                            <SessionUpdateCard
-                              skipped={snapshot.skipped}
-                              writerAhead={snapshot.writerAhead}
+                          <SessionDiagramRepairProvider repairDiagram={repairDiagram}>
+                            <ThreadTranscript
+                              sessionId={sessionId}
+                              items={queuedTranscript.transcript}
+                              spawns={view.spawns}
+                              marks={railMarks}
+                              onRevealMark={handleRevealMark}
+                              failureCard={failure.card}
+                              repairCard={failure.repairCard}
+                              failedLabel={failure.failedLabel}
+                              podStart={podStart}
+                              working={isTurnRunning(snapshot.status)}
+                              waking={isWakingSandbox(snapshot.status)}
+                              workHint={workHint}
+                              turnStartedAt={turnStartedAt}
+                              background={background}
+                              onRetryBoot={() => void handleRetry()}
+                              onOpenPodSize={handleOpenPodSize}
+                              rewind={rewind}
+                              summarise={summarise.transcript}
+                              resume={resume}
+                              boot={boot}
+                              queued={{
+                                ...queuedTranscript.queued,
+                                onRetry: (clientId) => void composer.handleRetry(clientId),
+                                waitLabel: blocking?.copy.queued,
+                              }}
+                              onLoadOlder={loadOlder}
+                              lastSentClientId={composer.lastSentClientId}
+                              topInset={archived ? ARCHIVED_BANNER_TOP_INSET : '3.5rem'}
                             />
-                          ) : null}
-                          <ConnectionLine
-                            snapshot={snapshot}
-                            onReconnect={() => sessionStream().reconnect()}
-                          />
-                          {startFailure === undefined ? null : (
-                            <StartFailedCard
-                              key={startFailure.since ?? startFailure.reason}
-                              reason={startFailure.reason}
-                              onRetry={handleRetry}
+                          </SessionDiagramRepairProvider>
+                        </div>
+                      </div>
+                      <div className="@container shrink-0">
+                        <div className={detailsCardReserveOf(pane.detailsShown)}>
+                          <div
+                            className={`mx-auto flex w-full ${readingClasses.measure} shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--safe-area-bottom))] ${COMPOSER_MORPH_CLASS}`}
+                          >
+                            <OperatorRequestDock
+                              sessionId={sessionId}
+                              request={operatorRequest}
+                              events={snapshot.foldable}
+                              sandboxWaking={isWakingSandbox(snapshot.status)}
                             />
-                          )}
-                          <RefusalRows refusals={refusals} onDismiss={dismissRefusals} />
-                          <RepairSignInDialog {...repair.dialogs.signIn} />
-                          <RepairKeyDialog {...repair.dialogs.key} />
-                          <SummariseDialog {...summarise.dialog} />
-                          <RewindDialog {...rewind.dialog} />
-                          <CommandListDialog
-                            open={commandListOpen}
-                            onOpenChange={setCommandListOpen}
-                            entries={composerEntries}
-                          />
-                          <BlockingDock blocking={blocking} commands={snapshot.status?.commands}>
-                            <ThreadComposer
-                              value={composer.draft}
-                              onValueChange={composer.setDraft}
-                              onSubmit={(text) =>
-                                void composer.handleSubmit({
-                                  text,
-                                  stage: stagedRun.stage,
-                                  onSent: drafts.handleSent,
-                                })
-                              }
+                            {snapshot.skipped > 0 ? (
+                              <SessionUpdateCard
+                                skipped={snapshot.skipped}
+                                writerAhead={snapshot.writerAhead}
+                              />
+                            ) : null}
+                            <ConnectionLine
+                              snapshot={snapshot}
+                              onReconnect={() => sessionStream().reconnect()}
+                            />
+                            {startFailure === undefined ? null : (
+                              <StartFailedCard
+                                key={startFailure.since ?? startFailure.reason}
+                                reason={startFailure.reason}
+                                onRetry={handleRetry}
+                              />
+                            )}
+                            <RefusalRows refusals={refusals} onDismiss={dismissRefusals} />
+                            <RepairSignInDialog {...repair.dialogs.signIn} />
+                            <RepairKeyDialog {...repair.dialogs.key} />
+                            <SummariseDialog {...summarise.dialog} />
+                            <RewindDialog {...rewind.dialog} />
+                            <CommandListDialog
+                              open={commandListOpen}
+                              onOpenChange={setCommandListOpen}
                               entries={composerEntries}
-                              clientActions={composerActions}
-                              sending={false}
-                              {...composer.attachments.composerProps}
-                              sendsAttachmentsAlone
-                              working={working}
-                              onStop={handleStop}
-                              placeholder="Message Atlas…"
-                            >
-                              {listed === undefined ? null : (
-                                <ModelPickerControls
-                                  picker={choice.picker}
-                                  selection={choice.selection}
-                                  onSelectionChange={choice.onSelectionChange}
-                                  open={choice.open}
-                                  onOpenChange={choice.onOpenChange}
-                                />
-                              )}
-                              <span aria-hidden className="flex-1" />
-                              <SessionContext context={model.context} spend={model.spend} />
-                              <SessionUsage model={listed?.model} working={working} />
-                            </ThreadComposer>
-                          </BlockingDock>
+                            />
+                            <BlockingDock blocking={blocking} commands={snapshot.status?.commands}>
+                              <SpeechPlayerBar title={listed?.title ?? undefined} />
+                              <ThreadComposer
+                                value={composer.draft}
+                                onValueChange={composer.setDraft}
+                                onSubmit={(text) =>
+                                  void composer.handleSubmit({
+                                    text,
+                                    stage: stagedRun.stage,
+                                    onSent: drafts.handleSent,
+                                  })
+                                }
+                                entries={composerEntries}
+                                clientActions={composerActions}
+                                sending={false}
+                                {...composer.attachments.composerProps}
+                                sendsAttachmentsAlone
+                                working={working}
+                                onStop={handleStop}
+                                placeholder="Message Atlas…"
+                              >
+                                {listed === undefined ? null : (
+                                  <ModelPickerControls
+                                    picker={choice.picker}
+                                    selection={choice.selection}
+                                    onSelectionChange={choice.onSelectionChange}
+                                    open={choice.open}
+                                    onOpenChange={choice.onOpenChange}
+                                  />
+                                )}
+                                <span aria-hidden className="flex-1" />
+                                <SessionContext context={model.context} spend={model.spend} />
+                                <SessionUsage model={listed?.model} working={working} />
+                              </ThreadComposer>
+                            </BlockingDock>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                </SessionPaneLayout>
-              </div>
+                  </SessionPaneLayout>
+                </div>
+              </SpeechPlayerProvider>
             </SessionCheckoutScope>
           </ThreadPanelProvider>
         </SessionPreviewsProvider>

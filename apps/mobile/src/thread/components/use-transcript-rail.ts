@@ -121,9 +121,13 @@ export const useTranscriptRail = ({
   )
 
   const centreRow = useCallback(
-    (args: { rowId: string; focusY?: number | undefined }) => {
+    (args: { rowId: string; focusY?: number | undefined; animated?: boolean | undefined }) => {
       detachTail()
-      setPending({ keys: [args.rowId], animated: false, focusY: args.focusY })
+      setPending({
+        keys: [args.rowId],
+        animated: args.animated ?? false,
+        focusY: args.focusY,
+      })
     },
     [detachTail],
   )

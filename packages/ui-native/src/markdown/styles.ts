@@ -82,6 +82,13 @@ export const styles = StyleSheet.create({
   fill: { flex: 1 },
   em: { fontStyle: 'italic' },
   strike: { textDecorationLine: 'line-through' },
+  spoken: { opacity: 0.55 },
+  skipped: {
+    borderRadius: radius(1),
+    borderWidth: 1,
+    gap: space(1),
+    padding: space(1),
+  },
   uppercase: { textTransform: 'uppercase' },
   blockGap: { fontSize: 1, lineHeight: BLOCK_GAP },
   list: {

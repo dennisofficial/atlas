@@ -3,7 +3,8 @@ import { ETextTone, RELAXED_LEADING } from '../text-style'
 import { EMdBlock } from './parse'
 import type { ProseBlock } from './runs'
 import type { IMarkdownSources } from './sources'
-import { Spans } from './spans'
+import type { IMarkdownSpeech, ISpeechIndex } from './speech'
+import { Inline } from './spans'
 import { BODY, FALLBACK_HEADING, HEADINGS, type IInlineStyle, styles } from './styles'
 
 export const proseStyleOf = ({
@@ -24,12 +25,16 @@ const ProseLine = ({
   selectable,
   last,
   sources,
+  speech,
+  speechIndex,
 }: {
   block: ProseBlock
   tone: ETextTone
   selectable: boolean
   last: boolean
   sources?: IMarkdownSources | undefined
+  speech?: IMarkdownSpeech | undefined
+  speechIndex?: ISpeechIndex | undefined
 }) => {
   const style = proseStyleOf({ block, tone })
   return (
@@ -42,7 +47,14 @@ const ProseLine = ({
         selectable={selectable}
         style={style.uppercase === true ? styles.uppercase : undefined}
       >
-        <Spans spans={block.spans} style={style} selectable={selectable} sources={sources} />
+        <Inline
+          spans={block.spans}
+          style={style}
+          selectable={selectable}
+          sources={sources}
+          speech={speech}
+          sentences={speechIndex?.sentences.get(block)}
+        />
         {last ? null : '\n'}
       </Text>
       {last ? null : (
@@ -59,11 +71,15 @@ export const ProseRun = ({
   tone = ETextTone.Foreground,
   selectable,
   sources,
+  speech,
+  speechIndex,
 }: {
   blocks: readonly ProseBlock[]
   tone?: ETextTone
   selectable: boolean
   sources?: IMarkdownSources | undefined
+  speech?: IMarkdownSpeech | undefined
+  speechIndex?: ISpeechIndex | undefined
 }) => (
   <Text
     size={BODY.size}
@@ -80,6 +96,8 @@ export const ProseRun = ({
         selectable={selectable}
         last={index === blocks.length - 1}
         sources={sources}
+        speech={speech}
+        speechIndex={speechIndex}
       />
     ))}
   </Text>

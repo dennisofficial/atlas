@@ -16,12 +16,14 @@ export const useMessageActions = (args: {
   queued: boolean
   handlers: MessageActionHandlers | undefined
   queuedActions: QueuedMessageActions | undefined
+  readAloud: boolean
+  onReadAloud: (() => void) | undefined
 }): {
   actions: readonly EMessageAction[]
   copied: boolean
   handleAction: (action: EMessageAction) => void
 } => {
-  const { row, queued, handlers, queuedActions } = args
+  const { row, queued, handlers, queuedActions, readAloud, onReadAloud } = args
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return undefined
@@ -34,13 +36,18 @@ export const useMessageActions = (args: {
         row,
         queued,
         withdrawable: queuedActions !== undefined,
+        readAloud,
         rewindPoints: handlers?.rewindPoints,
         summarisePoints: handlers?.summarisePoints,
       }),
-    [row, queued, handlers, queuedActions],
+    [row, queued, handlers, queuedActions, readAloud],
   )
   const handleAction = useCallback(
     (action: EMessageAction) => {
+      if (action === EMessageAction.ReadAloud) {
+        onReadAloud?.()
+        return
+      }
       if (action === EMessageAction.Copy) {
         void Clipboard.setStringAsync(row.text)
           .then(() => setCopied(true))
@@ -61,7 +68,7 @@ export const useMessageActions = (args: {
       }
       handlers?.onSummarise(row)
     },
-    [row, handlers, queuedActions],
+    [row, handlers, queuedActions, onReadAloud],
   )
   return { actions, copied, handleAction }
 }

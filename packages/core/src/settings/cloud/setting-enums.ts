@@ -42,6 +42,27 @@ export enum EImageModelWire {
 
 export const DEFAULT_IMAGE_MODEL_WIRE = EImageModelWire.Gemini31FlashImage
 
+export enum ESpeechVoice {
+  Harper = 'harper',
+  Ethan = 'ethan',
+  Grant = 'grant',
+  Sage = 'sage',
+  Emily = 'emily',
+  Harry = 'harry',
+}
+
+export const DEFAULT_SPEECH_VOICE = ESpeechVoice.Harry
+
+export enum ESpeechRate {
+  Normal = '1',
+  OneAndQuarter = '1.25',
+  OneAndHalf = '1.5',
+  OneAndThreeQuarters = '1.75',
+  Double = '2',
+}
+
+export const DEFAULT_SPEECH_RATE_SETTING = ESpeechRate.OneAndHalf
+
 export const NOTIFY_EVENT_IDS = [
   'finished',
   'approval',
@@ -54,6 +75,10 @@ export const NOTIFY_EVENT_IDS = [
 export const NOTIFY_CHANNEL_IDS = ['inApp', 'push', 'email'] as const
 
 export const QUIET_HOUR_PATTERN = /^([01]\d|2[0-3]):00$/
+
+export const speechVoiceSchema = z.enum(ESpeechVoice)
+
+export const speechRateSchema = z.enum(ESpeechRate)
 
 export const effortSchema = z.enum(EEffortLevel)
 
