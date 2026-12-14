@@ -11,6 +11,7 @@
     "./session": "./src/session/index.ts",
     "./account": "./src/account/index.ts",
     "./settings": "./src/settings/index.ts",
+    "./speech": "./src/speech/index.ts",
     "./artifacts": "./src/artifacts/index.ts",
     "./routines": "./src/routines/index.ts",
     "./browser": "./src/browser/index.ts",
