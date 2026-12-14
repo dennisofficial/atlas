@@ -568,8 +568,21 @@ jobs:
           fi
           bun packages/sdk/scripts/release-version.ts >> "$GITHUB_OUTPUT"
 
+      # Rebuild the last release's version from this commit. When the packed files match npm
+      # byte for byte, the commits since then changed nothing the sdk ships, so skip the release.
+      - name: compare with the published sdk
+        id: compare
+        if: steps.version.outputs.skip != 'true' && steps.version.outputs.previous != ''
+        working-directory: packages/sdk
+        env:
+          SDK_VERSION: ${{ steps.version.outputs.previous }}
+        run: |
+          set -euo pipefail
+          bun run build
+          bun scripts/dist-matches-published.ts "$SDK_VERSION" >> "$GITHUB_OUTPUT"
+
       - name: build and smoke the sdk
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.compare.outputs.unchanged != 'true'
         working-directory: packages/sdk
         env:
           SDK_VERSION: ${{ steps.version.outputs.version }}
@@ -581,7 +594,7 @@ jobs:
       # npm refuses to run inside the repo, because the root package.json pins packageManager to
       # bun. Publish from a copy of dist, where the manifest's files list ships only the bundle.
       - name: publish to npm
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.compare.outputs.unchanged != 'true'
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/sdk"
@@ -592,7 +605,7 @@ jobs:
       # Tag only: releases/latest stays the TUI's, which install.sh and the Mac feed read. Never
       # `gh release create` here.
       - name: tag the release
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.compare.outputs.unchanged != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
