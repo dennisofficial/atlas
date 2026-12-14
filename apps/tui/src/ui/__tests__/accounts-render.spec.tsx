@@ -3,7 +3,6 @@ import {
   EAccountStatus,
   EAuthKind,
   EAuthProvider,
-  EUsageWindow,
   toAccountId,
   type Account,
 } from '@dltech/atlas-core'
@@ -11,7 +10,6 @@ import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
-import { accountMeterSpans } from '../account-meters'
 import {
   EAccountsView,
   EPickIntent,
@@ -28,10 +26,6 @@ import { teardown } from '../markdown/__tests__/harness'
 const TERMINAL_WIDTH = 100
 
 const HEIGHT = 30
-
-const NOW = 1_700_000_000_000
-
-const WARN = { [EUsageWindow.FiveHour]: 80, [EUsageWindow.SevenDay]: 80 }
 
 const account = (args: {
   id: string
@@ -86,20 +80,7 @@ const stateOn = (rows: readonly ProviderRow[], index = 0): AccountsState => ({
   index,
 })
 
-const METERED = accountMeterSpans({
-  usage: {
-    [EUsageWindow.FiveHour]: { utilization: 72, resetsAt: new Date(NOW + 4_500_000).toISOString() },
-    [EUsageWindow.SevenDay]: { utilization: 30, resetsAt: null },
-  },
-  warn: WARN,
-  now: NOW,
-})
-
-async function render(args: {
-  state: AccountsState
-  meters?: (account: Account) => readonly (typeof METERED)[number][] | undefined
-  width?: number
-}): Promise<string[]> {
+async function render(args: { state: AccountsState; width?: number }): Promise<string[]> {
   const width = args.width ?? TERMINAL_WIDTH
   const setup = await testRender(
     <box flexDirection="column" width={width} height={HEIGHT}>
@@ -113,7 +94,6 @@ async function render(args: {
         onChooseLogin={() => {}}
         onDismiss={() => {}}
         onOpenUrl={() => {}}
-        {...(args.meters === undefined ? {} : { meters: args.meters })}
       />
     </box>,
     { width, height: HEIGHT },
@@ -180,39 +160,19 @@ describe('the detail panel', () => {
     expect(frame).toContain('expired')
   })
 
-  it('renders the meter under the active login, with its tail intact', async () => {
-    const rows = await render({
-      state: stateOn(rowsOf([LOGGED_IN])),
-      meters: () => METERED,
-    })
-
-    const meter = lineWith(rows, '▰')
-    expect(meter).toContain('5h')
-    expect(meter).toContain('wk')
-    expect(meter).toContain('1h15m')
-    expect(meter).toContain('30%')
-  })
-
-  it('draws no meter under an api-key login when the gate answers undefined', async () => {
-    const rows = await render({
-      state: stateOn(rowsOf([API_KEY])),
-      meters: (candidate) => (candidate.kind === EAuthKind.Oauth ? METERED : undefined),
-    })
-    const frame = rows.join('\n')
+  it('shows an api-key login as the active login', async () => {
+    const rows = await render({ state: stateOn(rowsOf([API_KEY])) })
 
     expect(lineWith(rows, 'ci-key')).not.toBe('')
-    expect(frame).not.toContain('5h')
-    expect(frame).not.toContain('wk')
-    expect(frame).not.toContain('▰')
   })
 
-  it('still draws the bars for an oauth login behind the same gate', async () => {
-    const rows = await render({
-      state: stateOn(rowsOf([LOGGED_IN])),
-      meters: (candidate) => (candidate.kind === EAuthKind.Oauth ? METERED : undefined),
-    })
+  it('keeps the active login to one line, straight above the actions hint', async () => {
+    const rows = await render({ state: stateOn(rowsOf([LOGGED_IN])) })
+    const login = rows.findIndex((row) => row.includes('dennis@trycomp.ai'))
 
-    expect(lineWith(rows, '▰')).toContain('5h')
+    expect(login).toBeGreaterThan(-1)
+    expect(rows[login + 1]?.replace(/[│\s]/g, '')).toBe('')
+    expect(rows[login + 2]).toContain('⏎ actions')
   })
 
   it('says how a signed-out provider can be reached', async () => {
