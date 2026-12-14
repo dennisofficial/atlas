@@ -5,10 +5,20 @@ export function createSpeechAudio(events: ISpeechAudioEvents): ISpeechAudio {
   element.preload = 'auto'
   element.preservesPitch = true
 
+  let pendingSeconds: number | null = null
+
+  const flushPendingSeek = () => {
+    if (pendingSeconds === null) return
+    const seconds = pendingSeconds
+    pendingSeconds = null
+    if (Math.abs(element.currentTime - seconds) > 0.05) element.currentTime = seconds
+  }
+
   const handleTimeUpdate = () => {
     events.onProgress({ elapsedMs: element.currentTime * 1000 })
   }
   const handleLoaded = () => {
+    flushPendingSeek()
     events.onDuration({
       durationMs: Number.isFinite(element.duration) ? element.duration * 1000 : 0,
     })
@@ -29,9 +39,8 @@ export function createSpeechAudio(events: ISpeechAudioEvents): ISpeechAudio {
     play({ url, rate, fromMs }) {
       if (element.src !== url) element.src = url
       element.playbackRate = rate
-      const seconds = fromMs / 1000
-      if (seconds > 0 && Math.abs(element.currentTime - seconds) > 0.05)
-        element.currentTime = seconds
+      pendingSeconds = fromMs / 1000
+      if (element.readyState >= 1) flushPendingSeek()
       element.play().catch((error: unknown) => {
         events.onError({ error })
       })

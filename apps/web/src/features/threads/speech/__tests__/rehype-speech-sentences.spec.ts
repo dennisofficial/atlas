@@ -216,4 +216,32 @@ describe('rehypeSpeechSentences', () => {
     expect(kinds).toEqual(['code', 'diagram', 'table'])
     expect(KIND_OF_TAG).toEqual({})
   })
+
+  it('uses one keyer per message so a repeated sentence gets #0 then #1', () => {
+    const tree: INode = {
+      type: 'root',
+      children: [h('p', [t('Hello.')]), h('p', [t('Hello.')])],
+    }
+    const transform = rehypeSpeechSentences() as () => (input: unknown) => void
+    transform()(tree)
+
+    const expected = speechSegmentsOf('Hello.\n\nHello.').map((segment) => segment.key)
+    expect(keysOf(tree)).toEqual(expected)
+    expect(keysOf(tree)).toEqual(['s:hello.#0', 's:hello.#1'])
+  })
+
+  it('maps normalized sentence offsets back to raw hast text across soft wraps and inline elements', () => {
+    const markdown = 'One two\nthree four. Five  six **seven** eight.'
+    const tree: INode = {
+      type: 'root',
+      children: [
+        h('p', [t('One two\nthree four. Five  six '), h('strong', [t('seven')]), t(' eight.')]),
+      ],
+    }
+    const transform = rehypeSpeechSentences() as () => (input: unknown) => void
+    transform()(tree)
+
+    const expected = speechSegmentsOf(markdown).map((segment) => segment.key)
+    expect(keysOf(tree)).toEqual(expected)
+  })
 })

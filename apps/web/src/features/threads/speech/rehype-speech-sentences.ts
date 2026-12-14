@@ -59,16 +59,49 @@ const collectText = (node: HastNode, out: ITextNode[], cursor: { at: number }): 
   for (const child of node.children ?? []) collectText(child, out, cursor)
 }
 
-const sentenceRangesOf = (textValue: string): { key: string; start: number; end: number }[] => {
-  const keyer = createSpeechKeyer()
+const normalizedOf = (textValue: string): { text: string; indexes: number[] } => {
+  const chars: string[] = []
+  const indexes: number[] = []
+  let lastSpace = false
+  for (let index = 0; index < textValue.length; index += 1) {
+    const char = textValue[index] as string
+    if (/\s/.test(char)) {
+      if (lastSpace) continue
+      chars.push(' ')
+      indexes.push(index)
+      lastSpace = true
+      continue
+    }
+    lastSpace = false
+    chars.push(char)
+    indexes.push(index)
+  }
+  while (chars[0] === ' ') {
+    chars.shift()
+    indexes.shift()
+  }
+  while (chars[chars.length - 1] === ' ') {
+    chars.pop()
+    indexes.pop()
+  }
+  return { text: chars.join(''), indexes }
+}
+
+const sentenceRangesOf = (
+  textValue: string,
+  keyer: ReturnType<typeof createSpeechKeyer>,
+): { key: string; start: number; end: number }[] => {
+  const normalized = normalizedOf(textValue)
   const ranges: { key: string; start: number; end: number }[] = []
   let cursor = 0
   for (const sentence of splitSentences(textValue)) {
-    const start = textValue.indexOf(sentence, cursor)
-    if (start < 0) continue
-    const end = start + sentence.length
-    ranges.push({ key: keyer.prose(sentence), start, end })
-    cursor = end
+    const at = normalized.text.indexOf(sentence, cursor)
+    if (at < 0) continue
+    const start = normalized.indexes[at]
+    const last = normalized.indexes[at + sentence.length - 1]
+    cursor = at + sentence.length
+    if (start === undefined || last === undefined) continue
+    ranges.push({ key: keyer.prose(sentence), start, end: last + 1 })
   }
   return ranges
 }
@@ -138,7 +171,7 @@ const wrapProse = (args: { node: HastNode; keyer: ReturnType<typeof createSpeech
   collectText(args.node, nodes, { at: 0 })
   const value = nodes.map((entry) => entry.node.value ?? '').join('')
   if (value.trim() === '') return
-  const ranges = sentenceRangesOf(value)
+  const ranges = sentenceRangesOf(value, args.keyer)
   if (ranges.length === 0) return
   rewrite({ node: args.node, nodes, ranges })
 }

@@ -60,6 +60,12 @@ export function useSpeechController(args: {
   }
   const current = controller.current
   useEffect(() => () => current.dispose(), [current])
+  useEffect(() => {
+    if (current.getState().rate !== args.rate) current.setRate({ rate: args.rate })
+  }, [current, args.rate])
+  useEffect(() => {
+    current.setVoice({ voice: args.voice })
+  }, [current, args.voice])
   return current
 }
 
