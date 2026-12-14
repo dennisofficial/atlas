@@ -14,6 +14,7 @@ const spawnOf = (args: {
   at: string
   endedAt?: string
   agentType?: string
+  group?: string
 }): SpawnItem => ({
   kind: ETranscriptKind.Spawn,
   id: `spawn-${args.agentId}`,
@@ -22,6 +23,7 @@ const spawnOf = (args: {
   intent: `work ${args.agentId}`,
   status: args.status,
   at: args.at,
+  ...(args.group === undefined ? {} : { group: args.group }),
   ...(args.endedAt === undefined ? {} : { endedAt: args.endedAt }),
 })
 
@@ -184,12 +186,39 @@ describe('feedRowsOf', () => {
     expect(rows.map((row) => row.kind)).toEqual(['turn'])
   })
 
-  it('groups consecutive landed rows into one surface', () => {
+  it('groups landed rows released in one notice from the same spawn step', () => {
+    const first = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:05:00.000Z',
+      group: 'step-1',
+    })
     const second = spawnOf({
       agentId: 'c',
       status: EAgentStatus.Failed,
       at: '2026-12-11T10:00:01.000Z',
       endedAt: '2026-12-11T10:06:00.000Z',
+      group: 'step-1',
+    })
+    const rows = feedRowsOf({
+      turns: [
+        reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true }),
+        reportTurnOf({ agentId: 'c', turnId: 'r2', ending: true }),
+      ],
+      feed: feedOf({ spawns: [first, second], docked: [], landed: ['a', 'c'] }),
+    })
+
+    expect(rows).toEqual([{ kind: 'spawns', id: first.id, spawns: [first, second] }])
+  })
+
+  it('keeps one-by-one reports of separate spawn steps apart', () => {
+    const second = spawnOf({
+      agentId: 'c',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T10:00:01.000Z',
+      endedAt: '2026-12-11T10:06:00.000Z',
+      group: 'step-2',
     })
     const rows = feedRowsOf({
       turns: [
@@ -199,7 +228,28 @@ describe('feedRowsOf', () => {
       feed: feedOf({ spawns: [landedSpawn, second], docked: [], landed: ['a', 'c'] }),
     })
 
-    expect(rows).toEqual([{ kind: 'spawns', id: landedSpawn.id, spawns: [landedSpawn, second] }])
+    expect(rows).toEqual([
+      { kind: 'spawns', id: landedSpawn.id, spawns: [landedSpawn] },
+      { kind: 'spawns', id: second.id, spawns: [second] },
+    ])
+  })
+
+  it('lands a card in the latest turn at its notice, ahead of the reply that follows', () => {
+    const rows = feedRowsOf({
+      turns: [
+        turnAt('t1', '2026-12-11T10:00:00.000Z'),
+        reportTurnOf({
+          agentId: 'a',
+          turnId: 'r1',
+          ending: true,
+          at: '2026-12-11T10:05:00.000Z',
+        }),
+        turnAt('t2', '2026-12-11T10:10:00.000Z'),
+      ],
+      feed: feedOf({ spawns: [landedSpawn], docked: [], landed: ['a'] }),
+    })
+
+    expect(rows.map((row) => row.id)).toEqual(['t1', landedSpawn.id, 't2'])
   })
 
   it('puts the dock last even after a landed row', () => {

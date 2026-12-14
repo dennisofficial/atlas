@@ -185,6 +185,22 @@ describe('spawnRunsOf', () => {
   it('is empty for no rows', () => {
     expect(spawnRunsOf({ rows: [], isSpawn })).toEqual([])
   })
+
+  it('merges adjacent spawns of one spawn step and keeps other steps apart', () => {
+    const groups: Record<string, string | undefined> = {
+      s1: 'step-1',
+      s2: 'step-1',
+      s3: 'step-2',
+      s4: undefined,
+    }
+    expect(
+      spawnRunsOf({ rows: ['s1', 's2', 's3', 's4'], isSpawn, groupOf: (row) => groups[row] }),
+    ).toEqual([
+      { kind: ESpawnRunKind.Group, rows: ['s1', 's2'] },
+      { kind: ESpawnRunKind.Row, row: 's3' },
+      { kind: ESpawnRunKind.Row, row: 's4' },
+    ])
+  })
 })
 
 describe('spawnGroupSummaryOf', () => {

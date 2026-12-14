@@ -29,7 +29,12 @@ const envelope = (seq: number) => ({
 const eventOf = (args: { seq: number; body: Record<string, unknown> }): Event =>
   recordEventSchema.parse({ ...envelope(args.seq), ...args.body }) as Event
 
-const spawned = (args: { seq: number; agentId?: string; model?: { ref: string; label: string } }) =>
+const spawned = (args: {
+  seq: number
+  agentId?: string
+  group?: string
+  model?: { ref: string; label: string }
+}) =>
   eventOf({
     seq: args.seq,
     body: {
@@ -38,6 +43,7 @@ const spawned = (args: { seq: number; agentId?: string; model?: { ref: string; l
       agentType: 'explore',
       intent: 'vault audit',
       mode: 'fresh',
+      ...(args.group === undefined ? {} : { group: args.group }),
       ...(args.model === undefined ? {} : { model: args.model }),
     },
   })
@@ -131,6 +137,21 @@ describe('spawnItemsOf', () => {
   it('omits the model a spawn did not record', () => {
     const [item] = spawnItemsOf({ events: [spawned({ seq: 3 })] })
     expect(item).not.toHaveProperty('model')
+  })
+
+  it('carries the spawn step the spawn recorded', () => {
+    const [item] = spawnItemsOf({ events: [spawned({ seq: 3, group: 'step-1' })] })
+    expect(item).toMatchObject({ group: 'step-1' })
+  })
+
+  it('shows a held ending as finished while its siblings still run', () => {
+    const [item] = spawnItemsOf({
+      events: [spawned({ seq: 3 }), ended({ seq: 9, extra: { held: true } })],
+    })
+    expect(item).toMatchObject({
+      status: EAgentStatus.Finished,
+      endedAt: '2026-10-22T10:00:09.000Z',
+    })
   })
 
   it('takes status, result and the ending time from agent-ended', () => {

@@ -191,6 +191,7 @@ export function feedRowsOf(args: { turns: readonly Turn[]; feed: SpawnFeed }): F
   const grouped = spawnRunsOf({
     rows: marks,
     isSpawn: (mark) => mark.kind === EMark.Spawn,
+    groupOf: (mark) => (mark.kind === EMark.Spawn ? mark.spawn.group : undefined),
   }).flatMap(rowsOfRun)
   if (args.feed.docked.length === 0) return grouped
   return [...grouped, { kind: EFeedRow.Spawns, id: DOCK_ROW_ID, spawns: [...args.feed.docked] }]

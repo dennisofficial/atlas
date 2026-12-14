@@ -2,6 +2,7 @@ import { isTeammateType, recordsLifecycle, type RecordEvent } from '@dltech/atla
 import {
   EEntryKind,
   eventIdOfEntryKey,
+  sameSpawnGroup,
   type SpawnItem,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
@@ -179,21 +180,27 @@ function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
       index += 1
       continue
     }
-    const items: SpawnItem[] = []
+    const first = tokens[index]
+    if (first === undefined || first.kind !== 'spawn') break
+    const items: SpawnItem[] = [first.item]
+    index += 1
     while (index < tokens.length) {
       const candidate = tokens[index]
       if (candidate === undefined || candidate.kind !== 'spawn') break
+      if (!sameSpawnGroup({ left: first.item.group, right: candidate.item.group })) break
       items.push(candidate.item)
       index += 1
     }
-    const first = items[0]
-    if (first === undefined) continue
     if (items.length === 1) {
-      entries.push({ kind: ESpawnDisplayKind.Spawn, key: spawnKeysOf(first), item: first })
+      entries.push({
+        kind: ESpawnDisplayKind.Spawn,
+        key: spawnKeysOf(first.item),
+        item: first.item,
+      })
     } else {
       entries.push({
         kind: ESpawnDisplayKind.Group,
-        key: `spawn-group:${first.agentId}`,
+        key: `spawn-group:${first.item.agentId}`,
         items,
       })
     }

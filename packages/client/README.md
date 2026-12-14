@@ -381,24 +381,30 @@ The headless client library that web, the TUI and the mobile app share.
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result
   and files, the `agent_spawn` call each one claims, the insert of unclaimed spawns and reports by
   time, and the card's running state, elapsed clock and title. A `SpawnItem` carries the `model`
-  (`{ ref, label }`) its spawn recorded, when the event had one. The optional `lifecycle` events
+  (`{ ref, label }`) its spawn recorded, when the event had one, and the `group` (the spawn step's
+  first tool call id) its spawn recorded, when the event had one. A held ending is not an ending:
+  the card stays with its running members until the release. The optional `lifecycle` events
   supply the history that a compaction hides from the window, such as an ending.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,
-  `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every surface shares. The tone
-  collapses the seven statuses into running, done, stopped or failed; the model gives the provider and
-  a label with a leading `Claude ` dropped; the detail is the first non-empty line of the report, the
-  brief while a spawn runs or the failure cause in the error tone; the runs group two or more
-  consecutive spawns; the summary reads `3 sub-agents`, the per-tone counts and the wall-clock span
-  from the earliest start to the latest end or to now.
+  `sameSpawnGroup(args)`, `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every
+  surface shares. The tone collapses the seven statuses into running, done, stopped or failed; the
+  model gives the provider and a label with a leading `Claude ` dropped; the detail is the first
+  non-empty line of the report, the brief while a spawn runs or the failure cause in the error
+  tone; the runs group two or more consecutive spawns when `groupOf` is absent, and when `groupOf`
+  is given they group only spawns of the same defined `group` through `sameSpawnGroup`, so one
+  spawn step reads as one card and separate steps stay apart; the summary reads `3 sub-agents`, the
+  per-tone counts and the wall-clock span from the earliest start to the latest end or to now.
 - `spawnDockOf({ items, events, lifecycle? })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
   `SPAWN_LIST_CAP`: the sub-agent dock. It reads only the `depth === 0` events, walks them in log
   order (seq) to find, for each agent's ending, the turn open at that point or else the next turn
   that started after it, and splits the spawns into the bottom `docked` set (every running one, plus
-  every ended one whose landing turn is the latest or has not started yet) and the `landedIds` that
-  render in the log where their ending row sits. Timestamps never decide the landing turn, so an
-  ending that shares its instant with the turn it closed still lands on the next turn. Running
-  members come oldest spawn first, ended members
+  every ended one whose notice turn has not started yet) and the `landedIds` that render in the log
+  where their ending row sits. An ending moves to its notice at once, also when it is the latest
+  turn: the reply to its report comes after the card. A delivery copy of the ending places the card
+  at the notice the operator sees, and a held ending places nothing until its release. Timestamps
+  never decide the landing turn, so an ending that shares its instant with the turn it closed still
+  lands on that turn. Running members come oldest spawn first, ended members
   newest ending first; teammates are neither docked nor landed. The cap keeps every running member
   and the first `shown` settled ones, hiding the rest. Both caps are five. The optional `lifecycle`
   events carry the endings that a compaction hides from the window, so such a sub-agent still lands

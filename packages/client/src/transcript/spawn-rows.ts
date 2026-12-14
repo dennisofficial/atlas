@@ -102,10 +102,22 @@ export type SpawnRun<TRow> =
   | { kind: ESpawnRunKind.Row; row: TRow }
   | { kind: ESpawnRunKind.Group; rows: TRow[] }
 
+export const sameSpawnGroup = (args: {
+  left: string | undefined
+  right: string | undefined
+}): boolean => args.left !== undefined && args.left === args.right
+
 export function spawnRunsOf<TRow>(args: {
   rows: readonly TRow[]
   isSpawn: (row: TRow) => boolean
+  groupOf?: (row: TRow) => string | undefined
 }): SpawnRun<TRow>[] {
+  const groupOf = args.groupOf
+  const joins = (first: TRow | undefined, next: TRow): boolean => {
+    if (first === undefined) return false
+    if (groupOf === undefined) return true
+    return sameSpawnGroup({ left: groupOf(first), right: groupOf(next) })
+  }
   const runs: SpawnRun<TRow>[] = []
   let index = 0
   while (index < args.rows.length) {
@@ -121,6 +133,7 @@ export function spawnRunsOf<TRow>(args: {
     while (next < args.rows.length) {
       const candidate = args.rows[next]
       if (candidate === undefined || !args.isSpawn(candidate)) break
+      if (!joins(group[0], candidate)) break
       group.push(candidate)
       next += 1
     }

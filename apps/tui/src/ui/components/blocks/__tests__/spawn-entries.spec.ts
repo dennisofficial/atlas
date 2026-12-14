@@ -220,16 +220,49 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Entry])
   })
 
-  it('groups consecutive landed rows', () => {
+  it('groups consecutive landed rows of one spawn step', () => {
     const displays = spawnDisplayEntriesOf({
       entries: [endedEntryOf({ agentId: 'thr_a' }), endedEntryOf({ agentId: 'thr_b' })],
       spawns: [
-        spawnItemOf({ agentId: 'thr_a', status: EAgentStatus.Finished }),
-        spawnItemOf({ agentId: 'thr_b', status: EAgentStatus.Finished }),
+        spawnItemOf({ agentId: 'thr_a', status: EAgentStatus.Finished, group: 'step-1' }),
+        spawnItemOf({ agentId: 'thr_b', status: EAgentStatus.Finished, group: 'step-1' }),
       ],
       landedIds: new Set(['thr_a', 'thr_b']),
     })
     expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Group])
+  })
+
+  it('keeps landed rows of different spawn steps apart', () => {
+    const displays = spawnDisplayEntriesOf({
+      entries: [endedEntryOf({ agentId: 'thr_a' }), endedEntryOf({ agentId: 'thr_b' })],
+      spawns: [
+        spawnItemOf({ agentId: 'thr_a', status: EAgentStatus.Finished, group: 'step-1' }),
+        spawnItemOf({ agentId: 'thr_b', status: EAgentStatus.Finished, group: 'step-2' }),
+      ],
+      landedIds: new Set(['thr_a', 'thr_b']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([
+      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Spawn,
+    ])
+  })
+
+  it('lands an ending in the latest turn at its notice, ahead of the reply', () => {
+    const displays = spawnDisplayEntriesOf({
+      entries: [endedEntryOf({ agentId: 'thr_a' }), saidEntryOf('reply')],
+      spawns: [
+        spawnItemOf({
+          agentId: 'thr_a',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-10-22T10:05:00.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_a']),
+    })
+    expect(displays.map((display) => display.kind)).toEqual([
+      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Entry,
+    ])
   })
 
   it('agents in the dock: a docked ending is not duplicated in the log', () => {
