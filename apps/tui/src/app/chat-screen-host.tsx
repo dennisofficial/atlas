@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 
 import { AgentTranscriptScreen } from './agent-transcript'
 import { useAgentMessage } from './use-agent-message'
@@ -32,6 +32,11 @@ import { sidebarWidth } from '../ui/sidebar-width-store'
 import { problemOf } from './app-next-support'
 import { useSignInActions } from './mcp-sign-in/use-sign-in-actions'
 import { useCommandRunner } from './use-command-runner'
+import { useSpeechPlayer } from './use-speech-player'
+import { latestFinishedReplyOf } from './speech/latest-reply'
+import { ESettingId } from '@dltech/atlas-core'
+import { speechRateSettingOf } from '@dltech/atlas-client/settings'
+import { definitionOfSetting } from './settings-values'
 
 export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   const transcript = useSessionTranscript({
@@ -204,6 +209,24 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     hiddenInboxIds: takeBack.hiddenInboxIds,
   })
 
+  const latestReply = useMemo(
+    () => latestFinishedReplyOf(transcript.model.entries),
+    [transcript.model.entries],
+  )
+  const latestReplyRef = useRef(latestReply)
+  latestReplyRef.current = latestReply
+  const speech = useSpeechPlayer({
+    api: props.client.api,
+    resolution: props.settings.resolution,
+    latestReply: () => latestReplyRef.current,
+    onRateChange: (rate) => {
+      const definition = definitionOfSetting(ESettingId.SpeechRate)
+      if (definition === undefined) return
+      void props.settings.write({ definition, value: speechRateSettingOf(rate) })
+    },
+    onProblem: problemOf,
+  })
+
   const handleKey = useChatKeys({
     composer,
     handleTakeBack: takeBack.handleTakeBack,
@@ -217,6 +240,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     rewind,
     panes,
     footerStrip: chrome.footerStrip,
+    speech,
     working: transcript.working,
     onToggleSidebar: () => setSidebarOpen((open) => !open),
     onBack: props.onBack,
@@ -292,6 +316,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         footer={chrome.footer}
         footerContext={chrome.footerContext}
         footerStrip={chrome.footerStrip}
+        speech={speech}
       />
       {panels.render(props.width)}
     </>

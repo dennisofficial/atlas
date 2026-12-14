@@ -246,6 +246,7 @@ export function AppNext(props: AppNextProps): React.ReactNode {
       <>
         <ChatScreenHost
           client={client}
+          settings={{ resolution: panel.drawer.resolution, write: panel.write }}
           sessionId={screen.sessionId}
           title={screen.title}
           width={width}

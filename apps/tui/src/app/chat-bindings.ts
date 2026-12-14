@@ -10,6 +10,7 @@ export type ChatHandlers = {
   onEscape: () => void
   onPreviousPrompt: () => void
   onNextPrompt: () => void
+  onReadAloud: () => void
 }
 
 const chat = (binding: Omit<KeyBinding, 'layer'>): KeyBinding => ({
@@ -48,6 +49,16 @@ export const chatBindings = (handlers: ChatHandlers): readonly KeyBinding[] => [
     describe: 'stop the turn while it runs, or go back to the list',
     group: EKeyGroup.Turn,
     run: handlers.onEscape,
+  }),
+  chat({
+    chord: 'ctrl+s',
+    hint: 'read aloud',
+    describe: 'read the last reply aloud, and pause or resume it while the player is open',
+    group: EKeyGroup.Turn,
+    run: () => {
+      handlers.onReadAloud()
+      return true
+    },
   }),
   chat({
     chord: 'ctrl+up',
