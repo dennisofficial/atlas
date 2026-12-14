@@ -72,6 +72,15 @@ describe('splitSentences', () => {
     expect(pieces.join(' ')).toBe(oneLine(long))
   })
 
+  it('splits a long sentence with no separators at single spaces', () => {
+    const long = `${Array.from({ length: 120 }, (_, index) => `word${index}`).join(' ')}.`
+    expect(long.length).toBeGreaterThan(700)
+    const pieces = splitSentences(long)
+    expect(pieces.length).toBeGreaterThan(1)
+    for (const piece of pieces) expect(piece.length).toBeLessThanOrEqual(280)
+    expect(pieces.join(' ')).toBe(oneLine(long))
+  })
+
   it('joins back to the normalized input for any text', () => {
     fc.assert(
       fc.property(fc.string(), (text) => {

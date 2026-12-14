@@ -127,7 +127,7 @@ export class SpeechPlayerController {
   }
 
   seek(args: { index: number }): void {
-    this.audioIndex = null
+    this.resetPlayback()
     this.update({ type: ESpeechAction.Seek, index: args.index })
     this.pump()
   }
@@ -137,13 +137,13 @@ export class SpeechPlayerController {
   }
 
   back(): void {
-    this.audioIndex = null
+    this.resetPlayback()
     this.update({ type: ESpeechAction.Back })
     this.pump()
   }
 
   forward(): void {
-    this.audioIndex = null
+    this.resetPlayback()
     this.update({ type: ESpeechAction.Forward })
     this.pump()
   }
@@ -191,6 +191,7 @@ export class SpeechPlayerController {
   private handleEnded(): void {
     if (this.audioIndex === null) return
     this.audioPlaying = false
+    this.audioIndex = null
     this.update({ type: ESpeechAction.Ended })
     this.pump()
   }
@@ -199,6 +200,12 @@ export class SpeechPlayerController {
     this.audioPlaying = false
     const index = this.audioIndex ?? this.state.index
     this.failClip({ index, error: args.error })
+  }
+
+  private resetPlayback(): void {
+    if (this.audioPlaying) this.audio.pause()
+    this.audioPlaying = false
+    this.audioIndex = null
   }
 
   private update(action: SpeechAction): void {

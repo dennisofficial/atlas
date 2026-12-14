@@ -75,9 +75,15 @@ const splitAt = (text: string, separator: string): [string, string] | undefined 
   return [text.slice(0, at), text.slice(at + 1)]
 }
 
+const splitAtWord = (text: string): [string, string] | undefined => {
+  const at = nearestMiddle(text, spaceIndices(text))
+  if (at === undefined || at === 0 || at === text.length - 1) return undefined
+  return [text.slice(0, at), text.slice(at + 1)]
+}
+
 const splitLong = (text: string): string[] => {
   if (text.length <= MAX_SENTENCE_LENGTH) return [text]
-  const split = splitAt(text, ';') ?? splitAt(text, ',') ?? splitAt(text, ' ')
+  const split = splitAt(text, ';') ?? splitAt(text, ',') ?? splitAtWord(text)
   if (!split) return [text]
   return [...splitLong(split[0]), ...splitLong(split[1])]
 }

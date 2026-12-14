@@ -108,6 +108,40 @@ describe('SpeechPlayerController', () => {
     expect(plays.at(-1)).toEqual({ url: 'u2', rate: 1.5, fromMs: 0 })
   })
 
+  it('stops the playing audio before the sought clip is ready', async () => {
+    const { controller, deferreds, plays, counts } = harness()
+    controller.open({ messageId: 'm1', markdown: MARKDOWN })
+    await flush()
+    deferreds[0]?.resolve({ url: 'u0' })
+    deferreds[1]?.resolve({ url: 'u1' })
+    await flush()
+    expect(plays.at(-1)?.url).toBe('u0')
+    controller.seek({ index: 2 })
+    expect(counts.pause + counts.stop).toBeGreaterThan(0)
+    await flush()
+    deferreds.find((entry) => entry.text.startsWith('Charlie'))?.resolve({ url: 'u2' })
+    await flush()
+    expect(plays.at(-1)).toEqual({ url: 'u2', rate: 1.5, fromMs: 0 })
+  })
+
+  it('replays the current sentence from the start when back is pressed past the threshold', async () => {
+    const { controller, deferreds, plays, audio } = harness()
+    controller.open({ messageId: 'm1', markdown: MARKDOWN })
+    await flush()
+    controller.seek({ index: 1 })
+    await flush()
+    deferreds.find((entry) => entry.text.startsWith('Bravo'))?.resolve({ url: 'u1' })
+    await flush()
+    expect(plays.at(-1)).toEqual({ url: 'u1', rate: 1.5, fromMs: 0 })
+    audio().onProgress({ elapsedMs: 2000 })
+    const before = plays.length
+    controller.back()
+    await flush()
+    expect(controller.getState().index).toBe(1)
+    expect(plays.length).toBe(before + 1)
+    expect(plays.at(-1)).toEqual({ url: 'u1', rate: 1.5, fromMs: 0 })
+  })
+
   it('restarts the sentence when back is pressed past the threshold', async () => {
     const { controller, deferreds, audio } = harness()
     controller.open({ messageId: 'm1', markdown: MARKDOWN })
