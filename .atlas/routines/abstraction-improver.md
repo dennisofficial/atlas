@@ -2,7 +2,12 @@
 
 ## Backlog (ranked)
 
-1. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
+1. Dead plugins/mcp exports: `mcpCloudPort` (identity, `pod/index.ts`), `toolsSnapshotOf`/`serverIdFor` (`pod/resources.ts`), `serversOf` (`pod/snapshot.ts`) — zero callers.
+2. Spec/README-only exports: core `toolSearchTextOf` (`tools/deferred.ts`), `toToolEffect`/`TOOL_EFFECTS` (`tools/effect-order.ts`), `toggleValueOf` (`settings/resolve.ts`), `meterFill` (`usage/meter.ts`, last caller gone with account meters); wire `bearerSubprotocolOf`/`tokenFromSubprotocols` (`channel-wire.ts`).
+3. Dead tui/web helpers: tui `commandMenuWindow`, `beaconHeat` (`shimmer.ts`), `CONTENT_PADDING` (`fenced-block.tsx`); web `recallCollapsedProjects`.
+4. Pass-throughs: web `resolveSetting` (`lib/cloud-settings.ts`), tui `emphasisBg` (`chunk-styling.ts`), classifier `decisionsRequestOf`, host `childToolsOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
+5. api `PodPower` interface (`pod-power.service.ts`): one impl, no fake — check specs before calling it dead weight (cf. `PodSizing`).
+6. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -24,6 +29,9 @@
 - Wire route-contract schema aliases (`harnessSecretListSchema`, `projectSecretValueSchema`, `skillListRequestSchema`, …) — names are the route contract; feed api-router.
 - api `_lib/**/*.contract.ts` `export *` barrels — `apps/api/AGENTS.md` caller-owned contract pattern.
 - pods `sandboxResizerOf`/`sandboxSleeperOf` — specs inject through them.
+- core `projections.ts` `…OfState` accessors — the facade apps read through `@dltech/atlas-core`; specs pin it.
+- ui `#lib/utils` `cn` re-export — shadcn convention path.
+- Documented README surface: mcp `MCP_NAME_PREFIX`, session-details `entryHasConflicts`…, crew `crewOfEvents`/`crewRosterOf`, shells `shellsOfEvents`, ui `highlightCode`.
 - Web personal-settings API one-liners (`putSecret`, `deleteMcpServer`, …) — each pairs a named request with `cloudCall`; inlining churns specs for little gain.
 
 ## Log
@@ -143,3 +151,10 @@
 - Pinned `podRetirerOf` in new `sandbox/__tests__/sandbox-retirer.spec.ts` (no credential, live client key + log, unlink, newer instance kept).
 - Mutation-checked: guard dropped (1 fail), wrong key (1), log dropped (1), unlink always false (1).
 - Open PRs #3630/#3627 touched none of these files.
+
+### 2026-12-14
+
+- Swept packages, plugins and apps with three explore agents; backlog rebuilt.
+- Deleted tui `account-meters.ts` (`accountMeterSpans`, `ACCOUNT_METER_CELLS`) and the optional `meters` prop threaded through `Accounts` → `DetailPanel` → `LoginLine`: no caller since the v2 flip (#2791) dropped `use-usage-meters`.
+- Pinned the production layout in `accounts-render.spec.tsx` (active login is one line above the actions hint; api-key login renders); mutation-checked by forcing a meter line (1 fail).
+- Open PR #3656 touched none of these files.
