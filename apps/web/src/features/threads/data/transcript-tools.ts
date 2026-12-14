@@ -36,6 +36,7 @@ export type ToolPictureItem = {
 
 export type ToolCallItem = {
   id: string
+  name?: string
   kind: EToolKind
   state: EToolState
   label: string
@@ -134,6 +135,7 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
   const image = pictureOf(call)
   return {
     id: call.callId,
+    name: call.name,
     kind: kind ?? EToolKind.Shell,
     state,
     ...(kind === undefined ? { family: familyOf(call.name) } : {}),

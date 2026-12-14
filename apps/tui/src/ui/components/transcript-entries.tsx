@@ -2,6 +2,7 @@ import React from 'react'
 
 import { EEntryKind, type SignInEntry } from '@dltech/atlas-client/transcript'
 
+import { EFoldRowKind, type FoldRow } from '../../store/turn-folds'
 import type { MountSection } from '../entry-window'
 import { latestWakeOf, type PodStartSignal } from '../pod-start-signal'
 import { ESpawnDisplayKind, type SpawnDisplayEntry } from './blocks/spawn-entries'
@@ -11,9 +12,12 @@ import { openedInjectionsOf, type OpenedInjections } from './blocks/system-conte
 import { openedSubsetOf, type OpenedSubsets } from './blocks/tool-run-expansion'
 import { EntryView } from './entry-view'
 import { NewDivider, UNSEEN_ANCHOR_ID } from './new-divider'
+import { TurnFoldBlock } from './blocks/turn-fold-block'
+
+export type TranscriptRow = SpawnDisplayEntry | FoldRow
 
 export function mountedEntriesOf(args: {
-  entries: readonly SpawnDisplayEntry[]
+  entries: readonly TranscriptRow[]
   sections: readonly MountSection[]
   width: number
   anchorIndex: number
@@ -82,12 +86,12 @@ export function mountedEntriesOf(args: {
   return mounted
 }
 
-const entryStatesOf = (displays: readonly SpawnDisplayEntry[]) =>
+const entryStatesOf = (displays: readonly TranscriptRow[]) =>
   displays.flatMap((display) => (display.kind === ESpawnDisplayKind.Entry ? [display.entry] : []))
 
 function DisplayView(props: {
-  display: SpawnDisplayEntry
-  previous: SpawnDisplayEntry | undefined
+  display: TranscriptRow
+  previous: TranscriptRow | undefined
   previousIndex: number
   anchorIndex: number
   width: number
@@ -104,6 +108,17 @@ function DisplayView(props: {
   onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
 }): React.ReactNode {
+  if (props.display.kind === EFoldRowKind.Fold) {
+    return (
+      <TurnFoldBlock
+        label={props.display.label}
+        files={props.display.files}
+        open={props.display.open}
+        width={props.width}
+        onToggle={() => props.onToggle(props.display.key)}
+      />
+    )
+  }
   if (props.display.kind === ESpawnDisplayKind.Spawn) {
     return (
       <SpawnRowBlock

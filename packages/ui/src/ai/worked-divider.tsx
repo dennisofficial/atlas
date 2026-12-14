@@ -6,14 +6,14 @@ import { FilesChangedSummary, type FilesChanged } from './files-changed'
 export type WorkedDividerFiles = FilesChanged
 
 export interface WorkedDividerProps {
-  duration: string
+  label: string
   files?: WorkedDividerFiles
   marker?: ReactNode
   open: boolean
   onToggle: () => void
 }
 
-export function WorkedDivider({ duration, files, marker, open, onToggle }: WorkedDividerProps) {
+export function WorkedDivider({ label, files, marker, open, onToggle }: WorkedDividerProps) {
   return (
     <button
       type="button"
@@ -24,7 +24,7 @@ export function WorkedDivider({ duration, files, marker, open, onToggle }: Worke
     >
       <span className="flex w-full items-center justify-between gap-3">
         <span className="flex shrink-0 items-center gap-1">
-          <span>Worked for {duration}</span>
+          <span>{label}</span>
           <ChevronRightIcon className="size-3.5 transition-transform duration-150 group-aria-expanded:rotate-90 motion-reduce:transition-none" />
         </span>
         <span className="flex shrink-0 items-center gap-3">

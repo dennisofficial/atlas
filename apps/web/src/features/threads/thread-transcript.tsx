@@ -19,6 +19,7 @@ import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
+import { turnFoldsOf } from './data/turn-fold'
 import {
   EMPTY_SPAWN_FEED,
   EFeedRow,
@@ -130,6 +131,7 @@ export function ThreadTranscript({
     [items, working, waking, turnStartedAt],
   )
   const feedRows = useMemo(() => feedRowsOf({ turns, feed }), [turns, feed])
+  const folds = useMemo(() => turnFoldsOf(turns), [turns])
   const markByKey = useMemo(() => new Map(marks.map((mark) => [mark.key, mark])), [marks])
   const railPositions = useRef<{ key: string; positions: number[] }>({ key: '', positions: [] })
   const chatRef = useRef<ChatHandle | null>(null)
@@ -220,6 +222,7 @@ export function ThreadTranscript({
                 <GalleryTurn turnId={row.turn.id}>
                   <TurnView
                     turn={row.turn}
+                    fold={folds.get(row.turn.id) ?? null}
                     now={isLiveTurn(row.turn) || row.turn.kind === ETurnKind.Notice ? now : 0}
                     userName={userName}
                     actions={actions}

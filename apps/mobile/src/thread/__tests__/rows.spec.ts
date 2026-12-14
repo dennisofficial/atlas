@@ -103,6 +103,15 @@ describe('rowsOf', () => {
     expect(rows[1]).toMatchObject({ author: EMessageAuthor.Atlas, text: 'hi there' })
   })
 
+  it('marks an operator input and a settled operator request so a fold can open Continued', () => {
+    const input = rowsNow([sampleEntryOf[EEntryKind.OperatorInput]])
+    const request = rowsNow([
+      { ...sampleEntryOf[EEntryKind.OperatorRequest], state: 'delivered' as const },
+    ])
+    expect(input[0]).toMatchObject({ kind: ERowKind.Notice, request: true })
+    expect(request[0]).toMatchObject({ kind: ERowKind.Notice, request: true })
+  })
+
   it('keeps a message from another session as agent speech with its sender', () => {
     const agent: TranscriptEntry = {
       kind: EEntryKind.AgentSaid,

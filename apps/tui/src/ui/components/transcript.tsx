@@ -10,7 +10,8 @@ import {
   type SpawnItem,
 } from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
-import { spawnDisplayEntriesOf } from './blocks/spawn-entries'
+import { EFoldRowKind, foldedRowsOf, type FoldRow } from '../../store/turn-folds'
+import { spawnDisplayEntriesOf, ESpawnDisplayKind } from './blocks/spawn-entries'
 import type { BackgroundWork } from '@dltech/atlas-client/crew'
 import { useAppearance } from '../hooks/use-appearance'
 import { useEntryWindow } from '../hooks/use-entry-window'
@@ -27,7 +28,7 @@ import type { PodStartSignal } from '../pod-start-signal'
 import type { OpenedInjections } from './blocks/system-context-expansion'
 import type { OpenedSubsets } from './blocks/tool-run-expansion'
 import { JumpToBottom, UNSEEN_ANCHOR_ID } from './new-divider'
-import { mountedEntriesOf } from './transcript-entries'
+import { mountedEntriesOf, type TranscriptRow } from './transcript-entries'
 import { TranscriptRail, RAIL_WIDTH } from './transcript-rail'
 import { PeekLine } from './peek-line'
 import type { RetryWait } from '../retry-countdown'
@@ -95,7 +96,37 @@ function DerivedTranscript(props: {
       }),
     [model.entries, props.spawns, props.events, props.docked, props.landedIds],
   )
-  const anchorIndex = displays.findIndex((entry) => entry.key === anchorKey)
+  const [ownOpened, setOwnOpened] = useState<ReadonlySet<string>>(() => new Set<string>())
+  const handleOwnToggle = useCallback((key: string) => {
+    setOwnOpened((current) => {
+      const next = new Set(current)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  }, [])
+
+  const opened = props.opened ?? ownOpened
+  const handleToggle = props.onToggle ?? handleOwnToggle
+
+  const folded = useMemo(
+    () =>
+      foldedRowsOf<TranscriptRow>({
+        rows: displays,
+        entryOf: (row) => (row.kind === ESpawnDisplayKind.Entry ? row.entry : undefined),
+        rowOf: (entry) => ({ kind: ESpawnDisplayKind.Entry, key: entry.key, entry }),
+        running: model.streaming,
+        openFolds: opened,
+        foldRowOf: (fold, open): FoldRow => ({
+          kind: EFoldRowKind.Fold,
+          key: fold.id,
+          label: fold.label,
+          open,
+          files: fold.span.files,
+        }),
+      }),
+    [displays, model.streaming, opened],
+  )
+  const anchorIndex = folded.findIndex((entry) => entry.key === anchorKey)
   const peekKeys = useMemo(
     () =>
       new Set(
@@ -107,7 +138,7 @@ function DerivedTranscript(props: {
   )
   const scroller = useRef<ScrollBoxRenderable | null>(null)
   const windowing = useEntryWindow({
-    entries: displays,
+    entries: folded,
     scroller,
     anchorIndex,
     width: props.width,
@@ -116,7 +147,7 @@ function DerivedTranscript(props: {
 
   const firstKey = useRef<string | null>(null)
   React.useLayoutEffect(() => {
-    const first = displays[0]?.key ?? null
+    const first = folded[0]?.key ?? null
     const previous = firstKey.current
     firstKey.current = first
     if (previous === null || first === previous) return
@@ -124,7 +155,7 @@ function DerivedTranscript(props: {
     const box = scroller.current
     if (box === null) return
     windowing.pinToKey({ key: previous, offset: box.scrollTop })
-  }, [displays, windowing])
+  }, [folded, windowing])
   const railTick = useRef<() => void>(() => undefined)
   const follow = useTranscriptFollow({
     scroller,
@@ -168,18 +199,6 @@ function DerivedTranscript(props: {
   const viewport = useTranscriptViewport()
   const peeked = model.entries.find((entry) => entry.key === viewport.peekKey) ?? null
 
-  const [ownOpened, setOwnOpened] = useState<ReadonlySet<string>>(() => new Set<string>())
-  const handleOwnToggle = useCallback((key: string) => {
-    setOwnOpened((current) => {
-      const next = new Set(current)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
-  }, [])
-
-  const opened = props.opened ?? ownOpened
-  const handleToggle = props.onToggle ?? handleOwnToggle
-
   const [ownSpawnOpen, setOwnSpawnOpen] = useState<ReadonlyMap<string, boolean>>(
     () => new Map<string, boolean>(),
   )
@@ -206,7 +225,7 @@ function DerivedTranscript(props: {
     )
 
   const mounted = mountedEntriesOf({
-    entries: displays,
+    entries: folded,
     sections: windowing.sections,
     width: bodyWidth,
     anchorIndex,

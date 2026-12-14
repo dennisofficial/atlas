@@ -94,6 +94,7 @@ export type NoticeRow = {
   replacePod?: true
   attachments?: readonly Attachment[]
   files?: FilesChanged
+  request?: true
 }
 
 export type ImagesRow = {
@@ -118,7 +119,7 @@ export type FoldRow = {
   kind: ERowKind.Fold
   id: string
   open: boolean
-  elapsed: string
+  label: string
   files: FilesChanged | null
 }
 

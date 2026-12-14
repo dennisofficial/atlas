@@ -77,7 +77,7 @@ const ThreadRowContent = ({
     ) : null}
     {row.kind === ERowKind.Fold ? (
       <WorkedDivider
-        duration={row.elapsed}
+        label={row.label}
         files={row.files}
         open={row.open}
         onToggle={() => onToggleFold?.(row.id)}

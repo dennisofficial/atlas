@@ -10,6 +10,7 @@ import { RotationDivider } from '@/features/sessions/rotation-divider'
 
 import { isSameTurn } from '../data/same-turn'
 import type { TranscriptSummarise } from '../data/summarise'
+import type { TurnFold } from '../data/turn-fold'
 import { turnFoldOf } from '../data/turn-fold'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Turn } from '../data/transcript-turns'
 import { ReportMessage, ReportNotice, SpawnRunsView } from './transcript-agents'
@@ -56,24 +57,26 @@ function FastMark({ className }: { className?: string }) {
 
 function AgentTurnView({
   turn,
+  fold,
   now,
   actions,
 }: {
   turn: AgentTurn
+  fold?: TurnFold | null
   now: number
   actions: TranscriptActions
 }) {
+  const resolved = fold ?? turnFoldOf(turn)
   const final = turn.segments.at(-1)
   const answer = final?.kind === ESegmentKind.Message && final.final ? final : null
   const body = answer === null ? turn.segments : turn.segments.slice(0, -1)
-  const fold = turnFoldOf(turn)
   const teammates = turn.spawns.filter((spawn) => isTeammateType(spawn.agentType))
   return (
     <div className="relative flex flex-col gap-4">
-      {turn.fast === true && fold === null ? (
+      {resolved === null && turn.fast === true ? (
         <FastMark className="absolute -top-1 right-0 text-muted-foreground" />
       ) : null}
-      {fold === null ? (
+      {resolved === null ? (
         body.map((segment) => (
           <SegmentView
             key={segment.id}
@@ -86,7 +89,7 @@ function AgentTurnView({
         ))
       ) : (
         <EndedTurnFold
-          fold={fold}
+          fold={resolved}
           marker={turn.fast === true ? <FastMark /> : null}
           now={now}
           onOpenChanges={actions.openChanges}
@@ -96,7 +99,7 @@ function AgentTurnView({
       {teammates.length === 0 ? null : (
         <SpawnRunsView rows={teammates} now={now} onOpenAgent={actions.openAgent} />
       )}
-      {answer === null ? null : (
+      {answer === null || resolved !== null ? null : (
         <SegmentView
           segment={answer}
           now={now}
@@ -113,12 +116,14 @@ function TurnViewBody({
   now,
   userName,
   actions,
+  fold,
   queued,
 }: {
   turn: Turn
   now: number
   userName: string | undefined
   actions: TranscriptActions
+  fold?: TurnFold | null
   queued?: QueuedTurnActions | undefined
 }) {
   switch (turn.kind) {
@@ -167,7 +172,7 @@ function TurnViewBody({
         <RotationDivider item={turn.item} timestamp={messageTimeOf({ at: turn.item.at, now })} />
       )
     case ETurnKind.Agent:
-      return <AgentTurnView turn={turn} now={now} actions={actions} />
+      return <AgentTurnView turn={turn} fold={fold ?? null} now={now} actions={actions} />
   }
 }
 
@@ -178,5 +183,6 @@ export const TurnView = memo(
     previous.now === next.now &&
     previous.userName === next.userName &&
     previous.actions === next.actions &&
+    previous.fold === next.fold &&
     previous.queued === next.queued,
 )
