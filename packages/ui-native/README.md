@@ -87,7 +87,9 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `Switch`: a native switch drawn with the Atlas tokens, the same colours as the web `Switch`:
   primary track when on, `input` track when off. `switchColorsOf` is the pure colour decision. It
   returns `ISwitchColors`.
-- `Bubble`, `MessageActions`, `MessageAction`, `MessageFooter`: a message and its actions.
+- `Bubble`, `MessageActions`, `MessageAction`, `MessageFooter`: a message and its actions. A
+  `MessageAction` shows `icon` (a Lucide icon), or a `renderIcon` node when one is given, for an
+  action whose glyph changes with its state.
 
 ### Draw a run
 

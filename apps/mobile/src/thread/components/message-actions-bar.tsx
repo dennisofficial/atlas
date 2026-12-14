@@ -9,8 +9,10 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react-native'
+import type { ReactNode } from 'react'
 
 import { EMessageAction, messageActionLabelOf } from '../message-actions'
+import { EReadAloudGlyph, ReadAloudGlyph } from '../speech/read-aloud-glyph'
 
 const iconOf = ({ action, copied }: { action: EMessageAction; copied: boolean }): LucideIcon => {
   if (action === EMessageAction.Copy) return copied ? Check : Copy
@@ -26,13 +28,26 @@ const labelOf = ({ action, copied }: { action: EMessageAction; copied: boolean }
   return messageActionLabelOf(action)
 }
 
+const renderIconOf = ({
+  action,
+  readAloud,
+}: {
+  action: EMessageAction
+  readAloud: EReadAloudGlyph
+}): ReactNode => {
+  if (action !== EMessageAction.ReadAloud || readAloud === EReadAloudGlyph.Idle) return undefined
+  return <ReadAloudGlyph status={readAloud} />
+}
+
 export const MessageActionsBar = ({
   actions,
   copied,
+  readAloud,
   onAction,
 }: {
   actions: readonly EMessageAction[]
   copied: boolean
+  readAloud: EReadAloudGlyph
   onAction: (action: EMessageAction) => void
 }) => (
   <MessageActions>
@@ -40,6 +55,7 @@ export const MessageActionsBar = ({
       <MessageAction
         key={action}
         icon={iconOf({ action, copied })}
+        renderIcon={renderIconOf({ action, readAloud })}
         label={labelOf({ action, copied })}
         onPress={() => onAction(action)}
       />
