@@ -2,8 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   attachmentWireSchema,
-  clientFrameSchema,
-  EClientFrame,
   MAX_ATTACHMENTS,
   MAX_IMAGE_DATA_CHARS,
   threadMessageRequestSchema,
@@ -82,15 +80,5 @@ describe('a thread message with attachments', () => {
         attachments: many,
       }).success,
     ).toBe(false)
-  })
-
-  it('rides the pod send frame', () => {
-    const frame = clientFrameSchema.parse({
-      kind: EClientFrame.Send,
-      sendId: 's',
-      text: 'hi',
-      attachments: [upload],
-    })
-    expect(frame.kind === EClientFrame.Send ? frame.attachments : null).toHaveLength(1)
   })
 })

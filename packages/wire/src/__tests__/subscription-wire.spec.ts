@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  decodeServeFrame,
-  EClientRequest,
-  encodeFrame,
-  EServeFrame,
   ESubscriptionActorWire,
   ESubscriptionStatusWire,
   setSubscriptionStatusParamsSchema,
@@ -35,25 +31,14 @@ const set: SubscriptionsWire = {
 }
 
 describe('the subscription wire', () => {
-  it('names the four ops', () => {
-    expect(String(EClientRequest.ListSubscriptions)).toBe('list-subscriptions')
-    expect(String(EClientRequest.Subscribe)).toBe('subscribe')
-    expect(String(EClientRequest.SetSubscriptionStatus)).toBe('set-subscription-status')
-    expect(String(EClientRequest.Unsubscribe)).toBe('unsubscribe')
+  it('round-trips a subscription set', () => {
+    expect(subscriptionsWireSchema.parse(JSON.parse(JSON.stringify(set)))).toEqual(set)
   })
 
-  it('round-trips a subscriptions frame', () => {
-    const frame = { kind: EServeFrame.Subscriptions, ...set } as const
-    expect(decodeServeFrame(encodeFrame(frame))).toEqual(frame)
-  })
-
-  it('drops a subscriptions frame with a malformed row', () => {
-    const raw = JSON.stringify({
-      kind: EServeFrame.Subscriptions,
-      subscriptions: [{ id: 'x' }],
-      providers: [],
-    })
-    expect(decodeServeFrame(raw)).toBeNull()
+  it('drops a set with a malformed row', () => {
+    expect(
+      subscriptionsWireSchema.safeParse({ subscriptions: [{ id: 'x' }], providers: [] }).success,
+    ).toBe(false)
   })
 
   it('refuses an unknown status and a negative held count', () => {
