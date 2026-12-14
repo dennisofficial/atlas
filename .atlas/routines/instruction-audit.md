@@ -5,7 +5,8 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
 R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04; R29–R30 added 2026-12-07.
-Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose), 2026-12-09, 2026-12-10 and 2026-12-11.
+Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose), 2026-12-09, 2026-12-10, 2026-12-11
+and 2026-12-14.
 
 ## Rules
 
@@ -51,10 +52,11 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
 
 ## Backlog (ranked)
 
-1. R1 — 44 production source files over 300 lines (2026-12-11, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
-   Largest: `packages/control/src/control-plane.ts` (1182), `testing/conformance/conformance-sessions.ts` (1028),
-   `postgres/postgres-store.ts` (983), `testing/memory/memory-tx.ts` (751), `packages/protocol/src/api.ts` (741). Pure
-   `core` next: `repair/repair-episode.ts` (324). `packages/core/src/index.ts` (417) is a barrel. One split per run.
+1. R1 — 42 production source files over 300 lines (2026-12-14, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
+   Largest: `packages/control/src/control-plane.ts` (1208), `testing/conformance/conformance-sessions.ts` (1028),
+   `postgres/postgres-store.ts` (983), `testing/memory/memory-tx.ts` (751), `packages/protocol/src/api.ts` (741). No pure
+   `core` file left over 300 except the `packages/core/src/index.ts` barrel (417). Next small pure ones:
+   `packages/agent/src/loop/retrying-step.ts` (337), `loop/tracked-turn.ts` (307). One split per run.
 2. R13 — needs a type-scale decision first: 27 `text-[10px]`/`text-[11px]` hits (e.g. `sessions/panel/details/rows.tsx:32`,
    `sessions/terminal/terminal-strip.tsx:142`) have no `--text-*` token in `packages/ui/src/styles/theme.css`. Proposed to
    Dennis 2026-12-08: add `text-2xs`/`text-3xs` tokens there, then replace. Remaining 46 are layout values (grid, calc, dvh).
@@ -76,6 +78,16 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-14
+
+- Instruction edits since 2026-12-11: `apps/mobile` (search-bar patch note), `docs/core-contract.md` (`agent-spawned`
+  `model`, `model-runtime` port path), `docs/architecture.md` (`model-runtime`, `sdk` rows): prose. Rule list unchanged.
+- Fixed R1 for `packages/core/src/repair/repair-episode.ts` (324 → 56): `open-stop.ts` (types, repairable kinds),
+  `failure-stops.ts`, `wait-stops.ts`, `repair-actions.ts`; `repair-episode.ts` keeps `repairOfStops`/`credentialRepairOf`
+  and re-exports the old names only. New `repair-stops.spec.ts` (export list, stop order and grouping, wait stops, the
+  delivery/missing-credential/quota actions) passed on main's file; 6 mutations (no sort, account-only group key, wait
+  kind `Auth`, fallback agent type, no `Delivery` key repair, extra export) each failed, restored byte for byte.
 
 ### 2026-12-11
 
