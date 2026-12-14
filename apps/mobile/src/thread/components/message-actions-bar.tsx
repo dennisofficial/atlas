@@ -7,12 +7,14 @@ import {
   ListCollapse,
   Pencil,
   Trash2,
+  Volume2,
 } from 'lucide-react-native'
 
 import { EMessageAction, messageActionLabelOf } from '../message-actions'
 
 const iconOf = ({ action, copied }: { action: EMessageAction; copied: boolean }): LucideIcon => {
   if (action === EMessageAction.Copy) return copied ? Check : Copy
+  if (action === EMessageAction.ReadAloud) return Volume2
   if (action === EMessageAction.Rewind) return History
   if (action === EMessageAction.Edit) return Pencil
   if (action === EMessageAction.Remove) return Trash2

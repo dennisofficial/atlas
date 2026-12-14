@@ -14,7 +14,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { Terminal } from 'lucide-react-native'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
@@ -45,6 +45,7 @@ import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
 import { useAttachmentOpen } from './use-attachment-open'
 import { useAttachmentSources } from './use-attachment-sources'
+import { useSpeech } from '../speech/speech-provider'
 import { useMessageActions } from './use-message-actions'
 
 const NO_ACTIONS: readonly EMessageAction[] = []
@@ -109,12 +110,20 @@ export const MessageRowView = ({
   queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
 }) => {
+  const speech = useSpeech()
+  const readAloud = speech?.available === true && row.author === EMessageAuthor.Atlas
+  const handleReadAloud = useCallback(() => {
+    speech?.open({ messageId: row.id, markdown: row.text })
+  }, [speech, row.id, row.text])
   const { actions, copied, handleAction } = useMessageActions({
     row,
     queued: queuedLabel !== undefined,
     handlers: messageActions,
     queuedActions,
+    readAloud,
+    onReadAloud: speech === undefined ? undefined : handleReadAloud,
   })
+  const speechMarkdown = speech?.markdownFor(row.id)
   const sources = useAttachmentSources({ threadId, sessionId, attachments: row.attachments })
   const fileLinkPress = useSessionFileLinkPress({ sessionId })
   const theme = useTheme()
@@ -188,6 +197,7 @@ export const MessageRowView = ({
             renderDiagram={renderDiagram}
             sources={markdownSources}
             onCopyCode={copyCode}
+            speech={speechMarkdown}
             {...linkProps}
           />
         ) : (
@@ -198,6 +208,7 @@ export const MessageRowView = ({
               renderDiagram={renderDiagram}
               sources={markdownSources}
               onCopyCode={copyCode}
+              speech={speechMarkdown}
               {...linkProps}
             />
           </InboundBubble>

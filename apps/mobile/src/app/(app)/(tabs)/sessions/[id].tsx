@@ -41,6 +41,8 @@ import { SessionModelControls } from '../../../../thread/session/session-model-c
 import { useSessionHeaderOptions } from '../../../../thread/session/use-session-header-options'
 import { useSessionScreen } from '../../../../thread/session/use-session-screen'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SpeechPillDock } from '../../../../thread/speech/speech-pill-dock'
+import { SpeechProvider } from '../../../../thread/speech/speech-provider'
 import type { SpawnItem } from '@dltech/atlas-client/transcript'
 import type { ThreadRow } from '../../../../thread/rows'
 
@@ -113,124 +115,129 @@ export default function SessionScreen() {
   )
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <Stack.Screen options={headerOptions} />
-      <View style={styles.content}>
-        {session.header.archived ? <ArchivedBanner sessionId={id} top={archivedBannerTop} /> : null}
-        <McpIconsProvider icons={session.mcpIcons}>
-          <Transcript
-            rows={session.loaded ? transcriptRows : NO_ROWS}
-            docked={session.loaded ? session.docked : NO_DOCKED}
-            working={session.loaded && session.turnRunning}
-            waking={session.loaded && session.waking}
-            placeholder={placeholder}
-            now={session.now}
-            boot={session.loaded ? session.boot : null}
-            onRetryBoot={() => void session.retry()}
-            threadId={id}
-            sessionId={id}
-            onLoadOlder={session.loadOlder}
-            agentLinks={session.agentLinks}
-            sessionNameOf={session.sessionNameOf}
-            onOpenAgent={handleOpenAgent}
-            bottomInset={bottomInset}
-            queued={session.loaded ? queuedTurns : undefined}
-            background={session.loaded ? session.background : undefined}
-            messageActions={session.messageActions}
-            resume={session.resume}
-            workHint={session.workHint}
-            marks={session.rail.marks}
-            onRevealMark={session.rail.revealMark}
-            onRetryWake={retryWake}
-          />
-        </McpIconsProvider>
-        {session.loaded ? (
-          <KeyboardDock overlay>
-            <View onLayout={handleDockLayout}>
-              {session.startFailure !== undefined ? null : session.runFailure !== null ? (
-                <RunFailureCard card={session.runFailure} />
-              ) : session.failure === null ? null : (
-                <View style={styles.operator}>
-                  <GlassSurface style={styles.failure}>
-                    <Text
-                      size={ETextRole.Xs}
-                      tone={ETextTone.Destructive}
-                      style={styles.failureText}
-                    >
-                      {session.failure}
-                    </Text>
-                    <Button
-                      label="Retry"
-                      size={EButtonSize.Sm}
-                      variant={EButtonVariant.Outline}
-                      onPress={() => void session.retry()}
-                    />
-                  </GlassSurface>
-                </View>
-              )}
-              <OperatorRequestDock operator={session.operator} />
-              {session.stale ? (
-                <View style={styles.operator}>
-                  <StaleCard />
-                </View>
-              ) : null}
-              {session.stateLine === null ? null : (
-                <View style={styles.stateRow}>
-                  {session.catchingUp ? <Spinner color={theme.mutedForeground} /> : null}
-                  <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.state}>
-                    {session.stateLine}
-                  </Text>
-                  {session.canReconnect ? (
-                    <Button
-                      label="Reconnect"
-                      size={EButtonSize.Sm}
-                      variant={EButtonVariant.Ghost}
-                      onPress={session.reconnect}
-                    />
-                  ) : null}
-                </View>
-              )}
-              {session.startFailure === undefined ? null : (
-                <StartFailedCard
-                  key={session.startFailure.since ?? session.startFailure.reason}
-                  reason={session.startFailure.reason}
-                  onRetry={session.retry}
-                />
-              )}
-              <Composer
-                working={session.working}
-                attachments={attachments}
-                onSend={session.send}
-                onStop={session.stop}
-                restored={session.restored}
-                draftSessionId={id}
-                refusal={session.notice}
-                entries={session.commands.entries}
-                clientActions={session.commands.clientActions}
-                status={<BlockingStatus command={session.blocking} now={session.now} />}
-                trailing={<ContextRing context={session.context} usage={usage} />}
-              >
-                <SessionModelControls model={model} />
-              </Composer>
-            </View>
-            <CommandListSheet
-              open={session.commands.commandList.open}
-              onClose={session.commands.commandList.onClose}
-              entries={session.commands.entries}
+    <SpeechProvider>
+      <View style={[styles.screen, { backgroundColor: theme.background }]}>
+        <Stack.Screen options={headerOptions} />
+        <View style={styles.content}>
+          {session.header.archived ? (
+            <ArchivedBanner sessionId={id} top={archivedBannerTop} />
+          ) : null}
+          <McpIconsProvider icons={session.mcpIcons}>
+            <Transcript
+              rows={session.loaded ? transcriptRows : NO_ROWS}
+              docked={session.loaded ? session.docked : NO_DOCKED}
+              working={session.loaded && session.turnRunning}
+              waking={session.loaded && session.waking}
+              placeholder={placeholder}
+              now={session.now}
+              boot={session.loaded ? session.boot : null}
+              onRetryBoot={() => void session.retry()}
+              threadId={id}
+              sessionId={id}
+              onLoadOlder={session.loadOlder}
+              agentLinks={session.agentLinks}
+              sessionNameOf={session.sessionNameOf}
+              onOpenAgent={handleOpenAgent}
+              bottomInset={bottomInset}
+              queued={session.loaded ? queuedTurns : undefined}
+              background={session.loaded ? session.background : undefined}
+              messageActions={session.messageActions}
+              resume={session.resume}
+              workHint={session.workHint}
+              marks={session.rail.marks}
+              onRevealMark={session.rail.revealMark}
+              onRetryWake={retryWake}
             />
-          </KeyboardDock>
-        ) : null}
-        <SessionDetailsLayer
-          open={details.open}
-          onClose={details.close}
-          bottomInset={bottomInset}
-          sessionId={id}
-          view={session.view}
-          status={session.status}
-          feed={session.feed}
-        />
+          </McpIconsProvider>
+          {session.loaded ? (
+            <KeyboardDock overlay>
+              <View onLayout={handleDockLayout}>
+                {session.startFailure !== undefined ? null : session.runFailure !== null ? (
+                  <RunFailureCard card={session.runFailure} />
+                ) : session.failure === null ? null : (
+                  <View style={styles.operator}>
+                    <GlassSurface style={styles.failure}>
+                      <Text
+                        size={ETextRole.Xs}
+                        tone={ETextTone.Destructive}
+                        style={styles.failureText}
+                      >
+                        {session.failure}
+                      </Text>
+                      <Button
+                        label="Retry"
+                        size={EButtonSize.Sm}
+                        variant={EButtonVariant.Outline}
+                        onPress={() => void session.retry()}
+                      />
+                    </GlassSurface>
+                  </View>
+                )}
+                <OperatorRequestDock operator={session.operator} />
+                {session.stale ? (
+                  <View style={styles.operator}>
+                    <StaleCard />
+                  </View>
+                ) : null}
+                {session.stateLine === null ? null : (
+                  <View style={styles.stateRow}>
+                    {session.catchingUp ? <Spinner color={theme.mutedForeground} /> : null}
+                    <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.state}>
+                      {session.stateLine}
+                    </Text>
+                    {session.canReconnect ? (
+                      <Button
+                        label="Reconnect"
+                        size={EButtonSize.Sm}
+                        variant={EButtonVariant.Ghost}
+                        onPress={session.reconnect}
+                      />
+                    ) : null}
+                  </View>
+                )}
+                {session.startFailure === undefined ? null : (
+                  <StartFailedCard
+                    key={session.startFailure.since ?? session.startFailure.reason}
+                    reason={session.startFailure.reason}
+                    onRetry={session.retry}
+                  />
+                )}
+                <SpeechPillDock />
+                <Composer
+                  working={session.working}
+                  attachments={attachments}
+                  onSend={session.send}
+                  onStop={session.stop}
+                  restored={session.restored}
+                  draftSessionId={id}
+                  refusal={session.notice}
+                  entries={session.commands.entries}
+                  clientActions={session.commands.clientActions}
+                  status={<BlockingStatus command={session.blocking} now={session.now} />}
+                  trailing={<ContextRing context={session.context} usage={usage} />}
+                >
+                  <SessionModelControls model={model} />
+                </Composer>
+              </View>
+              <CommandListSheet
+                open={session.commands.commandList.open}
+                onClose={session.commands.commandList.onClose}
+                entries={session.commands.entries}
+              />
+            </KeyboardDock>
+          ) : null}
+          <SessionDetailsLayer
+            open={details.open}
+            onClose={details.close}
+            bottomInset={bottomInset}
+            sessionId={id}
+            view={session.view}
+            status={session.status}
+            feed={session.feed}
+          />
+        </View>
       </View>
-    </View>
+    </SpeechProvider>
   )
 }
 

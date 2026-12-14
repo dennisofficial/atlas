@@ -4,11 +4,13 @@ import { Linking } from 'react-native'
 
 import { Text, TextSpan } from '../text'
 import { EFontFamily, EFontWeight, ETextTone, RELAXED_LEADING } from '../text-style'
+import { withAlpha } from '../color'
 import { useTheme } from '../use-theme'
 import { useMdLinkPress } from './link-context'
 import { EMdLinkTarget, mdLinkTargetOf, pressMdLink } from './link-press'
 import { EMdSpan, type MdSpan } from './parse'
 import { type IMarkdownSources } from './sources'
+import type { IMarkdownSpeech, ISpeechSentence } from './speech'
 import {
   INLINE_CODE_LEADING_PAD,
   INLINE_CODE_RADIUS,
@@ -175,20 +177,56 @@ export const Inline = ({
   selectable,
   style,
   sources,
+  speech,
+  sentences,
 }: {
   spans: MdSpan[]
   selectable: boolean
   style: IInlineStyle
   sources?: IMarkdownSources | undefined
-}) => (
-  <Text
-    size={style.size}
-    tone={style.tone}
-    weight={style.weight}
-    leading={style.leading ?? RELAXED_LEADING}
-    selectable={selectable}
-    style={style.uppercase === true ? styles.uppercase : undefined}
-  >
-    <Spans spans={spans} style={style} selectable={selectable} sources={sources} />
-  </Text>
-)
+  speech?: IMarkdownSpeech | undefined
+  sentences?: readonly ISpeechSentence[] | undefined
+}) => {
+  const theme = useTheme()
+  const body = (
+    <Text
+      size={style.size}
+      tone={style.tone}
+      weight={style.weight}
+      leading={style.leading ?? RELAXED_LEADING}
+      selectable={selectable}
+      style={style.uppercase === true ? styles.uppercase : undefined}
+    >
+      <Spans spans={spans} style={style} selectable={selectable} sources={sources} />
+    </Text>
+  )
+  if (speech === undefined || sentences === undefined || sentences.length === 0) return body
+  return (
+    <Text
+      size={style.size}
+      tone={style.tone}
+      weight={style.weight}
+      leading={style.leading ?? RELAXED_LEADING}
+      selectable={selectable}
+      style={style.uppercase === true ? styles.uppercase : undefined}
+    >
+      {sentences.map((sentence) => {
+        const active = sentence.key === speech.activeKey
+        const done = !active && speech.isDone(sentence.key)
+        return (
+          <Text
+            key={sentence.key}
+            selectable={selectable}
+            onPress={() => speech.onPressKey(sentence.key)}
+            style={[
+              active ? { backgroundColor: withAlpha({ color: theme.primary, alpha: 0.18 }) } : null,
+              done ? styles.spoken : null,
+            ]}
+          >
+            <Spans spans={sentence.spans} style={style} selectable={selectable} sources={sources} />
+          </Text>
+        )
+      })}
+    </Text>
+  )
+}
