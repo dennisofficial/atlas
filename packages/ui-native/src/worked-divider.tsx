@@ -7,19 +7,15 @@ import { Icon } from './icon'
 import { Text } from './text'
 import { ETextRole } from './text-style'
 import { useTheme } from './use-theme'
-import {
-  workedDividerLabelOf,
-  workedLabelOf,
-  type WorkedDividerFiles,
-} from './worked-divider-label'
+import { workedDividerLabelOf, type WorkedDividerFiles } from './worked-divider-label'
 
 export const WorkedDivider = ({
-  duration,
+  label,
   files,
   open,
   onToggle,
 }: {
-  duration: string
+  label: string
   files: WorkedDividerFiles | null
   open: boolean
   onToggle: () => void
@@ -29,14 +25,14 @@ export const WorkedDivider = ({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={workedDividerLabelOf({ duration, files })}
+      accessibilityLabel={workedDividerLabelOf({ label, files })}
       hitSlop={{ top: space(2), bottom: space(2) }}
       onPress={onToggle}
       style={[styles.divider, { borderBottomColor: theme.border }]}
     >
       <View style={styles.title}>
         <Text size={ETextRole.Sm} color={theme.mutedForeground} numberOfLines={1}>
-          {workedLabelOf(duration)}
+          {label}
         </Text>
         <View style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}>
           <Icon icon={ChevronRight} color={theme.mutedForeground} size={16} />

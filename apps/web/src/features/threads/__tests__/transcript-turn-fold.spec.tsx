@@ -162,10 +162,187 @@ describe('ended turn fold', () => {
     }
     await mountWith({
       rewind: null,
-      rows: [user(), edited, agent('evt_a', 'done', 20)],
+      rows: [
+        user(),
+        edited,
+        agent('evt_a1', 'intermediate', 10),
+        tools('t2', 15),
+        agent('evt_a', 'done', 20),
+      ],
       working: false,
     })
 
     expect(divider()?.textContent).toContain('1 file')
+  })
+})
+
+const steerUser = (id: string, second: number): TranscriptRow => ({
+  kind: ETranscriptKind.User,
+  id,
+  text: 'actually, also lint it',
+  steer: true,
+  at: at(second),
+})
+
+const requestRow = (id: string, second: number): TranscriptRow => ({
+  kind: ETranscriptKind.Request,
+  id,
+  text: 'Run the tests?',
+  callId: `${id}-call`,
+  prompt: 'Run the tests?',
+  state: 'pending',
+  at: at(second),
+})
+
+const dividerTexts = () =>
+  [...document.body.querySelectorAll('button[data-slot="worked-divider"]')].map(
+    (node) => node.textContent ?? '',
+  )
+
+describe('ended turn fold labels', () => {
+  it('labels a stopped turn as you stopped after the span', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [
+        user(),
+        tools('t1', 5),
+        agent('evt_a1', 'intermediate update', 10),
+        tools('t2', 15),
+        { ...agent('evt_a2', 'final answer', 170), stopped: true },
+      ],
+      working: false,
+    })
+
+    expect(divider()?.textContent).toContain('You stopped after 2m 50s')
+    expect(text()).toContain('Stopped')
+  })
+
+  it('shows the stopped line while folded for a turn that ends on stopped work', async () => {
+    const stoppedThought: TranscriptRow = {
+      kind: ETranscriptKind.Thought,
+      id: 'th_stop',
+      text: 'investigating',
+      streaming: false,
+      heldOpen: false,
+      stopped: true,
+      at: at(20),
+    }
+    await mountWith({
+      rewind: null,
+      rows: [user(), tools('t1', 5), agent('evt_a1', 'on it', 10), stoppedThought],
+      working: false,
+    })
+
+    expect(divider()?.textContent).toContain('You stopped after')
+    expect(text()).toContain('Stopped')
+    expect(text()).not.toContain('on it')
+  })
+
+  it('splits a steered turn into worked then continued', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [
+        user(),
+        tools('t1', 5),
+        agent('evt_a1', 'first pass done', 10),
+        steerUser('evt_steer', 12),
+        tools('t2', 15),
+        agent('evt_a2', 'second pass done', 20),
+        tools('t3', 22),
+        agent('evt_a3', 'wrapped up', 25),
+      ],
+      working: false,
+    })
+
+    const labels = dividerTexts()
+    expect(labels.some((label) => label.includes('Worked for'))).toBe(true)
+    expect(labels.some((label) => label.includes('Continued for'))).toBe(true)
+  })
+
+  it('opens the run after an answered request as continued', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [
+        user(),
+        tools('t1', 2),
+        agent('evt_a1', 'asked first', 4),
+        tools('t_b', 6),
+        agent('evt_ab', 'still asking', 8),
+        requestRow('evt_req', 10),
+        tools('t2', 12),
+        agent('evt_a2', 'answered after request', 15),
+        tools('t3', 17),
+        agent('evt_a3', 'wrapped up', 20),
+      ],
+      working: false,
+    })
+
+    const labels = dividerTexts()
+    expect(labels.some((label) => label.includes('Worked for'))).toBe(true)
+    expect(labels.some((label) => label.includes('Continued for'))).toBe(true)
+  })
+
+  it('keeps a failed call visible while folded', async () => {
+    const failed: TranscriptRow = {
+      kind: ETranscriptKind.Tools,
+      id: 't_fail',
+      calls: [
+        {
+          id: 'c_ok',
+          name: 'bash',
+          kind: EToolKind.Shell,
+          state: EToolState.Done,
+          label: 'ls',
+          work: {
+            action: EWorkAction.Command,
+            path: null,
+            running: false,
+            failed: false,
+            live: 'ls',
+          },
+        },
+        {
+          id: 'c_fail',
+          name: 'bash',
+          kind: EToolKind.Shell,
+          state: EToolState.Error,
+          label: 'cat missing',
+          errorText: 'no such file',
+          work: {
+            action: EWorkAction.Command,
+            path: null,
+            running: false,
+            failed: true,
+            live: 'cat missing',
+          },
+        },
+      ],
+      at: at(8),
+    }
+    await mountWith({
+      rewind: null,
+      rows: [
+        user(),
+        failed,
+        agent('evt_a1', 'retrying', 12),
+        tools('t2', 15),
+        agent('evt_a', 'done', 20),
+      ],
+      working: false,
+    })
+
+    expect(divider()).not.toBeNull()
+    expect(text()).toContain('no such file')
+  })
+
+  it('renders a turn open when the fold would hide only one part', async () => {
+    await mountWith({
+      rewind: null,
+      rows: [user(), tools('t1', 5), agent('evt_a', 'done', 10)],
+      working: false,
+    })
+
+    expect(divider()).toBeNull()
+    expect(text()).toContain('Worked for')
   })
 })

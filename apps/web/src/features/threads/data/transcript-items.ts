@@ -62,6 +62,7 @@ export type TranscriptItem = Timed &
         kind: ETranscriptKind.User
         id: string
         text: string
+        steer?: true
         attachments?: readonly Attachment[]
         command?: ConsumedCommand | undefined
         clientId?: string | undefined
@@ -140,6 +141,7 @@ function userItemOf(entry: OperatorSaidEntry): TranscriptItem | null {
     kind: ETranscriptKind.User,
     id: entry.key,
     text: entry.text,
+    ...(entry.steer ? { steer: true as const } : {}),
     ...(entry.attachments.length === 0 ? {} : { attachments: entry.attachments }),
     ...(entry.command === undefined ? {} : { command: entry.command }),
     ...(entry.clientId === undefined ? {} : { clientId: entry.clientId }),

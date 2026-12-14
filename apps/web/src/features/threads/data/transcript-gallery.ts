@@ -9,7 +9,7 @@ import {
   type Segment,
   type Turn,
 } from './transcript-turns'
-import { turnFoldOf } from './turn-fold'
+import { turnFoldsOf, type TurnFold } from './turn-fold'
 
 export enum EGallerySource {
   Picture = 'picture',
@@ -100,18 +100,19 @@ const segmentImagesOf = (segment: Segment): Found[] => {
   return []
 }
 
-const agentTurnImagesOf = (turn: AgentTurn): Found[] => {
-  const fold = turnFoldOf(turn)
+const agentTurnImagesOf = (args: { turn: AgentTurn; fold: TurnFold | null }): Found[] => {
+  const { fold } = args
   const shown = new Set(fold?.shownWhenFolded.map((segment) => segment.id))
   const hidden = new Set(
     fold?.body.flatMap((segment) => (shown.has(segment.id) ? [] : [segment.id])),
   )
-  return turn.segments.flatMap((segment) =>
+  return args.turn.segments.flatMap((segment) =>
     segmentImagesOf(segment).map((found) => ({ ...found, folded: hidden.has(segment.id) })),
   )
 }
 
-const turnImagesOf = (turn: Turn): Found[] => {
+const turnImagesOf = (args: { turn: Turn; fold: TurnFold | null }): Found[] => {
+  const { turn } = args
   switch (turn.kind) {
     case ETurnKind.User:
       if (turn.item.command !== undefined) return []
@@ -126,7 +127,7 @@ const turnImagesOf = (turn: Turn): Found[] => {
         ? messageImagesOf({ text: turn.item.report ?? '', attachments: turn.item.attachments })
         : attachmentImagesOf(turn.item.attachments ?? NO_ATTACHMENTS)
     case ETurnKind.Agent:
-      return agentTurnImagesOf(turn)
+      return agentTurnImagesOf({ turn, fold: args.fold })
     default:
       return []
   }
@@ -134,8 +135,9 @@ const turnImagesOf = (turn: Turn): Found[] => {
 
 export function galleryOf(turns: readonly Turn[]): readonly GalleryEntry[] {
   const seen = new Set<string>()
+  const folds = turnFoldsOf(turns)
   return turns.flatMap((turn) =>
-    turnImagesOf(turn).flatMap((found) => {
+    turnImagesOf({ turn, fold: folds.get(turn.id) ?? null }).flatMap((found) => {
       const key = galleryKeyOf({ turnId: turn.id, id: found.id })
       if (seen.has(key)) return []
       seen.add(key)

@@ -7,7 +7,7 @@ const meta = {
   title: 'AI/Worked Divider',
   component: WorkedDivider,
   args: {
-    duration: '2m 50s',
+    label: 'Worked for 2m 50s',
     files: { count: 10, added: 184, removed: 37 },
     open: false,
     onToggle: () => undefined,
@@ -36,3 +36,7 @@ export const Open: Story = { args: { open: true } }
 export const WithoutFiles: Story = { args: { files: undefined } }
 
 export const SingleFile: Story = { args: { files: { count: 1, added: 12, removed: 0 } } }
+
+export const Stopped: Story = { args: { label: 'You stopped after 40s' } }
+
+export const Continued: Story = { args: { label: 'Continued for 1m 12s' } }

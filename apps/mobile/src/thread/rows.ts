@@ -75,6 +75,9 @@ const agentMessageOf = (
   return { text: entry.report, caption: entry.caption, attachments }
 }
 
+const isRequestEntry = (entry: TranscriptEntry): boolean =>
+  entry.kind === EEntryKind.OperatorInput || entry.kind === EEntryKind.OperatorRequest
+
 export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
@@ -274,7 +277,7 @@ export function rowsOf(args: {
           latest: entry.key === latestWakeKey,
         })
         if (notice === null) continue
-        push(notice)
+        push(isRequestEntry(entry) ? { ...notice, request: true as const } : notice)
         continue
       }
     }

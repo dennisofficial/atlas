@@ -50,7 +50,7 @@ const foldRow = (id: string): FoldRow => ({
   kind: ERowKind.Fold,
   id,
   open: false,
-  elapsed: '1s',
+  label: 'Worked for 1s',
   files: null,
 })
 
