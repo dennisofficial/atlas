@@ -51,7 +51,15 @@ hook                            one per hook (hook, phase)
 └ resource.arm
 └ resource.load               (resource, phase)
 └ resource.append             (drafts)
+└ cloud.sync                  (phase), only under the cloud-sync hook
 ```
+
+The `cloud-sync` before-turn hook pushes changed Cloud files and the signing key to the sandbox.
+Its `cloud.sync` children say where it spent its time: `phase=queue` is the wait behind a push
+still running for the same thread, `versions` the settings-versions database read, `files` the
+mount of the Cloud files and `signing` the signing-key rewrite. `files` and `signing` appear only
+when the version changed since the record last noted it. A slow hook with no child predates
+this span (2026-12-14).
 
 The `resource.*` spans are plugin resources refreshing. They also appear under `tool.invoke` when
 a tool triggers the refresh. A refresh that no turn starts is a root `resource.refresh` span with
@@ -141,7 +149,7 @@ one back.
 | `firstTokenMs` | `turn` | Turn start minus the same prompt post time, to the first streamed chunk of the turn's first `model.call` |
 | `provider`, `model` | `turn`, `model.call`, `model.resolve` | Which model ran |
 | `auth` | `model.call` | `oauth` or the API-key kind |
-| `phase` | `model.resolve`, `resource.load`, `resource.status` | `kept`, `timed-out` or `read-failed` on a resolve; the refresh reason on a resource span |
+| `phase` | `model.resolve`, `resource.load`, `resource.status`, `cloud.sync` | `kept`, `timed-out` or `read-failed` on a resolve; the refresh reason on a resource span; `queue`, `versions`, `files` or `signing` on a cloud sync |
 | `waitFor` | `resource.wait` | What the blocked turn start waited for: `initial-refresh`, `background-load`, `changed-resource` or `settle`; `resource` names the resource for a background load or the changed setting |
 | `first_chunk_ms` | `model.call` | Request to the first streamed chunk of any kind |
 | `first_reasoning_ms` | `model.call` | Request to the first thinking chunk; absent when the model did not think |
