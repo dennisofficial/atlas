@@ -7,10 +7,8 @@ import { latestReliefSeq } from '../record/rotation'
 
 export const ROTATE_CONTEXT_TOOL_NAME = 'rotate_context'
 
-const ROTATE_INSTRUCTIONS_LIMIT = 2000
-
 export const rotateContextInputSchema = z.strictObject({
-  instructions: z.string().max(ROTATE_INSTRUCTIONS_LIMIT).optional(),
+  instructions: z.string().optional(),
 })
 
 export type RotateRequest = { callId: CallId; instructions?: string | undefined }
