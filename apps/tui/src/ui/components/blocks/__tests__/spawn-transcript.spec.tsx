@@ -32,13 +32,14 @@ const rawEvent = (body: Record<string, unknown>): Event => {
   }) as Event
 }
 
-const spawned = (agentId: string, intent: string): Event =>
+const spawned = (agentId: string, intent: string, group?: string): Event =>
   rawEvent({
     type: 'agent-spawned',
     agentId,
     agentType: 'builder',
     intent,
     mode: 'fresh',
+    ...(group === undefined ? {} : { group }),
   })
 
 const spawnCall = (agentId: string, intent: string, n: number): Event[] =>
@@ -122,8 +123,8 @@ describe('a spawn in the transcript', () => {
 })
 
 const landedLog = (): Event[] => [
-  spawned('thr_a', 'read the tracing tree'),
-  spawned('thr_b', 'inventory the client'),
+  spawned('thr_a', 'read the tracing tree', 'step-1'),
+  spawned('thr_b', 'inventory the client', 'step-1'),
   ...spawnCall('thr_a', 'read the tracing tree', 1),
   ...spawnCall('thr_b', 'inventory the client', 2),
   ended('thr_a', 'read the tracing tree', 'traced it'),

@@ -696,6 +696,38 @@ describe('rowsOf for a sub-agent spawn', () => {
     })
   })
 
+  it('lands a sub-agent ending in the latest turn at its notice, ahead of the reply', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-1',
+          agentId: 'thr_child',
+          agentType: 'explore',
+          report: 'all done',
+        },
+        said('a1', 'the report says done'),
+      ],
+      working: false,
+      spawns: [
+        spawnOf({
+          agentId: 'thr_child',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-11-08T20:00:09.000Z',
+        }),
+      ],
+      landedIds: new Set(['thr_child']),
+      atOf: () => '2026-11-08T20:00:00.000Z',
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Spawn,
+      ERowKind.Message,
+    ])
+    expect(rows[1]).toMatchObject({ kind: ERowKind.Spawn, agentId: 'thr_child' })
+  })
+
   it('absorbs a docked sub-agent ending so only its dock row reports it', () => {
     const rows = rowsOf({
       entries: [

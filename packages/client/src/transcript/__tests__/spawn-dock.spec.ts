@@ -84,7 +84,12 @@ const spawned = (args: {
     },
   })
 
-const ended = (args: { seq: number; seconds: number; agentId: string }): RecordEvent =>
+const ended = (args: {
+  seq: number
+  seconds: number
+  agentId: string
+  held?: boolean
+}): RecordEvent =>
   eventOf({
     seq: args.seq,
     at: at(args.seconds),
@@ -97,6 +102,7 @@ const ended = (args: { seq: number; seconds: number; agentId: string }): RecordE
       prose: 'Found 3 issues',
       turns: 2,
       toolCalls: 5,
+      ...(args.held === true ? { held: true } : {}),
     },
   })
 
@@ -133,15 +139,15 @@ describe('spawnDockOf', () => {
     expect(dock.landedIds.size).toBe(0)
   })
 
-  it('keeps a sub-agent that ended during the latest turn docked', () => {
+  it('lands a sub-agent that ended during the latest turn', () => {
     const events = [
       turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
       spawned({ seq: 2, seconds: 5, agentId: 'a' }),
       ended({ seq: 3, seconds: 7, agentId: 'a' }),
     ]
     const dock = dockOf(events)
-    expect(idsOf(dock.docked)).toEqual(['a'])
-    expect(dock.landedIds.size).toBe(0)
+    expect(dock.docked).toEqual([])
+    expect([...dock.landedIds]).toEqual(['a'])
   })
 
   it('lands a sub-agent that ended during an earlier turn', () => {
@@ -157,7 +163,7 @@ describe('spawnDockOf', () => {
     expect([...dock.landedIds]).toEqual(['a'])
   })
 
-  it('docks a sub-agent that ended while no turn was open and the next turn is the latest', () => {
+  it('lands a sub-agent that ended while no turn was open once its notice turn starts', () => {
     const events = [
       turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
       spawned({ seq: 2, seconds: 2, agentId: 'a' }),
@@ -166,8 +172,8 @@ describe('spawnDockOf', () => {
       turnStarted({ seq: 5, turnId: 't2', seconds: 20 }),
     ]
     const dock = dockOf(events)
-    expect(idsOf(dock.docked)).toEqual(['a'])
-    expect(dock.landedIds.size).toBe(0)
+    expect(dock.docked).toEqual([])
+    expect([...dock.landedIds]).toEqual(['a'])
   })
 
   it('lands a sub-agent whose next turn is followed by a later one', () => {
@@ -214,15 +220,16 @@ describe('spawnDockOf', () => {
       spawned({ seq: 2, seconds: 5, agentId: 'a' }),
       spawned({ seq: 3, seconds: 2, agentId: 'b' }),
       spawned({ seq: 4, seconds: 1, agentId: 'c' }),
-      ended({ seq: 5, seconds: 25, agentId: 'c' }),
-      spawned({ seq: 6, seconds: 1, agentId: 'd' }),
-      ended({ seq: 7, seconds: 18, agentId: 'd' }),
+      spawned({ seq: 5, seconds: 1, agentId: 'd' }),
+      turnEnded({ seq: 6, turnId: 't1', seconds: 10 }),
+      ended({ seq: 7, seconds: 25, agentId: 'c' }),
+      ended({ seq: 8, seconds: 18, agentId: 'd' }),
     ]
     const dock = dockOf(events)
     expect(idsOf(dock.docked)).toEqual(['b', 'a', 'c', 'd'])
   })
 
-  it('docks an ending that shares its instant with the turn it closed when a later turn is latest', () => {
+  it('lands an ending that shares its instant with the turn it closed', () => {
     const events = [
       turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
       spawned({ seq: 2, seconds: 5, agentId: 'a' }),
@@ -231,16 +238,16 @@ describe('spawnDockOf', () => {
       turnStarted({ seq: 5, turnId: 't2', seconds: 20 }),
     ]
     const dock = dockOf(events)
-    expect(idsOf(dock.docked)).toEqual(['a'])
-    expect(dock.landedIds.size).toBe(0)
+    expect(dock.docked).toEqual([])
+    expect([...dock.landedIds]).toEqual(['a'])
   })
 
-  it('ignores turns recorded on another depth when it lands a main-thread ending', () => {
+  it('ignores turns recorded on another depth when it places a main-thread ending', () => {
     const events = [
       turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
       spawned({ seq: 2, seconds: 2, agentId: 'a' }),
-      ended({ seq: 3, seconds: 5, agentId: 'a' }),
-      turnEnded({ seq: 4, turnId: 't1', seconds: 10 }),
+      turnEnded({ seq: 3, turnId: 't1', seconds: 5 }),
+      ended({ seq: 4, seconds: 6, agentId: 'a' }),
       turnStarted({ seq: 5, turnId: 'n1', seconds: 12, depth: 1 }),
       turnEnded({ seq: 6, turnId: 'n1', seconds: 13, depth: 1 }),
     ]
@@ -275,6 +282,48 @@ describe('spawnDockOf', () => {
     const dock = dockOf(events)
     expect(dock.docked).toEqual([])
     expect([...dock.landedIds]).toEqual(['a'])
+  })
+
+  it('lands a finished member while its running sibling stays docked', () => {
+    const events = [
+      turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
+      spawned({ seq: 2, seconds: 2, agentId: 'a' }),
+      spawned({ seq: 3, seconds: 3, agentId: 'b' }),
+      ended({ seq: 4, seconds: 8, agentId: 'a' }),
+    ]
+    const dock = dockOf(events)
+    expect(idsOf(dock.docked)).toEqual(['b'])
+    expect([...dock.landedIds]).toEqual(['a'])
+  })
+
+  it('keeps a held ending docked until its release', () => {
+    const events = [
+      turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
+      spawned({ seq: 2, seconds: 2, agentId: 'a' }),
+      spawned({ seq: 3, seconds: 3, agentId: 'b' }),
+      ended({ seq: 4, seconds: 8, agentId: 'a', held: true }),
+      turnEnded({ seq: 5, turnId: 't1', seconds: 10 }),
+      turnStarted({ seq: 6, turnId: 't2', seconds: 20 }),
+      ended({ seq: 7, seconds: 30, agentId: 'a' }),
+    ]
+    const dock = dockOf(events)
+    expect(idsOf(dock.docked)).toEqual(['b'])
+    expect([...dock.landedIds]).toEqual(['a'])
+  })
+
+  it('docks a held ending as finished before its release', () => {
+    const events = [
+      turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
+      spawned({ seq: 2, seconds: 2, agentId: 'a' }),
+      spawned({ seq: 3, seconds: 3, agentId: 'b' }),
+      ended({ seq: 4, seconds: 8, agentId: 'a', held: true }),
+      turnEnded({ seq: 5, turnId: 't1', seconds: 10 }),
+      turnStarted({ seq: 6, turnId: 't2', seconds: 20 }),
+    ]
+    const dock = dockOf(events)
+    expect(idsOf(dock.docked)).toEqual(['b', 'a'])
+    expect(dock.docked[1]?.status).toBe(EAgentStatus.Finished)
+    expect(dock.landedIds.size).toBe(0)
   })
 })
 

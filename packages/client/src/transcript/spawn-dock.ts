@@ -1,4 +1,4 @@
-import { isTeammateType, recordsLifecycle, type RecordEvent } from '@dltech/atlas-core'
+import { isNoticeDelivery, isTeammateType, type RecordEvent } from '@dltech/atlas-core'
 
 import type { SpawnItem } from './spawns'
 
@@ -9,7 +9,7 @@ export type SpawnDock = { docked: SpawnItem[]; landedIds: ReadonlySet<string> }
 
 type TurnStart = { turnId: string; seq: number; index: number }
 
-type Landings = { turnCount: number; byAgent: Map<string, number | undefined> }
+type Landings = { byAgent: Map<string, number | undefined> }
 
 function turnStartsOf(events: readonly RecordEvent[]): TurnStart[] {
   const starts: TurnStart[] = []
@@ -27,7 +27,8 @@ function nextStartAfter(args: { starts: readonly TurnStart[]; seq: number }): nu
 function landingsOf(events: readonly RecordEvent[]): Landings {
   const starts = turnStartsOf(events)
   const bySeq = new Map(starts.map((start) => [start.seq, start]))
-  const byAgent = new Map<string, number | undefined>()
+  const recorded = new Map<string, number | undefined>()
+  const delivered = new Map<string, number | undefined>()
   const open: TurnStart[] = []
   for (const event of events) {
     if (event.type === 'turn-started') {
@@ -42,16 +43,18 @@ function landingsOf(events: readonly RecordEvent[]): Landings {
       if (ended >= 0) open.splice(ended, 1)
       continue
     }
-    if (event.type === 'agent-ended') {
-      if (!recordsLifecycle(event)) continue
-      const turn = open.at(-1)
-      byAgent.set(
-        event.agentId,
-        turn === undefined ? nextStartAfter({ starts, seq: event.seq }) : turn.index,
-      )
+    if (event.type === 'agent-restarted') {
+      recorded.delete(event.agentId)
+      delivered.delete(event.agentId)
+      continue
     }
+    if (event.type !== 'agent-ended' || event.held === true) continue
+    const turn = open.at(-1)
+    const landing = turn === undefined ? nextStartAfter({ starts, seq: event.seq }) : turn.index
+    if (isNoticeDelivery(event)) delivered.set(event.agentId, landing)
+    else recorded.set(event.agentId, landing)
   }
-  return { turnCount: starts.length, byAgent }
+  return { byAgent: new Map([...recorded, ...delivered]) }
 }
 
 const timeOf = (at: string | undefined): number | undefined => {
@@ -84,7 +87,6 @@ export function spawnDockOf(args: {
       (event) => event.depth === 0,
     ),
   )
-  const latest = landings.turnCount - 1
   const docked: SpawnItem[] = []
   const landedIds = new Set<string>()
   for (const item of args.items) {
@@ -94,7 +96,7 @@ export function spawnDockOf(args: {
       continue
     }
     const landing = landings.byAgent.get(item.agentId)
-    if (landing === undefined || landing === latest) {
+    if (landing === undefined) {
       docked.push(item)
       continue
     }

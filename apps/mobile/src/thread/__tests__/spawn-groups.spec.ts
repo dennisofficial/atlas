@@ -27,11 +27,14 @@ const imagesOf = (id: string): ImagesRow => ({ kind: ERowKind.Images, id, images
 
 const overrideNever = () => undefined
 
-const running = (): ThreadRow[] => [spawnOf({ id: 's1' }), spawnOf({ id: 's2' })]
+const running = (): ThreadRow[] => [
+  spawnOf({ id: 's1', group: 'step-1' }),
+  spawnOf({ id: 's2', group: 'step-1' }),
+]
 
 const settled = (): ThreadRow[] => [
-  spawnOf({ id: 's1', status: EAgentStatus.Finished }),
-  spawnOf({ id: 's2', status: EAgentStatus.Failed }),
+  spawnOf({ id: 's1', status: EAgentStatus.Finished, group: 'step-1' }),
+  spawnOf({ id: 's2', status: EAgentStatus.Failed, group: 'step-1' }),
 ]
 
 const groupsIn = ({
@@ -56,9 +59,12 @@ describe('groupedSpawnRowsOf', () => {
     expect(rows[0]?.kind).toBe(ERowKind.Spawn)
   })
 
-  it('collects two or more consecutive spawns into one group keyed on the first agent', () => {
+  it('collects two or more consecutive spawns of one spawn step into one group keyed on the first agent', () => {
     const rows = groupedSpawnRowsOf({
-      rows: [spawnOf({ id: 's1', agentId: 'first' }), spawnOf({ id: 's2', agentId: 'second' })],
+      rows: [
+        spawnOf({ id: 's1', agentId: 'first', group: 'step-1' }),
+        spawnOf({ id: 's2', agentId: 'second', group: 'step-1' }),
+      ],
       overrideOf: overrideNever,
     })
 
@@ -66,6 +72,18 @@ describe('groupedSpawnRowsOf', () => {
     const [group] = groupsIn({ rows })
     expect(group?.id).toBe('spawn-group:first')
     expect(group?.members.map((member) => member.id)).toEqual(['s1', 's2'])
+  })
+
+  it('keeps adjacent spawns of different spawn steps as separate rows', () => {
+    const rows = groupedSpawnRowsOf({
+      rows: [
+        spawnOf({ id: 's1', agentId: 'first', group: 'step-1' }),
+        spawnOf({ id: 's2', agentId: 'second', group: 'step-2' }),
+      ],
+      overrideOf: overrideNever,
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Spawn, ERowKind.Spawn])
   })
 
   it('keeps a run apart when another row separates it', () => {

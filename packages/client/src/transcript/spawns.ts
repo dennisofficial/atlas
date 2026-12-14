@@ -20,6 +20,7 @@ export type SpawnItem = {
   intent: string
   status: EAgentStatus
   brief?: string
+  group?: string
   at?: string | undefined
   endedAt?: string
   files?: FilesChanged
@@ -85,6 +86,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
     intent: spawn.intent,
     status,
     at: spawn.at,
+    ...(spawn.group === undefined ? {} : { group: spawn.group }),
     ...(spawn.model === undefined ? {} : { model: spawn.model }),
     ...(ended === undefined ? {} : { endedAt: ended.at }),
     ...(files === undefined ? {} : { files }),
