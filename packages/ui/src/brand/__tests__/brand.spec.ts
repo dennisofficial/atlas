@@ -51,6 +51,27 @@ describe('brandOfModel', () => {
     )
   })
 
+  it('reads the model family from an unprefixed Inference.net id', () => {
+    const inference = (modelId: string) => brandOfModel({ providerId: 'inference', modelId })
+    expect(inference('claude-opus-4-6')).toBe(EBrand.Anthropic)
+    expect(inference('deepseek-v4.1-flash-1017')).toBe(EBrand.DeepSeek)
+    expect(inference('gemini-3.5-flash')).toBe(EBrand.Gemini)
+    expect(inference('gemma-3-27b-it')).toBe(EBrand.Gemini)
+    expect(inference('glm-5.3')).toBe(EBrand.Zai)
+    expect(inference('gpt-6-sol')).toBe(EBrand.OpenAI)
+    expect(inference('grok-4.6')).toBe(EBrand.Grok)
+    expect(inference('kimi-k3-fast')).toBe(EBrand.Kimi)
+    expect(inference('llama-3.3-70b-instruct')).toBe(EBrand.Meta)
+    expect(inference('minimax-m3.1-flash')).toBe(EBrand.MiniMax)
+    expect(inference('qwen3-14b')).toBe(EBrand.Qwen)
+    expect(inference('ergo-1.0')).toBe(EBrand.Inference)
+    expect(inference('inference-net/schematron-v2-small')).toBe(EBrand.Inference)
+  })
+
+  it('reads the model family when the vendor prefix names a host', () => {
+    expect(brandOfModel({ providerId: 'gateway', modelId: 'fireworks/kimi-k2' })).toBe(EBrand.Kimi)
+  })
+
   it('maps a direct provider with no vendor prefix', () => {
     expect(brandOfModel({ providerId: 'anthropic', modelId: 'claude-opus-4-5' })).toBe(
       EBrand.Anthropic,

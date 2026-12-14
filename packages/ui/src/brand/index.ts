@@ -194,11 +194,35 @@ const VENDOR_BRANDS: Record<string, EBrand> = {
   'bytedance-seed': EBrand.ByteDance,
 }
 
-const vendorOf = (modelId: string): string => {
+const FAMILY_BRANDS: ReadonlyArray<readonly [RegExp, EBrand]> = [
+  [/^claude/, EBrand.Anthropic],
+  [/^(gpt|chatgpt|codex|o\d)/, EBrand.OpenAI],
+  [/^(gemini|gemma)/, EBrand.Gemini],
+  [/^deepseek/, EBrand.DeepSeek],
+  [/^grok/, EBrand.Grok],
+  [/^kimi/, EBrand.Kimi],
+  [/^(qwen|qwq)/, EBrand.Qwen],
+  [/^glm/, EBrand.Zai],
+  [/^(mistral|ministral|magistral|codestral|devstral|pixtral)/, EBrand.Mistral],
+  [/^llama/, EBrand.Meta],
+  [/^minimax/, EBrand.MiniMax],
+  [/^command/, EBrand.Cohere],
+  [/^nova/, EBrand.Amazon],
+]
+
+type ModelIdParts = { vendor: string; slug: string }
+
+const partsOf = (modelId: string): ModelIdParts => {
   const stripped = modelId.startsWith('~') ? modelId.slice(1) : modelId
   const slash = stripped.indexOf('/')
-  return slash === -1 ? '' : stripped.slice(0, slash)
+  if (slash === -1) return { vendor: '', slug: stripped.toLowerCase() }
+  return { vendor: stripped.slice(0, slash), slug: stripped.slice(slash + 1).toLowerCase() }
 }
 
-export const brandOfModel = (ref: { providerId: string; modelId: string }): EBrand | undefined =>
-  VENDOR_BRANDS[vendorOf(ref.modelId)] ?? brandOfProvider(ref.providerId)
+const familyBrandOf = (slug: string): EBrand | undefined =>
+  FAMILY_BRANDS.find(([pattern]) => pattern.test(slug))?.[1]
+
+export const brandOfModel = (ref: { providerId: string; modelId: string }): EBrand | undefined => {
+  const { vendor, slug } = partsOf(ref.modelId)
+  return VENDOR_BRANDS[vendor] ?? familyBrandOf(slug) ?? brandOfProvider(ref.providerId)
+}
