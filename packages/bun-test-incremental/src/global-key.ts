@@ -3,10 +3,10 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { globSync } from 'tinyglobby'
 import { envDigest, Hasher, sha256 } from './fingerprint'
 import { traceImports } from './import-graph'
+import { lockfileClosure } from './lockfile-closure'
 
 const ROOT_INPUTS = [
   'package.json',
-  'bun.lock',
   'bun.lockb',
   'bunfig.toml',
   'tsconfig.base.json',
@@ -69,8 +69,10 @@ export function computeGlobalKey(params: {
   const { repoRoot, projectRoot, pluginDir, globalInputs, env } = params
   const project = relative(repoRoot, projectRoot) || '.'
   const plugin = relative(repoRoot, pluginDir)
+  const closure = lockfileClosure({ repoRoot, project })
   const patterns = [
     ...ROOT_INPUTS,
+    ...(closure ? [] : ['bun.lock']),
     `${project}/package.json`,
     `${project}/bunfig.toml`,
     `${project}/tsconfig*.json`,
@@ -80,7 +82,7 @@ export function computeGlobalKey(params: {
   ]
   const files = new Set([
     ...globSync(patterns, { cwd: repoRoot, dot: true, ignore: IGNORE }),
-    ...workspaceManifests(repoRoot),
+    ...(closure ? [...closure.manifests, ...closure.patches] : workspaceManifests(repoRoot)),
   ])
   for (const path of preloadInputs({ repoRoot, projectRoot })) {
     const rel = isAbsolute(path) ? relative(repoRoot, path) : path
@@ -93,7 +95,8 @@ export function computeGlobalKey(params: {
     `bun=${Bun.version}`,
     `platform=${process.platform}-${process.arch}`,
     `env=${envDigest([...DEFAULT_ENV, ...env], process.env)}`,
+    `lock=${closure?.digest ?? 'whole'}`,
     ...[...files].sort().map((file) => `${file}=${hasher.hash(`f:${file}`)}`),
   ]
-  return { key: sha256(parts.join('\n')), inputs: files.size }
+  return { key: sha256(parts.join('\n')), inputs: files.size, closure }
 }
