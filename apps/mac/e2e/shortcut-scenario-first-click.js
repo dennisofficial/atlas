@@ -84,14 +84,14 @@ export async function proveFirstClick({ probe, input, origin, win, native, activ
   const host = countDowns(win.webContents)
   const page = countDowns(pageA)
   await pageA.executeJavaScript(PAGE_SPY)
-  const gate = process.env.ATLAS_FIRST_CLICK_GATE ?? 'none'
+  const gate = 'point-at-page'
   activateWindow()
   pageA.focus()
   await probe.waitFor({
     read: async () => {
       const state = await probe.pageState(pageA)
       const slots = native()
-      const front = gate === 'frontmost' ? (await input.frontmostPid()) === process.pid : true
+      const front = true
       return win.isFocused() === true &&
         pageA.isFocused() === true &&
         state.focused === true &&
@@ -104,28 +104,24 @@ export async function proveFirstClick({ probe, input, origin, win, native, activ
     message: 'the native page never became the focused keyboard target',
   })
   const frontBefore = await input.frontmostPid()
-  const field = await probe.clickPage({
-    contents: pageA,
-    selector: '#field',
-    bounds: () => win.getContentBounds(),
-  })
   const hostState = await probe.host()
   const before = await probe.pageState(pageA)
   const facts = {
     gate,
     pid: process.pid,
     frontBefore,
-    point: field,
     slot: hostState.slot,
     nativeRect: nativeRectOf({ win, contents: pageA }),
     contentBounds: win.getContentBounds(),
     spyBefore: await spyOf(pageA),
   }
-  if (gate === 'hover') {
-    await input.hover(field)
-    await sleep(150)
-  }
-  if (gate === 'wait') await sleep(1000)
+  const field = await probe.pointAtPage({
+    contents: pageA,
+    selector: '#field',
+    bounds: () => win.getContentBounds(),
+    input,
+  })
+  facts.point = field
   const movesBefore = page.moves
   await input.click(field)
   const domMs = await within({
@@ -169,10 +165,11 @@ export async function proveFirstClick({ probe, input, origin, win, native, activ
       timeout: 3000,
     }),
   }
-  const link = await probe.clickPage({
+  const link = await probe.pointAtPage({
     contents: pageA,
     selector: '#link',
     bounds: () => win.getContentBounds(),
+    input,
   })
   const beforeLink = await probe.pageState(pageA)
   const linkDowns = { host: host.downs, page: page.downs }

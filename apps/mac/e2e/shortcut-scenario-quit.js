@@ -70,7 +70,12 @@ export async function proveQuit({ probe, input, os, box, win, result, cleanup, c
   const pageId = page.id
   const pageIds = probe.pages().map((contents) => contents.id)
 
-  const fieldPoint = await probe.clickPage({ contents: page, selector: '#field', bounds: box })
+  const fieldPoint = await probe.pointAtPage({
+    contents: page,
+    selector: '#field',
+    bounds: box,
+    input,
+  })
   await input.click(fieldPoint)
   await probe.waitFor({
     read: async () => (await probe.pageState(page)).focused,

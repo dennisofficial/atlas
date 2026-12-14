@@ -87,7 +87,7 @@ describe.skipIf(ITERATIONS === 0)('first OS click stress', () => {
       }
       const settles = runs.flatMap((run) => run.settles ?? [])
       const summary = {
-        gate: process.env.ATLAS_FIRST_CLICK_GATE ?? 'none',
+        gate: runs[0]?.gate ?? 'point-at-page',
         iterations: runs.length,
         errors: runs.filter((run) => run.error !== undefined).length,
         firstMissed: runs.filter((run) => run.first?.domMs === null).length,
@@ -118,7 +118,7 @@ describe.skipIf(ITERATIONS === 0)('first OS click stress', () => {
       }
       mkdirSync(EVIDENCE, { recursive: true })
       writeFileSync(
-        join(EVIDENCE, `first-click-${summary.gate}.json`),
+        join(EVIDENCE, `first-click-${summary.gate}-${process.pid}.json`),
         JSON.stringify({ summary, runs }, null, 1),
       )
       console.log(`FIRST_CLICK_SUMMARY ${JSON.stringify(summary)}`)

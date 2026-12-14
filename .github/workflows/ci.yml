@@ -492,8 +492,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gate: [none, hover, wait]
-        shard: [1]
+        gate: [point-at-page]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2.2.0
@@ -505,8 +505,18 @@ jobs:
         working-directory: apps/mac
         env:
           ATLAS_FIRST_CLICK_STRESS: '70'
-          ATLAS_FIRST_CLICK_GATE: ${{ matrix.gate }}
           ATLAS_BROWSER_EVIDENCE: ${{ runner.temp }}/first-click-evidence
+      - name: repeat the physical shortcut e2e
+        run: |
+          pass=0; fail=0
+          for i in $(seq 1 10); do
+            if bun test e2e/shortcuts.spec.js > "$RUNNER_TEMP/shortcuts-$i.log" 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); grep -E "error:|\(fail\)" "$RUNNER_TEMP/shortcuts-$i.log" | head -5; fi
+          done
+          echo "SHORTCUTS_REPEAT pass=$pass fail=$fail"
+          test "$fail" = 0
+        working-directory: apps/mac
+        env:
+          ATLAS_BROWSER_E2E: '1'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

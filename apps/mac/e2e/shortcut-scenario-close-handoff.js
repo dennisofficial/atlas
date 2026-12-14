@@ -6,7 +6,7 @@ const paneUrlOf = ({ state, id }) =>
 const focusActive = async ({ probe, input, state, native, bounds }) => {
   const page = probe.pageOfPath(pathOfUrl(activeUrlOf(state)))
   if (page === undefined) return
-  const field = await probe.clickPage({ contents: page, selector: '#field', bounds })
+  const field = await probe.pointAtPage({ contents: page, selector: '#field', bounds, input })
   await input.click(field)
   await probe.waitFor({
     read: async () => (await probe.pageState(page)).focused && native().focus !== undefined,
