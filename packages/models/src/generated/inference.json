@@ -345,8 +345,8 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.08,
-      "outputPerMillion": 0.635
+      "inputPerMillion": 0.088,
+      "outputPerMillion": 0.698
     },
     "effort": {
       "off": "none",
@@ -1543,8 +1543,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.45,
-      "outputPerMillion": 7.25
+      "inputPerMillion": 1.35,
+      "outputPerMillion": 6.75
     },
     "effort": {
       "off": "none",
@@ -1568,8 +1568,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 2.4,
-      "outputPerMillion": 12
+      "inputPerMillion": 2,
+      "outputPerMillion": 10
     },
     "effort": {
       "off": "none",
@@ -1593,8 +1593,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.16,
-      "outputPerMillion": 5.8
+      "inputPerMillion": 1.08,
+      "outputPerMillion": 5.4
     },
     "effort": {
       "off": "none",

@@ -1108,8 +1108,8 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.89,
-      "outputPerMillion": 1.5069,
+      "inputPerMillion": 0.81303,
+      "outputPerMillion": 1.5534,
       "cacheReadPerMillion": 0.2
     },
     "effort": {
@@ -1156,11 +1156,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.14,
-      "outputPerMillion": 0.42,
-      "cacheReadPerMillion": 0.0042
+      "inputPerMillion": 0.05,
+      "outputPerMillion": 0.48,
+      "cacheReadPerMillion": 0.018
     },
     "effort": {
       "off": "none",
@@ -1213,6 +1213,32 @@
       "inputPerMillion": 0.3,
       "outputPerMillion": 1.2,
       "cacheReadPerMillion": 0.006
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "deepseek/deepseek-v4.1-flash-1214"
+    },
+    "label": "DeepSeek V4.1 Flash 1214",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 393216,
+    "cost": {
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
@@ -1860,9 +1886,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.0675,
-      "outputPerMillion": 0.2025,
-      "cacheReadPerMillion": 0.03375
+      "inputPerMillion": 0.09,
+      "outputPerMillion": 0.27,
+      "cacheReadPerMillion": 0.045
     }
   },
   {
@@ -2314,11 +2340,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.3,
-      "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.04
+      "inputPerMillion": 0.13,
+      "outputPerMillion": 0.9,
+      "cacheReadPerMillion": 0.02
     },
     "effort": {
       "low": "low",
@@ -2958,7 +2984,7 @@
     ],
     "maxOutputTokens": 770000,
     "cost": {
-      "inputPerMillion": 0.253,
+      "inputPerMillion": 0.21,
       "outputPerMillion": 8.1,
       "cacheReadPerMillion": 0.18
     },
@@ -3117,9 +3143,9 @@
     ],
     "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.05,
-      "outputPerMillion": 0.16,
-      "cacheReadPerMillion": 0.01
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.09,
+      "cacheReadPerMillion": 0.005
     }
   },
   {
@@ -5071,11 +5097,10 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 81920,
     "cost": {
-      "inputPerMillion": 0.249,
-      "outputPerMillion": 2.43,
-      "cacheReadPerMillion": 0.09462
+      "inputPerMillion": 0.32,
+      "outputPerMillion": 3.2
     }
   },
   {
@@ -5224,10 +5249,10 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.2208,
-      "outputPerMillion": 0.8808,
-      "cacheReadPerMillion": 0.0448,
-      "cacheWritePerMillion": 0.2752
+      "inputPerMillion": 0.32,
+      "outputPerMillion": 1.28,
+      "cacheReadPerMillion": 0.064,
+      "cacheWritePerMillion": 0.4
     }
   },
   {
@@ -5270,9 +5295,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 1.96,
-      "cacheReadPerMillion": 0.059
+      "inputPerMillion": 0.45,
+      "outputPerMillion": 3,
+      "cacheReadPerMillion": 0.1
     },
     "effort": {
       "off": "none",
@@ -5559,9 +5584,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.3,
+      "inputPerMillion": 0.25,
       "outputPerMillion": 1,
-      "cacheReadPerMillion": 0.04
+      "cacheReadPerMillion": 0.05
     },
     "effort": {
       "low": "low",
@@ -5872,9 +5897,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 0.24,
-      "cacheReadPerMillion": 0.012
+      "inputPerMillion": 0.075,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "off": "none",
@@ -6398,9 +6423,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.9394,
-      "outputPerMillion": 2.9524,
-      "cacheReadPerMillion": 0.17446
+      "inputPerMillion": 1.4,
+      "outputPerMillion": 4.4,
+      "cacheReadPerMillion": 0.26
     }
   },
   {
@@ -6591,6 +6616,29 @@
       "inputPerMillion": 1.68,
       "outputPerMillion": 5.28,
       "cacheReadPerMillion": 0.336
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "z-ai/glm-5.3:free"
+    },
+    "label": "GLM 5.3 (free)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 0,
+      "outputPerMillion": 0
     },
     "effort": {
       "low": "low",
@@ -7055,7 +7103,7 @@
     ],
     "maxOutputTokens": 693000,
     "cost": {
-      "inputPerMillion": 0.253,
+      "inputPerMillion": 0.21,
       "outputPerMillion": 8.1,
       "cacheReadPerMillion": 0.18
     },
