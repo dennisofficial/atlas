@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESpeechVoice, type TSpeechRate } from '@dltech/atlas-core'
-import { SPEECH_NEEDS_GATEWAY_KEY_CODE } from '@dltech/atlas-wire'
+import { SPEECH_NEEDS_GATEWAY_KEY_CODE } from '@dltech/atlas-wire/web'
 
 import type { ISpeechAudioEvents, SpeechSynthesize } from '../audio'
 import { SpeechPlayerController } from '../controller'

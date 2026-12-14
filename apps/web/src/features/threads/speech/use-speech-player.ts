@@ -6,7 +6,7 @@ import { type ISpeechPlayerState, SPEECH_RATES, type TSpeechRate } from '@dltech
 import { SpeechPlayerController } from '@dltech/atlas-client/speech'
 import { ESpeechFailure } from '@dltech/atlas-client/speech'
 import type { ESpeechVoice } from '@dltech/atlas-core'
-import { SPEECH_NEEDS_GATEWAY_KEY_NOTICE } from '@dltech/atlas-wire'
+import { SPEECH_NEEDS_GATEWAY_KEY_NOTICE } from '@dltech/atlas-wire/web'
 
 import { api, cloudCall } from '@/lib/api-client'
 

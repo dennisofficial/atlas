@@ -1,4 +1,4 @@
-import { SPEECH_NEEDS_GATEWAY_KEY_CODE } from '@dltech/atlas-wire'
+import { SPEECH_NEEDS_GATEWAY_KEY_CODE } from '@dltech/atlas-wire/web'
 
 export enum ESpeechFailure {
   NeedsGatewayKey = 'needs-gateway-key',
