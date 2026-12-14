@@ -1,4 +1,11 @@
 import {
+  EWorkStep,
+  type WorkSegmentSummary,
+  workSummaryOf,
+  type WorkStep,
+} from '@dltech/atlas-client/transcript'
+
+import {
   ETranscriptKind,
   type ReportItem,
   type SpawnItem,
@@ -31,7 +38,7 @@ export type WorkSegment = {
   kind: ESegmentKind.Work
   id: string
   items: WorkItem[]
-  stepCount: number
+  summary: WorkSegmentSummary
   running: boolean
   startedAt?: string
   endedAt?: string
@@ -117,8 +124,12 @@ export type Turn =
 export const WORKING_TURN_ID = 'working'
 const TURN_START = 'start'
 
-const stepsIn = (item: WorkItem): number =>
-  item.kind === ETranscriptKind.Thought ? 1 : item.calls.length
+const stepsOf = (items: readonly WorkItem[]): WorkStep[] =>
+  items.flatMap((item): WorkStep[] =>
+    item.kind === ETranscriptKind.Thought
+      ? [{ kind: EWorkStep.Thought, live: item.streaming || item.heldOpen }]
+      : item.calls.map((call) => ({ kind: EWorkStep.Call, call: call.work })),
+  )
 
 type TurnStart = { id: string; at?: string | undefined }
 
@@ -162,7 +173,7 @@ function workSegmentOf(args: {
     kind: ESegmentKind.Work,
     id: `${args.turnId}:work:${args.after}`,
     items: args.items,
-    stepCount: args.items.reduce((total, item) => total + stepsIn(item), 0),
+    summary: workSummaryOf(stepsOf(args.items)),
     running: false,
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(endedAt === undefined ? {} : { endedAt }),

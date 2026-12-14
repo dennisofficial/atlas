@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EEntryKind } from '@dltech/atlas-client/transcript'
+import { EEntryKind, workSummaryOf } from '@dltech/atlas-client/transcript'
 import { EResumePoint, type ResumePoint } from '@dltech/atlas-core'
 
 import {
@@ -12,6 +12,7 @@ import {
   type WorkRow,
 } from '../rows'
 import { isStoppedRow, resumeRowIdOf } from '../stopped-line'
+import { stepsOf } from '../work-rows'
 
 const message = (id: string, stopped: boolean): MessageRow => ({
   kind: ERowKind.Message,
@@ -37,7 +38,7 @@ const work = (id: string, items: readonly WorkItem[]): WorkRow => ({
   kind: ERowKind.Work,
   id,
   items,
-  stepCount: items.length,
+  summary: workSummaryOf(stepsOf(items)),
   running: false,
   elapsed: '',
   startedAt: undefined,

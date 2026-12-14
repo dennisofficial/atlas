@@ -136,7 +136,9 @@ export function SegmentView({
       <WorkSummary
         duration={duration}
         running={segment.running}
-        stepCount={segment.stepCount}
+        summary={segment.summary.actions}
+        failures={segment.summary.failures}
+        {...(segment.summary.live === null ? {} : { live: segment.summary.live })}
         {...(hint === undefined ? {} : { hint })}
       >
         {segment.items.map((item) => (

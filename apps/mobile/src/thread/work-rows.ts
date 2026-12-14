@@ -1,4 +1,11 @@
-import { EEntryKind, formatElapsed } from '@dltech/atlas-client/transcript'
+import {
+  EEntryKind,
+  EWorkStep,
+  formatElapsed,
+  workCallOf,
+  workSummaryOf,
+  type WorkStep,
+} from '@dltech/atlas-client/transcript'
 
 import { ERowKind, type WorkItem, type WorkRow } from './row-types'
 
@@ -27,8 +34,15 @@ export const latestStamp = (values: ReadonlyArray<string | undefined | null>): s
     return candidate > current ? value : latest
   }, undefined)
 
-const stepsIn = (item: WorkItem): number =>
-  item.kind === EEntryKind.ModelThought ? 1 : item.run.calls.length
+const stepsIn = (item: WorkItem): WorkStep[] =>
+  item.kind === EEntryKind.ModelThought
+    ? [{ kind: EWorkStep.Thought, live: item.streaming }]
+    : item.run.calls.map((call) => ({
+        kind: EWorkStep.Call,
+        call: workCallOf({ call, cwd: call.cwd ?? '' }),
+      }))
+
+export const stepsOf = (items: readonly WorkItem[]): WorkStep[] => items.flatMap(stepsIn)
 
 const elapsedOf = (args: { building: Building; now: number }): string => {
   if (args.building.durationMs !== undefined) return formatElapsed(args.building.durationMs)
@@ -42,7 +56,7 @@ export const workRowOf = (args: { building: Building; now: number }): WorkRow =>
   kind: ERowKind.Work,
   id: `work:${args.building.items[0]?.id ?? 'empty'}`,
   items: args.building.items,
-  stepCount: args.building.items.reduce((total, item) => total + stepsIn(item), 0),
+  summary: workSummaryOf(stepsOf(args.building.items)),
   running: args.building.running,
   elapsed: elapsedOf({ building: args.building, now: args.now }),
   startedAt: args.building.startedAt,

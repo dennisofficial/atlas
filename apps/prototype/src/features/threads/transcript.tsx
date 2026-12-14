@@ -89,7 +89,7 @@ function FirstTurn({ onOpenFile }: Pick<TranscriptProps, 'onOpenFile'>) {
   return (
     <ChatItem id="a1">
       <div className="flex flex-col gap-4">
-        <WorkSummary duration="33m" stepCount={FIRST_TURN_STEPS.length + 1}>
+        <WorkSummary duration="33m" summary={`${FIRST_TURN_STEPS.length + 1} steps`}>
           <Reasoning text={FIRST_TURN_REASONING} duration="9s" />
           <Steps steps={FIRST_TURN_STEPS} onOpenFile={onOpenFile} />
         </WorkSummary>
@@ -125,7 +125,7 @@ function SecondTurn({ state, approval, onApprove, onDeny, onOpenFile }: Transcri
           duration={SECOND_TURN_DURATION[state]}
           running={running}
           defaultOpen={!idle}
-          stepCount={steps.length}
+          summary={`${steps.length} steps`}
         >
           <Steps steps={steps} onOpenFile={onOpenFile} />
         </WorkSummary>

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import type { ChatHandle } from '@dltech/atlas-ui/ai/chat'
 import { MessageImageThumb } from '@dltech/atlas-ui/ai/message-images'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
+import { EWorkAction } from '@dltech/atlas-client/transcript'
 
 import { ETranscriptKind, type TranscriptItem } from '../../data/transcript-items'
 import { turnsOf } from '../../data/transcript-turns'
@@ -38,6 +39,13 @@ const readOf = (id: string, seed: string): TranscriptItem => ({
       kind: EToolKind.Read,
       state: EToolState.Done,
       label: 'read',
+      work: {
+        action: EWorkAction.Read,
+        path: null,
+        running: false,
+        failed: false,
+        live: 'Reading a file',
+      },
       image: { id: `${id}#image`, picture: pictureOf(seed), alt: `${id}.png` },
     },
   ],

@@ -6,7 +6,7 @@ import { EAgentStatus } from '@dltech/atlas-core'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { EBootStep, EBootStepState, type WireEvent } from '@dltech/atlas-wire/web'
 
-import { eventsFromWire } from '@dltech/atlas-client/transcript'
+import { eventsFromWire, EWorkAction } from '@dltech/atlas-client/transcript'
 import type { QueuedTurn } from '@/features/sessions/data/queued-transcript'
 import { ESegmentKind, ETurnKind } from '../data/transcript-turns'
 import {
@@ -128,6 +128,13 @@ describe('ThreadTranscript work groups', () => {
       kind: EToolKind.Shell,
       state: EToolState.Done,
       label: `ran ${id}`,
+      work: {
+        action: EWorkAction.Command,
+        path: null,
+        running: false,
+        failed: false,
+        live: `Running ${id}`,
+      },
     })
     await mount(null, [
       { kind: ETranscriptKind.User, id: 'u1', text: 'raise it', at: at(0) },
@@ -185,6 +192,13 @@ describe('ThreadTranscript read images', () => {
             kind: EToolKind.Read,
             state: EToolState.Done,
             label: 'shot.png',
+            work: {
+              action: EWorkAction.Read,
+              path: null,
+              running: false,
+              failed: false,
+              live: 'Reading shot.png',
+            },
             image: {
               id: 'c1#image',
               alt: 'shot.png',
@@ -212,6 +226,13 @@ describe('ThreadTranscript read images', () => {
             kind: EToolKind.Shell,
             state: EToolState.Done,
             label: 'ran c2',
+            work: {
+              action: EWorkAction.Command,
+              path: null,
+              running: false,
+              failed: false,
+              live: 'Running c2',
+            },
           },
         ],
         at: at(2),

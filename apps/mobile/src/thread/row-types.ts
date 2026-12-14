@@ -1,5 +1,11 @@
 import type { Attachment } from '@dltech/atlas-core'
-import type { EEntryKind, FilesChanged, SpawnItem, ToolRun } from '@dltech/atlas-client/transcript'
+import type {
+  EEntryKind,
+  FilesChanged,
+  SpawnItem,
+  ToolRun,
+  WorkSegmentSummary,
+} from '@dltech/atlas-client/transcript'
 
 import type { ENoticeTone } from './notice-fields'
 import type { ToolPictureView } from './tool-pictures'
@@ -64,7 +70,7 @@ export type WorkRow = {
   kind: ERowKind.Work
   id: string
   items: readonly WorkItem[]
-  stepCount: number
+  summary: WorkSegmentSummary
   running: boolean
   elapsed: string
   startedAt: string | undefined

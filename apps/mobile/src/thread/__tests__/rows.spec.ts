@@ -347,7 +347,7 @@ describe('rowsOf', () => {
     expect(work?.kind).toBe(ERowKind.Work)
     if (work?.kind !== ERowKind.Work) return
     expect(work.items).toHaveLength(2)
-    expect(work.stepCount).toBe(2)
+    expect(work.summary).toEqual({ actions: 'Read 1 file', failures: 0, live: null })
     expect(work.elapsed).toBe('9s')
     expect(work.running).toBe(false)
   })

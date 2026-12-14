@@ -33,7 +33,7 @@ function isSameSegment(previous: Segment, next: Segment): boolean {
     next.kind === ESegmentKind.Work &&
     previous.id === next.id &&
     previous.running === next.running &&
-    previous.stepCount === next.stepCount &&
+    isShallowEqual(previous.summary, next.summary) &&
     previous.startedAt === next.startedAt &&
     previous.endedAt === next.endedAt &&
     previous.items.length === next.items.length &&

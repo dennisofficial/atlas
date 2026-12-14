@@ -1,5 +1,7 @@
 import React from 'react'
 
+import type { WorkSegmentSummary } from '@dltech/atlas-client/transcript'
+
 import { EEntryKind, type TranscriptEntry } from '../../store'
 import type { PodStartSignal } from '../pod-start-signal'
 import { theme } from '../theme'
@@ -52,6 +54,7 @@ function DerivedEntryView(props: {
   mark?: EMark
   latestWake?: boolean
   podStart?: PodStartSignal
+  turnSummary?: WorkSegmentSummary | undefined
   onBeginSignIn?: React.ComponentProps<typeof SignInCard>['onBegin']
 }): React.ReactNode {
   const { entry, onToggle, onBeginSignIn: onBegin } = props
@@ -241,6 +244,7 @@ function DerivedEntryView(props: {
           outputTokens={entry.outputTokens}
           endedAt={entry.endedAt}
           interrupted={entry.interrupted}
+          summary={props.turnSummary}
         />
       )
 

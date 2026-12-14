@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESandboxWakeStage, ESandboxWakeState } from '@dltech/atlas-core'
-import { sandboxWakeEntryOf, type SandboxWakeEntry } from '@dltech/atlas-client/transcript'
+import {
+  sandboxWakeEntryOf,
+  type SandboxWakeEntry,
+  EWorkAction,
+  type WorkCall,
+} from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { isSameItem } from '../same-item'
@@ -17,11 +22,19 @@ import {
 const agent = (overrides: Partial<Extract<TranscriptItem, { kind: ETranscriptKind.Agent }>> = {}) =>
   ({ kind: ETranscriptKind.Agent, id: 'a', text: 'hi', streaming: true, ...overrides }) as const
 
+const WORK_COMMAND: WorkCall = {
+  action: EWorkAction.Command,
+  path: null,
+  running: false,
+  failed: false,
+  live: 'Running ls',
+}
 const call = (overrides: Partial<ToolCallItem> = {}): ToolCallItem => ({
   id: 'c1',
   kind: EToolKind.Shell,
   state: EToolState.Running,
   label: 'ls',
+  work: WORK_COMMAND,
   ...overrides,
 })
 

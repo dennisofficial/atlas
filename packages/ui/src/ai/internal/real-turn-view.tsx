@@ -34,6 +34,9 @@ function WorkItemView({ item }: { item: RealWorkItem }) {
   )
 }
 
+const stepsLabelOf = (stepCount: number): string =>
+  `${stepCount} ${stepCount === 1 ? 'step' : 'steps'}`
+
 function SegmentView({ segment }: { segment: RealSegment }) {
   if (segment.kind === 'message') {
     return (
@@ -43,7 +46,7 @@ function SegmentView({ segment }: { segment: RealSegment }) {
     )
   }
   return (
-    <WorkSummary duration={segment.duration} stepCount={segment.stepCount}>
+    <WorkSummary duration={segment.duration} summary={stepsLabelOf(segment.stepCount)}>
       {segment.items.map((item) => (
         <WorkItemView key={item.id} item={item} />
       ))}
