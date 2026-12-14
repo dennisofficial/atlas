@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ProcessPort, type ProcessHandle, type SpawnCommand } from '@dltech/atlas-core'
 
 import { ensureWorkspace } from '../workspace-setup'
-import { StubFileSystemPort } from './workspace-fakes'
+import { StubFileSystemPort, stagingAnswerOf } from './workspace-fakes'
 
 const LAUNCH = '/atlas/workspaces/repo'
 const HOME = '/home/user'
@@ -18,6 +18,8 @@ const streamOf = (text: string): ReadableStream<Uint8Array> =>
   })
 
 const stdoutOf = (cmd: readonly string[]): string => {
+  const staged = stagingAnswerOf(cmd)
+  if (staged !== undefined) return staged
   if (cmd[0] === 'sh' && cmd[2] === 'printf %s "$HOME"') return HOME
   return cmd.includes('--git-path') ? EXCLUDE : ''
 }

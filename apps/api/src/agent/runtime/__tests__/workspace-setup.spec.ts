@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -401,13 +402,18 @@ describe('ensureWorkspace', () => {
     calls.close()
   }, 60_000)
 
-  it('removes a leftover staging dir and clones again', async () => {
+  it('sweeps a stale staging dir and keeps one another prepare is still cloning into', async () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-workspace-staging-'))
     const remoteUrl = makeRemote(root)
     const launchDirectory = join(root, 'workspace')
-    const staging = join(root, '.atlas-workspace-staging')
-    mkdirSync(staging, { recursive: true })
-    writeFileSync(join(staging, 'junk.txt'), 'interrupted clone\n')
+    const stale = join(root, '.atlas-workspace-staging')
+    const live = join(root, '.atlas-workspace-staging-live1234')
+    mkdirSync(stale, { recursive: true })
+    writeFileSync(join(stale, 'junk.txt'), 'interrupted clone\n')
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60_000)
+    utimesSync(stale, twoHoursAgo, twoHoursAgo)
+    mkdirSync(live)
+    writeFileSync(join(live, 'pack.tmp'), 'clone in flight\n')
     const { calls, processes, files } = await openPorts({ sessionId: 'setup-session-3' })
 
     await setupFor({
@@ -422,7 +428,10 @@ describe('ensureWorkspace', () => {
     expect(await files.readFile({ path: join(launchDirectory, 'hello.txt') })).toBe(
       'hello from the repo\n',
     )
-    expect(existsSync(staging)).toBe(false)
+    expect(existsSync(stale)).toBe(false)
+    expect(readdirSync(root).filter((name) => name.startsWith('.atlas-workspace-staging'))).toEqual(
+      ['.atlas-workspace-staging-live1234'],
+    )
     calls.close()
   }, 60_000)
 

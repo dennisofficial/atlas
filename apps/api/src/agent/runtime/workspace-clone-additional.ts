@@ -10,6 +10,7 @@ import { githubCloneUrlOf } from '@dltech/atlas-pods/sandbox/constants'
 
 import { branchFlagsOf, CLONE_TIMEOUT_MS, run } from './workspace-git'
 import { repoOfRemoteUrl, type RepoProgress } from './workspace-repos'
+import { makeStagingDir, placeStagedClone } from './workspace-staging'
 import {
   additionalSentinelOf,
   exists,
@@ -42,18 +43,37 @@ type CloneArgs = {
   primaryFailed: AbortSignal
 }
 
+const failRepo = (args: {
+  deps: Deps
+  progress: RepoProgress
+  repo: string
+  target: string
+  detail: string
+}): void => {
+  const message = `additional repo ${args.repo} clone failed, so ${args.target} is missing`
+  report({ deps: args.deps, message, detail: args.detail })
+  fail({ deps: args.deps, message, detail: args.detail })
+  args.progress.set({
+    repo: args.repo,
+    state: EWorkspaceRepoState.Failed,
+    reason: reasonOf(args.detail),
+  })
+}
+
 const cloneOne = async (args: CloneArgs & { entry: AdditionalRepo; signal: AbortSignal }) => {
   const { deps, progress } = args
   const { repo, branch } = args.entry
   const target = additionalRepoDirOf({ launchDirectory: args.launchDirectory, repo })
   const marker = additionalSentinelOf({ stateDir: args.stateDir, repo })
+  const failed = (detail: string): void => failRepo({ deps, progress, repo, target, detail })
   try {
     if (await exists({ files: deps.files, path: marker })) {
       progress.set({ repo, state: EWorkspaceRepoState.Done })
       return
     }
     progress.set({ repo, state: EWorkspaceRepoState.Cloning })
-    await deps.files.removeFile({ path: target })
+    const staging = await makeStagingDir({ deps, parent: dirname(target) })
+    if (staging === null) return failed('no staging directory could be created')
     const cloned = await run({
       processes: deps.processes,
       cmd: [
@@ -64,24 +84,22 @@ const cloneOne = async (args: CloneArgs & { entry: AdditionalRepo; signal: Abort
         ...branchFlagsOf(branch ?? null),
         '--',
         githubCloneUrlOf(repo),
-        target,
+        '.',
       ],
-      cwd: dirname(args.launchDirectory),
+      cwd: staging,
       timeoutMs: CLONE_TIMEOUT_MS,
       signal: args.signal,
     })
     if (!cloned.ok) {
-      await deps.files.removeFile({ path: target }).catch(() => undefined)
+      await deps.files.removeFile({ path: staging }).catch(() => undefined)
       if (args.primaryFailed.aborted) {
         progress.set({ repo, state: EWorkspaceRepoState.Failed, reason: PRIMARY_CLONE_FAILURE })
         return
       }
-      const detail = args.scrub(cloned.output)
-      const message = `additional repo ${repo} clone failed, so ${target} is missing`
-      report({ deps, message, detail })
-      fail({ deps, message, detail })
-      progress.set({ repo, state: EWorkspaceRepoState.Failed, reason: reasonOf(detail) })
-      return
+      return failed(args.scrub(cloned.output))
+    }
+    if (!(await placeStagedClone({ files: deps.files, staging, target }))) {
+      return failed(`the clone could not be moved to ${target}`)
     }
     const marked = await writeSentinel({
       deps,
@@ -94,9 +112,7 @@ const cloneOne = async (args: CloneArgs & { entry: AdditionalRepo; signal: Abort
       ...(marked ? {} : { reason: 'its clone marker could not be written' }),
     })
   } catch (error) {
-    const detail = args.scrub(String(error))
-    fail({ deps, message: `additional repo ${repo} clone failed, so ${target} is missing`, detail })
-    progress.set({ repo, state: EWorkspaceRepoState.Failed, reason: reasonOf(detail) })
+    failed(args.scrub(String(error)))
   }
 }
 
