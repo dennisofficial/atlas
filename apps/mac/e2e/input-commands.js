@@ -71,10 +71,6 @@ const normalizeKey = (key) => {
   return key
 }
 
-export function frontmostCommandOf({ keyboardTool }) {
-  return { command: nativeKeyboardToolOf({ keyboardTool }), args: ['--frontmost'] }
-}
-
 export function mouseButtonCommandOf({ platform, button, x, y, keyboardTool }) {
   const name = button === 'back' ? 'back' : button === 'forward' ? 'forward' : undefined
   if (name === undefined) throw new Error(`Unsupported physical mouse button: ${button}`)

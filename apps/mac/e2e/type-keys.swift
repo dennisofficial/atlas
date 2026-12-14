@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import Darwin
 import Foundation
@@ -88,16 +87,11 @@ func heldModifiers() -> CGEventFlags {
 }
 
 func verifyModifiersReleased() {
-    let started = Date()
-    let deadline = started.addingTimeInterval(2)
-    var nextRelease = started.addingTimeInterval(0.5)
+    let deadline = Date().addingTimeInterval(2)
+    var nextRelease = Date().addingTimeInterval(0.5)
     var reposts = 0
     while Date() < deadline {
-        if heldModifiers().isEmpty {
-            let waited = Int(Date().timeIntervalSince(started) * 1000)
-            fputs("modifier flags cleared after \(waited)ms with \(reposts) re-posted releases\n", stderr)
-            return
-        }
+        if heldModifiers().isEmpty { return }
         if Date() >= nextRelease {
             resetModifiers()
             reposts += 1
@@ -110,10 +104,6 @@ func verifyModifiersReleased() {
         fputs("physical modifier flags still pressed 2s after release (\(reposts) re-posted releases): \(stuck.rawValue)\n", stderr)
         exit(69)
     }
-}
-
-func printFrontmost() {
-    print(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1)
 }
 
 func post(code: CGKeyCode, flags: CGEventFlags) {
@@ -230,11 +220,6 @@ func perform(_ arguments: [String]) {
     post(code: code, flags: [])
 }
 
-let arguments = Array(CommandLine.arguments.dropFirst())
-if arguments == ["--frontmost"] {
-    printFrontmost()
-    exit(0)
-}
 resetModifiers()
-perform(arguments)
+perform(Array(CommandLine.arguments.dropFirst()))
 verifyModifiersReleased()
