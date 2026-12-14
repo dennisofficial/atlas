@@ -148,6 +148,8 @@ a thread's event log.
 - `createRoutine`, `updateRoutine`, `deleteRoutine`, `listRoutines`, `readRoutine`,
   `listRoutineRuns`, `runRoutine`, `runRoutineNow`. A run-now records its run as a scheduled run
   does (a `started` run row, `lastRunAt` and `lastSessionId`) and keeps `nextRunAt`.
+- `RoutineRow`, `RoutineRunRow`, `RunRoutineResult`: the row of a routine, the row of its run, and
+  the result of a scheduled run.
 - `routineCreateOf(plane)`, `routineGetOf`, `routineListOf`, `routineUpdateOf`, `routineRemoveOf`,
   `routineRunNowOf`, `routineRunsOf`: the same operations over a `RoutinePlane`.
 - `MINIMUM_ROUTINE_GAP_MINUTES` (5), `RoutineInvalidError`, `RoutineNotFoundError`.
