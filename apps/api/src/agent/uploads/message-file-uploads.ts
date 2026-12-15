@@ -5,7 +5,7 @@ import { contentTypeOf } from '@dltech/atlas-artifacts'
 import {
   isSafeFileName,
   MAX_MESSAGE_UPLOADS,
-  MAX_UPLOAD_BYTES,
+  SINGLE_PUT_BYTES as MAX_AGENT_UPLOAD_BYTES,
   uploadBlobPathnameOf,
   type FileStat,
   type SaidUpload,
@@ -104,16 +104,16 @@ export const messageFileUploadsOf = (deps: MessageFileUploadsDeps): MessageFileU
         `${args.path} is not a file`,
       )
     }
-    if (stat.size > MAX_UPLOAD_BYTES) {
+    if (stat.size > MAX_AGENT_UPLOAD_BYTES) {
       throw new MessageFileUploadError(
         EMessageFileUploadFailure.TooLarge,
-        `${args.path} is ${stat.size} bytes, over the ${MAX_UPLOAD_BYTES} byte limit`,
+        `${args.path} is ${stat.size} bytes, over the ${MAX_AGENT_UPLOAD_BYTES} byte limit`,
       )
     }
 
     const url = await args.store.presignPut({
       pathname,
-      maximumSizeInBytes: MAX_UPLOAD_BYTES,
+      maximumSizeInBytes: MAX_AGENT_UPLOAD_BYTES,
       validUntil: Date.now() + UPLOAD_URL_TTL_MS,
     })
     const written = await deps.files.putFile({ path: args.path, url, size: stat.size })

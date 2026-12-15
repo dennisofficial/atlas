@@ -12,7 +12,7 @@ import {
   type UploadHandle,
 } from '@dltech/atlas-client/session'
 
-import { TOO_MANY_FILES, tooLargeNotice, uploadFailedNotice } from '@dltech/atlas-client/session'
+import { TOO_MANY_FILES, uploadFailedNotice } from '@dltech/atlas-client/session'
 import { RETRY_FAILED_FILES } from '@/features/threads/data/composer-attachments'
 import { putFile } from '@/features/threads/data/composer-uploads-api'
 import { encodeImage } from '@/features/threads/data/image-encode'
@@ -151,7 +151,6 @@ export function useSessionMedia({
     (files: File[]): void => {
       const plan = planImageAttach({ files, held: heldRef.current.length })
       if (plan.rejected.length > 0) toast.error(TOAST_IMAGES_ONLY)
-      for (const file of plan.oversize) toast.error(tooLargeNotice(file.name))
       if (plan.droppedOverflow) toast.error(TOO_MANY_FILES)
       if (plan.accepted.length === 0) return
       const added = plan.accepted.map((file) => ({

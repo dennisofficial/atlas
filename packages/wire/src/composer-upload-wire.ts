@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { threadIdWireSchema } from './request-wire'
-import { MAX_UPLOAD_BYTES, saidUploadWireSchema } from './upload-wire'
+import { saidUploadWireSchema } from './upload-wire'
 
 export const COMPOSER_UPLOADS_PREFIX = 'composer-uploads/'
 
@@ -9,7 +9,7 @@ const pathnameSchema = z.string().min(1).max(500)
 
 export const composerUploadPresignInputSchema = z.strictObject({
   name: z.string().min(1).max(500),
-  size: z.number().int().nonnegative().max(MAX_UPLOAD_BYTES),
+  size: z.number().int().nonnegative(),
   mediaType: z.string().max(200),
 })
 export type ComposerUploadPresignInput = z.infer<typeof composerUploadPresignInputSchema>

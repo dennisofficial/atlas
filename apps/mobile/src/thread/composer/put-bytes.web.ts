@@ -1,7 +1,17 @@
+import type { RangeReader } from './range-reader'
+
 export type UploadHandle = { done: Promise<void>; abort: () => void }
 
 export const sizeOfFile = async (uri: string): Promise<number> =>
   (await (await fetch(uri)).blob()).size
+
+export const readRangeOf = async (args: {
+  uri: string
+  blob?: Blob | undefined
+}): Promise<RangeReader> => {
+  const blob = args.blob ?? (await (await fetch(args.uri)).blob())
+  return async ({ start, end }) => blob.slice(start, end)
+}
 
 export function putBytes(args: {
   url: string

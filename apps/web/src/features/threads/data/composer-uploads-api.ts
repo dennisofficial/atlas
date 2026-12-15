@@ -1,4 +1,8 @@
-import type { UploadHandle } from '@dltech/atlas-client/session'
+import {
+  MultipartUpload,
+  type MultipartReply,
+  type UploadHandle,
+} from '@dltech/atlas-client/session'
 
 import { api, cloudCall } from '@/lib/api-client'
 
@@ -15,6 +19,18 @@ export const presignUpload = (file: File) =>
 
 export const discardUpload = (pathname: string): Promise<unknown> =>
   cloudCall(api.composerUploads.discard.mutate({ pathname }))
+
+export function createMultipart(args: {
+  reply: MultipartReply
+  file: File
+  onProgress: (fraction: number) => void
+}): MultipartUpload {
+  return new MultipartUpload({
+    reply: args.reply,
+    read: async ({ start, end }: { start: number; end: number }) => args.file.slice(start, end),
+    onProgress: args.onProgress,
+  })
+}
 
 export function putFile(args: {
   url: string

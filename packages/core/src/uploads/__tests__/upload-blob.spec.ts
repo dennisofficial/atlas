@@ -28,6 +28,15 @@ describe('isOwnedUpload', () => {
     expect(isOwnedUpload({ upload: uploadOf(), userId: 'user-a' })).toBe(true)
   })
 
+  test('matches the signed ASCII path without changing the display name', () => {
+    const upload = uploadOf({
+      name: 'Snapshot café.zip',
+      pathname: `composer-uploads/user-a/${uploadId}/Snapshot caf_.zip`,
+    })
+    expect(isOwnedUpload({ upload, userId: 'user-a' })).toBe(true)
+    expect(isOwnedUpload({ upload, userId: 'user-b' })).toBe(false)
+  })
+
   test('refuses an upload stored under another user', () => {
     expect(isOwnedUpload({ upload: uploadOf(), userId: 'user-b' })).toBe(false)
   })

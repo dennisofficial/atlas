@@ -1,35 +1,28 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 
+import { type Attachment, type SaidUpload, usesMultipartUpload } from '@dltech/atlas-core'
 import {
-  MAX_INLINE_BYTES,
-  SUPPORTED_IMAGE_MEDIA_TYPES,
-  type Attachment,
-  type SaidUpload,
-} from '@dltech/atlas-core'
-import { storeImage, supportedMediaTypeOf, restorePlanOf } from '@dltech/atlas-client/session'
+  MultipartUpload,
+  storeImage,
+  supportedMediaTypeOf,
+  type UploadHandle,
+} from '@dltech/atlas-client/session'
 
 import type { ClipboardImage } from '../ui/clipboard-image'
 import type { SessionApi } from './session-api'
-import { putBytes, putImageOf } from './upload-put'
+import {
+  attachmentsOfHeld,
+  inlineableOf,
+  restoredAttachmentsOf,
+  type AttachmentPayload,
+  type HeldAttachment,
+} from './held-attachments'
+import { putBytes, putImageOf, readBytes, readRangeOf } from './upload-put'
 
-export type HeldAttachment = {
-  id: string
-  path: string
-  name: string
-  mediaType: string
-  byteLength: number
-  status: 'uploading' | 'ready' | 'failed'
-  media?: { hash: string } | undefined
-  upload?: SaidUpload | undefined
-  restored?: boolean | undefined
-}
-
-export type AttachmentPayload = {
-  media: readonly Attachment[]
-  uploads: readonly SaidUpload[]
-}
+export type { AttachmentPayload, HeldAttachment } from './held-attachments'
+export { restoredAttachmentsOf } from './held-attachments'
 
 export type SessionAttachments = {
   media: readonly Attachment[]
@@ -46,56 +39,7 @@ export type SessionAttachments = {
   checkSendable: () => boolean
 }
 
-const inlineableOf = (image: ClipboardImage): boolean =>
-  image.byteLength <= MAX_INLINE_BYTES &&
-  SUPPORTED_IMAGE_MEDIA_TYPES.some((type) => type === image.mediaType)
-
-const attachmentsOfHeld = (held: readonly HeldAttachment[]): readonly Attachment[] =>
-  held.flatMap((entry) => {
-    if (entry.status !== 'ready' || entry.media === undefined) return []
-    return [
-      {
-        id: `media:${entry.media.hash}`,
-        name: entry.name,
-        mediaType: entry.mediaType,
-        size: entry.byteLength,
-        content: { store: 'media', hash: entry.media.hash },
-      } satisfies Attachment,
-    ]
-  })
-
-export const restoredAttachmentsOf = (
-  attachments: readonly Attachment[],
-): readonly HeldAttachment[] => {
-  const plan = restorePlanOf(attachments)
-
-  return [
-    ...plan.media.map(
-      (entry): HeldAttachment => ({
-        id: `media:${entry.hash}`,
-        path: `media:${entry.hash}`,
-        name: entry.name,
-        mediaType: entry.mediaType,
-        byteLength: entry.size,
-        status: 'ready',
-        media: { hash: entry.hash },
-        restored: true,
-      }),
-    ),
-    ...plan.uploads.map(
-      (upload): HeldAttachment => ({
-        id: `upload:${upload.uploadId}`,
-        path: upload.pathname,
-        name: upload.name,
-        mediaType: upload.mediaType,
-        byteLength: upload.size,
-        status: 'ready',
-        upload,
-        restored: true,
-      }),
-    ),
-  ]
-}
+type InFlight = { handle: UploadHandle; discard: () => void }
 
 export function useSessionAttachments(args: {
   api: SessionApi
@@ -107,6 +51,7 @@ export function useSessionAttachments(args: {
   heldRef.current = held
   const problem = useRef(args.onProblem)
   problem.current = args.onProblem
+  const inFlight = useRef(new Map<string, InFlight>())
 
   const update = useCallback((change: (current: readonly HeldAttachment[]) => HeldAttachment[]) => {
     const next = change(heldRef.current)
@@ -123,10 +68,23 @@ export function useSessionAttachments(args: {
     [update],
   )
 
+  const detached = useCallback(
+    (id: string): boolean => !heldRef.current.some((entry) => entry.id === id),
+    [],
+  )
+
+  const cancel = useCallback((id: string) => {
+    const pending = inFlight.current.get(id)
+    if (pending === undefined) return
+    inFlight.current.delete(id)
+    pending.handle.abort()
+    pending.discard()
+  }, [])
+
   const storeMedia = useCallback(
-    async (entry: HeldAttachment, image: ClipboardImage, bytes: Uint8Array) => {
+    async (entry: HeldAttachment, image: ClipboardImage) => {
       const hash = await storeImage({
-        bytes,
+        bytes: await readBytes(image.path),
         mediaType: supportedMediaTypeOf(image.mediaType),
         api: { presign: args.api.presignMedia, confirm: args.api.confirmMedia },
         put: putImageOf(putBytes),
@@ -139,21 +97,40 @@ export function useSessionAttachments(args: {
   )
 
   const storeUpload = useCallback(
-    async (entry: HeldAttachment, image: ClipboardImage, bytes: Uint8Array) => {
+    async (entry: HeldAttachment, image: ClipboardImage) => {
       const presigned = await args.api.presignUpload({
         name: basename(image.path),
         size: image.byteLength,
         mediaType: image.mediaType,
       })
-      await putBytes({
-        url: presigned.uploadUrl,
-        bytes,
-        mediaType: image.mediaType,
-        onProgress: () => undefined,
-      }).done
+      const discard = () => {
+        void args.api.discardUpload(presigned.upload.pathname).catch(() => undefined)
+      }
+      if (detached(entry.id)) {
+        discard()
+        return
+      }
+      const handle = usesMultipartUpload(image.byteLength)
+        ? new MultipartUpload({
+            reply: presigned,
+            read: readRangeOf(image.path),
+            onProgress: () => undefined,
+          }).start()
+        : putBytes({
+            url: presigned.uploadUrl,
+            bytes: await readBytes(image.path),
+            mediaType: image.mediaType,
+            onProgress: () => undefined,
+          })
+      inFlight.current.set(entry.id, { handle, discard })
+      try {
+        await handle.done
+      } finally {
+        inFlight.current.delete(entry.id)
+      }
       patch(entry.id, { status: 'ready', upload: presigned.upload })
     },
-    [args.api, patch],
+    [args.api, detached, patch],
   )
 
   const attachOne = useCallback(
@@ -167,25 +144,23 @@ export function useSessionAttachments(args: {
         status: 'uploading',
       }
 
-      let bytes: Uint8Array
-      try {
-        bytes = new Uint8Array(readFileSync(image.path))
-      } catch (failure) {
-        const reason = failure instanceof Error ? failure.message : String(failure)
-        problem.current(`could not attach ${entry.name}: ${reason}`)
+      if (!existsSync(image.path)) {
+        problem.current(`could not attach ${entry.name}: it is not on disk any more`)
         return
       }
 
       update((current) => [...current, entry])
 
       const run = inlineableOf(image) ? storeMedia : storeUpload
-      void run(entry, image, bytes).catch((failure: unknown) => {
+      void run(entry, image).catch((failure: unknown) => {
+        inFlight.current.delete(entry.id)
+        if (detached(entry.id)) return
         const reason = failure instanceof Error ? failure.message : String(failure)
         patch(entry.id, { status: 'failed' })
         problem.current(`could not attach ${entry.name}: ${reason}`)
       })
     },
-    [patch, storeMedia, storeUpload, update],
+    [detached, patch, storeMedia, storeUpload, update],
   )
 
   const attachImages = useCallback(
@@ -211,11 +186,12 @@ export function useSessionAttachments(args: {
     (id: string) => {
       const entry = heldRef.current.find((candidate) => candidate.id === id)
       update((current) => current.filter((candidate) => candidate.id !== id))
+      cancel(id)
       if (entry?.upload !== undefined && entry.status === 'ready') {
         void args.api.discardUpload(entry.upload.pathname).catch(() => undefined)
       }
     },
-    [args.api, update],
+    [args.api, cancel, update],
   )
 
   const retain = useCallback(
@@ -229,20 +205,22 @@ export function useSessionAttachments(args: {
         current.filter((entry) => entry.restored === true || keep.has(entry.path)),
       )
       for (const entry of dropped) {
+        cancel(entry.id)
         if (entry.status !== 'ready' || entry.upload === undefined) continue
         void args.api.discardUpload(entry.upload.pathname).catch(() => undefined)
       }
     },
-    [args.api, update],
+    [args.api, cancel, update],
   )
 
   const clear = useCallback(() => {
     for (const entry of heldRef.current) {
+      cancel(entry.id)
       if (entry.upload === undefined) continue
       void args.api.discardUpload(entry.upload.pathname).catch(() => undefined)
     }
     update(() => [])
-  }, [args.api, update])
+  }, [args.api, cancel, update])
 
   const payload = useCallback(
     (): AttachmentPayload => ({

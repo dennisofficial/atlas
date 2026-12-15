@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { isOwnedUpload, MAX_MESSAGE_UPLOADS, MAX_UPLOAD_BYTES } from '@dltech/atlas-core'
+import { isOwnedUpload, MAX_MESSAGE_UPLOADS, SINGLE_PUT_BYTES } from '@dltech/atlas-core'
 
 import {
   EMessageFileUploadFailure,
@@ -49,7 +49,7 @@ describe('messageFileUploadsOf', () => {
     const upload = await one({ uploads, path: '/work/shot.png' })
 
     expect(store.presigned).toEqual([
-      { pathname: upload.pathname, maximumSizeInBytes: MAX_UPLOAD_BYTES },
+      { pathname: upload.pathname, maximumSizeInBytes: SINGLE_PUT_BYTES },
     ])
     expect(calls.put).toEqual([
       { path: '/work/shot.png', url: `${PUT_ORIGIN}${upload.pathname}`, size: 4 },
@@ -152,7 +152,7 @@ describe('messageFileUploadsOf', () => {
 
   it('refuses a file over the byte limit without presigning or sending it', async () => {
     const { uploads, store, calls } = setup({
-      '/work/huge.bin': { bytes: new Uint8Array([1]), size: MAX_UPLOAD_BYTES + 1 },
+      '/work/huge.bin': { bytes: new Uint8Array([1]), size: SINGLE_PUT_BYTES + 1 },
     })
 
     expect(await failureOf(uploads({ paths: ['/work/huge.bin'] }))).toBe(

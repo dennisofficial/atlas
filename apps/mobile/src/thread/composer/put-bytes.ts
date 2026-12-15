@@ -1,10 +1,16 @@
 import { File, UploadType } from 'expo-file-system'
 
+import { rangeReaderOf, type RangeReader } from './range-reader'
 import { uploadFractionOf } from './upload-fraction'
 
 export type UploadHandle = { done: Promise<void>; abort: () => void }
 
 export const sizeOfFile = async (uri: string): Promise<number> => new File(uri).size ?? 0
+
+export const readRangeOf = async (args: {
+  uri: string
+  blob?: Blob | undefined
+}): Promise<RangeReader> => rangeReaderOf(() => new File(args.uri).open())
 
 export function putBytes(args: {
   url: string

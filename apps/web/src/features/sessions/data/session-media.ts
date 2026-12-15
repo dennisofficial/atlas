@@ -21,7 +21,6 @@ export type HeldMedia = {
 
 export function planImageAttach(args: { files: readonly File[]; held: number }): {
   accepted: File[]
-  oversize: File[]
   rejected: File[]
   droppedOverflow: boolean
 } {

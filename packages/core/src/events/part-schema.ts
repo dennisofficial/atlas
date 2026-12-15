@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 import { mediaRefSchema } from '../media/media-ref'
 import type { ProviderOptions } from '../provider'
-import { MAX_UPLOAD_BYTES } from '../uploads/limits'
 
 const providerOptionsSchema = z.custom<ProviderOptions>(
   (value) => typeof value === 'object' && value !== null && !Array.isArray(value),
@@ -96,6 +95,6 @@ export const saidUploadSchema = z.object({
   uploadId: z.uuid(),
   pathname: z.string().max(500),
   name: z.string().min(1).max(200),
-  size: z.number().int().nonnegative().max(MAX_UPLOAD_BYTES),
+  size: z.number().int().nonnegative(),
   mediaType: z.string().max(200),
 })

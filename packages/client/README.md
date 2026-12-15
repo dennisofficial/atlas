@@ -493,9 +493,19 @@ The headless client library that web, the TUI and the mobile app share.
 - `sha256Hex(bytes)`, `supportedMediaTypeOf(mediaType)`, `storeImage(args)` (optional `hashOf`
   without `crypto.subtle`): hash, type, presign-put-confirm. `messageInputOf(args)`,
   `postInputOf(args)`: draft and post input. Ports: `MediaUploadApi`, `PutImage`, `UploadHandle`.
-- `EAttachmentStatus`, `HeldStatus`, `OCTET_STREAM`, `MAX_UPLOAD_MB`: the held attachment type and
-  its limits. `planAttach({ files, held })`: `accepted`, `oversize` and `droppedOverflow`.
-  `withProgress`, `withFailed`, `withoutAttachment`, `readyAttachments`, `isUploading`, `hasFailed`: the holder updates. `TOO_MANY_FILES`, `REMOVE_FAILED_FILES`, `tooLargeNotice(name)`, `uploadFailedNotice(name)`: the notices.
+- `EAttachmentStatus`, `HeldStatus`, `OCTET_STREAM`: the held attachment type. `planAttach({ files, held })`:
+  `accepted` and `droppedOverflow` (count only; the size ceiling moved to the transfer).
+  `withProgress`, `withFailed`, `withoutAttachment`, `readyAttachments`, `isUploading`, `hasFailed`: the holder updates. `TOO_MANY_FILES`, `REMOVE_FAILED_FILES`, `uploadFailedNotice(name)`: the notices.
+- `AttachmentTransfers`: per-composer `upload`, `cancel(id)` and `clear`. A retry with the same attachment ID resumes the multipart transfer while its signed link is valid.
+- `MultipartUpload` (`new MultipartUpload({ reply, read, onProgress, fetchFn? })`): a file above the
+  single-PUT cap, uploaded to the signed `/mpu` URL that the API returned. `reply` is
+  `{ upload, uploadUrl, validUntil }`, `read({ start, end })` gives a `Blob` or `Uint8Array` for an
+  exclusive range, and `onProgress(fraction)` reports committed bytes. `start()` returns an
+  `UploadHandle` whose `done` settles and whose `abort()` stops the active fetch; a later `start()`
+  on the same instance resumes from the parts it has kept. `expired` reports whether the signed
+  link has passed. Parts go one at a time, a transient network error, `408`, `429` or `5xx` is
+  retried with backoff, and the completion must name the signed pathname. `MultipartReply`,
+  `MultipartRead`, `MultipartUploadArgs`: the types.
 - `sessionCreateInputOf(args)`, `initialProjectIdOf(args)`: a new session's create input and project. A `preselected` of `NO_PROJECT_PRESELECTION` starts the session without a project. `sessionBootViewOf(args)` gives the sandbox start steps, `bootViewAt(args)` ticks a running start to `now`, and `BootView` types them.
 - `composerSendStateOf`, `contextPercentOf`, `createDraftSync(args)`: send, context, draft write.
 - `queuedMessagesOf`, `queuedNoticesOf`, `stagedQueuedMessagesOf`, `optimisticPlacementOf(args)`: the queued rows. `ESendState` and `withSendState(args)` mark a staged message as sending or failed: it shows before its POST returns, reconciles by `clientId` with the durable rows, and a failed one moves to the queue. `WithdrawTarget`, `WithdrawIntent` (a target plus the request id it was minted for), `WithdrawSettlement`, `withdrawSettlementsOf(args)`, `withdrawRefusalNoticeOf(reason)`: the Edit or Remove of one queued row, settled by the durable `input-withdrawn` or `input-refused`. `requestWithdraw(args)`, `createWithdrawStore()`, `withdrawStore`: the withdraw request and the in-memory per-session intents that hide a row until the settlement for its target arrives; an answer that belongs to an older request for the same target leaves the newer intent held. `operatorSaidOf(said)`, `withdrawOwnedInboxIdsOf(args)`: the messages the operator owns, so the withdraw path alone restores the text and reports a refusal. `ToolPicture` and `firstPictureIn(args)` (in `transcript`) read the media ref a tool result carried.

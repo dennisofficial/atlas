@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
-import { MAX_MESSAGE_UPLOADS, MAX_UPLOAD_BYTES } from '@dltech/atlas-core'
+import { MAX_MESSAGE_UPLOADS, SINGLE_PUT_BYTES } from '@dltech/atlas-core'
 
 import {
   EAttachmentStatus,
   hasFailed,
   isUploading,
-  MAX_UPLOAD_MB,
   planAttach,
   readyAttachments,
   REMOVE_FAILED_FILES,
   TOO_MANY_FILES,
-  tooLargeNotice,
   uploadFailedNotice,
   withFailed,
   withProgress,
@@ -28,26 +26,16 @@ const held = (id: string, status: EAttachmentStatus = EAttachmentStatus.Uploadin
 })
 
 describe('planAttach', () => {
-  it('accepts files within the size and count limits', () => {
+  it('accepts every file while the message has room', () => {
     const plan = planAttach({ files: [sized('a.jpg'), sized('b.jpg')], held: 0 })
     expect(plan.accepted.map((file) => file.name)).toEqual(['a.jpg', 'b.jpg'])
-    expect(plan.oversize).toEqual([])
     expect(plan.droppedOverflow).toBe(false)
   })
 
-  it('separates oversize files from accepted ones', () => {
-    const plan = planAttach({
-      files: [sized('a.jpg'), sized('huge.bin', MAX_UPLOAD_BYTES + 1)],
-      held: 0,
-    })
-    expect(plan.accepted.map((file) => file.name)).toEqual(['a.jpg'])
-    expect(plan.oversize.map((file) => file.name)).toEqual(['huge.bin'])
-  })
-
-  it('accepts a file at the byte limit', () => {
-    const plan = planAttach({ files: [sized('exact.bin', MAX_UPLOAD_BYTES)], held: 0 })
-    expect(plan.accepted.map((file) => file.name)).toEqual(['exact.bin'])
-    expect(plan.oversize).toEqual([])
+  it('accepts a file larger than the old 100 MB single-PUT cap', () => {
+    const plan = planAttach({ files: [sized('clip.mov', SINGLE_PUT_BYTES * 3)], held: 0 })
+    expect(plan.accepted.map((file) => file.name)).toEqual(['clip.mov'])
+    expect(plan.droppedOverflow).toBe(false)
   })
 
   it('drops overflow once the message is full', () => {
@@ -110,11 +98,6 @@ describe('notices', () => {
   it('names the message file count', () => {
     expect(TOO_MANY_FILES).toBe(`Up to ${MAX_MESSAGE_UPLOADS} files`)
     expect(REMOVE_FAILED_FILES).toBe('Remove failed files first')
-  })
-
-  it('names the size ceiling from the byte limit', () => {
-    expect(MAX_UPLOAD_MB).toBe(Math.round(MAX_UPLOAD_BYTES / (1024 * 1024)))
-    expect(tooLargeNotice('clip.mov')).toBe(`clip.mov is over ${MAX_UPLOAD_MB} MB`)
   })
 
   it('names the file that failed', () => {

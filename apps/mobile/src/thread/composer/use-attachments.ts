@@ -1,11 +1,11 @@
 import type { Attachment } from '@dltech/atlas-core'
 import {
+  AttachmentTransfers,
   EAttachmentStatus,
   hasFailed,
   isUploading,
   planAttach,
   TOO_MANY_FILES,
-  tooLargeNotice,
   uploadFailedNotice,
   withFailed,
   withProgress,
@@ -33,6 +33,7 @@ import { type EAttachSource, PICK_FAILED } from './attach-sources'
 import { pickFrom } from './pick-from'
 import { putBytes, sizeOfFile, type UploadHandle } from './put-bytes'
 import { storeMedia } from './store-media'
+import { createMultipart } from './upload-file'
 
 const ATTACH_FAILED = "Couldn't attach the file"
 
@@ -58,7 +59,8 @@ export function useAttachments(): ComposerAttachments {
   const [held, setHeld] = useState<HeldAttachment[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const heldRef = useRef<HeldAttachment[]>([])
-  const handles = useRef(new Map<string, UploadHandle>())
+  const mediaHandles = useRef(new Map<string, UploadHandle>())
+  const transfers = useRef(new AttachmentTransfers())
 
   const commit = useCallback((next: HeldAttachment[]) => {
     heldRef.current = next
@@ -81,50 +83,6 @@ export function useAttachments(): ComposerAttachments {
     [api],
   )
 
-  const uploadFile = useCallback(
-    async (args: { id: string; file: PickedFile }) => {
-      if (api === undefined) {
-        update((current) => withFailed({ held: current, id: args.id }))
-        setNotice(uploadFailedNotice(args.file.name))
-        return
-      }
-      try {
-        const size = args.file.size > 0 ? args.file.size : await sizeOfFile(args.file.uri)
-        const reply = await api.composerUploads.presign.mutate({
-          name: args.file.name,
-          size,
-          mediaType: args.file.mediaType,
-        })
-        if (!holds(args.id)) {
-          discard(reply.upload.pathname)
-          return
-        }
-        const handle = putBytes({
-          url: reply.uploadUrl,
-          uri: args.file.uri,
-          mediaType: args.file.mediaType,
-          ...(args.file.blob === undefined ? {} : { blob: args.file.blob }),
-          onProgress: (progress) =>
-            update((current) => withProgress({ held: current, id: args.id, progress })),
-        })
-        handles.current.set(args.id, handle)
-        await handle.done
-        if (!holds(args.id)) {
-          discard(reply.upload.pathname)
-          return
-        }
-        update((current) => withReady({ held: current, id: args.id, upload: reply.upload }))
-      } catch {
-        if (!holds(args.id)) return
-        update((current) => withFailed({ held: current, id: args.id }))
-        setNotice(uploadFailedNotice(args.file.name))
-      } finally {
-        handles.current.delete(args.id)
-      }
-    },
-    [api, discard, holds, update],
-  )
-
   const uploadMedia = useCallback(
     async (args: { id: string; file: PickedFile }): Promise<boolean> => {
       if (api === undefined) return false
@@ -137,7 +95,7 @@ export function useAttachments(): ComposerAttachments {
           file: args.file,
           onProgress: (progress) =>
             update((current) => withProgress({ held: current, id: args.id, progress })),
-          onHandle: (handle) => handles.current.set(args.id, handle),
+          onHandle: (handle) => mediaHandles.current.set(args.id, handle),
         })
         if (!holds(args.id)) return true
         update((current) => withMediaReady({ held: current, id: args.id, hash }))
@@ -145,7 +103,7 @@ export function useAttachments(): ComposerAttachments {
       } catch {
         return false
       } finally {
-        handles.current.delete(args.id)
+        mediaHandles.current.delete(args.id)
       }
     },
     [api, holds, update],
@@ -161,25 +119,34 @@ export function useAttachments(): ComposerAttachments {
           (await uploadMedia({ id: args.id, file }))
         )
           return
-        await uploadFile({ id: args.id, file })
+        const { id } = args
+        if (!holds(id)) return
+        if (api === undefined) throw new Error(ATTACH_FAILED)
+        const { name, size, mediaType, uri, blob } = file
+        const onProgress = (progress: number) =>
+          update((held) => withProgress({ held, id, progress }))
+        const ready = await transfers.current.upload({
+          id,
+          holds: () => holds(id),
+          discard,
+          presign: () => api.composerUploads.presign.mutate({ name, size, mediaType }),
+          multipart: (reply) => createMultipart({ reply, file, onProgress }),
+          put: (url) => putBytes({ url, uri, blob, mediaType, onProgress }),
+        })
+        if (ready) update((held) => withReady({ held, id, upload: ready }))
       } catch {
         if (!holds(args.id)) return
         update((current) => withFailed({ held: current, id: args.id }))
         setNotice(uploadFailedNotice(args.file.name))
       }
     },
-    [holds, update, uploadFile, uploadMedia],
+    [api, discard, holds, update, uploadMedia],
   )
 
   const attach = useCallback(
     (files: PickedFile[]): void => {
-      setNotice(null)
       const plan = planAttach({ files, held: heldRef.current.length })
-      const notices = [
-        ...plan.oversize.map((file) => tooLargeNotice(file.name)),
-        ...(plan.droppedOverflow ? [TOO_MANY_FILES] : []),
-      ]
-      setNotice(notices[0] ?? null)
+      setNotice(plan.droppedOverflow ? TOO_MANY_FILES : null)
       if (plan.accepted.length === 0) return
       const added = plan.accepted.map((file) => ({
         file,
@@ -219,8 +186,9 @@ export function useAttachments(): ComposerAttachments {
   const remove = useCallback(
     (id: string) => {
       const entry = heldRef.current.find((candidate) => candidate.id === id)
-      handles.current.get(id)?.abort()
-      handles.current.delete(id)
+      mediaHandles.current.get(id)?.abort()
+      mediaHandles.current.delete(id)
+      transfers.current.cancel(id)
       commit(withoutAttachment({ held: heldRef.current, id }))
       if (entry?.status === EAttachmentStatus.Ready && entry.upload !== undefined)
         discard(entry.upload.pathname)
@@ -264,8 +232,9 @@ export function useAttachments(): ComposerAttachments {
   )
 
   const clear = useCallback(() => {
-    for (const handle of handles.current.values()) handle.abort()
-    handles.current.clear()
+    for (const handle of mediaHandles.current.values()) handle.abort()
+    mediaHandles.current.clear()
+    transfers.current.clear()
     setNotice(null)
     commit([])
   }, [commit])

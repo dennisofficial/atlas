@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'bun:test'
 
-import { MAX_MESSAGE_UPLOADS } from '@dltech/atlas-core'
+import { MAX_MESSAGE_UPLOADS, SINGLE_PUT_BYTES } from '@dltech/atlas-core'
 
 import { routeAttachments } from '../session-attachments'
 
 const fileOf = (args: { name: string; type: string }) =>
   new File(['x'], args.name, { type: args.type })
+
+const hugeOf = (args: { name: string; type: string }): File => {
+  const file = fileOf(args)
+  Object.defineProperty(file, 'size', { value: SINGLE_PUT_BYTES + 1 })
+  return file
+}
 
 describe('routeAttachments', () => {
   it('sends every image to the media path, heic and svg included', () => {
@@ -19,6 +25,16 @@ describe('routeAttachments', () => {
     expect(routed.images).toEqual([png, heic, svg])
     expect(routed.others).toEqual([script])
     expect(routed.droppedOverflow).toBe(false)
+  })
+
+  it('sends an image above the multipart threshold to the file lane', () => {
+    const png = fileOf({ name: 'a.png', type: 'image/png' })
+    const huge = hugeOf({ name: 'poster.png', type: 'image/png' })
+
+    const routed = routeAttachments({ files: [png, huge], held: 0 })
+
+    expect(routed.images).toEqual([png])
+    expect(routed.others).toEqual([huge])
   })
 
   it('shares one limit across images and files already held', () => {

@@ -608,13 +608,13 @@ describe('user-said uploads', () => {
     expect(eventBodySchema.safeParse(body).success).toBe(false)
   })
 
-  it('rejects an oversized upload', () => {
+  it('accepts an upload larger than two gibibytes', () => {
     const body = {
       type: 'user-said',
       text: 'hi',
-      uploads: [{ ...upload, size: 200 * 1024 * 1024 }],
+      uploads: [{ ...upload, size: 2 ** 31 + 1 }],
     }
-    expect(eventBodySchema.safeParse(body).success).toBe(false)
+    expect(eventBodySchema.parse(body)).toMatchObject({ uploads: [{ size: 2 ** 31 + 1 }] })
   })
 })
 
