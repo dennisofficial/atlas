@@ -36,18 +36,6 @@ class GateAfterSessionLock extends PostgresControlStore {
   }
 }
 
-const within = async <T>(ms: number, work: Promise<T>): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const bound = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`settled later than ${ms}ms`)), ms)
-  })
-  try {
-    return await Promise.race([work, bound])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
 it('postgres: archive shares the lease an in-flight append holds, so the pair completes and keeps the lease', async () => {
   const db = testDb().db
   const plane = new ControlPlane({ store: new PostgresControlStore(db) })
@@ -58,32 +46,39 @@ it('postgres: archive shares the lease an in-flight append holds, so the pair co
   const archiver = new ControlPlane({ store: gated })
   const appender = new PostgresControlStore(db)
 
-  let appendOpened!: () => void
-  const appendIsOpen = new Promise<void>((resolve) => (appendOpened = resolve))
-  let appendMayLockSession!: () => void
-  const appendHoldsLease = new Promise<void>((resolve) => (appendMayLockSession = resolve))
-  let archiveLockedSession!: () => void
-  const archiveHoldsSession = new Promise<void>((resolve) => (archiveLockedSession = resolve))
+  const appendOpened = Promise.withResolvers<void>()
+  const archiveLocked = Promise.withResolvers<void>()
 
   const appending = appender.transact(async (tx) => {
-    const opening = await tx.openAppend(THREAD)
-    appendOpened()
-    await appendHoldsLease
-    const session = await tx.lockSession(SESSION)
-    return { appendable: opening !== undefined, archivedAt: session?.archivedAt ?? null }
+    try {
+      const opening = await tx.openAppend(THREAD)
+      appendOpened.resolve()
+      await archiveLocked.promise
+      const session = await tx.lockSession(SESSION)
+      return { appendable: opening !== undefined, archivedAt: session?.archivedAt ?? null }
+    } finally {
+      appendOpened.resolve()
+    }
   })
-  await appendIsOpen
 
-  gated.onSessionLocked = async () => archiveLockedSession()
-  const archiving = within(
-    20_000,
-    archiver.setSessionArchived({ sessionId: SESSION, archivedAt: '2026-12-14T13:14:36.000Z' }),
-  )
-  await archiveHoldsSession
-  appendMayLockSession()
+  gated.onSessionLocked = async () => archiveLocked.resolve()
+  const archiving = (async () => {
+    await appendOpened.promise
+    try {
+      return await archiver.setSessionArchived({
+        sessionId: SESSION,
+        archivedAt: '2026-12-14T13:14:36.000Z',
+      })
+    } finally {
+      archiveLocked.resolve()
+    }
+  })()
 
-  const archived = await within(20_000, archiving)
-  const append = await within(20_000, appending)
+  const [appendResult, archiveResult] = await Promise.allSettled([appending, archiving])
+  if (appendResult.status === 'rejected') throw appendResult.reason
+  if (archiveResult.status === 'rejected') throw archiveResult.reason
+  const append = appendResult.value
+  const archived = archiveResult.value
 
   expect(archived).toEqual([])
   expect(append).toMatchObject({ appendable: true, archivedAt: '2026-12-14T13:14:36.000Z' })
