@@ -1,130 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { describe, expect, it } from 'bun:test'
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { CallFailureError, type CallOp, type PreviewTunnelStatus } from '@dltech/atlas-protocol'
-import type { CallContext, DaemonGroup, RegisteredOp } from '@dltech/atlas-protocol/engine'
+import type { DaemonGroup } from '@dltech/atlas-protocol/engine'
 
 import { previewsGroup } from '..'
-
-const PRELUDE = [
-  '#!/bin/sh',
-  'printf "%s\\n" "$$" >> "$START_PATH"',
-  'printf "%s" "$TUNNEL_TOKEN" > "$TOKEN_PATH"',
-  'printf "%s\\n" "$@" > "$ARGV_PATH"',
-]
-
-const READY_SCRIPT = [
-  ...PRELUDE,
-  'printf "%s\\n" "INF Registered tunnel connection connIndex=0 event=0 protocol=quic"',
-  'exec sleep 60',
-].join('\n')
-
-const GROUP_SCRIPT = [
-  ...PRELUDE,
-  'sleep 300 &',
-  'printf "%s\\n" "$!" >> "$START_PATH"',
-  'printf "%s\\n" "INF Registered tunnel connection connIndex=0"',
-  'exec sleep 60',
-].join('\n')
-
-const CRASHING_SCRIPT = [
-  '#!/bin/sh',
-  'printf "%s\\n" "$(date +%s%N)" >> "$START_PATH"',
-  'printf "%s\\n" "INF Registered tunnel connection connIndex=0"',
-  'sleep 0.2',
-  'exit 7',
-].join('\n')
-
-const EXITING_SCRIPT = [
-  '#!/bin/sh',
-  'printf "%s\\n" "mise ERROR No version is set for shim: cloudflared" >&2',
-  'exit 3',
-].join('\n')
-
-const SILENT_SCRIPT = ['#!/bin/sh', 'echo $$ > "$PID_PATH"', 'exec sleep 60'].join('\n')
-
-const NOISY_SCRIPT = [
-  '#!/bin/sh',
-  'i=0',
-  'while [ "$i" -lt 200 ]; do',
-  '  printf "%s\\n" "noise noise noise noise noise noise" >&2',
-  '  i=$((i + 1))',
-  'done',
-  'printf "%s\\n" "mise ERROR No version is set for shim: cloudflared" >&2',
-  'exit 1',
-].join('\n')
-
-const CTX: CallContext = {
-  key: 'k',
-  signal: new AbortController().signal,
-  output: () => undefined,
-  publish: () => undefined,
-}
-
-const runOp = async (group: DaemonGroup, op: CallOp): Promise<unknown> => {
-  const registered: RegisteredOp | undefined = group.ops.find((one) => one.op === op.op)
-  if (registered === undefined) throw new Error(`no op ${op.op}`)
-  return await registered.run({ op, ctx: CTX })
-}
-
-const waitForFile = async (path: string): Promise<string> => {
-  for (let turn = 0; turn < 100; turn += 1) {
-    if (existsSync(path)) return readFileSync(path, 'utf8')
-    await Bun.sleep(20)
-  }
-  throw new Error(`${path} was never written`)
-}
-
-const linesUntil = async (args: { path: string; count: number; ms: number }): Promise<number[]> => {
-  let lines: number[] = []
-  for (let waited = 0; waited < args.ms; waited += 50) {
-    if (existsSync(args.path)) {
-      lines = readFileSync(args.path, 'utf8')
-        .split('\n')
-        .filter((line) => line !== '')
-        .map((line) => Number.parseInt(line, 10))
-      if (lines.length >= args.count) return lines
-    }
-    await Bun.sleep(50)
-  }
-  return lines
-}
-
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-const diedWithin = async (args: { pid: number; ms: number }): Promise<boolean> => {
-  for (let waited = 0; waited < args.ms; waited += 50) {
-    if (!alive(args.pid)) return true
-    await Bun.sleep(50)
-  }
-  return !alive(args.pid)
-}
-
-const failureOf = async (work: Promise<unknown>): Promise<CallFailureError> => {
-  const caught = await work.catch((error: unknown) => error)
-  if (!(caught instanceof CallFailureError)) {
-    throw new Error(`expected a CallFailureError, got ${String(caught)}`)
-  }
-  return caught
-}
+import {
+  CRASHING_SCRIPT,
+  EXITING_SCRIPT,
+  GROUP_SCRIPT,
+  NOISY_SCRIPT,
+  READY_SCRIPT,
+  SILENT_SCRIPT,
+  diedWithin,
+  failureOf,
+  linesUntil,
+  tunnelCalls,
+  waitForFile,
+} from './preview-support'
+import { useTunnelDirectory } from './tunnel-directory'
 
 describe('the pod tunnel', () => {
   let dir: string
@@ -146,6 +40,7 @@ describe('the pod tunnel', () => {
   const groupOf = (
     options: {
       cloudflaredPath?: string | undefined
+      pathPrefix?: string | undefined
       previewReadyTimeoutMs?: number | undefined
       previewHeartbeatMs?: number | undefined
       previewSuspendGapMs?: number | undefined
@@ -153,7 +48,9 @@ describe('the pod tunnel', () => {
   ): DaemonGroup =>
     previewsGroup({
       env: {
-        PATH: process.env.PATH ?? '/usr/bin:/bin',
+        PATH: [options.pathPrefix, process.env.PATH ?? '/usr/bin:/bin']
+          .filter((one) => one !== undefined)
+          .join(':'),
         START_PATH: startPath,
         TOKEN_PATH: tokenPath,
         PID_PATH: pidPath,
@@ -172,31 +69,10 @@ describe('the pod tunnel', () => {
         : { previewSuspendGapMs: options.previewSuspendGapMs }),
     })({ publish: () => undefined })
 
-  const ensure = async (tunnelToken?: string): Promise<PreviewTunnelStatus> =>
-    (await runOp(
-      group,
-      tunnelToken === undefined
-        ? { op: 'previews.ensure' }
-        : { op: 'previews.ensure', tunnelToken },
-    )) as PreviewTunnelStatus
+  const { ensure, status, statusUntil } = tunnelCalls({ group: () => group })
 
-  const status = async (): Promise<PreviewTunnelStatus> =>
-    (await runOp(group, { op: 'previews.status' })) as PreviewTunnelStatus
-
-  const statusUntil = async (args: {
-    state: PreviewTunnelStatus['state']
-    ms: number
-  }): Promise<PreviewTunnelStatus> => {
-    for (let waited = 0; waited < args.ms; waited += 50) {
-      const now = await status()
-      if (now.state === args.state) return now
-      await Bun.sleep(50)
-    }
-    throw new Error(`the tunnel never reached ${args.state}`)
-  }
-
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'atlas-previews-'))
+  useTunnelDirectory((home) => {
+    dir = home
     startPath = join(dir, 'starts.txt')
     tokenPath = join(dir, 'token.txt')
     argvPath = join(dir, 'argv.txt')
@@ -204,11 +80,7 @@ describe('the pod tunnel', () => {
     tokenFile = join(dir, 'previews.json')
     binaryOf({ dir: join(dir, 'bin'), script: READY_SCRIPT })
     group = groupOf()
-  })
-
-  afterEach(async () => {
-    await group.stop?.()
-    rmSync(dir, { recursive: true, force: true })
+    return () => group.stop?.()
   })
 
   it('runs one cloudflared for the pod with the token only in its environment', async () => {
@@ -384,7 +256,7 @@ describe('the pod tunnel', () => {
       dir: shimDir,
       script: ['#!/bin/sh', `printf ran > "${shimMarker}"`, 'exit 0'].join('\n'),
     })
-    group = groupOf()
+    group = groupOf({ pathPrefix: shimDir })
     await ensure('secret-token')
     expect(existsSync(shimMarker)).toBe(false)
     expect(await waitForFile(argvPath)).toContain('--no-autoupdate')
