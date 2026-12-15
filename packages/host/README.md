@@ -132,6 +132,7 @@ only what it can rebuild or drop.
 
 - `DaemonFileSystemPort`, `DaemonAgentFileSystemPort`, `DaemonProcessPort`: the daemon-backed ports.
   A `foreground` window is the daemon's deadline when it declares `EDaemonCapability.ExecDeadline`.
+  The daemon enforces `timeoutMs` (exit code 124). If it declares `EDaemonCapability.ExecOutputLimit`, it also enforces `outputLimitBytes` before storing or sending output. The host applies the same byte limit to replays and cancels the command on older daemons when it reaches the limit.
 - `DEFAULT_SANDBOX_COMMANDS`: the command names the sandbox resolves.
 
 ### Keep the record

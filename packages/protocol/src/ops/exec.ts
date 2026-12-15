@@ -21,6 +21,7 @@ export const execOpSchema = z
     cwd: z.string().min(1).optional(),
     env: envSchema.optional(),
     timeoutMs: z.number().int().min(1).optional(),
+    outputLimitBytes: z.number().int().min(1).optional(),
     deadlineMs: z.number().int().min(1).optional(),
     shellId: z
       .string()

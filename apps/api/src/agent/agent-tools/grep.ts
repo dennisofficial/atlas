@@ -19,16 +19,19 @@ import {
 import { nullIfMissing } from './interrupted'
 import { filePathSchema, resolveToolPath } from './file-text'
 import type { PathEnvironment } from '../runtime/session-paths'
+import { grepBudgetOf } from './grep-budget'
 import { runPosixGrep } from './grep-fallback'
-import { runSearcher } from './grep-run'
+import { windowOf } from './grep-lines'
+import { clampLine, pathsShownIn, renderModelText } from './grep-page'
+import { runSearcher, type SearchRun } from './grep-run'
 import { messageOf, ripgrepBinaryOf, ripgrepSearcher } from './grep-search'
 import { missingPathReason } from './missing-path'
 
 const DEFAULT_HEAD_LIMIT = 250
 const MAXIMUM_HEAD_LIMIT = 1_000
-const MAXIMUM_LINE_LENGTH = 500
 const NO_MATCH_EXIT_CODE = 1
 const MAXIMUM_COMPLAINT_LENGTH = 500
+const complaintFrom = (stderr: string): string => oneLine(stderr).slice(0, MAXIMUM_COMPLAINT_LENGTH)
 const VERSION_CONTROL_DIRECTORIES = ['.git', '.svn', '.hg', '.jj', '.sl'] as const
 const DIRECTORIES_RIPGREP_SKIPS_BY_GITIGNORE = ['node_modules'] as const
 
@@ -63,70 +66,6 @@ const isGrepOutput = (output: unknown): output is GrepOutput =>
   output !== null &&
   Array.isArray((output as GrepOutput).paths) &&
   (output as GrepOutput).paths.every((path) => typeof path === 'string')
-function matchedPathIn({
-  line,
-  searchPath,
-}: {
-  line: string
-  searchPath: string
-}): string | undefined {
-  if (!line.startsWith(searchPath)) return undefined
-
-  const separator = line.indexOf(':', searchPath.length)
-  return separator === -1 ? undefined : line.slice(0, separator)
-}
-
-function pathsShownIn({
-  window,
-  searchPath,
-}: {
-  window: readonly string[]
-  searchPath: string
-}): string[] {
-  const shown = new Set<string>()
-
-  for (const line of window) {
-    const path = matchedPathIn({ line, searchPath })
-    if (path !== undefined) shown.add(path)
-  }
-
-  return [...shown]
-}
-
-const clampLine = (line: string): string =>
-  line.length <= MAXIMUM_LINE_LENGTH ? line : line.slice(0, MAXIMUM_LINE_LENGTH)
-
-const complaintFrom = (stderr: string): string => oneLine(stderr).slice(0, MAXIMUM_COMPLAINT_LENGTH)
-
-function renderModelText(args: {
-  window: readonly string[]
-  total: number
-  offset: number
-  complaint: string
-}): string {
-  const sections: string[] = []
-
-  if (args.total === 0) sections.push('No matches found.')
-  else if (args.window.length === 0) {
-    sections.push(`No matches at offset ${args.offset}. There are ${args.total} matches in total.`)
-  } else {
-    sections.push(args.window.join('\n'))
-    const next = args.offset + args.window.length
-    if (next < args.total) {
-      sections.push(
-        `Showing matches ${args.offset + 1}-${next} of ${args.total}. Call grep again with offset: ${next} for the next page. Or narrow the pattern.`,
-      )
-    }
-  }
-
-  if (args.complaint.length > 0) {
-    sections.push(
-      `Some paths could not be searched, so these results may be incomplete: ${args.complaint}`,
-    )
-  }
-
-  return sections.join('\n\n')
-}
 
 export class GrepTool extends SchemaTool<typeof inputSchema> {
   readonly name = 'grep'
@@ -198,9 +137,8 @@ export class GrepTool extends SchemaTool<typeof inputSchema> {
             binary,
           })
 
-    let stdout: string
-    let stderr: string
-    let exitCode: number
+    let ran: SearchRun
+    const budget = grepBudgetOf()
     const runPosix = () =>
       runPosixGrep({
         pattern,
@@ -217,51 +155,68 @@ export class GrepTool extends SchemaTool<typeof inputSchema> {
         processes: this.processes,
         files: this.files,
         threadId,
+        budget,
       })
     try {
-      const ran =
+      ran =
         searcher === null
           ? await runPosix()
           : ((await runSearcher({
-              searcher,
+              cmd: searcher.command,
               processes: this.processes,
               cwd: projectDirectory,
               signal,
               threadId,
+              budget,
             })) ?? (await runPosix()))
-      ;({ stdout, stderr, exitCode } = ran)
     } catch (error) {
       if (error instanceof CallInterruptedError) throw error
       return { ok: false, reason: `could not run ${searcher?.name ?? 'grep'}: ${messageOf(error)}` }
     }
 
-    const lines = stdout
-      .split('\n')
-      .filter((line) => line.length > 0)
-      .map(clampLine)
+    const label = searcher?.name ?? 'grep'
+    const { partial } = ran
+    const from = offset ?? 0
+    const page = windowOf({
+      text: ran.stdout,
+      offset: from,
+      limit: headLimit ?? DEFAULT_HEAD_LIMIT,
+      clamp: clampLine,
+      dropTail: partial !== undefined,
+    })
 
-    const searchFailed = exitCode > NO_MATCH_EXIT_CODE
-    const complaint = searchFailed ? complaintFrom(stderr) : ''
-
-    if (searchFailed && lines.length === 0) {
+    if (partial !== undefined && page.lines.length === 0) {
       return {
         ok: false,
-        reason: `${searcher?.name ?? 'grep'} exited ${exitCode}${complaint.length === 0 ? '' : `: ${complaint}`}`,
+        reason: `Incomplete results: ${partial} before it returned a page. Narrow the pattern, glob or path and search again.`,
       }
     }
 
-    const from = offset ?? 0
-    const window = lines.slice(from, from + (headLimit ?? DEFAULT_HEAD_LIMIT))
+    const searchFailed = partial === undefined && ran.exitCode > NO_MATCH_EXIT_CODE
+    const complaint = searchFailed ? complaintFrom(ran.stderr) : ''
+
+    if (searchFailed && page.total === 0) {
+      return {
+        ok: false,
+        reason: `${label} exited ${ran.exitCode}${complaint.length === 0 ? '' : `: ${complaint}`}`,
+      }
+    }
 
     return {
       ok: true,
       output: {
         pattern,
-        matches: window,
-        paths: pathsShownIn({ window, searchPath }),
-        truncated: from + window.length < lines.length,
+        matches: page.lines,
+        paths: pathsShownIn({ window: page.lines, searchPath }),
+        truncated: partial !== undefined || from + page.lines.length < page.total,
       } satisfies GrepOutput,
-      modelText: renderModelText({ window, total: lines.length, offset: from, complaint }),
+      modelText: renderModelText({
+        window: page.lines,
+        total: page.total,
+        offset: from,
+        complaint,
+        partial,
+      }),
     }
   }
 }

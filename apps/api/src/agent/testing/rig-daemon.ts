@@ -105,6 +105,7 @@ export const startDaemon = async (args: {
   const token = daemonToken({ secret: args.secret, sandboxName })
   const env = {
     ...daemonTestEnv(home),
+    PATH: `${join(home, 'bin')}:${process.env.PATH}`,
     DAEMON_TOKEN: token,
     ATLAS_SANDBOX_NAME: sandboxName,
     HOME: home,

@@ -12,6 +12,8 @@ export type SpawnCommand = {
   readonly env?: Record<string, string | undefined> | undefined
   readonly threadId?: ThreadId | undefined
   readonly foreground?: SpawnForeground | undefined
+  readonly timeoutMs?: number | undefined
+  readonly outputLimitBytes?: number | undefined
 }
 
 export enum EProcessOutcome {

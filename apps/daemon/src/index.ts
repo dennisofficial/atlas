@@ -79,6 +79,7 @@ const engine = new DaemonEngine({
   groups: daemonGroups({ env: childEnv, home, terminals }),
   capabilities: [
     EDaemonCapability.ExecDeadline,
+    EDaemonCapability.ExecOutputLimit,
     EDaemonCapability.McpRequest,
     EDaemonCapability.CancelScope,
   ],

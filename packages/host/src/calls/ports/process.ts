@@ -36,11 +36,11 @@ const exitedOutcomeOf = (result: ExecResult): ProcessOutcome => {
   if (result.outcome === EExecOutcome.Backgrounded && result.shellId !== undefined) {
     return { kind: EProcessOutcome.Backgrounded, shellId: result.shellId }
   }
+  if (result.outcome === EExecOutcome.TimedOut) return { kind: EProcessOutcome.Exited, code: 124 }
   if (result.exitCode !== null) return { kind: EProcessOutcome.Exited, code: result.exitCode }
   if (result.outcome === EExecOutcome.Cancelled) {
     return { kind: EProcessOutcome.Exited, code: CANCELLED_EXIT_CODE }
   }
-  if (result.outcome === EExecOutcome.TimedOut) return { kind: EProcessOutcome.Exited, code: 124 }
   return {
     kind: EProcessOutcome.Failed,
     code: ECallFailure.Internal,
@@ -97,6 +97,19 @@ export class DaemonProcessPort extends ProcessPort {
     const ownsForegroundDeadline =
       foreground !== undefined &&
       (this.args.capabilities?.() ?? []).includes(EDaemonCapability.ExecDeadline)
+    const outputLimit = args.outputLimitBytes
+    const daemonLimitsOutput =
+      outputLimit !== undefined &&
+      (this.args.capabilities?.() ?? []).includes(EDaemonCapability.ExecOutputLimit)
+    let delivered = 0
+    const clip = (bytes: Uint8Array): Uint8Array | null => {
+      if (outputLimit === undefined) return bytes
+      const room = Math.max(0, outputLimit - delivered)
+      const kept = bytes.length <= room ? bytes : bytes.subarray(0, room)
+      delivered += kept.length
+      if (!daemonLimitsOutput && delivered >= outputLimit) controller.abort()
+      return kept.length === 0 ? null : kept
+    }
     let output: TransformStream<Uint8Array, Uint8Array> | null = new TransformStream<
       Uint8Array,
       Uint8Array
@@ -110,13 +123,20 @@ export class DaemonProcessPort extends ProcessPort {
           argv: [...args.cmd],
           cwd: args.cwd,
           ...(args.env === undefined ? {} : { env: definedEnv(args.env) }),
+          ...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
+          ...(daemonLimitsOutput && outputLimit !== undefined
+            ? { outputLimitBytes: outputLimit }
+            : {}),
           ...(ownsForegroundDeadline && foreground !== undefined
             ? { deadlineMs: foreground.timeoutMs, shellId: foreground.shellId }
             : {}),
         },
         signal: controller.signal,
         ...(scopeAttachOnly() ? { attachOnly: true } : {}),
-        onOutput: (bytes) => void writer.write(bytes),
+        onOutput: (bytes) => {
+          const kept = clip(bytes)
+          if (kept !== null) void writer.write(kept)
+        },
       })
       .then((result) =>
         result.status === ECallStatus.Failed
