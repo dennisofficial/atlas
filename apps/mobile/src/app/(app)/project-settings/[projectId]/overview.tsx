@@ -20,15 +20,20 @@ import {
   RepositoryFields,
 } from '../../../../project-settings/overview-parts'
 import { EProjectLoad, useProjectSettings } from '../../../../project-settings/use-project-settings'
+import { RecentCommitsSection } from '../../../../project-settings/recent-commits-section'
+import { useRecentCommits } from '../../../../project-settings/use-recent-commits'
+import { archivedHrefOf } from '../../../../sessions/archive-route'
 import { SESSIONS_HREF } from '../../../../navigation/tabs'
 import { EResourceState } from '../../../../settings/api-resource-state'
 import {
   ActionRow,
   EActionTone,
+  NavRow,
   Row,
   Section,
   StatusRows,
 } from '../../../../settings/settings-parts'
+import { Archive } from 'lucide-react-native'
 import { FieldRow } from '../../../../settings/field-row'
 import { SaveFooter } from '../../../../settings/save-footer'
 import { SaveStatus } from '../../../../settings/save-status'
@@ -64,6 +69,8 @@ const ProjectForm = ({
     pickedRepository?: string
     pickedIndex?: string
   }>()
+  const commits = useRecentCommits({ api, projectId: project.id })
+  const now = Date.now()
   const [draft, setDraft] = useState<IProjectOverviewDraft>(() => overviewDraftOf(project))
   const { status, run } = useAutosave()
   const [failure, setFailure] = useState<string | null>(null)
@@ -137,7 +144,22 @@ const ProjectForm = ({
       <ProjectPhotoSection project={project} onChanged={onReload} />
       <Section title="Repository">
         <Row label="GitHub" value={project.repo ?? 'No repository connected'} mono />
+        <NavRow
+          label="Archived sessions"
+          icon={Archive}
+          onPress={() =>
+            router.push(archivedHrefOf({ projectId: project.id, projectName: project.name }))
+          }
+        />
       </Section>
+      <RecentCommitsSection
+        commits={commits.commits}
+        url={commits.url}
+        loaded={commits.loaded}
+        failed={commits.failed}
+        now={now}
+        onRetry={commits.reload}
+      />
       <GroupChoice project={project} groups={groups} onAssigned={onReload} />
       <RepositoryFields
         projectId={project.id}

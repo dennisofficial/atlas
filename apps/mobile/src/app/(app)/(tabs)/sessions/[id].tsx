@@ -37,6 +37,8 @@ import { McpIconsProvider } from '../../../../thread/components/mcp-icons'
 import { Transcript } from '../../../../thread/components/transcript'
 import { selectedSessionStore } from '../../../../sessions/selected-session'
 import { ArchivedBanner } from '../../../../thread/session/archived-banner'
+import { UnresolvedSessionBanner } from '../../../../thread/session/unresolved-session-banner'
+import { ESummaryState } from '../../../../thread/session/use-resolved-session-summary'
 import { SessionModelControls } from '../../../../thread/session/session-model-controls'
 import { useSessionHeaderOptions } from '../../../../thread/session/use-session-header-options'
 import { useSessionScreen } from '../../../../thread/session/use-session-screen'
@@ -58,12 +60,21 @@ export default function SessionScreen() {
   const model = session.commands.model
   const usage = usePlanUsage({ api, modelRef: model.pinnedRef, working: session.working })
   const details = useDetailsCard(id)
-  const headerOptions = useSessionHeaderOptions({ header: session.header, details })
+  const [dockHeight, setDockHeight] = useState(0)
+  const [restoredId, setRestoredId] = useState<string | null>(null)
+  const handleRestored = useCallback(() => setRestoredId(id), [id])
+  const restored = restoredId === id
+  const known = session.summaryState === ESummaryState.Known
+  const knownActive = known && (!session.header.archived || restored)
+  const showArchivedBanner = known && (session.header.archived || restored)
+  const headerOptions = useSessionHeaderOptions({
+    header: session.header,
+    details: knownActive ? details : undefined,
+  })
   const insets = useSafeAreaInsets()
   const headerHeight = useHeaderHeight()
   const archivedBannerTop = usesGlassHeader() ? headerHeight : 0
   const keyboardInset = useKeyboard().inset
-  const [dockHeight, setDockHeight] = useState(0)
   const bottomInset = transcriptInsetOf({
     dockHeight,
     keyboardInset,
@@ -119,9 +130,21 @@ export default function SessionScreen() {
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
         <Stack.Screen options={headerOptions} />
         <View style={styles.content}>
-          {session.header.archived ? (
-            <ArchivedBanner sessionId={id} top={archivedBannerTop} />
+          {known && showArchivedBanner ? (
+            <ArchivedBanner
+              sessionId={id}
+              top={archivedBannerTop}
+              sandboxRemoved={session.header.sandboxRemoved}
+              onRestored={handleRestored}
+            />
           ) : null}
+          {known ? null : (
+            <UnresolvedSessionBanner
+              state={session.summaryState}
+              top={archivedBannerTop}
+              onRetry={session.retrySummary}
+            />
+          )}
           <McpIconsProvider icons={session.mcpIcons}>
             <Transcript
               rows={session.loaded ? transcriptRows : NO_ROWS}
@@ -140,16 +163,16 @@ export default function SessionScreen() {
               sessionNameOf={session.sessionNameOf}
               onOpenAgent={handleOpenAgent}
               bottomInset={bottomInset}
-              queued={session.loaded ? queuedTurns : undefined}
-              messageActions={session.messageActions}
-              resume={session.resume}
+              queued={session.loaded && knownActive ? queuedTurns : undefined}
+              messageActions={knownActive ? session.messageActions : undefined}
+              resume={knownActive ? session.resume : undefined}
               workHint={session.workHint}
               marks={session.rail.marks}
               onRevealMark={session.rail.revealMark}
-              onRetryWake={retryWake}
+              onRetryWake={knownActive ? retryWake : undefined}
             />
           </McpIconsProvider>
-          {session.loaded ? (
+          {session.loaded && knownActive ? (
             <KeyboardDock overlay>
               <View onLayout={handleDockLayout}>
                 {session.startFailure !== undefined ? null : session.runFailure !== null ? (
@@ -226,15 +249,17 @@ export default function SessionScreen() {
               />
             </KeyboardDock>
           ) : null}
-          <SessionDetailsLayer
-            open={details.open}
-            onClose={details.close}
-            bottomInset={bottomInset}
-            sessionId={id}
-            view={session.view}
-            status={session.status}
-            feed={session.feed}
-          />
+          {knownActive ? (
+            <SessionDetailsLayer
+              open={details.open}
+              onClose={details.close}
+              bottomInset={bottomInset}
+              sessionId={id}
+              view={session.view}
+              status={session.status}
+              feed={session.feed}
+            />
+          ) : null}
         </View>
       </View>
     </SpeechProvider>

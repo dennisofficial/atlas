@@ -7,7 +7,8 @@ import {
   Text,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { PanelLeft } from 'lucide-react-native'
+import { router } from 'expo-router'
+import { Archive, PanelLeft } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,6 +17,7 @@ import { usePosture } from '../layout/use-posture'
 import { AccountButton } from '../navigation/account-button'
 import { NewSessionButton } from '../navigation/new-session-button'
 import { showsHideSessionsButtonOf } from './drawer-layout'
+import { archivedHrefOf } from './archive-route'
 import { SearchField } from './search-field'
 import type { ISessionEntry } from './session-groups'
 import { useSessionsDrawer } from './sessions-drawer-state'
@@ -46,6 +48,13 @@ export const SessionsDrawerShell = ({
         </Text>
         <View style={styles.actions}>
           <AccountButton />
+          <Button
+            label="Archived sessions"
+            icon={Archive}
+            variant={EButtonVariant.Ghost}
+            size={EButtonSize.IconLg}
+            onPress={() => router.push(archivedHrefOf({}))}
+          />
           <NewSessionButton />
           {showsHideSessionsButtonOf({ listLayout: posture.sessionsList, selected: activeId }) ? (
             <Button

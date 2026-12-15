@@ -21,7 +21,7 @@ export const useSessionHeaderOptions = ({
   details,
 }: {
   header: SessionHeader
-  details: TDetailsCardControl
+  details: TDetailsCardControl | undefined
 }): NativeStackNavigationOptions => {
   const posture = usePosture()
   const contentWidth = useContentWidth()
@@ -55,14 +55,15 @@ export const useSessionHeaderOptions = ({
         onPress={handleSessionsPress}
       />
     ),
-    headerRight: () => (
-      <Button
-        label={DETAILS_BUTTON_LABEL}
-        icon={Info}
-        variant={EButtonVariant.Ghost}
-        size={EButtonSize.IconLg}
-        onPress={details.toggle}
-      />
-    ),
+    headerRight: () =>
+      details === undefined ? null : (
+        <Button
+          label={DETAILS_BUTTON_LABEL}
+          icon={Info}
+          variant={EButtonVariant.Ghost}
+          size={EButtonSize.IconLg}
+          onPress={details.toggle}
+        />
+      ),
   }
 }

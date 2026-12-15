@@ -17,6 +17,7 @@ import { usesGlassHeader } from '../navigation/glass-header'
 import { LEAD_GAP } from '../navigation/header-leading'
 import { TabHeaderTitle } from '../navigation/header-options'
 import { drawerBarItemsOf, drawerSearchBarPropsOf, usesNativeSearchOf } from './drawer-header-items'
+import { archivedHrefOf } from './archive-route'
 import {
   emptyDrawerSearchOf,
   searchClearedOf,
@@ -52,6 +53,7 @@ const DrawerScreen = ({ activeId, onOpen }: TDrawerScreenProps) => {
   const glass = usesGlassHeader()
 
   const handleNewSession = () => router.push('/new')
+  const handleOpenArchive = () => router.push(archivedHrefOf({}))
   const handleSearchFocus = () => setSearch(searchFocusedOf)
   const handleSearchText = (text: string) =>
     setSearch((current) => searchTypedOf({ search: current, text }))
@@ -63,7 +65,10 @@ const DrawerScreen = ({ activeId, onOpen }: TDrawerScreenProps) => {
   }
   const handleSearchCancel = () => setSearch(searchClearedOf)
 
-  const items = drawerBarItemsOf({ onNewSession: handleNewSession })
+  const items = drawerBarItemsOf({
+    onNewSession: handleNewSession,
+    onOpenArchive: handleOpenArchive,
+  })
 
   return (
     <ScreenStackItem

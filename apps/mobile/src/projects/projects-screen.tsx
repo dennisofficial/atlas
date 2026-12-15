@@ -7,6 +7,7 @@ import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
 import { ActionRow, Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
+import { archivedHrefOf } from '../sessions/archive-route'
 import { NEW_PROJECT_ROUTE } from './new-project-flow'
 import { newSessionRouteOf, projectSettingsRouteOf } from './project-routes'
 import { ProjectRow } from './project-row'
@@ -49,6 +50,9 @@ export const ProjectsScreen = () => {
               now={now}
               onNewSession={() => router.push(newSessionRouteOf(project.id))}
               onSettings={() => router.push(projectSettingsRouteOf(project.id))}
+              onOpenArchive={() =>
+                router.push(archivedHrefOf({ projectId: project.id, projectName: project.name }))
+              }
             />
           ))}
         </Section>

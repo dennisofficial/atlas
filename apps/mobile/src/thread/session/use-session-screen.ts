@@ -23,6 +23,7 @@ import type { ContextMeter } from '../composer/context-reading'
 import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
 import { stagedRowsOf, type ThreadView } from './rows'
 import { sessionHeaderOf, type SessionHeader } from './session-header'
+import { ESummaryState, useResolvedSessionSummary } from './use-resolved-session-summary'
 import { sessionStream } from './session-stream'
 import { clientIdOfSend, postStagedSend, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
@@ -56,6 +57,8 @@ export type SessionScreen = ThreadView & {
   stateLine: string | null
   canReconnect: boolean
   header: SessionHeader
+  summaryState: ESummaryState
+  retrySummary: () => void
   queued: QueuedTranscript
   sessionNameOf: SessionNameOf
   blocking: BlockingCommand | undefined
@@ -99,10 +102,17 @@ export function useSessionScreen(args: {
   const { snapshot, loadOlder, loadThrough } = useSession({ sessionId, api })
   const syncStatus = useSessionSyncStatus({ sessionId, snapshot })
   const sessionRows = useSessionRows()
-  const summary = useMemo(
+  const liveSummary = useMemo(
     () => sessionRows?.find((row) => row.sessionId === sessionId),
     [sessionRows, sessionId],
   )
+  const resolved = useResolvedSessionSummary({
+    api,
+    sessionId,
+    needed: liveSummary === undefined,
+  })
+  const summary = liveSummary ?? resolved.summary
+  const summaryState = liveSummary === undefined ? resolved.state : ESummaryState.Known
   const sessionNameOf = useSessionNameOf(sessionRows)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const reportHidden = useCallback((name: string) => setNotice(clientOnlyReason(name)), [setNotice])
@@ -264,6 +274,8 @@ export function useSessionScreen(args: {
     stateLine: syncStatus.line,
     canReconnect: canReconnectOf(snapshot),
     header,
+    summaryState,
+    retrySummary: resolved.retry,
     queued,
     sessionNameOf,
     blocking: requested.blocking,

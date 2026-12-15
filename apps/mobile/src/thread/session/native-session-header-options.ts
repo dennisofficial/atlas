@@ -21,7 +21,7 @@ export const nativeSessionHeaderOptionsOf = ({
   title: string
   renderTitle: () => ReactNode
   onSessionsPress: () => void
-  details: TDetailsCardControl
+  details: TDetailsCardControl | undefined
 }): NativeStackNavigationOptions => ({
   title,
   headerTitle: renderTitle,
@@ -29,7 +29,8 @@ export const nativeSessionHeaderOptionsOf = ({
   headerLeft: undefined,
   headerRight: undefined,
   unstable_headerLeftItems: () => [sessionsItemOf(onSessionsPress)],
-  unstable_headerRightItems: () => [
-    detailsHeaderItemOf({ open: details.open, onToggle: details.toggle }),
-  ],
+  unstable_headerRightItems: () =>
+    details === undefined
+      ? []
+      : [detailsHeaderItemOf({ open: details.open, onToggle: details.toggle })],
 })

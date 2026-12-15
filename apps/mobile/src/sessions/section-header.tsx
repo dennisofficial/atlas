@@ -48,6 +48,7 @@ export const SectionHeader = ({
   onOpenSettings,
   onReorder,
   onChangePhoto,
+  onOpenArchive,
 }: {
   section: ISessionSection
   card: ICardEdges | null
@@ -56,6 +57,7 @@ export const SectionHeader = ({
   onOpenSettings: (projectId: string) => void
   onReorder: () => void
   onChangePhoto: (projectId: string) => void
+  onOpenArchive: (project: { projectId: string; projectName: string }) => void
 }) => {
   const handleToggle = () => onToggle(section.key)
   const surface = useGroupSurface({ selected: card !== null })
@@ -71,6 +73,7 @@ export const SectionHeader = ({
         onOpenSettings={onOpenSettings}
         onReorder={onReorder}
         onChangePhoto={onChangePhoto}
+        onOpenArchive={onOpenArchive}
       />
     )
   return (

@@ -5,7 +5,12 @@ import { StyleSheet, View } from 'react-native'
 
 import type { TProjectRowMenuProps } from './project-row-menu-props'
 
-export const ProjectRowMenu = ({ onNewSession, onSettings, children }: TProjectRowMenuProps) => {
+export const ProjectRowMenu = ({
+  onNewSession,
+  onSettings,
+  onOpenArchive,
+  children,
+}: TProjectRowMenuProps) => {
   const theme = useTheme()
   const dark = useIsDark()
   return (
@@ -18,6 +23,7 @@ export const ProjectRowMenu = ({ onNewSession, onSettings, children }: TProjectR
         </ContextMenu.Trigger>
         <ContextMenu.Items>
           <Button label="New session" systemImage="square.and.pencil" onPress={onNewSession} />
+          <Button label="Archived" systemImage="archivebox" onPress={onOpenArchive} />
           <Button label="Settings" systemImage="gearshape" onPress={onSettings} />
         </ContextMenu.Items>
       </ContextMenu>
