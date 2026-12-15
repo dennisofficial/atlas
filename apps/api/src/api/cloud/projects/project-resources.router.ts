@@ -5,6 +5,7 @@ import {
   projectFileMountSetSchema,
   projectRepoTreeSchema,
   projectIdInputSchema,
+  projectRecentCommitsSchema,
   projectInstructionSaveSchema,
   projectInstructionSchema,
   projectMcpServerKeySchema,
@@ -24,6 +25,7 @@ import {
   type ProjectFileMountList,
   type ProjectFileMountSetInput,
   type ProjectRepoTree,
+  type ProjectRecentCommits,
   type ProjectIdInput,
   type ProjectInstruction,
   type ProjectInstructionSave,
@@ -252,6 +254,38 @@ export class ProjectResourcesRouter {
         throw new NotFoundException('repository not found')
       }
       throw new BadGatewayException('github could not list the repository tree')
+    }
+  }
+
+  @Query({ input: projectIdInputSchema, output: projectRecentCommitsSchema })
+  async recentCommits(
+    @Input() input: ProjectIdInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ProjectRecentCommits> {
+    const workspace = await this.projects.workspace({ userId: ctx.auth.userId, ...input })
+    const [owner, repo] = workspace.repo?.split('/') ?? []
+    const token = workspace.githubToken
+    if (owner === undefined || repo === undefined || token === null) {
+      return { commits: [], url: null }
+    }
+    try {
+      return await withGithubRequestBudget({
+        store: this.githubBudget,
+        run: () =>
+          this.githubReads.recentCommits({
+            source: EGithubCallSource.CommitHistory,
+            token,
+            owner,
+            repo,
+            ref: workspace.baseBranch ?? null,
+          }),
+      })
+    } catch (failure) {
+      if (isGithubBudgetParked(failure)) throw failure
+      if (failure instanceof GithubUserReadFailed && failure.status === 404) {
+        throw new NotFoundException('repository not found')
+      }
+      throw new BadGatewayException('github could not read the recent commits')
     }
   }
 

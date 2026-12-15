@@ -25,6 +25,9 @@ reaches the API through this package. No client imports `apps/api`.
 
 ## Capabilities
 
+- `sessions.list` can search archived sessions across projects or within one project. A `sessionId` lookup includes archived sessions after sandbox cleanup. `sessions.archive` with `archived: false` restores the original session.
+- `projectResources.recentCommits` returns the primary repository’s recent commits and a link to the full history for the project branch.
+
 ### Call the API
 
 - `createApiClient(options)`: returns an `ApiClient`. It speaks to `<baseUrl>/v1/trpc` over HTTP,

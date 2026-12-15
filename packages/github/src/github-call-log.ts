@@ -12,6 +12,7 @@ export enum EGithubCallSource {
   SubscriptionResolve = 'subscription-resolve',
   CheckAnnotations = 'check-annotations',
   ChecksState = 'checks-state',
+  CommitHistory = 'commit-history',
   Unattributed = 'unattributed',
 }
 
