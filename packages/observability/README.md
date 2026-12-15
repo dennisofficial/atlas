@@ -11,8 +11,6 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - `ProductAnalytics`: `capture({ userId, event, properties? })` sends one product event, and
   `flush()` sends the batch at shutdown. `capture` never throws and never waits on the network.
   `ProductAnalyticsProperties` types the `properties`.
-- `ErrorReporter`: `report({ error, properties })` sends one server error to PostHog error
-  tracking.
 - The telemetry policy, and the classifiers that turn a tool name or a reason into a class.
 - The PostHog exporters in the node tier, and `RecordingTracer` for specs.
 
@@ -56,8 +54,6 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   model request goes through, whatever its port. `call` is the `ModelCallTag` (`purpose`,
   `threadId?`). `run` gets a `ModelCallHandle`, whose `usage(usage: ModelCallUsage)` sets the token
   fields. `usageFieldsOf(usage)` maps a usage to the span fields.
-- Root spans today: a turn, the API's prompt post, and the holder's take-over, wake wait, prepare,
-  drain, idle release, the idle release's final observation and cleanup.
 - `spanWith(trace, request)`: runs a span when a tracer exists, and runs the work alone when it does
   not. `request` is a `SpanRequest`. `NULL_SPAN_HANDLE`, `NullTracer`: the empty implementation.
 - `recordsOutsideTrace(request)`: says if a `SpanRequest` records a span while no trace is active.
@@ -68,10 +64,6 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   `ETurnEntry`, `EWake`, `ESpanSpeed`, `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`,
   `EPreparePhase`, `SpanFields`, `SpanHandle`: the span vocabulary.
 - `spanAttributesOf(fields)`, `markAttributeOf(mark)`, `errorClassOf(error)`: the attribute helpers.
-
-```ts
-await trace.span({ name: ESpan.Turn, root: true, run: () => turn() })
-```
 
 ### Write an operational log entry
 
@@ -86,8 +78,7 @@ await trace.span({ name: ESpan.Turn, root: true, run: () => turn() })
   `properties` are string, number or boolean values. `ErrorReportProperties` is the type.
 - `NullErrorReporter`: an `ErrorReporter` that does nothing.
 - `PosthogErrorReporter({ client })`: the PostHog implementation. It calls `captureException`
-  under the fixed `atlas-server` distinct id, so the daily telemetry routine finds it among
-  `$exception` events. It never throws.
+  under the fixed `atlas-server` distinct id. It never throws.
 
 ### Use a real exporter
 
@@ -120,9 +111,6 @@ const report = (error: unknown): void => {
   })
 }
 ```
-
-A package that takes a `LogPort` calls `record`, `info`, `warn` or `error` and adds
-`logFieldsOf({ error })` to the entry.
 
 ## Rules
 

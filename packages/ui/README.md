@@ -67,11 +67,11 @@ The package ships TypeScript source with no build step.
 
 - `EBrand`, `BRAND_PATHS`, `BrandPath`: every brand mark, as a titled path for a 24x24 viewBox.
 - `brandOfProvider(providerId)`: the brand of a model provider, or `undefined` when it has none.
-- `brandOfModel({ providerId, modelId })`: the brand of the model's upstream vendor, read from the
-  `vendor/` prefix of a routed `modelId` (gateway, OpenRouter), and the provider's own brand when
-  there is no prefix or the vendor has no mark. A vendor may show a different mark than the router
-  that served it: a DeepSeek model routed through the gateway shows DeepSeek, not Vercel.
-  Both the web and the native surface read the mark from here.
+- `brandOfModel({ providerId, modelId })`: the brand of a model, from three sources in this order:
+  the `vendor/` prefix of a routed `modelId` (gateway, OpenRouter), the model family, then the
+  provider that serves it. A DeepSeek model routed through the gateway shows DeepSeek, not Vercel,
+  and a `claude-*` model on a provider with its own mark shows Anthropic. Both the web and the
+  native surface read the mark from here.
 
 ### Embed a browser viewport
 
@@ -81,21 +81,24 @@ The package ships TypeScript source with no build step.
 
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
 - `ai/message` `UserMessage` `onRetry`: the row shows a Retry action for a message that was not sent.
-- `ai/message` `AgentMessage` `readAloud`: `{ state, onToggle }` puts the speaker right after Copy in the footer, and leaves it out while `streaming`. `state` is an `EReadAloudState` (`Idle`, `Loading`, `Playing`, `Paused`); `ai/read-aloud-action` draws it, with a spinner while loading and three bars that stand still when paused.
-- `ai/speech-player`: `SpeechPlayer` is the read-aloud transport for one reply. `playing`, `loading`, `positionMs`, `totalMs`, `ticks` (sentence starts as fractions of the whole), `rate`, `rates` and `title` are controlled, and `onToggle`, `onBack`, `onForward`, `onSeekFraction`, `onRateChange` and `onClose` leave every decision to the host. Times show media time divided by `rate`. A container query picks the layout: a floating pill that centres itself in a narrow `@container`, and a dock bar that fills a wide one. The scrubber is a `role="slider"` that seeks on press, drag and the arrow keys.
+- `ai/message` `AgentMessage` `readAloud`: `{ state, onToggle }` puts the speaker right after Copy in the footer, and leaves it out while `streaming`. `state` is an `EReadAloudState`; `ai/read-aloud-action` draws each state, with a spinner while loading and three bars that stand still when paused.
+- `ai/speech-player`: the host controls playback through `SpeechPlayerProps`. Pass sentence starts as fractions in `ticks`.
+  `SpeechPlayer` divides media times by `rate`. The scrubber calls `onSeekFraction` on press, drag or arrow keys.
+  The player centres a pill in a narrow `@container` and fills a wide one with a dock bar.
 - `ai/context`: `Context({ used, limit, tone })` draws the context ring and its usage card. The caller decides `tone` (`EContextRingTone`); the ring does not derive it from the percent. `caption` replaces the `used / limit` label. `contextToneClassOf(tone)` gives the text color class.
 - `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card. `MessageImageThumb({ image, size })` draws one image at `EMessageImageSize.Thumb` or `Preview`, and opens it in a dialog. Use it when a surface renders its own image. Its button carries `data-gallery-image={image.id}`. With `onOpen`, or below a `MessageImageOpenProvider`, a click calls that opener and the thumb mounts no dialog of its own, so a host can open its own viewer such as `ai/image-carousel`.
 - `ai/subagent-report`: each `SubagentReportEntry` can supply a `tail` node after its report body inside the expanded row, such as attachment controls.
 - `ai/subagent`: the card reads "Ran the {name} agent" with the elapsed time, and an ended card carries an optional `files` summary (`count`, `added`, `removed`) at the end of that row. A running card shows no summary.
 - `ai/subagent-row`: `SubagentRow` is the task-first row of one spawn in two lines. Line one holds a `status` icon (`ESubagentRowStatus`), the `title`, an optional `model` (`brand`, `label`), the `agentType`, then the `elapsed`, an optional `files` summary and a chevron. Line two is an optional `detail` (`text`, `error`, `live`), indented and muted or destructive, pulsing while `live`. With `onOpen` the whole row is a button; without it the row is inert. `id` lands on the outer element for a scroll target.
-- `ai/subagent-group`: `SubagentGroup` is the card every sub-agent draws in, one member or many. The header holds overlapping `marks` (`brand` or `monogram`, or a terminal for a shell, pulsing while `running`), the `title`, a state mark (spinner while `running`, a check when settled, an X when `failed`), the `counts`, the wall-clock `span` and a chevron. The counts sit beside the state mark at every width; the title truncates and the span never wraps. At most `tileCap` (`SUBAGENT_TILE_CAP`, 5) marks show, then a `+N` tile. It opens while `running` and collapses once settled, until the operator toggles it; that choice then wins. `defaultOpen` forces the initial state.
+- `ai/subagent-group`: `SubagentGroup` is the card every sub-agent draws in, one member or many. The header holds overlapping `marks` (`brand` or `monogram`, or a terminal for a shell, pulsing while `running`), the `title`, a state mark (spinner while `running`, a check when settled, an X when `failed`), the `counts`, the wall-clock `span` and a chevron. The counts sit beside the state mark at every width; the title truncates and the span never wraps. At most `tileCap` (`SUBAGENT_TILE_CAP`, 5) marks show, then a `+N` tile. It opens by default only while `running` with more than one mark, so one sub-agent stays compact. The operator's own toggle wins, then `defaultOpen`, then that default.
 - `ai/shell-row`: `ShellRow` is one background shell in the card, in one line and an optional second. It leads with a terminal icon, reads the `title` (the command), the `elapsed` clock and a `tone` mark (`EShellRowTone`: spinner running, check done, X failed), with an optional muted `detail` under the command.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
 - `ai/diff-viewer` `embedded`: drops the card frame, border and path/counts header, so an outer viewer owns the one header and the rows sit edge to edge. Inline diffs keep the card by default, and a zero total is left out of the header.
 - `ai/prompt-input` `onRetryAttachment`: a failed chip shows a visible `Retry` action and an `Upload failed` line beside its name. No retry shows for a ready or uploading chip, without a handler, or while sending. The chip takes the same handler as `onRetry`.
 - `ai/chat`, `ai/plan`, `ai/agents-panel`, `ai/terminal`, `ai/preview-browser`.
 - `ai/changes-panel` opens on the folder tree with the outlined layout toggle. `selectedPath` with `onSelectFile` makes each file row select that file for a host-owned viewer: the row shows its file icon and `aria-current`, and no inline diff opens. Without the handler, a row expands its diff. A named status icon sits beside each file name, and every row ends at one trailing stats group that leaves out zero terms. A closed folder row shows its totals; an open folder row shows none.
-- `ai/worked-divider`: `WorkedDivider` is the full-width button that folds an ended turn: "Worked for {duration}" with a chevron, an optional `files` summary (`count`, `added`, `removed`), an optional `marker` node and a hairline. `open` and `onToggle` are controlled. `ai/files-changed` owns that summary as `FilesChangedSummary`, which `ai/subagent` shows too.
+- `ai/work-summary`: `WorkSummary` folds one work segment. `workSummaryTitle` gives its title: "Working for 3s" while `running`, "Worked for 3s" after. While running, `hint`, then `live`, then `summary` fills the line under the title. An ended row shows `summary` alone. A positive `failures` count appears beside the title. Pass the segment rows as `children`. Without `defaultOpen` the row follows `running`.
+- `ai/worked-divider`: `WorkedDivider` is the full-width button that folds a turn, with the caller's `label` and a chevron, an optional `files` summary, an optional `marker` node and a hairline. `open` and `onToggle` are controlled. `ai/files-changed` owns that summary as `FilesChangedSummary`, which `ai/subagent` shows too.
 - `ai/chat` keeps a scrolled-up reader in place: rows loaded above keep the anchor, rows added below do not move it. `fixedItemCount` names leading children (a header row) that stay first and are not messages.
 - `Chat.topInset` adds a CSS length to the first scroll spacer for an overlaid header, without moving the viewport or changing bottom-follow behavior.
 - `ai/chat` `onLoadOlder` returns the count of rows it loaded. Chat calls it when the viewport is within 400 px of the top. A load of 0 rows or a failure delays the next call by 1 s.
@@ -107,8 +110,9 @@ The package ships TypeScript source with no build step.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
-- `ai/message-response` also takes `onLinkClick({ href, event })`, `messageId` for the repair handler, and `breaks` to keep a newline as a line break.
+- `ai/message-response` takes `rehypePlugins` for extra rehype processing, and `MessageRehypePlugin` is the type of one. `breaks` keeps a newline inside a paragraph as a line break, `messageId` names the message for the repair handler, and `onLinkClick({ href, event })` hands a link to the host.
   When `onLinkClick` is supplied, a local file link (`audit.json`, `../evidence/audit.json`, `/atlas/home/...`, `$ATLAS_CONTEXT_DIR/...`) reaches it exactly as authored: no browser-origin resolution and no dot-segment rewriting. A supplied `localFile` owns local file links instead, so the two never both route the same link.
+- `base.css` highlights the active `data-speech-key` and dims completed sentences. An active non-prose `data-speech-kind` gets the Skipped badge.
 - `ai/message-response` `localImage` and `localFile`: `ComponentType`s that render a markdown image or link whose source is not a web URL (a sandbox path such as `/atlas/home/...` or `$ATLAS_CONTEXT_DIR/...`, or a `file:` URL). They get the raw `path`, plus `alt` or the link's children. A bare path or a `file:` URL routes to them; a fragment, a protocol-relative URL and an unknown scheme or `javascript:` do not. Each routes only its own kind: `localImage` alone leaves file links to `onLinkClick`, and `localFile` alone leaves images to Streamdown. Without either, such sources keep Streamdown's default behaviour.
 - `ai/message-response` `cacheAllImages`: route every image destination to `localImage`, with no restyle of the model text, so a surface that keeps a captured snapshot of every image can render it. It covers the local sources above plus `http:`, `https:`, `data:image` and `blob:`; a link keeps its own URL, including a reference definition shared by an image and a normal link. `isRemoteImageSource` is the predicate a surface uses to tell a reference the host never captured from an uncaptured historical path.
 - `ai/mcp-server-mark`: `McpServerMark({ server, icon })` draws an MCP server's icon, or a letter tile when the server has none. `server` is the roster name. `icon` takes the `light`, `dark`, `lightEdge` and `darkEdge` fields of the server's icon.
@@ -119,15 +123,6 @@ The package ships TypeScript source with no build step.
 ### Show a file type icon
 
 `@dltech/atlas-ui/file-icons` exports `fileIconOf({ name, folder })`, `artOf({ icon, open })`, `FILE_ICON_ART`, `EFileIcon` and `EIconPart` for a surface that draws its own icon. `ai/file-type-icon` exports `FileTypeIcon` and `FileIconsProvider`. `name` is a file or folder name, not a path. `folder` and `open` select folder art. Icons inherit the text color by default; wrap an explorer in the provider to use the original colors.
-
-```tsx
-import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-icon'
-
-;<FileIconsProvider colored>
-  <FileTypeIcon name="index.ts" className="size-3.5" />
-  <FileTypeIcon name="src" folder open className="size-3.5" />
-</FileIconsProvider>
-```
 
 ### Describe the sandbox start
 
@@ -144,6 +139,34 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
   text and one step per `sections` entry. `actions` is the row of buttons under the notice, each
   `{ label, onClick }`; `action` is a single button for a notice that offers one, and a notice with
   neither draws none. `working` spins the tone icon and marks the step running.
+
+### Draw a terminal
+
+- `ai/terminal-screen`: `TerminalScreen` draws one xterm body for a pty. `onData` gives the keystrokes, `onResize` gives each new `TerminalSize`, and `onReady` gives the size after the first fit. A `ref` is a `TerminalScreenHandle` (`write`, `clear`, `focus`); a write or a clear before the screen mounts is held and lands when it opens. `readOnly` stops keystrokes, `dimmed` dims the screen, and the text colours follow the colour scheme as it changes.
+- `ai/terminal-tabs`: `TerminalTabs` is the row of terminal tabs above the screen. A "New terminal" button shows when `onNew` is given.
+- `ai/terminal-panel`: `TerminalPanel` composes the header, the tabs, the state notice and the screen. It shows the screen while `Connected` and `Disconnected`, and the scrollback stays behind the reconnect bar. `noun` names the machine and defaults to `pod`.
+- `ai/terminal-states`: one state of that frame, for a host that draws its own panel. `ETerminalConnection` names the four states, `connectionLabel` gives the header words, and `ConnectionHeader` draws them with a status dot or a spinner. `ConnectingNotice`, `PausedNotice` (a pod that paused after 30 idle minutes) and `DisconnectedBar` are the bodies a state shows.
+
+### Pick a model
+
+- `ai/model-selector`: `ModelSelector` lists pinned models before provider groups. Supply `ModelOption` entries in `models` and control `value` with `onValueChange`.
+  The default `EModelSelectorVariant.Composer` suits the composer. Use `Field` for a form. `showRate` defaults to true.
+- Only a runnable model shows effort and fast controls. The dial needs `effort` and multiple choices.
+  The fast toggle needs model support and either `onFastChange` or an active `follow`. `follow.active` makes both controls read-only.
+  Use `reconnectProviders` with `onReconnect` to offer a new sign-in.
+
+### Show the state of a run
+
+- `ai/agent-status`: `EAgentDisplay` names what one run does now. `agentDisplayLabel(display)` gives its words, `AgentStatusIcon` draws it in the colour of its state, and `needsAttention(display)` is true for a run that waits on the operator: `NeedsApproval` and `Failed`.
+- `ai/pod-status-chip`: `PodStatusChip` is the header chip and popover for the pod. `status` is a `PodStatus` and `sizes` are the vCPU choices; the popover offers a size change only with `onResize`. `ResizeDeclinedError` closes the attempt without an error message. The module also exports `EPodState` and `chipLabel(status)`.
+- `ai/notice`: `Notice({ icon, title, description, action })` is a centred message that fills its pane, with an icon tile, a title, a description and an optional action. Use it for an empty, waiting or unavailable pane.
+
+### Enter text
+
+- `ai/queued-messages`: `QueuedMessages` preserves queue order. `onSave` receives trimmed text.
+  An edit without text or attachments calls `onRemove` instead. Without `onEditingChange`, the list controls which row the operator edits.
+  A row in `stagedIds` dims and offers no edit or remove action.
+- `ai/markdown-editor`: `MarkdownEditor` edits markdown in a rich view or a source view. `variant` is `EMarkdownEditorVariant.Field` for a bordered form field, or `Document` for a document that fills its container. `defaultSourceMode` starts in source, `readOnly` drops the toolbar, and a `value` from the host replaces the text. Past `maxLength` the field shows invalid and keeps the text.
 
 ### Check a diagram
 

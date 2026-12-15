@@ -1,8 +1,8 @@
 # @dltech/atlas-plugin-web
 
-Two tools that reach the web from a pod, `web_search` and `web_fetch`, and a prompt fragment that
-points the model at `agent-browser` through bash. The model sees each tool result inside the
-untrusted-content envelope. The API composes it as the `web` plugin.
+The API registers `web_search` and `web_fetch` in the `web` plugin.
+The tools put search hits, page text and matched excerpts in an untrusted-content envelope.
+Empty results and file notices have no envelope.
 
 ## Owns
 
@@ -10,15 +10,13 @@ untrusted-content envelope. The API composes it as the `web` plugin.
 - `web_fetch`, which reads a page through the Jina reader (`r.jina.ai`) as markdown, text or raw
   html, and a pdf as text. A page that Jina cannot answer falls back to the direct fetch. A
   `selector` that matches nothing reads the whole page again, with a note that says so.
-- The `web.browser` prompt fragment, which tells the model to drive Chrome with the `agent-browser`
-  command line through bash.
+- The direct fetch: its redirect, body-size and content-type rules, and its timeout.
 - The page cache, the html extraction and the pdf text extraction.
 
 ## Does not own
 
 - The Jina key. The API reads `JINA_API_KEY` from its tier and gives `webPodOf` a function that
   returns it. A pod never holds it, so the agent cannot read it.
-- The direct fetch's redirect, body-size and content-type rules. `fetchPage` owns them.
 - The browser. `agent-browser` lives in the sandbox image and the daemon keeps it alive between
   bash calls; the host owns the pane the operator watches.
 
@@ -31,28 +29,28 @@ untrusted-content envelope. The API composes it as the `web` plugin.
 | `@dltech/atlas-plugin-web/control` | `webControl`, an empty control slot.                            |
 | `@dltech/atlas-plugin-web/client`  | `webClient`, an empty client slot.                              |
 
-`webPodOf({ jinaKey })` builds the pod slot. `jinaKey` is a function that returns the key, or
-`undefined` when the host has none. Without a key, `web_search` answers one sentence and
-`web_fetch` reads pages directly.
+`webPodOf({ jinaKey, fetcher })` builds the pod slot. `jinaKey` is a function that returns the key,
+or `undefined` when the host has none. `fetcher` is optional and defaults to `fetch`. Without a key,
+`web_search` answers one sentence and `web_fetch` reads pages directly.
 
 ## Capabilities
 
 ### Fetch and extract
 
-- `fetchPage`, `EPageFormat` (`markdown`, `text`, `html`), `DEFAULT_TIMEOUT_SECONDS`, `MAX_TIMEOUT_SECONDS`
-  and `MAX_CHARACTERS`.
+- `fetchPage` follows at most 10 redirects and rejects bodies over 25 MiB. Select the output with `EPageFormat`.
+  It clips text at `MAX_CHARACTERS` (120,000).
 - `htmlToMarkdown`, `htmlToText`, `titleOf`, `pdfToText`.
-- `PageCache` and `CACHE_TTL_MS`: the tool reuses a fetched page within the time to live, keyed by the
-  url, the format and the reader options. It does not cache an image or a binary file.
+- `PageCache` and `CACHE_TTL_MS` (15 minutes): the tool reuses a fetched page within the time to
+  live, keyed by the url, the format and the reader options. The cache keeps 32 pages. It does not
+  cache an image or a binary file.
 
 ### Search
 
-`SearchPort { search(request) }` is the one seam. `jinaSearchOf({ key, fetcher })` is the adapter, and
-`searchPortOf({ jinaKey, fetcher })` picks it. A later backend is one adapter and one line.
+`searchPortOf({ jinaKey, fetcher? })` returns a `SearchPort` with `search(request)`.
+Use `jinaSearchOf({ key, fetcher?, timeoutMs? })` to set a custom timeout.
 
-The reader has the same shape. `ReaderPort { read(args) }` is the seam and
-`jinaReaderOf({ key, fetcher })` is the adapter. `readerPortOf({ jinaKey, fetcher })` picks it. A
-`page` outcome can carry a `note`, which the tool prints before the body.
+`readerPortOf({ jinaKey, fetcher? })` selects `jinaReaderOf({ key, fetcher? })`.
+The `ReaderPort.read(args)` result can include a `note` before the page body.
 
 ## Plugin contributions
 

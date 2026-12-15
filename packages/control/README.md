@@ -88,7 +88,9 @@ a thread's event log.
 
 ### Read the operator messages
 
-- `readPrompts({ sessionId, threadId, afterSeq, held? })`: the `PromptMarksRead` of a thread — the `PromptMarkFold` of the `user-said`, `history-rewound` and `history-summarised` rows above `afterSeq`, stepped onto the `held` fold. Its `fold` keeps every mark it met plus the visibility state, so `visiblePromptMarks` still answers what the transcript shows; `throughSeq` is the head it read, so a caller keeps the fold and asks again from there. `PROMPTS_PAGE` is the page the read walks at.
+- `readPrompts({ sessionId, threadId, afterSeq, held? })` extends a `PromptMarkFold` with operator messages, rewinds and summaries after `afterSeq`.
+  It reads `PROMPTS_PAGE` rows at a time. `visiblePromptMarks` applies the visibility rules to the marks.
+  Keep the `PromptMarksRead.fold` as `held` for the next read. Resume at `throughSeq`, the greater of the head sequence and `afterSeq`.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session
   with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`
   cuts a message to a title of `FALLBACK_TITLE_CHARS` characters, or returns `null` for blank text.
@@ -122,18 +124,25 @@ a thread's event log.
 - A plane that reads the state of a subscription target takes `targetStates` in
   `ControlPlaneParams`. `@dltech/atlas-github` supplies the GitHub port.
 - `listTerminals`, `readTerminal`, `createTerminal`, `renameTerminal`, `markTerminalOpen`,
-  `endTerminal`, `endTerminals`, `deleteTerminal`.
+  `endTerminal`, `endTerminals`, `deleteTerminal`. Use `CreateTerminalParams` and `EndTerminalParams` to start and end a terminal.
+  Read `TerminalState` and `TerminalEndedReason` from the `ControlTerminalRow`.
 
 ### Track the worktree changes and the context mirror
 
 - `upsertChanges`, `readChanges`, `readChangesSummary`, `readChangeFile`, `changesUpdatedAt`,
-  `changeBlobsPresent`, `changeBlobsUnreferenced`, `deleteChangeBlobs`.
+  `changeBlobsPresent`, `changeBlobsUnreferenced`, `deleteChangeBlobs`. `WorktreeChangesWrite` and `WorktreeChangesRead` include `ChangedFileWrite` rows. `WorktreeChangesSummary` omits them.
 - `changeHashOf`, `changeBlobKey`, `ChangeContentStore`, `ContextContentStore` (`presignPut`, `exists`).
+  Use the hash from `ChangeBlobRow` and a lifetime in milliseconds for `PresignPutArgs` or `PresignGetArgs`.
+  Only a download accepts `contentType` and `downloadName`.
 - `runChangesGc` and `runContextFilesGc({ store, content, graceMs? })`: remove blobs no row uses.
   `CHANGES_GC_GRACE_MS` and `CHANGES_GC_ROW_LIMIT` set the default of the first.
   `CONTEXT_FILES_GC_GRACE_MS` and `CONTEXT_FILES_GC_ROW_LIMIT` set the default of the second.
+  `ChangesGcParams` pairs a `ChangesGcStore` with `ChangesGcContent`. Check `ChangesGcSummary.failures` for partial failure.
+  `ContextFilesGcParams`, `ContextFilesGcStore`, `ContextFilesGcContent` and `ContextFilesGcSummary`
+  are the same for the second.
 - Context mirror: `upsertContextFiles`, `removeContextFiles`, `listContextFiles`, `contextFileOf`,
   `contextDigestsReferenced`, `commitContextFile` (locked), `removeContextBytesIfUnreferenced`.
+  Omit `updatedAt` from a `ContextFileRow` to form a `ContextFileWrite`.
 - Context restore after a pod replace: `markContextRestorePending({ sessionId, at })`,
   `readContextRestorePending({ sessionId })` and `consumeContextRestorePending({ sessionId,
   pendingAt })`, which clears the marker only when it still holds the value read.
@@ -153,10 +162,9 @@ a thread's event log.
 - `routineCreateOf(plane)`, `routineGetOf`, `routineListOf`, `routineUpdateOf`, `routineRemoveOf`,
   `routineRunNowOf`, `routineRunsOf`: the same operations over a `RoutinePlane`.
 - `MINIMUM_ROUTINE_GAP_MINUTES` (5), `RoutineInvalidError`, `RoutineNotFoundError`.
-- `createRoutine`, `updateRoutine`, `deleteRoutine`, `createSessionWithMessage`, `runRoutineNow`,
-  `routineCreateOf`,
-  `routineUpdateOf`, `routineRemoveOf` and `routineRunNowOf` take an optional `receipt` (`{ threadId, stepKey }`). A repeat call with the same receipt
-  returns the first result. `readEffectReceipt(receipt)` reads a stored result.
+- Routine creation, updates, deletion and manual runs accept a `receipt` (`{ threadId, stepKey }`) through either interface.
+  `createSessionWithMessage` also accepts it. A scheduled run does not.
+  A repeat call with the same receipt returns the first result. Use `readEffectReceipt(receipt)` to read it without another write.
 
 ### Use a store
 

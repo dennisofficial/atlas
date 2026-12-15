@@ -6,9 +6,8 @@ its roster and its preview URLs.
 
 ## Owns
 
-- The `service` tool, with the actions `start`, `stop`, `restart` and `list`.
+- The lifecycle of the long-running services of a pod, and the `service` tool that drives it.
 - The declared services file `.atlas/services.yaml`: its names, its hashes and its start order.
-- The `service-ready` and `previews-ready` plugin events and the `services` view.
 - The public URL of a service port: the control plane mints the hostname and the token, and the pod
   ensures its one tunnel runs (`previews.ensure`).
 - The resume of declared services after the daemon restarts the pod.
@@ -51,8 +50,8 @@ its roster and its preview URLs.
 
 ### Read the roster
 
-- `SERVICES_VIEW`, `servicesView`, `foldServices`, `servicesOfEvents`: the rows and their fold.
-- `servicesOfView(views)`: the rows of a view record.
+- `servicesOfView(views)` returns an empty list when the `services` view is absent.
+  Use `servicesOfEvents` or `foldServices` from `/core` if you have events instead of the view.
 - `currentServiceIdOf({ rows, serviceId })`: the id of the newest service that a chain of restarts made from `serviceId`. A row names the service it replaced in `replaces`.
 - `serviceLabelOf(row)`: the name of a service, with its worktree branch when it has one.
 - `previewsOfView(views)`: the running rows that have a port and a url, one for each port, sorted by port.
@@ -74,7 +73,8 @@ its roster and its preview URLs.
 
 ### The core and client slots
 
-`servicesCoreSlots` gives the `service-ready` and `previews-ready` events, the `services` view, the `openServicesView` host view and one command:
+`servicesCoreSlots` registers the `service-ready` and `previews-ready` events, the `services` view and the `openServicesView` host view.
+It also contributes one command:
 
 | Command    | Arguments              | What it does                                                                     |
 | ---------- | ---------------------- | -------------------------------------------------------------------------------- |
@@ -107,10 +107,12 @@ definePlugin({
 
 ## Rules
 
-- Declare a service under `services:` in `.atlas/services.yaml`. Each entry needs `command` and can take `cwd`, `port`, `health`, `env`, `setup`, `needs`, `portal`, `portals` and `type`.
+- Declare a service under `services:` in `.atlas/services.yaml`. Each `ServiceDeclaration` in `@dltech/atlas-core` requires `command`.
+  Use `needs` to start dependencies first. A `health` path must start with `/`.
 - A declared service runs in the checkout the thread stands in. In a worktree, its `.atlas/services.yaml` is read, a relative `cwd` resolves inside the worktree, and its `setup` runs once for that worktree.
 - One declared name runs once per checkout. Two worktrees run the same name at once: the second gets a port of its own (derived from the name and the checkout) when another service already runs on the declared port, so its preview URL differs too. The command must listen on `$PORT`.
-- A process outside the services that holds the declared port does not move the service. A container published on that port answers the ready check, and a real clash fails loudly with the port in use.
+- A process outside Atlas does not change the declared port. A container on that port can satisfy the port check.
+  Set `health` to require an HTTP response from a specific path.
 - `${services.<name>.url}` and `${services.<name>.port}` in `env` resolve against the services of the same checkout, and start them first. `${services.<name>.publicUrl}` resolves against the same checkout, but it does not start the service. When the service does not run, its declared `portal` mints the URL.
 - `start` of a declared `name` adopts a daemon service that has no record, has the same `command` and runs on the declared `port`. It does not start a second copy.
 - `stop`, `restart` and the stale mark of a `name` act on the service of the current checkout. A list row names the worktree branch.
