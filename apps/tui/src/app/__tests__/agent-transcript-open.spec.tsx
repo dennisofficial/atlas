@@ -63,12 +63,32 @@ describe('a nested spawn inside a sub-agent transcript', () => {
         setup,
         holds: (text) => text.includes('inventory the client'),
         within: WITHIN,
+        describe: 'the nested spawn card',
+      })
+      const head = frame.split('\n').findIndex((line) => line.includes('inventory the client'))
+      expect(head).toBeGreaterThanOrEqual(0)
+      const title = (frame.split('\n')[head] ?? '').indexOf('inventory the client')
+
+      await setup.mockMouse.click(title + 2, head)
+      await setup.flush()
+
+      const expanded = await frameWhen({
+        setup,
+        holds: (text) =>
+          text
+            .split('\n')
+            .some((line) => line.includes('inventory the client') && line.includes('researcher')),
+        within: WITHIN,
         describe: 'the nested spawn row',
       })
-      const row = frame.split('\n').findIndex((line) => line.includes('inventory the client'))
+      const lines = expanded.split('\n')
+      const row = lines.findIndex(
+        (line) => line.includes('inventory the client') && line.includes('researcher'),
+      )
       expect(row).toBeGreaterThanOrEqual(0)
+      const column = (lines[row] ?? '').indexOf('inventory the client')
 
-      await setup.mockMouse.click(2, row)
+      await setup.mockMouse.click(column + 2, row)
       await setup.flush()
 
       expect(opened).toEqual([NESTED_ID])

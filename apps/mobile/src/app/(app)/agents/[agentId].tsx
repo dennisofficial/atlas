@@ -57,6 +57,7 @@ export default function AgentScreen() {
         <Transcript
           rows={agent.loaded ? agent.rows : NO_ROWS}
           docked={agent.loaded ? agent.docked : NO_DOCKED}
+          shells={agent.loaded ? agent.shells : undefined}
           working={agent.loaded && agent.turnRunning}
           placeholder={placeholder}
           now={agent.now}

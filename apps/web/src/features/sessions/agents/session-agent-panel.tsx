@@ -4,7 +4,6 @@ import { ArrowLeftIcon, WifiOffIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 
-import { NOTHING_IN_BACKGROUND } from '@dltech/atlas-client/crew'
 import {
   RESUMING_LABEL,
   RESUME_LABEL,
@@ -221,7 +220,6 @@ function AgentPanelBody({
                 failedLabel={null}
                 podStart={podStartFactsOf(status)}
                 working={identity.working}
-                background={NOTHING_IN_BACKGROUND}
                 onRetryBoot={() => undefined}
                 rewind={null}
                 summarise={null}

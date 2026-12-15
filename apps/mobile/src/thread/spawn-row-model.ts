@@ -1,11 +1,11 @@
 import type { FilesChanged } from '@dltech/atlas-core'
 import {
+  cardSummaryOf,
   ESpawnTone,
   formatElapsed,
   SPAWN_TILE_CAP,
   spawnDetailOf,
   spawnElapsedOf,
-  spawnGroupSummaryOf,
   spawnModelOf,
   spawnToneOf,
   type SpawnDetail,
@@ -13,6 +13,10 @@ import {
   type SpawnModel,
 } from '@dltech/atlas-client/transcript'
 import { brandOfModel, type EBrand } from '@dltech/atlas-ui/brand'
+
+import { ECardMemberKind, EShellTone, type CardMember } from '@dltech/atlas-client/transcript'
+
+import { ERowKind, type CardRow, type ShellRow, type SpawnRow } from './row-types'
 
 export enum ESpawnGlyph {
   Running = 'running',
@@ -83,6 +87,7 @@ export type SpawnGroupModel = {
   counts: string
   span: string
   running: boolean
+  failed: boolean
   tiles: readonly SpawnTile[]
   more: number
 }
@@ -98,31 +103,52 @@ const tileOf = (item: SpawnItem): SpawnTile => {
   }
 }
 
+const SHELL_TONE: Record<ShellRow['tone'], EShellTone> = {
+  running: EShellTone.Running,
+  done: EShellTone.Done,
+  failed: EShellTone.Failed,
+}
+
+const cardMemberOf = (row: CardRow): CardMember =>
+  row.kind === ERowKind.Shell
+    ? {
+        kind: ECardMemberKind.Shell,
+        item: {
+          id: row.id,
+          command: row.command,
+          tone: SHELL_TONE[row.tone],
+          description: row.description,
+          at: row.at,
+          endedAt: row.endedAt,
+        },
+      }
+    : { kind: ECardMemberKind.Agent, item: row }
+
 export function spawnGroupModelOf({
-  items,
+  members,
   now,
 }: {
-  items: readonly SpawnItem[]
+  members: readonly CardRow[]
   now: number
 }): SpawnGroupModel {
-  const summary = spawnGroupSummaryOf({ items, now })
-  const shown = items.slice(0, SPAWN_TILE_CAP)
+  const summary = cardSummaryOf({ members: members.map(cardMemberOf), now })
+  const agents = members.filter((member): member is SpawnRow => member.kind === ERowKind.Spawn)
+  const shown = agents.slice(0, SPAWN_TILE_CAP)
   return {
     title: summary.title,
     counts: summary.counts,
     span: formatElapsed(summary.spanMs),
     running: summary.running,
+    failed: summary.failed,
     tiles: shown.map(tileOf),
-    more: items.length - shown.length,
+    more: agents.length - shown.length,
   }
 }
-
-const WIDE_HEADER_WIDTH = 560
 
 export type SpawnGroupHeaderLayout = {
   counts: boolean
 }
 
-export function spawnGroupHeaderLayoutOf({ width }: { width: number }): SpawnGroupHeaderLayout {
-  return { counts: width >= WIDE_HEADER_WIDTH }
+export function spawnGroupHeaderLayoutOf(_args: { width: number }): SpawnGroupHeaderLayout {
+  return { counts: true }
 }

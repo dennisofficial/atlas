@@ -14,10 +14,13 @@ import {
   overlayStepOf,
   persistedFailureOf,
   podStartFactsOf,
+  shellCardsOf,
   spawnDockOf,
   spawnItemsOf,
   stabilisedBy,
   type DurableRunFailure,
+  type ShellCardItem,
+  type ShellCards,
   type SpawnDock,
   type SpawnItem,
   type StepFailure,
@@ -28,7 +31,6 @@ import type { Attachment } from '@dltech/atlas-core'
 import { projectDirectoryOf } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, rowsOf, type ThreadRow } from '../rows'
-import { backgroundWaitOf, type BackgroundWait } from './background-wait'
 import { entryFolds, eventTypes } from './registered-plugins'
 
 export type ThreadModel = {
@@ -46,18 +48,19 @@ export type ThreadDurable = {
   atByEntry: ReadonlyMap<string, string>
   spawns: readonly SpawnItem[]
   dock: SpawnDock
+  shells: ShellCards
 }
 
 export type ThreadView = {
   rows: readonly ThreadRow[]
   docked: readonly SpawnItem[]
+  shells: readonly ShellCardItem[]
   working: boolean
   turnRunning: boolean
   waking: boolean
   streaming: boolean
   failure: string | null
   lastUserRowId: string | null
-  background: BackgroundWait | null
 }
 
 const stagedRowOf = (entry: {
@@ -110,6 +113,7 @@ export const durableThreadOf = (args: {
     atByEntry: new Map(snapshot.events.map((event) => [event.id, event.at])),
     spawns,
     dock: spawnDockOf({ items: spawns, events: snapshot.events, lifecycle: snapshot.foldable }),
+    shells: shellCardsOf({ events: snapshot.events.filter((event) => event.depth === 0) }),
   }
 }
 
@@ -177,6 +181,7 @@ export const viewOf = (args: {
       pod: podStartFactsOf(args.snapshot.status),
       spawns: args.durable.spawns,
       landedIds: args.durable.dock.landedIds,
+      shells: args.durable.shells,
       atOf: (id) => args.durable.atByEntry.get(id),
     }),
     keyOf: (row) => row.id,
@@ -187,12 +192,12 @@ export const viewOf = (args: {
   return {
     rows,
     docked: args.durable.dock.docked,
+    shells: args.durable.shells.docked,
     working: isSessionWorking(args.snapshot.status),
     turnRunning,
     waking: isWakingSandbox(args.snapshot.status),
     streaming: args.model.streaming,
     failure: args.model.failure,
     lastUserRowId: lastUser?.id ?? null,
-    background: backgroundWaitOf({ snapshot: args.snapshot, turnRunning }),
   }
 }

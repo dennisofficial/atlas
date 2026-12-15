@@ -2,18 +2,20 @@ import type { TextNodeRenderable } from '@opentui/core'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
+  cardMemberRunning,
+  cardSummaryOf,
   formatElapsed,
-  spawnCapOf,
-  spawnGroupSummaryOf,
-  spawnRunning,
   SPAWN_LIST_CAP,
-  type SpawnItem,
+  spawnCapOf,
+  ECardMemberKind,
+  type CardMember,
 } from '@dltech/atlas-client/transcript'
 
 import { useClickRegion } from '../../hooks/use-click-region'
 import { subscribeTicker } from '../../hooks/use-shimmer-clock'
 import { theme } from '../../theme'
 import { Spans, type Span } from '../spans'
+import { ShellRowBlock } from './shell-row-block'
 import { SpawnRowBlock } from './spawn-row-block'
 import { ELAPSED_RESERVE_CELLS, spawnGroupHeadOf } from './spawn-lines'
 
@@ -32,27 +34,35 @@ function ShowAllLine(props: { cells: number; total: number; onShow: () => void }
   )
 }
 
+const memberKeyOf = (member: CardMember): string => member.item.id
+
 export function SpawnGroupBlock(props: {
-  items: readonly SpawnItem[]
+  members: readonly CardMember[]
   cells: number
   now: number
   open?: boolean | undefined
   onToggle?: ((open: boolean) => void) | undefined
   onOpen?: ((agentId: string) => void) | undefined
 }): React.ReactNode {
-  const running = useMemo(() => props.items.some(spawnRunning), [props.items])
-  const expanded = props.open ?? running
+  const running = useMemo(
+    () => props.members.some((member) => cardMemberRunning(member)),
+    [props.members],
+  )
+  const expanded = props.open ?? (running && props.members.length > 1)
   const [showAll, setShowAll] = useState(false)
 
   const shown = useMemo(
     () =>
       showAll
-        ? props.items
-        : spawnCapOf({ members: props.items, isRunning: spawnRunning, shown: SPAWN_LIST_CAP })
-            .visible,
-    [props.items, showAll],
+        ? props.members
+        : spawnCapOf({
+            members: props.members,
+            isRunning: cardMemberRunning,
+            shown: SPAWN_LIST_CAP,
+          }).visible,
+    [props.members, showAll],
   )
-  const hidden = props.items.length - shown.length
+  const hidden = props.members.length - shown.length
 
   const region = useClickRegion(
     props.onToggle === undefined ? undefined : () => props.onToggle?.(!expanded),
@@ -60,12 +70,12 @@ export function SpawnGroupBlock(props: {
   const head = useMemo(
     () =>
       spawnGroupHeadOf({
-        items: props.items,
+        members: props.members,
         now: props.now,
         cells: props.cells,
         expanded,
       }),
-    [props.items, props.now, props.cells, expanded],
+    [props.members, props.now, props.cells, expanded],
   )
 
   const elapsedRef = useRef<TextNodeRenderable>(null)
@@ -78,12 +88,12 @@ export function SpawnGroupBlock(props: {
     const write = (now: number): void => {
       const node = elapsedRef.current
       if (node === null) return
-      const summary = spawnGroupSummaryOf({ items: latest.current.items, now })
+      const summary = cardSummaryOf({ members: latest.current.members, now })
       node.children = [formatElapsed(summary.spanMs).padEnd(ELAPSED_RESERVE_CELLS)]
     }
     write(Date.now())
     return subscribeTicker({ intervalMs: TICK_MS, onTick: write })
-  }, [running, props.items])
+  }, [running, props.members])
 
   const washOf = (span: Span): Span => ({ ...span, ...region.wash })
 
@@ -102,19 +112,28 @@ export function SpawnGroupBlock(props: {
       </text>
       {expanded ? (
         <box flexDirection="column" flexShrink={0} paddingLeft={MEMBER_INDENT}>
-          {shown.map((item) => (
-            <SpawnRowBlock
-              key={item.agentId}
-              item={item}
-              cells={props.cells - MEMBER_INDENT}
-              now={props.now}
-              {...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })}
-            />
-          ))}
+          {shown.map((member) =>
+            member.kind === ECardMemberKind.Agent ? (
+              <SpawnRowBlock
+                key={memberKeyOf(member)}
+                item={member.item}
+                cells={props.cells - MEMBER_INDENT}
+                now={props.now}
+                {...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })}
+              />
+            ) : (
+              <ShellRowBlock
+                key={memberKeyOf(member)}
+                shell={member.item}
+                cells={props.cells - MEMBER_INDENT}
+                now={props.now}
+              />
+            ),
+          )}
           {hidden > 0 ? (
             <ShowAllLine
               cells={props.cells - MEMBER_INDENT}
-              total={props.items.length}
+              total={props.members.length}
               onShow={() => setShowAll(true)}
             />
           ) : null}

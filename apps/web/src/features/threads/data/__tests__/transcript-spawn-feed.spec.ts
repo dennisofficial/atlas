@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus, ETurnCause, type RecordEvent } from '@dltech/atlas-core'
+import { ECardMemberKind, EShellTone, NO_SHELL_CARDS } from '@dltech/atlas-client/transcript'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
 import type { SpawnItem } from '../transcript-agents'
-import { ETranscriptKind } from '../transcript-kind'
+import { ENoticeTone, ETranscriptKind } from '../transcript-kind'
 import { feedRowsOf, spawnFeedOf, type SpawnFeed } from '../transcript-spawn-feed'
 import { ETurnKind, ESegmentKind, type Turn } from '../transcript-turns'
+
+const m = (item: SpawnItem) => ({ kind: ECardMemberKind.Agent, item })
+
+const noticeTurnOf = (id: string): Turn => ({
+  kind: ETurnKind.Notice,
+  id,
+  item: { kind: ETranscriptKind.Notice, id, title: 'shell ended', body: '', tone: ENoticeTone.Ok },
+})
 
 const spawnOf = (args: {
   agentId: string
@@ -86,6 +95,7 @@ const feedOf = (args: {
   docked: args.docked,
   landedIds: new Set(args.landed),
   spawns: args.spawns,
+  shells: NO_SHELL_CARDS,
 })
 
 const landedSpawn = spawnOf({
@@ -113,7 +123,7 @@ describe('feedRowsOf', () => {
     })
 
     expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
-    expect(rows[1]).toMatchObject({ id: landedSpawn.id, spawns: [landedSpawn] })
+    expect(rows[1]).toMatchObject({ id: landedSpawn.id, members: [m(landedSpawn)] })
   })
 
   it('inserts a landed sub-agent whose unrelayed ending left no report row', () => {
@@ -123,7 +133,7 @@ describe('feedRowsOf', () => {
     })
 
     expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
-    expect(rows[1]).toMatchObject({ id: landedSpawn.id, spawns: [landedSpawn] })
+    expect(rows[1]).toMatchObject({ id: landedSpawn.id, members: [m(landedSpawn)] })
   })
 
   it('inserts a landed sub-agent whose ending carried empty prose', () => {
@@ -139,7 +149,7 @@ describe('feedRowsOf', () => {
     })
 
     expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
-    expect(rows[1]).toMatchObject({ spawns: [silent] })
+    expect(rows[1]).toMatchObject({ members: [m(silent)] })
   })
 
   it('inserts a landed stopped sub-agent that reported no ending row', () => {
@@ -155,7 +165,7 @@ describe('feedRowsOf', () => {
     })
 
     expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn'])
-    expect(rows[1]).toMatchObject({ spawns: [stopped] })
+    expect(rows[1]).toMatchObject({ members: [m(stopped)] })
   })
 
   it('absorbs the ending report of a docked sub-agent', () => {
@@ -209,7 +219,7 @@ describe('feedRowsOf', () => {
       feed: feedOf({ spawns: [first, second], docked: [], landed: ['a', 'c'] }),
     })
 
-    expect(rows).toEqual([{ kind: 'spawns', id: first.id, spawns: [first, second] }])
+    expect(rows).toEqual([{ kind: 'spawns', id: first.id, members: [m(first), m(second)] }])
   })
 
   it('lands a held fleet member and its release as one card at the release point', () => {
@@ -238,7 +248,7 @@ describe('feedRowsOf', () => {
 
     expect(rows).toEqual([
       { kind: 'turn', id: 't1', turn: turnOf('t1') },
-      { kind: 'spawns', id: held.id, spawns: [held, release] },
+      { kind: 'spawns', id: held.id, members: [m(held), m(release)] },
     ])
   })
 
@@ -259,8 +269,8 @@ describe('feedRowsOf', () => {
     })
 
     expect(rows).toEqual([
-      { kind: 'spawns', id: landedSpawn.id, spawns: [landedSpawn] },
-      { kind: 'spawns', id: second.id, spawns: [second] },
+      { kind: 'spawns', id: landedSpawn.id, members: [m(landedSpawn)] },
+      { kind: 'spawns', id: second.id, members: [m(second)] },
     ])
   })
 
@@ -297,6 +307,58 @@ describe('feedRowsOf', () => {
     ).toEqual([{ kind: 'turn', id: 't1', turn: turnOf('t1') }])
   })
 
+  it('replaces a background shell ending notice with the shell card', () => {
+    const shell = {
+      id: 'sh_build',
+      command: 'bun run build',
+      tone: EShellTone.Done,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:05:00.000Z',
+    } as const
+    const rows = feedRowsOf({
+      turns: [turnOf('t1'), noticeTurnOf('evt_shell')],
+      feed: {
+        docked: [],
+        landedIds: new Set(),
+        spawns: [],
+        shells: { docked: [], landed: new Map([['evt_shell', shell]]) },
+      },
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns'])
+    expect(rows[1]).toEqual({
+      kind: 'spawns',
+      id: 'sh_build',
+      members: [{ kind: ECardMemberKind.Shell, item: shell }],
+    })
+  })
+
+  it('puts a running background shell in the dock card beside a running sub-agent', () => {
+    const shell = {
+      id: 'sh_watch',
+      command: 'bun run watch',
+      tone: EShellTone.Running,
+      at: '2026-12-11T10:08:00.000Z',
+    } as const
+    const rows = feedRowsOf({
+      turns: [turnOf('t1')],
+      feed: {
+        docked: [runningSpawn],
+        landedIds: new Set(),
+        spawns: [runningSpawn],
+        shells: { docked: [shell], landed: new Map() },
+      },
+    })
+
+    expect(rows.map((row) => row.id)).toEqual(['t1', 'spawn-dock'])
+    expect(rows[1]).toMatchObject({
+      members: [
+        { kind: ECardMemberKind.Agent, item: runningSpawn },
+        { kind: ECardMemberKind.Shell, item: shell },
+      ],
+    })
+  })
+
   it('lands a restarted sub-agent once, at its current ending, keeping the earlier ending as a turn', () => {
     const restarted = spawnOf({
       agentId: 'a',
@@ -316,7 +378,7 @@ describe('feedRowsOf', () => {
     })
 
     expect(rows.filter((row) => row.kind === 'spawns')).toEqual([
-      { kind: 'spawns', id: restarted.id, spawns: [restarted] },
+      { kind: 'spawns', id: restarted.id, members: [m(restarted)] },
     ])
     expect(rows.map((row) => row.id)).toEqual(['t1', 'r1', 't2', restarted.id, 't3'])
   })
@@ -360,6 +422,31 @@ describe('spawnFeedOf', () => {
 
     expect(feed.docked.map((spawn) => spawn.agentId)).toEqual(['b'])
     expect(feed.landedIds.size).toBe(0)
+  })
+
+  it('docks a running background shell and lands a finished one at its ending', () => {
+    const events = mintEvents({
+      bodies: [
+        { type: 'background-shell-started', shellId: 'sh_watch', command: 'bun run watch' },
+        { type: 'background-shell-started', shellId: 'sh_build', command: 'bun run build' },
+        {
+          type: 'background-shell-ended',
+          shellId: 'sh_build',
+          command: 'bun run build',
+          status: 'exited',
+          exitCode: 0,
+          output: '',
+          droppedCharacters: 0,
+          remainingCharacters: 0,
+        },
+      ],
+    })
+    const feed = spawnFeedOf({ spawns: [], events })
+    const [landed] = [...feed.shells.landed.values()]
+
+    expect(feed.shells?.docked.map((item) => item.command)).toEqual(['bun run watch'])
+    expect(landed?.command).toBe('bun run build')
+    expect(landed?.tone).toBe('done')
   })
 
   it('leaves teammates out of the feed', () => {

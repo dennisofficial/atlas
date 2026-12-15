@@ -5,25 +5,27 @@ import {
   ETextRole,
   ETextTone,
   Icon,
+  Spinner,
   Text,
   useTheme,
   withAlpha,
 } from '@dltech/atlas-ui-native'
 import {
+  ESpawnTone,
   SPAWN_LIST_CAP,
   spawnCapOf,
   spawnToneOf,
-  ESpawnTone,
 } from '@dltech/atlas-client/transcript'
-import { ChevronRight } from 'lucide-react-native'
+import { ChevronRight, CircleCheck, CircleX } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import type { SpawnGroupRow } from '../rows'
+import { ERowKind, type SpawnGroupRow } from '../rows'
 import { useClockNow } from '../clock'
 import { type SpawnTile, spawnGroupHeaderLayoutOf, spawnGroupModelOf } from '../spawn-row-model'
 import { useContentWidth } from '../../layout/use-content-width'
 import { SpawnPulse } from './spawn-pulse'
+import { ShellRowView } from './shell-row'
 import { SpawnRowView } from './spawn-row'
 
 const TILE_SIZE = 24
@@ -62,6 +64,13 @@ const MoreTile = ({ count }: { count: number }) => {
   )
 }
 
+const StateMark = ({ running, failed }: { running: boolean; failed: boolean }) => {
+  const theme = useTheme()
+  if (running) return <Spinner color={theme.mutedForeground} size={14} />
+  if (failed) return <Icon icon={CircleX} color={theme.destructive} size={14} />
+  return <Icon icon={CircleCheck} color={theme.success} size={14} />
+}
+
 export const SpawnGroupView = ({
   group,
   onOpenAgent,
@@ -74,11 +83,14 @@ export const SpawnGroupView = ({
   const theme = useTheme()
   const [showAll, setShowAll] = useState(false)
   const now = useClockNow(group.running)
-  const model = spawnGroupModelOf({ items: group.members, now })
+  const model = spawnGroupModelOf({ members: group.members, now })
   const layout = spawnGroupHeaderLayoutOf({ width: useContentWidth() })
   const { visible, hidden } = spawnCapOf({
     members: group.members,
-    isRunning: (member) => spawnToneOf(member.status) === ESpawnTone.Running,
+    isRunning: (member) =>
+      member.kind === ERowKind.Shell
+        ? member.tone === 'running'
+        : spawnToneOf(member.status) === ESpawnTone.Running,
     shown: SPAWN_LIST_CAP,
   })
   const members = showAll ? group.members : visible
@@ -112,6 +124,7 @@ export const SpawnGroupView = ({
         <Text size={ETextRole.Sm} numberOfLines={1} style={styles.title}>
           {model.title}
         </Text>
+        <StateMark running={model.running} failed={model.failed} />
         {layout.counts ? (
           <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1} style={styles.counts}>
             {model.counts}
@@ -127,9 +140,13 @@ export const SpawnGroupView = ({
       </Pressable>
       {group.open ? (
         <View style={styles.members}>
-          {members.map((member) => (
-            <SpawnRowView key={member.id} row={member} onOpenAgent={onOpenAgent} />
-          ))}
+          {members.map((member) =>
+            member.kind === ERowKind.Shell ? (
+              <ShellRowView key={member.id} row={member} />
+            ) : (
+              <SpawnRowView key={member.id} row={member} onOpenAgent={onOpenAgent} />
+            ),
+          )}
           {hidden > 0 && !showAll ? (
             <Pressable
               accessibilityRole="button"

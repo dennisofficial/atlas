@@ -394,8 +394,24 @@ The headless client library that web, the TUI and the mobile app share.
   non-empty line of the report, the brief while a spawn runs or the failure cause in the error
   tone; the runs group two or more consecutive spawns when `groupOf` is absent, and when `groupOf`
   is given they group only spawns of the same defined `group` through `sameSpawnGroup`, so one
-  spawn step reads as one card and separate steps stay apart; the summary reads `3 sub-agents`, the
-  per-tone counts and the wall-clock span from the earliest start to the latest end or to now.
+  spawn step reads as one card and separate steps stay apart; a run of one is still a group, so
+  every sub-agent draws in the card. The summary titles the card by the member's intent when it
+  holds one member and by `3 sub-agents` otherwise, reads the per-tone counts and the wall-clock
+  span from the earliest start to the latest end or to now, and marks the card `failed` when a
+  member failed and none runs.
+- `shellCardsOf({ events })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
+  background shells that draw in the card. It walks the depth-0 events' shell lifecycles, so a
+  shell with no ending is `docked` and ticking and a shell that ended is `landed` at its ending
+  event's id, where the surface replaces that ending's notice row with the card; a lost shell that
+  the sandbox dropped without an ending stays docked. Services and foreground bash calls leave
+  both lists, and each shell lands alone because a shell has no spawn `group`.
+- `cardSummaryOf({ members, now })`, `CardMember`, `ECardMemberKind`, `agentMembersOf(items)`,
+  `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
+  one header for a card that holds sub-agents, shells or both. The title is the lone member's
+  intent or the shell's description (its command when unnamed), `2 sub-agents, 1 shell` for a mix;
+  the counts read `2 running, 1 done` for sub-agents alone, `1 shell done` for shells alone and
+  `2 sub-agents, 1 shell running` for a mix; the span covers every member and the card is running
+  while anything runs and failed when something failed and nothing runs.
 - `spawnDockOf({ items, events, lifecycle? })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
   `SPAWN_LIST_CAP`: the sub-agent dock. It reads only the `depth === 0` events, walks them in log
   order (seq) to find, for each agent's ending, the turn open at that point or else the next turn
@@ -458,9 +474,7 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `crewRowReading(row)`, `subagentReading(subagent)`, `subagentStateLabel(args)`,
   `subagentContextLabel(args)`: the state and the label of a sub-agent. `crewActivityOf(args)`,
-  `shellBusyThreads(rosters)`, `backgroundWaitLabel(args)`, `journalActivityOf(events)`,
-  `lastVisitOf` and `recordDeparture`: the activity and the visits. `liveBackgroundOf({ events, live })` gives
-  the background work, and `NOTHING_IN_BACKGROUND` while the stream is not live.
+  `shellBusyThreads(rosters)`, `lastVisitOf` and `recordDeparture`: the activity and the visits.
 
 ### Rewind a session
 

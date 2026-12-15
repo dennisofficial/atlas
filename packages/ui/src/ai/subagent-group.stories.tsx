@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 
 import { EBrand } from '#components/brand-mark'
 
+import { EShellRowTone, ShellRow } from './shell-row'
 import { ESubagentRowStatus, SubagentRow } from './subagent-row'
 import { SubagentGroup } from './subagent-group'
 
@@ -106,6 +107,102 @@ export const Running: Story = {
     marks: MARKS.map((mark, index) => ({ ...mark, running: index === 0 })),
   },
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
+}
+
+export const OneRunning: Story = {
+  args: {
+    title: 'Land held fleet endings at release',
+    counts: '1 running',
+    span: '4m 40s',
+    running: true,
+    defaultOpen: undefined,
+    marks: [{ key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: true }],
+  },
+  render: (args) => (
+    <SubagentGroup {...args}>
+      <SubagentRow
+        title="Land held fleet endings at release"
+        status={ESubagentRowStatus.Running}
+        model={{ brand: EBrand.Anthropic, label: 'Opus 5.5' }}
+        agentType="builder"
+        elapsed="4m 40s"
+        detail={{ text: 'Running bun test in apps/web', error: false, live: true }}
+        onOpen={() => undefined}
+      />
+    </SubagentGroup>
+  ),
+}
+
+export const OneDone: Story = {
+  args: {
+    title: 'Diagnose 11 done cards docked',
+    counts: '1 done',
+    span: '4m 18s',
+    running: false,
+    defaultOpen: false,
+    marks: [{ key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: false }],
+  },
+  render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
+}
+
+export const AllFailed: Story = {
+  args: {
+    title: 'Fix the flaky diff worker spec',
+    counts: '1 failed',
+    span: '2m 3s',
+    running: false,
+    failed: true,
+    defaultOpen: false,
+    marks: [{ key: 'd', brand: EBrand.Gemini, monogram: 'G', running: false }],
+  },
+  render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
+}
+
+export const AgentsAndShell: Story = {
+  args: {
+    title: '2 sub-agents, 1 shell',
+    counts: '2 running, 1 done',
+    span: '6m 2s',
+    running: true,
+    defaultOpen: undefined,
+    marks: [
+      { key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: true },
+      { key: 'b', brand: EBrand.OpenAI, monogram: 'G', running: false },
+      { key: 's', monogram: '$', running: true, terminal: true },
+    ],
+  },
+  render: (args) => (
+    <SubagentGroup {...args}>
+      <SubagentRow
+        title="Build one card for background work"
+        status={ESubagentRowStatus.Running}
+        model={{ brand: EBrand.Anthropic, label: 'Opus 5.5' }}
+        agentType="builder"
+        elapsed="6m 2s"
+        detail={{ text: 'Editing packages/ui/src/ai/subagent-group.tsx', error: false, live: true }}
+        onOpen={() => undefined}
+      />
+      <SubagentRow
+        title="Map sub-agent card rendering"
+        status={ESubagentRowStatus.Done}
+        model={{ brand: EBrand.OpenAI, label: 'GPT-5.5' }}
+        agentType="explore"
+        elapsed="1m 12s"
+        detail={{
+          text: 'The single-row choice is made in three run-splitters.',
+          error: false,
+          live: false,
+        }}
+        onOpen={() => undefined}
+      />
+      <ShellRow
+        title="Run full local CI"
+        tone={EShellRowTone.Running}
+        elapsed="5m 30s"
+        detail="bun run ci:local"
+      />
+    </SubagentGroup>
+  ),
 }
 
 const MANY_MARKS = Array.from({ length: 9 }, (_, index) => ({

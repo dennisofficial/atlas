@@ -6,12 +6,12 @@ import type { RecordEvent } from '@dltech/atlas-core'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import {
   type RunAttention,
+  type ShellCards,
   type SignInEntry,
   type SpawnItem,
 } from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
 import { spawnDisplayEntriesOf } from './blocks/spawn-entries'
-import type { BackgroundWork } from '@dltech/atlas-client/crew'
 import { useAppearance } from '../hooks/use-appearance'
 import { useEntryWindow } from '../hooks/use-entry-window'
 import { useFoldedRows } from '../hooks/use-folded-rows'
@@ -61,8 +61,6 @@ function DerivedTranscript(props: {
   anchorKey?: string | null
   sends?: number
   pending?: readonly PendingRow[]
-  background?: BackgroundWork
-  waitingSince?: number | null
   accountLabel?: string
   attention?: RunAttention | null
   onRetry?: () => void
@@ -80,6 +78,7 @@ function DerivedTranscript(props: {
   events?: readonly RecordEvent[]
   docked?: readonly SpawnItem[]
   landedIds?: ReadonlySet<string>
+  shells?: ShellCards
   onOpenAgent?: (agentId: string) => void
 }): React.ReactNode {
   useAppearance()
@@ -94,8 +93,9 @@ function DerivedTranscript(props: {
         ...(props.events === undefined ? {} : { events: props.events }),
         ...(props.docked === undefined ? {} : { docked: props.docked }),
         ...(props.landedIds === undefined ? {} : { landedIds: props.landedIds }),
+        ...(props.shells === undefined ? {} : { shells: props.shells }),
       }),
-    [model.entries, props.spawns, props.events, props.docked, props.landedIds],
+    [model.entries, props.spawns, props.events, props.docked, props.landedIds, props.shells],
   )
   const [ownOpened, setOwnOpened] = useState<ReadonlySet<string>>(() => new Set<string>())
   const handleOwnToggle = useCallback((key: string) => {
@@ -280,8 +280,6 @@ function DerivedTranscript(props: {
             lastSeenAt={props.lastSeenAt}
             onReconnect={props.onReconnect}
             reconnectingSince={props.reconnectingSince}
-            background={props.background}
-            waitingSince={props.waitingSince}
             pending={props.pending}
           />
         </scrollbox>

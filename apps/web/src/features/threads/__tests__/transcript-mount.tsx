@@ -1,7 +1,6 @@
 import { act } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 
-import { NOTHING_IN_BACKGROUND, type BackgroundWork } from '@dltech/atlas-client/crew'
 import type { BootView } from '@dltech/atlas-client/session'
 
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
@@ -51,7 +50,6 @@ type MountArgs = {
   failureCard?: RunFailureCardProps | null
   failedLabel?: string | null
   working?: boolean
-  background?: BackgroundWork
   queued?: QueuedTranscript
   onLoadOlder?: () => Promise<number>
   boot?: BootView | null
@@ -70,7 +68,6 @@ export const treeOf = (args: MountArgs) => (
         failureCard={args.failureCard ?? null}
         failedLabel={args.failedLabel ?? null}
         working={args.working ?? false}
-        background={args.background ?? NOTHING_IN_BACKGROUND}
         onRetryBoot={args.onRetryBoot ?? (() => undefined)}
         rewind={args.rewind}
         summarise={args.summarise ?? null}

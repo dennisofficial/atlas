@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:
 import { act } from 'react'
 
 import { EAgentStatus } from '@dltech/atlas-core'
+import { agentMembersOf, ECardMemberKind, EShellTone } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { loadHighlighter } from '@dltech/atlas-ui/lib/highlighter'
 
@@ -288,12 +289,53 @@ describe('SpawnRowView', () => {
 })
 
 describe('SpawnGroupView', () => {
+  it('renders a lone sub-agent as the card, titled by its intent', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: <SpawnGroupView members={agentMembersOf([spawn])} now={0} onOpenAgent={null} />,
+    })
+
+    expect(document.body.textContent).toContain('vault audit')
+    expect(document.body.textContent).toContain('1 done')
+    expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
+  })
+
+  it('renders a shell member with its command and a terminal tile', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <SpawnGroupView
+          members={[
+            {
+              kind: ECardMemberKind.Shell,
+              item: {
+                id: 'sh_watch',
+                command: 'bun run watch',
+                tone: EShellTone.Running,
+                at: '2026-12-11T10:00:00.000Z',
+              },
+            },
+          ]}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
+    })
+
+    expect(document.body.textContent).toContain('bun run watch')
+    expect(document.body.textContent).toContain('1 running')
+    expect(document.body.querySelector('.lucide-terminal')).not.toBeNull()
+  })
+
   it('groups consecutive spawns behind one header', async () => {
     await mount({
       panel: panelOf({}),
       element: (
         <SpawnGroupView
-          items={[spawn, { ...spawn, id: 'evt_4', agentId: 'thr_child_2', intent: 'second audit' }]}
+          members={agentMembersOf([
+            spawn,
+            { ...spawn, id: 'evt_4', agentId: 'thr_child_2', intent: 'second audit' },
+          ])}
           now={0}
           onOpenAgent={null}
         />
@@ -314,7 +356,7 @@ describe('SpawnGroupView', () => {
     }))
     await mount({
       panel: panelOf({}),
-      element: <SpawnGroupView items={many} now={0} onOpenAgent={null} />,
+      element: <SpawnGroupView members={agentMembersOf(many)} now={0} onOpenAgent={null} />,
     })
     expect(document.getElementById('agent-spawn-thr_child_4')).not.toBeNull()
     expect(document.getElementById('agent-spawn-thr_child_5')).toBeNull()

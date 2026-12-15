@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { clientOnlyReason } from '@dltech/atlas-commands'
 import { ESessionStatus, promptMarkOf, type Attachment } from '@dltech/atlas-core'
 
-import { liveBackgroundOf } from '@dltech/atlas-client/crew'
 import {
   mergedDraftOf,
   requestResume,
@@ -195,14 +194,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     [snapshot.foldable],
   )
   const model = useMemo(() => sessionViewModelOf(snapshot.view), [snapshot.view])
-  const background = useMemo(
-    () =>
-      liveBackgroundOf({
-        events: snapshot.foldable,
-        live: snapshot.connection === ESessionConnection.Live,
-      }),
-    [snapshot.foldable, snapshot.connection],
-  )
   const { panel, pane, openAgent, sheetOpenChange } = useSessionAgentWiring({
     sessionId,
     working,
@@ -422,7 +413,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                               waking={isWakingSandbox(snapshot.status)}
                               workHint={workHint}
                               turnStartedAt={turnStartedAt}
-                              background={background}
                               onRetryBoot={() => void handleRetry()}
                               onOpenPodSize={handleOpenPodSize}
                               rewind={rewind}

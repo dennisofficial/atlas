@@ -1,6 +1,6 @@
 import type { BootView } from '@dltech/atlas-client/session'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
-import type { SpawnItem } from '@dltech/atlas-client/transcript'
+import type { ShellCardItem, SpawnItem } from '@dltech/atlas-client/transcript'
 import { space } from '@dltech/atlas-ui/tokens'
 import { type ElementRef, type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
@@ -14,7 +14,6 @@ import { listBottomPaddingOf, nativeBottomInsetOf } from '../../layout/transcrip
 import { useKeyboard } from '../../layout/use-keyboard'
 import { usesGlassHeader } from '../../navigation/glass-header'
 import type { AgentLinks } from '../session/agent-links'
-import type { BackgroundWait } from '../session/background-wait'
 import { BootRowView } from './boot-row'
 import type { QueuedTurnsProps } from './queued-turns'
 import { ScrollToEndButton } from './scroll-to-end-button'
@@ -39,9 +38,12 @@ const keyOf = (row: ThreadRow): string => row.id
 
 const NO_RETRY = () => undefined
 
+const NO_SHELLS: readonly ShellCardItem[] = []
+
 export const Transcript = ({
   rows: allRows,
   docked,
+  shells,
   working,
   waking = false,
   placeholder,
@@ -56,7 +58,6 @@ export const Transcript = ({
   onOpenAgent,
   bottomInset = 0,
   queued,
-  background,
   messageActions,
   resume,
   workHint,
@@ -67,6 +68,7 @@ export const Transcript = ({
 }: {
   rows: readonly ThreadRow[]
   docked: readonly SpawnItem[]
+  shells?: readonly ShellCardItem[] | undefined
   working: boolean
   waking?: boolean
   placeholder?: ReactElement | undefined
@@ -81,7 +83,6 @@ export const Transcript = ({
   onOpenAgent?: ((agentId: string) => void) | undefined
   bottomInset?: number
   queued?: QueuedTurnsProps | undefined
-  background?: BackgroundWait | null | undefined
   messageActions?: MessageActionHandlers | undefined
   resume?: RowResume | undefined
   workHint?: string | undefined
@@ -102,6 +103,7 @@ export const Transcript = ({
   const { rows: groupedRows, handleToggleGroup } = useSpawnGroups({
     rows: foldedRows,
     docked,
+    shells: shells ?? NO_SHELLS,
     threadId,
   })
   const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({
@@ -220,12 +222,9 @@ export const Transcript = ({
     )
 
   const hasQueued = queued !== undefined && queued.queued.rows.length > 0
-  const waiting = !working && background !== undefined && background !== null
   const footer = transcriptFooterOf({
     ending,
     working: showWorking,
-    waiting,
-    background,
     queued,
     threadId,
     sessionId,
@@ -234,7 +233,7 @@ export const Transcript = ({
 
   const emptyView =
     placeholder ??
-    (working || header !== null || hasQueued || waiting || ending !== undefined ? undefined : (
+    (working || header !== null || hasQueued || ending !== undefined ? undefined : (
       <EmptyTranscript />
     ))
 

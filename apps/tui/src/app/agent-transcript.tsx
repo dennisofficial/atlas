@@ -1,5 +1,5 @@
 import { ESessionConnection } from '@dltech/atlas-client/stream'
-import { spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
+import { shellCardsOf, spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
 import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 import React from 'react'
 
@@ -49,6 +49,11 @@ export function AgentTranscriptScreen(props: {
     [spawns, transcript.rawEvents, transcript.foldable],
   )
 
+  const shells = React.useMemo(
+    () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),
+    [transcript.rawEvents],
+  )
+
   return (
     <box flexDirection="column" flexGrow={1} width={props.width}>
       <box flexShrink={0} paddingLeft={2} paddingRight={2}>
@@ -81,6 +86,7 @@ export function AgentTranscriptScreen(props: {
         events={transcript.rawEvents}
         docked={dock.docked}
         landedIds={dock.landedIds}
+        shells={shells}
         {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}
       />
       <NoticeStack width={props.width} />

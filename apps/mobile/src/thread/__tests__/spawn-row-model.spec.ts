@@ -11,9 +11,15 @@ import {
   spawnRowLayoutOf,
   spawnRowModelOf,
 } from '../spawn-row-model'
+import { ERowKind, type CardRow } from '../row-types'
 
 const START = '2026-11-08T20:00:00.000Z'
 const at = (seconds: number): string => new Date(Date.parse(START) + seconds * 1000).toISOString()
+
+const memberOf = (extra: Partial<SpawnItem> = {}): CardRow => ({
+  kind: ERowKind.Spawn,
+  ...spawnOf(extra),
+})
 
 const spawnOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
   id: 'evt_spawn',
@@ -131,9 +137,9 @@ describe('spawnRowLayoutOf', () => {
 describe('spawnGroupModelOf', () => {
   it('summarises the counts, the wall-clock span and the titles', () => {
     const model = spawnGroupModelOf({
-      items: [
-        spawnOf({ agentId: 'a', status: EAgentStatus.Finished, at: START, endedAt: at(120) }),
-        spawnOf({ agentId: 'b', status: EAgentStatus.Failed, at: at(30), endedAt: at(90) }),
+      members: [
+        memberOf({ agentId: 'a', status: EAgentStatus.Finished, at: START, endedAt: at(120) }),
+        memberOf({ agentId: 'b', status: EAgentStatus.Failed, at: at(30), endedAt: at(90) }),
       ],
       now: Date.parse(at(200)),
     })
@@ -146,12 +152,12 @@ describe('spawnGroupModelOf', () => {
 
   it('builds a brand tile per member and a letter tile without a brand', () => {
     const model = spawnGroupModelOf({
-      items: [
-        spawnOf({
+      members: [
+        memberOf({
           agentId: 'a',
           model: { ref: 'anthropic/claude-opus-4-5', label: 'Claude Opus 5.5' },
         }),
-        spawnOf({ agentId: 'b', agentType: 'researcher', status: EAgentStatus.Finished }),
+        memberOf({ agentId: 'b', agentType: 'researcher', status: EAgentStatus.Finished }),
       ],
       now: 0,
     })
@@ -172,11 +178,11 @@ describe('spawnGroupModelOf', () => {
   })
 
   it('caps the header tiles at five and counts the rest', () => {
-    const items = Array.from({ length: 7 }, (_value, index) =>
-      spawnOf({ agentId: `agent_${index}` }),
+    const members = Array.from({ length: 7 }, (_value, index) =>
+      memberOf({ agentId: `agent_${index}` }),
     )
 
-    const model = spawnGroupModelOf({ items, now: 0 })
+    const model = spawnGroupModelOf({ members, now: 0 })
 
     expect(model.tiles).toHaveLength(5)
     expect(model.more).toBe(2)
@@ -188,7 +194,7 @@ describe('spawnGroupHeaderLayoutOf', () => {
     expect(spawnGroupHeaderLayoutOf({ width: 896 })).toEqual({ counts: true })
   })
 
-  it('hides the counts first at phone width', () => {
-    expect(spawnGroupHeaderLayoutOf({ width: 390 })).toEqual({ counts: false })
+  it('keeps the counts visible at every width', () => {
+    expect(spawnGroupHeaderLayoutOf({ width: 390 })).toEqual({ counts: true })
   })
 })

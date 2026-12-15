@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus } from '@dltech/atlas-core'
-import type { SpawnItem } from '@dltech/atlas-client/transcript'
+import {
+  agentMembersOf,
+  EShellTone,
+  type ShellCardItem,
+  type SpawnItem,
+} from '@dltech/atlas-client/transcript'
 
-import { spawnGroupHeadSpansOf, spawnRowHeadSpansOf, truncateSpansOf } from '../spawn-lines'
+import {
+  shellRowHeadSpansOf,
+  spawnGroupHeadSpansOf,
+  spawnRowHeadSpansOf,
+  truncateSpansOf,
+} from '../spawn-lines'
 
 const itemOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
   id: 'evt_1',
@@ -130,24 +140,74 @@ describe('spawnGroupHeadSpansOf', () => {
       itemOf({ agentId: 'c', status: EAgentStatus.Finished, at: at(1), endedAt: at(10) }),
       itemOf({ agentId: 'd', status: EAgentStatus.Failed, at: at(1), endedAt: at(10) }),
     ]
-    const text = textOf(spawnGroupHeadSpansOf({ items, now, cells: 100, expanded: true }))
+    const text = textOf(
+      spawnGroupHeadSpansOf({ members: agentMembersOf(items), now, cells: 100, expanded: true }),
+    )
     expect(text).toContain('4 sub-agents')
     expect(text).toContain('1 running, 2 done, 1 failed')
   })
 
   it('draws the open toggle when expanded and the closed toggle when not', () => {
     const items = [itemOf({ agentId: 'a' }), itemOf({ agentId: 'b' })]
-    expect(textOf(spawnGroupHeadSpansOf({ items, now, cells: 100, expanded: true }))).toContain('▾')
-    expect(textOf(spawnGroupHeadSpansOf({ items, now, cells: 100, expanded: false }))).toContain(
-      '▸',
-    )
+    expect(
+      textOf(
+        spawnGroupHeadSpansOf({ members: agentMembersOf(items), now, cells: 100, expanded: true }),
+      ),
+    ).toContain('▾')
+    expect(
+      textOf(
+        spawnGroupHeadSpansOf({ members: agentMembersOf(items), now, cells: 100, expanded: false }),
+      ),
+    ).toContain('▸')
   })
 
-  it('uses the singular for a lone member', () => {
+  it('titles a lone member by its intent', () => {
     const text = textOf(
-      spawnGroupHeadSpansOf({ items: [itemOf()], now, cells: 100, expanded: false }),
+      spawnGroupHeadSpansOf({
+        members: agentMembersOf([itemOf()]),
+        now,
+        cells: 100,
+        expanded: false,
+      }),
     )
-    expect(text).toContain('1 sub-agent')
+    expect(text).toContain('Move ubuntu-latest to agent37')
+  })
+})
+
+describe('shellRowHeadSpansOf', () => {
+  const shellOf = (extra: Partial<ShellCardItem> = {}): ShellCardItem => ({
+    id: 'sh_1',
+    command: 'bun run watch',
+    tone: EShellTone.Running,
+    at: at(10),
+    ...extra,
+  })
+
+  it('leads with the state mark and reads the terminal after the command', () => {
+    const text = textOf(shellRowHeadSpansOf({ shell: shellOf(), now, cells: 80 }))
+
+    expect(text.indexOf('$')).toBeGreaterThan(text.indexOf('bun run watch'))
+    expect(text.trimStart().startsWith('bun run watch')).toBe(false)
+    expect(text).toContain('bun run watch')
+  })
+
+  it('shows a passing mark for a landed shell and puts the elapsed reading last', () => {
+    const spans = shellRowHeadSpansOf({
+      shell: shellOf({ tone: EShellTone.Done, endedAt: at(40) }),
+      now,
+      cells: 80,
+    })
+    const text = textOf(spans)
+
+    expect(text.trimEnd().endsWith('30s')).toBe(true)
+  })
+
+  it('keeps the head within the cell budget', () => {
+    const text = textOf(
+      shellRowHeadSpansOf({ shell: shellOf({ command: 'b'.repeat(200) }), now, cells: 40 }),
+    )
+
+    expect([...text].length).toBeLessThanOrEqual(40)
   })
 })
 

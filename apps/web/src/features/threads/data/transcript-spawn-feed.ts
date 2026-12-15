@@ -1,16 +1,32 @@
 import { isTeammateType, type RecordEvent } from '@dltech/atlas-core'
-import { ESpawnRunKind, spawnDockOf, spawnRunsOf } from '@dltech/atlas-client/transcript'
+import {
+  ECardMemberKind,
+  NO_SHELL_CARDS,
+  shellCardsOf,
+  spawnDockOf,
+  type CardMember,
+  type ShellCards,
+  type ShellCardItem,
+} from '@dltech/atlas-client/transcript'
 
 import type { SpawnItem } from './transcript-agents'
 import { ESegmentKind, ETurnKind, type Segment, type Turn } from './transcript-turns'
+
+export type WebCardMember = CardMember<SpawnItem>
 
 export type SpawnFeed = {
   docked: readonly SpawnItem[]
   landedIds: ReadonlySet<string>
   spawns: readonly SpawnItem[]
+  shells?: ShellCards
 }
 
-export const EMPTY_SPAWN_FEED: SpawnFeed = { docked: [], landedIds: new Set(), spawns: [] }
+export const EMPTY_SPAWN_FEED: SpawnFeed = {
+  docked: [],
+  landedIds: new Set(),
+  spawns: [],
+  shells: NO_SHELL_CARDS,
+}
 
 const mergedOf = (args: {
   events: readonly RecordEvent[]
@@ -27,10 +43,8 @@ export const spawnFeedOf = (args: {
   events: readonly RecordEvent[]
   lifecycle?: readonly RecordEvent[] | undefined
 }): SpawnFeed => {
-  const dock = spawnDockOf({
-    items: args.spawns,
-    events: mergedOf({ events: args.events, lifecycle: args.lifecycle ?? [] }),
-  })
+  const merged = mergedOf({ events: args.events, lifecycle: args.lifecycle ?? [] })
+  const dock = spawnDockOf({ items: args.spawns, events: merged })
   const byId = new Map(args.spawns.map((spawn) => [spawn.agentId, spawn]))
   const docked = dock.docked.flatMap((item) => {
     const own = byId.get(item.agentId)
@@ -40,6 +54,7 @@ export const spawnFeedOf = (args: {
     docked,
     landedIds: dock.landedIds,
     spawns: args.spawns.filter((spawn) => !isTeammateType(spawn.agentType)),
+    shells: shellCardsOf({ events: merged.filter((event) => event.depth === 0) }),
   }
 }
 
@@ -52,19 +67,22 @@ export enum EFeedRow {
 
 export type FeedRow =
   | { kind: EFeedRow.Turn; id: string; turn: Turn }
-  | { kind: EFeedRow.Spawns; id: string; spawns: SpawnItem[] }
+  | { kind: EFeedRow.Spawns; id: string; members: WebCardMember[] }
 
 enum EMark {
   Turn = 'turn',
   Spawn = 'spawn',
+  Shell = 'shell',
 }
 
 type Mark =
   | { kind: EMark.Turn; turn: Turn; at: string | undefined }
   | { kind: EMark.Spawn; spawn: SpawnItem; at: string | undefined }
+  | { kind: EMark.Shell; shell: ShellCardItem; at: string | undefined }
 
 const timeOf = (at: string | undefined): number => {
-  const time = at === undefined ? Number.NaN : Date.parse(at)
+  if (at === undefined) return Number.NaN
+  const time = Date.parse(at)
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time
 }
 
@@ -164,6 +182,13 @@ const marksOf = (args: { turns: readonly Turn[]; feed: SpawnFeed }): Mark[] => {
       return
     }
     if (drop.has(index)) return
+    if (turn.kind === ETurnKind.Notice) {
+      const shell = (args.feed.shells ?? NO_SHELL_CARDS).landed.get(turn.item.id)
+      if (shell !== undefined) {
+        marks.push({ kind: EMark.Shell, shell, at: turn.item.at })
+        return
+      }
+    }
     if (turn.kind !== ETurnKind.Report || turn.item.ending !== true) {
       marks.push({ kind: EMark.Turn, turn, at: turnStartAt(turn) })
       return
@@ -174,25 +199,62 @@ const marksOf = (args: { turns: readonly Turn[]; feed: SpawnFeed }): Mark[] => {
   return insertUnreported({ marks, feed: args.feed, consumed })
 }
 
-const rowsOfMark = (mark: Mark): FeedRow[] => {
-  if (mark.kind === EMark.Turn) return [{ kind: EFeedRow.Turn, id: mark.turn.id, turn: mark.turn }]
-  return [{ kind: EFeedRow.Spawns, id: mark.spawn.id, spawns: [mark.spawn] }]
-}
+const membersOfMark = (mark: Mark): WebCardMember[] =>
+  mark.kind === EMark.Spawn
+    ? [{ kind: ECardMemberKind.Agent, item: mark.spawn }]
+    : mark.kind === EMark.Shell
+      ? [{ kind: ECardMemberKind.Shell, item: mark.shell }]
+      : []
 
-const rowsOfRun = (run: ReturnType<typeof spawnRunsOf<Mark>>[number]): FeedRow[] => {
-  if (run.kind === ESpawnRunKind.Row) return rowsOfMark(run.row)
-  const spawns = run.rows.flatMap((mark) => (mark.kind === EMark.Spawn ? [mark.spawn] : []))
-  const head = spawns[0]
-  return head === undefined ? [] : [{ kind: EFeedRow.Spawns, id: head.id, spawns }]
+const isCardMark = (mark: Mark): boolean => mark.kind !== EMark.Turn
+
+const groupOfMark = (mark: Mark): string | undefined => {
+  if (mark.kind === EMark.Spawn) return mark.spawn.group
+  return mark.kind === EMark.Shell ? mark.shell.id : undefined
 }
 
 export function feedRowsOf(args: { turns: readonly Turn[]; feed: SpawnFeed }): FeedRow[] {
   const marks = marksOf(args)
-  const grouped = spawnRunsOf({
-    rows: marks,
-    isSpawn: (mark) => mark.kind === EMark.Spawn,
-    groupOf: (mark) => (mark.kind === EMark.Spawn ? mark.spawn.group : undefined),
-  }).flatMap(rowsOfRun)
-  if (args.feed.docked.length === 0) return grouped
-  return [...grouped, { kind: EFeedRow.Spawns, id: DOCK_ROW_ID, spawns: [...args.feed.docked] }]
+  const grouped = rowsOfRuns(marks)
+  const shells = args.feed.shells ?? NO_SHELL_CARDS
+  const dock: WebCardMember[] = [
+    ...args.feed.docked.map((item) => ({ kind: ECardMemberKind.Agent, item }) as const),
+    ...shells.docked.map((item) => ({ kind: ECardMemberKind.Shell, item }) as const),
+  ]
+  if (dock.length === 0) return grouped
+  return [...grouped, { kind: EFeedRow.Spawns, id: DOCK_ROW_ID, members: dock }]
+}
+
+function rowsOfRuns(marks: readonly Mark[]): FeedRow[] {
+  const rows: FeedRow[] = []
+  let index = 0
+  while (index < marks.length) {
+    const mark = marks[index]
+    if (mark === undefined) break
+    if (mark.kind === EMark.Turn) {
+      rows.push({ kind: EFeedRow.Turn, id: mark.turn.id, turn: mark.turn })
+      index += 1
+      continue
+    }
+    const members = membersOfMark(mark)
+    let next = index + 1
+    const key = groupOfMark(mark)
+    while (key !== undefined && next < marks.length) {
+      const candidate = marks[next]
+      if (candidate === undefined || !isCardMark(candidate)) break
+      if (groupOfMark(candidate) !== key) break
+      members.push(...membersOfMark(candidate))
+      next += 1
+    }
+    if (members.length > 0)
+      rows.push({ kind: EFeedRow.Spawns, id: memberRowIdOf(members), members })
+    index = next
+  }
+  return rows
+}
+
+const memberRowIdOf = (members: readonly WebCardMember[]): string => {
+  const first = members[0]
+  if (first === undefined) return DOCK_ROW_ID
+  return first.item.id
 }
