@@ -128,6 +128,26 @@ describe('the archived conversations drawer', () => {
     }
   })
 
+  test('keeps the selected archive row in view past the first screen', async () => {
+    const mounted = await mount({
+      archived: Array.from({ length: 15 }, (_, index) =>
+        archivedOf({
+          sessionId: `row-${index}`,
+          title: `Notes ${index}`,
+          excerpt: 'Release details',
+        }),
+      ),
+    })
+    try {
+      mounted.setup.mockInput.pressKey('e', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'Notes 0', within: WITHIN })
+      for (let i = 0; i < 14; i++) mounted.setup.mockInput.pressArrow('down')
+      await frameShowing({ setup: mounted.setup, text: 'Notes 14', within: WITHIN })
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
   test('ctrl+u restores the picked conversation and drops it from the results', async () => {
     const mounted = await mount({
       archived: [archivedOf({ sessionId: 'sess-archived', title: 'rotate the vendor keys' })],
@@ -155,7 +175,7 @@ describe('the archived conversations drawer', () => {
 })
 
 describe('the archived drawer keys', () => {
-  test('escape does not quit while the drawer is open and ctrl+e closes it', async () => {
+  test('escape closes the drawer without quitting', async () => {
     let quits = 0
     const mounted = await mount({
       archived: [archivedOf({ sessionId: 'sess-archived', title: 'rotate the vendor keys' })],
@@ -168,8 +188,7 @@ describe('the archived drawer keys', () => {
       mounted.setup.mockInput.pressKey('e', { ctrl: true })
       await frameShowing({ setup: mounted.setup, text: 'ARCHIVED CONVERSATIONS', within: WITHIN })
 
-      mounted.setup.mockInput.pressKey('escape')
-      mounted.setup.mockInput.pressKey('e', { ctrl: true })
+      mounted.setup.mockInput.pressEscape()
 
       await frameWhen({
         setup: mounted.setup,
@@ -212,6 +231,13 @@ describe('the archived drawer keys', () => {
 
       await frameShowing({ setup: mounted.setup, text: 'RECENT COMMITS', within: WITHIN })
       expect(mounted.client()?.calls.recentCommits).toEqual([{ projectId: 'alpha' }])
+      mounted.setup.mockInput.pressEscape()
+      await frameWhen({
+        setup: mounted.setup,
+        holds: (frame) =>
+          frame.includes('ARCHIVED CONVERSATIONS') && !frame.includes('RECENT COMMITS'),
+        within: WITHIN,
+      })
     } finally {
       await teardown(mounted.setup)
     }

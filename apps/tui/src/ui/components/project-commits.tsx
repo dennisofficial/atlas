@@ -2,8 +2,7 @@ import React from 'react'
 
 import type { CommitRow } from '../../app/project-commits-model'
 import type { Hint } from '../hint-layout'
-import type { PressHandlers } from '../hooks/use-press'
-import { usePress } from '../hooks/use-press'
+import { useClickRegion } from '../hooks/use-click-region'
 import { glyph, theme } from '../theme'
 import {
   BottomDrawer,
@@ -59,9 +58,10 @@ function CommitLines(props: {
   row: CommitRow
   cells: number
   selected: boolean
-  press: PressHandlers
+  onPick: () => void
 }): React.ReactNode {
-  const band = props.selected ? theme.hoverBg : undefined
+  const click = useClickRegion(props.onPick)
+  const band = props.selected ? theme.hoverBg : click.wash.bg
   const mark: Span = {
     text: `${glyph.available} `,
     fg: props.selected ? theme.accent : theme.hint,
@@ -80,7 +80,7 @@ function CommitLines(props: {
 
   return (
     <box id={props.row.sha} flexDirection="column" flexShrink={0}>
-      <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
+      <DrawerLine press={click.handlers} {...(band === undefined ? {} : { band })}>
         <text>
           <Spans
             spans={clipSpans({
@@ -90,7 +90,7 @@ function CommitLines(props: {
           />
         </text>
       </DrawerLine>
-      <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
+      <DrawerLine press={click.handlers} {...(band === undefined ? {} : { band })}>
         <text>
           <Spans spans={clipSpans({ spans: detail, cells: props.cells })} />
         </text>
@@ -112,7 +112,7 @@ export function ProjectCommits(props: {
   onDismiss: () => void
 }): React.ReactNode {
   const cells = drawerCells({ width: props.width })
-  const press = usePress()
+  const more = useClickRegion(props.onOpenAll)
   const empty = !props.loading && props.rows.length === 0
 
   return (
@@ -131,7 +131,7 @@ export function ProjectCommits(props: {
             row={row}
             cells={cells}
             selected={index === props.index}
-            press={press(() => props.onPick(row))}
+            onPick={() => props.onPick(row)}
           />
         ))}
         {props.loading ? (
@@ -139,7 +139,7 @@ export function ProjectCommits(props: {
         ) : null}
         {empty ? <TextLine spans={[{ text: EMPTY, fg: theme.hint }]} cells={cells} /> : null}
         {props.compareUrl === null ? null : (
-          <DrawerLine press={press(props.onOpenAll)}>
+          <DrawerLine press={more.handlers} {...(more.hovered ? { band: theme.hoverBg } : {})}>
             <text>
               <Spans spans={[{ text: MORE, fg: theme.hint }]} />
             </text>

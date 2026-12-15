@@ -47,37 +47,45 @@ export function useProjectCommits(args: {
   now: () => number
 }): ProjectCommitsControl {
   const [state, setState] = useState<Shown>(closed)
-  const cache = useRef<Map<string, ProjectCommitsReply>>(new Map())
+  const cache = useRef<Map<string, { reply: ProjectCommitsReply; loadedAt: number }>>(new Map())
   const sequence = useRef(0)
   const argsRef = useRef(args)
   argsRef.current = args
 
-  const show = useCallback((projectId: string, projectName: string) => {
-    const reply = cache.current.get(projectId)
-    if (reply === undefined) return
-    setState({
-      open: true,
+  const show = useCallback(
+    ({
       projectId,
       projectName,
-      rows: commitRowsOf({ commits: reply.commits, now: argsRef.current.now() }),
-      index: 0,
-      loading: false,
-      compareUrl: reply.url,
-      failure: null,
-    })
-  }, [])
+      reply,
+    }: {
+      projectId: string
+      projectName: string
+      reply: ProjectCommitsReply
+    }) => {
+      setState({
+        open: true,
+        projectId,
+        projectName,
+        rows: commitRowsOf({ commits: reply.commits, now: argsRef.current.now() }),
+        index: 0,
+        loading: false,
+        compareUrl: reply.url,
+        failure: null,
+      })
+    },
+    [],
+  )
 
   const handleOpen = useCallback(
     (target: { projectId: string; projectName: string }) => {
       const api = argsRef.current.api
       if (api === null) return
+      const run = ++sequence.current
       const held = cache.current.get(target.projectId)
-      if (held !== undefined) {
-        show(target.projectId, target.projectName)
+      if (held !== undefined && argsRef.current.now() - held.loadedAt < 30_000) {
+        show({ ...target, reply: held.reply })
         return
       }
-      const run = sequence.current + 1
-      sequence.current = run
       setState({
         ...closed,
         open: true,
@@ -88,18 +96,8 @@ export function useProjectCommits(args: {
       void api.recentCommits({ projectId: target.projectId }).then(
         (reply) => {
           if (sequence.current !== run) return
-          cache.current.set(target.projectId, reply)
-          const rows = commitRowsOf({ commits: reply.commits, now: argsRef.current.now() })
-          setState({
-            open: true,
-            projectId: target.projectId,
-            projectName: target.projectName,
-            rows,
-            index: 0,
-            loading: false,
-            compareUrl: reply.url,
-            failure: null,
-          })
+          cache.current.set(target.projectId, { reply, loadedAt: argsRef.current.now() })
+          show({ ...target, reply })
         },
         () => {
           if (sequence.current !== run) return

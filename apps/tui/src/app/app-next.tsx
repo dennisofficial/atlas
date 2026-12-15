@@ -174,6 +174,10 @@ export function AppNext(props: AppNextProps): React.ReactNode {
         return
       }
 
+      if (screen.screen === EScreen.Sessions && (list.archived.open || list.commits.open)) {
+        list.handleKey(key)
+        return
+      }
       if (pick.choice.handleKey(key)) return
       if (overlays.handleKey(key)) return
 

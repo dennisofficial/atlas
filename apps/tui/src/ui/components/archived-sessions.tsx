@@ -1,9 +1,9 @@
-import React from 'react'
+import type { ScrollBoxRenderable } from '@opentui/core'
+import React, { useEffect, useRef } from 'react'
 
 import type { ArchivedRow } from '../archived-rows'
 import type { Hint } from '../hint-layout'
-import type { PressHandlers } from '../hooks/use-press'
-import { usePress } from '../hooks/use-press'
+import { useClickRegion } from '../hooks/use-click-region'
 import { glyph, theme } from '../theme'
 import { threadAge } from '../threads-model'
 import {
@@ -61,9 +61,10 @@ function RowLines(props: {
   selected: boolean
   now: number
   project: string | null
-  press: PressHandlers
+  onPick: () => void
 }): React.ReactNode {
-  const band = props.selected ? theme.hoverBg : undefined
+  const click = useClickRegion(props.onPick)
+  const band = props.selected ? theme.hoverBg : click.wash.bg
   const mark: Span = {
     text: `${glyph.available} `,
     fg: props.selected ? theme.accent : theme.hint,
@@ -86,7 +87,7 @@ function RowLines(props: {
 
   return (
     <box id={props.row.sessionId} flexDirection="column" flexShrink={0}>
-      <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
+      <DrawerLine press={click.handlers} {...(band === undefined ? {} : { band })}>
         <text>
           <Spans
             spans={clipSpans({
@@ -97,7 +98,7 @@ function RowLines(props: {
         </text>
       </DrawerLine>
       {place.length === 0 ? null : (
-        <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
+        <DrawerLine press={click.handlers} {...(band === undefined ? {} : { band })}>
           <text>
             <Spans spans={clipSpans({ spans: [detail], cells: props.cells })} />
           </text>
@@ -126,9 +127,15 @@ export function ArchivedSessions(props: {
   onDismiss: () => void
 }): React.ReactNode {
   const cells = drawerCells({ width: props.width })
-  const press = usePress()
+  const scope = useClickRegion(props.onToggleScope)
+  const more = useClickRegion(props.onMore)
+  const scroller = useRef<ScrollBoxRenderable | null>(null)
   const empty = !props.loading && props.rows.length === 0
   const picked = props.rows[props.index]
+  const restore = useClickRegion(picked && (() => props.onRestore(picked)))
+  useEffect(() => {
+    if (picked) scroller.current?.scrollChildIntoView(picked.sessionId)
+  }, [picked])
 
   return (
     <BottomDrawer
@@ -137,7 +144,7 @@ export function ArchivedSessions(props: {
     >
       <box flexDirection="column" flexShrink={0}>
         <DrawerHeading label={ARCHIVED_HEADING} />
-        <DrawerLine press={press(props.onToggleScope)}>
+        <DrawerLine press={scope.handlers} {...(scope.hovered ? { band: theme.hoverBg } : {})}>
           <text>
             <Spans spans={[{ text: `  in ${props.scopeName ?? ALL_PROJECTS}`, fg: theme.hint }]} />
           </text>
@@ -159,7 +166,7 @@ export function ArchivedSessions(props: {
         </DrawerLine>
         <DrawerGap />
       </box>
-      <scrollbox height={ROW_ROWS} flexShrink={0} focusable={false}>
+      <scrollbox ref={scroller} height={ROW_ROWS} flexShrink={0} focusable={false}>
         {props.rows.map((row, index) => (
           <RowLines
             key={row.sessionId}
@@ -168,7 +175,7 @@ export function ArchivedSessions(props: {
             selected={index === props.index}
             now={props.now}
             project={props.projectNameOf(row.projectId)}
-            press={press(() => props.onPick(row))}
+            onPick={() => props.onPick(row)}
           />
         ))}
         {props.loading ? (
@@ -176,14 +183,17 @@ export function ArchivedSessions(props: {
         ) : null}
         {empty ? <TextLine spans={[{ text: EMPTY, fg: theme.hint }]} cells={cells} /> : null}
         {props.more ? (
-          <DrawerLine press={press(props.onMore)}>
+          <DrawerLine press={more.handlers} {...(more.hovered ? { band: theme.hoverBg } : {})}>
             <text>
               <Spans spans={[{ text: MORE_LINE, fg: theme.hint }]} />
             </text>
           </DrawerLine>
         ) : null}
         {picked === undefined ? null : (
-          <DrawerLine press={press(() => props.onRestore(picked))}>
+          <DrawerLine
+            press={restore.handlers}
+            {...(restore.hovered ? { band: theme.hoverBg } : {})}
+          >
             <text>
               <Spans spans={[{ text: RESTORE_LINE, fg: theme.hint }]} />
             </text>

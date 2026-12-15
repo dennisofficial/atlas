@@ -31,7 +31,7 @@ import {
 import { useProjectCommits, type ProjectCommitsControl } from './use-project-commits'
 import type { SessionArchiveApi } from './session-archive-api'
 import type { SessionProjectsApi } from './session-projects-api'
-import type { ArchivedRow } from '../ui/archived-rows'
+import { archivedRowsOf, type ArchivedRow } from '../ui/archived-rows'
 
 const missedNoticeOf = (args: { open: OpenRequest; missed: EMissedEnd }): string => {
   if (args.missed === EMissedEnd.ResumeUnknown && args.open.mode === EOpenMode.Resume)
@@ -108,7 +108,7 @@ export function useSessionList(args: {
       const { pendingOpen, onProblem } = argsRef.current
       if (pendingOpen === null || pendingOpen === undefined || resumed.current) return
       if (pendingOpen.mode === EOpenMode.New) return
-      if (args.rows.length === 0) return
+      if (args.rows.length === 0 && pendingOpen.mode !== EOpenMode.Resume) return
       resumed.current = true
 
       const resolved = resolveOpen({
@@ -116,6 +116,25 @@ export function useSessionList(args: {
         open: pendingOpen,
         lastSessionId: argsRef.current.lastSessionId ?? null,
       })
+      if (
+        pendingOpen.mode === EOpenMode.Resume &&
+        argsRef.current.archive &&
+        !args.next.some((row) => row.threadId === resolved.row?.sessionId)
+      ) {
+        const handle = resolved.row?.sessionId ?? pendingOpen.handle
+        const archive = argsRef.current.archive
+        void archive.sessionById(handle).then(
+          (summary) => {
+            if (archive !== argsRef.current.archive) return
+            const item = summary && archivedRowsOf([summary])[0]
+            if (item) onPick(archivedThreadRowOf(item))
+            else
+              onProblem?.(missedNoticeOf({ open: pendingOpen, missed: EMissedEnd.ResumeUnknown }))
+          },
+          () => onProblem?.('could not load the requested session'),
+        )
+        return
+      }
       if (resolved.missed !== null)
         onProblem?.(missedNoticeOf({ open: pendingOpen, missed: resolved.missed }))
 
@@ -279,14 +298,11 @@ export function useSessionList(args: {
     (key: KeyEvent) => {
       const current = held.current
 
-      if (key.name === 'escape' && (archived.open || commits.open)) {
-        if (commits.open) commits.handleClose()
-        if (archived.open) archived.handleClose()
+      if (commits.open) {
+        commits.handleKey(key)
         return
       }
-
       if (archived.handleKey(key)) return
-      if (commits.handleKey(key)) return
 
       if (key.ctrl === true && key.name === 'e') {
         if (archived.open) archived.handleClose()

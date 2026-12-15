@@ -133,6 +133,7 @@ export function useArchivedSessions(args: {
       setQuery(value)
       search.current = value
       cursor.current = null
+      setState((held) => ({ ...held, index: 0, rows: [], more: false }))
       load({ search: value, cursor: null })
     },
     [load],
