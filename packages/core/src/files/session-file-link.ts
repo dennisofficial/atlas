@@ -1,4 +1,5 @@
 import { fileLinkOf, normalizedFilePathOf } from './file-link'
+import { sandboxAliasPathOf } from './sandbox-alias'
 
 export enum ESessionFileLinkKind {
   Context = 'context',
@@ -22,7 +23,7 @@ const restOf = (args: { path: string; marker: string; at: number }): string | un
   return rest === '' ? undefined : rest
 }
 
-export const contextPathOf = (args: { path: string; sessionId: string }): string | undefined => {
+const contextRelativePathOf = (args: { path: string; sessionId: string }): string | undefined => {
   const leading = [...CONTEXT_ENV_PREFIXES, FLAT_CONTEXT_PREFIX].find((candidate) =>
     args.path.startsWith(candidate),
   )
@@ -60,6 +61,16 @@ const decodedTargetOf = (href: string): string | undefined => {
   }
 }
 
+export const contextPathOf = (args: { path: string; sessionId: string }): string | undefined => {
+  if (!/^sandbox:/i.test(args.path)) return contextRelativePathOf(args)
+  const alias = sandboxAliasPathOf(args.path)
+  if (alias === undefined) return undefined
+  const path = decodedTargetOf(alias)
+  if (path === undefined) return undefined
+  const relative = contextRelativePathOf({ path, sessionId: args.sessionId })
+  return relative === undefined ? undefined : normalizedFilePathOf(relative)
+}
+
 const contextTargetOf = (path: string): SessionFileLinkTarget | undefined => {
   const normalized = normalizedFilePathOf(path)
   return normalized === undefined
@@ -84,13 +95,14 @@ export const sessionFileLinkTargetOf = (args: {
   selectedId: string | undefined
   base?: SessionFileLinkTarget
 }): SessionFileLinkTarget | undefined => {
-  const link = fileLinkOf({ href: args.href, path: args.base?.path ?? '' })
+  const href = sandboxAliasPathOf(args.href) ?? args.href
+  const link = fileLinkOf({ href, path: args.base?.path ?? '' })
   if (link === undefined || link === null) return undefined
 
-  const path = decodedTargetOf(args.href)
+  const path = decodedTargetOf(href)
   if (path === undefined) return undefined
 
-  const context = contextPathOf({ path, sessionId: args.sessionId })
+  const context = contextRelativePathOf({ path, sessionId: args.sessionId })
   if (context !== undefined) return contextTargetOf(context)
 
   if (args.base === undefined) {

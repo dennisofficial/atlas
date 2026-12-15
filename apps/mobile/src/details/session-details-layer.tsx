@@ -7,6 +7,8 @@ import { usesGlassHeader } from '../navigation/glass-header'
 import { DetailsBody, type TDetailsBodyProps } from './details-body'
 import { DetailsCard } from './details-card'
 import { detailsCardFrameOf } from './details-card-frame'
+import { refreshKeyOf } from './sections/context-model'
+import { usePublishContextRefreshKey } from './sections/use-context-refresh-key'
 import { usePublishShellTails } from './sections/use-shell-tails'
 
 export const SessionDetailsLayer = ({
@@ -20,6 +22,10 @@ export const SessionDetailsLayer = ({
   bottomInset: number
 }) => {
   usePublishShellTails({ sessionId: body.sessionId, tails: body.feed.shellTails })
+  usePublishContextRefreshKey({
+    sessionId: body.sessionId,
+    refreshKey: refreshKeyOf({ changed: body.feed.contextChanged, turnEnds: body.feed.turnEnds }),
+  })
   const headerHeight = useHeaderHeight()
   const insets = useSafeAreaInsets()
   const [size, setSize] = useState({ width: 0, height: 0 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  contextPathOf,
   ESessionFileLinkKind,
   type SessionFileLinkTarget,
   sessionFileLinkTargetOf,
@@ -145,6 +146,64 @@ describe('sessionFileLinkTargetOf', () => {
     expect(targetOf({ href: '$ATLAS_CONTEXT_DIR/..%2Fsecret' })).toBeUndefined()
     expect(targetOf({ href: '/work/atlas/..%2F..%2Fetc/passwd' })).toBeUndefined()
     expect(targetOf({ href: 'src%2F..%2F..%2Fsecret' })).toBeUndefined()
+  })
+})
+
+describe('sessionFileLinkTargetOf sandbox alias', () => {
+  it('resolves a raw image source without opening a file link', () => {
+    const resolve = (path: string) => contextPathOf({ path, sessionId: 'ses-1' })
+    expect(resolve('sandbox:/atlas/home/context/artifacts/join%20now.png?q#top')).toBe(
+      'artifacts/join now.png',
+    )
+    expect(resolve('sandbox:///atlas/home/sessions/ses-1/context/a%2520b.png')).toBe('a%20b.png')
+    expect(resolve('sandbox://host/sessions/ses-1/context/a.png')).toBeUndefined()
+    expect(resolve('sandbox:/atlas/home/context/%2e%2e/a.png')).toBeUndefined()
+    expect(resolve('sandbox:/atlas/home/sessions/ses-2/context/a.png')).toBeUndefined()
+  })
+
+  it('opens an old uncaptured sandbox image in the context viewer', () => {
+    for (const href of [
+      'sandbox:/atlas/home/context/artifacts/choose.png',
+      'sandbox:///atlas/home/context/artifacts/choose.png',
+      'Sandbox:///atlas/home/context/artifacts/choose.png',
+      'SANDBOX:/atlas/home/context/artifacts/choose.png',
+    ])
+      expect(targetOf({ href })).toEqual({
+        kind: ESessionFileLinkKind.Context,
+        path: 'artifacts/choose.png',
+      })
+  })
+
+  it('decodes a sandbox path once and strips its query and hash', () => {
+    expect(
+      targetOf({ href: 'sandbox:/atlas/home/context/artifacts/diff%20shot.png?raw=1#top' }),
+    ).toEqual({ kind: ESessionFileLinkKind.Context, path: 'artifacts/diff shot.png' })
+  })
+
+  it('resolves a sandbox checkout path and an explicit context path over the base', () => {
+    expect(targetOf({ href: 'sandbox:/work/atlas/src/app.ts' })).toEqual({
+      kind: ESessionFileLinkKind.Workspace,
+      checkoutId: 'co-1',
+      path: 'src/app.ts',
+    })
+    expect(targetOf({ href: 'sandbox:/atlas/home/context/plan.md', base: WORKSPACE_BASE })).toEqual(
+      {
+        kind: ESessionFileLinkKind.Context,
+        path: 'plan.md',
+      },
+    )
+  })
+
+  it('refuses a malformed, authority, traversal or wrong-session sandbox alias', () => {
+    for (const href of [
+      'sandbox:relative/choose.png',
+      'sandbox://example.com/context/choose.png',
+      'sandbox:/atlas/home/context/../secret',
+      'sandbox:/atlas/home/uploads/shot.png',
+      'sandbox:/atlas/home/sessions/ses-2/context/choose.png',
+      'sandbox:$ATLAS_CONTEXT_DIR/plan.md',
+    ])
+      expect(targetOf({ href })).toBeUndefined()
   })
 })
 

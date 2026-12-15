@@ -7,6 +7,7 @@ import { contextFileKey } from '@/features/sessions/data/context-files'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 import { ToolPictureSessionProvider } from '../tool-picture-session'
+import { TranscriptMarkdown } from '../transcript-markdown'
 import { IMAGE_NOT_AVAILABLE, TranscriptLocalImage } from '../transcript-local-image'
 
 const SESSION = 'ses_1'
@@ -50,6 +51,29 @@ describe('TranscriptLocalImage', () => {
       expect(html).toContain('src="https://blob.example/a1.png?sig=1"')
       expect(html).toContain('alt="A1"')
     }
+  })
+
+  it('renders sandbox images in a saved reply with no captures', () => {
+    const client = createTestQueryClient()
+    const filenames = ['choose.png', 'join.png']
+    for (const name of filenames) {
+      const path = `artifacts/${name}`
+      client.setQueryData(contextFileKey({ sessionId: SESSION, path }), {
+        file: { ...IMAGE.file, path, url: `https://blob.example/${name}` },
+      })
+    }
+    const html = renderToStaticMarkup(
+      <TestQueryProvider client={client}>
+        <ToolPictureSessionProvider value={SESSION}>
+          <TranscriptMarkdown>
+            {
+              '![Choices](sandbox:/atlas/home/context/artifacts/choose.png)\n\n![Join](sandbox:/atlas/home/context/artifacts/join.png)'
+            }
+          </TranscriptMarkdown>
+        </ToolPictureSessionProvider>
+      </TestQueryProvider>,
+    )
+    for (const name of filenames) expect(html).toContain(`src="https://blob.example/${name}"`)
   })
 
   it('holds a placeholder while the mirror has not read the file', () => {

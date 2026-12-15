@@ -4,7 +4,9 @@ import { Image, type ImageLoadEventData } from 'expo-image'
 import { useState } from 'react'
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native'
 
-import { type IImageFrame, imageFrameOf } from './markdown-image-frame'
+import { useContextRefreshKey } from '../../details/sections/use-context-refresh-key'
+import { useContextFile } from '../../details/sections/use-context-file'
+import { type IImageFrame, IMAGE_PLACEHOLDER_RATIO, imageFrameOf } from './markdown-image-frame'
 import { useImageOpener } from './transcript-gallery'
 
 export const ImageNotAvailable = () => (
@@ -12,6 +14,39 @@ export const ImageNotAvailable = () => (
     Image not available
   </Text>
 )
+
+const ImagePending = () => {
+  const theme = useTheme()
+  return (
+    <View
+      style={[
+        styles.pending,
+        { backgroundColor: withAlpha({ color: theme.foreground, alpha: 0.04 }) },
+      ]}
+    >
+      <Spinner color={theme.mutedForeground} size={16} />
+    </View>
+  )
+}
+
+export const ContextMarkdownImage = ({
+  sessionId,
+  path,
+  alt,
+  galleryId,
+}: {
+  sessionId: string
+  path: string
+  alt: string
+  galleryId: string
+}) => {
+  const refreshKey = useContextRefreshKey(sessionId)
+  const { file, failed } = useContextFile({ sessionId, path, refreshKey })
+  if (failed) return <ImageNotAvailable />
+  if (file === undefined || file.type === 'pending') return <ImagePending />
+  if (file.type !== 'image') return <ImageNotAvailable />
+  return <MarkdownImage source={file.url} alt={alt} galleryId={galleryId} />
+}
 
 export const MarkdownImage = ({
   source,
@@ -92,6 +127,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   measure: {
+    width: '100%',
+  },
+  pending: {
+    alignItems: 'center',
+    aspectRatio: 1 / IMAGE_PLACEHOLDER_RATIO,
+    borderRadius: radius(1),
+    justifyContent: 'center',
     width: '100%',
   },
   picture: {

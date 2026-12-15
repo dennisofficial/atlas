@@ -77,4 +77,29 @@ describe('captureSourceOf', () => {
     expect(sourceOf({ destination: 'custom:thing', kind: ECaptureKind.File })).toBeUndefined()
     expect(sourceOf({ destination: '#section', kind: ECaptureKind.File })).toBeUndefined()
   })
+
+  it('reads a sandbox alias as an absolute local path and keeps the destination', () => {
+    for (const destination of [
+      'sandbox:/atlas/x/a.png',
+      'sandbox:///atlas/x/a.png',
+      'Sandbox:/atlas/x/a.png',
+      'SANDBOX:///atlas/x/a.png',
+    ]) {
+      const capture = sourceOf({ destination, base: BASE })
+      expect(capture?.destination).toBe(destination)
+      expect(capture?.path).toBe('/atlas/x/a.png')
+    }
+  })
+
+  it('decodes a sandbox alias path and keeps its fragment', () => {
+    const capture = sourceOf({ destination: 'sandbox:/atlas/x/a%20b.png#top', base: BASE })
+    expect(capture?.path).toBe('/atlas/x/a b.png')
+    expect(capture?.fragment).toBe('top')
+  })
+
+  it('refuses a relative or authority sandbox alias', () => {
+    expect(sourceOf({ destination: 'sandbox:relative/a.png' })).toBeUndefined()
+    expect(sourceOf({ destination: 'sandbox://host/a.png' })).toBeUndefined()
+    expect(sourceOf({ destination: 'sandbox:', kind: ECaptureKind.File })).toBeUndefined()
+  })
 })

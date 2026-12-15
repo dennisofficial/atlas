@@ -1,19 +1,12 @@
 import {
   type IMarkdownSources,
   Bubble,
-  EFontFamily,
-  EFontWeight,
-  ETextRole,
-  ETextTone,
-  Icon,
   type IRenderDiagramArgs,
   Markdown,
-  Text,
   TextSpan,
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { Terminal } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -22,25 +15,17 @@ import { useSessionFileLinkPress } from '../links/use-session-file-link-press'
 import { ownsSessionFileLinks } from '../links/session-file-link-owner'
 import { DiagramCard } from '../diagrams/diagram-card'
 import { hasCodeFence } from '../diagrams/diagram-layout'
-import type {
-  EMessageAction,
-  MessageActionHandlers,
-  QueuedMessageActions,
-} from '../message-actions'
+import type { MessageActionHandlers, QueuedMessageActions } from '../message-actions'
 import { capturedReferencesOf } from '../captured-references'
 import { MathSource, MathView } from '../math/math-view'
 import { markdownImageKeyOf } from '../photos/gallery'
-import {
-  EMessageAuthor,
-  senderLabelOf,
-  type CommandRow,
-  type MessageRow,
-  type SessionNameOf,
-} from '../rows'
+import { EMessageAuthor, senderLabelOf, type MessageRow, type SessionNameOf } from '../rows'
+import { CommandMessage } from './command-message'
 import { ContentBoundary } from './content-boundary'
 import { InboundBubble } from './inbound-bubble'
-import { ImageNotAvailable, MarkdownImage } from './markdown-image'
+import { ImageNotAvailable, ContextMarkdownImage, MarkdownImage } from './markdown-image'
 import { isRemoteImageSource } from './markdown-image-frame'
+import { contextImagePathOf } from '../photos/context-image-source'
 import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
 import { useAttachmentOpen } from './use-attachment-open'
@@ -48,50 +33,9 @@ import { useAttachmentSources } from './use-attachment-sources'
 import { useMessageReadAloud } from '../speech/use-message-read-aloud'
 import { useMessageActions } from './use-message-actions'
 
-const NO_ACTIONS: readonly EMessageAction[] = []
-
-const ignoreAction = () => undefined
-
 const renderDiagram = ({ source, closed }: IRenderDiagramArgs) => (
   <DiagramCard source={source} closed={closed} />
 )
-
-const splitOf = (text: string): { name: string; argument: string } => {
-  const at = text.indexOf(' ')
-  return at === -1
-    ? { name: text, argument: '' }
-    : { name: text.slice(0, at), argument: text.slice(at) }
-}
-
-const CommandMessage = ({ command, at }: { command: CommandRow; at: string | undefined }) => {
-  const theme = useTheme()
-  const { name, argument } = splitOf(command.text)
-  return (
-    <View style={styles.you}>
-      <View style={styles.command}>
-        <Icon icon={Terminal} color={theme.mutedForeground} size={14} />
-        <Text size={ETextRole.Sm} style={styles.commandText}>
-          <Text
-            size={ETextRole.Sm}
-            family={EFontFamily.Mono}
-            weight={EFontWeight.Medium}
-            tone={ETextTone.Primary}
-          >
-            {name}
-          </Text>
-          {argument}
-        </Text>
-      </View>
-      <MessageRowFooter
-        at={at}
-        align="end"
-        actions={NO_ACTIONS}
-        copied={false}
-        onAction={ignoreAction}
-      />
-    </View>
-  )
-}
 
 export const MessageRowView = ({
   row,
@@ -149,6 +93,24 @@ export const MessageRowView = ({
             </TextSpan>
           )
         }
+        const contextImage = contextImagePathOf({
+          source,
+          sessionId,
+          senderSessionId: row.senderSessionId,
+          captured: bySource.has(source),
+        })
+        if (contextImage !== undefined) {
+          return (
+            <ContentBoundary fallback={<ImageNotAvailable />}>
+              <ContextMarkdownImage
+                sessionId={contextImage.sessionId}
+                path={contextImage.path}
+                alt={alt}
+                galleryId={markdownImageKeyOf({ rowId: row.id, source })}
+              />
+            </ContentBoundary>
+          )
+        }
         if (!isRemoteImageSource(source)) return undefined
         return (
           <ContentBoundary fallback={<ImageNotAvailable />}>
@@ -179,7 +141,7 @@ export const MessageRowView = ({
         )
       },
     }),
-    [bySource, open, openImage, row.id, theme.link],
+    [bySource, open, openImage, row.id, row.senderSessionId, sessionId, theme.link],
   )
   const linkProps =
     ownsSessionFileLinks({ senderSessionId: row.senderSessionId, sessionId }) &&
@@ -293,13 +255,5 @@ const styles = StyleSheet.create({
   you: {
     alignItems: 'flex-end',
     gap: space(2),
-  },
-  command: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: space(1.5),
-  },
-  commandText: {
-    flexShrink: 1,
   },
 })
