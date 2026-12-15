@@ -13,13 +13,8 @@ import {
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
+import { MISSING_HINT, unresolvedNoticeOf } from './unresolved-session-notice'
 import { ESummaryState } from './use-resolved-session-summary'
-
-export const RESOLVING_NOTICE = 'Looking for this session.'
-export const MISSING_NOTICE = 'This session could not be found.'
-
-export const unresolvedNoticeOf = (state: ESummaryState): string =>
-  state === ESummaryState.Resolving ? RESOLVING_NOTICE : MISSING_NOTICE
 
 export const UnresolvedSessionBanner = ({
   state,
@@ -51,7 +46,7 @@ export const UnresolvedSessionBanner = ({
           </Text>
           {resolving ? null : (
             <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-              Nothing is started and nothing is sent until it is found.
+              {MISSING_HINT}
             </Text>
           )}
         </View>

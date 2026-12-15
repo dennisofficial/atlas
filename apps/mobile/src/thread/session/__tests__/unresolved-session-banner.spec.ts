@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { MISSING_NOTICE, RESOLVING_NOTICE, unresolvedNoticeOf } from '../unresolved-session-banner'
+import { MISSING_NOTICE, RESOLVING_NOTICE, unresolvedNoticeOf } from '../unresolved-session-notice'
 import { ESummaryState } from '../use-resolved-session-summary'
 
 describe('unresolvedNoticeOf', () => {
