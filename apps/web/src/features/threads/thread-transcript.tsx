@@ -31,6 +31,7 @@ import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
 import { sandboxBootPropsOf } from './sandbox-boot-props'
 import { BackgroundWaitLine } from './transcript/background-wait-line'
+import { ChatHandleProvider } from './transcript/chat-handle-context'
 import { RepairCard, type RepairCardProps } from './transcript/repair-card'
 import { RunFailureCard, type RunFailureCardProps } from './transcript/run-failure-card'
 import { QueuedRowItem } from './transcript/queued-row'
@@ -203,74 +204,76 @@ export function ThreadTranscript({
   return (
     <ToolPictureSessionProvider value={sessionId}>
       <TranscriptGallery sessionId={sessionId} turns={turns} chatRef={chatRef}>
-        <Chat
-          ref={chatRef}
-          topInset={topInset}
-          jumpKey={lastSentClientId}
-          fixedItemCount={fixedItemCount}
-          {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
-          {...(renderRail === undefined ? {} : { renderRail })}
-        >
-          {sessionBoot === undefined || sessionBoot === null ? null : (
-            <ChatItem key="session-boot" id="session-boot">
-              <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
-            </ChatItem>
-          )}
-          {feedRows.map((row) =>
-            row.kind === EFeedRow.Turn ? (
-              <ChatItem key={chatKeyOf(row.turn)} id={row.turn.id}>
-                <GalleryTurn turnId={row.turn.id}>
-                  <TurnView
-                    turn={row.turn}
-                    fold={folds.get(row.turn.id) ?? null}
-                    now={isLiveTurn(row.turn) || row.turn.kind === ETurnKind.Notice ? now : 0}
-                    userName={userName}
-                    actions={actions}
-                  />
-                </GalleryTurn>
+        <ChatHandleProvider value={chatRef}>
+          <Chat
+            ref={chatRef}
+            topInset={topInset}
+            jumpKey={lastSentClientId}
+            fixedItemCount={fixedItemCount}
+            {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
+            {...(renderRail === undefined ? {} : { renderRail })}
+          >
+            {sessionBoot === undefined || sessionBoot === null ? null : (
+              <ChatItem key="session-boot" id="session-boot">
+                <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
               </ChatItem>
-            ) : (
-              <ChatItem key={row.id} id={row.id}>
-                <SpawnRunsView rows={row.spawns} now={now} onOpenAgent={actions.openAgent} />
-              </ChatItem>
-            ),
-          )}
-          {repairCard === undefined || repairCard === null ? null : (
-            <ChatItem id="turn-failure">
-              <RepairCard {...repairCard} />
-            </ChatItem>
-          )}
-          {failureCard !== null ? (
-            <ChatItem id="turn-failure">
-              <RunFailureCard {...failureCard} />
-            </ChatItem>
-          ) : failedLabel === null ? null : (
-            <ChatItem id="turn-failure">
-              <RunFailedMarker label={failedLabel} />
-            </ChatItem>
-          )}
-          {working || !isWaiting(background) ? null : (
-            <ChatItem id="background-wait">
-              <BackgroundWaitLine work={background} settledAt={settledAt} />
-            </ChatItem>
-          )}
-          {queued === undefined
-            ? null
-            : queued.rows.map((row) => (
-                <ChatItem key={row.id} id={row.id}>
-                  <QueuedRowItem
-                    row={row}
-                    now={now}
-                    userName={userName}
-                    actions={actions}
-                    waitLabel={queued.waitLabel}
-                    onEdit={queued.onEdit}
-                    onRemove={queued.onRemove}
-                    onRetry={queued.onRetry}
-                  />
+            )}
+            {feedRows.map((row) =>
+              row.kind === EFeedRow.Turn ? (
+                <ChatItem key={chatKeyOf(row.turn)} id={row.turn.id}>
+                  <GalleryTurn turnId={row.turn.id}>
+                    <TurnView
+                      turn={row.turn}
+                      fold={folds.get(row.turn.id) ?? null}
+                      now={isLiveTurn(row.turn) || row.turn.kind === ETurnKind.Notice ? now : 0}
+                      userName={userName}
+                      actions={actions}
+                    />
+                  </GalleryTurn>
                 </ChatItem>
-              ))}
-        </Chat>
+              ) : (
+                <ChatItem key={row.id} id={row.id}>
+                  <SpawnRunsView rows={row.spawns} now={now} onOpenAgent={actions.openAgent} />
+                </ChatItem>
+              ),
+            )}
+            {repairCard === undefined || repairCard === null ? null : (
+              <ChatItem id="turn-failure">
+                <RepairCard {...repairCard} />
+              </ChatItem>
+            )}
+            {failureCard !== null ? (
+              <ChatItem id="turn-failure">
+                <RunFailureCard {...failureCard} />
+              </ChatItem>
+            ) : failedLabel === null ? null : (
+              <ChatItem id="turn-failure">
+                <RunFailedMarker label={failedLabel} />
+              </ChatItem>
+            )}
+            {working || !isWaiting(background) ? null : (
+              <ChatItem id="background-wait">
+                <BackgroundWaitLine work={background} settledAt={settledAt} />
+              </ChatItem>
+            )}
+            {queued === undefined
+              ? null
+              : queued.rows.map((row) => (
+                  <ChatItem key={row.id} id={row.id}>
+                    <QueuedRowItem
+                      row={row}
+                      now={now}
+                      userName={userName}
+                      actions={actions}
+                      waitLabel={queued.waitLabel}
+                      onEdit={queued.onEdit}
+                      onRemove={queued.onRemove}
+                      onRetry={queued.onRetry}
+                    />
+                  </ChatItem>
+                ))}
+          </Chat>
+        </ChatHandleProvider>
       </TranscriptGallery>
     </ToolPictureSessionProvider>
   )

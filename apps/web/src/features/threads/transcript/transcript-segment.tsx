@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
 import { EReadAloudState } from '@dltech/atlas-ui/ai/read-aloud-action'
@@ -22,6 +22,7 @@ import { workStopped } from '../data/work-stopped'
 import { useAttachmentSources } from '../data/use-attachment-views'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
+import { revealSentenceOf, useChatHandle } from './chat-handle-context'
 import { LiveFileFallbackProvider } from './live-file-fallback'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
 import { speechPluginsOf } from '../speech/speech-plugins'
@@ -119,7 +120,9 @@ export function SegmentView({
   const speech = useSpeechPlayerOptional()
   const open = speech !== null && messageId !== null && speech.state.messageId === messageId
   const markdownRoot = useRef<HTMLDivElement | null>(null)
-  useSpeechHighlight({ root: markdownRoot, scope: open ? speech : null })
+  const chatHandle = useChatHandle()
+  const reveal = useMemo(() => revealSentenceOf(chatHandle), [chatHandle])
+  useSpeechHighlight({ root: markdownRoot, scope: open ? speech : null, reveal })
   const attachments = useAttachmentSources({
     sessionId: panel?.threadId,
     attachments: segment.kind === ESegmentKind.Message ? segment.item.attachments : undefined,
