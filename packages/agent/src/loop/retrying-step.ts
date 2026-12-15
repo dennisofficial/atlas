@@ -11,7 +11,6 @@ import {
   type ChunkFilter,
   type ModelCallTag,
   type ModelPort,
-  type ModelStepResult,
   type NormalizedProviderFailure,
   type RetryPolicy,
   type ToolDeclaration,
@@ -20,10 +19,9 @@ import {
 import type { PauseSignal } from './pause-signal'
 import { preparedFailureMessage, type PreparedStep } from './step-prepare'
 
-import { blockedErrorOf, type ModelAdmissionBlockedError } from '../model/admission-blocked'
-import { causeChainOf } from '../model/cause-chain'
 import type { NormalizeFailure } from '../model/run-failure'
-import { takeModelStep, type SteppedTurn } from './model-step'
+import type { SteppedTurn } from './model-step'
+import { attemptModelStep, messageOf } from './step-attempt'
 import type { StepStreamer } from './streamed-chunks'
 import {
   HandoffAborted,
@@ -65,47 +63,6 @@ export type RetryDeps = {
   ledger?: RetryLedgerRef | undefined
 }
 
-type StepAttempt =
-  | { ok: true; result: ModelStepResult; assembled: Assembled }
-  | {
-      ok: false
-      message: string
-      cause: unknown
-      thrown: boolean
-      blocked?: ModelAdmissionBlockedError | undefined
-    }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
-/**
- * `takeModelStep` only converts `ModelStreamError` into a returned failure and rethrows anything
- * else, so a request that fails before the stream opens — a 429 or a refused connection on the
- * initial call — arrives as a throw rather than a result. Both are retried; only a throw is
- * rethrown when the retries run out, so a caller that expected an exception still gets one.
- */
-async function attemptModelStep(args: Parameters<typeof takeModelStep>[0]): Promise<StepAttempt> {
-  try {
-    const stepped = await takeModelStep(args)
-    if (stepped.ok) return { ok: true, result: stepped.result, assembled: args.assembled }
-    return {
-      ok: false,
-      message: stepped.message,
-      cause: stepped.cause,
-      thrown: false,
-      blocked: blockedErrorOf(causeChainOf(stepped.cause)),
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      message: messageOf(error),
-      cause: error,
-      thrown: true,
-      blocked: blockedErrorOf(causeChainOf(error)),
-    }
-  }
-}
-
 const asksToGiveUp = (failure: NormalizedProviderFailure, spent: boolean): boolean => {
   if (failure.retry === EProviderRetry.Transient) return spent
   return (
@@ -114,10 +71,6 @@ const asksToGiveUp = (failure: NormalizedProviderFailure, spent: boolean): boole
   )
 }
 
-/**
- * A clock jump cuts the in-progress backoff short so a woken machine retries on fresh
- * connections, but it never refunds attempts: five provider attempts is a hard cap per step.
- */
 export async function takeModelStepWithRetry(args: {
   model: ModelPort
   call?: ModelCallTag | undefined

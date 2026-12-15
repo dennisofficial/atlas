@@ -3,66 +3,61 @@
 Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.md`, `apps/*/AGENTS.md`,
 `apps/web/CLAUDE.md` = its `AGENTS.md`, `packages/*/AGENTS.md`, `evals/**/AGENTS.md`). `deprecated/` is
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
-the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
-R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04; R29–R30 added 2026-12-07.
-Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose), 2026-12-09, 2026-12-10, 2026-12-11
-and 2026-12-14.
+the Test audit routine; README content to the Package README drift check. Rebuilt 2026-12-15 at `cca4dfca9`.
 
 ## Rules
 
 | #   | Rule                                                                             | Source                                     | Check                                                                              |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
 | R1  | Max 300 lines per file (vendored `ui` files exempt)                              | `AGENTS.md:50`, `packages/ui/AGENTS.md:65` | `wc -l` over tracked `*.ts(x)` minus specs, fixtures, stories, generated, vendored |
-| R2  | No `as any`, `@ts-ignore`, `@ts-expect-error`                                    | `AGENTS.md:46`                             | grep, ignoring generated, vendored and string fixtures                             |
-| R3  | Value-union enums are `E`-prefixed                                               | `AGENTS.md:52`                             | grep `enum [^E]`                                                                   |
-| R4  | No tsyringe decorators outside `apps/api`                                        | `AGENTS.md:58`                             | grep `@injectable(` / `@inject(`                                                   |
-| R5  | No comments / no JSDoc on internal code                                          | `AGENTS.md:53`                             | grep `//`, `/**` in non-test source                                                |
-| R6  | No npm/pnpm/yarn lockfiles                                                       | `AGENTS.md:100`                            | `git ls-files`                                                                     |
-| R7  | `apps/api` app code never reads `process.env` (except `auth.server.ts`, loaders) | `apps/api/AGENTS.md:256`                   | grep                                                                               |
+| R2  | No `as any`, `@ts-ignore`, `@ts-expect-error`                                    | `AGENTS.md:51`                             | grep, ignoring generated, vendored and string fixtures                             |
+| R3  | Value-union enums are `E`-prefixed                                               | `AGENTS.md:57`                             | grep `enum [^E]`                                                                   |
+| R4  | No tsyringe decorators outside `apps/api`                                        | `AGENTS.md:63`                             | grep `@injectable(` / `@inject(`                                                   |
+| R5  | No comments / no JSDoc on internal code                                          | `AGENTS.md:58`                             | grep `//`, `/**` in non-test source                                                |
+| R6  | No npm/pnpm/yarn lockfiles                                                       | `AGENTS.md:119`                            | `git ls-files`                                                                     |
+| R7  | `apps/api` app code never reads `process.env` (except `auth.server.ts`, loaders) | `apps/api/AGENTS.md:293`                   | grep                                                                               |
 | R8  | Every `.prisma` model file starts `// use prisma-8`, one model per file          | `packages/db/AGENTS.md:13`                 | head/grep                                                                          |
 | R9  | Every lexical language has `languages/__tests__/<ft>.spec.ts`                    | `packages/syntax/AGENTS.md:5`              | file listing                                                                       |
 | R10 | Every `ui` component / AI pattern has a sibling `.stories.tsx`                   | `packages/ui/AGENTS.md:73`                 | `story-coverage.spec.ts`                                                           |
-| R11 | `apps/api` has no tsconfig path aliases                                          | `apps/api/AGENTS.md:171`                   | grep `"paths"` in tsconfig                                                         |
-| R12 | No `db.prisma`, no P2002/P2025 handling; queries go through `db.orm.public`      | `packages/db/AGENTS.md:88`                 | grep                                                                               |
-| R13 | No raw hex or arbitrary Tailwind value in `apps/web` screens                     | `packages/ui/AGENTS.md:53`                 | grep `#[0-9a-f]{3,8}` and `-\[` in `className`                                     |
-| R14 | Only `lucide-react` icons, no Radix                                              | `packages/ui/AGENTS.md:140`                | grep deps                                                                          |
-| R15 | Stories import from `@storybook/react`, never a framework package                | `packages/ui/AGENTS.md:135`                | grep `*.stories.tsx`                                                               |
-| R16 | TUI: no inline `content={new StyledText(` ; clickables use `useClickRegion`      | `apps/tui/AGENTS.md:5,20`                  | grep                                                                               |
-| R17 | Every `packages/*`, `plugins/*`, `commands/` has a template `README.md`          | `AGENTS.md:43`                             | `bun scripts/check-package-readmes.ts`                                             |
-| R18 | Mobile: native stack header, no custom `header`, no JS back button on iOS        | `apps/mobile/AGENTS.md:9,17`               | grep `header:`, `BackButton`, `router.back()` in `apps/mobile/src`                 |
-| R19 | Mobile: no hard-coded status bar or notch size                                   | `apps/mobile/AGENTS.md:29`                 | grep numeric `top`/`paddingTop` insets                                             |
-| R20 | Every `apps/api` env schema key has a line in every tier file                    | `apps/api/AGENTS.md:287`                   | `apps/api/test/env-alignment.spec.ts` (schema keys vs tier keys)                   |
-| R21 | No `.prisma` contract file declares the `v1_archive` schema                      | `packages/db/AGENTS.md:110`                | grep `v1_archive` in `*.prisma`                                                    |
-| R22 | Mobile: loading uses `Spinner`, never `ActivityIndicator`                        | `apps/mobile/AGENTS.md:7`                  | grep `ActivityIndicator` in `apps/mobile/src`                                      |
-| R23 | Mobile: bar colours only via `barHeaderOptionsOf`, no plain `headerStyle` colour | `apps/mobile/AGENTS.md:56`                 | grep `headerStyle` outside `src/navigation/glass-header.ts`                        |
-| R24 | Mobile: every `ScrollView`/`FlatList`/`SectionList` sets `scrollsToTop={false}`  | `apps/mobile/AGENTS.md:39`                 | `apps/mobile/src/__tests__/scroll-to-top.spec.ts`                                  |
-| R25 | Mobile: `#available` guards only APIs newer than iOS 26                          | `apps/mobile/AGENTS.md:98`                 | grep `#available`/`@available` in `apps/mobile/modules/**/*.swift`                 |
-| R26 | Mobile: no `SideInsetFrame` around a `Stack`, `SessionsDrawer` or `NativeTabs`   | `apps/mobile/AGENTS.md:81`                 | grep `SideInsetFrame` in `apps/mobile/src`                                         |
-| R27 | Artifacts: only `create` mints a subdomain (`createArtifact`)                    | `apps/api/AGENTS.md:115`                   | grep `createArtifact(` in non-spec `apps/api/src`                                  |
-| R28 | Mobile: MathJax loads on the first formula, never at import                      | `apps/mobile/AGENTS.md:126`                | grep `@mathjax` in `apps/mobile/src` (only `mathjax-engine.ts`, `require`d lazily) |
+| R11 | `apps/api` has no tsconfig path aliases                                          | `apps/api/AGENTS.md:153`                   | grep `"paths"` in tsconfig                                                         |
+| R12 | No `db.prisma`, no P2002/P2025 handling; queries go through `db.orm.public`      | `packages/db/AGENTS.md:100`                | grep                                                                               |
+| R13 | No raw hex or arbitrary Tailwind value in `apps/web` screens                     | `packages/ui/AGENTS.md:54`                 | grep `#[0-9a-f]{3,8}` and `-\[` in `className`                                     |
+| R14 | Only `lucide-react` icons, no Radix                                              | `packages/ui/AGENTS.md:151-153`            | grep deps                                                                          |
+| R15 | Stories import from `@storybook/react`, never a framework package                | `packages/ui/AGENTS.md:146`                | grep `*.stories.tsx`                                                               |
+| R16 | TUI: no inline `content={new StyledText(` ; clickables use `useClickRegion`      | `apps/tui/AGENTS.md:6,21`                  | grep                                                                               |
+| R17 | Every `packages/*`, `plugins/*`, `commands/` has a `README.md`                   | `AGENTS.md:43`                             | `bun scripts/check-package-readmes.ts`                                             |
+| R18 | Mobile: native stack header, no custom `header`, no JS back button on iOS        | `apps/mobile/AGENTS.md:13,53`              | grep `header:`, `BackButton`, `router.back()` in `apps/mobile/src`                 |
+| R19 | Mobile: no hard-coded status bar or notch size                                   | `apps/mobile/AGENTS.md:79`                 | grep numeric `top`/`paddingTop` insets                                             |
+| R20 | Every `apps/api` env schema key has a line in every tier file                    | `apps/api/AGENTS.md:284`                   | `apps/api/test/env-alignment.spec.ts` (schema keys vs tier keys)                   |
+| R21 | No `.prisma` contract file declares the `v1_archive` schema                      | `packages/db/AGENTS.md:118`                | grep `v1_archive` in `*.prisma`                                                    |
+| R22 | Mobile: loading uses `Spinner`, never `ActivityIndicator`                        | `apps/mobile/AGENTS.md:9`                  | grep `ActivityIndicator` in `apps/mobile/src`                                      |
+| R23 | Mobile: bar colours only via `barHeaderOptionsOf`, no plain `headerStyle` colour | `apps/mobile/AGENTS.md:71`                 | grep `headerStyle` outside `src/navigation/glass-header.ts`                        |
+| R24 | Mobile: every `ScrollView`/`FlatList`/`SectionList` sets `scrollsToTop={false}`  | `apps/mobile/AGENTS.md:47`                 | `apps/mobile/src/__tests__/scroll-to-top.spec.ts`                                  |
+| R25 | Mobile: `#available` guards only APIs newer than iOS 26                          | `apps/mobile/AGENTS.md:105`                | grep `#available`/`@available` in `apps/mobile/modules/**/*.swift`                 |
+| R26 | Mobile: no `SideInsetFrame` around a `Stack`, `SessionsDrawer` or `NativeTabs`   | `apps/mobile/AGENTS.md:88`                 | grep `SideInsetFrame` in `apps/mobile/src`                                         |
+| R27 | Artifacts: only `create` mints a subdomain (`createArtifact`)                    | `apps/api/AGENTS.md:123`                   | grep `createArtifact(` in non-spec `apps/api/src`                                  |
+| R28 | Mobile: MathJax loads on the first formula, never at import                      | `apps/mobile/AGENTS.md:131`                | grep `@mathjax` in `apps/mobile/src` (only `mathjax-engine.ts`, `require`d lazily) |
 | R29 | `packages/db/migrations/app/refs/db.json` keeps a non-empty `invariants` list    | `packages/db/AGENTS.md:50`                 | `src/__tests__/db-ref-tip.spec.ts`                                                 |
-| R30 | The API holds no AI key of its own; dictation uses the caller's gateway key      | `apps/api/AGENTS.md:48`                    | grep `AI_GATEWAY`/provider key names in `apps/api/src` and tier files              |
+| R30 | Dictation and read aloud use the caller's gateway key, no API-owned key          | `apps/api/AGENTS.md:47,52`                 | `gatewayKeyOf` in both services; grep key names in source and tiers                |
+| R31 | Web: standalone Next router, no request-time APIs or async pages                 | `apps/web/AGENTS.md:13-18`                 | `next.config.ts:35`, `no-server-behaviour.spec.ts`                                 |
+| R32 | Web: dynamic segments via `useRouteParam`                                        | `apps/web/AGENTS.md:19`                    | trace `usePathname()` calls to segment reads                                       |
+| R33 | DB timestamps are `TimestamptzJsDate(3)`                                         | `packages/db/AGENTS.md:21`                 | `timestamp-wire.spec.ts`                                                           |
+| R34 | No chrome overrides on design system components                                  | `packages/ui/AGENTS.md:68`                 | both `no-chrome-overrides.spec.ts` suites                                          |
+| R35 | Named parameters for two or more arguments                                       | `AGENTS.md:55`                             | review multi-parameter declarations, excluding required callback signatures        |
+| R36 | Prefix event handlers with `handle`                                              | `AGENTS.md:56`                             | review named JSX handlers, not setters or passed-through callbacks                 |
 
-R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 (45 packages). R19 clean 2026-11-24.
-R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01.
-R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R28 clean 2026-12-04 (`math-svg.spec.ts` also enforces it).
-R20 clean 2026-12-07 (now a spec). R29 (9 invariants), R30 clean 2026-12-07.
-R2, R3, R4, R7 re-measured clean 2026-12-08 (R2 hits are string fixtures only; R7 has no `process.env` read left).
-R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once variant selectors are excluded.
+2026-12-15: R2–4, R6–12, R14–31, R33–34 clean on the checks above. 81 models, 48 lexical languages, 48 package READMEs,
+56 Joi keys in both tiers, 9 migration invariants. R5/R35/R36 searches yield candidates, not automatic violations.
 
 ## Backlog (ranked)
 
-1. R1 — 42 production source files over 300 lines (2026-12-14, `ui` `sidebar.tsx`/`chart.tsx` and `docs/research` excluded).
-   Largest: `packages/control/src/control-plane.ts` (1208), `testing/conformance/conformance-sessions.ts` (1028),
-   `postgres/postgres-store.ts` (983), `testing/memory/memory-tx.ts` (751), `packages/protocol/src/api.ts` (741). No pure
-   `core` file left over 300 except the `packages/core/src/index.ts` barrel (417). Next small pure ones:
-   `packages/agent/src/loop/retrying-step.ts` (337), `loop/tracked-turn.ts` (307). One split per run.
-2. R13 — needs a type-scale decision first: 27 `text-[10px]`/`text-[11px]` hits (e.g. `sessions/panel/details/rows.tsx:32`,
-   `sessions/terminal/terminal-strip.tsx:142`) have no `--text-*` token in `packages/ui/src/styles/theme.css`. Proposed to
-   Dennis 2026-12-08: add `text-2xs`/`text-3xs` tokens there, then replace. Remaining 46 are layout values (grid, calc, dvh).
-3. R5 — comment lines in ~430 package source files; pick per-file alongside R1 splits.
-4. Dead code: `ESettingId.Sandbox{Image,Vcpus,MemoryGb,DiskGb}` and `CloudUrl` (`settings/setting-id.ts:37-41`) have no
-   row and no reader; `registry-ids.spec.ts` lists them as rowless. Removing them is a separate cleanup.
+1. R1 — 48 → 47 files. Next small split: `packages/agent/src/loop/tracked-turn.ts:301` (307). Largest: `packages/control/src/control-plane.ts:301` (1208). One focused split per run.
+2. R13 — 106 `-[]` utilities or numeric container thresholds on 89 lines in 44 web files; zero hex in `className`. 34 sizes (8/10/11/13px) need a type-scale decision; do not hand-edit generated `theme.css`.
+3. R5 — 826 comment starts in 321 package source files before this split. Check exceptions per file, e.g. `packages/agent/src/loop/retry-ledger.ts:120` is multi-line JSDoc.
+4. R35 — 53 single-line `function` candidates (simple first type). Five positional helpers in `packages/core/src/speech/player-state.ts:45,78,92,119,124`; `packages/agent/src/loop/retrying-step.ts:66` also takes a positional flag.
+5. R36 — 25 JSX references without `handle` or `on` for click, press, change, submit or key up/down. Review declarations first; `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` doubles as an effect helper.
+
+[Path and line inventory for R1 and R13](https://github.com/dennisofficial/atlas/pull/3693) at `cca4dfca9`.
 
 ## Ruled out
 
@@ -70,14 +65,24 @@ R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once
   `apps/*/prototype/**`, `**/spikes/**`, `apps/*/scripts/**`: generated, vendored or throwaway.
 - R2 hits in `packages/api-router/src/generated/**`, `packages/db/.agents/**`, JSON/string fixtures.
 - R7 for `src/api/hydrate-env.ts` and `_core/config/env/validated-env.ts` (default source): they load or validate
-  `process.env` before anything validated exists. `apps/api/AGENTS.md:256` lists the loaders.
+  `process.env` before anything validated exists. `apps/api/AGENTS.md:293` lists the loaders.
 - R7 for `src/agent/testing/*`: child-process test rigs configured through env by their specs.
 - R7 for `src/api/hydrate-env.ts` returning `process.env`: the loader hands the hydrated source to both validators.
 - R13 for variant selectors (`data-[…]`, `group-data-[…]`, `group-has-[…]`, `in-data-[…]`): they select state, not a value.
 - `apps/tui` import list (`AGENTS.md:36`, `apps/tui/AGENTS.md:27`): a boundary rule, owned by Abstraction police and
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
+- R32 for shared navigation, not route pages: `apps/web/src/features/shell/active-route.ts:12,22,32`, `notifications/use-in-app-notices.ts:49`, `settings/shell/settings-breadcrumb.tsx:25` and `scope-switcher.tsx:117` must handle absent IDs. `src/lib/route-param.ts:18` throws on absence. Clarify the rule for optional navigation state.
+- R12 applies to ORM queries, not an outright ban on SQL. `apps/api/src/agent/config/access-statement.ts:31` is outside the DB instructions' directory.
+- Rowless `packages/core/src/settings/setting-id.ts:40-44` are intentional in `registry-ids.spec.ts:7-11`; no instruction requires a row.
+
 ## Runs
+
+### 2026-12-15
+
+- Rebuilt rules after `apps/api/AGENTS.md:52` extended R30 to read aloud. Both services use `gatewayKeyOf`. Added R31–36 from existing instructions.
+- Fixed R1 at `packages/agent/src/loop/retrying-step.ts:301` (337 → 290) by moving one attempt into `step-attempt.ts` (42). Removed the two JSDocs at :81 and :117. No retry state or public export moved.
+- Pinned five cases before the split. Replacing the thrown object, changing the stream cause, losing either nested admission block and ignoring clock jumps each failed the corresponding test. Restored byte for byte.
 
 ### 2026-12-14
 
