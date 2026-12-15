@@ -38,6 +38,8 @@ import { modelWithAttentionFailure, type RunAttentionControl } from './use-run-a
 import { EPodWake, type PodWake } from './use-session-wake'
 import { podStartSignalOf, WAKE_RETRY_HINT, WAKE_RETRY_HINT_WITH_KEY } from '../ui/pod-start-signal'
 import { ComposerPane } from './composer-pane'
+import { SpeechPlayerLine } from '../ui/components/speech-player-line'
+import type { SpeechPlayerControl } from './use-speech-player'
 import { eventTypes } from './registered-plugins'
 import { ReplacePodConfirm } from './replace-pod-confirm'
 
@@ -91,6 +93,7 @@ export function ChatScreen(props: {
   footer: FooterLayout
   footerContext: FooterContext
   footerStrip: FooterStripControl
+  speech: SpeechPlayerControl
 }): React.ReactNode {
   const { composer, transcript, attention, operator, connection, wake, archive } = props
   const { menu, rewind, shells, services } = props
@@ -237,6 +240,13 @@ export function ChatScreen(props: {
             {props.replacing ? <ReplacePodConfirm width={contentWidth} /> : null}
             {menu.state === null ? null : (
               <SlashMenu width={contentWidth} state={menu.state} onSelect={props.onMenuSelect} />
+            )}
+            {props.speech.state.messageId === null ? null : (
+              <SpeechPlayerLine
+                state={props.speech.state}
+                width={contentWidth}
+                positionMs={props.speech.positionMs}
+              />
             )}
             <ComposerPane
               draft={composer.draft}

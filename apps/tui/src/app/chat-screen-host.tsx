@@ -1,11 +1,11 @@
-import React, { useRef, useState } from 'react'
+import React from 'react'
 
 import { AgentTranscriptScreen } from './agent-transcript'
 import { useAgentMessage } from './use-agent-message'
 import { useKeyHandlerStack } from './use-key-handler-stack'
 import type { ChatScreenHostProps } from './chat-screen-host-props'
 import { ChatScreen } from './chat-screen'
-import { composerRestoreOf, type ComposerRestore } from './composer-restore'
+import { composerRestoreOf } from './composer-restore'
 import { useSessionConnection } from './use-session-connection'
 import { usePendingRows } from './use-pending-rows'
 import { useStagedMessages } from './staged-messages'
@@ -25,13 +25,11 @@ import { useSessionTranscript } from './use-session-transcript'
 import { useSessionCommands } from './use-session-commands'
 import { usePodRecovery } from './use-pod-recovery'
 import { useTranscriptPanels } from './use-transcript-panels'
-import { useToolPictureSession } from '../ui/use-tool-picture-session'
-import { useAttachmentDownloadSession } from '../ui/use-attachment-download-session'
-import { MIN_TRANSCRIPT_WIDTH } from '../ui/theme'
-import { sidebarWidth } from '../ui/sidebar-width-store'
 import { problemOf } from './app-next-support'
 import { useSignInActions } from './mcp-sign-in/use-sign-in-actions'
 import { useCommandRunner } from './use-command-runner'
+import { useReadAloud } from './use-read-aloud'
+import { useChatScreenShell } from './use-chat-screen-shell'
 
 export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   const transcript = useSessionTranscript({
@@ -41,13 +39,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     now: props.now,
   })
 
-  useToolPictureSession({ api: props.client.api, sessionId: props.sessionId })
-  useAttachmentDownloadSession({ api: props.client.api, sessionId: props.sessionId })
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const contentWidth = sidebarOpen
-    ? Math.max(MIN_TRANSCRIPT_WIDTH, props.width - sidebarWidth())
-    : props.width
-  const restoreText = useRef<ComposerRestore>(() => undefined)
+  const { sidebarOpen, setSidebarOpen, contentWidth, restoreText } = useChatScreenShell(props)
 
   const staged = useStagedMessages({
     sessionId: props.sessionId,
@@ -204,6 +196,12 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     hiddenInboxIds: takeBack.hiddenInboxIds,
   })
 
+  const speech = useReadAloud({
+    api: props.client.api,
+    settings: props.settings,
+    entries: transcript.model.entries,
+  })
+
   const handleKey = useChatKeys({
     composer,
     handleTakeBack: takeBack.handleTakeBack,
@@ -217,6 +215,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     rewind,
     panes,
     footerStrip: chrome.footerStrip,
+    speech,
     working: transcript.working,
     onToggleSidebar: () => setSidebarOpen((open) => !open),
     onBack: props.onBack,
@@ -292,6 +291,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         footer={chrome.footer}
         footerContext={chrome.footerContext}
         footerStrip={chrome.footerStrip}
+        speech={speech}
       />
       {panels.render(props.width)}
     </>

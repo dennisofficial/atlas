@@ -35,6 +35,7 @@ const handed = (args: {
     onEscape: () => undefined,
     onPreviousPrompt: () => undefined,
     onNextPrompt: () => undefined,
+    onReadAloud: () => undefined,
     ...args.handlers,
   }
   return {

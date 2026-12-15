@@ -43,6 +43,8 @@ read it.
 - `dictationTokenReplySchema`: the single-use Gateway transcription token a phone dictates with,
   with the socket `url` it opens and the `DICTATION_MODEL` it is bound to. The API mints it with the caller's own AI Gateway key. Without one it refuses with `DICTATION_NEEDS_GATEWAY_KEY_CODE` and `DICTATION_NEEDS_GATEWAY_KEY_NOTICE`.
 - `dictationAvailabilityReplySchema`: `{ available }`, true when the caller holds an AI Gateway key. A surface shows dictation only when it is true.
+- `speechSynthesizeInputSchema` (`{ text, voice }`, text of `SPEECH_MAX_TEXT_CHARS` at most), `speechSynthesizeReplySchema` (`{ url, cached }`): one sentence of a reply read aloud. `SPEECH_MODEL` names the MAI Voice model and the URL is a presigned blob the player fetches without a header. A caller with no AI Gateway key is refused with `SPEECH_NEEDS_GATEWAY_KEY_CODE` and `SPEECH_NEEDS_GATEWAY_KEY_NOTICE`.
+- `speechAvailabilityReplySchema`: `{ available }`, true when the caller holds an AI Gateway key. A surface shows the speaker only when it is true.
 - `testflightLatestBuildInputSchema`, `testflightLatestBuildReplySchema`: `{ buildNumber }`, the newest TestFlight build number every tester can install. It is `null` when the API has no App Store Connect key or cannot reach Apple. The iOS app prompts an update in TestFlight when its own build number is lower.
 - `providerSignInBeginInputSchema`, `providerSignInBeginSchema`: begin a provider sign-in. The
   reply is one of the `EProviderSignInFlow` flows: `paste-code`, `device-code` or `loopback`. A

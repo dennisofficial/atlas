@@ -591,6 +591,7 @@ export const fakeSessionClient = (args: {
     reportPresence: async (input) => {
       calls.reportPresence.push(input)
     },
+    synthesizeSpeech: async () => ({ url: 'https://blob.example/clip.mp3', cached: false }),
     listSettings: async () => {
       calls.listSettings += 1
       if (settingReadRefusal !== null) throw settingReadRefusal

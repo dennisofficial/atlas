@@ -35,10 +35,12 @@ export const MessageActions = ({ children }: { children: ReactNode }) => (
 
 export const MessageAction = ({
   icon,
+  renderIcon,
   label,
   onPress,
 }: {
   icon: LucideIcon
+  renderIcon?: ReactNode
   label: string
   onPress?: (() => void) | undefined
 }) => {
@@ -51,7 +53,7 @@ export const MessageAction = ({
       onPress={onPress}
       style={({ pressed }) => [styles.action, pressed ? { backgroundColor: theme.accent } : null]}
     >
-      <Icon icon={icon} color={theme.mutedForeground} size={16} />
+      {renderIcon ?? <Icon icon={icon} color={theme.mutedForeground} size={16} />}
     </Pressable>
   )
 }

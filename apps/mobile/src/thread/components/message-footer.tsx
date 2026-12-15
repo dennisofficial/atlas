@@ -3,6 +3,7 @@ import { EFontWeight, ETextRole, ETextTone, MessageFooter, Text } from '@dltech/
 import { StyleSheet } from 'react-native'
 
 import type { EMessageAction } from '../message-actions'
+import { EReadAloudGlyph } from '../speech/read-aloud-glyph'
 import { MessageActionsBar } from './message-actions-bar'
 
 export const MessageRowFooter = ({
@@ -11,6 +12,7 @@ export const MessageRowFooter = ({
   queuedLabel,
   actions,
   copied,
+  readAloud,
   onAction,
 }: {
   at: string | undefined
@@ -18,6 +20,7 @@ export const MessageRowFooter = ({
   queuedLabel?: string | undefined
   actions: readonly EMessageAction[]
   copied: boolean
+  readAloud?: EReadAloudGlyph | undefined
   onAction: (action: EMessageAction) => void
 }) => {
   const clock = queuedLabel ?? messageTimeOf({ at, now: Date.now() })
@@ -35,7 +38,12 @@ export const MessageRowFooter = ({
         </Text>
       )}
       {actions.length === 0 ? null : (
-        <MessageActionsBar actions={actions} copied={copied} onAction={onAction} />
+        <MessageActionsBar
+          actions={actions}
+          copied={copied}
+          readAloud={readAloud ?? EReadAloudGlyph.Idle}
+          onAction={onAction}
+        />
       )}
     </MessageFooter>
   )

@@ -1,7 +1,7 @@
 import { memo, type ReactNode, useMemo } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
-import { ETextTone } from '../text-style'
+import { ETextRole, ETextTone } from '../text-style'
 import { Text } from '../text'
 import { useTheme } from '../use-theme'
 import { List, Table } from './blocks'
@@ -11,6 +11,7 @@ import { MdLinkPressContext } from './link-context'
 import { ProseRun, proseStyleOf } from './prose-run'
 import { EMdPiece, piecesOf } from './runs'
 import type { IMarkdownSources } from './sources'
+import { type IMarkdownSpeech, type ISpeechIndex, speechIndexOf } from './speech'
 import { Inline } from './spans'
 import { BODY, type IInlineStyle, styles } from './styles'
 
@@ -28,11 +29,25 @@ export interface IMarkdownProps {
   sources?: IMarkdownSources
   onCopyCode?: (value: string) => void | Promise<void>
   onLinkPress?: (href: string) => boolean
+  speech?: IMarkdownSpeech
 }
 
 type RenderDiagram = ((args: IRenderDiagramArgs) => ReactNode) | undefined
 
 type CopyCode = ((value: string) => void | Promise<void>) | undefined
+
+const Skipped = ({ active, children }: { active: boolean; children: ReactNode }) => {
+  const theme = useTheme()
+  if (!active) return <>{children}</>
+  return (
+    <View style={[styles.skipped, { borderColor: theme.primary, backgroundColor: theme.muted }]}>
+      {children}
+      <Text size={ETextRole.Xs} tone={ETextTone.Primary} style={skippedStyles.badge}>
+        Skipped
+      </Text>
+    </View>
+  )
+}
 
 const Block = ({
   block,
@@ -41,6 +56,8 @@ const Block = ({
   renderDiagram,
   sources,
   onCopyCode,
+  speech,
+  speechIndex,
 }: {
   block: MdBlock
   selectable: boolean
@@ -48,6 +65,8 @@ const Block = ({
   renderDiagram: RenderDiagram
   sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
+  speech: IMarkdownSpeech | undefined
+  speechIndex: ISpeechIndex | undefined
 }) => {
   const theme = useTheme()
   const style: IInlineStyle = { ...BODY, tone }
@@ -58,6 +77,8 @@ const Block = ({
         selectable={selectable}
         style={proseStyleOf({ block, tone })}
         sources={sources}
+        speech={speech}
+        sentences={speechIndex?.sentences.get(block)}
       />
     )
   }
@@ -71,16 +92,38 @@ const Block = ({
     )
   }
   if (block.type === EMdBlock.List) {
-    return <List block={block} selectable={selectable} style={style} sources={sources} />
+    return (
+      <List
+        block={block}
+        selectable={selectable}
+        style={style}
+        sources={sources}
+        speech={speech}
+        speechIndex={speechIndex}
+      />
+    )
   }
+  const skipped = speech !== undefined && speechIndex?.blocks.get(block) === speech.activeKey
   if (block.type === EMdBlock.Code) {
     if (renderDiagram !== undefined && isMermaidBlock(block)) {
-      return <>{renderDiagram({ source: block.value, closed: block.closed })}</>
+      return (
+        <Skipped active={skipped}>
+          {renderDiagram({ source: block.value, closed: block.closed })}
+        </Skipped>
+      )
     }
-    return <CodeBlock block={block} onCopy={onCopyCode} />
+    return (
+      <Skipped active={skipped}>
+        <CodeBlock block={block} onCopy={onCopyCode} />
+      </Skipped>
+    )
   }
   if (block.type === EMdBlock.Table) {
-    return <Table block={block} selectable={selectable} style={style} sources={sources} />
+    return (
+      <Skipped active={skipped}>
+        <Table block={block} selectable={selectable} style={style} sources={sources} />
+      </Skipped>
+    )
   }
   if (block.type === EMdBlock.Rule) {
     return <View style={[styles.rule, { backgroundColor: theme.border }]} />
@@ -94,6 +137,8 @@ const Block = ({
         renderDiagram={renderDiagram}
         sources={sources}
         onCopyCode={onCopyCode}
+        speech={speech}
+        speechIndex={speechIndex}
       />
     </View>
   )
@@ -106,6 +151,8 @@ const Pieces = ({
   renderDiagram,
   sources,
   onCopyCode,
+  speech,
+  speechIndex,
 }: {
   blocks: readonly MdBlock[]
   selectable: boolean
@@ -113,6 +160,8 @@ const Pieces = ({
   renderDiagram: RenderDiagram
   sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
+  speech: IMarkdownSpeech | undefined
+  speechIndex: ISpeechIndex | undefined
 }) =>
   piecesOf({ blocks, joinProse: selectable }).map((piece, index) => {
     if (piece.kind === EMdPiece.Image) {
@@ -130,6 +179,8 @@ const Pieces = ({
         tone={tone}
         selectable={selectable}
         sources={sources}
+        speech={speech}
+        speechIndex={speechIndex}
       />
     ) : (
       <Block
@@ -140,6 +191,8 @@ const Pieces = ({
         renderDiagram={renderDiagram}
         sources={sources}
         onCopyCode={onCopyCode}
+        speech={speech}
+        speechIndex={speechIndex}
       />
     )
   })
@@ -153,10 +206,26 @@ const MarkdownContent = ({
   sources,
   onCopyCode,
   onLinkPress,
+  speech,
 }: IMarkdownProps) => {
   const blocks = useMemo(
     () => parseMarkdown(value, { breaks, isCaptured: sources?.isCaptured }),
     [value, breaks, sources?.isCaptured],
+  )
+  const split = speech?.split
+  const createKeyer = speech?.createKeyer
+  const speechIndex = useMemo(
+    () =>
+      split === undefined || createKeyer === undefined
+        ? undefined
+        : speechIndexOf(blocks, {
+            activeKey: null,
+            isDone: () => false,
+            onPressKey: () => undefined,
+            split,
+            createKeyer,
+          }),
+    [blocks, split, createKeyer],
   )
   return (
     <MdLinkPressContext.Provider value={onLinkPress}>
@@ -168,10 +237,16 @@ const MarkdownContent = ({
           renderDiagram={renderDiagram}
           sources={sources}
           onCopyCode={onCopyCode}
+          speech={speech}
+          speechIndex={speechIndex}
         />
       </View>
     </MdLinkPressContext.Provider>
   )
 }
+
+const skippedStyles = StyleSheet.create({
+  badge: { paddingHorizontal: 2 },
+})
 
 export const Markdown = memo(MarkdownContent)

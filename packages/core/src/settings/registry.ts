@@ -3,6 +3,7 @@ import { ESettingPage, type SettingDefinition, type SettingPage } from './defini
 import { EXPERIMENTAL_ROWS } from './experimental-rows'
 import { GENERAL_ROWS } from './general-rows'
 import { MODEL_PAGE_ROWS } from './model-page-rows'
+import { SPEECH_ROWS } from './speech-rows'
 import { ESettingId } from './setting-id'
 import { TOOL_ROWS } from './tool-rows'
 import { ESettingKind } from './value'
@@ -21,6 +22,7 @@ export const SETTING_PAGES: readonly SettingPage[] = [
 export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
   ...GENERAL_ROWS,
   ...TOOL_ROWS,
+  ...SPEECH_ROWS,
   ...APPEARANCE_ROWS,
   ...MODEL_PAGE_ROWS,
   ...EXPERIMENTAL_ROWS,

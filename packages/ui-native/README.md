@@ -64,6 +64,13 @@ palette and one type scale. `apps/mobile` is the only consumer.
   `tel` link opens in the system app. A local href, such as `/atlas/artifacts/shot.png`, is a link only
   while `onLinkPress` exists; without it the label stays plain text, and a local href never opens in the
   system app.
+  `speech` with `IMarkdownSpeech` marks each sentence of the prose for read-along. `split` and
+  `createKeyer` are the caller's core sentence splitter and keyer, so a rendered sentence carries the
+  same content key as the caller's speech segments; `activeKey` gets a soft highlight, a key where
+  `isDone` returns true is dimmed, and `onPressKey` fires on tap. A code fence, table or mermaid
+  diagram whose key is active gets an outline and a Skipped badge. `speechKeysOf({ markdown, split,
+  createKeyer })` is the key list the renderer produces, for a caller that checks it against its
+  segments.
 - `CodeBlock` with `ICodeBlockProps` and `IMdCodeBlock`: a fenced code block with its language header, a Copy button in that header and a horizontal scroll body. `onCopy` receives the raw fence source, never the language, and the button becomes a check for two seconds once it resolves. A closed fence takes the shiki github-light or github-dark token colors, the same as web; an open fence stays plain text until it closes, and so does one over 20 000 characters or 1 000 lines. The body stays one selectable text for native long-press selection.
 - `useCodeHighlight({ code, language, dark, highlightable })`: the shiki token lines for one body, cached by language, scheme and source, and `null` until they arrive so the caller draws plain text first. `shouldHighlight({ closed, value })` is the size gate it takes, and `RELAXED_LEADING` is the leading the code bodies use.
 
@@ -80,7 +87,9 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `Switch`: a native switch drawn with the Atlas tokens, the same colours as the web `Switch`:
   primary track when on, `input` track when off. `switchColorsOf` is the pure colour decision. It
   returns `ISwitchColors`.
-- `Bubble`, `MessageActions`, `MessageAction`, `MessageFooter`: a message and its actions.
+- `Bubble`, `MessageActions`, `MessageAction`, `MessageFooter`: a message and its actions. A
+  `MessageAction` shows `icon` (a Lucide icon), or a `renderIcon` node when one is given, for an
+  action whose glyph changes with its state.
 
 ### Draw a run
 

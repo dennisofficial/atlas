@@ -35,6 +35,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.             |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                           |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups.          |
+| `@dltech/atlas-client/speech`                   | The framework-free read-aloud player controller, the audio port each surface implements, and the typed speech settings.                                                                |
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                              |
 | `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the detail lines, the project groups, the run outcome words, and the draft and schedule form a routine is edited with. |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                                    |
@@ -560,6 +561,25 @@ TUI or the Mac host, never in a browser or the mobile app. Other entry points re
   successful return. The caller exchanges that code through its API client, not through this module.
   An unavailable port, refused begin or failed opener rejects start; cancellation and timeout close
   the port. `providerLoopbackOf`, `providerReturnOf` and `loopbackPageOf` expose the shapes and page.
+
+### Read a reply aloud
+
+- `SpeechPlayerController` drives the shared player. It holds the core `ISpeechPlayerState`, folds every
+  transition through the core `speechPlayerReducer`, and does the effects: it synthesizes each
+  sentence, keeps at most `concurrency` (default 2) clips in flight, prefetches `prefetchAhead`
+  (default 3) ahead, and plays the current clip through the `ISpeechAudio` a surface supplies.
+- Construct it with `synthesize`, `createAudio`, `rate` and `voice`, plus optional `onFailure`,
+  `onRateChange`, `prefetchAhead` and `concurrency`. `open`, `toggle`, `play`, `pause`, `close`,
+  `seek`, `seekFraction`, `back`, `forward`, `setRate`, `stepRate`, `setVoice` and `dispose` are the
+  controls; `getState` returns a stable snapshot and `subscribe` is the listener for
+  `useSyncExternalStore`.
+- A surface implements `ISpeechAudio` over `HTMLAudioElement`, `expo-audio` or a local process, and
+  `synthesize` over `api.speech.synthesize`. A synthesis that needs the caller's own gateway key
+  reaches `onFailure` as `ESpeechFailure.NeedsGatewayKey` (`isNeedsGatewayKeyError` reads the code
+  from a tRPC error); three failures in a row pause and report `Unavailable`.
+- `speechSettingsFrom`, `speechSettingsChanges`, `speechRateOf` and `speechRateSettingOf` map the
+  `speech.voice` and `speech.rate` cloud settings to and from the player's `ESpeechVoice` and
+  `TSpeechRate`, shared with the settings screens.
 
 ## Usage
 

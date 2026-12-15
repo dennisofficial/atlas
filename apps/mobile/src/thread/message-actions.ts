@@ -12,6 +12,7 @@ import { EMessageAuthor, type MessageRow } from './rows'
 export enum EMessageAction {
   Edit = 'edit',
   Copy = 'copy',
+  ReadAloud = 'read-aloud',
   Rewind = 'rewind',
   Summarise = 'summarise',
   Remove = 'remove',
@@ -58,6 +59,7 @@ export const rewindConfirmOf = (
 export const messageActionLabelOf = (action: EMessageAction): string => {
   if (action === EMessageAction.Edit) return 'Edit'
   if (action === EMessageAction.Copy) return 'Copy'
+  if (action === EMessageAction.ReadAloud) return 'Read aloud'
   if (action === EMessageAction.Rewind) return 'Rewind to here'
   if (action === EMessageAction.Remove) return 'Remove'
   return 'Summarise up to here'
@@ -76,6 +78,7 @@ export const messageActionsOf = (args: {
   row: MessageRow
   queued: boolean
   withdrawable?: boolean | undefined
+  readAloud?: boolean | undefined
   rewindPoints: ReadonlySet<string> | undefined
   summarisePoints: ReadonlyMap<string, SummariseReach> | undefined
 }): readonly EMessageAction[] => {
@@ -86,7 +89,10 @@ export const messageActionsOf = (args: {
     return queuedActionsOf({ row, withdrawable: args.withdrawable === true })
   }
   if (row.author === EMessageAuthor.Atlas) {
-    return row.streaming ? [] : [EMessageAction.Copy]
+    if (row.streaming) return []
+    return args.readAloud === true
+      ? [EMessageAction.Copy, EMessageAction.ReadAloud]
+      : [EMessageAction.Copy]
   }
   if (row.text.trim().length === 0) return []
   const eventId = eventIdOfEntryKey(row.id)

@@ -58,6 +58,8 @@ export type MessageResponseProps = ComponentProps<typeof Streamdown> & {
   breaks?: boolean
 }
 
+export type MessageRehypePlugin = NonNullable<MessageResponseProps['rehypePlugins']>[number]
+
 export { isRemoteImageSource } from './internal/markdown-local-images'
 
 // remark-math pairs the first `$` with the next one even across a clause, so money in an agent
@@ -147,6 +149,7 @@ export const MessageResponse = memo(
     repairDiagrams = true,
     messageId,
     breaks = false,
+    rehypePlugins,
     children,
     ...props
   }: MessageResponseProps) {
@@ -198,6 +201,7 @@ export const MessageResponse = memo(
             mermaid={messageMermaidOptions[colorScheme]}
             plugins={plugins}
             remarkPlugins={remark}
+            rehypePlugins={rehypePlugins}
             remend={remendOptions}
             {...props}
           >
@@ -216,7 +220,8 @@ export const MessageResponse = memo(
     previous.localFile === next.localFile &&
     previous.cacheAllImages === next.cacheAllImages &&
     previous.repairDiagrams === next.repairDiagrams &&
-    previous.messageId === next.messageId,
+    previous.messageId === next.messageId &&
+    previous.rehypePlugins === next.rehypePlugins,
 )
 
 MessageResponse.displayName = 'MessageResponse'

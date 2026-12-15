@@ -7,6 +7,7 @@ import { Inline } from './spans'
 import { listItemIndent, listTextLayout } from './layout'
 import { EMdBlock, type MdBlock } from './parse'
 import { type IMarkdownSources } from './sources'
+import type { IMarkdownSpeech, ISpeechIndex } from './speech'
 import { type IInlineStyle, styles } from './styles'
 
 const List = ({
@@ -14,11 +15,15 @@ const List = ({
   selectable,
   style,
   sources,
+  speech,
+  speechIndex,
 }: {
   block: Extract<MdBlock, { type: EMdBlock.List }>
   selectable: boolean
   style: IInlineStyle
   sources?: IMarkdownSources | undefined
+  speech?: IMarkdownSpeech | undefined
+  speechIndex?: ISpeechIndex | undefined
 }) => (
   <View style={styles.list}>
     {block.items.map((item, index) => (
@@ -35,7 +40,14 @@ const List = ({
           {item.marker}
         </Text>
         <View style={[styles.listText, listTextLayout]}>
-          <Inline spans={item.spans} selectable={selectable} style={style} sources={sources} />
+          <Inline
+            spans={item.spans}
+            selectable={selectable}
+            style={style}
+            sources={sources}
+            speech={speech}
+            sentences={speechIndex?.sentences.get(item)}
+          />
         </View>
       </View>
     ))}

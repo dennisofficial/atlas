@@ -74,6 +74,8 @@ export type SigningKeyStatus = Awaited<ReturnType<ApiClient['sshSigningKey']['st
 export type McpOauthServer = Awaited<
   ReturnType<ApiClient['mcpOauth']['servers']['query']>
 >['servers'][number]
+export type SpeechSynthesizeBody = Parameters<ApiClient['speech']['synthesize']['mutate']>[0]
+export type SpeechSynthesizeReply = Awaited<ReturnType<ApiClient['speech']['synthesize']['mutate']>>
 
 export type {
   AccountCreateInput,
@@ -142,6 +144,7 @@ export type SessionApi = SessionMcpOauthApi &
     changes(input: SessionChangesInput): Promise<SessionChangesOutput>
     logService(input: ServicesLogInput): Promise<ServicesLogOutput>
     reportPresence(input: PresenceBody): Promise<void>
+    synthesizeSpeech(input: SpeechSynthesizeBody): Promise<SpeechSynthesizeReply>
     listSettings(): Promise<readonly SettingRow[]>
     setSetting(input: SettingWriteBody): Promise<void>
     removeSetting(input: SettingRemoveBody): Promise<void>
@@ -242,6 +245,7 @@ export const sessionApiOf = (args: {
         return
       }
     },
+    synthesizeSpeech: (input) => guarded(() => args.api.speech.synthesize.mutate(input)),
     listSettings: async () => {
       const reply = await guarded(() => args.api.settings.list.query())
       return reply.settings
