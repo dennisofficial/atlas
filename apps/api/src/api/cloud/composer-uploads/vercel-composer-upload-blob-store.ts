@@ -1,10 +1,18 @@
 import { BlobNotFoundError, del, head, issueSignedToken, presignUrl } from '@vercel/blob'
 import { Injectable, ServiceUnavailableException } from '@nestjs/common'
+import { usesMultipartUpload } from '@dltech/atlas-core'
 import { EnvService } from '../../../_core/config/env/env.service'
 import { ComposerUploadBlobStore } from './composer-upload-blob-store'
 
 const UPLOAD_TTL_MS = 15 * 60 * 1000
+const MULTIPART_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000
 const DOWNLOAD_TTL_MS = 15 * 60 * 1000
+
+const multipartEndpointOf = (presignedUrl: string): string => {
+  const url = new URL(presignedUrl)
+  url.pathname = `${url.pathname.replace(/\/$/u, '')}/mpu`
+  return url.toString()
+}
 
 @Injectable()
 export class VercelComposerUploadBlobStore extends ComposerUploadBlobStore {
@@ -16,7 +24,8 @@ export class VercelComposerUploadBlobStore extends ComposerUploadBlobStore {
     pathname: string
     maximumSizeInBytes: number
   }): Promise<{ uploadUrl: string; validUntil: number }> {
-    const validUntil = Date.now() + UPLOAD_TTL_MS
+    const multipart = usesMultipartUpload(args.maximumSizeInBytes)
+    const validUntil = Date.now() + (multipart ? MULTIPART_UPLOAD_TTL_MS : UPLOAD_TTL_MS)
     const constraints = { maximumSizeInBytes: args.maximumSizeInBytes }
     const signed = await issueSignedToken({
       token: this.token(),
@@ -34,7 +43,7 @@ export class VercelComposerUploadBlobStore extends ComposerUploadBlobStore {
       allowOverwrite: false,
       ...constraints,
     })
-    return { uploadUrl: presignedUrl, validUntil }
+    return { uploadUrl: multipart ? multipartEndpointOf(presignedUrl) : presignedUrl, validUntil }
   }
 
   async head(args: { pathname: string }): Promise<{ size: number } | null> {

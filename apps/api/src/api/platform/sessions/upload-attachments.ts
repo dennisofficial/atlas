@@ -1,5 +1,5 @@
-import { BadRequestException, PayloadTooLargeException } from '@nestjs/common'
-import { isOwnedUpload, MAX_UPLOAD_BYTES, type SaidUpload } from '@dltech/atlas-core'
+import { BadRequestException } from '@nestjs/common'
+import { isOwnedUpload, type SaidUpload } from '@dltech/atlas-core'
 import type { MediaStore } from '@dltech/atlas-media'
 
 export async function attachedUploads(args: {
@@ -14,9 +14,6 @@ export async function attachedUploads(args: {
       }
       const head = await args.store.head({ pathname: upload.pathname })
       if (head === null) throw new BadRequestException(`file ${upload.name} was not uploaded`)
-      if (head.size > MAX_UPLOAD_BYTES) {
-        throw new PayloadTooLargeException(`file ${upload.name} is too large`)
-      }
       return { ...upload, size: head.size }
     }),
   )

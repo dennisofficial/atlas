@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { SaidUpload } from '@dltech/atlas-core'
+import { usesMultipartUpload, type SaidUpload } from '@dltech/atlas-core'
 import type { SaidImageWire } from '@dltech/atlas-wire/web'
 
 import {
   EAttachmentStatus,
   hasFailed,
   isUploading,
+  AttachmentTransfers,
   planAttach,
   TOO_MANY_FILES,
-  tooLargeNotice,
   uploadFailedNotice,
   withFailed,
   withProgress,
@@ -30,14 +30,13 @@ import {
   type HeldAttachment,
 } from './composer-attachments'
 import { isImageFile } from './composer-images'
-import type { UploadHandle } from '@dltech/atlas-client/session'
-import { discardUpload, presignUpload, putFile } from './composer-uploads-api'
+import { createMultipart, discardUpload, presignUpload, putFile } from './composer-uploads-api'
 import { encodeImage } from './image-encode'
 
 export function useComposerAttachments() {
   const [held, setHeld] = useState<HeldAttachment[]>([])
   const heldRef = useRef<HeldAttachment[]>([])
-  const handles = useRef(new Map<string, UploadHandle>())
+  const transfers = useRef(new AttachmentTransfers())
   const sequence = useRef(0)
 
   const commit = useCallback((next: HeldAttachment[]) => {
@@ -52,6 +51,7 @@ export function useComposerAttachments() {
 
   const inline = useCallback(
     async (args: { id: string; file: File }) => {
+      if (usesMultipartUpload(args.file.size)) return
       sequence.current += 1
       try {
         const image: SaidImageWire = await encodeImage({
@@ -71,31 +71,23 @@ export function useComposerAttachments() {
 
   const upload = useCallback(
     async (args: { id: string; file: File }) => {
+      const { id, file } = args
+      const onProgress = (progress: number) =>
+        update((held) => withProgress({ held, id, progress }))
       try {
-        const reply = await presignUpload(args.file)
-        if (!heldRef.current.some((entry) => entry.id === args.id)) {
-          void discardUpload(reply.upload.pathname).catch(() => undefined)
-          return
-        }
-        const handle = putFile({
-          url: reply.uploadUrl,
-          file: args.file,
-          onProgress: (progress) =>
-            update((current) => withProgress({ held: current, id: args.id, progress })),
+        const ready = await transfers.current.upload({
+          id,
+          presign: () => presignUpload(file),
+          holds: () => heldRef.current.some((entry) => entry.id === id),
+          discard: (pathname) => void discardUpload(pathname).catch(() => undefined),
+          multipart: (reply) => createMultipart({ reply, file, onProgress }),
+          put: (url) => putFile({ url, file, onProgress }),
         })
-        handles.current.set(args.id, handle)
-        await handle.done
-        if (!heldRef.current.some((entry) => entry.id === args.id)) {
-          void discardUpload(reply.upload.pathname).catch(() => undefined)
-          return
-        }
-        update((current) => withReady({ held: current, id: args.id, upload: reply.upload }))
+        if (ready) update((held) => withReady({ held, id, upload: ready }))
       } catch {
-        if (!heldRef.current.some((entry) => entry.id === args.id)) return
-        update((current) => withFailed({ held: current, id: args.id }))
-        toast.error(uploadFailedNotice(args.file.name))
-      } finally {
-        handles.current.delete(args.id)
+        if (!heldRef.current.some((entry) => entry.id === id)) return
+        update((current) => withFailed({ held: current, id }))
+        toast.error(uploadFailedNotice(file.name))
       }
     },
     [update],
@@ -116,7 +108,6 @@ export function useComposerAttachments() {
   const attach = useCallback(
     (files: File[]): void => {
       const plan = planAttach({ files, held: heldRef.current.length })
-      for (const file of plan.oversize) toast.error(tooLargeNotice(file.name))
       if (plan.droppedOverflow) toast.error(TOO_MANY_FILES)
       if (plan.accepted.length === 0) return
       const added = plan.accepted.map((file) => ({
@@ -135,8 +126,7 @@ export function useComposerAttachments() {
   const remove = useCallback(
     (id: string) => {
       const entry = heldRef.current.find((candidate) => candidate.id === id)
-      handles.current.get(id)?.abort()
-      handles.current.delete(id)
+      transfers.current.cancel(id)
       commit(heldRef.current.filter((candidate) => candidate.id !== id))
       const owned = entry?.status === EAttachmentStatus.Ready && entry.sent !== true
       if (owned && entry.upload !== undefined) {
@@ -147,7 +137,7 @@ export function useComposerAttachments() {
   )
 
   const clear = useCallback(() => {
-    handles.current.clear()
+    transfers.current.clear()
     commit([])
   }, [commit])
 

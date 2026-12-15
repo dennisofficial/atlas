@@ -252,6 +252,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `SPAWN_FILES_MAX_COUNT` (32), `SPAWN_FILE_MAX_BYTES` (2 MB), `SPAWN_FILES_MAX_BYTES` (4 MB), `ATLAS_CONTEXT_DIR_ENV`: the limits and the folder variable.
 - `attachedFilesLineOf(files)`, `spawnBriefOf({brief, files})`: the line that names the attached paths. `contextFileKindOf({path, head})`, `contextMediaKindOf(path)` (a `ContextMediaKind`, or null), `contextMimeOf(path)`, `EContextFileKind`: whether a context file is text, an image, bytes, video or audio, and its media type. A mirrored file has no size limit.
 
+### Size an upload
+
+- `SINGLE_PUT_BYTES` (100 MiB): the largest file a client sends with one PUT.
+- `usesMultipartUpload(size)`: whether a file above that cap goes up in parts instead.
+- `multipartPartSize(size)`: the size of one part: at least 8 MiB, rounded to a whole MiB so 10,000 parts carry the file.
+
 ### Resolve a link between viewed files
 
 - `fileLinkOf({href, path})`, `FileLink`: the file a Markdown link names, resolved from the viewed file's directory, with a rooted link resolved from its scope root. `undefined` is not a file link; `null` is one that leaves the scope or has no target.

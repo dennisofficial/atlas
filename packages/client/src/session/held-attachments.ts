@@ -1,4 +1,4 @@
-import { MAX_MESSAGE_UPLOADS, MAX_UPLOAD_BYTES } from '@dltech/atlas-core'
+import { MAX_MESSAGE_UPLOADS } from '@dltech/atlas-core'
 
 export enum EAttachmentStatus {
   Uploading = 'uploading',
@@ -7,29 +7,21 @@ export enum EAttachmentStatus {
 }
 
 export const OCTET_STREAM = 'application/octet-stream'
-export const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))
 
 export const TOO_MANY_FILES = `Up to ${MAX_MESSAGE_UPLOADS} files`
 export const REMOVE_FAILED_FILES = 'Remove failed files first'
-export const tooLargeNotice = (name: string): string => `${name} is over ${MAX_UPLOAD_MB} MB`
 export const uploadFailedNotice = (name: string): string => `Couldn't upload ${name}`
 
 export type HeldStatus = { id: string; status: EAttachmentStatus; progress: number }
 
-export function planAttach<T extends { size: number }>(args: {
-  files: readonly T[]
-  held: number
-}): {
+export function planAttach<T>(args: { files: readonly T[]; held: number }): {
   accepted: T[]
-  oversize: T[]
   droppedOverflow: boolean
 } {
-  const sized = args.files.filter((file) => file.size <= MAX_UPLOAD_BYTES)
   const room = Math.max(0, MAX_MESSAGE_UPLOADS - args.held)
   return {
-    accepted: sized.slice(0, room),
-    oversize: args.files.filter((file) => file.size > MAX_UPLOAD_BYTES),
-    droppedOverflow: sized.length > room,
+    accepted: args.files.slice(0, room),
+    droppedOverflow: args.files.length > room,
   }
 }
 

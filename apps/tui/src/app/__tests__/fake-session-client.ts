@@ -476,7 +476,11 @@ export const fakeSessionClient = (args: {
     },
     presignUpload: async (input): Promise<UploadPresignReply> => {
       calls.presignUpload.push(input)
-      return { upload: uploadOf(input), uploadUrl: UPLOAD_URL, validUntil: 0 }
+      return {
+        upload: uploadOf(input),
+        uploadUrl: UPLOAD_URL,
+        validUntil: Date.now() + 3_600_000,
+      }
     },
     discardUpload: async (pathname) => {
       calls.discardUpload.push(pathname)

@@ -86,6 +86,17 @@ describe('SessionsService.post uploads', () => {
     expect(posted.inboxId).toBe(1)
   })
 
+  it('accepts a post whose upload is larger than two gibibytes', async () => {
+    const { service, plane, mediaStore, sessionId } = await setupSession()
+    const upload = uploadOf({ userId: 'user-a' })
+    const stored = 2 ** 31 + 1
+    mediaStore.blobs.set(upload.pathname, stored)
+    await service.post({ userId: 'user-a', sessionId, text: 'big', uploads: [upload] })
+    const inbox = await plane.readInbox({ sessionId, afterId: 0, limit: 10 })
+    const payload = JSON.parse(inbox[0]?.payload ?? '')
+    expect(payload.attachments[0].size).toBe(stored)
+  })
+
   it('folds a legacy picture and its upload into one attachment, once', async () => {
     const { service, plane, mediaStore, sessionId } = await setupSession()
     const upload = {

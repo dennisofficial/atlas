@@ -43,6 +43,7 @@ mock.module('../composer-uploads-api', () => ({
   discardUpload: async () => undefined,
   presignUpload: async (file: File) => ({
     uploadUrl: `https://blob.test/${file.name}`,
+    validUntil: Date.now() + 900_000,
     upload: {
       uploadId: 'upload-composer',
       pathname: `composer-uploads/u/upload-composer/${file.name}`,

@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { MAX_UPLOAD_BYTES } from './upload-wire'
-
 export const MAX_ATTACHMENTS = 20
 export const MAX_IMAGE_DATA_CHARS = 3_500_000
 export const MAX_INLINE_ATTACHMENT_CHARS = 14_000_000
@@ -27,7 +25,7 @@ export const attachmentWireSchema = z.object({
   id: z.string().min(1).max(200),
   name: z.string().min(1).max(200),
   mediaType: z.string().max(200),
-  size: z.number().int().nonnegative().max(MAX_UPLOAD_BYTES),
+  size: z.number().int().nonnegative(),
   source: z.string().max(500).optional(),
   content: attachmentContentWireSchema,
   image: z

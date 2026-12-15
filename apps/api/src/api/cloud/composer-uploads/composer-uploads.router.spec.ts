@@ -63,14 +63,54 @@ describe('ComposerUploadsRouter', () => {
       expect(blobs.presigned[0]?.pathname).toBe(reply.upload.pathname)
     })
 
-    it('rejects an oversize file and an anonymous caller', async () => {
-      const input = {
+    it('signs a single put for a small file, at the previous allowance', async () => {
+      const res = await call('presign', 'session-a', {
+        name: 'small.bin',
+        size: 12,
+        mediaType: 'application/octet-stream',
+      }).expect(200)
+
+      const reply = composerUploadPresignReplySchema.parse(dataOf(res.body))
+      expect(reply.uploadUrl).toBe(`https://blob.test/put/${reply.upload.pathname}`)
+      expect(blobs.presigned[0]).toEqual({
+        pathname: reply.upload.pathname,
+        maximumSizeInBytes: 100 * 1024 * 1024,
+        multipart: false,
+      })
+    })
+
+    it('signs a multipart upload above the cap, with the exact declared size', async () => {
+      const size = 100 * 1024 * 1024 + 1
+      const res = await call('presign', 'session-a', {
         name: 'big.bin',
-        size: 100 * 1024 * 1024 + 1,
-        mediaType: '',
-      }
-      await call('presign', 'session-a', input).expect(400)
-      await call('presign', undefined, { ...input, size: 1 }).expect(401)
+        size,
+        mediaType: 'application/octet-stream',
+      }).expect(200)
+
+      const reply = composerUploadPresignReplySchema.parse(dataOf(res.body))
+      expect(reply.upload.size).toBe(size)
+      expect(reply.uploadUrl).toBe(`https://blob.test/put/${reply.upload.pathname}/mpu`)
+      expect(blobs.presigned[0]).toEqual({
+        pathname: reply.upload.pathname,
+        maximumSizeInBytes: size,
+        multipart: true,
+      })
+    })
+
+    it('signs a file over two gibibytes without reading its size', async () => {
+      const res = await call('presign', 'session-a', {
+        name: 'huge.bin',
+        size: 2 ** 31 + 1,
+        mediaType: 'application/octet-stream',
+      }).expect(200)
+
+      const reply = composerUploadPresignReplySchema.parse(dataOf(res.body))
+      expect(reply.upload.size).toBe(2 ** 31 + 1)
+      expect(blobs.presigned[0]?.multipart).toBe(true)
+    })
+
+    it('refuses an anonymous caller', async () => {
+      await call('presign', undefined, { name: 'a.bin', size: 1, mediaType: '' }).expect(401)
       expect(blobs.presigned).toHaveLength(0)
     })
   })

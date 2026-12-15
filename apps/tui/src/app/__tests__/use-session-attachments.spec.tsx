@@ -159,7 +159,12 @@ describe('useSessionAttachments', () => {
   test('checkSendable is false while an upload is in flight and the send clears it', async () => {
     const stuck = globalThis.fetch
     let release: (() => void) | null = null
+    let started: (() => void) | null = null
+    const putStarted = new Promise<void>((resolve) => {
+      started = resolve
+    })
     globalThis.fetch = (async () => {
+      started?.()
       await new Promise<void>((resolve) => {
         release = resolve
       })
@@ -171,6 +176,9 @@ describe('useSessionAttachments', () => {
       await mounted.act(() =>
         attachments().attachImages([imageOf({ name: 'a.png', byteLength: 16 })]),
       )
+      await mounted.act(async () => {
+        await putStarted
+      })
       expect(attachments().checkSendable()).toBe(false)
       expect(attachments().uploading).toBe(true)
 

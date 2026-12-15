@@ -24,6 +24,14 @@ export const putBytes = (args: {
   return { done, abort: () => controller.abort() }
 }
 
+export const readBytes = async (path: string): Promise<Uint8Array> =>
+  new Uint8Array(await Bun.file(path).arrayBuffer())
+
+export const readRangeOf =
+  (path: string) =>
+  async (range: { start: number; end: number }): Promise<Uint8Array> =>
+    new Uint8Array(await Bun.file(path).slice(range.start, range.end).arrayBuffer())
+
 export const putImageOf =
   (put: typeof putBytes): PutImage =>
   (args) =>

@@ -1,8 +1,15 @@
+import { usesMultipartUpload } from '@dltech/atlas-core'
 import { ComposerUploadBlobStore } from './composer-upload-blob-store'
+
+export type RecordedPresign = {
+  pathname: string
+  maximumSizeInBytes: number
+  multipart: boolean
+}
 
 export class FakeComposerUploadBlobStore extends ComposerUploadBlobStore {
   readonly uploaded = new Map<string, { size: number; uploadedAt: Date }>()
-  readonly presigned: Array<{ pathname: string; maximumSizeInBytes: number }> = []
+  readonly presigned: RecordedPresign[] = []
   readonly deleted: string[] = []
 
   reset(): void {
@@ -12,9 +19,14 @@ export class FakeComposerUploadBlobStore extends ComposerUploadBlobStore {
   }
 
   async presignUpload(args: { pathname: string; maximumSizeInBytes: number }) {
-    this.presigned.push(args)
+    const multipart = usesMultipartUpload(args.maximumSizeInBytes)
+    this.presigned.push({
+      pathname: args.pathname,
+      maximumSizeInBytes: args.maximumSizeInBytes,
+      multipart,
+    })
     return {
-      uploadUrl: `https://blob.test/put/${args.pathname}`,
+      uploadUrl: `https://blob.test/put/${args.pathname}${multipart ? '/mpu' : ''}`,
       validUntil: Date.now() + 900_000,
     }
   }
