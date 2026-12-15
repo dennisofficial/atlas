@@ -1,5 +1,5 @@
 import { attachmentIsImage, type ToolPicture } from '@dltech/atlas-client/transcript'
-import { type Attachment, isTeammateType } from '@dltech/atlas-core'
+import { type Attachment, captureSourceOf, ECaptureKind, isTeammateType } from '@dltech/atlas-core'
 
 import { markdownImagesOf, type MarkdownImage } from './markdown-images'
 import {
@@ -34,16 +34,12 @@ export type GalleryEntry = {
 type Found = Omit<GalleryEntry, 'key' | 'turnId' | 'folded'> & { folded?: boolean }
 
 const NO_ATTACHMENTS: readonly Attachment[] = Object.freeze([])
-const SCHEME = /^([a-z][a-z\d+.-]*):/i
 
 export const galleryKeyOf = (args: { turnId: string; id: string }): string =>
   `${args.turnId}\n${args.id}`
 
-const isLocalPath = (path: string): boolean => {
-  if (path === '' || path.startsWith('#') || path.startsWith('//')) return false
-  const scheme = SCHEME.exec(path)?.[1]?.toLowerCase()
-  return scheme === undefined || scheme === 'file'
-}
+const isLocalPath = (destination: string): boolean =>
+  captureSourceOf({ kind: ECaptureKind.Image, destination, ordinal: 0 })?.path !== undefined
 
 const attachmentImageOf = (attachment: Attachment): Found => ({
   id: attachment.id,

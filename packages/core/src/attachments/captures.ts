@@ -1,3 +1,5 @@
+import { sandboxAliasPathOf } from '../files/sandbox-alias'
+
 export enum ECaptureKind {
   Image = 'image',
   File = 'file',
@@ -49,6 +51,8 @@ const acceptedOf = (args: { kind: ECaptureKind; destination: string }): Accepted
   if (withoutAngle === '' || withoutAngle.startsWith('#') || withoutAngle.startsWith('//'))
     return undefined
   if (VARIABLE.test(withoutAngle)) return { kind: 'file', bare: withoutAngle }
+  const alias = sandboxAliasPathOf(withoutAngle)
+  if (alias !== undefined) return { kind: 'file', bare: alias }
   const scheme = SCHEME.exec(withoutAngle)?.[1]?.toLowerCase()
   if (scheme === undefined) return { kind: 'file', bare: withoutAngle }
   if (scheme === 'file') return { kind: 'file', bare: withoutAngle.replace(/^file:(?:\/\/)?/i, '') }

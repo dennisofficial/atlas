@@ -9,6 +9,7 @@ const LOCAL_ROUTE = '/__atlas-local'
 const LOCAL_PARAM = 'path'
 const SCHEME = /^([a-z][a-z\d+.-]*):/i
 const IMAGE_DATA = 'data:image/'
+const SANDBOX_ABSOLUTE = /^sandbox:(?:\/\/)?\/(?!\/)/i
 
 const schemeOf = (url: string): string | undefined => SCHEME.exec(url)?.[1]?.toLowerCase()
 
@@ -18,6 +19,7 @@ const isFragmentOrProtocolRelative = (url: string): boolean =>
 export const isLocalSource = (url: string): boolean => {
   if (isFragmentOrProtocolRelative(url)) return false
   const scheme = schemeOf(url)
+  if (scheme === 'sandbox') return SANDBOX_ABSOLUTE.test(url)
   return scheme === undefined || scheme === 'file'
 }
 

@@ -133,6 +133,31 @@ describe('storeTranscriptAttachments', () => {
     ).toEqual(['./shot.png', 'notes.md'])
   })
 
+  it('captures a sandbox alias image by its absolute sandbox path', async () => {
+    const { calls, capture } = captureOf([
+      attachmentOf('sandbox:/atlas/home/context/artifacts/choose.png'),
+    ])
+    const body = said('![choose](sandbox:/atlas/home/context/artifacts/choose.png)')
+    const stored = await storeTranscriptAttachments({
+      body,
+      captures: capture,
+      key: 'k',
+      threadId: THREAD,
+      timers,
+    })
+
+    expect(calls).toEqual([
+      {
+        refs: ['/atlas/home/context/artifacts/choose.png'],
+        key: 'k',
+        baseDirectory: BASE,
+      },
+    ])
+    expect(
+      stored.type === 'assistant-said' ? stored.attachments?.map((one) => one.source) : [],
+    ).toEqual(['sandbox:/atlas/home/context/artifacts/choose.png'])
+  })
+
   it('does not capture a destination that already has an attachment', async () => {
     const { capture } = captureOf([attachmentOf('shot.png')])
     const body: RecordEventBody = {

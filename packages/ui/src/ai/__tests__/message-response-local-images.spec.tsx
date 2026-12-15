@@ -33,6 +33,32 @@ describe('MessageResponse local images', () => {
     }
   })
 
+  it('routes a sandbox: absolute alias and keeps the exact destination', () => {
+    for (const [markdown, destination] of [
+      [
+        '![choose](sandbox:/atlas/home/context/artifacts/choose.png)',
+        'sandbox:/atlas/home/context/artifacts/choose.png',
+      ],
+      [
+        '![join](sandbox:///atlas/home/context/artifacts/join.png)',
+        'sandbox:///atlas/home/context/artifacts/join.png',
+      ],
+    ] as const) {
+      const html = render(markdown)
+
+      expect(html).toContain(`data-local-image="${destination}"`)
+      expect(html).not.toContain('<img')
+    }
+  })
+
+  it('keeps a sandbox authority and a sandbox relative path off the local renderer', () => {
+    for (const destination of ['sandbox://host/a.png', 'sandbox:rel/a.png']) {
+      const html = render(`![x](${destination})`)
+
+      expect(html).not.toContain('data-local-image')
+    }
+  })
+
   it('keeps a web image on the default renderer', () => {
     const html = render('![logo](https://example.com/logo.png)')
 

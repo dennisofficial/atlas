@@ -141,6 +141,62 @@ describe('galleryOf', () => {
     ).toEqual([['att-plot', 'chart']])
   })
 
+  it('routes a sandbox: absolute alias with and without its captured attachment', () => {
+    const sandboxCaptured: Attachment = {
+      ...upload({ id: 'att-choose', name: 'choose.png', mediaType: 'image/png' }),
+      source: 'sandbox:/atlas/home/context/artifacts/choose.png',
+      reference: true,
+    }
+    const withAttachment: TranscriptItem[] = [
+      {
+        kind: ETranscriptKind.Agent,
+        id: 'a1',
+        text: 'Here ![choose](sandbox:/atlas/home/context/artifacts/choose.png)',
+        streaming: false,
+        attachments: [sandboxCaptured],
+      },
+    ]
+    const withoutAttachment: TranscriptItem[] = [
+      {
+        kind: ETranscriptKind.Agent,
+        id: 'a1',
+        text: 'Here ![join](sandbox:/atlas/home/context/artifacts/join.png)',
+        streaming: false,
+      },
+    ]
+
+    expect(
+      galleryOf(turnsOf({ items: withAttachment, working: false })).map((entry) => [
+        entry.id,
+        entry.source.kind,
+      ]),
+    ).toEqual([['att-choose', EGallerySource.Attachment]])
+    expect(
+      galleryOf(turnsOf({ items: withoutAttachment, working: false })).map((entry) => [
+        entry.id,
+        entry.source,
+      ]),
+    ).toEqual([
+      [
+        'sandbox:/atlas/home/context/artifacts/join.png',
+        { kind: EGallerySource.Context, path: 'sandbox:/atlas/home/context/artifacts/join.png' },
+      ],
+    ])
+  })
+
+  it('drops a sandbox authority image from the gallery', () => {
+    const external: TranscriptItem[] = [
+      {
+        kind: ETranscriptKind.Agent,
+        id: 'a1',
+        text: 'Here ![x](sandbox://host/a.png)',
+        streaming: false,
+      },
+    ]
+
+    expect(galleryOf(turnsOf({ items: external, working: false }))).toEqual([])
+  })
+
   it('marks the images an ended turn hides in its fold', () => {
     const ended: TranscriptItem[] = [
       { kind: ETranscriptKind.User, id: 'u1', text: 'go', at: '2026-12-07T10:00:00.000Z' },

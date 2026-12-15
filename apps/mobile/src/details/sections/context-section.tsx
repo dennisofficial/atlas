@@ -18,7 +18,6 @@ import {
   toggledOpenOf,
   visibleContextRowsOf,
 } from './context-model'
-import { usePublishContextRefreshKey } from './use-context-refresh-key'
 import { useContextMirror } from './use-context-mirror'
 
 const INDENT_PER_DEPTH = space(3)
@@ -35,7 +34,6 @@ export const ContextSection = ({
 }) => {
   const openDetails = useOpenDetails()
   const refreshKey = refreshKeyOf({ changed, turnEnds })
-  usePublishContextRefreshKey({ sessionId, refreshKey })
   const mirror = useContextMirror({ sessionId, refreshKey })
   const [open, setOpen] = useState<readonly string[]>([])
   const section = contextSectionOf(mirror)
