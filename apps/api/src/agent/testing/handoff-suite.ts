@@ -271,7 +271,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
             )
           }
         }),
-      90_000,
+      SCENARIO_TIMEOUT_MS,
     )
   })
 }
