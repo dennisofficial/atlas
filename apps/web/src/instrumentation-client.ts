@@ -1,5 +1,7 @@
 import type { RouterTransitionType } from 'next'
 
+import { notifySessionNavigation } from '@/features/sessions/session-navigation'
+
 import {
   markRouteNavigationStart,
   startRouteNavigationTracking,
@@ -8,5 +10,6 @@ import {
 startRouteNavigationTracking()
 
 export function onRouterTransitionStart(url: string, navigationType: RouterTransitionType): void {
+  notifySessionNavigation(url)
   markRouteNavigationStart({ url, navigationType })
 }
