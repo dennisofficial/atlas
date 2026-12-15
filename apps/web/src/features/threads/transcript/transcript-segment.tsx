@@ -24,7 +24,7 @@ import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
 import { LiveFileFallbackProvider } from './live-file-fallback'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
-import { rehypeSpeechSentences } from '../speech/rehype-speech-sentences'
+import { speechPluginsOf } from '../speech/speech-plugins'
 import { useSpeechPlayerOptional } from '../speech/speech-player-provider'
 import { useSpeechHighlight } from '../speech/use-speech-highlight'
 import { TranscriptMarkdown } from './transcript-markdown'
@@ -32,8 +32,6 @@ import { TranscriptToolPicture } from './transcript-tool-picture'
 import { ToolRow } from './transcript-tool-row'
 
 const AGENT_AUTHOR = 'Atlas'
-
-const SPEECH_PLUGINS = [rehypeSpeechSentences()]
 
 type ReadAloudControl = { state: EReadAloudState; onToggle: () => void }
 
@@ -158,7 +156,7 @@ export function SegmentView({
                 <TranscriptMarkdown
                   isAnimating={item.streaming}
                   repairDiagrams={!item.streaming}
-                  {...(open ? { rehypePlugins: SPEECH_PLUGINS } : {})}
+                  {...speechPluginsOf({ streaming: item.streaming })}
                   {...(messageId === null ? {} : { messageId })}
                 >
                   {item.text}
