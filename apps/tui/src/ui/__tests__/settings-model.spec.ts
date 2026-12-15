@@ -63,13 +63,13 @@ describe('settingsModel', () => {
       ['Transcript', 2],
       ['Layout', 1],
       ['Skills', 1],
-      ['Context window', 7],
+      ['Context window', 9],
       ['Nudges', 1],
       ['Web', 2],
       ['Images', 1],
       ['Read aloud', 2],
     ])
-    expect(general?.rows).toHaveLength(17)
+    expect(general?.rows).toHaveLength(19)
   })
 
   it('leaves the cloud page to the definitions the harness adds', () => {
@@ -191,7 +191,7 @@ describe('moving around the page', () => {
     const top = openSettings()
 
     expect(moveRow({ state: top, model, delta: -1 })).toEqual({ pageIndex: 0, rowIndex: 0 })
-    expect(moveRow({ state: top, model, delta: 99 })).toEqual({ pageIndex: 0, rowIndex: 16 })
+    expect(moveRow({ state: top, model, delta: 99 })).toEqual({ pageIndex: 0, rowIndex: 18 })
   })
 
   it('wraps around the tab strip and lands on its first row', () => {

@@ -44,6 +44,10 @@ describe('rotatedHandoff', () => {
 
     expect(assembled.messages[0]?.message.role).toBe('user')
     expect(text).toContain('the plan, the files and the branch')
+    expect(text).toContain('$ATLAS_CONTEXT_DIR survives rotation')
+    expect(text).toContain('plan.md')
+    expect(text).toContain('decisions.md')
+    expect(text).toContain('evidence/')
     expect(text).not.toContain('before the boundary')
     expect(text).not.toContain('also before')
     expect(text).toContain('carry on')

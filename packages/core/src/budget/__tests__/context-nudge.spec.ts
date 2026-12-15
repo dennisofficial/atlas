@@ -35,14 +35,24 @@ describe('contextNudgeSince', () => {
 
 describe('contextNudgeText', () => {
   it('names the size and the hard threshold', () => {
-    expect(contextNudgeText({ contextTokens: 312_400, rotateAtTokens: 500_000 })).toBe(
-      'Your context holds about 312k tokens. If the history so far is no longer needed in full, call rotate_context at a natural break, for example after finishing a sub-task: a handoff brief replaces your history and you go on from it. Pass instructions that name what the brief must keep. At 500k tokens the context rotates by itself.',
-    )
+    const text = contextNudgeText({ contextTokens: 312_400, rotateAtTokens: 500_000 })
+    expect(text).toContain('312k tokens')
+    expect(text).toContain('rotate_context')
+    expect(text).toContain('At 500k tokens the context rotates by itself.')
   })
 
   it('leaves the threshold out when it is off', () => {
-    expect(contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 0 })).toBe(
-      'Your context holds about 300k tokens. If the history so far is no longer needed in full, call rotate_context at a natural break, for example after finishing a sub-task: a handoff brief replaces your history and you go on from it. Pass instructions that name what the brief must keep.',
-    )
+    const text = contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 0 })
+    expect(text).toContain('300k tokens')
+    expect(text).not.toContain('rotates by itself')
+  })
+
+  it('invites the agent to save state in the context folder and names its paths', () => {
+    const text = contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 0 })
+
+    expect(text).toContain('$ATLAS_CONTEXT_DIR')
+    expect(text).toContain('plan.md')
+    expect(text).toContain('decisions.md')
+    expect(text).toContain('evidence/')
   })
 })

@@ -147,6 +147,32 @@ describe('agent_spawn', () => {
     ])
   })
 
+  it('spawns a ci worker with its pull request feedback contract', async () => {
+    const crew = fakeCrew()
+    const { ctx } = rig(crew.port)
+    const outcome = await invoke({
+      ctx,
+      name: 'agent_spawn',
+      input: { agentType: 'ci', intent: 'triage round', brief: 'Triage the round on #147.' },
+    })
+    expect(outcome.ok).toBe(true)
+    const contract = crewAgentTypeOf('ci')?.contract ?? ''
+    expect(contract).toContain('one round of pull request feedback')
+    expect(contract).toContain('You never subscribe to a pull request, publish, reply')
+    expect(contract).toContain('Reproduce a real defect with a test that fails on the current code')
+    expect(contract).toContain('your parent')
+    expect(crew.calls).toEqual([
+      {
+        method: 'spawn',
+        args: {
+          agentType: 'ci',
+          intent: 'triage round',
+          prompt: `${contract}\n\nTriage the round on #147.`,
+        },
+      },
+    ])
+  })
+
   it('refuses an unknown agent type and lists the known ones', async () => {
     const crew = fakeCrew()
     const { ctx } = rig(crew.port)

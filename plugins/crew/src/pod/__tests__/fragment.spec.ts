@@ -19,4 +19,11 @@ describe('the crew fragment', () => {
     expect(text).toContain('stops, wakes you at once and the group stays open')
     expect(text).toContain('A teammate never joins a group')
   })
+
+  it('lists the ci type, which handles one round of pull request feedback', () => {
+    const text = new CrewFragment().text()
+    expect(text).toContain('- ci: ')
+    expect(text).toContain('one round of pull request feedback')
+    expect(text).toContain('It never subscribes, replies, commits, pushes or merges')
+  })
 })

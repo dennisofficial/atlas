@@ -9,6 +9,7 @@ export type RotationSettings = {
   sessionKind?: EContextThreadKind | undefined
   subAgent?: TokenThresholds | undefined
   teammate?: TokenThresholds | undefined
+  main?: TokenThresholds | undefined
 }
 
 export type ReliefPolicy = { atPercent: number; tokens?: TokenThresholds | undefined }
@@ -19,7 +20,7 @@ const tokensFor = (args: {
 }): TokenThresholds | undefined => {
   if (args.threadKind === EContextThreadKind.SubAgent) return args.settings.subAgent
   if (args.threadKind === EContextThreadKind.Teammate) return args.settings.teammate
-  return undefined
+  return args.settings.main
 }
 
 export function reliefPolicyOf(args: {

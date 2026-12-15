@@ -16,7 +16,12 @@ export function contextNudgeSince(events: readonly Event[]): EventOfType<'nudge'
 const thousands = (tokens: number): number => Math.round(tokens / TOKENS_PER_SETTING_UNIT)
 
 export function contextNudgeText(args: { contextTokens: number; rotateAtTokens: number }): string {
-  const invitation = `Your context holds about ${thousands(args.contextTokens)}k tokens. If the history so far is no longer needed in full, call ${ROTATE_CONTEXT_TOOL_NAME} at a natural break, for example after finishing a sub-task: a handoff brief replaces your history and you go on from it. Pass instructions that name what the brief must keep.`
-  if (args.rotateAtTokens <= 0) return invitation
-  return `${invitation} At ${thousands(args.rotateAtTokens)}k tokens the context rotates by itself.`
+  const invitation = `Your context holds about ${thousands(args.contextTokens)}k tokens. At a natural break, call ${ROTATE_CONTEXT_TOOL_NAME} if a handoff brief can replace the history. Tell it what to keep.`
+  const saving =
+    'Before rotating, save key state in $ATLAS_CONTEXT_DIR if permitted. Point the brief to relevant files such as plan.md, decisions.md or evidence/.'
+  const threshold =
+    args.rotateAtTokens <= 0
+      ? ''
+      : ` At ${thousands(args.rotateAtTokens)}k tokens the context rotates by itself.`
+  return `${invitation} ${saving}${threshold}`
 }

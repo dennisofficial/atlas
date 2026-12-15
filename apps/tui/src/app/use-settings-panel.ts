@@ -1,5 +1,4 @@
 import {
-  ATLAS_SETTINGS,
   ESettingId,
   rangeValueOf,
   type SettingDefinition,
@@ -10,6 +9,7 @@ import { useEffect, useMemo } from 'react'
 import { hasSigningKey } from '../ui/components/settings/signing-key-row'
 import { applySidebarWidth } from '../ui/sidebar-width-store'
 import { SIDEBAR_WIDTH } from '../ui/theme'
+import { DRAWER_SETTINGS } from './settings-values'
 import type { SessionApi } from './session-api'
 import { useAccountSettings } from './use-account-settings'
 import { useAppearance } from './use-appearance'
@@ -39,7 +39,7 @@ export function useSettingsPanel(args: {
   const settings = useAccountSettings({
     api,
     preferences: args.preferences,
-    definitions: ATLAS_SETTINGS,
+    definitions: DRAWER_SETTINGS,
     onLoaded: args.onPreferences,
     onProblem,
   })

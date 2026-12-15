@@ -117,7 +117,7 @@ export const TEXT_ROW: SettingDefinition = {
   fallback: '',
 }
 
-export const TEXT_DEFINITIONS: readonly SettingDefinition[] = [...ATLAS_SETTINGS, TEXT_ROW]
+export const TEXT_DEFINITIONS: readonly SettingDefinition[] = [TEXT_ROW]
 
 export const stateOf = (
   id: ESettingId,
