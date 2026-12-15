@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
-export type SessionArchiveRow = { archivedAt: string | null; sandboxRemoved?: boolean }
+export type SessionArchiveRow = { archivedAt: string | null; sandboxRemoved?: boolean | undefined }
 
 export type SessionArchiveControl = {
   archived: boolean

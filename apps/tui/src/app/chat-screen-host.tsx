@@ -126,13 +126,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   const archive = useSessionArchive({
     api: props.client.api,
     sessionId: props.sessionId,
-    row:
-      props.row === undefined
-        ? undefined
-        : {
-            archivedAt: props.row.archivedAt,
-            sandboxRemoved: props.row.sandboxRemoved === true,
-          },
+    row: props.row,
     onProblem: problemOf,
   })
 

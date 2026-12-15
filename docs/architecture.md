@@ -666,8 +666,10 @@ flight and the sweep re-reads the pod inside that lock before it stops or delete
 archive parks the pod. Six hours after archive the sandbox and its snapshots are deleted; the
 record, artifacts and views stay.
 There is no unsaved-work guard: uncommitted or unpushed work in an archived sandbox is the
-operator's to lose. Unarchive after deletion provisions a fresh sandbox and re-clones from the
-session's checkout view (slice 4), like any lost sandbox.
+operator's to lose. The owner can still find the retained archive in search or open its original
+link. Reading and restoring it both leave the sandbox offline. Restore clears the retirement state
+in place. The next message provisions a fresh sandbox and re-clones from the session's checkout
+view (slice 4), like any lost sandbox.
 
 **A5. Retention is reconciled, not dispatched once.** A CP reconciler pass ("archived, sandbox
 exists, grace elapsed → delete") replaces v1's fire-once cleanup. It is idempotent, so a failed

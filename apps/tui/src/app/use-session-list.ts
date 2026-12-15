@@ -16,22 +16,20 @@ import {
   type ThreadsState,
 } from '../ui/threads-model'
 import { EOpenMode, EMissedEnd, resolveOpen, type OpenRequest } from './launch-flags'
-import {
-  projectMoveOf,
-  projectStepOf,
-  reorderedProjects,
-  type EProjectStep,
-} from './project-reorder'
+import { projectStepOf } from './project-reorder'
 import { sessionListingOf, type SessionListing, type SessionProject } from './session-groups'
-import {
-  useArchivedSessions,
-  type ArchivedSessionsControl,
-  type ArchiveScope,
-} from './use-archived-sessions'
+import { useArchivedSessions, type ArchivedSessionsControl } from './use-archived-sessions'
 import { useProjectCommits, type ProjectCommitsControl } from './use-project-commits'
+import {
+  useSessionProjects,
+  type SessionProjectsControl,
+  type SessionProjectsPort,
+} from './use-session-projects'
 import type { SessionArchiveApi } from './session-archive-api'
 import type { SessionProjectsApi } from './session-projects-api'
 import { archivedRowsOf, type ArchivedRow } from '../ui/archived-rows'
+
+export type { SessionProjectsPort }
 
 const missedNoticeOf = (args: { open: OpenRequest; missed: EMissedEnd }): string => {
   if (args.missed === EMissedEnd.ResumeUnknown && args.open.mode === EOpenMode.Resume)
@@ -39,14 +37,6 @@ const missedNoticeOf = (args: { open: OpenRequest; missed: EMissedEnd }): string
   if (args.missed === EMissedEnd.LastArchived)
     return 'continued to the newest session: the one you last had open is archived'
   return 'continued to the newest session: the one you last had open is no longer listed'
-}
-
-export type SessionProjectsPort = {
-  listProjects(): Promise<readonly SessionProject[]>
-  moveProject(input: {
-    projectId: string
-    beforeProjectId: string | null
-  }): Promise<readonly SessionProject[]>
 }
 
 export type SessionListControl = {
@@ -93,7 +83,6 @@ export function useSessionList(args: {
   const heldRows = useRef<readonly StreamSessionRow[]>([])
   const heldProjects = useRef<readonly SessionProject[] | null>(null)
   const listing = useRef<SessionListing | null>(null)
-  const moveSequence = useRef(0)
   const resumed = useRef(false)
   const argsRef = useRef(args)
   argsRef.current = args
@@ -195,16 +184,19 @@ export function useSessionList(args: {
 
   const handlePick = useCallback((row: ThreadRow) => onPick(row), [onPick])
 
-  const projectsOf = useCallback(
-    (): readonly ArchiveScope[] =>
-      (heldProjects.current ?? []).map((project) => ({ id: project.id, name: project.name })),
-    [],
-  )
+  const projects: SessionProjectsControl = useSessionProjects({
+    held: heldProjects,
+    port: () => argsRef.current.projects,
+    state: () => held.current,
+    listing: () => listing.current,
+    rebuild,
+    onProblem: (reason) => argsRef.current.onProblem?.(reason),
+  })
 
   const closeArchived = useRef<() => void>(() => undefined)
   const archived = useArchivedSessions({
     api: args.archive ?? null,
-    projectsOf,
+    projectsOf: projects.projectsOf,
     onProblem: (reason) => argsRef.current.onProblem?.(reason),
     onPick: (row) => {
       closeArchived.current()
@@ -218,76 +210,6 @@ export function useSessionList(args: {
     openUrl: (url) => argsRef.current.openUrl?.(url),
     now,
   })
-
-  const putProjects = useCallback(
-    (projects: readonly SessionProject[]) => {
-      heldProjects.current = projects
-      if (!held.current.loading) rebuild()
-    },
-    [rebuild],
-  )
-
-  const handleProjectsShown = useCallback(() => {
-    const port = argsRef.current.projects
-    if (port === null || port === undefined) return
-    port.listProjects().then(putProjects, () => {
-      argsRef.current.onProblem?.('could not list projects')
-    })
-  }, [putProjects])
-
-  const moveProject = useCallback(
-    (step: EProjectStep) => {
-      const port = argsRef.current.projects
-      const projects = heldProjects.current
-      const shown = listing.current
-      if (port === null || port === undefined || projects === null || shown === null) return
-      if (held.current.query.trim().length > 0) return
-
-      const row = selectedThread(held.current)
-      const projectId = row === undefined ? null : (shown.projectOf.get(row.threadId) ?? null)
-      if (projectId === null) return
-
-      const move = projectMoveOf({
-        projectIds: projects.map((project) => project.id),
-        shownProjectIds: shown.shownProjectIds,
-        projectId,
-        step,
-      })
-      if (move === null) return
-
-      const sequence = moveSequence.current + 1
-      moveSequence.current = sequence
-      const isLatest = (): boolean => moveSequence.current === sequence
-
-      putProjects(reorderedProjects({ projects, move }))
-      port.moveProject(move).then(
-        (saved) => {
-          if (isLatest()) putProjects(saved)
-        },
-        () => {
-          if (!isLatest()) return
-          putProjects(projects)
-          argsRef.current.onProblem?.('could not move the project')
-          port.listProjects().then(
-            (listed) => {
-              if (isLatest()) putProjects(listed)
-            },
-            () => undefined,
-          )
-        },
-      )
-    },
-    [putProjects],
-  )
-
-  const selectedProject = useCallback((): ArchiveScope | null => {
-    const row = selectedThread(held.current)
-    const projectId =
-      row === undefined ? null : (listing.current?.projectOf.get(row.threadId) ?? null)
-    if (projectId === null) return null
-    const project = heldProjects.current?.find((entry) => entry.id === projectId)
-    return project === undefined ? null : { id: project.id, name: project.name }
-  }, [])
 
   const handleQuery = useCallback(
     (query: string) => put({ ...held.current, query, index: 0, failure: null }),
@@ -311,7 +233,7 @@ export function useSessionList(args: {
       }
 
       if (key.ctrl === true && key.name === 'k') {
-        const target = archived.open ? archived.commitsTarget() : selectedProject()
+        const target = archived.open ? archived.commitsTarget() : projects.selectedProject()
         if (target === null) {
           argsRef.current.onProblem?.('pick a conversation in a project first')
           return
@@ -322,7 +244,7 @@ export function useSessionList(args: {
 
       const step = projectStepOf({ name: key.name, shift: key.shift })
       if (step !== null) {
-        moveProject(step)
+        projects.moveProject(step)
         return
       }
 
@@ -336,7 +258,7 @@ export function useSessionList(args: {
         if (row !== undefined) onPick(row)
       }
     },
-    [archived, commits, moveProject, onPick, put, selectedProject],
+    [archived, commits, onPick, projects, put],
   )
 
   const modelOf = useCallback(
@@ -350,11 +272,6 @@ export function useSessionList(args: {
     [],
   )
 
-  const projectNameOf = useCallback((projectId: string | null): string | null => {
-    if (projectId === null) return null
-    return heldProjects.current?.find((project) => project.id === projectId)?.name ?? null
-  }, [])
-
   return {
     state,
     rows,
@@ -362,9 +279,9 @@ export function useSessionList(args: {
     handlePick,
     handleQuery,
     handleKey,
-    handleProjectsShown,
+    handleProjectsShown: projects.handleProjectsShown,
     modelOf,
-    projectNameOf,
+    projectNameOf: projects.projectNameOf,
     archived,
     commits,
   }
