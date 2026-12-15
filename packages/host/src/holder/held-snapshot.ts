@@ -104,6 +104,7 @@ export const readHeldAction = async (args: {
   entries: InboxEntry[]
   action: EHeldAction
   resumable: boolean
+  heldEndingIds: ReadonlySet<number>
   inboxHead: number
   shellsRunning: boolean
   shellsOwedSince: number | undefined
@@ -131,12 +132,13 @@ export const readHeldAction = async (args: {
   })
   const failure = activeFailureOfState(host)
   const actionable = actionableEntries({ entries: resolvable, failure })
+  const heldEndingIds = heldEndingIdsOfState({
+    entries: actionable.filter((entry) => !isInterrupt(entry)),
+    state: host,
+    childrenRunning: args.childrenRunning,
+  })
   const heldEndings = new Set([
-    ...heldEndingIdsOfState({
-      entries: actionable.filter((entry) => !isInterrupt(entry)),
-      state: host,
-      childrenRunning: args.childrenRunning,
-    }),
+    ...heldEndingIds,
     ...(args.rotationPending
       ? heldByRotationIdsOf({ entries: actionable, running: args.runningAgents })
       : []),
@@ -220,6 +222,7 @@ export const readHeldAction = async (args: {
       archiveStopPending: args.archiveLatched || hasUnconsumedArchiveStop(actionable),
       messagePending,
       bookkeepingPending,
+      heldEndingPending: heldEndingIds.size > 0,
       resumable,
       parked,
       workspace: workspace.state,
@@ -238,6 +241,7 @@ export const readHeldAction = async (args: {
     entries,
     action,
     resumable,
+    heldEndingIds,
     inboxHead: Math.max(0, ...entries.map((entry) => entry.inboxId)),
     shellsRunning: runningShells > 0,
     shellsOwedSince: hold.owedSince,

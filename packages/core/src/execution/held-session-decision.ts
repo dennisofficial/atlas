@@ -5,6 +5,7 @@ export enum EHeldAction {
   AbortTurn = 'abort-turn',
   ConsumeStop = 'consume-stop',
   Prepare = 'prepare',
+  RecordHeldEndings = 'record-held-endings',
   StartTurn = 'start-turn',
   Release = 'release',
   ReleaseArchived = 'release-archived',
@@ -18,6 +19,7 @@ export type HeldSnapshot = {
   archiveStopPending: boolean
   messagePending: boolean
   bookkeepingPending: boolean
+  heldEndingPending: boolean
   parked: boolean
   resumable: boolean
   idleDue: boolean
@@ -36,6 +38,7 @@ const afterFailure = (snapshot: HeldSnapshot): EHeldAction => {
 
 const prepared = (snapshot: HeldSnapshot): EHeldAction => {
   if (snapshot.messagePending || snapshot.resumable) return EHeldAction.StartTurn
+  if (snapshot.heldEndingPending) return EHeldAction.RecordHeldEndings
   if (snapshot.bookkeepingPending) return EHeldAction.Wait
   return idleOf(snapshot) ? EHeldAction.Release : EHeldAction.Wait
 }
