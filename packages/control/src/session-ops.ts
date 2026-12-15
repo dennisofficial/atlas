@@ -167,7 +167,7 @@ const requestArchiveStopIn = async (params: {
   sessionId: string
   at: string
 }): Promise<void> => {
-  const lease = await params.tx.lockLease(params.sessionId)
+  const lease = await params.tx.shareLease(params.sessionId)
   if (lease === undefined || (lease.holderHostId === null && !lease.wantsHolder)) return
   await postIn({
     tx: params.tx,
