@@ -5,9 +5,17 @@ import type { RefObject } from 'react'
 
 import { activeSpeechKey, isSpeechKeyDone } from '@dltech/atlas-core'
 
+import {
+  REVEAL_MARGIN_PX,
+  shouldRevealSentence,
+  type Rect,
+  type RevealSentence,
+} from './follow-reveal'
 import type { SpeechPlayerScope } from './use-speech-player'
 
 const USER_SCROLL_QUIET_MS = 4000
+
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
 
 const isTextField = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -21,8 +29,9 @@ const isTextField = (target: EventTarget | null): boolean => {
 export function useSpeechHighlight(args: {
   root: RefObject<HTMLElement | null>
   scope: SpeechPlayerScope | null
+  reveal?: RevealSentence | undefined
 }): void {
-  const { root, scope } = args
+  const { root, scope, reveal } = args
   const lastUserScroll = useRef(0)
   const activeKey = scope === null ? null : activeSpeechKey(scope.state)
   const open = scope !== null && scope.state.messageId !== null
@@ -67,19 +76,38 @@ export function useSpeechHighlight(args: {
     const markUserScroll = () => {
       lastUserScroll.current = Date.now()
     }
-    const events = ['wheel', 'touchstart', 'keydown'] as const
-    for (const name of events) window.addEventListener(name, markUserScroll, { passive: true })
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) markUserScroll()
+    }
+    window.addEventListener('wheel', markUserScroll, { passive: true })
+    window.addEventListener('touchmove', markUserScroll, { passive: true })
+    window.addEventListener('keydown', handleKeyDown)
     return () => {
-      for (const name of events) window.removeEventListener(name, markUserScroll)
+      window.removeEventListener('wheel', markUserScroll)
+      window.removeEventListener('touchmove', markUserScroll)
+      window.removeEventListener('keydown', handleKeyDown)
     }
   }, [])
 
   useEffect(() => {
-    if (!open || activeKey === null) return
+    if (!open || scope === null || activeKey === null) return
     if (Date.now() - lastUserScroll.current < USER_SCROLL_QUIET_MS) return
     const element = root.current?.querySelector(`[data-speech-key="${CSS.escape(activeKey)}"]`)
-    element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [open, activeKey, root])
+    if (element == null) return
+    const viewport = element.closest('[data-slot="chat-viewport"]')
+    const viewportRect: Rect = viewport?.getBoundingClientRect() ?? {
+      top: 0,
+      bottom: window.innerHeight,
+    }
+    const hidden = shouldRevealSentence({
+      target: element.getBoundingClientRect(),
+      viewport: viewportRect,
+      margin: REVEAL_MARGIN_PX,
+    })
+    if (!hidden) return
+    if (reveal !== undefined) reveal({ element, key: activeKey })
+    else element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [open, activeKey, root, reveal])
 }
 
 export { isTextField }
