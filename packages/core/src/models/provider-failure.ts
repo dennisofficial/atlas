@@ -9,6 +9,7 @@ import {
   OVERLOADED_IDENTIFIERS,
   QUOTA_IDENTIFIERS,
   UPSTREAM_FAILURE_IDENTIFIERS,
+  isMediaDownloadTimeout,
   isMonthlySpendLimit,
   isUpstreamFailureMessage,
   namesIdentifier,
@@ -214,6 +215,10 @@ function verdictOf(args: {
   }
   if (isUpstreamFailureMessage(evidence.providerMessage) || named(UPSTREAM_FAILURE_IDENTIFIERS)) {
     return transient(EProviderFailureKind.Overloaded)
+  }
+
+  if (isMediaDownloadTimeout(evidence.providerMessage)) {
+    return transient(EProviderFailureKind.Network)
   }
 
   const flaggedRetryable =

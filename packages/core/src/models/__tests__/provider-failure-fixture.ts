@@ -3,6 +3,9 @@ import { classifyProviderFailure, type ProviderFailureEvidence } from '../provid
 export const classify = (evidence: Partial<ProviderFailureEvidence>) =>
   classifyProviderFailure({ evidence: { message: 'boom', ...evidence } })
 
+export const MEDIA_DOWNLOAD_TIMEOUT =
+  'Unable to download content from the provided URL before the timeout. Check that the URL is publicly accessible and responds promptly, or upload the file and provide a file_id instead.'
+
 export const MONTHLY_SPEND_TEXT =
   "This request would exceed your account's monthly spend limit. Please try again later."
 
