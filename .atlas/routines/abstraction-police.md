@@ -2,19 +2,17 @@
 
 ## Backlog (ranked)
 
-1. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
-2. Wire payload schemas that only the v1 serve channel read (`request-wire.ts`, `said-wire.ts` take-back/say-to-agent params, `rotation-wire.ts`, `subscription-wire.ts` op params, `terminal-wire.ts` output/exit, `signal-wire.ts`, `channel-ticket.ts`): check each for a consumer outside wire, delete the dead ones. `core/src/attachments/legacy-send-fields.ts:11` still cites the deleted `ECapability.Attachments`; check whether the legacy send fields are still read.
+1. `plugin-sdk/src/{slots,compose-pod}.ts` import `HookChainArgs` from `agent`. Move the nine registration arrays and their types to core hooks; keep budget, tracing and mishaps in agent (`mergeHooks` drops them). Client and control slot types need a separate design.
+2. Retire remaining v1 serve contracts in `wire`: channel ticket, subscription and terminal ops, rotation requests, signal payloads. Preserve `EStepEnd` and `RotationStateWire` while client uses them. Check orphaned roster schemas and `core/src/attachments/legacy-send-fields.ts`.
 3. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
 4. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
 5. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
-6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
-7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
-8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+6. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 
 ## Ruled out
 
+- TUI has no production wire imports (`apps/tui/src/__tests__/package.spec.ts:47` enforces it). Generated AppRouter imports public API schemas by design (`packages/api-router/src/__tests__/generated-imports.spec.ts:8`, 2026-12-15).
 - Mobile and web importing API DTOs from `@dltech/atlas-wire/web` (`MAX_OPERATOR_ANSWER_LENGTH`, `DictationAvailabilityReply`): wire/web is the API contract, kept by `docs/slices/v1-retirement.md:102` (2026-12-11).
-
 - Web `features/threads/context-viewer/*`: live; `sessions/files/{context,workspace}-file-view.tsx` render it (2026-12-08).
 - `packages/github` → wire: gone since 2026-11-26; github depends on core only for its vocabulary.
 - `apps/api/src/_module/trpc` importing `api/platform`: gone; `architecture.spec.ts` passes on main (2026-11-25).
@@ -27,6 +25,11 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-15
+
+- Removed unused v1 serve operations from `request-wire.ts` and `said-wire.ts` and four obsolete specs. Moved `CommandSkillWire` and its schema to the live skill catalogue. Kept thread id, sequence, image and file schemas. PR #3690 held the core README needed for item 1.
+- Main first: required aliases, empty thread id and fractional sequence each failed one `request-payloads` case. Removing three web re-exports failed all 11 `entry-exports` cases. Restored both files byte for byte.
 
 ### 2026-12-14
 

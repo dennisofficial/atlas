@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { commandSkillWireSchema } from './request-wire'
+export const commandSkillWireSchema = z.object({
+  name: z.string(),
+  summary: z.string(),
+  argumentHint: z.string().optional(),
+  aliases: z.array(z.string()).optional(),
+})
+export type CommandSkillWire = z.infer<typeof commandSkillWireSchema>
 
 export enum ESkillCatalogueOrigin {
   BuiltIn = 'builtin',

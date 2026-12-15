@@ -6,8 +6,9 @@ import * as web from '../web/index'
 const LIVE_PAYLOAD_EXPORTS = [
   'saidImageWireSchema',
   'saidFileWireSchema',
-  'takeBackPendingReplySchema',
-  'sayToAgentParamsSchema',
+  'threadIdWireSchema',
+  'seqSchema',
+  'commandSkillWireSchema',
   'ETurnStatus',
   'runIdWireSchema',
   'callIdWireSchema',
