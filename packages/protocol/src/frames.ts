@@ -39,6 +39,7 @@ export const helloReplyFrameSchema = z.object({
 
 export enum EDaemonCapability {
   ExecDeadline = 'exec.deadline',
+  ExecOutputLimit = 'exec.output-limit',
   McpRequest = 'mcp.request',
   CancelScope = 'cancel.scope',
 }

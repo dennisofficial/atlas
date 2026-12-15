@@ -39,7 +39,9 @@ share. Every frame and every call is a `zod` schema here, and the daemon engine 
   status is an `ECallStatus`. `ECallFailure`: the failure code. `CallFailureError`: the thrown error.
 - `daemonEventSchema`, `DaemonEvent`: an event that arrives during a call, such as shell output.
 
-The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline), `exec.background`,
+The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline; `timeoutMs` kills it
+when it has run that long and `outputLimitBytes` caps the combined stdout and stderr it delivers),
+`exec.background`,
 `stat`, `readFile`, `readBytes`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
@@ -71,6 +73,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 - `hostFrameSchema`, `HostFrame`, `daemonFrameSchema`, `DaemonFrame`: the frame each side sends.
 - `EDaemonErrorKind`, `ERunState`, `EDaemonCapability`: error kind, run state, hello capabilities.
+- `exec.output-limit` (`EDaemonCapability.ExecOutputLimit`): the daemon stops the command when stdout and stderr together reach `outputLimitBytes`. The extra byte a caller requests to detect truncation counts toward this limit.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
   it stopped. `EDaemonCapability.CancelScope` announces it.

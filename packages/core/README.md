@@ -113,6 +113,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Bind a port
 
 - `EventLogPort`, `ModelPort`, `ProcessPort`, `FileSystemPort`, `ClockPort`, `ClassifierPort`: the contracts.
+- `SpawnCommand`: `timeoutMs` stops the command after that many milliseconds. `outputLimitBytes` stops it when stdout and stderr together reach that many bytes. Both are optional. Request one extra byte to distinguish an exact fit from overflow.
 - `EToolChoice` (`auto` or `none`) is the optional `toolChoice` of a `ModelPort.step`. It reaches the provider, so a caller can forbid a tool call for that step.
 - `ModelPort.step` takes an optional `call: ModelCallTag` (`purpose: EModelPurpose`, `threadId?`) that names what the call is for in its trace span, and an optional `onUsage(usage)` that receives usage as soon as the provider reports it, also on a call that fails later. `ClassifierPort.classify` takes an optional `purpose` the same way.
 - `ModelPort.failover?({ failure, tried })` is the optional way a port offers another credential after a failure, and it answers `EFailover.Switched` with the account it left, or `EFailover.None`.

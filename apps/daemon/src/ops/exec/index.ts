@@ -26,9 +26,14 @@ export const execGroup =
           op: 'exec',
           run: async ({ op, ctx }) => {
             let outputBytes = 0
+            const limit = op.outputLimitBytes ?? Number.POSITIVE_INFINITY
             const forward = (bytes: Uint8Array): void => {
-              outputBytes += bytes.length
-              ctx.output(bytes)
+              if (outputBytes >= limit) return
+              const room = limit - outputBytes
+              const kept = bytes.length <= room ? bytes : bytes.subarray(0, room)
+              outputBytes += kept.length
+              ctx.output(kept)
+              if (outputBytes === limit) child.kill()
             }
             let sink: (bytes: Uint8Array) => void = forward
             const child = ManagedProcess.spawn({
@@ -144,7 +149,7 @@ export const execGroup =
                 signal: ended.signal,
                 outcome: outcomeOf({
                   oom: ended.oom,
-                  cancelled: ctx.signal.aborted,
+                  cancelled: ctx.signal.aborted || outputBytes === limit,
                   timedOut,
                 }),
                 outputBytes,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  CallInterruptedError,
   toThreadId,
   type FileSystemPort,
   type ProcessHandle,
@@ -8,6 +9,7 @@ import {
   type SpawnCommand,
 } from '@dltech/atlas-core'
 
+import { grepBudgetOf } from '../grep-budget'
 import { runPosixGrep, type SearchResult } from '../grep-fallback'
 
 const streamOf = (text: string): ReadableStream<Uint8Array> =>
@@ -81,6 +83,7 @@ const searchWith = (args: {
     processes: args.processes,
     files: args.files,
     threadId: toThreadId('thread-1'),
+    budget: grepBudgetOf(),
   })
 
 describe('runPosixGrep under an abort signal', () => {
@@ -89,12 +92,17 @@ describe('runPosixGrep under an abort signal', () => {
     controller.abort()
     const processes = new FakeProcesses()
 
-    await searchWith({ processes, files: fakeFiles(['/work/a.ts']), signal: controller.signal })
+    const search = searchWith({
+      processes,
+      files: fakeFiles(['/work/a.ts']),
+      signal: controller.signal,
+    })
 
+    await expect(search).rejects.toBeInstanceOf(CallInterruptedError)
     expect(processes.spawned).toHaveLength(0)
   })
 
-  it('terminates a search spawned over a single file when the signal is already aborted', async () => {
+  it('spawns no grep over a single file when the signal is already aborted', async () => {
     const controller = new AbortController()
     controller.abort()
     const processes = new FakeProcesses()
@@ -106,10 +114,10 @@ describe('runPosixGrep under an abort signal', () => {
       isDirectory: () => false,
     }))
 
-    await searchWith({ processes, files, signal: controller.signal })
+    const search = searchWith({ processes, files, signal: controller.signal })
 
-    expect(processes.spawned).toHaveLength(1)
-    expect(processes.terminated).toHaveLength(1)
+    await expect(search).rejects.toBeInstanceOf(CallInterruptedError)
+    expect(processes.spawned).toHaveLength(0)
   })
 
   it('stops spawning further batches once the signal aborts mid-search', async () => {
@@ -117,8 +125,9 @@ describe('runPosixGrep under an abort signal', () => {
     const processes = new FakeProcesses(() => controller.abort())
     const entries = Array.from({ length: 130 }, (_, index) => `/work/file-${index}.ts`)
 
-    await searchWith({ processes, files: fakeFiles(entries), signal: controller.signal })
+    const search = searchWith({ processes, files: fakeFiles(entries), signal: controller.signal })
 
+    await expect(search).rejects.toBeInstanceOf(CallInterruptedError)
     expect(processes.spawned).toHaveLength(1)
     expect(processes.terminated).toHaveLength(1)
   })

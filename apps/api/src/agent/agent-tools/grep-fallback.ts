@@ -1,14 +1,14 @@
 import type { AgentFileSystemPort, ProcessPort, ThreadId } from '@dltech/atlas-core'
 
+import type { GrepBudget } from './grep-budget'
+import { interruptedGrep, runSearcher, timedOutSearch, type SearchRun } from './grep-run'
 import { nullIfMissing } from './interrupted'
 
 const FILES_PER_GREP_BATCH = 128
+const NO_MATCH_EXIT_CODE = 1
+const ERROR_EXIT_CODE = 2
 
-export type SearchResult = {
-  stdout: string
-  stderr: string
-  exitCode: number
-}
+export type SearchResult = SearchRun
 
 export type FallbackSearch = {
   pattern: string
@@ -22,42 +22,7 @@ export type FallbackSearch = {
   processes: ProcessPort
   files: AgentFileSystemPort
   threadId: ThreadId
-}
-
-const NO_MATCH_EXIT_CODE = 1
-
-const relativeToRoot = (path: string, root: string): string => path.slice(root.length + 1)
-
-const touchesExcludedSegment = (relative: string, excludeSegments: readonly string[]): boolean =>
-  relative.split('/').some((segment) => excludeSegments.includes(segment))
-
-function batchesOf(files: readonly string[]): string[][] {
-  const batches: string[][] = []
-  for (let index = 0; index < files.length; index += FILES_PER_GREP_BATCH) {
-    batches.push(files.slice(index, index + FILES_PER_GREP_BATCH))
-  }
-  return batches
-}
-
-async function spawnGrep(args: FallbackSearch & { cmd: readonly string[] }): Promise<SearchResult> {
-  const search = args.processes.spawn({
-    cmd: [...args.cmd],
-    cwd: args.cwd,
-    threadId: args.threadId,
-  })
-  const handleAbort = (): void => search.terminate()
-  args.signal.addEventListener('abort', handleAbort, { once: true })
-  if (args.signal.aborted) handleAbort()
-  try {
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(search.stdout).text(),
-      new Response(search.stderr).text(),
-      search.exited,
-    ])
-    return { stdout, stderr, exitCode }
-  } finally {
-    args.signal.removeEventListener('abort', handleAbort)
-  }
+  budget: GrepBudget
 }
 
 function grepFlags(args: FallbackSearch): string[] {
@@ -71,54 +36,57 @@ function grepFlags(args: FallbackSearch): string[] {
     args.pattern,
   ]
 }
-export async function runPosixGrep(args: FallbackSearch): Promise<SearchResult> {
+
+async function candidatesOf(args: FallbackSearch): Promise<readonly string[]> {
   const target = await args.files
     .stat({ path: args.searchPath, threadId: args.threadId })
     .catch(nullIfMissing)
-
-  if (target?.isFile()) {
-    return await spawnGrep({
-      ...args,
-      cmd: ['grep', '-H', ...grepFlags(args), '--', args.searchPath],
-    })
-  }
+  if (target?.isFile()) return [args.searchPath]
 
   const include = args.include === undefined ? null : new Bun.Glob(`**/${args.include}`)
-  const candidates = (
-    await args.files.glob({
-      pattern: '**/*',
-      cwd: args.searchPath,
-      dot: true,
-      signal: args.signal,
-      threadId: args.threadId,
-    })
-  ).filter((path) => {
-    const relative = relativeToRoot(path, args.searchPath)
-    return (
-      !touchesExcludedSegment(relative, args.excludeSegments) &&
-      (include === null || include.match(relative))
-    )
+  const files = await args.files.glob({
+    pattern: '**/*',
+    cwd: args.searchPath,
+    dot: true,
+    signal: args.signal,
+    threadId: args.threadId,
   })
+  return files.filter((path) => {
+    const relative = path.slice(args.searchPath.length + 1)
+    if (relative.split('/').some((part) => args.excludeSegments.includes(part))) return false
+    return include === null || include.match(relative)
+  })
+}
 
-  if (candidates.length === 0) return { stdout: '', stderr: '', exitCode: NO_MATCH_EXIT_CODE }
+export async function runPosixGrep(args: FallbackSearch): Promise<SearchResult> {
+  if (args.signal.aborted) throw interruptedGrep()
+  const remaining = args.budget.deadlineAt - Date.now()
+  if (remaining <= 0) return timedOutSearch()
+  const deadline = AbortSignal.timeout(remaining)
+  const signal = AbortSignal.any([args.signal, deadline])
+  const files = await candidatesOf({ ...args, signal }).catch((error: unknown) => {
+    if (deadline.aborted) return []
+    throw error
+  })
+  if (args.signal.aborted) throw interruptedGrep()
+  if (deadline.aborted) return timedOutSearch()
 
-  let stdout = ''
-  let stderr = ''
-  let sawError = false
-  let sawMatch = false
-  for (const batch of batchesOf(candidates)) {
-    if (args.signal.aborted) break
-    const result = await spawnGrep({
+  const result: SearchRun = { stdout: '', stderr: '', exitCode: NO_MATCH_EXIT_CODE }
+  for (let i = 0; i < files.length; i += FILES_PER_GREP_BATCH) {
+    const batch = files.slice(i, i + FILES_PER_GREP_BATCH)
+    const run = await runSearcher({
       ...args,
       cmd: ['grep', '-H', ...grepFlags(args), '--', ...batch],
     })
-    stdout += result.stdout
-    if (result.exitCode > NO_MATCH_EXIT_CODE) {
-      sawError = true
-      stderr += result.stderr
+    if (run === undefined) throw new Error('could not spawn grep')
+    result.stdout += run.stdout
+    if (run.partial !== undefined) return { ...result, partial: run.partial }
+    if (run.exitCode > NO_MATCH_EXIT_CODE) {
+      result.exitCode = ERROR_EXIT_CODE
+      result.stderr += run.stderr
+    } else if (run.exitCode === 0 && result.exitCode === NO_MATCH_EXIT_CODE) {
+      result.exitCode = 0
     }
-    if (result.exitCode === 0) sawMatch = true
   }
-
-  return { stdout, stderr, exitCode: sawError ? 2 : sawMatch ? 0 : NO_MATCH_EXIT_CODE }
+  return result
 }
