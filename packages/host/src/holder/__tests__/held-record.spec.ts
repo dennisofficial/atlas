@@ -3,12 +3,17 @@ import { describe, expect, it } from 'bun:test'
 import {
   EAgentStatus,
   HELD_ENDING_RECORDED_KIND,
+  INBOX_KIND_EVENT,
+  chainEvents,
   heldEndingRecordedKeyOf,
+  pendingInputsOf,
   toRunId,
   toThreadId,
   type EventDraft,
   type InboxEntry,
   type RecordBody,
+  type RecordEvent,
+  type RecordEventBody,
 } from '@dltech/atlas-core'
 
 import { recordHeldEndings } from '../held-record'
@@ -42,9 +47,27 @@ const entryOf = (args: { inboxId: number; event: EventDraft }): InboxEntry => ({
   senderSessionId: null,
 })
 
-const recordOf = () => {
+const rowsOf = (bodies: readonly RecordEventBody[]): RecordEvent[] =>
+  chainEvents({
+    threadId: THREAD,
+    runId: toRunId('run-1'),
+    epoch: 1,
+    at: new Date(NOW).toISOString(),
+    bodies,
+  })
+
+const postedNotice = (args: { inboxId: number; event: EventDraft }): RecordEventBody => ({
+  type: 'input-posted',
+  inboxId: args.inboxId,
+  kind: INBOX_KIND_EVENT,
+  postedAt: new Date(NOW).toISOString(),
+  event: args.event,
+})
+
+const recordOf = (bodies: readonly RecordEventBody[] = []) => {
   const appends: AppendBody[][] = []
   const facts = new Set<string>()
+  const pending = pendingInputsOf(rowsOf(bodies))
   const record = {
     append: async ({ drafts }: { drafts: readonly AppendBody[] }) => {
       appends.push([...drafts])
@@ -54,6 +77,7 @@ const recordOf = () => {
     },
     eventCache: () => ({
       bookkeeping: () => ({ fact: (key: string) => ({ found: facts.has(key) }) }),
+      hostState: () => ({ pending }),
     }),
   } as unknown as SessionRecord
   return { record, appends }
@@ -63,8 +87,9 @@ const recordOnce = async (args: {
   entries: readonly InboxEntry[]
   ids: readonly number[]
   crewRunning?: number
+  bodies?: readonly RecordEventBody[]
 }) => {
-  const { record, appends } = recordOf()
+  const { record, appends } = recordOf(args.bodies)
   const recorded = await recordHeldEndings({
     entries: args.entries,
     ids: new Set(args.ids),
@@ -151,5 +176,51 @@ describe('recording a held ending in the parent record', () => {
     expect(await recordHeldEndings(args)).toBe(false)
 
     expect(appends).toHaveLength(1)
+  })
+
+  it('records a held ending already staged as input-posted while a sibling still runs', async () => {
+    const { recorded, appends } = await recordOnce({
+      entries: [],
+      ids: [7],
+      bodies: [postedNotice({ inboxId: 7, event: endedOf({ agentId: 'child-a', held: true }) })],
+    })
+
+    expect(recorded).toBe(true)
+    expect(appends).toHaveLength(1)
+    const drafts = appends[0] ?? []
+    expect(drafts.map((draft) => draft.type)).toEqual([
+      'agent-ended',
+      'input-consumed',
+      'fact-recorded',
+    ])
+    expect(drafts[0]).toMatchObject({ type: 'agent-ended', agentId: 'child-a', held: true })
+    expect(drafts[1]).toEqual({ type: 'input-consumed', inboxId: 7 })
+    expect(drafts[2]).toEqual(factOf(7))
+  })
+
+  it('records a staged input-posted ending only once', async () => {
+    const { record, appends } = recordOf([
+      postedNotice({ inboxId: 7, event: endedOf({ agentId: 'child-a', held: true }) }),
+    ])
+    const args = {
+      entries: [],
+      ids: new Set([7]),
+      record,
+      threadId: THREAD,
+      runId: () => toRunId('run-1'),
+      release: releaseDraftOf({ scope: EIntakeScope.Main, crewRunning: () => 1 }),
+    }
+
+    expect(await recordHeldEndings(args)).toBe(true)
+    expect(await recordHeldEndings(args)).toBe(false)
+
+    expect(appends).toHaveLength(1)
+  })
+
+  it('writes nothing when no selected ending can be recorded, so the action cannot loop', async () => {
+    const { recorded, appends } = await recordOnce({ entries: [], ids: [7] })
+
+    expect(recorded).toBe(false)
+    expect(appends).toEqual([])
   })
 })

@@ -63,6 +63,12 @@ const endingsOf = (
 ): Extract<RecordEvent, { type: 'agent-ended' }>[] =>
   ofType(events, 'agent-ended').filter((event) => String(event.agentId) === agentId)
 
+const stagedEndingOf = (events: readonly RecordEvent[], agentId: string): boolean =>
+  ofType(events, 'input-posted').some((event) => {
+    const body = (event as { event?: { type?: string; agentId?: string; held?: boolean } }).event
+    return body?.type === 'agent-ended' && String(body.agentId) === agentId && body.held === true
+  })
+
 const noticeIndexesOf = (request: RecordedModelRequest): number[] =>
   request.assembled.messages.flatMap((message, index) =>
     JSON.stringify(message.message).includes(NOTICE) ? [index] : [],
@@ -142,6 +148,7 @@ describeHandoff({
     writeFileSync(REQUESTS, '')
     const runs = ctx.path('runs')
     const alphaGo = ctx.path('alpha-go')
+    const spawnGo = ctx.path('spawn-go')
     const gate = ctx.gate('gate')
     const gated = `echo run >> ${runs}; cat ${gate}; echo done`
     const hostA = await ctx.rig.spawnHost({
@@ -165,7 +172,7 @@ describeHandoff({
               },
             ],
           },
-          { text: SPAWN_TURN_TEXT },
+          { gateFile: spawnGo, text: SPAWN_TURN_TEXT },
         ],
         [`${ctx.sessionId}#${BRIEF_ALPHA}@host-a`]: [{ gateFile: alphaGo, text: ALPHA_TEXT }],
         [`${ctx.sessionId}#${BRIEF_BETA}@host-a`]: [
@@ -180,16 +187,25 @@ describeHandoff({
     })
     await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 120_000 })
     await waitUntil({
-      what: 'the spawn turn to answer',
-      check: async () => saidOf(await parentEvents(ctx), SPAWN_TURN_TEXT),
-      timeoutMs: 120_000,
-    })
-    await waitUntil({
       what: 'both sub-agents to be recorded',
       check: async () => ofType(await parentEvents(ctx), 'agent-spawned').length === 2,
       timeoutMs: 120_000,
     })
     writeFileSync(alphaGo, 'go')
+    await waitUntil({
+      what: 'the first sub-agent ending staged as a posted notice during the running turn',
+      check: async () => {
+        const events = await parentEvents(ctx)
+        return stagedEndingOf(events, childIdOf(events, 'alpha'))
+      },
+      timeoutMs: 120_000,
+    })
+    writeFileSync(spawnGo, 'go')
+    await waitUntil({
+      what: 'the spawn turn to answer',
+      check: async () => saidOf(await parentEvents(ctx), SPAWN_TURN_TEXT),
+      timeoutMs: 120_000,
+    })
     await waitUntil({
       what: 'the second sub-agent to reach its gated call',
       check: async () => ctx.runCount('runs') === 1,
@@ -213,6 +229,7 @@ describeHandoff({
     const held = endingsOf(events, alpha)
     want({ what: `endings of ${alpha}`, got: held.length, want: 1 })
     expect(held[0]?.held).toBe(true)
+    expect(stagedEndingOf(events, alpha)).toBe(true)
     want({ what: `endings of ${beta}`, got: endingsOf(events, beta).length, want: 0 })
     want({
       what: 'parent turn starts before the release',
