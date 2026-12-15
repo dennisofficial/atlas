@@ -5,7 +5,7 @@ import 'katex/dist/katex.min.css'
 import { memo, useMemo } from 'react'
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import { createMathPlugin } from '@streamdown/math'
-import { mermaid } from '@streamdown/mermaid'
+import { mermaid, type DiagramPlugin } from '@streamdown/mermaid'
 import { cn } from 'cn'
 import remarkBreaks from 'remark-breaks'
 import remarkGemoji from 'remark-gemoji'
@@ -41,6 +41,7 @@ import { starRuleHandler } from './internal/markdown-rules'
 import { repairTableDelimiters } from './internal/markdown-tables'
 import { mermaidOptionsOf } from './internal/mermaid-theme'
 import { useDiagramWheelDamping } from './internal/mermaid-wheel'
+import { mermaidWithReadableLabels } from '#lib/mermaid-contrast'
 import { useColorScheme } from '#hooks/use-color-scheme'
 import { EColorScheme } from '../tokens'
 
@@ -65,10 +66,7 @@ export { isRemoteImageSource } from './internal/markdown-local-images'
 // remark-math pairs the first `$` with the next one even across a clause, so money in an agent
 // reply ("for $21.94, ten times … cost $54.80") rendered as KaTeX: math mode drops the spaces,
 // sets the run in a serif italic, shows `*` literally and refuses to wrap. Only `$$` is math.
-const plugins = {
-  mermaid,
-  math: createMathPlugin({ singleDollarTextMath: false }),
-}
+const mathPlugin = createMathPlugin({ singleDollarTextMath: false })
 const remarkPlugins = [
   ...Object.values(defaultRemarkPlugins),
   remarkGemoji,
@@ -137,6 +135,21 @@ const messageMermaidOptions: Record<EColorScheme, ReturnType<typeof messageMerma
   [EColorScheme.Dark]: messageMermaidOptionsOf(EColorScheme.Dark),
   [EColorScheme.Light]: messageMermaidOptionsOf(EColorScheme.Light),
 }
+
+const diagramPlugin: DiagramPlugin = {
+  ...mermaid,
+  getMermaid(config) {
+    const instance = mermaid.getMermaid(config)
+    return {
+      ...instance,
+      async render(id, source) {
+        const result = await instance.render(id, source)
+        return { ...result, svg: mermaidWithReadableLabels(result.svg) }
+      },
+    }
+  },
+}
+const plugins = { mermaid: diagramPlugin, math: mathPlugin }
 
 export const MessageResponse = memo(
   function MessageResponse({

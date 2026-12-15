@@ -36,6 +36,7 @@
     "@mariozechner/clipboard": "^0.3.9",
     "@opentui/core": "0.5.12",
     "@opentui/react": "0.5.12",
+    "color": "^5.0.3",
     "eventsource": "^3.0.7",
     "marked": "^18.0.7",
     "mdast-util-from-markdown": "^2.1.0",

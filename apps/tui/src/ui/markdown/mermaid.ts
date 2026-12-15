@@ -1,5 +1,7 @@
 import { deflateSync } from 'node:zlib'
 
+import Color from 'color'
+
 import { segmentMarkdown } from './segment'
 
 export const isMermaidPath = (path: string): boolean => /\.(mmd|mermaid)$/i.test(path)
@@ -22,12 +24,41 @@ export function mermaidSources(args: { path: string; content: string }): readonl
 const base64url = (bytes: Buffer): string =>
   bytes.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
+const REMOTE_LABEL = Color('#cccccc')
+const MIN_CONTRAST = 4.5
+const LABEL_COLORS = ['#1b1b1b', '#000000', '#ffffff']
+
+const withReadableLabel = (statement: string): string => {
+  if (statement.startsWith('"') || statement.startsWith('%%') || /\bcolor\s*:/i.test(statement))
+    return statement
+  const fill = /\bfill\s*:\s*((?:rgba?|hsla?)\([^)]*\)|[^,;\s]+)/i.exec(statement)?.[1]
+  if (!fill) return statement
+  try {
+    const paint = Color(fill)
+    if (paint.alpha() < 1 || paint.contrast(REMOTE_LABEL) >= MIN_CONTRAST) return statement
+    const ink = LABEL_COLORS.find((value) => paint.contrast(Color(value)) >= MIN_CONTRAST)
+    return ink ? statement.replace(/\s*$/, `,color:${ink}$&`) : statement
+  } catch {
+    return statement
+  }
+}
+
+const mermaidPngSource = (source: string): string => {
+  const first = source.split('\n').find((line) => !/^\s*(?:%%|$)/.test(line))
+  if (!first || !/^\s*(flowchart|graph)\b/i.test(first)) return source
+  return source.replace(
+    /"[^"]*"|%%[^\n]*|(?<=^|;)[ \t]*(?:style|classDef)[ \t]+[^;\n]*/gim,
+    withReadableLabel,
+  )
+}
+
 /**
  * mermaid.ink takes the diagram source as plain base64url — no compression (its `pako:` form
  * answers 400). `type=png` returns a real PNG; `theme=dark` keeps it readable on the panel.
  */
 export function mermaidInkUrl(source: string): string {
-  return `https://mermaid.ink/img/${base64url(Buffer.from(source, 'utf8'))}?type=png&theme=dark&bgColor=1b1b1f`
+  const payload = Buffer.from(mermaidPngSource(source), 'utf8')
+  return `https://mermaid.ink/img/${base64url(payload)}?type=png&theme=dark&bgColor=1b1b1f`
 }
 
 /**

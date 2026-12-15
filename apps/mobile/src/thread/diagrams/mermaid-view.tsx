@@ -12,6 +12,7 @@ import {
   zoomAbout,
 } from './diagram-layout'
 import { mermaidChartThemeVariables } from '@dltech/atlas-ui/lib/mermaid-charts'
+import { mermaidWithReadableLabels } from '@dltech/atlas-ui/lib/mermaid-contrast'
 import { mermaidSchemeVariables } from '@dltech/atlas-ui/lib/mermaid-scheme'
 
 import {
@@ -122,7 +123,7 @@ export default function MermaidView({
         const { svg } = await mermaid.render(renderId.current, source)
         const target = host.current
         if (cancelled || target === null) return
-        target.innerHTML = svg
+        target.innerHTML = mermaidWithReadableLabels(svg)
         const node = target.querySelector('svg')
         if (node === null) throw new Error('The diagram rendered empty.')
         const size = naturalSizeOf(node)
