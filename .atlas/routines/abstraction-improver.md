@@ -2,15 +2,17 @@
 
 ## Backlog (ranked)
 
-1. Dead plugins/mcp exports: `mcpCloudPort` (identity, `pod/index.ts`), `toolsSnapshotOf`/`serverIdFor` (`pod/resources.ts`), `serversOf` (`pod/snapshot.ts`) — zero callers.
-2. Spec/README-only exports: core `toolSearchTextOf` (`tools/deferred.ts`), `toToolEffect`/`TOOL_EFFECTS` (`tools/effect-order.ts`), `toggleValueOf` (`settings/resolve.ts`), `meterFill` (`usage/meter.ts`, last caller gone with account meters); wire `bearerSubprotocolOf`/`tokenFromSubprotocols` (`channel-wire.ts`).
-3. Dead tui/web helpers: tui `commandMenuWindow`, `beaconHeat` (`shimmer.ts`), `CONTENT_PADDING` (`fenced-block.tsx`); web `recallCollapsedProjects`.
-4. Pass-throughs: web `resolveSetting` (`lib/cloud-settings.ts`), tui `emphasisBg` (`chunk-styling.ts`), classifier `decisionsRequestOf`, host `childToolsOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
-5. api `PodPower` interface (`pod-power.service.ts`): one impl, no fake — check specs before calling it dead weight (cf. `PodSizing`).
+1. TUI `commandMenuWindow` and `CommandMenuWindow` (`command-menu-model.ts`): specs only; production calls `menuWindow`.
+2. Core spec/README-only exports: `meterFill` (`usage/meter.ts`), `toToolEffect`/`TOOL_EFFECTS` (`tools/effect-order.ts`), `toolSearchTextOf` (`tools/deferred.ts`), `toggleValueOf` (`settings/resolve.ts`).
+3. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
+4. API `PodPower` (`pod-power.service.ts`): only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
+5. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
 6. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
+- TUI `beaconHeat` — `shimmer-frames.ts:50` uses it for the spinner. Text searches can skip that file as binary.
+- Host `childToolsOf` — composes the deny list with tool discovery in the tested order, not a rename.
 - `apps/api/src/api/platform/sessions/pod-sizing.service.ts` `PodSizing` type — test seam: `sessions.blob.spec.ts` and `sessions.naming.fixture.ts` pass stub objects through it.
 - `plugins/services/src/pod/status.ts` `hasEvent` — private, both callers vary `type`; inlining only duplicates the predicate.
 - Core `podBusyOf` — `apps/web` `thread-pod-chip.tsx` uses it.
@@ -158,3 +160,10 @@
 - Deleted tui `account-meters.ts` (`accountMeterSpans`, `ACCOUNT_METER_CELLS`) and the optional `meters` prop threaded through `Accounts` → `DetailPanel` → `LoginLine`: no caller since the v2 flip (#2791) dropped `use-usage-meters`.
 - Pinned the production layout in `accounts-render.spec.tsx` (active login is one line above the actions hint; api-key login renders); mutation-checked by forcing a meter line (1 fail).
 - Open PR #3656 touched none of these files.
+
+### 2026-12-15
+
+- Inlined `connectedServersOf` into `bridgeToolsOf` so the bridge no longer imports `resources.ts`.
+- Removed unused MCP `mcpCloudPort`, `serversOf`, `toolsSnapshotOf` and `serverIdFor`. The latter two still existed despite the Dec 1 entry.
+- Pinned `mcpPod` before a snapshot and with mixed server statuses. Dropping the fallback or the status filter failed one new case each; restored byte for byte.
+- Dropped stale wire `channel-wire.ts` from the backlog. No overlapping claims at #3699.

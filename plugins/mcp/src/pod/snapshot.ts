@@ -108,7 +108,4 @@ export const mcpToolsSnapshotSchema = z.object({
 
 export type McpToolsSnapshot = z.infer<typeof mcpToolsSnapshotSchema>
 
-export const serversOf = (snapshot: McpToolsSnapshot | undefined): readonly McpServerTools[] =>
-  snapshot?.servers ?? []
-
 export const hashOfServers = (hashes: readonly string[]): string => hashOf(hashes.join('|'))

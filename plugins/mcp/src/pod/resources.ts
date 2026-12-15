@@ -8,7 +8,6 @@ import {
 } from '@dltech/atlas-core'
 import {
   ECloudSetting,
-  readResource,
   type PluginPodContext,
   type PodMcpIcon,
   type PodMcpServerInfo,
@@ -21,7 +20,7 @@ import {
   type MergedMcp,
   type OfferedInstructionsState,
 } from '../core'
-import { connectOf, releaseClient, serverIdOf, withCeiling, type McpOpen } from './clients'
+import { connectOf, releaseClient, withCeiling, type McpOpen } from './clients'
 import { loadMcpConfig, type McpConfigPort } from './config'
 import { mcpInstructionsDraftsOf } from './instructions'
 import { mcpRosterDraftsOf, rowsOf } from './roster'
@@ -226,16 +225,3 @@ export const mcpToolsResource = (args: {
     }
   },
 })
-
-export const toolsSnapshotOf = (args: {
-  ctx: PluginPodContext
-  resource: PodResource<McpToolsSnapshot>
-}): McpToolsSnapshot | undefined => readResource(args)
-
-export const connectedServersOf = (
-  snapshot: McpToolsSnapshot | undefined,
-): readonly McpServerTools[] =>
-  (snapshot?.servers ?? []).filter((server) => server.status === EMcpServerStatus.Connected)
-
-export const serverIdFor = (args: { ctx: PluginPodContext; name: string }): string =>
-  serverIdOf({ sessionId: args.ctx.sessionId, name: args.name })

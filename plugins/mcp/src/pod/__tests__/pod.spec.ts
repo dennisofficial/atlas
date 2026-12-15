@@ -83,6 +83,39 @@ describe('config through the pod', () => {
 })
 
 describe('bridge tools from a recorded snapshot', () => {
+  it('offers only the sign-in tool before any tools snapshot', () => {
+    const { ctx } = recordingRig(fakeDaemon())
+    const pod = mcpPod({ config: { read: async () => ({ rows: [], rejections: [] }) } })
+
+    expect((pod.tools?.(ctx) ?? []).map((tool) => tool.name)).toEqual(['operator_mcp_sign_in'])
+  })
+
+  it('bridges only connected servers, including those marked for retry', () => {
+    const servers = Object.values(EMcpServerStatus).map((status) => ({
+      name: status,
+      origin: EDefinitionOrigin.User,
+      transportKind: 'stdio' as const,
+      configHash: 'c',
+      status,
+      tools: [searchTool],
+      ...(status === EMcpServerStatus.Connected ? { retry: true } : {}),
+    }))
+    const { ctx } = recordingRig(fakeDaemon(), {
+      records: [
+        snapshotEventOf({
+          resource: MCP_TOOLS,
+          value: { configHash: 'h', directory: '/repo', servers },
+        }),
+      ],
+    })
+    const pod = mcpPod({ config: { read: async () => ({ rows: [], rejections: [] }) } })
+
+    expect((pod.tools?.(ctx) ?? []).map((tool) => tool.name)).toEqual([
+      'mcp__connected__search',
+      'operator_mcp_sign_in',
+    ])
+  })
+
   const boot = async (
     tools: readonly {
       name: string

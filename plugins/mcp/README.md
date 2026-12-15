@@ -40,7 +40,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 - `mergeMcpSources({ sources })`: gives the selected server of each name, the shadowed servers and the rejections.
 - `loadMcpConfig({ cloud })`: parses one `McpCloudRead` and merges its rows.
 - `McpCloudRow`: one cloud row, with its `source` (`user`, `group` or `project`), its `spec` and an optional `accessToken`.
-- `McpConfigPort`: the port that supplies the `McpCloudRead` of a session.
+- `McpConfigPort`: pass this port directly to `mcpPod({ config })`. Its `read({ sessionId })` returns the session's `McpCloudRead`.
 
 ### Talk to a server
 
