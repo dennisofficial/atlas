@@ -137,8 +137,7 @@ export function spawnRunsOf<TRow>(args: {
       group.push(candidate)
       next += 1
     }
-    if (group.length === 1) runs.push({ kind: ESpawnRunKind.Row, row })
-    else runs.push({ kind: ESpawnRunKind.Group, rows: group })
+    runs.push({ kind: ESpawnRunKind.Group, rows: group })
     index = next
   }
   return runs
@@ -149,6 +148,7 @@ export type SpawnGroupSummary = {
   counts: string
   spanMs: number
   running: boolean
+  failed: boolean
 }
 
 const TONE_WORD: Record<ESpawnTone, string> = {
@@ -165,7 +165,7 @@ const timeOf = (at: string | undefined): number | undefined => {
   return Number.isNaN(time) ? undefined : time
 }
 
-function countsOf(tones: readonly ESpawnTone[]): string {
+export function spawnCountsOf(tones: readonly ESpawnTone[]): string {
   const parts: string[] = []
   for (const tone of TONE_ORDER) {
     const count = tones.filter((each) => each === tone).length
@@ -185,15 +185,29 @@ function groupSpanMsOf(args: { items: readonly SpawnItem[]; now: number }): numb
   return Math.max(0, Math.max(...ends) - start)
 }
 
+const intentOf = (item: SpawnItem): string => {
+  const intent = item.intent.trim()
+  return intent.length === 0 ? item.agentType : intent
+}
+
+const groupTitleOf = (items: readonly SpawnItem[]): string => {
+  const only = items.length === 1 ? items[0] : undefined
+  return only === undefined
+    ? countedNoun({ count: items.length, noun: 'sub-agent' })
+    : intentOf(only)
+}
+
 export function spawnGroupSummaryOf(args: {
   items: readonly SpawnItem[]
   now: number
 }): SpawnGroupSummary {
   const tones = args.items.map((item) => spawnToneOf(item.status))
+  const running = tones.some((tone) => tone === ESpawnTone.Running)
   return {
-    title: countedNoun({ count: args.items.length, noun: 'sub-agent' }),
-    counts: countsOf(tones),
+    title: groupTitleOf(args.items),
+    counts: spawnCountsOf(tones),
     spanMs: groupSpanMsOf(args),
-    running: tones.some((tone) => tone === ESpawnTone.Running),
+    running,
+    failed: !running && tones.some((tone) => tone === ESpawnTone.Failed),
   }
 }

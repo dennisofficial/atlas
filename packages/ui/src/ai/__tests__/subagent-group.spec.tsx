@@ -86,7 +86,7 @@ describe('SubagentGroup markup', () => {
     expect(html).toContain('+2')
   })
 
-  it('keeps the header on one line and hides the counts before the title and span', () => {
+  it('shows the counts at every width, beside a state mark, and keeps the header on one line', () => {
     const html = renderToStaticMarkup(
       <SubagentGroup {...props} running={false}>
         {body}
@@ -95,10 +95,42 @@ describe('SubagentGroup markup', () => {
 
     expect(html).toContain('@container')
     expect(html).toContain('whitespace-nowrap text-sm')
-    expect(html).toContain(
-      'hidden shrink-0 whitespace-nowrap text-xs text-muted-foreground @min-[24rem]:inline',
-    )
+    expect(html).toContain('shrink-0 whitespace-nowrap text-xs text-muted-foreground')
+    expect(html).not.toContain('@min-[24rem]:inline')
+    expect(html).toContain('aria-label="done"')
     expect(html).toContain('ml-auto shrink-0 whitespace-nowrap')
+  })
+
+  it('marks a running card with a spinner and a failed one with the failure mark', () => {
+    const running = renderToStaticMarkup(
+      <SubagentGroup {...props} running>
+        {body}
+      </SubagentGroup>,
+    )
+    const failed = renderToStaticMarkup(
+      <SubagentGroup {...props} running={false} failed>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect(running).toContain('aria-label="running"')
+    expect(running).toContain('animate-spin')
+    expect(failed).toContain('aria-label="failed"')
+    expect(failed).toContain('text-destructive')
+  })
+
+  it('draws a terminal tile for a shell member', () => {
+    const html = renderToStaticMarkup(
+      <SubagentGroup
+        {...props}
+        marks={[{ key: 'sh', monogram: '', running: true, terminal: true }]}
+        running
+      >
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect(html).toContain('lucide-terminal')
   })
 })
 
@@ -182,6 +214,28 @@ describe('SubagentGroup auto-open', () => {
     )
     expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
     expect(rowsHidden(view.container)).toBe(true)
+  })
+
+  it('keeps a card of one collapsed while its member runs, and opens it on the operator toggle', async () => {
+    const one = {
+      ...props,
+      title: 'Land held fleet endings at release',
+      counts: '1 running',
+      marks: [{ key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: true }],
+    }
+    const view = await mount(
+      <SubagentGroup {...one} running>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
+    expect(rowsHidden(view.container)).toBe(true)
+
+    await click(header(view.container))
+
+    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('true')
+    expect(rowsHidden(view.container)).toBe(false)
   })
 
   it('lets the operator open a settled group and keeps it open', async () => {

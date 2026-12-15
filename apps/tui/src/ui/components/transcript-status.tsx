@@ -1,12 +1,6 @@
 import React from 'react'
 
-import {
-  isWaiting,
-  NOTHING_IN_BACKGROUND,
-  waitStartedAt,
-  type BackgroundWork,
-} from '@dltech/atlas-client/crew'
-import { settledAtOf, type RunAttention } from '@dltech/atlas-client/transcript'
+import type { RunAttention } from '@dltech/atlas-client/transcript'
 import type { PendingRow, TranscriptModel } from '../../store'
 import type { PodStartSignal } from '../pod-start-signal'
 import type { TurnClock } from '../turn-clock'
@@ -14,7 +8,7 @@ import { turnSummaryOf } from '../turn-summary'
 import { PendingBlock } from './blocks/pending-block'
 import { RunAttentionSection } from './blocks/run-attention-section'
 import { RotatingLine, type Rotating } from './rotating-line'
-import { EWorkingVerb, WaitingLine, WorkingLine } from './working-line'
+import { EWorkingVerb, WorkingLine } from './working-line'
 
 const NOTHING_PENDING: readonly PendingRow[] = Object.freeze([])
 
@@ -41,8 +35,6 @@ export function TranscriptStatus(props: {
   lastSeenAt?: number | null | undefined
   onReconnect?: (() => void) | undefined
   reconnectingSince?: number | null | undefined
-  background?: BackgroundWork | undefined
-  waitingSince?: number | null | undefined
   pending?: readonly PendingRow[] | undefined
 }): React.ReactNode {
   const { model, turn } = props
@@ -115,19 +107,7 @@ export function TranscriptStatus(props: {
             since={props.reconnectingSince ?? null}
           />
         </box>
-      ) : (
-        <WaitingLine
-          work={props.background ?? NOTHING_IN_BACKGROUND}
-          since={
-            isWaiting(props.background ?? NOTHING_IN_BACKGROUND)
-              ? waitStartedAt({
-                  settledAt: settledAtOf(model.entries),
-                  held: props.waitingSince ?? null,
-                })
-              : null
-          }
-        />
-      )}
+      ) : null}
 
       <PendingBlock rows={props.pending ?? NOTHING_PENDING} width={props.width} />
     </>

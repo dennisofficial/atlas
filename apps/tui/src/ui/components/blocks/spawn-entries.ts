@@ -1,28 +1,33 @@
 import { isTeammateType, recordsLifecycle, type RecordEvent } from '@dltech/atlas-core'
 import {
+  ECardMemberKind,
   EEntryKind,
   eventIdOfEntryKey,
+  NO_SHELL_CARDS,
   sameSpawnGroup,
+  type CardMember,
+  type ShellCards,
+  type ShellCardItem,
   type SpawnItem,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 
 export enum ESpawnDisplayKind {
   Entry = 'entry',
-  Spawn = 'spawn',
   Group = 'spawn-group',
 }
 
 export type SpawnDisplayEntry =
   | { kind: ESpawnDisplayKind.Entry; key: string; entry: TranscriptEntry }
-  | { kind: ESpawnDisplayKind.Spawn; key: string; item: SpawnItem }
-  | { kind: ESpawnDisplayKind.Group; key: string; items: SpawnItem[] }
+  | { kind: ESpawnDisplayKind.Group; key: string; members: CardMember[] }
 
 type SpawnToken = { kind: 'spawn'; item: SpawnItem }
 
+type ShellToken = { kind: 'shell'; shell: ShellCardItem }
+
 type EntryToken = { kind: 'entry'; key: string; entry: TranscriptEntry }
 
-type Token = SpawnToken | EntryToken
+type Token = SpawnToken | ShellToken | EntryToken
 
 export const DOCK_KEY = 'spawn-dock'
 
@@ -35,8 +40,6 @@ type Endings = {
 }
 
 const NO_ENDINGS: Endings = { anchors: new Map(), seqs: new Map(), endedSeqs: new Map() }
-
-const spawnKeysOf = (item: SpawnItem): string => `spawn:${item.agentId}`
 
 const endingAgentIdOf = (entry: TranscriptEntry): string | undefined =>
   entry.kind === EEntryKind.AgentEnded ? entry.agentId : undefined
@@ -169,6 +172,13 @@ function insertLanded(args: {
   args.tokens.push({ kind: 'spawn', item: args.item })
 }
 
+const membersOfSpawn = (item: SpawnItem): CardMember => ({ kind: ECardMemberKind.Agent, item })
+
+const membersOfShell = (shell: ShellCardItem): CardMember => ({
+  kind: ECardMemberKind.Shell,
+  item: shell,
+})
+
 function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
   const entries: SpawnDisplayEntry[] = []
   let index = 0
@@ -180,39 +190,44 @@ function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
       index += 1
       continue
     }
-    const first = tokens[index]
-    if (first === undefined || first.kind !== 'spawn') break
-    const items: SpawnItem[] = [first.item]
-    index += 1
-    while (index < tokens.length) {
-      const candidate = tokens[index]
-      if (candidate === undefined || candidate.kind !== 'spawn') break
-      if (!sameSpawnGroup({ left: first.item.group, right: candidate.item.group })) break
-      items.push(candidate.item)
-      index += 1
-    }
-    if (items.length === 1) {
-      entries.push({
-        kind: ESpawnDisplayKind.Spawn,
-        key: spawnKeysOf(first.item),
-        item: first.item,
-      })
-    } else {
+    if (token.kind === 'shell') {
       entries.push({
         kind: ESpawnDisplayKind.Group,
-        key: `spawn-group:${first.item.agentId}`,
-        items,
+        key: `spawn-group:${token.shell.id}`,
+        members: [membersOfShell(token.shell)],
       })
+      index += 1
+      continue
     }
+    const members: CardMember[] = [membersOfSpawn(token.item)]
+    let next = index + 1
+    while (next < tokens.length) {
+      const candidate = tokens[next]
+      if (candidate === undefined || candidate.kind !== 'spawn') break
+      if (!sameSpawnGroup({ left: token.item.group, right: candidate.item.group })) break
+      members.push(membersOfSpawn(candidate.item))
+      next += 1
+    }
+    entries.push({
+      kind: ESpawnDisplayKind.Group,
+      key: `spawn-group:${token.item.agentId}`,
+      members,
+    })
+    index = next
   }
   return entries
 }
 
-function dockDisplayOf(docked: readonly SpawnItem[]): SpawnDisplayEntry | undefined {
-  const first = docked[0]
-  if (first === undefined) return undefined
-  if (docked.length === 1) return { kind: ESpawnDisplayKind.Spawn, key: DOCK_KEY, item: first }
-  return { kind: ESpawnDisplayKind.Group, key: DOCK_KEY, items: [...docked] }
+function dockDisplayOf(args: {
+  docked: readonly SpawnItem[]
+  shells: readonly ShellCardItem[]
+}): SpawnDisplayEntry | undefined {
+  const members: CardMember[] = [
+    ...args.docked.map(membersOfSpawn),
+    ...args.shells.map(membersOfShell),
+  ]
+  if (members.length === 0) return undefined
+  return { kind: ESpawnDisplayKind.Group, key: DOCK_KEY, members }
 }
 
 function missingLandedOf(args: {
@@ -253,12 +268,14 @@ export function spawnDisplayEntriesOf(args: {
   events?: readonly RecordEvent[]
   docked?: readonly SpawnItem[]
   landedIds?: ReadonlySet<string>
+  shells?: ShellCards
 }): SpawnDisplayEntry[] {
   const pool = new Map(
     args.spawns
       .filter((spawn) => !isTeammateType(spawn.agentType))
       .map((spawn) => [spawn.agentId, spawn]),
   )
+  const shells = args.shells ?? NO_SHELL_CARDS
   const landedIds = args.landedIds ?? new Set<string>()
   const endings = endingsOf(args.events)
   const lastKeys = lastEndingKeysOf(args.entries)
@@ -266,6 +283,13 @@ export function spawnDisplayEntriesOf(args: {
   const tokens: Token[] = []
 
   for (const entry of args.entries) {
+    if (entry.kind === EEntryKind.BackgroundShellEnded) {
+      const shell = shells.landed.get(eventIdOfEntryKey(entry.key))
+      if (shell !== undefined) {
+        tokens.push({ kind: 'shell', shell })
+        continue
+      }
+    }
     const agentId = endingAgentIdOf(entry)
     const item = agentId === undefined ? undefined : pool.get(agentId)
     if (agentId === undefined || item === undefined) {
@@ -293,7 +317,7 @@ export function spawnDisplayEntriesOf(args: {
   }
 
   const displays = groupedOf(tokens)
-  const dock = dockDisplayOf(args.docked ?? [])
+  const dock = dockDisplayOf({ docked: args.docked ?? [], shells: shells.docked })
   if (dock !== undefined) displays.push(dock)
   return displays
 }

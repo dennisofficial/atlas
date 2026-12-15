@@ -14,11 +14,7 @@ import {
   type SessionNameOf,
   type ThreadTranscriptView,
 } from '@/features/threads/data/transcript-items'
-import {
-  EMPTY_SPAWN_FEED,
-  spawnFeedOf,
-  type SpawnFeed,
-} from '@/features/threads/data/transcript-spawn-feed'
+import { spawnFeedOf, type SpawnFeed } from '@/features/threads/data/transcript-spawn-feed'
 import { sessionEntryFolds, sessionEventTypes } from '../registered-plugins'
 
 type TranscriptExtras = {
@@ -45,13 +41,11 @@ const spawnFeedOfEvents = (args: {
   events: SessionSnapshot['events']
   foldable: SessionSnapshot['foldable']
 }): SpawnFeed =>
-  args.durable.spawns.length === 0
-    ? EMPTY_SPAWN_FEED
-    : spawnFeedOf({
-        spawns: args.durable.spawns,
-        events: args.events.filter((event) => event.depth === 0),
-        lifecycle: args.foldable.filter((event) => event.depth === 0),
-      })
+  spawnFeedOf({
+    spawns: args.durable.spawns,
+    events: args.events.filter((event) => event.depth === 0),
+    lifecycle: args.foldable.filter((event) => event.depth === 0),
+  })
 
 export const sessionTranscriptWith = (
   snapshot: Pick<SessionSnapshot, 'foldable' | 'overlay' | 'events'> &

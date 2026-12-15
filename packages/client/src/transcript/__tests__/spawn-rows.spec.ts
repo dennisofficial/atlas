@@ -157,8 +157,10 @@ describe('spawnDetailOf', () => {
 describe('spawnRunsOf', () => {
   const isSpawn = (row: string): boolean => row.startsWith('s')
 
-  it('keeps a lone spawn as its own row', () => {
-    expect(spawnRunsOf({ rows: ['s1'], isSpawn })).toEqual([{ kind: ESpawnRunKind.Row, row: 's1' }])
+  it('renders a lone spawn as a card of one', () => {
+    expect(spawnRunsOf({ rows: ['s1'], isSpawn })).toEqual([
+      { kind: ESpawnRunKind.Group, rows: ['s1'] },
+    ])
   })
 
   it('groups two or more consecutive spawns', () => {
@@ -198,8 +200,8 @@ describe('spawnRunsOf', () => {
       spawnRunsOf({ rows: ['s1', 's2', 's3', 's4'], isSpawn, groupOf: (row) => groups[row] }),
     ).toEqual([
       { kind: ESpawnRunKind.Group, rows: ['s1', 's2'] },
-      { kind: ESpawnRunKind.Row, row: 's3' },
-      { kind: ESpawnRunKind.Row, row: 's4' },
+      { kind: ESpawnRunKind.Group, rows: ['s3'] },
+      { kind: ESpawnRunKind.Group, rows: ['s4'] },
     ])
   })
 })
@@ -208,12 +210,12 @@ describe('spawnGroupSummaryOf', () => {
   const at = (seconds: number) => `2026-10-22T10:00:${String(seconds).padStart(2, '0')}.000Z`
   const now = Date.parse(at(59))
 
-  it('counts one sub-agent in the singular', () => {
+  it('titles a lone sub-agent by its intent', () => {
     const summary = spawnGroupSummaryOf({
       items: [itemOf({ status: EAgentStatus.Finished, at: at(1), endedAt: at(5) })],
       now,
     })
-    expect(summary.title).toBe('1 sub-agent')
+    expect(summary.title).toBe('vault audit')
   })
 
   it('names every non-zero bucket in running, done, stopped, failed order', () => {

@@ -1,7 +1,13 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { ChevronRightIcon } from 'lucide-react'
+import {
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  LoaderCircleIcon,
+  TerminalIcon,
+} from 'lucide-react'
 import { cn } from 'cn'
 
 import { BrandMark, type EBrand } from '#components/brand-mark'
@@ -13,6 +19,7 @@ export interface SubagentGroupMark {
   brand?: EBrand
   monogram: string
   running: boolean
+  terminal?: boolean
 }
 
 export interface SubagentGroupProps {
@@ -20,6 +27,7 @@ export interface SubagentGroupProps {
   counts: string
   span: string
   running: boolean
+  failed?: boolean
   marks: SubagentGroupMark[]
   tileCap?: number
   defaultOpen?: boolean
@@ -34,13 +42,43 @@ function MarkTile({ mark }: { mark: SubagentGroupMark }) {
         mark.running && 'animate-pulse',
       )}
     >
-      {mark.brand === undefined ? (
+      {mark.terminal === true ? (
+        <TerminalIcon
+          aria-hidden
+          className="size-3.5 text-muted-foreground motion-reduce:animate-none"
+        />
+      ) : mark.brand === undefined ? (
         <span className="text-[0.65rem] font-semibold uppercase text-muted-foreground">
           {mark.monogram}
         </span>
       ) : (
         <BrandMark brand={mark.brand} size="sm" />
       )}
+    </span>
+  )
+}
+
+function StateMark({ running, failed }: { running: boolean; failed: boolean }) {
+  if (running) {
+    return (
+      <span role="img" aria-label="running" className="flex shrink-0 items-center">
+        <LoaderCircleIcon
+          aria-hidden
+          className="size-3.5 animate-spin text-muted-foreground motion-reduce:animate-none"
+        />
+      </span>
+    )
+  }
+  if (failed) {
+    return (
+      <span role="img" aria-label="failed" className="flex shrink-0 items-center">
+        <CircleXIcon aria-hidden className="size-3.5 text-destructive" />
+      </span>
+    )
+  }
+  return (
+    <span role="img" aria-label="done" className="flex shrink-0 items-center">
+      <CircleCheckIcon aria-hidden className="size-3.5 text-success" />
     </span>
   )
 }
@@ -54,13 +92,14 @@ export function SubagentGroup({
   counts,
   span,
   running,
+  failed = false,
   marks,
   tileCap = SUBAGENT_TILE_CAP,
   defaultOpen,
   children,
 }: SubagentGroupProps) {
   const [userOpen, setUserOpen] = useState<boolean>()
-  const open = userOpen ?? defaultOpen ?? running
+  const open = userOpen ?? defaultOpen ?? (running && marks.length > 1)
   const handleToggle = () => setUserOpen(!open)
   const shown = marks.length > tileCap ? marks.slice(0, tileCap) : marks
   const hidden = marks.length - shown.length
@@ -80,9 +119,8 @@ export function SubagentGroup({
           {hidden > 0 ? <OverflowTile count={hidden} /> : null}
         </span>
         <span className="min-w-0 truncate whitespace-nowrap text-sm text-foreground">{title}</span>
-        <span className="hidden shrink-0 whitespace-nowrap text-xs text-muted-foreground @min-[24rem]:inline">
-          {counts}
-        </span>
+        <StateMark running={running} failed={failed} />
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{counts}</span>
         <span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
           {span}
         </span>

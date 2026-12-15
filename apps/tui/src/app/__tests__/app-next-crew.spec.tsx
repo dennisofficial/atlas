@@ -39,6 +39,8 @@ const ENDED = mintEvents({
 
 const ON_CHILD = 'back to main agent'
 
+const SETTLED = '1 done'
+
 const openChild = async (mounted: Awaited<ReturnType<typeof openSession>>): Promise<string> => {
   mounted.setup.mockInput.pressKey('g', { ctrl: true })
 
@@ -58,6 +60,7 @@ describe('walking into a sub-agent', () => {
       mounted.client()?.pushEvents({ sessionId: SESSION_ID, events: SPAWNED, live: true })
       await frameShowing({ setup: mounted.setup, text: 'read the tracing tree', within: WITHIN })
       mounted.client()?.pushEvents({ sessionId: SESSION_ID, events: ENDED, live: true })
+      await frameShowing({ setup: mounted.setup, text: SETTLED, within: WITHIN })
 
       const child = await openChild(mounted)
       expect(child).not.toContain('the open session')

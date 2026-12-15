@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
 import { EAgentStatus } from '@dltech/atlas-core'
-import type { SpawnItem } from '@dltech/atlas-client/transcript'
+import { agentMembersOf, type SpawnItem } from '@dltech/atlas-client/transcript'
 
 import { SpawnGroupBlock } from '../spawn-group-block'
 import { SpawnRowBlock } from '../spawn-row-block'
@@ -112,7 +112,10 @@ const FOUR: SpawnItem[] = [
 
 describe('the spawn group mounts', () => {
   it('lists every member while a sibling runs, with a counts header', async () => {
-    const frame = await frameOf(<SpawnGroupBlock items={FOUR} cells={100} now={NOW} />, 100)
+    const frame = await frameOf(
+      <SpawnGroupBlock members={agentMembersOf(FOUR)} cells={100} now={NOW} />,
+      100,
+    )
     expect(frame).toContain('4 sub-agents')
     expect(frame).toContain('1 running, 2 done, 1 failed')
     expect(frame).toContain('Move all ubuntu-latest jobs to runbox')
@@ -122,13 +125,25 @@ describe('the spawn group mounts', () => {
     expect(frame).toContain('Typecheck failed in apps/web after 3 attempts')
   })
 
+  it('keeps a card of one collapsed while its member runs', async () => {
+    const frame = await frameOf(
+      <SpawnGroupBlock members={agentMembersOf([itemOf()])} cells={100} now={NOW} />,
+      100,
+    )
+    expect(frame).toContain('Move ubuntu-latest jobs to runbox')
+    expect(frame).toContain('1 running')
+  })
+
   it('hides the members behind the header once all settle', async () => {
     const settled = FOUR.map((item) =>
       item.status === EAgentStatus.Running
         ? { ...item, status: EAgentStatus.Finished, endedAt: at(18) }
         : item,
     )
-    const frame = await frameOf(<SpawnGroupBlock items={settled} cells={100} now={NOW} />, 100)
+    const frame = await frameOf(
+      <SpawnGroupBlock members={agentMembersOf(settled)} cells={100} now={NOW} />,
+      100,
+    )
     expect(frame).toContain('4 sub-agents')
     expect(frame).not.toContain('Move all ubuntu-latest jobs to runbox')
   })
@@ -144,7 +159,13 @@ describe('the spawn group mounts', () => {
       }),
     )
     const frame = await frameOf(
-      <SpawnGroupBlock items={many} cells={100} now={NOW} open onToggle={() => undefined} />,
+      <SpawnGroupBlock
+        members={agentMembersOf(many)}
+        cells={100}
+        now={NOW}
+        open
+        onToggle={() => undefined}
+      />,
       100,
     )
     expect(frame).toContain('12 sub-agents')

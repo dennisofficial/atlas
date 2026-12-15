@@ -121,6 +121,7 @@ export default function SessionScreen() {
           <Transcript
             rows={session.loaded ? transcriptRows : NO_ROWS}
             docked={session.loaded ? session.docked : NO_DOCKED}
+            shells={session.loaded ? session.shells : undefined}
             working={session.loaded && session.turnRunning}
             waking={session.loaded && session.waking}
             placeholder={placeholder}
@@ -135,7 +136,6 @@ export default function SessionScreen() {
             onOpenAgent={handleOpenAgent}
             bottomInset={bottomInset}
             queued={session.loaded ? queuedTurns : undefined}
-            background={session.loaded ? session.background : undefined}
             messageActions={session.messageActions}
             resume={session.resume}
             workHint={session.workHint}

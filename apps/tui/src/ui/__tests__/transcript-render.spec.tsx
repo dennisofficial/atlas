@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
-import { testRender } from '@opentui/react/test-utils'
-
 import { ERetryReason } from '@dltech/atlas-core'
 
 import { EEntryKind, EMPTY_TRANSCRIPT, EPendingKind, type TranscriptModel } from '../../store'
@@ -11,12 +9,10 @@ import { Composer } from '../components/composer'
 import { JumpToBottom, NewDivider } from '../components/new-divider'
 import { RAIL_WIDTH } from '../components/transcript-rail'
 import type { TurnClock } from '../turn-clock'
-import { WaitingLine, WorkingLine } from '../components/working-line'
+import { WorkingLine } from '../components/working-line'
 import type { RetryWait } from '../retry-countdown'
 import { useDraft } from '../hooks/use-draft'
-import { grammarsReady, teardown } from '../markdown/__tests__/harness'
-import { letTimersRun } from './ticking'
-import { frameShowing } from './waiting'
+import { grammarsReady } from '../markdown/__tests__/harness'
 import { deriveTranscript } from '../../store'
 import { called, clocked, result, said } from '@dltech/atlas-client/transcript-tool-fixture'
 import { glyph } from '../theme'
@@ -25,7 +21,6 @@ import {
   FAILED_WITH_A_REASON,
   FINISHED,
   frameOf,
-  HEIGHT,
   INTERRUPTED,
   INTERRUPTING,
   LAST_WORDS,
@@ -39,11 +34,8 @@ import {
   transcript,
   TURN_DONE,
   TURN_STOPPED,
-  turnEnded,
   WIDTHS,
 } from './transcript-fixture'
-
-const settledNinetySecondsAgo = (): string => new Date(Date.now() - 90_500).toISOString()
 
 /**
  * OpenTUI's `<text>` accepts strings, text nodes and styled text — NOT nested `<text>` elements, so
@@ -478,150 +470,6 @@ describe('the pieces around the transcript mount', () => {
       await expect(mount(<WorkingLine {...state} />, 60)).resolves.toBeUndefined()
     }
   }, 60_000)
-
-  it('renders the waiting line for every count it can carry', async () => {
-    for (const work of [
-      { subagents: 2, shells: 0 },
-      { subagents: 0, shells: 1 },
-      { subagents: 1, shells: 3 },
-    ]) {
-      await expect(mount(<WaitingLine work={work} />, 60)).resolves.toBeUndefined()
-    }
-  }, 60_000)
-
-  it('waits on what the settled turn left running', async () => {
-    const frame = await frameOf(
-      transcript({ model: SETTLED, width: 80, background: { subagents: 2, shells: 1 } }),
-      80,
-    )
-
-    expect(frame).toContain('2 background agents and 1 shell to finish')
-  })
-
-  it('says nothing about the background while the turn is still streaming', async () => {
-    const frame = await frameOf(
-      transcript({
-        model: STREAMING,
-        width: 80,
-        turn: RUNNING,
-        background: { subagents: 2, shells: 1 },
-      }),
-      80,
-    )
-
-    expect(frame).not.toContain('background agents')
-  })
-
-  it('keeps waiting on the background after the turn failed', async () => {
-    const frame = await frameOf(
-      transcript({
-        model: FAILED_WITH_A_REASON,
-        width: 80,
-        background: { subagents: 1, shells: 0 },
-      }),
-      80,
-    )
-
-    expect(frame).toContain('1 background agent to finish')
-  })
-
-  it('times the wait itself, which starts at nothing the moment the turn settles', async () => {
-    const frame = await frameOf(
-      transcript({
-        model: SETTLED,
-        width: 80,
-        background: { subagents: 0, shells: 1 },
-        waitingSince: Date.now(),
-      }),
-      80,
-    )
-
-    expect(frame).toContain('1 shell to finish, 0s')
-  })
-
-  /**
-   * The regression this guards is a fresh mount: opening a sub-agent unmounts the transcript, so a
-   * wait measured where it is drawn would come back reading zero however long it had really been.
-   */
-  it('reads the wait from the origin it is handed, not from when it was mounted', async () => {
-    const frame = await frameOf(
-      transcript({
-        model: SETTLED,
-        width: 80,
-        background: { subagents: 0, shells: 1 },
-        waitingSince: Date.now() - 90_000,
-      }),
-      80,
-    )
-
-    expect(frame).toContain('1 shell to finish, 1m 30s')
-  })
-
-  /**
-   * The regression this guards: the label used to be a string fixed at render time, and a settled
-   * turn ticks no clock above the transcript, so a quiet shell froze the reading at whatever the
-   * last incidental render had computed. The label is a function now, resolved on every shimmer
-   * paint, so the wait counts up with no re-render at all.
-   */
-  it('counts the wait up on the ticker while nothing above re-renders', async () => {
-    const setup = await testRender(
-      <box flexDirection="column" width={80} height={HEIGHT}>
-        <WaitingLine work={{ subagents: 0, shells: 1 }} since={Date.now()} />
-      </box>,
-      { width: 80, height: HEIGHT },
-    )
-    try {
-      const first = await frameShowing({ setup, text: '1 shell to finish, 0s' })
-      expect(first).toContain('1 shell to finish, 0s')
-
-      await letTimersRun({ setup, ms: 1_500 })
-
-      expect(setup.captureCharFrame()).toMatch(/1 shell to finish, [1-9]\d*s/)
-    } finally {
-      await teardown(setup)
-    }
-  }, 30_000)
-
-  /**
-   * The regression this guards: a client that attached long after the turn settled said nought
-   * seconds and counted up from its own arrival, so a wait of ten minutes read as ten seconds.
-   */
-  it('times the wait from the turn the transcript settled at, not from when it mounted', async () => {
-    const settled = {
-      ...SETTLED,
-      entries: [...SETTLED.entries, turnEnded('turn-1', { endedAt: settledNinetySecondsAgo() })],
-    }
-    const frame = await frameOf(
-      transcript({
-        model: settled,
-        width: 80,
-        background: { subagents: 0, shells: 1 },
-        waitingSince: Date.now(),
-      }),
-      80,
-    )
-
-    expect(frame).toContain('1 shell to finish, 1m')
-  })
-
-  it('says what it is waiting on with no origin to time it against', async () => {
-    const frame = await frameOf(
-      transcript({ model: SETTLED, width: 80, background: { subagents: 0, shells: 1 } }),
-      80,
-    )
-
-    expect(frame).toContain('1 shell to finish')
-    expect(frame).not.toContain('finish, ')
-  })
-
-  it('takes no room once the background is empty', async () => {
-    const frame = await frameOf(
-      transcript({ model: SETTLED, width: 80, background: { subagents: 0, shells: 0 } }),
-      80,
-    )
-
-    expect(frame).not.toContain('Waiting for')
-  })
 
   it('says what went wrong instead of claiming to be working', async () => {
     const frame = await frameOf(

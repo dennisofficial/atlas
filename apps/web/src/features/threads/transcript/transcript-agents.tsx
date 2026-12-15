@@ -6,6 +6,7 @@ import { isTeammateType } from '@dltech/atlas-core'
 import { EAgentDisplay } from '@dltech/atlas-ui/ai/agent-status'
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
+import { EShellRowTone, ShellRow } from '@dltech/atlas-ui/ai/shell-row'
 import { SubagentGroup, type SubagentGroupMark } from '@dltech/atlas-ui/ai/subagent-group'
 import {
   ESubagentRowStatus,
@@ -15,19 +16,23 @@ import {
 import { SubagentReports } from '@dltech/atlas-ui/ai/subagent-report'
 import {
   agentMessageCaption,
+  agentMembersOf,
+  cardMemberRunning,
+  cardSummaryOf,
+  ECardMemberKind,
+  EShellTone,
   ESpawnDetailTone,
-  ESpawnRunKind,
   ESpawnTone,
   formatElapsed,
   messageTimeOf,
+  spawnCapOf,
   spawnDetailOf,
   spawnElapsedOf,
-  spawnGroupSummaryOf,
-  spawnCapOf,
   spawnModelOf,
-  spawnRunsOf,
   spawnToneOf,
   SPAWN_LIST_CAP,
+  type CardMember,
+  type ShellCardItem,
 } from '@dltech/atlas-client/transcript'
 import { brandOfModel } from '@dltech/atlas-ui/brand'
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -99,34 +104,81 @@ function markOf(item: SpawnItem): SubagentGroupMark {
   }
 }
 
+const SHELL_TONE: Record<EShellTone, EShellRowTone> = {
+  [EShellTone.Running]: EShellRowTone.Running,
+  [EShellTone.Done]: EShellRowTone.Done,
+  [EShellTone.Failed]: EShellRowTone.Failed,
+}
+
+const shellElapsedOf = (item: ShellCardItem, now: number): string => {
+  const start = item.at === undefined ? Number.NaN : Date.parse(item.at)
+  if (Number.isNaN(start)) return formatElapsed(0)
+  const running = item.tone === EShellTone.Running
+  const end = running ? now : Date.parse(item.endedAt ?? '')
+  return formatElapsed(Number.isNaN(end) ? 0 : Math.max(0, end - start))
+}
+
+function ShellRowView({ item, now }: { item: ShellCardItem; now: number }) {
+  return (
+    <ShellRow
+      title={item.command}
+      tone={SHELL_TONE[item.tone]}
+      elapsed={shellElapsedOf(item, now)}
+      {...(item.description === undefined ? {} : { detail: item.description })}
+    />
+  )
+}
+
+type WebCardMember = CardMember<SpawnItem>
+
+function memberMarkOf(member: WebCardMember): SubagentGroupMark {
+  if (member.kind === ECardMemberKind.Agent) return markOf(member.item)
+  return {
+    key: member.item.id,
+    monogram: '',
+    running: member.item.tone === EShellTone.Running,
+    terminal: true,
+  }
+}
+
 export function SpawnGroupView({
-  items,
+  members,
   now,
   onOpenAgent,
 }: {
-  items: SpawnItem[]
+  members: WebCardMember[]
   now: number
   onOpenAgent: ((id: string) => void) | null
 }) {
   const [showAll, setShowAll] = useState(false)
-  const summary = spawnGroupSummaryOf({ items, now })
+  const summary = cardSummaryOf({ members, now })
   const capped = spawnCapOf({
-    members: items,
-    isRunning: (item) => spawnToneOf(item.status) === ESpawnTone.Running,
+    members,
+    isRunning: cardMemberRunning,
     shown: SPAWN_LIST_CAP,
   })
-  const visible = showAll ? items : capped.visible
+  const visible = showAll ? members : capped.visible
   return (
     <SubagentGroup
       title={summary.title}
       counts={summary.counts}
       span={formatElapsed(summary.spanMs)}
       running={summary.running}
-      marks={items.map(markOf)}
+      failed={summary.failed}
+      marks={members.map(memberMarkOf)}
     >
-      {visible.map((item) => (
-        <SpawnRowView key={item.id} item={item} now={now} onOpenAgent={onOpenAgent} />
-      ))}
+      {visible.map((member) =>
+        member.kind === ECardMemberKind.Agent ? (
+          <SpawnRowView
+            key={member.item.id}
+            item={member.item}
+            now={now}
+            onOpenAgent={onOpenAgent}
+          />
+        ) : (
+          <ShellRowView key={member.item.id} item={member.item} now={now} />
+        ),
+      )}
       {showAll || capped.hidden === 0 ? null : (
         <Button
           variant="ghost"
@@ -134,7 +186,7 @@ export function SpawnGroupView({
           className="mt-0.5 self-start text-muted-foreground"
           onClick={() => setShowAll(true)}
         >
-          {`Show all ${items.length}`}
+          {`Show all ${members.length}`}
         </Button>
       )}
     </SubagentGroup>
@@ -150,23 +202,7 @@ export function SpawnRunsView({
   now: number
   onOpenAgent: ((id: string) => void) | null
 }) {
-  const runs = spawnRunsOf({ rows, isSpawn: () => true })
-  return (
-    <div className="flex flex-col gap-3">
-      {runs.map((run) =>
-        run.kind === ESpawnRunKind.Group ? (
-          <SpawnGroupView
-            key={run.rows[0]?.id}
-            items={run.rows}
-            now={now}
-            onOpenAgent={onOpenAgent}
-          />
-        ) : (
-          <SpawnRowView key={run.row.id} item={run.row} now={now} onOpenAgent={onOpenAgent} />
-        ),
-      )}
-    </div>
-  )
+  return <SpawnGroupView members={agentMembersOf(rows)} now={now} onOpenAgent={onOpenAgent} />
 }
 
 export function ReportNotice({

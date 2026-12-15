@@ -1,5 +1,6 @@
 export const glyph = {
   user: '❯',
+  shell: '$',
   block: '⏺',
   result: '⎿',
   thinking: '✻',

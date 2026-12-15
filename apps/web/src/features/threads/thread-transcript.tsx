@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useRef } from 'react'
 
-import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { bootViewAt, type BootView } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
 import { railFocusOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
@@ -18,7 +17,7 @@ import type { QueuedTranscript } from '@/features/sessions/data/queued-transcrip
 import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
-import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
+import { ETurnKind, turnsOf, type Turn } from './data/transcript-turns'
 import { turnFoldsOf } from './data/turn-fold'
 import {
   EMPTY_SPAWN_FEED,
@@ -30,11 +29,10 @@ import { useTranscriptNow } from './data/use-transcript-now'
 import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
 import { sandboxBootPropsOf } from './sandbox-boot-props'
-import { BackgroundWaitLine } from './transcript/background-wait-line'
 import { RepairCard, type RepairCardProps } from './transcript/repair-card'
 import { RunFailureCard, type RunFailureCardProps } from './transcript/run-failure-card'
 import { QueuedRowItem } from './transcript/queued-row'
-import { SpawnRunsView } from './transcript/transcript-agents'
+import { SpawnGroupView } from './transcript/transcript-agents'
 import {
   TurnView,
   type TranscriptRewind,
@@ -78,7 +76,6 @@ export function ThreadTranscript({
   working,
   waking = false,
   turnStartedAt,
-  background,
   onRetryBoot,
   rewind,
   summarise,
@@ -105,8 +102,6 @@ export function ThreadTranscript({
   working: boolean
   waking?: boolean
   turnStartedAt?: string | undefined
-  /** What the session left running: a live row while the turn is over and it is still out there. */
-  background: BackgroundWork
   onRetryBoot: () => void
   rewind: TranscriptRewind | null
   summarise: TranscriptSummarise | null
@@ -173,7 +168,6 @@ export function ThreadTranscript({
             />
           )
         }
-  const settledAt = useMemo(() => lastTurnEndedAt(turns), [turns])
   const userName = user?.name
   const actions = useMemo(
     () => ({
@@ -231,7 +225,7 @@ export function ThreadTranscript({
               </ChatItem>
             ) : (
               <ChatItem key={row.id} id={row.id}>
-                <SpawnRunsView rows={row.spawns} now={now} onOpenAgent={actions.openAgent} />
+                <SpawnGroupView members={row.members} now={now} onOpenAgent={actions.openAgent} />
               </ChatItem>
             ),
           )}
@@ -247,11 +241,6 @@ export function ThreadTranscript({
           ) : failedLabel === null ? null : (
             <ChatItem id="turn-failure">
               <RunFailedMarker label={failedLabel} />
-            </ChatItem>
-          )}
-          {working || !isWaiting(background) ? null : (
-            <ChatItem id="background-wait">
-              <BackgroundWaitLine work={background} settledAt={settledAt} />
             </ChatItem>
           )}
           {queued === undefined

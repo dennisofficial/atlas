@@ -3,12 +3,14 @@ import {
   EEntryKind,
   eventIdOfEntryKey,
   type PodStartFacts,
+  type ShellCards,
   type SpawnItem,
   type TranscriptEntry,
   type ToolRun,
 } from '@dltech/atlas-client/transcript'
 
 import { noticeRowOf } from './notice-rows'
+import { shellRowOf } from './spawn-groups'
 import {
   EMessageAuthor,
   ERowKind,
@@ -41,6 +43,8 @@ export {
   type NoticeRow,
   type RotationRow,
   type SessionNameOf,
+  type CardRow,
+  type ShellRow,
   type SignInRow,
   type SpawnGroupRow,
   type SpawnRow,
@@ -84,6 +88,7 @@ export function rowsOf(args: {
   pod?: PodStartFacts | undefined
   spawns?: readonly SpawnItem[] | undefined
   landedIds?: ReadonlySet<string> | undefined
+  shells?: ShellCards | undefined
   atOf?: (id: string) => string | undefined
 }): ThreadRow[] {
   const atOfEvent = args.atOf ?? (() => undefined)
@@ -146,6 +151,14 @@ export function rowsOf(args: {
         caption: agentMessage.caption,
       })
       continue
+    }
+    if (entry.kind === EEntryKind.BackgroundShellEnded) {
+      const shell = args.shells?.landed.get(eventIdOfEntryKey(entry.key))
+      if (shell !== undefined) {
+        flush()
+        push(shellRowOf(shell))
+        continue
+      }
     }
     const ending = currentEndingSpawnOf({ entry, pool: allPool, lastEndingKeys })
     if (ending !== null) {

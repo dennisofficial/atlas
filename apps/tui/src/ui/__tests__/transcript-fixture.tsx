@@ -10,7 +10,6 @@ import {
   type TranscriptModel,
   type TurnEndedEntry,
 } from '../../store'
-import type { BackgroundWork } from '@dltech/atlas-client/crew'
 import { Transcript } from '../components/transcript'
 import { NO_LIVE_INPUT, type TurnClock } from '../turn-clock'
 import { teardown } from '../markdown/__tests__/harness'
@@ -229,8 +228,6 @@ export function transcript(args: {
   anchorKey?: string
   sends?: number
   pending?: readonly PendingRow[]
-  background?: BackgroundWork
-  waitingSince?: number
   onRetry?: () => void
   disconnected?: boolean
   stale?: boolean
@@ -250,8 +247,6 @@ export function transcript(args: {
       {...(args.anchorKey ? { anchorKey: args.anchorKey } : {})}
       {...(args.sends === undefined ? {} : { sends: args.sends })}
       {...(args.pending ? { pending: args.pending } : {})}
-      {...(args.background ? { background: args.background } : {})}
-      {...(args.waitingSince === undefined ? {} : { waitingSince: args.waitingSince })}
       {...(args.onRetry ? { onRetry: args.onRetry } : {})}
       {...(args.disconnected === undefined ? {} : { disconnected: args.disconnected })}
       {...(args.stale === undefined ? {} : { stale: args.stale })}

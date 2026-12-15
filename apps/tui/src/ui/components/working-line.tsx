@@ -1,6 +1,5 @@
 import React from 'react'
 
-import { backgroundWaitLabel, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { POD_START_FAILED_TITLE, podStartFailedBodyOf } from '@dltech/atlas-client/transcript'
 import { sandboxWaitLabelOf } from '@dltech/atlas-client/stream'
 import { EPodPowerPhase } from '@dltech/atlas-core'
@@ -178,35 +177,6 @@ export function WorkingLine(props: {
   return (
     <box flexDirection="column">
       <ShimmerLine label={label} />
-    </box>
-  )
-}
-
-/**
- * The complement of the working line, and never shown beside it: the turn has settled, but what it
- * started has not, so the transcript keeps a live row rather than looking finished while it isn't.
- *
- * `since` is when the wait began and is held by whoever outlives this line, because the transcript
- * unmounts whenever the operator opens a sub-agent: measured here, the reading would restart from
- * the moment they walked back in. The label is a function the shimmer resolves on every paint, so
- * the wait counts up on the shared ticker while nothing above re-renders — a settled turn ticks no
- * clock of its own.
- */
-export function WaitingLine(props: {
-  work: BackgroundWork
-  since?: number | null
-}): React.ReactNode {
-  const since = props.since ?? null
-  const label = (): string | null =>
-    backgroundWaitLabel({
-      work: props.work,
-      ...(since === null ? {} : { waitedMs: Math.max(0, Date.now() - since) }),
-    })
-  if (label() === null) return null
-
-  return (
-    <box flexDirection="row" marginTop={1} marginBottom={1}>
-      <ShimmerLine label={() => label() ?? ''} />
     </box>
   )
 }

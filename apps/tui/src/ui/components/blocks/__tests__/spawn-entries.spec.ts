@@ -10,6 +10,7 @@ import {
 import {
   EAuthor,
   ECallState,
+  ECardMemberKind,
   EEntryKind,
   spawnDockOf,
   type AgentEndedEntry,
@@ -206,7 +207,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     })
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
   })
 
@@ -223,7 +224,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     const first = displays[0]
     expect(first?.kind === ESpawnDisplayKind.Entry && first.entry.key).toBe('reported-thr_a')
@@ -283,7 +284,7 @@ describe('spawnDisplayEntriesOf placement', () => {
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Group,
     ])
-    expect(displays[1]?.kind === ESpawnDisplayKind.Group && displays[1].items.length).toBe(2)
+    expect(displays[1]?.kind === ESpawnDisplayKind.Group && displays[1].members.length).toBe(2)
   })
 
   it('groups consecutive landed rows of one spawn step', () => {
@@ -308,8 +309,8 @@ describe('spawnDisplayEntriesOf placement', () => {
       landedIds: new Set(['thr_a', 'thr_b']),
     })
     expect(displays.map((display) => display.kind)).toEqual([
-      ESpawnDisplayKind.Spawn,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
+      ESpawnDisplayKind.Group,
     ])
   })
 
@@ -326,7 +327,7 @@ describe('spawnDisplayEntriesOf placement', () => {
       landedIds: new Set(['thr_a']),
     })
     expect(displays.map((display) => display.kind)).toEqual([
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
       ESpawnDisplayKind.Entry,
     ])
   })
@@ -345,7 +346,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     })
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     expect(displays.at(-1)?.key).toBe(DOCK_KEY)
   })
@@ -364,10 +365,14 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     const spawns = displays.filter(
-      (display) => display.kind === ESpawnDisplayKind.Spawn && display.item.agentId === 'thr_a',
+      (display) =>
+        display.kind === ESpawnDisplayKind.Group &&
+        display.members.some(
+          (member) => member.kind === ECardMemberKind.Agent && member.item.agentId === 'thr_a',
+        ),
     )
     expect(spawns).toHaveLength(1)
   })
@@ -391,7 +396,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
     ])
@@ -415,7 +420,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     })
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
       ESpawnDisplayKind.Entry,
     ])
   })
@@ -428,7 +433,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     })
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     expect(displays.at(-1)?.key).toBe(DOCK_KEY)
   })
@@ -463,7 +468,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     expect(displays[0]?.key).toBe('first-ending')
   })
@@ -514,10 +519,10 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     expect(displays[0]?.key).toBe(firstDelivery.id)
-    expect(displays[2]?.key).toBe('spawn:thr_a')
+    expect(displays[2]?.key).toBe('spawn-group:thr_a')
   })
 
   it('absorbs a delivery copy of the current ending instead of rendering a second row', () => {
@@ -549,7 +554,7 @@ describe('spawnDisplayEntriesOf placement', () => {
       events: [spawned, arrival, delivery],
       landedIds: new Set(['thr_a']),
     })
-    expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Spawn])
+    expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Group])
   })
 
   it('keeps an earlier ending’s row when the current ending is never rendered', () => {
@@ -580,7 +585,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     })
     expect(displays.map((display) => display.kind)).toEqual([
       ESpawnDisplayKind.Entry,
-      ESpawnDisplayKind.Spawn,
+      ESpawnDisplayKind.Group,
     ])
     expect(displays[0]?.key).toBe(firstDelivery.id)
   })

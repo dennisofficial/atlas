@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus } from '@dltech/atlas-core'
-import type { SpawnItem } from '@dltech/atlas-client/transcript'
+import { EShellTone, type SpawnItem } from '@dltech/atlas-client/transcript'
 
 import {
   ERowKind,
@@ -52,11 +52,12 @@ const overrideFor = (key: string, value: boolean) => (candidate: string) =>
   candidate === key ? value : undefined
 
 describe('groupedSpawnRowsOf', () => {
-  it('leaves a lone spawn as a plain row', () => {
+  it('draws a lone spawn as a collapsed card of one', () => {
     const rows = groupedSpawnRowsOf({ rows: [spawnOf()], overrideOf: overrideNever })
 
     expect(rows).toHaveLength(1)
-    expect(rows[0]?.kind).toBe(ERowKind.Spawn)
+    expect(rows[0]?.kind).toBe(ERowKind.SpawnGroup)
+    expect(rows[0]?.kind === ERowKind.SpawnGroup ? rows[0].open : true).toBe(false)
   })
 
   it('collects two or more consecutive spawns of one spawn step into one group keyed on the first agent', () => {
@@ -83,7 +84,7 @@ describe('groupedSpawnRowsOf', () => {
       overrideOf: overrideNever,
     })
 
-    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Spawn, ERowKind.Spawn])
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.SpawnGroup, ERowKind.SpawnGroup])
   })
 
   it('keeps a run apart when another row separates it', () => {
@@ -92,7 +93,11 @@ describe('groupedSpawnRowsOf', () => {
       overrideOf: overrideNever,
     })
 
-    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Spawn, ERowKind.Images, ERowKind.Spawn])
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.SpawnGroup,
+      ERowKind.Images,
+      ERowKind.SpawnGroup,
+    ])
   })
 
   it('opens a running group when the operator has not touched it', () => {
@@ -175,14 +180,14 @@ const itemOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
 
 describe('dockRowsOf', () => {
   it('is empty when nothing is docked', () => {
-    expect(dockRowsOf({ docked: [], overrideOf: overrideNever })).toEqual([])
+    expect(dockRowsOf({ docked: [], shells: [], overrideOf: overrideNever })).toEqual([])
   })
 
-  it('renders a lone docked agent as a plain row', () => {
-    const rows = dockRowsOf({ docked: [itemOf()], overrideOf: overrideNever })
+  it('renders a lone docked agent as a card of one', () => {
+    const rows = dockRowsOf({ docked: [itemOf()], shells: [], overrideOf: overrideNever })
 
     expect(rows).toHaveLength(1)
-    expect(rows[0]?.kind).toBe(ERowKind.Spawn)
+    expect(rows[0]?.kind).toBe(ERowKind.SpawnGroup)
   })
 
   it('groups two or more docked agents, open while one runs', () => {
@@ -191,6 +196,7 @@ describe('dockRowsOf', () => {
         itemOf({ agentId: 'first' }),
         itemOf({ agentId: 'second', status: EAgentStatus.Finished }),
       ],
+      shells: [],
       overrideOf: overrideNever,
     })
 
@@ -198,8 +204,43 @@ describe('dockRowsOf', () => {
     const group = rows[0]
     if (group?.kind !== ERowKind.SpawnGroup) throw new Error('expected a group')
     expect(group.id).toBe('spawn-group:first')
-    expect(group.members.map((member) => member.agentId)).toEqual(['first', 'second'])
+    expect(
+      group.members.flatMap((member) => (member.kind === ERowKind.Spawn ? [member.agentId] : [])),
+    ).toEqual(['first', 'second'])
     expect(group.open).toBe(true)
+  })
+
+  it('draws a lone running shell as a collapsed card of its own with its command', () => {
+    const rows = dockRowsOf({
+      docked: [],
+      shells: [
+        {
+          id: 'sh_watch',
+          command: 'bun run watch',
+          tone: EShellTone.Running,
+          at: '2026-11-08T20:00:03.000Z',
+        },
+      ],
+      overrideOf: overrideNever,
+    })
+
+    expect(rows).toHaveLength(1)
+    const group = rows[0]
+    if (group?.kind !== ERowKind.SpawnGroup) throw new Error('expected a group')
+    expect(group.open).toBe(false)
+    expect(group.members[0]).toMatchObject({ kind: ERowKind.Shell, command: 'bun run watch' })
+  })
+
+  it('keeps a lone docked agent collapsed while it runs, and opens it on the operator toggle', () => {
+    const untouched = dockRowsOf({ docked: [itemOf()], shells: [], overrideOf: overrideNever })
+    const opened = dockRowsOf({
+      docked: [itemOf()],
+      shells: [],
+      overrideOf: overrideFor('spawn-group:thr_child', true),
+    })
+
+    expect(untouched[0]?.kind === ERowKind.SpawnGroup ? untouched[0].open : true).toBe(false)
+    expect(opened[0]?.kind === ERowKind.SpawnGroup ? opened[0].open : false).toBe(true)
   })
 
   it('collapses a settled dock group unless the operator opens it', () => {
@@ -207,9 +248,10 @@ describe('dockRowsOf', () => {
       itemOf({ agentId: 'first', status: EAgentStatus.Finished }),
       itemOf({ agentId: 'second', status: EAgentStatus.Failed }),
     ]
-    const untouched = dockRowsOf({ docked, overrideOf: overrideNever })
+    const untouched = dockRowsOf({ docked, shells: [], overrideOf: overrideNever })
     const opened = dockRowsOf({
       docked,
+      shells: [],
       overrideOf: overrideFor('spawn-group:first', true),
     })
 

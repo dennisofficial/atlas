@@ -1100,7 +1100,8 @@ describe('rowsOf for a sub-agent spawn', () => {
     )
     expect(groups).toHaveLength(1)
     expect(
-      groups[0]?.kind === ERowKind.SpawnGroup && groups[0].members.map((m) => m.agentId),
+      groups[0]?.kind === ERowKind.SpawnGroup &&
+        groups[0].members.flatMap((m) => (m.kind === ERowKind.Spawn ? [m.agentId] : [])),
     ).toEqual(['thr_a', 'thr_b'])
   })
 })

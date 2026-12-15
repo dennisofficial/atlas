@@ -11,7 +11,6 @@ import type { MountSection } from '../entry-window'
 import { latestWakeOf, type PodStartSignal } from '../pod-start-signal'
 import { ESpawnDisplayKind, type SpawnDisplayEntry } from './blocks/spawn-entries'
 import { SpawnGroupBlock } from './blocks/spawn-group-block'
-import { SpawnRowBlock } from './blocks/spawn-row-block'
 import { openedInjectionsOf, type OpenedInjections } from './blocks/system-context-expansion'
 import { openedSubsetOf, type OpenedSubsets } from './blocks/tool-run-expansion'
 import { EntryView } from './entry-view'
@@ -126,20 +125,10 @@ function DisplayView(props: {
       />
     )
   }
-  if (props.display.kind === ESpawnDisplayKind.Spawn) {
-    return (
-      <SpawnRowBlock
-        item={props.display.item}
-        cells={props.width}
-        now={props.now}
-        {...(props.onOpenAgent === undefined ? {} : { onOpen: props.onOpenAgent })}
-      />
-    )
-  }
   if (props.display.kind === ESpawnDisplayKind.Group) {
     return (
       <SpawnGroupBlock
-        items={props.display.items}
+        members={props.display.members}
         cells={props.width}
         now={props.now}
         open={props.spawnOpen.get(props.display.key)}

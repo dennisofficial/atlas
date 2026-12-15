@@ -113,10 +113,13 @@ describe('a spawn in the transcript', () => {
         spawns={spawns}
         docked={spawns}
         landedIds={new Set()}
+        spawnOpen={new Map([['spawn-dock', true]])}
       />,
       100,
     )
 
+    expect(frame).toContain('Move ubuntu-latest jobs to runbox')
+    expect(frame).toContain('1 done')
     expect(frame).toContain('11 files')
     expect(frame).toContain('+58')
   })

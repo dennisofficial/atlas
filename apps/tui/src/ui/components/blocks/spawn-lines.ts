@@ -1,14 +1,17 @@
 import { countedNoun } from '@dltech/atlas-core'
 import {
+  cardSummaryOf,
   ESpawnDetailTone,
   ESpawnTone,
+  EShellTone,
   formatElapsed,
   spawnDetailOf,
   spawnElapsedOf,
-  spawnGroupSummaryOf,
   spawnModelOf,
   spawnRunning,
   spawnToneOf,
+  type CardMember,
+  type ShellCardItem,
   type SpawnItem,
 } from '@dltech/atlas-client/transcript'
 
@@ -166,14 +169,24 @@ const STATUS_GAP = '  '
 
 export type SpawnGroupHead = { before: Span[]; elapsed: Span; after: Span[] }
 
+const stateMarkOf = (summary: { running: boolean; failed: boolean }): Span => {
+  if (summary.running) return { text: glyph.active, fg: theme.court.external }
+  if (summary.failed) return { text: glyph.failed, fg: theme.error }
+  return { text: glyph.passed, fg: theme.ok }
+}
+
 export function spawnGroupHeadOf(args: {
-  items: readonly SpawnItem[]
+  members: readonly CardMember[]
   now: number
   cells: number
   expanded: boolean
 }): SpawnGroupHead {
-  const summary = spawnGroupSummaryOf({ items: args.items, now: args.now })
-  const left: Span[] = [{ text: summary.title, fg: theme.bright }]
+  const summary = cardSummaryOf({ members: args.members, now: args.now })
+  const left: Span[] = [
+    stateMarkOf(summary),
+    { text: ' ' },
+    { text: summary.title, fg: theme.bright },
+  ]
   if (summary.counts !== '')
     left.push({ text: STATUS_GAP }, { text: summary.counts, fg: theme.meta })
 
@@ -193,11 +206,46 @@ export function spawnGroupHeadOf(args: {
 }
 
 export function spawnGroupHeadSpansOf(args: {
-  items: readonly SpawnItem[]
+  members: readonly CardMember[]
   now: number
   cells: number
   expanded: boolean
 }): Span[] {
   const head = spawnGroupHeadOf(args)
   return [...head.before, head.elapsed, ...head.after]
+}
+
+export const shellMarkOf = (shell: ShellCardItem): { text: string; fg: string } => {
+  if (shell.tone === EShellTone.Running) return { text: glyph.active, fg: theme.court.external }
+  if (shell.tone === EShellTone.Failed) return { text: glyph.failed, fg: theme.error }
+  return { text: glyph.passed, fg: theme.ok }
+}
+
+export const shellElapsedReadingOf = (args: { shell: ShellCardItem; now: number }): string => {
+  const start = args.shell.at === undefined ? Number.NaN : Date.parse(args.shell.at)
+  if (Number.isNaN(start)) return formatElapsed(0)
+  const running = args.shell.tone === EShellTone.Running
+  const end = running ? args.now : Date.parse(args.shell.endedAt ?? '')
+  return formatElapsed(Number.isNaN(end) ? 0 : Math.max(0, end - start))
+}
+
+export function shellRowHeadSpansOf(args: {
+  shell: ShellCardItem
+  now: number
+  cells: number
+}): Span[] {
+  const elapsed = shellElapsedReadingOf(args)
+  const elapsedCells = cellsOf(elapsed)
+  const left = truncateSpansOf({
+    spans: [
+      shellMarkOf(args.shell),
+      { text: ' ' },
+      { text: args.shell.command, fg: theme.body },
+      { text: GAP },
+      { text: glyph.shell, fg: theme.meta },
+    ],
+    cells: Math.max(0, args.cells - elapsedCells - SIDE_GAP_CELLS),
+  })
+  const pad = Math.max(SIDE_GAP_CELLS, args.cells - spanCells(left) - elapsedCells)
+  return [...left, { text: ' '.repeat(pad) }, { text: elapsed, fg: theme.meta }]
 }

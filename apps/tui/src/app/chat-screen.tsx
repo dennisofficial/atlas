@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
-import { spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
+import { shellCardsOf, spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
 import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 
 import { ArchivedBanner } from '../ui/components/archived-banner'
@@ -139,6 +139,11 @@ export function ChatScreen(props: {
     [spawns, transcript.rawEvents, transcript.foldable],
   )
 
+  const shellCards = useMemo(
+    () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),
+    [transcript.rawEvents],
+  )
+
   return (
     <KeyRegistryContext.Provider value={registry}>
       <box flexDirection="column" flexGrow={1} width={props.width}>
@@ -206,6 +211,7 @@ export function ChatScreen(props: {
               events={transcript.rawEvents}
               docked={dock.docked}
               landedIds={dock.landedIds}
+              shells={shellCards}
               onOpenAgent={props.onSelectSubagent}
             />
             {operator.state === null ? null : (
