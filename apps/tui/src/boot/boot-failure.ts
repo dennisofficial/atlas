@@ -1,3 +1,5 @@
+import { messageOf } from '../message-of'
+
 export const BOOT_FAILURE_EXIT_CODE = 1
 
 const HEADLINE = 'Atlas could not start.'
@@ -5,9 +7,6 @@ const HEADLINE = 'Atlas could not start.'
 const STACK_HINT = 'Set ATLAS_DEBUG=1 to see the stack.'
 
 const MAX_WIDTH = 92
-
-const detailOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const chunked = (word: string, width: number): readonly string[] => {
   const pieces: string[] = []
@@ -37,7 +36,7 @@ const wrap = (line: string, width: number): readonly string[] => {
 }
 
 export function bootFailureReport(args: { error: unknown; debug: boolean }): string {
-  const body = [HEADLINE, '', ...detailOf(args.error).split('\n')]
+  const body = [HEADLINE, '', ...messageOf(args.error).split('\n')]
   const lines = body.flatMap((line) => wrap(line, MAX_WIDTH - 4))
   const width = Math.min(MAX_WIDTH, Math.max(...lines.map((line) => line.length)) + 4)
   const inner = width - 4

@@ -22,6 +22,7 @@ import type { LoopbackCopy } from '@dltech/atlas-client/loopback'
 import { openBrowserReturn, type OpenBrowserReturn } from './browser-return/open'
 import { useReturnOutcome } from './browser-return/use-return-outcome'
 import type { McpOauthServer, SessionApi } from './session-api'
+import { messageOf } from '../message-of'
 import { useOpenPanel, type OpenPanelControl } from './use-open-panel'
 
 export type McpPanelApi = Pick<SessionApi, 'mcpServers' | 'mcpOauthBegin'>
@@ -42,9 +43,6 @@ export type McpPanelBody = {
   rows: readonly ListPanelRow[]
   targets: readonly (McpPanelTarget | null)[]
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export const mcpRowsOfView = (
   views: Readonly<Record<string, unknown>>,

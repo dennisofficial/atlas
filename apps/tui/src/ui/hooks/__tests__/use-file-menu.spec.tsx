@@ -156,7 +156,7 @@ describe('the file menu over a mention reader', () => {
 
       expect(control().state).toBeNull()
       expect(probe.problems).toHaveLength(1)
-      expect(probe.problems[0]).toContain('the sandbox is parked')
+      expect(probe.problems[0]).toBe('could not list files to mention: the sandbox is parked')
       expect(watch.seen).toEqual([])
     } finally {
       watch.stop()

@@ -10,6 +10,7 @@ import {
   type ProjectRequest,
 } from '../ui/project-prompt-model'
 import { githubRepoOfOrigin, matchProject } from './project-match'
+import { messageOf } from '../message-of'
 import type { ProjectSaveBody } from './session-api'
 
 export type ProjectApi = {
@@ -23,9 +24,6 @@ export type GitRemote = {
 }
 
 export type ProjectResolution = { projectId: string | null } | 'cancelled'
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 const repoNameOf = (repo: string): string => repo.split('/')[1] ?? repo
 

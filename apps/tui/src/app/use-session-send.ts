@@ -4,6 +4,7 @@ import type { Attachment, SaidUpload } from '@dltech/atlas-core'
 import { messageInputOf, postInputOf } from '@dltech/atlas-client/session'
 
 import { rememberSentClientId } from './sent-client-ids'
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 import type { StagedState } from './staged-messages'
 
@@ -44,9 +45,6 @@ const sameAttempt = (args: {
   if (args.held.attachmentIds.length !== args.attachmentIds.length) return false
   return args.held.attachmentIds.every((id, index) => id === args.attachmentIds[index])
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useSessionSend(args: {
   api: SessionApi

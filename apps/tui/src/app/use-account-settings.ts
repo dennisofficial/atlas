@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { SettingDefinition, SettingValue, SettingsResolution } from '@dltech/atlas-core'
 
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 import {
   cloudValuesOf,
@@ -19,9 +20,6 @@ export type AccountSettings = {
   reload: () => void
   set: (args: { definition: SettingDefinition; value: SettingValue }) => Promise<boolean>
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useAccountSettings(args: {
   api: SessionApi | null

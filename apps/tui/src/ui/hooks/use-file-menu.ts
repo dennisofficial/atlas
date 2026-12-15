@@ -11,8 +11,7 @@ import {
   type FileMenuState,
 } from '../file-menu-model'
 
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
+import { messageOf } from '../../message-of'
 
 export type MentionListing = {
   list: (directory: string) => Promise<readonly DirectoryEntry[]>

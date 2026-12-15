@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CatalogueProvider } from '@dltech/atlas-models'
 
 import { providerNamesOf, providersOf, reachableOf } from './models-catalogue'
+import { messageOf } from '../message-of'
 import type { ModelsReply, SessionApi } from './session-api'
 
 export type SessionModels = {
@@ -28,9 +29,6 @@ const NO_MODELS: SessionModels = {
   failed: false,
   reload: () => undefined,
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useSessionModels(args: {
   api: SessionApi | null

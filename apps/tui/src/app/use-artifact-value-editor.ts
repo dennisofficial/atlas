@@ -11,6 +11,7 @@ import {
 } from '@dltech/atlas-client/artifacts'
 
 import { EArtifactsEditorMode, editorStateOf, type ArtifactsEditor } from './artifacts-panel-model'
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 export type ArtifactValueEditor = {
@@ -22,9 +23,6 @@ export type ArtifactValueEditor = {
   handleChange: () => void
   handleSave: () => void
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useArtifactValueEditor(args: {
   api: SessionApi | null

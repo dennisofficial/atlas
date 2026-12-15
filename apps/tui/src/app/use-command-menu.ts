@@ -3,7 +3,7 @@ import type { CommandEntry, EClientAction } from '@dltech/atlas-commands'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import type { DraftControls } from '../ui/hooks/use-draft'
-import { messageOf } from './app-next-support'
+import { messageOf } from '../message-of'
 import { commandEntriesOf, panelActionOf, TUI_OWNED_NAMES } from './command-entries'
 import type { SessionApi } from './session-api'
 import {

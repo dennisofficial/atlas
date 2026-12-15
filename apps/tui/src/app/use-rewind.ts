@@ -25,7 +25,7 @@ import {
   type RewindChoice,
   type RewindState,
 } from '../ui/rewind-model'
-import { messageOf } from './app-next-support'
+import { messageOf } from '../message-of'
 import { eventTypes } from './registered-plugins'
 import { rewindCommandOf } from './rewind-pick'
 import type { SessionApi } from './session-api'

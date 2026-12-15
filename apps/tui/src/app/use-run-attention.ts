@@ -9,6 +9,7 @@ import {
 } from '@dltech/atlas-client/transcript'
 import { useCallback, useMemo, useRef } from 'react'
 
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 export type RunAttentionControl = {
@@ -35,9 +36,6 @@ export const modelWithAttentionFailure = (args: {
     },
   }
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 const resumeAttention = (): RunAttention => ({
   failure: null,
