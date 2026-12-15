@@ -33,7 +33,7 @@ The package ships TypeScript source with no build step.
 | `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
 | `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
 |                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                    |
-|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/shiki-core`.                                            |
+|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/mermaid-contrast`, `lib/shiki-core`.                    |
 | `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
 | `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                              |
 | `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |
@@ -178,6 +178,8 @@ The package ships TypeScript source with no build step.
 - `lib/mermaid-scheme`: `mermaidPaletteOf(scheme)` and `mermaidSchemeVariables(palette)` set
   mermaid's `base` defaults (`darkMode`, `background`, `primaryColor`, `lineColor`, …) from a
   scheme's colours, so a diagram part the theme CSS does not cover still matches the scheme.
+- `lib/mermaid-contrast`: `mermaidWithReadableLabels(svg)` sets label colours on flowchart nodes
+  with custom opaque fills. It keeps authored colours that meet 4.5:1 contrast. Requires a DOM.
 - `hooks/use-color-scheme`: `useColorScheme()` returns the `EColorScheme` of the root element and
   follows its `data-theme` and `class`. `colorSchemeOf(element)` reads one element.
 
