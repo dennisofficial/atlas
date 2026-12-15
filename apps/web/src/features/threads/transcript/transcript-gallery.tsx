@@ -82,9 +82,10 @@ export function TranscriptGallery({
   chatRef: RefObject<ChatHandle | null>
   children: ReactNode
 }) {
-  const entries = useMemo(() => galleryOf(turns), [turns])
   const [shown, setShown] = useState<Shown | null>(null)
   const [pendingReveal, setPendingReveal] = useState<string | null>(null)
+  const opened = shown !== null
+  const entries = useMemo(() => (opened ? galleryOf(turns) : []), [opened, turns])
   const shownKey = shown === null ? null : galleryKeyOf(shown)
   const index = shownKey === null ? -1 : entries.findIndex((entry) => entry.key === shownKey)
   const { loads, seed } = useGalleryLoads({ sessionId, entries, index })

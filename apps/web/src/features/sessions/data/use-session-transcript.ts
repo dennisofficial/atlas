@@ -27,12 +27,10 @@ export const useSessionTranscript = ({
     () =>
       sessionTranscriptWith({
         durable,
-        events: snapshot.events,
-        foldable: snapshot.foldable,
         overlay: snapshot.overlay,
         ...(reveal === undefined ? {} : { reveal }),
         sessionNameOf,
       }),
-    [durable, snapshot.events, snapshot.foldable, snapshot.overlay, reveal, sessionNameOf],
+    [durable, snapshot.overlay, reveal, sessionNameOf],
   )
 }

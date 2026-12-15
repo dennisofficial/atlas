@@ -36,7 +36,18 @@ type History = {
   lastRestartSeq: Map<string, number>
 }
 
-function historyOf(events: readonly Event[]): History {
+type AgentEvent = Extract<
+  Event,
+  { type: 'agent-spawned' | 'agent-restarted' | 'agent-ended' | 'agent-reported' }
+>
+
+const isAgentEvent = (event: Event): event is AgentEvent =>
+  event.type === 'agent-spawned' ||
+  event.type === 'agent-restarted' ||
+  event.type === 'agent-ended' ||
+  event.type === 'agent-reported'
+
+function historyOf(events: readonly AgentEvent[]): History {
   const history: History = {
     firstSpawn: new Map(),
     lastEnded: new Map(),
@@ -100,14 +111,17 @@ const lifecycleKeyOf = (event: Event): string => `${event.type}:${String(event.i
 const mergedLifecycleOf = (args: {
   events: readonly Event[]
   lifecycle: readonly Event[]
-}): Event[] => {
+}): AgentEvent[] => {
   const seen = new Set<string>()
-  const merged: Event[] = []
-  for (const event of [...args.events, ...args.lifecycle]) {
-    const key = lifecycleKeyOf(event)
-    if (seen.has(key)) continue
-    seen.add(key)
-    merged.push(event)
+  const merged: AgentEvent[] = []
+  for (const source of [args.events, args.lifecycle]) {
+    for (const event of source) {
+      if (!isAgentEvent(event)) continue
+      const key = lifecycleKeyOf(event)
+      if (seen.has(key)) continue
+      seen.add(key)
+      merged.push(event)
+    }
   }
   return merged.sort((left, right) => left.seq - right.seq)
 }
@@ -160,11 +174,23 @@ export function withInserted<TItem extends { at?: string | undefined }>(args: {
   items: readonly TItem[]
   inserted: readonly TItem[]
 }): TItem[] {
-  const merged: TItem[] = [...args.items]
-  for (const extra of args.inserted) {
-    const found = merged.findIndex((item) => timeOf(item.at) > timeOf(extra.at))
-    merged.splice(found === -1 ? merged.length : found, 0, extra)
+  if (args.inserted.length === 0) return [...args.items]
+  const extras = args.inserted
+    .map((item) => ({ item, time: timeOf(item.at) }))
+    .sort((left, right) => left.time - right.time)
+  const merged: TItem[] = []
+  let next = 0
+  for (const original of args.items) {
+    const time = timeOf(original.at)
+    let extra = extras[next]
+    while (extra !== undefined && extra.time < time) {
+      merged.push(extra.item)
+      next += 1
+      extra = extras[next]
+    }
+    merged.push(original)
   }
+  for (const extra of extras.slice(next)) merged.push(extra.item)
   return merged
 }
 

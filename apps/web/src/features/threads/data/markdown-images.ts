@@ -44,6 +44,7 @@ const collectImages = (args: {
 }
 
 export const markdownImagesOf = (text: string): readonly MarkdownImage[] => {
+  if (!text.includes('![')) return []
   const root = fromMarkdown(text)
   return collectImages({ node: root, definitions: definitionsOf(root), found: [] })
 }

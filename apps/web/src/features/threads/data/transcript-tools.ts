@@ -127,7 +127,17 @@ function pictureOf(call: ToolCall): ToolPictureItem | undefined {
   }
 }
 
+const toolItems = new WeakMap<ToolCall, ToolCallItem>()
+
 export function toolCallItemOf(call: ToolCall): ToolCallItem {
+  const cached = toolItems.get(call)
+  if (cached !== undefined) return cached
+  const item = buildToolItem(call)
+  toolItems.set(call, item)
+  return item
+}
+
+function buildToolItem(call: ToolCall): ToolCallItem {
   const state = STATE_OF_CALL[call.state]
   const note = call.note === null ? undefined : clipped(call.note)
   const elapsed = elapsedOf(call)
