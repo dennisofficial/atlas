@@ -50,8 +50,6 @@ export type McpPodArgs = {
   connectTimeoutMs?: number
 }
 
-export const mcpCloudPort = (args: McpConfigPort): McpConfigPort => args
-
 export const mcpPod = (args: McpPodArgs): PodSlot => {
   const connectTimeoutMs = args.connectTimeoutMs ?? CONNECT_TIMEOUT_MS
   const signIns = new McpSignInBook()
