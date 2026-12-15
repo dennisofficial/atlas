@@ -12,7 +12,12 @@ export type SystemBlock = {
 }
 
 /** `volatile` marks a block rebuilt fresh every step, which no cache entry can reuse. */
-export type AssembledMessage = { message: Message; origin: EventRef; volatile?: true | undefined }
+export type AssembledMessage = {
+  message: Message
+  origin: EventRef
+  volatile?: true | undefined
+  liveReminder?: true | undefined
+}
 
 export type Assembled = {
   system: readonly SystemBlock[]
