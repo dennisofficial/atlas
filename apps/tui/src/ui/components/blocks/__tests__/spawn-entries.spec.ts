@@ -11,6 +11,7 @@ import {
   EAuthor,
   ECallState,
   EEntryKind,
+  spawnDockOf,
   type AgentEndedEntry,
   type AgentReportedEntry,
   type SpawnItem,
@@ -129,13 +130,28 @@ const recordOf = (body: Record<string, unknown>): RecordEvent => {
   }) as RecordEvent
 }
 
-const spawnedEventOf = (agentId: string): RecordEvent =>
+const spawnedEventOf = (agentId: string, group?: string): RecordEvent =>
   recordOf({
     type: 'agent-spawned',
     agentId,
     agentType: 'builder',
     intent: 'Move jobs',
     mode: 'fresh',
+    ...(group === undefined ? {} : { group }),
+  })
+
+const turnStartedEventOf = (turnId: string): RecordEvent =>
+  recordOf({ type: 'turn-started', turnId, cause: 'input' })
+
+const reportedEventOf = (args: { agentId: string; at: string }): RecordEvent =>
+  recordOf({
+    type: 'agent-reported',
+    agentId: args.agentId,
+    agentType: 'builder',
+    intent: 'Move jobs',
+    prose: 'a note',
+    kind: 'progress',
+    at: args.at,
   })
 
 const endingEventOf = (args: {
@@ -144,6 +160,7 @@ const endingEventOf = (args: {
   prose: string
   notice?: { id: string; stage: ENoticeStage }
   relayed?: boolean
+  held?: boolean
 }): RecordEvent =>
   recordOf({
     type: 'agent-ended',
@@ -157,6 +174,7 @@ const endingEventOf = (args: {
     at: args.at,
     ...(args.notice === undefined ? {} : { notice: args.notice }),
     ...(args.relayed === undefined ? {} : { relayed: args.relayed }),
+    ...(args.held === true ? { held: true } : {}),
   })
 
 const restartedEventOf = (args: { agentId: string; at: string }): RecordEvent =>
@@ -218,6 +236,54 @@ describe('spawnDisplayEntriesOf placement', () => {
       landedIds: new Set<string>(),
     })
     expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Entry])
+  })
+
+  it('lands a held fleet member at its release as one card', () => {
+    const events = [
+      turnStartedEventOf('t1'),
+      spawnedEventOf('thr_a', 'step-1'),
+      spawnedEventOf('thr_b', 'step-1'),
+      endingEventOf({
+        agentId: 'thr_a',
+        at: '2026-10-22T10:00:05.000Z',
+        prose: 'a done',
+        held: true,
+      }),
+      reportedEventOf({ agentId: 'thr_c', at: '2026-10-22T10:00:06.000Z' }),
+      endingEventOf({ agentId: 'thr_b', at: '2026-10-22T10:00:09.000Z', prose: 'b done' }),
+      turnStartedEventOf('t2'),
+    ]
+    const spawns = [
+      spawnItemOf({
+        agentId: 'thr_a',
+        status: EAgentStatus.Finished,
+        endedAt: '2026-10-22T10:00:05.000Z',
+        group: 'step-1',
+      }),
+      spawnItemOf({
+        agentId: 'thr_b',
+        status: EAgentStatus.Finished,
+        endedAt: '2026-10-22T10:00:09.000Z',
+        group: 'step-1',
+      }),
+    ]
+    const dock = spawnDockOf({ items: spawns, events })
+    const displays = spawnDisplayEntriesOf({
+      entries: [
+        reportedEntryOf({ agentId: 'thr_c' }),
+        endedEntryOf({ agentId: 'thr_a' }),
+        endedEntryOf({ agentId: 'thr_b' }),
+      ],
+      spawns,
+      docked: dock.docked,
+      landedIds: dock.landedIds,
+    })
+
+    expect(displays.map((display) => display.kind)).toEqual([
+      ESpawnDisplayKind.Entry,
+      ESpawnDisplayKind.Group,
+    ])
+    expect(displays[1]?.kind === ESpawnDisplayKind.Group && displays[1].items.length).toBe(2)
   })
 
   it('groups consecutive landed rows of one spawn step', () => {

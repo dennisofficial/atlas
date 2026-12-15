@@ -11,6 +11,7 @@ import { redundantEndingIds } from './agent-answers'
 import { saidWhileToolsWereOutstanding } from './assistant-entries'
 import { contextLoadedWith, contextRuns } from './context-entries'
 import { inOneBreath } from './entry-folds'
+import { withFleetReleases } from './fleet-release'
 import type { TranscriptEntryFold } from './entry-builders'
 import { createFragments, type FragmentCache } from './fragments'
 import { withPodOomsGrouped } from './pod-oom-entry'
@@ -69,5 +70,7 @@ export function durableEntries(args: {
     store: args.fragments ?? new WeakMap(),
   })
 
-  return inOneBreath(withPodOomsGrouped(events.flatMap((event) => fragmentOf(event))))
+  return inOneBreath(
+    withPodOomsGrouped(withFleetReleases(events).flatMap((event) => fragmentOf(event))),
+  )
 }

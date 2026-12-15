@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { SpawnItem, ToolCall, ToolRun, TranscriptEntry } from '@dltech/atlas-client/transcript'
-import { EAuthor, EEntryKind } from '@dltech/atlas-client/transcript'
-import { EAgentStatus, EAttachmentStore, EOomScope, type Attachment } from '@dltech/atlas-core'
+import { EAuthor, EEntryKind, spawnDockOf } from '@dltech/atlas-client/transcript'
+import {
+  EAgentStatus,
+  EAttachmentStore,
+  EOomScope,
+  recordEventSchema,
+  type Attachment,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 
 import { EMessageAuthor, ENoticeTone, ERowKind, rowsOf, senderLabelOf } from '../rows'
+import { groupedSpawnRowsOf } from '../spawn-groups'
 import { sampleEntryOf } from './entry-samples'
 
 const commanded = (key: string, text: string, name: string): TranscriptEntry => ({
@@ -971,5 +979,128 @@ describe('rowsOf for a sub-agent spawn', () => {
     })
     const notice = rows.find((row) => row.kind === ERowKind.Notice)
     expect(notice).toMatchObject({ kind: ERowKind.Notice, tone: ENoticeTone.Failed })
+  })
+
+  it('lands a held fleet member at its release as one group card', () => {
+    let seq = 0
+    const fleetEvent = (body: Record<string, unknown>): RecordEvent => {
+      seq += 1
+      return recordEventSchema.parse({
+        id: `evt_${seq}`,
+        seq,
+        threadId: 'thr_main',
+        runId: 'run_1',
+        depth: 0,
+        epoch: 0,
+        prevHash: '0'.repeat(64),
+        at: '2026-11-08T20:00:00.000Z',
+        ...body,
+      }) as RecordEvent
+    }
+    const events = [
+      fleetEvent({ type: 'turn-started', turnId: 't1', cause: 'input' }),
+      fleetEvent({
+        type: 'agent-spawned',
+        agentId: 'thr_a',
+        agentType: 'explore',
+        intent: 'vault audit',
+        mode: 'fresh',
+        group: 'step-1',
+      }),
+      fleetEvent({
+        type: 'agent-spawned',
+        agentId: 'thr_b',
+        agentType: 'explore',
+        intent: 'vault audit',
+        mode: 'fresh',
+        group: 'step-1',
+      }),
+      fleetEvent({
+        type: 'agent-ended',
+        agentId: 'thr_a',
+        agentType: 'explore',
+        intent: 'vault audit',
+        status: EAgentStatus.Finished,
+        prose: 'a done',
+        turns: 1,
+        toolCalls: 1,
+        held: true,
+        at: '2026-11-08T20:00:05.000Z',
+      }),
+      fleetEvent({
+        type: 'agent-reported',
+        agentId: 'thr_c',
+        agentType: 'explore',
+        intent: 'vault audit',
+        prose: 'a note',
+        kind: 'progress',
+        at: '2026-11-08T20:00:06.000Z',
+      }),
+      fleetEvent({
+        type: 'agent-ended',
+        agentId: 'thr_b',
+        agentType: 'explore',
+        intent: 'vault audit',
+        status: EAgentStatus.Finished,
+        prose: 'b done',
+        turns: 1,
+        toolCalls: 1,
+        at: '2026-11-08T20:00:09.000Z',
+      }),
+      fleetEvent({ type: 'turn-started', turnId: 't2', cause: 'input' }),
+    ]
+    const spawns = [
+      spawnOf({
+        agentId: 'thr_a',
+        status: EAgentStatus.Finished,
+        endedAt: '2026-11-08T20:00:05.000Z',
+        group: 'step-1',
+      }),
+      spawnOf({
+        agentId: 'thr_b',
+        status: EAgentStatus.Finished,
+        endedAt: '2026-11-08T20:00:09.000Z',
+        group: 'step-1',
+      }),
+    ]
+    const dock = spawnDockOf({ items: spawns, events })
+    const rows = rowsOf({
+      entries: [
+        {
+          ...sampleEntryOf[EEntryKind.AgentReported],
+          key: 'note-c',
+          agentId: 'thr_c',
+          agentType: 'explore',
+          report: 'a note',
+        },
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-a',
+          agentId: 'thr_a',
+          agentType: 'explore',
+          report: 'a done',
+        },
+        {
+          ...sampleEntryOf[EEntryKind.AgentEnded],
+          key: 'end-b',
+          agentId: 'thr_b',
+          agentType: 'explore',
+          report: 'b done',
+        },
+      ],
+      working: false,
+      spawns,
+      landedIds: dock.landedIds,
+      atOf: (id) => events.find((event) => event.id === id)?.at,
+    })
+    const spawnRows = rows.filter((row) => row.kind === ERowKind.Spawn)
+    expect(spawnRows.map((row) => row.agentId)).toEqual(['thr_a', 'thr_b'])
+    const groups = groupedSpawnRowsOf({ rows, overrideOf: () => undefined }).filter(
+      (row) => row.kind === ERowKind.SpawnGroup,
+    )
+    expect(groups).toHaveLength(1)
+    expect(
+      groups[0]?.kind === ERowKind.SpawnGroup && groups[0].members.map((m) => m.agentId),
+    ).toEqual(['thr_a', 'thr_b'])
   })
 })
