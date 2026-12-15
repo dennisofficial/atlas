@@ -12,6 +12,7 @@ import { cancelResize, replacePod, resize } from '@dltech/atlas-native-commands'
 import {
   ControlPlane,
   emptyDigestTimings,
+  isReadableSession,
   pricedView,
   readSessionStatus,
   sessionSummaryOf,
@@ -41,6 +42,7 @@ import {
   type SessionSubscribeInput,
   type SessionUnsubscribeInput,
   type SessionEventsOutput,
+  type SessionListInput,
   type SessionListOutput,
   type SessionMarkReadOutput,
   type SessionMessageDraft,
@@ -211,18 +213,15 @@ export class SessionsService {
     })
   }
 
-  async list(args: {
-    userId: string
-    projectId?: string | undefined
-    limit?: number | undefined
-  }): Promise<SessionListOutput> {
+  async list(args: SessionListInput & { userId: string }): Promise<SessionListOutput> {
     const startedAt = performance.now()
     const timings = emptyDigestTimings()
+    const includeExpiredArchives = args.archivedOnly === true || args.sessionId !== undefined
     const sessions = await this.plane.listSessionDigests({
-      userId: args.userId,
-      projectId: args.projectId,
+      ...args,
+      includeExpiredArchives,
       limit: args.limit ?? 100,
-      withView: true,
+      withView: !includeExpiredArchives,
       timings,
     })
     const durationMs = Math.round(performance.now() - startedAt)
@@ -244,7 +243,15 @@ export class SessionsService {
     })
     const now = Date.now()
     return {
-      sessions: sessions.map((digest) => sessionSummaryOf({ digest, now })),
+      sessions: sessions.map((digest) => {
+        const summary = sessionSummaryOf({ digest, now })
+        if (!includeExpiredArchives || !digest.archivedAt) return summary
+        return {
+          ...summary,
+          sandboxRemoved: digest.deletedAt !== null || digest.sandboxStatus === 'deleted',
+          ...(digest.firstMessageText ? { excerpt: digest.firstMessageText } : {}),
+        }
+      }),
     }
   }
 
@@ -336,7 +343,9 @@ export class SessionsService {
     sessionId: string
     archived: boolean
   }): Promise<SessionArchiveOutput> {
-    const session = await this.requireOwnedSession(args)
+    const session = args.archived
+      ? await this.requireOwnedSession(args)
+      : await this.requireReadableSession(args)
     const archivedAt = args.archived ? new Date().toISOString() : null
     const cascaded = await this.plane.setSessionArchived({
       sessionId: args.sessionId,
@@ -449,7 +458,7 @@ export class SessionsService {
     limit?: number | undefined
     maxBytes?: number | undefined
   }): Promise<SessionEventsOutput> {
-    const session = await this.requireOwnedSession(args)
+    const session = await this.requireReadableSession(args)
     const threadId = await this.threadOf({ session, threadId: args.threadId })
     const page = await this.plane.readEvents({
       threadId,
@@ -484,7 +493,7 @@ export class SessionsService {
     offset?: number | undefined
     length?: number | undefined
   }): Promise<SessionBlobOutput> {
-    await this.requireOwnedSession(args)
+    await this.requireReadableSession(args)
     const referenced = await this.plane.blobReferencedBy({
       sessionId: args.sessionId,
       hash: args.hash,
@@ -505,8 +514,8 @@ export class SessionsService {
   }
 
   async status(args: { userId: string; sessionId: string }): Promise<SessionStatusOutput> {
-    const session = await this.requireOwnedSession(args)
-    this.statusRefresh?.refreshIfStale({ session })
+    const session = await this.requireReadableSession(args)
+    if (session.deletedAt === null) this.statusRefresh?.refreshIfStale({ session })
     const { value } = await readSessionStatus({
       plane: this.plane,
       sessionId: args.sessionId,
@@ -516,8 +525,8 @@ export class SessionsService {
   }
 
   async view(args: { userId: string; sessionId: string }): Promise<SessionViewOutput> {
-    const session = await this.requireOwnedSession(args)
-    this.statusRefresh?.refreshIfStale({ session })
+    const session = await this.requireReadableSession(args)
+    if (session.deletedAt === null) this.statusRefresh?.refreshIfStale({ session })
     const view = await this.plane.readSessionView({
       sessionId: args.sessionId,
       threadId: session.mainThreadId,
@@ -690,8 +699,17 @@ export class SessionsService {
     userId: string
     sessionId: string
   }): Promise<ControlSessionRow> {
+    const session = await this.requireReadableSession(args)
+    if (session.deletedAt !== null) throw new NotFoundException('session not found')
+    return session
+  }
+
+  async requireReadableSession(args: {
+    userId: string
+    sessionId: string
+  }): Promise<ControlSessionRow> {
     const session = await this.plane.readSession({ sessionId: args.sessionId })
-    if (session === undefined || session.userId !== args.userId || session.deletedAt !== null) {
+    if (session === undefined || session.userId !== args.userId || !isReadableSession(session)) {
       throw new NotFoundException('session not found')
     }
     return session

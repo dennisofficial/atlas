@@ -264,7 +264,7 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     return setSessionPodWaitCancelledIn({ state: this.state, ...params })
   }
 
-  async setSessionArchived(params: { sessionId: string; archivedAt: string | null }) {
+  async setSessionArchived(params: Parameters<ControlTx['setSessionArchived']>[0]) {
     return setSessionArchivedIn({ state: this.state, ...params })
   }
 
@@ -275,6 +275,8 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
   async lockSession(sessionId: string): Promise<ControlSessionRow | undefined> {
     return readSessionIn({ state: this.state, sessionId })
   }
+
+  async lockPodRetire(_sessionId: string): Promise<void> {}
 
   async setSessionTitleIfUntitled(params: Parameters<ControlTx['setSessionTitleIfUntitled']>[0]) {
     return setSessionTitleIfUntitledIn({ state: this.state, ...params })

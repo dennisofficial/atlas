@@ -407,6 +407,7 @@ export interface ControlTx {
   readOwnedProjects(params: { userId: string }): Promise<ReadonlyMap<string, string>>
   readProjectOwner(params: { projectId: string }): Promise<string | undefined>
   lockSession(sessionId: string): Promise<ControlSessionRow | undefined>
+  lockPodRetire(sessionId: string): Promise<void>
   setSessionPodDesired(params: {
     sessionId: string
     vcpus: number
@@ -442,7 +443,11 @@ export interface ControlTx {
     vcpus: number | null
     memoryGb: number | null
   }): Promise<boolean>
-  setSessionArchived(params: { sessionId: string; archivedAt: string | null }): Promise<boolean>
+  setSessionArchived(params: {
+    sessionId: string
+    archivedAt: string | null
+    podRetireLocked?: boolean | undefined
+  }): Promise<boolean>
   setSessionReadSeq(params: { sessionId: string; seq: number }): Promise<number | undefined>
   setSessionTitleIfUntitled(params: {
     sessionId: string

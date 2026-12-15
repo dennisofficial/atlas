@@ -106,7 +106,7 @@ export const sessionDigestsIn = async (
           ORDER BY i."inboxId" ASC LIMIT 1
       ) first ON true
       WHERE s."userId" = ${params.userId}
-        AND s."deletedAt" IS NULL
+        AND (s."deletedAt" IS NULL OR (${params.includeExpiredArchives === true}::boolean AND s."archivedAt" IS NOT NULL))
         AND (${anyProject}::boolean OR s."projectId" = ${projectId})
         AND (${anySession}::boolean OR s."id" = ${sessionId})
         AND (${anySpawner}::boolean OR s."spawnedBySessionId" = ${spawnedBySessionId})

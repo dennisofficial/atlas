@@ -106,7 +106,10 @@ export const lastTurnOf = (params: {
 const ownedSessionsOf = (params: { state: State } & SessionListParams): SessionRow[] =>
   [...params.state.sessions.values()]
     .filter((row) => row.userId === params.userId)
-    .filter((row) => row.deletedAt === null)
+    .filter(
+      (row) =>
+        row.deletedAt === null || (params.includeExpiredArchives === true && matchesArchived(row)),
+    )
     .filter((row) => params.projectId === undefined || row.projectId === params.projectId)
     .filter((row) => params.sessionId === undefined || row.sessionId === params.sessionId)
     .filter(

@@ -130,6 +130,64 @@ export function describeControlPlaneSessionArchive(params: ConformanceParams): v
       )
     })
 
+    it('resets a dead pod link on restore and keeps a healthy one', async () => {
+      await seedSession({ sessionId: SESSION, offsetMs: 0 })
+      await seedSession({ sessionId: 'warm', offsetMs: 0 })
+      await plane.setSandboxInstanceId({ sessionId: SESSION, sandboxInstanceId: 'inst-dead' })
+      await plane.setSandboxStatus({ sandboxInstanceId: 'inst-dead', status: 'deleted', at: T0 })
+      await plane.setSandboxInstanceId({ sessionId: 'warm', sandboxInstanceId: 'inst-warm' })
+      await plane.setSandboxStatus({ sandboxInstanceId: 'inst-warm', status: 'sleeping', at: T0 })
+      await plane.parkPod({ sessionId: SESSION })
+      const stamp = after({ iso: T0, offsetMs: 5000 })
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: stamp })
+      await plane.setSessionArchived({ sessionId: 'warm', archivedAt: stamp })
+
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: null })
+      await plane.setSessionArchived({ sessionId: 'warm', archivedAt: null })
+
+      const dead = await plane.readSession({ sessionId: SESSION })
+      expect(dead?.sandboxInstanceId).toBeNull()
+      expect(dead?.sandboxStatus).toBeNull()
+      expect(dead?.sandboxStatusAt).toBeNull()
+      expect(dead?.podParkedAt).toBeNull()
+      expect(await plane.readContextRestorePending({ sessionId: SESSION })).toBeDefined()
+      const warm = await plane.readSession({ sessionId: 'warm' })
+      expect(warm?.sandboxInstanceId).toBe('inst-warm')
+      expect(warm?.sandboxStatus).toBe('sleeping')
+      expect(await plane.readContextRestorePending({ sessionId: 'warm' })).toBeUndefined()
+    })
+
+    it('resets a pod link that was forgotten before its status said the pod was gone', async () => {
+      await seedSession({ sessionId: SESSION, offsetMs: 0 })
+      await plane.setSandboxInstanceId({ sessionId: SESSION, sandboxInstanceId: 'inst-gone' })
+      await plane.setSandboxStatus({ sandboxInstanceId: 'inst-gone', status: 'sleeping', at: T0 })
+      await plane.setSandboxInstanceId({ sessionId: SESSION, sandboxInstanceId: null })
+      const stamp = after({ iso: T0, offsetMs: 5000 })
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: stamp })
+
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: null })
+
+      const row = await plane.readSession({ sessionId: SESSION })
+      expect(row?.sandboxInstanceId).toBeNull()
+      expect(row?.sandboxStatus).toBeNull()
+      expect(row?.sandboxStatusAt).toBeNull()
+      expect(await plane.readContextRestorePending({ sessionId: SESSION })).toBeDefined()
+    })
+
+    it('changes nothing when a session that is not archived is restored', async () => {
+      await seedSession({ sessionId: SESSION, offsetMs: 0 })
+      await plane.setSandboxInstanceId({ sessionId: SESSION, sandboxInstanceId: 'inst-live' })
+      await plane.setSandboxStatus({ sandboxInstanceId: 'inst-live', status: 'running', at: T0 })
+
+      expect(await plane.setSessionArchived({ sessionId: SESSION, archivedAt: null })).toEqual([])
+
+      const row = await plane.readSession({ sessionId: SESSION })
+      expect(row?.archivedAt).toBeNull()
+      expect(row?.sandboxInstanceId).toBe('inst-live')
+      expect(row?.sandboxStatus).toBe('running')
+      expect(await plane.readContextRestorePending({ sessionId: SESSION })).toBeUndefined()
+    })
+
     it('unarchives the nested descendants the cascade archived and nothing else', async () => {
       await seedSession({ sessionId: SESSION, offsetMs: 0 })
       await plane.spawnPeer({

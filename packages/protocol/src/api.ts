@@ -22,6 +22,10 @@ import { sessionSubscriptionSchema } from './session-subscriptions'
 
 export const sessionListInputSchema = z.strictObject({
   projectId: z.string().min(1).optional(),
+  sessionId: z.string().min(1).optional(),
+  archivedOnly: z.boolean().optional(),
+  search: z.string().trim().max(400).optional(),
+  after: z.strictObject({ createdAt: z.iso.datetime(), sessionId: z.string().min(1) }).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 })
 
@@ -234,6 +238,8 @@ export const sessionSummarySchema = z.strictObject({
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   archivedAt: z.string().nullable(),
+  sandboxRemoved: z.boolean().optional(),
+  excerpt: z.string().optional(),
   lastAssistantSeq: z.number().int().min(0).optional(),
   lastTurn: sessionTurnEndingSchema.nullable().optional(),
   headSeq: z.number().int().min(0).optional(),

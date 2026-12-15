@@ -61,13 +61,14 @@ describe('SessionsService blob reads', () => {
     plane: ControlPlane
     service: SessionsService
     userId: string
+    repetitions?: number
   }) => {
     const created = await args.service.create({ userId: args.userId, projectId: 'proj-a' })
     const lease = await args.plane.grant({
       sessionId: created.sessionId,
       hostId: 9001,
     })
-    const output = { text: 'tool-output-'.repeat(800_000) }
+    const output = { text: 'tool-output-'.repeat(args.repetitions ?? 800_000) }
     const { body, blobs } = spillBody({
       body: { type: 'tool-result', callId: toCallId('call-1'), name: 'bash', output },
       thresholdBytes: 262_144,
@@ -125,6 +126,43 @@ describe('SessionsService blob reads', () => {
     }
     const reassembled = Buffer.concat(chunks)
     expect(reassembled.equals(Buffer.from(canonicalJson(output), 'utf8'))).toBe(true)
+  })
+
+  it('opens an expired archive and restores the original log and blob in place', async () => {
+    const { service, plane } = setup()
+    const userId = 'user-a'
+    const { created, blob } = await seedSpilledToolResult({
+      plane,
+      service,
+      userId,
+      repetitions: 25_000,
+    })
+    const { sessionId } = created
+    const owner = { userId, sessionId }
+    await service.archive({ ...owner, archived: true })
+    await testDb().db.orm.public.Session.where({ id: sessionId }).updateAndCount({
+      deletedAt: new Date(),
+      podRetiredAt: new Date(),
+      sandboxStatus: 'deleted',
+    })
+    expect((await service.list({ userId })).sessions).toEqual([])
+    expect(
+      (await service.list({ userId, archivedOnly: true, projectId: 'proj-a' })).sessions,
+    ).toMatchObject([{ sessionId, sandboxRemoved: true }])
+    expect((await service.list(owner)).sessions).toHaveLength(1)
+    const original = await service.events(owner)
+    expect(original.events).toHaveLength(1)
+    const page = { ...owner, hash: blob.hash, length: 32 }
+    const first = await service.blob(page)
+    await expect(service.blob({ ...page, userId: 'user-b' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    )
+    await service.archive({ ...owner, archived: false })
+    expect((await service.list({ userId })).sessions).toMatchObject([
+      { sessionId, archivedAt: null },
+    ])
+    expect(await service.events(owner)).toEqual(original)
+    expect(await service.blob(page)).toEqual(first)
   })
 
   it('never serves another session’s blob or an unreferenced hash', async () => {

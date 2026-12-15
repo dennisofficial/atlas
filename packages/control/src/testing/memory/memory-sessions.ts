@@ -1,5 +1,5 @@
 import type { ControlSessionRow } from '../../port'
-import { sessionRowOf, type State } from './memory-state'
+import { sessionRowOf, type SessionRow, type State } from './memory-state'
 
 export const readSessionIn = (params: {
   state: State
@@ -164,6 +164,24 @@ export const setSessionPodWaitCancelledIn = (params: {
   return true
 }
 
+export const podNeedsRecreation = (params: { row: SessionRow; state: State }): boolean => {
+  const { row, state } = params
+  if (row.archivedAt === null) return false
+  const podGone =
+    row.sandboxInstanceId === null ||
+    row.sandboxStatus === 'deleting' ||
+    row.sandboxStatus === 'deleted'
+  if (!podGone) return false
+  const pod = row.podSessionId ?? row.sessionId
+  return [...state.sessions.values()].every(
+    (peer) =>
+      peer.sessionId === row.sessionId ||
+      (peer.podSessionId ?? peer.sessionId) !== pod ||
+      peer.deletedAt !== null ||
+      (peer.archivedAt !== null && peer.sandboxInstanceId === null),
+  )
+}
+
 export const setSessionArchivedIn = (params: {
   state: State
   sessionId: string
@@ -171,7 +189,21 @@ export const setSessionArchivedIn = (params: {
 }): boolean => {
   const row = params.state.sessions.get(params.sessionId)
   if (row === undefined) return false
-  row.archivedAt = params.archivedAt
+  if (params.archivedAt !== null) {
+    row.archivedAt = params.archivedAt
+    return true
+  }
+  if (podNeedsRecreation({ row, state: params.state })) {
+    row.sandboxInstanceId = null
+    row.sandboxStatus = null
+    row.sandboxStatusAt = null
+    row.sandboxStatusReason = null
+    row.podParkedAt = null
+    row.podParkError = null
+    params.state.contextRestorePending.set(params.sessionId, new Date().toISOString())
+  }
+  row.archivedAt = null
+  row.deletedAt = null
   return true
 }
 

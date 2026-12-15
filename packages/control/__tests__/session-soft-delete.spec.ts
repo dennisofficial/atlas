@@ -112,3 +112,185 @@ it('leaves an unarchived session alone whatever its age', async () => {
   expect(softDeleted).toBe(0)
   expect(await deletedAtOf('live')).toBeNull()
 })
+
+const sessionOf = (sessionId: string) =>
+  testDb()
+    .db.orm.public.Session.where({ id: sessionId })
+    .select(
+      'archivedAt',
+      'deletedAt',
+      'sandboxInstanceId',
+      'sandboxStatus',
+      'sandboxStatusAt',
+      'podParkedAt',
+      'podRetiredAt',
+    )
+    .first()
+
+const publishPod = async (args: {
+  sessionId: string
+  fields: {
+    sandboxInstanceId?: string | null
+    sandboxStatus?: string | null
+    sandboxStatusAt?: Date | null
+    podParkedAt?: Date | null
+    podRetiredAt?: Date | null
+    podSessionId?: string | null
+  }
+}): Promise<void> => {
+  await testDb().db.orm.public.Session.where({ id: args.sessionId }).updateAndCount(args.fields)
+}
+
+it('restores an archived session with the nested descendants the cascade archived and clears their deletedAt', async () => {
+  await seedSessions(['root', 'other'])
+  const plane = planeOf()
+  await plane.spawnPeer({
+    spawnerSessionId: 'root',
+    sessionId: 'leaf',
+    mainThreadId: 'thr-leaf',
+    title: 'Leaf session',
+  })
+  await setArchived({ ids: ['root', 'leaf', 'other'], archivedAt: hoursBefore(30), deletedAt: NOW })
+
+  const restored = await plane.setSessionArchived({ sessionId: 'root', archivedAt: null })
+
+  expect(restored).toEqual(['leaf'])
+  expect(await sessionOf('root')).toMatchObject({ archivedAt: null, deletedAt: null })
+  expect(await sessionOf('leaf')).toMatchObject({ archivedAt: null, deletedAt: null })
+  expect(await deletedAtOf('other')).toEqual(NOW)
+})
+
+it('restores a retired pod and queues its context restore', async () => {
+  await seedSessions(['cold', 'warm'])
+  const plane = planeOf()
+  await publishPod({
+    sessionId: 'cold',
+    fields: {
+      sandboxInstanceId: 'inst-cold',
+      sandboxStatus: 'deleted',
+      sandboxStatusAt: NOW,
+      podParkedAt: NOW,
+      podRetiredAt: NOW,
+    },
+  })
+  await publishPod({
+    sessionId: 'warm',
+    fields: {
+      sandboxInstanceId: 'inst-warm',
+      sandboxStatus: 'sleeping',
+      sandboxStatusAt: NOW,
+    },
+  })
+  await setArchived({ ids: ['cold'], archivedAt: hoursBefore(30), deletedAt: NOW })
+  await setArchived({ ids: ['warm'], archivedAt: hoursBefore(1) })
+
+  await plane.setSessionArchived({ sessionId: 'cold', archivedAt: null })
+  await plane.setSessionArchived({ sessionId: 'warm', archivedAt: null })
+
+  expect(await sessionOf('cold')).toMatchObject({
+    archivedAt: null,
+    deletedAt: null,
+    sandboxInstanceId: null,
+    sandboxStatus: null,
+    sandboxStatusAt: null,
+    podParkedAt: null,
+    podRetiredAt: null,
+  })
+  expect(await plane.readContextRestorePending({ sessionId: 'cold' })).toBeDefined()
+  expect(await sessionOf('warm')).toMatchObject({
+    archivedAt: null,
+    sandboxInstanceId: 'inst-warm',
+    sandboxStatus: 'sleeping',
+    sandboxStatusAt: NOW,
+  })
+  expect(await plane.readContextRestorePending({ sessionId: 'warm' })).toBeUndefined()
+})
+
+it('leaves the pod link alone while a teammate on the same pod is still live', async () => {
+  await seedSessions(['owner', 'mate'])
+  const plane = planeOf()
+  await publishPod({ sessionId: 'mate', fields: { podSessionId: 'owner' } })
+  await publishPod({
+    sessionId: 'mate',
+    fields: { sandboxInstanceId: 'inst-shared', sandboxStatus: 'deleted', sandboxStatusAt: NOW },
+  })
+  await setArchived({ ids: ['mate'], archivedAt: hoursBefore(30), deletedAt: NOW })
+
+  await plane.setSessionArchived({ sessionId: 'mate', archivedAt: null })
+
+  expect(await sessionOf('mate')).toMatchObject({
+    archivedAt: null,
+    deletedAt: null,
+    sandboxInstanceId: 'inst-shared',
+    sandboxStatus: 'deleted',
+  })
+  expect(await plane.readContextRestorePending({ sessionId: 'mate' })).toBeUndefined()
+})
+
+it('keeps the pod link while an archived teammate on the pod still holds the instance', async () => {
+  await seedSessions(['owner', 'mate'])
+  const plane = planeOf()
+  await publishPod({ sessionId: 'mate', fields: { podSessionId: 'owner' } })
+  await publishPod({
+    sessionId: 'mate',
+    fields: {
+      sandboxInstanceId: 'inst-shared',
+      sandboxStatus: 'deleted',
+      sandboxStatusAt: NOW,
+      podSessionId: 'owner',
+    },
+  })
+  await publishPod({
+    sessionId: 'owner',
+    fields: { sandboxInstanceId: 'inst-shared', sandboxStatus: 'sleeping', sandboxStatusAt: NOW },
+  })
+  await setArchived({ ids: ['owner'], archivedAt: hoursBefore(1) })
+  await setArchived({ ids: ['mate'], archivedAt: hoursBefore(30), deletedAt: NOW })
+
+  await plane.setSessionArchived({ sessionId: 'mate', archivedAt: null })
+
+  expect(await sessionOf('mate')).toMatchObject({
+    sandboxInstanceId: 'inst-shared',
+    sandboxStatus: 'deleted',
+  })
+  expect(await plane.readContextRestorePending({ sessionId: 'mate' })).toBeUndefined()
+})
+
+it('resets the pod link once the only teammate on the pod has forgotten its own', async () => {
+  await seedSessions(['owner', 'mate'])
+  const plane = planeOf()
+  await publishPod({ sessionId: 'mate', fields: { podSessionId: 'owner' } })
+  await publishPod({
+    sessionId: 'mate',
+    fields: { sandboxStatus: 'sleeping', sandboxStatusAt: NOW, podSessionId: 'owner' },
+  })
+  await setArchived({ ids: ['owner'], archivedAt: hoursBefore(30), deletedAt: NOW })
+  await setArchived({ ids: ['mate'], archivedAt: hoursBefore(30), deletedAt: NOW })
+
+  await plane.setSessionArchived({ sessionId: 'mate', archivedAt: null })
+
+  expect(await sessionOf('mate')).toMatchObject({
+    sandboxInstanceId: null,
+    sandboxStatus: null,
+  })
+  expect(await plane.readContextRestorePending({ sessionId: 'mate' })).toBeDefined()
+})
+
+it('leaves a live session untouched when it is asked to restore it', async () => {
+  await seedSessions(['live'])
+  const plane = planeOf()
+  await publishPod({
+    sessionId: 'live',
+    fields: { sandboxInstanceId: 'inst-live', sandboxStatus: 'running', sandboxStatusAt: NOW },
+  })
+
+  expect(await plane.setSessionArchived({ sessionId: 'live', archivedAt: null })).toEqual([])
+
+  expect(await sessionOf('live')).toMatchObject({
+    archivedAt: null,
+    deletedAt: null,
+    sandboxInstanceId: 'inst-live',
+    sandboxStatus: 'running',
+  })
+  expect(await plane.readContextRestorePending({ sessionId: 'live' })).toBeUndefined()
+})

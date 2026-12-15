@@ -185,11 +185,15 @@ export const archiveIn = async (params: {
   at: string
 }): Promise<string[]> => {
   const { tx, sessionId, archivedAt } = params
+  const restoring = archivedAt === null
+  if (restoring) await tx.lockPodRetire(sessionId)
   const before = await tx.lockSession(sessionId)
   if (before === undefined) throw new Error(`unknown session ${sessionId}`)
   const previous = before.archivedAt
   const stamp = archivedAt === null ? null : (previous ?? archivedAt)
-  if (!(await tx.setSessionArchived({ sessionId, archivedAt: stamp }))) {
+  if (
+    !(await tx.setSessionArchived({ sessionId, archivedAt: stamp, podRetireLocked: restoring }))
+  ) {
     throw new Error(`unknown session ${sessionId}`)
   }
   if (stamp !== null && previous === null)

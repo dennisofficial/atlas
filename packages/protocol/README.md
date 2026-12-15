@@ -151,7 +151,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 ### Speak the session API
 
-- `sessionListInputSchema`, `sessionSummarySchema`, `sessionListOutputSchema`: the session list.
+- `sessionListInputSchema`, `sessionSummarySchema`, `sessionListOutputSchema`: the session list. Pass `archivedOnly` to search all archived history, optionally scoped to `projectId`, filtered by `search` and paginated by `after` (creation timestamp and session id). Pass `sessionId` to load a single session, even after sandbox cleanup. Explicit archive results may include an `excerpt` and `sandboxRemoved`. Restore with `sessions.archive` and `archived: false`.
 - `podPowerSchema`, `PodPowerOutput`: the power phase of a session's pod as the API reports it — the
   phase, the time it began as `since`, and the park error — which `sessionSummarySchema` carries as
   its optional `power`.

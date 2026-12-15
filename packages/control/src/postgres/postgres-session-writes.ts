@@ -190,20 +190,64 @@ export const setSessionPodWaitCancelledIn = async (params: {
   return changed === 1
 }
 
+const resetRetiredPodIn = async (params: { tx: Tx; sessionId: string }): Promise<void> => {
+  await params.tx.query(
+    params.tx.raw.sql`UPDATE "public"."Session" s
+      SET "sandboxInstanceId" = NULL,
+        "sandboxStatus" = NULL,
+        "sandboxStatusAt" = NULL,
+        "sandboxStatusReason" = NULL,
+        "podParkedAt" = NULL,
+        "podParkError" = NULL,
+        "podRetiredAt" = NULL,
+        "contextRestorePendingAt" = ${new Date().toISOString()}::timestamptz
+      WHERE s."id" = ${params.sessionId}
+        AND s."archivedAt" IS NOT NULL
+        AND (
+          s."podRetiredAt" IS NOT NULL
+          OR s."sandboxInstanceId" IS NULL
+          OR s."sandboxStatus" IN ('deleting', 'deleted')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "public"."Session" peer
+          WHERE COALESCE(peer."podSessionId", peer."id") = COALESCE(s."podSessionId", s."id")
+            AND peer."id" <> s."id"
+            AND peer."deletedAt" IS NULL
+            AND (peer."archivedAt" IS NULL OR peer."sandboxInstanceId" IS NOT NULL)
+        )
+      RETURNING s."id"`
+      .returnsRow({ id: 'pg/text@1' })
+      .build(),
+  )
+}
+
 export const setSessionArchivedIn = async (params: {
   tx: Tx
   sessionId: string
   archivedAt: string | null
+  podRetireLocked?: boolean | undefined
 }): Promise<boolean> => {
-  if (params.archivedAt === null) {
+  if (params.archivedAt !== null) {
+    const changed = await params.tx.orm.public.Session.where({
+      id: params.sessionId,
+    }).updateAndCount({ archivedAt: new Date(params.archivedAt) })
+    return changed === 1
+  }
+  if (params.podRetireLocked !== true) {
     await lockPodRetireOfSessionIn({ tx: params.tx, sessionId: params.sessionId })
   }
-  const changed = await params.tx.orm.public.Session.where({
-    id: params.sessionId,
-  }).updateAndCount({
-    archivedAt: params.archivedAt === null ? null : new Date(params.archivedAt),
-  })
-  return changed === 1
+  await resetRetiredPodIn({ tx: params.tx, sessionId: params.sessionId })
+  const rows = await params.tx.query(
+    params.tx.raw.sql`UPDATE "public"."Session"
+      SET "archivedAt" = NULL,
+        "deletedAt" = NULL,
+        "podRetiredAt" = NULL
+      WHERE "id" = ${params.sessionId}
+      RETURNING "id"`
+      .returnsRow({ id: 'pg/text@1' })
+      .build(),
+  )
+  return rows.length === 1
 }
 
 export const setSessionTitleIfUntitledIn = async (params: {

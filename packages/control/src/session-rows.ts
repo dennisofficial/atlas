@@ -35,6 +35,9 @@ export type ControlSessionRow = {
   routineId: string | null
 }
 
+export const isReadableSession = (session: ControlSessionRow): boolean =>
+  session.deletedAt === null || session.archivedAt !== null
+
 export type SessionPageCursor = { createdAt: string; sessionId: string }
 
 export type SessionListParams = {
@@ -44,6 +47,7 @@ export type SessionListParams = {
   spawnedBySessionId?: string | undefined
   limit: number
   archivedOnly?: boolean | undefined
+  includeExpiredArchives?: boolean | undefined
   liveOnly?: boolean | undefined
   search?: string | undefined
   after?: SessionPageCursor | undefined
