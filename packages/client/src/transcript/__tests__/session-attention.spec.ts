@@ -3,6 +3,9 @@ import { describe, expect, it } from 'bun:test'
 import {
   ERunFailureKind,
   ERunRemedy,
+  ETurnCause,
+  ETurnEndedBy,
+  ETurnOutcome,
   chainEvents,
   toRunId,
   toThreadId,
@@ -83,6 +86,40 @@ describe('sessionAttentionOf', () => {
     })
 
     expect(attention).toBeNull()
+  })
+
+  it('clears the previous failure as soon as a new turn starts, before any speech', () => {
+    const attention = sessionAttentionOf({
+      events: eventsOf([
+        { type: 'user-said', text: 'go' },
+        { type: 'run-failed', failure: extraUsage },
+        {
+          type: 'turn-ended',
+          turnId: 'turn-1',
+          outcome: ETurnOutcome.Failed,
+          by: ETurnEndedBy.Agent,
+        },
+        { type: 'turn-started', turnId: 'turn-2', cause: ETurnCause.Input },
+      ]),
+      working: false,
+    })
+
+    expect(attention).toBeNull()
+  })
+
+  it('keeps a failure the newest turn start did not supersede', () => {
+    const attention = sessionAttentionOf({
+      events: eventsOf([
+        { type: 'user-said', text: 'go' },
+        { type: 'run-failed', failure: extraUsage },
+        { type: 'turn-started', turnId: 'turn-2', cause: ETurnCause.Input },
+        { type: 'run-failed', failure: quota },
+      ]),
+      working: false,
+    })
+
+    expect(attention?.failure).toEqual(quota)
+    expect(attention?.failureSeq).toBe(4)
   })
 
   it('has nothing to say without a failure', () => {

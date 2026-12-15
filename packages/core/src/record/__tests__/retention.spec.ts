@@ -85,6 +85,16 @@ describe('retainedOf', () => {
     expect(seqsOf({ events, before: 4 })).toEqual([1, 2, 3])
   })
 
+  it('drops a failure once a later turn starts without a new message', () => {
+    const events = log([runFailed, ...turnPair('a'), ...turnPair('b')])
+    expect(seqsOf({ events, before: 6 })).toEqual([4, 5])
+  })
+
+  it('keeps a run-failed that follows the newest turn start', () => {
+    const events = log([...turnPair('a'), runFailed])
+    expect(seqsOf({ events, before: 4 })).toEqual([1, 2, 3])
+  })
+
   it('drops a tool call together with its result', () => {
     const events = log([...call('c1'), ...call('c2'), { type: 'user-said', text: 'go' }])
     expect(seqsOf({ events, before: 5 })).toEqual([])

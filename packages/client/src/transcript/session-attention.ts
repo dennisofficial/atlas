@@ -1,5 +1,6 @@
 import {
   ERunRemedy,
+  SUPERSEDED_BY,
   providerLabelOf,
   remediesOf,
   type RecordEvent,
@@ -28,7 +29,7 @@ const RUN_GATED: ReadonlySet<ERunRemedy> = new Set([
 const isRunFailed = (event: RecordEvent): event is RunFailedEvent => event.type === 'run-failed'
 
 const supersedesFailure = (event: RecordEvent): boolean =>
-  event.type === 'user-said' || event.type === 'assistant-said'
+  SUPERSEDED_BY['run-failed'].includes(event.type)
 
 const superseded = (args: { events: readonly RecordEvent[]; seq: number }): boolean =>
   args.events.some((event) => event.seq > args.seq && supersedesFailure(event))

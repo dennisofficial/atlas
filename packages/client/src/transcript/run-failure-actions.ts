@@ -58,5 +58,10 @@ export function runFailureActionsOf(args: {
   const offered = attention.remedies
     .filter((entry) => entry.remedy !== ERunRemedy.OpenAgent || agentId !== undefined)
     .map((entry) => offeredOf({ entry, pending }))
-  return withSwitchModel(offered).map((action, index) => ({ ...action, primary: index === 0 }))
+  return withSwitchModel(offered).map((action, index) => ({
+    ...action,
+    primary: index === 0,
+    disabled:
+      action.disabled || (pending === ERunRemedy.Retry && action.id === ERunRemedy.SwitchModel),
+  }))
 }

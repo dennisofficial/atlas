@@ -175,7 +175,9 @@ const supersederSeqsOf = <TEvent extends RecordEvent>(args: {
   const pending = new Set<string>()
   for (const event of args.events) {
     if (isFailureBearing(event) && args.kept(event)) {
-      for (const type of SUPERSEDED_BY['run-failed']) pending.add(type)
+      for (const type of SUPERSEDED_BY['run-failed']) {
+        if (retentionOf(type) === ERetention.None) pending.add(type)
+      }
       continue
     }
     if (event.seq >= args.before || !pending.has(event.type)) continue

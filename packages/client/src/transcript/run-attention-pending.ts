@@ -21,6 +21,7 @@ export const activePendingOf = (args: {
   working: boolean
 }): PendingRemedy | null => {
   const { pending, key, working } = args
-  if (pending === null || working || key === null || pending.key !== key) return null
+  if (pending === null || pending.key !== key) return null
+  if (working && pending.remedy === ERunRemedy.Resume) return null
   return pending.remedy
 }

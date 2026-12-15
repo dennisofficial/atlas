@@ -118,7 +118,14 @@ export const transcriptEventsOf = (
   const cached = cache.get(events)
   if (cached !== undefined && cached.pluginTypes === pluginTypes) return cached.events
   const wakes = new Map(sandboxWakesOf(events).map((wake) => [wake.startedSeq, wake]))
+  const turnStart = events.findLast((event) => event.type === 'turn-started')
   const mapped = events.flatMap((event) => {
+    if (
+      (event.type === 'run-failed' || event.type === 'turn-failed') &&
+      turnStart?.threadId === event.threadId &&
+      event.seq < turnStart.seq
+    )
+      return []
     const transcript = stableTranscriptEventOf({ event, pluginTypes, wakes })
     return transcript === null ? [] : [transcript]
   })
