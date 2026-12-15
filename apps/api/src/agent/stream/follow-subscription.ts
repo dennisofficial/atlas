@@ -5,6 +5,7 @@ import {
   type SessionChange,
   type StreamServerMessage,
 } from '@dltech/atlas-protocol'
+import { isReadableSession } from '@dltech/atlas-control'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import {
@@ -51,7 +52,11 @@ export class FollowSubscription implements FollowTarget {
     try {
       const session = await this.args.deps.plane.readSession({ sessionId: this.sessionId })
       if (this.stopped) return
-      if (session === undefined || session.userId !== this.args.connection.userId) {
+      if (
+        session === undefined ||
+        session.userId !== this.args.connection.userId ||
+        !isReadableSession(session)
+      ) {
         return this.endNotFound()
       }
       const requested = this.args.threadId ?? session.mainThreadId

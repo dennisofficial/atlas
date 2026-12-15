@@ -6,6 +6,7 @@ import {
   drawerSearchBarPropsOf,
   usesNativeSearchOf,
 } from '../drawer-header-items'
+import type { HeaderBarButtonItem } from 'react-native-screens'
 
 const noop = () => {}
 
@@ -31,17 +32,17 @@ describe('usesNativeSearchOf', () => {
   })
 })
 
+const buttonLabelsOf = (items: readonly HeaderBarButtonItem[]): string[] =>
+  items.flatMap((item) =>
+    item.type === 'button' && item.accessibilityLabel !== undefined
+      ? [item.accessibilityLabel]
+      : [],
+  )
+
 describe('drawerBarItemsOf', () => {
-  it('always offers a plus button on the right', () => {
-    const { right } = drawerBarItemsOf({ onNewSession: noop })
-    expect(right).toEqual([
-      {
-        accessibilityLabel: 'New session',
-        icon: { type: 'sfSymbol', name: 'plus' },
-        onPress: noop,
-        type: 'button',
-      },
-    ])
+  it('offers the archive beside the plus button on the right', () => {
+    const { right } = drawerBarItemsOf({ onNewSession: noop, onOpenArchive: noop })
+    expect(buttonLabelsOf(right)).toEqual(['Archived sessions', 'New session'])
   })
 
   it('runs the new session action when the plus button is pressed', () => {
@@ -50,10 +51,25 @@ describe('drawerBarItemsOf', () => {
       onNewSession: () => {
         pressed += 1
       },
+      onOpenArchive: noop,
     })
-    const item = right[0]
+    const item = right[1]
     if (item?.type !== 'button') throw new Error('new session item is not a button')
     item.onPress()
     expect(pressed).toBe(1)
+  })
+
+  it('runs the archive action from the archive button', () => {
+    let opened = 0
+    const { right } = drawerBarItemsOf({
+      onNewSession: noop,
+      onOpenArchive: () => {
+        opened += 1
+      },
+    })
+    const item = right[0]
+    if (item?.type !== 'button') throw new Error('archive item is not a button')
+    item.onPress()
+    expect(opened).toBe(1)
   })
 })

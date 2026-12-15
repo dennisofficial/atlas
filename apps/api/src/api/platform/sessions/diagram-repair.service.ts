@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common'
-import { ControlPlane } from '@dltech/atlas-control'
+import { ControlPlane, isReadableSession } from '@dltech/atlas-control'
 import { diagramKey, EDiagramRepair, type DiagramRepairOutcome } from '@dltech/atlas-core'
 import { db, isUniqueViolation } from '@dltech/atlas-db'
 import type {
@@ -72,7 +72,11 @@ export class DiagramRepairService {
     userId: string
     input: DiagramRepairListInput
   }): Promise<DiagramRepairListOutput> {
-    await this.requireOwnedSession({ userId: args.userId, sessionId: args.input.sessionId })
+    await this.requireOwnedSession({
+      userId: args.userId,
+      sessionId: args.input.sessionId,
+      readOnly: true,
+    })
     const rows = await db.orm.public.DiagramRepair.where({ sessionId: args.input.sessionId }).all()
     return { repairs: rows.map((row) => ({ source: row.source, outcome: outcomeOf(row) })) }
   }
@@ -145,9 +149,17 @@ export class DiagramRepairService {
     return row ?? undefined
   }
 
-  private async requireOwnedSession(args: { userId: string; sessionId: string }): Promise<void> {
+  private async requireOwnedSession(args: {
+    userId: string
+    sessionId: string
+    readOnly?: boolean
+  }): Promise<void> {
     const session = await this.plane.readSession({ sessionId: args.sessionId })
-    if (session === undefined || session.userId !== args.userId || session.deletedAt !== null) {
+    if (
+      session === undefined ||
+      session.userId !== args.userId ||
+      (args.readOnly ? !isReadableSession(session) : session.deletedAt !== null)
+    ) {
       throw new NotFoundException('session not found')
     }
   }

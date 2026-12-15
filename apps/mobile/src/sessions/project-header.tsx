@@ -48,6 +48,7 @@ export type TProjectHeaderProps = {
   onOpenSettings: (projectId: string) => void
   onReorder: () => void
   onChangePhoto: (projectId: string) => void
+  onOpenArchive: (project: { projectId: string; projectName: string }) => void
 }
 
 export const ProjectHeader = ({
@@ -58,6 +59,7 @@ export const ProjectHeader = ({
   onOpenSettings,
   onReorder,
   onChangePhoto,
+  onOpenArchive,
 }: TProjectHeaderProps) => {
   const theme = useTheme()
   const projectId = section.projectId
@@ -73,6 +75,10 @@ export const ProjectHeader = ({
 
   const handleChangePhoto = () => {
     if (projectId !== null) onChangePhoto(projectId)
+  }
+
+  const handleOpenArchive = () => {
+    if (projectId !== null) onOpenArchive({ projectId, projectName: section.title })
   }
 
   const row = (
@@ -116,7 +122,12 @@ export const ProjectHeader = ({
 
   if (projectId === null) return row
   return (
-    <ProjectHeaderMenu surface={surface} onReorder={onReorder} onChangePhoto={handleChangePhoto}>
+    <ProjectHeaderMenu
+      surface={surface}
+      onReorder={onReorder}
+      onChangePhoto={handleChangePhoto}
+      onOpenArchive={handleOpenArchive}
+    >
       {row}
     </ProjectHeaderMenu>
   )

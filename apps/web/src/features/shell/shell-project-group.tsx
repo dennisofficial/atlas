@@ -1,4 +1,4 @@
-import { ChevronRight, GripVertical, Settings, SquarePen } from 'lucide-react'
+import { Archive, ChevronRight, GripVertical, Settings, SquarePen } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 
 import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
@@ -12,6 +12,7 @@ import {
 
 import { ProjectHeaderIcon } from './project-header-icon'
 import { ProjectHoverCard } from './project-hover-card'
+import { archivedSessionsHrefOf } from './project-archived-href'
 import { ProjectCard } from './shell-project-card'
 import { RowAction } from './shell-row-action'
 import { ThreadRow } from './shell-thread-row'
@@ -139,6 +140,11 @@ export function ProjectGroup({
                 <Settings />
               </RowAction>
             </span>
+          )}
+          {project !== null && (
+            <RowAction label="Archived sessions" href={archivedSessionsHrefOf(project.id)}>
+              <Archive />
+            </RowAction>
           )}
           <RowAction label={newThreadLabelOf(project)} href={newThreadHrefOf(project)}>
             <SquarePen />

@@ -98,6 +98,13 @@ const AppStack = () => {
         }}
       />
       <Stack.Screen
+        name="archived/index"
+        options={{
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'Archived', barWidth, buttons: 2 }),
+        }}
+      />
+      <Stack.Screen
         name="session-file"
         options={{
           ...pushedHeaderOptions,

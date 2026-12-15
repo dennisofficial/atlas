@@ -5,6 +5,7 @@ import {
   projectFileMountSetSchema,
   projectRepoTreeSchema,
   projectIdInputSchema,
+  projectRecentCommitsSchema,
   projectInstructionSaveSchema,
   projectInstructionSchema,
   projectMcpServerKeySchema,
@@ -24,6 +25,7 @@ import {
   type ProjectFileMountList,
   type ProjectFileMountSetInput,
   type ProjectRepoTree,
+  type ProjectRecentCommits,
   type ProjectIdInput,
   type ProjectInstruction,
   type ProjectInstructionSave,
@@ -40,7 +42,7 @@ import {
   type ResourceMcpServerList,
   type SettingList,
 } from '@dltech/atlas-wire'
-import { BadGatewayException, Inject, NotFoundException } from '@nestjs/common'
+import { Inject } from '@nestjs/common'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { z } from 'zod'
 import {
@@ -51,9 +53,8 @@ import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session
 import { assertFreshSession } from '../../../_module/session/fresh-session'
 import { EGithubCallSource } from '@dltech/atlas-github'
 import { GithubRepoReads } from '@dltech/atlas-github'
-import { isGithubBudgetParked, withGithubRequestBudget } from '@dltech/atlas-github'
 import { GithubRequestCoordinator } from '@dltech/atlas-github'
-import { GithubUserReadFailed } from '@dltech/atlas-github'
+import { withProjectGithubRead } from './project-github-read'
 import { ProjectFileMountsService } from './project-file-mounts.service'
 import { ProjectInstructionsService } from './project-instructions.service'
 import { ProjectResourcesService } from './project-resources.service'
@@ -224,35 +225,42 @@ export class ProjectResourcesRouter {
   }
 
   @Query({ input: projectIdInputSchema, output: projectRepoTreeSchema })
-  async repoTree(
+  repoTree(@Input() input: ProjectIdInput, @Ctx() ctx: SessionTrpcCtx): Promise<ProjectRepoTree> {
+    return withProjectGithubRead({
+      store: this.githubBudget,
+      loadWorkspace: () => this.projects.workspace({ userId: ctx.auth.userId, ...input }),
+      read: ({ owner, repo, token, baseBranch }) =>
+        this.githubReads.listTree({
+          source: EGithubCallSource.RepoTree,
+          token,
+          owner,
+          repo,
+          ref: baseBranch ?? 'HEAD',
+        }),
+      empty: { entries: [], truncated: false },
+      failureMessage: 'github could not list the repository tree',
+    })
+  }
+
+  @Query({ input: projectIdInputSchema, output: projectRecentCommitsSchema })
+  recentCommits(
     @Input() input: ProjectIdInput,
     @Ctx() ctx: SessionTrpcCtx,
-  ): Promise<ProjectRepoTree> {
-    const workspace = await this.projects.workspace({ userId: ctx.auth.userId, ...input })
-    const [owner, repo] = workspace.repo?.split('/') ?? []
-    const token = workspace.githubToken
-    if (owner === undefined || repo === undefined || token === null) {
-      return { entries: [], truncated: false }
-    }
-    try {
-      return await withGithubRequestBudget({
-        store: this.githubBudget,
-        run: () =>
-          this.githubReads.listTree({
-            source: EGithubCallSource.RepoTree,
-            token,
-            owner,
-            repo,
-            ref: workspace.baseBranch ?? 'HEAD',
-          }),
-      })
-    } catch (failure) {
-      if (isGithubBudgetParked(failure)) throw failure
-      if (failure instanceof GithubUserReadFailed && failure.status === 404) {
-        throw new NotFoundException('repository not found')
-      }
-      throw new BadGatewayException('github could not list the repository tree')
-    }
+  ): Promise<ProjectRecentCommits> {
+    return withProjectGithubRead({
+      store: this.githubBudget,
+      loadWorkspace: () => this.projects.workspace({ userId: ctx.auth.userId, ...input }),
+      read: ({ owner, repo, token, baseBranch }) =>
+        this.githubReads.recentCommits({
+          source: EGithubCallSource.CommitHistory,
+          token,
+          owner,
+          repo,
+          ref: baseBranch,
+        }),
+      empty: { commits: [], url: null },
+      failureMessage: 'github could not read the recent commits',
+    })
   }
 
   @Query({

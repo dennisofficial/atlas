@@ -1,45 +1,33 @@
 import { clientOnlyReason } from '@dltech/atlas-commands'
-import {
-  type BlockingCommand,
-  canReconnectOf,
-  startFailureOf,
-  type StartFailureView,
-  workHintOf,
-} from '@dltech/atlas-client/stream'
-import type { BootView } from '@dltech/atlas-client/session'
+import { canReconnectOf, startFailureOf, workHintOf } from '@dltech/atlas-client/stream'
 import type { Attachment } from '@dltech/atlas-core'
-import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import { randomUUID } from 'expo-crypto'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { dismissPresentedForSession } from '../../push/notification-handler'
-import type { MessageActionHandlers } from '../message-actions'
-import type { SessionNameOf, ThreadRow } from '../rows'
-import type { RowResume } from '../stopped-line'
-import { agentLinksOf, type AgentLinks } from './agent-links'
+import { agentLinksOf } from './agent-links'
 import { sameAgentLinks, useStable } from './stable-values'
-import type { ContextMeter } from '../composer/context-reading'
-import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
-import { stagedRowsOf, type ThreadView } from './rows'
-import { sessionHeaderOf, type SessionHeader } from './session-header'
+import { queuedTranscriptOf } from './queued-transcript'
+import { stagedRowsOf } from './rows'
+import { sessionHeaderOf } from './session-header'
+import { ESummaryState, useResolvedSessionSummary } from './use-resolved-session-summary'
 import { sessionStream } from './session-stream'
 import { clientIdOfSend, postStagedSend, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
-import { type SessionRail, useSessionRail } from './use-session-rail'
+import { useSessionRail } from './use-session-rail'
+import type { SessionScreen } from './session-screen'
 import { useStagedSettlement } from './use-staged-settlement'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
-import type { McpIcons } from '../components/mcp-icons'
 import { useMcpIcons } from './use-mcp-icons'
 import { useSessionBoot } from './use-session-boot'
 import { useThreadView } from './use-thread-view'
-import { type TDetailsFeed, useDetailsFeed } from '../../details/use-details-feed'
-import { useSessionCommands, type SessionCommands } from './use-session-commands'
-import type { RunFailureCardModel } from './run-failure-card-model'
+import { useDetailsFeed } from '../../details/use-details-feed'
+import { useSessionCommands } from './use-session-commands'
 import { useRunFailure } from './use-run-failure'
-import { useOperatorRequest, type OperatorRequestControl } from './use-operator-request'
+import { useOperatorRequest } from './use-operator-request'
 import { useQueuedWithdraw } from './use-queued-withdraw'
 import { useRestoredDraft } from './use-restored-draft'
 import { useSessionMessageActions } from './use-session-message-actions'
@@ -50,45 +38,7 @@ import type { QueuedRestore } from './withdraw-queued'
 
 const TICK_MS = 1_000
 
-export type SessionScreen = ThreadView & {
-  now: number
-  boot: BootView | null
-  stateLine: string | null
-  canReconnect: boolean
-  header: SessionHeader
-  queued: QueuedTranscript
-  sessionNameOf: SessionNameOf
-  blocking: BlockingCommand | undefined
-  startFailure: StartFailureView | undefined
-  workHint: string | undefined
-  loaded: boolean
-  fromCache: boolean
-  catchingUp: boolean
-  failedToLoad: boolean
-  stale: boolean
-  context: ContextMeter | null
-  view: SessionViewOutput | null
-  status: SessionStatusOutput | undefined
-  feed: TDetailsFeed
-  agentLinks: AgentLinks
-  mcpIcons: McpIcons
-  stagedRows: ThreadRow[]
-  commands: SessionCommands
-  operator: OperatorRequestControl
-  messageActions: MessageActionHandlers
-  runFailure: RunFailureCardModel | null
-  resume: RowResume
-  restored: { token: number; text: string; attachments: readonly Attachment[] } | undefined
-  notice: string | undefined
-  loadOlder: () => Promise<number>
-  rail: SessionRail
-  withdrawEdit: (inboxId: number) => void
-  withdrawRemove: (inboxId: number) => void
-  send: (message: { text: string; attachments: Attachment[] }) => Promise<boolean>
-  stop: () => void
-  retry: () => Promise<boolean>
-  reconnect: () => void
-}
+export type { SessionScreen }
 
 export function useSessionScreen(args: {
   sessionId: string
@@ -99,10 +49,17 @@ export function useSessionScreen(args: {
   const { snapshot, loadOlder, loadThrough } = useSession({ sessionId, api })
   const syncStatus = useSessionSyncStatus({ sessionId, snapshot })
   const sessionRows = useSessionRows()
-  const summary = useMemo(
+  const liveSummary = useMemo(
     () => sessionRows?.find((row) => row.sessionId === sessionId),
     [sessionRows, sessionId],
   )
+  const resolved = useResolvedSessionSummary({
+    api,
+    sessionId,
+    needed: liveSummary === undefined,
+  })
+  const summary = liveSummary ?? resolved.summary
+  const summaryState = liveSummary === undefined ? resolved.state : ESummaryState.Known
   const sessionNameOf = useSessionNameOf(sessionRows)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const reportHidden = useCallback((name: string) => setNotice(clientOnlyReason(name)), [setNotice])
@@ -264,6 +221,8 @@ export function useSessionScreen(args: {
     stateLine: syncStatus.line,
     canReconnect: canReconnectOf(snapshot),
     header,
+    summaryState,
+    retrySummary: resolved.retry,
     queued,
     sessionNameOf,
     blocking: requested.blocking,

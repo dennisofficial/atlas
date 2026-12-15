@@ -43,12 +43,19 @@ import type {
 
 import type { AuthRefusal } from './session-client'
 import { sessionAccountApiOf, type SessionAccountApi } from './session-account-api'
+import { sessionArchiveApiOf, type SessionArchiveApi } from './session-archive-api'
 import { sessionArtifactsApiOf, type SessionArtifactsApi } from './session-artifacts-api'
 import { sessionGithubApiOf, type SessionGithubApi } from './session-github-api'
 import { sessionMcpOauthApiOf, type SessionMcpOauthApi } from './session-mcp-oauth-api'
 import { sessionProjectsApiOf, type SessionProjectsApi } from './session-projects-api'
 
-export type { ProjectMoveBody, ProjectSaveBody } from './session-projects-api'
+export type {
+  ProjectCommitsQuery,
+  ProjectCommitsReply,
+  ProjectCommitRow,
+  ProjectMoveBody,
+  ProjectSaveBody,
+} from './session-projects-api'
 
 export type OperatorAnswerBody = Parameters<ApiClient['operatorRequests']['answer']['mutate']>[0]
 export type PresenceBody = Parameters<ApiClient['notifications']['reportPresence']['mutate']>[0]
@@ -110,6 +117,7 @@ export type {
 
 export type SessionApi = SessionMcpOauthApi &
   SessionProjectsApi &
+  SessionArchiveApi &
   SessionArtifactsApi &
   SessionAccountApi &
   SessionGithubApi & {
@@ -276,6 +284,7 @@ export const sessionApiOf = (args: {
       return reply.servers
     },
     ...sessionProjectsApiOf({ api: args.api, guarded }),
+    ...sessionArchiveApiOf({ api: args.api, guarded }),
     ...sessionGithubApiOf({ api: args.api, guarded }),
     ...sessionAccountApiOf({ api: args.api, guarded }),
     ...sessionMcpOauthApiOf({ api: args.api, guarded }),

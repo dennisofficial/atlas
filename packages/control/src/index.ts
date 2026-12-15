@@ -1,3 +1,4 @@
+export { isReadableSession } from './session-rows'
 export type { AppendHook } from './append-hooks'
 export type { ViewChangeHook } from './view-hooks'
 export type { ChangeFeed } from './change-feed'

@@ -11,6 +11,7 @@ import type { EPaneOpen, PaneOpenRequest } from './pane-open'
 import type { ESessionPaneTab } from './pane-tab'
 
 export type SessionPaneValue = {
+  readOnly?: boolean
   sessionId: string
   title: string | undefined
   startedAt: string | undefined

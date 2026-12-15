@@ -1,5 +1,6 @@
 import type { EGithubCallSource } from './github-call-log'
 import { githubFetch } from './github-fetch'
+import { readRecentCommits, type RecentCommitsPage } from './github-recent-commits'
 import {
   ERepoTreeEntryKind,
   type GithubRepoSummary,
@@ -63,6 +64,16 @@ export class GithubRepoReads {
       defaultBranch: repo.default_branch,
       pushedAt: repo.pushed_at,
     }))
+  }
+
+  recentCommits(args: {
+    source: EGithubCallSource
+    token: string
+    owner: string
+    repo: string
+    ref: string | null
+  }): Promise<RecentCommitsPage> {
+    return readRecentCommits(args)
   }
 
   async listBranches(args: {

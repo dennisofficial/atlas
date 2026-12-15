@@ -117,6 +117,7 @@ import {
 } from './postgres-checkpoints'
 import { writeLeaseIn } from './postgres-leases'
 import { announceAllIn, announceIn, notifyWakeIn } from './postgres-notify'
+import { lockPodRetireOfSessionIn } from './postgres-pod-retire-lock'
 import { hostPresentIn, hostsPresentIn } from './postgres-presence'
 import { ownedProjectsIn, projectOwnerIn } from './postgres-projects'
 import { resolveSessionModelIn } from './postgres-session-model'
@@ -293,6 +294,10 @@ export class PostgresTx implements ControlTx {
     return readSessionIn({ tx: this.tx, sessionId, lock: true })
   }
 
+  async lockPodRetire(sessionId: string): Promise<void> {
+    await lockPodRetireOfSessionIn({ tx: this.tx, sessionId })
+  }
+
   async setSessionPodDesired(params: Parameters<ControlTx['setSessionPodDesired']>[0]) {
     return setSessionPodDesiredIn({
       tx: this.tx,
@@ -371,7 +376,7 @@ export class PostgresTx implements ControlTx {
     return projectOwnerIn({ tx: this.tx, ...params })
   }
 
-  async setSessionArchived(params: { sessionId: string; archivedAt: string | null }) {
+  async setSessionArchived(params: Parameters<ControlTx['setSessionArchived']>[0]) {
     return setSessionArchivedIn({ tx: this.tx, ...params })
   }
 

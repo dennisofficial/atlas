@@ -136,4 +136,40 @@ describe('ProjectGroup', () => {
       /<span class="hidden pointer-coarse:contents"><a[^>]*href="\/projects\/p1\/settings\/overview"/,
     )
   })
+
+  const renderedWithProjectHtml = () =>
+    renderToString(
+      <ProjectGroup
+        entry={{ project: projectOf('p1'), sessions: [] }}
+        open
+        onOpenChange={() => {}}
+        activeThreadId={null}
+      />,
+    )
+
+  it('links the archived sessions of the project from the header actions', () => {
+    const html = renderedWithProjectHtml()
+    expect(html).toMatch(
+      /<a[^>]*aria-label="Archived sessions"[^>]*href="\/projects\/p1\/archived"/,
+    )
+    const anchor = html.indexOf('aria-label="Archived sessions"')
+    const newThread = html.indexOf('aria-label="New thread in project-p1"')
+    expect(anchor).toBeGreaterThan(-1)
+    expect(anchor).toBeLessThan(newThread)
+  })
+
+  it('keeps the archived sessions entry reachable by keyboard and touch', () => {
+    const html = renderedWithProjectHtml()
+    const before = html.slice(0, html.indexOf('aria-label="Archived sessions"'))
+    const actionsClass =
+      before.slice(before.lastIndexOf('<div ')).match(/class="([^"]*)"/)?.[1] ?? ''
+    expect(actionsClass).toContain('group-hover/project:flex')
+    expect(actionsClass).toContain('group-has-[:focus-visible]/project:flex')
+    expect(actionsClass).toContain('pointer-coarse:flex')
+  })
+
+  it('leaves the expand toggle as the only header toggle', () => {
+    const html = renderedWithProjectHtml()
+    expect(html.match(/aria-label="Collapse project"/g)?.length).toBe(1)
+  })
 })

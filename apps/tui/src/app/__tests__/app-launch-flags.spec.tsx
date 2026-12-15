@@ -58,7 +58,20 @@ const mount = async (args: { open: OpenRequest }): Promise<Mounted> => {
 
   let held: FakeSessionClient | null = null
   const createClient: SessionClientFactory = (clientArgs) => {
-    held = fakeSessionClient({ onAuthLost: clientArgs.onAuthLost })
+    held = fakeSessionClient({
+      onAuthLost: clientArgs.onAuthLost,
+      archived: [
+        {
+          ...rowOf({
+            sessionId: 'old-archive',
+            title: 'previous release',
+            updatedAt: '2026-11-01T00:00:00.000Z',
+          }),
+          archivedAt: '2026-11-22T00:00:00.000Z',
+          sandboxRemoved: true,
+        },
+      ],
+    })
     return held
   }
 
@@ -108,6 +121,23 @@ describe('launch flags', () => {
         within: WITHIN,
       })
       expect(frame).toContain('older work')
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
+  test('--resume opens an archived id outside an empty feed without starting a sandbox', async () => {
+    const mounted = await mount({ open: { mode: EOpenMode.Resume, handle: 'old-archive' } })
+    try {
+      mounted.client()?.pushRows([])
+      const frame = await frameShowing({
+        setup: mounted.setup,
+        text: 'This session is archived.',
+        within: 3000,
+      })
+      expect(frame).toContain('previous release')
+      expect(mounted.client()?.calls.archive).toEqual([])
+      expect(mounted.client()?.calls.wakePod).toEqual([])
     } finally {
       await teardown(mounted.setup)
     }

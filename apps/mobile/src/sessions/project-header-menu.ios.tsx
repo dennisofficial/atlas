@@ -6,6 +6,8 @@ import { StyleSheet, View } from 'react-native'
 import {
   CHANGE_PHOTO_LABEL,
   CHANGE_PHOTO_SYMBOL,
+  PROJECT_ARCHIVE_LABEL,
+  PROJECT_ARCHIVE_SYMBOL,
   REORDER_PROJECTS_LABEL,
   REORDER_PROJECTS_SYMBOL,
   type TProjectHeaderMenuProps,
@@ -15,6 +17,7 @@ export const ProjectHeaderMenu = ({
   surface,
   onReorder,
   onChangePhoto,
+  onOpenArchive,
   children,
 }: TProjectHeaderMenuProps) => {
   const dark = useIsDark()
@@ -27,6 +30,11 @@ export const ProjectHeaderMenu = ({
           </RNHostView>
         </ContextMenu.Trigger>
         <ContextMenu.Items>
+          <Button
+            label={PROJECT_ARCHIVE_LABEL}
+            systemImage={PROJECT_ARCHIVE_SYMBOL}
+            onPress={onOpenArchive}
+          />
           <Button
             label={REORDER_PROJECTS_LABEL}
             systemImage={REORDER_PROJECTS_SYMBOL}

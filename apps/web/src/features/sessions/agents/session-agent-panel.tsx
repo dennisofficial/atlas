@@ -154,7 +154,7 @@ function AgentPanelBody({
   backLabel: BackLabel
   onClose: () => void
 }) {
-  const { sessionId, status } = useSessionPaneValue()
+  const { sessionId, status, readOnly } = useSessionPaneValue()
   const panel = useThreadPanel()
   const { snapshot, loadOlder } = useAgentStream({ sessionId, agentId })
   const transcript = useSessionTranscript({ snapshot })
@@ -189,7 +189,7 @@ function AgentPanelBody({
         agentId={agentId}
         identity={identity}
         backLabel={backLabel}
-        resume={resume}
+        resume={readOnly ? null : resume}
         onClose={onClose}
       />
       <div className="min-h-0 flex-1 overflow-auto">
@@ -211,7 +211,7 @@ function AgentPanelBody({
           <TranscriptLoading />
         ) : state === EAgentPanelState.Ready ? (
           <ThreadPanelProvider value={nestedPanel}>
-            <SessionDiagramRepairProvider repairDiagram={repairDiagram}>
+            <SessionDiagramRepairProvider repairDiagram={readOnly ? null : repairDiagram}>
               <ThreadTranscript
                 sessionId={sessionId}
                 items={transcriptItems}

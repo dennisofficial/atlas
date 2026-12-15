@@ -37,6 +37,24 @@ describe('follow a child thread', () => {
     expect(rig.seqs()).toEqual([1])
   })
 
+  it('streams the archived transcript after the sandbox sweep', async () => {
+    await rig.plane.setSessionArchived({
+      sessionId: SESSION,
+      archivedAt: '2026-12-01T09:00:00.000Z',
+    })
+    rig.store.softDeleteSession(SESSION)
+    await rig.subscribe({ session: rig.open() })
+    await rig.untilSeq(1)
+    expect(rig.seqs()).toEqual([1])
+  })
+
+  it('refuses deleted sessions outside the archive', async () => {
+    rig.store.softDeleteSession(SESSION)
+    await rig.subscribe({ session: rig.open() })
+    await rig.settled()
+    expect(rig.frames('error').map((frame) => frame.code)).toEqual([EStreamErrorCode.NotFound])
+  })
+
   it('answers not-found for an unknown thread', async () => {
     await rig.subscribe({ session: rig.open(), threadId: 'missing-thread' })
     await rig.settled()

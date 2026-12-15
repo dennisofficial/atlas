@@ -35,6 +35,8 @@
 
 ### Share an HTTP payload
 
+- `projectRecentCommitsSchema` carries the recent commits on a project's branch, including authors, commit dates, signature verification, check rollups and GitHub links.
+
 - `sessionStreamFollowInputSchema` accepts optional `cache` (`EStreamCacheOutcome`), boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry alongside the session cursor, and the `writeError` and `hydrateError` error names of 64 characters at most, plus an optional `browser` (`EStreamBrowser`) the web client fills from its user agent, and an optional `cacheStore` (`streamCacheStoreSchema`), the UUID of the client's local cache store, dropped when it is not UUID-shaped. It also accepts `tailViewKey`, which the server compares with its session view key to open a tail, and the retired `tailViewVersion`, which never opens one, plus `protocolVersion`, the stream protocol the client speaks, which gates the view parts the server sends back.
 - `threadMessageRequestSchema`, `threadMessageReplySchema`: the send of a message to a thread.
 - `saidUploadWireSchema`, `attachmentWireSchema`, `composerUploadPresignInputSchema`: an uploaded file's `size` is any non-negative integer, with no cap: a file over 100 MiB goes up in parts instead of one PUT.

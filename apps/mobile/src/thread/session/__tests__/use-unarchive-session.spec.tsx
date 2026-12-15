@@ -81,6 +81,7 @@ describe('unarchiving the session that is open', () => {
     await act(async () => undefined)
 
     expect(calls).toEqual([{ sessionId: 'ses_archived', archived: false }])
+    expect(mounted.control().restored).toBe(true)
     await mounted.unmount()
   })
 
@@ -104,7 +105,7 @@ describe('unarchiving the session that is open', () => {
     reject?.(new Error('offline'))
     await act(async () => undefined)
 
-    expect(mounted.control().failure).toBe('Could not unarchive this session.')
+    expect(mounted.control().failure).toBe('Could not restore this session.')
     expect(mounted.control().pending).toBe(false)
 
     await mounted.run(() => mounted.control().handleUnarchive())

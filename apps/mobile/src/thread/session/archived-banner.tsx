@@ -12,19 +12,31 @@ import {
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
+import { ARCHIVED_NOTICE, archivedBannerNoteOf } from './archived-notice'
 import { useUnarchiveSession } from './use-unarchive-session'
 
-export const ARCHIVED_NOTICE = 'This session is archived.'
-
-export const ArchivedBanner = ({ sessionId, top }: { sessionId: string; top: number }) => {
+export const ArchivedBanner = ({
+  sessionId,
+  top,
+  sandboxRemoved = false,
+  onRestored,
+}: {
+  sessionId: string
+  top: number
+  sandboxRemoved?: boolean
+  onRestored?: (() => void) | undefined
+}) => {
   const theme = useTheme()
-  const { handleUnarchive, pending, failure } = useUnarchiveSession({ sessionId })
+  const { handleUnarchive, pending, failure, restored } = useUnarchiveSession({
+    sessionId,
+    onRestored,
+  })
 
   return (
     <View style={[styles.frame, { paddingTop: top }]}>
       <View
         accessibilityRole="summary"
-        accessibilityLabel={ARCHIVED_NOTICE}
+        accessibilityLabel={`${ARCHIVED_NOTICE} ${archivedBannerNoteOf({ restored, sandboxRemoved })}`}
         style={[
           styles.card,
           {
@@ -35,7 +47,10 @@ export const ArchivedBanner = ({ sessionId, top }: { sessionId: string; top: num
       >
         <View style={styles.copy}>
           <Text size={ETextRole.Sm} weight={EFontWeight.Medium}>
-            {ARCHIVED_NOTICE}
+            {restored ? 'Restored' : ARCHIVED_NOTICE}
+          </Text>
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {archivedBannerNoteOf({ restored, sandboxRemoved })}
           </Text>
           {failure === null ? null : (
             <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
@@ -43,13 +58,15 @@ export const ArchivedBanner = ({ sessionId, top }: { sessionId: string; top: num
             </Text>
           )}
         </View>
-        <Button
-          label="Unarchive"
-          size={EButtonSize.Sm}
-          variant={EButtonVariant.Outline}
-          loading={pending}
-          onPress={handleUnarchive}
-        />
+        {restored ? null : (
+          <Button
+            label="Restore"
+            size={EButtonSize.Sm}
+            variant={EButtonVariant.Outline}
+            loading={pending}
+            onPress={handleUnarchive}
+          />
+        )}
       </View>
     </View>
   )

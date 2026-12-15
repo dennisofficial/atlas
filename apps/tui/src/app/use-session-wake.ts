@@ -15,8 +15,10 @@ export function useSessionWake(args: {
   api: Pick<SessionApi, 'wakePod'>
   sessionId: string
   live: boolean
+  archived?: boolean
 }): PodWake {
   const { api, sessionId, live } = args
+  const archived = args.archived === true
   const [local, setLocal] = useState<EPodWake | null>(null)
   const inFlight = useRef(false)
 
@@ -29,6 +31,7 @@ export function useSessionWake(args: {
   }, [live])
 
   const handleWake = useCallback(() => {
+    if (archived) return
     if (inFlight.current) return
     inFlight.current = true
     setLocal(EPodWake.Waking)
@@ -42,7 +45,7 @@ export function useSessionWake(args: {
         setLocal(EPodWake.Failed)
       },
     )
-  }, [api, sessionId])
+  }, [api, archived, sessionId])
 
-  return { state: live ? EPodWake.Asleep : (local ?? EPodWake.Asleep), handleWake }
+  return { state: live || archived ? EPodWake.Asleep : (local ?? EPodWake.Asleep), handleWake }
 }

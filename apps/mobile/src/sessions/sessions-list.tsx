@@ -8,6 +8,7 @@ import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedListCell, AnimatedListItem, useFreshKeys } from './animated-list-cell'
+import { archivedHrefOf } from './archive-route'
 import { ArchiveUndoBar } from './archive-undo-bar'
 import { CardTint, useGroupSurface } from './card-tint'
 import { ActiveCellProvider, useCenterActiveRow } from './center-active-row'
@@ -42,6 +43,9 @@ const handleReorderProjects = () => router.push('/reorder-projects')
 
 const handleOpenDetails = (sessionId: string) =>
   router.push(`/session-info/${encodeURIComponent(sessionId)}`)
+
+const handleOpenArchive = (project: { projectId: string; projectName: string }) =>
+  router.push(archivedHrefOf(project))
 
 const ListStatusView = ({ status, onRetry }: { status: EListStatus; onRetry: () => void }) => {
   const theme = useTheme()
@@ -228,6 +232,7 @@ export const SessionsList = ({
                 onOpenSettings={handleOpenProjectSettings}
                 onReorder={handleReorderProjects}
                 onChangePhoto={(projectId) => void handleChangePhoto(projectId)}
+                onOpenArchive={handleOpenArchive}
               />
             )}
             renderItem={({ item, index, section }) => (

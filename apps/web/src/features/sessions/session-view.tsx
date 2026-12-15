@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import type { SessionSummary } from '@dltech/atlas-protocol'
+
 import { clientOnlyReason } from '@dltech/atlas-commands'
 import { ESessionStatus, promptMarkOf, type Attachment } from '@dltech/atlas-core'
 
@@ -25,6 +27,7 @@ import { podStartFactsOf, turnStartedAtOf } from '@dltech/atlas-client/transcrip
 import { pendingOperatorRequestOf } from '@dltech/atlas-plugin-operator/client'
 
 import { useSessions } from '@/features/shell/use-sessions'
+import { EArchivedSessionState, useArchivedSession } from './data/use-archived-session'
 import { useNow } from '@/features/threads/data/use-now'
 import { messageOf } from '@/features/threads/data/message-of'
 import { ThreadPanelProvider } from '@/features/threads/panel/thread-panel-context'
@@ -94,11 +97,47 @@ import { useSessionPaneWiring } from './panel/use-session-pane-wiring'
 import { SessionContext } from './session-context'
 import { SessionUsage } from './session-usage'
 import { SessionHeader } from './session-header'
-import { ArchivedBanner, ARCHIVED_BANNER_TOP_INSET } from './archived-banner'
+import { ArchivedSessionView } from './archived-session-view'
+import { SessionPending, SessionUnavailable } from './session-recovery-views'
 import { StartFailedCard } from './start-failed-card'
 import { McpIconsProvider } from '@/features/threads/transcript/mcp-icons'
 
 export function SessionView({ sessionId }: { sessionId: string }) {
+  const sessions = useSessions()
+  const resolution = useArchivedSession({
+    sessionId,
+    listed: sessions.find((session) => session.sessionId === sessionId),
+  })
+  if (resolution.state === EArchivedSessionState.Loading) return <SessionPending />
+  if (
+    resolution.state === EArchivedSessionState.Missing ||
+    resolution.state === EArchivedSessionState.Error
+  ) {
+    return <SessionUnavailable onRetry={resolution.retry} retrying={resolution.retrying} />
+  }
+  if (resolution.archived) {
+    return (
+      <ArchivedSessionView
+        sessionId={sessionId}
+        summary={resolution.summary}
+        sandboxRemoved={resolution.sandboxRemoved}
+        sessions={sessions}
+        onRestored={resolution.refresh}
+      />
+    )
+  }
+  return <ActiveSessionView sessionId={sessionId} listed={resolution.summary} sessions={sessions} />
+}
+
+function ActiveSessionView({
+  sessionId,
+  listed,
+  sessions,
+}: {
+  sessionId: string
+  listed: SessionSummary | undefined
+  sessions: readonly SessionSummary[]
+}) {
   const { snapshot, loadOlder, loadThrough } = useSessionStream({
     sessionId,
     connection: sessionStream,
@@ -123,9 +162,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     )
   }, [hasEvents, sessionId])
   useSessionMarkRead({ sessionId, head: snapshot.events.at(-1)?.seq })
-  const sessions = useSessions()
-  const listed = sessions.find((session) => session.sessionId === sessionId)
-  const archived = listed?.archivedAt !== null && listed?.archivedAt !== undefined
   const sessionNameOf = useMemo(() => {
     const titles = new Map(
       sessions.map((session) => [session.sessionId, session.title ?? undefined]),
@@ -370,7 +406,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                     onOpenDetails={pane.openDetails}
                     onOpenPreview={wiring.openBrowser}
                   />
-                  <ArchivedBanner sessionId={sessionId} archived={archived} />
                   <SessionPaneLayout
                     tab={pane.tab}
                     setTab={pane.setTab}
@@ -426,7 +461,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                               }}
                               onLoadOlder={loadOlder}
                               lastSentClientId={composer.lastSentClientId}
-                              topInset={archived ? ARCHIVED_BANNER_TOP_INSET : '3.5rem'}
+                              topInset="3.5rem"
                             />
                           </SessionDiagramRepairProvider>
                         </div>

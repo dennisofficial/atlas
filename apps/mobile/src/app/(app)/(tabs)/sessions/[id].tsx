@@ -10,7 +10,6 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
 import { useCallback, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import { useDetailsCard } from '../../../../details/use-details-card'
@@ -21,7 +20,6 @@ import { KeyboardDock } from '../../../../layout/keyboard-dock'
 import { transcriptInsetOf } from '../../../../layout/transcript-inset'
 import { useKeyboard } from '../../../../layout/use-keyboard'
 import { GlassSurface } from '../../../../navigation/glass-surface'
-import { usesGlassHeader } from '../../../../navigation/glass-header'
 import { CommandListSheet } from '../../../../thread/composer/command-list-sheet'
 import { Composer } from '../../../../thread/composer/composer'
 import { ContextRing } from '../../../../thread/composer/context-ring'
@@ -36,8 +34,9 @@ import { SessionSkeleton } from '../../../../thread/components/session-skeleton'
 import { McpIconsProvider } from '../../../../thread/components/mcp-icons'
 import { Transcript } from '../../../../thread/components/transcript'
 import { selectedSessionStore } from '../../../../sessions/selected-session'
-import { ArchivedBanner } from '../../../../thread/session/archived-banner'
+import { SessionBanners } from '../../../../thread/session/session-banner'
 import { SessionModelControls } from '../../../../thread/session/session-model-controls'
+import { useSessionBanner } from '../../../../thread/session/use-session-banner'
 import { useSessionHeaderOptions } from '../../../../thread/session/use-session-header-options'
 import { useSessionScreen } from '../../../../thread/session/use-session-screen'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -58,12 +57,19 @@ export default function SessionScreen() {
   const model = session.commands.model
   const usage = usePlanUsage({ api, modelRef: model.pinnedRef, working: session.working })
   const details = useDetailsCard(id)
-  const headerOptions = useSessionHeaderOptions({ header: session.header, details })
-  const insets = useSafeAreaInsets()
-  const headerHeight = useHeaderHeight()
-  const archivedBannerTop = usesGlassHeader() ? headerHeight : 0
-  const keyboardInset = useKeyboard().inset
   const [dockHeight, setDockHeight] = useState(0)
+  const banner = useSessionBanner({
+    sessionId: id,
+    header: session.header,
+    summaryState: session.summaryState,
+    onRetrySummary: session.retrySummary,
+  })
+  const headerOptions = useSessionHeaderOptions({
+    header: session.header,
+    details: banner.knownActive ? details : undefined,
+  })
+  const insets = useSafeAreaInsets()
+  const keyboardInset = useKeyboard().inset
   const bottomInset = transcriptInsetOf({
     dockHeight,
     keyboardInset,
@@ -119,9 +125,11 @@ export default function SessionScreen() {
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
         <Stack.Screen options={headerOptions} />
         <View style={styles.content}>
-          {session.header.archived ? (
-            <ArchivedBanner sessionId={id} top={archivedBannerTop} />
-          ) : null}
+          <SessionBanners
+            sessionId={id}
+            banner={banner}
+            sandboxRemoved={session.header.sandboxRemoved}
+          />
           <McpIconsProvider icons={session.mcpIcons}>
             <Transcript
               rows={session.loaded ? transcriptRows : NO_ROWS}
@@ -140,16 +148,16 @@ export default function SessionScreen() {
               sessionNameOf={session.sessionNameOf}
               onOpenAgent={handleOpenAgent}
               bottomInset={bottomInset}
-              queued={session.loaded ? queuedTurns : undefined}
-              messageActions={session.messageActions}
-              resume={session.resume}
+              queued={session.loaded && banner.knownActive ? queuedTurns : undefined}
+              messageActions={banner.knownActive ? session.messageActions : undefined}
+              resume={banner.knownActive ? session.resume : undefined}
               workHint={session.workHint}
               marks={session.rail.marks}
               onRevealMark={session.rail.revealMark}
-              onRetryWake={retryWake}
+              onRetryWake={banner.knownActive ? retryWake : undefined}
             />
           </McpIconsProvider>
-          {session.loaded ? (
+          {session.loaded && banner.knownActive ? (
             <KeyboardDock overlay>
               <View onLayout={handleDockLayout}>
                 {session.startFailure !== undefined ? null : session.runFailure !== null ? (
@@ -226,15 +234,17 @@ export default function SessionScreen() {
               />
             </KeyboardDock>
           ) : null}
-          <SessionDetailsLayer
-            open={details.open}
-            onClose={details.close}
-            bottomInset={bottomInset}
-            sessionId={id}
-            view={session.view}
-            status={session.status}
-            feed={session.feed}
-          />
+          {banner.knownActive ? (
+            <SessionDetailsLayer
+              open={details.open}
+              onClose={details.close}
+              bottomInset={bottomInset}
+              sessionId={id}
+              view={session.view}
+              status={session.status}
+              feed={session.feed}
+            />
+          ) : null}
         </View>
       </View>
     </SpeechProvider>

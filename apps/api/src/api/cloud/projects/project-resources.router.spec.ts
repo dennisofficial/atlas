@@ -244,6 +244,17 @@ describe('project resources router', () => {
     }).expect(400)
   })
 
+  it('answers recent commits empty for a project without a repo and 404 for a stranger', async () => {
+    const projectId = await createProjectAs({
+      app,
+      token: 'session-a',
+      body: { name: 'no repo', repo: null, baseBranch: null, additionalRepos: [] },
+    })
+    const page = await query({ path: 'recentCommits', input: { projectId } }).expect(200)
+    expect(dataOf(page.body)).toEqual({ commits: [], url: null })
+    await query({ path: 'recentCommits', token: 'session-b', input: { projectId } }).expect(404)
+  })
+
   it('requires a session', async () => {
     await trpcQuery({
       app,

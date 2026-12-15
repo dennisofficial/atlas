@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { githubRepoListSchema } from '../web'
+import { githubRepoListSchema, projectRecentCommitsSchema } from '../web'
 
 describe('github repos wire', () => {
   it('parses a repo summary and rejects a bad full name', () => {
@@ -12,5 +12,35 @@ describe('github repos wire', () => {
     }
     expect(githubRepoListSchema.safeParse([repo]).success).toBe(true)
     expect(githubRepoListSchema.safeParse([{ ...repo, fullName: 'nope' }]).success).toBe(false)
+  })
+
+  it('parses recent commits and rejects an unknown checks state', () => {
+    const commit = {
+      sha: 'abc123',
+      subject: 'fix(api): trim the log',
+      authors: ['dennisofficial'],
+      committedAt: '2026-12-10T09:00:00Z',
+      verified: true,
+      checks: 'passing',
+      url: 'https://github.com/acme/atlas/commit/abc123',
+    }
+    expect(projectRecentCommitsSchema.safeParse({ commits: [commit], url: null }).success).toBe(
+      true,
+    )
+    expect(
+      projectRecentCommitsSchema.safeParse({ commits: [commit], url: null }).data,
+    ).toBeDefined()
+    expect(
+      projectRecentCommitsSchema.safeParse({
+        commits: [{ ...commit, checks: 'green' }],
+        url: null,
+      }).success,
+    ).toBe(false)
+    expect(
+      projectRecentCommitsSchema.safeParse({
+        commits: [{ ...commit, checks: null }],
+        url: 'https://github.com/acme/atlas/commits/main',
+      }).success,
+    ).toBe(true)
   })
 })

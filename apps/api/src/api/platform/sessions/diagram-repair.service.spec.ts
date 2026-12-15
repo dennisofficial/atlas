@@ -256,6 +256,24 @@ describe('DiagramRepairService', () => {
     ])
   })
 
+  it('keeps saved diagrams readable after the archive expires without allowing new repairs', async () => {
+    const { db, plane } = await seed()
+    const { repairer } = countingRepairer(repairedNow)
+    const service = new DiagramRepairService(plane, repairer)
+    const owner = { userId: 'user-1', input: INPUT }
+    await service.repair(owner)
+    await db.orm.public.Session.where({ id: 's-1' }).updateAndCount({
+      archivedAt: new Date(),
+      deletedAt: new Date(),
+    })
+    const input = { sessionId: 's-1' }
+    expect((await service.list({ userId: owner.userId, input })).repairs).toHaveLength(1)
+    await expect(service.list({ userId: 'user-2', input })).rejects.toBeInstanceOf(
+      NotFoundException,
+    )
+    await expect(service.repair(owner)).rejects.toBeInstanceOf(NotFoundException)
+  })
+
   it('refuses to list another user session', async () => {
     const { plane } = await seed()
     const { repairer } = countingRepairer(repairedNow)

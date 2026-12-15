@@ -15,15 +15,21 @@ export const ProjectRow = ({
   now,
   onNewSession,
   onSettings,
+  onOpenArchive,
 }: {
   project: Project
   now: number
   onNewSession: () => void
   onSettings: () => void
+  onOpenArchive: () => void
 }) => {
   const theme = useTheme()
   return (
-    <ProjectRowMenu onNewSession={onNewSession} onSettings={onSettings}>
+    <ProjectRowMenu
+      onNewSession={onNewSession}
+      onSettings={onSettings}
+      onOpenArchive={onOpenArchive}
+    >
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"

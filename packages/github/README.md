@@ -104,7 +104,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubDeviceClient.exchangeRedirectToken({clientId, clientSecret, code, redirectUri})` exchanges
   a browser authorization code. Its device methods remain for SSH and headless TUI sessions.
   A spec supplies `fetchFn` for either path.
-- `GithubRepoReads` lists repositories, branches and trees, and reads a file.
+- `GithubRepoReads` lists repositories, branches and trees, reads a file, and reads the last four
+  commits on a branch (`recentCommits`, one GraphQL call with authors, signature and check rollup).
 
 ### Ports
 

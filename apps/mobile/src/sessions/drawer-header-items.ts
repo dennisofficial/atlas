@@ -22,10 +22,22 @@ const newSessionBarItemOf = ({ onPress }: { onPress: () => void }): HeaderBarBut
   type: 'button',
 })
 
+const archivedBarItemOf = ({ onPress }: { onPress: () => void }): HeaderBarButtonItem => ({
+  accessibilityLabel: 'Archived sessions',
+  icon: { type: 'sfSymbol', name: 'archivebox' },
+  onPress,
+  type: 'button',
+})
+
 export const drawerBarItemsOf = ({
   onNewSession,
+  onOpenArchive,
 }: {
   onNewSession: () => void
+  onOpenArchive: () => void
 }): { right: HeaderBarButtonItem[] } => ({
-  right: [newSessionBarItemOf({ onPress: onNewSession })],
+  right: [
+    archivedBarItemOf({ onPress: onOpenArchive }),
+    newSessionBarItemOf({ onPress: onNewSession }),
+  ],
 })

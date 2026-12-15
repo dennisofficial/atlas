@@ -59,6 +59,8 @@ const HINTS: readonly Hint[] = [
   { key: '↑↓', label: 'pick' },
   { key: '⏎', label: 'open' },
   { key: 'type', label: 'filter' },
+  { key: '^e', label: 'archived' },
+  { key: '^k', label: 'commits' },
   { key: 'esc', label: 'close' },
 ]
 

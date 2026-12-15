@@ -53,7 +53,7 @@ export class MediaService {
   }
 
   async url(args: { userId: string; sessionId: string; hash: string }): Promise<MediaUrlOutput> {
-    await this.sessions.requireOwnedSession(args)
+    await this.sessions.requireReadableSession(args)
     const media = await this.registry.find(args)
     if (media === undefined) throw new NotFoundException('image not found')
     const validUntil = Date.now() + READ_TTL_MS
