@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { SettingsIcon } from 'lucide-react'
+import { ArchiveIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 import type { Project } from '@dltech/atlas-wire/web'
@@ -8,6 +8,7 @@ import {
   EProjectSettingsSection,
   hrefOfProjectSection,
 } from '@/features/project-settings/project-settings-nav'
+import { archivedSessionsHrefOf } from '@/features/shell/project-archived-href'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
 
 import { ProjectAvatar } from './project-avatar'
@@ -34,6 +35,15 @@ export function ProjectRow({ project }: { project: Project }) {
           </span>
         </span>
       </Link>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`${project.name} archived sessions`}
+        nativeButton={false}
+        render={<Link href={archivedSessionsHrefOf(project.id)} />}
+      >
+        <ArchiveIcon />
+      </Button>
       <Button
         variant="ghost"
         size="icon"

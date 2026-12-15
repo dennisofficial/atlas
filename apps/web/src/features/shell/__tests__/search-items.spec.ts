@@ -17,6 +17,7 @@ describe('searchItemsOf', () => {
       sessions: [
         sessionOf(threadOf({ id: 't1', title: 'Fix login' })),
         sessionOf(threadOf({ id: 't2' })),
+        sessionOf(threadOf({ id: 'old', archivedAt: '2026-12-01T10:00:00.000Z' })),
       ],
     },
   ])

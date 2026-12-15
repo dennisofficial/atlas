@@ -31,6 +31,7 @@ export function searchItemsOf(entries: readonly ProjectThreads[]): {
     }
     for (const session of sessions) {
       for (const thread of mainThreadsOf([session])) {
+        if (thread.archivedAt != null) continue
         threads.push({
           kind: ESearchKind.Thread,
           id: thread.id,
