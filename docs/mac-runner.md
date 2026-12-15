@@ -58,3 +58,10 @@ runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.h
 - The native browser tests need Accessibility (cliclick) and Screen Recording (`screencapture`)
   permission in the `atlas-sim` session. If they fail with dropped clicks or a wallpaper-only
   screenshot, grant both to the runner in System Settings on the Mac and re-run.
+- **The console session must be unlocked.** A locked screen puts the login shield over every
+  window, so no app window becomes visible or takes focus: the first GUI step fails with
+  `the probe did not finish in time` and `Render frame was disposed before the request completed`,
+  or with an empty `focusedContents`. Waking the display with `caffeinate -u` does not clear the
+  lock. Keep the Mac unlocked while CI uses it: in System Settings, Lock Screen, set "Require
+  password after screen saver begins or display is turned off" to Never, so a wake resumes the
+  session instead of asking for the password nobody has over SSH.
