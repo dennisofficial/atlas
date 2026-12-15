@@ -16,8 +16,6 @@ export type { HandoffContext } from './handoff-context'
 
 const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
 
-const RUN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-
 /** longer than the pod's own budget for an effect it runs (60 s), so a slow pod start is not read as a hang */
 export const POD_EFFECT_WAIT_MS = 90_000
 
@@ -102,6 +100,7 @@ export type HandoffScenario = {
  */
 export const describeHandoff = (scenario: HandoffScenario): void => {
   describe.skipIf(REDIS_URL === undefined)(`handoff: ${scenario.name}`, () => {
+    const runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
     const testDb = useTestDatabase()
 
     const fresh = async (args: {
@@ -110,7 +109,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
       slug: string
     }): Promise<HandoffContext> => {
       const workspace = freshWorkspaceOf({ root: args.root, slug: args.slug })
-      const sessionId = `handoff-${args.slug}-${RUN}`
+      const sessionId = `handoff-${args.slug}-${runId}`
       const prompt = scenario.prompt === undefined ? 'do the work' : scenario.prompt
       const threadId = await args.rig.newSession({
         sessionId,
@@ -155,7 +154,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
     }
 
     const withRig = async <T>(work: (rig: FaultRig, root: string) => Promise<T>): Promise<T> => {
-      const root = mkdtempSync(join(tmpdir(), `atlas-handoff-${RUN}-`))
+      const root = mkdtempSync(join(tmpdir(), `atlas-handoff-${runId}-`))
       const rig = await startRig({
         databaseUrl: testDb().url,
         redisUrl: REDIS_URL ?? '',
