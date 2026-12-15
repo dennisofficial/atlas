@@ -30,9 +30,7 @@ The package also installs a binary: `bun-test-incremental <plan|force|clear|run>
 
 ### Read the mode
 
-- `EMode`: `Run`, `Force`, `Plan` and `Clear`.
-- `modeFromEnv(value)`: the mode of a `BUN_TEST_INCREMENTAL` value. It gives `undefined` when the
-  value is unset, empty, `0` or `false`.
+- `modeFromEnv(value)` returns the `EMode` for `BUN_TEST_INCREMENTAL`, or `undefined` when the preload is off.
 - `loadConfig({ env, cwd })`: the resolved `IncrementalConfig`, or `undefined` when the preload
   is inert.
 - `PRELOAD_PATH`: the absolute path of the preload, for a wrapper script.
@@ -84,16 +82,14 @@ BUN_TEST_INCREMENTAL=1 bun test
   root when no workspace `package.json` is above the working directory.
 - Put `BUN_TEST_INCREMENTAL_SUMMARY_DIR` in the environment to write one JSON summary for each test
   process: its project, its global key, `reused`, `executed` and `failedFiles`.
-- Each passing record is its own file, named by its content. Restoring several copies of the cache
-  into one directory, as each CI shard does, therefore never replaces a newer record with a stale
-  one. A miss caused by a changed input names the pass it was compared to. A miss caused by an
+- Each passing record is its own file, named by its content. The store keeps the four newest
+  passing records of each spec.
+- A miss caused by a changed input names the pass it was compared to. A miss caused by an
   environment change names the variables that appeared, vanished or changed value, and never a
-  value. A record keeps an 8-bit tag of each value it read, too short to recover a secret. The store
-  keeps the four newest passing records of each spec.
-- A spec that starts an unknown program with a repository working directory always runs again. The
-  recorder cannot see what that program reads. A prisma CLI run in a directory that holds
-  `prisma.config.ts` is known: it reads every file below that directory, so those files become
-  inputs of the spec.
+  value. The record stores an 8-bit tag for each value it reads.
+- A spec that starts an unknown program with a repository working directory always runs again. A
+  prisma CLI run in a directory that holds `prisma.config.ts` is known: every file below that
+  directory becomes an input of the spec.
 - Keep `BUN_TEST_INCREMENTAL` out of a nested `bun test` that a spec spawns as the thing under test.
 
 ## See also

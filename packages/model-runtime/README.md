@@ -20,21 +20,20 @@ An agent loop runs a `ModelPort`.
 
 ## Entry points
 
-| Import                                     | Use it for                                                        |
-| ------------------------------------------ | ----------------------------------------------------------------- |
-| `@dltech/atlas-model-runtime`              | The adapters, the `ModelPort`, the factory and the failure types. |
-| `@dltech/atlas-model-runtime/ai-sdk-model` | `createAiSdkModelPort` alone, without the provider factory.       |
-| `@dltech/atlas-model-runtime/failure`      | `normalizeProviderFailure` alone.                                 |
+| Import                                     | Use it for                                                  |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| `@dltech/atlas-model-runtime`              | The adapter, the factory and the failure types.             |
+| `@dltech/atlas-model-runtime/ai-sdk-model` | `createAiSdkModelPort` alone, without the provider factory. |
+| `@dltech/atlas-model-runtime/failure`      | `normalizeProviderFailure` alone.                           |
 
 ## Capabilities
 
 ### Build a model port
 
-- `createProviderModel({ ref, credentials, effort, fast, fetch })`: the provider `LanguageModelV4`
-  for a core `ModelRef`.
-- `new AiSdkModelPort({ model, card, identity, auth, mediaSource, log })`: wrap a
-  `LanguageModelV4` as a `ModelPort`. Output limits and provider settings are configured on the AI
-  SDK model, such as with `wrapLanguageModel` and `defaultSettingsMiddleware`.
+- `createProviderModel({ ref, credentials, effort, fast?, fetch? })` returns the provider's `LanguageModelV4` for a core `ModelRef`.
+  Supply `effort` as a function that returns `EEffort`. The optional `fast` function returns a boolean.
+- `new AiSdkModelPort({ model })` wraps the model as a `ModelPort` from `@dltech/atlas-core`.
+  Only `model` is required. Set output limits and provider options on the AI SDK model with `wrapLanguageModel` and `defaultSettingsMiddleware`.
 - `createAiSdkModelPort(model)`: an `AiSdkModelPort` that looks up the model's catalogue card for
   its traits.
 
@@ -82,9 +81,8 @@ const model = createAiSdkModelPort(anthropic('claude-haiku-4-5'))
 
 ## Rules
 
-- Keep this package pure. It reads no filesystem, network, clock or database beyond the AI SDK call.
-- A new provider is a new case in `createProviderModel` in `src/providers/index.ts`, plus its id in
-  `src/provider-ids.ts`.
+- Use the adapters outside `@dltech/atlas-core`. They read the clock and use `node:crypto` for Claude subscription requests.
+- `createProviderModel` throws if the provider has no adapter.
 
 ## See also
 

@@ -35,7 +35,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.             |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                           |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups.          |
-| `@dltech/atlas-client/speech`                   | The framework-free read-aloud player controller, the audio port each surface implements, and the typed speech settings.                                                                |
+| `@dltech/atlas-client/speech`                   | The read-aloud player and the audio port. Import speech settings from `@dltech/atlas-client/settings`.                                                                                 |
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                              |
 | `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the detail lines, the project groups, the run outcome words, and the draft and schedule form a routine is edited with. |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                                    |
@@ -63,14 +63,24 @@ The headless client library that web, the TUI and the mobile app share.
   and a reopen of one of the last 8 closed follows shows it at once; `followSessions()` is the list.
   The connection asks for a tail with `tailViewKey`, the `sessionViewKeyOf` of its `views`. Pass the same plugin views as the control plane folds, or the server sends no tail.
   A saved snapshot carries its `viewKey`; a restore refolds the cached view from the log when that key is not the key of the current `views`.
-- `createSessionFollower(args)`: a session's follower, its `SessionSnapshot` and its
-  `ESessionConnection` state. `HYDRATE_TIMEOUT_MS` bounds the first load at six seconds. `hydrated` resolves to `{ outcome, ms }`, plus a `reason` that names the failure when the restore failed; stream follows report the `EStreamCacheOutcome`, optional `hydrateMs` and, for a failed restore, `hydrateError`. Each subscribe also sends the preceding subscription's non-zero `writeFailures` (including retries), `skippedEvents`, `unreadableBase` and true `degraded` from `takeHealth()`, plus `writeError`; counts reset when read, while degraded stays true for the follower's lifetime, including memory reopens, and a new follower after app restart starts clean. Both error fields carry the first failure's `error.name` since the previous report, cut to 64 characters (`unknown` when the failure has no name), never its message. `checkpoint()` saves the snapshot to the log at once; the follower also saves at a tail base, on the first live page and when its subscription closes.
-  The log holds every visible event of the session: a restore paints all of it, and once the follower reaches live it fills the rest in the background from seq 1 to the tail, one 1,000-event range at a time. The snapshot's `completeFrom` is the lowest seq at which the log is known to hold every visible event. A failed fill stops and resumes on the next reach-live. `close()` stops it.
-  `createSessionsFeed({ follow, write })` holds the list.
+- `createSessionFollower(args)` returns a `SessionFollower`. Pass the transport phase (`EStreamConnectionState`) to `setConnection`.
+  Read the session's `ESessionConnection` state from its `SessionSnapshot`.
+- `hydrated` resolves to `{ outcome, ms }` within `HYDRATE_TIMEOUT_MS` (6 seconds). A failed restore adds `reason`.
+  The follow request reports the `EStreamCacheOutcome`, optional `hydrateMs` and any `hydrateError`.
+- `takeHealth()` resets the counts. The next subscription reports nonzero `writeFailures` (including retries), `skippedEvents` and `unreadableBase`.
+  It also sends `degraded` when true and the first `writeError` since the last report.
+  Both error fields carry the error name, never its message. The client uses at most 64 characters or `unknown` without a name.
+- `checkpoint()` saves the snapshot at once. The follower also saves at a tail base, on the first live page and when the subscription closes.
+  `SessionLogSnapshot.completeFrom` marks the first sequence from which the cache holds every visible event.
+- A restore shows all cached visible events. Once live, the follower fills gaps from sequence 1 to the tail in ranges of 1,000 events.
+  A failed fill resumes when the follower next goes live. `close()` stops the fill.
+- `createSessionsFeed({ follow, write })` holds the session list.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
   `browserNetworkSignal`: the ports that a surface supplies. `StreamTransport.events` is optional.
 - `loadOlder()` on a follower adds one older page to the window and resolves the number of events it added. It reads the log first, then `StreamTransport.events`, and writes the events it fetched to the log. It resolves `0` when no older event is visible. A later call continues below the events that it already scanned. The background fill is the usual path; this is the fallback for scrolling up before the fill reaches that range.
-- `loadThrough(seq)` on a follower loads every visible page down to `seq` and resolves the number of events it added. It asks for `THROUGH_FETCH_LIMIT` events a request and stops after `THROUGH_MAX_REQUESTS`, so a message twenty thousand events back takes about twenty round trips rather than one per page. A page that fails is not published, so the window keeps no hole and the next call retries it, and a call that lands while a load is running waits for it and then loads its own target. A transcript rail clicks through it to reach a message the window does not hold.
+- Use `loadThrough(seq)` for a rail jump outside the window. It returns the number of events it added toward `seq`.
+  Each call requests at most `THROUGH_MAX_REQUESTS` ranges of `THROUGH_FETCH_LIMIT` events.
+  The follower publishes only complete ranges. A later call waits for the current load and retries any incomplete range on its path.
 - `SessionSnapshot.prompts` is every visible operator message of the thread, pushed by the server as its own `prompts` view part whenever the marks change. `railPromptMarksOf({prompts, events})` adds `loaded` from the events the window holds, and `railJumpKeysOf({marks, key})` gives the rows to try in order when a message merged into the one before it has no row of its own.
 - `nestPeers(rows)` nests each teammate under its spawner (re-exported from `@dltech/atlas-core`). `peerBucketOf({ row })` and
   `EPeerBucket` give a row's bucket; `splitTeammates(rows)` gives its active and done teammates.
@@ -104,24 +114,23 @@ The headless client library that web, the TUI and the mobile app share.
 - `ESettingsPage`, `SETTINGS_NAV`, `labelOfPage(page)`, `filterNav({ groups, query })`: the user-level
   settings pages, in nav groups, labelled and searchable by label or keyword. `filterNav` keeps whatever a surface adds
   to an item, such as its icon.
-- `EProjectSettingsSection`, `PROJECT_SECTIONS`: the project settings sections in web order.
-- `GROUP_SECTIONS`, `TGroupSection`: the group settings sections. They are the project sections
+- `PROJECT_NAV_GROUPS` groups the project settings by topic. `PROJECT_SECTIONS` gives the flat list in web order (`EProjectSettingsSection`).
+- `GROUP_NAV_GROUPS`, `GROUP_SECTIONS`, `TGroupSection`: the same lists for a group. They are the project sections
   without `EProjectSettingsSection.PullRequests`.
 - `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`:
   the toggle, choice, range and text rows a settings page renders, read from flat setting keys.
-  `diffChanges` turns a field draft into the keys to patch. `CONTEXT_FIELDS` and `EXPERIMENTAL_FIELDS`
-  are the field lists the Behaviour and Experimental pages share.
+  Use `CONTEXT_FIELDS` for Behaviour and `EXPERIMENTAL_FIELDS` for Experimental.
 - `appearanceFrom(values)`, `appearanceChanges({ saved, draft })`, `colorSchemeOf(theme)`:
   the `web.appearance.*` settings, the changes to write, and the colour scheme a theme asks for.
-  `THEMES` and `FILE_ICON_STYLES` are their options.
+  Use `THEMES` and `FILE_ICON_STYLES` for the `ETheme` and `EFileIconStyle` choices.
 - `agentSettingsFrom(values)` and `agentSettingsChanges({ saved, draft })`: the `images.model`
-  setting, with `IMAGE_MODEL_ITEMS`.
+  setting, with `IMAGE_MODEL_ITEMS` for the `EImageModel` choices.
 - `routineSettingsFrom(values)`, `routineSettingsChanges({ saved, draft })`, `ROUTINE_TIMEZONE_KEY`:
   the default routine timezone.
 - `PAGE_ROLES`, `ROLE_GROUPS`, `roleTitleOf(role)`, `roleTipOf(role)`, `resolveRoles({ draft, models })`,
   `choiceOf`, `staleOwnerOf`, `ownsModel`, `affectedOf`: the model roles a Models & Effort page
   lists, the copy it shows and the model, effort and fast each role resolves to. The advisor row
-  resolves to its own model while its setting is empty.
+  resolves to its own model while its setting is empty. `followNoteOf(role)` returns `undefined` for a role without a parent.
 - `modelsDraftFrom(values)`, `modelsChanges({ saved, draft })`, `pickedModelDraft`, `effortDraft`,
   `fastDraft`, `followedDraft`, `unfollowedDraft`: the per-role draft and the flat changes it saves.
   `unfollowedDraft({ draft, role, inherited })` keeps the resolved model, effort and fast when a role stops following.
@@ -129,19 +138,23 @@ The headless client library that web, the TUI and the mobile app share.
   from its registry entry, and diff two flat records into the keys to patch.
 - `INSTRUCTIONS_CHAR_LIMIT`, `instructionsOf({ files, path?, decode })`, `charCountOf({ length, limit })`,
   `canSaveInstructions(args)`: one instructions document, its character budget, and whether a save is
-  allowed. The page descriptions travel with them.
+  allowed. Use `INSTRUCTIONS_TREE` and `INSTRUCTIONS_PATH` for the personal file.
+  `INSTRUCTIONS_DESCRIPTION` describes it. Use `INHERITED_INSTRUCTIONS_DESCRIPTION` for a group and `PROJECT_INHERITED_INSTRUCTIONS_DESCRIPTION` for a project.
 - `inheritedInstructionsOf({ from, personal, group })`: the read-only personal and group texts a
   project's instructions page shows, each with its label and a link to its scope.
 - `skillUsageKeyOf(target)`, `skillUsageTargetOf(layer)`, `withSkillUsage({ skills, usage })`:
   cache keys and scope mapping for the separate `skills.usage` query. Merge counts without
   blocking the list or losing inherited-layer metadata. Pending or failed usage leaves each
   summary's `usagePending` marker intact; a received count clears it. Built-ins use personal usage.
-  The key names the scope only; a caller adds the usage period to its own query key.
+  The key includes the scope and owner ID, not the period. Add the period to your query key.
 - `EMemoryScope`, `EMemoryType`, `MemoryEntry`, `MemoryScopeGroup`, `MEMORY_TYPE_LABELS`,
   `buildMemoryGroups({ memories, groupNames })`, `memoryMatchesFilter({ entry, query, type })`,
   `memoryScopeOptionsOf(groups)`, `memoryScopeHintOf(group)`, `memoryClearDescriptionOf(group)`,
   `memoryKeyInput(key)`, `formatMemoryDate(updatedAt)`: the memory scopes, their rows, and the copy
   around them. `selectedMemoryNamesOf({ selected, memories })`, `memorySelectionOf({ selectedNames, name, selected })` and `memoryDeleteTitleOf(count)` share bulk selection and deletion copy.
+- `memoryKeyOf({ group, name })` preserves the scope and owner. `memoryGroupLabel(group)` falls back to the group ID if the name is absent.
+  Apply `MEMORY_MAX_DESCRIPTION_CHARS` and `MEMORY_MAX_BODY_CHARS` to the editor.
+  `MEMORY_TYPE_OPTIONS` supplies the editor choices. `MEMORY_TYPE_FILTER_OPTIONS` also includes `MEMORY_ALL_TYPES`, which `isMemoryTypeFilter` accepts.
 - `NOTIFY_MOMENTS`, `notifyEventKey(moment)`, `NotificationSettings`, `notificationsFrom(values)`,
   `notificationChanges({ saved, draft })`, `withDeviceZone(settings)`, `QUIET_HOUR_OPTIONS`,
   `NOTIFY_TIMEZONE_KEY` and the quiet-hour keys: the notification moments, quiet hours and their
@@ -149,6 +162,8 @@ The headless client library that web, the TUI and the mobile app share.
   `withDeviceEnabled(args)`: a registered device's row and its pending switch.
 - `timezoneNames()`, `timezoneChoicesOf({ query, selected })`, `deviceTimezone()`: the time-zone
   list, common zones first, searched as a user types.
+- `findGithubRepo({ repos, fullName })` ignores case. `defaultBranchOf({ repos, repo })` returns `null` for an unknown repository.
+  `branchChoices({ branches, defaultBranch })` omits the default branch.
 - `pickedAdditionalRepository({ repositories, mainRepository, index, value })` applies a repository picker result to an overview draft, rejects duplicate or malformed names, and keeps the additional-repository limit.
 - `repoChoices({ repos, query })`, `parseRepoInput(raw)`, `additionalRepoChoices({ repos, query, taken })` and `repositoryPickerChoices({ repos, query, taken })`: search GitHub repositories, accept pasted GitHub links, and exclude repositories already used by a project. The picker excludes all taken names, even when they match the search exactly.
 
@@ -158,9 +173,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `validDataKey(key)`, `EMPTY_DATA_KEY`, `LONG_DATA_KEY`, `PADDED_DATA_KEY`: the key rule of one entry. It refuses an empty key, a key over `ARTIFACT_DATA_KEY_MAX_CHARS` and a key with whitespace at either end. It gives the message, or `null` for a valid key.
 - `dataSizeLabel(bytes)`: a size as `12 B`, `3.4 KB` or `1.0 MB`.
 - `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. `ArtifactDataEntry` is the wire row.
-- `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: the draft of one entry, with the actions `Loaded`, `Edited`, `SaveStarted`, `Saved`, `SaveFailed` and `Reverted`. `Saved` takes the text that the server kept, so an edit during the save stays dirty.
+- `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: pass the text the server kept to `Saved`. An edit during the save stays dirty.
 - `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
-- `artifactStatusLabelOf(status)`, `artifactHostOf(url)`: the label of an artifact status, and the host name of an artifact URL.
+- `artifactStatusLabelOf(status)` shows `ready` as `Live`. `artifactHostOf(url)` removes the scheme and path but keeps the port.
 
 ### Show a routine
 
@@ -219,6 +234,8 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Provider accounts and classifier
 
+- `providerAccountSchema` parses provider accounts. Use `EAccountKind` to distinguish a plan from an API key.
+  `AUTH_PROVIDER_OF` maps the catalogue ID to the authentication provider. A blank key name falls back to `DEFAULT_API_KEY_LABEL`.
 - `PROVIDER_CATALOGUE`, `providerGroupsOf`, `providerAccountDetailOf`, `providerKeyMaskOf`, `planNameOf`: provider choices, account groups and account labels.
 - `repairActionSpecsOf(args)`, `repairCardViewOf(args)`, `repairCardActionsOf({ specs, accountKnown })`, `ERepairCardAction`, `retryTargetsOf(args)`, `otherAccountsOf(args)`, `accountKindOf(kind)`, `oauthProviderOf(id)`, `repairProviderIdOf(id)`: the credential repair card of a failed run. The specs are the repair actions, the card actions are the specs plus Retry (and Update key when no account can be repaired), and the targets are the main thread and sub-agents to retry.
 - `EKeyDialogMode`, `providerKeyReady`, `providerKeyResult`: API-key form validation and trimmed save values.
@@ -226,15 +243,18 @@ The headless client library that web, the TUI and the mobile app share.
 - `providerUsageWindowsOf`, `providerUsageAgeOf`: plan usage meter values and stale-read text.
 - `classifierSettingsFrom`, `classifierChanges`, `classifierModelItems`, `classifierAvailabilityIn`, `classifierStatusOf`, `classifierSuggestionOf`, `classifierFeaturesOf`, `classifierTestLineOf`: classifier drafts, availability, suggestions and status text.
 
+- `classifierModelOf(stored)` returns `undefined` for an empty value. `providerIdOf(provider)` throws for an unknown ID.
+  `classifierPlanOnlyText({ providerLabel })` asks an OpenAI plan user for an API key.
+
 ### Access grants, secrets and file mounts
 
 - `accessFileEditorOf`, `loadAccessFileEditor`, `accessFileEditorDirty` and `clearAccessFileEditor`: keep file editing separate from its reveal preview, preserve unsaved contents or mode changes until confirmed, and clear plaintext when editing ends.
-- `accessGrantNameValid`, `accessGrantDraftValid`, `secretNameInvalid` and `secretDraftValid`: shared grant and secret form predicates. The grant draft adds length limits to the web form's name predicate.
+- `accessGrantNameValid`, `accessGrantDraftValid`, `secretNameInvalid` and `secretDraftValid`: shared grant and secret form predicates. The draft also checks `ACCESS_GRANT_NAME_MAX` and `ACCESS_GRANT_INSTRUCTION_MAX`.
 - `beginRevealRequest`, `cancelRevealRequest`, `revealRequestPending` and `acceptRevealRequest`: the reveal request state machine. Cancelled or superseded results cannot be accepted.
 - `accessFileValidation`, `AccessFileDraft`, `EditingFile`: shared file draft validation and save payload, including scope path rules, byte limit and permissions.
 - `parseFileMode`, `formatFileMode`, `DEFAULT_MODE_TEXT`, `pickerChoices`, `TreeEntry`: octal mode labels and ranked repository path suggestions.
 
-- `createAccessMemberApi({ api, scope })`: select personal, group or project secret and file operations using a surface-supplied transport.
+- `createAccessMemberApi({ api, scope })`: use `EAccessScope` to select the owner and `EAccessMemberKind` to distinguish secrets from files.
 - `scopeKeyOf`, `moveTargetsOf`, `grantMoveBranchesOf`, `deleteGrantDescription`: grant identity, move destinations and delete confirmation copy.
 - `accessGrantSaveOf`, `accessGrantMatchesQuery`, `accessGrantSummary`: grant save payloads, case-insensitive search and member count labels.
 - `SECRET_NAME`, `parseEnvLines`, `SecretPair`: secret name validation and .env bulk parsing, with invalid line numbers.
@@ -246,6 +266,9 @@ The headless client library that web, the TUI and the mobile app share.
   with a bearer token: the current session, the name, the sessions, the sign-in methods, the unlink,
   the revoke of one session or of all other sessions, and the reset-link request. `AuthAccountError`
   carries the status and the code.
+- Use `sessionSchema` for a device row and `accountSchema` for a linked account.
+  `currentSessionSchema` accepts a missing session or user.
+  Use `SETUP_LINK_SENT`, `GOOGLE_UNLINKED` and `PASSWORD_REMOVED` after the corresponding sign-in method changes.
 - `relativeTime({ from, now })`, `shortDate(iso)`, `monthYear(iso)`: elapsed and calendar labels.
 - `deviceNameOf(userAgent)`, `deviceKindOf(userAgent)`, `toDevice(args)`, `signedInDevicesOf(args)`
   and `EDeviceKind`: one session row, its device name and kind, and the current device first.
@@ -265,6 +288,7 @@ The headless client library that web, the TUI and the mobile app share.
   returns to, at user, project or group scope. A project or group `McpScope` names its owner as `id`.
 - `McpOauthScope`, `mcpOauthServersInputOf(scope)` and `mcpOauthScreenOf(scope)`: the same for the sign-in
   calls. A project or group `McpOauthScope` names its owner as `projectId` or `groupId`.
+- `transportKindOf(value)` defaults to stdio unless the value names HTTP.
 - `rowOfServer`, `targetOf`, `transportOfDraft`, `upsertOfDraft`, `upsertOfServerDraft`,
   `upsertOfToggle`, `serverIdOf`, `mcpDraftIsValid`: the server row and the payload a settings form
   writes. `splitCommandLine`, `joinCommandLine` and `parseKeyValueLines` are the command and
@@ -281,6 +305,13 @@ The headless client library that web, the TUI and the mobile app share.
 - `ProjectDraft`, `emptyProjectDraft()`, `projectNameOf`, `projectNameErrorOf`, `canCreateProject`,
   `nextProjectStep`, `projectSaveBodyOf`, `projectSecretsErrorOf` and `submitProject`: the New project
   flow's draft, steps, validation and the create-then-save-secrets submission that a retry resumes.
+- `previousProjectStep` and `projectStepPosition` follow `ENewProjectStep`. `EProjectSource.NoRepo` skips the repository step.
+  `canContinueFromRepository(draft)` requires a selection. `draftRepositoryPatchOf(repo)` clears the branch.
+- `draftRepoOf(draft)` returns `null` without a repository. `draftAdditionalReposOf(draft)` ignores blank rows and returns `null` for invalid or duplicate names, even across owners.
+  Show `BAD_ADDITIONAL_REPOS_MESSAGE` for that error. Use `SECRET_NAME_FORMAT_MESSAGE` for an invalid secret name.
+- `visibleProjectNameError({ error, touched })` hides an empty name error until the first edit.
+  Index `PROJECT_NAME_ERROR_MESSAGES` by `EProjectNameError` for the message.
+- `ownerAvatarUrlOf({ repo, pixels })` from `/session` returns `null` without an owner. Use `projectInitialOf(name)` for an uppercase initial instead.
 
 - `overviewDraftOf(project)`, `overviewSaveBodyOf({ project, draft })`, `overviewDraftsEqual`,
   `overviewDraftIsValid`, `identityOf(project)`: the project overview draft and its save body.
@@ -294,6 +325,8 @@ The headless client library that web, the TUI and the mobile app share.
   `savedSizeValueOf`, `sizeValueToSave`, `savedDiskValueOf`, `diskValueToSave`,
   `sandboxSizeOptionsOf`, `sandboxDiskOptionsOf`: its selections and the options including the
   account default. `DEFAULT_SANDBOX_SIZE`, `defaultDiskGbOf`, `sizeKeyOf`, `INHERIT_VALUE`.
+- `sizeSettingChangesOf(size)` returns raw CPU and memory values. Pass `null` to clear both overrides.
+  `SANDBOX_DISK_OPTIONS` lists the disk choices without the inherited option.
 - `prCommentEditorsOf(values)`, `prCommentEditorChanges({ draft })`, `MUTED_EDITORS_KEY`,
   `URGENT_EDITORS_KEY`, `settingChangeOf`: the muted and urgent pull-request comment editors.
 
@@ -310,14 +343,22 @@ The headless client library that web, the TUI and the mobile app share.
 ### Keep the log and the view
 
 - `memorySessionLog()`, `browserSessionLog(eventSchema)`, `createIndexedDbSessionLog(args)`: the
-  `SessionLog` implementations. `createSqliteSessionLog({ db })` keeps one behind a `SqliteExecutor`. The optional `SessionLog.storeId()` answers a random id created once and kept inside the store itself (the IndexedDB `meta` store, the SQLite `session_log_meta` table), so an evicted store answers a new id; the stream connection sends it as the follow input's `cacheStore`, and a store that cannot open answers none.
-  IndexedDB logs reuse one connection and ask the browser for persistent storage on open, so it does not evict the cache under pressure; open and read/write failures reject, while browsers without IndexedDB use the empty fallback. `restoredWindowResultOf` distinguishes restored, empty, unusable and failed cache loads, and a restored result carries the snapshot's `completeFrom`. A write that runs out of quota degrades the writer without deleting another session's log.
+  `SessionLog` implementations. `defaultIndexedDbFactory()` returns `undefined` without IndexedDB. The browser then uses an empty log.
+  IndexedDB reuses one connection and requests persistent storage. Open, read and write failures reject the operation.
+- `createSqliteSessionLog({ db, createStoreId, eventSchema? })` uses a `SqliteExecutor`. Supply a UUID generator for `createStoreId`.
+  The optional `SessionLog.storeId()` gives the follow request its `cacheStore`. A new store gets a new ID after eviction.
+  The connection waits at most 250 ms for the ID and omits it if unavailable.
+- `restoredWindowResultOf` distinguishes an empty or unusable cache from a failed read. A successful restore includes `completeFrom`.
+  The writer retries a failed write once. A second failure stops writes for that follower, even after a reopen from memory.
+  A new follower starts without this `degraded` flag.
+- `sessionLogDeletionsOf({ cached, sessions })` selects only archived sessions. `gcSessionLog({ log, sessions })` removes their local logs and ignores storage errors.
+- `pluginViewOf({ views, name, schema })` returns `undefined` for an absent view and throws for an invalid one.
 - Catch-up pages stay off the rendered snapshot until live, with a five-second safety flush. Restored windows and tail bases render at once.
 - Live messages notify the snapshot's listeners at most once every `COALESCE_FLUSH_MS` (50 ms), so a burst such as a 256-frame shell replay renders once. A reader that calls `getSnapshot` still sees the newest state.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `withOlderEvents`, `OLDER_PAGE`: the paged window. It holds every visible event, with no render cap; a page only re-runs the visibility filter over earlier events when visibility changed.
 - `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`. The same log hands back the same list, and a grown log keeps the same object for each earlier event, so object-keyed caches such as `createTranscriptFold` stay warm.
-- `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf({ status, now? })`, `sandboxWaitLabelOf({ since?, now? })`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start. A sandbox wake has no work hint and no status line, because its transcript entry is the one place that names it; a first start takes `now` and counts the wait from its `since`.
+- `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf({ status, now? })`, `sandboxWaitLabelOf({ since?, now? })`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start. A sandbox wake has no work hint or status line. A first start counts the wait from `since` to `now`.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
   (`EStreamBlockKind.ToolInput`, named by `tool`) becomes a live call whose partial input fills in,
@@ -329,6 +370,8 @@ The headless client library that web, the TUI and the mobile app share.
   `ESessionDisplay.PodFailed` unless a turn, command or setup still runs, and a session with no
   status has no display;
   `blockingCommandOf`, `elapsedClockOf`: the command that holds the next turn, and its clock.
+  `blockingCopyOf(name)` returns the command label and queue text, or `undefined` for other commands.
+  Use `BLOCKING_SEND_NOTE` beside the composer.
   `requestedCommandOf`, `acceptedCommandOf`, `failedCommandOf`, `requestedCommandDone` and
   `shownBlockingOf` show a blocking command from the moment the operator requests it, before the
   server lists it.
@@ -337,6 +380,7 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `EConnectionView`, `ConnectionView`: the state and detail of the pod link. `wakesOnSend(state)` says that a send wakes the sandbox. `isTransitioning(state)` says that a spinner shows.
 - `ChannelSignal`, `StepSignal`, `TurnOutcome`, `ETurnStatus`: the signals and a turn's outcome.
+  `toStepId(value)` rejects an empty ID. `EStepEnd` describes the step, not the turn.
 
 ### Read a tool call
 
@@ -363,7 +407,10 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Build the transcript
 
-- `createTranscriptFold()`: one durable fold per thread view. It answers what `durableEntries` answers, and it reuses the entries of every event whose inputs did not change, so a log that grows by a few events costs a few events plus the prepasses, not a full rebuild. Hand it the same event objects each time (`transcriptEventsOf` keeps them).
+- `eventsFromWire(wire)` skips boot steps and unreadable rows, then sorts events by sequence. `unreadableWireCount(wire)` excludes boot steps.
+- Use one `createTranscriptFold()` per thread view. It returns the same rows as `durableEntries` and reuses entries for unchanged inputs.
+  Pass the same event objects each time. `transcriptEventsOf` preserves them.
+- `messageTimeOf({ at, now })` returns `undefined` for an absent or invalid date. `EAuthor` distinguishes the operator from the model.
 
 - `deriveTranscript(args)`, `assembleTranscript(args)`, `durableEntries(args)`, `TranscriptEntry`,
   `EEntryKind`: the transcript rows and the durable rows of a thread; `pluginEntries` adds a plugin's
@@ -383,53 +430,61 @@ The headless client library that web, the TUI and the mobile app share.
   and files, the `agent_spawn` call each one claims, the insert of unclaimed spawns and reports by
   time, and the card's running state, elapsed clock and title. A `SpawnItem` carries the `model`
   (`{ ref, label }`) its spawn recorded, when the event had one, and the `group` (the spawn step's
-  first tool call id) its spawn recorded, when the event had one. A held ending is not an ending:
-  the card stays with its running members until the release. The optional `lifecycle` events
-  supply the history that a compaction hides from the window, such as an ending.
+  first tool call ID) when available. A held ending sets the member's final status and `endedAt` immediately.
+  Use `lifecycle` to supply events that compaction hid from the window.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,
   `sameSpawnGroup(args)`, `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every
-  surface shares. The tone collapses the seven statuses into running, done, stopped or failed; the
-  model gives the provider and a label with a leading `Claude ` dropped; the detail is the first
-  non-empty line of the report, the brief while a spawn runs or the failure cause in the error
-  tone; the runs group two or more consecutive spawns when `groupOf` is absent, and when `groupOf`
-  is given they group only spawns of the same defined `group` through `sameSpawnGroup`, so one
-  spawn step reads as one card and separate steps stay apart; a run of one is still a group, so
-  every sub-agent draws in the card. The summary titles the card by the member's intent when it
-  holds one member and by `3 sub-agents` otherwise, reads the per-tone counts and the wall-clock
-  span from the earliest start to the latest end or to now, and marks the card `failed` when a
-  member failed and none runs.
+  surface shares. The model gives the provider ID, model ID and label without the `Claude ` prefix.
+  The detail shows the first nonempty report line. A live member without a report uses the brief. A failed member shows the error.
+- A single spawn also forms a group. Without `groupOf`, consecutive spawns share a group.
+  With `groupOf`, adjacent spawns share a group only if both have the same defined group ID.
+  The summary counts each tone and measures the span from the first start to the last end or to now.
 - `shellCardsOf({ events })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
   background shells that draw in the card. It walks the depth-0 events' shell lifecycles, so a
   shell with no ending is `docked` and ticking and a shell that ended is `landed` at its ending
   event's id, where the surface replaces that ending's notice row with the card; a lost shell that
   the sandbox dropped without an ending stays docked. Services and foreground bash calls leave
-  both lists, and each shell lands alone because a shell has no spawn `group`.
+  both lists. Each shell lands alone.
 - `cardSummaryOf({ members, now })`, `CardMember`, `ECardMemberKind`, `agentMembersOf(items)`,
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
-  one header for a card that holds sub-agents, shells or both. The title is the lone member's
-  intent or the shell's description (its command when unnamed), `2 sub-agents, 1 shell` for a mix;
-  the counts read `2 running, 1 done` for sub-agents alone, `1 shell done` for shells alone and
-  `2 sub-agents, 1 shell running` for a mix; the span covers every member and the card is running
-  while anything runs and failed when something failed and nothing runs.
+  one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
+  Multiple members show counts by kind, such as `2 sub-agents, 1 shell`. The card shows failure only after all members stop.
 - `spawnDockOf({ items, events, lifecycle? })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
   `SPAWN_LIST_CAP`: the sub-agent dock. It reads only the `depth === 0` events, walks them in log
   order (seq) to find, for each agent's ending, the turn open at that point or else the next turn
-  that started after it, and splits the spawns into the bottom `docked` set (every running one, plus
-  every ended one whose notice turn has not started yet) and the `landedIds` that render in the log
-  where their ending row sits. An ending moves to its notice at once, also when it is the latest
-  turn: the reply to its report comes after the card. A delivery copy of the ending places the card
-  at the notice the operator sees, and a held ending places nothing until its release. Timestamps
-  never decide the landing turn, so an ending that shares its instant with the turn it closed still
-  lands on that turn. Running members come oldest spawn first, ended members
-  newest ending first; teammates are neither docked nor landed. The cap keeps every running member
-  and the first `shown` settled ones, hiding the rest. Both caps are five. The optional `lifecycle`
-  events carry the endings that a compaction hides from the window, so such a sub-agent still lands
-  where it ended.
-- `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. An `AgentEnded` or `AgentReported` row carries its `agentType` beside `caption` and `report`, so a surface tells a teammate from a sub-agent. An `AgentEnded` row also carries `files`: the number of files the sub-agent changed, with the added and removed lines. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds. A `SandboxWakeEntry` also carries `stage`, `sleptForMs`, `failure` (`provider`, `deadline`, `error`) and `sandboxReason`.
-- `workCallOf({ call, cwd })`, `EWorkAction`, `WorkCall`, `workSummaryOf(steps)`, `EWorkStep`, `WorkStep`, `WorkSegmentSummary`, `failuresLabelOf(failures)`: what a work segment did, in words every surface shows. `actions` names at most two kinds of action, edits and commands first, then reads, searches, web, browser and other tools, in the order they first happened, then `and N other actions` (`Read 4 files, ran 2 commands`). Reads and edits count unique files. A segment of reasoning alone says `Thought`. `failures` counts the failed calls and the commands that exited non-zero. `live` names the running tool (`Running bun test`, `Reading turn-fold.ts`, `Thinking`) while the segment runs. The rule is ported from T3 Code's `summarizeToolGroup` (MIT).
-- `podStartFactsOf(status)`, `wakeRowViewOf({ entry, latest, pod, now })`, `podStartHintOf({ pod, openWake, now })`, `POD_START_FAILED_TITLE`, `POD_FILES_SAFE`, `podStartFailedBodyOf(reason)`, `POD_START_SLOW_AFTER_MS`, `POD_START_SLOW_NOTE`, `podStartStatusLineOf({ pod, elapsedMs })`, `POD_DEADLINE_NO_REASON`, `POD_DEADLINE_RETRY`, `EWakeRowAction`, `EWakeRowTone`: the one pod-start row the side panel and the transcript share. `PodStartFacts` carries the raw Agent37 status (`agent37Status`). An open row never fails on a clock: its body is the status line (`Agent37 reports the pod waking for 27 min 0 s.`, plus `This is taking longer than usual.` past `POD_START_SLOW_AFTER_MS`, plus any Agent37 note). The latest open row fails only when the live pod status says Agent37 failed it, so it says `Agent37 couldn't start this pod` in the panel's words and offers `Retry`; a closed row reads `failure` and `sandboxReason` from the record and never shows the model-facing reason as its body. A `deadline` row means Atlas stopped waiting after Agent37 reported running, reads as attention rather than error and names Atlas. `podStartHintOf` returns the same status line while the pod is starting, counted from the wake's own `startedAt` because `pod.power.since` is a read stamp. `WakeRowView.replacePod` is true on a row that offers `Retry` for a failed start (the latest failed row, or the latest open row once Agent37 reports the pod failed), and on the latest waking row once the wake has run `POD_START_SLOW_AFTER_MS`, so a surface shows `Replace pod` beside `Retry` and on a slow waking row.
+  that started after it. Use `lifecycle` for events outside the window. Sequence, not time, decides the turn.
+  `landedIds` places the card at the notice, even in the latest turn. A delivery copy takes precedence.
+- `docked` keeps active members oldest first, then members without a notice turn, newest ending first.
+  Neither list includes teammates. Both caps default to five. `spawnCapOf` keeps every active member and the first `shown` settled members.
+- `fleetReleasesOf(events)` maps a held member to the first later non-held ending in its group. Until then the member stays docked.
+  A restart invalidates the earlier ending. `redundantEndingIds(events)` identifies nonfailed endings that repeat a report from the same agent.
+- `noticeEntriesOf(event)` preserves `agentType` for reports and endings. An `AgentEnded` row can also show changed files and line counts.
+  Use `agentMessageCaption`, `agentEndedLine` and `serviceEndedLine` for notice text. `agentEndingFailed` flags blocked and failed members.
+- Use `shellEndedLine`, `shellAwaitingInputLine` and `shellMatchedNoticeLine` for shell notices.
+  `shellEndingFailed` includes timeouts, lost contact, output overflow, memory exhaustion and nonzero exits.
+- `thinkingVisibilityOf` defaults to `EThinkingVisibility.Keep` (`SHIPPED_THINKING`). Use `foldThoughts` and `toolsAboveThoughts` to group thoughts with tools.
+- `sandboxWakeEntryOf`, `carriedWakeOf`, `SANDBOX_WAKE_EVENT_TYPE`: convert between the `SandboxWake` event and its row.
+  `wakeLabelOf` adds the sleep duration after at least six hours. A shorter sleep keeps `Waking sandbox…`.
+  Use `wakeDurationOf`, `wakingLabelOf`, `wakeElapsedLabelOf` and `wakeEntryLabelOf` to update the elapsed time.
+- `workCallOf({ call, cwd })` classifies a `WorkCall` by `EWorkAction`. The call's directory takes precedence over `cwd`.
+  `workSummaryOf(steps)` reads `WorkStep` items by `EWorkStep`. The `WorkSegmentSummary` names at most two action groups in order of first use.
+  Edits and commands have priority, then reads, searches, web, browser and other tools. The remaining count includes each omitted call.
+- Reads and edits count distinct paths and each call without a path. Thoughts alone give `Thought`.
+  `live` names the last active tool or a live thought. Pass the count of failed calls, including commands with nonzero exits, to `failuresLabelOf`.
+- `podStartFactsOf(status)` preserves `agent37Status`. `wakeRowViewOf({ entry, latest, pod, now })` supplies the `EWakeRowTone` and `EWakeRowAction`.
+  Only a live failure changes the latest open row to `POD_START_FAILED_TITLE`. A timer never fails it.
+  `podStartFailedBodyOf(reason)` includes `POD_FILES_SAFE`. Setup and other generic failures use the recorded reason.
+- `sandboxNoticeOf` uses `ESandboxNoticeState` for container start and failure notices.
+- A deadline means Atlas stopped its wait. It shows attention, not a provider error, with `POD_DEADLINE_NO_REASON` and `POD_DEADLINE_RETRY`.
+  Only the latest failed row offers Retry, and not while the pod runs or starts.
+- `podStartHintShowsOf(phase)` accepts both start and stop phases. `podStartHintOf({ pod, openWake, now })` needs an open wake and uses its `startedAt`.
+  `podStartStatusLineOf({ pod, elapsedMs })` includes the provider note and adds `POD_START_SLOW_NOTE` at `POD_START_SLOW_AFTER_MS`.
+  `WakeRowView.replacePod` enables replacement on a retryable failure or the latest slow wake.
 - `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. `runFailureViewOf({ attention, accountLabelOf, pending? })`: the title, detail, meta and the labelled, ordered actions of the run failure card (`RunFailureAction`, `runFailureActionsOf(args)`). Switch model is always offered. `attentionKeyOf(args)`, `activePendingOf(args)`, `PendingRemedy`, `PENDING_LABELS`: the pending Retry or Resume of one failure.
+- `latestRunFailure(events)` ignores a dismissed failure or one before a later operator or assistant message.
+  `failureDismissedForTail(events)` also checks legacy failures. `persistedFailureOf(events)` reads the legacy message as a `StepFailure`.
+  `runAttentionCopy` uses `INTERRUPTED_TITLE` for an interruption. `BUSY_REASON` explains an unavailable retry.
 - `revealedText({ key, text, gate })`, `runAttentionOf(args)`, `plural(many, one, rest?)`,
   `formatElapsed(ms)`: the revealed text and the helpers that a surface also uses. `stabilisedEntries(args)`: an unchanged entry carried onto its previous identity, and `stabilisedBy(args)` for a row.
 - `promptMarksOf(entries)`: a `PromptMark` for each operator message with text, its preview on one
@@ -438,30 +493,30 @@ The headless client library that web, the TUI and the mobile app share.
   place the marks on a transcript rail and give the mark that an `EPromptStep` moves to.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
-- `turnFoldSpanOf({ parts, running, opening, closing })`: where an ended agent turn folds, as a
-  `TurnFoldSpan`, or null while it must stay open. `parts` is a `TurnPart` list, discriminated by
-  `ETurnPart` (Work, Message, Images). `opening` (`ETurnOpening`: Prompt, Steer, Request) and
-  `closing` (`ETurnClosing`: End, Steer, Request) decide the body: an ended turn folds every part
-  before its final answer, and a turn ended on stopped work or closed by a steer or a request folds
-  all of it. A running turn never folds. The span carries `label`
-  (`ETurnFoldLabel`: Worked, Continued, Stopped), `bodyLength` (parts before the fold, the rest
-  stays visible), `shownWhenFolded` (the body parts shown whole: every image, the message after an
-  image, and a retained reply), `keptCalls` (the failed calls no later success recovered, as
-  `KeptCall` part and call indices), `endsOnStoppedWork`, `startedAt?`, `endedAt?`, `durationMs` and
-  `files`. `turnFoldLabelText({ label, duration })` names the fold for the divider. A reply alone,
-  work with no answer, an unsettled part, a streaming part and a fold that would hide one part or
-  none keep the turn open.
-- `retainedReplyIndexes({ body, closing, answer, stopped })`: the body messages shown while folded
-  anyway: the last message of a request or steered turn when only work follows it, and a substantial
-  reply that signalled the work behind a thin answer. `isShortInterimNarration(text)`,
-  `isThinReply(text)` and `looksLikeInterimNarration(text)` are the text tests it builds on, with
-  `RICH_STRUCTURE_RE`, `LIST_ITEM_RE`, `MIN_ANSWER_LENGTH`, `MAX_HOUSEKEEPING_TOOLS` and
-  `HOUSEKEEPING_TOOLS` beside them.
+- `turnFoldSpanOf({ parts, running, opening, closing })` returns a `TurnFoldSpan` or `null`. Supply `TurnPart` items by `ETurnPart`.
+  A fold requires work and at least two parts to hide. Active turns, unsettled calls and incomplete messages prevent a fold.
+  A normal end leaves the final reply visible. A turn without a reply can fold after stopped work, a steer or a request.
+- `ETurnClosing` determines `bodyLength`: a steer, a request or a final stopped work item puts the whole turn in the body.
+  `shownWhenFolded` keeps images, their captions and retained replies visible. `keptCalls` identifies failures to show separately.
+  `ETurnOpening` distinguishes new work from a continuation unless the turn stopped. Use `turnFoldLabelText({ label, duration })` with the `ETurnFoldLabel`.
+- `retainedReplyIndexes({ body, closing, answer, stopped })` keeps the last message before a request if only work follows it.
+  A steer also requires at least 120 characters after trim and a negative `isShortInterimNarration` test.
+  A short final answer (`isThinReply`) can preserve a substantial earlier reply with only minor work after it.
 - `keptCallsOf(body)`: the failed `FoldCall`s of a body that no later call of the same name
   recovered, as `KeptCall` part and call indices.
 - `editStatOf(call)`: one file-changing `ToolCall` as an `EditStat` (`path`, `added`, `removed`), or
   null. `filesChangedOf(edits)`: the `FilesChanged` summary (`count`, `added`, `removed`) of a turn's
   edits. `isUnsettledCall(call)`: a call that is still pending or awaits approval.
+
+### Show live steps
+
+- `stepsOfSignals(signals)` builds `InFlightStep` rows. `stepKeyed(signal)` excludes tool output and turn activity.
+  For incremental updates, pass an `emptyStep(stepId)` to `absorbChunk({ step, chunk, now? })`. Read the result with `settledStep(step)`.
+- `overlayStepOf(open)` reads partial tool inputs from the overlay. `liveSteps({ steps, events })` drops steps that durable events supersede.
+  `liveToolRuns({ calls, cwd })` groups adjacent calls at the same block position. `toolsRanEntry(run)` turns a run into a transcript row.
+- `tailRunOfSteps({ steps, events })` selects the last block of the open step. `runKey` combines the step, block kind and block ID.
+  `attachedGate({ gate, tail })` resets the visible length when the key changes.
+  Call `advancedGate({ gate, tail })` every `FRAME_MS` while `gateIsDraining({ gate, tail })` is true.
 
 ### Feed the chat transport
 
@@ -476,13 +531,16 @@ The headless client library that web, the TUI and the mobile app share.
   `subagentContextLabel(args)`: the state and the label of a sub-agent. `crewActivityOf(args)`,
   `shellBusyThreads(rosters)`, `lastVisitOf` and `recordDeparture`: the activity and the visits.
 
+- `isSubagentWorking(subagent)` includes blocked members and members with activity or `waitingOn`.
+  `formatTokens(tokens)` abbreviates counts from 1,000. Start with `NO_VISITS` before the first departure.
+
 ### Rewind a session
 
 - `seqByEventIdOf(events)`, `rewoundMessageOf(args)`, `rewindLanded(args)`, `rewindRefused(args)`,
   `rewindKillsOf(args)`, `mergedDraftOf(args)`: the picked message, its sequence, the draft ahead of the composer, and the shells and services still running that the rewind stops.
 - `restorePlanOf(attachments)`, `requestRewind(args)`: the attachments back in their composer
   stores, and the queued command with its `ERewindScope`. `RewindApi`, `RewoundMessage`, `RestorePlan`, `RestoredMedia`,
-  `RewindKillRow`: the types. `quickStopRestoresOf(args)`, `quickStopRestoresToApply(args)`: the composer text and attachments that a quick stop gives back, one `QuickStopRestore` for each rewind.
+  `RewindKillRow`: the types. `quickStopsOf(events)` folds the evidence for quick stops. `quickStopRestoresOf(args)`, `quickStopRestoresToApply(args)`: the composer text and attachments that a quick stop gives back, one `QuickStopRestore` for each rewind.
 
 ### Summarise a session
 
@@ -508,7 +566,7 @@ The headless client library that web, the TUI and the mobile app share.
   without `crypto.subtle`): hash, type, presign-put-confirm. `messageInputOf(args)`,
   `postInputOf(args)`: draft and post input. Ports: `MediaUploadApi`, `PutImage`, `UploadHandle`.
 - `EAttachmentStatus`, `HeldStatus`, `OCTET_STREAM`: the held attachment type. `planAttach({ files, held })`:
-  `accepted` and `droppedOverflow` (count only; the size ceiling moved to the transfer).
+  `accepted` holds the files that fit the remaining count. `droppedOverflow` is a boolean, not a count. File size does not affect admission.
   `withProgress`, `withFailed`, `withoutAttachment`, `readyAttachments`, `isUploading`, `hasFailed`: the holder updates. `TOO_MANY_FILES`, `REMOVE_FAILED_FILES`, `uploadFailedNotice(name)`: the notices.
 - `AttachmentTransfers`: per-composer `upload`, `cancel(id)` and `clear`. A retry with the same attachment ID resumes the multipart transfer while its signed link is valid.
 - `MultipartUpload` (`new MultipartUpload({ reply, read, onProgress, fetchFn? })`): a file above the
@@ -517,12 +575,17 @@ The headless client library that web, the TUI and the mobile app share.
   exclusive range, and `onProgress(fraction)` reports committed bytes. `start()` returns an
   `UploadHandle` whose `done` settles and whose `abort()` stops the active fetch; a later `start()`
   on the same instance resumes from the parts it has kept. `expired` reports whether the signed
-  link has passed. Parts go one at a time, a transient network error, `408`, `429` or `5xx` is
-  retried with backoff, and the completion must name the signed pathname. `MultipartReply`,
+  link has passed. Parts transfer one at a time. Each request gets up to four attempts for network errors, unreadable replies, `408`, `429` or `5xx`.
+  Backoff starts at 250 ms and doubles. Completion must name the signed pathname. `MultipartReply`,
   `MultipartRead`, `MultipartUploadArgs`: the types.
 - `sessionCreateInputOf(args)`, `initialProjectIdOf(args)`: a new session's create input and project. A `preselected` of `NO_PROJECT_PRESELECTION` starts the session without a project. `sessionBootViewOf(args)` gives the sandbox start steps, `bootViewAt(args)` ticks a running start to `now`, and `BootView` types them.
 - `composerSendStateOf`, `contextPercentOf`, `createDraftSync(args)`: send, context, draft write.
 - `queuedMessagesOf`, `queuedNoticesOf`, `stagedQueuedMessagesOf`, `optimisticPlacementOf(args)`: the queued rows. `ESendState` and `withSendState(args)` mark a staged message as sending or failed: it shows before its POST returns, reconciles by `clientId` with the durable rows, and a failed one moves to the queue. `WithdrawTarget`, `WithdrawIntent` (a target plus the request id it was minted for), `WithdrawSettlement`, `withdrawSettlementsOf(args)`, `withdrawRefusalNoticeOf(reason)`: the Edit or Remove of one queued row, settled by the durable `input-withdrawn` or `input-refused`. `requestWithdraw(args)`, `createWithdrawStore()`, `withdrawStore`: the withdraw request and the in-memory per-session intents that hide a row until the settlement for its target arrives; an answer that belongs to an older request for the same target leaves the newer intent held. `operatorSaidOf(said)`, `withdrawOwnedInboxIdsOf(args)`: the messages the operator owns, so the withdraw path alone restores the text and reports a refusal. `ToolPicture` and `firstPictureIn(args)` (in `transcript`) read the media ref a tool result carried.
+
+- From `/stream`, `stagedOutcomesOf({ events, clientIds })` maps each known client ID to its latest `StagedOutcome` (`EStagedOutcome`).
+  `stagedWithdrawOwnedIdsOf` matches the operator's inbox IDs to staged client IDs. `restorableStagedOf` excludes posted rows and `ALREADY_SENT_REASON`.
+- `placementOf({ working })` chooses `EOutgoingPlacement.Queue` during work and the transcript otherwise.
+  `stagedPlacementOf({ staged, events, working })` applies that choice only to pending rows.
 
 ### Sign in to Atlas Cloud
 
@@ -550,7 +613,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `beginCardSignIn({ key, begin, open })` runs the tap of an MCP card: it asks `begin` for a fresh
   `CardBeginAnswer`, opens a redirect, and turns a connected, unsupported or failed answer into a
   local outcome. `cardOutcomeOf({ key, durable })` and `subscribeCard(listener)` read it back.
-  `cardSurfaceOf(surface)` maps an `EReturnSurface` to the surface the API takes.
+  `ECardBeginOutcome` identifies the API answer. `cardSurfaceOf(surface)` maps an `EReturnSurface` to `ECardSurface`.
 - A sign-in flow remembers the outcome the browser brought back under the state of its start
   link, and a card reads it with `read(state)`. `returnOutcomeOf` in `@dltech/atlas-core` picks
   the durable outcome over the kept one.
@@ -574,28 +637,30 @@ TUI or the Mac host, never in a browser or the mobile app. Other entry points re
 
 ### Read a reply aloud
 
-- `SpeechPlayerController` drives the shared player. It holds the core `ISpeechPlayerState`, folds every
-  transition through the core `speechPlayerReducer`, and does the effects: it synthesizes each
-  sentence, keeps at most `concurrency` (default 2) clips in flight, prefetches `prefetchAhead`
-  (default 3) ahead, and plays the current clip through the `ISpeechAudio` a surface supplies.
-- Construct it with `synthesize`, `createAudio`, `rate` and `voice`, plus optional `onFailure`,
-  `onRateChange`, `prefetchAhead` and `concurrency`. `open`, `toggle`, `play`, `pause`, `close`,
-  `seek`, `seekFraction`, `back`, `forward`, `setRate`, `stepRate`, `setVoice` and `dispose` are the
-  controls; `getState` returns a stable snapshot and `subscribe` is the listener for
-  `useSyncExternalStore`.
-- A surface implements `ISpeechAudio` over `HTMLAudioElement`, `expo-audio` or a local process, and
-  `synthesize` over `api.speech.synthesize`. A synthesis that needs the caller's own gateway key
-  reaches `onFailure` as `ESpeechFailure.NeedsGatewayKey` (`isNeedsGatewayKeyError` reads the code
-  from a tRPC error); three failures in a row pause and report `Unavailable`.
-- `speechSettingsFrom`, `speechSettingsChanges`, `speechRateOf` and `speechRateSettingOf` map the
-  `speech.voice` and `speech.rate` cloud settings to and from the player's `ESpeechVoice` and
-  `TSpeechRate`, shared with the settings screens.
+- Create a `SpeechPlayerController` with `synthesize`, `createAudio`, `rate` and `voice` (`ISpeechControllerArgs`).
+  Supply `SpeechSynthesize` through `api.speech.synthesize`. Connect `ISpeechAudioEvents` to your `ISpeechAudio` adapter.
+  The controller requests up to two clips at once (`concurrency`) and looks three clips ahead (`prefetchAhead`) by default.
+- `open({ messageId, markdown })` starts a new reply. The same ID toggles playback instead.
+  `seek({ index })` selects a segment. `seekFraction({ fraction })` selects a position in the reply.
+  `setRate` updates the audio and calls `onRateChange`. A voice change clears the clips.
+- Use `getState` and `subscribe` for a stable `ISpeechPlayerState` snapshot with `useSyncExternalStore`.
+  `close()` stops playback and clears the clips. `dispose()` releases the audio adapter and listeners.
+- `isNeedsGatewayKeyError` detects a missing gateway key. The controller closes and reports `ESpeechFailure.NeedsGatewayKey` through `onFailure`.
+  Three failures of the current clip without a successful synthesis pause playback and report `Unavailable`. Failed prefetches do not increase the count.
+- Import `SPEECH_SETTING_KEYS`, `speechSettingsFrom` and `speechSettingsChanges` from `/settings` for `speech.voice` and `speech.rate`.
+  `speechRateOf` converts the stored rate to a numeric `TSpeechRate`. `speechRateSettingOf` converts it back.
 
 ## Usage
 
-From `apps/web/src/features/sessions/data/session-stream.ts`:
+Adapted from the web session stream:
 
 ```ts
+import { sessionStreamTransport } from '@dltech/atlas-api-router'
+import { createStreamConnection, systemStreamScheduler } from '@dltech/atlas-client/stream'
+import { EStreamSurface } from '@dltech/atlas-protocol'
+import { api } from '@/lib/api-client'
+import { sessionEventSchema, sessionEventTypes, sessionViews } from '../registered-plugins'
+
 const connection = createStreamConnection({
   transport: sessionStreamTransport({ client: api, surface: EStreamSurface.Web }),
   scheduler: systemStreamScheduler,
@@ -604,28 +669,6 @@ const connection = createStreamConnection({
   views: sessionViews,
 })
 connection.connect()
-```
-
-From a surface that edits an artifact's data:
-
-```ts
-import {
-  EDataEditorAction,
-  canSave,
-  dataEditorReducer,
-  formatDataValue,
-  initialDataEditorState,
-  parseDataDraft,
-} from '@dltech/atlas-client/artifacts'
-
-let state = dataEditorReducer(initialDataEditorState, {
-  type: EDataEditorAction.Loaded,
-  key: 'model',
-  saved: formatDataValue({ effort: 'high' }),
-})
-state = dataEditorReducer(state, { type: EDataEditorAction.Edited, draft: '{"effort":"low"}' })
-const parsed = parseDataDraft(state.draft)
-if (parsed.ok && canSave(state)) await save({ key: state.key, value: parsed.value })
 ```
 
 ## Rules

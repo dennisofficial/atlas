@@ -35,8 +35,13 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `TurnRunner`: the abstract port with `say`, `runTurn` and `resume`.
 - `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer. The
   package exports the type so a caller that supplies overrides (the SDK) picks the fields by name.
-- `TurnOutcome`, `ETurnStatus`: how a turn ends: `completed`, `paused`, `idle`, `interrupted`,
-  `failed`, `waiting-for-model`, `parked` or `relocation-paused`.
+- `TurnOutcome`, `ETurnStatus`: how a turn ends. Read `outcome.status`:
+  - `Paused` carries the `callId` and `reason` of a pending tool call, for example a request for approval.
+  - `Parked` carries the `callId` of a call whose result arrives later from outside the turn. The
+    turn that settles it continues the work.
+  - `HandoffPaused` ends `relocation-paused`: a handoff continues the turn on another host. Do not
+    retry it here.
+  - `Failed` carries `message`, `cause` and an optional `failure`. Every status carries `runId`.
 - `PauseSignal`: pause a running turn at the next step boundary. `say`, `runTurn` and `resume` take it
   as `pause`; a paused turn ends `relocation-paused`. `beginModelStep` refuses a new model step once
   paused, and `abortModelStep` cuts the stream and nothing else for a hand-off. `beginStepSettle`
@@ -69,9 +74,9 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 ### Order the hooks
 
 - `new HookChain({...})`: run the hooks of one phase in order, within their budget.
-- `HookChainArgs`: the hooks of each phase: `beforeTurn`, `beforeStep`, `beforeRequest`,
-  `beforeTool`, `afterTool`, `afterShell`, `onChunk`, `afterTurn`, `onThreadOpen`.
-- `EHookPhase`, `RegisteredHook`, `Bounds`: the phase names, one registered hook, and the limits.
+- `RegisteredHook`: one hook, with a `name`, an `order` and its `run`. Set `awaited: true` to wait for the hook without a timeout. `AfterToolHook` is the registered form of an `afterTool` hook.
+- `HookChainArgs`: the hooks of each phase you use, and the `budgetMs` of each call. The type names
+  the registration slots. `EHookPhase` identifies the phase in a trace. `Bounds` includes the budget and the mishap handler.
 - `RegisteredBeforeTurn`: a registered `beforeTurn` hook with an optional `prepare(args)` that returns
   the function to run in its stage. `HookChain.beforeTurn` calls every `prepare` first, so reads that
   do not depend on an earlier stage start together with it. Stages, budgets and draft order stay as
@@ -115,7 +120,10 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   and find an admission block in a cause chain.
 - `OPERATOR_STOP_REASON`: the abort reason that marks a turn stopped by the operator.
 - `guardRepeatLoop({...})`, `MAX_LOOP_CUTS_PER_TURN`: stop a loop that repeats itself.
-- `TurnDeps.watchLoop`: a `LoopWatch` that judges the events before each model step. `jevLoopWatch({ decisions, enabled })` builds one from a `DecisionPort`. It returns an `ELoopWatch` verdict: `looping`, `clear`, `no-verdict` or `unreachable`. It returns `clear` while `enabled()` is false.
+- `TurnDeps.watchLoop`: a `LoopWatch` that judges the events before each model step.
+  `jevLoopWatch({ decisions, enabled })` builds one from a `DecisionPort`, and it answers `Clear`
+  while `enabled()` is false. Cut a loop only on an `ELoopWatch.Looping` verdict that names
+  `loopStartSeq`. Other verdicts let the step proceed.
 
 ### Settle and report
 
@@ -163,8 +171,7 @@ const outcome = await runner.say({ threadId, text: 'What changed?' })
 - Do not read the filesystem or the network here. Add a port to `TurnDeps` instead.
 - Do not write to the log directly. Every draft goes through `AgentRecordPort`.
 - An adapter for `AgentRecordPort` overrides `factsOfKind({threadId, kind})` and
-  `appendFacts({threadId, runId, facts})`. The loop keeps where it placed each attached file in them,
-  whether the operator sent it or an agent reported it, and the base class keeps none.
+  `appendFacts({threadId, runId, facts})`. The base class answers no facts and keeps none.
 
 ## See also
 

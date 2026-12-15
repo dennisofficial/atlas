@@ -98,6 +98,8 @@
 - `packages/observability`: `PosthogTracer`, `PosthogTelemetry`, `serverTraceOptions`, the `ATLAS_TELEMETRY*_ENV` constants have no outside consumer; they stay unlisted.
 - `packages/control`: `/testing` re-exports only the five conformance suites the README names (`src/testing/index.ts`).
 - `plugins/web`: `web_fetch` timeout 30 s, 90 s with `render`, at most 120 s (`src/pod/read/jina-reader.ts:7,27`, `src/pod/fetch-page.ts:24-26`).
+- `packages/models`: `CodexModelsCatalogue` takes a `CredentialPort` directly; only `codexCatalogueFor` builds one from `login` (`src/listing/codex-models-catalogue.ts:41–48`, `src/listing/codex-login.ts:13–36`).
+- `packages/protocol`: tunnel stop and registration use monotonic time (`apps/daemon/src/ops/previews/tunnel-clock.ts:25–26`, `tunnel-supervisor.ts:265–280`).
 
 ## Runs
 
@@ -215,3 +217,10 @@
 - Omitted exports added: agent `RetryDeps`, `ModelWaitObserver`, `ThreadTreeSpend`; control routine row types; host link frame types; observability `recordsOutsideTrace`, `POSTHOG_KEY`/`POSTHOG_HOST`.
 - Open: about 120 `@dltech/atlas-client` exports with outside consumers are still unlisted (stream staged outcomes, crew subagent helpers, settings constants, transcript live steps). Check them in a rotation run.
 - Possible bugs: `ModelWaitObserver.blocked` has no caller; model-runtime "reads no clock" but `src/auth-repair.ts:8` and `src/providers/codex-turn-state.ts:27` call `Date.now`.
+
+### 2026-12-15
+
+- 26 h, 26 commits, 17 changed directories. Rotation: `packages/model-runtime`, `packages/models`. Skipped core (#3690). Sent the wire example and other findings to #3695.
+- #3698 corrects 15 READMEs. Client: held endings, SQLite, speech settings, send outcomes, live steps and settings helpers. UI: brand fallback, group state and divider labels.
+- Corrected host keys and spans, model ownership, transport limits and plugin contracts. Trimmed option lists, duplicate facts, private paths and extra examples.
+- Possible bug: `bun-test-incremental run` passes `run` to `modeFromEnv`, which refuses it (`src/bin.ts:22–27`, `src/config.ts:5–34`).

@@ -104,11 +104,11 @@ palette and one type scale. `apps/mobile` is the only consumer.
   right edge of the line, after the disclosure chevron a `Step` draws when it opens; the work row
   uses it for its failure count.
 - `Reasoning`: a reasoning block. The live tail and the finished body are both selectable.
-- `WorkedDivider`: the "Worked for 4m 12s" row that folds an ended turn, with a files-changed
-  summary on the right. `files` is `{ count, added, removed }` or `null`. `open` and `onToggle` are
-  the caller's; it keeps no state.
-- `FilesChangedSummary`: the "3 files +12 −4" line `WorkedDivider` puts on its right, for a row
-  that has no divider. `files` is `{ count, added, removed }`.
+- `WorkedDivider`: the row that folds an ended turn, such as "Worked for 4m 12s". The caller gives
+  the `label`, plus `open` and `onToggle`; it keeps no state. A `files` summary draws on the right,
+  and a `null` shows no summary and no count in the accessibility label.
+- `FilesChangedSummary`: the "3 files +12 −4" line for a row that has no divider. `files` is
+  `{ count, added, removed }`.
 
 ### Read the theme
 

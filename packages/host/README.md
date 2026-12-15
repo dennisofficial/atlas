@@ -65,6 +65,7 @@ only what it can rebuild or drop.
   The same push runs after a successful tool call that declares `ECloudSetting.Files` or `Signing` through
   `cloudSettingsChangedBy`, before the tool result returns, for the main agent and for a sub-agent alike; a
   sub-agent's facts land on the parent thread, which owns the session's record.
+  Each hook chain serializes its pushes. Only a push that waits for an earlier one records a `cloud.sync` span with phase `queue`.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `sleptForMs()`, `lastWake()` as an `ELastWake`, and `wakeStartedAtMs()`, the wall-clock instant the
   current wake attempt began). The turn reads whether a wake is in flight from
@@ -121,8 +122,9 @@ only what it can rebuild or drop.
 - `WorkspaceGate` (`result` is the current attempt; `markPodUp()` and `waitForPod(signal)`, answering `EPodWait`, split the pod being reachable from the whole prepare), `EPodWait`, `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
   `DaemonConnector`, `DaemonSocket`: hold a tool call until the workspace prepare settles, and connect.
 - `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
-  `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` is the
-  call id, so a step key `<callId>.<n>` is both the recorded fact and the wire key.
+  `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` keeps a call ID that passes `callKeySchema`.
+  Otherwise it returns `h` and the first 16 hex digits of the ID's SHA-256 hash.
+  The record and the wire use the same step key, `<scopeKey>.<n>`.
 - The dispatcher reuses a recorded step whose op and digest match, and asks the daemon before it
   replays it. A diverged step takes a slot above the maximum. The digest leaves out `env`,
   `tunnelToken` and the fields the daemon mints.
@@ -156,7 +158,7 @@ only what it can rebuild or drop.
   `RecordCache.loadMeasured` also answers a load report: the load path (cold, checkpoint or
   checkpoint-older), the checkpoint sequence, the suffix and window events, and the time spent
   reading, decoding, folding, fetching blobs, rebuilding and reading the head. The take-over span
-  reports it as `record*Ms` timings and `record*` fields.
+  reports `recordPath`, `record*Ms` times and `record*` counts. Read `checkpointAtSeq`, `suffixEvents` and `windowEvents` without that prefix.
 - `SessionRecord.checkpoint()`: writes the thread's `ThreadCheckpoint` rows at a threshold, at turn
   end, at drain and before an idle release; single-flight, capped on flush, never inside an append.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
@@ -194,10 +196,9 @@ only what it can rebuild or drop.
 - Idle release: while the holder still owns the lease and the runtime, it starts the last context
   rescan and branch refresh in the background. A message that arrives while it runs still starts its
   turn. The release quiesces the changes mirror and awaits that work, then quiesces the context
-  mirror. It reads nothing again, so it pays only for work that has already happened. A turn start, a
-  resize, a child retry, a queued command, a stop or a prepare drops the prepared work, so a stale
-  completion cannot release the runtime under that new work. The release runs only when a fresh
-  reconcile chooses `Release` after the work is ready, and the record, the checkpoint and the runtime
+  mirror. A turn start, a resize, a child retry, a queued command, a stop or a prepare drops the
+  prepared work. The release runs only when a fresh reconcile chooses `Release` after the work is
+  ready, and the record, the checkpoint and the runtime
   release keep their order. A `KILL`ed holder loses the work, and the next holder takes it again.
 - `TerminalDemand`, `PanelDemand`, `PANEL_HOLD_TTL_MS`: keep a pod awake for a terminal or panel.
   `HostBus.panelHoldMs` reads another host's hold, so a claim keeps a panel already beating.
@@ -255,8 +256,7 @@ await holder.start()
 - Read `@dltech/atlas-host/testing` in a spec only. It opens sockets and injects faults.
 - Never import app code, harness, UI, Nest or tRPC here. A boundary spec fails on a harness, UI,
   Nest or tRPC import.
-- Do not keep the state of a session in a field of your class. Write it to the record, because a
-  SIGKILL can end the host at any moment.
+- Do not keep the state of a session in a field of your class. Write it to the record.
 
 ## See also
 

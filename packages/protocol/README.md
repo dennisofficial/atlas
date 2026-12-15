@@ -60,7 +60,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Call a pod from the API
 
 - `podCallRequestSchema`, `PodCallRequest`, `EPodCallKind`: the request that the API sends to the
-  host that holds the session. The kinds are `invoke`, `follow`, `renew` and `release`.
+  host that holds the session. Every kind carries `requestId`, `replyTo`, `sessionId` and
+  `targetHostId`. A `follow` and a `renew` also carry `streamId` and a positive `ttlMs`; a `release`
+  carries its `streamId` and ends that stream.
 - `podCallReplySchema`, `PodCallReply`, `EPodCallFailure`: the answer. A `failed` answer with
   `EPodCallFailure.Fenced` means the host that answered lost the session, so the caller routes the
   request again.
@@ -73,7 +75,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 - `hostFrameSchema`, `HostFrame`, `daemonFrameSchema`, `DaemonFrame`: the frame each side sends.
 - `EDaemonErrorKind`, `ERunState`, `EDaemonCapability`: error kind, run state, hello capabilities.
-- `exec.output-limit` (`EDaemonCapability.ExecOutputLimit`): the daemon stops the command when stdout and stderr together reach `outputLimitBytes`. The extra byte a caller requests to detect truncation counts toward this limit.
+- `exec.output-limit` (`EDaemonCapability.ExecOutputLimit`): the daemon stops the command when stdout and stderr together reach `outputLimitBytes`.
+  The result can report `EExecOutcome.Cancelled` for this stop or a caller abort. Check `outputBytes` against the limit.
+  An extra byte to detect truncation counts toward the limit.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
   it stopped. `EDaemonCapability.CancelScope` announces it.
@@ -96,8 +100,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Read preview tunnel recovery
 
 - `previews.redialed` carries `PreviewTunnelRedial`: `id`, `reason` (`freeze` or `gap`), `gapMs`,
-  `skewMs`, `stopMs`, `registerMs` and `ok`. Stop and registration durations use the daemon's
-  monotonic clock; gap and skew compare its wall and monotonic heartbeat deltas.
+  `skewMs`, `stopMs`, `registerMs` and `ok`. `gapMs` is the wall-clock delta since the last
+  heartbeat. `skewMs` is that wall delta minus the monotonic delta. Stop and registration durations
+  use the daemon's monotonic clock.
 - `PreviewTunnelStatus.recentRedial` holds the latest result for five minutes of daemon uptime, so
   a host that links during recovery can collect it through `previews.status`, and a host that links
   later does not report it again.
@@ -198,7 +203,15 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Speak the stream protocol
 
 - `parseServerMessage(raw)`, `parseClientMessage(raw)`: parse a frame, or refuse it.
-- `EStreamCacheOutcome` identifies a follow's starting cache: `memory`, `restored`, `empty`, `unusable`, `timeout`, `failed` or `resumed`. Session subscribes accept optional `cache`, boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry, and `writeError` and `hydrateError`, each an error name of 64 characters at most. They accept an optional `tailViewKey`, the `sessionViewKeyOf` of the plugin views that the client folds. The server opens a tail only when the key equals its own. The retired `tailViewVersion` still parses and never opens a tail.
+  `StreamParseResult` returns a `StreamServerMessage` or `StreamClientMessage` on success.
+  On failure, `unknown: true` identifies an unknown frame type. `issue` gives the schema error for an invalid frame.
+- A session subscribe accepts an optional `cache` (`EStreamCacheOutcome`) that names the state of the
+  client's local cache. It accepts the non-negative integer telemetry `hydrateMs`, `writeFailures`,
+  `skippedEvents` and `unreadableBase`, the boolean `degraded`, and `writeError` and `hydrateError`
+  as an error name of 64 characters at most.
+- A session subscribe resumes from an optional `afterSeq` and `afterHash`, and `afterHash` requires
+  `afterSeq`. Compute `tailViewKey` with `sessionViewKeyOf({ views })` from `@dltech/atlas-core`. The server opens a tail only when the key equals its own. The retired
+  `tailViewVersion` still parses and never opens a tail.
 - `STREAM_PROTOCOL_VERSION`, `STREAM_PROMPTS_VERSION` (4), `STREAM_MAX_CLIENT_FRAME_BYTES`,
   `STREAM_TAIL_EVENTS`: the limits. A server sends the `prompts` view only to a client that declares
   `STREAM_PROMPTS_VERSION` or a higher version.
@@ -208,8 +221,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   the frame.
 - `EStreamBrowser`: the browser family that a session subscribe can declare in `browser`. It is the
   `@dltech/atlas-core` enum, re-exported.
-- `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe, the UUID of the
-  client's local cache store. A value that is not UUID-shaped is dropped, not refused.
+- `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe. It accepts a lowercase
+  UUID. Any other value is dropped, not refused.
 
 ### Run the daemon side of the link
 
@@ -261,8 +274,8 @@ export function frameOf(text: string): DaemonFrame {
 ## Rules
 
 - Parse every frame with its schema. Do not cast a wire value.
-- Add an op to `ops/` and register it in `callOpSchema` and `okCallResultSchema`. Never add a loose
-  `unknown` payload to a frame.
+- Add an op and register it in `callOpSchema` and `okCallResultSchema`. Never add a loose `unknown`
+  payload to a frame.
 - Change a schema and bump the matching version constant (`DAEMON_LINK_PROTOCOL_VERSION`,
   `STREAM_PROTOCOL_VERSION`) in the same change. `hostFrameSchema` also raises both daemon link
   constants and `DAEMON_LINK_SCHEMA_HASH`; `bun scripts/check-daemon-link-skew.ts` enforces it.

@@ -7,12 +7,10 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 
 ## Owns
 
-- `createAgent`, the facade that builds a record, a steering intake, tools, plugins, a prompt, an
-  event stream and a turn loop from a plain options object.
-- The event stores: `inMemoryStore` and `fileStore` (one append-only JSONL file per thread).
-- The public event stream: typed deltas, record events and a `turn-end` outcome over `on` and an
-  async iterator.
-- The npm build: a self-contained ESM bundle with all `@dltech/*` code inlined.
+- `createAgent`, the facade for the in-process agent.
+- The event stream over `on` and an async iterator.
+- The event stores: `inMemoryStore` and `fileStore`.
+- The npm build of the published bundle.
 
 ## Does not own
 
@@ -42,20 +40,21 @@ between turns by changing your own state.
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
+import { createAgent } from '@byatlas/agent-sdk'
 
 const agent = createAgent({ model: anthropic('claude-opus-4-5') })
+const result = await agent.send('What is the capital of France?')
 ```
 
 Keys, provider settings and output limits are configured on the AI SDK provider itself; it reads
-its own environment variables. The SDK runs the model through its `AiSdkModelPort`, reads its
-provider and model id for analytics, and reuses the built port while the model object is unchanged.
-`ModelPort` and the types its `step` needs are re-exported, so you can subclass your own port.
+its own environment variables. The SDK reads the provider and model id for analytics, and reuses
+the built port while the model object is unchanged. `ModelPort` and the types its `step` needs are
+re-exported, so you can subclass your own port.
 
 ### Run an agent
 
-- `createAgent({ model, systemPrompt?, tools?, plugins?, store?, threadId?, contextRelief?, overrides?, cwd?, analytics? })`
-  returns an `Agent`. `model` is a Vercel AI SDK model, a core `ModelPort`, or a function
-  returning either.
+- `createAgent(options)` returns an `Agent`. Only `model` is required in `CreateAgentOptions`.
+  The default `threadId` is `main`. The default `cwd` is `process.cwd()`. Supply `contextRelief` to enable context compaction.
 - `agent.send(text | { text, lane?, from? })` runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
   when the turn completed, and `spend`, the turn's cost. `lane` places the message in the `user`,
@@ -76,13 +75,18 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 
 ### Stores
 
-- `inMemoryStore()` keeps the log in memory.
+- `createAgent` uses `inMemoryStore()` by default. To keep a log elsewhere, implement `EventStore`.
+  `load(threadId)` reads the rows in order. `append({ threadId, events })` adds `StoredEvent` rows for that thread.
 - `fileStore(directory)` writes one JSONL file per thread. A second agent over the same directory
   with the same `threadId` resumes the thread. A row that does not parse as a core event is skipped.
 
 ### Tools and plugins
 
-- Pass `tools` as an AI SDK `ToolSet` record (`{ weather: tool({ description, inputSchema, execute }) }`) or an array of `ToolDefinition`s. An AI SDK tool gets the conservative `EToolEffect.Destructive` and the `TOUCHES_PATHS_IT_CANNOT_NAME` claim; a string result is the model text, any other value becomes JSON, and a thrown error becomes a failed result. A `ToolDefinition` with `deferred: true` stays undeclared until the model calls `tool_search`, then becomes callable on the next step.
+- Pass an AI SDK `ToolSet` or an array of `ToolDefinition` instances in `tools`.
+  The SDK assigns `EToolEffect.Destructive` to AI SDK tools and treats their file paths as unknown.
+  It sends string results directly and converts other results to JSON, with a string fallback if conversion throws.
+  A missing `execute` or a thrown error gives a failed result.
+- A `ToolDefinition` with `deferred: true` becomes available one step after the model selects it with `tool_search`.
 - Pass `definePlugin` plugins in `plugins`. Only the pod slot is used: its tools, hooks and prompt
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
@@ -100,55 +104,16 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 
 ### Extend the loop
 
-`overrides` replaces individual loop dependencies; each is spread into the runner last, so it wins
-over the SDK default. The names and the types a caller needs are re-exported:
-
-```ts
-createAgent({
-  model,
-  overrides: { retry, normalizeFailure, watchLoop, applyLoopCut, onChunk, spend, trace, logPort },
-})
-```
+Use `CreateAgentOptions['overrides']` to replace individual loop dependencies, such as `retry` or `trace`.
+The SDK keeps its defaults for the other dependencies.
 
 ### Sub-agents
 
 There are no built-in sub-agents; build one as a tool. The tool creates a child `createAgent` with
 the same store and its own `threadId`, forwards the tool signal to `child.interrupt()`, and returns
-the child's last message:
+the child's last message. [`examples/sub-agent.ts`](examples/sub-agent.ts) is the complete file.
 
-```ts
-class DelegateTool extends SchemaTool<typeof taskSchema> {
-  readonly name = 'delegate'
-  readonly description = 'runs a child agent and returns its last message'
-  readonly effect = EToolEffect.Read
-  readonly inputSchema = taskSchema
-  override readonly pathFields = TAKES_NO_PATHS
-
-  constructor(private readonly store: EventStore) {
-    super()
-  }
-
-  protected override async run(args: ToolRun<typeof taskSchema>): Promise<ToolOutcome> {
-    const child = createAgent({
-      model: childModel,
-      store: this.store,
-      threadId: `child-${args.idempotencyKey}`,
-    })
-    const onAbort = (): void => child.interrupt()
-    args.signal.addEventListener('abort', onAbort, { once: true })
-    try {
-      await child.send(args.input.task)
-      const text = await child.lastText()
-      return { ok: true, output: text ?? null, modelText: text ?? '' }
-    } finally {
-      args.signal.removeEventListener('abort', onAbort)
-    }
-  }
-}
-```
-
-The child shares the store, so its history is durable and resumable; giving it its own tools and
-model is a normal `createAgent` call.
+To resume a child, reuse its `threadId` and store. Use a persistent store to resume across processes.
 
 ### Analytics
 
@@ -159,12 +124,10 @@ payloads, the never-sent list, the custom sink and the test-runner rule are in
 
 ### Build
 
-`bun run build` produces `dist/` with `index.js` (ESM), a bundled `index.d.ts` and a generated
-`dist/package.json` that sets `types`/`exports.types`. All `@dltech/*` code is inlined; only
-third-party runtime deps stay external. The declarations are emitted with `tsc -p
-tsconfig.dts.json` into `dist/types` and bundled to `dist/index.d.ts` with rollup. `bun run smoke`
-packs the tarball, installs it in a temp directory, typechecks a strict `consumer.ts` with `tsc
---noEmit` (`moduleResolution: nodenext`) and runs the bundle under `node`.
+`bun run build` produces `dist/` with `index.js` (ESM) and a bundled `index.d.ts`. All `@dltech/*`
+code is inlined; only third-party runtime deps stay external. `bun run smoke` packs the tarball,
+installs it in a temp directory, typechecks a strict consumer with `tsc --noEmit` and runs the
+bundle under `node`.
 
 ## Limits
 
@@ -178,15 +141,9 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 
 ## Release
 
-CI publishes `@byatlas/agent-sdk` on its own. After each merge to `main`, once the required `ci`
-check passes, the `sdk-release` job rebuilds the last release's version from the new commit. It
-packs that build and compares it with the package on npm. When every file matches byte for byte,
-nothing the SDK ships changed and the job publishes nothing. When a file differs, the job builds
-the new version and publishes it. The version comes from the commit titles since the last `sdk-v*`
-tag: `feat` bumps the minor, `fix` and anything else bump the patch, and `!` is breaking. Each
-publish is tagged `sdk-vX.Y.Z`, and the tag is the base for the next version.
+CI publishes `@byatlas/agent-sdk` after a merge to `main` passes `ci` and the packed files differ from npm.
+It compares the files at the previous release version. Each release has an `sdk-vX.Y.Z` tag and npm provenance.
 
-Publishing uses npm trusted publishing: the job runs on a GitHub-hosted runner with
-`id-token: write` and publishes with the npm CLI from a copy of `dist/`, so no npm token is stored
-in CI and provenance is attached automatically. `bun run build && bun run smoke` runs in the
-`check` job, so a broken bundle fails before merge.
+The version uses commit titles for the SDK and its workspace dependencies since the last tag.
+`feat` increases the minor version. A breaking change increases the major version, or the minor version before 1.0.
+Other releases increase the patch version.

@@ -1,8 +1,8 @@
 # @dltech/atlas-models
 
-The model catalogue and the rules that choose the model of a session. The API, the TUI and the web
-read the catalogue, list the models of a provider account, and resolve a model choice with this
-package.
+The model catalogue and the rules that choose the model of a session. The API reads the catalogue,
+lists the models of a provider account and resolves a model choice with this package. The web and
+the mobile app read cards from it, and the TUI reads the `CatalogueProvider` type.
 
 ## Owns
 
@@ -20,7 +20,8 @@ package.
   `@dltech/atlas-credentials` owns them.
 - The `ModelCard`, `ModelChoice` and `ModelRef` types, the account types and `resolveModelChoice`.
   `@dltech/atlas-core` owns them.
-- The provider clients and the model calls. `@dltech/atlas-agent` owns them.
+- The provider adapters and the AI SDK models. `@dltech/atlas-model-runtime` owns them, and
+  `@dltech/atlas-agent` owns the loop that calls a model.
 - The picker UI. `@dltech/atlas-ui/ai/model-selector` owns the shared picker, and the TUI draws its
   own.
 - The provider network calls and the credential store. The caller passes the fetch function and the
@@ -68,11 +69,11 @@ package.
 - `knownRefs(catalogue)`, `unmeasuredWindowWarning({ catalogue, ref })` and `unanswerableRef(key)`:
   every ref key, the warning for a ref with no card, and the error for a ref that no adapter answers.
 - `CodexModelsCatalogue`: reads the model list of the Codex backend for a ChatGPT login, and caches
-  it for `CODEX_MODELS_TTL_MS`. It has `cards()`, `refresh()`, `subscribe`, `version()` and
-  `lastError()`.
-- `codexCatalogueFor({ login, ports, clientVersion })`: builds a `CodexModelsCatalogue`. `login` is
-  a function that reads the current ChatGPT login. `ports` is a `CodexModelsPorts`: `fetch`, `cache`
-  (`read` and `write` of one string), `now` and `identityOf`.
+  it for `CODEX_MODELS_TTL_MS`. Its constructor takes a `CredentialPort`, the provider, the client
+  version and the ports. It has `cards()`, `refresh()`, `subscribe`, `version()` and `lastError()`.
+- `codexCatalogueFor({ login, ports, clientVersion })`: builds a `CodexModelsCatalogue` and reads its
+  credential with `login`. `login` is a function that returns the current ChatGPT login. `ports` is a
+  `CodexModelsPorts`: `fetch`, `cache` (`read` and `write` of one string), `now` and `identityOf`.
 - `CODEX_VERSION`: the `openai/codex` client version that the catalogue request sends.
 - `defaultModelId({ offered, personalId })`: picks the default model of a surface. It prefers the
   personal model, then `SHIPPED_DEFAULT_REF`, then the first reachable model.
@@ -90,8 +91,9 @@ package.
   request against the same settings. The `ask` is a `SessionModelAsk`: `{ ref?: string, effort?,
   fast? }`. The `ref` is a stored `provider/model` string. A `ref` that is not a `provider/model`
   string throws `UnknownModelRefError` from `@dltech/atlas-core`.
-- `readOf`, `settingsWithProjectOverUser`, `fallbackRefOf`, `capabilitiesOver`: the smaller steps
-  of the same resolution. The account steps come from `@dltech/atlas-credentials`.
+- `readOf(settings)` returns a reader for string and boolean values. `settingsWithProjectOverUser` gives project values precedence.
+- `fallbackRefOf` uses the same account order but returns `undefined` if no provider supplies a fallback.
+  `capabilitiesOver(reachable)` treats a reachable model without a card as runnable without effort options or fast mode.
 
 ## Usage
 
@@ -110,8 +112,8 @@ const fallback = defaultMainModelOf(inputs)
 
 ## Rules
 
-- Do not edit a file under `src/generated/`. Run `bun run generate:catalogue` in this package. The
-  script reads models.dev, the inference gateway and the Vercel gateway.
+- Run `bun run generate:catalogue` in this package to change a generated card. Do not edit a
+  generated file. The script reads models.dev, the inference gateway and the Vercel gateway.
 - Pass a `ModelRef`, not a string, to a helper that takes one, such as `findCard` or
   `offersFastMode`. Use `parseRef` from `@dltech/atlas-core` to read a stored `provider/model`
   string. `sessionModelOf` takes that string in `ask.ref`.
@@ -119,6 +121,4 @@ const fallback = defaultMainModelOf(inputs)
 
 ## See also
 
-- `packages/models/scripts/` holds the catalogue generator, the Codex version pin script and their
-  source readers.
-- `docs/` and `apps/api/src/agent/config/model-config.ts` show the resolution in use.
+- [docs/architecture.md](../../docs/architecture.md) for the package shape.

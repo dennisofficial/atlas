@@ -27,21 +27,20 @@ reaches the API through this package. No client imports `apps/api`.
 
 ### Call the API
 
-- `createApiClient({ baseUrl, token?, clientVersion?, credentials?, fetchFn?, EventSource?, queryDeadlineMs? })`:
-  returns an `ApiClient`. It speaks to `<baseUrl>/v1/trpc` over HTTP, and it uses an SSE
-  subscription link for a subscription procedure. `credentials` is `'omit'`, `'same-origin'`
-  (the default) or `'include'`. `token` goes in a `Bearer` header.
-- `ApiClient`, `ApiClientOptions`: the client type and its options. `skills.list` and
-  `skills.layered` do not count usage. Call `skills.usage` with the same scope for the counts. A
-  failed usage call must not block the list.
+- `createApiClient(options)`: returns an `ApiClient`. It speaks to `<baseUrl>/v1/trpc` over HTTP,
+  and it uses an SSE subscription link for a subscription procedure. `credentials` defaults to
+  `'same-origin'`. `token` goes in a `Bearer` header, and `clientVersion` goes in an
+  `atlas-client-version` header. Use `fetchFn` in `ApiClientOptions` to supply a custom HTTP transport.
+- A subscription carries those headers only when you pass `EventSource` in the options. The default
+  `EventSource` sends no custom header to the API.
+- `skills.list` and `skills.layered` do not count usage. Call `skills.usage` with the same scope for
+  the counts. A failed usage call must not block the list.
 - `api.googleAccount.beginLink.mutate({})` returns the start link that links Google.
   `api.desktopAuth.beginGoogleReauth.mutate({ redirectUri, state, codeChallenge, codeChallengeMethod: 'S256' })`
   starts a fresh Google confirmation through the PKCE authorize and exchange flow. Both need the
   session of the user.
-- `QUERY_DEADLINE_MS` (`10_000`): a query is an HTTP `GET`, and it is aborted once this long passes,
-  body read included, so a query on a dead socket settles and the caller's retry can run. A
-  mutation is never aborted, because a slow write must finish. `queryDeadlineMs` on the client
-  options replaces the constant, which a spec uses to keep itself fast.
+- The client limits `GET` queries to `QUERY_DEADLINE_MS` (10 seconds), including the body read.
+  Set `queryDeadlineMs` to change the limit. Mutations keep the caller's abort signal without this deadline.
 - `httpStatusOf(failure)`: the HTTP status of a failed call, or `undefined`.
 - `detailsOf(failure)`: the error details of a failed call, or `undefined`.
 - `controlPlaneError(failure)`: a plain `Error` for a failure from the control plane.
@@ -49,15 +48,14 @@ reaches the API through this package. No client imports `apps/api`.
 ### Follow a session
 
 - `sessionStreamTransport({ client, surface?, browser?, handleUnauthorized? })`: returns a
-  `SessionStreamTransport`. The transport adds its `surface`, its `browser` and its protocol
-  version (`STREAM_PROTOCOL_VERSION`) to every `follow` input. The `follow`
-  call takes `sessionId`, `threadId?`, `afterSeq?`,
-  `afterHash?`, `tailViewKey?`, `cache?` (`EStreamCacheOutcome`), `cacheStore?`, `hydrateMs?`, `writeFailures?`, `degraded?`, `skippedEvents?`, `unreadableBase?`, `writeError?` and `hydrateError?`, and it resumes from a sequence and hash. Cache telemetry is forwarded unchanged. `list(handlers)`
+  `SessionStreamTransport`. `follow(input, handlers)` subscribes to one session stream, resumes it
+  from the sequence and hash in `input`, and returns a `SessionStreamSubscription` with `close()`.
+  The transport sets `STREAM_PROTOCOL_VERSION` and adds `surface` and `browser` when supplied.
+  It passes cache telemetry through unchanged. `list(handlers)`
   follows the session list. `events({ sessionId, threadId?, afterSeq, limit })` reads one page of
   older events, and returns the events and the next sequence.
 - `SessionStreamFollowInput`, `SessionStreamTransport`: the follow input and the transport type.
 - `SessionStreamHandlers`: `handleFrame`, `handleFailure` and `handleEnd`.
-- `SessionStreamSubscription`: `close()`.
 - The transport parses every frame with `streamServerMessageSchema` before it calls the handler.
 
 ### Read a sent body in a spec
@@ -69,7 +67,7 @@ reaches the API through this package. No client imports `apps/api`.
 
 ## Usage
 
-From `apps/web/src/features/sessions/data/session-stream.ts`:
+Adapted from `apps/web/src/features/sessions/data/session-stream.ts`:
 
 ```ts
 import { sessionStreamTransport } from '@dltech/atlas-api-router'
@@ -104,11 +102,9 @@ connection.connect()
 
 - Do not import `apps/api`. Import `AppRouter` from this package.
 - Keep this package browser-safe. A spec scans the sources and fails on a Node-only import.
-- Let `createApiClient` send the body. It base64-wraps a JSON body, because the Render edge WAF
-  blocks a body by its content.
-- The framework generates `src/generated/server.ts` with `nestjs-trpc`. Do not edit the file.
+- Let `createApiClient` send the body. It base64-wraps a JSON body.
+- `nestjs-trpc` generates the router type. Do not edit the generated file.
 
 ## See also
 
 - `apps/api` owns the router that the generated type describes.
-- `packages/api-router/src/__tests__/browser-safe.spec.ts` names the import rules.
