@@ -123,6 +123,19 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onProblem: problemOf,
   })
 
+  const archive = useSessionArchive({
+    api: props.client.api,
+    sessionId: props.sessionId,
+    row:
+      props.row === undefined
+        ? undefined
+        : {
+            archivedAt: props.row.archivedAt,
+            sandboxRemoved: props.row.sandboxRemoved === true,
+          },
+    onProblem: problemOf,
+  })
+
   const { wake, replace, replaceOffered } = usePodRecovery({
     api: props.client.api,
     sessionId: props.sessionId,
@@ -130,13 +143,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     status: transcript.status,
     entries: transcript.model.entries,
     now: props.now(),
-    onProblem: problemOf,
-  })
-
-  const archive = useSessionArchive({
-    api: props.client.api,
-    sessionId: props.sessionId,
-    archived: props.row?.archivedAt != null,
+    archived: archive.archived,
     onProblem: problemOf,
   })
 

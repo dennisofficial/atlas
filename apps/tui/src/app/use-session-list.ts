@@ -1,6 +1,8 @@
 import type { KeyEvent } from '@opentui/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { EExecutionLocation } from '@dltech/atlas-core'
+
 import { createSessionsFeed, type FollowedSessionList } from '@dltech/atlas-client/stream'
 import type { SessionModelChoice, StreamSessionRow } from '@dltech/atlas-protocol'
 
@@ -21,6 +23,15 @@ import {
   type EProjectStep,
 } from './project-reorder'
 import { sessionListingOf, type SessionListing, type SessionProject } from './session-groups'
+import {
+  useArchivedSessions,
+  type ArchivedSessionsControl,
+  type ArchiveScope,
+} from './use-archived-sessions'
+import { useProjectCommits, type ProjectCommitsControl } from './use-project-commits'
+import type { SessionArchiveApi } from './session-archive-api'
+import type { SessionProjectsApi } from './session-projects-api'
+import type { ArchivedRow } from '../ui/archived-rows'
 
 const missedNoticeOf = (args: { open: OpenRequest; missed: EMissedEnd }): string => {
   if (args.missed === EMissedEnd.ResumeUnknown && args.open.mode === EOpenMode.Resume)
@@ -47,13 +58,28 @@ export type SessionListControl = {
   handleKey: (key: KeyEvent) => void
   handleProjectsShown: () => void
   modelOf: (sessionId: string) => SessionModelChoice | null
+  projectNameOf: (projectId: string | null) => string | null
+  archived: ArchivedSessionsControl
+  commits: ProjectCommitsControl
 }
+
+const archivedThreadRowOf = (row: ArchivedRow): ThreadRow => ({
+  threadId: row.sessionId,
+  label: row.label,
+  titled: row.titled,
+  updatedAt: row.updatedAt,
+  active: false,
+  location: EExecutionLocation.Cloud,
+})
 
 export function useSessionList(args: {
   follow: () => FollowedSessionList
   onPick: (row: ThreadRow) => void
   now: () => number
   projects?: SessionProjectsPort | null
+  archive?: SessionArchiveApi | null
+  commitsApi?: Pick<SessionProjectsApi, 'recentCommits'> | null
+  openUrl?: (url: string) => void
   pendingOpen?: OpenRequest | null
   lastSessionId?: string | null
   onRows?: (rows: readonly StreamSessionRow[]) => void
@@ -150,6 +176,30 @@ export function useSessionList(args: {
 
   const handlePick = useCallback((row: ThreadRow) => onPick(row), [onPick])
 
+  const projectsOf = useCallback(
+    (): readonly ArchiveScope[] =>
+      (heldProjects.current ?? []).map((project) => ({ id: project.id, name: project.name })),
+    [],
+  )
+
+  const closeArchived = useRef<() => void>(() => undefined)
+  const archived = useArchivedSessions({
+    api: args.archive ?? null,
+    projectsOf,
+    onProblem: (reason) => argsRef.current.onProblem?.(reason),
+    onPick: (row) => {
+      closeArchived.current()
+      onPick(archivedThreadRowOf(row))
+    },
+  })
+  closeArchived.current = archived.handleClose
+
+  const commits = useProjectCommits({
+    api: args.commitsApi ?? null,
+    openUrl: (url) => argsRef.current.openUrl?.(url),
+    now,
+  })
+
   const putProjects = useCallback(
     (projects: readonly SessionProject[]) => {
       heldProjects.current = projects
@@ -211,6 +261,15 @@ export function useSessionList(args: {
     [putProjects],
   )
 
+  const selectedProject = useCallback((): ArchiveScope | null => {
+    const row = selectedThread(held.current)
+    const projectId =
+      row === undefined ? null : (listing.current?.projectOf.get(row.threadId) ?? null)
+    if (projectId === null) return null
+    const project = heldProjects.current?.find((entry) => entry.id === projectId)
+    return project === undefined ? null : { id: project.id, name: project.name }
+  }, [])
+
   const handleQuery = useCallback(
     (query: string) => put({ ...held.current, query, index: 0, failure: null }),
     [put],
@@ -219,6 +278,31 @@ export function useSessionList(args: {
   const handleKey = useCallback(
     (key: KeyEvent) => {
       const current = held.current
+
+      if (key.name === 'escape' && (archived.open || commits.open)) {
+        if (commits.open) commits.handleClose()
+        if (archived.open) archived.handleClose()
+        return
+      }
+
+      if (archived.handleKey(key)) return
+      if (commits.handleKey(key)) return
+
+      if (key.ctrl === true && key.name === 'e') {
+        if (archived.open) archived.handleClose()
+        else archived.handleOpen()
+        return
+      }
+
+      if (key.ctrl === true && key.name === 'k') {
+        const target = archived.open ? archived.commitsTarget() : selectedProject()
+        if (target === null) {
+          argsRef.current.onProblem?.('pick a conversation in a project first')
+          return
+        }
+        commits.handleOpen({ projectId: target.id, projectName: target.name })
+        return
+      }
 
       const step = projectStepOf({ name: key.name, shift: key.shift })
       if (step !== null) {
@@ -236,7 +320,7 @@ export function useSessionList(args: {
         if (row !== undefined) onPick(row)
       }
     },
-    [moveProject, onPick, put],
+    [archived, commits, moveProject, onPick, put, selectedProject],
   )
 
   const modelOf = useCallback(
@@ -250,6 +334,11 @@ export function useSessionList(args: {
     [],
   )
 
+  const projectNameOf = useCallback((projectId: string | null): string | null => {
+    if (projectId === null) return null
+    return heldProjects.current?.find((project) => project.id === projectId)?.name ?? null
+  }, [])
+
   return {
     state,
     rows,
@@ -259,5 +348,8 @@ export function useSessionList(args: {
     handleKey,
     handleProjectsShown,
     modelOf,
+    projectNameOf,
+    archived,
+    commits,
   }
 }

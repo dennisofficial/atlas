@@ -45,6 +45,8 @@ import { ReplacePodConfirm } from './replace-pod-confirm'
 
 const BACK_HINT = '   esc back'
 
+const RESTORE_HINT = 'Archived. Unarchive this conversation to send another message.'
+
 const RAIL_HINT = '   ctrl+↑↓ your messages'
 
 const noop = (): void => undefined
@@ -160,6 +162,7 @@ export function ChatScreen(props: {
           <ArchivedBanner
             width={props.width}
             busy={archive.busy}
+            sandboxRemoved={archive.sandboxRemoved}
             onUnarchive={archive.handleUnarchive}
           />
         ) : null}
@@ -248,17 +251,23 @@ export function ChatScreen(props: {
                 positionMs={props.speech.positionMs}
               />
             )}
-            <ComposerPane
-              draft={composer.draft}
-              fileMenu={composer.fileMenu}
-              highlights={composer.highlights}
-              width={contentWidth}
-              height={props.height}
-              working={props.working}
-              interrupting={false}
-              focused={operator.state === null && !props.choosingModel && rewind.state === null}
-              onCursorMoved={composer.handleCursorMoved}
-            />
+            {archive.archived ? (
+              <box flexShrink={0} paddingLeft={2} paddingRight={2}>
+                <text fg={theme.hint}>{RESTORE_HINT}</text>
+              </box>
+            ) : (
+              <ComposerPane
+                draft={composer.draft}
+                fileMenu={composer.fileMenu}
+                highlights={composer.highlights}
+                width={contentWidth}
+                height={props.height}
+                working={props.working}
+                interrupting={false}
+                focused={operator.state === null && !props.choosingModel && rewind.state === null}
+                onCursorMoved={composer.handleCursorMoved}
+              />
+            )}
             <NoticeStack width={contentWidth} />
             <Footer
               width={contentWidth}

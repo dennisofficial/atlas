@@ -142,6 +142,9 @@ export function AppNext(props: AppNextProps): React.ReactNode {
     onPick: nav.handlePick,
     now,
     projects: client?.api ?? null,
+    archive: client?.api ?? null,
+    commitsApi: client?.api ?? null,
+    openUrl: props.openUrl,
     pendingOpen: launch.open,
     lastSessionId: props.initialAccount?.lastSessionId ?? null,
     onProblem: problemOf,
@@ -193,7 +196,7 @@ export function AppNext(props: AppNextProps): React.ReactNode {
           if (key.name === 's') void handleSignOut()
           return
         case EScreen.Sessions:
-          if (key.name === 'escape') props.onQuit()
+          if (key.name === 'escape' && !list.archived.open && !list.commits.open) props.onQuit()
           else list.handleKey(key)
           return
         case EScreen.Transcript:
@@ -297,5 +300,7 @@ export function AppNext(props: AppNextProps): React.ReactNode {
     )
   }
 
-  return withOverlay(<SessionsScreen width={width} list={list} onDismiss={props.onQuit} />)
+  return withOverlay(
+    <SessionsScreen width={width} list={list} now={now()} onDismiss={props.onQuit} />,
+  )
 }

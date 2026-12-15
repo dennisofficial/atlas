@@ -9,6 +9,8 @@ import type {
   MediaPresignInput,
   MediaUrlInput,
   SessionArchiveInput,
+  SessionListInput,
+  SessionSummary,
   SessionChangesInput,
   SessionChangesOutput,
   SessionCommandInput,
@@ -69,6 +71,8 @@ import type {
   ModelsReply,
   OperatorAnswerBody,
   PresenceBody,
+  ProjectCommitsQuery,
+  ProjectCommitRow,
   ProjectMoveBody,
   ProjectSaveBody,
   SecretNameBody,
@@ -87,6 +91,10 @@ import type {
 export type FakeCalls = {
   post: SessionPostInput[]
   archive: SessionArchiveInput[]
+  searchArchived: SessionListInput[]
+  sessionById: string[]
+  restore: string[]
+  recentCommits: ProjectCommitsQuery[]
   withdraw: SessionWithdrawInput[]
   stop: SessionStopInput[]
   retry: SessionRetryInput[]
@@ -280,7 +288,25 @@ export const accountRowOf = (args: {
 export const fakeSessionClient = (args: {
   onAuthLost: (status: AuthRefusal) => void
   accounts?: readonly AccountRow[] | undefined
+  archived?: readonly SessionSummary[] | undefined
+  commits?: readonly ProjectCommitRow[] | undefined
+  commitsUrl?: string | null | undefined
 }): FakeSessionClient => {
+  const archivedOf = (): readonly SessionSummary[] => args.archived ?? []
+  const archivedSearch = (input: SessionListInput): readonly SessionSummary[] => {
+    const search = input.search?.toLowerCase()
+    return archivedOf()
+      .filter((row) => input.projectId === undefined || row.projectId === input.projectId)
+      .filter(
+        (row) =>
+          search === undefined ||
+          row.title?.toLowerCase().includes(search) === true ||
+          row.excerpt?.toLowerCase().includes(search) === true,
+      )
+      .slice(0, input.limit ?? 20)
+  }
+  const archivedSummaryOf = (sessionId: string): SessionSummary | null =>
+    archivedOf().find((row) => row.sessionId === sessionId) ?? null
   const fake = createFakeTransport()
   let lastRows: readonly StreamSessionRow[] | null = null
   let replays = 0
@@ -310,6 +336,10 @@ export const fakeSessionClient = (args: {
   const calls: FakeCalls = {
     post: [],
     archive: [],
+    searchArchived: [],
+    sessionById: [],
+    restore: [],
+    recentCommits: [],
     withdraw: [],
     stop: [],
     retry: [],
@@ -441,6 +471,18 @@ export const fakeSessionClient = (args: {
       calls.archive.push(input)
       return { archivedAt: input.archived ? '2026-12-03T09:00:00.000Z' : null }
     },
+    restore: async (sessionId) => {
+      calls.restore.push(sessionId)
+      await api.archive({ sessionId, archived: false })
+    },
+    searchArchived: async (input) => {
+      calls.searchArchived.push(input)
+      return archivedSearch(input)
+    },
+    sessionById: async (sessionId) => {
+      calls.sessionById.push(sessionId)
+      return archivedSummaryOf(sessionId)
+    },
     withdraw: async (input) => {
       calls.withdraw.push(input)
       return { ok: true }
@@ -517,6 +559,10 @@ export const fakeSessionClient = (args: {
     listProjects: async () => {
       calls.listProjects += 1
       return projects
+    },
+    recentCommits: async (input) => {
+      calls.recentCommits.push(input)
+      return { commits: [...(args.commits ?? [])], url: args.commitsUrl ?? null }
     },
     moveProject: async (input) => {
       calls.moveProject.push(input)

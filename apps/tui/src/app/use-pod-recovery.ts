@@ -13,13 +13,19 @@ export function usePodRecovery(args: {
   status: SessionStatusOutput | undefined
   entries: readonly TranscriptEntry[]
   now: number
+  archived?: boolean
   onProblem: (reason: string) => void
 }): {
   wake: ReturnType<typeof useSessionWake>
   replace: ReplacePodControl
   replaceOffered: boolean
 } {
-  const wake = useSessionWake({ api: args.api, sessionId: args.sessionId, live: args.live })
+  const wake = useSessionWake({
+    api: args.api,
+    sessionId: args.sessionId,
+    live: args.live,
+    archived: args.archived === true,
+  })
   const replace = useReplacePod({
     api: args.api,
     sessionId: args.sessionId,
@@ -31,5 +37,5 @@ export function usePodRecovery(args: {
     now: args.now,
     retryHint: '',
   }).replacePod
-  return { wake, replace, replaceOffered }
+  return { wake, replace, replaceOffered: args.archived === true ? false : replaceOffered }
 }

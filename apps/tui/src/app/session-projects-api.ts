@@ -4,6 +4,13 @@ import type { ProjectChoice } from '../ui/project-prompt-model'
 
 export type ProjectSaveBody = Parameters<ApiClient['projects']['create']['mutate']>[0]
 export type ProjectMoveBody = Parameters<ApiClient['projects']['move']['mutate']>[0]
+export type ProjectCommitsQuery = Parameters<
+  ApiClient['projectResources']['recentCommits']['query']
+>[0]
+export type ProjectCommitsReply = Awaited<
+  ReturnType<ApiClient['projectResources']['recentCommits']['query']>
+>
+export type ProjectCommitRow = ProjectCommitsReply['commits'][number]
 
 type ProjectReply = Awaited<ReturnType<ApiClient['projects']['create']['mutate']>>
 
@@ -11,6 +18,7 @@ export type SessionProjectsApi = {
   listProjects(): Promise<readonly ProjectChoice[]>
   createProject(input: ProjectSaveBody): Promise<ProjectChoice>
   moveProject(input: ProjectMoveBody): Promise<readonly ProjectChoice[]>
+  recentCommits(input: ProjectCommitsQuery): Promise<ProjectCommitsReply>
 }
 
 const choiceOf = (project: ProjectReply): ProjectChoice => ({
@@ -34,4 +42,6 @@ export const sessionProjectsApiOf = (args: {
     const reply = await args.guarded(() => args.api.projects.move.mutate(input))
     return reply.map(choiceOf)
   },
+  recentCommits: (input) =>
+    args.guarded(() => args.api.projectResources.recentCommits.query(input)),
 })
