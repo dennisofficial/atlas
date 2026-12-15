@@ -417,11 +417,15 @@ jobs:
   # `mac-release` builds it for real, so a main push never waits on a second macOS runner before
   # releasing. Signing and notarization happen only in `mac-release`. No bun cache on macOS:
   # restoring the ~650 MB archive takes longer than a cold install. The Next cache is restore-only
-  # here and saved by `mac-release` on main, so PRs never upload one.
+  # here and saved by `mac-release` on main, so PRs never upload one. Hosted macOS runners are
+  # often not acquired at all, so the job runs on the Mac mini (`docs/mac-runner.md`) whenever the
+  # repository variable `MAC_RUNNER` names its label. A pull request from a fork never runs there:
+  # a self-hosted runner would execute a stranger's code. Clearing `MAC_RUNNER` sends the job back
+  # to `macos-latest`; everything in the job works on both.
   mac-app-rehearsal:
     needs: [mac-reach]
     if: github.event_name != 'push' && needs.mac-reach.outputs.run == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 30
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -463,7 +467,7 @@ jobs:
         working-directory: apps/mac
 
       - name: install native browser input driver
-        run: brew install cliclick
+        run: command -v cliclick >/dev/null || brew install cliclick
 
       - name: verify native browser startup, composition and shortcuts
         run: bun test e2e/composition.spec.js e2e/shortcuts.spec.js e2e/app-history.spec.js __tests__/startup.spec.js __tests__/popup-smoke.spec.js
@@ -484,6 +488,10 @@ jobs:
       - name: list artifacts
         run: ls -la release
         working-directory: apps/mac
+
+      - name: leave nothing behind for the next run
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/native-browser-evidence"
 
   # The jobs below spell out `!cancelled()` because an implicit success() also sees transitive
   # needs, so the rehearsal skipped on main pushes would otherwise skip both release jobs.
