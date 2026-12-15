@@ -1,8 +1,6 @@
 # @dltech/atlas-wire
 
-The contract that crosses a seam. It holds the HTTP request and response payloads, the request
-payload schemas, and the constants that both sides must agree on. `apps/api` and every client
-read it.
+`apps/api` and its clients share HTTP request and response schemas and constants through this package.
 
 ## Owns
 
@@ -27,6 +25,7 @@ read it.
 
 ### Address a thread
 
+- `threadIdWireSchema`, `seqSchema`: a nonempty thread id and a nonnegative integer sequence number.
 - `saidImageWireSchema`, `saidFileWireSchema`: an image or a file that a message carries.
 - `ETurnStatus`, `turnOutcomeWireSchema`, `sendIdWireSchema`, `toSendId`: how a turn ended and
   the id of the send that started it.
@@ -71,6 +70,7 @@ read it.
 - `modelsResponseSchema`: the model list of the providers, with the live error.
 - `classifierTestOutputSchema`: the outcome of a classifier connection test, a pass with its model
   and duration or a fault with its detail.
+- `commandSkillWireSchema`, `CommandSkillWire`: a skill name and summary with optional argument hint and aliases. `skillCatalogueReplySchema` lists these skills with an optional origin per skill.
 - `skillSummarySchema`, `skillLayersSchema`: list and layered skill summaries. `skills.list` and
   `skills.layered` never wait for usage. `usagePending: true` means the `usage` object is a
   compatibility placeholder (`usedCount: 0`, `lastUsedAt: null`), not a measured zero.
@@ -155,18 +155,14 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 
 ## Usage
 
-From `apps/web/src/features/shell/thread-pull-requests.ts`:
+Parse the skill catalogue response as in `apps/web/src/features/threads/data/skill-catalogue-api.ts`:
 
 ```ts
-import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
+import { skillCatalogueReplySchema } from '@dltech/atlas-wire/web'
 
-export function threadPullRequestsOf(args: {
-  thread: WireThread
-  teammates: readonly WireThread[]
-  collapsed: boolean
-  states: readonly PrStateWire[]
-  family?: readonly WireThread[]
-}): PullRequestEntry[]
+export function readSkillCatalogue(response: unknown) {
+  return skillCatalogueReplySchema.parse(response)
+}
 ```
 
 ## Rules
