@@ -71,7 +71,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     group: 'Context window',
     label: 'Rotate automatically at',
     description:
-      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next step of the turn starts from the brief. It checks before each model step and when a turn ends, so the turn goes on from the brief. Zero turns off only this percentage: you can still rotate with /rotate, an agent can still rotate itself with rotate_context, and the token thresholds below still rotate sub-agents and teammates. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
+      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next step of the turn starts from the brief. It checks before each model step and when a turn ends, so the turn goes on from the brief. Zero turns off only this percentage: you can still rotate with /rotate, an agent can still rotate itself with rotate_context, and the token thresholds below still rotate main threads, sub-agents and teammates. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
     kind: ESettingKind.Range,
     fallback: 85,
     minimum: 0,
@@ -128,6 +128,34 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     label: 'Rotate a teammate at',
     description:
       'Thousands of context tokens at which Atlas rotates a teammate session by itself before its next model step: one model call writes a handoff brief and the teammate goes on from it. Its own running sub-agents do not hold the rotation back. Zero leaves only the percentage above.',
+    kind: ESettingKind.Range,
+    fallback: 500,
+    minimum: 0,
+    maximum: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    id: ESettingId.MainNudgeAt,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Nudge a main thread at',
+    description:
+      'Invite the main thread to rotate once per window at this many thousand tokens. Applies to top-level, spawned and routine sessions. Zero turns off the invitation.',
+    kind: ESettingKind.Range,
+    fallback: 300,
+    minimum: 0,
+    maximum: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    id: ESettingId.MainRotateAt,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Rotate a main thread at',
+    description:
+      'Rotate the main thread at this many thousand tokens, even while sub-agents run. Applies to top-level, spawned and routine sessions. Zero leaves only the percentage above.',
     kind: ESettingKind.Range,
     fallback: 500,
     minimum: 0,

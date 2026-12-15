@@ -154,6 +154,18 @@ export const HARNESS_SETTING_ENTRIES = [
     consumer: ESettingConsumer.Harness,
   }),
   settingEntry({
+    key: 'context.mainNudgeAt',
+    schema: z.number().int().min(0).max(1000),
+    fallback: 300,
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
+    key: 'context.mainRotateAt',
+    schema: z.number().int().min(0).max(1000),
+    fallback: 500,
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
     key: 'model.quickModel',
     schema: modelRefSettingSchema,
     fallback: '',

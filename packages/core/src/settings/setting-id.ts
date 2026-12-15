@@ -6,6 +6,8 @@ export enum ESettingId {
   SubAgentRotateAt = 'context.subAgentRotateAt',
   TeammateNudgeAt = 'context.teammateNudgeAt',
   TeammateRotateAt = 'context.teammateRotateAt',
+  MainNudgeAt = 'context.mainNudgeAt',
+  MainRotateAt = 'context.mainRotateAt',
   ContextWarnAt = 'context.warnAt',
   ContextDangerAt = 'context.dangerAt',
   ImageRows = 'transcript.imageRows',

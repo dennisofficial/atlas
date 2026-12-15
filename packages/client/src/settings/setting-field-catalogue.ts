@@ -83,6 +83,30 @@ export const CONTEXT_FIELDS: ISettingField[] = [
   },
   {
     kind: ESettingFieldKind.Range,
+    key: 'context.mainNudgeAt',
+    title: 'Invite a main thread to rotate at',
+    description:
+      'Invite the main thread to rotate once per window at this many thousand tokens. Applies to top-level, spawned and routine sessions. Zero turns off the invitation.',
+    fallback: 300,
+    min: 0,
+    max: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    kind: ESettingFieldKind.Range,
+    key: 'context.mainRotateAt',
+    title: 'Rotate a main thread at',
+    description:
+      'Rotate the main thread at this many thousand tokens, even while sub-agents run. Applies to top-level, spawned and routine sessions. Zero leaves only the percentage above.',
+    fallback: 500,
+    min: 0,
+    max: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    kind: ESettingFieldKind.Range,
     key: 'context.warnAt',
     title: 'Turn the context ring yellow at',
     description:

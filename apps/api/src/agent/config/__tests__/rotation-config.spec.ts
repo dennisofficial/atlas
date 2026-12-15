@@ -17,6 +17,7 @@ describe('rotationConfigOf', () => {
       sessionKind: EContextThreadKind.TopLevel,
       subAgent: { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 },
       teammate: { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 },
+      main: { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 },
     })
   })
 
@@ -28,6 +29,8 @@ describe('rotationConfigOf', () => {
         [ESettingId.SubAgentRotateAt]: 0,
         [ESettingId.TeammateNudgeAt]: 0,
         [ESettingId.TeammateRotateAt]: 800,
+        [ESettingId.MainNudgeAt]: 150,
+        [ESettingId.MainRotateAt]: 0,
       }),
       session: TOP_LEVEL,
     })
@@ -35,6 +38,25 @@ describe('rotationConfigOf', () => {
     expect(config.autoRotateAtPercent).toBe(70)
     expect(config.subAgent).toEqual({ nudgeAtTokens: 150_000, rotateAtTokens: 0 })
     expect(config.teammate).toEqual({ nudgeAtTokens: 0, rotateAtTokens: 800_000 })
+    expect(config.main).toEqual({ nudgeAtTokens: 150_000, rotateAtTokens: 0 })
+  })
+
+  it('keeps the three threshold pairs apart', () => {
+    const config = rotationConfigOf({
+      settings: settingsOf({
+        [ESettingId.SubAgentNudgeAt]: 100,
+        [ESettingId.SubAgentRotateAt]: 200,
+        [ESettingId.TeammateNudgeAt]: 300,
+        [ESettingId.TeammateRotateAt]: 400,
+        [ESettingId.MainNudgeAt]: 500,
+        [ESettingId.MainRotateAt]: 600,
+      }),
+      session: TOP_LEVEL,
+    })
+
+    expect(config.subAgent).toEqual({ nudgeAtTokens: 100_000, rotateAtTokens: 200_000 })
+    expect(config.teammate).toEqual({ nudgeAtTokens: 300_000, rotateAtTokens: 400_000 })
+    expect(config.main).toEqual({ nudgeAtTokens: 500_000, rotateAtTokens: 600_000 })
   })
 
   it('falls back when a stored value is not a number', () => {

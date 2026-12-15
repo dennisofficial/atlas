@@ -42,6 +42,8 @@ describe('the settings page', () => {
     expect(rowWith(rows, 'LAYOUT')).not.toBe('')
     expect(rowWith(rows, 'Tallest image')).toContain('30 rows')
     expect(rowWith(rows, 'Sidebar width')).toContain('42 cols')
+    expect(rowWith(rows, 'Nudge a main thread at')).toContain('300k')
+    expect(rowWith(rows, 'Rotate a main thread at')).toContain('500k')
   })
 
   it('says what each kind of row responds to', async () => {

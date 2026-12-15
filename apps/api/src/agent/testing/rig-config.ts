@@ -16,6 +16,7 @@ const thresholdsSchema = z.object({ nudgeAtTokens: z.number(), rotateAtTokens: z
 const rotationSchema = z.object({
   autoRotateAtPercent: z.number(),
   sessionKind: z.enum(EContextThreadKind).optional(),
+  main: thresholdsSchema.optional(),
   subAgent: thresholdsSchema.optional(),
   teammate: thresholdsSchema.optional(),
 })

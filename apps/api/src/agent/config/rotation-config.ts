@@ -65,5 +65,10 @@ export function rotationConfigOf(args: {
       nudgeId: ESettingId.TeammateNudgeAt,
       rotateId: ESettingId.TeammateRotateAt,
     }),
+    main: thresholdsOf({
+      settings,
+      nudgeId: ESettingId.MainNudgeAt,
+      rotateId: ESettingId.MainRotateAt,
+    }),
   }
 }

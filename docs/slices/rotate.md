@@ -686,7 +686,7 @@ Live check on production, 2026-11-23, main `2fab56ad4` and then `eb0fb54a8`:
 
 ## 12. Self-rotation and token thresholds (2026-12-06)
 
-An agent can now rotate its own context, and Atlas rotates sub-agents and teammates by token count.
+An agent can rotate its own context, and Atlas can rotate any thread by token count.
 Every rotation still goes through one path: `rotateNow`, called by `HeldRotation`.
 
 **The tool.** `rotate_context {instructions?}` is a runtime tool beside `task_write`
@@ -707,13 +707,9 @@ and acts.
 **The nudge.** Past the soft threshold the thread gets one `nudge` event with `contextTokens` set. It
 invites the agent to call `rotate_context` at a natural break. It lives until the next rotation cuts
 it from the projection, and there is at most one per context window: the rotation is the real change
-that re-arms it.
+that re-arms it. The nudge asks the agent to save key state in `$ATLAS_CONTEXT_DIR` when permitted. The handoff reminds it that this folder survives rotation and can supply more detail.
 
-**Forced rotation.** Past the hard threshold Atlas rotates a sub-agent or a teammate main thread
-before its next step. A refused forced rotation is retried only after the context grows 50k tokens
-past the failed attempt. The thresholds apply to sub-agents (in any session) and to teammate main
-threads. Top-level, spawned and routine main threads keep only the percent. The percent now applies
-to sub-agents too, as a safety net for role models with a small window. The session kind comes from
+**Forced rotation.** At the hard threshold Atlas rotates the thread before its next step. A refused forced rotation is retried only after the context grows 50k tokens past the failed attempt. The percentage applies to every thread kind as a safety net for models with a small window. The session kind comes from
 the `Session` row in `ConfigReader.read`: `routineId` makes a routine, `spawnedBySessionId` with
 `nested` a teammate, `spawnedBySessionId` without `nested` a spawned session, and anything else a
 top-level session.
@@ -726,15 +722,17 @@ reaches the log only through the intake, and the intake never drains during a ro
 report lands after the boundary. The brief instructions name the sub-agents that still run and tell
 the agent to wait for their reports instead of redoing their work.
 
-**Settings.** Four Range rows in thousands of tokens (unit `k`, 0 to 1000, step 50, 0 is off). Changed
-values reach a session when its runtime reopens.
+**Settings.** Six Range rows in thousands of tokens (unit `k`, 0 to 1000, step 50, 0 is off). Each
+threshold is independent. The main pair applies to top-level, spawned and routine sessions. Teammates and sub-agents keep their own pairs. Changed values reach a session when its runtime reopens.
 
-| Setting                    | Default | Effect                            |
-| -------------------------- | ------- | --------------------------------- |
-| `context.subAgentNudgeAt`  | 300     | Nudge a sub-agent once            |
-| `context.subAgentRotateAt` | 500     | Rotate a sub-agent by itself      |
-| `context.teammateNudgeAt`  | 300     | Nudge a teammate main thread once |
-| `context.teammateRotateAt` | 500     | Rotate a teammate main thread     |
+| Setting                    | Default | Effect                             |
+| -------------------------- | ------- | ---------------------------------- |
+| `context.subAgentNudgeAt`  | 300     | Nudge a sub-agent once             |
+| `context.subAgentRotateAt` | 500     | Rotate a sub-agent by itself       |
+| `context.teammateNudgeAt`  | 300     | Nudge a teammate main thread once  |
+| `context.teammateRotateAt` | 500     | Rotate a teammate main thread      |
+| `context.mainNudgeAt`      | 300     | Nudge a session's main thread once |
+| `context.mainRotateAt`     | 500     | Rotate a session's main thread     |
 
 **Spans.** `context.rotation` and `context.nudge` on the agent trace (service `atlas-agent`). A span
 nests under `turn` when it runs before a step, and is a root at turn end. `context.rotation` carries

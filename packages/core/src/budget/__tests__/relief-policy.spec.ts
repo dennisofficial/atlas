@@ -7,10 +7,13 @@ const SUB_AGENT = { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 }
 
 const TEAMMATE = { nudgeAtTokens: 200_000, rotateAtTokens: 400_000 }
 
+const MAIN = { nudgeAtTokens: 250_000, rotateAtTokens: 450_000 }
+
 const settings: RotationSettings = {
   autoRotateAtPercent: 85,
   subAgent: SUB_AGENT,
   teammate: TEAMMATE,
+  main: MAIN,
 }
 
 describe('reliefPolicyOf', () => {
@@ -28,14 +31,26 @@ describe('reliefPolicyOf', () => {
     })
   })
 
-  it('gives the other main threads the percent alone', () => {
+  it('gives a top-level, spawned or routine main thread the main thresholds', () => {
     for (const threadKind of [
       EContextThreadKind.TopLevel,
       EContextThreadKind.Spawned,
       EContextThreadKind.Routine,
     ]) {
-      expect(reliefPolicyOf({ settings, threadKind })).toEqual({ atPercent: 85 })
+      expect(reliefPolicyOf({ settings, threadKind })).toEqual({
+        atPercent: 85,
+        tokens: MAIN,
+      })
     }
+  })
+
+  it('gives a main thread no thresholds when the settings carry none', () => {
+    expect(
+      reliefPolicyOf({
+        settings: { autoRotateAtPercent: 70 },
+        threadKind: EContextThreadKind.Spawned,
+      }),
+    ).toEqual({ atPercent: 70 })
   })
 
   it('has no thresholds when the settings carry none', () => {
