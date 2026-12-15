@@ -22,6 +22,7 @@ import { effortRungsOf, type IModelCatalogEntry, type IModelsDraft } from './mod
 
 export enum EBuiltInAgentType {
   Builder = 'builder',
+  Ci = 'ci',
   Explore = 'explore',
   GeneralPurpose = 'general-purpose',
   Preview = 'preview',
@@ -189,6 +190,7 @@ const TITLES: Readonly<Record<string, string>> = {
   advisor: 'Advisor',
   subagents: 'Subagents',
   [agentKey(EBuiltInAgentType.Builder)]: 'builder',
+  [agentKey(EBuiltInAgentType.Ci)]: 'ci',
   [agentKey(EBuiltInAgentType.Explore)]: 'explore',
   [agentKey(EBuiltInAgentType.GeneralPurpose)]: 'general-purpose',
   [agentKey(EBuiltInAgentType.Preview)]: 'preview',
@@ -209,6 +211,8 @@ const TIPS: Readonly<Record<string, string>> = {
     'Parallel workers the main agent spawns for search, review, and builds. The default for every sub-agent, which the agent types follow.',
   [agentKey(EBuiltInAgentType.Builder)]:
     'Sub-agents that make a change: a described feature, a located bug, a mechanical edit.',
+  [agentKey(EBuiltInAgentType.Ci)]:
+    'Checks review comments against the code, fixes failing checks and resolves merge conflicts.',
   [agentKey(EBuiltInAgentType.Explore)]:
     'Search-focused sub-agents that find things in the codebase and report back.',
   [agentKey(EBuiltInAgentType.GeneralPurpose)]:

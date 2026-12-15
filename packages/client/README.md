@@ -119,7 +119,7 @@ The headless client library that web, the TUI and the mobile app share.
   without `EProjectSettingsSection.PullRequests`.
 - `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`:
   the toggle, choice, range and text rows a settings page renders, read from flat setting keys.
-  Use `CONTEXT_FIELDS` for Behaviour and `EXPERIMENTAL_FIELDS` for Experimental.
+  Use `CONTEXT_FIELDS` for Behaviour, including independent main thread, teammate and sub-agent rotation thresholds in thousands of tokens, and `EXPERIMENTAL_FIELDS` for Experimental.
 - `appearanceFrom(values)`, `appearanceChanges({ saved, draft })`, `colorSchemeOf(theme)`:
   the `web.appearance.*` settings, the changes to write, and the colour scheme a theme asks for.
   Use `THEMES` and `FILE_ICON_STYLES` for the `ETheme` and `EFileIconStyle` choices.
@@ -129,7 +129,7 @@ The headless client library that web, the TUI and the mobile app share.
   the default routine timezone.
 - `PAGE_ROLES`, `ROLE_GROUPS`, `roleTitleOf(role)`, `roleTipOf(role)`, `resolveRoles({ draft, models })`,
   `choiceOf`, `staleOwnerOf`, `ownsModel`, `affectedOf`: the model roles a Models & Effort page
-  lists, the copy it shows and the model, effort and fast each role resolves to. The advisor row
+  lists, the copy it shows and the model, effort and fast each role resolves to. The `ci` role follows the sub-agent model unless configured separately. The advisor row
   resolves to its own model while its setting is empty. `followNoteOf(role)` returns `undefined` for a role without a parent.
 - `modelsDraftFrom(values)`, `modelsChanges({ saved, draft })`, `pickedModelDraft`, `effortDraft`,
   `fastDraft`, `followedDraft`, `unfollowedDraft`: the per-role draft and the flat changes it saves.

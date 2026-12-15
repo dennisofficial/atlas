@@ -1,5 +1,7 @@
 import {
+  agentTypeDefinitions,
   ATLAS_SETTINGS,
+  EDefinitionOrigin,
   CLIENT_SETTING_IDS,
   decodeSettingValue,
   encodeSettingValue,
@@ -9,6 +11,15 @@ import {
   type SettingValue,
   type SettingsResolution,
 } from '@dltech/atlas-core'
+import { CREW_AGENT_TYPES } from '@dltech/atlas-plugin-crew/core'
+
+export const DRAWER_SETTINGS: readonly SettingDefinition[] = [
+  ...ATLAS_SETTINGS,
+  ...agentTypeDefinitions({
+    types: CREW_AGENT_TYPES.map(({ name }) => ({ name, origin: EDefinitionOrigin.BuiltIn })),
+    effortRungsOf: () => undefined,
+  }),
+]
 
 export type CloudValues = ReadonlyMap<string, string>
 
@@ -64,4 +75,4 @@ export const writeOf = (args: {
     : { key: args.definition.id, value: encodeSettingValue(args.value) }
 
 export const definitionOfSetting = (id: string): SettingDefinition | undefined =>
-  ATLAS_SETTINGS.find((definition) => definition.id === id)
+  DRAWER_SETTINGS.find((definition) => definition.id === id)

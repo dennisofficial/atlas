@@ -51,6 +51,14 @@ describe('reading what the account holds', () => {
 })
 
 describe('the drawer rows', () => {
+  it('offers the CI worker its own model, effort and fast settings', () => {
+    const model = definitionOfSetting('agents.type.ci')
+    expect(model?.agentType?.name).toBe('ci')
+    expect(model?.fallback).toBe('')
+    expect(definitionOfSetting('agents.type.ci.effort')?.agentType?.name).toBe('ci')
+    expect(definitionOfSetting('agents.type.ci.fast')?.agentType?.name).toBe('ci')
+  })
+
   it('carries no row for a machine, a v1 runtime or a deleted key', () => {
     const drawn = ATLAS_SETTINGS.map((definition) => definition.id)
 

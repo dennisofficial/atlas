@@ -35,13 +35,13 @@ describe('resolveRoles', () => {
     expect(subagents.stale).toBe(false)
   })
 
-  it('offers the researcher a model of its own that follows subagents', () => {
+  it.each(['researcher', 'ci'])('offers %s a model that follows subagents', (agentType) => {
     const draft = { ...saved(), subagents: { model: MAIN_MODEL, effort: 'medium', fast: false } }
     const choices = resolveRoles({ draft, models: optionsFixture() })
-    const researcher = choiceOf({ choices, role: { agentType: 'researcher' } })
-    expect(PAGE_ROLES).toContainEqual({ agentType: 'researcher' })
-    expect(refKey(researcher.ref)).toBe(MAIN_MODEL)
-    expect(researcher.follows).toBe(EModelRole.Subagents)
+    const choice = choiceOf({ choices, role: { agentType } })
+    expect(PAGE_ROLES).toContainEqual({ agentType })
+    expect(refKey(choice.ref)).toBe(MAIN_MODEL)
+    expect(choice.follows).toBe(EModelRole.Subagents)
   })
 
   it('lets an agent type follow subagents unless it has its own model', () => {

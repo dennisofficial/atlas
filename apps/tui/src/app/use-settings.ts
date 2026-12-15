@@ -1,5 +1,4 @@
 import {
-  ATLAS_SETTINGS,
   ESettingPage,
   type SettingDefinition,
   type SettingValue,
@@ -18,6 +17,7 @@ import {
   type SettingsModel,
   type SettingsState,
 } from '../ui/settings-model'
+import { definitionOfSetting, DRAWER_SETTINGS } from './settings-values'
 import type { AccountSettings } from './use-account-settings'
 import { useAccountSettingsKeys } from './use-account-settings-keys'
 import type { CloudPageControl } from './use-cloud-page'
@@ -62,14 +62,14 @@ export function useSettingsDrawer(args: {
   const resolution = settings.resolution
 
   const view = useMemo(
-    () => settingsModel({ definitions: ATLAS_SETTINGS, resolution }),
+    () => settingsModel({ definitions: DRAWER_SETTINGS, resolution }),
     [resolution],
   )
 
   const secret = useSecretPrompt({ secrets, resolution })
   const commitText = useCallback(
     (written: { id: string; value: string }): Promise<boolean> => {
-      const definition = ATLAS_SETTINGS.find((held) => held.id === written.id)
+      const definition = definitionOfSetting(written.id)
       return definition === undefined
         ? Promise.resolve(false)
         : settings.set({ definition, value: written.value })
