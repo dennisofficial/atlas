@@ -68,6 +68,7 @@ const decidedOf = (events: readonly RecordEvent[]): EHeldAction =>
     archiveStopPending: false,
     messagePending: false,
     bookkeepingPending: false,
+    heldEndingPending: false,
     resumable: resumableOf(events),
     idleDue: true,
     workspace: EWorkspaceState.Prepared,

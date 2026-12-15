@@ -103,14 +103,14 @@ const recordOf = (args: { bodies: readonly RecordEventBody[] }): SessionRecord =
   } as unknown as SessionRecord
 }
 
-const actionOf = async (args: {
+const readOf = async (args: {
   entries: readonly InboxEntry[]
   bodies: readonly RecordEventBody[]
   childrenRunning: number
   runningAgents?: readonly string[] | undefined
   rotationPending?: boolean | undefined
-}): Promise<EHeldAction> => {
-  const { action } = await readHeldAction({
+}) =>
+  await readHeldAction({
     deps: depsOf(args.entries),
     threadId: THREAD,
     draining: false,
@@ -128,6 +128,15 @@ const actionOf = async (args: {
     archiveLatched: false,
     signal: new AbortController().signal,
   })
+
+const actionOf = async (args: {
+  entries: readonly InboxEntry[]
+  bodies: readonly RecordEventBody[]
+  childrenRunning: number
+  runningAgents?: readonly string[] | undefined
+  rotationPending?: boolean | undefined
+}): Promise<EHeldAction> => {
+  const { action } = await readOf(args)
   return action
 }
 
@@ -174,6 +183,28 @@ describe('the held stamp on a pending ending', () => {
 })
 
 describe('the idle snapshot over a held ending', () => {
+  it('records the held ending while a child still runs, instead of waiting', async () => {
+    const snapshot = await readOf({
+      entries: [entryOf({ inboxId: 1, event: endedDraft(A, true) })],
+      bodies: [],
+      childrenRunning: 1,
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.RecordHeldEndings)
+    expect(snapshot.heldEndingIds).toEqual(new Set([1]))
+  })
+
+  it('names no held ending to record once the crew is idle', async () => {
+    const snapshot = await readOf({
+      entries: [entryOf({ inboxId: 1, event: endedDraft(A, true) })],
+      bodies: [],
+      childrenRunning: 0,
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.StartTurn)
+    expect(snapshot.heldEndingIds).toEqual(new Set())
+  })
+
   it('does not start a turn for a held ending staged in the inbox while a child runs', async () => {
     const action = await actionOf({
       entries: [entryOf({ inboxId: 1, event: endedDraft(A, true) })],
@@ -181,7 +212,7 @@ describe('the idle snapshot over a held ending', () => {
       childrenRunning: 1,
     })
 
-    expect(action).toBe(EHeldAction.Wait)
+    expect(action).toBe(EHeldAction.RecordHeldEndings)
   })
 
   it('starts the turn once the crew is idle, so a held ending never strands the inbox', async () => {
@@ -194,14 +225,14 @@ describe('the idle snapshot over a held ending', () => {
     expect(action).toBe(EHeldAction.StartTurn)
   })
 
-  it('ignores a held ending already logged as a pending notice while a child runs', async () => {
+  it('records a held ending already logged as a pending notice while a child runs', async () => {
     const action = await actionOf({
-      entries: [],
+      entries: [entryOf({ inboxId: 7, event: endedDraft(A, true) })],
       bodies: [postedNotice({ inboxId: 7, event: endedDraft(A, true) })],
       childrenRunning: 1,
     })
 
-    expect(action).toBe(EHeldAction.Wait)
+    expect(action).toBe(EHeldAction.RecordHeldEndings)
   })
 
   it('starts a turn for the ending a sibling posted unheld', async () => {

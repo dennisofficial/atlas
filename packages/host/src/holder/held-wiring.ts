@@ -2,8 +2,11 @@ import type { ThreadId } from '@dltech/atlas-core'
 
 import { CrewRoom } from './crew'
 import type { HeldActions } from './held-actions'
+import { recordHeldEndings } from './held-record'
 import { HeldObservation } from './held-observation'
 import { wireHeldLoop } from './held-runner'
+import { releaseDraftOf } from './inbox-intake-glue'
+import { EIntakeScope } from './intake-scope'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { HeldTurns } from './held-turns'
 import type { SessionRuntime } from './ports'
@@ -66,6 +69,17 @@ export const wireHeldRun = (args: {
     runCommands: wired.runCommands,
     retryChild: (agentId) => crew.retry({ agentId }),
     settleWakeRetries: wired.settleWakeRetries,
+    recordHeldEndings: (held) =>
+      recordHeldEndings({
+        ...held,
+        record: args.record,
+        threadId: args.threadId,
+        runId: () => args.deps.ids.nextRunId(),
+        release: releaseDraftOf({
+          scope: EIntakeScope.Main,
+          crewRunning: () => crew.runningCount(),
+        }),
+      }),
     drainInput: wired.drainInput,
   })
   return { crew, observation, wired }

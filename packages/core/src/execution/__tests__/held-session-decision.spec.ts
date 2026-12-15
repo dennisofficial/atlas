@@ -14,6 +14,7 @@ const base: HeldSnapshot = {
   archiveStopPending: false,
   messagePending: false,
   bookkeepingPending: false,
+  heldEndingPending: false,
   parked: false,
   resumable: false,
   idleDue: false,
@@ -326,6 +327,41 @@ const cases: { name: string; snapshot: HeldSnapshot; action: EHeldAction }[] = [
     name: 'a start hold does not stop a message from starting a turn',
     snapshot: { ...base, idleDue: true, messagePending: true, ...HOLD },
     action: EHeldAction.StartTurn,
+  },
+  {
+    name: 'a held ending is recorded while its siblings still run',
+    snapshot: { ...base, heldEndingPending: true },
+    action: EHeldAction.RecordHeldEndings,
+  },
+  {
+    name: 'a held ending is recorded before a pending command waits',
+    snapshot: { ...base, heldEndingPending: true, bookkeepingPending: true },
+    action: EHeldAction.RecordHeldEndings,
+  },
+  {
+    name: 'a message beats recording a held ending',
+    snapshot: { ...base, heldEndingPending: true, messagePending: true },
+    action: EHeldAction.StartTurn,
+  },
+  {
+    name: 'a running turn records no held ending',
+    snapshot: { ...base, heldEndingPending: true, turn: 'running' },
+    action: EHeldAction.Wait,
+  },
+  {
+    name: 'a draining session records no held ending',
+    snapshot: { ...base, heldEndingPending: true, draining: true },
+    action: EHeldAction.Wait,
+  },
+  {
+    name: 'a pending rotation records no held ending',
+    snapshot: { ...base, heldEndingPending: true, rotationPending: true },
+    action: EHeldAction.Wait,
+  },
+  {
+    name: 'a held ending is recorded before its workspace prepares',
+    snapshot: { ...base, heldEndingPending: true, workspace: EWorkspaceState.Unprepared },
+    action: EHeldAction.Prepare,
   },
 ]
 

@@ -18,12 +18,18 @@ import { preloadModelContext } from './context-preload'
 import { retryChildrenIn } from './child-retry'
 import { oweOwnStoppedTurn } from './stop-debts'
 
+type HeldRecordEndings = (args: {
+  entries: readonly InboxEntry[]
+  ids: ReadonlySet<number>
+}) => Promise<boolean>
+
 export class HeldActions {
   private shellsOwedSince: number | undefined
   private staged: (() => Promise<readonly InboxEntry[] | undefined>) | undefined
   private commands: ((entries: readonly InboxEntry[]) => Promise<boolean>) | undefined
   private retryChild: ((agentId: string) => Promise<boolean>) | undefined
   private settleRetries: ((entries: readonly InboxEntry[]) => Promise<void>) | undefined
+  private recordEndings: HeldRecordEndings | undefined
   private readonly decide = new HeldDecide()
   private readonly turnActions: HeldActionTurns
 
@@ -36,12 +42,14 @@ export class HeldActions {
     runCommands: (entries: readonly InboxEntry[]) => Promise<boolean>
     retryChild: (agentId: string) => Promise<boolean>
     settleWakeRetries: (entries: readonly InboxEntry[]) => Promise<void>
+    recordHeldEndings: HeldRecordEndings
     drainInput: DrainInput
   }): void {
     this.staged = args.logStaged
     this.commands = commandRunnerOf({ run: args.runCommands, observation: this.args.observation })
     this.retryChild = args.retryChild
     this.settleRetries = args.settleWakeRetries
+    this.recordEndings = args.recordHeldEndings
     this.turnActions.attachDrainInput(args.drainInput)
   }
 
@@ -145,6 +153,14 @@ export class HeldActions {
         const observation = this.args.observation()
         if (observation !== undefined && !observation.prepareRelease()) return
         await ending.releaseIdle({ entries, failure, threadId: args.threadId })
+        return
+      }
+      case EHeldAction.RecordHeldEndings: {
+        const recorded = await this.recordEndings?.({
+          entries,
+          ids: snapshot.heldEndingIds,
+        })
+        if (recorded === true) this.reconciled()
         return
       }
       case EHeldAction.Wait: {

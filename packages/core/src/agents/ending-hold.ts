@@ -4,6 +4,11 @@ import { EKilledBy } from '../shells/status'
 import { isTeammateType } from './kind'
 import { EAgentStatus } from './status'
 
+export const HELD_ENDING_RECORDED_KIND = 'held-ending-recorded'
+
+export const heldEndingRecordedKeyOf = (inboxId: number): string =>
+  `${HELD_ENDING_RECORDED_KIND}:${inboxId}`
+
 export type CrewRoomMember = {
   agentId: ThreadId
   agentType: string
