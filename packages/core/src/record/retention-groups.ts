@@ -68,7 +68,7 @@ const CLOSING_TYPES: ReadonlySet<string> = new Set([
 ])
 
 export const SUPERSEDED_BY: Readonly<Record<'run-failed' | 'input-refused', readonly string[]>> = {
-  'run-failed': ['user-said', 'assistant-said'],
+  'run-failed': ['user-said', 'assistant-said', 'turn-started'],
   'input-refused': ['user-said', 'assistant-said', 'nudge'],
 }
 

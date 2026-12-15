@@ -1,6 +1,6 @@
 import { ModelStreamError } from '@dltech/atlas-agent'
 import { APICallError } from '@ai-sdk/provider'
-import { StreamProviderError } from 'ai'
+import { StreamProviderError, type TypeValidationError } from 'ai'
 
 export type ProviderErrorIdentity = {
   providerCode?: string | number
@@ -103,4 +103,15 @@ export function providerMessageOf(error: unknown): string | undefined {
   }
 
   return undefined
+}
+
+export function providerValidationMessageOf(
+  error: TypeValidationError | undefined,
+): string | undefined {
+  return readMessage(() => {
+    const value = error?.value
+    if (!isRecord(value) || value.type !== 'error') return undefined
+    const message = messageOfPayload(value)
+    return message === undefined ? undefined : boundedText(message)
+  })
 }

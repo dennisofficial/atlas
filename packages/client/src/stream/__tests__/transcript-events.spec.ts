@@ -2,6 +2,10 @@ import { describe, expect, it } from 'bun:test'
 import {
   ECompactionAnchor,
   EInputConsumed,
+  ERunFailureKind,
+  ETurnCause,
+  ETurnEndedBy,
+  ETurnOutcome,
   toCallId,
   type RecordEventBody,
 } from '@dltech/atlas-core'
@@ -74,6 +78,47 @@ describe('transcriptEventsOf', () => {
       EEntryKind.ModelSaid,
       EEntryKind.ToolsRan,
       EEntryKind.ModelSaid,
+    ])
+  })
+
+  it('drops the failures a later turn start superseded, and keeps a later failure', () => {
+    const superseded = mintEvents({
+      bodies: [
+        { type: 'run-failed', failure: { kind: ERunFailureKind.Auth, message: 'signed out' } },
+        { type: 'turn-failed', message: 'InvalidApiKey' },
+        { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+        { type: 'user-said', text: 'go' },
+      ],
+    })
+    const after = mintEvents({
+      bodies: [
+        { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+        { type: 'run-failed', failure: { kind: ERunFailureKind.Auth, message: 'signed out' } },
+      ],
+    })
+
+    expect(transcriptEventsOf(superseded).map((event) => event.type)).toEqual(['user-said'])
+    expect(transcriptEventsOf(after).map((event) => event.type)).toEqual(['run-failed'])
+  })
+
+  it('reads the recorded failure of a finished turn as gone once the next turn starts', () => {
+    const events = mintEvents({
+      bodies: [
+        { type: 'run-failed', failure: { kind: ERunFailureKind.Auth, message: 'signed out' } },
+        {
+          type: 'turn-ended',
+          turnId: 'turn-1',
+          outcome: ETurnOutcome.Failed,
+          by: ETurnEndedBy.Agent,
+        },
+        { type: 'turn-started', turnId: 'turn-2', cause: ETurnCause.Input },
+        { type: 'sandbox-setup-reported', text: 'ready', failed: false },
+        { type: 'input-consumed', inboxId: 6 },
+      ],
+    })
+
+    expect(transcriptEventsOf(events).map((event) => event.type)).toEqual([
+      'sandbox-setup-reported',
     ])
   })
 

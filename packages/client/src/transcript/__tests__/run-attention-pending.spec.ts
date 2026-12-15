@@ -11,8 +11,13 @@ describe('activePendingOf', () => {
     expect(activePendingOf({ pending, key: '3:none', working: false })).toBe(ERunRemedy.Retry)
   })
 
-  it('clears once the run is working', () => {
-    expect(activePendingOf({ pending, key: '3:none', working: true })).toBeNull()
+  it('keeps Retry pending if working arrives before the new turn', () => {
+    expect(activePendingOf({ pending, key: '3:none', working: true })).toBe(ERunRemedy.Retry)
+  })
+
+  it('clears Resume once the run is working', () => {
+    const resume = { ...pending, remedy: ERunRemedy.Resume as const }
+    expect(activePendingOf({ pending: resume, key: '3:none', working: true })).toBeNull()
   })
 
   it('clears when the attention identity changes or goes away', () => {

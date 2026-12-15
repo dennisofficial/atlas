@@ -7,7 +7,7 @@ import {
   type ProviderFailureEvidence,
 } from '../provider-failure'
 
-import { classify } from './provider-failure-fixture'
+import { classify, MEDIA_DOWNLOAD_TIMEOUT } from './provider-failure-fixture'
 
 const { Credential, Route, Request } = EProviderFailureScope
 const { Never, Transient } = EProviderRetry
@@ -138,6 +138,60 @@ describe('classifying provider failures: the table', () => {
       Transient,
     ],
     ['dropped connection', { transport: true }, Kind.Network, Route, Transient],
+    [
+      'media download timeout on a 400',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerCode: 'invalid_value',
+        providerMessage: MEDIA_DOWNLOAD_TIMEOUT,
+      },
+      Kind.Network,
+      Route,
+      Transient,
+    ],
+    [
+      'media download timeout on a cancelled request',
+      { statusCode: 400, providerMessage: MEDIA_DOWNLOAD_TIMEOUT, cancelled: true },
+      Kind.Cancelled,
+      Request,
+      Never,
+    ],
+    [
+      'media download timeout with a refused key',
+      {
+        statusCode: 401,
+        providerCode: 'invalid_api_key',
+        providerMessage: MEDIA_DOWNLOAD_TIMEOUT,
+        authorizationDelivered: true,
+      },
+      Kind.Auth,
+      Credential,
+      Never,
+    ],
+    [
+      'media download timeout with an exhausted quota',
+      {
+        statusCode: 429,
+        providerCode: 'insufficient_quota',
+        providerMessage: MEDIA_DOWNLOAD_TIMEOUT,
+        authorizationDelivered: true,
+      },
+      Kind.Quota,
+      Credential,
+      Never,
+    ],
+    [
+      'another invalid attachment url',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerMessage: 'Unable to download content from the provided URL: 404 Not Found.',
+      },
+      Kind.InvalidRequest,
+      Request,
+      Never,
+    ],
     ['stream stall', { stalled: true, transport: true }, Kind.Stalled, Route, Transient],
     ['plain 400', { statusCode: 400 }, Kind.InvalidRequest, Request, Never],
     ['422', { statusCode: 422 }, Kind.InvalidRequest, Request, Never],

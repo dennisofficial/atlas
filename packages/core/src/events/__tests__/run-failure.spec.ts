@@ -132,6 +132,22 @@ describe('runFailureCopy', () => {
     expect(copy.remedies).toEqual([ERunRemedy.Retry, ERunRemedy.SwitchModel])
   })
 
+  it('explains an attachment timeout without blaming the operator’s connection', () => {
+    const copy = runFailureCopy({
+      failure: {
+        kind: ERunFailureKind.Network,
+        message:
+          'AI_TypeValidationError: Type validation failed: Value: {"type":"error","error":{"message":"Unable to download content from the provided URL before the timeout."}}',
+      },
+      providerLabel: 'OpenAI',
+    })
+    expect(copy.title).toBe('Attachment download timed out')
+    expect(copy.detail).toBe(
+      'OpenAI could not download an attachment in time. Retry the run or switch models.',
+    )
+    expect(copy.remedies).toEqual([ERunRemedy.Retry])
+  })
+
   it('does not blame the provider for a stalled run', () => {
     const copy = runFailureCopy({
       failure: {

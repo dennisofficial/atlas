@@ -6,7 +6,7 @@ import {
   safeFailureMessage,
 } from '@dltech/atlas-agent'
 import { APICallError } from '@ai-sdk/provider'
-import { StreamProviderError } from 'ai'
+import { StreamProviderError, TypeValidationError } from 'ai'
 
 import {
   classifyProviderFailure,
@@ -18,7 +18,7 @@ import { CredentialError, ECredentialFailure } from './credential-error'
 import { MissingKeyError } from './provider-key'
 import { normalizationOf, provenanceOf, rememberNormalization } from './failure-provenance'
 import { networkFailureOf } from './network-failure'
-import { providerErrorOf, providerMessageOf } from './provider-error'
+import { providerErrorOf, providerMessageOf, providerValidationMessageOf } from './provider-error'
 import { anthropicUsageLimitOf, retryAtOf } from './provider-reset'
 
 const GENERIC_INVALID_REQUEST: ReadonlySet<string> = new Set([
@@ -105,14 +105,19 @@ export function normalizeProviderFailure(args: {
   }
 
   const providerError = chain.find(isProviderError)
+  const validationMessage =
+    providerError === undefined
+      ? providerValidationMessageOf(chain.find(TypeValidationError.isInstance))
+      : undefined
   const provenance = provenanceOf(args.cause)
   const credential = credentialEvidenceOf(chain)
   const root = unwrapped(args.cause)
 
   const evidence: ProviderFailureEvidence = {
+    providerMessage: validationMessage,
     ...providerEvidenceOf({ providerError, nowMs: args.nowMs }),
     ...credential,
-    message: safeFailureMessage(args.message ?? messageOf(root)),
+    message: safeFailureMessage(validationMessage ?? args.message ?? messageOf(root)),
     providerId: provenance?.providerId ?? args.providerId,
     modelId: provenance?.modelId ?? args.modelId,
     accountId: provenance?.accountId,

@@ -139,6 +139,24 @@ describe('retained failures', () => {
     const events = log([agentSpawned, agentFailed(), ...padding(200)])
     expect(repairOf(retainedOf({ events, before: beforeOf(events) }))).toEqual(repairOf(events))
   })
+
+  it('keeps a failed sub-agent without retaining an orphan turn start', () => {
+    const events = log([
+      agentSpawned,
+      agentFailed(),
+      { type: 'turn-started', turnId: 't1', cause: ETurnCause.Input },
+      { type: 'turn-ended', turnId: 't1', outcome: ETurnOutcome.Completed, by: ETurnEndedBy.Agent },
+      { type: 'turn-started', turnId: 't2', cause: ETurnCause.Input },
+      { type: 'turn-ended', turnId: 't2', outcome: ETurnOutcome.Completed, by: ETurnEndedBy.Agent },
+      ...padding(200),
+    ])
+    const kept = retainedOf({ events, before: beforeOf(events) })
+
+    expect(kept.filter((event) => event.type === 'turn-started').map((event) => event.seq)).toEqual(
+      [5],
+    )
+    expect(kept.map((event) => event.seq)).toContain(2)
+  })
 })
 
 describe('retained stopped turns', () => {

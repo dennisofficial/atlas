@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'bun:test'
 
 import { MockLanguageModelV4 } from 'ai/test'
-import { InvalidResponseDataError } from 'ai'
+import { InvalidResponseDataError, TypeValidationError } from 'ai'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 
-import { EFinishReason, EProviderFailureKind, type ProviderPrompt } from '@dltech/atlas-core'
+import {
+  DEFAULT_RETRY_POLICY,
+  EFinishReason,
+  EProviderFailureKind,
+  ERetryReason,
+  planRetry,
+  type ProviderPrompt,
+} from '@dltech/atlas-core'
 
 import { runModelStream } from '../ai-sdk-model-port'
 import { StreamEndedWithoutFinish } from '../stream-ended-without-finish'
@@ -89,6 +96,28 @@ describe('a model stream that ends without a finish part', () => {
     })
 
     expect(result).toEqual({ parts: [], toolCalls: [], finishReason: EFinishReason.Other })
+  })
+
+  it('backs off on a streamed URL download timeout only within the normal retry budget', async () => {
+    const message = 'Unable to download content from the provided URL before the timeout.'
+    const error = await runFailure([
+      { type: 'stream-start', warnings: [] },
+      {
+        type: 'error',
+        error: new TypeValidationError({
+          value: {
+            type: 'error',
+            error: { message, type: 'invalid_request_error', param: 'url', code: 'invalid_value' },
+          },
+          cause: new Error('invalid_union'),
+        }),
+      },
+    ])
+    const failure = normalized(error)
+    const retry = (attempts: number) =>
+      planRetry({ failure, attempts, policy: DEFAULT_RETRY_POLICY, jitter: 0, nowMs: 0 })
+    expect(retry(1)).toMatchObject({ retry: true, reason: ERetryReason.Network })
+    expect(retry(DEFAULT_RETRY_POLICY.maxAttempts)).toEqual({ retry: false })
   })
 
   it('reads the openai-compatible truncation report as the same typed error', async () => {

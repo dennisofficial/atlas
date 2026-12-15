@@ -39,7 +39,7 @@ async function mount(args: { key: string | null; working: boolean }) {
 }
 
 describe('usePendingRemedy', () => {
-  it('lets only the first click through until working or a new attention', async () => {
+  it('keeps a single retry pending until the failure changes, even if working arrives first', async () => {
     const { box, render } = await mount({ key: '3:none', working: false })
     let sends = 0
     const click = () => {
@@ -51,15 +51,17 @@ describe('usePendingRemedy', () => {
     expect(box.api?.pending).toBe(ERunRemedy.Retry)
 
     await render({ key: '3:none', working: true })
-    expect(box.api?.pending).toBeNull()
-    await render({ key: '3:none', working: false })
+    expect(box.api?.pending).toBe(ERunRemedy.Retry)
     await act(async () => click())
-    expect(sends).toBe(2)
+    expect(sends).toBe(1)
+
+    await render({ key: null, working: true })
+    expect(box.api?.pending).toBeNull()
 
     await render({ key: '9:none', working: false })
     expect(box.api?.pending).toBeNull()
     await act(async () => click())
-    expect(sends).toBe(3)
+    expect(sends).toBe(2)
   })
 
   it('allows a new click after a failed send clears the pending state', async () => {
@@ -67,6 +69,8 @@ describe('usePendingRemedy', () => {
     await act(async () => void box.api?.begin(ERunRemedy.Resume))
     await act(async () => box.api?.clear())
     expect(box.api?.pending).toBeNull()
-    expect(box.api?.begin(ERunRemedy.Resume)).toBe(true)
+    await act(async () => {
+      expect(box.api?.begin(ERunRemedy.Resume)).toBe(true)
+    })
   })
 })

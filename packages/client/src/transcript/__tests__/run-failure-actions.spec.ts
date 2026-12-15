@@ -94,7 +94,7 @@ describe('runFailureActionsOf', () => {
 
     expect(actions.map((a) => [a.pending, a.pendingLabel, a.disabled])).toEqual([
       [true, 'Retrying…', true],
-      [undefined, undefined, false],
+      [undefined, undefined, true],
     ])
   })
 

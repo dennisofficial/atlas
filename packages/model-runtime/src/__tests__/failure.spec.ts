@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { APICallError } from '@ai-sdk/provider'
-import { InvalidResponseDataError, StreamProviderError } from 'ai'
+import { InvalidResponseDataError, StreamProviderError, TypeValidationError } from 'ai'
 
 import { EProviderFailureKind, EProviderRetry } from '@dltech/atlas-core'
 
@@ -19,6 +19,20 @@ const apiError = (args: {
     requestBodyValues: {},
     ...(args.statusCode === undefined ? {} : { statusCode: args.statusCode }),
     ...(args.responseHeaders === undefined ? {} : { responseHeaders: args.responseHeaders }),
+  })
+
+const DOWNLOAD_TIMEOUT_MESSAGE =
+  'Unable to download content from the provided URL before the timeout. Check that the URL is publicly accessible and responds promptly, or upload the file and provide a file_id instead.'
+
+const providerErrorValue = (message: string): unknown => ({
+  type: 'error',
+  error: { message, type: 'invalid_request_error', param: 'url', code: 'invalid_value' },
+})
+
+const validationFailure = (value: unknown): ModelStreamError =>
+  new ModelStreamError({
+    message: `Type validation failed: Value: ${JSON.stringify(value)}`,
+    cause: new TypeValidationError({ value, cause: new Error('did not match the schema') }),
   })
 
 describe('normalizing whatever the provider threw', () => {
@@ -107,6 +121,42 @@ describe('normalizing whatever the provider threw', () => {
     const error = new StreamProviderError({ message: 'try again', isRetryable: true })
 
     expect(normalized(error)).toMatchObject(transient(EProviderFailureKind.Network))
+  })
+
+  it('retries a provider attachment download timeout, keeping the readable message', () => {
+    const failure = normalized(validationFailure(providerErrorValue(DOWNLOAD_TIMEOUT_MESSAGE)))
+
+    expect(failure).toMatchObject(transient(EProviderFailureKind.Network))
+    expect(failure.message).toBe(DOWNLOAD_TIMEOUT_MESSAGE)
+  })
+
+  it('keeps another refused attachment url permanent', () => {
+    const failure = normalized(
+      validationFailure(
+        providerErrorValue('Unable to download content from the provided URL: 404 Not Found.'),
+      ),
+    )
+
+    expect(failure).toMatchObject(never(EProviderFailureKind.Other))
+    expect(failure.message).toBe('Unable to download content from the provided URL: 404 Not Found.')
+  })
+
+  it('keeps an unrelated validation failure permanent, without the serialized value', () => {
+    const failure = normalized(
+      validationFailure({ type: 'error', error: { message: "Expected 'id' to be a string." } }),
+    )
+
+    expect(failure).toMatchObject(never(EProviderFailureKind.Other))
+    expect(failure.message).toBe("Expected 'id' to be a string.")
+  })
+
+  it('keeps the real API error when validation wraps it', () => {
+    const error = new TypeValidationError({ value: {}, cause: apiError({ statusCode: 429 }) })
+    expect(normalized(error)).toMatchObject(transient(EProviderFailureKind.RateLimited))
+  })
+
+  it('leaves a validation failure without a provider payload as it was', () => {
+    expect(normalized(validationFailure(42))).toMatchObject(never(EProviderFailureKind.Other))
   })
 
   it('refuses invalid response data that is not a truncated stream', () => {

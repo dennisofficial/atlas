@@ -73,6 +73,12 @@ export const saysMissingAuthHeader = (providerMessage: string | undefined): bool
 export const isUpstreamFailureMessage = (providerMessage: string | undefined): boolean =>
   providerMessage?.trim().toLowerCase() === UPSTREAM_FAILURE_MESSAGE
 
+const MEDIA_DOWNLOAD_TIMEOUT =
+  /\bunable to download content from the provided url before the timeout\b/i
+
+export const isMediaDownloadTimeout = (providerMessage: string | undefined): boolean =>
+  providerMessage !== undefined && MEDIA_DOWNLOAD_TIMEOUT.test(providerMessage)
+
 // Anthropic reports the hard monthly spend cap only as prose on a 429 or 400 (observed 2026-11-01, no machine-readable code).
 export function isMonthlySpendLimit(args: {
   providerId: string | undefined
