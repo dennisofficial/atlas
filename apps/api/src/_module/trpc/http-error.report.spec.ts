@@ -64,6 +64,19 @@ describe('HttpErrorMiddleware error reports', () => {
     expect(reported?.stack).toContain('    at ')
   })
 
+  it('reports a database deadlock without the query or its parameters', async () => {
+    const cause = Object.assign(new Error(USER_TEXT), { code: '40P01' })
+    const failure = Object.assign(new Error(USER_TEXT, { cause }), { name: 'SqlQueryError' })
+    const errors = await failWith(failure)
+    expect(errors.reports[0]?.properties).toMatchObject({ sql_state: '40P01' })
+    expect(JSON.stringify(errors.reports)).not.toContain(USER_TEXT)
+  })
+
+  it('does not export arbitrary five-character error codes', async () => {
+    const errors = await failWith(Object.assign(new Error(USER_TEXT), { code: 'OTHER' }))
+    expect(errors.reports[0]?.properties).not.toHaveProperty('sql_state')
+  })
+
   it('reports nothing for a client fault', async () => {
     const errors = await failWith(new BadRequestException('input is invalid'))
 
