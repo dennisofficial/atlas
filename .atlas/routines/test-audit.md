@@ -22,26 +22,20 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
-1. **A change to any core or host file reruns hundreds of specs.** In the 5 main runs to
-   49113072380, one file caused each big rerun: `client/src/transcript/spawn-dock.ts` (565),
-   `client/src/stream/follower-render.ts` (402), `model-runtime/.../anthropic-subscription-attribution.ts`
-   (269), `api/.../prompt-fragments/output.ts` (255). Earlier: `core/src/images/png.ts` (2,393),
-   `held-session-decision.ts` (1,617). Specs
-   import package barrels, and `import-graph.ts` traces whole files, so every file of a package
-   is an input of every importer. A fix traces named imports through `export *`/`export {}`
-   chains to the defining files. Risk: a module-level side effect in an untraced file goes
-   unseen; prove it on a core-only change first.
-2. **A root `package.json` change reruns every spec.** It stays hashed whole: d6cc18e21 (only
+Ordered by value. Rechecked 2026-12-15.
+1. **Never cached in all five runs through 49472789497.** After the two tunnel specs, 19 remain:
+   11 outside the lockfile closure (six core specs pick up GitHub JSON fixtures, including four
+   via `inheritLoadPhase`; also mac, control, ui-native, prototype and web). Distinguish fixture
+   reads from code imports without losing dependency checks on child scripts. Eight spawns:
+   mac payload `tar` ×2, daemon `cat` ×2, `bun -e` ×2, `process-exit` and `read-deadline`.
+2. **Shared barrels.** Of 5,750 file reruns, 2,226 named `core/src/events/part-schema.ts`,
+   2,176 `core/src/ports/process.port.ts` and 353 `client/src/transcript/index.ts`.
+   `import-graph.ts` traces whole files. Trace named re-exports only where unreferenced
+   modules are side-effect free; prove it on a core-only change first.
+3. **A root `package.json` change reruns every spec.** It stays hashed whole: d6cc18e21 (only
    `patchedDependencies`) and 66fd026ed reran all 3,718 files. Hash only the fields a resolver
    or runner reads (`workspaces`, `overrides`, `patchedDependencies`, `trustedDependencies`, root
    deps); `scripts` and metadata are not inputs.
-3. **Never-cached specs, by cost** (~35 `not caching` lines in 5 runs to 49113072380, all
-   `started a child process`; 10–11 `no cached result` reruns per run).
-   Left: `f10-kill-mid-model-stream` ~20s, `tunnel-supervisor` 9.9s (fake `cloudflared` in
-   `/tmp` with a repo cwd), `pg-host-watch` 8.8s, `f13-kill-before-run` 7.4s, `branches.e2e`
-   4.5s; `tar` ×10 (2 mac payload specs, spawns in product code); bare `cat` ×10 (`managed`,
-   `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); `blocking-rg` (`read-deadline`).
 4. **Handoff and lease faults time out (flaky).** Red on main 48976449822 shard 4
    (`handoff-context-restore` "survives the pod restarting mid-work", 64s, same `FencedError … closed
    its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
@@ -49,11 +43,10 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
    Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
    48606217724, 48686476195), each ~64s. Likely a product race, not a slow shard. Also F24 stalled pool
    (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
-   `agent-host.e2e.spec.ts:181`.
+   `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
+   `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
 5. **Handoff fault specs are the slowest files.** Slowest cases in the last 5 main runs:
-   `f37-crash-quarantine` 37.4s, `handoff-long-wake` 33s ×3, `f47-panel-hold` 25.5s,
-   `agent-host.e2e` drained handoff 23.7s, `handoff-wake` 20.7s ×2. They rerun on real input
-   changes; measure where one test spends its 30s before touching it.
+   `f37-crash-quarantine` 35.6s and `handoff-long-wake` 32.4s. Measure where one case spends its 30s.
 6. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
    7.1s on main 48306780739 shard 3 (normally 0.36–0.97s: the file's cold start). Also
    `github-subscriptions` "heartbeat pushes the expiry out five minutes" (PR run 47277346704).
@@ -68,7 +61,9 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
    `ops/services/__tests__/port-probe.spec.ts:67`, new `plugin-resources-ready-failure.spec.ts:46-52`
    and `fold-key.spec.ts:90-97` (<100 ms budget, min of 5). Same shape: a fixed tick budget against an
    async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
-9. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
+9. **Dead wait:** TUI `use-session-attachments-multipart.spec.tsx:156-172` intercepts upload
+   before recording it, then waits 400 × 5ms for that record and silently continues (2.44s local).
+   Signal the pending fetch and assert its signal aborts. Other sleeps: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
@@ -79,15 +74,16 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
 10. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
     `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
-    `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
-11. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
-    `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
-    `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
+    `move-v2-tables.spec.ts:221` (180s budgets); eight shared case names in web/client `turn-fold`
+    (keep adapter coverage); the web prototype mirror pairs.
+11. **Gaps, two-week commits × importers:** `postgres-digests.ts:12` literal `%`, `_` and `\`
+    search parity with memory (5 × 3), `holder/staged-log.ts` drain mapping (1 × 9). Lower:
+    `postgres-rows.ts` round trips and `inbox-ops.ts` withdrawals have indirect coverage.
 12. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
 13. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-14. **Env value reruns.** 0 `changed: env` in 5 main runs to 49113072380; recheck weekly.
+14. **Env value reruns.** 0 `changed: env` in 5 main runs to 49472789497; recheck weekly.
 15. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
     time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
 
@@ -120,7 +116,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
   `shimmer-line.tsx:31`); `renderer.destroy()` unmounts first, so a single-guard mutation stays green.
 - **Postgres specs failing with `no test Postgres at localhost:55441`** are environmental. Run
   `bun run --cwd packages/db db:test:up` first.
-- **Not untested:** `threads-api.ts` has a spec; `overlay-stack.tsx` was deleted in #2791;
+- **Not untested:** `ranQueuedCommand` has `ran-queued-command.spec.ts`; `threads-api.ts` has a spec; `overlay-stack.tsx` was deleted in #2791;
   `control-plane.module.ts`, `holder.module.ts`, `sessions.module.ts` are DI wiring only.
 - **No snapshots exist** (`toMatchSnapshot` has no use), so there are no unread snapshots.
 - **Convention drift:** no `.test.ts(x)`, no Vitest outside `evals/`, `noFocusedTests` blocks
@@ -142,6 +138,16 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-14.
 - **Phantom deps under the lockfile closure**: a package importing an undeclared dependency gets
   the hoisted `node_modules/.bun/node_modules` copy, which a project's closure does not see. No
   name list can cover an undeclared import; failures are never cached and the nightly forces.
+
+## 2026-12-15
+
+- **Cache daemon preview specs.** Fake `cloudflared` now inherits an empty temp cwd. Both files
+  missed on all five runs (7.2–7.5s and 9.9–10.1s on separate shards). Local second incremental
+  run: 18.56s → 55ms, both reused. The PATH test now puts the decoy first. Four breaks red (#3697).
+- Main slowest shard, oldest first: 49444139777 97s, 49452597881 108s, 49464255864 312s,
+  49471664618 401s, 49472789497 355s. All 40 green. API peaked at 211s; daemon led both small runs.
+- 5,750 file-triggered reruns, 0 env, 118 no result; 50 uncacheable spawns, 55 outside lockfile closure.
+- Reviewed 122 changed spec/fixture files: one dead upload wait, no new focused tests.
 
 ## 2026-12-14
 

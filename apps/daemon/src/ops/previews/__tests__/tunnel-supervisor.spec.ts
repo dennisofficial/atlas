@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { describe, expect, it } from 'bun:test'
+import { chmodSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { PreviewTunnelRedial } from '@dltech/atlas-protocol'
 
 import { REDIAL_RETAINED_MS, TunnelSupervisor } from '../tunnel-supervisor'
+import { useTunnelDirectory } from './tunnel-directory'
 
 const HEARTBEAT_MS = 10
 
@@ -26,8 +26,8 @@ describe('tunnel freeze detection', () => {
   const logs: string[] = []
   const redials: PreviewTunnelRedial[] = []
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'atlas-tunnel-clocks-'))
+  useTunnelDirectory((home) => {
+    dir = home
     const binary = join(dir, 'cloudflared')
     writeFileSync(
       binary,
@@ -62,11 +62,7 @@ describe('tunnel freeze detection', () => {
       log: (line: string) => logs.push(line),
     }
     supervisor = new TunnelSupervisor(args)
-  })
-
-  afterEach(async () => {
-    await supervisor.stop()
-    rmSync(dir, { recursive: true, force: true })
+    return () => supervisor.stop()
   })
 
   const advanceClocks = (args: { wallDeltaMs: number; monotonicDeltaMs: number }): void => {
