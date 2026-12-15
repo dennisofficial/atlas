@@ -26,15 +26,35 @@ export type SessionTranscript = ThreadTranscriptView & { spawns: SpawnFeed }
 
 export const sessionDurableOf = (args: {
   events: SessionSnapshot['events']
-  foldable?: SessionSnapshot['foldable'] | undefined
+  foldable: SessionSnapshot['foldable']
   fold?: TranscriptFold | undefined
-}): DurableTranscript =>
-  durableTranscriptOf({
+}) => {
+  const transcript = durableTranscriptOf({
     events: transcriptEventsOf(args.events, sessionEventTypes),
-    lifecycle: transcriptEventsOf(args.foldable ?? [], sessionEventTypes),
+    lifecycle: transcriptEventsOf(args.foldable, sessionEventTypes),
     pluginEntries: sessionEntryFolds,
     fold: args.fold,
   })
+  return {
+    transcript,
+    resume: resumePointOf({ events: args.foldable }),
+    spawns: spawnFeedOfEvents({
+      durable: transcript,
+      events: args.events,
+      foldable: args.foldable,
+    }),
+  }
+}
+
+const isFeedEvent = (event: SessionSnapshot['events'][number]): boolean =>
+  event.depth === 0 &&
+  (event.type === 'turn-started' ||
+    event.type === 'turn-ended' ||
+    event.type === 'agent-spawned' ||
+    event.type === 'agent-restarted' ||
+    event.type === 'agent-ended' ||
+    event.type === 'background-shell-started' ||
+    event.type === 'background-shell-ended')
 
 const spawnFeedOfEvents = (args: {
   durable: DurableTranscript
@@ -43,31 +63,24 @@ const spawnFeedOfEvents = (args: {
 }): SpawnFeed =>
   spawnFeedOf({
     spawns: args.durable.spawns,
-    events: args.events.filter((event) => event.depth === 0),
-    lifecycle: args.foldable.filter((event) => event.depth === 0),
+    events: args.events.filter(isFeedEvent),
+    lifecycle: args.foldable.filter(isFeedEvent),
   })
 
 export const sessionTranscriptWith = (
-  snapshot: Pick<SessionSnapshot, 'foldable' | 'overlay' | 'events'> &
-    TranscriptExtras & { durable: DurableTranscript },
+  snapshot: Pick<SessionSnapshot, 'overlay'> &
+    TranscriptExtras & { durable: ReturnType<typeof sessionDurableOf> },
 ): SessionTranscript => {
   const view = transcriptViewOf({
-    durable: snapshot.durable,
+    durable: snapshot.durable.transcript,
     live: overlayStepOf(snapshot.overlay),
     thinking: EThinkingVisibility.Keep,
     claimSpawns: false,
-    resume: resumePointOf({ events: snapshot.foldable }),
+    resume: snapshot.durable.resume,
     ...(snapshot.reveal === undefined ? {} : { reveal: snapshot.reveal }),
     ...(snapshot.sessionNameOf === undefined ? {} : { sessionNameOf: snapshot.sessionNameOf }),
   })
-  return {
-    ...view,
-    spawns: spawnFeedOfEvents({
-      durable: snapshot.durable,
-      events: snapshot.events,
-      foldable: snapshot.foldable,
-    }),
-  }
+  return { ...view, spawns: snapshot.durable.spawns }
 }
 
 export const sessionTranscriptOf = (

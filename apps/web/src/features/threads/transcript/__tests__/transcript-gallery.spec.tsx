@@ -9,7 +9,7 @@ import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { EWorkAction } from '@dltech/atlas-client/transcript'
 
 import { ETranscriptKind, type TranscriptItem } from '../../data/transcript-items'
-import { turnsOf } from '../../data/transcript-turns'
+import { turnsOf, type Turn } from '../../data/transcript-turns'
 import type { TranscriptActions } from '../transcript-turn'
 
 mock.module('../../data/gallery-source', () => ({
@@ -19,6 +19,11 @@ mock.module('../../data/gallery-source', () => ({
 mock.module('../../data/media-urls', () => ({
   mediaUrls: { urlOf: async () => 'https://media.test/read.png' },
 }))
+
+const turnFold = await import('../../data/turn-fold')
+const turnFolds = mock(turnFold.turnFoldsOf)
+
+mock.module('../../data/turn-fold', () => ({ ...turnFold, turnFoldsOf: turnFolds }))
 
 const { GalleryTurn, TranscriptGallery } = await import('../transcript-gallery')
 const { TurnView } = await import('../transcript-turn')
@@ -81,6 +86,49 @@ const ACTIONS: TranscriptActions = {
 }
 
 describe('the transcript gallery', () => {
+  it('indexes the gallery only while it is open', async () => {
+    turnFolds.mockClear()
+    const centerWithinItem = mock((_args: { itemId: string; selector: string }) => true)
+    const chatRef = { current: { centerWithinItem } satisfies ChatHandle }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = async (turns: readonly Turn[]) =>
+      act(async () =>
+        root.render(
+          <TranscriptGallery sessionId="ses_1" turns={turns} chatRef={chatRef}>
+            <GalleryTurn turnId="turn:u1">
+              <MessageImageThumb
+                image={{ id: 'two#image', src: 'https://media.test/two.png', alt: 'two.png' }}
+              />
+            </GalleryTurn>
+          </TranscriptGallery>,
+        ),
+      )
+    await render(turnsOf({ items, working: false }))
+    expect(turnFolds.mock.calls.length).toBe(0)
+
+    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="two#image"]')
+    if (trigger === null) throw new Error('no gallery thumb')
+    await act(async () => trigger.click())
+    expect(turnFolds.mock.calls.length).toBeGreaterThan(0)
+    expect(counter()).toBe('2 / 3')
+
+    const indexedOnOpen = turnFolds.mock.calls.length
+    const grown = [...items, readOf('four', 'd')]
+    await render(turnsOf({ items: grown, working: false }))
+    expect(turnFolds.mock.calls.length).toBeGreaterThan(indexedOnOpen)
+    expect(counter()).toBe('2 / 4')
+
+    const close = document.body.querySelector<HTMLElement>('[data-slot="dialog-close"]')
+    await act(async () => close?.click())
+    const indexedOnceClosed = turnFolds.mock.calls.length
+    await render(turnsOf({ items: [...grown, readOf('five', 'e')], working: false }))
+    expect(turnFolds.mock.calls.length).toBe(indexedOnceClosed)
+    await act(async () => root.unmount())
+    host.remove()
+  })
+
   it('opens at the clicked image, pages through the thread and centres the last one on close', async () => {
     const centerWithinItem = mock((_args: { itemId: string; selector: string }) => true)
     const chatRef = { current: { centerWithinItem } satisfies ChatHandle }
