@@ -48,13 +48,14 @@ const spawnResult = (seq: number) =>
     output: { agentId: AGENT, agentType: 'explore', intent: 'vault audit' },
     modelText: 'Started a sub-agent.',
   })
-const spawned = (seq: number, agentId = AGENT) =>
+const spawned = (seq: number, agentId = AGENT, group?: string) =>
   wire(seq, {
     type: 'agent-spawned',
     agentId,
     agentType: 'explore',
     intent: 'vault audit',
     mode: 'fresh',
+    ...(group === undefined ? {} : { group }),
   })
 const ended = (seq: number, extra: Record<string, unknown> = {}) =>
   wire(seq, {
@@ -410,6 +411,20 @@ describe('agent notices stamped at arrival and delivery', () => {
   it('keeps a legacy ending rendering as before', () => {
     const events = [said(1), spawned(2), ended(5)]
     expect([...reportItemsOf(eventsFromWire(events)).values()]).toMatchObject([{ id: 'evt_5' }])
+  })
+
+  it('places a held fleet member report at its release instant', () => {
+    const events = [
+      said(1),
+      spawned(2, 'thr_a', 'g1'),
+      spawned(3, 'thr_b', 'g1'),
+      ended(5, { agentId: 'thr_a', held: true }),
+      ended(9, { agentId: 'thr_b' }),
+    ]
+    const reports = [...reportItemsOf(eventsFromWire(events)).values()]
+    expect(reports.find((report) => report.agentId === 'thr_a')?.at).toBe(
+      '2026-10-22T10:00:09.000Z',
+    )
   })
 
   it('keeps the attachments the child captured on its ending', () => {

@@ -71,6 +71,7 @@ const spawned = (args: {
   seconds: number
   agentId: string
   agentType?: string
+  group?: string
 }): RecordEvent =>
   eventOf({
     seq: args.seq,
@@ -81,6 +82,7 @@ const spawned = (args: {
       agentType: args.agentType ?? 'explore',
       intent: 'vault audit',
       mode: 'fresh',
+      ...(args.group === undefined ? {} : { group: args.group }),
     },
   })
 
@@ -296,26 +298,26 @@ describe('spawnDockOf', () => {
     expect([...dock.landedIds]).toEqual(['a'])
   })
 
-  it('keeps a held ending docked until its release', () => {
+  it('lands a held ending at its fleet release', () => {
     const events = [
       turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
-      spawned({ seq: 2, seconds: 2, agentId: 'a' }),
-      spawned({ seq: 3, seconds: 3, agentId: 'b' }),
+      spawned({ seq: 2, seconds: 2, agentId: 'a', group: 'g1' }),
+      spawned({ seq: 3, seconds: 3, agentId: 'b', group: 'g1' }),
       ended({ seq: 4, seconds: 8, agentId: 'a', held: true }),
       turnEnded({ seq: 5, turnId: 't1', seconds: 10 }),
       turnStarted({ seq: 6, turnId: 't2', seconds: 20 }),
-      ended({ seq: 7, seconds: 30, agentId: 'a' }),
+      ended({ seq: 7, seconds: 30, agentId: 'b' }),
     ]
     const dock = dockOf(events)
-    expect(idsOf(dock.docked)).toEqual(['b'])
-    expect([...dock.landedIds]).toEqual(['a'])
+    expect(dock.docked).toEqual([])
+    expect([...dock.landedIds].sort()).toEqual(['a', 'b'])
   })
 
   it('docks a held ending as finished before its release', () => {
     const events = [
       turnStarted({ seq: 1, turnId: 't1', seconds: 0 }),
-      spawned({ seq: 2, seconds: 2, agentId: 'a' }),
-      spawned({ seq: 3, seconds: 3, agentId: 'b' }),
+      spawned({ seq: 2, seconds: 2, agentId: 'a', group: 'g1' }),
+      spawned({ seq: 3, seconds: 3, agentId: 'b', group: 'g1' }),
       ended({ seq: 4, seconds: 8, agentId: 'a', held: true }),
       turnEnded({ seq: 5, turnId: 't1', seconds: 10 }),
       turnStarted({ seq: 6, turnId: 't2', seconds: 20 }),

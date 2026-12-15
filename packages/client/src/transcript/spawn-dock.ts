@@ -1,5 +1,6 @@
 import { isNoticeDelivery, isTeammateType, type RecordEvent } from '@dltech/atlas-core'
 
+import { fleetReleasesOf } from './fleet-release'
 import type { SpawnItem } from './spawns'
 
 export const SPAWN_TILE_CAP = 5
@@ -27,6 +28,11 @@ function nextStartAfter(args: { starts: readonly TurnStart[]; seq: number }): nu
 function landingsOf(events: readonly RecordEvent[]): Landings {
   const starts = turnStartsOf(events)
   const bySeq = new Map(starts.map((start) => [start.seq, start]))
+  const releases = fleetReleasesOf(events)
+  const releasedAt = new Map<number, string[]>()
+  for (const [agentId, release] of releases) {
+    releasedAt.set(release.seq, [...(releasedAt.get(release.seq) ?? []), agentId])
+  }
   const recorded = new Map<string, number | undefined>()
   const delivered = new Map<string, number | undefined>()
   const open: TurnStart[] = []
@@ -48,11 +54,14 @@ function landingsOf(events: readonly RecordEvent[]): Landings {
       delivered.delete(event.agentId)
       continue
     }
-    if (event.type !== 'agent-ended' || event.held === true) continue
+    if (event.type !== 'agent-ended') continue
     const turn = open.at(-1)
     const landing = turn === undefined ? nextStartAfter({ starts, seq: event.seq }) : turn.index
-    if (isNoticeDelivery(event)) delivered.set(event.agentId, landing)
-    else recorded.set(event.agentId, landing)
+    if (event.held !== true) {
+      if (isNoticeDelivery(event)) delivered.set(event.agentId, landing)
+      else recorded.set(event.agentId, landing)
+    }
+    for (const agentId of releasedAt.get(event.seq) ?? []) recorded.set(agentId, landing)
   }
   return { byAgent: new Map([...recorded, ...delivered]) }
 }
