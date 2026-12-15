@@ -18,6 +18,7 @@ import {
 import type { ArtifactDataRow, ArtifactRow, SessionApi } from './session-api'
 import { useArtifactNamePrompt, type ArtifactNamePrompt } from './use-artifact-name-prompt'
 import { useArtifactValueEditor, type ArtifactValueEditor } from './use-artifact-value-editor'
+import { messageOf } from '../message-of'
 import { useOpenPanel, type OpenPanelControl } from './use-open-panel'
 
 export type ArtifactsPanel = OpenPanelControl & {
@@ -32,9 +33,6 @@ export type ArtifactsPanel = OpenPanelControl & {
   handlePick: (index: number) => void
   handleKey: (key: KeyEvent) => boolean
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useArtifactsPanel(args: {
   api: SessionApi | null

@@ -10,6 +10,7 @@ import {
   type UploadHandle,
 } from '@dltech/atlas-client/session'
 
+import { messageOf } from '../message-of'
 import type { ClipboardImage } from '../ui/clipboard-image'
 import type { SessionApi } from './session-api'
 import {
@@ -155,7 +156,7 @@ export function useSessionAttachments(args: {
       void run(entry, image).catch((failure: unknown) => {
         inFlight.current.delete(entry.id)
         if (detached(entry.id)) return
-        const reason = failure instanceof Error ? failure.message : String(failure)
+        const reason = messageOf(failure)
         patch(entry.id, { status: 'failed' })
         problem.current(`could not attach ${entry.name}: ${reason}`)
       })

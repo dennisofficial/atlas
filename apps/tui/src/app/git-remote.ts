@@ -1,11 +1,10 @@
+import { messageOf } from '../message-of'
+
 export type GitRun = { ok: boolean; stdout: string; stderr: string }
 
 const ORIGIN_PREFIX = 'origin/'
 
 const HEAD_REF_LINE = /^ref:\s+refs\/heads\/(\S+)\s+HEAD$/m
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const runGit = async (args: { args: readonly string[]; cwd: string }): Promise<GitRun> => {
   try {

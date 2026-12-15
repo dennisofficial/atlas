@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ListPanelRow } from '../ui/components/list-panel'
 import type { SessionApi } from './session-api'
+import { messageOf } from '../message-of'
 import { useOpenPanel, type OpenPanelControl } from './use-open-panel'
 
 export type SkillRow = { name: string; summary: string; argumentHint: string | null }
@@ -32,9 +33,6 @@ export const skillPanelRowsOf = (rows: readonly SkillRow[]): readonly ListPanelR
     detail: row.summary,
     mark: { text: 'skill', tone: 'meta' },
   }))
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useSkillsPanel(args: {
   api: SessionApi | null

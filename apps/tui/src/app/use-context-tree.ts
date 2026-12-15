@@ -11,6 +11,7 @@ import {
   type ContextTreeLevels,
 } from '../ui/context-tree-model'
 import { EOutputScroll, outputScrollCommand } from '../ui/shells-model'
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 const NO_LEVELS: ContextTreeLevels = new Map()
@@ -37,9 +38,6 @@ export type ContextTreeControl = {
   handleKey: (key: KeyEvent) => void
   attachScroll: (box: ScrollBoxRenderable | null) => void
 }
-
-const messageOf = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : String(cause)
 
 const pathOf = (args: { directory: string; name: string }): string =>
   args.directory === '' ? args.name : `${args.directory}/${args.name}`

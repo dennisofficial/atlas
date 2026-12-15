@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { messageOf } from '../message-of'
 import {
   ESigningKeyView,
   fingerprintTailOf,
@@ -80,9 +81,7 @@ export function useSigningKey(args: {
       } catch (failure) {
         if (!mounted.current) return
         put(viewRef.current.state === ESigningKeyView.Busy ? ABSENT : viewRef.current)
-        problem.current(
-          `could not ${label} — ${failure instanceof Error ? failure.message : String(failure)}`,
-        )
+        problem.current(`could not ${label} — ${messageOf(failure)}`)
       } finally {
         busy.current = false
       }

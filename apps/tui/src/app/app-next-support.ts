@@ -6,6 +6,7 @@ import type { FollowedSessionList } from '@dltech/atlas-client/stream'
 import { refKey } from '@dltech/atlas-core'
 import type { SessionModelChoice } from '@dltech/atlas-protocol'
 
+import { messageOf } from '../message-of'
 import { ENoticeTone, notify } from '../ui/notice-store'
 import type { SwitcherChoice } from '../ui/switcher-model'
 import { EScreen, screenOnNew, type ScreenState } from './app-screen'
@@ -24,9 +25,6 @@ export const DEFAULT_LAUNCH: LaunchFlags = { open: { mode: EOpenMode.New }, mode
 export const SWITCHER_WIDTH = 64
 
 export const isEnter = (key: KeyEvent): boolean => key.name === 'return' || key.name === 'enter'
-
-export const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export const problemOf = (reason: string): void => {
   notify({ text: reason, tone: ENoticeTone.Warn })

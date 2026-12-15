@@ -12,7 +12,7 @@ describe('what the operator sees when Atlas cannot start', () => {
     expect(report).toContain('╭')
     expect(report).toContain('╰')
     expect(report).toContain('Atlas could not start.')
-    expect(report).toContain('500: Internal server error.')
+    expect(report).toContain('│ The Atlas Cloud API answered 500: Internal server error.')
     expect(report).not.toContain('cloud-transport.ts')
     expect(report).toContain('ATLAS_DEBUG=1')
   })

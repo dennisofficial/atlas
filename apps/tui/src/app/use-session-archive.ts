@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 
-import { messageOf } from './app-next-support'
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 export type SessionArchiveControl = {

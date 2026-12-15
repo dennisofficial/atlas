@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 export type SecretControl = {
@@ -8,9 +9,6 @@ export type SecretControl = {
   save: (args: { name: string; value: string }) => Promise<boolean>
   clear: (name: string) => Promise<boolean>
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export const SECRET_SET = '(set)'
 

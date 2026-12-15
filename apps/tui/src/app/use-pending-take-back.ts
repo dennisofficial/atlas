@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'r
 
 import type { ComposerRestore } from './composer-restore'
 import type { DraftControls } from '../ui/hooks/use-draft'
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 export type TakeBack = {
@@ -20,9 +21,6 @@ export type TakeBack = {
 
 export const mergeWithdrawnIntoDraft = (args: { withdrawn: string; draft: string }): string =>
   args.draft.trim().length === 0 ? args.withdrawn : `${args.withdrawn}\n\n${args.draft}`
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 const NO_IDS: ReadonlySet<number> = new Set()
 

@@ -115,6 +115,22 @@ describe('resolveProjectOf', () => {
     expect(resolved).toBe('cancelled')
   })
 
+  test('names a plain-object rejection when the project list fails', async () => {
+    const projects: ProjectApi = {
+      ...projectApiOf({ projects: [] }),
+      listProjects: () => Promise.reject({ message: 'offline' }),
+    }
+
+    await expect(
+      resolveProjectOf({
+        cwd: '/clone',
+        projects,
+        git: gitOf({ originUrl: 'git@github.com:a/b.git' }),
+        ask: neverAsked,
+      }),
+    ).rejects.toThrow('could not load your projects — [object Object]')
+  })
+
   test('a repository-less clone asks which project this is', async () => {
     const asked: ProjectRequest[] = []
     const resolved = await resolveProjectOf({

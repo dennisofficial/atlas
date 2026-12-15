@@ -8,6 +8,7 @@ import type { ProjectAnswer, ProjectRequest } from '../ui/project-prompt-model'
 import type { ProjectPromptControl } from '../ui/hooks/use-project-prompt'
 import { firstMessageOf, resolveProjectOf, type GitRemote } from './new-session'
 import { readOriginUrl, remoteDefaultBranch } from './git-remote'
+import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
 export type NewSessionControl = {
@@ -24,9 +25,6 @@ const GIT_REMOTE: GitRemote = {
   readOriginUrl: (args) => readOriginUrl(args),
   remoteDefaultBranch: (args) => remoteDefaultBranch(args),
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export function useNewSession(args: {
   api: SessionApi

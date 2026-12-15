@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 
-import { messageOf, problemOf } from './app-next-support'
+import { messageOf } from '../message-of'
+import { problemOf } from './app-next-support'
 import type { SessionApi } from './session-api'
 
 export type SessionCommandRunner = {

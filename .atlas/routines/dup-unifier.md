@@ -1,23 +1,16 @@
 # Dup unifier record
 
-## Unified
+## Backlog (ranked)
 
-- `formatTokens` (k/m/b): tui `ui/theme.ts` and web `threads/panel/details/details-model.ts` now use `@dltech/atlas-client/crew` (`packages/client/src/crew/readout.ts`).
-- `clipText` (`slice(0, limit - 1)…`): core `pr-event-block`, `loop-watch`, classifier `adjudicate`, `verdict`, `from-events` and client `pr-event-line` now use `@dltech/atlas-core` (`packages/core/src/text/clip-text.ts`).
-- Shell/service name "trimmed description, else the command": plain form (tui `shellNameLabel`, `serviceNameLabel`, client rewind `shellLabelOf`) → core `shellName`; quoted form (`"name"` else `` `command` ``; client `shell-ended-line`, `service-ended-line`, `shell-lines`) → core `quotedShellName` (`packages/core/src/shells/label.ts`).
-- Context window label (`200k` / `1.5M`): web `threads/data/model-options.ts` and mobile `composer/model-options.ts` now use core `contextWindowLabel` (`packages/core/src/models/context-window-label.ts`). Mobile's effort ladder and labels now come from core `EFFORT_LADDER` / `EFFORT_RUNG_LABEL`.
-- Relative time: mobile `lib/relative-time.ts` (deleted) now uses client `settings/account/relative-time.ts` `relativeTime`; web `settings/data/shared/relative-time.ts` re-exports client `settings/relative-time.ts` `relativeTimeOf`.
-- `oneLine` (`\s+` → space, trim): also control `session-summary`, client `session-rewind`, tui `services-model`, `rewind-model`, `transcript-peek`, quality `typescript-parser`, api `agent-tools/grep`; tui `store/sidebar-text.ts`, `sidebar/crew.tsx`, `lost-children-model.ts`, `lost-shells-model.ts`, `shells-model.ts`, web `details/crew-model.ts`, `data/processes-model.ts` and core `shells/label.ts`, `shells/fallback-shell-name.ts`, `agents/name.ts`, `agents/label.ts`, `naming/session-title.ts`, `classifier/verdict.ts` now use `@dltech/atlas-core` (`packages/core/src/text/one-line.ts`).
-- `repoFullNameOf` (case-sensitive `github.com/` strip): core `assembly/rules/pr-failed-checks-lines.ts`, `plugins/github` `core/target-state.ts` (still re-exports it for `packages/github`) and web `threads/data/subscription-model.ts` (`ownerRepoOf`) now use core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`).
-- Skill listing: core `skills/listing.ts` (same code as the plugin) and core `skills/suggestion.ts` (old gate/rerank classifier, no callers) are deleted; `plugins/skills/src/core/listing.ts` is the one copy and now owns `SKILL_LISTING_BUDGET_CHARS`.
-- `clipText`, last copies: tui `crash-report` `clipped`, web `error-report` `truncate` (deleted; `summaryOf` calls core), web `preview-ports` and plugin services client `labelOf` clips, `packages/github` annotation `clipped`, and the clip inside core `clipCheckText` (its trim/blank wrapper stays).
-- `normalizedPrRepo` (case-insensitive `github.com/` strip, then lowercase): control `postgres/postgres-subscriptions.ts` lease key now calls core instead of its inline copy.
-- Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
-- `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted; mobile `transcript-rail-model` calls core), plugin web `titleOf`, tui `services.tsx` heading command.
-- Code-point-safe clip (`limit` code points with `…` last, nothing at limit ≤ 0): client `transcript/tools/reading.ts` `clip` and tui `list-panel.tsx` `truncate` now use core `clipCodePoints` (`packages/core/src/text/clip-code-points.ts`).
-- `atlasB64` request-body decoders in specs: web `lib/__tests__/trpc-body.ts` and mac `host/__tests__/trpc-body.ts` (deleted), web `cloud-settings` and `operator-request-dock` `bodyOf`, and 4 mobile `*-api.spec.ts` inline decoders now use `@dltech/atlas-api-router/testing` (`trpcBodyOf`, `unwrappedBodyOf`), beside the encoder in `api-router/src/atlas-b64-body.ts`.
-- Skills plugin trimmed-ellipsis clip: `core/listing.ts` `truncated` and `core/suggestion-context.ts` `clipped` → one `clipped` in `plugins/skills/src/core/clipped.ts` (input trim + `maximum ≤ 1` guard).
-- `isRecord` (non-null object, not an array): core `tools/parameters`, `tools/deferred-input`, `shells/fallback-shell-name`, client `tools/reading`, plugin services `core/declared`, sdk `ai-tools`, web `thread-memory`, tui `account-file`, model-runtime `vacuous-property-names` now use core `isRecord` (`packages/core/src/json/is-record.ts`).
+1. Error text (`e instanceof Error ? e.message : String(e)`): move tui `src/message-of.ts` into core when its README is free. Fold exact copies by package: host `holder` first, then daemon (6), agent (5), sandbox (4), pods (3), classifier (2), web, api and plugins. Check web fallback variants first.
+2. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
+3. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
+4. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
+5. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
+6. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
+7. PR state → icon/label/tone: 5 web copies plus mobile and tui. Compare aria labels and unknown states.
+8. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
+9. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -36,18 +29,15 @@
 - tui sidebar `cells.ts` `truncateCells`: at 1 cell it shows the first character, not `…`, so it is not `clipCodePoints`. Core `clipText` counts UTF-16 units; switching it to code points changes output for astral text.
 - Duration formatters: client `format-elapsed.ts` `formatElapsed` (`0s` under 1 s, `1h 1m` past an hour) vs web `artifacts/artifact-format.ts` `formatDuration` (`900 ms`, `1.5s`, `61m 40s`, `—` for null) differ on inputs callers hit; ui `sandbox-boot-copy.ts` `formatElapsed` (seconds with one decimal) is a different job.
 - `isRecord` copies that cannot call core: `apps/artifacts-host` `route-object.ts`, prototype `mcp-import.ts` and `bridge-messages.ts`, `bun-test-incremental` `global-key.ts` and `store.ts` (no core dependency); the prisma upgrade scripts under `packages/db/.agents/skills` (vendored skill files; they also check the prototype).
+- Tui fixed fallbacks vs `messageOf`: the four request paths above, `use-replace-pod` and `use-session-composer` give specific copy instead of `String` for non-errors. GitHub `github-request-budget` includes the error name.
 
-## Backlog (ranked)
+## Unified (caller details in runs)
 
-1. Error-message extraction `e instanceof Error ? e.message : String(e)`: about 25 named copies (`messageOf`, `reasonOf`, `errorMessageOf`, `describeError` in host, pods, previews, web, tui, api, plugins) plus ~140 inline. Web `errorMessageOf` and `artifact-format.ts:33` take a fallback; check each before folding. Home: core. Split into several small PRs by package.
-2. `isRecord` without `!Array.isArray` (arrays pass): client `stable-entries.ts:2`, `stream/session-log-record.ts:13`, control `session-view-codec.ts:3`, mobile `settings-store.ts:22`, model-runtime `started-usage.ts:9`, `provider-error.ts:15`. Check whether any caller can receive an array before folding into core `isRecord`. Also: model-runtime `dynamic-tools.ts:43` (narrows `JsonValue`, needs a generic) and 2 spec-local copies in core `record/**/__tests__`.
-3. `plural`: client `tools/reading.ts:38` and tui `tool-created-file.tsx:38` use `toLocaleString` (`1,234`); core `pod-busy.ts:49`, web `summarise.ts:8`, tui `rewind-model.ts:182` do not. Web and tui rewind copies are identical: start there.
-4. wire `upload-name.ts:15` `\s+` fold, inside a longer cleaner chain (v1 side; wire already depends on core).
-5. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
-6. Relative time, two ladders: client `relativeTime` vs client `relativeTimeOf`. Labels differ on ages callers hit, so merging them is a product call.
-7. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64`. Not behaviour-preserving; needs a product call.
-8. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
-9. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile.ts:16` `utcDayOf` and tui `threads-model.ts:68` (2 copies, low value).
+- Core: `clipText`, `clipCodePoints`, `oneLine`, `shellName`, `quotedShellName`, `contextWindowLabel`, effort ladder and labels, `repoFullNameOf`, `normalizedPrRepo`, `isRecord`.
+- Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
+- Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
+- API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
+- TUI: `src/message-of.ts` for errors and other thrown values.
 
 ## Runs
 
@@ -182,3 +172,10 @@
 - Pinned first: array, null and scalar cases in every caller spec but sdk (no typed AI SDK tool reaches null; arrays give the same output there), plus a new model-runtime `withoutVacuousPropertyNames` spec; all green on main. Then a core table spec.
 - Mutation-checked 4 ways (arrays pass, null passes, tui preferences and model-runtime subschema back to a lax check); each fails; restored byte for byte (sha256).
 - `events/part-schema` and artifacts `link` copies listed last run no longer exist.
+
+### 2026-12-15
+
+- #3694 claimed the TUI files. #3690 owned the core README; no overlap with the other open PRs.
+- Backlog 1: moved `app-next-support`'s `messageOf` to a dependency-free TUI module. All 19 copies (17 named, 2 inline) used the same expression. Six fixed fallback paths stay separate.
+- Pinned the helper, boot frame, file menu and project-list rejection before the move. The existing multipart failure test covers an inline copy.
+- Mutations: always stringify → 5 failures; trust any `message` field → 2 failures. Each changed test failed. Restored by SHA-256.

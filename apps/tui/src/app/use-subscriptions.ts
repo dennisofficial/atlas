@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 import type { SessionViewOutput } from '@dltech/atlas-protocol'
 
-import { messageOf } from './app-next-support'
+import { messageOf } from '../message-of'
 import type { PullRequestEntry } from './pull-request'
 import type { SessionApi } from './session-api'
 import { bellCommandOf, subscriptionTo } from './subscription-rows'
