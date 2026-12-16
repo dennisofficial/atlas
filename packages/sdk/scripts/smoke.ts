@@ -65,6 +65,13 @@ execFileSync(
 const installedDir = join(workdir, 'node_modules', '@byatlas', 'agent-sdk')
 const shippedExamples = join(installedDir, 'examples')
 cpSync(shippedExamples, join(workdir, 'examples'), { recursive: true })
+const tutorial = await Bun.file(join(installedDir, 'docs', 'ci-investigator.md')).text()
+const snippets = [...tutorial.matchAll(/^```ts\n([\s\S]*?)^```$/gm)]
+if (!snippets.length) throw new Error('The CI investigator tutorial has no TypeScript blocks')
+writeFileSync(
+  join(workdir, 'examples', 'investigate.ts'),
+  snippets.map((match) => match[1]).join('\n'),
+)
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
 const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {
   cwd: workdir,
