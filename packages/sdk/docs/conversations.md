@@ -156,6 +156,110 @@ The record holds the answer, so a stored decision wins over the replacement work
 
 For a worker that can die between steps, see [Durable agents](./durable.md).
 
+## Restore a chat after a refresh
+
+A reloaded browser tab loses the `useChat` messages. The thread does not. `restoreChat` reads the
+stored record and projects it into UI messages, the thread's status, and the call that still waits
+for an answer.
+
+```ts
+import { restoreChat } from '@byatlas/agent-sdk'
+
+const { status, messages, pendingApproval } = await restoreChat({ agent })
+```
+
+Call it on the server with an agent opened over the thread's store or runtime and `threadId`.
+`restoreChat` does not run the model. With SQLite or PostgreSQL, it uses `agent.snapshot()` to read the status and history together without writing, so a turn that finishes during refresh cannot leave you with a completed status and an older transcript.
+
+Check that the signed-in account owns the thread before you build that agent. `restoreChat` trusts the agent you give it.
+
+`messages` is an AI SDK `UIMessage[]` that `useChat` and `createAgentUIStreamResponse` accept. Every
+id comes from the stored record, so each reload gives the same ids. A tool call is a `dynamic-tool`
+part, so a restore needs no tool declarations. Pass your tools once to `createAgent` and
+`asAiSdkAgent` for the next turn.
+
+`status` is the value `agent.status()` returns, such as `awaiting-approval` or `completed`.
+`pendingApproval` holds the `callId`, the tool name, the stored input and the reason the call waits.
+It is present only while a call waits for an answer, and its `callId` is the `callId` of the
+`awaiting-approval` status.
+
+```ts
+const { status, pendingApproval } = await restoreChat({ agent })
+const waiting = status.status === 'awaiting-approval' ? pendingApproval : undefined
+```
+
+Show `waiting.toolName` and `waiting.input` to the reviewer, then answer from the refreshed page the
+same way as anywhere else: `agent.respondToApproval({ callId: waiting.callId, approved })`, or an
+`approval-responded` tool part that the next `createAgentUIStreamResponse` submits.
+
+A stored answer is never handed back as a fresh decision. A call that was answered shows as settled
+rather than `approval-responded`, so the AI SDK helper
+`lastAssistantMessageIsCompleteWithApprovalResponses` cannot answer it twice. Only a call that still
+waits appears as `approval-requested`.
+
+One step can ask for several approvals at once, for example two reads that may run together. The
+record admits one answer at a time, so a restore offers only the call the thread's status names, the
+earliest unanswered request. A call that was requested but does not wait yet shows as
+`input-available` and keeps its input hidden. Answer the calls in the order they wait: the next call
+appears as `approval-requested` once you answer the one before it, in the same place and with the
+same id after every reload.
+
+### What reaches the browser
+
+The default projection holds the conversation and keeps internal rows out. Each opt-in adds one
+kind of row.
+
+| Content                 | Default                                           | Opt-in                                    |
+| ----------------------- | ------------------------------------------------- | ----------------------------------------- |
+| Operator messages       | shown                                             | —                                         |
+| Other lanes             | hidden                                            | `includeOtherLanes: true`                 |
+| Inline images and files | hidden                                            | `includeAttachments: true`                |
+| Assistant reasoning     | hidden                                            | `includeReasoning: true`                  |
+| Tool call inputs        | hidden, except the input a pending approval needs | `includeToolInputs: true`                 |
+| Tool results            | hidden, and a failure shows a generic message     | `includeToolResults: true`, or a function |
+
+A tool call whose result you withhold shows as `input-available`. Pass `includeToolResults: true` to
+show every result, or a function to choose per row. The function receives the call id, the tool name,
+the output and, when present, `modelText`. It returns the value to show; return `undefined` to
+withhold one result.
+
+```ts
+await restoreChat({
+  agent,
+  includeToolResults: (row) => (row.toolName === 'order-status' ? row.output : undefined),
+})
+```
+
+A tool call that threw shows as `output-error` with a generic message, because the thrown message is
+internal by default. `includeToolResults` governs that message as well. With `true` the message is
+shown. A function receives it as `error` with `output` undefined, and the string it returns becomes
+the `errorText`; any other value keeps the generic message.
+
+`RestoreChatOptions` carries the opt-ins, and `RestoredChat` is the result: `status`, `messages` and
+`pendingApproval`. Each message carries `metadata` with `interrupted`, `stopped` or `handedOff` when
+the reply ended that way.
+
+### Tell a lost connection from Stop
+
+An operator stop ends the reply, and a restore records it on the last assistant message as
+`interrupted: true` and `stopped: true` together. `interrupt()` and `await agent.stop()` take that
+path, and so does any abort the AI SDK adapter forwards, because `asAiSdkAgent` turns an
+`abortSignal` into `interrupt()`. The reply keeps the text it had recorded, the same text
+`lastText()` returns.
+
+That makes the signal you forward a decision. The [web chat cookbook](./web-chat.md) passes the live
+turn's own controller, which only its Stop route aborts, never the request's signal. Forwarding
+`request.signal` would abort the turn when a tab closes or a connection drops, so a lost connection
+would look like Stop. Keep the turn owned by the server instead: a reload reads `running` with the
+committed rows, and the turn finishes on its own.
+
+A restore shows committed rows. It does not replay a stream token by token, so a reply that was still
+arriving when the tab closed can fall short of what the model produced. Use [events](./events.md) or
+the [AI SDK stream](./ai-sdk.md) for live output.
+
+Do not resubmit the restored transcript as new messages. The thread already holds it, and the
+adapter sends only the last user text or approval answer. Send the person's next message instead.
+
 ## Message lanes
 
 Use the `ELane` enum to distinguish the user’s instructions from a notice, another agent’s message or external data. The `SendLane` type limits which enum values the SDK accepts.

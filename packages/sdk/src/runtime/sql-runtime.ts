@@ -1,11 +1,14 @@
+import { isDeepStrictEqual } from 'node:util'
 import { toThreadId, type EventDraft } from '@dltech/atlas-core'
 import { statusOf } from '../thread-lifecycle'
 
 import type { LifecycleMark } from '../lifecycle'
 import type { ObservableRuntime, RuntimeLease } from '../runtime'
-import { RuntimeBusyError, RuntimeLeaseLostError } from '../runtime'
+import { discoveryReader } from './sql-discovery'
+import { IdempotencyConflictError, RuntimeBusyError, RuntimeLeaseLostError } from '../runtime'
 import { RUNTIME_SCHEMA, RUNTIME_TABLE } from './schema'
 import { inspectSnapshot, lifecycleSql } from './sql-lifecycle'
+import { indexOutput, outputReader } from './sql-output'
 
 export type SqlValue = string | number | null
 
@@ -60,6 +63,12 @@ const statementsOf = (args: { now: string; lockLease: string }) => ({
   insertEvent: `INSERT INTO ${RUNTIME_TABLE.event} (thread_id, seq, body) VALUES (?, ?, ?)`,
   insertInbox: `INSERT INTO ${RUNTIME_TABLE.inbox} (thread_id, id, body, consumed)
     VALUES (?, ?, ?, 0)`,
+  readKeyedReceipt: `SELECT i.id AS id, i.body AS body
+    FROM ${RUNTIME_TABLE.inboxKey} k
+    JOIN ${RUNTIME_TABLE.inbox} i ON i.thread_id = k.thread_id AND i.id = k.inbox_id
+    WHERE k.thread_id = ? AND k.idempotency_key = ?`,
+  claimKey: `INSERT INTO ${RUNTIME_TABLE.inboxKey} (thread_id, idempotency_key, inbox_id)
+    VALUES (?, ?, ?) ON CONFLICT (thread_id, idempotency_key) DO NOTHING`,
   consumeInbox: `UPDATE ${RUNTIME_TABLE.inbox} SET consumed = 1
     WHERE thread_id = ? AND id = ? AND consumed = 0`,
   pendingInbox: `SELECT id, body FROM ${RUNTIME_TABLE.inbox}
@@ -150,11 +159,9 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
           return
         }
         const head = await tx.get<{ last_seq: number }>(sql.readHead, [threadId])
-        await tx.run(lifecycle.upsertMark, [
-          threadId,
-          Number(head?.last_seq ?? 0),
-          JSON.stringify(mark),
-        ])
+        const seq = Number(head?.last_seq ?? 0)
+        await tx.run(lifecycle.upsertMark, [threadId, seq, JSON.stringify(mark)])
+        await indexOutput({ tx, threadId, mark })
       })
     },
     pending: async () => {
@@ -183,9 +190,47 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
     return inspectSnapshot({ query: driver, statements: lifecycle, threadId })
   }
 
+  const nextInboxId = async (tx: SqlQuery, threadId: string): Promise<number> => {
+    const row = await tx.get<{ id: number }>(sql.takeInboxId, [threadId])
+    if (row === undefined) throw new Error(`No thread row for thread ${threadId}`)
+    return Number(row.id)
+  }
+
+  const enqueueKeyed = async (args: {
+    tx: SqlQuery
+    threadId: string
+    draft: EventDraft
+    idempotencyKey: string
+  }): Promise<number> => {
+    const { tx, threadId, draft, idempotencyKey } = args
+    const body = JSON.stringify(draft)
+    const receipt = async () => {
+      const row = await tx.get<InboxRow>(sql.readKeyedReceipt, [threadId, idempotencyKey])
+      if (!row) return undefined
+      if (row.body !== body && !isDeepStrictEqual(JSON.parse(row.body), JSON.parse(body)))
+        throw new IdempotencyConflictError(threadId, idempotencyKey)
+      return Number(row.id)
+    }
+    const previous = await receipt()
+    if (previous !== undefined) return previous
+    const id = await nextInboxId(tx, threadId)
+    const claimed = await tx.run(sql.claimKey, [threadId, idempotencyKey, id])
+    if (claimed.changes !== 1) {
+      const raced = await receipt()
+      if (raced === undefined) throw new Error(`Idempotency key row vanished on ${threadId}`)
+      return raced
+    }
+    await tx.run(sql.insertInbox, [threadId, id, body])
+    return id
+  }
+
+  const status: ObservableRuntime['status'] = async (threadId) =>
+    statusOf({ threadId: toThreadId(threadId), snapshot: await inspect(threadId) })
+
   return {
     kind: driver.kind,
     leaseMs,
+    features: { idempotencyKey: true, discovery: true },
     claim: async (threadId) => {
       await boot()
       const token = crypto.randomUUID()
@@ -207,16 +252,18 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
       await boot()
       return driver.transaction(async (tx) => {
         await tx.run(sql.ensureThread, [args.threadId])
-        const row = await tx.get<{ id: number }>(sql.takeInboxId, [args.threadId])
-        if (row === undefined) throw new Error(`No thread row for thread ${args.threadId}`)
-        const id = Number(row.id)
+        if (args.idempotencyKey !== undefined) {
+          return enqueueKeyed({ ...args, tx, idempotencyKey: args.idempotencyKey })
+        }
+        const id = await nextInboxId(tx, args.threadId)
         await tx.run(sql.insertInbox, [args.threadId, id, JSON.stringify(args.draft)])
         return id
       })
     },
     inspect,
-    status: async (threadId) =>
-      statusOf({ threadId: toThreadId(threadId), snapshot: await inspect(threadId) }),
+    status,
+    discover: discoveryReader({ driver, boot, status }),
+    readOutput: outputReader({ driver, inspect }),
     close: () => driver.close(),
   }
 }

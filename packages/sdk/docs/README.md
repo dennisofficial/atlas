@@ -22,11 +22,11 @@ For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/
 
 Each tutorial builds one program. Add the blocks in order to the files named in the steps. Compare your result with the working example at the end.
 - [Stream a conversation](./streaming-chat.md). Print each part of a reply once and keep the context for a follow-up.
-- [Build a web chatbot](./web-chat.md). Mount the agent in a Next.js route, stream it to AI SDK UI and keep the thread in SQLite.
+- [Build a web chatbot](./web-chat.md). Stream to AI SDK UI and restore a chat or a pending approval from SQLite after a reload.
 - [Triage support tickets](./ticket-triage.md). Validate the model’s output with Zod and route uncertain cases to a person.
 - [Look up an order](./order-lookup.md). Let the model supply the order number while your application selects the customer account.
 - [Approve a refund](./approve-refund.md). Inspect a proposed tool call and approve or deny it from a second process.
-- [Run a background job](./background-job.md). Queue a weekly release digest and read it after the worker exits.
+- [Run a background job](./background-job.md). Queue a weekly digest, retry deliveries safely and read the validated result after a restart.
 - [Delegate a review](./delegate-review.md). Let an editor ask a child agent to check a claim against the changelog.
 - [Investigate a CI failure](./ci-investigator.md). Separate test output from instructions, ask a sub-agent to trace a refund bug and resume from SQLite.
 

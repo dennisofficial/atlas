@@ -134,6 +134,20 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
         },
       },
       {
+        name: 'AtlasAiSdkAgent',
+        summary:
+          'An AI SDK agent over one Atlas thread. `generate` and `stream` return the AI SDK result plus `atlasResult`, the Atlas turn outcome. Its type parameters are the tool set and the output type.',
+        members: {
+          version: 'The AI SDK agent version, `agent-v1`.',
+          id: 'The adapter identifier from the options, or `undefined` when they name none.',
+          tools: 'The tools the AI SDK agent declares to its caller, for the client to render.',
+          generate:
+            'Runs one Atlas turn, then resolves with the AI SDK text result and `atlasResult`.',
+          stream:
+            'Runs one Atlas turn through the AI SDK stream. `atlasResult` is a promise that settles when the turn ends.',
+        },
+      },
+      {
         name: 'TurnCost',
         summary: 'A turn’s spend. A field is left out when it is unknown, never set to zero.',
         members: {
@@ -212,6 +226,47 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
           trace:
             'The observability port the loop opens spans on. The SDK passes none, so spans are no-ops.',
           firstToken: 'Times the first streamed chunk of each step.',
+        },
+      },
+    ],
+  },
+  {
+    title: 'Chat restore',
+    intro:
+      '`restoreChat` turns a stored thread back into AI SDK UI messages, so a reloaded tab shows the conversation without another model call.',
+    entries: [
+      {
+        name: 'restoreChat',
+        summary:
+          'Reads the committed thread and its status, and projects them into `messages` for `useChat`, plus `pendingApproval` when a tool call still waits. It starts no turn and writes nothing.',
+        members: {
+          args: 'The agent whose thread is read, with the `RestoreChatOptions` opt-ins beside it.',
+        },
+      },
+      {
+        name: 'RestoreChatOptions',
+        summary:
+          'Choose which stored details to send to the UI. Review the pending input before you share a restored chat.',
+        members: {
+          includeReasoning:
+            'Include the assistant’s reasoning parts. The model’s working is left out by default.',
+          includeOtherLanes:
+            'Include `user-said` rows from lanes other than the operator’s. Left out by default.',
+          includeAttachments:
+            'Include the images and files a user message carried, as file parts. Left out by default.',
+          includeToolInputs:
+            'Show all tool inputs. By default only the input awaiting a decision is visible.',
+          includeToolResults:
+            'Use `true` for raw results and errors or a function to choose what to show. Defaults to hidden results and generic errors.',
+        },
+      },
+      {
+        name: 'RestoredChat',
+        summary: 'What `restoreChat` reads from one thread.',
+        members: {
+          status: 'The thread’s status at the moment it was read.',
+          messages: 'The thread as AI SDK UI messages, oldest first.',
+          pendingApproval: 'The tool call that still waits for an answer, when one does.',
         },
       },
     ],

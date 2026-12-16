@@ -74,8 +74,12 @@ export class TurnDriver<T> {
     return this.running?.result ?? this.start({})
   }
 
-  status(): Promise<AgentStatus> {
-    return this.lifecycle.status({
+  async status(): Promise<AgentStatus> {
+    return (await this.snapshot()).status
+  }
+
+  snapshot() {
+    return this.lifecycle.snapshot({
       opening: this.running?.opening !== undefined,
       active: this.running !== undefined,
       stopping: this.running?.cancelled ?? false,

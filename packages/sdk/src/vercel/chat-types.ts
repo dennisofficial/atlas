@@ -1,0 +1,47 @@
+import type { UIMessage } from 'ai'
+
+import type { AgentStatus } from '../lifecycle'
+
+export type ChatMetadata = {
+  interrupted?: true | undefined
+  stopped?: true | undefined
+  handedOff?: true | undefined
+}
+
+export type ChatMessage = UIMessage<ChatMetadata>
+
+export type ChatPart = ChatMessage['parts'][number]
+
+export type RestoredToolResult = {
+  callId: string
+  toolName: string
+  output: unknown
+  modelText?: string | undefined
+  error?: string | undefined
+}
+
+export type RestoreChatOptions = {
+  /** Include assistant reasoning parts. Default `false`. */
+  includeReasoning?: boolean | undefined
+  /** Include `user-said` rows from lanes other than the operator's. Default `false`. */
+  includeOtherLanes?: boolean | undefined
+  /** Include inline user images and files as file parts. Default `false`. */
+  includeAttachments?: boolean | undefined
+  /** Include tool call inputs other than the one a pending approval needs. Default `false`. */
+  includeToolInputs?: boolean | undefined
+  /** Include recorded tool results: `true`, or a function that returns the value to show. Default `false`. */
+  includeToolResults?: boolean | ((row: RestoredToolResult) => unknown) | undefined
+}
+
+export type RestoredApproval = {
+  callId: string
+  toolName: string
+  input: unknown
+  reason: string
+}
+
+export type RestoredChat = {
+  status: AgentStatus
+  messages: ChatMessage[]
+  pendingApproval?: RestoredApproval | undefined
+}

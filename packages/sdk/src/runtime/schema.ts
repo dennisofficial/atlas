@@ -2,7 +2,9 @@ export const RUNTIME_TABLE = {
   thread: 'atlas_sdk_runtime_thread',
   event: 'atlas_sdk_runtime_event',
   inbox: 'atlas_sdk_runtime_inbox',
+  inboxKey: 'atlas_sdk_runtime_inbox_key',
   lease: 'atlas_sdk_runtime_lease',
+  output: 'atlas_sdk_runtime_output',
   lifecycle: 'atlas_sdk_runtime_lifecycle',
 } as const
 
@@ -25,10 +27,22 @@ export const RUNTIME_SCHEMA: readonly string[] = [
     consumed INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (thread_id, id)
   )`,
+  `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.inboxKey} (
+    thread_id TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    inbox_id INTEGER NOT NULL,
+    PRIMARY KEY (thread_id, idempotency_key)
+  )`,
   `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.lease} (
     thread_id TEXT PRIMARY KEY,
     token TEXT NOT NULL,
     expires_at BIGINT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.output} (
+    thread_id TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    PRIMARY KEY (thread_id, run_id)
   )`,
   `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.lifecycle} (
     thread_id TEXT PRIMARY KEY,

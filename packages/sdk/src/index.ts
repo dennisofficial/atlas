@@ -19,7 +19,7 @@ import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
 import { laneDraftOf } from './lanes'
-import { lastAssistantText } from './last-text'
+import { finalReply, lastAssistantText } from './last-text'
 import { buildPlugins } from './plugins'
 import { buildAssembly } from './prompt'
 import { recordLogOf } from './record-log'
@@ -32,7 +32,8 @@ import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
 import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
 
-export { asAiSdkAgent } from './vercel'
+export { asAiSdkAgent, type AtlasAiSdkAgent } from './vercel'
+export { restoreChat, type RestoredChat, type RestoreChatOptions } from './vercel/chat'
 export * from './lifecycle'
 export {
   EToolApproval,
@@ -50,13 +51,7 @@ export {
   type StopReason,
 } from './controls'
 export { sqliteRuntime, postgresRuntime, type PostgresPool } from './runtime/backends'
-export {
-  RuntimeBusyError,
-  RuntimeLeaseLostError,
-  type AgentRuntime,
-  type RuntimeLease,
-  type RuntimeInput,
-} from './runtime'
+export * from './runtime'
 
 /** One event from the agent: a step event, a record `event`, or a `turn-end`. */
 export type { AgentEvent, AgentEventOf } from './events'
@@ -260,9 +255,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
         ...outcome,
         text:
           outcome.status === ETurnStatus.Completed
-            ? lastAssistantText(
-                recordLogOf({ schema: recordSchema, events: record.rawRowsOf(threadId) }),
-              )
+            ? finalReply({ events: record.eventsOf(threadId), runId: outcome.runId })?.text
             : undefined,
         spend:
           row === undefined ? undefined : turnCostOf({ spend: row, cost: model.traits().cost }),
@@ -285,10 +278,14 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   })
   return {
     status: () => driver.status(),
+    snapshot: async () => {
+      const { events, status } = await driver.snapshot()
+      return { status, rows: recordLogOf({ schema: recordSchema, events }) }
+    },
     pause: () => driver.pause(),
     stop: () => driver.stop(),
     send: (input) => driver.send(input),
-    enqueue: (input) => intake.post(laneDraftOf(input)),
+    enqueue: (input, options) => intake.post(laneDraftOf(input), options),
     resume: () => driver.resume(),
     respondToApproval: (answer) => driver.respondToApproval(answer),
     interrupt: () => driver.interrupt(),

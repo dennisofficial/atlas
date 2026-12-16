@@ -72,10 +72,11 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
 
 export type Agent<T = unknown> = {
   status(): Promise<AgentStatus>
+  snapshot?(): Promise<{ status: AgentStatus; rows: readonly RecordEvent[] }>
   pause(): Promise<AgentStatus>
   stop(): Promise<AgentStatus>
   resume(): Promise<TurnResult<T>>
-  enqueue(input: SendInput): Promise<number>
+  enqueue(input: SendInput, options?: { idempotencyKey?: string | undefined }): Promise<number>
   respondToApproval(answer: ApprovalAnswer): Promise<TurnResult<T>>
   /** Run a turn when idle, or steer the running turn at its next step. */
   send(input: SendInput): Promise<TurnResult<T>>

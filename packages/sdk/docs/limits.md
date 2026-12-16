@@ -32,5 +32,12 @@ These are the known limits of the in-process SDK.
   starts the worker that calls `resume()`.
 - One worker owns a thread at a time through the runtime lease. A second worker gets
   `RuntimeBusyError`, and a worker that cannot renew aborts without committing.
+- An `idempotencyKey` needs a runtime that supports it: the built-in SQL runtimes do, and a custom
+  runtime must set `features.idempotencyKey`. A runtime without the capability rejects
+  the key with `RuntimeCapabilityError`. An unkeyed `enqueue` always appends.
+- `runtime.discover` is a bounded scan, not a full directory. Each call inspects at most `limit`
+  threads with no live lease; a page can hold fewer than `limit` recoverable threads, so page
+  through every `next`. It cannot return a thread another worker is still running.
 - No backend promises exactly-once external effects. A write can land before a crash and a new
-  model call can repeat it, so make the write idempotent in your application.
+  model call can repeat it, so make the write idempotent in your application. A delivery key stops
+  a duplicate inbox row; it does not undo an external write.
