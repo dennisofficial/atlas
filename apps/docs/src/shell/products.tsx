@@ -23,10 +23,6 @@ export function productIcon(product: string): LucideIcon {
   return PRODUCTS.find((item) => item.name === product)?.icon ?? FileText
 }
 
-export function sectionTitle(product: string): string {
-  return product === CLOUD_PRODUCT ? 'Working in Cloud' : 'Build with the SDK'
-}
-
 export function resourceFor(product: string): { label: string; href: string } {
   return product === CLOUD_PRODUCT
     ? { label: 'Open Cloud', href: 'https://byatlas.io' }

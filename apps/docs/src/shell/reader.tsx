@@ -9,65 +9,45 @@ import {
   SheetTrigger,
 } from '@dltech/atlas-ui/components/sheet'
 import { ArrowLeft, ArrowRight, ChevronRight, FileText } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import Link from 'next/link'
+import { type ReactNode, useRef, useState } from 'react'
 import { markdownUrl } from '../markdown-url'
-import { productHref, productIcon, resourceFor, sectionTitle } from './products'
+import { pagesOf, type Section } from '../navigation'
+import { GuideNav } from './guide-nav'
+import { productHref, productIcon } from './products'
 import type { ShellPage, ShellTocItem } from './types'
 
 export function Reader({
-  pages,
+  sections,
   current,
   toc,
   children,
 }: {
-  pages: ShellPage[]
+  sections: Section<ShellPage>[]
   current: string
   toc: ShellTocItem[]
   children: ReactNode
 }) {
-  const [start, ...rest] = pages
-  const page = pages.find((item) => item.url === current)
-  const product = page?.product ?? start?.product ?? ''
-  const Icon = productIcon(product)
-  const resource = resourceFor(product)
+  const pages = pagesOf(sections)
   const index = pages.findIndex((item) => item.url === current)
+  const page = pages[index]
+  const product = page?.product ?? pages[0]?.product ?? ''
+  const Icon = productIcon(product)
+  const nav = <GuideNav key={current} sections={sections} current={current} product={product} />
   const previous = index > 0 ? pages[index - 1] : undefined
   const next = index >= 0 ? pages[index + 1] : undefined
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-8 px-5 pt-9 pb-20 md:grid-cols-[190px_minmax(0,1fr)] md:px-10 md:pt-14 lg:gap-16 xl:grid-cols-[190px_minmax(0,1fr)_180px]">
+    <div className="mx-auto grid max-w-7xl gap-8 px-5 pt-9 pb-20 md:grid-cols-[224px_minmax(0,1fr)] md:px-10 md:pt-14 lg:gap-12 xl:grid-cols-[240px_minmax(0,1fr)_180px]">
       <aside className="hidden md:block">
-        <div className="sticky top-16 max-h-[calc(100svh-5rem)] overflow-y-auto pb-10 text-sm">
-          <p className="mb-2 px-3 font-semibold">Get started</p>
-          {start && <PageList pages={[start]} current={current} />}
-          {rest.length > 0 && (
-            <>
-              <p className="mt-8 mb-2 px-3 font-semibold">{sectionTitle(product)}</p>
-              <PageList pages={rest} current={current} />
-            </>
-          )}
-          <hr className="my-6" />
-          <p className="mb-2 px-3 font-semibold">Resources</p>
-          <a
-            className="flex gap-2 px-3 py-2 text-foreground/75 hover:text-foreground"
-            href={resource.href}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {resource.label} ↗
-          </a>
+        <div className="sticky top-24 max-h-[calc(100svh-7rem)] scroll-pt-12 overflow-y-auto pb-10">
+          {nav}
         </div>
       </aside>
-      <article className="min-w-0">
+      <article key={current} className="min-w-0 motion-safe:animate-guide-in">
         <div className="mb-6 flex flex-wrap gap-2 md:hidden">
           <MobileSheet label="Pages" title="Pages">
-            {start && <PageList pages={[start]} current={current} />}
-            {rest.length > 0 && (
-              <>
-                <p className="mt-6 mb-2 px-3 text-sm font-semibold">{sectionTitle(product)}</p>
-                <PageList pages={rest} current={current} />
-              </>
-            )}
+            {nav}
           </MobileSheet>
           {toc.length > 0 && (
             <MobileSheet label="On this page" title="On this page">
@@ -117,31 +97,6 @@ export function Reader({
   )
 }
 
-function PageList({ pages, current }: { pages: ShellPage[]; current: string }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      {pages.map((page) => {
-        const active = page.url === current
-        return (
-          <a
-            key={page.url}
-            href={page.url}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'rounded-lg px-3 py-2',
-              active
-                ? 'bg-muted font-medium text-foreground'
-                : 'text-foreground/75 hover:text-foreground',
-            )}
-          >
-            {page.title}
-          </a>
-        )
-      })}
-    </div>
-  )
-}
-
 function TocList({ toc }: { toc: ShellTocItem[] }) {
   return (
     <ul className="flex flex-col gap-0.5">
@@ -165,7 +120,7 @@ function TocList({ toc }: { toc: ShellTocItem[] }) {
 function PageLink({ page, direction }: { page: ShellPage; direction: 'previous' | 'next' }) {
   const next = direction === 'next'
   return (
-    <a
+    <Link
       href={page.url}
       className={cn(
         'group flex min-w-0 flex-col gap-1',
@@ -184,7 +139,7 @@ function PageLink({ page, direction }: { page: ShellPage; direction: 'previous' 
         )}
       </span>
       <span className="font-medium group-hover:underline">{page.title}</span>
-    </a>
+    </Link>
   )
 }
 
@@ -198,6 +153,7 @@ function MobileSheet({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm text-foreground/75 hover:text-foreground">
@@ -206,13 +162,16 @@ function MobileSheet({
       </SheetTrigger>
       <SheetContent
         side="left"
-        className="w-72 overflow-y-auto"
+        initialFocus={titleRef}
+        className="w-72 scroll-pt-12 overflow-y-auto"
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest('a')) setOpen(false)
         }}
       >
         <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">
+            {title}
+          </SheetTitle>
         </SheetHeader>
         <div className="text-sm">{children}</div>
       </SheetContent>

@@ -1,9 +1,8 @@
 import { loader } from 'fumadocs-core/source'
 import { defineDocs } from 'fumadocs-mdx/macro'
 import { z } from 'zod'
-import cloud from '../content/cloud/meta.json'
-import { sdkLabels } from './sdk-labels'
-const sdk = { pages: Object.keys(sdkLabels) }
+import { navigation, pagesOf } from './navigation'
+import { CLOUD_PRODUCT, SDK_PRODUCT } from './shell/products'
 
 const collection = defineDocs({
   dir: 'generated',
@@ -19,18 +18,21 @@ const collection = defineDocs({
 })
 export const source = loader(collection.toFumadocsSource(), { baseUrl: '/' })
 
-export const guides = Object.entries({ cloud, sdk }).flatMap(([section, meta]) =>
-  meta.pages.map((slug) => {
-    const page = source.getPage(slug === 'index' ? [section] : [section, slug])
-    if (!page) throw new Error(`Unknown page ${section}/${slug}`)
-    const { title, description, task, keywords } = page.data
-    return {
-      url: page.url,
-      title,
-      description,
-      task,
-      keywords,
-      product: section === 'cloud' ? 'Atlas Cloud' : 'Agent SDK',
-    }
-  }),
-)
+function sectionsFor(root: keyof typeof navigation) {
+  const product = root === 'cloud' ? CLOUD_PRODUCT : SDK_PRODUCT
+  return navigation[root].map((section) => ({
+    ...section,
+    groups: section.groups.map(({ topic, pages }) => ({
+      topic,
+      pages: pages.map(({ slug, label }) => {
+        const page = source.getPage(slug === 'index' ? [root] : [root, slug])
+        if (!page) throw new Error(`Unknown page ${root}/${slug}`)
+        const { title, description, task, keywords } = page.data
+        return { url: page.url, title, label, description, task, keywords, product }
+      }),
+    })),
+  }))
+}
+
+export const sections = { cloud: sectionsFor('cloud'), sdk: sectionsFor('sdk') }
+export const guides = Object.values(sections).flatMap((product) => pagesOf(product))

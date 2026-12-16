@@ -80,6 +80,7 @@ function MdxPre({ children, title, ...props }: ComponentProps<'pre'>) {
   const dataLanguage = (props as Record<string, unknown>)['data-language']
   return (
     <GuideCode
+      className="mb-4"
       code={textOf(children)}
       language={languageOf(
         typeof dataLanguage === 'string' ? dataLanguage : undefined,

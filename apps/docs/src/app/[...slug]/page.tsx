@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { markdownUrl } from '../../markdown-url'
 import { mdxComponents } from '../../mdx'
 import { Reader } from '../../shell'
-import { guides, source } from '../../source'
+import { sections, source } from '../../source'
 
 type Props = { params: Promise<{ slug: string[] }> }
 export const dynamicParams = false
@@ -33,9 +33,10 @@ export default async function GuidePage(props: Props) {
     slugs,
     data: { body: Body, toc },
   } = await documentFor(props)
-  const pages = guides.filter((page) => page.url.split('/')[1] === slugs[0])
+  const root = slugs[0]
+  if (root !== 'cloud' && root !== 'sdk') notFound()
   return (
-    <Reader pages={pages} current={url} toc={toc}>
+    <Reader sections={sections[root]} current={url} toc={toc}>
       <Body components={mdxComponents} />
     </Reader>
   )

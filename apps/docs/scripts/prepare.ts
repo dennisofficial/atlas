@@ -2,7 +2,7 @@ import { readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { packDocs } from '../../../packages/sdk/scripts/pack-docs'
 import { generateReference } from '../../../packages/sdk/scripts/reference'
-import cloud from '../content/cloud/meta.json'
+import { navigation, pagesOf } from '../src/navigation'
 import { markdownUrl } from '../src/markdown-url'
 import { sdkLabels } from '../src/sdk-labels'
 import { cloudGuide, sdkGuide, validateOrder } from './content'
@@ -22,7 +22,11 @@ const filesIn = (path: string) =>
   readdirSync(join(root, path))
     .filter((file) => file.endsWith('.mdx'))
     .map((name) => name.slice(0, -4))
-const products = { cloud: cloud.pages, sdk: Object.keys(sdkLabels) }
+const products = {
+  cloud: pagesOf(navigation.cloud).map(({ slug }) => slug),
+  sdk: pagesOf(navigation.sdk).map(({ slug }) => slug),
+}
+validateOrder({ pages: products.sdk, files: Object.keys(sdkLabels) })
 validateOrder({ pages: products.cloud, files: filesIn('content/cloud') })
 validateOrder({
   pages: products.sdk,
