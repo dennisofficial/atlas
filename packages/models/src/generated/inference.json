@@ -345,8 +345,8 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.088,
-      "outputPerMillion": 0.698
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.5
     },
     "effort": {
       "off": "none",
@@ -389,8 +389,33 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.088,
-      "outputPerMillion": 0.698
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.5
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "deepseek-v4.1-flash-1214-cyber"
+    },
+    "label": "deepseek-v4.1-flash-1214-cyber",
+    "api": "openai-completions",
+    "contextWindow": 1040000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 943718,
+    "cost": {
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1
     },
     "effort": {
       "off": "none",
@@ -788,7 +813,7 @@
     "maxOutputTokens": 262144,
     "cost": {
       "inputPerMillion": 0.1,
-      "outputPerMillion": 0.28
+      "outputPerMillion": 0.4
     },
     "effort": {
       "low": "low",
