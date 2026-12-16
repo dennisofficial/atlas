@@ -226,7 +226,7 @@ jobs:
       BUN_TEST_INCREMENTAL: ${{ github.event_name == 'workflow_dispatch' && 'force' || '1' }}
     services:
       postgres:
-        image: postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: atlas
           POSTGRES_PASSWORD: atlas
@@ -239,7 +239,7 @@ jobs:
           --health-timeout 3s
           --health-retries 15
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports:
           - 6379/tcp
         options: >-
