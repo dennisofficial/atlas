@@ -97,6 +97,14 @@ sequenceDiagram
 - Pruning older folders happens after the switch and never fails a push.
 - An artifact that is refused, fails its build or never commits is never served. The next successful push removes its folders.
 
+## Static previews
+
+The iOS Artifacts tab shows a grid of screenshots, not running pages. The grid fits three columns on an open Duo, two on a phone and one on narrow panes. A tap still opens details. Web and Mac retain their live embedded previews. The TUI keeps text rows because the terminal does not need image support to browse artifacts.
+
+The pod gets an optional presigned upload URL separate from the file manifest. After a successful commit it opens the public page once in a fresh Chromium context, with same-origin HTTPS GETs only, and uploads a 960×600 JPEG to `artifacts/<subdomain>/_preview/v<N>/preview.jpg`. The capture does not follow redirects or load third-party assets. The snapshot reflects publish time, not later changes to the data store. Capture has a time limit and cannot fail a publish.
+
+The host reserves `/_atlas/preview.jpg` for GET and HEAD on both static and worker artifacts. It looks up only the live version. A missing image returns a non-cacheable 404. iOS keys its image cache by the live build's update time and shows an icon if there is no image. Refresh retries a missing preview. A subsequent publish prunes older screenshots, and unpublishing removes the preview tree.
+
 ## A pull
 
 `artifact_pull` downloads the source of the live version into the folder, replacing whatever the folder held. It never restores build output or dependencies. A cloud session writes to `/atlas/workspaces/artifacts/<name>`, and any other pod writes to `<atlas home>/artifacts/<name>`.

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common'
+import { previewPathOf } from '@dltech/atlas-artifacts'
+import { Injectable, Logger } from '@nestjs/common'
 import type {
   PodArtifact,
   PodArtifactCommit,
@@ -6,6 +7,7 @@ import type {
   PodArtifactPublish,
 } from '@dltech/atlas-plugin-sdk'
 import type { ArtifactsPort, PodArtifactSource } from '../../../agent'
+import { ArtifactBlobStore } from './artifact-blob-store'
 import { ArtifactDataService } from './artifact-data.service'
 import { ArtifactLibraryService } from './artifact-library.service'
 import { namedArtifact, ownedById } from './artifact-record'
@@ -20,6 +22,7 @@ export class ArtifactsPodService implements ArtifactsPort {
     private readonly artifacts: ArtifactsService,
     private readonly library: ArtifactLibraryService,
     private readonly store: ArtifactDataService,
+    private readonly blobs: ArtifactBlobStore,
   ) {
     this.data = {
       list: async (args) => {
@@ -90,7 +93,19 @@ export class ArtifactsPodService implements ArtifactsPort {
       userId: args.userId,
       body: { subdomain: artifact.subdomain, entries: [...args.files] },
     })
+    const preview = await this.blobs
+      .presignUpload({
+        pathname: previewPathOf({ id: begun.subdomain, version: begun.version }),
+        maxBytes: 1024 * 1024,
+      })
+      .catch(() => {
+        Logger.warn(
+          `Could not sign the preview upload for ${begun.subdomain}`,
+          ArtifactsPodService.name,
+        )
+      })
     return {
+      ...(preview ? { previewUploadUrl: preview.url } : {}),
       artifactId: begun.artifactId,
       version: begun.version,
       uploads: begun.uploads.map((upload) => ({

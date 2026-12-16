@@ -6,9 +6,8 @@ import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
 import { Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
+import { ArtifactGrid } from './artifact-grid'
 import { artifactDetailRouteOf } from './artifact-routes'
-import { ArtifactRow } from './artifact-row'
-import { TabScroll } from '../layout/tab-scroll'
 import { useArtifactsResource } from './use-artifacts'
 
 export const ArtifactsScreen = () => {
@@ -29,25 +28,26 @@ export const ArtifactsScreen = () => {
   }, [reload])
 
   return (
-    <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
-      <StatusRows state={state} onRetry={reload} failure="Artifacts could not be loaded." />
-      {state === EResourceState.Ready && artifacts.length === 0 ? (
-        <Section title="Artifacts">
-          <NoteRow text="No artifacts yet. An agent creates one with artifact_create, and its link is live at once." />
-        </Section>
-      ) : null}
-      {artifacts.length > 0 ? (
-        <Section title="Artifacts">
-          {artifacts.map((artifact) => (
-            <ArtifactRow
-              key={artifact.subdomain}
-              artifact={artifact}
-              now={now}
-              onOpen={() => router.push(artifactDetailRouteOf({ subdomain: artifact.subdomain }))}
-            />
-          ))}
-        </Section>
-      ) : null}
-    </TabScroll>
+    <ArtifactGrid
+      artifacts={artifacts}
+      now={now}
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+      onOpen={(artifact) => router.push(artifactDetailRouteOf({ subdomain: artifact.subdomain }))}
+      header={
+        state === EResourceState.Ready ||
+        refreshing ||
+        (artifacts.length > 0 && state === EResourceState.Loading) ? undefined : (
+          <StatusRows state={state} onRetry={reload} failure="Artifacts could not be loaded." />
+        )
+      }
+      empty={
+        state === EResourceState.Ready ? (
+          <Section title="Artifacts">
+            <NoteRow text="No artifacts yet. An agent creates one with artifact_create, and its link is live at once." />
+          </Section>
+        ) : undefined
+      }
+    />
   )
 }

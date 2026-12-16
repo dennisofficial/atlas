@@ -60,6 +60,9 @@ route resolution and the file selection. The API and the serving worker agree th
 - `routeFilePathOf`, `sourceFilePathOf`, `routePathOf`: the object key of a file and of the live
   pointer.
 - `routeVersionOfKey`, `sourceVersionOfKey`: the version inside a key, or `null`.
+- `previewPrefixOf({ id })`: the prefix of the preview tree. `previewPathOf({ id, version })`: the
+  object key of the preview image of one version, `artifacts/<id>/_preview/v<version>/preview.jpg`.
+  `previewVersionOfKey({ id, key })`: the version inside a preview key, or `null`.
 - `dataPrefixOf({ id })`: the prefix of the data store. `dataPathOf({ id, key })`: the object key of
   one entry. `dataKeyOfPath({ id, path })`: the entry key of an object path, or `null`.
 

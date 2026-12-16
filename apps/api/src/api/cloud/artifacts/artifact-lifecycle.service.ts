@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common'
-import { dataPrefixOf, routePathOf, routePrefixOf, sourcePrefixOf } from '@dltech/atlas-artifacts'
+import {
+  dataPrefixOf,
+  previewPrefixOf,
+  routePathOf,
+  routePrefixOf,
+  sourcePrefixOf,
+} from '@dltech/atlas-artifacts'
 import type { ArtifactUnpublishOutput } from '@dltech/atlas-wire'
 import { ArtifactBlobStore } from './artifact-blob-store'
 import { withArtifactLock } from './artifact-lock'
@@ -22,6 +28,7 @@ export class ArtifactLifecycleService {
     await removeTree({ blobs: this.blobs, prefix: routePrefixOf({ id: artifact.subdomain }) })
     await removeTree({ blobs: this.blobs, prefix: sourcePrefixOf({ id: artifact.subdomain }) })
     await removeTree({ blobs: this.blobs, prefix: dataPrefixOf({ id: artifact.subdomain }) })
+    await removeTree({ blobs: this.blobs, prefix: previewPrefixOf({ id: artifact.subdomain }) })
     return { ok: true }
   }
 }

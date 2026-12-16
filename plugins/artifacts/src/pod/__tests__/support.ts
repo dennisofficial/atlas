@@ -32,6 +32,8 @@ export type ExecAnswer = {
   files?: Record<string, string> | undefined
 }
 
+const PREVIEW_JPEG_BYTES = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46])
+
 export type RigOptions = {
   artifacts?: FakeArtifacts | undefined
   fs?: MemoryFileSystem | undefined
@@ -40,6 +42,7 @@ export type RigOptions = {
   downloads?: Record<string, string> | undefined
   commands?: Record<string, ExecAnswer> | undefined
   interrupted?: readonly string[] | undefined
+  previewFails?: boolean | undefined
 }
 
 export type Rig = {
@@ -90,6 +93,14 @@ export const rig = (options: RigOptions = {}): Rig => {
       const found = filesUnder({ fs, cwd: args.cwd })
       const relative = found.map((path) => `./${path.slice(args.cwd.length + 1)}`)
       return { exitCode: 0, output: relative.map((path) => `${path}\0`).join('') }
+    }
+    const preview = /^node '([^']*preview\.js)' '([^']+)' '([^']+)'$/.exec(args.command)
+    if (preview?.[3] !== undefined) {
+      if (options.previewFails === true) return { exitCode: 1, output: 'preview failed\n' }
+      const target = preview[3]
+      fs.mkdir({ path: target.slice(0, target.lastIndexOf('/')) })
+      fs.writeFile({ path: target, content: PREVIEW_JPEG_BYTES })
+      return { exitCode: 0, output: '' }
     }
     const download = /^curl -fsS -o '([^']+)' '([^']+)'$/.exec(args.command)
     if (download?.[1] !== undefined && download[2] !== undefined) {

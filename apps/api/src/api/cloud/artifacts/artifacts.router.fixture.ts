@@ -19,6 +19,7 @@ import type { FakeArtifactBlobStore } from './artifact-blob-store.fakes'
 import { ArtifactDataService } from './artifact-data.service'
 import { ArtifactLifecycleService } from './artifact-lifecycle.service'
 import { ArtifactLibraryService } from './artifact-library.service'
+import { ArtifactsPodService } from './artifacts-pod.service'
 import { ArtifactsRouter } from './artifacts.router'
 import { ArtifactsService } from './artifacts.service'
 
@@ -84,6 +85,7 @@ export const buildArtifactsApp = (args: {
   buildSessionTrpcApp({
     providers: [
       ArtifactsRouter,
+      ArtifactsPodService,
       ArtifactsService,
       ArtifactLibraryService,
       ArtifactLifecycleService,

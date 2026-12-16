@@ -27,6 +27,7 @@ const publishSchema = z.strictObject({
   artifactId: z.string(),
   version: z.number().int().positive(),
   uploads: z.array(uploadSchema).readonly(),
+  previewUploadUrl: z.string().optional(),
 })
 
 const dataEntrySchema = z.strictObject({
@@ -99,7 +100,12 @@ export const localArtifactsOf = (args: {
         threadId,
         stepKey,
         decode: (result) => publishSchema.parse(result),
-        encode: (publish) => ({ ...publish, uploads: [...publish.uploads] }),
+        encode: ({ artifactId, version, uploads, previewUploadUrl }) => ({
+          artifactId,
+          version,
+          uploads: [...uploads],
+          ...(previewUploadUrl === undefined ? {} : { previewUploadUrl }),
+        }),
         run: async (userId) => await port().beginPublish({ userId, name, files }),
       }),
     commitPublish: async ({ threadId, stepKey, commit }) =>

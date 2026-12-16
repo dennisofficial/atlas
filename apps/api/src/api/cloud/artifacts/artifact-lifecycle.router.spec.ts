@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common'
-import { routePathOf, routePrefixOf, sourcePrefixOf } from '@dltech/atlas-artifacts'
+import { previewPathOf, routePathOf, routePrefixOf, sourcePrefixOf } from '@dltech/atlas-artifacts'
 import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
@@ -30,12 +30,15 @@ describe('ArtifactsRouter lifecycle', () => {
   afterEach(() => app.close())
 
   describe('artifacts.unpublish', () => {
-    it('removes the route object first, then both trees of that artifact', async () => {
+    it('removes the route object first, then all trees of that artifact', async () => {
       const published = await publishArtifact({ app, blobs })
       const route = routePrefixOf({ id: published.subdomain })
       const source = sourcePrefixOf({ id: published.subdomain })
 
+      const preview = previewPathOf({ id: published.subdomain, version: published.version })
+      blobs.seed({ pathname: preview })
       const res = await unpublish(OWNER, published.subdomain).expect(200)
+      expect(blobs.deleted).toContain(preview)
 
       expect(dataOf(res.body)).toEqual({ ok: true })
       expect(blobs.deleted[0]).toBe(routePathOf({ id: published.subdomain }))

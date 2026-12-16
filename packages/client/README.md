@@ -176,6 +176,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. `ArtifactDataEntry` is the wire row.
 - `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: pass the text the server kept to `Saved`. An edit during the save stays dirty.
 - `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
+- `artifactPreviewUrlOf(artifact)` gives the version-keyed JPEG URL for a live artifact or `undefined` for an unfinished build.
 - `artifactStatusLabelOf(status)` shows `ready` as `Live`. `artifactHostOf(url)` removes the scheme and path but keeps the port.
 
 ### Show a routine

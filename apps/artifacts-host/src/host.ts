@@ -2,6 +2,7 @@ import { handleStorageRequest, jsonError } from './data-http'
 import type { ArtifactHostEnv } from './env'
 import { subdomainOf } from './host-label'
 import { securityHeaders } from './http-headers'
+import { previewRequested, previewResponse } from './preview'
 import { createObjectFetcher, createRouteFetcher } from './route-object'
 import {
   SERVED_METHODS,
@@ -59,6 +60,15 @@ export async function handleRequest({ request, env, stubs }: HandleRequestArgs):
     return isAtlasPath(pathname)
       ? jsonError({ status: 404, error: 'artifact not found', method: request.method })
       : artifactNotFound({ request, host })
+  }
+
+  if (previewRequested(pathname)) {
+    return previewResponse({
+      request,
+      subdomain,
+      version: route.version,
+      fetchObject: createObjectFetcher(bucket),
+    })
   }
 
   if (isAtlasPath(pathname)) {

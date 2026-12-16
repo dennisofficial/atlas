@@ -16,6 +16,7 @@ export type PodArtifactPublish = {
   artifactId: string
   version: number
   uploads: readonly PodArtifactUpload[]
+  previewUploadUrl?: string | undefined
 }
 
 export type PodArtifactCommit = {

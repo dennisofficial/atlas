@@ -31,6 +31,7 @@ const countingPort = (): { port: ArtifactsPort; calls: string[] } => {
       return {
         artifactId: 'art_1',
         version: 1,
+        previewUploadUrl: 'https://upload.test/preview.jpg',
         uploads: files.map((file) => ({
           path: file.path,
           tree: file.tree,
@@ -93,6 +94,7 @@ describe('localArtifactsOf', () => {
 
     expect(replay).toEqual(first)
     expect(replay.uploads).toHaveLength(1)
+    expect(replay.previewUploadUrl).toBe('https://upload.test/preview.jpg')
     expect(calls).toEqual(['beginPublish'])
   })
 
