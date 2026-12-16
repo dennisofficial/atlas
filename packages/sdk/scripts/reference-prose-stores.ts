@@ -100,6 +100,12 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'PostgresPool',
         summary: 'The shape `postgresRuntime` needs, so a `pg.Pool` fits without an adapter.',
+        members: {
+          query:
+            'Runs one statement with `$1`-style placeholders and returns its rows and row count.',
+          connect:
+            'Checks out a client for one transaction. The runtime calls the client’s `release()` after it commits or rolls back.',
+        },
       },
       {
         name: 'RuntimeBusyError',

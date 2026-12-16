@@ -174,7 +174,20 @@ async function webChat(path: string) {
   assert.doesNotMatch(requests[2] ?? '', /Colosseum|Rome/)
 }
 
+async function approvalAdapter() {
+  const run = cookbook('ai-sdk')
+  const proposal = call({ name: 'reserve', input: { destination: 'Rome' } })
+  const denied = await run({ responses: [proposal, text('Not reserved.')] })
+  assert.match(denied, /Not reserved\./)
+  assert.match(requests[1] ?? '', /approval for this call was denied/)
+  assert.doesNotMatch(requests[1] ?? '', /Demo reservation for Rome/)
+  const allowed = await run({ args: ['--approve'], responses: [proposal, text('All set.')] })
+  assert.match(allowed, /All set\./)
+  assert.match(requests[1] ?? '', /Demo reservation for Rome/)
+}
+
 try {
+  await approvalAdapter()
   for (const prefix of ['tutorials/', '']) {
     await chat(`${prefix}streaming-chat`)
     await webChat(`${prefix}web-chat`)

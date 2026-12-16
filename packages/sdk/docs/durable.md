@@ -83,7 +83,7 @@ try {
 }
 ```
 
-`agent.status()` and the built-in SQL runtimes' `runtime.status(threadId)` read a snapshot. They do not take a lease, consume input or run the model. A status read is not a reservation: another worker can claim the thread before you act. A store without a runtime has no cross-process lease, so use the same agent instance to observe active work, pauses and failures.
+`agent.status()` and the built-in SQL runtimes' `runtime.status(threadId)` return an `AgentStatus`. Compare `state.status` with the strings below or the corresponding `EAgentStatus` values. They do not take a lease, consume input or run the model. A status read is not a reservation: another worker can claim the thread before you act. A store without a runtime has no cross-process lease, so use the same agent instance to observe active work, pauses and failures.
 
 | `state.status`      | Meaning                                                     |
 | ------------------- | ----------------------------------------------------------- |
@@ -122,11 +122,82 @@ try {
 }
 ```
 
-Here `model` is your configured model. To post work from another process, connect to the same database, use the same thread ID and call `await agent.enqueue(input)`.
+Here `model` is your configured model. To post work from another process, connect to the same database, use the same thread ID and call `await agent.enqueue(input)`. `enqueue` needs a runtime: with a store it rejects, because there is nowhere to keep the input.
 
-Both SQL runtimes create five `atlas_sdk_runtime_*` tables on first use by a writer: thread, event, inbox, lease and lifecycle. Existing four-table databases gain the lifecycle table on the next write. Upgrade all workers together so every worker honors stop requests. The database user needs create and read/write access. Choose a distinct `threadId` per conversation. History and tool data are stored as JSON; protect the database accordingly. The SDK does not persist your model, tool implementations or workspace.
+### PostgreSQL steps
 
-One worker at a time owns each thread. The lease lasts 15 seconds by default. Override it with `sqliteRuntime({ path, leaseMs })` or `postgresRuntime({ db, leaseMs })`. Set it above the longest expected pause of the worker's event loop. `RuntimeBusyError` means another worker holds the thread. On worker death, retry `resume()` after expiry. If renewal fails the worker aborts; an expired token cannot commit new results. A successful append marks the corresponding inbox entries consumed in the same transaction. A completed thread with no new input returns `idle` without another model call.
+1. Install the driver with `bun add pg`. For TypeScript, also run `bun add -d @types/pg`.
+2. Use a database role with permission to create tables and read and write rows in the target schema. `pg.Pool` satisfies the SDK’s `PostgresPool` contract. Keep one pool per process and close it after stopping the workers.
+3. Claim a thread, enqueue work or read `history()` to initialize the tables. A status check alone won’t create them. Verify the tables from your terminal:
+
+```sh
+psql "$DATABASE_URL" -c '\dt atlas_sdk_runtime_*'
+```
+
+The runtime checks out a client per transaction, not for the entire model call. Leave capacity for lease renewals. Expiry uses the database clock. Check `thread_id` and `expires_at` (Unix milliseconds) in `atlas_sdk_runtime_lease` if two workers compete for one thread.
+
+### SQLite steps
+
+1. Run on Bun, or Node 22.13 and later, where `node:sqlite` exists. There is nothing to install.
+2. Create the parent directory. The runtime creates the database file, not its directory.
+
+```sh
+mkdir -p ./data
+```
+
+3. Open one runtime per process and keep it: `const runtime = sqliteRuntime('./data/reviews.sqlite')`.
+4. Optional: if another process reads this file, use the SQLite CLI to enable write-ahead logging once. This lets a reader and writer work at the same time.
+
+```sh
+sqlite3 ./data/reviews.sqlite 'PRAGMA journal_mode=WAL'
+```
+
+5. Call `await runtime.close()` at shutdown. A later claim, enqueue or history read reopens the file.
+
+The runtime waits up to five seconds for a lock and then fails, so keep a shared file to one writer at a time. `sqliteRuntime(':memory:')` holds the database in this process only: it cannot be another worker's durable inbox, and it suits a test.
+
+## Lease, heartbeat and recovery
+
+Both SQL runtimes create five `atlas_sdk_runtime_*` tables on the first claim, enqueue or history read: thread, event, inbox, lease and lifecycle. Existing four-table databases gain the lifecycle table on the next write. Upgrade all workers together so every worker honors stop requests. Choose a distinct `threadId` per conversation. History and tool data are stored as JSON; protect the database accordingly. The SDK does not persist your model, tool implementations or workspace.
+
+One worker at a time owns each thread. A claim reserves the thread atomically, so a second worker gets `RuntimeBusyError` instead of sharing it. The lease lasts 15 seconds by default. Override it with `sqliteRuntime({ path, leaseMs })` or `postgresRuntime({ db, leaseMs })`; the shortest lease is 100 milliseconds. While a turn runs, the worker renews the lease every third of `leaseMs`.
+
+Set `leaseMs` above the longest block of synchronous work in your process, because the renewal timer cannot fire while the event loop is busy. If a renewal fails the worker aborts the turn, and an expired token cannot commit a new row. A successful append marks the inbox entries it consumed in the same transaction, so a resumed turn neither repeats nor drops a queued input.
+
+Recover a crashed worker in three steps:
+1. Wait for the lease to expire. `runtime.status(threadId)` keeps saying `running` until then.
+2. Open the same database and thread id with the same options and call `await agent.resume()`. The call claims the thread and continues the unfinished work.
+3. Read `result.status`. `completed` is done, `paused` needs `respondToApproval`, `failed` needs its error read before another attempt, and `idle` means there was nothing left to run.
+
+A supervisor that retries on `RuntimeBusyError` can run more than one worker against a thread, but only one holds the lease, so the others must wait or exit. A completed thread with no new input returns `idle` without another model call.
+
+## Write a custom runtime
+
+A store holds a thread log. A runtime adds the two things a store cannot express: a durable inbox, so a producer records work before any worker exists, and one writer per thread, so two workers cannot both run the same turn. Implement `AgentRuntime` when you already have a database or a service that can do both atomically. The [SDK reference](https://docs.byatlas.io/sdk/reference) lists every member and its type.
+
+| Member                            | What it must do                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `claim`                           | Return a `RuntimeLease` for this worker in one atomic step, or throw `RuntimeBusyError`.              |
+| `lease.release`                   | Release only this lease, never the lock a later worker acquired.                                      |
+| `lease.readMark` and `lease.mark` | Optional: read and save or clear a `LifecycleMark` while the lease is valid.                          |
+| `lease.append`                    | Write the events and mark the consumed inbox ids in one transaction.                                  |
+| `lease.renew`                     | Extend the reservation, or throw `RuntimeLeaseLostError`.                                             |
+| `lease.pending`                   | List unconsumed `RuntimeInput` values (id and draft), oldest first.                                   |
+| `lease.discard`                   | Mark the selected inbox entries consumed without running them.                                        |
+| `enqueue`                         | Persist one input and return its id; ids rise within a thread.                                        |
+| `load`                            | Return the thread's stored rows in order.                                                             |
+| `inspect`                         | Optional: return a `RuntimeSnapshot` with rows, lease state, pending count and lifecycle information. |
+| `close`                           | Release whatever the runtime opened.                                                                  |
+
+The agent relies on these rules:
+- `claim` either reserves the thread for the caller or throws. A runtime that cannot do that in one step is not ready to be an `AgentRuntime`.
+- `append` receives contiguous `seq` values for one commit and must reject a row that breaks the sequence, so a stale worker cannot write over a newer one. Consume the inbox ids in the same transaction, or a resumed turn runs the input twice.
+- `renew` must fail once another worker holds the lease.
+- `enqueue` must return only after the input is durable. The id is the receipt you show a producer.
+- Nothing schedules work. The runtime never starts a turn; your application calls `resume()`.
+- `inspect` decides what `agent.status()` sees from another process. Without it the status falls back to the rows this process loaded, so a turn running elsewhere does not show as `running`.
+
+Check a new runtime: enqueue one input and claim the thread. A concurrent claim should throw `RuntimeBusyError`. Use the first lease to append a row and consume the input, then release it. Verify `load` returns the row and the next owner sees no pending input. After takeover, the old lease must no longer be able to append.
 
 ## What happens to unfinished tools?
 
@@ -151,13 +222,54 @@ if (result.status === 'paused') {
 }
 ```
 
-Use `approved`, `denied` or `user-approval` per tool, or pass a callback that receives `{ name, input, callId }`. An explicit decision overrides an AI SDK tool's `needsApproval`. A pending approval survives reopening the thread. Read the `tool-called` event for the input. Answer each outstanding call separately; an invalid or stale answer rejects with `SdkApprovalError`. Authorize the user and thread in your application before accepting an answer.
+Use `approved`, `denied` or `user-approval` per tool, or pass a callback that receives
+`{ name, input, callId }`. A record entry may also be `true` or `false`. An explicit decision
+overrides an AI SDK tool's `needsApproval`.
+- `approved` runs the tool without asking; `denied` answers the model with a refusal; nothing pauses.
+- `user-approval` appends an `approval-requested` event and ends the turn with `paused`, plus
+  `result.callId` and `result.reason`.
+- A callback decides per call, so one tool can ask only when its input reaches a threshold.
+
+A pause is a thread state, not a lost turn. The request is in the thread log, so a new process over
+the same runtime can answer it:
+
+```ts
+const pending = await agent.status()
+if (pending.status === 'awaiting-approval' && pending.callId !== undefined) {
+  const worker = createAgent({
+    model,
+    runtime,
+    threadId,
+    tools,
+    toolApproval: { edit: 'user-approval' },
+  })
+  await worker.respondToApproval({
+    callId: pending.callId,
+    approved: false,
+  })
+}
+```
+
+Read the `tool-called` event for the input before you answer. Answer each outstanding call
+separately; an invalid, non-boolean or stale answer rejects with `SdkApprovalError`. Authorize the
+user and the thread in your application before accepting an answer, because a runtime has no
+notion of who a call belongs to. `stop()` denies every pending approval and discards the inputs that
+were waiting at the cancellation cutoff.
 
 ## Stop conditions and output
 
 `output` describes the final reply, not intermediate tool results. The SDK includes the JSON schema in the prompt and validates the reply with Zod. Invalid JSON or a schema mismatch rejects with `SdkOutputError`. No repair model call is made.
 
 `maxSteps`, `maxCostUsd` and `stopWhen({ steps, costUsd, elapsedMs })` check progress at boundaries. A step can incur cost and run tools before a limit takes effect. Use `maxCostUsd` only with models that report priced usage; missing prices raise `SdkCostUnknownError`. `timeoutMs` signals cancellation of the current execution; tools must honor the abort signal. A resume starts a new timer and reads step and cost history since the latest user prompt. A new prompt starts a new budget. To continue the same work after a budget stop, reopen the thread with a higher limit and call `resume()`. Inspect `result.status` and `result.stopReason` before using the output.
+
+| Option       | Accepts                        | `result.stopReason` | What to do next                                        |
+| ------------ | ------------------------------ | ------------------- | ------------------------------------------------------ |
+| `maxSteps`   | Whole number, at least 1       | `max-steps`         | Resume with a higher limit if the work continues.      |
+| `maxCostUsd` | Finite dollars, at least 0     | `max-cost`          | Read `result.spend`, then decide whether to resume.    |
+| `timeoutMs`  | Whole milliseconds, at least 0 | `timeout`           | Resume for a fresh timer after the slow part is fixed. |
+| `stopWhen`   | `(state) => boolean`           | `stop-when`         | Check which condition your callback matched.           |
+
+An option outside its range throws a `RangeError` from `createAgent`. A limit can coincide with the final reply. In that case, the thread is `completed` and still has a `stopReason`. See [Turn controls](./controls.md) for an example and the order in which Atlas evaluates the controls.
 
 ## Use AI SDK UI
 
@@ -170,3 +282,5 @@ return createAgentUIStreamResponse({ agent: adapter, uiMessages })
 ```
 
 `asAiSdkAgent` exposes AI SDK 7 `generate` and `stream` results. Atlas owns the history and executes the tools. The adapter reads the latest user text or approval response; it does not import prior chat history. Use one agent per conversation and one active adapter request at a time. The stream is live, not a durable replay of token deltas. Read `history()` for committed events after reconnecting. The [web chatbot cookbook](./web-chat.md) mounts the adapter in a Next.js App Router route and keeps the thread in SQLite.
+
+The [AI SDK adapter guide](./ai-sdk.md) covers the adapter itself: how UI messages map to a turn, how approvals arrive through it, and what to do when a stream disconnects.

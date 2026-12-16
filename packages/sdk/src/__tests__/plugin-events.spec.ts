@@ -63,10 +63,14 @@ describe('plugin events', () => {
       plugins: [pluginAppending({ type: 'custom.event', detail: 'kept' })],
     })
 
+    const live: string[] = []
+    agent.on('event', ({ event }) => live.push(event.type))
     const outcome = await agent.send('go')
     const history = await agent.history()
 
     expect(outcome.status).toBe(ETurnStatus.Completed)
+    expect(live).toContain('tool-result')
+    expect(live).not.toContain('custom.event')
     expect(typesOf(history)).toContain('custom.event')
   })
 

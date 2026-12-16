@@ -2,7 +2,7 @@
 
 Install [`@byatlas/agent-sdk`](https://www.npmjs.com/package/@byatlas/agent-sdk) to run Atlas's agent loop (`LoopTurnRunner`) in your own process. The workspace name is `@dltech/atlas-sdk`. You supply the model and tools. No Atlas control plane, pod or daemon is required.
 
-The SDK supports Bun and Node 20+. The SQLite runtime needs Bun or Node 22.13+. For PostgreSQL, pass a `pg.Pool` from your application.
+Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. For PostgreSQL, pass a `pg.Pool` from your application.
 
 [Start here](https://docs.byatlas.io/sdk/getting-started) | [Run a durable worker](https://docs.byatlas.io/sdk/durable) | [All guides](https://docs.byatlas.io/sdk) | [Reference](https://docs.byatlas.io/sdk/reference)
 
@@ -27,7 +27,7 @@ The SDK supports Bun and Node 20+. The SQLite runtime needs Bun or Node 22.13+. 
 | Import                     | Use it for                                            |
 | -------------------------- | ----------------------------------------------------- |
 | `@byatlas/agent-sdk`       | `createAgent`, stores, events, plugins and the types. |
-| `@byatlas/agent-sdk/tools` | Prebuilt AI SDK tools: `fileTools` and `bashTool`.    |
+| `@byatlas/agent-sdk/tools` | `fileTools`, `bashTool` and `PathOutsideRootError`.   |
 
 The workspace names are `@dltech/atlas-sdk` and `@dltech/atlas-sdk/tools`; the npm package renames
 them to `@byatlas/agent-sdk`.
@@ -48,8 +48,7 @@ const agent = createAgent({ model: anthropic('claude-opus-4-5') })
 const result = await agent.send('What is the capital of France?')
 ```
 
-Keys, provider settings and output limits are configured on the AI SDK provider itself; it reads
-its own environment variables. The SDK reads the provider and model id for analytics, and reuses
+The provider reads its own credentials. Use [model middleware](docs/models.md#keys-and-settings) for generation settings such as temperature and output-token limits. The SDK reads the provider and model id for analytics, and reuses
 the built port while the model object is unchanged. `ModelPort` and the types its `step` needs are
 re-exported, so you can subclass your own port.
 
@@ -57,11 +56,9 @@ re-exported, so you can subclass your own port.
 
 - `createAgent(options)` returns an `Agent`. Only `model` is required in `CreateAgentOptions`.
   The default `threadId` is `main`. The default `cwd` is `process.cwd()`. Supply `contextRelief` to enable context compaction.
-- `agent.send(text | { text, lane?, from? })` runs a turn when idle, or steers the running turn at its
+- `agent.send(input)` accepts text or a `SendInput` object with [optional attachments](docs/conversations.md#send-an-image-or-a-file). It runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
-  when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` places the message in the `user`,
-  `agent`, `notice` or `untrusted` lane; a changed `from` names the sender, the notice kind or the
-  untrusted source.
+  when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
 - `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `agent.interrupt()` only sends the abort signal.
 - `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId` or `stopReason` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
 - Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
@@ -152,7 +149,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 ## See also
 
 - [The npm README introduction](npm-readme.md) is followed by the [quickstart](docs/getting-started.md) when the SDK is packed.
-- [SDK guides](docs/README.md) cover coding agents, chat streams and CI workers.
+- [SDK guides](docs/README.md) cover coding agents, [turn controls](docs/controls.md), [Vercel AI SDK integration](docs/ai-sdk.md), CI workers and [troubleshooting](docs/troubleshooting.md).
 - [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 

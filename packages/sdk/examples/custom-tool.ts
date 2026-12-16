@@ -13,6 +13,7 @@ import { z } from 'zod'
 const weather = tool({
   description: 'Return the current weather for a city.',
   inputSchema: z.object({ city: z.string() }),
+  needsApproval: true,
   execute: async ({ city }) => ({ city, celsius: 18 }),
 })
 
@@ -21,7 +22,12 @@ const withAiSdkTool = createAgent({
   tools: { weather },
 })
 
-console.log((await withAiSdkTool.send('What is the weather in Paris?')).status)
+const asked = await withAiSdkTool.send('What is the weather in Paris?')
+console.log(asked.status)
+if (asked.status === 'paused') {
+  const approved = await withAiSdkTool.respondToApproval({ callId: asked.callId, approved: true })
+  console.log(approved.status)
+}
 
 const countSchema = z.object({ text: z.string() }).strict()
 
@@ -33,7 +39,9 @@ class CountTool extends SchemaTool<typeof countSchema> {
   override readonly pathFields = TAKES_NO_PATHS
 
   protected override async run(args: ToolRun<typeof countSchema>): Promise<ToolOutcome> {
-    const words = args.input.text.trim().split(/\s+/).length
+    const text = args.input.text.trim()
+    if (text === '') return { ok: false, reason: 'the text is empty, so it has no words' }
+    const words = text.split(/\s+/).length
     return { ok: true, output: { words }, modelText: `${words} words` }
   }
 }

@@ -1,7 +1,7 @@
 # Models
 
-`model` accepts any Vercel AI SDK model, or a function that returns one. The function form lets
-you change the model between steps.
+The `ModelSource` you pass as `model` can be an AI SDK 7 language model (`LanguageModelV4`), a `ModelPort`, or a function that returns one. The
+function form lets you change the model between steps.
 
 ## Any AI SDK model
 
@@ -14,9 +14,12 @@ import { createAgent } from '@byatlas/agent-sdk'
 const agent = createAgent({ model: anthropic('claude-opus-4-5') })
 ```
 
+The SDK wraps the object in a model port and reuses that port while you keep returning the same
+object. A different object gets its own port.
+
 ## A function that picks the model
 
-Pass a function. The SDK calls it before every model step, so a changed answer takes effect on the
+Pass a function that returns a `ModelAnswer` (a model object or a port). The SDK calls it before every model step, so a changed answer takes effect on the
 next step.
 
 ```ts
@@ -35,19 +38,38 @@ preferFast = false
 await agent.send('Now answer with the other model.')
 ```
 
-A function can return a promise. The SDK awaits it before each step.
+A function can return a promise. The SDK resolves the model as the turn opens and again before model calls. Don’t advance a queue or count model calls inside the function. Return a stable model until you intentionally change it. Reuse the same object to reuse its adapter.
 
 ## Keys and settings
 
 The SDK does not read API keys. Each AI SDK provider reads its own environment variables and its
-own settings. Set the model id, temperature, output limit and similar options on the provider call:
+own settings. The provider call sets only what it accepts:
 
 ```ts
 anthropic('claude-opus-4-5')
 ```
 
-The SDK reads the provider id and the model id from the model object for analytics. It reuses one
-model port while the model object stays the same.
+A provider call takes no generation options such as temperature or an output-token limit. Set those
+on the model with AI SDK middleware. The SDK sends the assembled messages through the wrapped model:
+
+```ts
+import { anthropic } from '@ai-sdk/anthropic'
+import { wrapLanguageModel } from 'ai'
+import { createAgent } from '@byatlas/agent-sdk'
+
+const model = wrapLanguageModel({
+  model: anthropic('claude-opus-4-5'),
+  middleware: {
+    transformParams: async ({ params }) => ({ ...params, temperature: 0.2, maxOutputTokens: 800 }),
+  },
+})
+
+const agent = createAgent({ model })
+```
+
+The SDK reads the provider id and the model id from the model object for analytics and the prompt.
+It does not read pricing or a context window from an AI SDK model, so those stay unknown unless you
+supply a `ModelPort` (see [Usage, cost and capabilities](#usage-cost-and-capabilities)).
 
 ## A custom provider
 
@@ -66,10 +88,43 @@ const provider = createOpenAICompatible({
 const agent = createAgent({ model: provider.chatModel('my-model') })
 ```
 
+## Retry
+
+The loop retries a model call that fails in a way the provider marks transient. The default policy
+allows 5 attempts and doubles the wait from 1 second, with jitter, up to a 10 second cap. It honours
+a provider `Retry-After` up to 60 seconds, and gives up when the provider asks for longer. Each
+retry emits a `retrying` live event with `attempt`, `maxAttempts`, `reason` and `delayMs`.
+
+Replace the policy with `overrides.retry`. See [Advanced](./advanced.md#overrides).
+
+## Failover
+
+A `ModelPort` may implement `failover`. After a retryable credential or quota failure the loop calls
+`failover({ failure, tried })`. Return `{ type: 'switched', left: '<account>' }` to switch accounts
+and try the step again, or `{ type: 'none' }` to let the turn fail. The loop never asks for the same
+account twice in one step. An AI SDK model has no failover hook, so it always answers `none`.
+
+## Usage, cost and capabilities
+
+Return `usage` from `step` so the spend ledger and the `sdk turn ended` analytics know the tokens. A
+step that reports no `usage` is recorded as unknown, not as zero.
+
+A model port declares its capabilities in `traits()`:
+- `contextWindow` is the window the compaction decision reads. A model that declares none reports
+  `0`, so `contextRelief` sees no room to measure against.
+- `imageTier` and `image` decide how an image reaches the provider.
+- `cost` prices the turn. Return `{ inputPerMillion, outputPerMillion, cacheReadPerMillion,
+  cacheWritePerMillion }`, and `outcome.spend.costUsd` is set from the step usage. Without `cost`,
+  the dollars are omitted and the tokens are still reported.
+- `auth` names the credential kind.
+
+An AI SDK model passed straight to `createAgent` declares no cost and no context window, so its
+turns report tokens but no dollars.
+
 ## Write your own ModelPort
 
 A `ModelPort` is the raw model interface. Subclass it to call a backend the AI SDK does not wrap.
-Supply an `identity` and a `step` that returns a `ModelStepResult`.
+Supply an `identity` and a `step` that returns a `ModelStepResult`. `ProviderIdentity` names the backend (`id`) and model (`modelId`). Each `ToolDeclaration` in `step` describes a tool the model can request. The model returns calls; Atlas dispatches them.
 
 ```ts
 import {
@@ -83,7 +138,11 @@ import {
 } from '@byatlas/agent-sdk'
 
 class EchoModel extends ModelPort {
-  readonly identity: ProviderIdentity = { id: 'echo', modelId: 'echo-1' }
+  override readonly identity: ProviderIdentity = { id: 'echo', modelId: 'echo-1' }
+
+  override traits() {
+    return { contextWindow: 200_000, cost: { inputPerMillion: 3, outputPerMillion: 15 } }
+  }
 
   async step(_args: {
     assembled: Assembled
@@ -94,6 +153,7 @@ class EchoModel extends ModelPort {
       parts: [{ type: 'text', text: 'echo' }],
       toolCalls: [],
       finishReason: EFinishReason.Stop,
+      usage: { inputTokens: 12, outputTokens: 3 },
     }
   }
 }
@@ -101,11 +161,11 @@ class EchoModel extends ModelPort {
 const agent = createAgent({ model: new EchoModel() })
 ```
 
-Return `usage` from `step` so the spend ledger and the `sdk turn ended` analytics know the cost. A
-step that reports no `usage` is recorded as unknown, not as zero.
+`step` also receives the abort `signal`, an optional `onChunk` filter for streaming, the
+`toolChoice`, a `call` tag naming the call's purpose, and an `onUsage` callback for tokens the
+provider reports early. Honour the signal: a `timeoutMs` limit and `interrupt()` both abort it.
 
-A custom `ModelPort` prices its tokens by returning `cost` from `traits()`. `outcome.spend.costUsd`
-is then set; without `cost`, the dollars are omitted and the tokens are still reported.
+`EFinishReason` is `stop`, `length`, `tool-calls`, `content-filter`, `error` or `other`.
 
 ---
 
