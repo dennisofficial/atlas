@@ -26,6 +26,7 @@ import { createPartAccumulator } from './accumulator'
 import { toCoreChunk } from './chunk-conversion'
 import { startedUsageOf } from './started-usage'
 import { withDiscoveredTools } from './dynamic-tools'
+import { firstOutputDeadline } from './first-output'
 import { reportsFastSpeed } from './fast-speed'
 import { StreamEndedWithoutFinish } from './stream-ended-without-finish'
 import { isV4Model, withResponseDeadline } from './response-deadline'
@@ -81,10 +82,10 @@ export async function runModelStream(args: {
   const deadlineModel = isV4Model(args.model)
     ? withResponseDeadline({ model: args.model, ttfbMs: timeout.ttfbMs })
     : args.model
-  const model = deadlineModel
+  const firstOutput = firstOutputDeadline(args.prompt.provider)
 
   const stream = streamText({
-    model,
+    model: deadlineModel,
     ...(instructions.length > 0 ? { instructions } : {}),
     messages: toModelMessages(discovered.prompt.messages, {
       ...(args.mediaUrls === undefined ? {} : { mediaUrls: args.mediaUrls }),
@@ -93,7 +94,8 @@ export async function runModelStream(args: {
     }),
     tools: toToolSet({ declarations: args.tools, omittedTools: discovered.omittedTools }),
     stopWhen: stepCountIs(1),
-    abortSignal: args.signal,
+    abortSignal:
+      firstOutput === undefined ? args.signal : AbortSignal.any([args.signal, firstOutput.signal]),
     maxRetries: RETRIES_BELONG_TO_THE_POLICY,
     timeout: { firstChunkMs: timeout.firstChunkMs, chunkMs: timeout.chunkMs },
     onError: reportNothing,
@@ -119,6 +121,7 @@ export async function runModelStream(args: {
 
       const chunk = toCoreChunk(part)
       if (chunk === null) continue
+      firstOutput?.handleChunk(chunk)
       if (chunk.type === 'finish' && chunk.usage !== undefined) args.onUsage?.(chunk.usage)
 
       const kept = args.onChunk === undefined ? chunk : await args.onChunk(chunk)
@@ -132,8 +135,14 @@ export async function runModelStream(args: {
       }
     }
   } catch (error) {
-    if (!args.signal.aborted) throw error
+    if (!args.signal.aborted) {
+      firstOutput?.signal.throwIfAborted()
+      throw error
+    }
+  } finally {
+    firstOutput?.clear()
   }
+  if (!args.signal.aborted) firstOutput?.signal.throwIfAborted()
 
   const result = accumulator.finish()
   return ranFast ? { ...result, ranFast: true } : result
