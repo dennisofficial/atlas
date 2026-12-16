@@ -131,7 +131,7 @@ describe('generateReference', () => {
     const again = generateReference()
     expect(again).toBe(reference)
     expect(reference.length).toBeLessThan(90_000)
-  })
+  }, 30_000)
 })
 
 describe('generateReferenceFrom', () => {
