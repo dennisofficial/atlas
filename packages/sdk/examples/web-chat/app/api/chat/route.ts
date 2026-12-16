@@ -73,7 +73,6 @@ export async function POST(request: Request) {
       uiMessages: [message],
       sendReasoning: false,
       abortSignal: turn.controller.signal,
-      onEnd: () => settleTurn({ threadId: parsed.data.id, turn }),
       consumeSseStream: ({ stream }) =>
         drain({ stream, settle: () => settleTurn({ threadId: parsed.data.id, turn }) }),
     })
@@ -93,6 +92,10 @@ export async function GET(request: Request) {
     if (turn !== undefined) await turn.settled
   }
 
-  const chat = await restoreChat({ agent: planner(parsed.data), includeToolResults: true })
+  const chat = await restoreChat({
+    agent: planner(parsed.data),
+    includeToolInputs: true,
+    includeToolResults: true,
+  })
   return Response.json(chat)
 }

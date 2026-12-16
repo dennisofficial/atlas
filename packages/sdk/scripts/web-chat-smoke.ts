@@ -3,7 +3,6 @@ import { strict as assert } from 'node:assert'
 import {
   generateId,
   isToolUIPart,
-  lastAssistantMessageIsCompleteWithApprovalResponses,
   parseJsonEventStream,
   readUIMessageStream,
   uiMessageChunkSchema,
@@ -66,7 +65,9 @@ async function postMessage(chatId: string, message: UIMessage): Promise<UIMessag
   assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/)
   assert.ok(response.body !== null)
   let answer: UIMessage | undefined
-  for await (const next of readUIMessageStream({ stream: chunksOf(response.body) })) {
+  const stream = chunksOf(response.body)
+  const previous = message.role === 'assistant' ? { message } : {}
+  for await (const next of readUIMessageStream({ stream, ...previous })) {
     answer = next
   }
   assert.ok(answer !== undefined, 'no assistant message in the stream')
@@ -85,7 +86,7 @@ function session(chatId: string, messages: UIMessage[] = []) {
     const pending = last.parts.find(
       (part) => isToolUIPart(part) && part.state === 'approval-requested',
     )
-    assert.ok(pending !== undefined, 'no approval request to answer')
+    assert.ok(pending && isToolUIPart(pending), 'no approval request to answer')
     const answered = {
       ...last,
       parts: last.parts.map((part) =>
@@ -98,8 +99,16 @@ function session(chatId: string, messages: UIMessage[] = []) {
           : part,
       ),
     }
-    assert.ok(lastAssistantMessageIsCompleteWithApprovalResponses({ messages: [answered] }))
-    messages.push(await postMessage(chatId, answered))
+    assert.ok(
+      answered.parts.some((part) => isToolUIPart(part) && part.state === 'approval-responded'),
+    )
+    const settled = await postMessage(chatId, answered)
+    const rows = settled.parts
+      .filter(isToolUIPart)
+      .filter((part) => part.toolCallId === pending.toolCallId)
+    assert.equal(rows.length, 1, 'the answered call keeps one part')
+    assert.equal(rows[0]?.state, approved ? 'output-available' : 'output-denied')
+    messages[messages.length - 1] = settled
   }
   return { ask, answer, messages }
 }
@@ -146,6 +155,7 @@ assert.match(partsOf(proposal), /approval-requested/)
 assert.match(partsOf(proposal), /tool-reserve_train/)
 
 await live.answer(true)
+await live.answer(false)
 const held = live.messages.at(-1)
 assert.ok(held !== undefined)
 assert.match(partsOf(held), /Demo seat held: Rome to Tivoli on day 3/)
@@ -164,6 +174,10 @@ await refreshed.answer(true)
 const second = refreshed.messages.at(-1)
 assert.ok(second !== undefined)
 assert.match(partsOf(second), /Demo seat held: Rome to Tivoli on day 4/)
+const next = second.parts.filter(isToolUIPart).find((part) => part.state === 'approval-requested')
+assert.deepEqual(next?.input, { from: 'Rome', to: 'Tivoli', day: 6 })
+const betweenDecisions = await read('trip')
+await session('trip', betweenDecisions.messages).answer(false)
 
 const done = await read('trip')
 assert.equal(done.status.status, 'completed')

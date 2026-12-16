@@ -83,10 +83,22 @@ const provider = createOpenAICompatible({
   name: 'my-provider',
   baseURL: 'https://api.example.com/v1',
   apiKey: process.env.MY_API_KEY,
+  includeUsage: true,
 })
 
 const agent = createAgent({ model: provider.chatModel('my-model') })
 ```
+
+### Token usage from an OpenAI-compatible endpoint
+
+Atlas streams model calls even when you use `agent.send()`. Many OpenAI-compatible servers omit token counts from streams unless you ask. `includeUsage: true` adds `stream_options: { include_usage: true }` to the request.
+
+```ts
+const { spend } = await agent.send('Hello')
+console.log(spend?.inputTokens, spend?.outputTokens)
+```
+
+With `asAiSdkAgent`, read `result.totalUsage` after `generate()` or `await result.totalUsage` after `stream()`. If your endpoint rejects `stream_options`, remove `includeUsage`. Atlas still counts any usage the server sends. An unreported count is `undefined`, not zero.
 
 ## Retry
 
@@ -119,7 +131,7 @@ A model port declares its capabilities in `traits()`:
 - `auth` names the credential kind.
 
 An AI SDK model passed straight to `createAgent` declares no cost and no context window, so its
-turns report tokens but no dollars.
+turns report any tokens the provider returns but no dollars.
 
 ## Write your own ModelPort
 

@@ -55,12 +55,7 @@ The transport sends `{ id, message }`, not the whole transcript. Atlas already s
 'use client'
 
 import { useChat } from '@ai-sdk/react'
-import {
-  DefaultChatTransport,
-  isToolUIPart,
-  lastAssistantMessageIsCompleteWithApprovalResponses,
-  type UIMessage,
-} from 'ai'
+import { DefaultChatTransport, isToolUIPart, type UIMessage } from 'ai'
 import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react'
 
 import { Message } from './message'
@@ -218,6 +213,7 @@ const provider = createOpenAICompatible({
   name: 'local',
   baseURL: process.env.MODEL_BASE_URL ?? 'http://127.0.0.1:8080/v1',
   apiKey: process.env.MODEL_API_KEY,
+  includeUsage: true,
 })
 const model = provider.chatModel(process.env.MODEL_ID ?? 'qwen3')
 const database = sqliteRuntime('./chat.sqlite')
@@ -236,10 +232,10 @@ export const chatTools = { reserve_train: reserveTrain }
 
 const systemPrompt = [
   'Plan short trips. Keep the destination from earlier messages.',
-  'Output only the itinerary, one short line per day. No XML tags or introduction.',
+  'For itineraries, write one short line per day. No XML tags or introduction.',
   'Start with Day 1: followed by the city and one activity.',
-  'Call reserve_train only when the traveller asks to hold a seat.',
-  'After the reservation settles, confirm it in one line.',
+  'Only when asked to hold a seat, call reserve_train exactly once. Never repeat the call.',
+  'After the reservation settles, report the result in one line.',
 ].join('\n')
 
 export const planner = (threadId: string): Agent =>
@@ -378,7 +374,6 @@ export async function POST(request: Request) {
       uiMessages: [message],
       sendReasoning: false,
       abortSignal: turn.controller.signal,
-      onEnd: () => settleTurn({ threadId: parsed.data.id, turn }),
       consumeSseStream: ({ stream }) =>
         drain({ stream, settle: () => settleTurn({ threadId: parsed.data.id, turn }) }),
     })
@@ -398,16 +393,20 @@ export async function GET(request: Request) {
     if (turn !== undefined) await turn.settled
   }
 
-  const chat = await restoreChat({ agent: planner(parsed.data), includeToolResults: true })
+  const chat = await restoreChat({
+    agent: planner(parsed.data),
+    includeToolInputs: true,
+    includeToolResults: true,
+  })
   return Response.json(chat)
 }
 ```
 
 The abort signal belongs to the live turn, not to the request. Forwarding `request.signal` would end the Atlas turn when a tab closes, and a reload could not show the rest of the reply. Only the Stop route in step 7 aborts this controller.
 
-`consumeSseStream` reads a second copy of the stream and settles the owner when that copy ends. When the browser disconnects, the response's copy is cancelled and this one keeps pulling, so the turn runs to its end and writes its messages. `drain` settles in a `finally`, so an abort or a stream error releases the thread too, and `onEnd` covers the normal end. Two independent paths, both idempotent, so a thread never keeps an owner that has stopped generating. Without the second reader, a disconnect cancels the stream mid-turn and the thread keeps an owner that will never finish.
+`consumeSseStream` reads a second copy of the stream and settles the owner when that copy ends. When the browser disconnects, the response's copy is cancelled and this one keeps pulling, so the turn runs to its end and writes its messages. `drain` releases the thread in a `finally` on completion, abort or error. This route does not need `onEnd`. That callback would also rebuild the assistant message on the server, which only has the decision, not the other tool cards held by the browser. Without the second reader, a disconnect cancels the stream mid-turn and the thread keeps an owner that will never finish.
 
-`GET` returns the saved thread as `RestoredChat`: the thread `status`, UI `messages`, and a `pendingApproval` when a call still waits for a person. `includeToolResults: true` shows a recorded tool output, which is how a completed reservation still reads after a reload. The default withholds tool results, because a real tool can return data you would not show a customer. Pass `true` for a harmless demo, or a function that returns only the fields to show.
+`GET` returns the saved thread as `RestoredChat`: the thread `status`, UI `messages`, and a `pendingApproval` when a call still waits for a person. `includeToolInputs: true` keeps the route and day visible when a second proposal in the same batch needs approval after a reload. `includeToolResults: true` shows a recorded tool output, which is how a completed reservation still reads after a reload. The default withholds tool results, because a real tool can return data you would not show a customer. Pass `true` for a harmless demo, or a function that returns only the fields to show.
 
 A reload should not poll, and it should not wait to show anything either. The page asks twice. The first `GET` is a snapshot: it answers at once with the committed messages and the status, which is what a reloaded tab paints. If that status says a turn is still running, the second `GET` with `wait=1` is held until the owner settles and then answers with the rest. That is server push over one connection, not a timer. If no turn is owned, the snapshot already says so and there is no second request. A host with a hard request timeout needs a different channel for the waiter, such as a worker that writes the result and a client that asks again.
 
@@ -417,7 +416,7 @@ The restored status is one of `idle`, `running`, `stopping`, `paused`, `awaiting
 
 A tool part with state `approval-requested` carries `toolCallId`, `input` and `approval.id`. Show the tool name and the exact input. Send **one** answer per call: `addToolApprovalResponse({ id: approval.id, approved })`.
 
-`sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses` makes the hook send that answered message for you, and the transport posts it as `message`. On the server, `createAgentUIStreamResponse` passes it to the adapter, the adapter finds the pending Atlas call, and Atlas executes the recorded call **once**. The answer is the call ID, not a free-form argument from the browser. Never trust an input posted by the client; the stored input is what runs.
+`sendAutomaticallyWhen` sends the decision as soon as the tool part reaches `approval-responded`. A model can propose several calls in one step. Atlas asks about one at a time, so waiting for every call in the step to finish would block the first answer. On the server, `createAgentUIStreamResponse` passes it to the adapter, the adapter finds the pending Atlas call, and Atlas executes the recorded call **once**. The answer is the call ID, not a free-form argument from the browser. Never trust an input posted by the client; the stored input is what runs.
 
 Denial records a refusal without running the tool, and the model continues. Approving can pause again for a second call. The turn ends only when nothing is left to decide. Answering a call that is no longer waiting, for example from a second tab, fails inside the stream with `call … is not awaiting approval`, and the tool does not run twice.
 
@@ -457,7 +456,11 @@ function Chat({ chatId }: { chatId: string }) {
     useChat({
       id: chatId,
       transport,
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+      sendAutomaticallyWhen: ({ messages }) =>
+        messages
+          .at(-1)
+          ?.parts.some((part) => isToolUIPart(part) && part.state === 'approval-responded') ??
+        false,
     })
 
   const show = useCallback(

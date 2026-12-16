@@ -13,6 +13,7 @@ const provider = createOpenAICompatible({
   name: 'support',
   baseURL: process.env.MODEL_BASE_URL ?? 'http://127.0.0.1:8080/v1',
   ...(process.env.MODEL_API_KEY ? { apiKey: process.env.MODEL_API_KEY } : {}),
+  includeUsage: true,
 })
 
 const model = provider.chatModel(process.env.MODEL_ID ?? 'qwen3')

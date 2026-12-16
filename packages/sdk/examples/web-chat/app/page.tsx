@@ -1,12 +1,7 @@
 'use client'
 
 import { useChat } from '@ai-sdk/react'
-import {
-  DefaultChatTransport,
-  isToolUIPart,
-  lastAssistantMessageIsCompleteWithApprovalResponses,
-  type UIMessage,
-} from 'ai'
+import { DefaultChatTransport, isToolUIPart, type UIMessage } from 'ai'
 import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react'
 
 import { Message } from './message'
@@ -84,7 +79,11 @@ function Chat({ chatId }: { chatId: string }) {
     useChat({
       id: chatId,
       transport,
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+      sendAutomaticallyWhen: ({ messages }) =>
+        messages
+          .at(-1)
+          ?.parts.some((part) => isToolUIPart(part) && part.state === 'approval-responded') ??
+        false,
     })
 
   const show = useCallback(

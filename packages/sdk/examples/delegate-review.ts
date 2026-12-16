@@ -99,6 +99,7 @@ const main = async (): Promise<number> => {
     name: 'editor',
     baseURL: process.env.MODEL_BASE_URL ?? 'http://127.0.0.1:8080/v1',
     apiKey: process.env.MODEL_API_KEY,
+    includeUsage: true,
   })
   const model = provider.chatModel(process.env.MODEL_ID ?? 'qwen3')
   const store = inMemoryStore()

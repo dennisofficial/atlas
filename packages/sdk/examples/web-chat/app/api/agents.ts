@@ -7,6 +7,7 @@ const provider = createOpenAICompatible({
   name: 'local',
   baseURL: process.env.MODEL_BASE_URL ?? 'http://127.0.0.1:8080/v1',
   apiKey: process.env.MODEL_API_KEY,
+  includeUsage: true,
 })
 const model = provider.chatModel(process.env.MODEL_ID ?? 'qwen3')
 const database = sqliteRuntime('./chat.sqlite')
@@ -25,10 +26,10 @@ export const chatTools = { reserve_train: reserveTrain }
 
 const systemPrompt = [
   'Plan short trips. Keep the destination from earlier messages.',
-  'Output only the itinerary, one short line per day. No XML tags or introduction.',
+  'For itineraries, write one short line per day. No XML tags or introduction.',
   'Start with Day 1: followed by the city and one activity.',
-  'Call reserve_train only when the traveller asks to hold a seat.',
-  'After the reservation settles, confirm it in one line.',
+  'Only when asked to hold a seat, call reserve_train exactly once. Never repeat the call.',
+  'After the reservation settles, report the result in one line.',
 ].join('\n')
 
 export const planner = (threadId: string): Agent =>

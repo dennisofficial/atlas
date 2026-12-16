@@ -19,6 +19,7 @@ export const chatModel = (env: ModelEnv) => {
     name: 'ci-investigator',
     baseURL: env.baseURL,
     apiKey: env.apiKey,
+    includeUsage: true,
   })
   return provider.chatModel(env.modelId)
 }

@@ -113,4 +113,5 @@ export const toolDeniedOf = (
   result: jsonOf({ message: row.reason }),
   isError: true,
   dynamic: true,
+  providerMetadata: { atlas: { approvalDenied: true } },
 })

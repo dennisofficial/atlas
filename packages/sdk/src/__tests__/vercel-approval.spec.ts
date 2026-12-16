@@ -96,8 +96,10 @@ describe('tool approvals over the AI SDK surface', () => {
     for await (const part of answered.fullStream) answeredParts.push(part)
 
     expect(ran).toEqual(['c1'])
-    expect(answeredParts.filter((part) => part.type === 'tool-call')).toHaveLength(1)
-    expect(answeredParts.some((part) => part.type === 'tool-result')).toBe(true)
+    expect(answeredParts.filter((part) => part.type === 'tool-call')).toHaveLength(0)
+    expect(
+      answeredParts.some((part) => part.type === 'tool-result' && part.toolCallId === 'c1'),
+    ).toBe(true)
     expect(await answered.text).toBe('done')
     expect((await agent.history()).map((event) => event.type)).toContain('tool-result')
   })
@@ -125,25 +127,27 @@ describe('tool approvals over the AI SDK surface', () => {
     expect((await agent.history()).map((event) => event.type)).toContain('tool-denied')
   })
 
-  test('a denial streams the refusal as an errored tool result', async () => {
+  test('a denial streams the refusal as a denied tool result', async () => {
     const db = await database()
     const ran: string[] = []
     const model = new ScriptedModel([...askOnce(), { text: 'kept' }])
+    const tools = writeTool(() => ran.push('c1'))
     const agent = createAgent({
       model,
       runtime: sqliteRuntime(db),
-      tools: writeTool(() => ran.push('c1')),
+      tools,
       analytics: false,
     })
-    const sdk = asAiSdkAgent(agent)
+    const sdk = asAiSdkAgent(agent, { tools })
 
     await sdk.generate({ prompt: 'write a.txt' })
     const answered = await sdk.stream({ messages: askedMessages({ approved: false }) })
     const parts = []
     for await (const part of answered.fullStream) parts.push(part)
 
-    const result = parts.find((part) => part.type === 'tool-error')
+    const result = parts.find((part) => part.type === 'tool-output-denied')
     expect(result).toMatchObject({ toolCallId: 'c1' })
+    expect(parts.some((part) => part.type === 'tool-error')).toBe(false)
     expect(ran).toEqual([])
   })
 

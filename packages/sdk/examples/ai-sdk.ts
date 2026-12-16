@@ -7,6 +7,7 @@ const provider = createOpenAICompatible({
   name: 'local',
   baseURL: process.env.MODEL_BASE_URL ?? 'http://127.0.0.1:8080/v1',
   apiKey: process.env.MODEL_API_KEY,
+  includeUsage: true,
 })
 const tools = {
   reserve: tool({
@@ -26,6 +27,7 @@ const proposal = await adapter.generate({ prompt: 'Reserve a train to Rome.' })
 const request = proposal.content.find((part) => part.type === 'tool-approval-request')
 if (!request) throw new Error('The model did not request a reservation.')
 console.log('Proposed:', request.toolCall.toolName, request.toolCall.input)
+console.log('Input tokens:', proposal.usage.inputTokens ?? 'unreported')
 
 const reply = await adapter.stream({
   messages: [
