@@ -10,17 +10,31 @@ export const filesChangedSchema = z.object({
   removed: z.number().int().nonnegative(),
 })
 
-export function filesChangedOf(patches: readonly string[]): FilesChanged | null {
-  const paths = new Set<string>()
-  let added = 0
-  let removed = 0
-  for (const patch of patches) {
+export class FileChangeCounter {
+  private readonly paths = new Set<string>()
+  private added = 0
+  private removed = 0
+
+  add(patch: string): boolean {
+    const before = this.paths.size
+    let linesChanged = false
     for (const file of parseUnifiedDiff(patch)) {
-      paths.add(file.path)
-      added += file.added
-      removed += file.removed
+      this.paths.add(file.path)
+      this.added += file.added
+      this.removed += file.removed
+      if (file.added > 0 || file.removed > 0) linesChanged = true
     }
+    return linesChanged || this.paths.size !== before
   }
-  if (paths.size === 0) return null
-  return { count: paths.size, added, removed }
+
+  totals(): FilesChanged | null {
+    if (this.paths.size === 0) return null
+    return { count: this.paths.size, added: this.added, removed: this.removed }
+  }
+}
+
+export function filesChangedOf(patches: readonly string[]): FilesChanged | null {
+  const counter = new FileChangeCounter()
+  for (const patch of patches) counter.add(patch)
+  return counter.totals()
 }

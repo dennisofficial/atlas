@@ -52,6 +52,7 @@ export const REWIND_DISPOSITION = {
   'agent-spawned': ERewindDisposition.Discard,
   'agent-restarted': ERewindDisposition.Discard,
   'agent-reported': ERewindDisposition.Discard,
+  'agent-files-changed': ERewindDisposition.Discard,
   'model-fell-back': ERewindDisposition.Discard,
   'service-started': ERewindDisposition.Discard,
   'background-shell-started': ERewindDisposition.Discard,

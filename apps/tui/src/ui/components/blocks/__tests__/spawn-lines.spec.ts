@@ -67,6 +67,23 @@ describe('spawnRowHeadSpansOf', () => {
     expect(text).toMatch(/\u221260/)
   })
 
+  it('shows files changed while the spawn is still running', () => {
+    const { line } = spawnRowHeadSpansOf({
+      item: itemOf({ files: { count: 5, added: 22, removed: 9 } }),
+      now,
+      cells: 120,
+    })
+    const text = textOf(line)
+    expect(text).toContain('5 files')
+    expect(text).toContain('+22')
+    expect(text).toMatch(/\u22129/)
+  })
+
+  it('shows no files for a running spawn that has not edited yet', () => {
+    const { line } = spawnRowHeadSpansOf({ item: itemOf(), now, cells: 120 })
+    expect(textOf(line)).not.toContain('file')
+  })
+
   it('keeps the head within the cell budget', () => {
     const { line } = spawnRowHeadSpansOf({
       item: itemOf({ intent: 'A'.repeat(400) }),

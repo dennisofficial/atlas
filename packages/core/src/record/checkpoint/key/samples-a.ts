@@ -137,6 +137,11 @@ export const SAMPLES_A = {
     intent: 'find the callers',
     via: EAgentRestart.Message,
   },
+  'agent-files-changed': {
+    type: 'agent-files-changed',
+    agentId: CHILD,
+    filesChanged: { count: 2, added: 12, removed: 3 },
+  },
   'agent-reported': {
     type: 'agent-reported',
     agentId: CHILD,

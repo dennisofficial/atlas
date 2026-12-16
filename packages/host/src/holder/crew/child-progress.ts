@@ -2,7 +2,6 @@ import {
   EAgentStatus,
   activeWorktreeOf,
   attachmentsOf,
-  filesChangedOf,
   type AssistantPart,
   type Attachment,
   type Event,
@@ -43,16 +42,9 @@ const answerOf = (
   return { prose, attachments: attachmentsOf(event) }
 }
 
-const patchOf = (event: RecordEvent): string | undefined => {
-  if (event.type !== 'tool-result') return undefined
-  const output = event.output
-  if (typeof output !== 'object' || output === null || !('diff' in output)) return undefined
-  const { diff } = output
-  return typeof diff === 'string' ? diff : undefined
-}
-
 export const progressOf = (args: {
   events: readonly RecordEvent[]
+  filesChanged?: FilesChanged | null
   lastAssistant?: EventOfType<'assistant-said'> | undefined
 }): Progress => {
   let turns = 0
@@ -60,16 +52,10 @@ export const progressOf = (args: {
   let prose = ''
   let lastTool: string | undefined
   let attachments: readonly Attachment[] = []
-  const patches: string[] = []
   for (const event of args.events) {
     if (event.type === 'tool-called') {
       toolCalls += 1
       lastTool = event.name
-      continue
-    }
-    const patch = patchOf(event)
-    if (patch !== undefined) {
-      patches.push(patch)
       continue
     }
     if (event.type !== 'assistant-said') continue
@@ -84,7 +70,7 @@ export const progressOf = (args: {
     prose = stored.prose
     attachments = stored.attachments
   }
-  return { turns, toolCalls, prose, lastTool, attachments, filesChanged: filesChangedOf(patches) }
+  return { turns, toolCalls, prose, lastTool, attachments, filesChanged: args.filesChanged ?? null }
 }
 
 export const statusOf = (outcome: TurnOutcome): EAgentStatus => {

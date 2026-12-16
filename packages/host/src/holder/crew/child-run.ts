@@ -21,6 +21,7 @@ import type { PodCrew, SubagentSaid, SubagentSnapshot } from '@dltech/atlas-plug
 
 import type { RoleModelChoice } from '../ports'
 import type { LeaseLostError, SessionRecord } from '../record/record-adapter'
+import { ChildFiles } from './child-files'
 import { ChildLifecycle } from './child-lifecycle'
 import { childInboxOf, type ChildInbox } from './child-inbox'
 import { inboxInputOf, type CrewSender } from './child-message'
@@ -69,6 +70,7 @@ export class ChildRun {
   readonly startedAt: string
   private inbox!: ChildInbox
   private readonly transcript: ChildTranscript
+  private readonly files = new ChildFiles()
   private readonly lifecycle: ChildLifecycle
   private record!: SessionRecord
   private runner!: LoopTurnRunner
@@ -130,7 +132,7 @@ export class ChildRun {
       run.lost(error)
     }
     await args.deps.plane.createThread({ threadId: run.agentId, sessionId: args.deps.sessionId })
-    run.record = await childRecordOf({ args, agentId: run.agentId, onLeaseLost })
+    run.record = await childRecordOf({ args, agentId: run.agentId, onLeaseLost, files: run.files })
     run.inbox = childInboxOf({ deps: args.deps, record: run.record, threadId: run.agentId })
     const reopened = key !== undefined && run.record.eventCache().currentHead().seq > 0
     if (reopened)
@@ -159,6 +161,7 @@ export class ChildRun {
     )
     const adopted = await adoptRecordOf({
       args,
+      files: run.files,
       agentId: args.agentId,
       onLeaseLost: (error) => run.lost(error),
     })
@@ -544,6 +547,7 @@ export class ChildRun {
     const events = this.record.eventCache().windowEvents()
     const progress = progressOf({
       events,
+      filesChanged: this.files.totals(),
       lastAssistant: this.record.eventCache().loopState().lastAssistant,
     })
     const runFailure = args.runFailure ?? recordedFailureOf(events)

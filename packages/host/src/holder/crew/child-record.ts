@@ -16,6 +16,7 @@ import type { SessionRuntime } from '../ports'
 import type { LeaseLostError, SessionRecord } from '../record/record-adapter'
 import { SessionRecord as RecordAdapter } from '../record/record-adapter'
 import type { CrewSender } from './child-message'
+import { ChildFiles } from './child-files'
 
 export type ChildKey = { agentId: ThreadId; stepKey: string; callId?: string | undefined }
 
@@ -51,12 +52,16 @@ export type AdoptedChildArgs = ChildRunArgs & {
 
 type RecordArgs = {
   args: ChildRunArgs
+  files?: ChildFiles
   agentId: ThreadId
   onLeaseLost(error: LeaseLostError): void
 }
 
-export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> =>
-  RecordAdapter.open({
+export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> => {
+  const files = spec.files ?? new ChildFiles()
+  return RecordAdapter.open({
+    onRestoreResults: (events) => files.restore(events),
+    onCommitted: (events) => files.committed({ events, child: spec.args, agentId: spec.agentId }),
     plane: spec.args.deps.plane,
     threadId: spec.agentId,
     epoch: spec.args.epoch,
@@ -73,6 +78,7 @@ export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> =>
     nowIso: () => new Date(spec.args.deps.timers.now()).toISOString(),
     ...(spec.args.deps.log === undefined ? {} : { log: spec.args.deps.log }),
   })
+}
 
 export type AdoptRecordResult = { ok: true; record: SessionRecord } | { ok: false; lost: AgentLost }
 

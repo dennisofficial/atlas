@@ -32,7 +32,7 @@ const spawnOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
 })
 
 describe('spawnRowModelOf', () => {
-  it('marks a running spawn and hides its files until it settles', () => {
+  it('marks a running spawn and shows the files it has already touched', () => {
     const model = spawnRowModelOf({
       item: spawnOf({
         brief: 'Read the vault',
@@ -42,10 +42,17 @@ describe('spawnRowModelOf', () => {
     })
 
     expect(model.glyph).toBe(ESpawnGlyph.Running)
-    expect(model.files).toBeUndefined()
+    expect(model.files).toEqual({ count: 2, added: 10, removed: 3 })
     expect(model.detail?.text).toBe('Read the vault')
     expect(model.detail?.live).toBe(true)
     expect(model.elapsed).toBe(formatElapsed(90_000))
+  })
+
+  it('has no files summary for a running spawn that has not edited yet', () => {
+    const model = spawnRowModelOf({ item: spawnOf(), now: Date.parse(at(30)) })
+
+    expect(model.glyph).toBe(ESpawnGlyph.Running)
+    expect(model.files).toBeUndefined()
   })
 
   it('maps settled tones to their glyphs', () => {

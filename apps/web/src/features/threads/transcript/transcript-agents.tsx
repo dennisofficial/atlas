@@ -79,7 +79,7 @@ export function SpawnRowView({
       model={rowModelOf(item)}
       agentType={item.agentType}
       elapsed={spawnElapsedOf({ item, now })}
-      files={tone === ESpawnTone.Running ? undefined : item.files}
+      files={item.files}
       detail={
         detail === null
           ? undefined

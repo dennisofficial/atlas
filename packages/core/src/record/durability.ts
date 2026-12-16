@@ -64,6 +64,7 @@ export const EVENT_DURABILITY = {
   'history-rewound': false,
   'history-summarised': false,
   'agent-reported': false,
+  'agent-files-changed': false,
   'pod-ran-out-of-memory': false,
   'pod-resize-started': false,
   'pod-resized': false,
