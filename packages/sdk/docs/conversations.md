@@ -266,7 +266,7 @@ Use the `ELane` enum to distinguish the user’s instructions from a notice, ano
 
 `send` places a message in a lane. The lane decides the envelope tag the model sees, so it can tell
 your instruction from a notice, another agent, or untrusted data. The text you store stays plain;
-the envelope is built when the messages are assembled for the model.
+the envelope is built when the messages are assembled for the model. The SDK tells the model not to wrap its replies in these tags. It does not strip tags from the response, so a requested XML document or code sample stays intact.
 
 | Lane              | Envelope                        | Use it for                                     |
 | ----------------- | ------------------------------- | ---------------------------------------------- |
