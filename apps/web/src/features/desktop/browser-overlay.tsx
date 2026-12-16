@@ -2,12 +2,14 @@
 
 import { useEffect } from 'react'
 
-import { paneNativeEvents } from '@/features/threads/panel/preview/desktop/pane-client'
+import { paneBridge, paneNativeEvents } from '@/features/threads/panel/preview/desktop/pane-client'
 import { paneRadiusOf } from '@/features/threads/panel/preview/desktop/pane-geometry'
 import { claimPaneOverlay } from '@/features/threads/panel/preview/desktop/pane-overlay'
 import { EPaneMode, usePaneMode } from '@/features/threads/panel/preview/desktop/use-pane-mode'
 
+import { floatingLayers } from './browser-floats'
 import {
+  type HoleRect,
   APP_ROOT_SELECTOR,
   SLOT_SELECTOR,
   clipPathOf,
@@ -18,7 +20,7 @@ import {
 const SOURCE = 'root-overlay'
 
 type SavedStyle = { value: string; priority: string }
-type OverlayTarget = { id: string | null; open: boolean }
+type OverlayTarget = { id: string | null; open: boolean; regions?: HoleRect[] | undefined }
 
 const savedStyleOf = (args: { style: CSSStyleDeclaration; property: string }): SavedStyle => ({
   value: args.style.getPropertyValue(args.property),
@@ -30,6 +32,9 @@ export function BrowserOverlay() {
   useEffect(() => {
     if (mode !== EPaneMode.Shell) return
     const modern = paneNativeEvents()
+    const supportsFloats = modern && paneBridge()?.paneInputRegions === true
+    let targets = new Set<Element>()
+    let animation: number | undefined
     const clipped = new Map<HTMLElement, SavedStyle>()
     const backgrounds = new Map<HTMLElement, SavedStyle>()
     const frames = new Set<number>()
@@ -65,9 +70,12 @@ export function BrowserOverlay() {
       }
       const slotRect = element.getBoundingClientRect()
       const radius = element instanceof HTMLElement ? paneRadiusOf(element) : 0
-      const surfaces = new Set(Array.from(root.children))
+      const surfaces = new Set<Element>()
+      if (!root.contains(element)) {
+        for (const child of root.children) if (!targets.has(child)) surfaces.add(child)
+      }
       let ancestor = element.parentElement
-      while (ancestor !== null && ancestor !== document.body) {
+      while (ancestor !== null && ancestor !== root && ancestor !== document.body) {
         surfaces.add(ancestor)
         ancestor = ancestor.parentElement
       }
@@ -102,22 +110,41 @@ export function BrowserOverlay() {
       if (stopped) return
       const found = document.querySelector(SLOT_SELECTOR)
       const id = found?.getAttribute('data-native-browser-slot') ?? null
-      const open =
+      const blocking =
         id !== null &&
         openOverlayAboveSlotOf({
           view: document,
           containsSlot: (overlay) =>
             overlay instanceof Element && found !== null && overlay.contains(found),
         }) !== null
+      const floating = supportsFloats && found !== null ? floatingLayers(found) : undefined
+      const regions = blocking ? undefined : floating?.regions
+      const open = blocking || regions !== undefined
+      const nextTargets = floating?.targets ?? new Set<Element>()
+      if (found) nextTargets.add(found)
+      if (nextTargets.size && !slotObserver) slotObserver = new ResizeObserver(sync)
+      for (const target of targets) if (!nextTargets.has(target)) slotObserver?.unobserve(target)
+      for (const target of nextTargets) if (!targets.has(target)) slotObserver?.observe(target)
+      targets = nextTargets
+      if (floating?.moving && animation === undefined) {
+        animation = window.requestAnimationFrame(() => {
+          animation = undefined
+          sync()
+        })
+      }
       if (found !== slot) {
-        slotObserver?.disconnect()
+        restore()
         slot = found
-        slotObserver = slot === null ? undefined : new ResizeObserver(sync)
-        if (slot !== null) slotObserver?.observe(slot)
       }
       if (modern && open && slot !== null) paintHole(slot)
-      if (desired.id === id && desired.open === open) return
-      desired = { id, open }
+      if (desired.id === id && desired.open === open) {
+        desired.regions = regions
+        if (open && claimedId === id && id !== null) {
+          void claimPaneOverlay({ id, source: SOURCE, open, regions })
+        }
+        return
+      }
+      desired = { id, open, regions }
       const current = ++revision
       cancelFrames()
       if (!open || id === null) {
@@ -136,9 +163,11 @@ export function BrowserOverlay() {
         if (stopped || revision !== current) return
         const previous = claimedId
         claimedId = id
-        void claimPaneOverlay({ id, source: SOURCE, open: true }).then((accepted) => {
-          if (!accepted && revision === current) restore()
-        })
+        void claimPaneOverlay({ id, source: SOURCE, open: true, regions: desired.regions }).then(
+          (accepted) => {
+            if (!accepted && revision === current) restore()
+          },
+        )
         if (previous !== null && previous !== id) {
           void claimPaneOverlay({ id: previous, source: SOURCE, open: false })
         }
@@ -147,7 +176,16 @@ export function BrowserOverlay() {
       else raise()
     }
 
-    const mutations = new MutationObserver(sync)
+    const mutations = new MutationObserver((entries) => {
+      if (
+        entries.some(
+          (entry) =>
+            entry.attributeName !== 'style' ||
+            (entry.target instanceof Element && targets.has(entry.target)),
+        )
+      )
+        sync()
+    })
     mutations.observe(document.documentElement, {
       attributes: true,
       childList: true,
@@ -157,10 +195,14 @@ export function BrowserOverlay() {
         'data-state',
         'data-closed',
         'hidden',
+        'inert',
         'data-native-browser-slot',
         'class',
+        'style',
       ],
     })
+    document.addEventListener('transitionrun', sync, true)
+    document.addEventListener('animationstart', sync, true)
     window.addEventListener('resize', sync)
     document.addEventListener('scroll', sync, true)
     sync()
@@ -171,6 +213,9 @@ export function BrowserOverlay() {
       mutations.disconnect()
       slotObserver?.disconnect()
       cancelFrames()
+      if (animation !== undefined) window.cancelAnimationFrame(animation)
+      document.removeEventListener('transitionrun', sync, true)
+      document.removeEventListener('animationstart', sync, true)
       window.removeEventListener('resize', sync)
       document.removeEventListener('scroll', sync, true)
       if (claimedId === null) restore()

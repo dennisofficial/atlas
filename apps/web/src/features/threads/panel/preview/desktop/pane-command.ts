@@ -24,5 +24,5 @@ export type PaneCommand =
   | { kind: 'focus' }
   | { kind: 'close' }
   | { kind: 'closeSession'; sessionId: string }
-  | { kind: 'overlay'; open: boolean }
+  | { kind: 'overlay'; open: boolean; regions?: PaneRect[] }
   | { kind: 'setObscured'; obscured: boolean }

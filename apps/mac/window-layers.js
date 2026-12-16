@@ -1,3 +1,5 @@
+import { routePaneInput } from './pane-input.js'
+
 const TRANSPARENT = '#00000000'
 const LAYOUT_EVENTS = ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']
 
@@ -6,6 +8,7 @@ export function createWindowLayers({
   View,
   hostBackground = '#252525',
   onShortcut = () => false,
+  routeInput = routePaneInput,
 }) {
   const content = win.contentView
   const host = content.children[0]
@@ -17,6 +20,8 @@ export function createWindowLayers({
 
   const covers = new Map()
   let overlayOpen = false
+  let regions
+  const blocking = () => overlayOpen && regions === undefined
   let activeId
   let restoreBrowserFocus = true
   let lastInput
@@ -26,7 +31,7 @@ export function createWindowLayers({
         const handled = onShortcut({ win, event, input, id, paneId: id, contents }) === true
         if (handled) event?.preventDefault?.()
       }
-      if (overlayOpen) return
+      if (blocking()) return
       if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(input.type)) lastInput = owner
     }
     contents?.on?.('before-mouse-event', handleInput)
@@ -54,19 +59,21 @@ export function createWindowLayers({
     fit(host)
   }
 
+  const raiseHost = () => {
+    raise(host)
+    if (regions !== undefined) routeInput({ win, regions })
+  }
+
   const stack = () => {
     applyLayout()
-    if (overlayOpen) {
-      raise(host)
-      return
-    }
+    if (overlayOpen) return raiseHost()
     for (const { view } of covers.values()) raise(view)
     const active = covers.get(activeId)
     if (active !== undefined) raise(active.view)
   }
 
   const focusTop = () => {
-    if (overlayOpen || covers.size === 0) {
+    if (blocking() || covers.size === 0) {
       host.webContents?.focus?.()
       return
     }
@@ -86,7 +93,7 @@ export function createWindowLayers({
     activeId = id
     raise(view)
     applyLayout()
-    if (overlayOpen) raise(host)
+    if (overlayOpen) raiseHost()
   }
 
   const removeCover = (id) => {
@@ -99,17 +106,23 @@ export function createWindowLayers({
     if (!overlayOpen) focusTop()
   }
 
-  const setOverlay = (open) => {
-    const next = open === true
-    if (next === overlayOpen) return
-    if (next) {
+  const setOverlay = (open, nextRegions) => {
+    const wasBlocking = blocking()
+    const wasOpen = overlayOpen
+    if (regions !== undefined && nextRegions === undefined) routeInput({ win, regions: null })
+    regions = nextRegions
+    overlayOpen = open === true
+    if (blocking() && !wasBlocking) {
       restoreBrowserFocus =
         lastInput === undefined ? host.webContents?.isFocused?.() !== true : lastInput === 'browser'
     }
-    overlayOpen = next
-    paintHost(next)
-    stack()
-    if (next || restoreBrowserFocus) focusTop()
+    if (wasOpen !== overlayOpen) {
+      paintHost(overlayOpen)
+      stack()
+    } else if (regions !== undefined) {
+      routeInput({ win, regions })
+    }
+    if (wasBlocking !== blocking() && (blocking() || restoreBrowserFocus)) focusTop()
   }
 
   applyLayout()
@@ -125,7 +138,7 @@ export function createWindowLayers({
       if (!overlayOpen) stack()
     },
     focusedPaneId: () => {
-      if (overlayOpen) return undefined
+      if (blocking()) return undefined
       const cover = covers.get(activeId)
       if (cover === undefined) return undefined
       if (cover.contents?.isFocused?.() !== true) return undefined
@@ -140,8 +153,10 @@ export function createWindowLayers({
       }
       stopHostInput()
       covers.clear()
+      if (regions !== undefined) routeInput({ win, regions: null })
       if (overlayOpen) paintHost(false)
       overlayOpen = false
+      regions = undefined
     },
     hasOverlay: () => overlayOpen,
     size: () => covers.size,

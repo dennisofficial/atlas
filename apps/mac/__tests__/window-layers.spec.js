@@ -176,6 +176,37 @@ describe('createWindowLayers', () => {
     expect(handlers.size).toBe(0)
   })
 
+  test('keeps browser input through floating layers until a blocking dialog opens', () => {
+    const { win, content } = fakeWindow()
+    const host = focused()
+    content.addChildView(new FakeView(host.webContents))
+    const routes = []
+    const layers = createWindowLayers({
+      win,
+      View: FakeView,
+      routeInput: ({ regions }) => routes.push(regions),
+    })
+    const browser = focused()
+    browser.webContents.isFocused = () => true
+    const cover = new FakeView(browser.webContents)
+    layers.addCover({ id: 'a', view: cover })
+    const toast = [{ x: 100, y: 200, width: 120, height: 40 }]
+    layers.setOverlay(true, [])
+    layers.setOverlay(true, toast)
+    expect(content.children[0]).toBe(cover)
+    expect(layers.focusedPaneId()).toBe('a')
+    expect(host.calls).toEqual([])
+    expect(browser.calls).toEqual([])
+    layers.setOverlay(true)
+    expect(host.calls).toEqual(['focus'])
+    expect(layers.focusedPaneId()).toBeUndefined()
+    layers.setOverlay(true, toast)
+    layers.setOverlay(false)
+    expect(browser.calls).toEqual(['focus'])
+    expect(content.children.at(-1)).toBe(cover)
+    expect(routes).toEqual([[], toast, null, toast, null])
+  })
+
   test('drops every cover, listener and the transparent host on destroy', () => {
     const { win, content, host, layers } = setup()
     const cover = new FakeView()

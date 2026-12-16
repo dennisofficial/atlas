@@ -8,6 +8,7 @@ const PROBE_TIMEOUT_MS = 2000
 type PaneRequest = PaneCommand & { id?: string }
 
 type PaneBridge = {
+  paneInputRegions?: boolean
   sendPaneCommand?: (request: PaneRequest) => Promise<unknown>
   onPaneEvent?: (listener: (event: unknown) => void) => void
 }

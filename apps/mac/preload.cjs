@@ -58,6 +58,7 @@ ipcRenderer.on(QUIT_REQUEST, (_event, request) => {
 
 contextBridge.exposeInMainWorld('atlasDesktop', {
   nativeBrowser: true,
+  paneInputRegions: process.platform === 'darwin',
   onNavigate: (listener) => {
     pageNavigationListeners.add(listener)
   },

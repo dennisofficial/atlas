@@ -187,6 +187,17 @@ func postMouseButton(_ name: String, _ x: String, _ y: String) {
 }
 
 func perform(_ arguments: [String]) {
+    if arguments == ["--scroll-down"] {
+        for _ in 0..<3 {
+            guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -80, wheel2: 0, wheel3: 0) else {
+                exit(70)
+            }
+            event.flags = []
+            event.post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.06)
+        }
+        return
+    }
     if arguments.count == 4 && arguments[0] == "--mouse-button" {
         postMouseButton(arguments[1], arguments[2], arguments[3])
         return

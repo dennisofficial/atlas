@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import { toast } from 'sonner'
 
 import { Dialog, DialogContent, DialogTitle } from '@dltech/atlas-ui/components/dialog'
 import { Sheet, SheetContent, SheetTitle } from '@dltech/atlas-ui/components/sheet'
+import { Toaster } from '@dltech/atlas-ui/components/sonner'
 
 import { BrowserOverlay } from '../browser-overlay'
 
@@ -25,6 +28,94 @@ type Counters = {
   hostBackdropClicks?: number
   hostHeaderClicks?: number
   hostCardClicks?: number
+}
+
+const TOAST_ID = 'fixture-toast'
+const TOAST_COLOR = 'rgb(210, 50, 60)'
+const PORTAL_COLOR = 'rgb(35, 120, 220)'
+const TOOLTIP_COLOR = 'rgb(250, 205, 40)'
+const TOAST_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  width: 300,
+  padding: '10px 14px',
+  borderRadius: 8,
+  background: TOAST_COLOR,
+  color: 'rgb(255,255,255)',
+  font: '14px sans-serif',
+}
+const TOAST_BUTTON_STYLE: React.CSSProperties = {
+  border: 0,
+  borderRadius: 6,
+  padding: '4px 10px',
+  background: 'rgb(255,255,255)',
+  color: 'rgb(20,20,20)',
+  font: '13px sans-serif',
+}
+const PORTAL_STYLE: React.CSSProperties = {
+  position: 'fixed',
+  left: 600,
+  top: 300,
+  width: 320,
+  height: 120,
+  background: PORTAL_COLOR,
+}
+const TOOLTIP_STYLE: React.CSSProperties = {
+  position: 'fixed',
+  left: 620,
+  top: 440,
+  width: 300,
+  height: 90,
+  background: TOOLTIP_COLOR,
+  pointerEvents: 'none',
+}
+function ToastBody() {
+  const handleUndo = () => {
+    const counters = window as unknown as { fixtureToastClicks?: number }
+    counters.fixtureToastClicks = (counters.fixtureToastClicks ?? 0) + 1
+  }
+  return (
+    <div id={TOAST_ID} style={TOAST_STYLE}>
+      <span style={{ flex: 1 }}>Copied to clipboard</span>
+      <button
+        id={`${TOAST_ID}-action`}
+        type="button"
+        onClick={handleUndo}
+        style={TOAST_BUTTON_STYLE}
+      >
+        Undo
+      </button>
+    </div>
+  )
+}
+function useOverlayFixtures() {
+  const [portal, setPortal] = useState(false)
+  const [tooltip, setTooltip] = useState(false)
+  useEffect(() => {
+    const host = window as unknown as Record<string, unknown>
+    host.fixtureToastClicks = 0
+    host.fixtureToastOn = () =>
+      toast.custom(() => <ToastBody />, { id: TOAST_ID, duration: Infinity })
+    host.fixtureToastOff = () => toast.dismiss(TOAST_ID)
+    host.fixturePortalOn = () => setPortal(true)
+    host.fixturePortalOff = () => setPortal(false)
+    host.fixtureTooltipOn = () => setTooltip(true)
+    host.fixtureTooltipOff = () => setTooltip(false)
+    const names = [
+      'fixtureToastClicks',
+      'fixtureToastOn',
+      'fixtureToastOff',
+      'fixturePortalOn',
+      'fixturePortalOff',
+      'fixtureTooltipOn',
+      'fixtureTooltipOff',
+    ]
+    return () => {
+      for (const name of names) Reflect.deleteProperty(host, name)
+    }
+  }, [])
+  return { portal, tooltip }
 }
 
 const COUNTERS: Array<keyof Counters> = ['hostBackdropClicks', 'hostHeaderClicks', 'hostCardClicks']
@@ -87,7 +178,7 @@ function BrowserSlot(props: { left: number; top: number }) {
   )
 }
 
-function HostShell(props: { onOpen: () => void; sheet: boolean }) {
+function HostShell(props: { onOpen: () => void; sheet: boolean; children?: React.ReactNode }) {
   return (
     <div data-app-root style={{ display: 'contents' }}>
       <div
@@ -137,6 +228,7 @@ function HostShell(props: { onOpen: () => void; sheet: boolean }) {
         />
         {props.sheet ? null : <BrowserSlot left={560} top={120} />}
       </div>
+      {props.children}
     </div>
   )
 }
@@ -144,6 +236,7 @@ function HostShell(props: { onOpen: () => void; sheet: boolean }) {
 function Host() {
   const [open, setOpen] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const { portal, tooltip } = useOverlayFixtures()
   useClickCounters()
   useEffect(() => {
     Reflect.set(window, 'fixtureOpenModal', () => setOpen(true))
@@ -158,7 +251,15 @@ function Host() {
   return (
     <>
       <BrowserOverlay />
-      <HostShell onOpen={() => setOpen(true)} sheet={sheet} />
+      <HostShell onOpen={() => setOpen(true)} sheet={sheet}>
+        <Toaster position="top-center" offset={240} toastOptions={{ unstyled: true }} />
+      </HostShell>
+      {portal
+        ? createPortal(<div id="fixture-portal" style={PORTAL_STYLE} />, document.body)
+        : null}
+      {tooltip
+        ? createPortal(<div id="fixture-tooltip" style={TOOLTIP_STYLE} />, document.body)
+        : null}
       <Sheet open={sheet} onOpenChange={setSheet}>
         <SheetContent
           showCloseButton={false}

@@ -181,7 +181,15 @@ export function createInputDriver({ platform, box, keyboardTool }) {
       throw new Error(`mouse ${button} failed at ${at.x},${at.y}: ${result.stderr.trim()}`)
     await sleep(150)
   }
-  return { click, hover, type, press, chord, mouseButton }
+  const scrollDown = async () => {
+    const result =
+      platform === 'darwin'
+        ? await run({ command: keyboardTool, args: ['--scroll-down'] })
+        : await run({ command: 'xdotool', args: ['click', '5'] })
+    if (result.code !== 0) throw new Error(`scroll failed: ${result.stderr.trim()}`)
+    await sleep(350)
+  }
+  return { click, hover, type, press, chord, mouseButton, scrollDown }
 }
 
 export { sleep }

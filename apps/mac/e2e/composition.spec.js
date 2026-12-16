@@ -100,7 +100,7 @@ async function runElectron() {
 
 describe.skipIf(!ENABLED)('native browser composition', () => {
   test(
-    'host React overlay, hole and dialog paint above a live webpage',
+    'host React overlay, hole, toast, portal and tooltip paint above a live webpage',
     async () => {
       await buildRenderer()
       const { result, code } = await runElectron()
@@ -180,6 +180,27 @@ describe.skipIf(!ENABLED)('native browser composition', () => {
       expect(result.sheet.modal.animation).toBeGreaterThanOrEqual(4)
       expect(result.sheet.closed.overlay).toBe(false)
       expect(result.sheet.closed.green).toBeGreaterThan(170)
+
+      if (process.platform === 'darwin') {
+        const overlay = result.overlays
+        expect(overlay.toast.rect).not.toBeNull()
+        expect(overlay.toast.red).toBe(true)
+        expect(overlay.toast.green).toBe(true)
+        expect(overlay.toast.raised).toBe(true)
+        expect(overlay.toast.typingBefore).toBe('ab')
+        expect(overlay.toast.typingAfter).toBe('abcd')
+        expect(overlay.toast.browserFocused).toBe(true)
+        expect(overlay.toast.pageAfter).toBeGreaterThan(overlay.toast.pageBefore)
+        expect(overlay.toast.scrollAfter).toBeGreaterThan(overlay.toast.scrollBefore)
+        expect(overlay.toast.toastClicksAfter).toBe(overlay.toast.toastClicksBefore + 1)
+        expect(overlay.toast.pageAfterToastClick).toBe(overlay.toast.pageAfter)
+        expect(overlay.release.released).toBe(true)
+        expect(overlay.portal.blue).toBe(true)
+        expect(overlay.portal.green).toBe(true)
+        expect(overlay.tooltip.yellow).toBe(true)
+        expect(overlay.tooltip.passAfter).toBeGreaterThan(overlay.tooltip.passBefore)
+        expect(overlay.final.after).toBeGreaterThan(overlay.final.before)
+      }
 
       expect(result.resize.cover).toEqual(SLOT)
       expect(result.resize.coverBefore).toEqual(SLOT)
