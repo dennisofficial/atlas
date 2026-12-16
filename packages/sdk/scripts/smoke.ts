@@ -71,11 +71,11 @@ for (const name of readdirSync(join(installedDir, 'docs'))) {
   if (!name.endsWith('.md')) continue
   const guide = await Bun.file(join(installedDir, 'docs', name)).text()
   if (!guide.startsWith('# Cookbook:')) continue
-  const snippets = [...guide.matchAll(/^```ts\n([\s\S]*?)^```$/gm)]
+  const snippets = [...guide.matchAll(/^(`{3,})ts\n([\s\S]*?)^\1$/gm)]
   if (!snippets.length) throw new Error(`${name} has no TypeScript blocks`)
   writeFileSync(
     join(tutorials, name.replace(/\.md$/, '.ts')),
-    snippets.map((match) => match[1]).join('\n'),
+    snippets.map((match) => match[2]).join('\n'),
   )
 }
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
