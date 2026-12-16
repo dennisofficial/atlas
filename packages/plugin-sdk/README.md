@@ -48,6 +48,8 @@ Each schema in `events` declares one event body. Add the body type to the `Plugi
 interface of `@dltech/atlas-core` with module augmentation beside the schema:
 
 ```ts
+import { z } from 'zod'
+
 export type ProbeObserved = { type: 'probe-observed'; label: string }
 declare module '@dltech/atlas-core' {
   interface PluginEventBodies {
@@ -139,27 +141,22 @@ predicate, and optional `entryFolds`.
 
 ### Load a resource
 
-A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signal})`. These members
-are optional: `watch(directory)` names the roots and basenames to watch, `announce(value, ctx)`
-returns the events to append, `announces` lists the event types the resource announces,
-`stale(value)` says if the value is out of date, `background` starts the load without blocking the
-step, `awaitsCloudChange` makes a background resource that follows a changed cloud setting finish
-loading (up to 5 s) before the first step of the turn, and `cloud` names the settings it follows.
-Follow a cloud setting with
-`cloud: [ECloudSetting.McpServers]`, `ECloudSetting.Skills` or `ECloudSetting.PersonalInstructions`,
-comparing `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. `ECloudSetting.Files` and
-`ECloudSetting.Signing` version the Cloud file mounts and the signing key. The host pushes them to the
-sandbox when they change, so a resource does not follow them. Read the value with
-`readResource({ctx, resource})` and reload it with `ctx.resources.reload(name)`. A tool that
-changes a cloud setting declares it with `cloudSettingsChangedBy(input)`; after a successful call the
-host reloads every resource that follows that setting before the call result returns.
+A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signal})`. Read the value with `readResource({ctx, resource})`. To refresh it, call `ctx.resources.reload(name)` on the `PodResources` port.
+- For file changes, return a `ResourceWatch` from `watch(directory)` with `roots` and optional `basenames`. Use `stale(value)` to flag an obsolete value.
+- If `announce(value, ctx)` returns events to append, list their types in `announces`.
+- Set `background` to let the step proceed before the load finishes. With `awaitsCloudChange`, the first step waits up to 5 s for a refresh after a Cloud change.
+- Use `cloud: [ECloudSetting.McpServers]` to follow MCP settings. Resources can also follow `ECloudSetting.Skills` and `ECloudSetting.PersonalInstructions`. Compare `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. The host pushes Cloud file mounts and the signing key directly to the sandbox. Do not follow `ECloudSetting.Files` or `ECloudSetting.Signing` in a resource.
+- A tool declares the settings it changes with `cloudSettingsChangedBy(input)`. After a successful call, the host reloads each affected resource before it returns the result.
 
 ## Capabilities
 
 - `definePlugin({name, ...slots})`, `Plugin`, `PluginSlots`: validate the slots and freeze them.
 - `composePlugins(plugins)`: the `ComposedPlugins`. Two plugins may not register the same tool,
   prompt fragment, resource or command name. Collect `entryFolds` yourself, as the web registry does.
-- `composePod(pods)`, `composePodCommands({factories, ctx})`: the merged pod slot and pod commands.
+- `composePod(pods)`: the `ComposedPod` of the merged pod slots.
+- `composePodCommands({factories, ctx})`: the merged pod commands. Each `PodCommandFactory` in
+  `factories` builds the map of one plugin. The result is an empty map when `ctx` is absent, so pass
+  `ctx` to get the commands.
 - `eventSchemaOf(plugins)`, `eventTypesOf(plugins)`: the decoder and the type list for a session.
 - `crossLatch({ctx, name, level, mayFire})`: fire a level-triggered latch once, and record it.
 - `MacOfflineError`, `PodMcpProxy*`, `McpToken` (`EMcpToken`): the Mac proxy and `mcp.token`. A
@@ -176,7 +173,8 @@ host reloads every resource that follows that setting before the call result ret
   `PodArtifactUpload`, `PodArtifactCommit`, `PodArtifactDataEntry` and `PodArtifactData`.
   `PodArtifactPublish` carries an optional `previewUploadUrl`: when the server answers one, the
   pod captures a JPEG of the committed page and uploads it there, best effort.
-- `EMPTY_*` (`EMPTY_POD`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the default a tier spreads.
+- `EMPTY_*` (`EMPTY_POD`, `EMPTY_CONTROL`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the
+  default a tier spreads.
 
 ## Usage
 

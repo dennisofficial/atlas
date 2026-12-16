@@ -151,8 +151,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `EMemoryScope`, `EMemoryType`, `MemoryEntry`, `MemoryScopeGroup`, `MEMORY_TYPE_LABELS`,
   `buildMemoryGroups({ memories, groupNames })`, `memoryMatchesFilter({ entry, query, type })`,
   `memoryScopeOptionsOf(groups)`, `memoryScopeHintOf(group)`, `memoryClearDescriptionOf(group)`,
-  `memoryKeyInput(key)`, `formatMemoryDate(updatedAt)`: the memory scopes, their rows, and the copy
-  around them. `selectedMemoryNamesOf({ selected, memories })`, `memorySelectionOf({ selectedNames, name, selected })` and `memoryDeleteTitleOf(count)` share bulk selection and deletion copy.
+  `memoryKeyInput(key)`, `formatMemoryDate(updatedAt)`: the memory scopes, their rows, the page title `MEMORY_PAGE_TITLE` ("Memory") and the copy around them. `selectedMemoryNamesOf({ selected, memories })`, `memorySelectionOf({ selectedNames, name, selected })` and `memoryDeleteTitleOf(count)` share bulk selection and deletion copy. `MEMORY_DELETE_TAIL` is the line under the delete title.
 - `memoryKeyOf({ group, name })` preserves the scope and owner. `memoryGroupLabel(group)` falls back to the group ID if the name is absent.
   Apply `MEMORY_MAX_DESCRIPTION_CHARS` and `MEMORY_MAX_BODY_CHARS` to the editor.
   `MEMORY_TYPE_OPTIONS` supplies the editor choices. `MEMORY_TYPE_FILTER_OPTIONS` also includes `MEMORY_ALL_TYPES`, which `isMemoryTypeFilter` accepts.
@@ -238,7 +237,7 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `providerAccountSchema` parses provider accounts. Use `EAccountKind` to distinguish a plan from an API key.
   `AUTH_PROVIDER_OF` maps the catalogue ID to the authentication provider. A blank key name falls back to `DEFAULT_API_KEY_LABEL`.
-- `PROVIDER_CATALOGUE`, `providerGroupsOf`, `providerAccountDetailOf`, `providerKeyMaskOf`, `planNameOf`: provider choices, account groups and account labels.
+- `PROVIDER_CATALOGUE`, `providerGroupsOf`, `providerAccountDetailOf`, `providerKeyMaskOf`, `planNameOf`: provider choices, account groups and account labels. `EProviderId` is the catalogue ID of each provider.
 - `repairActionSpecsOf(args)`, `repairCardViewOf(args)`, `repairCardActionsOf({ specs, accountKnown })`, `ERepairCardAction`, `retryTargetsOf(args)`, `otherAccountsOf(args)`, `accountKindOf(kind)`, `oauthProviderOf(id)`, `repairProviderIdOf(id)`: the credential repair card of a failed run. The specs are the repair actions, the card actions are the specs plus Retry (and Update key when no account can be repaired), and the targets are the main thread and sub-agents to retry.
 - `EKeyDialogMode`, `providerKeyReady`, `providerKeyResult`: API-key form validation and trimmed save values.
 - `createProviderSignIn`, `EProviderSignInState`, `EBrowserSignInResult`, `pollSignInUntilSettled`: the provider sign-in state machine, with surface-supplied API, opener and clock ports. It runs the optional `browser` port first. When that port is absent or answers `EBrowserSignInResult.Fallback`, it runs the paste-code or device-code flow.
@@ -327,6 +326,7 @@ The headless client library that web, the TUI and the mobile app share.
   `savedSizeValueOf`, `sizeValueToSave`, `savedDiskValueOf`, `diskValueToSave`,
   `sandboxSizeOptionsOf`, `sandboxDiskOptionsOf`: its selections and the options including the
   account default. `DEFAULT_SANDBOX_SIZE`, `defaultDiskGbOf`, `sizeKeyOf`, `INHERIT_VALUE`.
+  `SANDBOX_SIZE_TITLE`, `SANDBOX_SIZE_DESCRIPTION`, `SANDBOX_DISK_TITLE` and `SANDBOX_DISK_DESCRIPTION` give the "Size" and "Disk" headings and their copy.
 - `sizeSettingChangesOf(size)` returns raw CPU and memory values. Pass `null` to clear both overrides.
   `SANDBOX_DISK_OPTIONS` lists the disk choices without the inherited option.
 - `prCommentEditorsOf(values)`, `prCommentEditorChanges({ draft })`, `MUTED_EDITORS_KEY`,
@@ -359,7 +359,8 @@ The headless client library that web, the TUI and the mobile app share.
 - Live messages notify the snapshot's listeners at most once every `COALESCE_FLUSH_MS` (50 ms), so a burst such as a 256-frame shell replay renders once. A reader that calls `getSnapshot` still sees the newest state.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `withOlderEvents`, `OLDER_PAGE`: the paged window. It holds every visible event, with no render cap; a page only re-runs the visibility filter over earlier events when visibility changed.
-- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`. The same log hands back the same list, and a grown log keeps the same object for each earlier event, so object-keyed caches such as `createTranscriptFold` stay warm.
+- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`. The same log and `pluginTypes` set return the same list. When the log grows, it preserves earlier event objects for caches such as `createTranscriptFold`.
+- `transcriptEventsOf` finds the last `turn-started` in the log. It drops earlier `run-failed` and `turn-failed` events only for that turn's thread.
 - `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf({ status, now? })`, `sandboxWaitLabelOf({ since?, now? })`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start. A sandbox wake has no work hint or status line. A first start counts the wait from `since` to `now`.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
@@ -483,7 +484,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `podStartHintShowsOf(phase)` accepts both start and stop phases. `podStartHintOf({ pod, openWake, now })` needs an open wake and uses its `startedAt`.
   `podStartStatusLineOf({ pod, elapsedMs })` includes the provider note and adds `POD_START_SLOW_NOTE` at `POD_START_SLOW_AFTER_MS`.
   `WakeRowView.replacePod` enables replacement on a retryable failure or the latest slow wake.
-- `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. A new turn clears the previous failure even before it produces text. `runFailureViewOf({ attention, accountLabelOf, pending? })`: the title, detail, meta and the labelled, ordered actions of the run failure card (`RunFailureAction`, `runFailureActionsOf(args)`). Switch model is always offered. `attentionKeyOf(args)`, `activePendingOf(args)`, `PendingRemedy`, `PENDING_LABELS`: the pending Retry or Resume of one failure.
+- `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. A new turn clears the previous failure even before it produces text.
+- `runFailureViewOf({ attention, accountLabelOf, pending? })` builds the failure card with its title, detail, metadata and ordered `RunFailureAction` labels. `runFailureActionsOf(args)` always includes Switch model but disables it during Retry. Only a sub-agent failure offers View agent.
+- `isPendingRemedy` identifies Retry and Resume as `PendingRemedy` values. Use `PENDING_LABELS` for their progress labels. `attentionKeyOf(args)` combines the failure sequence and run ID. `activePendingOf(args)` ignores a `PendingAction` with another key. It also returns `null` for Resume once the session starts work.
 - `latestRunFailure(events)` ignores a dismissed failure or one before a later operator or assistant message.
   `failureDismissedForTail(events)` also checks legacy failures. `persistedFailureOf(events)` reads the legacy message as a `StepFailure`.
   `runAttentionCopy` uses `INTERRUPTED_TITLE` for an interruption. `BUSY_REASON` explains an unavailable retry.
@@ -581,10 +584,13 @@ The headless client library that web, the TUI and the mobile app share.
   Backoff starts at 250 ms and doubles. Completion must name the signed pathname. `MultipartReply`,
   `MultipartRead`, `MultipartUploadArgs`: the types.
 - `sessionCreateInputOf(args)`, `initialProjectIdOf(args)`: a new session's create input and project. A `preselected` of `NO_PROJECT_PRESELECTION` starts the session without a project. `sessionBootViewOf(args)` gives the sandbox start steps, `bootViewAt(args)` ticks a running start to `now`, and `BootView` types them.
+- From `/session`, `archiveListRequestOf({ projectId, search, after, limit })` builds an `ArchiveListRequest` with `archivedOnly: true`. It trims `search` and omits a blank search, an empty project ID or a missing cursor.
+- `archiveLastCursorOf(page)` returns the last row's `sessionId` and `createdAt` as an `ArchiveCursor`, or `undefined` for an empty page. `archiveNextCursorOf({ page, limit })` returns that cursor only if `archiveHasMoreOf({ count, limit })` is true: the page has at least `limit` rows.
+- `archiveAppendPage({ items, page })` skips session IDs already in `items`. It returns the original list if no rows qualify.
 - `composerSendStateOf`, `contextPercentOf`, `createDraftSync(args)`: send, context, draft write.
 - `queuedMessagesOf`, `queuedNoticesOf`, `stagedQueuedMessagesOf`, `optimisticPlacementOf(args)`: the queued rows. `ESendState` and `withSendState(args)` mark a staged message as sending or failed: it shows before its POST returns, reconciles by `clientId` with the durable rows, and a failed one moves to the queue. `WithdrawTarget`, `WithdrawIntent` (a target plus the request id it was minted for), `WithdrawSettlement`, `withdrawSettlementsOf(args)`, `withdrawRefusalNoticeOf(reason)`: the Edit or Remove of one queued row, settled by the durable `input-withdrawn` or `input-refused`. `requestWithdraw(args)`, `createWithdrawStore()`, `withdrawStore`: the withdraw request and the in-memory per-session intents that hide a row until the settlement for its target arrives; an answer that belongs to an older request for the same target leaves the newer intent held. `operatorSaidOf(said)`, `withdrawOwnedInboxIdsOf(args)`: the messages the operator owns, so the withdraw path alone restores the text and reports a refusal. `ToolPicture` and `firstPictureIn(args)` (in `transcript`) read the media ref a tool result carried.
 
-- From `/stream`, `stagedOutcomesOf({ events, clientIds })` maps each known client ID to its latest `StagedOutcome` (`EStagedOutcome`).
+- From `/stream`, `stagedOutcomesOf({ events, clientIds })` maps each known client ID to its latest `StagedOutcome` (`EStagedOutcome`). A `StagedInput` is a staged row with a `clientId` and an optional `sendState`. For a refusal, the outcome includes the `reason` and the original `text` if available.
   `stagedWithdrawOwnedIdsOf` matches the operator's inbox IDs to staged client IDs. `restorableStagedOf` excludes posted rows and `ALREADY_SENT_REASON`.
 - `placementOf({ working })` chooses `EOutgoingPlacement.Queue` during work and the transcript otherwise.
   `stagedPlacementOf({ staged, events, working })` applies that choice only to pending rows.

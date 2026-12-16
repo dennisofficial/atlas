@@ -105,8 +105,7 @@ only what it can rebuild or drop.
   spawner attached into the context folder of a session, once per sandbox, before its first turn.
   The marker file in the session folder records the placement, so a host takeover never writes
   over the session's own edits. A sandbox that lost its disk places them again.
-- The holder holds a clean sub-agent ending while a sibling from the same spawn step still runs, then
-  wakes the parent once the last member ends. A compacted log cannot lose the group.
+- The holder records each clean sub-agent result in the parent's log as it arrives. It waits for the last member of the spawn group before it wakes the parent. The group survives log compaction.
 - A sub-agent whose turn finishes while it still owns a background shell does not end: it stays
   running (`agent_list`, `isRunning`) and its parent waits for it in the background. Its listener
   stays attached, also after a host takeover and a daemon restart, so the shell ending wakes it once,

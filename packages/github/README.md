@@ -21,9 +21,10 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ## Does not own
 
 - The HTTP routes and their guards. `apps/api` owns the controllers, the tRPC routers and the
-  status mapping from `GithubHttpError`.
+  status mapping from `GithubHttpError` and `GithubUserReadFailed`.
 - The database schema. `@dltech/atlas-db` owns the rows; this package reads and writes them.
 - Configuration storage. The caller builds a `GithubConfig` and passes the ports it needs.
+- The pure reducers this package folds with. `@dltech/atlas-core` owns them.
 
 ## Entry points
 
@@ -37,7 +38,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ### The App and its tokens
 
 - `GithubAppClient`, built from a `GithubConfig`, signs an App JWT and mints installation tokens.
-- `GithubAppInstallationsService` and `GithubAppSyncService` keep the installation rows current.
+- `GithubAppInstallationsService` keeps the installation rows current from the GitHub App API.
+- `GithubAppSyncService.syncIfDue()` uses `GithubAppSyncGate` to limit periodic sync to once per 15 minutes. Redis shares the gate across instances. Without Redis, each gate keeps its own interval. A failed sync releases the claim for a retry.
 - `GithubInstallationTokens` caches a token per installation until shortly before it expires.
 - `GithubFillTokens.find({ repoFullName, installationId })` gives the token for a repository. It is
   the App installation token when there is one, else the token of the hook creator or of a live
@@ -58,8 +60,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubPrOutboxDispatcher` claims rows, runs them, parks a failure for a retry, and dead-letters
   one that keeps failing. Rows of kind `wake` or `thread-signal` are never claimed, so they stay in
   the table unread.
-- `GithubPrEventMailboxService` keeps one delivery per thread and event, with a lease and an ack.
-- `GithubPrFanoutService` pushes a state change or an event to the client frames of a stream.
+- `GithubPrDiscussionDeliveryService` turns an issue-comment, review or review-comment webhook into one mailbox row for each subscribing user. It skips events without subscribers.
+- `GithubPrEventMailboxService` keeps one delivery row per thread and event. A replay lease holds an unread row, and `acknowledge` ends the lease after a thread journals the event.
+- `GithubPrFanoutService` pushes a state change or an event to the client frames of a stream. It writes through a `PrFrameBus`. `LocalPrFrameBus` carries a frame inside one process only, and `RedisPrFrameBus` carries it to every API instance.
 
 ### Pull-request state
 
@@ -91,8 +94,7 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `prStreamFrames({ signal, attach, onEnded? })` turns a fan-out attachment into the frames of a
   PR stream. `onEnded` gets how the stream ended: an `EPrStreamEnd` reason, the lifetime and the
   frame count.
-- `GithubPrEventMailboxService` gives the `replayUndelivered`, `replayForThread` and
-  `acknowledge` steps of a stream.
+- `GithubPrEventMailboxService.replayUndelivered({ userId })` includes unconsumed events after the replay lease expires. Supply a `GithubThreadReplay` callback to use `replayForThread({ userId, threadId })`.
 - `buildGithubSweeps({ config, cipher, redis })` builds `pollSweeper`, `hookSweep`, `webhookInbox`,
   `deliveries`, `outbox`, `store` and `fanout` over one request coordinator. `dispose` tears the
   fan-out down.
@@ -104,8 +106,10 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubDeviceClient.exchangeRedirectToken({clientId, clientSecret, code, redirectUri})` exchanges
   a browser authorization code. Its device methods remain for SSH and headless TUI sessions.
   A spec supplies `fetchFn` for either path.
-- `GithubRepoReads` lists repositories, branches and trees, reads a file, and reads the last four
-  commits on a branch (`recentCommits`, one GraphQL call with authors, signature and check rollup).
+- `GithubRepoReads` lists repositories, branches and trees, and reads a file.
+- `GithubRepoReads.recentCommits({ source, token, owner, repo, ref })` reads up to four commits in one GraphQL call. Pass `ref: null` for the default branch. `RecentCommitsPage` includes the branch's commit list URL, or `url: null` if the read finds no repository. Each `RecentCommit` includes author and signature data. Without a check rollup, `checks` is `null`.
+- `GithubUserReads` reads with the token that the caller passes: a user's OAuth token, or the App installation token of a covered repository. It reads check annotations, head checks, a pull request with its required contexts, and repository hooks.
+- `GithubHeadReads` reads the pulls of a head branch and the parent of a fork. Each instance caches the parent by repository name.
 
 ### Ports
 
@@ -115,6 +119,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   worker that builds its graph per run. `@dltech/atlas-pods`' `SecretCipher` is a
   `GithubSecretCipher` already.
 - `GithubHttpError`: a failure with a status, which the caller maps to its own HTTP error.
+- `GithubUserReadFailed`: a failed read with the GitHub status. Check `rateLimited` and the optional `retryAfterMs` before a retry.
+- `GithubRequestCoordinator` holds the request-budget windows, the refresh cursors and the repository-access proofs. It uses Redis when the port is configured, else the memory of one process.
+- `withGithubRequestBudget({ store, run })` applies the budget to GitHub calls inside `run`.
 
 ### Logging
 
@@ -138,10 +145,11 @@ const client = new GithubAppClient(config)
 ## Rules
 
 - Build every service with `new`. There are no decorators and no container in this package.
-- Treat `GithubHttpError` as the only error a caller must map. Every other failure is a bug.
+- Map `GithubHttpError` and `GithubUserReadFailed` to your own HTTP errors.
+- If `isGithubBudgetParked(failure)` returns `true`, defer the queued work without counting an attempt.
 - Read the package through its entry points. Never import a deep path.
 
 ## See also
 
-- `apps/api/src/api/cloud/github` for the Nest adapters, controllers and routers.
-- `packages/core/src/github` for the pure reducers this package folds with.
+- [docs/realtime-pr-ci.md](../../docs/realtime-pr-ci.md) for the delivery design and the mailbox replay.
+- [docs/architecture.md](../../docs/architecture.md) for the package boundaries.

@@ -11,7 +11,6 @@ thread. The API composes it as the `images` plugin.
 - The routing between the two gateway shapes: `google/` image ids run as language models, and
   every other id runs as an image model.
 - The Zero Data Retention refusal, and the list of models that support it.
-- The `images.generate` feature line in the agent prompt.
 
 ## Does not own
 
@@ -50,11 +49,12 @@ thread. The API composes it as the `images` plugin.
 
 ## Plugin contributions
 
-### The tool the model sees
+### Pod tier (`imagesPod`)
 
-| Tool             | What it does                                                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `image_generate` | `prompt`, optional `images` (up to 8 absolute sandbox paths to edit), optional `model` (falls back to the operator's chosen image model, `google/gemini-3.1-flash-image` by default). |
+| Kind   | Name              | What it adds                                                                                                                                                                          |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tool   | `image_generate`  | `prompt`, optional `images` (up to 8 absolute sandbox paths to edit), optional `model` (falls back to the operator's chosen image model, `google/gemini-3.1-flash-image` by default). |
+| Prompt | `images.generate` | Applies to every prompt group, and tells the model to create or edit an image with the tool.                                                                                          |
 
 The tool writes one file to `<session>/generated-images/` and returns the path, the media type,
 the byte length, the width and the height. A picture past the inline limit comes back as text with

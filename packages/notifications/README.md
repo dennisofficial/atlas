@@ -39,8 +39,8 @@ Redis and sends the pushes.
 
 ### Describe a device
 
-- `NotifyDevice`: an `id`, a `kind`, a `token` and a `secret`. The secret holds the Web Push
-  subscription keys. It is `null` for Expo and APNs devices.
+- `NotifyDevice`: a Web Push device puts its endpoint
+  in `token` and JSON `{ p256dh, auth }` in `secret`. An Expo or APNs device has `secret: null`.
 
 ### Name the payload keys
 
@@ -56,19 +56,15 @@ Redis and sends the pushes.
 
 - `NotificationTransport`: one interface with a `kind`, `deliver` and `clear`.
 - `NotifyResult`: the `deviceId`, the flag `sent`, the optional flag `gone`, and the optional
-  `error` that names why a device was not sent. A transport sets `gone` when the token is dead, so
-  the caller can remove the row.
+  `error` that names why a device was not sent.
 
 ### Find the moment in a sessions list
 
-- `InAppRow`: one row of the list. It holds the session id, the title, the status, the pod power
-  phase (`powerPhase`, `null` before Agent37 reports one), the read marker, the head seq, the
-  nested flag, and the last turn with its time and its notify facts.
+- `InAppRow` holds the session state and the last turn's notification facts. `powerPhase` is `null` before Agent37 reports one. `inAppRowOf` sets `nested` only if the source has both `nested: true` and a `spawnedBy` value.
 - `inAppRowOf`: reads a session summary into a row.
 - `HeldNotice`: a notice that waits for its turn: the session id, the turn seq and the due time.
-- `inAppScanOf`: gives the notices to show now and the held notices to keep. It says nothing for
-  the first list or a new row. A row gives a moment when its last turn ending is newer, or when its
-  status newly waits for the operator. `inAppDueOf` decides to show, to stay silent or to wait.
+- `inAppScanOf(args)` returns notices to show now and held notices to keep. Pass the last row map as `previous`, or `null` for the first list. Supply an ISO time as `now`. Return `false` from `enabled(moment)` to suppress a notice.
+- The scan detects no new moment on the first list or for a new row. It detects a newer turn end or a change to a status that waits for the operator. `inAppDueOf` decides whether to show the notice, stay silent or wait.
 - `dueNoticesOf`: turns the held notices that are due into moments, and drops the ones a newer
   turn replaced, or whose session runs again. A row whose pod phase is `failed` is not active, so a
   pod that died does not count as running again and its held notice still arrives.
@@ -91,7 +87,8 @@ Redis and sends the pushes.
   the session id, so a second moment replaces the first.
 - `clear` posts `{ type: 'clear', sessionId }`, and skips an Apple push host, which needs a visible
   notification for every push.
-- A `404` or a `410` reports the device `gone`, as does a secret with no subscription keys.
+- A `404` or a `410` is a permanent failure: the device is `gone`. So is a missing or invalid
+  secret. Any other failure is transient: the device is unsent, with no `error`, so keep its row.
 - `webPushTopicOf(sessionId)` and `WEB_PUSH_TTL_S`: the topic and the lifetime.
 
 ### Send Expo push
@@ -101,8 +98,8 @@ Redis and sends the pushes.
   `threadId` of the session, and the payload data. `sound` is `'default'` unless the notice is
   silent. It sends at most 100 messages per request.
 - `clear` posts `{ contentAvailable: true, data: { clearSessionId } }` with no title and no body.
-- A ticket with `details.error === 'DeviceNotRegistered'` reports the device `gone`. A refused or
-  unreachable request reports every device unsent.
+- A ticket with `status: 'error'` and `details.error === 'DeviceNotRegistered'` reports the device
+  `gone`. A refused or unreachable request reports every device of its batch unsent.
 - An unsent device carries `error`: the ticket's `details.error`, the code of a refused request
   (`UNAUTHORIZED` when the project needs an access token and none was sent), `http-<status>`, or an
   `EExpoSendError` value.
@@ -119,14 +116,13 @@ Redis and sends the pushes.
 
 ### Read a Mac push
 
-- `macPushOf(userInfo)`: a clear, or a notification with its `seq` and the optional `moment` and `sentAt`. It gives nothing for a payload it does not know.
+- `macPushOf(userInfo)` returns `null` for an unknown payload. Use `kind` to distinguish `EMacPush.Clear` from `EMacPush.Notification`. Both include `sessionId`. A notification also carries `seq` and optional `moment` and `sentAt`.
 - `groupsToRemove({ history, sessionId | readSessionIds })`: the distinct group ids that a notification history holds for those sessions.
-- `EMacPush`: `Clear` and `Notification`.
 
 ### Report presence from a client
 
-- `startPresenceReports({ read, report, subscribe, clock })`: reports on start, on every change and every 30 s while foreground. Returns a stop function. The package touches no DOM.
-- `read` gives a `PresenceState`: the open `sessionId` or `null`, and the `foreground` flag. `clock` has `setInterval` and `clearInterval`.
+- `startPresenceReports({ read, report, subscribe, clock, every })`: reports on start, on every change and every 30 s while foreground. Set `every` in milliseconds to change the interval. It returns a stop function. The package touches no DOM.
+- `read` gives a `PresenceState`: the open `sessionId` or `null`, and the `foreground` flag. `clock` supplies `setInterval` and `clearInterval`.
 
 ## Usage
 
@@ -143,9 +139,8 @@ const nextTimerAt = earliestDueAt(scan.held)
 ## Rules
 
 - Give each device to the transport of its own kind. The transport does not filter the list.
-- Set `gone` to true only when the provider says the token is dead. The caller removes the row.
+- Remove a device row only when the transport returns `gone: true`.
 - Do not put policy in a transport. The decision belongs to `@dltech/atlas-core`.
-- Keep `previous` from the last list. The first list gives no notice.
 - Give each surface the same rows. The web app and the phone read the sessions list.
 - Import `/server` only on a server. It needs Redis. Import `/client` in a browser or an app.
 - An APNs token is the device token; the transport signs its own provider token.

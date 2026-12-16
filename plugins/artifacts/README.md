@@ -12,7 +12,6 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
   by the artifact name.
 - The push flow in the pod: list the source, apply the selection policy, build when `artifact.json`
   declares `build`, upload each file to its presigned URL and commit the version.
-- The prompt fragment that points the model at the artifact tools and the `references/artifacts.md` page of the built-in atlas skill, which teaches the static, build and worker ways to make an artifact.
 
 ## Does not own
 
@@ -39,27 +38,27 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
 
 - `pushArtifact({ ctx, folder, name, signal })`: reads `artifact.json` when it exists, lists the
   files, runs the build, uploads and commits. It answers the committed artifact, the version and the
-  file counts, or the reason it pushed nothing.
+  file counts, or the reason it pushed nothing. When the control plane returns a
+  `previewUploadUrl`, the push also captures a 960×600 JPEG of the live page after the commit and
+  uploads it. The capture uses the pod's Playwright and permits only same-origin HTTPS GETs. A timeout, missing browser or failed preview upload does not undo the push.
 - `runBuild({ ctx, folder, build, signal })`: runs `install` and then `cmd` inside the folder until
   `timeoutSec`, keeping the last `ARTIFACT_LOG_MAX_CHARS` characters of output.
-
-When the pod gets a `previewUploadUrl`, it captures a 960×600 JPEG of the live page after commit. Capture uses the pod's Playwright installation and permits only same-origin HTTPS GETs. A timeout, missing browser or failed upload leaves the push successful without a preview.
 - `artifactsRootOf({ projectDirectory, homeDirectory })` and `artifactFolderOf({ root, name })`: the
   folder a name maps to.
 - `artifactNameSchema`: a lowercase slug of 1 to 48 letters, digits and dashes.
 
 ## Plugin contributions
 
-| Tool              | What it does                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `artifact_create` | Mints the artifact, makes its folder, writes a starter `index.html` and publishes it, so the URL is live at once.    |
-| `artifact_push`   | Publishes the folder at its fixed URL, building first when `artifact.json` says how.                                 |
-| `artifact_pull`   | Replaces the folder with the live source of the artifact, so another session can continue it.                        |
-| `artifact_list`   | Lists every artifact with its URL and whether a local folder holds it.                                               |
-| `artifact_data`   | Lists, reads, writes or deletes keys in the artifact's shared JSON store, the same one `window.atlas.storage` reads. |
+### Pod tier (`artifactsPod`)
 
-The prompt fragment `artifacts.tools` applies to every prompt group, so sub-agents build artifacts
-the same way.
+| Kind   | Name              | What it adds                                                                                                         |
+| ------ | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Tool   | `artifact_create` | Mints the artifact, makes its folder, writes a starter `index.html` and publishes it, so the URL is live at once.    |
+| Tool   | `artifact_push`   | Publishes the folder at its fixed URL, building first when `artifact.json` says how.                                 |
+| Tool   | `artifact_pull`   | Replaces the folder with the live source of the artifact, so another session can continue it.                        |
+| Tool   | `artifact_list`   | Lists every artifact with its URL and whether a local folder holds it.                                               |
+| Tool   | `artifact_data`   | Lists, reads, writes or deletes keys in the artifact's shared JSON store, the same one `window.atlas.storage` reads. |
+| Prompt | `artifacts.tools` | Points every prompt group to `references/artifacts.md` in the `atlas` skill for static sites, builds and workers.    |
 
 ## Usage
 

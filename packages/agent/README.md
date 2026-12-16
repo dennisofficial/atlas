@@ -39,9 +39,12 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   - `Paused` carries the `callId` and `reason` of a pending tool call, for example a request for approval.
   - `Parked` carries the `callId` of a call whose result arrives later from outside the turn. The
     turn that settles it continues the work.
+  - `Interrupted` reports the result of `committedSinceLastMessage` in `committed`.
+  - `WaitingForModel` leaves the turn open. Check `waiting.cause` for a model availability or control plane issue. `waiting.resetAt` can be `null`.
   - `HandoffPaused` ends `relocation-paused`: a handoff continues the turn on another host. Do not
     retry it here.
   - `Failed` carries `message`, `cause` and an optional `failure`. Every status carries `runId`.
+- `committedSinceLastMessage(events)` checks events after the last `user-said`. It returns `true` for `tool-called` or for `assistant-said` with a text part.
 - `PauseSignal`: pause a running turn at the next step boundary. `say`, `runTurn` and `resume` take it
   as `pause`; a paused turn ends `relocation-paused`. `beginModelStep` refuses a new model step once
   paused, and `abortModelStep` cuts the stream and nothing else for a hand-off. `beginStepSettle`

@@ -34,20 +34,17 @@ route resolution and the file selection. The API and the serving worker agree th
 
 - `parseSpec(raw)`: returns an `ArtifactSpec` or throws `ArtifactSpecError`.
 - `specHash(spec)`: returns the canonical hash of a spec.
-- `artifactSpecSchema`, `SPEC_FILE_NAME`, `ArtifactSpec`: the schema, the file name
-  `artifact.json` and the inferred type. `runtime` is `static` (the default) or `worker`, and a
-  worker spec needs `worker.main` under `_worker/`. The `build` fields are `runtime` (`node22`),
-  `install`, `cmd`, `outDir` and `timeoutSec`. `serve` has `spa: false` and an optional `notFound`.
-  `publish` has `include: []` and `exclude: []`.
-- `ManifestEntry`: `path`, `tree` (`'src'` or `'dist'`), `sha256`, `size` and `type`.
+- `sha256Hex(bytes)` takes a `Uint8Array`. Use it for raw bytes, not a spec object.
+- `artifactSpecSchema` validates `artifact.json` (`SPEC_FILE_NAME`). The default runtime is `static`. For `worker`, put `worker.main` under `_worker/` (`WORKER_DIRECTORY`).
+- A `build` needs `cmd` and a relative `outDir` below the artifact root. It uses `node22` and can run `install` first. `timeoutSec` defaults to 300 and accepts 10 through 900.
+- `serve.spa` defaults to `false`. An optional `serve.notFound` names a relative path. Both `publish.include` and `publish.exclude` default to empty lists.
 
 ### Check a version
 
-- `parseManifest(raw)`: returns the entries or throws `ArtifactManifestError`.
+- `parseManifest(raw)` returns `ManifestEntry` records or throws `ArtifactManifestError`. Use `ManifestTree` to distinguish source files (`'src'`) from output files (`'dist'`) at the same path.
 - `safeParseManifest(raw)`: returns `{ ok: true, entries }` or `{ ok: false }`.
 - `manifestHash(entries)`: the hash of a version.
-- `entriesByPath(entries, tree)`: the `Map` of the path to the entry in one tree, where `tree` is
-  `'src'` or `'dist'`.
+- `entriesByPath(entries, tree)`: the `Map` of the path to the entry in one `ManifestTree`.
 - `exceededBy(entries)`: returns `{ reason }`, or `null` when the version fits.
 - `MAX_FILES_PER_VERSION`, `MAX_BYTES_PER_VERSION`, `MAX_BYTES_PER_USER`: the version and user
   limits.
@@ -70,8 +67,7 @@ route resolution and the file selection. The API and the serving worker agree th
 
 - `sanitizeRequestPath(pathname)`: the safe path. It returns `null` when the function refuses the
   path.
-- `routeCandidatesOf(args)`: the candidate keys in try order and the not-found key. It returns
-  `null` when the function refuses the path.
+- `routeCandidatesOf(args)` returns a `RouteResolution` or `null` for an unsafe path. Try each `RouteCandidate` in order. The fallback `notFound` can be `null`.
 - `contentTypeOf(path)`, `UNKNOWN_CONTENT_TYPE`: the response type of a file.
 
 ### Select the files to publish
@@ -88,12 +84,12 @@ route resolution and the file selection. The API and the serving worker agree th
 - `isSubdomain`, `assertSubdomain`: the check and the checked value.
 - `subdomainOfBytes(bytes)`, `subdomainOfLabel(label)`: a subdomain from random bytes, or the
   normalized label, or `null` when the label is not a subdomain.
-- `subdomainSchema`, `SUBDOMAIN_PATTERN`, `SUBDOMAIN_LENGTH`: the format.
+- `subdomainSchema`, `Subdomain`, `SUBDOMAIN_PATTERN`, `SUBDOMAIN_LENGTH`: the format and the
+  checked type.
 
 ### Type a worker module
 
-- `workerModuleTypeOf(path)`: the module type of a file under `_worker/` for a Dynamic Worker:
-  `js` for `.js` and `.mjs`, `cjs`, `json`, `wasm`, and `text` for every other extension.
+- `workerModuleTypeOf(path)` selects the `WorkerModuleType` for a Dynamic Worker. Both `.js` and `.mjs` give `js`. Files with `.cjs`, `.json` or `.wasm` keep their module type. Other files default to `text`.
 
 ### Link a project folder to an artifact
 

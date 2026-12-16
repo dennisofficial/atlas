@@ -5,7 +5,6 @@ Gives a thread named memory entries that live in Atlas Cloud, and records the me
 ## Owns
 
 - The `memory` tool and its four actions: `write`, `read`, `edit` and `delete`.
-- The `memory-index` resource and the `memory-index` hook that adds the index to each step.
 - The `memory-reconcile` notice that tells the model when the index grows too large.
 
 ## Does not own
@@ -38,17 +37,15 @@ Gives a thread named memory entries that live in Atlas Cloud, and records the me
 
 ### Pod tier (`memoryPod`)
 
-| Kind       | Name                        | What it adds                                                                             |
-| ---------- | --------------------------- | ---------------------------------------------------------------------------------------- |
-| Tool       | `memory`                    | `write`, `read`, `edit` and `delete` on one entry in the global, group or project scope. |
-| Hook       | `memory-index` (beforeTurn) | Records the index as pinned context once a load is recorded, and nothing before.         |
-| Resource   | `memory-index`              | The rendered index text for this session.                                                |
-| Prompt     | `memory.instructions`       | Describes the four kinds of memory and the rules for each.                               |
-| Child deny | `memory`                    | A sub-agent cannot call the tool.                                                        |
+| Kind       | Name                        | What it adds                                                                                                                         |
+| ---------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Tool       | `memory`                    | `write`, `read`, `edit` and `delete` on one entry in the global, group or project scope.                                             |
+| Hook       | `memory-index` (beforeTurn) | At the start of a turn, the hook pins the index as context if the resource has loaded. It emits nothing before that.                 |
+| Resource   | `memory-index`              | The rendered index text for this session.                                                                                            |
+| Prompt     | `memory.instructions`       | Reaches the main thread only. Tells the model when to read entries, when to trust them, which scope to save to and what not to save. |
+| Child deny | `memory`                    | A sub-agent cannot call the tool.                                                                                                    |
 
 A write can also return a system notice of kind `memory-reconcile`. The notice names the entries that need a rewrite, so the index stays small.
-
-The `memory.instructions` prompt reaches the main thread only, so a sub-agent does not get it.
 
 ### Core tier (`memoryCoreSlots`)
 
