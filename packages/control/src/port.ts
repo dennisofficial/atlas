@@ -334,6 +334,7 @@ export type AppendOpening = {
   lease: Lease | undefined
   mainThreadId: string
   view: SessionViewRow | undefined
+  at?: string | undefined
 }
 
 export type CommittedSessionView = SessionViewRow & { foldKey: string }

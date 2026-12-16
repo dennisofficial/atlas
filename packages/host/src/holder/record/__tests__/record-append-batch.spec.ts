@@ -141,6 +141,54 @@ describe('SessionRecord one commit per append', () => {
 })
 
 describe('SessionRecord daemon acks', () => {
+  it('commits the next append while the daemon still holds the previous result', async () => {
+    const { plane, epoch } = await countedPlane()
+    const remoteCalls = remoteCallsOf()
+    const started = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<void>()
+    let headAtAck: number | undefined
+    remoteCalls.ackScope = async () => {
+      headAtAck = (await plane.head({ threadId: THREAD })).seq
+      started.resolve()
+      await reply.promise
+    }
+    const record = await SessionRecord.open({
+      plane,
+      threadId: THREAD,
+      epoch,
+      timers,
+      remoteCalls,
+      daemonTools: new Set(['read']),
+      nowIso: () => AT,
+    })
+    const runId = toRunId('run-1')
+    const first = record.append({
+      threadId: THREAD,
+      runId,
+      drafts: [
+        { type: 'tool-result', callId: toCallId('call-1'), name: 'read', output: { ok: true } },
+      ],
+    })
+    await started.promise
+    const next = record.append({
+      threadId: THREAD,
+      runId,
+      drafts: [{ type: 'assistant-said', parts: [{ type: 'text', text: 'done' }] }],
+    })
+    try {
+      const committed = await Promise.race([
+        next.then(() => true),
+        new Promise<boolean>((resolve) => setImmediate(() => resolve(false))),
+      ])
+      expect(headAtAck).toBe(1)
+      expect(committed).toBe(true)
+      expect((await plane.head({ threadId: THREAD })).seq).toBe(2)
+    } finally {
+      reply.resolve()
+      await Promise.all([first, next])
+    }
+  })
+
   it('acks every daemon tool-result scope after the single commit', async () => {
     const { plane, epoch, calls } = await countedPlane()
     const acked: string[] = []

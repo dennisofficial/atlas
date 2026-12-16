@@ -140,7 +140,7 @@ only what it can rebuild or drop.
 
 ### Keep the record
 
-- `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane.
+- `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane. After a tool result commits, the host asks the daemon to discard its saved copy. The next write does not wait for the daemon's reply. On takeover the new host retries cleanup from the record.
 - `RecordCache`: claims a thread from its newest usable `ThreadCheckpoint` row (verified against
   the hash chain, its digest and the fold key) and folds only the suffix after it into a
   `HostState`; with no usable row it folds the whole log. It keeps a window of events from

@@ -209,7 +209,7 @@ export const appendIn = async (params: {
       before: seat.state,
       after: seat.after,
       hooks: params.viewHooks,
-      nowIn: params.nowIn ?? (() => tx.now()),
+      nowIn: params.nowIn ?? (async () => opening.at ?? tx.now()),
     })
   }
   return { ok: true, head: accepted.head }

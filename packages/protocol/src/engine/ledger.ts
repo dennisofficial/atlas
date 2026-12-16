@@ -73,11 +73,8 @@ export class CallLedger {
     const outcome = this.lock.run<LedgerOutcome>({
       key: args.key,
       task: async () => {
-        const stepRun = () =>
-          stepCalls({
-            state: this.protocol,
-            input: { type: 'run', key: args.key, dispatched: true, epoch: args.epoch },
-          })
+        const input = { type: 'run', key: args.key, dispatched: true, epoch: args.epoch } as const
+        const stepRun = () => stepCalls({ state: this.protocol, input })
         let stepped = stepRun()
         if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
         const spawns = stepped.effects.spawned.includes(args.key)
@@ -143,18 +140,25 @@ export class CallLedger {
           input: { type: 'ack', key: args.key, resultRecorded: true, epoch: args.epoch },
         })
         if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
-        if (!this.calls.has(args.key)) return unknownKey(args.key)
+        const call = this.calls.get(args.key)
+        if (call === undefined) {
+          const stored = await this.readStored(args.key).catch(() => undefined)
+          if (stored?.state !== ECallJournalState.Done) return unknownKey(args.key)
+          if (args.epoch < this.protocol.epoch || args.epoch < stored.epoch)
+            return staleEpoch(args.epoch)
+          await this.discard(args.key)
+          return { ok: true }
+        }
         if (!stepped.effects.deleted.includes(args.key)) {
           return refused({
             errorKind: EDaemonErrorKind.NotDone,
             message: `${args.key} is still running`,
           })
         }
-        const call = this.calls.get(args.key)
         this.protocol = stepped.state
         this.calls.delete(args.key)
         this.arrivals.forget(args.key)
-        await call?.output.drain()
+        await call.output.drain()
         await this.discard(args.key)
         return { ok: true }
       },
@@ -169,11 +173,7 @@ export class CallLedger {
     return this.scopes.cancel({ ...this.cancelArgs(), scope: args.scope, epoch: args.epoch })
   }
 
-  private cancelArgs(): {
-    state: SteppedCalls
-    calls: Map<string, LiveCall>
-    arrivals: RunArrivals
-  } {
+  private cancelArgs() {
     return { state: this.protocol, calls: this.calls, arrivals: this.arrivals }
   }
 

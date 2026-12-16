@@ -679,7 +679,7 @@ export class ControlPlane {
           pluginViews: this.pluginViews,
           appendHooks: this.appendHooks,
           viewHooks: this.viewHooks,
-          nowIn: () => this.nowIn(tx),
+          nowIn: this.clock === undefined ? undefined : () => this.nowIn(tx),
           ...params,
         }),
       )
