@@ -50,6 +50,7 @@ beforeAll(() => {
   GlobalRegistrator.register()
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   globalThis.fetch = (async (input: RequestInfo | URL) => {
+    if (String(input).endsWith('.bin')) return new Response(null, { status: 404 })
     calls.push(String(input))
     return new Response(JSON.stringify(REMOTE), { status: 200 })
   }) as typeof fetch

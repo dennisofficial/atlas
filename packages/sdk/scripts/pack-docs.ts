@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +8,7 @@ import { generateReference } from './reference'
 const here = dirname(fileURLToPath(import.meta.url))
 const packageDir = join(here, '..')
 
-const exampleLink = /\.\.\/examples\/([\w.-]+\.ts)/g
+const exampleLink = /\.\.\/examples\/((?:[\w-]+\/)*[\w.-]+\.(?:ts|json|txt))(?=[)#])/g
 
 export const agentsInstructions = `# @byatlas/agent-sdk
 
@@ -15,7 +16,7 @@ The guides in \`docs/\` and \`docs/reference.md\` document the version of this p
 
 - Read \`docs/README.md\` for the guides index and \`docs/reference.md\` for every export, its signature and its options.
 - Prefer these installed files over the website or the source repository when the installed version is what you code against.
-- \`examples/*.ts\` are complete, typechecked files that the guides excerpt. Copy one rather than reconstructing it.
+- Copy the typechecked examples from \`examples/\`. For a cookbook, copy the full directory including its fixtures.
 `
 
 export const referencedExamples = (docs: readonly string[]): readonly string[] =>
@@ -47,14 +48,17 @@ export const packDocs = async (paths: {
     `# SDK reference\n\n${paths.reference()}\n`,
     'utf8',
   )
-  const available = new Set((await readdir(paths.examples)).filter((name) => name.endsWith('.ts')))
   const examples = referencedExamples(bodies)
-  const missing = examples.filter((name) => !available.has(name))
+  const missing = examples.filter((name) => !existsSync(join(paths.examples, name)))
   if (missing.length > 0) {
     throw new Error(`The SDK docs link to missing examples: ${missing.join(', ')}.`)
   }
   await Promise.all(
-    examples.map((name) => copyFile(join(paths.examples, name), join(distExamples, name))),
+    examples.map(async (name) => {
+      const destination = join(distExamples, name)
+      await mkdir(dirname(destination), { recursive: true })
+      await copyFile(join(paths.examples, name), destination)
+    }),
   )
   await writeFile(join(paths.dist, 'AGENTS.md'), agentsInstructions, 'utf8')
   return { docs: [...docNames, 'reference.md'], examples }

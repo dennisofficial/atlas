@@ -1,0 +1,9 @@
+{
+  "repository": "acme/payments",
+  "commit": "9f2c1ab",
+  "workflow": "ci",
+  "job": "unit (node 22)",
+  "conclusion": "failure",
+  "failingTest": "src/__tests__/refund.spec.ts > refunds a partial amount",
+  "runUrl": "https://github.com/acme/payments/actions/runs/18422031"
+}

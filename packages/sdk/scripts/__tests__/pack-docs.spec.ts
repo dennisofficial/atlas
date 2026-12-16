@@ -76,6 +76,27 @@ describe('packDocs', () => {
     }
   })
 
+  test('ships the linked cookbook source and fixtures without unrelated files', async () => {
+    const root = setup()
+    try {
+      const source = join(root, 'examples', 'recipe')
+      mkdirSync(join(source, 'fixtures'), { recursive: true })
+      const names = ['fixtures/event.json', 'fixtures/log.txt', 'main.ts']
+      for (const name of [...names, 'other.ts']) writeFileSync(join(source, name), name)
+      writeFileSync(
+        join(root, 'docs', 'recipe.md'),
+        names.map((name) => `[${name}](../examples/recipe/${name})`).join('\n'),
+      )
+      const packed = await packDocs(pathsOf(root))
+      const dist = join(root, 'dist', 'examples', 'recipe')
+      expect(packed.examples).toEqual(['lifecycle.ts', ...names.map((name) => `recipe/${name}`)])
+      expect(readdirSync(dist).sort()).toEqual(['fixtures', 'main.ts'])
+      for (const name of names) expect(readFileSync(join(dist, name), 'utf8')).toBe(name)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   test('fails when a doc links to an example the package does not hold', async () => {
     const root = setup()
     try {
