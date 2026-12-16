@@ -108,3 +108,4 @@ export function createMenuTemplate({ dispatch, quit }) {
     },
   ]
 }
+
