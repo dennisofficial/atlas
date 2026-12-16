@@ -22,6 +22,8 @@ const MOUNT: ScopedFileMount = { path: '~/.config/tool.env', contents: 'x', mode
 
 const controllerOf = (args: {
   cloudVersions: CloudVersionsReader | undefined
+  token?: () => Promise<string | null>
+  signingKey?: Parameters<typeof prepareControllerOf>[0]['signingKey']
   mounts?: () => Promise<readonly ScopedFileMount[]>
   instanceId?: string
   preparedOn?: PreparedOn | undefined
@@ -52,8 +54,8 @@ const controllerOf = (args: {
     projectFiles: { read: args.mounts ?? (async () => [MOUNT]) },
     cloudVersions: args.cloudVersions,
     projectId: null,
-    github: { read: async () => null },
-    signingKey: undefined,
+    github: { read: args.token ?? (async () => null) },
+    signingKey: args.signingKey,
     preparedOn: Promise.resolve(args.preparedOn),
     instanceId: async () => args.instanceId ?? 'inst-1',
     timers: { now: () => Date.now(), ...systemTimers },
@@ -62,6 +64,36 @@ const controllerOf = (args: {
   })
 
 describe('full prepare records the Cloud versions it mounted', () => {
+  it('overlaps independent reads but takes the version snapshot before reading files and signing', async () => {
+    const order: string[] = []
+    const controller = controllerOf({
+      cloudVersions: async () => {
+        order.push('versions')
+        await Promise.resolve()
+        order.push('snapshot')
+        return { files: '1:10', signing: '1:5' }
+      },
+      token: async () => {
+        order.push('token')
+        return null
+      },
+      signingKey: {
+        read: async () => {
+          order.push('signing')
+          await Promise.resolve()
+          order.push('key')
+          return null
+        },
+      },
+      mounts: async () => {
+        order.push('mounts')
+        return [MOUNT]
+      },
+    })
+    expect((await controller.prepare()).ok).toBe(true)
+    expect(order).toEqual(['versions', 'token', 'snapshot', 'signing', 'mounts', 'key'])
+  })
+
   it('answers the files version with what was mounted, and the signing version', async () => {
     const order: string[] = []
     const controller = controllerOf({

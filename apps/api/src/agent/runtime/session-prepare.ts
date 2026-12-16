@@ -142,23 +142,25 @@ export const prepareControllerOf = (args: {
         mountsUnread = false
         let mounted: readonly ProjectFileOutcome[] = []
         const { token, mounts, versions } = await timings.time(EPrepareWork.Access, async () => {
-          const versions = await abortable(
-            args.cloudVersions?.() ?? Promise.resolve(undefined),
-            signal,
-          )
-          const token = await abortable(args.github.read({ userId }), signal)
-          const signing = await prepareSigning({
-            reader: args.signingKey,
-            files,
-            calls,
-            userId,
-            launchDirectory,
-            signal,
-            log: args.log,
-          })
+          const [versions, token] = await Promise.all([
+            abortable(args.cloudVersions?.() ?? Promise.resolve(undefined), signal),
+            abortable(args.github.read({ userId }), signal),
+          ])
+          const [signing, mounts] = await Promise.all([
+            prepareSigning({
+              reader: args.signingKey,
+              files,
+              calls,
+              userId,
+              launchDirectory,
+              signal,
+              log: args.log,
+            }),
+            projectFileMounts(signal),
+          ])
           await shellEnv.refresh({ token, signing, launchDirectory, signal })
           await args.refreshSecrets(signal)
-          return { token, mounts: await projectFileMounts(signal), versions }
+          return { token, mounts, versions }
         })
         const prepared = await ensureWorkspace({
           timings,

@@ -121,16 +121,17 @@ export const mountProjectFiles = async (args: {
   }
   const { deps } = args
   const worktreeMounts = repositoryMountsOf(args.mounts)
-  const checkouts =
+  const [checkouts, home] = await Promise.all([
     worktreeMounts.length === 0
       ? [args.launchDirectory]
-      : await checkoutsOf({
+      : checkoutsOf({
           processes: deps.processes,
           launchDirectory: args.launchDirectory,
           ...(deps.signal === undefined ? {} : { signal: deps.signal }),
-        })
+        }),
+    sandboxHomeOf({ processes: deps.processes }),
+  ])
   const [main, ...worktrees] = checkouts
-  const home = await sandboxHomeOf({ processes: deps.processes })
   const outcomes = await writeProjectFiles({
     mounts: args.mounts,
     files: deps.files,

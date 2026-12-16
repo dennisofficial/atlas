@@ -26,16 +26,19 @@ export const captureCheckedOut = async (args: {
   launchDirectory: string
   onCheckedOut: CheckoutReport | undefined
 }): Promise<readonly CapturedBase[]> => {
-  const captured: CapturedBase[] = []
   const repos = workspaceRepoMap({
     launchDirectory: args.launchDirectory,
     workspace: args.workspace,
   })
-  for (const { path } of repos) {
-    const branch = await checkedOutBranchOf({ deps: args.deps, path })
-    if (branch === null) continue
+  const branches = await Promise.all(
+    repos.map(({ path }) => checkedOutBranchOf({ deps: args.deps, path })),
+  )
+  const captured: CapturedBase[] = []
+  repos.forEach(({ path }, index) => {
+    const branch = branches[index] ?? null
+    if (branch === null) return
     captured.push({ repoPath: path, base: branch })
     args.onCheckedOut?.({ path, branch })
-  }
+  })
   return captured
 }

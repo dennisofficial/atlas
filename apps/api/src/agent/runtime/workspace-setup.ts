@@ -140,7 +140,7 @@ export const ensureWorkspace = async (args: {
   const sentinels = sentinelsOf(stateDir)
   const scrub = (text: string): string =>
     githubToken === null ? text : text.split(githubToken).join('***')
-  const phases = ['check', 'clone', 'files', 'setup'].map((phase) =>
+  const phases = ['check-v2', 'clone', 'files', 'setup'].map((phase) =>
     scopeFor({ sandboxName: args.sandboxName, phase }),
   )
   const setupScope = phases[3] ?? 'setup:setup'
@@ -150,7 +150,7 @@ export const ensureWorkspace = async (args: {
   try {
     const state = await timings.time(EPrepareWork.Check, () =>
       runInCallScope({
-        scopeKey: phases[0] ?? 'setup:check',
+        scopeKey: phases[0] ?? 'setup:check-v2',
         body: () => checkSentinels({ deps, sentinels, launchDirectory }),
       }),
     )

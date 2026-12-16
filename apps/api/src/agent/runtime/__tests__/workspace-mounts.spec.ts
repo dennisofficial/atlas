@@ -110,6 +110,18 @@ describe('checkoutsOf', () => {
 })
 
 describe('mountProjectFiles with worktrees', () => {
+  it('starts home and checkout discovery together, in replay order', async () => {
+    const processes = new GitProcesses()
+    const mounting = mountProjectFiles({
+      deps: { files: new StubFileSystemPort(), processes },
+      mounts: [REPOSITORY_MOUNT, HOME_MOUNT],
+      launchDirectory: LAUNCH,
+    })
+    const initial = processes.spawned.map((cmd) => cmd[0])
+    await mounting
+    expect(initial).toEqual(['git', 'sh'])
+  })
+
   it('writes a repository mount into every checkout and reports the launch directory once', async () => {
     const files = new StubFileSystemPort()
     const reported: { path: string; state: EProjectFileState }[][] = []
