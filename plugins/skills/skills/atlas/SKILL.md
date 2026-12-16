@@ -1,6 +1,6 @@
 ---
 name: atlas
-description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, artifacts, subscriptions, sandbox setup, logs and sign-in callbacks."
+description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks."
 ---
 
 # Atlas
@@ -28,6 +28,7 @@ Create only what the repo needs; each item is optional and commit the shared one
 | --- | --- | --- |
 | Atlas Cloud settings | user, project | `references/config.md` |
 | Atlas Cloud user, group and project MCP servers | user, group, project | `references/config.md` |
+| Atlas Cloud memory entries and their index | global, group, project | `references/memory.md` |
 | Personal instructions in Atlas Cloud (Settings → Instructions), `AGENTS.md` from the repo root down to the project directory and nested ones | user, project | `references/config.md` |
 | `.agents/skills`, `.agents/agents` in the repo; Atlas Cloud user and project skills | user, project | `references/config.md` |
 | `.atlas/services.yaml` | project | `references/services.md` |
@@ -48,6 +49,7 @@ Read the page for the task; do not load them all.
 | `references/artifacts.md` | `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data`, the shared data store, the build and worker blocks, publish and pull |
 | `references/subscriptions.md` | The `subscription` tool, the two GitHub providers, PR and CI notices, one writer per round, one-shot workflow runs |
 | `references/agents.md` | `agent_spawn` and groups, `spawn_teammate`, `spawn_session`, readable context, file transfer, scope, integration, reporting and archiving |
+| `references/memory.md` | What to save with `memory`, when to link related entries and how to revisit stale guidance |
 
 ## Sandbox image and toolchains
 

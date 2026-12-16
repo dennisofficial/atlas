@@ -132,19 +132,18 @@ describe('the skill tool', () => {
     expect(textOf(reference)).toContain('services.yaml')
   })
 
-  it('indexes and serves the artifact, subscription and agents pages of the atlas skill', async () => {
+  it('indexes and serves the feature guides of the atlas skill', async () => {
     const { ctx } = fakeDaemon({})
     const cloud = fakeCloud({ entries: [] })
     const entry = textOf(await invoke({ ctx, cloud, name: 'skill', input: { name: 'atlas' } }))
-    expect(entry).toContain('`references/artifacts.md`')
-    expect(entry).toContain('`references/subscriptions.md`')
-    expect(entry).toContain('`references/agents.md`')
 
     for (const page of [
       { path: 'references/artifacts.md', text: 'window.atlas.storage' },
       { path: 'references/subscriptions.md', text: 'github.pull-request' },
       { path: 'references/agents.md', text: 'agent_spawn' },
+      { path: 'references/memory.md', text: 'Related: project/release-rule' },
     ]) {
+      expect(entry).toContain(`\`${page.path}\``)
       const outcome = await invoke({
         ctx,
         cloud,

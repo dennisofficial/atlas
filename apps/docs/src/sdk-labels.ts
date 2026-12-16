@@ -57,7 +57,7 @@ export const sdkLabels: Record<string, string[]> = {
   plugins: ['Extend an agent with reusable tools, events and hooks.', 'Build a plugin'],
   'sub-agents': ['Give a task to a child agent in its own thread.', 'Delegate to a sub-agent'],
   'ci-investigator': [
-    'Trace a failed refund test across four message lanes and two agent threads with SQLite.',
+    'Build a worker that asks a sub-agent to trace a refund bug and checks its answer against the CI log.',
     'Investigate a CI failure',
     'cookbook',
     'tutorial',
