@@ -10,9 +10,16 @@
 - **Chat app:** [Keep one thread per conversation](./conversations.md), [stream replies to AI SDK UI](./durable.md#use-ai-sdk-ui) and [read committed events](./events.md) after a reconnect.
 - **CI worker:** [Queue a job and resume it](./durable.md), [check status from another process](./durable.md#check-from-a-different-process), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
 
-## Cookbook
+## Cookbooks
 
-[Investigate a CI failure](./ci-investigator.md). Build a worker that separates test output from instructions, asks a sub-agent to trace a refund bug and resumes from SQLite.
+Each tutorial builds one program. Add the TypeScript blocks to a single file in order, then compare your result with the working example at the end.
+- [Stream a conversation](./streaming-chat.md). Print each part of a reply once and keep the context for a follow-up.
+- [Triage support tickets](./ticket-triage.md). Validate the model’s output with Zod and route uncertain cases to a person.
+- [Look up an order](./order-lookup.md). Let the model supply the order number while your application selects the customer account.
+- [Approve a refund](./approve-refund.md). Inspect a proposed tool call and approve or deny it from a second process.
+- [Run a background job](./background-job.md). Queue a weekly release digest and read it after the worker exits.
+- [Delegate a review](./delegate-review.md). Let an editor ask a child agent to check a claim against the changelog.
+- [Investigate a CI failure](./ci-investigator.md). Separate test output from instructions, ask a sub-agent to trace a refund bug and resume from SQLite.
 
 ## Choose what survives a restart
 
