@@ -59,6 +59,10 @@ A sandbox is a container, not your laptop. Only what is in the repository, the s
 
 **Browser** is the session's browser tab, for preview links and any page you want next to the work. It waits for a sleeping sandbox to wake and reloads the page when it does.
 
+## Run commands with large logs
+
+Atlas streams the first 1 MiB of a foreground Bash command's output. For longer logs, it keeps up to 128 KiB from the end so the agent can see the final diagnostics. The command keeps running and reports its real exit code. If you need the full log, ask the agent to save it to a file in the sandbox.
+
 ## Install what every session needs
 
 The setup script runs once per sandbox, straight after the repository is cloned. It is the place to install dependencies for every session of a project. See [Setup scripts](/cloud/setup-scripts).

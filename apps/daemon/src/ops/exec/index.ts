@@ -2,6 +2,7 @@ import { type OomMemory } from '@dltech/atlas-core'
 import { EExecOutcome, type ShellInfo } from '@dltech/atlas-protocol'
 import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine'
 
+import { ForegroundOutput } from './foreground-output'
 import { ManagedProcess } from '../../process/managed'
 import type { DaemonOpsDeps } from '../deps'
 import { commandNameOf, oomRecorderOf } from '../oom/recorder'
@@ -35,7 +36,19 @@ export const execGroup =
               ctx.output(kept)
               if (outputBytes === limit) child.kill()
             }
-            let sink: (bytes: Uint8Array) => void = forward
+            const foreground =
+              op.deadlineMs !== undefined &&
+              op.shellId !== undefined &&
+              op.outputLimitBytes === undefined
+                ? new ForegroundOutput(forward)
+                : undefined
+            const finishOutput = (): number => {
+              foreground?.finish()
+              return outputBytes
+            }
+            let sink: (bytes: Uint8Array) => void = foreground
+              ? (bytes) => foreground.write(bytes)
+              : forward
             const child = ManagedProcess.spawn({
               cmd: op.argv,
               cwd: op.cwd,
@@ -109,7 +122,7 @@ export const execGroup =
                   exitCode: null,
                   signal: null,
                   outcome: EExecOutcome.Backgrounded,
-                  outputBytes,
+                  outputBytes: finishOutput(),
                   shellId: first.info.shellId,
                 }
               }
@@ -127,7 +140,7 @@ export const execGroup =
                     exitCode: null,
                     signal: null,
                     outcome: EExecOutcome.Backgrounded,
-                    outputBytes,
+                    outputBytes: finishOutput(),
                     shellId: info.shellId,
                   }
                 }
@@ -152,7 +165,7 @@ export const execGroup =
                   cancelled: ctx.signal.aborted || outputBytes === limit,
                   timedOut,
                 }),
-                outputBytes,
+                outputBytes: finishOutput(),
                 ...(memory === null ? {} : { memory }),
               }
             } finally {

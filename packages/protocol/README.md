@@ -77,6 +77,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `EDaemonErrorKind`, `ERunState`, `EDaemonCapability`: error kind, run state, hello capabilities.
 - `exec.output-limit` (`EDaemonCapability.ExecOutputLimit`): the daemon stops the command when stdout and stderr together reach `outputLimitBytes`.
   The result can report `EExecOutcome.Cancelled` for this stop or a caller abort. Check `outputBytes` against the limit.
+  Without an explicit byte limit, foreground `exec` calls (`deadlineMs` and `shellId`) stream the first 1 MiB and flush up to 128 KiB of tail at exit or backgrounding. The daemon marks omitted bytes and journals only the delivered stream. `outputBytes` counts the journal bytes, including the marker. Output truncation alone never stops the command.
   An extra byte to detect truncation counts toward the limit.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
