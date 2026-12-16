@@ -37,6 +37,10 @@ cp .env.example .env
 
 Keep it idempotent: a retried sandbox runs it again. It runs as a shell command, and its output appears in the session's terminal.
 
+## Run commands with large logs
+
+Atlas streams the first 1 MiB of a foreground Bash command's output. For longer logs, it keeps up to 128 KiB from the end so the agent can see the final diagnostics. The command keeps running and reports its real exit code. If you need the full log, ask the agent to save it to a file in the sandbox.
+
 ## Declare services
 
 A repository can declare long-running services in `.atlas/services.yaml` at its root. Atlas starts them for the session and lists them in **Details → Services**.

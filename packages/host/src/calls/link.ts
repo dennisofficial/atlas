@@ -2,6 +2,7 @@ import { daemonFrameSchema, type DaemonFrame, type HostFrame } from '@dltech/atl
 import type { LogPort } from '@dltech/atlas-observability'
 
 import { ProtocolViolationError, SandboxUnavailableError } from './errors'
+import { ExecDelivery } from './exec-delivery'
 import type { DaemonConnector, DaemonSocket } from './socket'
 import type { CallTimers } from './remote-calls'
 
@@ -29,6 +30,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 export class DaemonLink {
+  private readonly delivery: ExecDelivery
   private readonly pingMs: number
   private readonly handshakeMs: number
   private socket: DaemonSocket | null = null
@@ -54,6 +56,10 @@ export class DaemonLink {
       sessionId?: string | undefined
     },
   ) {
+    this.delivery = new ExecDelivery({
+      timers: args.timers,
+      onStall: () => this.abandon({ reason: 'foreground command result did not arrive' }),
+    })
     this.pingMs = args.pingMs ?? PING_MS
     this.handshakeMs = args.handshakeMs ?? HANDSHAKE_MS
   }
@@ -68,7 +74,9 @@ export class DaemonLink {
   }
 
   send(frame: HostFrame): void {
-    this.socket?.send(JSON.stringify(frame))
+    if (!this.socket) return
+    this.delivery.sent(frame)
+    this.socket.send(JSON.stringify(frame))
   }
 
   schedulePing(): void {
@@ -201,6 +209,7 @@ export class DaemonLink {
   }
 
   private clearTimers(): void {
+    this.delivery.reset()
     this.args.timers.clearTimeout(this.pingTimer)
     this.args.timers.clearTimeout(this.handshakeTimer)
   }
@@ -224,6 +233,7 @@ export class DaemonLink {
     }
     this.misses = 0
     if (parsed.data.kind === 'pong') return
+    this.delivery.received(parsed.data)
     this.args.events.onFrame(parsed.data)
   }
 
