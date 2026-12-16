@@ -28,7 +28,7 @@ try {
 }
 ```
 
-Use `send(input)` for an interactive turn. For a queue, `await enqueue(input)` gives the producer a durable receipt (the inbox ID) before execution. It does **not** schedule work. Notify a worker after enqueue. Treat each enqueue as a new message. Don't enqueue again just because the previous worker died. The SDK consumes pending inputs at step boundaries, not necessarily as separate turns.
+Use `send(input)` for an interactive turn. For a queue, `await enqueue(input)` gives the producer a durable receipt (the inbox ID) before execution. It does **not** schedule work. Notify a worker after enqueue. Treat each enqueue as a new message. Don't enqueue again just because the previous worker died. The SDK consumes pending inputs at step boundaries, not necessarily as separate turns. To retry a delivery safely, pass an `idempotencyKey`; see [Retry a delivery safely](#retry-a-delivery-safely).
 
 ## Try a review across processes
 
@@ -103,6 +103,7 @@ These are thread states, not turn outcomes. An explicit pause ends the current t
 
 ## Pick a backend
 
+Both SQL factories return an `ObservableRuntime`: a runtime that also reads thread status, lists recoverable threads and reads a settled result.
 - No options: in-memory history for a single process. `store: fileStore(dir)` saves history but has no durable inbox or exclusive writer. Do not combine `store` and `runtime`.
 - `sqliteRuntime(path)` uses the built-in SQLite driver in Bun or Node 22.13+. Keep the database on persistent local disk. Create the parent directory first. A CI runner's temporary filesystem will not survive runner replacement.
 - `postgresRuntime({ db })` accepts a `pg.Pool` for workers on separate machines. Install `pg` in your app. The pool belongs to the caller. Call `db.end()` at application shutdown. No database server is needed for the other backends.
@@ -158,7 +159,7 @@ The runtime waits up to five seconds for a lock and then fails, so keep a shared
 
 ## Lease, heartbeat and recovery
 
-Both SQL runtimes create five `atlas_sdk_runtime_*` tables on the first claim, enqueue or history read: thread, event, inbox, lease and lifecycle. Existing four-table databases gain the lifecycle table on the next write. Upgrade all workers together so every worker honors stop requests. Choose a distinct `threadId` per conversation. History and tool data are stored as JSON; protect the database accordingly. The SDK does not persist your model, tool implementations or workspace.
+Both SQL runtimes create seven `atlas_sdk_runtime_*` tables on the first claim, enqueue, discovery scan or history read: thread, event, inbox, inbox key, lease, output and lifecycle. An existing database gains the missing tables on the next write, so idempotency, output lookups and lifecycle work without a manual migration. A thread that completed before its database had the output table has no indexed result; run it again or read the raw text. Upgrade all workers together so every worker honors stop requests. Choose a distinct `threadId` per conversation. History and tool data are stored as JSON; protect the database accordingly. The SDK does not persist your model, tool implementations or workspace.
 
 One worker at a time owns each thread. A claim reserves the thread atomically, so a second worker gets `RuntimeBusyError` instead of sharing it. The lease lasts 15 seconds by default. Override it with `sqliteRuntime({ path, leaseMs })` or `postgresRuntime({ db, leaseMs })`; the shortest lease is 100 milliseconds. While a turn runs, the worker renews the lease every third of `leaseMs`.
 
@@ -170,6 +171,104 @@ Recover a crashed worker in three steps:
 3. Read `result.status`. `completed` is done, `paused` needs `respondToApproval`, `failed` needs its error read before another attempt, and `idle` means there was nothing left to run.
 
 A supervisor that retries on `RuntimeBusyError` can run more than one worker against a thread, but only one holds the lease, so the others must wait or exit. A completed thread with no new input returns `idle` without another model call.
+
+## Retry a delivery safely
+
+A webhook can arrive twice or be retried after a lost acknowledgement. Pass an `idempotencyKey` so a repeated `enqueue` returns the first receipt instead of writing a second input.
+
+```ts
+const receipt = await agent.enqueue(text, { idempotencyKey: delivery.id })
+```
+
+The key is scoped to the thread. Repeat the same key with the same payload and you get the original queue id back, even after that input has run. Repeat it with a different payload and `enqueue` rejects with `IdempotencyConflictError`. Omit the key and every call appends a new input, exactly as before.
+
+The built-in SQL runtimes honor keys and declare `features.idempotencyKey`. A store cannot, and a custom runtime must set `features.idempotencyKey` in its `RuntimeFeatures` to accept them; otherwise the agent rejects the key with `RuntimeCapabilityError`. The runtime receives an `EnqueueArgs` with the optional `idempotencyKey`.
+
+The key does not make an external write idempotent. It stops a second queue entry; a tool that writes to another system still needs its own business key.
+
+## Find unfinished work after a lost notification
+
+A producer writes an inbox row and its notification is lost, or a worker dies before it acknowledges. `runtime.discover` lists threads that are ready for recovery: no live lease holds them and the last turn is unfinished or has a pending input. It returns a `DiscoveryPage`, so a sweeper can page through every candidate.
+
+```ts
+for (let after: string | undefined; ; ) {
+  const page = await runtime.discover({ limit: 50, after })
+  for (const { threadId } of page.threads) await recover(threadId)
+  if (page.next === undefined) break
+  after = page.next
+}
+```
+
+`discover` takes a `DiscoveryQuery`: `limit` (defaults to 50, at most 500) and the `after` cursor from a previous `next`. Each `DiscoveredThread` carries its `AgentStatus`. The scan is bounded: it examines at most `limit` threads with no live lease per call and inspects each one, so a page can hold fewer results than `limit`; keep paging while `next` is set. It skips a thread that is `running`, `paused`, `awaiting-approval`, `cancelled` or finished, and it keeps a thread whose input was already consumed but whose turn did not finish. `discover` does not modify threads or take a lease. The worker must still claim each thread with `resume` and may lose the race to another worker.
+
+A sweeper that survives a restart recovers one thread at a time, backs off when another worker owns the thread, and reads the result from the same thread instead of trusting the previous assistant text:
+
+```ts
+import { RuntimeBusyError, SdkOutputError, createAgent, postgresRuntime } from '@byatlas/agent-sdk'
+import { Pool } from 'pg'
+
+const db = new Pool({ connectionString: process.env.DATABASE_URL })
+const runtime = postgresRuntime({ db })
+
+const recover = async (threadId: string) => {
+  const agent = createAgent({ runtime, threadId, model, output, maxSteps: 20 })
+  const result = await agent.resume()
+  if (result.status === 'completed') console.log(threadId, result.output)
+  else if (result.status === 'idle') {
+    console.log(threadId, await runtime.readOutput({ threadId, output }))
+  } else console.warn(threadId, result.status, result.stopReason)
+}
+
+const sweep = async () => {
+  let after: string | undefined
+  for (;;) {
+    const page = await runtime.discover({ limit: 50, after })
+    for (const { threadId } of page.threads) {
+      try {
+        await recover(threadId)
+      } catch (error) {
+        if (error instanceof RuntimeBusyError) continue
+        if (error instanceof SdkOutputError) console.error(threadId, 'invalid output')
+        else console.error(threadId, error)
+      }
+    }
+    if (page.next === undefined) return
+    after = page.next
+  }
+}
+
+await sweep()
+```
+
+Run `sweep` when the worker starts or receives a recovery notification. It keeps the cursor because a page can hold no recoverable thread even while threads after it wait. A sweep that calls `discover` without `after` reads the same first page on every pass and never reaches the rest.
+
+`resume` returns `idle` when the thread has nothing left, so a swept thread that another worker finished costs no model call; `readOutput` then returns the result that worker stored. A `SdkOutputError` means the reply finished but did not validate against `output`, from `resume` on a fresh run or from `readOutput` on a stored one: read the raw text with `agent.lastText()` and decide, rather than treating the previous assistant text as success. `RuntimeBusyError` means a different worker owns the thread now; leave it for the next sweep.
+
+## Read a settled result
+
+After a restart, `resume` is not the only way to find a finished review. `runtime.readOutput` returns the validated output of the run that settled, without a model call or a lease.
+
+```ts
+import { z } from 'zod'
+
+const Summary = z.object({ summary: z.string() })
+
+const summary = await readWorker.readOutput({ threadId: 'pr-123', output: Summary })
+console.log(summary?.summary)
+```
+
+Here `readWorker` is any runtime over the same database, such as the SQL runtime above. `readOutput` takes the `threadId`, your `output` schema and an optional `runId`.
+
+| `runId`                 | What it returns                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| Omitted                 | The parsed output of the thread's current run, if that run settled with a validated reply. |
+| A `runId` from a result | That run's output, even when a later run exists or the later run stopped before its reply. |
+
+It returns `undefined` when the turn is pending, still running, failed validation or has no stored output. It never falls back to an older run. Pass the `runId` to read a previous success.
+
+If a worker dies after it saves the final reply but before it records completion, `readOutput` can still validate that reply once the lease expires. This recovery works only while the reply is the last event and no new input is waiting. It does not rebuild the index for older runs.
+
+The schema is checked again on read. A stored reply that no longer matches `output` throws `SdkOutputError` with the reply text and the failing fields, so an edited schema fails loudly instead of returning a different shape. The read takes no lease, consumes no input and does not create tables, and it is not an authorization check: decide in your application whether this thread's result belongs to the caller.
 
 ## Write a custom runtime
 
@@ -185,6 +284,8 @@ A store holds a thread log. A runtime adds the two things a store cannot express
 | `lease.pending`                   | List unconsumed `RuntimeInput` values (id and draft), oldest first.                                   |
 | `lease.discard`                   | Mark the selected inbox entries consumed without running them.                                        |
 | `enqueue`                         | Persist one input and return its id; ids rise within a thread.                                        |
+| `features`                        | Optional: declare `idempotencyKey` and `discovery` when the runtime can keep those promises.          |
+| `discover`                        | Optional: list threads with no live lease that are ready for recovery, paging by thread id.           |
 | `load`                            | Return the thread's stored rows in order.                                                             |
 | `inspect`                         | Optional: return a `RuntimeSnapshot` with rows, lease state, pending count and lifecycle information. |
 | `close`                           | Release whatever the runtime opened.                                                                  |

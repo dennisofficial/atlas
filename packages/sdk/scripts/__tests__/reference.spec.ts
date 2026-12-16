@@ -100,17 +100,22 @@ describe('generateReference', () => {
     expect(reference).toContain('class CountTool extends SchemaTool<typeof countSchema>')
   })
 
-  test('expands the runtime options and the runtime a factory returns', () => {
+  test('documents factory options and the shared runtime they return', () => {
     const sqlite = sectionOf('sqliteRuntime')
     expect(sqlite).toContain('| `path` | `string` | yes | A database path')
     expect(sqlite).toContain('| `leaseMs` | `number` | no |')
     expect(sqlite).not.toContain('| `target` |')
-    expect(sqlite).toContain('| `status` | `(threadId: string) => Promise<AgentStatus>` | yes |')
-    expect(sqlite).toContain('| `claim` | `(threadId: string) => Promise<RuntimeLease>` | yes |')
+    expect(sqlite).toContain('Returns `ObservableRuntime`.')
+    const runtime = sectionOf('ObservableRuntime')
+    expect(runtime).toContain('| `status` | `(threadId: string) => Promise<AgentStatus>` | yes |')
+    expect(runtime).toContain('| `claim` | `(threadId: string) => Promise<RuntimeLease>` | yes |')
+    expect(runtime).toContain('| `discover` |')
+    expect(runtime).toContain('| `readOutput` |')
     const postgres = sectionOf('postgresRuntime')
     expect(postgres).toContain('| `db` | `PostgresPool` | yes |')
     expect(postgres).toContain('| `leaseMs` | `number` | no |')
     expect(postgres).not.toContain('| `options` |')
+    expect(postgres).toContain('Returns `ObservableRuntime`.')
   })
 
   test('expands the adapter options even when they are generic', () => {

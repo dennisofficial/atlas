@@ -8,6 +8,7 @@ import {
   createAgent,
   sqliteRuntime,
   asAiSdkAgent,
+  restoreChat,
 } from '@byatlas/agent-sdk'
 import { z } from 'zod'
 
@@ -82,13 +83,23 @@ const model = {
 const agent = createAgent({ model, tools: [new PingTool()], analytics: false })
 const outcome = await agent.send('hi')
 assert.equal(outcome.status, 'completed')
-assert.equal((await asAiSdkAgent(agent).generate({ prompt: 'hi' })).text, 'hello from the sdk')
+const reply = await asAiSdkAgent(agent).generate({ prompt: 'hi' })
+assert.equal(reply.text, 'hello from the sdk')
+assert.equal(reply.totalUsage.totalTokens, 2)
+assert.equal(reply.atlasResult.status, 'completed')
+assert.equal((await restoreChat({ agent })).messages.length, 4)
 if (process.getBuiltinModule?.('node:sqlite')) {
   const runtime = sqliteRuntime(':memory:')
   try {
     const options = { runtime, model, threadId: 'packed-consumer', analytics: false }
     assert.equal((await runtime.status(options.threadId)).status, 'idle')
-    await createAgent(options).enqueue('hi')
+    const delivery = { idempotencyKey: 'demo' }
+    const receipt = await createAgent(options).enqueue('hi', delivery)
+    assert.equal(await createAgent(options).enqueue('hi', delivery), receipt)
+    assert.deepEqual(
+      (await runtime.discover()).threads.map((item) => item.threadId),
+      [options.threadId],
+    )
     assert.equal((await runtime.status(options.threadId)).status, 'recoverable')
     assert.equal((await createAgent(options).resume()).text, 'hello from the sdk')
     assert.equal((await createAgent(options).resume()).status, 'idle')

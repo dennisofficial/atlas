@@ -43,6 +43,7 @@ writeFileSync(
         types: ['node'],
       },
       include: ['consumer.ts', 'examples/**/*.ts', 'examples/**/*.tsx'],
+      exclude: ['examples/**/web-chat/**'],
     },
     null,
     2,
@@ -86,7 +87,18 @@ for (const name of readdirSync(join(installedDir, 'docs'))) {
     writeFileSync(destination, source)
   }
 }
-execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
+writeFileSync(
+  join(workdir, 'tsconfig.web-chat.json'),
+  JSON.stringify({
+    extends: './tsconfig.json',
+    compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler' },
+    include: ['examples/**/web-chat/**/*.ts', 'examples/**/web-chat/**/*.tsx'],
+    exclude: [],
+  }),
+)
+for (const config of ['tsconfig.json', 'tsconfig.web-chat.json']) {
+  execFileSync('bunx', ['tsc', '--noEmit', '-p', config], { cwd: workdir, stdio: 'inherit' })
+}
 const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {
   cwd: workdir,
   encoding: 'utf8',

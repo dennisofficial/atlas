@@ -106,6 +106,8 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 
 - Set `runtime` instead of `store` for a durable inbox and one writer per thread. `sqliteRuntime(path)` uses Bun or Node 22.13+. `postgresRuntime({ db })` takes a caller-owned `pg.Pool`. See [Durable agents](docs/durable.md) for startup, concurrency and recovery.
 - `agent.enqueue(input)` rejects without a runtime. With a runtime it persists an input and answers its id, without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
+- `agent.enqueue(input, { idempotencyKey })` protects a durable producer against repeated delivery. The original receipt survives consumption. A different payload for the same thread and key throws `IdempotencyConflictError`. Without a key every delivery is new.
+- Both SQL runtimes support `discover({ after, limit })` for recovery workers and `readOutput({ threadId, output, runId? })` to read a validated reply without another model call. Follow the cursor even when a page is empty. See the [background worker](docs/background-job.md).
 - Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
 
 ### Control a turn
@@ -113,7 +115,8 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - `output` takes a Zod schema. A completed reply is parsed and validated as `result.output`. Invalid output rejects with `SdkOutputError`.
 - `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit requires priced steps (`SdkCostUnknownError` otherwise).
 - `toolApproval` and AI SDK `needsApproval` can pause a turn. Call `agent.respondToApproval({ callId, approved })` to continue, including from another worker. `SdkApprovalError` rejects stale answers.
-- `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Use one Atlas thread per conversation.
+- `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Read `atlasResult.output` for validated output; await `atlasResult` on a stream. The AI SDK sees one outer step, with token totals for the Atlas run and the last recorded finish reason.
+- `restoreChat({ agent })` restores AI SDK UI messages, thread status and pending approval from committed history. Use one authorized Atlas thread per conversation. [Web chat example](docs/web-chat.md).
 
 ### Extend the loop
 

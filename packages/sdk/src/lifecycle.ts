@@ -27,6 +27,7 @@ export type LifecycleMark = {
     | EAgentStatus.Paused
     | EAgentStatus.Cancelled
   through?: number | undefined
+  reply?: { runId: string; seq: number } | undefined
   pendingAtPause?: number | undefined
   stopReason?: StopReason | undefined
 }

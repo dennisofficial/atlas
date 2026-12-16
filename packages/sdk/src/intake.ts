@@ -1,8 +1,11 @@
 import type { EventDraft, ThreadId } from '@dltech/atlas-core'
 import type { AgentIntake, PendingDrain } from '@dltech/atlas-agent'
 import type { AgentRuntime, RuntimeLease } from './runtime'
+import { RuntimeCapabilityError } from './runtime'
 
 type Entry = { drafts: EventDraft[]; wakesTurn: boolean }
+
+export type PostOptions = { idempotencyKey?: string | undefined }
 
 export class SdkIntake implements AgentIntake {
   private queue: Entry[] = []
@@ -18,10 +21,16 @@ export class SdkIntake implements AgentIntake {
     this.localIds.clear()
   }
 
-  post(draft: EventDraft): Promise<number> {
+  post(draft: EventDraft, options: PostOptions = {}): Promise<number> {
     const { runtime, threadId } = this.args
     if (!runtime) return Promise.reject(new Error('enqueue requires a durable runtime'))
-    const write = this.writes.then(() => runtime.enqueue({ threadId, draft }))
+    const { idempotencyKey } = options
+    if (idempotencyKey !== undefined && runtime.features?.idempotencyKey !== true) {
+      return Promise.reject(new RuntimeCapabilityError('idempotency keys'))
+    }
+    const args =
+      idempotencyKey === undefined ? { threadId, draft } : { threadId, draft, idempotencyKey }
+    const write = this.writes.then(() => runtime.enqueue(args))
     this.writes = write.then(
       () => undefined,
       () => undefined,

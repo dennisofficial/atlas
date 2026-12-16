@@ -9,6 +9,7 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 import { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
+import { finalReply } from './last-text'
 import type { SdkIntake } from './intake'
 import {
   EAgentStatus,
@@ -63,11 +64,11 @@ export class ThreadLifecycle {
 
   constructor(private readonly thread: Thread) {}
 
-  async status(args: {
+  async snapshot(args: {
     active: boolean
     opening: boolean
     stopping: boolean
-  }): Promise<AgentStatus> {
+  }): Promise<{ events: readonly unknown[]; status: AgentStatus }> {
     const { runtime, record, intake, threadId } = this.thread
     const snapshot = runtime?.inspect
       ? await runtime.inspect(threadId)
@@ -77,11 +78,11 @@ export class ThreadLifecycle {
           pendingInputs: intake.queued,
           mark: this.local,
         }
-    if (args.stopping)
-      return { status: EAgentStatus.Stopping, pendingInputs: snapshot.pendingInputs }
+    const { events, pendingInputs } = snapshot
+    if (args.stopping) return { events, status: { status: EAgentStatus.Stopping, pendingInputs } }
     if (args.opening && !snapshot.live)
-      return { status: EAgentStatus.Running, pendingInputs: snapshot.pendingInputs }
-    return statusOf({ snapshot, threadId })
+      return { events, status: { status: EAgentStatus.Running, pendingInputs } }
+    return { events, status: statusOf({ snapshot, threadId }) }
   }
 
   async save(args: {
@@ -156,7 +157,20 @@ export class ThreadLifecycle {
       status === EAgentStatus.Paused
         ? ((await lease?.pending())?.length ?? this.thread.intake.queued)
         : undefined
-    await this.save({ lease, mark: { status, stopReason: result.stopReason, pendingAtPause } })
+    const { runId } = result
+    const reply =
+      lease && status === EAgentStatus.Completed && result.output !== undefined
+        ? finalReply({ events: this.thread.record.eventsOf(this.thread.threadId), runId })
+        : undefined
+    await this.save({
+      lease,
+      mark: {
+        status,
+        stopReason: result.stopReason,
+        pendingAtPause,
+        ...(reply && { reply: { runId, seq: reply.seq } }),
+      },
+    })
   }
 }
 

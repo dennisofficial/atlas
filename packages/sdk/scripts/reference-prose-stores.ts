@@ -3,8 +3,12 @@ import type { ReferenceGroupProse } from './reference-prose-types'
 const runtimeMembers = {
   kind: 'A label for the backend, such as “sqlite” or “postgres”.',
   leaseMs: 'How long a lease lasts before another worker may take it.',
+  features: 'The optional guarantees this runtime keeps: idempotency keys and recovery discovery.',
   inspect: 'Reads the thread’s stored rows and lifecycle mark without taking the lease.',
-  status: 'Reads the thread’s status by thread id.',
+  status: 'Reads the thread’s status by thread id, without taking the lease.',
+  discover: 'Lists threads with unfinished work and no live owner, in thread id order.',
+  readOutput:
+    'Reads the output a settled, successful turn stored, and validates it against the schema. Without `runId` it reads the thread’s current completed run, and only when no input is queued and no worker holds the lease; with `runId` it reads that run. Resolves `undefined` when no such output is stored, and throws `SdkOutputError` when the stored reply fails the schema.',
   claim: 'Takes the thread’s lease, or throws `RuntimeBusyError`.',
   load: 'Reads the thread rows in order.',
   enqueue: 'Persists an input without running it. Resolves with its queue id.',
@@ -52,7 +56,11 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
         members: {
           kind: 'A label for the backend, such as “sqlite” or “postgres”.',
           leaseMs: 'How long a lease lasts before another worker may take it.',
+          features:
+            'Optional. Declares the guarantees this runtime keeps, so the agent can refuse a call it cannot honor.',
           inspect: 'Reads the thread’s stored rows and lifecycle mark without taking the lease.',
+          discover:
+            'Optional. Lists threads with unfinished work and no live owner, in thread id order.',
           claim: 'Takes the thread’s lease, or throws `RuntimeBusyError`.',
           load: 'Reads the thread rows in order.',
           enqueue: 'Persists an input without running it. Resolves with its queue id.',
@@ -108,12 +116,81 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
         },
       },
       {
+        name: 'ObservableRuntime',
+        summary:
+          'An `AgentRuntime` that also reads thread status, lists threads ready for recovery and reads a stored output, all without taking the lease. Both SQL factories return one.',
+        members: runtimeMembers,
+      },
+      {
+        name: 'EnqueueArgs',
+        summary:
+          'What `runtime.enqueue` receives: one input for one thread, and the optional key that makes a repeated delivery safe.',
+        members: {
+          threadId: 'The thread the input belongs to.',
+          draft: 'The event the input appends when a worker runs it.',
+          idempotencyKey:
+            'A producer-chosen key. A repeat with the same payload returns the first queue id, and a repeat with a different payload throws `IdempotencyConflictError`.',
+        },
+      },
+      {
+        name: 'RuntimeFeatures',
+        summary:
+          'The optional guarantees a runtime declares through `features`. A promise it leaves out is not kept, and a call that needs it rejects with `RuntimeCapabilityError`.',
+        members: {
+          idempotencyKey:
+            '`enqueue` honors an `idempotencyKey` and returns the original receipt on a repeat.',
+          discovery: '`discover` lists threads that are ready for recovery.',
+        },
+      },
+      {
+        name: 'DiscoveryQuery',
+        summary: 'What `runtime.discover` accepts.',
+        members: {
+          limit:
+            'The most threads to examine in one page. Defaults to 50, and the SQL runtimes cap it at 500.',
+          after:
+            'A `next` cursor from an earlier page. The scan resumes after it, in thread id order.',
+        },
+      },
+      {
+        name: 'DiscoveredThread',
+        summary: 'One thread a discovery page lists.',
+        members: {
+          threadId: 'The thread with unfinished work and no live owner.',
+          status: 'Its status, as `runtime.status` reads it.',
+        },
+      },
+      {
+        name: 'DiscoveryPage',
+        summary: 'One page of the discovery scan.',
+        members: {
+          threads: 'The recoverable threads this page found, in thread id order.',
+          next: 'Pass back as `after` to read the next page. Absent when the scan is exhausted.',
+        },
+      },
+      {
         name: 'RuntimeBusyError',
         summary: 'Another worker holds the thread’s lease.',
       },
       {
         name: 'RuntimeLeaseLostError',
         summary: 'The lease expired while this worker held it.',
+      },
+      {
+        name: 'IdempotencyConflictError',
+        summary: 'An idempotency key was reused on a thread with a different payload.',
+        members: {
+          threadId: 'The thread the key was used on.',
+          idempotencyKey: 'The key that was reused with a different payload.',
+        },
+      },
+      {
+        name: 'RuntimeCapabilityError',
+        summary:
+          'The runtime does not keep the guarantee the call needs, such as an idempotency key on a store.',
+        members: {
+          capability: 'The guarantee the call needed, as the message names it.',
+        },
       },
     ],
   },

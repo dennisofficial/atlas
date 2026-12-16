@@ -1,8 +1,15 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { createAgent, ELane, RuntimeBusyError, sqliteRuntime } from '@byatlas/agent-sdk'
+import {
+  createAgent,
+  ELane,
+  RuntimeBusyError,
+  SdkOutputError,
+  sqliteRuntime,
+} from '@byatlas/agent-sdk'
 import { z } from 'zod'
 
 const week = process.argv[3] ?? '2026-W51'
+const delivery = process.argv[4] ?? 'acme-3.4.0'
 const runtime = sqliteRuntime('./digests.sqlite')
 
 const provider = createOpenAICompatible({
@@ -17,11 +24,11 @@ const Digest = z.object({
   breaking: z.array(z.string()),
 })
 
-const openDigest = () =>
+const openDigest = (threadId = `release-${week}`) =>
   createAgent({
     model: provider.chatModel(process.env.MODEL_ID ?? 'qwen3'),
     runtime,
-    threadId: `release-${week}`,
+    threadId,
     systemPrompt: [
       'Write the weekly digest for developers who use this project.',
       'Summarize only the change notes in this thread. Do not invent a change.',
@@ -42,8 +49,13 @@ const changelog = [
 ].join('\n')
 
 const notes = [
-  { lane: ELane.Notice, from: 'acme/releases', text: 'acme/cli 3.4.0 released on 2026-12-18' },
-  { lane: ELane.Untrusted, from: 'CHANGELOG.md', text: changelog },
+  {
+    key: 'release',
+    lane: ELane.Notice,
+    from: 'acme/releases',
+    text: 'acme/cli 3.4.0 released on 2026-12-18',
+  },
+  { key: 'changelog', lane: ELane.Untrusted, from: 'CHANGELOG.md', text: changelog },
 ] as const
 
 const printDigest = (digest: z.infer<typeof Digest>) => {
@@ -54,7 +66,9 @@ const printDigest = (digest: z.infer<typeof Digest>) => {
 
 async function queue() {
   const agent = openDigest()
-  for (const note of notes) console.log('Inbox ID:', await agent.enqueue(note))
+  for (const { key, ...note } of notes) {
+    console.log('Inbox ID:', await agent.enqueue(note, { idempotencyKey: `${delivery}:${key}` }))
+  }
   console.log('Status:', await agent.status())
 }
 
@@ -76,28 +90,46 @@ async function digest() {
   }
 }
 
+async function recover(threadId: string) {
+  const agent = openDigest(threadId)
+  try {
+    const result = await agent.resume()
+    if (result.status !== 'completed' && result.status !== 'idle') {
+      console.warn(threadId, result.status, result.stopReason)
+      return
+    }
+    const stored = await runtime.readOutput({ threadId, output: Digest })
+    console.log(threadId, stored?.headline ?? 'no validated digest')
+  } catch (error) {
+    if (error instanceof RuntimeBusyError) return
+    if (error instanceof SdkOutputError) {
+      console.warn(threadId, 'reply failed validation')
+      return
+    }
+    throw error
+  }
+}
+
+async function sweep() {
+  let after: string | undefined
+  for (;;) {
+    const page = await runtime.discover({ limit: 2, after })
+    for (const { threadId } of page.threads) await recover(threadId)
+    if (page.next === undefined) break
+    after = page.next
+  }
+}
+
 async function status() {
   const agent = openDigest()
   const state = await agent.status()
   console.log(state.status, state.pendingInputs)
 }
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 async function show() {
-  const agent = openDigest()
-  const text = await agent.lastText()
-  if (text === undefined) throw new Error(`No digest for ${week} yet`)
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1]
-  const stored = Digest.safeParse(parseJson(text) ?? (fenced && parseJson(fenced)))
-  if (!stored.success) throw new Error(`Stored reply is not a digest: ${text.slice(0, 200)}`)
-  printDigest(stored.data)
+  const stored = await runtime.readOutput({ threadId: `release-${week}`, output: Digest })
+  if (stored === undefined) throw new Error(`No digest for ${week} yet`)
+  printDigest(stored)
 }
 
 async function correct() {
@@ -114,10 +146,11 @@ async function run() {
   const command = process.argv[2]
   if (command === 'queue') return queue()
   if (command === 'digest') return digest()
+  if (command === 'sweep') return sweep()
   if (command === 'status') return status()
   if (command === 'show') return show()
   if (command === 'correct') return correct()
-  throw new Error('Use queue, digest, status, show or correct')
+  throw new Error('Use queue, digest, sweep, status, show or correct')
 }
 
 try {

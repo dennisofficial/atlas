@@ -117,11 +117,16 @@ async function digest(path: string) {
     highlights: ['Cache hits'],
     breaking: ['Upgrade Node'],
   }
-  await run({ args: ['queue', '2026-W51'] })
+  const first = await run({ args: ['queue', '2026-W51'] })
+  assert.match(first, /Inbox ID: 1[\s\S]*Inbox ID: 2/)
+  assert.equal(await run({ args: ['queue', '2026-W51'] }), first)
   assert.match(await run({ args: ['status', '2026-W51'] }), /recoverable 2/)
   const fenced = ['```json', JSON.stringify(answer), '```'].join('\n')
   await run({ args: ['digest', '2026-W51'], responses: [text(fenced)] })
   assert.match(await run({ args: ['show', '2026-W51'] }), /New offline cache/)
+  await run({ args: ['queue', '2026-W52', 'acme-3.5.0'] })
+  const swept = await run({ args: ['sweep'], responses: [text(fenced)] })
+  assert.match(swept, /release-2026-W52 New offline cache/)
 }
 
 async function refund(path: string) {
@@ -162,16 +167,34 @@ async function review(path: string) {
 
 async function webChat(path: string) {
   const run = cookbook('web-chat-smoke')
+  const seat = (id: string, day: number) => {
+    const invocation = {
+      index: 0,
+      type: 'function',
+      id,
+      function: {
+        name: 'reserve_train',
+        arguments: JSON.stringify({ from: 'Rome', to: 'Tivoli', day }),
+      },
+    }
+    return { delta: { tool_calls: [invocation] }, finish_reason: 'tool_calls' }
+  }
   await run({
     args: [resolve('examples', path, 'app/api/chat/route.ts')],
     responses: [
       text('Visit the Colosseum.'),
-      text('Take a train to Tivoli.'),
+      seat('call_seat_1', 3),
+      text('Seat held.'),
+      seat('call_seat_2', 4),
+      text('Seat held again.'),
       text('Separate chat.'),
     ],
   })
   assert.equal(requests[1]?.match(/Colosseum/g)?.length, 1)
-  assert.doesNotMatch(requests[2] ?? '', /Colosseum|Rome/)
+  assert.match(requests[2] ?? '', /Demo seat held: Rome to Tivoli on day 3/)
+  assert.match(requests[3] ?? '', /Seat held\./)
+  assert.match(requests[4] ?? '', /Demo seat held: Rome to Tivoli on day 4/)
+  assert.doesNotMatch(requests[5] ?? '', /Colosseum|Rome/)
 }
 
 async function approvalAdapter() {

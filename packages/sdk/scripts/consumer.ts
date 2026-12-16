@@ -4,6 +4,7 @@ import {
   SchemaTool,
   TAKES_NO_PATHS,
   asAiSdkAgent,
+  restoreChat,
   sqliteRuntime,
   createAgent,
   type CreateAgentOptions,
@@ -46,9 +47,23 @@ export const review = async (): Promise<string | undefined> => {
       maxSteps: 5,
       toolApproval: { edit: 'user-approval' },
     })
-    asAiSdkAgent(agent)
-    const result = await agent.resume()
-    return result.output?.verdict
+    const adapter = asAiSdkAgent(agent)
+    const stream = await adapter.stream({ prompt: 'review' })
+    const typed: string | undefined = (await stream.atlasResult).output?.verdict
+    const generated = await adapter.generate({ prompt: 'review' })
+    const raw: string = generated.output.trim()
+    const snapshot = await restoreChat({ agent })
+    const stored = await runtime.readOutput({
+      threadId: 'main',
+      output: z.object({ verdict: z.string() }),
+    })
+    return (
+      stored?.verdict ??
+      generated.atlasResult.output?.verdict ??
+      typed ??
+      snapshot.messages[0]?.id ??
+      raw
+    )
   } finally {
     await runtime.close()
   }

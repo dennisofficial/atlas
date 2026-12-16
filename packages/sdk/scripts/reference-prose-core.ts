@@ -61,13 +61,15 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           resume:
             'Continues outstanding work and drains queued inputs. Resolves `idle` when there is nothing to do.',
           enqueue:
-            'Requires a runtime. Persists one input and returns its inbox ID without starting a worker.',
+            'Requires a runtime. Persists one input and returns its inbox ID without starting a worker. An `idempotencyKey` makes a repeated delivery return the first ID; a runtime that cannot keep one rejects with `RuntimeCapabilityError`.',
           respondToApproval:
             'Answers a paused tool call and continues the turn. Rejects with `SdkApprovalError` when the call is no longer paused.',
           send: 'Runs a turn when idle, or steers the running turn at its next step.',
           interrupt: 'Aborts the running turn; its `send` resolves with the interrupted outcome.',
           on: 'Subscribes to one event kind and returns an unsubscribe function.',
           events: 'Reads the live event stream. It never ends on its own.',
+          snapshot:
+            'Reads status and stored rows together. The SQL runtimes use one consistent snapshot.',
           history: 'Reads the stored record of the thread.',
           lastText: 'Reads the last assistant text, or `undefined`.',
         },
@@ -121,6 +123,8 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
         members: {
           status: 'The status the thread was left in.',
           through: 'The stored row index the mark covers.',
+          reply:
+            'The run id and row sequence of the reply a finished turn produced. A runtime keeps it so the output can be validated again without the model.',
           pendingAtPause: 'Inputs that were waiting when the thread paused.',
           stopReason: 'The limit that stopped the turn, when it stopped at one.',
         },
