@@ -1,11 +1,9 @@
 import { join } from 'node:path'
+import { primitives } from '@dltech/atlas-ui/tokens'
 import { ImageResponse } from 'next/og'
 import { type home, previewPath, previewSize } from '../src/social'
 
-const mark = await Bun.file(
-  join(import.meta.dir, '../../../assets/brand/atlas-bot-avatar.png'),
-).arrayBuffer()
-const logo = `data:image/png;base64,${Buffer.from(mark).toString('base64')}`
+const { graphite } = primitives.color
 const font = await Bun.file(
   new URL(import.meta.resolve('@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf')),
 ).arrayBuffer()
@@ -26,8 +24,8 @@ function Contours() {
           <g
             key={x}
             fill="none"
-            stroke="#d97757"
-            strokeOpacity={0.36 - i * 0.013}
+            stroke={graphite[400]}
+            strokeOpacity={0.26 - i * 0.01}
             strokeWidth="1.5"
           >
             <path d={path} />
@@ -54,21 +52,17 @@ export async function writePreview({ url, title }: Pick<typeof home, 'url' | 'ti
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#272422',
-        color: '#eeeae6',
+        backgroundColor: graphite[900],
+        color: graphite[100],
         fontFamily: 'Geist',
         fontWeight: 600,
       }}
     >
       <Contours />
-      <div
-        style={{
-          width: 196,
-          height: 196,
-          backgroundImage: `url(${logo})`,
-          backgroundSize: 'contain',
-        }}
-      />
+      <svg aria-hidden="true" width={196} height={196} viewBox="0 0 512 512" fill={graphite[100]}>
+        <path d="M88 372 245 132q10-14 20 0l66 104-48 31-28-43-103 156q-4 5-12 5H96q-14 0-8-13Z" />
+        <path d="M345 247 415 366q7 19-10 19h-43q-8 0-12-7l-60-98Z" />
+      </svg>
       <div
         style={{
           display: 'flex',
@@ -87,7 +81,7 @@ export async function writePreview({ url, title }: Pick<typeof home, 'url' | 'ti
           display: 'flex',
           marginTop: 36,
           marginBottom: 44,
-          color: '#bdb4ae',
+          color: graphite[300],
           fontSize: 32,
           letterSpacing: '-0.02em',
         }}
