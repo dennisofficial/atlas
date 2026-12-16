@@ -2189,7 +2189,7 @@
     },
     "label": "Gemma 4 31B IT",
     "api": "ai-gateway",
-    "contextWindow": 262144,
+    "contextWindow": 256000,
     "imageTier": "standard",
     "inputModalities": [
       "text",
@@ -2674,34 +2674,6 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "meta/muse-spark-1.2-contributor"
-    },
-    "label": "Muse Spark 1.2 Contributor",
-    "api": "ai-gateway",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 1048576,
-    "cost": {
-      "inputPerMillion": 0.1,
-      "outputPerMillion": 0.2,
-      "cacheReadPerMillion": 0.002
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
       "modelId": "meta/muse-spark-1.3"
     },
     "label": "Muse Spark 1.3",
@@ -2718,35 +2690,6 @@
       "inputPerMillion": 1.25,
       "outputPerMillion": 4.25,
       "cacheReadPerMillion": 0.15
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "meta/muse-spark-1.3-contributor"
-    },
-    "label": "Muse Spark 1.3 Contributor",
-    "api": "ai-gateway",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 1048576,
-    "cost": {
-      "inputPerMillion": 0.1,
-      "outputPerMillion": 0.2,
-      "cacheReadPerMillion": 0.002
     },
     "effort": {
       "minimal": "minimal",
@@ -6083,14 +6026,13 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 262144,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0.3,
       "outputPerMillion": 1,
       "cacheReadPerMillion": 0.03
     },
     "effort": {
-      "off": "none",
       "minimal": "minimal",
       "low": "low",
       "medium": "medium",
