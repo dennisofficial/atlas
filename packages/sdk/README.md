@@ -9,7 +9,8 @@ builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The pub
 
 - `createAgent`, the facade for the in-process agent.
 - The event stream over `on` and an async iterator.
-- The event stores: `inMemoryStore` and `fileStore`.
+- The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
+- Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -101,6 +102,19 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - `@byatlas/agent-sdk/tools` ships plain AI SDK tools: `fileTools({ root })` (read, grep, glob,
   write, edit, every path kept inside `root`) and `bashTool({ cwd, timeoutMs?, env? })`. Pass them in
   `tools` like any other AI SDK tool.
+
+### Recover a thread
+
+- Set `runtime` instead of `store` for a durable inbox and one writer per thread. `sqliteRuntime(path)` uses Bun or Node 22.13+. `postgresRuntime({ db })` takes a caller-owned `pg.Pool`. See [Durable agents](docs/durable.md) for startup, concurrency and recovery.
+- `agent.enqueue(input)` persists an input without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
+- Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
+
+### Control a turn
+
+- `output` takes a Zod schema. A completed reply is parsed and validated as `result.output`. Invalid output rejects with `SdkOutputError`.
+- `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit requires priced steps (`SdkCostUnknownError` otherwise).
+- `toolApproval` and AI SDK `needsApproval` can pause a turn. Call `agent.respondToApproval({ callId, approved })` to continue, including from another worker. `SdkApprovalError` rejects stale answers.
+- `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Use one Atlas thread per conversation.
 
 ### Extend the loop
 

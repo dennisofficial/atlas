@@ -1,36 +1,85 @@
 import type { EventDraft, ThreadId } from '@dltech/atlas-core'
-
 import type { AgentIntake, PendingDrain } from '@dltech/atlas-agent'
+import type { AgentRuntime, RuntimeLease } from './runtime'
 
 type Entry = { drafts: EventDraft[]; wakesTurn: boolean }
 
 export class SdkIntake implements AgentIntake {
   private queue: Entry[] = []
   private readonly listeners = new Set<() => void>()
+  private readonly localIds = new Set<number>()
+  private lease: RuntimeLease | undefined
+  private writes = Promise.resolve()
 
-  enqueue(args: { drafts: readonly EventDraft[]; wakesTurn?: boolean }): void {
-    this.queue.push({ drafts: [...args.drafts], wakesTurn: args.wakesTurn ?? true })
+  constructor(private readonly args: { runtime?: AgentRuntime | undefined; threadId: ThreadId }) {}
+
+  bind(lease: RuntimeLease | undefined): void {
+    this.lease = lease
+    this.localIds.clear()
+  }
+
+  post(draft: EventDraft): Promise<number> {
+    const { runtime, threadId } = this.args
+    if (!runtime) return Promise.reject(new Error('enqueue requires a durable runtime'))
+    const write = this.writes.then(() => runtime.enqueue({ threadId, draft }))
+    this.writes = write.then(
+      () => undefined,
+      () => undefined,
+    )
+    return write
+  }
+
+  async enqueue(args: { drafts: readonly EventDraft[]; wakesTurn?: boolean }): Promise<void> {
+    if (this.args.runtime) {
+      const posted = args.drafts.map((draft) => this.post(draft))
+      for (const id of await Promise.all(posted)) this.localIds.add(id)
+    } else {
+      this.queue.push({ drafts: [...args.drafts], wakesTurn: args.wakesTurn ?? true })
+    }
     for (const listener of this.listeners) listener()
   }
 
-  get pending(): number {
-    return this.queue.reduce((total, entry) => total + entry.drafts.length, 0)
+  async hasPrompt(): Promise<boolean> {
+    await this.writes
+    if (this.lease)
+      return (await this.lease.pending()).some(({ draft }) => draft.type === 'user-said')
+    return this.queue.some(({ drafts }) => drafts.some((draft) => draft.type === 'user-said'))
   }
 
-  clear(): void {
+  async hasPending(): Promise<boolean> {
+    await this.writes
+    return this.lease ? (await this.lease.pending()).length > 0 : this.queue.length > 0
+  }
+
+  async clear(): Promise<void> {
     this.queue = []
+    await this.writes
+    if (!this.lease || !this.localIds.size) return
+    const pending = await this.lease.pending()
+    const ids = pending.map((row) => row.id).filter((id) => this.localIds.has(id))
+    if (ids.length) await this.lease.discard(ids)
   }
 
-  prepare: AgentIntake['prepare'] = async (_args: {
-    threadId: ThreadId
-  }): Promise<PendingDrain> => {
+  prepare: AgentIntake['prepare'] = async (): Promise<PendingDrain> => {
+    if (this.lease) {
+      await this.writes
+      const rows = await this.lease.pending()
+      const drafts = rows.map((row) => row.draft)
+      const ids = rows.map((row) => row.id)
+      return {
+        consumedInboxIds: ids,
+        drafts,
+        wakesTurn: drafts.length > 0,
+        acknowledge: () => {
+          for (const id of ids) this.localIds.delete(id)
+        },
+      }
+    }
     const taken = this.queue
     this.queue = []
-    const drafts = taken.flatMap((entry) => entry.drafts)
     return {
-      drafts,
+      drafts: taken.flatMap((entry) => entry.drafts),
       wakesTurn: taken.some((entry) => entry.wakesTurn),
-      acknowledge: () => undefined,
       release: () => {
         this.queue = [...taken, ...this.queue]
       },

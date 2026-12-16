@@ -4,6 +4,9 @@ import { saidBody, type ModelPort, type RecordEvent, type ToolDefinition } from 
 import type { ContextRelief, TurnDeps, TurnOutcome } from '@dltech/atlas-agent'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
 
+import type { ApprovalAnswer, ToolApproval } from './approvals'
+import type { ControlOptions, StopReason } from './controls'
+import type { AgentRuntime } from './runtime'
 import type { AgentEvent, AgentEventOf } from './events'
 import type { AnalyticsOption } from './analytics'
 import type { SendLane } from './lanes'
@@ -20,9 +23,16 @@ export type SendInput =
   | (Parameters<typeof saidBody>[0] & { lane?: SendLane | undefined; from?: string | undefined })
 
 /** The turn outcome plus the final assistant text and the turn's spend, when known. */
-export type TurnResult = TurnOutcome & { text: string | undefined; spend: TurnCost | undefined }
+export type TurnResult<T = unknown> = TurnOutcome & {
+  text: string | undefined
+  spend: TurnCost | undefined
+  output?: T | undefined
+  stopReason?: StopReason | undefined
+}
 
-export type CreateAgentOptions = {
+export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
+  runtime?: AgentRuntime | undefined
+  toolApproval?: ToolApproval | undefined
   /** The model, or a function that returns one before every step. */
   model: ModelSource
   /** The system prompt placed before the thread. */
@@ -59,9 +69,12 @@ export type CreateAgentOptions = {
   cwd?: string | undefined
 }
 
-export type Agent = {
+export type Agent<T = unknown> = {
+  resume(): Promise<TurnResult<T>>
+  enqueue(input: SendInput): Promise<number>
+  respondToApproval(answer: ApprovalAnswer): Promise<TurnResult<T>>
   /** Run a turn when idle, or steer the running turn at its next step. */
-  send(input: SendInput): Promise<TurnResult>
+  send(input: SendInput): Promise<TurnResult<T>>
   /** Abort the running turn and resolve its `send` with the interrupted outcome. */
   interrupt(): void
   /** Subscribe to one event kind and return an unsubscribe function. */

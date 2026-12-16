@@ -33,6 +33,7 @@ const external = [
   /^ai\//,
   /^@ai-sdk\//,
   /^zod$/,
+  /^pg$/,
   /^@prisma\//,
   (id) => id.includes('prisma/schema/contract'),
 ]

@@ -8,21 +8,16 @@ import {
   type TurnOutcome,
 } from '@dltech/atlas-agent'
 import { normalizeProviderFailure } from '@dltech/atlas-model-runtime/failure'
-import {
-  EMPTY_CONTROL,
-  definePlugin,
-  eventSchemaOf,
-  mergeHooks,
-  type Plugin,
-} from '@dltech/atlas-plugin-sdk'
-import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
-import { webPodOf } from '@dltech/atlas-plugin-web/pod'
+import { eventSchemaOf, mergeHooks } from '@dltech/atlas-plugin-sdk'
 
+import { approvalDispatcher } from './approvals'
+import { TurnControls } from './controls'
 import { createSdkAnalytics } from './analytics'
 import { toolDefinitionsOf } from './ai-tools'
 import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
+import { laneDraftOf } from './lanes'
 import { lastAssistantText } from './last-text'
 import { buildPlugins } from './plugins'
 import { buildAssembly } from './prompt'
@@ -35,6 +30,31 @@ import { SwitchableModelPort } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
 import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
+
+export { asAiSdkAgent } from './vercel'
+export {
+  EToolApproval,
+  SdkApprovalError,
+  type ApprovalAnswer,
+  type ToolApproval,
+  type ToolApprovalRequest,
+} from './approvals'
+export {
+  EStopReason,
+  SdkOutputError,
+  SdkCostUnknownError,
+  type ControlOptions,
+  type ControlState,
+  type StopReason,
+} from './controls'
+export { sqliteRuntime, postgresRuntime, type PostgresPool } from './runtime/backends'
+export {
+  RuntimeBusyError,
+  RuntimeLeaseLostError,
+  type AgentRuntime,
+  type RuntimeLease,
+  type RuntimeInput,
+} from './runtime'
 
 /** One event from the agent: a step event, a record `event`, or a `turn-end`. */
 export type { AgentEvent, AgentEventOf } from './events'
@@ -99,31 +119,34 @@ const sourceOf = (model: ModelSource): (() => ModelAnswer | Promise<ModelAnswer>
 
 const BUILTIN_PLUGIN_NAMES: ReadonlySet<string> = new Set(['web'])
 
-/** A ready plugin with the `web_search` and `web_fetch` tools. */
-export const webPlugin = (options?: Parameters<typeof webPodOf>[0]): Plugin =>
-  definePlugin({
-    name: 'web',
-    ...webCoreSlots,
-    pod: webPodOf(options ?? { jinaKey: () => undefined }),
-    control: EMPTY_CONTROL,
-    client: { hooks: [] },
-    transport: 'none',
-  })
+export { webPlugin } from './define-plugin'
 
 /** Build an agent from the options and load its thread from the store. */
-export const createAgent = (options: CreateAgentOptions): Agent => {
+export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<T> => {
+  const { runtime } = options
+  if (runtime && options.store) throw new Error('Pass either runtime or store, not both')
+  const controls = new TurnControls<T>(options)
   const ids = new RandomIds()
   const source = sourceOf(options.model)
   const model = new SwitchableModelPort(source)
   const threadId = toThreadId(options.threadId ?? 'main')
   const cwd = options.cwd ?? process.cwd()
-  const hub = new EventHub()
+  const hub = new EventHub((event) => controls.observe(event))
   const plugins = options.plugins ?? []
-  const store = options.store ?? inMemoryStore()
+  const store = runtime
+    ? {
+        kind: 'custom' as const,
+        load: (id: string) => runtime.load(id),
+        append: async () => {
+          throw new Error('Cannot append without a runtime lease')
+        },
+      }
+    : (options.store ?? inMemoryStore())
   const storeKind = store.kind ?? 'custom'
   const analytics = createSdkAnalytics({ option: options.analytics, env: process.env })
   const spendLedger = new SpendLedger()
   const recordSchema = eventSchemaOf(plugins)
+  const intake = new SdkIntake({ runtime, threadId })
   const record = new SdkRecord({
     ids,
     store,
@@ -132,7 +155,6 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
       for (const event of events) hub.emit({ type: 'event', event })
     },
   })
-  const intake = new SdkIntake()
   const plugin = buildPlugins({
     plugins,
     sessionId: threadId,
@@ -162,13 +184,17 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
     model,
     ids,
     assembly: buildAssembly({
-      systemPrompt: options.systemPrompt,
+      systemPrompt: controls.systemPrompt(options.systemPrompt),
       prompts: plugin.prompts,
       provider: () => model.identity,
       launchDirectory: cwd,
     }),
     tools: tooling.declarations,
-    dispatch: new HookedToolDispatcher({ registry: tooling.registry, hooks }),
+    dispatch: approvalDispatcher({
+      dispatcher: new HookedToolDispatcher({ registry: tooling.registry, hooks }),
+      tools: options.tools,
+      toolApproval: options.toolApproval,
+    }),
     hooks,
     intake,
     output: {
@@ -216,7 +242,31 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
       })
     } catch {}
   }
-  const driver = new TurnDriver({
+  const history = async () =>
+    recordLogOf({
+      schema: recordSchema,
+      events: runtime ? await runtime.load(threadId) : await record.rows(threadId),
+    })
+  const driver = new TurnDriver<T>({
+    runtime,
+    controls,
+    record,
+    ids,
+    tooling,
+    result: async (outcome) => {
+      const row = spendLedger.lastForRun(outcome.runId)
+      return {
+        ...outcome,
+        text:
+          outcome.status === ETurnStatus.Completed
+            ? lastAssistantText(
+                recordLogOf({ schema: recordSchema, events: record.rawRowsOf(threadId) }),
+              )
+            : undefined,
+        spend:
+          row === undefined ? undefined : turnCostOf({ spend: row, cost: model.traits().cost }),
+      }
+    },
     runner,
     intake,
     hub,
@@ -234,23 +284,15 @@ export const createAgent = (options: CreateAgentOptions): Agent => {
       }
     },
   })
-  const readText = async (): Promise<string | undefined> =>
-    lastAssistantText(recordLogOf({ schema: recordSchema, events: await record.rows(threadId) }))
   return {
-    send: async (input) => {
-      const outcome = await driver.send(input)
-      const row = spendLedger.lastForRun(outcome.runId)
-      return {
-        ...outcome,
-        text: outcome.status === ETurnStatus.Completed ? await readText() : undefined,
-        spend:
-          row === undefined ? undefined : turnCostOf({ spend: row, cost: model.traits().cost }),
-      }
-    },
+    send: (input) => driver.send(input),
+    enqueue: (input) => intake.post(laneDraftOf(input)),
+    resume: () => driver.resume(),
+    respondToApproval: (answer) => driver.respondToApproval(answer),
     interrupt: () => driver.interrupt(),
     on: (kind, listener) => hub.on(kind, listener),
     events: () => hub.events(),
-    history: async () => recordLogOf({ schema: recordSchema, events: await record.rows(threadId) }),
-    lastText: () => readText(),
+    history,
+    lastText: async () => lastAssistantText(await history()),
   }
 }

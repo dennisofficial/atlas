@@ -5,6 +5,18 @@ import {
   type PluginSlots,
   type PodSlot,
 } from '@dltech/atlas-plugin-sdk'
+import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
+import { webPodOf } from '@dltech/atlas-plugin-web/pod'
+
+export const webPlugin = (options?: Parameters<typeof webPodOf>[0]): Plugin =>
+  definePlugin({
+    name: 'web',
+    ...webCoreSlots,
+    pod: webPodOf(options ?? { jinaKey: () => undefined }),
+    control: EMPTY_CONTROL,
+    client: { hooks: [] },
+    transport: 'none',
+  })
 
 export type SdkPluginArgs = { name: string } & Pick<PodSlot, 'tools' | 'hooks'> &
   Partial<Pick<PodSlot, 'prompts'>> &

@@ -152,6 +152,8 @@ export function createSettlePending(deps: {
       activeWorktree = activeWorktreeAfter({ drafts, active: activeWorktree })
       homeDirectory = homeDirectoryAfter({ drafts, home: homeDirectory })
 
+      const approval = drafts.find((draft) => draft.type === 'approval-requested')
+      if (approval) return { paused: { callId: approval.callId, reason: approval.reason } }
       const parked = drafts.find((draft) => draft.type === 'tool-parked')
       if (parked !== undefined) return { parked: { callId: parked.callId, name: parked.name } }
     }

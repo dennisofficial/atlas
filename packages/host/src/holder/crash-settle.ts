@@ -1,5 +1,5 @@
-import { ECrashedCall } from '@dltech/atlas-agent'
-import { EToolEffect, type PendingCall } from '@dltech/atlas-core'
+import { crashSettlePolicyOf, ECrashedCall } from '@dltech/atlas-agent'
+import type { PendingCall } from '@dltech/atlas-core'
 
 import { scopeKeyOf } from '../calls/call-scope'
 import { recordedStepsOf } from './record/call-steps'
@@ -10,10 +10,14 @@ export const crashSettleOf = (args: {
   runtime: SessionRuntime
   record: Pick<SessionRecord, 'eventCache'>
   call: PendingCall
-}): ECrashedCall => {
-  if (args.runtime.daemonTools.has(args.call.name)) return ECrashedCall.Hold
-  if (args.runtime.effectOf(args.call.name) === EToolEffect.Read) return ECrashedCall.Hold
-  const scopeKey = scopeKeyOf({ runId: args.call.runId, callId: args.call.callId })
-  if (recordedStepsOf({ record: args.record, scopeKey }).length > 0) return ECrashedCall.Hold
-  return ECrashedCall.Interrupt
-}
+}): ECrashedCall =>
+  crashSettlePolicyOf({
+    call: args.call,
+    effectOf: args.runtime.effectOf,
+    ownedByDaemon: (call) => args.runtime.daemonTools.has(call.name),
+    ownedByRecordedStep: (call) =>
+      recordedStepsOf({
+        record: args.record,
+        scopeKey: scopeKeyOf({ runId: call.runId, callId: call.callId }),
+      }).length > 0,
+  })

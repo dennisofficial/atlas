@@ -1,4 +1,5 @@
 import {
+  enterThread,
   ETurnStatus,
   type AgentOutput,
   type LoopTurnRunner,
@@ -24,8 +25,7 @@ import { liveOutputOf } from './live-output'
 import type { HeldSessionDeps } from './held-session-deps'
 import { beginTurnCheckpoint } from './turn-checkpoint'
 import type { AppendBody } from './record/append-drafts'
-import type { CheckpointWriter } from './record/checkpoint-writer'
-import { ECheckpointReason } from './record/checkpoint-writer'
+import { ECheckpointReason, type CheckpointWriter } from './record/checkpoint-writer'
 import type { RecordCache } from './record/record-cache'
 import {
   ETurnAborted,
@@ -120,13 +120,10 @@ export class HeldTurns {
           return
         }
       }
-      const run = {
-        threadId: args.threadId,
+      const outcome = await enterThread({
+        ...args,
         signal: turnAbort.signal,
-        pause: args.pause,
-        ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-      }
-      const outcome = args.resume ? await args.runner.resume(run) : await args.runner.runTurn(run)
+      })
       await started.recorded
       const woke = await wake.settled
       if (woke.state === EWakeWait.Failed) {

@@ -39,6 +39,8 @@
     "@ai-sdk/provider": "^4.0.39",
     "@rollup/plugin-alias": "^6.1.0",
     "@types/bun": "latest",
+    "@types/pg": "8.20.4",
+    "pg": "8.22.0",
     "@types/turndown": "^5.0.6",
     "ai": "^7.0.180",
     "rollup": "^4.70.2",

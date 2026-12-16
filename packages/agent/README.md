@@ -131,6 +131,13 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   a restart left open is held (`Hold`) so the loop settles it again from durable steps and the daemon's
   answer, or has an interrupted result recorded (`Interrupt`) on a proven pod restart.
   `ToolEffectResolver` stays the runtime's per-tool effect.
+- `crashSettlePolicyOf({call, effectOf, ownedByDaemon?, ownedByRecordedStep?})`: the decision both a
+  pod host and the SDK take for one crashed call. A call the daemon owns or a step claims is held; so
+  is a read; anything else, a write or a tool it cannot name, is interrupted. Each surface passes its
+  own ownership callbacks, and an embedder with neither leaves them out.
+- `enterThread({runner, resume, threadId, signal?, pause?, queuedAt?})`: the one place a surface picks
+  `resume` or `runTurn` for a thread, so a pod host and the SDK enter the same way.
+- `PendingDrain.consumedInboxIds` passes the inbox IDs to `AgentRecordPort.append` when the adapter commits delivery and log rows in one transaction. An adapter that stores consumption markers in the log omits it.
 - `AgentOutput`, `AgentOutputEvent`, `StepStreamEvent`, `StepKey`: report each step, chunk and tool
   output to a surface.
 

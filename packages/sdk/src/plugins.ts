@@ -93,7 +93,7 @@ export const buildPlugins = (args: {
       await record.appendBodies({ threadId, runId: args.newRunId(), drafts })
     },
     notify: async (event: EventBody) => {
-      intake.enqueue({ drafts: [event] })
+      await intake.enqueue({ drafts: [event] })
     },
     view: unsupported('view'),
     history: async () => recordLogOf({ schema: eventSchema, events: await record.rows(threadId) }),
