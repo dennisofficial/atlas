@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EProjectStep, projectMoveOf, projectStepOf, reorderedProjects } from '../project-reorder'
+import { reorderedProjects } from '@dltech/atlas-client/stream'
+
+import { EProjectStep, projectMoveOf, projectStepOf } from '../project-reorder'
 
 describe('projectStepOf', () => {
   test('maps shift+up and shift+down to a project step', () => {
@@ -59,7 +61,7 @@ describe('projectMoveOf', () => {
 })
 
 describe('reorderedProjects', () => {
-  test('applies a move to the full project list', () => {
+  test('applies a keyboard move to the full project list', () => {
     const projects = [
       { id: 'a', name: 'A' },
       { id: 'b', name: 'B' },

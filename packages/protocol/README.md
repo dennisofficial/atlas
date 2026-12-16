@@ -94,6 +94,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `PG_CLOUD_CHANGED_CHANNEL`, `cloudChangedSchema`, `cloudChangedOfPayload(payload)`: the notice that
   the Cloud settings of a session changed. `settings` names the changed `ECloudSetting` values.
   `cloudChangedOfPayload` returns `undefined` for a payload that it cannot parse.
+- `PG_PROJECTS_CHANGED_CHANNEL`, `projectsChangedSchema`, `projectsChangedOfPayload(payload)`: the
+  notice that a user's own projects changed, which today means their sidebar order. `userId` names
+  the owner, and a reader refreshes that user's project list only.
+  `projectsChangedOfPayload` returns `undefined` for a payload that it cannot parse.
 - `sessionChangeSchema`, `SessionChange`: one change notice. The optional `domains` (`ESessionChangeDomain`: `Record`, `Worktree`, `PullRequest`) name what the write changed. A change without `domains` is unknown and a reader must refresh everything.
 - `frameStampSchema`, `compareFrameStamp({left, right})`: order two frames.
 
@@ -220,6 +224,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored
   position at the head of the thread. A client resumes from `cursor` or `head`, not from a hash of
   the frame.
+- A `sessions` subscribe answers with `snapshot` rows, then `upsert` and `remove` deltas for sessions
+  that join or leave the list. A `projects-changed` frame carries no rows: it says that the owner's
+  project list or its order changed, and the client reads `projects.list` again. It is additive to
+  `STREAM_PROTOCOL_VERSION`, so a client that predates it drops the frame as unknown.
 - `EStreamBrowser`: the browser family that a session subscribe can declare in `browser`. It is the
   `@dltech/atlas-core` enum, re-exported.
 - `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe. It accepts a lowercase

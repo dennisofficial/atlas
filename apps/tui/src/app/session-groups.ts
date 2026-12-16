@@ -1,17 +1,16 @@
 import {
   ESessionDisplay,
   isSessionUnreadOf,
+  NO_PROJECT_KEY,
+  NO_PROJECT_NAME,
   sessionDisplayOf,
+  sidebarGroupsOf,
   unreadCountsByProject,
 } from '@dltech/atlas-client/stream'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type { ThreadGroup, ThreadRow } from '../ui/threads-model'
-import { sessionRowsOf } from './session-rows'
-
-export const NO_PROJECT_LABEL = 'No project'
-
-const NO_PROJECT_KEY = 'no-project'
+import { isListedSessionRow, sessionRowOf, sessionRowsOf } from './session-rows'
 
 export type SessionProject = { id: string; name: string }
 
@@ -39,18 +38,15 @@ const isRowUnread = (row: StreamSessionRow): boolean =>
 const isRowWaiting = (row: StreamSessionRow): boolean =>
   rowDisplayOf(row) === ESessionDisplay.WaitingForYou
 
-const bucketsOf = (args: {
-  rows: readonly ThreadRow[]
-  projectOf: ReadonlyMap<string, string | null>
-}): Map<string | null, ThreadRow[]> => {
-  const buckets = new Map<string | null, ThreadRow[]>()
-  for (const row of args.rows) {
-    const projectId = args.projectOf.get(row.threadId) ?? null
-    const bucket = buckets.get(projectId) ?? []
-    bucket.push(row)
-    buckets.set(projectId, bucket)
-  }
-  return buckets
+const placedIn = (args: {
+  rows: readonly StreamSessionRow[]
+  projects: readonly SessionProject[]
+}): readonly StreamSessionRow[] => {
+  const known = new Set(args.projects.map((project) => project.id))
+  return args.rows.map((row) => ({
+    ...row,
+    projectId: row.projectId !== null && known.has(row.projectId) ? row.projectId : null,
+  }))
 }
 
 export const sessionListingOf = (args: {
@@ -68,40 +64,33 @@ export const sessionListingOf = (args: {
       projectOf: new Map(),
     }
 
-  const known = new Set(args.projects.map((project) => project.id))
-  const placed = args.rows.map((row) => ({
-    ...row,
-    projectId: row.projectId !== null && known.has(row.projectId) ? row.projectId : null,
-  }))
+  const placed = placedIn({ rows: args.rows, projects: args.projects })
   const unread = unreadCountsByProject({
     sessions: placed,
     isUnread: isRowUnread,
     isWaitingForOperator: isRowWaiting,
   })
   const projectOf = new Map(placed.map((row) => [row.sessionId, row.projectId]))
-  const buckets = bucketsOf({ rows: flatRows, projectOf })
-
-  const order: { id: string | null; label: string }[] = [
-    { id: null, label: NO_PROJECT_LABEL },
-    ...args.projects.map((project) => ({ id: project.id, label: project.name })),
-  ]
+  const grouped = sidebarGroupsOf({
+    projects: args.projects,
+    sessions: placed.filter(isListedSessionRow),
+  })
 
   const rows: ThreadRow[] = []
   const groups: ThreadGroup[] = []
   const shownProjectIds: string[] = []
-  for (const entry of order) {
-    const members = buckets.get(entry.id) ?? []
-    const first = members[0]
+  for (const entry of grouped) {
+    const first = entry.sessions[0]
     if (first === undefined) continue
     groups.push({
-      key: entry.id ?? NO_PROJECT_KEY,
-      label: entry.label,
-      unreadCount: unread.get(entry.id) ?? 0,
-      rowCount: members.length,
-      firstThreadId: first.threadId,
+      key: entry.project?.id ?? NO_PROJECT_KEY,
+      label: entry.project?.name ?? NO_PROJECT_NAME,
+      unreadCount: unread.get(entry.project?.id ?? null) ?? 0,
+      rowCount: entry.sessions.length,
+      firstThreadId: first.sessionId,
     })
-    if (entry.id !== null) shownProjectIds.push(entry.id)
-    rows.push(...members)
+    if (entry.project !== null) shownProjectIds.push(entry.project.id)
+    for (const node of entry.sessions) rows.push(sessionRowOf({ row: node, activeSessionId: null }))
   }
 
   return { rows, flatRows, groups, shownProjectIds, projectOf }

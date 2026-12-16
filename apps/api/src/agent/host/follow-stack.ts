@@ -31,14 +31,13 @@ export class FollowStack {
   }
 
   open(): FollowSubscriptions {
-    const feed = startPgChangeFeed({
-      url: databaseUrlWithTls(this.args.env.databaseDirectUrl),
-      log: this.args.log,
-    })
+    const url = databaseUrlWithTls(this.args.env.databaseDirectUrl)
+    const feed = startPgChangeFeed({ url, log: this.args.log })
     const live = createRedisLiveSource({ url: this.args.env.redisUrl, log: this.args.log })
     const follow = createFollowSubscriptions({
       plane: this.args.plane,
       feed,
+      projects: feed,
       live,
       timers: systemHostTimers,
       log: this.args.log,

@@ -28,6 +28,21 @@ export const cloudChangedOfPayload = (payload: string): CloudChanged | undefined
   }
 }
 
+export const PG_PROJECTS_CHANGED_CHANNEL = 'atlas_projects_changed'
+
+export const projectsChangedSchema = z.strictObject({ userId: z.string().min(1) })
+
+export type ProjectsChanged = z.infer<typeof projectsChangedSchema>
+
+export const projectsChangedOfPayload = (payload: string): ProjectsChanged | undefined => {
+  try {
+    const parsed = projectsChangedSchema.safeParse(JSON.parse(payload))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export const PG_PRESENCE_LOCK_NAMESPACE = 1095060563
 
 export const PANEL_HOLD_CHANNEL = 'atlas_panel_hold'

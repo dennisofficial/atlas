@@ -1,4 +1,4 @@
-import { nestPeers as nestPeerRows } from '@dltech/atlas-client/stream'
+import { type PeerTreeNode, sidebarGroupsOf } from '@dltech/atlas-client/stream'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 import type { WireThread } from '@dltech/atlas-wire/web'
 
@@ -50,42 +50,22 @@ export function rowOf(summary: SessionSummary): ShellSessionNode {
   }
 }
 
-const createdStampOf = (row: ShellSessionNode): number => {
-  const parsed = Date.parse(row.mainThread.createdAt)
-  return Number.isNaN(parsed) ? 0 : parsed
-}
-
-const byCreatedAt = (left: ShellSessionNode, right: ShellSessionNode): number =>
-  createdStampOf(left) - createdStampOf(right)
-
-type Childed = ShellSessionNode & {
-  sessionId: string
-  archivedAt: string | null
-  children: readonly Childed[]
-}
-
-const nodeOf = (row: Childed): ShellSessionNode => {
-  const { children, sessionId: _sessionId, archivedAt: _archivedAt, ...rest } = row
-  return { ...rest, teammates: children.map(nodeOf) }
-}
-
-export function nestPeers(rows: readonly ShellSessionNode[]): ShellSessionNode[] {
-  const ordered = [...rows]
-    .sort(byCreatedAt)
-    .map((row) => ({ ...row, sessionId: row.id, archivedAt: row.mainThread.archivedAt }))
-  return (nestPeerRows(ordered) as readonly Childed[]).map(nodeOf)
-}
+const shellNodeOf = (node: PeerTreeNode<SessionSummary>): ShellSessionNode => ({
+  ...rowOf(node),
+  teammates: node.children.map(shellNodeOf),
+})
 
 export function mergeSessions(args: {
   entries: ProjectThreads[]
   sessions: readonly SessionSummary[]
 }): ProjectThreads[] {
   if (args.sessions.length === 0) return args.entries
+  const projects = args.entries.flatMap((entry) => (entry.project === null ? [] : [entry.project]))
+  const byProject = new Map<string | null, ShellSessionNode[]>()
+  for (const group of sidebarGroupsOf({ projects, sessions: args.sessions }))
+    byProject.set(group.project?.id ?? null, group.sessions.map(shellNodeOf))
   return args.entries.map((entry) => {
-    const projectId = entry.project?.id ?? null
-    const rows = nestPeers(
-      args.sessions.filter((summary) => (summary.projectId ?? null) === projectId).map(rowOf),
-    )
+    const rows = byProject.get(entry.project?.id ?? null) ?? []
     return rows.length === 0 ? entry : { ...entry, sessions: [...entry.sessions, ...rows] }
   })
 }

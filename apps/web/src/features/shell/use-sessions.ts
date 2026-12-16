@@ -11,6 +11,8 @@ import { track } from '@/lib/analytics/analytics'
 import { sidebarSnapshotProps } from '@/lib/analytics/perf'
 import { SESSIONS_KEY } from '@/lib/cloud-keys'
 
+import { requestProjectsRefresh } from './use-project-reorder'
+
 const NONE: readonly SessionSummary[] = []
 
 const feeds = new WeakMap<QueryClient, SessionsFeed>()
@@ -31,6 +33,7 @@ const feedOf = (queryClient: QueryClient): SessionsFeed => {
         sidebarSnapshotProps({ rows: rows.length, mountedAt, now: performance.now() }),
       )
     },
+    onProjectsChanged: () => requestProjectsRefresh(queryClient),
   })
   feeds.set(queryClient, feed)
   return feed

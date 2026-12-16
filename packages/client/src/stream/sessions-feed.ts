@@ -7,6 +7,7 @@ export type SessionsFeed = { retain(): () => void }
 export const createSessionsFeed = (args: {
   follow: () => FollowedSessionList
   write: (rows: readonly StreamSessionRow[]) => void
+  onProjectsChanged?: (() => void) | undefined
 }): SessionsFeed => {
   let holders = 0
   let stop: (() => void) | undefined
@@ -18,8 +19,10 @@ export const createSessionsFeed = (args: {
       if (rows !== undefined) args.write(rows)
     }
     const unsubscribe = list.subscribe(handleChange)
+    const unsubscribeProjects = list.subscribeProjectsChanged?.(() => args.onProjectsChanged?.())
     handleChange()
     return () => {
+      unsubscribeProjects?.()
       unsubscribe()
       list.close()
     }

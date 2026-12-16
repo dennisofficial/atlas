@@ -1,6 +1,7 @@
+import { NO_PROJECT_NAME } from '@dltech/atlas-client/stream'
 import { describe, expect, it } from 'bun:test'
 
-import { NO_PROJECT_NAME, partitionSessions } from '../session-groups'
+import { partitionSessions } from '../session-groups'
 import { entriesOf, hoursAgo, projects, summaryOf } from './session-summary-fixtures'
 
 describe('partitionSessions', () => {

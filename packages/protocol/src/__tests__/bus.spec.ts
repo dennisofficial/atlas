@@ -5,7 +5,9 @@ import { ECloudSetting, EStepEndReason } from '@dltech/atlas-core'
 import {
   PG_CHANGE_CHANNEL,
   PG_CLOUD_CHANGED_CHANNEL,
+  PG_PROJECTS_CHANGED_CHANNEL,
   cloudChangedOfPayload,
+  projectsChangedOfPayload,
   PG_HOST_CHANGE_CHANNEL,
   PG_PRESENCE_LOCK_NAMESPACE,
   PG_WAKE_CHANNEL,
@@ -27,6 +29,17 @@ describe('bus names', () => {
 
   it('names the cloud changed channel', () => {
     expect(PG_CLOUD_CHANGED_CHANNEL).toBe('atlas_session_cloud_changed')
+  })
+
+  it('names the projects changed channel', () => {
+    expect(PG_PROJECTS_CHANGED_CHANNEL).toBe('atlas_projects_changed')
+  })
+
+  it('reads a projects change payload and refuses one without a user', () => {
+    expect(projectsChangedOfPayload(JSON.stringify({ userId: 'u1' }))).toEqual({ userId: 'u1' })
+    expect(projectsChangedOfPayload('not json')).toBeUndefined()
+    expect(projectsChangedOfPayload(JSON.stringify({ userId: '' }))).toBeUndefined()
+    expect(projectsChangedOfPayload(JSON.stringify({ userId: 'u1', extra: 1 }))).toBeUndefined()
   })
 
   it('reads a cloud change payload', () => {

@@ -38,6 +38,10 @@ export type SessionComputeReader = (args: {
   sessionId: string
 }) => Promise<SessionViewOutput['compute']>
 
+export type ProjectsChangedWatch = {
+  onProjectsChanged(listener: (userId: string) => void): () => void
+}
+
 export type SurfaceRecord = {
   sessionId: string
   userId: string

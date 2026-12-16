@@ -4,6 +4,7 @@ import { FollowSession } from './follow-session'
 import type {
   FollowDeps,
   FollowTarget,
+  ProjectsChangedWatch,
   SessionComputeReader,
   SubscriptionIndex,
 } from './follow-types'
@@ -21,6 +22,7 @@ export const createFollowSubscriptions = (
   args: FollowDeps & {
     feed: ChangeFeed
     live?: LiveSource | undefined
+    projects?: ProjectsChangedWatch | undefined
     compute?: SessionComputeReader | undefined
   },
 ): FollowSubscriptions => {
@@ -90,6 +92,9 @@ export const createFollowSubscriptions = (
     sessionViews.refreshAll()
     sessions.handleGap()
   })
+  const offProjectsChanged = args.projects?.onProjectsChanged((userId) => {
+    sessions.handleProjectsChanged(userId)
+  })
   const deps: FollowDeps = {
     plane,
     timers,
@@ -103,6 +108,7 @@ export const createFollowSubscriptions = (
     close: () => {
       offChange()
       offGap()
+      offProjectsChanged?.()
       sessionViews.close()
       sessions.close()
       overlay?.close()

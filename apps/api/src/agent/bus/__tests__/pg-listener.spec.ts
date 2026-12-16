@@ -6,6 +6,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import {
   PG_CHANGE_CHANNEL,
   PG_HOST_CHANGE_CHANNEL,
+  PG_PROJECTS_CHANGED_CHANNEL,
   PG_WAKE_CHANNEL,
   type SessionChange,
 } from '@dltech/atlas-protocol'
@@ -128,7 +129,7 @@ describe('pg listener', () => {
 })
 
 describe('pg change feed', () => {
-  it('delivers parsed changes, drops a malformed payload and fires onGap on reconnect', async () => {
+  it('delivers parsed changes and projects changes, drops a malformed payload and fires onGap on reconnect', async () => {
     const applicationName = 'pg-change-feed-test'
     const log = new RecordingLog()
     const feed = startPgChangeFeed({
@@ -137,8 +138,10 @@ describe('pg change feed', () => {
       log,
     })
     const changes: SessionChange[] = []
+    const projects: string[] = []
     let gaps = 0
     feed.onChange((change) => changes.push(change))
+    feed.onProjectsChanged((userId) => projects.push(userId))
     feed.onGap(() => {
       gaps += 1
     })
@@ -153,12 +156,26 @@ describe('pg change feed', () => {
         `SELECT pg_notify('${PG_CHANGE_CHANNEL}', '{"sessionId":"s1","threadId":"t1","headSeq":4}')`,
       )
       await client.query(`SELECT pg_notify('${PG_CHANGE_CHANNEL}', '{"sessionId":"s2"}')`)
-      expect(await waitFor({ check: () => changes.length === 2 })).toBe(true)
+      await client.query(`SELECT pg_notify('${PG_PROJECTS_CHANGED_CHANNEL}', 'not json')`)
+      await client.query(
+        `SELECT pg_notify('${PG_PROJECTS_CHANGED_CHANNEL}', '{"userId":"user-a"}')`,
+      )
+      expect(await waitFor({ check: () => changes.length === 2 && projects.length === 1 })).toBe(
+        true,
+      )
       expect(changes).toEqual([
         { sessionId: 's1', threadId: 't1', headSeq: 4 },
         { sessionId: 's2' },
       ])
-      expect(log.entries.filter((entry) => entry.message.includes('malformed'))).toHaveLength(2)
+      expect(projects).toEqual(['user-a'])
+      expect(
+        log.entries.filter((entry) => entry.message === 'dropped malformed change payload'),
+      ).toHaveLength(2)
+      expect(
+        log.entries.filter(
+          (entry) => entry.message === 'dropped malformed projects changed payload',
+        ),
+      ).toHaveLength(1)
 
       const { rows } = await client.query<{ pid: number }>(
         `SELECT pid FROM pg_stat_activity WHERE application_name = $1 AND datname = current_database()`,

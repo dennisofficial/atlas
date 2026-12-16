@@ -115,6 +115,7 @@ export const streamServerMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('upsert'), id: idSchema, row: streamSessionRowSchema }),
   z.object({ type: z.literal('remove'), id: idSchema, sessionId: z.string().min(1) }),
+  z.object({ type: z.literal('projects-changed'), id: idSchema }),
   z.object({
     type: z.literal('error'),
     id: idSchema.optional(),

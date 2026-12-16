@@ -112,9 +112,11 @@ const mount = async () => {
       rowOf({ sessionId: 'session-a', projectId: 'alpha' }),
       rowOf({ sessionId: 'session-g', projectId: 'gamma' }),
     ])
-    list().handleProjectsShown()
   })
-  await harness.act(() => projects.pendingLists.shift()?.resolve([BETA, ALPHA, GAMMA]))
+  await harness.act(() => list().handleProjectsShown())
+  await harness.act(() => {
+    for (const asked of projects.pendingLists.splice(0)) asked.resolve([BETA, ALPHA, GAMMA])
+  })
   return { projects, act: harness.act, done: harness.done }
 }
 

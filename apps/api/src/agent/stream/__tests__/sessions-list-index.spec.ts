@@ -102,6 +102,61 @@ const rig = async () => {
 }
 
 describe('sessions list index', () => {
+  const subscriber = (args: {
+    index: SessionsListIndex
+    userId: string
+    id: string
+  }): { subscription: SessionsSubscription; frames: OutgoingFrame[] } => {
+    const frames: OutgoingFrame[] = []
+    const subscription = new SessionsSubscription({
+      id: args.id,
+      projectId: undefined,
+      connection: {
+        userId: args.userId,
+        version: STREAM_PROTOCOL_VERSION,
+        surface: EStreamSurface.Web,
+        send: (message) => {
+          frames.push(message)
+          return 0
+        },
+        bufferedAmount: () => 0,
+        close: () => undefined,
+      },
+      index: args.index,
+      onEnded: () => undefined,
+    })
+    return { subscription, frames }
+  }
+
+  it('pushes a projects change to every subscription of that user and no other', async () => {
+    const { index, subscription, frames } = await rig()
+    await subscription.begin()
+    const mine = subscriber({ index, userId: OWNER, id: 'list-2' })
+    const theirs = subscriber({ index, userId: 'user-b', id: 'list-b' })
+    await mine.subscription.begin()
+    await theirs.subscription.begin()
+
+    index.handleProjectsChanged(OWNER)
+
+    expect(frames('projects-changed')).toEqual([{ type: 'projects-changed', id: 'list' }])
+    expect(mine.frames.filter((frame) => frame.type === 'projects-changed')).toEqual([
+      { type: 'projects-changed', id: 'list-2' },
+    ])
+    expect(theirs.frames.filter((frame) => frame.type === 'projects-changed')).toEqual([])
+    mine.subscription.stop()
+    theirs.subscription.stop()
+  })
+
+  it('pushes nothing once that user has no open subscription', async () => {
+    const { index, subscription, frames } = await rig()
+    await subscription.begin()
+    subscription.stop()
+
+    index.handleProjectsChanged(OWNER)
+
+    expect(frames('projects-changed')).toEqual([])
+  })
+
   it('keeps the user subscription open when one session fails to recompute', async () => {
     const { index, subscription, log, frames, ended, failRecompute, post } = await rig()
     await subscription.begin()

@@ -19,7 +19,7 @@ import {
 import { ProductAnalytics, type ProductAnalyticsProperties } from '@dltech/atlas-observability'
 
 import { createFollowSubscriptions, type FollowSubscriptions } from '../follow-port'
-import type { FollowPlane, SurfaceRecord } from '../follow-types'
+import type { FollowPlane, ProjectsChangedWatch, SurfaceRecord } from '../follow-types'
 import type { LiveSource } from '../live-source'
 import type {
   OutgoingFrame,
@@ -79,7 +79,7 @@ export class FollowRig {
   digestFailure: Error | undefined
   private readonly gapListeners = new Set<() => void>()
 
-  constructor(args: { live?: LiveSource } = {}) {
+  constructor(args: { live?: LiveSource; projects?: ProjectsChangedWatch } = {}) {
     const plane: FollowPlane = {
       readSession: (params) => this.plane.readSession(params),
       readThread: (params) => this.plane.readThread(params),
@@ -137,6 +137,7 @@ export class FollowRig {
         },
       },
       live: args.live,
+      ...(args.projects === undefined ? {} : { projects: args.projects }),
     })
   }
 

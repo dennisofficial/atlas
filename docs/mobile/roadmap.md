@@ -65,16 +65,14 @@ in the same PR.
   - [x] 1. Archive and unarchive with a swipe on the session row (#3021), and Undo for 8 seconds
     after an archive, as web's toast does. Undo reopens the session when it was the open one
   - [x] 2. Withdraw a queued message: Edit and Remove in the queued bubble's footer
-  - [ ] 3. Pin a session. v2 has no pin API, and web only draws a pin icon for a `pinnedAt` that
-    nothing sets (optional in `packages/wire/src/session-wire.ts`). Needs Dennis's decision first
-  - [x] 4. Long-press context menu on a session row with Archive or Unarchive, the iOS pattern
+  - [x] 3. Long-press context menu on a session row with Archive or Unarchive, the iOS pattern
     beside the swipe action
-  - [x] 5. Rename a session from the row's long-press menu, in the native iOS prompt, as web's row
+  - [x] 4. Rename a session from the row's long-press menu, in the native iOS prompt, as web's row
     pencil does (`renameSession` in `packages/client/src/session/session-rename.ts`, through
     `sessions.command`)
-  - [x] 6. Session details, as web's row info popover shows: run status, model, project, branch
+  - [x] 5. Session details, as web's row info popover shows: run status, model, project, branch
     and the session's own pull requests. Details in the row's long-press menu opens a sheet
-  - [x] 7. The rest of web's row popover in the Details sheet: "Teammate of", the teammates, the
+  - [x] 6. The rest of web's row popover in the Details sheet: "Teammate of", the teammates, the
     pull requests from other sessions, and each pull request's state and check counts ("merged,
     14 passed") where the sheet shows only the glyph. Each teammate row carries its own pull
     request; web's "Pull requests from other threads" stays empty for v2 sessions, because the
@@ -100,6 +98,16 @@ in the same PR.
     (`projects.create`). A `folder.badge.plus` bar item on the Projects tab opens one form in a
     modal; the repository, branch, value and `.env` screens push inside it. The rules are shared
     with web in `packages/client/src/settings/new-project`
+- [x] Sidebar order, as web and Mac have it: projects in the same order in every client, each
+  project's sessions in creation order, oldest first. A project move is saved on the account and
+  reaches the other open clients (`projects-changed` on the sessions feed; the order rules are
+  `sidebarGroupsOf`, `sortSidebarSessions` and `sidebarProjectMove` in
+  `packages/client/src/stream`, shared by web, the TUI and iOS). A project header's long-press menu
+  opens Reorder projects, where a touch and hold drags a project (`reorder-projects-screen.tsx`).
+  Sessions are neither draggable nor pinnable: v2 has no pin API, and the row's `pinnedAt` stays
+  unset (optional in `packages/wire/src/session-wire.ts`)
+- [ ] Offer Comfortable and Compact session rows, as the sidebar view options do on web and Mac.
+- [ ] Keep the Sessions title readable after the project reorder sheet closes. On the iPhone 18 Pro Max simulator the title sometimes truncates to “Sessio…” even with room in the bar.
 - Routines tab
   - [x] 1. The routine list, grouped by project as web's sidebar list: name, schedule and next
     run line, and the working, idle, skipped or off word (`@dltech/atlas-client/routines`, shared
