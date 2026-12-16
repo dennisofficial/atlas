@@ -1,23 +1,9 @@
 import { readResource, type PodResource } from '@dltech/atlas-plugin-sdk'
-import type { CallOp } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 import { z } from 'zod'
 
 import { ReadyTimeoutError } from '../../calls/errors'
 import { DIRECTORY, agentsRootOf, rig, skillsOf } from './plugin-resources-rig'
-
-const FAILURE_MS = 50
-
-const sleep = (ms: number): Promise<undefined> =>
-  new Promise((resolve) => setTimeout(() => resolve(undefined), ms))
-
-const failingCallOf = (args: { attempts: { count: number } }): ((op: CallOp) => Promise<void>) => {
-  return async () => {
-    args.attempts.count += 1
-    await sleep(FAILURE_MS)
-    throw new ReadyTimeoutError(60_000)
-  }
-}
 
 const daemonResourceOf = (args: { name: string; loads: string[] }): PodResource<string> => ({
   name: args.name,
@@ -32,7 +18,8 @@ const daemonResourceOf = (args: { name: string; loads: string[] }): PodResource<
 
 describe('a refresh against a sandbox that never answers', () => {
   it('stops issuing pod calls after the first round of ready failures', async () => {
-    const attempts = { count: 0 }
+    const arrivals: string[] = []
+    const bothArrived = Promise.withResolvers<void>()
     const loads: string[] = []
     const turn = rig({
       resources: [
@@ -40,16 +27,18 @@ describe('a refresh against a sandbox that never answers', () => {
         daemonResourceOf({ name: 'instructions', loads }),
         daemonResourceOf({ name: 'notes', loads }),
       ],
-      beforeCall: failingCallOf({ attempts }),
+      beforeCall: async (op) => {
+        arrivals.push(op.op)
+        if (arrivals.length === 2) bothArrived.resolve()
+        await bothArrived.promise
+        throw new ReadyTimeoutError(60_000)
+      },
     })
 
-    const startedAt = performance.now()
     await turn.run()
-    const elapsed = performance.now() - startedAt
 
-    expect(attempts.count).toBe(2)
+    expect([...arrivals].sort()).toEqual(['watch.start', 'watch.status'])
     expect(loads).toEqual([])
-    expect(elapsed).toBeLessThan(FAILURE_MS * 2)
   })
 
   it('leaves the resources unloaded and retries at the end of the turn', async () => {

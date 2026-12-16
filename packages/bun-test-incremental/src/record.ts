@@ -12,6 +12,8 @@ import { EPathSink, type FileRecord, type PendingOp } from './types'
 
 const KIND_BY_SINK: Record<EPathSink, DependencyKind> = {
   [EPathSink.Files]: 'f',
+  [EPathSink.ChildFiles]: 'f',
+  [EPathSink.ChildTrees]: 'r',
   [EPathSink.Dirs]: 'd',
   [EPathSink.Trees]: 'r',
   [EPathSink.Stats]: 's',

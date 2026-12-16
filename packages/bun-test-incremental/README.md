@@ -75,6 +75,9 @@ BUN_TEST_INCREMENTAL=1 bun test
   workspace falls back to the whole lockfile and every workspace manifest. A package that imports
   a dependency it does not declare gets the hoisted version, which the key does not see; the
   nightly `force` run covers that.
+- A spec that imports code outside its project's lockfile closure is never cached. The same rule
+  applies to traced child processes. Reading a fixture or scanning another workspace as data is
+  different: the cache checks the files and directory listings the spec read.
 - Put an environment variable name that a spec reads in `BUN_TEST_INCREMENTAL_ENV`, as a
   comma-separated list, to add it to the global key.
 - Put `BUN_TEST_INCREMENTAL_CACHE_DIR` in the environment to move the cache. The default is
