@@ -39,6 +39,7 @@ import { Button } from '@dltech/atlas-ui/components/button'
 
 import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-agents'
 import { useAttachmentSources, useAttachmentViews } from '../data/use-attachment-views'
+import { useSessionPaneOptional } from '../../sessions/panel/pane-value'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
 import { LiveFileFallbackProvider } from './live-file-fallback'
@@ -248,7 +249,7 @@ export function ReportMessage({
   const text = item.report ?? ''
   const panel = useOptionalThreadPanel()
   const attachments = useAttachmentSources({
-    renderSnapshotLinks: true,
+    renderSnapshotLinks: useSessionPaneOptional() !== null,
     sessionId: panel?.threadId,
     attachments: item.attachments,
   })

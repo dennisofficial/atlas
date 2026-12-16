@@ -20,6 +20,7 @@ import { ETranscriptKind } from '../data/transcript'
 import { ESegmentKind, type Segment, type WorkItem as WorkItemData } from '../data/transcript-turns'
 import { workStopped } from '../data/work-stopped'
 import { useAttachmentSources } from '../data/use-attachment-views'
+import { useSessionPaneOptional } from '../../sessions/panel/pane-value'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
 import { revealSentenceOf, useChatHandle } from './chat-handle-context'
@@ -124,7 +125,7 @@ export function SegmentView({
   const reveal = useMemo(() => revealSentenceOf(chatHandle), [chatHandle])
   useSpeechHighlight({ root: markdownRoot, scope: open ? speech : null, reveal })
   const attachments = useAttachmentSources({
-    renderSnapshotLinks: true,
+    renderSnapshotLinks: useSessionPaneOptional() !== null,
     sessionId: panel?.threadId,
     attachments: segment.kind === ESegmentKind.Message ? segment.item.attachments : undefined,
   })
