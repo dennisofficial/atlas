@@ -133,7 +133,7 @@ if (request) {
 
 Here `askReviewer` is your own UI and returns a boolean. Approval runs the recorded call. Denial returns a refusal to the model without executing the tool. Another request may follow. Don’t also call `planner.respondToApproval()` for the same answer.
 
-Run [the complete approval example](../examples/ai-sdk.ts) with an OpenAI-compatible model that supports tool calls. Use the [web chatbot model settings](./web-chat.md#6-check-the-follow-up). The first run denies the proposed call, the second approves a new proposal. Only the second run should return a demo reservation.
+Run [the complete approval example](../examples/ai-sdk.ts) with an OpenAI-compatible model that supports tool calls. Use the [web chatbot model settings](./web-chat.md#9-check-it-yourself). The first run denies the proposed call, the second approves a new proposal. Only the second run should return a demo reservation.
 
 ```sh
 bun add @byatlas/agent-sdk ai@7 @ai-sdk/openai-compatible zod@4
