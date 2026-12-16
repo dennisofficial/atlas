@@ -12,6 +12,7 @@ const provider = createOpenAICompatible({
   name: 'review',
   baseURL,
   apiKey: process.env.MODEL_API_KEY,
+  includeUsage: true,
 })
 const postReview = tool({
   description: 'Print a review comment for the author.',

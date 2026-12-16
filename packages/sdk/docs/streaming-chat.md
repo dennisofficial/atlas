@@ -14,7 +14,7 @@ In an empty directory, install the dependencies. Create `chat.ts` and add each T
 bun add @byatlas/agent-sdk ai@7 @ai-sdk/openai-compatible zod@4
 ```
 
-Set `baseURL` to your server’s OpenAI-compatible URL, including `/v1`. The client appends the chat route. Use `MODEL_ID` to select a model and `MODEL_API_KEY` if your server requires one.
+Set `baseURL` to your server’s OpenAI-compatible URL, including `/v1`. The client appends the chat route. Use `MODEL_ID` to select a model and `MODEL_API_KEY` if your server requires one. `includeUsage` asks the server to send token counts with the stream. If your server rejects `stream_options`, [omit this setting](./models.md#token-usage-from-an-openai-compatible-endpoint).
 
 ```ts
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
@@ -25,6 +25,7 @@ const provider = createOpenAICompatible({
   name: 'local',
   baseURL: process.env.MODEL_BASE_URL ?? 'http://127.0.0.1:8080/v1',
   apiKey: process.env.MODEL_API_KEY,
+  includeUsage: true,
 })
 
 const model = provider.chatModel(process.env.MODEL_ID ?? 'qwen3')

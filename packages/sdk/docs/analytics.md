@@ -13,7 +13,8 @@ Two events are sent.
 
 `runtime` is `bun` or `node`. `storeKind` is `memory`, `file` or `custom`, and an agent with a
 `runtime` reports `custom`. `pluginNames` lists the built-in plugins only, and
-`customPluginCount` counts the rest.
+`customPluginCount` counts the rest. `inputTokens`, `outputTokens` and `cacheReadTokens` are left
+out when no step reported usage. For OpenAI-compatible endpoints, [request streaming token counts](./models.md#token-usage-from-an-openai-compatible-endpoint) with `includeUsage: true`.
 
 One `createAgent` sends `sdk agent created`. One driver run sends `sdk turn ended`, so a turn that
 keeps going after a steer can send more than one before it finally ends.
