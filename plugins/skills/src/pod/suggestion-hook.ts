@@ -1,4 +1,3 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
 import {
   contextBlock,
   EModelPurpose,
@@ -6,6 +5,7 @@ import {
   type Assembled,
   type BeforeStep,
   type EventDraft,
+  type RegisteredHook,
 } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 

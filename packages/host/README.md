@@ -91,7 +91,7 @@ only what it can rebuild or drop.
   and sub-agent plugin contexts through `ctx.runtime`. It owns session-level daemon listeners,
   resets resources when the daemon boot changes, and disposes them on runtime close or teardown.
   Thread aborts do not stop these resources; durable facts still belong in the record.
-- `SessionRuntime.hooks`: session-owned hooks (the access notice), merged into the plugin hook chain.
+- `SessionRuntime.hooks`: session-owned `HookRegistrations` (the access notice). The host merges them with plugin hooks before it configures the chain.
 - `SessionRuntime.env`: the environment variables the host adds to an `exec` op, to each `git` call
   and to `ctx.env()` in a plugin, such as the session's git credentials.
 - `SessionRuntime.additionalRepoDirectories`: the clones of the project's additional repositories,

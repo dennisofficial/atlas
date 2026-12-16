@@ -73,6 +73,29 @@ export type OnThreadOpen = (args: {
   projectDirectory: string
 }) => Promise<HookOutcome>
 
+export type RegisteredHook<TPhase> = {
+  name: string
+  order: HookOrder
+  run: TPhase
+  awaited?: true | undefined
+}
+
+export type RegisteredBeforeTurn = RegisteredHook<BeforeTurn> & {
+  prepare?: ((args: Parameters<BeforeTurn>[0]) => BeforeTurn) | undefined
+}
+
+export type HookRegistrations = {
+  beforeTurn?: readonly RegisteredBeforeTurn[] | undefined
+  beforeStep?: readonly RegisteredHook<BeforeStep>[] | undefined
+  beforeRequest?: readonly RegisteredHook<BeforeRequest>[] | undefined
+  beforeTool?: readonly RegisteredHook<BeforeTool>[] | undefined
+  afterTool?: readonly RegisteredHook<AfterTool>[] | undefined
+  afterShell?: readonly RegisteredHook<AfterShell>[] | undefined
+  onChunk?: readonly RegisteredHook<OnChunk>[] | undefined
+  afterTurn?: readonly RegisteredHook<AfterTurn>[] | undefined
+  onThreadOpen?: readonly RegisteredHook<OnThreadOpen>[] | undefined
+}
+
 abstract class PhaseHook<TRun> {
   abstract readonly name: string
   abstract readonly order: HookOrder

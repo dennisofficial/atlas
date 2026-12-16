@@ -1,5 +1,4 @@
-import { EPinnedKey, EPinnedSlot, EStage } from '@dltech/atlas-core'
-import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
+import { EPinnedKey, EPinnedSlot, EStage, type RegisteredBeforeTurn } from '@dltech/atlas-core'
 import { readResource, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { memoryIndexResource } from './index-block'

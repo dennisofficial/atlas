@@ -63,7 +63,7 @@ export const probeObservedSchema = z.object({
 ### The pod slot
 
 A `PodSlot` declares:
-- `tools(ctx)` and `hooks(ctx)`: the `ToolDefinition` values and the `HookChainArgs` of each phase.
+- `tools(ctx)` and `hooks(ctx)`: the `ToolDefinition` values and `HookRegistrations` from core. `mergeHooks` combines each phase in plugin order. The agent sets the budget, trace and mishap handler.
   An `afterTool` hook may key its `additionalContext` with `contextKey: call.callId`.
 - `prompts`: the `PromptFragment` values the plugin adds to the system prompt.
 - `commands(ctx)`: a map from inbox kind to `CommandHandler`, each closing over the pod context; a duplicate kind throws.

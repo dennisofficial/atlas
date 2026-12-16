@@ -16,6 +16,9 @@ import {
   type EventDraft,
   type HookOrder,
   type HookOutcome,
+  type HookRegistrations,
+  type RegisteredBeforeTurn,
+  type RegisteredHook,
   type OnChunk,
   type OnThreadOpen,
   type ProviderPrompt,
@@ -34,18 +37,9 @@ export enum EHookPhase {
   AfterTurn = 'after-turn',
 }
 
-export type RegisteredHook<TPhase> = {
-  name: string
-  order: HookOrder
-  run: TPhase
-  awaited?: true | undefined
-}
+export type { RegisteredBeforeTurn, RegisteredHook } from '@dltech/atlas-core'
 
 type BeforeTurnArgs = Parameters<BeforeTurn>[0]
-
-export type RegisteredBeforeTurn = RegisteredHook<BeforeTurn> & {
-  prepare?: ((args: BeforeTurnArgs) => BeforeTurn) | undefined
-}
 
 export type AfterToolHook = RegisteredHook<AfterTool>
 
@@ -57,16 +51,7 @@ export type HookChainSource = () => HookChain
 
 type OutcomeHook<TArgs> = (args: TArgs) => Promise<HookOutcome>
 
-export type HookChainArgs = {
-  beforeTurn?: readonly RegisteredBeforeTurn[] | undefined
-  beforeStep?: readonly RegisteredHook<BeforeStep>[] | undefined
-  beforeRequest?: readonly RegisteredHook<BeforeRequest>[] | undefined
-  beforeTool?: readonly RegisteredHook<BeforeTool>[] | undefined
-  afterTool?: readonly AfterToolHook[] | undefined
-  afterShell?: readonly RegisteredHook<AfterShell>[] | undefined
-  onChunk?: readonly RegisteredHook<OnChunk>[] | undefined
-  afterTurn?: readonly RegisteredHook<AfterTurn>[] | undefined
-  onThreadOpen?: readonly RegisteredHook<OnThreadOpen>[] | undefined
+export type HookChainArgs = HookRegistrations & {
   onMishap?: OnHookMishap | undefined
   budgetMs?: number | undefined
   trace?: TracePort | undefined

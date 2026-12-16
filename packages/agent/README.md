@@ -75,8 +75,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - `new HookChain({...})`: run the hooks of one phase in order, within their budget.
 - `RegisteredHook`: one hook, with a `name`, an `order` and its `run`. Set `awaited: true` to wait for the hook without a timeout. `AfterToolHook` is the registered form of an `afterTool` hook.
-- `HookChainArgs`: the hooks of each phase you use, and the `budgetMs` of each call. The type names
-  the registration slots. `EHookPhase` identifies the phase in a trace. `Bounds` includes the budget and the mishap handler.
+- `HookChainArgs`: core's `HookRegistrations` plus the per-call `budgetMs`, `onMishap` handler and `trace` port. `EHookPhase` identifies the phase in a trace. `Bounds` includes the budget and the mishap handler.
 - `RegisteredBeforeTurn`: a registered `beforeTurn` hook with an optional `prepare(args)` that returns
   the function to run in its stage. `HookChain.beforeTurn` calls every `prepare` first, so reads that
   do not depend on an earlier stage start together with it. Stages, budgets and draft order stay as

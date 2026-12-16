@@ -1,4 +1,3 @@
-import type { HookChainArgs } from '@dltech/atlas-agent'
 import type { TranscriptEntryFold } from '@dltech/atlas-client/transcript'
 import type { CommandHandler, ControlCommandHandler } from '@dltech/atlas-commands'
 import { EClassifierFault, type EDefinitionOrigin } from '@dltech/atlas-core'
@@ -8,6 +7,7 @@ import type {
   ClassifierStatus,
   EventBody,
   EventDraft,
+  HookRegistrations,
   PluginEventBody,
   PromptFragment,
   RecordBody,
@@ -242,7 +242,7 @@ export type PodCommandFactory = (
 export type PodSlot = {
   childDeny?: readonly string[] | undefined
   tools?(ctx: PluginPodContext): readonly ToolDefinition[]
-  hooks?(ctx: PluginPodContext): HookChainArgs
+  hooks?(ctx: PluginPodContext): HookRegistrations
   prompts: readonly PromptFragment[]
   commands?: PodCommandFactory | undefined
   resources?: readonly PodResource<unknown>[] | undefined

@@ -1,5 +1,4 @@
-import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
-import { EContextSlot, EPinnedKey, EStage } from '@dltech/atlas-core'
+import { EContextSlot, EPinnedKey, EStage, type RegisteredBeforeTurn } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { SKILL_LISTING_BUDGET_CHARS } from '../core'

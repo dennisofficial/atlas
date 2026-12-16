@@ -2,14 +2,17 @@
 
 ## Backlog (ranked)
 
-1. `plugin-sdk/src/{slots,compose-pod}.ts` import `HookChainArgs` from `agent`. Move the nine registration arrays and their types to core hooks; keep budget, tracing and mishaps in agent (`mergeHooks` drops them). Client and control slot types need a separate design.
-2. Retire remaining v1 serve contracts in `wire`: channel ticket, subscription and terminal ops, rotation requests, signal payloads. Preserve `EStepEnd` and `RotationStateWire` while client uses them. Check orphaned roster schemas and `core/src/attachments/legacy-send-fields.ts`.
-3. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
-4. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-5. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
-6. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+1. Retire remaining v1 serve contracts in `wire`: channel ticket, subscription and terminal ops, rotation requests, signal payloads. Preserve `EStepEnd` and `RotationStateWire` while client uses them. Check orphaned roster schemas and `core/src/attachments/legacy-send-fields.ts`.
+2. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
+3. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
+4. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
+5. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+6. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
+7. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 
 ## Ruled out
+
+- `@dltech/atlas-pods/*` is a documented public subpath (`packages/pods/README.md:29`). `protocol/src/api.ts:451` composes the public `commandEntrySchema`, not command dispatch (2026-12-16).
 
 - TUI has no production wire imports (`apps/tui/src/__tests__/package.spec.ts:47` enforces it). Generated AppRouter imports public API schemas by design (`packages/api-router/src/__tests__/generated-imports.spec.ts:8`, 2026-12-15).
 - Mobile and web importing API DTOs from `@dltech/atlas-wire/web` (`MAX_OPERATOR_ANSWER_LENGTH`, `DictationAvailabilityReply`): wire/web is the API contract, kept by `docs/slices/v1-retirement.md:102` (2026-12-11).
@@ -25,6 +28,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-16
+
+- Moved `HookRegistrations` and the registration types to core. Agent still owns `HookChainArgs` and execution. Removed direct agent dependencies from plugin-sdk and native plugins.
+- `compose-pod.spec.ts` passed before the move. Forwarding `budgetMs` and reversing `beforeTurn` each failed the new case. Restored `compose-pod.ts` byte for byte after each mutation.
+- `PanelDemand` expiry failed once on unchanged main. Upstream CI, the isolated test and local CI retry passed.
 
 ### 2026-12-15
 

@@ -1,5 +1,9 @@
-import { EBeforeToolDecision, EStage, type BeforeToolOutcome } from '@dltech/atlas-core'
-import type { HookChainArgs } from '@dltech/atlas-agent'
+import {
+  EBeforeToolDecision,
+  EStage,
+  type BeforeToolOutcome,
+  type HookRegistrations,
+} from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
@@ -84,7 +88,7 @@ const workflowRunReason = async (args: Watching): Promise<string> => {
     : WORKFLOW_RUN_SUBSCRIBE_REASON
 }
 
-export const ciWatchHooks = (ctx: PluginPodContext): HookChainArgs => ({
+export const ciWatchHooks = (ctx: PluginPodContext): HookRegistrations => ({
   beforeTool: [
     {
       name: 'github-block-ci-watch',
