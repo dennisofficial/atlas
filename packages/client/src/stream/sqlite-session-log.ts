@@ -2,6 +2,13 @@ import { recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
 import { logSnapshotOf } from './session-log-record'
+import {
+  ARCHIVE_MARKERS_KEY,
+  archiveMarkersOf,
+  planArchiveGc,
+  withoutArchiveMarker,
+  type ArchiveMarkers,
+} from './session-log-gc'
 import { SESSION_LOG_STRUCTURE_VERSION, higherCursorOf, type SessionLog } from './session-log'
 import type { SessionCursor } from './session-window'
 import type { SqliteExecutor } from './sqlite-executor'
@@ -111,9 +118,41 @@ export const createSqliteSessionLog = (args: {
     }
   }
 
-  const dropSession = async (sessionId: string): Promise<void> => {
+  const deleteRows = async (sessionId: string): Promise<void> => {
     await db.runAsync('DELETE FROM session_log_events WHERE session_id = ?', sessionId)
     await db.runAsync('DELETE FROM session_log_snapshots WHERE session_id = ?', sessionId)
+  }
+
+  const readMarkers = async (): Promise<ArchiveMarkers> => {
+    const [row] = await db.getAllAsync(
+      'SELECT value FROM session_log_meta WHERE key = ?',
+      ARCHIVE_MARKERS_KEY,
+    )
+    return archiveMarkersOf(parse(rowOf(row)?.value))
+  }
+
+  const writeMarkers = async (markers: ArchiveMarkers): Promise<void> => {
+    await db.runAsync(
+      'INSERT OR REPLACE INTO session_log_meta (key, value) VALUES (?, ?)',
+      ARCHIVE_MARKERS_KEY,
+      JSON.stringify(markers),
+    )
+  }
+
+  const dropSession = (sessionId: string): Promise<void> =>
+    db.withTransactionAsync(async () => {
+      await deleteRows(sessionId)
+      const markers = await readMarkers()
+      const next = withoutArchiveMarker({ markers, sessionId })
+      if (next !== markers) await writeMarkers(next)
+    })
+
+  const cachedSessions = async (): Promise<readonly string[]> => {
+    const rows = await db.getAllAsync('SELECT session_id FROM session_log_snapshots')
+    return rows.flatMap((row) => {
+      const sessionId = rowOf(row)?.session_id
+      return typeof sessionId === 'string' ? [sessionId] : []
+    })
   }
 
   const readDescending = async (sql: string, params: readonly (string | number)[]) => {
@@ -210,16 +249,24 @@ export const createSqliteSessionLog = (args: {
         snapshot.completeFrom,
       ),
     deleteSession: dropSession,
-    listSessions: async () => {
-      const rows = await db.getAllAsync('SELECT session_id FROM session_log_snapshots')
-      return rows.flatMap((row) => {
-        const sessionId = rowOf(row)?.session_id
-        return typeof sessionId === 'string' ? [sessionId] : []
-      })
-    },
-    clear: async () => {
-      await db.execAsync('DELETE FROM session_log_events; DELETE FROM session_log_snapshots;')
-    },
+    listSessions: cachedSessions,
+    collectArchived: ({ sessions, now }) =>
+      db.withTransactionAsync(async () => {
+        const previous = await readMarkers()
+        const plan = planArchiveGc({
+          cached: await cachedSessions(),
+          sessions,
+          markers: previous,
+          now,
+        })
+        for (const sessionId of plan.deletions) await deleteRows(sessionId)
+        if (previous !== plan.markers) await writeMarkers(plan.markers)
+      }),
+    clear: () =>
+      db.withTransactionAsync(async () => {
+        await db.execAsync('DELETE FROM session_log_events; DELETE FROM session_log_snapshots;')
+        await db.runAsync('DELETE FROM session_log_meta WHERE key = ?', ARCHIVE_MARKERS_KEY)
+      }),
     storeId: async () => {
       const read = async () => {
         const [row] = await db.getAllAsync(

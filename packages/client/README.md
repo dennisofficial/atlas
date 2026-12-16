@@ -353,7 +353,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `restoredWindowResultOf` distinguishes an empty or unusable cache from a failed read. A successful restore includes `completeFrom`.
   The writer retries a failed write once. A second failure stops writes for that follower, even after a reopen from memory.
   A new follower starts without this `degraded` flag.
-- `sessionLogDeletionsOf({ cached, sessions })` selects only archived sessions. `gcSessionLog({ log, sessions })` removes their local logs and ignores storage errors.
+- `gcSessionLog({ log, sessions, now? })` reconciles `SessionArchiveState` rows with the local cache and ignores storage errors. `now` defaults to `Date.now()` in milliseconds. IndexedDB and SQLite implement `SessionLog.collectArchived({ sessions, now })` to keep a cached log for 24 hours after the first archive observation. Later updates can expire it even if the list omits it. Seeing it active cancels expiry. For logs without this method, `sessionLogDeletionsOf({ cached, sessions })` selects only explicitly archived sessions for immediate removal.
 - `pluginViewOf({ views, name, schema })` returns `undefined` for an absent view and throws for an invalid one.
 - Catch-up pages stay off the rendered snapshot until live, with a five-second safety flush. Restored windows and tail bases render at once.
 - Live messages notify the snapshot's listeners at most once every `COALESCE_FLUSH_MS` (50 ms), so a burst such as a 256-frame shell replay renders once. A reader that calls `getSnapshot` still sees the newest state.

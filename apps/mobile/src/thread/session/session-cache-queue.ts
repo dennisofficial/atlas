@@ -18,7 +18,7 @@ export const queuedSessionLog = (log: SessionLog): QueuedSessionLog => {
     return pending
   }
 
-  return {
+  const queued: QueuedSessionLog = {
     appendPage: (args) => run({ operation: () => log.appendPage(args), fallback: undefined }),
     readRange: (args) => run({ operation: () => log.readRange(args), fallback: [] }),
     readTail: (args) => run({ operation: () => log.readTail(args), fallback: [] }),
@@ -35,5 +35,16 @@ export const queuedSessionLog = (log: SessionLog): QueuedSessionLog => {
     stop: () => {
       stopped = true
     },
+  }
+
+  const collect = log.collectArchived?.bind(log)
+  if (collect === undefined) return queued
+  return {
+    ...queued,
+    collectArchived: (args) =>
+      run({
+        operation: () => collect(args),
+        fallback: undefined,
+      }),
   }
 }

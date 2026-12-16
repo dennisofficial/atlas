@@ -2,7 +2,12 @@ import { describe, expect, it } from 'bun:test'
 import { initialFailureMessage, initialSessionViewState } from '@dltech/atlas-core'
 
 import { memorySessionLog } from '../session-log'
-import { gcSessionLog, sessionLogDeletionsOf } from '../session-log-gc'
+import {
+  ARCHIVE_GC_GRACE_MS,
+  gcSessionLog,
+  planArchiveGc,
+  sessionLogDeletionsOf,
+} from '../session-log-gc'
 
 describe('session log garbage collection', () => {
   it('deletes archived sessions only', () => {
@@ -52,6 +57,43 @@ describe('session log garbage collection', () => {
     })
 
     expect(await log.listSessions()).toEqual(['keep'])
+  })
+})
+
+describe('the archive gc planner', () => {
+  const T0 = 1_000_000_000_000
+
+  it('marks a first archive without deleting it', () => {
+    expect(
+      planArchiveGc({
+        cached: ['s1'],
+        sessions: [{ sessionId: 's1', archived: true }],
+        markers: {},
+        now: T0,
+      }),
+    ).toEqual({ deletions: [], markers: { s1: T0 } })
+  })
+
+  it('deletes a marked session once the grace window has passed', () => {
+    expect(
+      planArchiveGc({
+        cached: ['s1'],
+        sessions: [],
+        markers: { s1: T0 },
+        now: T0 + ARCHIVE_GC_GRACE_MS,
+      }),
+    ).toEqual({ deletions: ['s1'], markers: {} })
+  })
+
+  it('cancels the marker and keeps the row when it is active again', () => {
+    expect(
+      planArchiveGc({
+        cached: ['s1'],
+        sessions: [{ sessionId: 's1', archived: false }],
+        markers: { s1: T0 },
+        now: T0 + ARCHIVE_GC_GRACE_MS * 2,
+      }),
+    ).toEqual({ deletions: [], markers: {} })
   })
 })
 
