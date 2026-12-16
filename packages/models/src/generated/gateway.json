@@ -1658,7 +1658,8 @@
     "imageTier": "standard",
     "inputModalities": [
       "text",
-      "image"
+      "image",
+      "pdf"
     ],
     "maxOutputTokens": 262144,
     "cost": {
@@ -2575,8 +2576,9 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0,
-      "outputPerMillion": 0
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.35,
+      "cacheReadPerMillion": 0.002
     },
     "effort": {
       "minimal": "minimal",
@@ -4450,10 +4452,10 @@
     ],
     "maxOutputTokens": 128000,
     "cost": {
-      "inputPerMillion": 4,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.4,
-      "cacheWritePerMillion": 5
+      "inputPerMillion": 5,
+      "outputPerMillion": 30,
+      "cacheReadPerMillion": 0.5,
+      "cacheWritePerMillion": 6.25
     },
     "effort": {
       "off": "none",
@@ -4480,10 +4482,10 @@
     ],
     "maxOutputTokens": 128000,
     "cost": {
-      "inputPerMillion": 8,
-      "outputPerMillion": 40,
-      "cacheReadPerMillion": 0.8,
-      "cacheWritePerMillion": 10
+      "inputPerMillion": 10,
+      "outputPerMillion": 60,
+      "cacheReadPerMillion": 1,
+      "cacheWritePerMillion": 12.5
     },
     "effort": {
       "off": "none",
@@ -5285,6 +5287,58 @@
       "image"
     ],
     "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 6,
+      "outputPerMillion": 30,
+      "cacheReadPerMillion": 0.6,
+      "cacheWritePerMillion": 7.5
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "quiverai/arrow-2.5"
+    },
+    "label": "Arrow 2.5",
+    "api": "ai-gateway",
+    "contextWindow": 131072,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0,
+      "outputPerMillion": 0
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "quiverai/arrow-2.5-telos"
+    },
+    "label": "Arrow 2.5 Telos",
+    "api": "ai-gateway",
+    "contextWindow": 131072,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 125000,
     "cost": {
       "inputPerMillion": 6,
       "outputPerMillion": 30,
