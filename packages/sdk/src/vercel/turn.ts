@@ -81,6 +81,7 @@ const callOfChunk = (chunk: Chunk): LanguageModelV4StreamPart | undefined => {
 }
 
 type TurnParts = {
+  answeredId: string | undefined
   emit: TurnSink
   known: Map<string, { name: string; input?: unknown }>
   called: Set<string>
@@ -101,6 +102,7 @@ const emitToolCall = (
     toolCallId: args.callId,
     toolName: args.name,
     input: JSON.stringify(input ?? {}),
+    ...(parts.answeredId === args.callId ? { providerMetadata: { atlas: { replay: true } } } : {}),
     providerExecuted: true,
     dynamic: true,
   })
@@ -193,6 +195,7 @@ export const runAtlasTurn = async <T = unknown>(args: {
   args.signal?.throwIfAborted()
   const readings = new TurnReadings()
   const parts: TurnParts = {
+    answeredId: undefined,
     emit: args.emit,
     known: knownOf(history),
     called: new Set(),
@@ -248,10 +251,11 @@ export const runAtlasTurn = async <T = unknown>(args: {
   const call = args.call
   let outcome: AtlasTurnOutcome<T>
   try {
-    outcome =
-      call.kind === 'approval'
-        ? await args.agent.respondToApproval(answerOf(call.answers, awaitingOf(history)))
-        : await args.agent.send(call.text)
+    if (call.kind === 'approval') {
+      const answer = answerOf(call.answers, awaitingOf(history))
+      parts.answeredId = answer.callId
+      outcome = await args.agent.respondToApproval(answer)
+    } else outcome = await args.agent.send(call.text)
   } finally {
     args.signal?.removeEventListener('abort', onAbort)
     for (const stop of unsubscribe) stop()

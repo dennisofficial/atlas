@@ -133,6 +133,8 @@ if (request) {
 
 Here `askReviewer` is your own UI and returns a boolean. Approval runs the recorded call. Denial returns a refusal to the model without executing the tool. Another request may follow. Don’t also call `planner.respondToApproval()` for the same answer.
 
+When you answer with `adapter.stream()`, the stream reports the result for the original `toolCallId` without repeating its `tool-call`. A denial emits `tool-output-denied`, not `tool-error`. `useChat` updates the existing tool part. If you consume UI chunks yourself, pass the assistant message with the decision to `readUIMessageStream({ stream, message })` and replace that message as updates arrive.
+
 Run [the complete approval example](../examples/ai-sdk.ts) with an OpenAI-compatible model that supports tool calls. Use the [web chatbot model settings](./web-chat.md#9-check-it-yourself). The first run denies the proposed call, the second approves a new proposal. Only the second run should return a demo reservation.
 
 ```sh

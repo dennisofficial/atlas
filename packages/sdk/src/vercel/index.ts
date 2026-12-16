@@ -8,6 +8,7 @@ import {
 } from 'ai'
 
 import type { Agent } from '../types'
+import { approvalStream } from './denial'
 import { callInputOf, type VercelCallInput } from './input'
 import { AtlasTurnModel } from './turn-model'
 import type { AtlasTurnOutcome } from './turn'
@@ -103,6 +104,7 @@ export const asAiSdkAgent = <TOOLS extends ToolSet = Record<never, never>, T = u
         model,
         prompt: promptOf(call),
         maxRetries: 0,
+        experimental_transform: approvalStream<TOOLS>,
         ...abortOf(params.abortSignal),
         ...forwardedOf(params),
       })

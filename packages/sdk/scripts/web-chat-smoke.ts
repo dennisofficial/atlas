@@ -66,7 +66,9 @@ async function postMessage(chatId: string, message: UIMessage): Promise<UIMessag
   assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/)
   assert.ok(response.body !== null)
   let answer: UIMessage | undefined
-  for await (const next of readUIMessageStream({ stream: chunksOf(response.body) })) {
+  const stream = chunksOf(response.body)
+  const previous = message.role === 'assistant' ? { message } : {}
+  for await (const next of readUIMessageStream({ stream, ...previous })) {
     answer = next
   }
   assert.ok(answer !== undefined, 'no assistant message in the stream')
@@ -85,7 +87,7 @@ function session(chatId: string, messages: UIMessage[] = []) {
     const pending = last.parts.find(
       (part) => isToolUIPart(part) && part.state === 'approval-requested',
     )
-    assert.ok(pending !== undefined, 'no approval request to answer')
+    assert.ok(pending && isToolUIPart(pending), 'no approval request to answer')
     const answered = {
       ...last,
       parts: last.parts.map((part) =>
@@ -99,7 +101,13 @@ function session(chatId: string, messages: UIMessage[] = []) {
       ),
     }
     assert.ok(lastAssistantMessageIsCompleteWithApprovalResponses({ messages: [answered] }))
-    messages.push(await postMessage(chatId, answered))
+    const settled = await postMessage(chatId, answered)
+    const rows = settled.parts
+      .filter(isToolUIPart)
+      .filter((part) => part.toolCallId === pending.toolCallId)
+    assert.equal(rows.length, 1, 'the answered call keeps one part')
+    assert.equal(rows[0]?.state, approved ? 'output-available' : 'output-denied')
+    messages[messages.length - 1] = settled
   }
   return { ask, answer, messages }
 }

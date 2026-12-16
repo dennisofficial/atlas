@@ -123,10 +123,8 @@ describe('a UI history that holds more than one approval response', () => {
       toolName: 'write',
       input: { path: 'b.txt' },
     })
-    expect(toolCallOf(parts, 'c1')).toMatchObject({
-      toolName: 'write',
-      input: { path: 'a.txt' },
-    })
+    expect(parts.some((part) => part.type === 'tool-result' && part.toolCallId === 'c1')).toBe(true)
+    expect(toolCallOf(parts, 'c1')).toBeUndefined()
   })
 
   test('the next answer runs the second tool once and resumes the turn', async () => {
