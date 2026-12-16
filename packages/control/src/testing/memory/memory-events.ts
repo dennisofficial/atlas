@@ -24,6 +24,7 @@ export const readEventsIn = (params: { state: State } & ReadEventsParams): Store
   ) {
     const row = log[index] as StoredEvent
     if (row.seq > params.throughSeq || out.length >= params.limit) break
+    if (params.onlySeqs !== undefined && !params.onlySeqs.includes(row.seq)) continue
     if (params.onlyTypes !== undefined && !params.onlyTypes.includes(row.type)) continue
     if (params.excludeTypes?.includes(row.type) === true) continue
     out.push(row)

@@ -1,3 +1,4 @@
+import { MAX_READ_LIMIT } from '@dltech/atlas-control'
 import { isSeqRef, type BookState, type HostState } from '@dltech/atlas-core'
 
 import type { ClaimPort } from './record-claim'
@@ -36,27 +37,27 @@ export const resolveSpilledFacts = async (args: {
   state: HostState
 }): Promise<HostState | undefined> => {
   const seqs = spilledFactSeqsOf(args.state.book)
-  const first = seqs[0]
-  const last = seqs[seqs.length - 1]
-  if (first === undefined || last === undefined) return args.state
+  if (seqs.length === 0) return args.state
   const { port } = args
-  const events = await readPagesOf({
-    plane: port.plane,
-    threadId: port.threadId,
-    afterSeq: first - 1,
-    throughSeq: last,
-    visible: false,
-    onlyTypes: [FACT_TYPE],
-    meter: port.meter,
-    onPage: (page) => port.resolveBlobsOf(page, port.meter),
-  })
-  const wanted = new Set(seqs)
   const valueAt = new Map<number, unknown>()
-  for (const event of events) {
-    if (!wanted.has(event.seq)) continue
-    const resolved = port.resolvedEvent(event)
-    if (resolved.type === FACT_TYPE) valueAt.set(event.seq, resolved.value)
+  for (let start = 0; start < seqs.length; start += MAX_READ_LIMIT) {
+    const onlySeqs = seqs.slice(start, start + MAX_READ_LIMIT)
+    const events = await readPagesOf({
+      plane: port.plane,
+      threadId: port.threadId,
+      afterSeq: seqs[start - 1] ?? 0,
+      throughSeq: onlySeqs.at(-1),
+      visible: false,
+      onlyTypes: [FACT_TYPE],
+      onlySeqs,
+      meter: port.meter,
+      onPage: (page) => port.resolveBlobsOf(page, port.meter),
+    })
+    for (const event of events) {
+      const resolved = port.resolvedEvent(event)
+      if (resolved.type === FACT_TYPE) valueAt.set(event.seq, resolved.value)
+    }
+    if (onlySeqs.some((seq) => !valueAt.has(seq))) return undefined
   }
-  if (seqs.some((seq) => !valueAt.has(seq))) return undefined
   return patchFactRefs({ state: args.state, valueAt })
 }

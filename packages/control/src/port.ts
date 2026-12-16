@@ -307,6 +307,7 @@ export type ReadEventsParams = {
   throughSeq: number
   limit: number
   onlyTypes?: readonly string[] | undefined
+  onlySeqs?: readonly number[] | undefined
   excludeTypes?: readonly string[] | undefined
 }
 

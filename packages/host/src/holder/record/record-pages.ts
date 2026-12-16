@@ -1,8 +1,11 @@
-import type { ControlPlane, ReadEventsPage, ReadEventsTimings } from '@dltech/atlas-control'
+import {
+  MAX_READ_LIMIT,
+  type ControlPlane,
+  type ReadEventsPage,
+  type ReadEventsTimings,
+} from '@dltech/atlas-control'
 import type { RecordEvent, RecordEventType, ThreadId } from '@dltech/atlas-core'
 import type { RecordLoadMeter } from './record-load-meter'
-
-const READ_PAGE = 1000
 
 const yieldToLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
@@ -23,6 +26,7 @@ export const readPagesOf = async (args: {
   visible: boolean
   hiddenTypes?: readonly RecordEventType[] | undefined
   onlyTypes?: readonly RecordEventType[] | undefined
+  onlySeqs?: readonly number[] | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
   meter?: RecordLoadMeter | undefined
   pageSize?: number | undefined
@@ -37,11 +41,12 @@ export const readPagesOf = async (args: {
       args.plane.readEvents({
         threadId: args.threadId,
         afterSeq,
-        limit: args.pageSize ?? READ_PAGE,
+        limit: args.pageSize ?? MAX_READ_LIMIT,
         ...(args.maxPageBytes === undefined ? {} : { maxBytes: args.maxPageBytes }),
         visible: args.visible,
         ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
         ...(args.onlyTypes === undefined ? {} : { onlyTypes: args.onlyTypes }),
+        ...(args.onlySeqs === undefined ? {} : { onlySeqs: args.onlySeqs }),
         ...(args.excludeTypes === undefined ? {} : { excludeTypes: args.excludeTypes }),
         deferDecode: true,
         timings,
@@ -54,14 +59,15 @@ export const readPagesOf = async (args: {
   for (;;) {
     const page = await pending
     const { next } = page
-    pending = next === undefined ? pending : fetchAfter(next)
-    const decoded = decodedPage({ page, meter: args.meter })
     const { throughSeq } = args
+    const done = next === undefined || (throughSeq !== undefined && next >= throughSeq)
+    if (!done) pending = fetchAfter(next)
+    const decoded = decodedPage({ page, meter: args.meter })
     const kept =
       throughSeq === undefined ? decoded : decoded.filter((event) => event.seq <= throughSeq)
     events.push(...kept)
     await args.onPage(kept)
-    if (next === undefined || kept.length < decoded.length) return events
+    if (done || kept.length < decoded.length) return events
     if (args.yieldBetween === true) await yieldToLoop()
   }
 }
