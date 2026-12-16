@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { markdownUrl } from '../../markdown-url'
 import { mdxComponents } from '../../mdx'
 import { Reader } from '../../shell'
+import { socialMetadata } from '../../social'
 import { sections, source } from '../../source'
 
 type Props = { params: Promise<{ slug: string[] }> }
@@ -22,8 +23,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     data: { title, description },
   } = await documentFor(props)
   return {
-    title,
-    description,
+    ...socialMetadata({ url, title, description }),
     alternates: { canonical: url, types: { 'text/markdown': markdownUrl(url) } },
   }
 }

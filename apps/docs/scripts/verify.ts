@@ -1,6 +1,7 @@
 import { load } from 'cheerio'
 import { z } from 'zod'
 import { markdownUrl } from '../src/markdown-url'
+import { docsOrigin, previewPath, previewSize } from '../src/social'
 
 const targets = new Map<string, Set<string>>()
 const links: string[] = []
@@ -12,6 +13,24 @@ for (const path of paths) {
   const html = await read(path === '/' ? 'index.html' : `${path.slice(1)}.html`)
   const $ = load(html)
   if ($('h1').length !== 1) throw new Error(`Expected one title at ${path}`)
+  const image = previewPath(path)
+  const expectedImage = `${docsOrigin}${image}`
+  if (
+    new URL($('head meta[property="og:url"]').attr('content') ?? '').href !==
+      `${docsOrigin}${path}` ||
+    $('head meta[property="og:image"]').attr('content') !== expectedImage ||
+    $('head meta[name="twitter:image"]').attr('content') !== expectedImage ||
+    $('head meta[name="twitter:card"]').attr('content') !== 'summary_large_image'
+  )
+    throw new Error(`Incorrect social preview metadata at ${path}`)
+  const bytes = await Bun.file(`out${image}`).bytes()
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+  if (
+    header.getUint32(0) !== 0x89504e47 ||
+    header.getUint32(16) !== previewSize.width ||
+    header.getUint32(20) !== previewSize.height
+  )
+    throw new Error(`Expected a 1200 by 630 PNG at ${image}`)
   const anchors = new Set<string>()
   $('[id]').each((_, element) => {
     const id = $(element).attr('id')
