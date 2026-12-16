@@ -7,7 +7,8 @@ import { PANEL_INSET, PANEL_PAD, Panel } from '../ui/components/panel'
 import { clipSpans, truncateCells } from '../ui/components/sidebar/cells'
 import { Spans, type Span } from '../ui/components/spans'
 import { glyph, theme } from '../ui/theme'
-import { SLASH_MENU_ROWS, slashMenuWindow, type SlashMenuState } from './slash-menu'
+import { menuWindow, MENU_ROWS } from '../ui/menu-model'
+import type { SlashMenuState } from './slash-menu'
 
 const CHROME_COLUMNS = PANEL_INSET + PANEL_PAD
 
@@ -100,7 +101,11 @@ export function SlashMenu(props: {
   onSelect: (index: number) => void
 }): React.ReactNode {
   const cells = Math.max(0, props.width - CHROME_COLUMNS)
-  const { start, visible } = slashMenuWindow({ state: props.state, rows: SLASH_MENU_ROWS })
+  const { start, visible } = menuWindow({
+    entries: props.state.rows,
+    index: props.state.index,
+    rows: MENU_ROWS,
+  })
   const labelCells = labelColumn(visible, cells)
   const counted = `${props.state.index + 1}/${props.state.rows.length}`
 

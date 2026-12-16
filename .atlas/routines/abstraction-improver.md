@@ -2,12 +2,12 @@
 
 ## Backlog (ranked)
 
-1. TUI `commandMenuWindow` and `CommandMenuWindow` (`command-menu-model.ts`): specs only; production calls `menuWindow`.
-2. Core spec/README-only exports: `meterFill` (`usage/meter.ts`), `toToolEffect`/`TOOL_EFFECTS` (`tools/effect-order.ts`), `toolSearchTextOf` (`tools/deferred.ts`), `toggleValueOf` (`settings/resolve.ts`).
-3. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
-4. API `PodPower` (`pod-power.service.ts`): only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
-5. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
-6. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
+1. TUI `fileMenuWindow` and `FILE_MENU_ROWS`: only `components/file-menu.tsx` and specs use them. Like the slash menu, call `menuWindow` directly.
+2. Core spec-only `meterFill`, `toToolEffect`/`TOOL_EFFECTS`, `toolSearchTextOf`, `commandCandidates` and README-only `toggleValueOf`. Web still uses `activeQuery`.
+3. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
+4. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
+5. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
+6. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -167,3 +167,10 @@
 - Removed unused MCP `mcpCloudPort`, `serversOf`, `toolsSnapshotOf` and `serverIdFor`. The latter two still existed despite the Dec 1 entry.
 - Pinned `mcpPod` before a snapshot and with mixed server statuses. Dropping the fallback or the status filter failed one new case each; restored byte for byte.
 - Dropped stale wire `channel-wire.ts` from the backlog. No overlapping claims at #3699.
+
+### 2026-12-16
+
+- TUI `SlashMenu` now calls `menuWindow` with `MENU_ROWS` directly. Removed `slashMenuWindow` and both row-count aliases.
+- Removed the old `command-menu-model.ts` and its spec. Only the row-count alias had a production caller.
+- Pinned shared window bounds, selection movement and the rendered eight-row slice before the change. All six new tests failed under mutations; restored the sources byte for byte.
+- No overlapping claims at #3727.

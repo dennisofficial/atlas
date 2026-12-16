@@ -1,7 +1,6 @@
 import type { CommandEntry } from '@dltech/atlas-commands'
 
-import { COMMAND_MENU_ROWS } from '../ui/command-menu-model'
-import { menuWindow, movedIndex } from '../ui/menu-model'
+import { movedIndex } from '../ui/menu-model'
 
 export type SlashMenuState = { query: string; index: number; rows: readonly CommandEntry[] }
 
@@ -70,18 +69,3 @@ export const completedSlashText = (args: { text: string; entry: CommandEntry }):
   const head = line.slice(0, zone.at)
   return [`${head}/${args.entry.name} `, ...lines.slice(1)].join('\n')
 }
-
-export const slashMenuWindow = (args: {
-  state: SlashMenuState
-  rows: number
-}): { start: number; visible: readonly CommandEntry[] } => {
-  const window = menuWindow({
-    entries: args.state.rows,
-    index: args.state.index,
-    rows: args.rows,
-  })
-
-  return { start: window.start, visible: window.visible }
-}
-
-export const SLASH_MENU_ROWS = COMMAND_MENU_ROWS
