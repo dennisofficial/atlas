@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { sha256 } from './fingerprint'
 
 const MODELLED_LOCKFILE_VERSION = 3
@@ -188,10 +188,14 @@ export function lockfileClosure(params: {
   }
 }
 
-export function foreignInput(params: { closure: LockfileClosure; keys: string[] }) {
-  const { closure, keys } = params
-  for (const key of keys) {
-    const path = key.slice(key.indexOf(':') + 1)
+export function foreignInput(params: {
+  closure: LockfileClosure
+  repoRoot: string
+  paths: string[]
+}) {
+  const { closure, repoRoot, paths } = params
+  for (const absolute of paths) {
+    const path = relative(repoRoot, absolute)
     const owner = closure.owners.find((it) => path === it.path || path.startsWith(`${it.path}/`))
     if (owner && !owner.inside) {
       return `read ${path}, which ${owner.path} owns outside the project's lockfile closure`

@@ -9,6 +9,8 @@ export enum EMode {
 
 export enum EPathSink {
   Files = 'files',
+  ChildFiles = 'childFiles',
+  ChildTrees = 'childTrees',
   Dirs = 'dirs',
   Trees = 'trees',
   Stats = 'stats',

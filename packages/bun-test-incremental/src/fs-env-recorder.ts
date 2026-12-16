@@ -43,8 +43,8 @@ function installFs(context: RecorderContext) {
 function installSpawn(context: RecorderContext) {
   const spawns = createSpawnClassifier({
     repoRoot: context.repoRoot,
-    recordFile: (path) => context.current()?.observe({ path, sink: EPathSink.Files }),
-    recordTree: (path) => context.current()?.observe({ path, sink: EPathSink.Trees }),
+    recordFile: (path) => context.current()?.observe({ path, sink: EPathSink.ChildFiles }),
+    recordTree: (path) => context.current()?.observe({ path, sink: EPathSink.ChildTrees }),
   })
   const marking = (fn: Fn) =>
     function (this: unknown, ...args: unknown[]) {

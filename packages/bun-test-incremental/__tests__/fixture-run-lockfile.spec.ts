@@ -41,6 +41,46 @@ describe('inputs outside the lockfile closure', () => {
     expect(warm.reused).toBe(1)
   })
 
+  test('reuses a foreign fixture until its content or directory listing changes', () => {
+    const fixture = workspaceFixture({ linksOther: false })
+    fixture.write({
+      'libs/other/data/one.json': '1',
+      [OWN]: `import { expect, test } from 'bun:test'
+import { readdirSync, readFileSync } from 'node:fs'
+const names = readdirSync('libs/other/data')
+test('fixture', () => {
+  expect(names).toContain('one.json')
+  expect(JSON.parse(readFileSync('libs/other/data/one.json', 'utf8'))).toBeGreaterThan(0)
+})`,
+    })
+    const run = () => fixture.run('1', [OWN])
+    expect(run().recorded).toBe(1)
+    expect(run().reused).toBe(1)
+    fixture.write({ 'libs/other/data/one.json': '2' })
+    expect(run().executed).toEqual([OWN])
+    expect(run().reused).toBe(1)
+    fixture.write({ 'libs/other/data/two.json': '3' })
+    expect(run().executed).toEqual([OWN])
+  })
+
+  test('a child script importing a foreign workspace prevents reuse', () => {
+    const fixture = workspaceFixture({ linksOther: false })
+    fixture.write({
+      'src/child.ts': `import { x } from '../libs/other/x'
+console.log(x)`,
+      [OWN]: `import { expect, test } from 'bun:test'
+test('child', () => {
+  const child = Bun.spawnSync(['bun', 'src/child.ts'])
+  expect(child.stdout.toString().trim()).toBe('1')
+})`,
+    })
+    const run = () => fixture.run('1', [OWN])
+    const cold = run()
+    expect(cold.exitCode).toBe(0)
+    expect(cold.output).toContain(`not caching ${OWN}: read libs/other/x.ts`)
+    expect(run().executed).toEqual([OWN])
+  })
+
   test('a spec that imports a linked workspace is cached', () => {
     const fixture = workspaceFixture({ linksOther: true })
     expect(fixture.run('1').recorded).toBe(2)

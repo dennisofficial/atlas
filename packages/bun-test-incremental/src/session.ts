@@ -102,7 +102,11 @@ export function startSession(config: IncrementalConfig) {
     const foreign =
       typeof built === 'string' || closure === undefined
         ? undefined
-        : foreignInput({ closure, keys: Object.keys(built.deps) })
+        : foreignInput({
+            closure,
+            repoRoot,
+            paths: [...record.imports, ...record.paths.childFiles, ...record.paths.childTrees],
+          })
     const entry = foreign ?? built
     if (typeof entry === 'string') {
       stats.notRecorded++
