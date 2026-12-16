@@ -2,7 +2,7 @@
 
 Run a coding agent inside a Node.js or Bun application with the Vercel AI SDK. No Atlas Cloud account is required.
 
-[Quickstart](https://docs.byatlas.io/sdk/getting-started) | [Guides](https://docs.byatlas.io/sdk) | [Cookbook](https://docs.byatlas.io/sdk/ci-investigator) | [API reference](https://docs.byatlas.io/sdk/reference) | [Examples](https://github.com/dennisofficial/atlas/tree/main/packages/sdk/examples)
+[Quickstart](https://docs.byatlas.io/sdk/getting-started) | [Guides](https://docs.byatlas.io/sdk) | [Cookbooks](https://docs.byatlas.io/sdk#cookbooks) | [API reference](https://docs.byatlas.io/sdk/reference) | [Examples](https://github.com/dennisofficial/atlas/tree/main/packages/sdk/examples)
 
 ## For coding agents
 

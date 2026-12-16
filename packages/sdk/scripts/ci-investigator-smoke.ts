@@ -63,7 +63,8 @@ const runScript = async ({ script, args }: { script: string; args: string[] }) =
 }
 
 const run = (...args: string[]) => runScript({ script: 'main.ts', args })
-const tutorial = (command: string) => runScript({ script: '../investigate.ts', args: [command] })
+const tutorial = (command: string) =>
+  runScript({ script: '../tutorials/ci-investigator.ts', args: [command] })
 
 try {
   const start = ['start', 'fixtures/ci-event.json', 'fixtures/failing-test.txt']

@@ -16,7 +16,8 @@ The guides in \`docs/\` and \`docs/reference.md\` document the version of this p
 
 - Read \`docs/README.md\` for the guides index and \`docs/reference.md\` for every export, its signature and its options.
 - Prefer these installed files over the website or the source repository when the installed version is what you code against.
-- Copy the typechecked examples from \`examples/\`. For a cookbook, copy the full directory including its fixtures.
+- Choose a cookbook from \`docs/README.md#cookbooks\`. Read the steps in order. Each cookbook builds one file from its TypeScript blocks.
+- For a runnable starting point, follow “See a working example” at the end. Copy the linked file from \`examples/\`, or the full directory for a multi-file example with fixtures.
 `
 
 export const referencedExamples = (docs: readonly string[]): readonly string[] =>

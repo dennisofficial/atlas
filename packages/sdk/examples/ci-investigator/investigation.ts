@@ -87,14 +87,24 @@ export const createInvestigator = (options: InvestigatorOptions): Investigator =
     timeoutMs: 180_000,
   })
 
-  const runAnalyst = async (): Promise<void> => {
+  const forwardFinding = async (): Promise<void> => {
     const result = await analyst.resume()
-    if (result.status === 'failed') throw new Error(`The analyst failed: ${result.message}`)
-    const text = result.status === 'idle' ? await analyst.lastText() : result.text
-    if (!text || (result.status !== 'completed' && result.status !== 'idle')) {
-      throw new Error(`No analyst report (${result.status}). Check the model and resume.`)
+
+    if (result.status === 'failed') {
+      throw new Error(`The analyst failed: ${result.message}`)
     }
-    await parent.enqueue({ text, lane: ELane.Agent, from: ANALYST })
+    if (result.status !== 'completed' && result.status !== 'idle') {
+      throw new Error(`Analyst stopped: ${result.status}`)
+    }
+
+    const finding = result.status === 'idle' ? await analyst.lastText() : result.text
+    if (!finding) throw new Error('No analyst report. Check the model and resume.')
+
+    await parent.enqueue({
+      lane: ELane.Agent,
+      from: ANALYST,
+      text: finding,
+    })
   }
 
   return {
@@ -103,23 +113,32 @@ export const createInvestigator = (options: InvestigatorOptions): Investigator =
         (await parent.status()).status === EAgentStatus.Idle &&
         (await analyst.status()).status === EAgentStatus.Idle
       if (!unused) throw new Error('Already started. Resume or choose a new THREAD_ID.')
-      const notice = { text: noticeOf(event), lane: ELane.Notice, from: CI_SOURCE } as const
-      const evidence = { text: log, lane: ELane.Untrusted, from: logSource } as const
+
+      const notice = { lane: ELane.Notice, from: CI_SOURCE, text: noticeOf(event) } as const
+      const evidence = { lane: ELane.Untrusted, from: logSource, text: log } as const
+
       await analyst.enqueue(notice)
       await analyst.enqueue(evidence)
       await analyst.enqueue(ANALYST_TASK)
+
       return [
         await parent.enqueue(question),
         await parent.enqueue(notice),
         await parent.enqueue(evidence),
       ]
     },
+
     resume: async () => {
       const { pendingInputs } = await parent.status()
+
       if (pendingInputs > 0 && pendingInputs < INPUTS_BEFORE_ANALYSIS) {
         throw new Error('Incomplete start. Choose a new THREAD_ID and start again.')
       }
-      if (pendingInputs === INPUTS_BEFORE_ANALYSIS) await runAnalyst()
+
+      if (pendingInputs === INPUTS_BEFORE_ANALYSIS) {
+        await forwardFinding()
+      }
+
       return parent.resume()
     },
   }

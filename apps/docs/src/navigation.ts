@@ -75,7 +75,15 @@ const sdk: Section[] = [
     groups: [
       {
         topic: 'Cookbooks',
-        pages: [{ slug: 'ci-investigator', label: 'Investigate a CI failure' }],
+        pages: [
+          { slug: 'streaming-chat', label: 'Stream a conversation' },
+          { slug: 'ticket-triage', label: 'Triage support tickets' },
+          { slug: 'order-lookup', label: 'Look up an order' },
+          { slug: 'approve-refund', label: 'Approve a refund' },
+          { slug: 'background-job', label: 'Run a background job' },
+          { slug: 'delegate-review', label: 'Delegate a review' },
+          { slug: 'ci-investigator', label: 'Investigate a CI failure' },
+        ],
       },
       { pages: [{ slug: 'reference', label: 'API reference' }] },
     ],

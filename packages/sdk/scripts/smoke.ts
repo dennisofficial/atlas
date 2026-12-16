@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -65,17 +65,25 @@ execFileSync(
 const installedDir = join(workdir, 'node_modules', '@byatlas', 'agent-sdk')
 const shippedExamples = join(installedDir, 'examples')
 cpSync(shippedExamples, join(workdir, 'examples'), { recursive: true })
-const tutorial = await Bun.file(join(installedDir, 'docs', 'ci-investigator.md')).text()
-const snippets = [...tutorial.matchAll(/^```ts\n([\s\S]*?)^```$/gm)]
-if (!snippets.length) throw new Error('The CI investigator tutorial has no TypeScript blocks')
-writeFileSync(
-  join(workdir, 'examples', 'investigate.ts'),
-  snippets.map((match) => match[1]).join('\n'),
-)
+const tutorials = join(workdir, 'examples', 'tutorials')
+mkdirSync(tutorials)
+for (const name of readdirSync(join(installedDir, 'docs'))) {
+  if (!name.endsWith('.md')) continue
+  const guide = await Bun.file(join(installedDir, 'docs', name)).text()
+  if (!guide.startsWith('# Cookbook:')) continue
+  const snippets = [...guide.matchAll(/^(`{3,})ts\n([\s\S]*?)^\1$/gm)]
+  if (!snippets.length) throw new Error(`${name} has no TypeScript blocks`)
+  writeFileSync(
+    join(tutorials, name.replace(/\.md$/, '.ts')),
+    snippets.map((match) => match[2]).join('\n'),
+  )
+}
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
 const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {
   cwd: workdir,
   encoding: 'utf8',
 })
 process.stdout.write(output)
-execFileSync('bun', [join(here, 'ci-investigator-smoke.ts')], { cwd: workdir, stdio: 'inherit' })
+for (const script of ['ci-investigator-smoke.ts', 'cookbook-smoke.ts']) {
+  execFileSync('bun', [join(here, script)], { cwd: workdir, stdio: 'inherit' })
+}
