@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { tutorialFiles } from './tutorial'
+
 const here = dirname(fileURLToPath(import.meta.url))
 const distDir = join(here, '..', 'dist')
 const docsDir = join(here, '..', 'docs')
@@ -36,9 +38,11 @@ writeFileSync(
         strict: true,
         skipLibCheck: true,
         noEmit: true,
+        jsx: 'react-jsx',
+        lib: ['ES2022', 'DOM', 'DOM.Iterable'],
         types: ['node'],
       },
-      include: ['consumer.ts', 'examples/**/*.ts'],
+      include: ['consumer.ts', 'examples/**/*.ts', 'examples/**/*.tsx'],
     },
     null,
     2,
@@ -56,6 +60,9 @@ execFileSync(
     '@ai-sdk/anthropic',
     '@ai-sdk/openai',
     '@ai-sdk/openai-compatible',
+    '@ai-sdk/react@4',
+    'react@19',
+    '@types/react@19',
   ],
   {
     cwd: workdir,
@@ -65,18 +72,19 @@ execFileSync(
 const installedDir = join(workdir, 'node_modules', '@byatlas', 'agent-sdk')
 const shippedExamples = join(installedDir, 'examples')
 cpSync(shippedExamples, join(workdir, 'examples'), { recursive: true })
+copyFileSync(join(here, 'web-chat-smoke.ts'), join(workdir, 'examples', 'web-chat-smoke.ts'))
 const tutorials = join(workdir, 'examples', 'tutorials')
 mkdirSync(tutorials)
 for (const name of readdirSync(join(installedDir, 'docs'))) {
   if (!name.endsWith('.md')) continue
   const guide = await Bun.file(join(installedDir, 'docs', name)).text()
   if (!guide.startsWith('# Cookbook:')) continue
-  const snippets = [...guide.matchAll(/^(`{3,})ts\n([\s\S]*?)^\1$/gm)]
-  if (!snippets.length) throw new Error(`${name} has no TypeScript blocks`)
-  writeFileSync(
-    join(tutorials, name.replace(/\.md$/, '.ts')),
-    snippets.map((match) => match[2]).join('\n'),
-  )
+  const files = tutorialFiles({ markdown: guide, slug: name.replace(/\.md$/, '') })
+  for (const [path, source] of files) {
+    const destination = join(tutorials, path)
+    mkdirSync(dirname(destination), { recursive: true })
+    writeFileSync(destination, source)
+  }
 }
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
 const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {

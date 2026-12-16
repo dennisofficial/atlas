@@ -153,7 +153,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 
 - [The npm README introduction](npm-readme.md) is followed by the [quickstart](docs/getting-started.md) when the SDK is packed.
 - [SDK guides](docs/README.md) cover coding agents, chat streams and CI workers.
-- [Cookbooks](docs/README.md#cookbooks) teach streaming chat, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
+- [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 
 The packed package ships these guides, a generated `docs/reference.md` and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.

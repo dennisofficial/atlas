@@ -7,13 +7,14 @@
 ## What are you building?
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
-- **Chat app:** [Keep one thread per conversation](./conversations.md), [stream replies to AI SDK UI](./durable.md#use-ai-sdk-ui) and [read committed events](./events.md) after a reconnect.
+- **Chat app:** [Keep one thread per conversation](./conversations.md), [stream replies to AI SDK UI](./durable.md#use-ai-sdk-ui), [mount the agent in a web app](./web-chat.md) and [read committed events](./events.md) after a reconnect.
 - **CI worker:** [Queue a job and resume it](./durable.md), [check status from another process](./durable.md#check-from-a-different-process), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
 
 ## Cookbooks
 
-Each tutorial builds one program. Add the TypeScript blocks to a single file in order, then compare your result with the working example at the end.
+Each tutorial builds one program. Add the blocks in order to the files named in the steps. Compare your result with the working example at the end.
 - [Stream a conversation](./streaming-chat.md). Print each part of a reply once and keep the context for a follow-up.
+- [Build a web chatbot](./web-chat.md). Mount the agent in a Next.js route, stream it to AI SDK UI and keep the thread in SQLite.
 - [Triage support tickets](./ticket-triage.md). Validate the model’s output with Zod and route uncertain cases to a person.
 - [Look up an order](./order-lookup.md). Let the model supply the order number while your application selects the customer account.
 - [Approve a refund](./approve-refund.md). Inspect a proposed tool call and approve or deny it from a second process.

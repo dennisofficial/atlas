@@ -63,6 +63,15 @@ export const sdkLabels: Record<string, string[]> = {
     'text deltas',
     'conversation history',
   ],
+  'web-chat': [
+    'Mount the agent in a Next.js route, stream it to useChat and keep the thread in SQLite.',
+    'Build a web chatbot',
+    'cookbook',
+    'Next.js App Router',
+    'AI SDK UI',
+    'useChat',
+    'SQLite',
+  ],
   'ticket-triage': [
     'Validate a support ticket classification with Zod and decide when to route it to a person.',
     'Triage support tickets',

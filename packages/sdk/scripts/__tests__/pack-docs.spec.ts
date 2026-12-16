@@ -97,6 +97,28 @@ describe('packDocs', () => {
     }
   })
 
+  test('ships a linked .tsx file beside the TypeScript examples', async () => {
+    const root = setup()
+    try {
+      const page = join(root, 'examples', 'web-chat', 'app')
+      mkdirSync(page, { recursive: true })
+      writeFileSync(join(page, 'page.tsx'), 'export default function Page() {\n  return null\n}\n')
+      writeFileSync(
+        join(root, 'docs', 'web-chat.md'),
+        '[the page](../examples/web-chat/app/page.tsx)\n',
+      )
+
+      const packed = await packDocs(pathsOf(root))
+
+      expect(packed.examples).toEqual(['lifecycle.ts', 'web-chat/app/page.tsx'])
+      expect(
+        readFileSync(join(root, 'dist', 'examples', 'web-chat', 'app', 'page.tsx'), 'utf8'),
+      ).toBe('export default function Page() {\n  return null\n}\n')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   test('fails when a doc links to an example the package does not hold', async () => {
     const root = setup()
     try {

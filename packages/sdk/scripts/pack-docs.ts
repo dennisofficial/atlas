@@ -8,7 +8,7 @@ import { generateReference } from './reference'
 const here = dirname(fileURLToPath(import.meta.url))
 const packageDir = join(here, '..')
 
-const exampleLink = /\.\.\/examples\/((?:[\w-]+\/)*[\w.-]+\.(?:ts|json|txt))(?=[)#])/g
+const exampleLink = /\.\.\/examples\/((?:[\w-]+\/)*[\w.-]+\.(?:ts|tsx|json|txt))(?=[)#])/g
 
 export const agentsInstructions = `# @byatlas/agent-sdk
 
@@ -16,8 +16,8 @@ The guides in \`docs/\` and \`docs/reference.md\` document the version of this p
 
 - Read \`docs/README.md\` for the guides index and \`docs/reference.md\` for every export, its signature and its options.
 - Prefer these installed files over the website or the source repository when the installed version is what you code against.
-- Choose a cookbook from \`docs/README.md#cookbooks\`. Read the steps in order. Each cookbook builds one file from its TypeScript blocks.
-- For a runnable starting point, follow “See a working example” at the end. Copy the linked file from \`examples/\`, or the full directory for a multi-file example with fixtures.
+- Choose a cookbook from \`docs/README.md#cookbooks\`. Append the blocks in order to the files named in the steps.
+- For a runnable starting point, follow “See a working example” at the end. Copy the linked file from \`examples/\`, or the full directory for a multi-file example.
 `
 
 export const referencedExamples = (docs: readonly string[]): readonly string[] =>
