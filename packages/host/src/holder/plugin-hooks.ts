@@ -1,10 +1,5 @@
-import {
-  deferredListingHook,
-  HookChain,
-  type HookChainArgs,
-  type ToolRegistry,
-} from '@dltech/atlas-agent'
-import { projectDirectoryOfState } from '@dltech/atlas-core'
+import { deferredListingHook, HookChain, type ToolRegistry } from '@dltech/atlas-agent'
+import { projectDirectoryOfState, type HookRegistrations } from '@dltech/atlas-core'
 import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import type { CloudSyncHooks } from './cloud-sync-hook'
@@ -34,7 +29,7 @@ export const runtimeHasHooks = (runtime: SessionRuntime): boolean =>
 export const hostHooksOf = (args: {
   tools: Pick<ToolRegistry, 'declarations' | 'find'>
   cloudSync?: CloudSyncHooks | undefined
-}): HookChainArgs => ({
+}): HookRegistrations => ({
   beforeTurn: [
     ...(args.cloudSync === undefined ? [] : [args.cloudSync.beforeTurn]),
     deferredListingHook({ declarations: () => args.tools.declarations() }),

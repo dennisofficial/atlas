@@ -1,11 +1,11 @@
 import {
   type EventBody,
+  type HookRegistrations,
   type PromptFragment,
   type RunId,
   type ThreadId,
   type ToolDefinition,
 } from '@dltech/atlas-core'
-import type { HookChainArgs } from '@dltech/atlas-agent'
 import {
   EMPTY_ANALYTICS,
   EMPTY_ARTIFACTS,
@@ -61,7 +61,7 @@ const control: PodControl = {
 export type PluginComposition = {
   composed: ComposedPod
   context: PluginPodContext
-  hooksArgs: HookChainArgs
+  hooksArgs: HookRegistrations
   tools: readonly ToolDefinition[]
   prompts: readonly PromptFragment[]
 }

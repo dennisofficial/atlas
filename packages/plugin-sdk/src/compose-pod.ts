@@ -1,6 +1,5 @@
-import type { HookChainArgs } from '@dltech/atlas-agent'
 import type { CommandHandler } from '@dltech/atlas-commands'
-import type { PromptFragment, ToolDefinition } from '@dltech/atlas-core'
+import type { HookRegistrations, PromptFragment, ToolDefinition } from '@dltech/atlas-core'
 import type { DaemonEventFrame } from '@dltech/atlas-protocol'
 
 import type { PodResource } from './resources'
@@ -9,7 +8,7 @@ import type { DaemonReady, PluginPodContext, PodCommandFactory, PodSlash, PodSlo
 export type ComposedPod = {
   childDeny: readonly string[]
   tools(ctx: PluginPodContext): readonly ToolDefinition[]
-  hooks(ctx: PluginPodContext): HookChainArgs
+  hooks(ctx: PluginPodContext): HookRegistrations
   prompts: readonly PromptFragment[]
   commands(ctx: PluginPodContext): ReadonlyMap<string, CommandHandler<unknown>>
   resources: readonly PodResource<unknown>[]
@@ -21,7 +20,7 @@ export type ComposedPod = {
 const concat = <T>(lists: readonly (readonly T[] | undefined)[]): T[] =>
   lists.flatMap((list) => list ?? [])
 
-export const mergeHooks = (sets: readonly HookChainArgs[]): HookChainArgs => ({
+export const mergeHooks = (sets: readonly HookRegistrations[]): HookRegistrations => ({
   beforeTurn: concat(sets.map((set) => set.beforeTurn)),
   beforeStep: concat(sets.map((set) => set.beforeStep)),
   beforeRequest: concat(sets.map((set) => set.beforeRequest)),

@@ -1,5 +1,4 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
-import { EStage, type AfterTool, type EventDraft } from '@dltech/atlas-core'
+import { EStage, type AfterTool, type EventDraft, type RegisteredHook } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 

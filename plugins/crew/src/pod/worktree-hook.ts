@@ -4,9 +4,9 @@ import {
   exitedWorktreeOf,
   type AfterTool,
   type EventDraft,
+  type RegisteredHook,
+  type ToolOutcome,
 } from '@dltech/atlas-core'
-import type { RegisteredHook } from '@dltech/atlas-agent'
-import type { ToolOutcome } from '@dltech/atlas-core'
 
 const outputOf = (result: ToolOutcome): unknown => (result.ok ? result.output : undefined)
 

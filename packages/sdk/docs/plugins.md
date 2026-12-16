@@ -43,7 +43,7 @@ Pass the plugin in `createAgent({ plugins: [notesPlugin] })`. The full runnable 
 | --------- | -------- | ---------------------------------------------------------- |
 | `name`    | No       | The plugin name.                                           |
 | `tools`   | Yes      | A function `(ctx) => ToolDefinition[]`. The tools it adds. |
-| `hooks`   | Yes      | A function `(ctx) => HookChainArgs`. The hooks it adds.    |
+| `hooks`   | Yes      | `(ctx) => HookRegistrations` lists hooks by phase.         |
 | `prompts` | Yes      | `PromptFragment` instances. Prompt text it adds.           |
 | `events`  | Yes      | Zod bodies of the event types it appends.                  |
 
@@ -60,7 +60,7 @@ The stored event shows in `history()` and survives a restart with a `fileStore`.
 
 ## Hooks
 
-A hook runs at a fixed point in the turn. The table names each phase and when it runs.
+A plugin registers hooks by phase. The agent controls the time budget, tracing and error handling. The table names each phase and when it runs.
 
 | Phase           | When it runs                                             |
 | --------------- | -------------------------------------------------------- |

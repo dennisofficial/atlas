@@ -1,10 +1,11 @@
-import type { RegisteredBeforeTurn, RegisteredHook } from '@dltech/atlas-agent'
 import {
   EContextSlot,
   EPinnedSlot,
   EStage,
   type AfterTool,
   type EventDraft,
+  type RegisteredBeforeTurn,
+  type RegisteredHook,
 } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { readResource } from '@dltech/atlas-plugin-sdk'

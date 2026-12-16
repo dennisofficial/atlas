@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { CommandHandler } from '@dltech/atlas-commands'
+import { EStage } from '@dltech/atlas-core'
 
 import { composePodCommands, composePod } from '../compose-pod'
 import { EMPTY_POD } from '../slots'
@@ -30,6 +31,31 @@ const factoryOf =
 const podWithCommands = (key: string): PodSlot => ({
   ...EMPTY_POD,
   commands: factoryOf(key),
+})
+
+describe('composePod hooks', () => {
+  it('keeps registrations in plugin order but drops chain settings', () => {
+    const order = { stage: EStage.Observe, nudge: 0 }
+    const first = { name: 'z', order, run: async () => ({}), awaited: true as const }
+    const second = { name: 'a', order, run: first.run, prepare: () => first.run }
+    const composed = composePod([
+      { ...EMPTY_POD, hooks: () => ({ beforeTurn: [first], budgetMs: 1 }) },
+      EMPTY_POD,
+      { ...EMPTY_POD, hooks: () => ({ beforeTurn: [second], afterTool: [first] }) },
+    ])
+
+    expect(composed.hooks(ctx)).toStrictEqual({
+      beforeTurn: [first, second],
+      beforeStep: [],
+      beforeRequest: [],
+      beforeTool: [],
+      afterTool: [first],
+      afterShell: [],
+      onChunk: [],
+      afterTurn: [],
+      onThreadOpen: [],
+    })
+  })
 })
 
 describe('composePod slash', () => {
