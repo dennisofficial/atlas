@@ -18,6 +18,7 @@ const MARKDOWN = join(import.meta.dir, '../markdown')
 
 interface IJsxElement {
   attributes: Map<string, string>
+  children: readonly ts.JsxChild[]
 }
 
 const jsxElementsOf = ({
@@ -41,7 +42,10 @@ const jsxElementsOf = ({
             attributes.set(attribute.name.getText(), attribute.initializer?.getText() ?? 'true')
           }
         }
-        elements.push({ attributes })
+        elements.push({
+          attributes,
+          children: ts.isJsxElement(node.parent) ? node.parent.children : [],
+        })
       }
     }
     ts.forEachChild(node, visit)
@@ -142,8 +146,22 @@ describe('code block wiring', () => {
     expect(button?.attributes.get('label')).toContain('copyLabelOf')
   })
 
-  it('keeps the newline between lines, so the drawn text is the fence source', () => {
-    expect(markdownSource('code-block.tsx')).toContain("index < tokens.length - 1 ? '\\n' : null")
+  it('keeps the newline between lines a direct child of a text span, so iOS keeps the line breaks', () => {
+    const [span] = jsxElementsOf({
+      path: 'code-block.tsx',
+      source: markdownSource('code-block.tsx'),
+      tag: 'TextSpan',
+    })
+
+    const newline = span?.children.find((child) => {
+      if (!ts.isJsxExpression(child)) {
+        return false
+      }
+      const expression = child.expression?.getText() ?? ''
+      return expression.includes('index < tokens.length - 1') && expression.includes("'\\n'")
+    })
+
+    expect(newline).toBeDefined()
   })
 
   it('draws the tokens of the current request, not whatever settled last', () => {

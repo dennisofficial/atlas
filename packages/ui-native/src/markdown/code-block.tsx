@@ -1,11 +1,11 @@
 import { type CodeTokenLines } from '@dltech/atlas-ui/lib/highlight-tokens'
 import { Check, Copy } from 'lucide-react-native'
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 
 import { Button, EButtonSize, EButtonVariant } from '../button'
 import { withAlpha } from '../color'
-import { Text } from '../text'
+import { Text, TextSpan } from '../text'
 import { EFontFamily, ETextRole, ETextTone, RELAXED_LEADING } from '../text-style'
 import { useIsDark, useTheme } from '../use-theme'
 import { copyLabelOf, createCopyFeedback } from './code-copy'
@@ -44,10 +44,10 @@ const TokenRun = ({ tokens }: { tokens: CodeTokenLines[number] }) => (
 const TokenLines = ({ tokens }: { tokens: CodeTokenLines }) => (
   <>
     {tokens.map((line, index) => (
-      <Fragment key={index}>
+      <TextSpan key={index}>
         <TokenRun tokens={line} />
         {index < tokens.length - 1 ? '\n' : null}
-      </Fragment>
+      </TextSpan>
     ))}
   </>
 )
