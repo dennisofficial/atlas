@@ -26,6 +26,13 @@ bun install
 apps/tui/bin/atlas-dev
 ```
 
+## Embed the Atlas agent loop
+
+Use [@byatlas/agent-sdk](https://www.npmjs.com/package/@byatlas/agent-sdk) to run a coding agent, a chat assistant or a CI worker in your own process. You supply a Vercel AI SDK model and tools. Atlas runs the loop. You do not need the Atlas CLI or an Atlas Cloud account.
+- [Run your first agent](packages/sdk/docs/getting-started.md) and stream its reply.
+- [Resume work after a restart](packages/sdk/docs/durable.md) with SQLite or PostgreSQL, including pending tool approvals.
+- [Browse the SDK guides](packages/sdk/docs/README.md) and [runnable examples](packages/sdk/examples/).
+
 ## Developing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the dev loop, and the PR flow. The architecture

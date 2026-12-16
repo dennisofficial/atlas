@@ -1,7 +1,7 @@
 # Conversations
 
 One agent serves one thread. Create the agent once, then send messages. A second agent over the
-same `store` and `threadId` resumes the thread.
+same `store` or `runtime` and `threadId` resumes the thread.
 
 ## Lifecycle
 
@@ -15,9 +15,11 @@ const outcome = await agent.send('Hello.')
 console.log(outcome.status)
 ```
 
-- `createAgent` builds the agent and loads the thread from the store.
+- `createAgent` builds the agent without reading the store. The
+  thread loads on the first `send`, `resume`, `history` or `lastText`.
 - `send` runs a turn when the agent is idle.
 - `send` while a turn runs steers that turn at its next step.
+- `resume` continues unfinished work or consumes queued input without a new prompt. It returns `paused` if a tool still needs approval.
 - `interrupt` stops the running turn with the interrupted outcome.
 
 ## Steer a running turn
@@ -42,10 +44,7 @@ agent.interrupt()
 
 ## Stop the agent from your own rule
 
-You can watch the record and stop the turn when your own condition holds. Filter for the stored
-`tool-result` event, check the result, then call `interrupt()`. Tools already dispatched finish and
-commit their result, so the turn ends `interrupted` with `committed: true` and no further model step
-starts.
+Use `maxSteps`, `maxCostUsd`, `timeoutMs` or `stopWhen` for [turn limits](./durable.md#stop-conditions-and-output). To stop on a particular tool result instead, subscribe to the record and call `interrupt()` after the result is committed.
 
 ```ts
 agent.on('event', (event) => {
@@ -59,35 +58,67 @@ console.log(outcome.status, outcome.text)
 
 ## Turn outcomes
 
-`send` resolves with a `TurnOutcome`. Read `outcome.status`, an `ETurnStatus` value.
+`send` resolves with a `TurnResult`. Read `outcome.status`, an `ETurnStatus` value.
 
 | Status              | Meaning                                 | What to do                        |
 | ------------------- | --------------------------------------- | --------------------------------- |
 | `completed`         | The turn finished normally.             | Read `lastText()` or `history()`. |
 | `idle`              | The turn ended with nothing to do.      | Send a new message.               |
-| `interrupted`       | `interrupt()` stopped the turn.         | Send again when ready.            |
+| `interrupted`       | `interrupt()` or a control stopped it.  | Send again when ready.            |
 | `failed`            | A model or tool failure ended the turn. | Read `outcome.message` and retry. |
-| `paused`            | The turn waits on a parked tool call.   | Resolve the call, then resume.    |
-| `parked`            | A tool call is parked at a boundary.    | Resolve the call, then resume.    |
+| `paused`            | A tool call waits for an approval.      | Call `respondToApproval`.         |
+| `parked`            | A tool call finishes outside the turn.  | Record the result, then resume.   |
 | `waiting-for-model` | The turn waits for a model slot.        | Wait for the wake.                |
 | `relocation-paused` | The session moved to another host.      | Wait for the host to resume.      |
 
 A `failed` outcome also carries `cause` and, when known, `failure`.
 
-`send` resolves with the `TurnOutcome` plus `text` and `spend`.
+A `paused` outcome means the turn stopped at a tool call that needs an answer. `callId` names the
+call and `reason` says what it waits for. A `parked` outcome means the call handed its work to
+something outside the turn, so the turn ends and the result arrives later. Neither status starts a
+model call until the call is settled.
 
-| Field   | Meaning                                                                                   |
-| ------- | ----------------------------------------------------------------------------------------- |
-| `text`  | The final assistant text when the status is `completed`; `undefined` otherwise.           |
-| `spend` | The turn's `TurnCost`, or `undefined` when no step ran. A field is left out when unknown. |
+`send`, `resume` and `respondToApproval` all return the outcome with these fields:
+
+| Field        | Meaning                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `text`       | The final assistant text when the status is `completed`; `undefined` otherwise.           |
+| `spend`      | The turn's `TurnCost`, or `undefined` when no step ran. A field is left out when unknown. |
+| `output`     | The final reply parsed with your `output` schema, when the status is `completed`.         |
+| `stopReason` | A control that stopped the turn: `max-steps`, `max-cost`, `timeout` or `stop-when`.       |
 
 `spend` carries `steps`, `durationMs`, and the tokens (`inputTokens`, `outputTokens`,
 `cacheReadTokens`). It also carries `costUsd` when the model declares its price. A token field is
 absent when no step reported usage, and `costUsd` is absent when the price is unknown; either way
 the field is left out, never set to zero.
 
-After an interrupt, read `outcome.text` for that turn's partial result; `lastText()` still returns
-the last assistant message stored in the thread.
+An interrupted turn carries no `text` and no `output`, including when `interrupt()` stopped it or a
+control such as `maxSteps` did. After an interrupt, `lastText()` returns the last assistant message
+stored in the thread, which may be the partial reply the turn left behind.
+
+## Finish an approval on a new worker
+
+The pending call lives in the thread record, not in the process that asked. A worker that opens the
+same store or runtime with the same `threadId` finishes it:
+
+```ts
+const next = createAgent({ model, runtime, tools, threadId: 'demo' })
+const asked = await next.resume()
+if (asked.status === 'paused') {
+  const approved = await askHuman(asked)
+  const result = await next.respondToApproval({ callId: asked.callId, approved })
+  console.log(result.status)
+}
+```
+
+`respondToApproval` records the answer and continues the turn in the same call. If another call needs approval, the result is `paused` again. An answer for a call
+that is not awaiting approval rejects with `SdkApprovalError`, and so does a non-boolean `approved`.
+A denial records a `tool-denied` result, and the turn carries on without running the tool.
+
+The record holds the answer, so a stored decision wins over the replacement worker's own
+`toolApproval` policy: a restart cannot re-ask a call the operator already answered.
+
+For a worker that can die between steps, see [Durable agents](./durable.md).
 
 ## Message lanes
 

@@ -1,16 +1,16 @@
 # @byatlas/agent-sdk
 
-Run the Atlas agent loop inside your own process. Give it a Vercel AI SDK model and a system
-prompt, and it streams text, calls your tools, and keeps a resumable history — with no control
-plane, database or daemon.
+Run Atlas's agent loop in your own process. Supply a Vercel AI SDK 7 model and tools. Atlas streams replies, runs tools and pauses for approvals. No Atlas Cloud account is required.
+
+Start in memory, keep conversation history in a file, or use SQLite or PostgreSQL to resume unfinished work after a worker dies. [Browse the SDK guides](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/README.md).
 
 ## Install
 
 ```sh
-npm i @byatlas/agent-sdk ai @ai-sdk/anthropic zod
+npm i @byatlas/agent-sdk ai@7 @ai-sdk/anthropic zod@4
 ```
 
-Set your provider key as the AI SDK provider expects. For Anthropic, set `ANTHROPIC_API_KEY`.
+Use Bun or Node 20+. SQLite requires Bun or Node 22.13+. The examples below use Anthropic and read `ANTHROPIC_API_KEY`.
 
 ## Quick start
 
@@ -38,8 +38,7 @@ console.log(outcome.status)
 console.log(await agent.lastText())
 ```
 
-Run the file with `node --experimental-strip-types basic.ts` or `bun basic.ts`. The call resolves
-when the turn ends.
+Save the example as `basic.mjs` and run `node basic.mjs` or `bun basic.mjs`.
 
 ## Resume after a worker restart
 
@@ -57,11 +56,17 @@ try {
 }
 ```
 
-Run with a prompt once. On restart, run without the prompt. Use Bun or Node 22.13+ for SQLite. For workers on different hosts, pass a `pg.Pool` to `postgresRuntime({ db })`. The SDK does not start workers or restore the filesystem. [Durable agents](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/durable.md) covers leases, recovery, approvals, limits, typed output and AI SDK UI streams.
+Save this as `worker.mjs`. Run `node worker.mjs "Summarize the purpose of a lockfile"` once. Run `node worker.mjs` again without a prompt to continue unfinished work or get `idle` if the reply was already recorded. Each `enqueue` adds a new message.
+
+Your application starts replacement workers. Reuse the same database, thread ID, tools and workspace. If another worker holds the lease, retry `resume()` after it expires. For workers on different hosts, install `pg` and pass your pool to `postgresRuntime({ db })` instead of using a local file.
+
+Atlas does not replay a dispatched write with a missing result. A model can still request the same action again. Require approval or use an application-level idempotency key for sensitive writes.
 
 ## What you can do
 
 - [Getting started](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/getting-started.md): install, first agent, stream text, read the reply.
+- [Durable agents](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/durable.md): recover after a crash, approve tools, validate output and limit work.
+- [Chat with AI SDK UI](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/durable.md#use-ai-sdk-ui): use `asAiSdkAgent` with `createAgentUIStreamResponse`.
 - [Models](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/models.md): any AI SDK model, a per-step model function, a custom provider.
 - [Tools](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/tools.md): write a tool, prebuilt `fileTools` and `bashTool`, deferred tools, abort.
 - [Plugins](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/plugins.md): add tools, hooks and prompts; `webPlugin`.
@@ -73,7 +78,7 @@ Run with a prompt once. On restart, run without the prompt. Use Bun or Node 22.1
 - [Analytics](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/analytics.md): what is sent and how to opt out.
 - [Limits](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/limits.md): what the SDK does not do.
 
-Each guide has a runnable example in [examples](https://github.com/dennisofficial/atlas/tree/main/packages/sdk/examples).
+[Run the examples](https://github.com/dennisofficial/atlas/tree/main/packages/sdk/examples), including a [review that pauses for approval](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/examples/durable.ts).
 
 ## Analytics
 

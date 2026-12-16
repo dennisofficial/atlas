@@ -30,11 +30,47 @@ try {
 
 Use `send(input)` for an interactive turn. For a queue, `await enqueue(input)` gives the producer a durable receipt (the inbox ID) before execution. It does **not** schedule work. Notify a worker after enqueue. Treat each enqueue as a new message. Don't enqueue again just because the previous worker died. The SDK consumes pending inputs at step boundaries, not necessarily as separate turns.
 
+## Try a review across processes
+
+Copy [`examples/durable.ts`](../examples/durable.ts) to an empty directory. Use an OpenAI-compatible chat endpoint that supports tool calls. Set `MODEL_BASE_URL` (including `/v1`), `MODEL_ID` and, if required, `MODEL_API_KEY`. The example prints a review to your terminal. It does not publish to GitHub.
+
+```sh
+bun add @byatlas/agent-sdk ai@7 @ai-sdk/openai-compatible zod@4
+bun durable.ts enqueue 'Review const remaining = (total, spent) => total + spent. Expected remaining(50, 12) to be 38. Call postReview with the fix.'
+bun durable.ts resume
+```
+
+The first process prints an inbox ID and exits without running the model. When the model calls `postReview`, the second prints `Paused`, a call ID and the proposed comment. Inspect the comment. Run **one** of these commands with that ID:
+
+```sh
+bun durable.ts approve CALL_ID
+bun durable.ts deny CALL_ID
+```
+
+Only approval prints the review. The model can request another tool call, so handle each pause separately. After the turn completes, `bun durable.ts resume` prints `idle`. For a separate review set a new `THREAD_ID`. Keep the working directory and configuration the same between commands.
+
 ## Pick a backend
 
 - No options: in-memory history for a single process. `store: fileStore(dir)` saves history but has no durable inbox or exclusive writer. Do not combine `store` and `runtime`.
 - `sqliteRuntime(path)` uses the built-in SQLite driver in Bun or Node 22.13+. Keep the database on persistent local disk. Create the parent directory first. A CI runner's temporary filesystem will not survive runner replacement.
 - `postgresRuntime({ db })` accepts a `pg.Pool` for workers on separate machines. Install `pg` in your app. The pool belongs to the caller. Call `db.end()` at application shutdown. No database server is needed for the other backends.
+
+```ts
+import { createAgent, postgresRuntime } from '@byatlas/agent-sdk'
+import { Pool } from 'pg'
+
+const db = new Pool({ connectionString: process.env.DATABASE_URL })
+const runtime = postgresRuntime({ db })
+try {
+  const worker = createAgent({ model, runtime, threadId: 'pr-123' })
+  console.log(await worker.resume())
+} finally {
+  await runtime.close()
+  await db.end()
+}
+```
+
+Here `model` is your configured model. To post work from another process, connect to the same database, use the same thread ID and call `await agent.enqueue(input)`.
 
 Both SQL runtimes create four `atlas_sdk_runtime_*` tables on first use: thread, event, inbox and lease. The database user needs create and read/write access. Choose a distinct `threadId` per conversation. History and tool data are stored as JSON; protect the database accordingly. The SDK does not persist your model, tool implementations or workspace.
 
@@ -42,7 +78,9 @@ One worker at a time owns each thread. The lease lasts 15 seconds by default. Ov
 
 ## What happens to unfinished tools?
 
-The agent reuses recorded results. It can rerun a dispatched `EToolEffect.Read` tool if its result is missing. Other dispatched tools, including ordinary AI SDK tools, get an interrupted result with unknown effects instead. Reconcile the external state before repeating a write. Use the tool's idempotency key where supported. Neither storage backend promises exactly-once external effects. Atlas Cloud can reattach to commands still running in its pod. An embedded runtime has no pod to reattach to.
+The agent reuses recorded results. It can rerun a dispatched `EToolEffect.Read` tool if its result is missing. For other dispatched tools, including ordinary AI SDK tools, recovery appends an interrupted `tool-result` instead of replaying the call. Atlas Cloud can reattach to commands still running in its pod. An embedded runtime has no pod to reattach to.
+
+**A new call can still repeat the action.** For example, a worker can commit an edit and die before it saves the result. On resume the model sees an unknown outcome and may ask to make the same edit with a new call ID. Check the file before approving it again. For unattended writes, give the destination a stable key for the business action, not just the tool call ID. Neither runtime guarantees exactly-once external effects.
 
 ## Ask before a tool runs
 

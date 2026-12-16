@@ -33,7 +33,11 @@ for await (const event of agent.events()) {
 | `event`       | `event` (one core `Event`)                    | A record event is appended to the thread. |
 | `turn-end`    | `outcome` (a `TurnOutcome`)                   | The turn ends. Fires once per turn.       |
 
-## Tool output versus a tool result
+## Live events versus the record
+
+`step-start`, `step-end`, `chunk`, `tool-output` and `retrying` are live notices. They describe the
+turn as it runs and are never stored. A worker that reconnects or resumes sees none of them; it
+reads `history()`.
 
 `tool-output` is a streamed notice that a tool call settled; it is not the durable result. The
 completion you can read back is the stored `tool-result` record event, delivered by `on('event')`:
@@ -65,15 +69,33 @@ agent.on('event', (event) => {
 
 ## Record events
 
-The `event` kind wraps one core `Event` as the SDK appends it. Common types are `user-said`,
-`assistant-said`, `tool-called` and `tool-result`. Use it to observe the durable record, and
-`history()` to read it later.
+The `event` kind wraps one core `Event` as the SDK appends it, so `on('event')` is the live view of
+the same rows that `history()` reads later. Common types are `user-said`, `assistant-said`,
+`tool-called`, `tool-result` and `tool-denied`.
 
 ```ts
 agent.on('event', (event) => {
   if (event.event.type === 'tool-result') console.log(event.event.name)
 })
 ```
+
+## The approval lifecycle
+
+An approval is a chain of record events on one `callId`:
+
+| Event                | Meaning                                               |
+| -------------------- | ----------------------------------------------------- |
+| `tool-called`        | The model asked for the call. Read its input here.    |
+| `approval-requested` | The call waits for an answer. The turn ends `paused`. |
+| `approval-answered`  | An answer arrived: `allow` or `deny`.                 |
+| `tool-result`        | The call ran after `allow`.                           |
+| `tool-denied`        | The call did not run after `deny`.                    |
+
+A replacement worker reuses the saved decision for that call. A new call can request the same action under a different ID.
+
+## Interrupted results
+
+Read `tool-result` rows with `interrupted: true` before repeating any write. The tool may have changed external state even though no result was saved. A `tool-denied` row with `interrupted: true` means the call stopped before execution. An interrupted `assistant-said` is an unfinished reply. These rows remain in the record even if the resumed turn later completes.
 
 ---
 
