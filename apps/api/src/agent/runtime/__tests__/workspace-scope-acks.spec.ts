@@ -57,11 +57,11 @@ describe('workspace prepare scope acks', () => {
     const { done } = prepare({ acks, setupScript: '' })
 
     expect(await done).toEqual({ ok: true })
-    expect(acks.scopes).toEqual([`setup:${SANDBOX}:check`])
+    expect(acks.scopes).toEqual([`setup:${SANDBOX}:check-v2`])
 
     await acks.releaseAll()
     expect(acks.scopes).toEqual([
-      `setup:${SANDBOX}:check`,
+      `setup:${SANDBOX}:check-v2`,
       `setup:${SANDBOX}:clone`,
       `setup:${SANDBOX}:files`,
       `setup:${SANDBOX}:setup`,
@@ -76,7 +76,7 @@ describe('workspace prepare scope acks', () => {
     await acks.releaseAll()
     const setupScope = `setup:${SANDBOX}:setup`
     expect(acks.scopes.filter((scope) => scope !== setupScope)).toEqual([
-      `setup:${SANDBOX}:check`,
+      `setup:${SANDBOX}:check-v2`,
       `setup:${SANDBOX}:clone`,
       `setup:${SANDBOX}:files`,
     ])

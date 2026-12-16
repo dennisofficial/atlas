@@ -28,6 +28,7 @@ const openingRow = {
   atSeq: { codecId: 'pg/int4@1', nullable: true },
   foldKey: { codecId: 'pg/text@1', nullable: true },
   state: { codecId: 'pg/text@1', nullable: true },
+  at: { codecId: 'pg/timestamptz-date@1' },
 } as const
 
 const openingViewOf = (row: {
@@ -68,7 +69,8 @@ export const openAppendIn = async (params: {
         l."attempts" AS "attempts", l."retryAfter" AS "retryAfter",
         l."holdUntil" AS "holdUntil",
         v."sessionId" AS "viewSessionId", v."threadId" AS "viewThreadId",
-        v."atSeq" AS "atSeq", v."foldKey" AS "foldKey", v."state" AS "state"
+        v."atSeq" AS "atSeq", v."foldKey" AS "foldKey", v."state" AS "state",
+        clock_timestamp() AS "at"
         FROM t
         JOIN "public"."Session" s ON s."id" = t."sessionId"
         LEFT JOIN l ON true
@@ -94,6 +96,7 @@ export const openAppendIn = async (params: {
           }),
     mainThreadId: row.mainThreadId,
     view: openingViewOf(row),
+    at: row.at.toISOString(),
   }
 }
 

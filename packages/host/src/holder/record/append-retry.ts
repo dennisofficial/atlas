@@ -69,7 +69,7 @@ export class AppendRetry {
       })
       if (outcome === 'committed') {
         for (const ack of args.ackDaemons ?? []) {
-          await ackDaemonScope({
+          void ackDaemonScope({
             ...ack,
             daemonTools: this.args.daemonTools,
             remoteCalls: this.args.remoteCalls,

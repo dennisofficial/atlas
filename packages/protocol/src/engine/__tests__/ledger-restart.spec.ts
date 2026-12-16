@@ -134,6 +134,35 @@ describe('CallLedger across a daemon boot', () => {
     expect(ledger.runCount()).toBe(0)
   })
 
+  it('acks a committed result on disk after a restart without replaying the operation', async () => {
+    const store = new MemoryCallStore()
+    await store.writeState({ key: 'k', journal: doneJournal({}) })
+    const { ledger, started } = ledgerOn(store)
+    await ledger.open()
+    ledger.hello({ epoch: 2 })
+    expect(await ledger.ack({ key: 'k', epoch: 1 })).toMatchObject({
+      ok: false,
+      errorKind: EDaemonErrorKind.StaleEpoch,
+    })
+    expect(await ledger.answer({ key: 'k' })).toBe(EDaemonAnswer.Done)
+    expect(await ledger.ack({ key: 'k', epoch: 2 })).toEqual({ ok: true })
+    expect(await store.readState({ key: 'k' })).toBeUndefined()
+    expect(started).toEqual([])
+  })
+
+  it('keeps an unadopted running journal and a newer epoch intact', async () => {
+    const store = new MemoryCallStore()
+    await store.writeState({ key: 'running', journal: runningJournal() })
+    await store.writeState({ key: 'newer', journal: { ...doneJournal({}), epoch: 3 } })
+    const { ledger } = ledgerOn(store)
+    await ledger.open()
+    ledger.hello({ epoch: 2 })
+    expect((await ledger.ack({ key: 'running', epoch: 2 })).ok).toBe(false)
+    expect((await ledger.ack({ key: 'newer', epoch: 2 })).ok).toBe(false)
+    expect(await ledger.answer({ key: 'running' })).toBe(EDaemonAnswer.Running)
+    expect(await ledger.answer({ key: 'newer' })).toBe(EDaemonAnswer.Done)
+  })
+
   it('removes the adopted journal on ack, so a later run executes the op again', async () => {
     const store = new MemoryCallStore()
     await store.writeState({ key: 'k', journal: doneJournal({}) })

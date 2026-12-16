@@ -242,7 +242,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   and its `ctx.signal` aborts, so the op stops its process.
 - `invokeOp({handler, op, ctx})`: runs one registered op to a `CallResult`, deadline included.
 - `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
-  a restart replays, the port of a stored one, and the parse of a stored one.
+  a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery.
 - `daemonToken({secret, sandboxName})`, `daemonTokenMatches({want, token})`: the token the host
   presents, derived from the sandbox name.
 - `mintTerminalTicket({daemonToken, sessionId, userId, ttlSeconds, nowMs})`,

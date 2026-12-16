@@ -1,152 +1,105 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-
-import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { expect } from 'bun:test'
 import { scopeKeyOf } from '@dltech/atlas-host'
 
-import { startRig, type FaultRig, type ReadEvent } from '../../testing/fault-rig'
-import { callIdOf, isDoneResult, makeFifo, readEvents, waitForFile } from './fault-support'
+import type { ReadEvent } from '../../testing/fault-rig'
+import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
+import { callIdOf, isDoneResult } from './fault-support'
 
-const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
+const callId = 'c1'
+const callRows = ({ rows, type }: { rows: readonly ReadEvent[]; type: string }) =>
+  rows.filter((row) => row.type === type && callIdOf(row) === callId)
 
-const epochOf = (row: ReadEvent): number => (row.event as { epoch: number }).epoch
-
-const expectEpochsOrdered = (events: readonly ReadEvent[], finalEpoch: number): void => {
-  let previous = -1
-  for (const row of events) {
-    const epoch = epochOf(row)
-    expect(epoch).toBeLessThanOrEqual(finalEpoch)
-    expect(epoch).toBeGreaterThanOrEqual(previous)
-    previous = epoch
-  }
+const dispatchOf = (rows: readonly ReadEvent[]) => {
+  const [row] = callRows({ rows, type: 'tool-dispatched' })
+  if (row === undefined) throw new Error('no dispatch recorded')
+  return row.event as { runId: string; epoch: number }
 }
 
-const journalOf = (args: { daemonHome: string; runId: string; callId: string }): string =>
-  join(
-    args.daemonHome,
-    'daemon',
-    'calls',
-    `${scopeKeyOf({ runId: args.runId, callId: args.callId })}.0`,
-    'state.json',
-  )
+const journalOf = ({ ctx, rows }: { ctx: HandoffContext; rows: readonly ReadEvent[] }) => {
+  const key = scopeKeyOf({ runId: dispatchOf(rows).runId, callId })
+  return join(ctx.daemon.home, 'daemon', 'calls', `${key}.0`, 'state.json')
+}
 
-describe.skipIf(REDIS_URL === undefined)(
-  'F15 SIGKILL after the result is appended, before ack',
-  () => {
-    const testDb = useTestDatabase()
-    let rig: FaultRig
-
-    beforeAll(async () => {
-      rig = await startRig({ databaseUrl: testDb().url, redisUrl: REDIS_URL ?? '' })
-    }, 60_000)
-
-    afterAll(async () => {
-      await rig.stop()
+describeHandoff({
+  name: 'F15 a committed tool result with a pending daemon acknowledgement',
+  prompt: 'run then reply',
+  podRestart: 'survives',
+  async start(ctx) {
+    const runs = ctx.path('runs')
+    const gate = ctx.gate('finish')
+    const host = await ctx.rig.spawnHost({
+      label: 'host-a',
+      daemonUrl: ctx.daemon.url,
+      workspace: ctx.workspace,
+      knobs: { drainCapMs: 500 },
+      scripts: {
+        [ctx.sessionId]: [
+          {
+            calls: [
+              {
+                callId,
+                name: 'bash',
+                input: {
+                  description: 'run once',
+                  command: `echo run >> ${runs}; cat ${gate}; echo done`,
+                },
+              },
+            ],
+          },
+          { text: 'host a finished', gateFile: ctx.path('hold-next-model-step') },
+        ],
+      },
     })
-
-    it('the new holder only acks; nothing reruns', async () => {
-      const sessionId = 'fault-f15-1'
-      const threadId = await rig.newSession({ sessionId, text: 'run then reply' })
-      const daemon = await rig.spawnDaemonFor({ sessionId })
-      const gateFifo = join(daemon.home, `gate-${sessionId}`)
-      const runsFile = join(daemon.home, `runs-${sessionId}`)
-      makeFifo({ path: gateFifo })
-      const bash = `echo run >> ${runsFile}; cat ${gateFifo}; echo done`
-
-      const hostA = await rig.spawnHost({
-        label: 'host-a',
-        daemonUrl: daemon.url,
-        scripts: {
-          [sessionId]: [
-            {
-              calls: [
-                { callId: 'c1', name: 'bash', input: { description: 'run once', command: bash } },
-              ],
-            },
-            { text: 'host a finished' },
-          ],
-        },
-      })
-      await rig.claim({ sessionId, label: 'host-a' })
-      const dispatched = await rig.waitForSeq({
-        threadId,
-        want: (rows) =>
-          rows.some((row) => row.type === 'tool-dispatched' && callIdOf(row) === 'c1'),
-        timeoutMs: 20_000,
-      })
-      await waitForFile({ path: runsFile })
-
-      daemon.proxy.set({ holdUpstream: true })
-      writeFileSync(gateFifo, 'go\n')
-
-      await rig.waitForSeq({
-        threadId,
-        want: (rows) => rows.some((row) => row.type === 'tool-result' && callIdOf(row) === 'c1'),
-        timeoutMs: 20_000,
-      })
-      const before = await readEvents({ plane: rig.plane, threadId })
-      expect(
-        before.filter((row) => row.type === 'tool-result' && callIdOf(row) === 'c1').length,
-      ).toBe(1)
-
-      const dispatchedEvent = dispatched.find(
-        (row) => row.type === 'tool-dispatched' && callIdOf(row) === 'c1',
-      )?.event as { runId: string }
-      const journal = journalOf({
-        daemonHome: daemon.home,
-        runId: dispatchedEvent.runId,
-        callId: 'c1',
-      })
-      expect(existsSync(journal)).toBe(true)
-      const heldByA = await rig.plane.currentLease({ sessionId })
-
-      hostA.kill('SIGKILL')
-      await hostA.exited
-      daemon.proxy.clear()
-
-      const hostB = await rig.spawnHost({
-        label: 'host-b',
-        daemonUrl: daemon.url,
-        scripts: { [sessionId]: [{ text: 'host b finished' }] },
-      })
-      await rig.claim({ sessionId, label: 'host-b', timeoutMs: 20_000 })
-
-      const events = await rig
-        .waitForSeq({
-          threadId,
-          want: (rows) =>
-            rows.some(
-              (row) =>
-                row.type === 'assistant-said' &&
-                JSON.stringify(row.event).includes('host b finished'),
-            ),
-          timeoutMs: 30_000,
-        })
-        .catch((error: unknown) => {
-          throw new Error(
-            `${error instanceof Error ? error.message : String(error)}\nhostB logs:\n${hostB.logs().join('\n')}`,
-          )
-        })
-
-      expect(existsSync(journal)).toBe(false)
-
-      const dispatches = events.filter(
-        (row) => row.type === 'tool-dispatched' && callIdOf(row) === 'c1',
-      )
-      const results = events.filter((row) => row.type === 'tool-result' && callIdOf(row) === 'c1')
-      expect(dispatches.length).toBe(1)
-      expect(results.length).toBe(1)
-      expect(results.filter(isDoneResult).length).toBe(1)
-
-      const runs = readFileSync(runsFile, 'utf8').trim().split('\n')
-      expect(runs).toEqual(['run'])
-
-      const lease = await rig.plane.currentLease({ sessionId })
-      expect(lease.lease.epoch).toBeGreaterThan(heldByA.lease.epoch)
-      expect(await rig.labelOf(lease.lease.holderHostId)).not.toBe('host-a')
-      expectEpochsOrdered(events, lease.lease.epoch)
-    }, 60_000)
+    await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a' })
+    await ctx.waitFor('runs')
+    ctx.daemon.proxy.set({ holdUpstream: true })
+    await ctx.release('finish')
+    const rows = await ctx.rig.waitForSeq({
+      threadId: ctx.threadId,
+      want: (rows) => callRows({ rows, type: 'tool-result' }).length === 1,
+    })
+    expect(existsSync(journalOf({ ctx, rows }))).toBe(true)
+    return host
   },
-)
+  async beforeClaim(ctx) {
+    ctx.daemon.proxy.clear()
+  },
+  async inFlight(ctx) {
+    expect(
+      callRows({ rows: await ctx.events(), type: 'tool-result' }).filter(isDoneResult),
+    ).toHaveLength(1)
+  },
+  async release() {},
+  async settled(ctx) {
+    const events = await ctx.rig.waitForSeq({
+      threadId: ctx.threadId,
+      want: (rows) =>
+        rows.some(
+          (row) =>
+            row.type === 'assistant-said' && JSON.stringify(row.event).includes('host b finished'),
+        ),
+    })
+    await waitUntil({
+      what: 'the daemon to discard the committed result',
+      check: async () => !existsSync(journalOf({ ctx, rows: events })),
+    })
+    expect(callRows({ rows: events, type: 'tool-dispatched' })).toHaveLength(1)
+    expect(callRows({ rows: events, type: 'tool-result' })).toHaveLength(1)
+    expect(callRows({ rows: events, type: 'tool-result' }).filter(isDoneResult)).toHaveLength(1)
+    const lease = await ctx.rig.plane.currentLease({ sessionId: ctx.sessionId })
+    expect(lease.lease.epoch).toBeGreaterThan(dispatchOf(events).epoch)
+    expect(await ctx.rig.labelOf(lease.lease.holderHostId)).not.toBe('host-a')
+    let previous = -1
+    for (const row of events) {
+      const { epoch } = row.event as { epoch: number }
+      expect(epoch).toBeLessThanOrEqual(lease.lease.epoch)
+      expect(epoch).toBeGreaterThanOrEqual(previous)
+      previous = epoch
+    }
+  },
+  async runs(ctx) {
+    return ctx.runCount('runs')
+  },
+})

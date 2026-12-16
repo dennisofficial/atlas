@@ -77,12 +77,17 @@ export const checkSentinels = async (args: {
   deps: Deps
   sentinels: Sentinels
   launchDirectory: string
-}) => ({
-  materialized:
-    (await exists({ files: args.deps.files, path: args.sentinels.materialized })) &&
-    (await exists({ files: args.deps.files, path: args.launchDirectory })),
-  setupRan: await exists({ files: args.deps.files, path: args.sentinels.setupRan }),
-})
+}) => {
+  const [materialized, setupRan] = await Promise.all([
+    exists({ files: args.deps.files, path: args.sentinels.materialized }),
+    exists({ files: args.deps.files, path: args.sentinels.setupRan }),
+  ])
+  return {
+    materialized:
+      materialized && (await exists({ files: args.deps.files, path: args.launchDirectory })),
+    setupRan,
+  }
+}
 
 export const writeSentinel = async (args: {
   deps: Deps
