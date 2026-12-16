@@ -61,6 +61,26 @@ describe('the spawn row mounts', () => {
     expect(frame).toContain('\u221260')
   })
 
+  it('shows files changed on a row that is still running', async () => {
+    const frame = await frameOf(
+      row(
+        itemOf({
+          status: EAgentStatus.Running,
+          at: at(0),
+          files: { count: 5, added: 22, removed: 9 },
+        }),
+      ),
+      160,
+    )
+    expect(frame).toContain('5 files')
+    expect(frame).toContain('+22')
+  })
+
+  it('draws no files span for a running row that has not edited yet', async () => {
+    const frame = await frameOf(row(itemOf({ status: EAgentStatus.Running })), 120)
+    expect(frame).not.toContain('files')
+  })
+
   it('shows the failure reason in the error ink', async () => {
     const frame = await frameOf(
       row(

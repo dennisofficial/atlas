@@ -71,7 +71,7 @@ export const runtimeOf = (model: ModelPort): SessionRuntime =>
     },
   }) as unknown as SessionRuntime
 
-const depsOf = (plane: ControlPlane): HeldSessionDeps =>
+export const depsOf = (plane: ControlPlane): HeldSessionDeps =>
   ({
     sessionId: SESSION,
     plane,

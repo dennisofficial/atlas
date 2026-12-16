@@ -33,6 +33,7 @@ export const COMPACTION_DISPOSITION = {
   'agent-ended': ECompactionDisposition.Summarise,
   'agent-reported': ECompactionDisposition.Summarise,
   'agent-restarted': ECompactionDisposition.Drop,
+  'agent-files-changed': ECompactionDisposition.Drop,
   'background-shell-ended': ECompactionDisposition.Summarise,
   'background-shell-still-running': ECompactionDisposition.Summarise,
   'background-shell-matched': ECompactionDisposition.Summarise,

@@ -55,6 +55,11 @@ export type AgentEventBody =
       via: EAgentRestart
     }
   | {
+      type: 'agent-files-changed'
+      agentId: ThreadId
+      filesChanged: FilesChanged
+    }
+  | {
       type: 'agent-reported'
       agentId: ThreadId
       agentType: string

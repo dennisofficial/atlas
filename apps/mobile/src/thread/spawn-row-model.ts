@@ -62,7 +62,6 @@ export function spawnRowLayoutOf({ width }: { width: number }): SpawnRowLayout {
 }
 export function spawnRowModelOf({ item, now }: { item: SpawnItem; now: number }): SpawnRowModel {
   const tone = spawnToneOf(item.status)
-  const running = tone === ESpawnTone.Running
   const intent = item.intent.trim()
   return {
     glyph: glyphOf(tone),
@@ -70,7 +69,7 @@ export function spawnRowModelOf({ item, now }: { item: SpawnItem; now: number })
     agentType: item.agentType,
     model: spawnModelOf(item),
     elapsed: spawnElapsedOf({ item, now }),
-    files: running ? undefined : item.files,
+    files: item.files,
     detail: spawnDetailOf(item),
   }
 }

@@ -273,7 +273,27 @@ describe('SpawnRowView', () => {
     expect(document.body.textContent).toContain('\u2212328')
   })
 
-  it('shows no files summary while the sub-agent runs', async () => {
+  it('shows the files summary of a sub-agent that is still running', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <SpawnRowView
+          item={{
+            ...spawn,
+            status: EAgentStatus.Running,
+            files: { count: 3, added: 12, removed: 4 },
+          }}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
+    })
+    expect(document.body.textContent).toContain('3 files')
+    expect(document.body.textContent).toContain('+12')
+    expect(document.body.textContent).toContain('\u22124')
+  })
+
+  it('shows no files summary for a running sub-agent that has not edited yet', async () => {
     await mount({
       panel: panelOf({}),
       element: (

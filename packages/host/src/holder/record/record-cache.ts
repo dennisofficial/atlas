@@ -56,6 +56,7 @@ export type RecordCacheArgs = {
   views?: readonly PluginViewFold[] | undefined
   foldVersion?: string | undefined
   windowed?: boolean | undefined
+  onRestoreResults?: ((events: readonly RecordEvent[]) => void) | undefined
 }
 
 export class RecordCache {
@@ -143,6 +144,7 @@ export class RecordCache {
       foldVersion: this.foldKey,
       views: this.args.views ?? NO_VIEWS,
       windowed: this.args.windowed ?? true,
+      onRestoreResults: this.claimedPath === undefined ? this.args.onRestoreResults : undefined,
       meter: this.meter,
       onContextRead: (report) => {
         this.contextRead = report

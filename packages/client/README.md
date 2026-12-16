@@ -434,6 +434,7 @@ The headless client library that web, the TUI and the mobile app share.
   time, and the card's running state, elapsed clock and title. A `SpawnItem` carries the `model`
   (`{ ref, label }`) its spawn recorded, when the event had one, and the `group` (the spawn step's
   first tool call ID) when available. A held ending sets the member's final status and `endedAt` immediately.
+  `SpawnItem.files` updates from `agent-files-changed` while the sub-agent runs. The ending supplies the final counts.
   Use `lifecycle` to supply events that compaction hid from the window.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,

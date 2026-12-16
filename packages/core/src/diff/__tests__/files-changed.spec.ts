@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'bun:test'
 
-import { filesChangedOf } from '../files-changed'
+import { FileChangeCounter, filesChangedOf } from '../files-changed'
+
+it('keeps earlier counts stable and reports only changes to totals', () => {
+  const counter = new FileChangeCounter()
+  expect(counter.add(ONE_FILE)).toBe(true)
+  const first = counter.totals()
+  expect(counter.add('not a patch')).toBe(false)
+  expect(counter.add(TWO_FILES)).toBe(true)
+  expect(first).toEqual({ count: 1, added: 1, removed: 1 })
+  expect(counter.totals()).toEqual(filesChangedOf([ONE_FILE, TWO_FILES]))
+})
 
 const TWO_FILES = [
   'diff --git a/one.ts b/one.ts',

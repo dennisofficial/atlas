@@ -5,6 +5,7 @@ import {
   foldHostState,
   initialHostState,
   isHolderStateType,
+  isSurviving,
   isVisible,
   LOOPLESS_TYPES,
   olderRowCutoffOf,
@@ -32,6 +33,7 @@ export type ClaimPort = {
   foldVersion: string
   views: readonly PluginViewFold[]
   windowed: boolean
+  onRestoreResults?: ((events: readonly RecordEvent[]) => void) | undefined
   meter: RecordLoadMeter
   onContextRead?: ((report: RecordLoadReport) => void) | undefined
   resolveBlobsOf(events: readonly RecordEvent[], meter?: RecordLoadMeter): Promise<void>
@@ -120,6 +122,13 @@ const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Clai
   const { port } = args
   const events = await readAll({ port, afterSeq: 0, visible: false })
   const { state, members } = await foldBatch({ port, state: emptyState(port.threadId), events })
+  if (port.onRestoreResults !== undefined) {
+    const results = events.filter(
+      (event) => event.type === 'tool-result' && isSurviving(state.visibility, event),
+    )
+    await port.resolveBlobsOf(results)
+    port.onRestoreResults(results.map((event) => port.resolvedEvent(event)))
+  }
   const floor = port.windowed ? windowFloorOf(state) : 1
   const last = events[events.length - 1]
   return {

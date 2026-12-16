@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EAttachmentStore,
+  FileChangeCounter,
   toCallId,
   toEventId,
   toRunId,
@@ -11,6 +12,7 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 
+import { countEdits } from '../child-files'
 import { progressOf } from '../child-progress'
 
 const THREAD = toThreadId('thread-child')
@@ -121,19 +123,25 @@ describe('the progress a child ending reports', () => {
   })
 
   it('counts the files behind the patches its edits returned', () => {
-    const progress = progressOf({ events: [result({ seq: 5, output: { diff: PATCH } })] })
+    const counter = new FileChangeCounter()
+    const events = [result({ seq: 5, output: { diff: PATCH } })]
+    countEdits({ counter, events })
+    const progress = progressOf({ events, filesChanged: counter.totals() })
 
     expect(progress.filesChanged).toEqual({ count: 2, added: 3, removed: 2 })
   })
 
   it('reports no files when no result carries a patch', () => {
-    const progress = progressOf({
+    const counter = new FileChangeCounter()
+    const changed = countEdits({
+      counter,
       events: [
         result({ seq: 5, output: { content: 'plain' } }),
         result({ seq: 6, output: 'text' }),
       ],
     })
 
-    expect(progress.filesChanged).toBeNull()
+    expect(changed).toBe(false)
+    expect(counter.totals()).toBeNull()
   })
 })

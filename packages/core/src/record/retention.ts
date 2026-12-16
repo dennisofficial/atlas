@@ -31,6 +31,7 @@ export const EVENT_RETENTION = {
   'agent-restarted': ERetention.All,
   'agent-ended': ERetention.All,
   'agent-reported': ERetention.All,
+  'agent-files-changed': ERetention.Latest,
   'input-withdrawn': ERetention.All,
   'model-waiting': ERetention.All,
   'model-wait-cleared': ERetention.All,
@@ -127,11 +128,18 @@ const latestSeqsOf = (args: {
 }): ReadonlySet<number> => {
   const kept = new Set<number>()
   const threads = new Set<string>()
+  const agents = new Set<string>()
   const paths = new Set<string>()
   for (let index = args.events.length - 1; index >= 0; index -= 1) {
     const event = args.events[index]
     if (event === undefined) continue
+    if (event.type === 'agent-ended') agents.add(event.agentId)
     if (retentionOf(event.type) !== ERetention.Latest) continue
+    if (event.type === 'agent-files-changed') {
+      if (!agents.has(event.agentId)) kept.add(event.seq)
+      agents.add(event.agentId)
+      continue
+    }
     const visible = event.seq >= args.before
     if (event.type === 'context-changed') {
       const unseen = event.paths.filter((path) => !paths.has(path))
@@ -152,6 +160,7 @@ const keptOf = (args: {
   open: ReadonlySet<string>
   latest: ReadonlySet<number>
 }): boolean => {
+  if (args.event.type === 'agent-files-changed') return args.latest.has(args.event.seq)
   const retention = eventRetentionOf(args.event)
   if (args.event.seq >= args.before) return retention !== ERetention.None
   if (retention === ERetention.All) return true

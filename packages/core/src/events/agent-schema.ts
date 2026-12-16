@@ -58,6 +58,11 @@ export const agentEventSchemas = [
     via: z.enum(EAgentRestart),
   }),
   z.object({
+    type: z.literal('agent-files-changed'),
+    agentId: threadIdSchema,
+    filesChanged: filesChangedSchema,
+  }),
+  z.object({
     type: z.literal('agent-reported'),
     agentId: threadIdSchema,
     agentType: z.string().min(1),

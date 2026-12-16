@@ -34,17 +34,26 @@ type History = {
   lastEnded: Map<string, EventOfType<'agent-ended'>>
   lastReported: Map<string, EventOfType<'agent-reported'>>
   lastRestartSeq: Map<string, number>
+  files: Map<string, FilesChanged>
 }
 
 type AgentEvent = Extract<
   Event,
-  { type: 'agent-spawned' | 'agent-restarted' | 'agent-ended' | 'agent-reported' }
+  {
+    type:
+      | 'agent-spawned'
+      | 'agent-restarted'
+      | 'agent-ended'
+      | 'agent-reported'
+      | 'agent-files-changed'
+  }
 >
 
 const isAgentEvent = (event: Event): event is AgentEvent =>
   event.type === 'agent-spawned' ||
   event.type === 'agent-restarted' ||
   event.type === 'agent-ended' ||
+  event.type === 'agent-files-changed' ||
   event.type === 'agent-reported'
 
 function historyOf(events: readonly AgentEvent[]): History {
@@ -53,13 +62,18 @@ function historyOf(events: readonly AgentEvent[]): History {
     lastEnded: new Map(),
     lastReported: new Map(),
     lastRestartSeq: new Map(),
+    files: new Map(),
   }
   for (const event of events) {
     if (!recordsLifecycle(event)) continue
     if (event.type === 'agent-spawned' && !history.firstSpawn.has(event.agentId)) {
       history.firstSpawn.set(event.agentId, event)
     }
-    if (event.type === 'agent-ended') history.lastEnded.set(event.agentId, event)
+    if (event.type === 'agent-files-changed') history.files.set(event.agentId, event.filesChanged)
+    if (event.type === 'agent-ended') {
+      history.lastEnded.set(event.agentId, event)
+      if (event.filesChanged !== undefined) history.files.set(event.agentId, event.filesChanged)
+    }
     if (event.type === 'agent-reported') history.lastReported.set(event.agentId, event)
     if (event.type === 'agent-restarted') history.lastRestartSeq.set(event.agentId, event.seq)
   }
@@ -82,7 +96,7 @@ function currentEnding(args: {
 function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: History }): SpawnItem {
   const { spawn, history } = args
   const ended = currentEnding({ history, agentId: spawn.agentId })
-  const files = ended?.filesChanged
+  const files = ended === undefined ? history.files.get(spawn.agentId) : ended.filesChanged
   const status = ended?.status ?? EAgentStatus.Running
   const failed = status === EAgentStatus.Failed
   const reported = proseOf(history.lastReported.get(spawn.agentId)?.prose)

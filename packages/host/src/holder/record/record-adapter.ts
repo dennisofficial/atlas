@@ -4,11 +4,9 @@ import {
   type Event,
   type FactRecord,
   type LoopState,
-  type PluginViewFold,
   type RunId,
   type ThreadId,
 } from '@dltech/atlas-core'
-import type { ControlPlane } from '@dltech/atlas-control'
 import type { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 import type { LogPort } from '@dltech/atlas-observability'
 
@@ -19,7 +17,7 @@ import { prepareBatch } from './record-batch'
 import { LeaseLostError } from './lease-lost-error'
 import { committedLoopEventsOf, postedInputAtsOf, bytesOf } from './record-adapter-parts'
 import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
-import { RecordCache } from './record-cache'
+import { RecordCache, type RecordCacheArgs } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import type { AttachmentCapture } from './record-captures'
@@ -46,9 +44,7 @@ export type AppendArgs = {
   signal?: AbortSignal | undefined
 }
 
-export type SessionRecordArgs = {
-  plane: ControlPlane
-  threadId: ThreadId
+export type SessionRecordArgs = RecordCacheArgs & {
   epoch: number
   timers: HostTimers
   remoteCalls: RemoteCalls
@@ -57,12 +53,10 @@ export type SessionRecordArgs = {
   captures?: AttachmentCapture | undefined
   blobSpillBytes?: number | undefined
   preloaded?: RecordCache | undefined
-  views?: readonly PluginViewFold[] | undefined
-  foldVersion?: string | undefined
-  windowed?: boolean | undefined
   appendRetryMs?: number | undefined
   onLeaseLost?: ((error: LeaseLostError) => void) | undefined
   onStepAppended?: (() => void) | undefined
+  onCommitted?: ((events: readonly Event[]) => void) | undefined
   log?: LogPort | undefined
   nowIso(): string
 }
@@ -117,6 +111,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
         views: args.views,
         foldVersion: args.foldVersion,
         windowed: args.windowed,
+        onRestoreResults: args.onRestoreResults,
       }))
     void ackRecordedDaemonResults({
       cache,
@@ -285,6 +280,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     const first = events[0]
     if (first === undefined) return []
     const committed = committedLoopEventsOf({ cache: this.cache, afterSeq: first.seq - 1 })
+    this.args.onCommitted?.(committed)
     this.noteStep(committed)
     return committed
   }

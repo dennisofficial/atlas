@@ -182,6 +182,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Read a diff
 
+- `FileChangeCounter.add(patch)` returns whether the totals changed. `totals()` returns a snapshot of distinct paths and cumulative added and removed lines, or `null` before the first file. `filesChangedOf(patches)` counts a whole batch. `agent-files-changed` carries the running totals for one sub-agent without taking a turn.
 - `parseUnifiedDiff(patch)`, `DiffFile`, `DiffHunk`, `DiffLine`, `EDiffLine`: the files of a unified diff, with the path, the line counts, the created and deleted flags, and the hunks.
 - `capHunks({ hunks, cap })`, `collapseUnchanged({ hunk, context })`, `sideBySideRows(hunk)`, `DiffRow`: the hunks a view shows. The cap keeps the head of the diff and books the rest as one overflow elision. Unchanged runs collapse to `context` lines at each end. A split view pairs each line with its counterpart.
 - `filesChangedOf(patches)`, `FilesChanged`, `filesChangedSchema`: the `count`, `added` and `removed` of a set of patches, or `null` when no patch names a file.
