@@ -2,15 +2,17 @@
 
 ## Backlog (ranked)
 
-1. Error text (`e instanceof Error ? e.message : String(e)`): move tui `src/message-of.ts` into core when its README is free. Fold exact copies by package: host `holder` first, then daemon (6), agent (5), sandbox (4), pods (3), classifier (2), web, api and plugins. Check web fallback variants first.
+1. Use core `messageOf` for remaining exact copies: host `holder` outside record and plugin resources, host `calls`, daemon, agent, sandbox, pods, classifier, web (`threads/data/message-of`), api and plugins.
 2. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
-3. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
-4. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
-5. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
-6. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
-7. PR state → icon/label/tone: 5 web copies plus mobile and tui. Compare aria labels and unknown states.
-8. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
-9. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
+3. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
+4. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
+5. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
+6. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
+7. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
+8. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
+9. PR state → icon/label/tone: 5 web copies plus mobile and tui. Compare aria labels and unknown states.
+10. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
+11. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -29,7 +31,8 @@
 - tui sidebar `cells.ts` `truncateCells`: at 1 cell it shows the first character, not `…`, so it is not `clipCodePoints`. Core `clipText` counts UTF-16 units; switching it to code points changes output for astral text.
 - Duration formatters: client `format-elapsed.ts` `formatElapsed` (`0s` under 1 s, `1h 1m` past an hour) vs web `artifacts/artifact-format.ts` `formatDuration` (`900 ms`, `1.5s`, `61m 40s`, `—` for null) differ on inputs callers hit; ui `sandbox-boot-copy.ts` `formatElapsed` (seconds with one decimal) is a different job.
 - `isRecord` copies that cannot call core: `apps/artifacts-host` `route-object.ts`, prototype `mcp-import.ts` and `bridge-messages.ts`, `bun-test-incremental` `global-key.ts` and `store.ts` (no core dependency); the prisma upgrade scripts under `packages/db/.agents/skills` (vendored skill files; they also check the prototype).
-- Tui fixed fallbacks vs `messageOf`: the four request paths above, `use-replace-pod` and `use-session-composer` give specific copy instead of `String` for non-errors. GitHub `github-request-budget` includes the error name.
+- Fixed fallbacks vs `messageOf`: the four TUI request paths above, `use-replace-pod` and `use-session-composer` use specific copy for non-errors. Web `threads/data/message-of` `messageOfFailure` uses `Request failed` for non-errors and empty messages. GitHub `github-request-budget` includes the error name.
+- `until-aborted` races work, not a timer. Agent `intake/wait-for-input` rejects on abort instead of resolving.
 
 ## Unified (caller details in runs)
 
@@ -37,7 +40,7 @@
 - Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
-- TUI: `src/message-of.ts` for errors and other thrown values.
+- Core `messageOf`: assembly, find, host record and plugin resources, TUI via re-export.
 
 ## Runs
 
@@ -179,3 +182,11 @@
 - Backlog 1: moved `app-next-support`'s `messageOf` to a dependency-free TUI module. All 19 copies (17 named, 2 inline) used the same expression. Six fixed fallback paths stay separate.
 - Pinned the helper, boot frame, file menu and project-list rejection before the move. The existing multipart failure test covers an inline copy.
 - Mutations: always stringify → 5 failures; trust any `message` field → 2 failures. Each changed test failed. Restored by SHA-256.
+
+### 2026-12-16
+
+- #3725 claimed backlog 1. No earlier overlap. Agreed to share the core README with the hook routine (separate sections).
+- Seven identical expressions → core `messageOf`. Caller prefixes and fallbacks stay local.
+- Pinned object throws in assembly, invalid regex, failed version read, permanent append failure and attachment/picture warnings. Existing TUI tests cover the re-export.
+- Always stringify → 7 failures; trust any `message` field → 3. Each changed test failed. SHA-256 matched after each restore. All 42 focused tests passed before and after.
+- Added storage deadlines and abortable sleeps to the backlog.

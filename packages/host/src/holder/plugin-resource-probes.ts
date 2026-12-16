@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { messageOf } from '@dltech/atlas-core'
 import { ECloudSetting, type PluginPodContext, type ResourceWatch } from '@dltech/atlas-plugin-sdk'
 import { ECallStatus } from '@dltech/atlas-protocol'
 
@@ -10,9 +11,6 @@ const UNKNOWN = 'unknown'
 const WATCH_ID_CHARS = 24
 
 type Ctx = PluginPodContext
-
-export const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
 
 export const unreachableOf = (failure: unknown): boolean =>
   failure instanceof ReadyTimeoutError || failure instanceof SandboxUnavailableError

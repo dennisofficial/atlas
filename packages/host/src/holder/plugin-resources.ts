@@ -1,6 +1,7 @@
 import type { AfterToolHook, RegisteredHook } from '@dltech/atlas-agent'
 import {
   EStage,
+  messageOf,
   projectDirectoryOfState,
   type AfterTurn,
   type BeforeStep,
@@ -12,7 +13,6 @@ import type { PluginPodContext, PodResource, PodResources } from '@dltech/atlas-
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 import { untilAborted } from './until-aborted'
-import { messageOf } from './plugin-resource-probes'
 import { appendReloadedOf, loadedValueOf } from './plugin-resource-loads'
 import { RELOADED } from './plugin-resource-refresh'
 import type { ResourceSync } from './plugin-resource-sync'

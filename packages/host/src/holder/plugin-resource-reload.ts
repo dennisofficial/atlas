@@ -1,8 +1,8 @@
-import { resourceFingerprintOf } from '@dltech/atlas-core'
+import { messageOf, resourceFingerprintOf } from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
-import { armOf, cloudStringOf, messageOf, statusOf, versionsOf } from './plugin-resource-probes'
+import { armOf, cloudStringOf, statusOf, versionsOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
 import { appendLoadedOf, loadedValueOf } from './plugin-resource-loads'
 import { watchOf } from './plugin-resource-refresh'

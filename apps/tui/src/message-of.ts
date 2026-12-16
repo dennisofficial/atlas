@@ -1,2 +1,1 @@
-export const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
+export { messageOf } from '@dltech/atlas-core'

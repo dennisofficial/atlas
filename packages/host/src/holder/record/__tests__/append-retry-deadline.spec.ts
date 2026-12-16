@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { RecordEvent, ThreadId } from '@dltech/atlas-core'
-import type { ControlPlane } from '@dltech/atlas-control'
+import { UnknownThreadError, type ControlPlane } from '@dltech/atlas-control'
 
 import type { RemoteCalls } from '../../../calls/remote-calls'
 import { AppendRetry } from '../append-retry'
@@ -35,14 +35,15 @@ const fakeClock = () => {
   return { timers, advance, startedAt: now }
 }
 
-const retryWith = (args: { outageEndsAt: number; random: () => number }) => {
+const retryWith = (args: { outageEndsAt: number; random: () => number; failure?: Error }) => {
   const clock = fakeClock()
   const attemptTimes: number[] = []
   const lost: LeaseLostError[] = []
   const plane = {
     append: async (params: { events: RecordEvent[] }) => {
       attemptTimes.push(clock.timers.now())
-      if (clock.timers.now() < args.outageEndsAt) throw new Error('connection refused')
+      if (clock.timers.now() < args.outageEndsAt)
+        throw args.failure ?? new Error('connection refused')
       return { ok: true as const, head: { seq: params.events.length, hash: 'h' } }
     },
   }
@@ -84,6 +85,18 @@ const drive = async (args: { clock: ReturnType<typeof fakeClock>; commit: Promis
 }
 
 describe('AppendRetry deadline', () => {
+  it('reports a permanent failure without the error name or a retry', async () => {
+    const { commit, attemptTimes } = retryWith({
+      outageEndsAt: Number.POSITIVE_INFINITY,
+      random: () => 0.5,
+      failure: new UnknownThreadError(threadId),
+    })
+    expect(await commit).toMatchObject({
+      message: 'append failed permanently: unknown thread thread-1',
+    })
+    expect(attemptTimes).toHaveLength(1)
+  })
+
   it('makes a last attempt at the deadline when the schedule ends exactly there', async () => {
     const { clock, commit, attemptTimes, lost } = retryWith({
       outageEndsAt: 1_000 + BUDGET_MS - 50,

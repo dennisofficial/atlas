@@ -147,7 +147,7 @@ describe('a cloud setting changed between two turns', () => {
     await turnStartOf(turn)
 
     expect(loads).toEqual(['instructions'])
-    expect(turn.logs.some((line) => line.includes('could not read cloud versions'))).toBe(true)
+    expect(turn.logs).toContain('plugin resources could not read cloud versions: database gone')
     expect(readResource({ ctx: turn.ctx, resource: instructions })).toBe('personal')
   })
 

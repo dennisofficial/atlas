@@ -1,9 +1,8 @@
-import { resourcesChangedBy, type ECloudSetting } from '@dltech/atlas-core'
+import { messageOf, resourcesChangedBy, type ECloudSetting } from '@dltech/atlas-core'
 import { EResourceRefresh, EResourceWait, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
 import { ResourceAdoptions } from './plugin-resource-adoptions'
-import { messageOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
 import { refresh, watchOf, type Adoption } from './plugin-resource-refresh'
 import { reloadOne } from './plugin-resource-reload'

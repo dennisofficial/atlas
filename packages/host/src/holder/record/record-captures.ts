@@ -1,5 +1,6 @@
 import {
   EMessageOrigin,
+  messageOf,
   saidBy,
   type Attachment,
   type RecordEventBody,
@@ -96,9 +97,6 @@ const boundedCapture = async (args: {
   }
 }
 
-const errorTextOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 export const storeTranscriptAttachments = async (args: {
   body: RecordEventBody
   captures?: AttachmentCapture | undefined
@@ -140,7 +138,7 @@ export const storeTranscriptAttachments = async (args: {
       attempt.kind === 'timedOut'
         ? 'transcript attachments were not stored within their deadline'
         : 'transcript attachments could not be stored',
-    ...(attempt.kind === 'failed' ? { error: errorTextOf(attempt.error) } : {}),
+    ...(attempt.kind === 'failed' ? { error: messageOf(attempt.error) } : {}),
     data: { references: refs.length, key: args.key },
   })
   return args.body

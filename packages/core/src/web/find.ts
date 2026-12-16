@@ -1,3 +1,5 @@
+import { messageOf } from '../text/message-of'
+
 export type FoundInPage = {
   excerpt: string
   /** How many lines matched. */
@@ -31,7 +33,7 @@ export function findInPage(args: { body: string; pattern: string; context: numbe
   } catch (error) {
     return {
       ok: false,
-      reason: `"${args.pattern}" is not a valid regular expression: ${error instanceof Error ? error.message : String(error)}`,
+      reason: `"${args.pattern}" is not a valid regular expression: ${messageOf(error)}`,
     }
   }
 

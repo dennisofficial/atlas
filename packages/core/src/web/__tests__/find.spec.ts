@@ -73,7 +73,9 @@ describe('findInPage', () => {
     const outcome = findInPage({ body: page, pattern: '(unclosed', context: 2 })
     expect(outcome.ok).toBe(false)
     if (outcome.ok) return
-    expect(outcome.reason).toContain('not a valid regular expression')
+    expect(outcome.reason).toMatch(
+      /^"\(unclosed" is not a valid regular expression: (?!SyntaxError:).+$/,
+    )
   })
 })
 

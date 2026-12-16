@@ -1,3 +1,4 @@
+import { messageOf } from '../text/message-of'
 import type { Assembled } from './assembled'
 import type { Annotator, Rule, RuleContext } from './rule'
 import {
@@ -17,9 +18,6 @@ type StageOutcome = { assembled: Assembled; failure?: string | undefined }
 
 const emptyAssembled = (): Assembled => ({ system: [], messages: [] })
 
-const failureMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 function applyStage({
   apply,
   input,
@@ -34,7 +32,7 @@ function applyStage({
   try {
     return { assembled: apply() }
   } catch (error) {
-    return { assembled: input, failure: failureMessage(error) }
+    return { assembled: input, failure: messageOf(error) }
   }
 }
 
