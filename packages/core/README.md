@@ -300,6 +300,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `clipText({ text, limit })`: cut the text to `limit` UTF-16 code units and end a cut with `…`.
 - `clipCodePoints({ text, limit })`: cut the text to `limit` code points and end a cut with `…`, so a
   character outside the basic plane stays whole.
+- `messageOf(failure)`: return an `Error`’s message unchanged, even if empty. For any other value, return `String(failure)`.
 - `oneLine(text)`: replace each run of whitespace with one space, then trim both ends.
 - `codeSpanRanges(text)`, `rangesCover({ ranges, at })`: the ranges that the Markdown code spans of
   a line cover, and whether a position falls inside one.

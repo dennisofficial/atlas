@@ -1,9 +1,10 @@
-import type {
-  ImagePart,
-  MediaPart,
-  MediaRef,
-  RecordEventBody,
-  UserContentPart,
+import {
+  messageOf,
+  type ImagePart,
+  type MediaPart,
+  type MediaRef,
+  type RecordEventBody,
+  type UserContentPart,
 } from '@dltech/atlas-core'
 import type { LogPort } from '@dltech/atlas-observability'
 
@@ -74,9 +75,6 @@ const bounded = async (args: {
   }
 }
 
-const errorTextOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 const warningOf = (args: {
   log?: LogPort | undefined
   part: ImagePart
@@ -140,7 +138,7 @@ const inlineStoredPart = async (args: {
     part,
     size: bytes.byteLength,
     message: 'a tool picture could not be stored',
-    error: errorTextOf(attempt.error),
+    error: messageOf(attempt.error),
   })
   return notKeptPart({ part, reason: 'the store failed' })
 }
@@ -181,7 +179,7 @@ const urlStoredPart = async (args: {
     part,
     size: 0,
     message: `a tool picture url was not stored: ${reason}`,
-    ...(attempt.kind === 'failed' ? { error: errorTextOf(attempt.error) } : {}),
+    ...(attempt.kind === 'failed' ? { error: messageOf(attempt.error) } : {}),
   })
   return notKeptPart({ part, reason })
 }

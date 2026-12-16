@@ -1,5 +1,6 @@
 import {
   latestResourceIn,
+  messageOf,
   repeatsAnnouncedIn,
   repeatsResourceIn,
   type ResourcesViewState,
@@ -7,7 +8,6 @@ import {
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
-import { messageOf } from './plugin-resource-probes'
 import type { ELoadReason } from './plugin-resource-reason'
 import { resourcesOf } from './plugin-resource-state'
 

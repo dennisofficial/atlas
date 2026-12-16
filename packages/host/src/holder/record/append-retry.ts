@@ -1,6 +1,7 @@
 import {
   canonicalEvent,
   chainHash,
+  messageOf,
   type BlobPayload,
   type RunId,
   type ThreadId,
@@ -21,9 +22,6 @@ import { LeaseLostError } from './lease-lost-error'
 import type { RecordCache } from './record-cache'
 import { ackDaemonScope, resyncHead } from './record-commit'
 import { appendRetryDeadline } from './retry-deadline'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 type AppendRetryArgs = {
   plane: ControlPlane

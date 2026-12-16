@@ -73,6 +73,17 @@ describe('assemble', () => {
     ])
   })
 
+  it('stringifies a thrown object even when it has a message field', () => {
+    const rule = defineRule({
+      name: 'broken',
+      apply: () => {
+        throw { message: 'offline' }
+      },
+    })
+    const { trace } = assemble({ rules: [rule], ctx: contextFor({ events: exchange }) })
+    expect(trace[0]?.failure).toBe('[object Object]')
+  })
+
   it('drops the whole conversation when the last rule is the one that throws', () => {
     const exploding = defineRule({
       name: 'explodingMessages',
