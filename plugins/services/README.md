@@ -16,9 +16,7 @@ its roster and its preview URLs.
   retains for five minutes while no host was linked. The hook deduplicates direct and retained
   delivery by redial id within the API process, and carries `redial_id` for correlation across
   holder changes. It writes no transcript event or notice.
-- The `services.lifecycle` prompt fragment, which also tells the agent to start a long-running
-  process by its declared name, to add a declaration when the project has none, and never to hold a
-  server alive from bash.
+- The `services.lifecycle` prompt fragment points to `references/services.md`. It tells the agent to start servers and watchers by name and add missing declarations. It reserves `command` for one-off services and rules out servers in `bash`.
 
 ## Does not own
 

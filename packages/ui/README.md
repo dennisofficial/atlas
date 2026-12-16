@@ -1,8 +1,8 @@
 # @dltech/atlas-ui
 
 The Atlas design system: vendored shadcn `base-nova` components, the AI patterns built from them,
-and the design tokens. `apps/web`, `apps/prototype`, `apps/storybook` and `apps/mobile` consume it.
-The package ships TypeScript source with no build step.
+and the design tokens. `apps/web`, `apps/docs`, `apps/prototype`, `apps/storybook` and `apps/mobile`
+consume it. The package ships TypeScript source with no build step.
 
 ## Owns
 
@@ -127,7 +127,7 @@ The package ships TypeScript source with no build step.
 - `ai/guide-callout`: `GuideCallout({ type })` composes `Alert`. `type` is an `EGuideCallout` (`info`, `warning`, `tip`); `title` replaces the default Note, Warning or Tip label, and `children` is the body.
 - `ai/guide-code`: `GuideCode({ code, language, title })` highlights with `useHighlightedCode` in a `CodeBlock`, with the copy button beside the file name. `GuidePackageInstall({ packages, dev })` offers one tab per `EPackageManager` (`bun`, `npm`, `pnpm`, `yarn`) holding the install command. `GuideCodeGroup({ items })` tabs labelled snippets of `{ label, code, language, title }`.
 - `ai/guide-type-table`: `GuideTypeTable({ members })` lists `GuideTypeMember`s as `name`, `type`, `description`, an optional `required` mark and `default`. A member with `members` opens a disclosure holding its nested members.
-- `ai/guide-related`: `GuideRelated({ title })` lays out `GuideRelatedCard({ href, title, description, icon })` link cards.
+- `ai/guide-related`: `GuideRelated({ title, children })` lays out its `children` in a grid. The `title` is optional. Each child is a `GuideRelatedCard({ href, title, description, icon })` link card.
 - `ai/image-zoom` and `ai/file-tree` serve a docs page as they are; a page draws a figure with `ImageZoom` and a repository tree with `FileTree`.
 
 ### Show a file type icon

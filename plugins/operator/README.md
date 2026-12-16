@@ -10,7 +10,6 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
   older log lists.
 - The transcript fold that pairs the ask with its outcome and draws the card.
 - The answer payload that the client posts back: a sealed value, or a cancel.
-- The prompt fragment that tells the model to ask instead of guess.
 
 ## Does not own
 
@@ -47,12 +46,12 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 ### Pod tier (`operatorPod`)
 
-| Kind       | Name                   | What it adds                                                                          |
-| ---------- | ---------------------- | ------------------------------------------------------------------------------------- |
-| Tool       | `operator_input`       | Asks for a value and writes the answer to a file under `$ATLAS_SESSION_DIR/requests`. |
-| Tool       | `operator_shell_input` | Asks for a value and types it into the stdin of the named shell.                      |
-| Prompt     | `operator.input`       | Tells the model to ask for a secret and not to guess, and never to echo it.           |
-| Child deny | both tools             | A sub-agent cannot ask. It asks the parent thread to run the login.                   |
+| Kind       | Name                   | What it adds                                                                                                                                         |
+| ---------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tool       | `operator_input`       | Asks for a value and writes the answer to a file under `$ATLAS_SESSION_DIR/requests`.                                                                |
+| Tool       | `operator_shell_input` | Asks for a value and types it into the stdin of the named shell.                                                                                     |
+| Prompt     | `operator.input`       | Directs the main thread to request credentials with `operator_input` or `operator_shell_input`, never in chat. It prohibits disclosure of the value. |
+| Child deny | both tools             | A sub-agent cannot ask. It asks the parent thread to run the login.                                                                                  |
 
 Both tools are immediately callable, so the model can ask on any turn.
 

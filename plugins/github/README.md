@@ -94,12 +94,12 @@ finished run) gets its final notice at once, the subscription ends, and the repl
 
 ### Pod tier (`githubPod`)
 
-| Kind       | Name                                 | What it adds                                                                                                                                                  |
-| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tool       | `subscription`                       | Subscribes the thread to a provider, unsubscribes one, or lists the subscriptions.                                                                            |
-| Hook       | `github-block-ci-watch` (beforeTool) | Denies a `bash` command that watches or polls CI. The refusal names the subscription that makes the wait unnecessary.                                         |
-| Prompt     | `github.ci-feed`                     | Indexes subscriptions for the main thread. Keeps the PR trigger, CI ownership and the pointer to `references/subscriptions.md` in the built-in `atlas` skill. |
-| Child deny | `subscription`                       | A sub-agent cannot subscribe.                                                                                                                                 |
+| Kind       | Name                                 | What it adds                                                                                                                                                                                                                    |
+| ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tool       | `subscription`                       | Subscribes the thread to a provider, unsubscribes one, or lists the subscriptions.                                                                                                                                              |
+| Hook       | `github-block-ci-watch` (beforeTool) | Denies a `bash` command that watches or polls CI. The refusal names the subscription that makes the wait unnecessary.                                                                                                           |
+| Prompt     | `github.ci-feed`                     | Directs the main thread to subscribe to `github.pull-request` after each push or PR creation. Use `github.workflow-run` for one run. Assign each actionable round to a fresh `ci` sub-agent. See `references/subscriptions.md`. |
+| Child deny | `subscription`                       | A sub-agent cannot subscribe.                                                                                                                                                                                                   |
 
 ### Core tier (`githubCoreSlots`)
 

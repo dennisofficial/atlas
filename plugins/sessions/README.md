@@ -10,7 +10,9 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 - The `plan` view, which folds the plan tasks the model keeps for its turn.
 - `nestPeers`, which builds the tree of teammates under each spawner.
 - The `sessions.peers` prompt fragment. It tells the main thread what `spawn_session` and
-  `spawn_teammate` create. It adds the spawner line to a session that another session started.
+  `spawn_teammate` create, and to ask for a report in the brief. In a session that another session
+  started, it names the spawner, which is not the owner. That session reports the outcome to the
+  operator in its own thread. It sends to `parent` only a requested report, a blocker or an answer.
 
 ## Does not own
 
@@ -61,12 +63,9 @@ The `archive_session` output carries the archived session's `name` when its titl
 Both spawn tools take an optional `title`, the name of the new session. A session with no brief
 waits for a message.
 
-Both spawn tools take `files`: absolute paths under `$ATLAS_CONTEXT_DIR`, text or binary. A
-relative path also resolves against `$ATLAS_CONTEXT_DIR`, never the project directory. The files keep their path relative to the folder. They
-are read as bytes before the spawn, carried on the spawn message as base64, and written once into
-the spawned session's own context folder before its first turn. The spawned session owns those
-copies: a later host takeover does not write them again. An unsafe, missing or oversized file
-refuses the whole spawn, so no session is created.
+Both spawn tools take `files`: text or binary files in `$ATLAS_CONTEXT_DIR`. Use absolute paths inside that folder or paths relative to it, not to the project directory. An unsafe, missing or oversized file stops the entire spawn.
+
+The tools read each file before the spawn. The new session gets its own copy at the same relative path before its first turn. A later host takeover does not overwrite that copy.
 
 ### The slots
 
@@ -98,8 +97,7 @@ definePlugin({
 
 - A pod with no sessions port refuses `spawn_session` and `spawn_teammate`. `send_message`
   returns a refusal when it reaches no agent or session.
-- A spawn carries at most 32 files, 2 MB each and 4 MB in all. `files` names files under the
-  caller's `$ATLAS_CONTEXT_DIR`, by absolute path; a symlink is followed and its content is sent.
+- A spawn carries at most 32 files, 2 MB each and 4 MB in all. For a symlink, the tool sends the target's contents.
 - `send_message` carries at most 20 files, and each file is at most 100 MiB.
 - Use `spawn_teammate` for a workstream this session owns. Use `spawn_session` only for work that
   belongs to the operator.

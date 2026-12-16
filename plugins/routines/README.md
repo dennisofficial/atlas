@@ -8,7 +8,7 @@ The API composes it as the `routines` plugin.
 
 - The `routine` tool and its input schema, with six actions.
 - The rules between its fields: what each action needs, and when an update changes nothing.
-- The description the model reads for each action and the main thread’s `routines.schedule` feature line.
+- The description the model reads for each action.
 
 ## Does not own
 
@@ -27,12 +27,18 @@ The API composes it as the `routines` plugin.
 
 ## Capabilities
 
-- `ROUTINE_TOOLS`: `['routine']`. The pod denies it to a sub-agent.
+- `ROUTINE_TOOLS`: the list that holds `routine`.
 - `routinesPod`: the tool, with the `PodRoutines` port of the pod context.
 
 ## Plugin contributions
 
-### The tool the model sees
+### Pod tier (`routinesPod`)
+
+| Kind       | Name                | What it adds                                                                                         |
+| ---------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| Tool       | `routine`           | The six actions below.                                                                               |
+| Prompt     | `routines.schedule` | Tells the main thread how to schedule a saved prompt. Each run starts a new session in this project. |
+| Child deny | `routine`           | A sub-agent cannot call the tool.                                                                    |
 
 `routine` takes one `action`:
 

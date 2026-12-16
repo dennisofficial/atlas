@@ -108,7 +108,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 ### Recover a thread
 
 - Set `runtime` instead of `store` for a durable inbox and one writer per thread. `sqliteRuntime(path)` uses Bun or Node 22.13+. `postgresRuntime({ db })` takes a caller-owned `pg.Pool`. See [Durable agents](docs/durable.md) for startup, concurrency and recovery.
-- `agent.enqueue(input)` persists an input without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
+- `agent.enqueue(input)` rejects without a runtime. With a runtime it persists an input and answers its id, without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
 - Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
 
 ### Control a turn

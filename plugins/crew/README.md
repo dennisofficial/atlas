@@ -91,7 +91,7 @@ ending is lost. This is accepted behavior. Do not report or fix it.
 | Resource   | `crew-agent-types`                     | Reads `.agents/agents` and reports the types and the refusals.                                                                                                                                                      |
 | Hook       | `crew-repo-agent-listing` (beforeTurn) | Records the repository agent types as pinned context in the `repo-agents` slot.                                                                                                                                     |
 | Hook       | `crew-worktree-track` (afterTool)      | Writes `worktree-entered` and `worktree-exited` from the tool output.                                                                                                                                               |
-| Prompt     | `crew.subagents`                       | Describes the crew tools, the group wake rule and the agent types to the main thread's model.                                                                                                                       |
+| Prompt     | `crew.subagents`                       | Tells the main thread when to spawn a sub-agent. Describes the group wake rule, the built-in agent types and the worktree rule.                                                                                     |
 | Child deny | three names                            | A sub-agent cannot call `agent_spawn`, `agent_stop` or `agent_list`.                                                                                                                                                |
 
 ### Core tier (`crewCoreSlots`)

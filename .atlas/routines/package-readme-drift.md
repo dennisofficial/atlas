@@ -224,3 +224,10 @@
 - #3698 corrects 15 READMEs. Client: held endings, SQLite, speech settings, send outcomes, live steps and settings helpers. UI: brand fallback, group state and divider labels.
 - Corrected host keys and spans, model ownership, transport limits and plugin contracts. Trimmed option lists, duplicate facts, private paths and extra examples.
 - Possible bug: `bun-test-incremental run` passes `run` to `modeFromEnv`, which refuses it (`src/bin.ts:22–27`, `src/config.ts:5–34`).
+
+### 2026-12-16
+
+- 26 h, 30 commits, 30 changed directories plus `plugins/memory`. Rotation: `packages/notifications`, `packages/observability`.
+- #3730 corrects 23 READMEs: archive pages, failure actions, turn results, plugin contributions, notification transports and telemetry.
+- Left `core` to #3725, `bun-test-incremental` to #3726 and `control` to #3729.
+- Possible bugs: `bun-test-incremental run` still fails. `web_fetch` may omit the selector miss on a cache hit (`plugins/web/src/pod/fetch-tool.ts:213–216`).

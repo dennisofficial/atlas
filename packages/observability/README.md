@@ -38,8 +38,9 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   `exception` and `flush`. `TelemetryTurn` and `TelemetryAgentRun` are the two event shapes.
 - `NullTelemetry`: a `TelemetryPort` that does nothing.
 - `NullProductAnalytics`: a `ProductAnalytics` that does nothing.
-- `telemetryEnabled(env)`: says if telemetry runs. It reads `ATLAS_TELEMETRY` and the test-runner
-  signal.
+- `telemetryEnabled(env)`: says if telemetry runs. `ATLAS_TELEMETRY=0` turns it off. `ATLAS_TELEMETRY=1`
+  turns it on, even under the test runner. Otherwise the test-runner signal turns it off, and a real
+  run turns it on.
 - `featureForTool(name)`, `reasonClassOf(reason)`: give the `feature` of a counted tool, or the
   `reasonClass` of a denial. `featureForTool` returns `undefined` for every other tool.
 
@@ -63,7 +64,10 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - `ESpan`, `EResourceWait`, `EResourceRefresh`, `ECloudSyncPhase`, `ESpanMark`, `ESpanOutcome`,
   `ETurnEntry`, `EWake`, `ESpanSpeed`, `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`,
   `EPreparePhase`, `SpanFields`, `SpanHandle`: the span vocabulary.
-- `spanAttributesOf(fields)`, `markAttributeOf(mark)`, `errorClassOf(error)`: the attribute helpers.
+- `spanAttributesOf(fields)`: flattens a `SpanFields` into attributes. A `timings` key gets a
+  `Ms` suffix, a `sizes` key gets a `size.` prefix and a `hashes` key gets a `hash.` prefix.
+  `markAttributeOf(mark)` gives `<mark>_ms`. `errorClassOf(error)` gives the constructor name of an
+  `Error`, or the type of any other value.
 
 ### Write an operational log entry
 
@@ -84,26 +88,27 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 
 - `serverObservability({ version, env? })`, `ServerObservability`, `PosthogTracer`,
   `PosthogProductAnalytics`, `PosthogTelemetry`. `serverObservability` returns `analytics`, `errors`
-  and `traceFor(distinctId)` over one PostHog client. It returns null implementations when
-  `telemetryEnabled` is false. `new PosthogProductAnalytics({ client, version, surface?, personProfiles? })`
-  sets `surface` (default `server`) and whether PostHog builds person profiles (default `true`).
-- `telemetryDistinctId({ atlasHome, env? })`: the stable id, kept in `telemetry.json`. It takes the
-  id from `ATLAS_TELEMETRY_IDENTITY` when that value is a UUID.
-- `persistedTelemetryDistinctId({ atlasHome })`: reads the stored id, and never makes one.
+  and `traceFor(distinctId)` over one PostHog client. It falls back to the null implementations when
+  `telemetryEnabled` is false, and when the client cannot start.
+- `new PosthogProductAnalytics({ client, version, surface?, personProfiles? })` sets `surface`
+  (default `server`) and whether PostHog builds person profiles (default `true`).
+- `telemetryDistinctId({ atlasHome, env? })`: the stable id, kept in `telemetry.json`. It takes an
+  inherited id from `ATLAS_TELEMETRY_IDENTITY` when that value is a UUID, and stores it. It gives
+  `'unknown'` when the file cannot be read or written.
+- `persistedTelemetryDistinctId({ atlasHome })`: reads the stored id and never makes one. It gives
+  `undefined` when there is none.
 - `POSTHOG_KEY`, `POSTHOG_HOST`: the PostHog project key and host that the SDK sends its events to.
 - `Observability`, `nullObservability()`: the pair of ports.
 
 ## Usage
 
-From `apps/tui/src/main.tsx`:
+Report a caught error through a public `LogPort`:
 
 ```ts
-import { logFieldsOf } from '@dltech/atlas-observability'
+import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
-import { durableOpLog } from './boot/durable-op-log'
-
-const report = (error: unknown): void => {
-  durableOpLog()?.error({
+const reportBootFailure = ({ log, error }: { log: LogPort; error: unknown }): void => {
+  log.error({
     source: 'tui.boot',
     message: 'atlas could not start',
     ...logFieldsOf({ error }),
