@@ -43,16 +43,16 @@ for await (const event of agent.events()) {
 
 `turn-end` reports the loop outcome. A `completed` event alone does not mean that a structured answer passed validation. Await `send()` for the final result. A rejected call can also fail before any `turn-end` event, so don’t use the iterator alone to detect failure.
 
-| `outcome.status`    | Meaning                                                            |
-| ------------------- | ------------------------------------------------------------------ |
-| `completed`         | The model stopped asking for more.                                 |
-| `paused`            | A call waits for approval; carries `callId` and `reason`.          |
-| `parked`            | A call waits for a result from outside the turn; carries `callId`. |
-| `idle`              | Nothing was left to run.                                           |
-| `interrupted`       | The turn was interrupted; `committed` says whether work landed.    |
-| `relocation-paused` | The turn paused for a handoff to another host.                     |
-| `waiting-for-model` | The model asked the host to wait; carries `waiting`.               |
-| `failed`            | The turn failed; carries `message` and `cause`.                    |
+| `outcome.status`    | Meaning                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `completed`         | The model stopped asking for more.                                                 |
+| `paused`            | A call waits for approval; carries `callId` and `reason`.                          |
+| `parked`            | A call waits for an external result. Use `callId` to match the result to the call. |
+| `idle`              | Nothing was left to run.                                                           |
+| `interrupted`       | The turn was interrupted; `committed` says whether work landed.                    |
+| `relocation-paused` | The turn paused for a handoff to another host.                                     |
+| `waiting-for-model` | The model asked the host to wait; carries `waiting`.                               |
+| `failed`            | The turn failed; carries `message` and `cause`.                                    |
 
 ## Live events versus the record
 
@@ -112,13 +112,13 @@ agent.on('event', (event) => {
 
 An approval is a chain of record events on one `callId`:
 
-| Event                | Meaning                                               |
-| -------------------- | ----------------------------------------------------- |
-| `tool-called`        | The model asked for the call. Read its input here.    |
-| `approval-requested` | The call waits for an answer. The turn ends `paused`. |
-| `approval-answered`  | An answer arrived: `decision` is `allow` or `deny`.   |
-| `tool-result`        | The call ran after `allow`.                           |
-| `tool-denied`        | The call did not run after `deny`.                    |
+| Event                | Meaning                                                                  |
+| -------------------- | ------------------------------------------------------------------------ |
+| `tool-called`        | The model asked for the call. Read its input here.                       |
+| `approval-requested` | The call waits for an answer. The turn ends with `paused` as its status. |
+| `approval-answered`  | An answer arrived: `decision` is `allow` or `deny`.                      |
+| `tool-result`        | The call ran after `allow`.                                              |
+| `tool-denied`        | The call did not run after `deny`.                                       |
 
 A policy decision made before the call (`approved` or `denied`) dispatches or denies it without an
 `approval-requested` row. A replacement worker reuses the saved decision for that call. A new call
