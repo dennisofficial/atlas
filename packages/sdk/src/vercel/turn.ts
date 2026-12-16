@@ -8,8 +8,6 @@ import {
   EFinishReason,
   type CallId,
   type Chunk,
-  type Event,
-  type JsonValue,
   type ModelUsage,
   type RecordEvent,
 } from '@dltech/atlas-core'
@@ -18,10 +16,25 @@ import { SdkUnsupportedError } from '../errors'
 import type { AgentEvent } from '../events'
 import type { Agent } from '../types'
 import type { ApprovalResponse, ApprovalResponses, VercelCallInput } from './input'
+import { toolDeniedOf, toolResultOf, TurnReadings, vercelUsageOf } from './turn-result'
 
 export type TurnSink = (part: LanguageModelV4StreamPart) => void
 
-export type TurnResult = { finishReason: LanguageModelV4FinishReason; usage: LanguageModelV4Usage }
+export type AtlasTurnOutcome<T = unknown> = Awaited<ReturnType<Agent<T>['send']>>
+
+export type TurnSettled<T = unknown> =
+  | {
+      ok: true
+      outcome: AtlasTurnOutcome<T>
+      finishReason: LanguageModelV4FinishReason
+      usage: LanguageModelV4Usage
+    }
+  | {
+      ok: false
+      error: Error
+      finishReason: LanguageModelV4FinishReason
+      usage: LanguageModelV4Usage
+    }
 
 const idOf = (callId: CallId | string): string => String(callId)
 
@@ -32,39 +45,6 @@ const unifiedOf = (reason: EFinishReason): LanguageModelV4FinishReason['unified'
   if (reason === EFinishReason.Other) return 'other'
   return 'stop'
 }
-
-const usageOf = (usage: ModelUsage | undefined): LanguageModelV4Usage => ({
-  inputTokens: {
-    total: usage?.inputTokens,
-    noCache: usage?.inputTokens,
-    cacheRead: usage?.cacheReadTokens,
-    cacheWrite: usage?.cacheWriteTokens,
-  },
-  outputTokens: { total: usage?.outputTokens, text: usage?.outputTokens, reasoning: undefined },
-})
-
-const jsonOf = (value: unknown): NonNullable<JsonValue> => {
-  const parsed = JSON.parse(JSON.stringify(value ?? null)) as JsonValue
-  return parsed === null ? '' : parsed
-}
-
-const resultOf = (row: Extract<Event, { type: 'tool-result' }>) => ({
-  type: 'tool-result' as const,
-  toolCallId: idOf(row.callId),
-  toolName: row.name,
-  result: jsonOf(row.output ?? row.modelText ?? row.error?.message ?? null),
-  ...(row.error === undefined && row.interrupted !== true ? {} : { isError: true }),
-  dynamic: true,
-})
-
-const deniedOf = (row: Extract<Event, { type: 'tool-denied' }>) => ({
-  type: 'tool-result' as const,
-  toolCallId: idOf(row.callId),
-  toolName: row.name,
-  result: jsonOf({ message: row.reason }),
-  isError: true,
-  dynamic: true,
-})
 
 const partOfChunk = (chunk: Chunk): LanguageModelV4StreamPart | undefined => {
   if (chunk.type === 'text-start') return { type: 'text-start', id: chunk.id }
@@ -136,12 +116,12 @@ const emitEvent = (parts: TurnParts, event: AgentEvent): void => {
   }
   if (row.type === 'tool-result') {
     emitToolCall(parts, { callId: idOf(row.callId), name: row.name })
-    parts.emit(resultOf(row))
+    parts.emit(toolResultOf(row))
     return
   }
   if (row.type === 'tool-denied') {
     emitToolCall(parts, { callId: idOf(row.callId), name: row.name })
-    parts.emit(deniedOf(row))
+    parts.emit(toolDeniedOf(row))
     return
   }
   if (row.type === 'approval-requested') emitApproval(parts, idOf(row.callId))
@@ -191,14 +171,14 @@ const answerOf = (answers: ApprovalResponses, awaiting: Set<string>): ApprovalRe
   return answer ?? answers[answers.length - 1] ?? answers[0]
 }
 
-export const runAtlasTurn = async (args: {
-  agent: Agent
+export const runAtlasTurn = async <T = unknown>(args: {
+  agent: Agent<T>
   call: VercelCallInput
   signal?: AbortSignal | undefined
   emit: TurnSink
-}): Promise<TurnResult> => {
+}): Promise<TurnSettled<T>> => {
   let reason: EFinishReason = EFinishReason.Stop
-  let usage: ModelUsage | undefined
+  let chunkUsage: ModelUsage | undefined
   let failure: Error | undefined
   let failed = false
   let streamedText = false
@@ -211,6 +191,7 @@ export const runAtlasTurn = async (args: {
   args.emit({ type: 'stream-start', warnings: [] })
   const history = await historyOf(args.agent)
   args.signal?.throwIfAborted()
+  const readings = new TurnReadings()
   const parts: TurnParts = {
     emit: args.emit,
     known: knownOf(history),
@@ -223,7 +204,7 @@ export const runAtlasTurn = async (args: {
     args.agent.on('chunk', (event) => {
       if (event.chunk.type === 'finish') {
         reason = event.chunk.reason
-        usage = event.chunk.usage
+        chunkUsage = event.chunk.usage
         return
       }
       if (event.chunk.type === 'error') {
@@ -258,11 +239,14 @@ export const runAtlasTurn = async (args: {
       const part = partOfChunk(event.chunk)
       if (part !== undefined) args.emit(part)
     }),
-    args.agent.on('event', (event) => emitEvent(parts, event)),
+    args.agent.on('event', (event) => {
+      readings.record(event.event)
+      emitEvent(parts, event)
+    }),
   ]
 
   const call = args.call
-  let outcome: Awaited<ReturnType<Agent['send']>>
+  let outcome: AtlasTurnOutcome<T>
   try {
     outcome =
       call.kind === 'approval'
@@ -272,22 +256,40 @@ export const runAtlasTurn = async (args: {
     args.signal?.removeEventListener('abort', onAbort)
     for (const stop of unsubscribe) stop()
   }
+  const committed = readings.committedOf(outcome.runId)
+  const turnUsage = vercelUsageOf(committed.usage ?? chunkUsage)
   if (failure === undefined && outcome.status === ETurnStatus.Failed)
-    fail(new Error(outcome.message))
+    fail(outcome.cause instanceof Error ? outcome.cause : new Error(outcome.message))
   if (failure !== undefined)
-    return { finishReason: { unified: 'error', raw: reason }, usage: usageOf(usage) }
+    return {
+      ok: false,
+      error: failure,
+      finishReason: { unified: 'error', raw: reason },
+      usage: turnUsage,
+    }
   if (outcome.status === ETurnStatus.Paused) {
     const callId = String(outcome.callId)
     if (!parts.asked.has(callId)) emitApproval(parts, callId)
-    return { finishReason: { unified: 'stop', raw: 'stop' }, usage: usageOf(usage) }
+    return { ok: true, outcome, finishReason: { unified: 'stop', raw: 'stop' }, usage: turnUsage }
   }
+  const finish = committed.finish ?? reason
   if (outcome.status === ETurnStatus.Interrupted || outcome.status === ETurnStatus.HandoffPaused)
-    return { finishReason: { unified: 'interrupted', raw: reason }, usage: usageOf(usage) }
+    return {
+      ok: true,
+      outcome,
+      finishReason: { unified: 'interrupted', raw: finish },
+      usage: turnUsage,
+    }
   if (!streamedText && typeof outcome.text === 'string' && outcome.text.length > 0) {
     const id = 'atlas-text'
     args.emit({ type: 'text-start', id })
     args.emit({ type: 'text-delta', id, delta: outcome.text })
     args.emit({ type: 'text-end', id })
   }
-  return { finishReason: { unified: unifiedOf(reason), raw: reason }, usage: usageOf(usage) }
+  return {
+    ok: true,
+    outcome,
+    finishReason: { unified: unifiedOf(finish), raw: finish },
+    usage: turnUsage,
+  }
 }
