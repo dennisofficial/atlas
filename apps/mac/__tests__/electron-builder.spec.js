@@ -34,6 +34,14 @@ describe('the release build', () => {
     expect(inherit).not.toContain('aps-environment')
   })
 
+  test('ships the native input driver at the root of Resources and signs it', () => {
+    expect(config.extraResources).toContainEqual({
+      from: 'build/pane-input.node',
+      to: 'pane-input.node',
+    })
+    expect(config.mac.binaries).toContain('Contents/Resources/pane-input.node')
+  })
+
   test('asks for push in the app itself, in production', () => {
     expect(entitlements).toContain('<key>com.apple.developer.aps-environment</key>')
     expect(entitlements).toContain('<string>production</string>')

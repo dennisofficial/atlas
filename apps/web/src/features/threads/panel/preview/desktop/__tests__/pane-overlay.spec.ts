@@ -78,6 +78,24 @@ describe('the pane overlay claims', () => {
     })
   })
 
+  it('restores the latest floating regions after a blocking claim releases', async () => {
+    const id = 'pane:claim-a:tab-1'
+    const toast = { id, source: 'root-overlay', open: true }
+    const regions = [{ x: 10, y: 20, width: 50, height: 40 }]
+    await claimPaneOverlay({ ...toast, regions: [] })
+    await claimPaneOverlay({ id, source: 'fault', open: true })
+    await claimPaneOverlay({ ...toast, regions })
+    await claimPaneOverlay({ id, source: 'fault', open: false })
+    await claimPaneOverlay({ ...toast, regions })
+    await clearPaneOverlay(id)
+    expect(overlays()).toEqual([
+      { kind: 'overlay', id, open: true, regions: [] },
+      { kind: 'overlay', id, open: true },
+      { kind: 'overlay', id, open: true, regions },
+      { kind: 'overlay', id, open: false },
+    ])
+  })
+
   it('says nothing when a release names a claim it never held', async () => {
     claimPaneOverlay({ id: 'pane:claim-a:tab-1', source: 'fault', open: false })
     await settle()

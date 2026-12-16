@@ -10,6 +10,7 @@ import { placePane, showPane } from '../pane-view.js'
 import { createWindowLayers } from '../window-layers.js'
 import { createInputDriver, createOsDriver, sleep } from './os-driver.js'
 import { proveBrowserSheet } from './composition-sheet.js'
+import { proveBrowserOverlays } from './composition-overlays.js'
 import { BROWSER_PAGE, setBrowserBand } from './composition-browser.js'
 
 const SLOT_ID = 'pane:e2e:1'
@@ -83,7 +84,7 @@ async function run() {
   let overlayCommands = 0
   ipcMain.handle(PANE_COMMAND, (_event, request) => {
     if (request?.kind !== 'overlay') return true
-    layers.setOverlay(request.open === true)
+    layers.setOverlay(request.open === true, request.regions)
     overlayCommands += 1
     appliedOverlay?.(request.open === true)
     return true
@@ -110,7 +111,6 @@ async function run() {
     loads += 1
   })
   await browser.webContents.loadURL(BROWSER_PAGE)
-
   const box = () => win.getContentBounds()
   const os = createOsDriver({
     platform: process.platform,
@@ -125,7 +125,6 @@ async function run() {
   const browserState = () => browser.webContents.executeJavaScript(BROWSER_STATE)
   const browserId = browser.webContents.id
   const result = { platform: process.platform, contentBounds: box(), paneRect: SLOT }
-
   const openModal = async () => {
     let state = await hostState()
     for (let attempt = 0; attempt < 3 && state.open !== true; attempt += 1) {
@@ -135,7 +134,6 @@ async function run() {
     }
     return state
   }
-
   await sleep(900)
   result.contentBounds = box()
   await setBrowserBand({ browser: browser.webContents, band: 190 })
@@ -157,7 +155,6 @@ async function run() {
   for (let waited = 0; waited < 5000 && !browser.webContents.isFocused(); waited += 100)
     await sleep(100)
   if (!browser.webContents.isFocused()) throw new Error('browser webContents never took focus')
-
   await input.click(P.browser)
   await input.press('Down')
   const atScroll = { ...(await browserState()), focused: browser.webContents.isFocused() }
@@ -165,7 +162,6 @@ async function run() {
   await input.click(P.browserField)
   await input.type('abc')
   result.browserInput = { ...atScroll, ...(await browserState()), atScroll, nativeKeys }
-
   await win.webContents.executeJavaScript('window.fixtureOpenModal()')
   await sleep(700)
   result.focusReturn = {
@@ -275,6 +271,10 @@ async function run() {
     changeModal,
     points: P,
   })
+  if (process.platform === 'darwin') {
+    const context = { win, layers, os, input, box, browserState, browser: browser.webContents }
+    result.overlays = await proveBrowserOverlays(context)
+  }
   const coverBefore = cover.getBounds()
   win.setContentSize(1200, 800)
   await sleep(500)

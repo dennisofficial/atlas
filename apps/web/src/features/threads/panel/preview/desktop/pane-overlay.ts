@@ -1,31 +1,41 @@
-import type { PaneCommand } from './pane-command'
+import type { PaneCommand, PaneRect } from './pane-command'
 import { paneNativeEvents, sendPaneCommand } from './pane-client'
 
-const claims = new Map<string, Set<string>>()
+const claims = new Map<string, Map<string, PaneRect[] | undefined>>()
 
-let effective = false
+let effective = 'closed'
 
-const needed = (): boolean => claims.size > 0
-
-const commandOf = (open: boolean): PaneCommand =>
-  paneNativeEvents() ? { kind: 'overlay', open } : { kind: 'setObscured', obscured: open }
+const commandOf = (): PaneCommand => {
+  const open = claims.size > 0
+  if (!paneNativeEvents()) return { kind: 'setObscured', obscured: open }
+  const regions: PaneRect[] = []
+  for (const sources of claims.values()) {
+    for (const rects of sources.values()) {
+      if (!rects) return { kind: 'overlay', open }
+      regions.push(...rects)
+    }
+  }
+  return open ? { kind: 'overlay', open, regions } : { kind: 'overlay', open }
+}
 
 const publish = (id: string): Promise<boolean> => {
-  const open = needed()
-  if (open === effective) return Promise.resolve(true)
-  effective = open
-  return sendPaneCommand({ id, command: commandOf(open) })
+  const command = commandOf()
+  const next = claims.size === 0 ? 'closed' : JSON.stringify(command)
+  if (next === effective) return Promise.resolve(true)
+  effective = next
+  return sendPaneCommand({ id, command })
 }
 
 export function claimPaneOverlay(args: {
   id: string
   source: string
   open: boolean
+  regions?: PaneRect[] | undefined
 }): Promise<boolean> {
   const { id, source, open } = args
-  const held = claims.get(id) ?? new Set<string>()
+  const held = claims.get(id) ?? new Map<string, PaneRect[] | undefined>()
   if (!open && !held.has(source)) return Promise.resolve(true)
-  if (open) held.add(source)
+  if (open) held.set(source, args.regions)
   else held.delete(source)
   if (held.size === 0) claims.delete(id)
   else claims.set(id, held)
@@ -39,5 +49,5 @@ export function clearPaneOverlay(id: string): Promise<boolean> {
 
 export function resetPaneOverlay(): void {
   claims.clear()
-  effective = false
+  effective = 'closed'
 }

@@ -36,7 +36,7 @@ Commands identify their native pane and use these operations:
 - `close` closes one native page and removes its saved tab through the client event.
 - `closeSession {sessionId}` releases runtime pages while retaining the saved workspace.
 - `focus` returns input to the page.
-- `overlay {open}` orders the React host above or below the live website. Legacy payloads may still send `setObscured`; the current client does not use point-based occlusion sampling.
+- `overlay {open, regions?}` orders the React host above or below the live website. Omit `regions` for a blocking overlay. For a floating layer, send the interactive rectangles in window coordinates. An empty list passes all page input through. The preload advertises `paneInputRegions` only on compatible Macs. Older builds keep their previous modal behavior.
 
 Effectful commands are ordered. Only replaceable geometry updates coalesce. A resize cannot replace a navigation or reload request. Stale cleanup from a previous slot owner cannot hide its replacement.
 
@@ -88,13 +88,17 @@ Outside a focused browser page, ⌘[ / ⌘] and the mouse Back / Forward buttons
 
 These shortcuts and the quit gate require the updated Mac binary and interface payload. Web and mobile web retain their host browser's keyboard behavior; TUI retains its terminal key bindings.
 
-## React dialogs above live browser content
+## React overlays above live browser content
 
 The website and Atlas host are sibling native views. The browser normally sits above the host within its measured rectangle. A React modal or menu remains part of the same React document and design system; no SwiftUI/AppKit UI island is used.
 
-When a semantic dialog, sheet or menu opens, the renderer cuts a rounded transparent hole in its non-portal app content at the native browser rectangle. The modal portal remains outside that clipped content. After that paint is committed, the host is ordered above the still-visible website. On close, native ordering is acknowledged before the transparent hole and background are restored. The webpage continues to animate underneath the modal backdrop; it is not replaced by a screenshot.
+When a dialog, sheet or menu opens or a floating layer overlaps the page, the renderer cuts a rounded transparent hole in the layout at the native browser rectangle. The modal portal remains outside that clipped content. After that paint is committed, the host is ordered above the still-visible website. On close, native ordering is acknowledged before the transparent hole and background are restored. The webpage continues to animate underneath the modal backdrop; it is not replaced by a screenshot.
 
-Overlay claims are scoped to the presenting renderer/window and released on cleanup. A fault card and a dialog cannot release each other's claim. A sheet containing the browser is its layout surface, not an overlay above its own page. When a second dialog opens, the transparent hole also passes through the containing portal surfaces. Tooltips and toasts do not trigger a whole-window modal switch. Nonmodal menus dismiss an outside click before the browser receives a later click; this is an intentional consequence of temporarily putting the full-window React host above the page.
+Overlay claims are scoped to the presenting renderer/window and released on cleanup. A fault card and a dialog cannot release each other's claim. A sheet containing the browser is its layout surface, not an overlay above its own page. When a second dialog opens, the transparent hole also passes through the containing portal surfaces. A blocking claim takes priority over floating layers. Nonmodal menus dismiss an outside click before the browser receives a later click; this is an intentional consequence of temporarily putting the full-window React host above the page.
+
+Ordinary React portals on `document.body` and floating siblings of the layout in `[data-app-root]` need no registration. The renderer measures them while they overlap the browser, including during transitions. Keep floating content outside the clipped layout subtree. Toasts do not change keyboard focus. Only interactive rectangles receive clicks. A layer with `pointer-events: none` leaves clicks and scrolling with the website.
+
+The Mac app builds `native/pane-input.m` with the Xcode command line tools and Node headers. This input-only view uses AppKit hit testing to deliver original events to Chromium. It draws no UI. Electron 45 exposes the website and host as sibling Cocoa views. Run the Mac composition test after an Electron upgrade to check this assumption. The input adapter requires a Mac binary update.
 
 ## Popups
 
@@ -132,4 +136,4 @@ The inactive Electrobun DOM-webview adapter has been removed. The supported path
 
 Package tests cover persistence races and failures, real Postgres ownership and migration behavior, native history/lifecycle/IPC, controls, loading, Retry and popup identities. Full typechecks run cold. Native startup, retained-page focus and popup checks run in real Electron when enabled.
 
-The compositor acceptance test runs real Electron with a React host, the production overlay controller and actual native browser placement. It captures OS pixels, checks changing content beneath a dimmed backdrop, and uses OS input for browser/modal hit testing and focus restoration. It also checks stable page identity across repeated overlays and resize. Linux/Xvfb is useful development evidence; the macOS rehearsal is the merge gate for native behavior.
+On macOS the compositor test covers Sonner actions, typing and scrolling through the exposed page, an unlabelled portal and a click-through tooltip. The compositor acceptance test runs real Electron with a React host, the production overlay controller and actual native browser placement. It captures OS pixels, checks changing content beneath a dimmed backdrop, and uses OS input for browser/modal hit testing and focus restoration. It also checks stable page identity across repeated overlays and resize. Linux/Xvfb is useful development evidence; the macOS rehearsal is the merge gate for native behavior.

@@ -61,7 +61,11 @@ export function validCommand(command) {
     case 'navigate':
       return typeof command.url === 'string'
     case 'overlay':
-      return typeof command.open === 'boolean'
+      return (
+        typeof command.open === 'boolean' &&
+        (command.regions === undefined ||
+          (command.open && Array.isArray(command.regions) && command.regions.every(validRect)))
+      )
     case 'setObscured':
       return typeof command.obscured === 'boolean'
     case 'zoom':

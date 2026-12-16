@@ -202,7 +202,8 @@ export function createPaneRegistry({
   const apply = (command, { win } = {}) => {
     if (command.kind === 'closeSession') return closeSession(command.sessionId)
     if (command.kind === 'overlay') {
-      presentation?.layers.setOverlay(command.open)
+      if (win !== undefined && presentation?.win !== win) return false
+      presentation?.layers.setOverlay(command.open, command.regions)
       return true
     }
     if (command.kind === 'show') {

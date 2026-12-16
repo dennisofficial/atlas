@@ -3,4 +3,5 @@ release
 payload
 dist
 build/icon.icns
+build/pane-input.node
 web-standalone/

@@ -43,6 +43,13 @@ describe('validCommand', () => {
 
   test('accepts an overlay and a focus', () => {
     expect(validCommand({ kind: 'overlay', open: true })).toBe(true)
+    expect(validCommand({ kind: 'overlay', open: true, regions: [] })).toBe(true)
+    expect(validCommand({ kind: 'overlay', open: true, regions: [RECT] })).toBe(true)
+    expect(validCommand({ kind: 'overlay', open: true, regions: [null] })).toBe(false)
+    expect(validCommand({ kind: 'overlay', open: true, regions: [{ ...RECT, width: -1 }] })).toBe(
+      false,
+    )
+    expect(validCommand({ kind: 'overlay', open: false, regions: [] })).toBe(false)
     expect(validCommand({ kind: 'overlay', open: 'yes' })).toBe(false)
     expect(validCommand({ kind: 'focus', id: 'pane:s1:t1' })).toBe(true)
   })
