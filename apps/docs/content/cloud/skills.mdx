@@ -1,0 +1,70 @@
+---
+title: Skills
+description: Write a skill as a folder with a SKILL.md, choose the scope it loads in, and use it from a session.
+task: Add a skill
+keywords:
+  - SKILL.md
+  - slash command
+  - procedure
+  - playbook
+  - personal skill
+  - project skill
+---
+
+A skill teaches the agent a procedure it should not have to rediscover: how to cut a release, what to check before a migration, the shape of a house incident report.
+
+## Write a skill
+
+A skill is a folder with a `SKILL.md` at its root and any files it needs beside it. In a repository, put it at `.agents/skills/release-notes/SKILL.md`, or as a single file at `.agents/skills/release-notes.md`.
+
+```markdown title="SKILL.md"
+---
+name: release-notes
+description: Write release notes from merged pull requests
+---
+
+## Gather
+
+Read the merged pull requests since the last tag with `gh pr list --state merged`.
+
+## Write
+
+Group them under Added, Changed and Fixed. One line each, in the past tense. Name the user-visible effect, not the file that changed.
+```
+
+The frontmatter is required:
+
+- `name` is the skill's name, in kebab case, and it is what you type to invoke it.
+- `description` says when the skill applies. The agent reads it to decide whether to load the skill.
+
+The body is the procedure. Use as many sections and files as it needs; reference a bundled file by its path.
+
+Keep a skill general enough to reuse. One skill per procedure, and put details that change often in the repository instead.
+
+## Choose the scope
+
+Open **Settings → Skills**, or the **Skills** section of a group or a project.
+
+| Scope | Loads in |
+| --- | --- |
+| Personal | Every thread on every project |
+| Group | Every project in the group |
+| Project | Threads on that project only |
+| Repository | `.agents/skills` in the clone, for threads that work in that repository |
+
+To create a skill in Atlas Cloud, open the scope's **Skills** section, choose **New skill**, enter a kebab-case name, and choose **Create skill**. Atlas makes an empty folder with a bare `SKILL.md`; write its frontmatter and body there and save. A repository skill is a file you add to the repository yourself.
+
+A skill in the repository overrides a project skill, a project skill overrides a group skill, and a group skill overrides a personal one with the same name. That lets a repository shadow a personal skill that has drifted.
+
+## Use a skill
+
+In a session, type `/` in the message box and the menu lists the skills you can invoke next to the built-in commands. Choosing one puts `/name` in the box. Send it, with any extra detail, and the agent loads the skill and follows it for that turn.
+
+The agent can also load a skill on its own when the description matches the task. **Settings → Behaviour** has **Suggest a skill per turn**, which lets a small classifier propose a skill for the turn. It only suggests; you still choose.
+
+## Keep skills useful
+
+- Say what "done" looks like, so the agent can check its work.
+- Name the exact commands and paths.
+- Delete a skill once the repository enforces the same rule.
+- Ask the agent to write a skill after a task went well; it can create one in any scope you have access to. A Cloud skill appears in that scope's **Skills** section; a repository skill is written to `.agents/skills` in the clone.

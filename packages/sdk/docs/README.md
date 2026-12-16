@@ -2,7 +2,7 @@
 
 [`@byatlas/agent-sdk`](https://www.npmjs.com/package/@byatlas/agent-sdk) runs the Atlas loop in your application. Vercel AI SDK 7 supplies the model interface. Atlas decides when to call the model again, execute a tool, wait for a person or stop.
 
-[Send your first message](./getting-started.md) or [run an example](../examples/).
+[Send your first message](./getting-started.md) or [run an example](../examples/). Read these guides at https://docs.byatlas.io/sdk and every export in the [SDK reference](https://docs.byatlas.io/sdk/reference).
 
 ## What are you building?
 

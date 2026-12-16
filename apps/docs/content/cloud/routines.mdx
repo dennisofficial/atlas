@@ -1,0 +1,49 @@
+---
+title: Routines
+description: Run a prompt on a schedule as its own session, and read what each run produced.
+task: Schedule a routine
+keywords:
+  - schedule
+  - cron
+  - recurring
+  - nightly
+  - timezone
+  - automation
+  - run something every morning
+  - daily
+  - recurring tasks
+---
+
+A routine sends a prompt to a project on a schedule. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request.
+
+## Create a routine
+
+Open **Routines** and choose **New routine**.
+
+- **Name** tells the run apart in the list. Name it by the work, not the time.
+- **Project** decides the repository and the branch each run clones. It cannot change after the routine exists.
+- **Schedule** takes a phrase such as `every weekday at 7am`, or a cron expression such as `0 7 * * 1-5`. Set the timezone the phrase means; an empty timezone uses your account's default.
+- **Model** is **Account default**, which follows your model setting when each run starts, or a model, effort and fast mode fixed for this routine.
+- **Prompt** is sent as the session's first message, unchanged.
+
+Save, and the routine runs at its next scheduled time.
+
+## Read the runs
+
+The routine page lists recent runs with their outcome. Open a run to read its session, its changes and any pull request it opened. A run that is still working shows as running with the session link.
+
+Each run starts from the project's base branch, so two runs do not build on each other. If a run must continue work, have it read the state it needs from the repository or from memory instead.
+
+## Edit or pause
+
+Both you and the agent can edit a routine; whichever changes it, the other sees the change on the routine page. **Pause** stops future runs and keeps the schedule and history; **Resume** starts them again. Deleting a routine stops future runs and leaves the sessions it already started.
+
+<Callout type="info">
+A nightly routine that finds nothing to do should say so and stop. Give it a prompt that ends the run when the work is already done, rather than opening an empty pull request.
+</Callout>
+
+## When a run does not start
+
+- Check the routine's timezone against the time you expected.
+- A schedule more frequent than every five minutes is not accepted.
+- A project must still have its repository, so a deleted or renamed repository stops the run.

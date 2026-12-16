@@ -4,7 +4,7 @@ Install [`@byatlas/agent-sdk`](https://www.npmjs.com/package/@byatlas/agent-sdk)
 
 The SDK supports Bun and Node 20+. The SQLite runtime needs Bun or Node 22.13+. For PostgreSQL, pass a `pg.Pool` from your application.
 
-[Start here](docs/getting-started.md) | [Run a durable worker](docs/durable.md) | [All guides](docs/README.md)
+[Start here](https://docs.byatlas.io/sdk/getting-started) | [Run a durable worker](https://docs.byatlas.io/sdk/durable) | [All guides](https://docs.byatlas.io/sdk) | [Reference](https://docs.byatlas.io/sdk/reference)
 
 ## Owns
 
@@ -151,9 +151,11 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 
 ## See also
 
-- [The npm README](npm-readme.md) is the page a developer sees on npm.
+- [The npm README introduction](npm-readme.md) is followed by the [quickstart](docs/getting-started.md) when the SDK is packed.
 - [SDK guides](docs/README.md) cover coding agents, chat streams and CI workers.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
+
+The packed package ships these guides, a generated `docs/reference.md` and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
 
 ## Release
 

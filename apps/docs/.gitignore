@@ -1,0 +1,7 @@
+.sdk/
+generated/
+public/
+out/
+.source/
+next-env.d.ts
+.wrangler/

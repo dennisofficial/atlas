@@ -1,0 +1,81 @@
+---
+title: Sandboxes, services and previews
+description: Set the sandbox size and disk, run a setup script, and declare services with preview links.
+task: Run a service
+keywords:
+  - sandbox
+  - pod
+  - setup script
+  - preview
+  - tunnel
+  - port
+  - services.yaml
+  - terminal
+---
+
+Every session runs in a sandbox: a cloud machine with the repository clone, your tools, and everything the setup script installs. A sandbox belongs to one session and keeps its files between turns.
+
+## Choose the machine
+
+Open **Settings → Sandbox** to set the defaults for new sandboxes. A group or a project can override them in its own **Sandbox** section.
+
+- **Size** sets the vCPUs and memory a new sandbox boots with. It applies when a sandbox is created.
+- **Disk** sets the disk size. Pods grow automatically when they fill up.
+
+Resize a running sandbox from its session: open **Details → Pod**, pick a size, and confirm the restart. A resize that has to wait can be queued for when the turn ends. Files are kept across a restart.
+
+## Run a setup script
+
+The **Setup script** is a project setting: set it in the project's **Sandbox** section. The account and group **Sandbox** sections set size and disk, not a setup script. The script runs once per sandbox, after the repository is cloned and before the agent starts.
+
+Use it for what every session needs, such as installing dependencies:
+
+```bash title="Setup script"
+bun install
+cp .env.example .env
+```
+
+Keep it idempotent: a retried sandbox runs it again. It runs as a shell command, and its output appears in the session's terminal.
+
+## Declare services
+
+A repository can declare long-running services in `.atlas/services.yaml` at its root. Atlas starts them for the session and lists them in **Details → Services**.
+
+```yaml title=".atlas/services.yaml"
+services:
+  web:
+    command: bun run dev -H 0.0.0.0
+    cwd: apps/web
+    port: 3001
+    health: /
+    setup:
+      - bun install
+```
+
+| Key | Meaning |
+| --- | --- |
+| `command` | What starts the service. Atlas sets `PORT` in its environment |
+| `cwd` | Directory to run in, relative to the repository |
+| `port` | The port the service listens on. Declare it to get a preview link |
+| `health` | A path Atlas requests until the service answers |
+| `setup` | Commands that run once before the service starts |
+| `env` | Environment variables for the service |
+| `portal` | A title for the preview link, so the link reads as a name |
+
+Services are restarted from the **Services** section with **Restart**. Their output appears in the session's **Terminal**.
+
+## Preview links
+
+A service that declares a port gets a preview link. Choose **Open** in the **Services** section to open it in your browser; the link is served through a tunnel to the sandbox, so it works from outside.
+
+Preview links are live only while the sandbox runs. **Stop pod** takes them down, and the next message brings them back. If a preview shows an error, check that the service is up in **Services** and that it listens on the declared port on all interfaces (`0.0.0.0`), not only on loopback.
+
+## Terminal and browser
+
+**Terminal** opens a shell in the sandbox, from the repository root. Commands you run there see the same files and environment as the agent's tools.
+
+**Browser** opens a browser inside the sandbox, which is useful for a page that needs a session the sandbox already has.
+
+## Access from the sandbox
+
+Secrets and files from your account, the project's group and the project are available inside the sandbox. See [Configuration](/cloud/configuration).

@@ -2,6 +2,7 @@ export enum ECiJob {
   Check = 'check',
   Binaries = 'binaries',
   WebBuild = 'web-build',
+  DocsBuild = 'docs-build',
   Test = 'test',
   MobileHermes = 'mobile-hermes',
   MacReach = 'mac-reach',
@@ -11,6 +12,7 @@ export enum ECiJob {
 export enum EReachApp {
   Tui = 'apps/tui',
   Web = 'apps/web',
+  Docs = 'apps/docs',
   Mobile = 'apps/mobile',
   Mac = 'apps/mac',
 }
@@ -100,6 +102,18 @@ function webBuildSteps(): LocalStep[] {
   ]
 }
 
+function docsBuildSteps(): LocalStep[] {
+  return [
+    {
+      job: ECiJob.DocsBuild,
+      name: 'build the docs',
+      cwd: 'apps/docs',
+      command: 'bun run build',
+      env: { NODE_ENV: 'production' },
+    },
+  ]
+}
+
 function mobileHermesSteps(hermesVmDir: string): LocalStep[] {
   const vm = `${hermesVmDir}/hermes`
   return [
@@ -128,6 +142,7 @@ export function ciLocalPlan(args: {
     ...testSteps(),
     ...(reached.has(EReachApp.Tui) ? binariesSteps() : []),
     ...(reached.has(EReachApp.Web) ? webBuildSteps() : []),
+    ...(reached.has(EReachApp.Docs) ? docsBuildSteps() : []),
     ...(reached.has(EReachApp.Mobile) ? mobileHermesSteps(hermesVmDir) : []),
   ]
   const ciOnly = reached.has(EReachApp.Mac)

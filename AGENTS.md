@@ -40,6 +40,7 @@ where the compiler should enforce a dependency rule.
   `createApiClient`). They never import `apps/api`.
 - **`deprecated/` is frozen prior art** outside the workspace. Read it. Never import, extend or fix
   it. Do not copy its comment density.
+- Update the public guides in the same PR as user-facing changes. Cloud guides live in `apps/docs/content/cloud`. SDK guides live only in `packages/sdk/docs`: GitHub, npm and the site use those Markdown files. Update the examples and reference prose with the SDK. See `apps/docs/README.md`.
 - **Each package carries a consumer README.** Every package in `packages/*`, every plugin in
   `plugins/*` and `commands/` has a `README.md` that describes its public surface. The template is
   `docs/package-readmes.md`, and `scripts/check-package-readmes.ts` enforces it. Update the README

@@ -1,0 +1,56 @@
+---
+title: MCP servers
+description: Connect an MCP server at your account, a group or a project, and sign in to the ones that need it.
+task: Connect an MCP server
+keywords:
+  - Model Context Protocol
+  - tools
+  - Playwright
+  - Linear
+  - OAuth
+  - stdio
+  - HTTP
+---
+
+An MCP server gives the agent tools beyond the sandbox: a ticket tracker, a browser, a design tool, a database. Atlas connects the server for a session, and its tools appear to the agent like any other tool.
+
+## Add a server
+
+Open **Settings → Integrations & MCP**, or the **MCP** section of a group or a project, and choose **Add MCP server**.
+
+Give the server an **ID**. The ID is how the server is named in every layer, so use the server's own short name (`playwright`, `linear`).
+
+Then pick a transport:
+
+- **Command (stdio)** runs a program. Enter the command, for example `bunx @playwright/mcp@latest`. The program runs inside the sandbox, so your setup script must install it.
+- **Remote (HTTP)** connects to a URL, for example `https://mcp.example.com/mcp`. Atlas signs in with OAuth when the server asks for it.
+
+For a stdio server, **Environment** sets variables one per line. For an HTTP server, **Headers** sets request headers. In both, `$NAME` reads from the layer's secrets, so a token never sits in the server definition.
+
+```text title="Headers"
+Authorization: Bearer $LINEAR_TOKEN
+```
+
+On the Mac app, **Run on my Mac** starts a stdio server on the Mac while the app is open, which is useful for a server that needs local files.
+
+## Sign in
+
+A remote server that uses OAuth shows a **Sign in** action. Finish the sign-in in the browser; the row then shows the server as connected. When the token expires the action reads **Sign in again**.
+
+## Layer and override
+
+Servers are saved at the scope where you add them:
+
+- Personal servers reach every project.
+- Group servers reach every project in the group.
+- Project servers reach that project only.
+
+A project server overrides a group server, which overrides a personal server with the same ID. To override an inherited server, add one in the lower layer and reuse the ID.
+
+## Use the server
+
+Start a task. The agent calls the server's tools when they fit the task, and the transcript shows each call. A server that fails to connect is listed as failed with the reason it gave, and the agent continues without its tools. In a session, `/mcp` points you at the settings to sign in again.
+
+<Callout type="tip">
+Keep a server at the broadest scope where it belongs. A ticket tracker is usually personal, while a browser that needs a project's dev server belongs to the project.
+</Callout>

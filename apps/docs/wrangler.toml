@@ -1,0 +1,9 @@
+name = "atlas-docs"
+compatibility_date = "2026-12-16"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./out"
+html_handling = "drop-trailing-slash"
+not_found_handling = "404-page"

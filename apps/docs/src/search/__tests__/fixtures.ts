@@ -1,0 +1,82 @@
+import type { SearchEntry } from '../types'
+
+export const TASKS: SearchEntry[] = [
+  {
+    url: '/cloud/connect-github',
+    product: 'Atlas Cloud',
+    title: 'Connect GitHub',
+    excerpt: 'Sign in at byatlas.io with an invited account and connect GitHub under Settings.',
+    keywords: ['connect github', 'github', 'sign in', 'integration', 'oauth'],
+  },
+  {
+    url: '/cloud/projects',
+    product: 'Atlas Cloud',
+    title: 'Create a project',
+    excerpt: 'In Projects, choose New project, then select Use an existing repository.',
+    keywords: ['project', 'repo', 'repository', 'add project', 'import', 'link repo'],
+  },
+  {
+    url: '/cloud/sessions',
+    product: 'Atlas Cloud',
+    title: 'Send a task',
+    excerpt: 'Enter a prompt and choose Send to start a session in the selected project.',
+    keywords: ['session', 'send task', 'prompt', 'start session', 'run task', 'chat'],
+  },
+  {
+    url: '/cloud/billing',
+    product: 'Atlas Cloud',
+    title: 'Manage billing',
+    excerpt: 'Change or cancel your plan, and stop a subscription from billing.',
+    keywords: ['billing', 'cancel plan', 'subscription', 'downgrade', 'invoice'],
+  },
+  {
+    url: '/sdk',
+    product: 'Agent SDK',
+    title: 'Install the SDK',
+    excerpt: 'Install @byatlas/agent-sdk and its peer dependencies. Use Node.js 20+ or Bun.',
+    keywords: [
+      'install sdk',
+      '@byatlas/agent-sdk',
+      'agent-sdk',
+      'bun add',
+      'package',
+      'without cloud account',
+      'locally',
+    ],
+  },
+  {
+    url: '/sdk/agents',
+    product: 'Agent SDK',
+    title: 'Create an agent',
+    excerpt: 'Set ANTHROPIC_API_KEY and call createAgent with the model you want to run.',
+    keywords: ['createAgent', 'agent', 'api key', 'anthropic_api_key', 'provider'],
+  },
+  {
+    url: '/sdk/run',
+    product: 'Agent SDK',
+    title: 'Run the example',
+    excerpt: 'Run bun agent.ts to print the model answer in your terminal.',
+    keywords: ['run example', 'bun agent.ts', 'run agent', 'terminal', 'script'],
+  },
+  {
+    url: '/sdk/tools',
+    product: 'Agent SDK',
+    title: 'Tools and approvals',
+    excerpt: 'Give the agent tools and require approval before a tool call runs.',
+    keywords: ['tools', 'approval', 'confirmation', 'function calling'],
+  },
+  {
+    url: '/sdk/streaming',
+    product: 'Agent SDK',
+    title: 'Events and streaming',
+    excerpt: 'Stream events from a session as the agent works.',
+    keywords: ['stream', 'events', 'tokens', 'streamText'],
+  },
+  {
+    url: '/sdk/reference',
+    product: 'Agent SDK',
+    title: 'API reference',
+    excerpt: 'Every export of @byatlas/agent-sdk with its types and options.',
+    keywords: ['api reference', 'createAgent', 'exports', 'types'],
+  },
+]

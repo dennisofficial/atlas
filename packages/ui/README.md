@@ -7,8 +7,9 @@ The package ships TypeScript source with no build step.
 ## Owns
 
 - The component library in `src/components`, written by the shadcn CLI.
-- The AI patterns in `src/ai`: message, tool, reasoning, prompt input, diff viewer, file tree and
-  the rest. Each pattern is presentational, with local prop types.
+- The AI patterns in `src/ai`: message, tool, reasoning, prompt input, diff viewer, file tree, the
+  docs writing patterns (guide steps, callout, code group, type table, related cards) and the rest.
+  Each pattern is presentational, with local prop types.
 - The design tokens in `src/tokens`, as plain TypeScript.
 - The generated stylesheet `theme.css`, and the hand-written `base.css` and `fonts.css`.
 - The `cn` helper, the highlighting hooks and the development fixtures.
@@ -119,6 +120,15 @@ The package ships TypeScript source with no build step.
 
 - `ai/image-zoom`: `ImageZoom({ src, alt })` shows one image centred and fitted to its container. Wheel or trackpad pinch zooms at the cursor, a drag pans, a touch pinch zooms, and a double-click toggles fit and 250%. `+`, `-` and `0` work while the stage has focus. A floating toolbar offers zoom out, the level, zoom in and fit. Zoom runs from fit (100%) to 800%, panning stops at the image edges, and a new `src` resets to fit. `onZoomedChange(zoomed)` reports when the image leaves or returns to fit.
 - `ai/image-carousel`: `ImageCarouselDialog({ images, index, open, onIndexChange, onOpenChange, restoreFocus })` is a controlled dialog that pages through `CarouselImage`s (`id`, `alt`, optional `src`, optional `failed`). It shows the current image in `ImageZoom`, a spinner while `src` is missing and a notice when `failed` is set. Prev and next buttons sit at the edges and hide at the first and last image, `ArrowLeft` and `ArrowRight` page, and a horizontal touch swipe pages while the image is at fit. A counter (`3 / 20`) shows when there is more than one image. `restoreFocus={false}` leaves focus to the host on close.
+
+### Write documentation pages
+
+- `ai/guide-steps`: `GuideSteps` numbers each `h2`/`h3` it contains with a counter badge and indents the body beside it. Pass one heading and its paragraphs per step.
+- `ai/guide-callout`: `GuideCallout({ type })` composes `Alert`. `type` is an `EGuideCallout` (`info`, `warning`, `tip`); `title` replaces the default Note, Warning or Tip label, and `children` is the body.
+- `ai/guide-code`: `GuideCode({ code, language, title })` highlights with `useHighlightedCode` in a `CodeBlock`, with the copy button beside the file name. `GuidePackageInstall({ packages, dev })` offers one tab per `EPackageManager` (`bun`, `npm`, `pnpm`, `yarn`) holding the install command. `GuideCodeGroup({ items })` tabs labelled snippets of `{ label, code, language, title }`.
+- `ai/guide-type-table`: `GuideTypeTable({ members })` lists `GuideTypeMember`s as `name`, `type`, `description`, an optional `required` mark and `default`. A member with `members` opens a disclosure holding its nested members.
+- `ai/guide-related`: `GuideRelated({ title })` lays out `GuideRelatedCard({ href, title, description, icon })` link cards.
+- `ai/image-zoom` and `ai/file-tree` serve a docs page as they are; a page draws a figure with `ImageZoom` and a repository tree with `FileTree`.
 
 ### Show a file type icon
 

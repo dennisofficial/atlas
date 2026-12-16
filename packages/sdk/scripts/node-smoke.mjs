@@ -1,4 +1,6 @@
 import { strict as assert } from 'node:assert'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   EToolEffect,
   SchemaTool,
@@ -8,6 +10,33 @@ import {
   asAiSdkAgent,
 } from '@byatlas/agent-sdk'
 import { z } from 'zod'
+
+const [installedDir, canonicalDocsDir] = process.argv.slice(2)
+assert.ok(installedDir && canonicalDocsDir, 'Pass the installed package and the canonical docs dir')
+
+const markdown = (dir) =>
+  readdirSync(dir)
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+const canonical = markdown(canonicalDocsDir)
+assert.deepEqual(markdown(join(installedDir, 'docs')), [...canonical, 'reference.md'].sort())
+for (const name of canonical) {
+  assert.equal(
+    readFileSync(join(installedDir, 'docs', name), 'utf8'),
+    readFileSync(join(canonicalDocsDir, name), 'utf8'),
+    `docs/${name} is not the canonical file`,
+  )
+}
+
+const reference = readFileSync(join(installedDir, 'docs', 'reference.md'), 'utf8')
+assert.ok(reference.startsWith('# SDK reference\n\n## '), 'docs/reference.md is not generated')
+assert.ok(reference.length > 10_000, 'docs/reference.md is too short to be the reference')
+assert.ok(
+  readFileSync(join(installedDir, 'AGENTS.md'), 'utf8').includes('docs/reference.md'),
+  'AGENTS.md does not point at the installed reference',
+)
+assert.ok(readFileSync(join(installedDir, 'README.md'), 'utf8').includes('## Getting started'))
+assert.ok(readFileSync(join(installedDir, 'README.md'), 'utf8').includes('@byatlas/agent-sdk'))
 
 class PingTool extends SchemaTool {
   name = 'ping'

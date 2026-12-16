@@ -34,11 +34,39 @@ describe('ci:local plan', () => {
 
   it('runs each app job only when its app is reached', () => {
     const plan = ciLocalPlan({
-      reached: new Set([EReachApp.Tui, EReachApp.Web, EReachApp.Mobile]),
+      reached: new Set([EReachApp.Tui, EReachApp.Web, EReachApp.Docs, EReachApp.Mobile]),
       hermesVmDir: '/vm',
     })
     expect(jobsOf(plan)).toEqual(
-      new Set([ECiJob.Check, ECiJob.Test, ECiJob.Binaries, ECiJob.WebBuild, ECiJob.MobileHermes]),
+      new Set([
+        ECiJob.Check,
+        ECiJob.Test,
+        ECiJob.Binaries,
+        ECiJob.WebBuild,
+        ECiJob.DocsBuild,
+        ECiJob.MobileHermes,
+      ]),
+    )
+  })
+
+  it('builds the docs only when the docs app is reached', () => {
+    const plan = ciLocalPlan({ reached: new Set([EReachApp.Docs]), hermesVmDir: '/vm' })
+    expect(plan.steps.filter((step) => step.job === ECiJob.DocsBuild)).toEqual([
+      expect.objectContaining({ cwd: 'apps/docs', command: 'bun run build' }),
+    ])
+  })
+
+  it('deploys verified docs only on pushes to main that reach the site', () => {
+    const job = readAt({ root: workflow, path: ['jobs', 'docs-build'] })
+    expect(readAt({ root: job, path: ['if'] })).toBeUndefined()
+    const steps = readAt({ root: job, path: ['steps'] })
+    if (!Array.isArray(steps)) throw new Error('no docs build steps')
+    const build = steps.findIndex((step) => step.run === 'bun run --cwd apps/docs build')
+    const deploy = steps.findIndex((step) => step.run?.includes('bun run --cwd apps/docs deploy'))
+    expect(build).toBeGreaterThan(-1)
+    expect(deploy).toBeGreaterThan(build)
+    expect(steps[deploy].if).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.reach.outputs.run == 'true'",
     )
   })
 
@@ -58,5 +86,8 @@ describe('ci:local plan', () => {
     expect(commands).toContain('bun run build')
     expect(commands).toContain('bun run build && bun run smoke')
     expect(commands.some((command) => command.includes('hermes-check/check.ts --vm'))).toBe(true)
+    expect(
+      plan.steps.filter((step) => step.job === ECiJob.DocsBuild).map((step) => step.cwd),
+    ).toEqual(['apps/docs'])
   })
 })

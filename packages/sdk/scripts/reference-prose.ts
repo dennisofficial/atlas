@@ -1,0 +1,13 @@
+import { controlGroups, creatingGroups } from './reference-prose-core'
+import { pluginGroups } from './reference-prose-plugins'
+import { storeGroups } from './reference-prose-stores'
+import { toolGroups } from './reference-prose-tools'
+import type { ReferenceGroupProse } from './reference-prose-types'
+
+export const referenceGroups: readonly ReferenceGroupProse[] = [
+  ...creatingGroups,
+  ...controlGroups,
+  ...toolGroups,
+  ...storeGroups,
+  ...pluginGroups,
+]

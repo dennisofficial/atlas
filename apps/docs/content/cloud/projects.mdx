@@ -1,0 +1,60 @@
+---
+title: Projects and repositories
+description: Create a project from a GitHub repository, choose its base branch, and change its settings.
+task: Connect a repository
+keywords:
+  - repository
+  - clone
+  - branch
+  - GitHub
+  - project settings
+---
+
+A project tells Atlas which repository a session clones and which branch sessions start from. Every session belongs to one project, and the sidebar groups sessions under their project.
+
+## Create a project
+
+Open **Projects → New project** and choose where the project's code comes from.
+
+- **Use an existing repository** picks one of your GitHub repositories, or a URL you paste.
+- **No repository** starts with an empty workspace. Add a repository later in project settings.
+
+Then work through the remaining steps, and choose **Create project**. Atlas opens the task composer with the new project selected, so you can send the first task straight away.
+
+The first send clones the repository into a new sandbox. Cloning the same project again reuses what GitHub and the sandbox already hold.
+
+## Project settings
+
+Open a project's settings from the project header. The sections are **Overview**, **Instructions**, **Sandbox**, **Access**, **Skills**, **MCP** and **Pull requests**.
+
+### Overview
+
+| Field | What it sets |
+| --- | --- |
+| Name | The name shown in the sidebar and on sessions |
+| Description | A short note on what the project is for |
+| GitHub repository | The repository threads clone; change it here if you started without one |
+| Group | The group whose access, settings, skills and MCP servers this project inherits |
+| Base branch | Where new sessions branch from and where pull requests target; blank uses the repository default |
+| Additional repositories | Repositories cloned next to the main one, for work that spans repositories |
+
+The **Danger zone** deletes the project.
+
+### Pull requests
+
+- **Tracking** lists the repositories Atlas reads pull request and check events from.
+- **Comment edits** decides which commenters may edit code through a pull request comment. Choose commenters to mute, and commenters whose comments are urgent.
+
+### Sandbox, Access, Skills and MCP
+
+The project can override what it inherits from your account and from its group. See [Sandboxes, services and previews](/cloud/sandboxes), [Configuration](/cloud/configuration), [Skills](/cloud/skills) and [MCP servers](/cloud/mcp).
+
+## Branching and pull requests
+
+A session works on its own branch, cut from the project's base branch. When the agent commits and opens a pull request, the session's **Details** pane lists the pull request with its checks, and a conflict marker when the branch cannot merge.
+
+Comment on a tracked pull request to ask for a change. The comment reaches the session that opened it, and Atlas counts the turn against that session.
+
+<Callout type="tip">
+A project with several repositories clones all of them, so one session can change a library and the app that uses it in a single turn.
+</Callout>

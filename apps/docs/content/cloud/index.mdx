@@ -1,0 +1,67 @@
+---
+title: Atlas Cloud
+description: What Atlas Cloud is, what you need before your first task, and how to send one.
+task: Send your first task
+keywords:
+  - quickstart
+  - getting started
+  - first session
+  - invite
+---
+
+Atlas Cloud runs an Atlas session for you in a cloud sandbox. You give the agent a task in a GitHub repository, it works in a clone on its own machine, and your local files stay untouched.
+
+Every session belongs to a project. A project names a repository and the branch that sessions clone.
+
+## Before you start
+
+- An Atlas Cloud account. Atlas Cloud is invite-only for now. After you sign up, access is switched on for your account.
+- A GitHub account that can read the repository you want to work in.
+- A model provider connected in **Settings → Providers**. The model picker only lists models from a provider you have connected, so sign in with a plan or add an API key first. See [Models and effort](/cloud/models).
+
+## Sign in and send a task
+
+<Steps>
+
+### Sign in
+
+Open [byatlas.io](https://byatlas.io) and sign in. An account that is still waiting for access sees the message "You're on the list". Sign out and back in once access is on.
+
+An account with access lands on Threads, the list of your sessions.
+
+### Connect GitHub
+
+Open **Settings → Integrations & MCP** in the sidebar. In the GitHub row, choose **Connect** and finish the sign-in in your browser. Atlas asks for the scopes it needs to clone repositories and open pull requests.
+
+If a later step says GitHub is missing a scope, the row shows which ones and offers **Reconnect**.
+
+### Create a project
+
+Open **Projects → New project**. Choose **Use an existing repository**, pick one of your repositories, then continue through **Choose a repository** and **Set up your project**, and choose **Create project**. The new project opens in the task composer.
+
+**No repository** starts a project with an empty workspace instead. See [Projects and repositories](/cloud/projects).
+
+### Send your first task
+
+Check the project and model under the message box, then describe the task and choose Send. A short task that does not change files is a good first run:
+
+```text
+Find the test suite and explain how to run a single test. Do not change any files.
+```
+
+Atlas creates the session, clones the repository into a new sandbox, and answers in the session. The session has its own page under `/sessions` and stays in the sidebar, so you can come back to it from any client.
+
+</Steps>
+
+## What happens when you send
+
+The first message starts a sandbox, clones the repository and runs your project's setup script, if it has one. Then the agent starts working. Later messages reuse the same sandbox while it is warm, and wake it when it has gone to sleep.
+
+While a turn runs you can follow the edits in **Changes**, open files from **Files**, run commands in **Terminal**, and read the pod, services and pull requests in **Details**.
+
+## Where to go next
+
+- [Sessions and threads](/cloud/sessions) covers turns, sub-agents and teammates.
+- [Models and effort](/cloud/models) explains which model each part of the agent uses.
+- [Routines](/cloud/routines) runs a prompt on a schedule.
+- [SDK guides](/sdk) runs the same agent loop in your own process, without an Atlas Cloud account.
