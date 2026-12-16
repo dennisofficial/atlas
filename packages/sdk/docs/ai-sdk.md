@@ -35,7 +35,40 @@ console.log(await reply.finishReason, await agent.status())
 
 `generate` rejects on a failed Atlas turn. With `stream`, consume `fullStream` to see errors, tool calls and approval requests, or use `textStream` when you only need text. `await reply.text` reads the combined text. Don’t append it to text you already rendered.
 
-Each adapter call wraps an Atlas turn, which can include several model steps. The adapter reports the most recent finish chunk’s usage, not an itemized bill for the whole turn. Use [Atlas events](./events.md) for per-step progress and native [turn controls](./controls.md) for limits. The adapter disables the outer AI SDK retries. Atlas still applies its [model retry policy](./models.md#retry).
+Each adapter call wraps an Atlas turn, which can include several model steps. The AI SDK still sees one step, and the adapter reads the turn’s own committed records: a reply the model cut short reports `length`, and `usage` is the sum of every step in the turn. A step that reported no counts leaves the usage fields `undefined` rather than zero. Use [Atlas events](./events.md) for per-step progress and native [turn controls](./controls.md) for limits. The adapter disables the outer AI SDK retries. Atlas still applies its [model retry policy](./models.md#retry).
+
+## Read the validated result
+
+The AI SDK parses nothing of its own here. `output` is the raw assistant text, the AI SDK’s default output mode. When the agent declares an output schema, the adapter also gives you Atlas’s validated value on `atlasResult`, without running the turn twice.
+
+```ts
+import { z } from 'zod'
+
+const trips = asAiSdkAgent(
+  createAgent({
+    model: anthropic('claude-opus-4-5'),
+    output: z.object({ days: z.array(z.string()) }),
+  }),
+)
+const plan = await trips.generate({ prompt: 'Plan three days in Rome.' })
+console.log(plan.output)
+console.log(plan.atlasResult.output?.days)
+```
+
+With a stream, `atlasResult` is a promise that settles when the turn ends. Await it after you consume the stream:
+
+```ts
+const reply = await trips.stream({ prompt: 'Make the last day a day trip.' })
+for await (const part of reply.fullStream) if (part.type === 'error') throw part.error
+const turn = await reply.atlasResult
+console.log(turn.status, turn.output, turn.spend)
+```
+
+`atlasResult` is the native [turn result](./conversations.md#turn-outcomes): `status`, `text`, `spend`, the validated `output` and `stopReason`. It resolves for a completed, interrupted or approval-paused turn, so `status` is the one you branch on. It rejects when the turn failed, including a reply that doesn’t match your schema (`SdkOutputError`). Because `generate` rejects in the same cases, it unwraps the result for you and only `stream` needs the promise. Awaiting `atlasResult` is optional: a caller that only reads `text` never sees the rejection.
+
+`asAiSdkAgent` returns an `AtlasAiSdkAgent`. Its type parameters are the tool set and the output type inferred from your schema. `generate` and `stream` return the AI SDK result plus `atlasResult`. One AI SDK step represents the entire Atlas turn, even if it includes several model calls.
+
+An approval-paused turn resolves with `status: 'paused'`, the waiting `callId` and no `output`. Answer it as shown below; the tool does not run until then.
 
 ## What goes into the thread
 
@@ -111,7 +144,7 @@ bun ai-sdk.ts --approve
 
 ## Send an answer from React
 
-The [web chatbot](./web-chat.md) deliberately accepts only a user text part. To support approvals, change **both** sides of that contract. Use the default `useChat` transport, which posts `{ id, messages, … }`, instead of the cookbook’s custom single-message body. Let the hook submit the updated assistant message once the approval has an answer.
+The [web chatbot](./web-chat.md) sends one message per request: user text or an assistant approval decision. This shorter example uses the default `useChat` transport instead, which posts `{ id, messages, … }`. Let the hook submit the updated assistant message once the approval has an answer.
 
 ```tsx
 'use client'
@@ -170,4 +203,4 @@ return createAgentUIStreamResponse({
 
 Pass `abortSignal` for cancellation or `timeout` for an AI SDK deadline. When the signal reaches the active adapter, it calls `agent.interrupt()`. For an intentional pause or cancellation, use the [Atlas lifecycle methods](./durable.md#pause-stop-or-check-a-thread) on the owning handle. Both can end the stream as `interrupted`; read the thread status to decide what to do next.
 
-After a disconnect, check `agent.status()` and read `agent.history()` before resending anything. The durable record can contain a completed result even if the browser missed the last chunk. The SDK doesn’t replay deltas or restore React state. Rebuild the transcript from committed events and handle any outstanding approval before starting another turn.
+Forwarding `request.signal` treats a network disconnect as cancellation. To finish the turn after the tab closes, use a separate server-side signal as in the [web chatbot](./web-chat.md). After a reconnect, call [`restoreChat({ agent })`](./conversations.md#restore-a-chat-after-a-refresh) on the server and initialize `useChat` with the same ID and the restored messages. This restores committed replies and pending decisions, not individual token deltas. Don't send the prompt again.

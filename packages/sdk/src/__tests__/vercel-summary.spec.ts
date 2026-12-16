@@ -28,14 +28,13 @@ const usage = (inputTokens: number, outputTokens: number): ModelUsage => ({
 
 const answer = z.object({ answer: z.number() })
 
-const lookupTool = (): ToolSet =>
-  ({
-    lookup: tool({
-      description: 'look up a number',
-      inputSchema: z.object({ city: z.string() }),
-      execute: async ({ city }) => ({ city, value: 18 }),
-    }),
-  }) as unknown as ToolSet
+const lookupTool = (): ToolSet => ({
+  lookup: tool({
+    description: 'look up a number',
+    inputSchema: z.object({ city: z.string() }),
+    execute: async ({ city }) => ({ city, value: 18 }),
+  }),
+})
 
 const idle = (): AgentStatus => ({ status: EAgentStatus.Idle, pendingInputs: 0 })
 

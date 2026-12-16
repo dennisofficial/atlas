@@ -73,23 +73,35 @@ agent.on('event', (event) => {
 
 `chunk` carries a `Chunk`. Read `chunk.type`:
 
-| `chunk.type`       | Fields                     |
-| ------------------ | -------------------------- |
-| `text-start`       | `id`                       |
-| `text-delta`       | `id`, `text`               |
-| `text-end`         | `id`                       |
-| `reasoning-start`  | `id`                       |
-| `reasoning-delta`  | `id`, `text`               |
-| `reasoning-end`    | `id`                       |
-| `tool-input-start` | `callId`, `name`           |
-| `tool-input-delta` | `callId`, `text`           |
-| `tool-input-end`   | `callId`                   |
-| `tool-call`        | `callId`, `name`, `input`  |
-| `finish`           | `reason`, optional `usage` |
-| `error`            | `message`                  |
+| `chunk.type`       | Fields                    |
+| ------------------ | ------------------------- |
+| `text-start`       | `id`                      |
+| `text-delta`       | `id`, `text`              |
+| `text-end`         | `id`                      |
+| `reasoning-start`  | `id`                      |
+| `reasoning-delta`  | `id`, `text`              |
+| `reasoning-end`    | `id`                      |
+| `tool-input-start` | `callId`, `name`          |
+| `tool-input-delta` | `callId`, `text`          |
+| `tool-input-end`   | `callId`                  |
+| `tool-call`        | `callId`, `name`, `input` |
 
-`finish.reason` is `stop`, `length`, `tool-calls`, `content-filter`, `error` or `other`. Every
-chunk may also carry `providerMetadata`.
+Every chunk may also carry `providerMetadata`.
+
+The model's `finish` and `error` chunks never reach `on('chunk')`. They belong to the record: read
+the finish reason and the step usage from the stored `assistant-said` event's `finish` and `usage`,
+and read a failure from the turn outcome (`on('turn-end')` or the result of `send`). The same holds
+for `history()`: the record is the durable view, and the live chunks are only the deltas worth
+painting as they arrive.
+
+```ts
+agent.on('event', ({ event }) => {
+  if (event.type === 'assistant-said')
+    console.log(event.finish, event.usage?.inputTokens, event.usage?.outputTokens)
+})
+```
+
+`finish` is `stop`, `length`, `tool-calls`, `content-filter`, `error` or `other`.
 
 ## Record events
 
