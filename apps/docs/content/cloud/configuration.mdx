@@ -34,13 +34,15 @@ Put repository-specific rules in the repository's `AGENTS.md` instead, so they t
 Open **Settings → Memory**. A memory is a note the agent keeps across sessions. Each one has a name, a description, a type and a body.
 
 - **User** memories describe how you like to work.
-- **Feedback** memories record a correction you gave.
-- **Project** memories hold what the agent learned about one repository.
+- **Feedback** memories record corrections and approaches you explicitly ask the agent to keep using.
+- **Project** memories explain decisions or constraints that the repository does not record.
 - **Reference** memories point at something outside the session, such as a URL.
 
 Memories apply at the scope you save them in: global memories everywhere, group memories in every project of the group, project memories only in that project. Filter by type, or search by name.
 
-The agent can save and update memories itself, so a correction you give once does not need repeating. Review the list and delete what is wrong or stale.
+The agent saves guidance that changes how it works in future sessions. For example, “Keep showing the migration plan first so I can check downtime” is useful feedback. Approval for one migration does not authorize the next one.
+
+The agent can refer to another memory by scope and name, such as `project/migration-plan`. It reads related entries when relevant and checks whether the original reason still applies. You can review the list and delete what is wrong or stale.
 
 ## Behaviour
 
