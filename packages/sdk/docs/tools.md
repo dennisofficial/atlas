@@ -30,9 +30,51 @@ model sees.
 other value becomes JSON in the model text. A thrown error becomes a failed tool result whose
 `message` is the reason the model reads.
 
-The SDK adapts every AI SDK tool with the conservative effect `EToolEffect.Destructive`, and the
-path claim `TOUCHES_PATHS_IT_CANNOT_NAME`. The SDK cannot know what the tool does, so it claims the
-most careful value.
+## Ask before a tool runs
+
+Set `needsApproval` on an AI SDK tool, or `toolApproval` on `createAgent`:
+
+```ts
+const agent = createAgent({
+  model,
+  tools: {
+    edit: tool({
+      description: 'Edit one file.',
+      inputSchema: z.object({ path: z.string(), find: z.string() }),
+      needsApproval: true,
+      execute: async ({ path, find }) => applyEdit({ path, find }),
+    }),
+  },
+})
+
+const asked = await agent.send('Update the version.')
+if (asked.status === 'paused') {
+  const approved = await askHuman(asked)
+  await agent.respondToApproval({ callId: asked.callId, approved })
+}
+```
+
+```ts
+createAgent({
+  model,
+  tools,
+  toolApproval: { bash: 'user-approval', deploy: 'denied' },
+})
+```
+
+`toolApproval` takes `approved`, `denied` or `user-approval` per tool, or a callback that returns
+one of them from `{ name, input, callId }`. `user-approval` returns `paused` until you
+answer. An explicit `toolApproval` decision wins over the tool's own `needsApproval`, and a tool
+with neither configured runs without asking. See [Events](./events.md#the-approval-lifecycle) for
+the record of an approval.
+
+## Effects and repeating a call
+
+The SDK adapts every AI SDK tool with the conservative effect `EToolEffect.Destructive` and the
+path claim `TOUCHES_PATHS_IT_CANNOT_NAME`, because it cannot see what the tool does. Extend
+`SchemaTool` to declare a narrower effect. Only declare `Read` for a tool that is safe to rerun. Recovery may repeat a dispatched read if its result is missing. For a dispatched `Write` or `Destructive` call with no result, it records an interruption instead.
+
+The SDK reuses recorded results. It passes a per-call idempotency key to `execute` as `toolCallId`. If the model asks for the same write again, that new call has a different key. Use a stable identifier for the underlying action at the destination, or check the outcome before approving another write. See [Durable agents](./durable.md).
 
 ## Prebuilt tools
 

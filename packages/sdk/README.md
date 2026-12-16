@@ -1,9 +1,10 @@
 # @dltech/atlas-sdk
 
-The public in-process SDK. It runs Atlas's agent loop (`LoopTurnRunner`) inside the caller's
-process, with no control plane, Postgres, pod or daemon, behind a small `createAgent` API. It also
-builds an npm-publishable bundle that runs under plain Node 20+ and Bun. The published npm name is
-`@byatlas/agent-sdk`; the workspace package is `@dltech/atlas-sdk`.
+Install [`@byatlas/agent-sdk`](https://www.npmjs.com/package/@byatlas/agent-sdk) to run Atlas's agent loop (`LoopTurnRunner`) in your own process. The workspace name is `@dltech/atlas-sdk`. You supply the model and tools. No Atlas control plane, pod or daemon is required.
+
+The SDK supports Bun and Node 20+. The SQLite runtime needs Bun or Node 22.13+. For PostgreSQL, pass a `pg.Pool` from your application.
+
+[Start here](docs/getting-started.md) | [Run a durable worker](docs/durable.md) | [All guides](docs/README.md)
 
 ## Owns
 
@@ -58,7 +59,7 @@ re-exported, so you can subclass your own port.
   The default `threadId` is `main`. The default `cwd` is `process.cwd()`. Supply `contextRelief` to enable context compaction.
 - `agent.send(text | { text, lane?, from? })` runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
-  when the turn completed, and `spend`, the turn's cost. `lane` places the message in the `user`,
+  when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` places the message in the `user`,
   `agent`, `notice` or `untrusted` lane; a changed `from` names the sender, the notice kind or the
   untrusted source.
 - `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve
@@ -79,7 +80,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - `createAgent` uses `inMemoryStore()` by default. To keep a log elsewhere, implement `EventStore`.
   `load(threadId)` reads the rows in order. `append({ threadId, events })` adds `StoredEvent` rows for that thread.
 - `fileStore(directory)` writes one JSONL file per thread. A second agent over the same directory
-  with the same `threadId` resumes the thread. A row that does not parse as a core event is skipped.
+  with the same `threadId` can read prior turns, but there is no durable input queue or exclusive writer. A row that does not parse as a core event is skipped.
 
 ### Tools and plugins
 
@@ -150,7 +151,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 ## See also
 
 - [The npm README](npm-readme.md) is the page a developer sees on npm.
-- [`docs/`](docs/) has one task-first guide per topic, each with a runnable example.
+- [SDK guides](docs/README.md) cover coding agents, chat streams and CI workers.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 
 ## Release

@@ -6,11 +6,10 @@ final text.
 ## Install
 
 ```sh
-npm i @byatlas/agent-sdk ai @ai-sdk/anthropic zod
+npm i @byatlas/agent-sdk ai@7 @ai-sdk/anthropic zod@4
 ```
 
-The SDK requires Node 20 or later, or Bun. Set the provider key that the AI SDK provider reads. For
-Anthropic, set `ANTHROPIC_API_KEY`.
+Use Bun or Node 20+. For the optional [SQLite runtime](./durable.md), use Bun or Node 22.13+. The example uses Anthropic and reads `ANTHROPIC_API_KEY`. You can use [another provider](./models.md) instead.
 
 ## Create an agent
 
@@ -31,11 +30,11 @@ const agent = createAgent({
 
 ## Send a message
 
-`send` runs one turn and resolves with a `TurnOutcome`.
+`send` starts a turn and resolves with a `TurnResult`. Save the setup above and the call below in `basic.mjs`. Run `node basic.mjs` or `bun basic.mjs`.
 
 ```ts
 const outcome = await agent.send('What is the capital of France?')
-console.log(outcome.status)
+console.log(outcome.status, outcome.text)
 ```
 
 `outcome.status` is `completed` on a normal end. Read the other values in
@@ -51,7 +50,7 @@ console.log(await agent.lastText())
 
 ## Stream the text
 
-Subscribe to the `chunk` event. A text delta carries its text in `chunk.text`.
+Subscribe to `chunk` **before** calling `send`. A text delta carries its text in `chunk.text`.
 
 ```ts
 agent.on('chunk', (event) => {
@@ -85,6 +84,6 @@ Read [Tools](./tools.md) for effects, deferred tools and full control with `Sche
 
 ---
 
-Next: [Models](./models.md) · [Tools](./tools.md) · [Conversations](./conversations.md)
+Next: [Models](./models.md) | [Tools](./tools.md) | [Conversations](./conversations.md) | [Durable workers](./durable.md) | [All guides](./README.md)
 
 Full runnable example: [`examples/basic.ts`](../examples/basic.ts)

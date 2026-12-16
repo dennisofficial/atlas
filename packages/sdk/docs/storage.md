@@ -3,7 +3,16 @@
 The agent stores its thread in an `EventStore`. The default store keeps the log in memory. Use a
 file store to persist threads, or write your own store.
 
-For a worker that can die between steps, use a [durable runtime](./durable.md) instead. A store alone has no durable inbox or writer fencing. Do not run two writers on the same file.
+A store holds the thread log. It does not queue work, schedule a worker, or fence a second writer.
+For a worker that can die between steps, use a [durable runtime](./durable.md) instead.
+
+|                       | `inMemoryStore` / `fileStore` | `sqliteRuntime` / `postgresRuntime` |
+| --------------------- | ----------------------------- | ----------------------------------- |
+| Thread history        | yes                           | yes                                 |
+| Durable inbox         | no                            | yes                                 |
+| One writer per thread | no                            | lease                               |
+| Scheduling            | none                          | none                                |
+| Exactly-once effects  | no                            | no                                  |
 
 ## inMemoryStore
 
@@ -39,7 +48,8 @@ A row that does not parse as a core event is skipped. A malformed line does not 
 
 The store keeps the messages, not the agent's setup. On resume, pass the same `createAgent` options
 again: the `systemPrompt`, the `tools`, the model, the plugins. Build the agent from one function so
-a resume cannot drift from the first run.
+a resume cannot drift from the first run. A durable runtime follows the same rule: it stores the
+thread and the lease, not the model, the tools or the workspace.
 
 ```ts
 const build = (store: EventStore) =>
