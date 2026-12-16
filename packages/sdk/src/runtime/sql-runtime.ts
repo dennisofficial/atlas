@@ -1,8 +1,11 @@
-import type { EventDraft } from '@dltech/atlas-core'
+import { toThreadId, type EventDraft } from '@dltech/atlas-core'
+import { statusOf } from '../thread-lifecycle'
 
-import type { AgentRuntime, RuntimeLease } from '../runtime'
+import type { LifecycleMark } from '../lifecycle'
+import type { ObservableRuntime, RuntimeLease } from '../runtime'
 import { RuntimeBusyError, RuntimeLeaseLostError } from '../runtime'
 import { RUNTIME_SCHEMA, RUNTIME_TABLE } from './schema'
+import { inspectSnapshot, lifecycleSql } from './sql-lifecycle'
 
 export type SqlValue = string | number | null
 
@@ -18,6 +21,7 @@ export type SqlRuntimeDriver = SqlQuery & {
   readonly kind: string
   readonly now: string
   readonly lockLease: string
+  exists?(): Promise<boolean>
   transaction<T>(fn: (tx: SqlQuery) => Promise<T>): Promise<T>
   isSchemaConflict(error: unknown): boolean
   close(): Promise<void>
@@ -63,7 +67,7 @@ const statementsOf = (args: { now: string; lockLease: string }) => ({
   readLog: `SELECT body FROM ${RUNTIME_TABLE.event} WHERE thread_id = ? ORDER BY seq`,
 })
 
-export const createSqlRuntime = (options: SqlRuntimeOptions): AgentRuntime => {
+export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime => {
   const { driver } = options
   const leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS
   if (!Number.isInteger(leaseMs) || leaseMs < MIN_LEASE_MS) {
@@ -71,6 +75,7 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): AgentRuntime => {
   }
 
   const sql = statementsOf({ now: driver.now, lockLease: driver.lockLease })
+  const lifecycle = lifecycleSql({ now: driver.now })
   let booted: Promise<void> | undefined
 
   const boot = (): Promise<void> => {
@@ -128,6 +133,30 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): AgentRuntime => {
         await consume(tx, threadId, args.consumed)
       })
     },
+    readMark: async () => {
+      await boot()
+      const row = await driver.transaction(async (tx) => {
+        await requireLease(tx, threadId, token)
+        return tx.get<{ mark: string }>(lifecycle.readMark, [threadId])
+      })
+      return row === undefined ? undefined : (JSON.parse(row.mark) as LifecycleMark)
+    },
+    mark: async (mark) => {
+      await boot()
+      await driver.transaction(async (tx) => {
+        await requireLease(tx, threadId, token)
+        if (mark === undefined) {
+          await tx.run(lifecycle.clearMark, [threadId])
+          return
+        }
+        const head = await tx.get<{ last_seq: number }>(sql.readHead, [threadId])
+        await tx.run(lifecycle.upsertMark, [
+          threadId,
+          Number(head?.last_seq ?? 0),
+          JSON.stringify(mark),
+        ])
+      })
+    },
     pending: async () => {
       await boot()
       return driver.transaction(async (tx) => {
@@ -147,6 +176,12 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): AgentRuntime => {
       })
     },
   })
+
+  const inspect = async (threadId: string) => {
+    if (driver.exists && !(await driver.exists()))
+      return { live: false, pendingInputs: 0, events: [] }
+    return inspectSnapshot({ query: driver, statements: lifecycle, threadId })
+  }
 
   return {
     kind: driver.kind,
@@ -179,6 +214,9 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): AgentRuntime => {
         return id
       })
     },
+    inspect,
+    status: async (threadId) =>
+      statusOf({ threadId: toThreadId(threadId), snapshot: await inspect(threadId) }),
     close: () => driver.close(),
   }
 }

@@ -41,11 +41,15 @@ async function run() {
     console.log('Inbox ID:', await agent.enqueue(argument))
     return
   }
+  if (command === 'status' || command === 'stop') {
+    console.log(command === 'status' ? await agent.status() : await agent.stop())
+    return
+  }
   if (command === 'resume') return agent.resume()
   if ((command === 'approve' || command === 'deny') && argument) {
     return agent.respondToApproval({ callId: argument, approved: command === 'approve' })
   }
-  throw new Error('Use enqueue "prompt", resume, approve CALL_ID or deny CALL_ID')
+  throw new Error('Use enqueue "prompt", status, stop, resume, approve CALL_ID or deny CALL_ID')
 }
 
 try {

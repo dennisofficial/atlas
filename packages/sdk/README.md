@@ -62,8 +62,9 @@ re-exported, so you can subclass your own port.
   when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` places the message in the `user`,
   `agent`, `notice` or `untrusted` lane; a changed `from` names the sender, the notice kind or the
   untrusted source.
-- `agent.interrupt()` aborts the current turn with the operator stop reason. Queued steers resolve
-  with the interrupted outcome.
+- `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `agent.interrupt()` only sends the abort signal.
+- `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId` or `stopReason` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
+- Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
 - `agent.on(kind, listener)` subscribes to one event kind; `agent.events()` is an async iterator
   that never ends on its own. `agent.history()` reads the stored log; `agent.lastText()` returns the
   text of the last assistant message in the thread, or `undefined`.

@@ -15,10 +15,13 @@ import type { TurnControls } from './controls'
 import type { EventHub } from './events'
 import type { SdkIntake } from './intake'
 import { laneDraftOf } from './lanes'
+import { EAgentStatus, type AgentStatus } from './lifecycle'
 import { withOwnership } from './ownership'
 import { driveThread, recoverThread } from './recovery'
-import type { AgentRuntime, RuntimeLease } from './runtime'
+import { RunningTurn } from './running-turn'
+import { RuntimeBusyError, type AgentRuntime, type RuntimeLease } from './runtime'
 import type { SdkRecord } from './store-record'
+import { ThreadLifecycle } from './thread-lifecycle'
 import type { Tooling } from './tools'
 import type { SendInput, TurnResult } from './types'
 
@@ -34,33 +37,32 @@ export type TurnDriverArgs<T> = {
   controls: TurnControls<T>
   reportTurn: (outcome: TurnOutcome) => void
   result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
-  resolveModel: () => Promise<void>
+  resolveModel: () => Promise<unknown>
   interruptedOutcome: () => TurnOutcome
 }
 
-type Request = { input?: SendInput; answer?: ApprovalAnswer }
-
-type Running<T> = {
-  controller: AbortController
-  result: Promise<TurnResult<T>>
-  finishing: boolean
-  revision: number
-  opening: SendInput[] | undefined
-}
+type Request = { input?: SendInput; answer?: ApprovalAnswer; cancel?: boolean }
 
 export class TurnDriver<T> {
-  private running: Running<T> | undefined
+  private running: RunningTurn<T> | undefined
+  private readonly lifecycle: ThreadLifecycle
 
-  constructor(private readonly args: TurnDriverArgs<T>) {}
+  constructor(private readonly args: TurnDriverArgs<T>) {
+    this.lifecycle = new ThreadLifecycle(args)
+  }
 
   async send(input: SendInput): Promise<TurnResult<T>> {
     const running = this.running
     if (!running) return this.start({ input })
-    if (running.finishing || (running.controller.signal.aborted && this.args.controls.stopped)) {
+    if (
+      running.finishing ||
+      running.stopping ||
+      (running.controller.signal.aborted && this.args.controls.stopped)
+    ) {
       await running.result
       return this.send(input)
     }
-    if (!running.controller.signal.aborted) {
+    if (!running.cancelled && !running.controller.signal.aborted) {
       running.revision++
       if (running.opening) running.opening.push(input)
       else await this.args.intake.enqueue({ drafts: [laneDraftOf(input)] })
@@ -70,6 +72,37 @@ export class TurnDriver<T> {
 
   resume(): Promise<TurnResult<T>> {
     return this.running?.result ?? this.start({})
+  }
+
+  status(): Promise<AgentStatus> {
+    return this.lifecycle.status({
+      opening: this.running?.opening !== undefined,
+      active: this.running !== undefined,
+      stopping: this.running?.cancelled ?? false,
+    })
+  }
+
+  async pause(): Promise<AgentStatus> {
+    if (this.running) {
+      this.running.requestPause()
+      await this.running.result
+    }
+    const status = await this.status()
+    if (status.status === EAgentStatus.Running || status.status === EAgentStatus.Stopping) {
+      throw new RuntimeBusyError(this.args.threadId)
+    }
+    return status
+  }
+
+  async stop(): Promise<AgentStatus> {
+    const running = this.running
+    if (running) {
+      running.requestStop()
+      await running.result
+    } else {
+      await this.start({ cancel: true })
+    }
+    return this.status()
   }
 
   async respondToApproval(answer: ApprovalAnswer): Promise<TurnResult<T>> {
@@ -83,34 +116,27 @@ export class TurnDriver<T> {
   }
 
   private start(request: Request): Promise<TurnResult<T>> {
-    const controller = new AbortController()
     const { runtime, threadId } = this.args
-    const result = Promise.resolve()
-      .then(() =>
+    this.running = new RunningTurn({
+      lifecycle: this.lifecycle,
+      input: request.input,
+      run: (running) =>
         withOwnership({
           runtime,
           threadId,
-          controller,
+          controller: running.controller,
           run: (lease) => this.run({ request, running, lease }),
+        }).finally(() => {
+          this.running = undefined
         }),
-      )
-      .finally(() => {
-        this.running = undefined
-      })
-    const running: Running<T> = {
-      controller,
-      result,
-      finishing: false,
-      revision: 0,
-      opening: request.input === undefined ? [] : [request.input],
-    }
-    this.running = running
-    return result
+    })
+    if (request.cancel) this.running.requestStop()
+    return this.running.result
   }
 
   private async run(args: {
     request: Request
-    running: Running<T>
+    running: RunningTurn<T>
     lease: RuntimeLease | undefined
   }): Promise<TurnResult<T>> {
     const { request, running, lease } = args
@@ -118,7 +144,9 @@ export class TurnDriver<T> {
     const { controller } = running
     if (lease) record.bind({ threadId, lease })
     intake.bind(lease)
+    let started = false
     try {
+      await this.lifecycle.restore(lease)
       const drafts = running.opening?.map(laneDraftOf) ?? []
       running.opening = undefined
       if (drafts.length) await intake.enqueue({ drafts })
@@ -127,7 +155,19 @@ export class TurnDriver<T> {
       const state = await record.loopState({ threadId })
       const resume = isResumableOf(state)
       const callId = outstandingApprovalOf(state)
-      if (callId !== undefined) {
+      if (
+        !resume &&
+        callId === undefined &&
+        !(await intake.hasPending()) &&
+        running.revision === 0
+      ) {
+        return await this.complete({
+          running,
+          inactive: true,
+          outcome: { status: ETurnStatus.Idle, runId: ids.nextRunId() },
+        })
+      }
+      if (!running.cancelled && callId !== undefined) {
         const waiting = record
           .eventsOf(threadId)
           .findLast((row) => row.type === 'approval-requested' && row.callId === callId)
@@ -144,20 +184,28 @@ export class TurnDriver<T> {
           },
         })
       }
-      if (!resume && !(await intake.hasPending()) && running.revision === 0) {
-        return await this.complete({
-          running,
-          inactive: true,
-          outcome: { status: ETurnStatus.Idle, runId: ids.nextRunId() },
-        })
-      }
+      await this.lifecycle.save({ lease, mark: undefined })
+      running.bind(lease)
+      started = true
+      if (running.cancelled) return await this.cancel({ running })
       controls.begin({
         controller,
         events: record.eventsOf(threadId),
         resume: resume && !(await intake.hasPrompt()),
       })
-      await this.args.resolveModel()
-      return await this.drive({ running, resume })
+      if (!running.pause.paused) await this.args.resolveModel()
+      const outcome: TurnOutcome = running.pause.paused
+        ? { status: ETurnStatus.HandoffPaused, runId: ids.nextRunId() }
+        : await this.drive({ running, resume })
+      if (running.cancelled) return await this.cancel({ running, outcome })
+      const result = await this.complete({ running, outcome })
+      await this.lifecycle.settle({ lease, result })
+      return result
+    } catch (error) {
+      if (started && !running.cancelled) {
+        await this.lifecycle.save({ lease, mark: { status: EAgentStatus.Failed } })
+      }
+      throw error
     } finally {
       controls.end()
       if (lease) record.bind({ threadId, lease: undefined })
@@ -165,13 +213,30 @@ export class TurnDriver<T> {
     }
   }
 
-  private async step(args: { controller: AbortController; resume: boolean }): Promise<TurnOutcome> {
-    const { controller, resume } = args
+  private async cancel({
+    running,
+    outcome,
+  }: {
+    running: RunningTurn<T>
+    outcome?: TurnOutcome
+  }): Promise<TurnResult<T>> {
+    const interrupted =
+      outcome?.status === ETurnStatus.Interrupted ? outcome : this.args.interruptedOutcome()
+    await running.settleCancellation()
+    return this.complete({ running, outcome: interrupted, inactive: true })
+  }
+
+  private async step(args: { running: RunningTurn<T>; resume: boolean }): Promise<TurnOutcome> {
+    const {
+      running: { controller, pause },
+      resume,
+    } = args
     try {
       return await driveThread({
         runner: this.args.runner,
         threadId: this.args.threadId,
         signal: controller.signal,
+        pause,
         resume,
       })
     } catch (error) {
@@ -180,62 +245,23 @@ export class TurnDriver<T> {
     }
   }
 
-  private async drive(args: { running: Running<T>; resume: boolean }): Promise<TurnResult<T>> {
+  private async drive(args: { running: RunningTurn<T>; resume: boolean }): Promise<TurnOutcome> {
     const { running } = args
-    const { controller } = running
     const { intake } = this.args
     let resume = args.resume
     for (;;) {
-      const outcome = await this.step({ controller, resume })
-      if (
-        outcome.status === ETurnStatus.Interrupted &&
-        controller.signal.reason === OPERATOR_STOP_REASON
-      ) {
-        await this.recordStop(outcome.runId)
-        await intake.clear()
-      }
+      const outcome = await this.step({ running, resume })
       const revision = running.revision
       if (
         this.args.controls.stopped ||
+        running.cancelled ||
         outcome.status !== ETurnStatus.Completed ||
         (!(await intake.hasPending()) && running.revision === revision)
-      ) {
-        return this.complete({ running, outcome })
-      }
+      )
+        return outcome
       this.report(outcome)
       resume = false
     }
-  }
-
-  private async recordStop(runId: TurnOutcome['runId']): Promise<void> {
-    const { record, threadId } = this.args
-    const state = await record.loopState({ threadId })
-    if (state.stoppedSincePrompt || state.empty) return
-    const pending = state.pending.filter((call) => !state.parked.has(call.callId))
-    await record.append({
-      threadId,
-      runId,
-      drafts: [
-        ...pending.map((call) =>
-          state.dispatched.has(call.callId)
-            ? {
-                type: 'tool-result' as const,
-                callId: call.callId,
-                name: call.name,
-                interrupted: true,
-                error: { message: 'Stopped during execution; check the effect before retrying.' },
-              }
-            : {
-                type: 'tool-denied' as const,
-                callId: call.callId,
-                name: call.name,
-                interrupted: true,
-                reason: 'Stopped before execution.',
-              },
-        ),
-        { type: 'assistant-said', parts: [], interrupted: true, stopped: true },
-      ],
-    })
   }
 
   private report(outcome: TurnOutcome): void {
@@ -244,7 +270,7 @@ export class TurnDriver<T> {
   }
 
   private async complete(args: {
-    running: Running<T>
+    running: RunningTurn<T>
     outcome: TurnOutcome
     inactive?: boolean
   }): Promise<TurnResult<T>> {

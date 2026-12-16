@@ -58,7 +58,9 @@ if (process.getBuiltinModule?.('node:sqlite')) {
   const runtime = sqliteRuntime(':memory:')
   try {
     const options = { runtime, model, threadId: 'packed-consumer', analytics: false }
+    assert.equal((await runtime.status(options.threadId)).status, 'idle')
     await createAgent(options).enqueue('hi')
+    assert.equal((await runtime.status(options.threadId)).status, 'recoverable')
     assert.equal((await createAgent(options).resume()).text, 'hello from the sdk')
     assert.equal((await createAgent(options).resume()).status, 'idle')
   } finally {

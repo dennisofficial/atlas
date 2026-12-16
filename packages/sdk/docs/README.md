@@ -8,7 +8,7 @@
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
 - **Chat app:** [Keep one thread per conversation](./conversations.md), [stream replies to AI SDK UI](./durable.md#use-ai-sdk-ui) and [read committed events](./events.md) after a reconnect.
-- **CI worker:** [Queue a job and resume it](./durable.md), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
+- **CI worker:** [Queue a job and resume it](./durable.md), [check status from another process](./durable.md#check-from-a-different-process), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
 
 ## Choose what survives a restart
 

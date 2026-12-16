@@ -4,6 +4,7 @@ import {
   enterThread,
   settleCrashedCalls,
   type LoopTurnRunner,
+  type PauseSignal,
   type TurnOutcome,
 } from '@dltech/atlas-agent'
 
@@ -31,6 +32,7 @@ export const recoverThread = async (args: {
 export const driveThread = (args: {
   runner: LoopTurnRunner
   threadId: ThreadId
+  pause?: PauseSignal | undefined
   signal: AbortSignal
   resume: boolean
 }): Promise<TurnOutcome> => enterThread(args)

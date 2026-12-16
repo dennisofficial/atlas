@@ -6,7 +6,7 @@ import { stampEvent, toEventId, toRunId, toThreadId, type EventDraft } from '@dl
 import { describe, expect, test } from 'bun:test'
 import { Pool } from 'pg'
 
-import type { AgentRuntime } from '../../runtime'
+import type { ObservableRuntime } from '../../runtime'
 import { RuntimeBusyError, RuntimeLeaseLostError } from '../../runtime'
 import { postgresRuntime, sqliteRuntime } from '../../runtime/backends'
 
@@ -43,7 +43,7 @@ export const eventOf = (args: { threadId: string; seq: number; text: string }) =
 
 export type Backend = {
   readonly name: string
-  readonly make: (leaseMs?: number) => AgentRuntime
+  readonly make: (leaseMs?: number) => ObservableRuntime
   readonly end: () => Promise<void>
 }
 

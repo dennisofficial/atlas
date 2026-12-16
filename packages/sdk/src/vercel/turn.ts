@@ -281,7 +281,7 @@ export const runAtlasTurn = async (args: {
     if (!parts.asked.has(callId)) emitApproval(parts, callId)
     return { finishReason: { unified: 'stop', raw: 'stop' }, usage: usageOf(usage) }
   }
-  if (outcome.status === ETurnStatus.Interrupted)
+  if (outcome.status === ETurnStatus.Interrupted || outcome.status === ETurnStatus.HandoffPaused)
     return { finishReason: { unified: 'interrupted', raw: reason }, usage: usageOf(usage) }
   if (!streamedText && typeof outcome.text === 'string' && outcome.text.length > 0) {
     const id = 'atlas-text'

@@ -39,6 +39,10 @@ export class SdkIntake implements AgentIntake {
     for (const listener of this.listeners) listener()
   }
 
+  get queued(): number {
+    return this.queue.reduce((size, entry) => size + entry.drafts.length, 0)
+  }
+
   async hasPrompt(): Promise<boolean> {
     await this.writes
     if (this.lease)

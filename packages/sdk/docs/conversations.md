@@ -33,6 +33,10 @@ const second = agent.send('Make it three days.')
 const [a, b] = await Promise.all([first, second])
 ```
 
+## Pause or stop
+
+Use `await agent.pause()` to keep unfinished work resumable. Use `await agent.stop()` to cancel it and wait for cleanup. To check progress without starting work, call `await agent.status()`. The [lifecycle guide](./durable.md#pause-stop-or-check-a-thread) distinguishes a thread's state from the outcome of a single turn.
+
 ## Interrupt
 
 `interrupt` aborts the current turn. The running `send` and any queued steers resolve with the
@@ -69,7 +73,7 @@ console.log(outcome.status, outcome.text)
 | `paused`            | A tool call waits for an approval.      | Call `respondToApproval`.         |
 | `parked`            | A tool call finishes outside the turn.  | Record the result, then resume.   |
 | `waiting-for-model` | The turn waits for a model slot.        | Wait for the wake.                |
-| `relocation-paused` | The session moved to another host.      | Wait for the host to resume.      |
+| `relocation-paused` | The loop yielded at a pause boundary.   | Call `resume()` when ready.       |
 
 A `failed` outcome also carries `cause` and, when known, `failure`.
 

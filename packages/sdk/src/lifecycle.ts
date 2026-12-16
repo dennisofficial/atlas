@@ -1,0 +1,40 @@
+import type { StopReason } from './controls'
+
+export enum EAgentStatus {
+  Idle = 'idle',
+  Running = 'running',
+  Stopping = 'stopping',
+  Paused = 'paused',
+  AwaitingApproval = 'awaiting-approval',
+  Completed = 'completed',
+  Cancelled = 'cancelled',
+  Failed = 'failed',
+  Recoverable = 'recoverable',
+}
+
+export type AgentStatus = {
+  status: EAgentStatus
+  pendingInputs: number
+  callId?: string | undefined
+  stopReason?: StopReason | undefined
+}
+
+export type LifecycleMark = {
+  status:
+    | EAgentStatus.Completed
+    | EAgentStatus.Stopping
+    | EAgentStatus.Failed
+    | EAgentStatus.Paused
+    | EAgentStatus.Cancelled
+  through?: number | undefined
+  pendingAtPause?: number | undefined
+  stopReason?: StopReason | undefined
+}
+
+export type RuntimeSnapshot = {
+  events: readonly unknown[]
+  live: boolean
+  pendingInputs: number
+  mark?: LifecycleMark | undefined
+  lastPendingId?: number | undefined
+}

@@ -62,6 +62,12 @@ Your application starts replacement workers. Reuse the same database, thread ID,
 
 Atlas does not replay a dispatched write with a missing result. A model can still request the same action again. Require approval or use an application-level idempotency key for sensitive writes.
 
+## Pause or cancel
+
+`await agent.pause()` preserves the unfinished turn for `resume()`. `await agent.stop()` cancels the turn and waits for cleanup. Use `await agent.status()` to check the thread without starting work. For another process, use `await runtime.status(threadId)` on the same SQLite or PostgreSQL database. See [the lifecycle guide](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/durable.md#pause-stop-or-check-a-thread) for states and lease behavior.
+
+Keep the original Atlas agent when you use `asAiSdkAgent(agent)`. Vercel AI SDK 7 handles the stream. Atlas reports whether an interrupted turn was paused or cancelled.
+
 ## What you can do
 
 - [Getting started](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/getting-started.md): install, first agent, stream text, read the reply.
