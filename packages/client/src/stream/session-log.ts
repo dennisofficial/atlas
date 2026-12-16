@@ -7,6 +7,7 @@ import type {
 } from '@dltech/atlas-core'
 
 import type { QuickStopState } from '../session/quick-stop-state'
+import type { SessionArchiveState } from './session-log-gc'
 import type { SessionCursor } from './session-window'
 
 export const SESSION_LOG_STRUCTURE_VERSION = 8
@@ -48,6 +49,7 @@ export type SessionLog = {
   saveSnapshot(args: { sessionId: string; snapshot: SessionLogSnapshot }): Promise<void>
   deleteSession(sessionId: string): Promise<void>
   listSessions(): Promise<readonly string[]>
+  collectArchived?(args: { sessions: readonly SessionArchiveState[]; now: number }): Promise<void>
   clear(): Promise<void>
   storeId?(): Promise<string | undefined>
 }

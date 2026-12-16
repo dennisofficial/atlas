@@ -7,9 +7,6 @@ import {
   type IdbDatabase,
   type IdbFactory,
   type IdbKeyRangeFactory,
-  type IdbObjectStore,
-  type IdbRequest,
-  type IdbTransaction,
 } from './indexed-db-types'
 import { logSnapshotOf } from './session-log-record'
 import { type SessionLog, higherCursorOf, newStoreId, type SessionLogSnapshot } from './session-log'
@@ -17,8 +14,13 @@ import { readOrCreateStoreId } from './indexed-db-store-id'
 import {
   createSessionLogDatabase,
   SESSION_LOG_EVENTS_STORE,
+  SESSION_LOG_META_STORE,
   SESSION_LOG_SNAPSHOTS_STORE,
 } from './indexed-db-connection'
+import { collectArchivedFromIndexedDb, forgetArchive } from './indexed-db-archive-gc'
+import { ARCHIVE_MARKERS_KEY } from './session-log-gc'
+import { requestDone, transactionDone } from './indexed-db-requests'
+import { eventsOf, readEventCursor, rowsOf, type LogRow } from './indexed-db-events'
 
 export {
   SESSION_LOG_DB,
@@ -29,72 +31,10 @@ export {
   SESSION_LOG_LEGACY_STORES,
 } from './indexed-db-connection'
 
-type LogRow = { sessionId: string; seq: number; event: RecordEvent }
-
 type SnapshotRow = {
   sessionId: string
   snapshot: SessionLogSnapshot | undefined
   head: { seq: number; hash: string } | undefined
-}
-
-const requestDone = <T>(request: IdbRequest<T>): Promise<T> =>
-  new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-
-const transactionDone = (tx: IdbTransaction): Promise<void> =>
-  new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
-  })
-
-const rowsOf = (value: unknown): readonly LogRow[] => {
-  if (!Array.isArray(value)) return []
-  return value.filter(
-    (row): row is LogRow =>
-      typeof row === 'object' &&
-      row !== null &&
-      typeof (row as LogRow).sessionId === 'string' &&
-      typeof (row as LogRow).seq === 'number',
-  )
-}
-
-const eventsOf = (
-  rows: readonly LogRow[],
-  schema: z.ZodType<RecordEvent>,
-): readonly RecordEvent[] =>
-  rows.flatMap((row) => (schema.safeParse(row.event).success ? [row.event] : []))
-
-const readCursor = async (args: {
-  store: IdbObjectStore
-  range: unknown
-  count: number
-  direction: 'next' | 'prev'
-  schema: z.ZodType<RecordEvent>
-}): Promise<readonly RecordEvent[]> => {
-  const rows: LogRow[] = []
-  const request = args.store.openCursor(args.range, args.direction)
-  await new Promise<void>((resolve, reject) => {
-    request.onsuccess = () => {
-      const cursor = request.result
-      if (cursor === null || rows.length >= args.count) {
-        resolve()
-        return
-      }
-      const [row] = rowsOf([cursor.value])
-      if (row !== undefined) rows.push(row)
-      cursor.continue()
-    }
-    request.onerror = () => reject(request.error)
-  })
-  return args.direction === 'prev'
-    ? eventsOf(
-        [...rows].sort((a, b) => a.seq - b.seq),
-        args.schema,
-      )
-    : eventsOf(rows, args.schema)
 }
 
 export function createIndexedDbSessionLog(args: {
@@ -179,7 +119,7 @@ export function createIndexedDbSessionLog(args: {
       withDatabase<readonly RecordEvent[]>({
         fallback: [],
         use: (db) =>
-          readCursor({
+          readEventCursor({
             store: db
               .transaction(SESSION_LOG_EVENTS_STORE, 'readonly')
               .objectStore(SESSION_LOG_EVENTS_STORE),
@@ -193,7 +133,7 @@ export function createIndexedDbSessionLog(args: {
       withDatabase<readonly RecordEvent[]>({
         fallback: [],
         use: (db) =>
-          readCursor({
+          readEventCursor({
             store: db
               .transaction(SESSION_LOG_EVENTS_STORE, 'readonly')
               .objectStore(SESSION_LOG_EVENTS_STORE),
@@ -244,13 +184,14 @@ export function createIndexedDbSessionLog(args: {
         fallback: undefined,
         use: async (db) => {
           const tx = db.transaction(
-            [SESSION_LOG_EVENTS_STORE, SESSION_LOG_SNAPSHOTS_STORE],
+            [SESSION_LOG_EVENTS_STORE, SESSION_LOG_SNAPSHOTS_STORE, SESSION_LOG_META_STORE],
             'readwrite',
           )
           const done = transactionDone(tx)
           done.catch(() => undefined)
           tx.objectStore(SESSION_LOG_EVENTS_STORE).delete(sessionRange(sessionId))
           tx.objectStore(SESSION_LOG_SNAPSHOTS_STORE).delete(sessionId)
+          await forgetArchive({ store: tx.objectStore(SESSION_LOG_META_STORE), sessionId })
           await done
         },
       }),
@@ -268,15 +209,24 @@ export function createIndexedDbSessionLog(args: {
         fallback: undefined,
         use: async (db) => {
           const tx = db.transaction(
-            [SESSION_LOG_EVENTS_STORE, SESSION_LOG_SNAPSHOTS_STORE],
+            [SESSION_LOG_EVENTS_STORE, SESSION_LOG_SNAPSHOTS_STORE, SESSION_LOG_META_STORE],
             'readwrite',
           )
           const done = transactionDone(tx)
           done.catch(() => undefined)
           tx.objectStore(SESSION_LOG_EVENTS_STORE).clear()
           tx.objectStore(SESSION_LOG_SNAPSHOTS_STORE).clear()
+          tx.objectStore(SESSION_LOG_META_STORE).delete(ARCHIVE_MARKERS_KEY)
           await done
         },
+      }),
+    collectArchived: ({ sessions, now }) =>
+      withDatabase<void>({
+        fallback: undefined,
+        use: (db) =>
+          keyRanges === undefined
+            ? Promise.resolve()
+            : collectArchivedFromIndexedDb({ db, sessionRange, sessions, now }),
       }),
     storeId: async () => {
       if (database === undefined) return undefined

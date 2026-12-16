@@ -1,5 +1,6 @@
 import {
   createSqliteSessionLog,
+  gcSessionLog,
   memorySessionLog,
   type SessionLog,
 } from '@dltech/atlas-client/stream'
@@ -46,6 +47,7 @@ export const sessionLog = (): SessionLog => ({
   listSessions: () => deferred((log) => log.listSessions()),
   clear: () => deferred((log) => log.clear()),
   storeId: () => deferred((log) => log.storeId?.() ?? Promise.resolve(undefined)),
+  collectArchived: (args) => deferred((log) => gcSessionLog({ log, ...args })),
 })
 
 export const clearSessionLog = async (): Promise<void> => {

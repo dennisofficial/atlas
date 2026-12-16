@@ -48,6 +48,8 @@ The Details pane's **Pod** section shows the machine, its disk and a **Stop pod*
 - **Archive** ends the session. Archive from the session's row in the sidebar; the action is **Archive thread**. Archiving stops the sandbox, and six hours later the sandbox and its snapshots are deleted. The session record, its transcript and its artifacts stay, and you can open it from the **Archived** group in search and restore it.
 - A session with no activity for 72 hours is archived for you. Send it a message, or pin it where your client offers that, to keep it active.
 
+On Mac, web and iOS, Atlas keeps the cached transcript for a day after the device first sees the archive. This lets you reopen it without downloading the same messages again. Restoring the session cancels that cleanup. The local cache does not extend the life of the sandbox.
+
 With the sandbox deleted, a restored session starts a fresh sandbox and clones the project again. Unpushed work in the old sandbox is gone, so push or open a pull request before you archive.
 
 <Callout type="warning">

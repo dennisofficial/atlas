@@ -74,6 +74,45 @@ describe('the queued session log', () => {
     })
   })
 
+  it('forwards archived collection in queue order', async () => {
+    const order: string[] = []
+    const inner = Object.assign(memorySessionLog(), {
+      appendPage: async () => {
+        order.push('append')
+      },
+      collectArchived: async (args: { now: number }) => {
+        order.push(`collect ${args.now}`)
+      },
+    })
+    const log = queuedSessionLog(inner)
+
+    void log.appendPage({ sessionId: 's1', events: [], head: headAt(1) })
+    await log.collectArchived?.({ sessions: [{ sessionId: 's1', archived: true }], now: 7 })
+
+    expect(order).toEqual(['append', 'collect 7'])
+  })
+
+  it('leaves a log without archived collection without one', () => {
+    const log = queuedSessionLog(memorySessionLog())
+
+    expect(log.collectArchived).toBeUndefined()
+  })
+
+  it('drops archived collection once stopped', async () => {
+    let called = 0
+    const inner = Object.assign(memorySessionLog(), {
+      collectArchived: async () => {
+        called += 1
+      },
+    })
+    const log = queuedSessionLog(inner)
+
+    log.stop()
+    await log.collectArchived?.({ sessions: [{ sessionId: 's1', archived: true }], now: 7 })
+
+    expect(called).toBe(0)
+  })
+
   it('drains and stops taking work', async () => {
     const inner = memorySessionLog()
     const log = queuedSessionLog(inner)

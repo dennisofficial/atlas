@@ -1,4 +1,3 @@
-import { Database } from 'bun:sqlite'
 import { describe, expect, it } from 'bun:test'
 import {
   EMPTY_PENDING,
@@ -10,31 +9,8 @@ import type { QuickStopState } from '../../session/quick-stop-state'
 import { SESSION_LOG_STRUCTURE_VERSION, type SessionLogSnapshot } from '../session-log'
 import { clientViewKeyOf } from '../session-view-key'
 import { createSqliteSessionLog } from '../sqlite-session-log'
-import type { SqlValue, SqliteExecutor } from '../sqlite-executor'
+import { executorOf } from './sqlite-test-executor'
 import { headOf, mintEvents, userSaid } from './support'
-
-const executorOf = (): SqliteExecutor => {
-  const db = new Database(':memory:')
-  return {
-    execAsync: async (sql) => {
-      db.exec(sql)
-    },
-    runAsync: async (sql, ...params) => {
-      db.query(sql).run(...(params as SqlValue[]))
-    },
-    getAllAsync: async (sql, ...params) => db.query(sql).all(...(params as SqlValue[])),
-    withTransactionAsync: async (run) => {
-      db.exec('BEGIN')
-      try {
-        await run()
-        db.exec('COMMIT')
-      } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
-      }
-    },
-  }
-}
 
 const setup = async () => {
   const db = executorOf()
