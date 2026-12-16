@@ -36,7 +36,7 @@ const provider = Bun.serve({
     if (rejectAnalyst) {
       return Response.json({ error: { message: 'Invalid model' } }, { status: 400 })
     }
-    const content = requests.length === 2 ? finding : report
+    const content = requests.at(-1)?.includes(finding) ? report : finding
     const chunk = { choices: [{ index: 0, delta: { content }, finish_reason: 'stop' }] }
     return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
       headers: { 'Content-Type': 'text/event-stream' },
@@ -44,8 +44,8 @@ const provider = Bun.serve({
   },
 })
 
-const run = async (...args: string[]) => {
-  const child = Bun.spawn([process.execPath, 'main.ts', ...args], {
+const runScript = async ({ script, args }: { script: string; args: string[] }) => {
+  const child = Bun.spawn([process.execPath, script, ...args], {
     cwd: 'examples/ci-investigator',
     env:
       args[0] === 'resume'
@@ -61,6 +61,9 @@ const run = async (...args: string[]) => {
   ])
   return { code, stdout, stderr }
 }
+
+const run = (...args: string[]) => runScript({ script: 'main.ts', args })
+const tutorial = (command: string) => runScript({ script: '../investigate.ts', args: [command] })
 
 try {
   const start = ['start', 'fixtures/ci-event.json', 'fixtures/failing-test.txt']
@@ -108,6 +111,20 @@ try {
   assert.match((await run('resume')).stdout, /status: idle/)
   assert.notEqual((await run(...start)).code, 0)
   assert.equal(requests.length, 3)
+
+  requests.length = 0
+  const started = await tutorial('start')
+  assert.equal(started.code, 0, started.stderr)
+  assert.equal(started.stdout.trim(), 'recoverable 3')
+  assert.equal(requests.length, 0)
+  const diagnosis = await tutorial('resume')
+  assert.equal(diagnosis.code, 0, diagnosis.stderr)
+  assert.equal(diagnosis.stdout.trim(), `completed\n${report}`)
+  assert.ok(
+    requests[1]?.includes(envelopeOf({ lane: ELane.Agent, source: 'ci-analyst', body: finding })),
+  )
+  assert.equal((await tutorial('resume')).stdout.trim(), 'idle')
+  assert.equal(requests.length, 2)
 } finally {
   provider.stop(true)
 }

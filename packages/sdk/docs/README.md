@@ -12,7 +12,7 @@
 
 ## Cookbook
 
-[Investigate a CI failure](./ci-investigator.md). Queue a failed build, restart the worker and watch a sub-agent trace a refund bug. Inspect all four message lanes in the model request.
+[Investigate a CI failure](./ci-investigator.md). Build a worker that separates test output from instructions, asks a sub-agent to trace a refund bug and resumes from SQLite.
 
 ## Choose what survives a restart
 
