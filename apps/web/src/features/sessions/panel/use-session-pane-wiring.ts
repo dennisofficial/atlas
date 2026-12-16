@@ -22,6 +22,7 @@ import type { SessionPaneState } from './pane-state'
 import type { SessionPaneValue } from './pane-value'
 import { previewPortsOf } from './preview-ports'
 import { useSessionCloseShortcut } from './use-session-close-shortcut'
+import { useSessionSnapshotSearch } from './use-session-snapshot-search'
 import { enteredWorktreePathOf } from '../data/entered-worktree'
 import { usePreviewWake } from '../data/use-preview-wake'
 import { useTurnEndCount } from '@/features/threads/data/use-turn-end-count'
@@ -103,6 +104,7 @@ export function useSessionPaneWiring(args: {
     },
     [viewerOpen, isMobile, setSheetOpen],
   )
+  useSessionSnapshotSearch(handleFileOpen)
   const handleFileView = useCallback(
     (path: string) => {
       viewerView(path)

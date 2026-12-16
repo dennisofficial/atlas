@@ -24,7 +24,10 @@ import { useSessionReveal } from './data/use-session-reveal'
 import { useSessionStream } from './data/use-session-stream'
 import { useSessionTranscript } from './data/use-session-transcript'
 import { sessionLog, sessionStream } from './data/session-stream'
+import { ESessionFileKind, type SessionFileTarget } from './panel/context-viewer-state'
+import { SessionFileViewer } from './panel/context-viewer'
 import { SessionPaneProvider, type SessionPaneValue } from './panel/pane-value'
+import { useSessionSnapshotSearch } from './panel/use-session-snapshot-search'
 
 const noop = () => undefined
 
@@ -121,6 +124,14 @@ export function ArchivedSessionView({
   const podStart = useMemo(() => podStartFactsOf(snapshot.status), [snapshot.status])
   const model = useMemo(() => sessionViewModelOf(snapshot.view), [snapshot.view])
 
+  const [fileTarget, setFileTarget] = useState<SessionFileTarget>()
+  const handleFileOpen = useCallback((target: SessionFileTarget) => {
+    if (target.kind !== ESessionFileKind.Snapshot) return
+    setFileTarget(target)
+  }, [])
+  useSessionSnapshotSearch(handleFileOpen)
+  const handleFileClose = useCallback(() => setFileTarget(undefined), [])
+
   const [agent, setAgent] = useState<AgentTarget | undefined>(undefined)
   const handleOpenAgent = useCallback((id: string, parent?: string) => {
     setAgent({ id, parent })
@@ -176,15 +187,25 @@ export function ArchivedSessionView({
       requestPodSize: noop,
       consumePodSizeRequest: noop,
       fileViewer: {
-        target: undefined,
+        target: fileTarget,
         path: undefined,
-        open: noop,
+        open: handleFileOpen,
         view: noop,
         toggle: noop,
-        close: noop,
+        close: handleFileClose,
       },
     }),
-    [sessionId, summary, model, snapshot.view, snapshot.status, snapshot.events],
+    [
+      sessionId,
+      summary,
+      model,
+      snapshot.view,
+      snapshot.status,
+      snapshot.events,
+      fileTarget,
+      handleFileOpen,
+      handleFileClose,
+    ],
   )
 
   return (
@@ -198,6 +219,12 @@ export function ArchivedSessionView({
             onRestored={onRestored}
           >
             <SessionDiagramRepairProvider repairDiagram={null}>
+              <SessionFileViewer
+                sessionId={sessionId}
+                target={fileTarget}
+                reserveDetails={false}
+                onClose={handleFileClose}
+              />
               <ThreadTranscript
                 sessionId={sessionId}
                 items={items}

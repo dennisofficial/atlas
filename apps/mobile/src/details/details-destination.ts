@@ -1,5 +1,7 @@
+import type { FileSnapshot } from '@dltech/atlas-client/transcript'
 import { ESessionFileLinkKind, type SessionFileLinkTarget } from '@dltech/atlas-core'
 
+import { type TSnapshotFileHref, snapshotFileHrefOf } from '../thread/files/snapshot-link'
 import { fileNameOf } from './sections/context-model'
 
 export enum EDetailsDestination {
@@ -24,6 +26,12 @@ export type TDetailsDestination =
       title: string
       checkoutId?: string | undefined
     }
+  | {
+      kind: EDetailsDestination.File
+      sessionId: string
+      snapshot: FileSnapshot
+      title: string
+    }
   | { kind: EDetailsDestination.Service; sessionId: string; serviceId: string; title: string }
   | { kind: EDetailsDestination.Shell; sessionId: string; shellId: string; title: string }
 
@@ -32,6 +40,9 @@ export type TDetailsRouteParams = {
   title?: string | undefined
   path?: string | undefined
   checkoutId?: string | undefined
+  snapshot?: string | undefined
+  name?: string | undefined
+  source?: string | undefined
   serviceId?: string | undefined
   shellId?: string | undefined
 }
@@ -47,16 +58,24 @@ type TDetailsHrefParams = {
   [EDetailsDestination.Shell]: { id: string; title: string; shellId: string }
 }
 
-export type TDetailsHref = {
-  [Kind in EDetailsDestination]: {
-    pathname: `/sessions/[id]/${Kind}`
-    params: TDetailsHrefParams[Kind]
-  }
-}[EDetailsDestination]
+export type TDetailsHref =
+  | {
+      [Kind in EDetailsDestination]: {
+        pathname: `/sessions/[id]/${Kind}`
+        params: TDetailsHrefParams[Kind]
+      }
+    }[EDetailsDestination]
+  | TSnapshotFileHref
 
 export const detailsHrefOf = (destination: TDetailsDestination): TDetailsHref => {
   const base = { id: destination.sessionId, title: destination.title }
   if (destination.kind === EDetailsDestination.File) {
+    if ('snapshot' in destination) {
+      return snapshotFileHrefOf({
+        sessionId: destination.sessionId,
+        snapshot: destination.snapshot,
+      })
+    }
     return {
       pathname: '/sessions/[id]/file',
       params: {
@@ -83,6 +102,18 @@ export const detailsDestinationOf = (args: {
   const { id, title = '' } = params
   if (id === undefined) return undefined
   if (kind === EDetailsDestination.File) {
+    if (params.snapshot !== undefined && params.name !== undefined) {
+      return {
+        kind,
+        sessionId: id,
+        snapshot: {
+          uploadId: params.snapshot,
+          name: params.name,
+          ...(params.source === undefined ? {} : { source: params.source }),
+        },
+        title,
+      }
+    }
     if (params.path === undefined) return undefined
     return {
       kind,

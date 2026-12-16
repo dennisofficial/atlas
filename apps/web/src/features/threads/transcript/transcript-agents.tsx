@@ -248,6 +248,7 @@ export function ReportMessage({
   const text = item.report ?? ''
   const panel = useOptionalThreadPanel()
   const attachments = useAttachmentSources({
+    renderSnapshotLinks: true,
     sessionId: panel?.threadId,
     attachments: item.attachments,
   })

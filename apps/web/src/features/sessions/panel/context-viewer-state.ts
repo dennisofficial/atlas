@@ -1,5 +1,6 @@
 'use client'
 
+import type { FileSnapshot } from '@dltech/atlas-client/transcript'
 import type { ChangedFile } from '@dltech/atlas-protocol'
 import { useCallback, useState } from 'react'
 
@@ -7,11 +8,13 @@ import { recallViewerFile, rememberViewerFile } from './pane-memory'
 
 export enum ESessionFileKind {
   Context = 'context',
+  Snapshot = 'snapshot',
   Workspace = 'workspace',
   Changes = 'changes',
 }
 
 export type SessionFileTarget =
+  | { kind: ESessionFileKind.Snapshot; snapshot: FileSnapshot }
   | { kind: ESessionFileKind.Context; path: string }
   | { kind: ESessionFileKind.Workspace; checkoutId: string; path: string }
   | { kind: ESessionFileKind.Changes; checkoutId: string; file: ChangedFile }

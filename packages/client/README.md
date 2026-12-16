@@ -54,6 +54,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `AgentSaidEntry`, `AgentReportedEntry` and `AgentEndedEntry` retain canonical `attachments`, with an empty list for messages without files.
 - `ModelSaidEntry.attachments` holds the files an assistant message carries, when it has any.
 - `attachmentSourceOf`, `attachmentFetchesOf`, `attachmentUriOf` and `attachmentIsImage` describe inline, stored-upload and media attachments. Surfaces provide authenticated URL transport and platform opening behavior.
+- `needsTranscriptUrl` skips pre-signing inline file references when the viewer can open a snapshot directly. `fileSnapshotOf` identifies a stored file by upload ID and name. Pass `allowLive` only for a link from the same session. `snapshotHrefOf` and `snapshotFromSearch` round-trip this `FileSnapshot` through an Atlas session link, without a signed storage URL.
 - `Attachment.reference` marks a source the host captured on its own from the message Markdown. A surface draws it inline where the Markdown names it and skips its standalone attachment card. An explicit upload carries no `reference` and keeps its card.
 
 ### Follow a session

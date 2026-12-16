@@ -12,17 +12,20 @@ import {
 
 import { ChangedFileView } from '../changes/changed-file-view'
 import { ContextFileView, EFileDismiss } from '../files/context-file-view'
+import { SnapshotFileView } from '../files/snapshot-file-view'
 import { WorkspaceFileView } from '../files/workspace-file-view'
 import { ESessionFileKind, type SessionFileTarget } from './context-viewer-state'
 import { ENTER_MOTION, EXIT_MOTION, useLeavingTarget, useViewerFocus } from './file-viewer-overlay'
 
 const labelOf = (target: SessionFileTarget): string => {
+  if (target.kind === ESessionFileKind.Snapshot) return `Saved file ${target.snapshot.name}`
   if (target.kind === ESessionFileKind.Context) return `Context file ${target.path}`
   if (target.kind === ESessionFileKind.Workspace) return `Workspace file ${target.path}`
   return `Changed file ${target.file.path}`
 }
 
 const keyOf = (target: SessionFileTarget): string => {
+  if (target.kind === ESessionFileKind.Snapshot) return `snapshot:${target.snapshot.uploadId}`
   if (target.kind === ESessionFileKind.Context) return `context:${target.path}`
   if (target.kind === ESessionFileKind.Workspace)
     return `workspace:${target.checkoutId}:${target.path}`
@@ -31,6 +34,15 @@ const keyOf = (target: SessionFileTarget): string => {
 
 function FileBody(props: { sessionId: string; target: SessionFileTarget; onClose: () => void }) {
   const { target } = props
+  if (target.kind === ESessionFileKind.Snapshot) {
+    return (
+      <SnapshotFileView
+        sessionId={props.sessionId}
+        snapshot={target.snapshot}
+        onClose={props.onClose}
+      />
+    )
+  }
   if (target.kind === ESessionFileKind.Context) {
     return (
       <ContextFileView

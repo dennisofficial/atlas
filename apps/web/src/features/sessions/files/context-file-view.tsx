@@ -79,7 +79,7 @@ function FileActions(props: { file: ContextMirrorFile | undefined }) {
   )
 }
 
-function ContextFileBody(props: {
+export function ContextFileBody(props: {
   file: ContextMirrorFile
   rendered: boolean
   onFileLink: (path: string) => void

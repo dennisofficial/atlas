@@ -1,3 +1,4 @@
+import { needsTranscriptUrl } from '@dltech/atlas-client/transcript'
 import {
   type IMarkdownSources,
   Bubble,
@@ -69,14 +70,25 @@ export const MessageRowView = ({
     readAloud,
     onReadAloud: handleReadAloud,
   })
-  const sources = useAttachmentSources({ threadId, sessionId, attachments: row.attachments })
+  const sources = useAttachmentSources({
+    threadId,
+    sessionId,
+    attachments:
+      sessionId === undefined ? row.attachments : row.attachments.filter(needsTranscriptUrl),
+  })
   const fileLinkPress = useSessionFileLinkPress({ sessionId })
   const theme = useTheme()
   const { bySource, standalone } = useMemo(
     () => capturedReferencesOf({ attachments: row.attachments, sources }),
     [row.attachments, sources],
   )
-  const { open, openImage } = useAttachmentOpen({ threadId, attachments: row.attachments })
+  const allowLive = ownsSessionFileLinks({ senderSessionId: row.senderSessionId, sessionId })
+  const { open, openImage } = useAttachmentOpen({
+    threadId,
+    sessionId,
+    allowLive,
+    attachments: row.attachments,
+  })
   const markdownSources = useMemo<IMarkdownSources>(
     () => ({
       isCaptured: (source) => bySource.has(source),
@@ -129,7 +141,8 @@ export const MessageRowView = ({
       ),
       file: ({ source, children }) => {
         const view = bySource.get(source)
-        if (view?.uri === undefined) return undefined
+        if (view === undefined || (view.uri === undefined && (!view.saved || !sessionId)))
+          return undefined
         return (
           <TextSpan
             style={{ color: theme.link }}
@@ -143,11 +156,7 @@ export const MessageRowView = ({
     }),
     [bySource, open, openImage, row.id, row.senderSessionId, sessionId, theme.link],
   )
-  const linkProps =
-    ownsSessionFileLinks({ senderSessionId: row.senderSessionId, sessionId }) &&
-    fileLinkPress !== undefined
-      ? { onLinkPress: fileLinkPress }
-      : {}
+  const linkProps = allowLive && fileLinkPress !== undefined ? { onLinkPress: fileLinkPress } : {}
 
   if (row.author === EMessageAuthor.Atlas) {
     const caption = senderLabelOf({ row, sessionNameOf })

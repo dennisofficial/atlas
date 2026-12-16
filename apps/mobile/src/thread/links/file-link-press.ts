@@ -10,7 +10,7 @@ export type FileLinkPressArgs = {
   unavailable: (message?: string) => void
 }
 
-const newestPerRootOf = (roots: readonly FileLinkCheckoutRoot[]): FileLinkCheckoutRoot[] => {
+export const newestPerRootOf = (roots: readonly FileLinkCheckoutRoot[]): FileLinkCheckoutRoot[] => {
   const newest = new Map<string, FileLinkCheckoutRoot>()
   for (const root of roots) {
     const kept = newest.get(root.path)
@@ -19,7 +19,9 @@ const newestPerRootOf = (roots: readonly FileLinkCheckoutRoot[]): FileLinkChecko
   return [...newest.values()]
 }
 
-const newestOf = (roots: readonly FileLinkCheckoutRoot[]): FileLinkCheckoutRoot | undefined =>
+export const newestOf = (
+  roots: readonly FileLinkCheckoutRoot[],
+): FileLinkCheckoutRoot | undefined =>
   roots.reduce<FileLinkCheckoutRoot | undefined>(
     (newest, root) => (newest === undefined || newest.updatedAt <= root.updatedAt ? root : newest),
     undefined,

@@ -124,6 +124,7 @@ export function SegmentView({
   const reveal = useMemo(() => revealSentenceOf(chatHandle), [chatHandle])
   useSpeechHighlight({ root: markdownRoot, scope: open ? speech : null, reveal })
   const attachments = useAttachmentSources({
+    renderSnapshotLinks: true,
     sessionId: panel?.threadId,
     attachments: segment.kind === ESegmentKind.Message ? segment.item.attachments : undefined,
   })

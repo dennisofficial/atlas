@@ -4,13 +4,17 @@ import {
   composerUploadDownloadReplySchema,
   composerUploadPresignInputSchema,
   composerUploadPresignReplySchema,
+  composerUploadPreviewInputSchema,
+  composerUploadPreviewReplySchema,
   type ComposerUploadDiscardInput,
   type ComposerUploadDownloadInput,
   type ComposerUploadDownloadReply,
   type ComposerUploadPresignInput,
   type ComposerUploadPresignReply,
+  type ComposerUploadPreviewInput,
+  type ComposerUploadPreviewReply,
 } from '@dltech/atlas-wire'
-import { Ctx, Input, Mutation, Router, UseMiddlewares } from 'nestjs-trpc'
+import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { z } from 'zod'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
 import { ComposerUploadsService } from './composer-uploads.service'
@@ -45,6 +49,18 @@ export class ComposerUploadsRouter {
       pathname: input.pathname,
     })
     return { ok: true }
+  }
+
+  @Query({
+    input: composerUploadPreviewInputSchema,
+    output: composerUploadPreviewReplySchema,
+  })
+  @UseMiddlewares(SessionMiddleware)
+  preview(
+    @Input() input: ComposerUploadPreviewInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ComposerUploadPreviewReply> {
+    return this.uploads.preview({ userId: ctx.auth.userId, ...input })
   }
 
   @Mutation({

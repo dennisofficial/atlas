@@ -1,7 +1,13 @@
-import { attachmentSourceOf } from '@dltech/atlas-client/transcript'
+import {
+  attachmentSourceOf,
+  type FileSnapshot,
+  fileSnapshotOf,
+  snapshotHrefOf,
+} from '@dltech/atlas-client/transcript'
 import type { Attachment } from '@dltech/atlas-core'
 
 export type AttachmentRemoteSource =
+  | { kind: 'snapshot'; snapshot: FileSnapshot }
   | { kind: 'upload'; pathname: string }
   | { kind: 'media'; hash: string }
 
@@ -22,31 +28,44 @@ export const applyAttachmentDownloadSession = (
   held = next
 }
 
-export const remoteSourceOf = (attachment: Attachment): AttachmentRemoteSource | undefined => {
-  const source = attachmentSourceOf(attachment)
+export const remoteSourceOf = (args: {
+  attachment: Attachment
+  allowLive: boolean
+}): AttachmentRemoteSource | undefined => {
+  const snapshot = fileSnapshotOf({ attachment: args.attachment, allowLive: args.allowLive })
+  if (snapshot !== undefined) return { kind: 'snapshot', snapshot }
+  const source = attachmentSourceOf(args.attachment)
   if (source.kind === 'upload') return { kind: 'upload', pathname: source.pathname }
   if (source.kind === 'media' && source.hash !== '') return { kind: 'media', hash: source.hash }
   return undefined
 }
 
-export const remoteSourceKeyOf = (source: AttachmentRemoteSource): string =>
-  source.kind === 'upload' ? `upload:${source.pathname}` : `media:${source.hash}`
+export const remoteSourceKeyOf = (source: AttachmentRemoteSource): string => {
+  if (source.kind === 'snapshot') {
+    return `snapshot:${source.snapshot.uploadId}:${source.snapshot.source ?? ''}`
+  }
+  return source.kind === 'upload' ? `upload:${source.pathname}` : `media:${source.hash}`
+}
 
 export const attachmentSourceUrlOf = async (
   source: AttachmentRemoteSource,
 ): Promise<string | undefined> => {
-  if (held === undefined) return undefined
+  const session = held
+  if (session === undefined) return undefined
   try {
+    if (source.kind === 'snapshot') {
+      return snapshotHrefOf({ sessionId: session.sessionId, snapshot: source.snapshot })
+    }
     if (source.kind === 'upload') {
-      const reply = await held.downloadUpload({
-        threadId: held.sessionId,
+      const reply = await session.downloadUpload({
+        threadId: session.sessionId,
         pathname: source.pathname,
       })
       return reply.found ? reply.downloadUrl : undefined
     }
-    const mediaUrl = held.mediaUrl
+    const mediaUrl = session.mediaUrl
     if (mediaUrl === undefined) return undefined
-    const reply = await mediaUrl({ sessionId: held.sessionId, hash: source.hash })
+    const reply = await mediaUrl({ sessionId: session.sessionId, hash: source.hash })
     return reply.url
   } catch {
     return undefined

@@ -20,10 +20,13 @@ import {
   report,
   reportReply,
   reply,
+  SESSION,
   shown,
   signerPending,
   signerThrows,
+  snapshotUrlOf,
   tallyOf,
+  viewerOf,
 } from './model-said-attachments-fixture'
 
 afterEach(() => {
@@ -40,14 +43,30 @@ describe('a reply that captured a local file link', () => {
     expect(tallyOf(withFile, 'build.log') - tallyOf(alone, 'build.log')).toBe(1)
   })
 
-  it('opens the stored URL from the prose link, never the sandbox path', async () => {
+  it('opens the Atlas viewer URL for the snapshot, never the sandbox path', async () => {
     applyAttachmentDownloadSession({
-      sessionId: 'session-1',
+      sessionId: SESSION,
       downloadUpload: async () => ({ found: true, downloadUrl: 'https://blob/build.log' }),
     })
-    expect(await linkAt({ entry: reply({ attachments: [log] }), needle: 'build.log' })).toBe(
-      'https://blob/build.log',
+    const url = await linkAt({ entry: reply({ attachments: [log] }), needle: 'build.log' })
+    expect(snapshotUrlOf(url)).toEqual(
+      viewerOf({ uploadId: 'up_1', name: 'build.log', source: destination }),
     )
+  })
+
+  it('never asks the session to sign a download of the captured copy', async () => {
+    const asked: { threadId: string; pathname: string }[] = []
+    applyAttachmentDownloadSession({
+      sessionId: SESSION,
+      downloadUpload: async (input) => {
+        asked.push(input)
+        return { found: true, downloadUrl: 'https://blob/build.log' }
+      },
+    })
+
+    await linkAt({ entry: reply({ attachments: [log] }), needle: 'build.log' })
+
+    expect(asked).toEqual([])
   })
 })
 
@@ -81,41 +100,44 @@ describe('a reply that captured a media image', () => {
   })
 })
 
-describe('a captured link whose signer has not answered', () => {
-  it('is not a link while the lookup is pending', async () => {
+describe('a captured link while its signer has not answered', () => {
+  it('is the viewer URL, not a pending placeholder', async () => {
     applyAttachmentDownloadSession(signerPending)
-    expect(await linkAt({ entry: reportReply(), needle: 'report' })).toBeNull()
+
+    expect(snapshotUrlOf(await linkAt({ entry: reportReply(), needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_report', name: 'report.md', source: capturedDestination }),
+    )
   })
 
-  it('opens no local target when clicked while pending', async () => {
+  it('opens the viewer when clicked', async () => {
     applyAttachmentDownloadSession(signerPending)
-    expect(await clicked({ entry: reportReply(), needle: 'report' })).toEqual({
-      opened: [],
-      openedFiles: [],
-    })
+
+    const opened = await clicked({ entry: reportReply(), needle: 'report' })
+
+    expect(opened.opened.map(snapshotUrlOf)).toEqual([
+      viewerOf({ uploadId: 'up_report', name: 'report.md', source: capturedDestination }),
+    ])
+    expect(opened.openedFiles).toEqual([])
   })
 })
 
 describe('a captured link whose signer rejected it', () => {
-  it('is not a link when the file is no longer stored', async () => {
-    applyAttachmentDownloadSession({
-      sessionId: 'session-1',
-      downloadUpload: async () => ({ found: false }),
-    })
-    expect(await linkAt({ entry: reportReply(), needle: 'report' })).toBeNull()
+  it('is still the viewer URL, never a local path', async () => {
+    applyAttachmentDownloadSession(signerThrows)
+
+    expect(snapshotUrlOf(await linkAt({ entry: reportReply(), needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_report', name: 'report.md', source: capturedDestination }),
+    )
   })
 
-  it('is not a link when the signer throws', async () => {
+  it('opens the viewer when clicked', async () => {
     applyAttachmentDownloadSession(signerThrows)
-    expect(await linkAt({ entry: reportReply(), needle: 'report' })).toBeNull()
-  })
 
-  it('opens no local target when clicked after the signer threw', async () => {
-    applyAttachmentDownloadSession(signerThrows)
-    expect(await clicked({ entry: reportReply(), needle: 'report' })).toEqual({
-      opened: [],
-      openedFiles: [],
-    })
+    const opened = await clicked({ entry: reportReply(), needle: 'report' })
+
+    expect(opened.opened.map(snapshotUrlOf)).toEqual([
+      viewerOf({ uploadId: 'up_report', name: 'report.md', source: capturedDestination }),
+    ])
   })
 })
 
@@ -150,85 +172,99 @@ describe('useStoredUrls', () => {
       content: { store: EAttachmentStore.Upload, uploadId: 'up_beta', pathname: 'a/beta.md' },
     }
     applyAttachmentDownloadSession({
-      sessionId: 'session-1',
-      downloadUpload: async ({ pathname }) =>
-        pathname === 'a/alpha.md'
-          ? { found: true, downloadUrl: 'https://blob/alpha.md' }
-          : { found: false },
+      sessionId: SESSION,
+      downloadUpload: async () => ({ found: false }),
     })
 
     const mount = await mountedModelSaid(
       reply({ text: `one [alpha](file:///tmp/alpha.md)`, attachments: [alpha] }),
     )
     try {
-      expect(mount.linkAt('alpha')).toBe('https://blob/alpha.md')
+      expect(snapshotUrlOf(mount.linkAt('alpha'))).toEqual(
+        viewerOf({ uploadId: 'up_alpha', name: 'report.md', source: 'file:///tmp/alpha.md' }),
+      )
 
       await mount.show(reply({ text: `two [beta](file:///tmp/beta.md)`, attachments: [beta] }))
-      expect(mount.linkAt('beta')).toBeNull()
+      expect(snapshotUrlOf(mount.linkAt('beta'))).toEqual(
+        viewerOf({ uploadId: 'up_beta', name: 'report.md', source: 'file:///tmp/beta.md' }),
+      )
     } finally {
       await mount.close()
     }
   })
 })
 
-const BLOB = 'https://blob/a&b.md'
-
 const entitySession = {
-  sessionId: 'session-1',
+  sessionId: SESSION,
   downloadUpload: async (): Promise<{ found: boolean; downloadUrl?: string | undefined }> => ({
-    found: true,
-    downloadUrl: BLOB,
+    found: false,
   }),
 }
 
 describe('a captured destination carrying a character reference', () => {
-  it('opens the stored URL for a named entity', async () => {
+  it('opens the viewer URL for a named entity', async () => {
     applyAttachmentDownloadSession(entitySession)
     const entry = entityReply({ link: '[report](file:///tmp/a&amp;b.md)' })
-    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+    expect(snapshotUrlOf(await linkAt({ entry, needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_entity', name: 'a&b.md', source: 'file:///tmp/a&b.md' }),
+    )
   })
 
-  it('opens the stored URL for a numeric entity', async () => {
+  it('opens the viewer URL for a numeric entity', async () => {
     applyAttachmentDownloadSession(entitySession)
     const entry = entityReply({ link: '[report](file:///tmp/a&#38;b.md)' })
-    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+    expect(snapshotUrlOf(await linkAt({ entry, needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_entity', name: 'a&b.md', source: 'file:///tmp/a&b.md' }),
+    )
   })
 
-  it('opens the stored URL for a backslash-escaped entity literal', async () => {
+  it('opens the viewer URL for a backslash-escaped entity literal', async () => {
     applyAttachmentDownloadSession(entitySession)
     const entry = entityReply({
       link: '[report](file:///tmp/a\\&amp;b.md)',
       attachment: escapedReport,
     })
-    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+    expect(snapshotUrlOf(await linkAt({ entry, needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_escaped', name: 'a&amp;b.md', source: 'file:///tmp/a&amp;b.md' }),
+    )
   })
 
-  it('opens the stored URL through a reference definition', async () => {
+  it('opens the viewer URL through a reference definition', async () => {
     applyAttachmentDownloadSession(entitySession)
     const entry = reply({
       text: 'the [report][doc]\n\n[doc]: file:///tmp/a&amp;b.md',
       attachments: [entityReport],
     })
-    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+    expect(snapshotUrlOf(await linkAt({ entry, needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_entity', name: 'a&b.md', source: 'file:///tmp/a&b.md' }),
+    )
   })
 
-  it('is not a link while the signer is pending', async () => {
+  it('is the viewer URL while the signer holds', async () => {
     applyAttachmentDownloadSession(signerPending)
     const entry = entityReply({ link: '[report](file:///tmp/a&amp;b.md)' })
-    expect(await linkAt({ entry, needle: 'report' })).toBeNull()
+    expect(snapshotUrlOf(await linkAt({ entry, needle: 'report' }))).toEqual(
+      viewerOf({ uploadId: 'up_entity', name: 'a&b.md', source: 'file:///tmp/a&b.md' }),
+    )
   })
 
-  it('opens no local target when the signer rejected it', async () => {
+  it('opens the viewer when the signer rejected it', async () => {
     applyAttachmentDownloadSession(signerThrows)
     const entry = entityReply({ link: '[report](file:///tmp/a&amp;b.md)' })
-    expect(await clicked({ entry, needle: 'report' })).toEqual({ opened: [], openedFiles: [] })
+    const opened = await clicked({ entry, needle: 'report' })
+    expect(opened.opened.map(snapshotUrlOf)).toEqual([
+      viewerOf({ uploadId: 'up_entity', name: 'a&b.md', source: 'file:///tmp/a&b.md' }),
+    ])
   })
 })
 
 describe('attachmentSourcesOf', () => {
   it('keeps an upload that carries a Markdown destination', () => {
-    expect(attachmentSourcesOf([log])).toEqual([
-      { source: destination, remote: { kind: 'upload', pathname: 'a/build.log' } },
+    expect(attachmentSourcesOf([log])).toMatchObject([
+      {
+        source: destination,
+        remote: { kind: 'snapshot', snapshot: { uploadId: 'up_1', name: 'build.log' } },
+      },
     ])
   })
 
