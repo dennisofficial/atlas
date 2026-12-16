@@ -3,6 +3,8 @@
 The agent stores its thread in an `EventStore`. The default store keeps the log in memory. Use a
 file store to persist threads, or write your own store.
 
+For a worker that can die between steps, use a [durable runtime](./durable.md) instead. A store alone has no durable inbox or writer fencing. Do not run two writers on the same file.
+
 ## inMemoryStore
 
 `inMemoryStore()` is the default. The log lives until the process exits.

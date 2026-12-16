@@ -52,7 +52,10 @@ export class EventHub {
     }
   }
 
+  constructor(private readonly observe?: (event: AgentEvent) => void) {}
+
   emit(event: AgentEvent): void {
+    this.observe?.(event)
     for (const stream of this.streams) stream.push(event)
     for (const handler of this.listeners) handler(event)
   }

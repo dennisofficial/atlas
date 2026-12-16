@@ -6,6 +6,7 @@ import type { AgentRecordPort } from '../record/agent-record.port'
 export type PendingDrain = {
   drafts: readonly EventDraft[]
   wakesTurn: boolean
+  consumedInboxIds?: readonly number[]
   acknowledge?: (() => void) | undefined
   release?: (() => void) | undefined
 }
@@ -43,7 +44,12 @@ export async function appendPending({
 
   if (waiting.drafts.length > 0) {
     try {
-      await record.append({ threadId, runId: ids.nextRunId(), drafts: waiting.drafts })
+      await record.append({
+        threadId,
+        runId: ids.nextRunId(),
+        drafts: waiting.drafts,
+        ...(waiting.consumedInboxIds && { consumedInboxIds: waiting.consumedInboxIds }),
+      })
     } catch (cause) {
       waiting.release?.()
       return { ok: false, cause }

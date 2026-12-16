@@ -3,6 +3,8 @@ import {
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
+  asAiSdkAgent,
+  sqliteRuntime,
   createAgent,
   type CreateAgentOptions,
   type Agent,
@@ -33,6 +35,24 @@ const compatible = createOpenAICompatible({
   baseURL: 'https://example.com/v1',
   apiKey: 'sk-test',
 })
+
+export const review = async (): Promise<string | undefined> => {
+  const runtime = sqliteRuntime('review.db')
+  try {
+    const agent = createAgent({
+      model: compatible.chatModel('review'),
+      runtime,
+      output: z.object({ verdict: z.string() }),
+      maxSteps: 5,
+      toolApproval: { edit: 'user-approval' },
+    })
+    asAiSdkAgent(agent)
+    const result = await agent.resume()
+    return result.output?.verdict
+  } finally {
+    await runtime.close()
+  }
+}
 
 export const customModel = (): Agent => createAgent({ model: compatible.chatModel('my-model') })
 

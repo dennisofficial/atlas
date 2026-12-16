@@ -7,6 +7,7 @@ export abstract class AgentRecordPort {
     parentRunId?: RunId | undefined
     depth?: number | undefined
     drafts: readonly EventDraft[]
+    consumedInboxIds?: readonly number[]
     signal?: AbortSignal | undefined
   }): Promise<Event[]>
 

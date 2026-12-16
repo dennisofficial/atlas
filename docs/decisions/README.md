@@ -38,3 +38,4 @@ says what it supersedes. Tactical choices and decisions that were later reversed
 | [0028](0028-mac-shell-is-electron.md)                     | The Mac shell is Electron; electrobun is deleted                                                                       |
 | [0029](0029-agent-host-is-a-nest-http-app.md)             | The agent host is a Nest HTTP app (Express + ws), the same stack as the API                                            |
 | [0030](0030-api-and-agent-host-are-one-render-service.md) | The API and the agent host run as one Nest app on one Render service; clients call both over tRPC                      |
+| [0031](0031-embedded-agent-runtime.md)                    | Embedded agents share Cloud's turn and recovery contracts, not its control plane                                       |

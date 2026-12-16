@@ -41,6 +41,24 @@ console.log(await agent.lastText())
 Run the file with `node --experimental-strip-types basic.ts` or `bun basic.ts`. The call resolves
 when the turn ends.
 
+## Resume after a worker restart
+
+```ts
+import { anthropic } from '@ai-sdk/anthropic'
+import { createAgent, sqliteRuntime } from '@byatlas/agent-sdk'
+
+const runtime = sqliteRuntime('./agent.db')
+const agent = createAgent({ model: anthropic('claude-opus-4-5'), runtime, threadId: 'review-123' })
+try {
+  if (process.argv[2]) await agent.enqueue(process.argv[2])
+  console.log(await agent.resume())
+} finally {
+  await runtime.close()
+}
+```
+
+Run with a prompt once. On restart, run without the prompt. Use Bun or Node 22.13+ for SQLite. For workers on different hosts, pass a `pg.Pool` to `postgresRuntime({ db })`. The SDK does not start workers or restore the filesystem. [Durable agents](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/durable.md) covers leases, recovery, approvals, limits, typed output and AI SDK UI streams.
+
 ## What you can do
 
 - [Getting started](https://github.com/dennisofficial/atlas/blob/main/packages/sdk/docs/getting-started.md): install, first agent, stream text, read the reply.

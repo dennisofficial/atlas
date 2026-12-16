@@ -20,6 +20,7 @@ import type { z } from 'zod'
 import { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 
 import { SdkEventNotDeclaredError } from './errors'
+import type { RuntimeLease } from './runtime'
 import type { EventStore, StoredEvent } from './store'
 
 const seqOf = (row: unknown): number | undefined => {
@@ -56,6 +57,12 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   private readonly chains = new Map<ThreadId, Promise<unknown>>()
   private readonly args: SdkRecordArgs
   private skipped = 0
+  private lease: RuntimeLease | undefined
+
+  bind(args: { threadId: ThreadId; lease: RuntimeLease | undefined }): void {
+    this.lease = args.lease
+    this.hydrated.delete(args.threadId)
+  }
 
   constructor(args: SdkRecordArgs) {
     super()
@@ -157,18 +164,17 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     threadId: ThreadId
     rows: readonly StoredEvent[]
     nextSeq: number
+    consumedInboxIds?: readonly number[] | undefined
   }): Promise<void> {
+    if (this.lease) {
+      const consumed = args.consumedInboxIds ?? []
+      await this.lease.append({ events: args.rows, consumed })
+    } else {
+      await this.args.store.append({ threadId: args.threadId, events: args.rows })
+    }
     const previousRows = this.rowsByThread.get(args.threadId) ?? []
-    const previousSeq = this.highWater.get(args.threadId) ?? 0
     this.rowsByThread.set(args.threadId, [...previousRows, ...args.rows])
     this.highWater.set(args.threadId, args.nextSeq)
-    try {
-      await this.args.store.append({ threadId: args.threadId, events: args.rows })
-    } catch (error) {
-      this.rowsByThread.set(args.threadId, previousRows)
-      this.highWater.set(args.threadId, previousSeq)
-      throw error
-    }
   }
 
   append: AgentRecordPort['append'] = async (args) =>
@@ -180,6 +186,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     parentRunId?: RunId | undefined
     depth?: number | undefined
     drafts: readonly EventDraft[]
+    consumedInboxIds?: readonly number[]
     signal?: AbortSignal | undefined
   }): Promise<Event[]> {
     await this.ensureHydrated(args.threadId)
@@ -193,7 +200,12 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       stamped.push(stampEvent({ draft, envelope }))
     }
     const base = this.highWater.get(args.threadId) ?? 0
-    await this.commit({ threadId: args.threadId, rows: stamped, nextSeq: base + stamped.length })
+    await this.commit({
+      threadId: args.threadId,
+      rows: stamped,
+      consumedInboxIds: args.consumedInboxIds,
+      nextSeq: base + stamped.length,
+    })
     this.args.onEvents?.(stamped)
     return stamped
   }

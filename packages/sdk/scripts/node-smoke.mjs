@@ -1,4 +1,12 @@
-import { EToolEffect, SchemaTool, TAKES_NO_PATHS, createAgent } from '@byatlas/agent-sdk'
+import { strict as assert } from 'node:assert'
+import {
+  EToolEffect,
+  SchemaTool,
+  TAKES_NO_PATHS,
+  createAgent,
+  sqliteRuntime,
+  asAiSdkAgent,
+} from '@byatlas/agent-sdk'
 import { z } from 'zod'
 
 class PingTool extends SchemaTool {
@@ -44,4 +52,17 @@ const model = {
 
 const agent = createAgent({ model, tools: [new PingTool()], analytics: false })
 const outcome = await agent.send('hi')
+assert.equal(outcome.status, 'completed')
+assert.equal((await asAiSdkAgent(agent).generate({ prompt: 'hi' })).text, 'hello from the sdk')
+if (process.getBuiltinModule?.('node:sqlite')) {
+  const runtime = sqliteRuntime(':memory:')
+  try {
+    const options = { runtime, model, threadId: 'packed-consumer', analytics: false }
+    await createAgent(options).enqueue('hi')
+    assert.equal((await createAgent(options).resume()).text, 'hello from the sdk')
+    assert.equal((await createAgent(options).resume()).status, 'idle')
+  } finally {
+    await runtime.close()
+  }
+}
 console.log(outcome.status)

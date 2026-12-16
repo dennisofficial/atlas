@@ -12,6 +12,6 @@ export default defineConfig({
   clean: true,
   outExtensions: () => ({ js: '.js' }),
   define: { __SDK_VERSION__: JSON.stringify(version) },
-  deps: { alwaysBundle: [/^@dltech\//] },
+  deps: { alwaysBundle: [/^@dltech\//], neverBundle: ['bun:sqlite'] },
   outputOptions: { comments: false },
 })
