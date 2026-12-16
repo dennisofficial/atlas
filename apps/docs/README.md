@@ -4,9 +4,11 @@ Public, static Next.js site for Atlas Cloud and the Agent SDK. Fumadocs compiles
 
 ## Edit a guide
 
-- **Cloud**: edit `content/cloud/<slug>.mdx`. Start with `title`, `description`, `task` and optional `keywords` in YAML frontmatter. The layout supplies the H1. Use `##` or `###` for linked sections. Add new slugs to `content/cloud/meta.json`. Link to `/cloud/<slug>` or `/sdk/<slug>`. Use `Steps` for a procedure and `Callout` for an important note.
+- **Cloud**: edit `content/cloud/<slug>.mdx`. Start with `title`, `description`, `task` and optional `keywords` in YAML frontmatter. The layout supplies the H1. Use `##` or `###` for linked sections. Link to `/cloud/<slug>` or `/sdk/<slug>`. Use `Steps` for a procedure and `Callout` for an important note.
 - **Agent SDK**: edit the [SDK Markdown](../../packages/sdk/docs/README.md) directly. Each `.md` file is a guide. Use a single H1, relative Markdown links and fenced code with a language. For a new guide add its slug and discovery metadata to `src/sdk-labels.ts`. `README.md` is `/sdk`. Link complete runnable files from `packages/sdk/examples/`. The SDK smoke test installs the tarball and typechecks the examples.
 - **Reference**: edit the SDK types and `packages/sdk/scripts/reference-prose*.ts`. `packDocs` builds `docs/reference.md` from the public exports and copies the guides and examples. Both the website and npm use this step. Don't commit build output or keep a second copy of any guide here.
+
+Add each new guide to `src/navigation.ts` once, with `index` first in each product. Use `topic` for a collapsible group and `label` for a shorter link title. This order also sets the previous and next links, sitemap and Markdown indexes. The sidebar and mobile Pages filter match page titles, labels, topics and sections, including closed topics. Use Search docs to search the contents of both products.
 
 ## Run and deploy
 

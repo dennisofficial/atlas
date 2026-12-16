@@ -1,20 +1,61 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { act } from 'react'
+import type { Section } from '../../navigation'
 import type { ShellPage, ShellTocItem } from '../types'
 import { productHref, productOf } from '../products'
 let Reader: typeof import('../reader').Reader
 
-const pages: ShellPage[] = [
-  { url: '/sdk', title: 'Overview', description: 'Start here.', product: 'Agent SDK' },
+const sections: Section<ShellPage>[] = [
   {
-    url: '/sdk/streaming',
-    title: 'Streaming',
-    description: 'Stream events.',
-    product: 'Agent SDK',
+    title: 'Get started',
+    groups: [
+      {
+        pages: [
+          { url: '/sdk', title: 'Overview', description: 'Start here.', product: 'Agent SDK' },
+        ],
+      },
+    ],
   },
-  { url: '/sdk/models', title: 'Models', description: 'Pick a model.', product: 'Agent SDK' },
+  {
+    title: 'Build agents',
+    groups: [
+      {
+        topic: 'Events',
+        pages: [
+          {
+            url: '/sdk/streaming',
+            title: 'Streaming',
+            description: 'Stream events.',
+            product: 'Agent SDK',
+          },
+        ],
+      },
+      {
+        topic: 'Core components',
+        pages: [
+          {
+            url: '/sdk/models',
+            title: 'Models',
+            label: 'Choose a model',
+            description: 'Pick a model.',
+            product: 'Agent SDK',
+          },
+        ],
+      },
+    ],
+  },
 ]
+
+async function filterPages(value: string) {
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Filter pages"]')
+  if (!input) throw new Error('Missing filter')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return input
+}
 
 const toc: ShellTocItem[] = [
   { url: '#first', title: 'First section', depth: 2 },
@@ -88,7 +129,7 @@ describe('Header', () => {
 describe('Reader', () => {
   test('renders breadcrumb, heading, description and markdown link', async () => {
     await mount(
-      <Reader pages={pages} current="/sdk/streaming" toc={toc}>
+      <Reader sections={sections} current="/sdk/streaming" toc={toc}>
         <p>Body content</p>
       </Reader>,
     )
@@ -101,7 +142,7 @@ describe('Reader', () => {
 
   test('links every page and marks the current one', async () => {
     await mount(
-      <Reader pages={pages} current="/sdk/streaming" toc={toc}>
+      <Reader sections={sections} current="/sdk/streaming" toc={toc}>
         <p>Body content</p>
       </Reader>,
     )
@@ -109,12 +150,70 @@ describe('Reader', () => {
     const current = link('a[href="/sdk/streaming"][aria-current="page"]')
     expect(current?.textContent).toBe('Streaming')
     expect(link('a[href="/sdk"]')?.textContent).toBe('Overview')
-    expect(link('a[href="/sdk/models"]')?.textContent).toBe('Models')
+    expect(link('a[href="/sdk/models"]')?.textContent).toBe('Choose a model')
+    const topics = document.querySelectorAll<HTMLButtonElement>('aside button[aria-expanded]')
+    expect([...topics].map((button) => button.getAttribute('aria-expanded'))).toEqual([
+      'true',
+      'false',
+    ])
+    await act(async () => topics[1]?.click())
+    expect(topics[1]?.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => topics[0]?.click())
+    expect(topics[0]?.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  test('filters collapsed pages by label, topic and section and clears on Escape', async () => {
+    await mount(
+      <Reader sections={sections} current="/sdk/streaming" toc={toc}>
+        Body
+      </Reader>,
+    )
+    const results = () => document.querySelector('[aria-label="Filtered pages"]')?.textContent
+    const input = await filterPages('  CHOOSE  ')
+    expect(results()).toContain('Choose a model')
+    expect(results()).not.toContain('Streaming')
+    await filterPages('core components')
+    expect(results()).toContain('Choose a model')
+    await filterPages('build agents')
+    expect(results()).toContain('Streaming')
+    expect(results()).toContain('Choose a model')
+    expect(results()).not.toContain('Overview')
+    await filterPages('nothing here')
+    expect(results()).toContain('No matching pages')
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[aria-label="Clear filter"]')?.click(),
+    )
+    expect(input.value).toBe('')
+    expect(document.activeElement).toBe(input)
+    await filterPages('events')
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(input.value).toBe('')
+    expect(results()).toBeUndefined()
+    expect(document.querySelector('aside [aria-expanded="true"]')?.textContent).toBe('Events')
+  })
+
+  test('opens Pages without focusing the filter and closes after choosing a guide', async () => {
+    await mount(
+      <Reader sections={sections} current="/sdk" toc={toc}>
+        Body
+      </Reader>,
+    )
+    const trigger = [...document.querySelectorAll('button')].find(
+      (item) => item.textContent === 'Pages',
+    )
+    await act(async () => trigger?.click())
+    expect(document.activeElement?.textContent).toBe('Pages')
+    const anchor = link('[role="dialog"] a[href="/sdk"]')
+    anchor?.addEventListener('click', (event) => event.preventDefault())
+    await act(async () => anchor?.click())
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false')
   })
 
   test('renders the table of contents with anchors', async () => {
     await mount(
-      <Reader pages={pages} current="/sdk/streaming" toc={toc}>
+      <Reader sections={sections} current="/sdk/streaming" toc={toc}>
         <p>Body content</p>
       </Reader>,
     )
@@ -125,7 +224,7 @@ describe('Reader', () => {
 
   test('closes the mobile contents sheet when a section is selected', async () => {
     await mount(
-      <Reader pages={pages} current="/sdk" toc={toc}>
+      <Reader sections={sections} current="/sdk" toc={toc}>
         <h2 id="first">Section</h2>
       </Reader>,
     )
@@ -142,7 +241,7 @@ describe('Reader', () => {
 
   test('renders previous and next page links', async () => {
     await mount(
-      <Reader pages={pages} current="/sdk/streaming" toc={toc}>
+      <Reader sections={sections} current="/sdk/streaming" toc={toc}>
         <p>Body content</p>
       </Reader>,
     )
@@ -156,7 +255,7 @@ describe('Reader', () => {
 
   test('omits the previous link on the first page', async () => {
     await mount(
-      <Reader pages={pages} current="/sdk" toc={toc}>
+      <Reader sections={sections} current="/sdk" toc={toc}>
         <p>Body content</p>
       </Reader>,
     )

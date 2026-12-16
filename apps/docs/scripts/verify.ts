@@ -25,6 +25,18 @@ for (const path of paths) {
     if (url.host === 'docs.byatlas.io') links.push(url.pathname + url.hash)
   })
   if (path === '/') continue
+  const root = path.split('/')[1]
+  const expected = paths.filter((item) => item.split('/')[1] === root)
+  const nav = $('nav[aria-label="Guide pages"]')
+  const pages = nav
+    .find('a[href^="/"]')
+    .toArray()
+    .map((link) => $(link).attr('href'))
+  if (
+    pages.join('\n') !== expected.join('\n') ||
+    nav.find('[aria-current="page"]').attr('href') !== path
+  )
+    throw new Error(`Incomplete or out-of-order guide navigation at ${path}`)
   const md = await read(markdownUrl(path).slice(1))
   if (!md.startsWith('# ')) throw new Error(`No Markdown for ${path}`)
   if (path.startsWith('/sdk')) {
