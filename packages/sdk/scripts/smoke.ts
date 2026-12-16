@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -64,13 +64,11 @@ execFileSync(
 )
 const installedDir = join(workdir, 'node_modules', '@byatlas', 'agent-sdk')
 const shippedExamples = join(installedDir, 'examples')
-for (const file of readdirSync(shippedExamples)) {
-  if (!file.endsWith('.ts')) continue
-  copyFileSync(join(shippedExamples, file), join(workdir, 'examples', file))
-}
+cpSync(shippedExamples, join(workdir, 'examples'), { recursive: true })
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
 const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {
   cwd: workdir,
   encoding: 'utf8',
 })
 process.stdout.write(output)
+execFileSync('bun', [join(here, 'ci-investigator-smoke.ts')], { cwd: workdir, stdio: 'inherit' })
