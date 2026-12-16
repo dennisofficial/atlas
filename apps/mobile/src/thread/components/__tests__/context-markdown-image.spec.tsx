@@ -1,7 +1,8 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
-import { act, createElement, type ReactNode, useEffect } from 'react'
+import { act, createElement, type ReactNode } from 'react'
+import { reactNativeMock } from '../../__tests__/react-native-mock'
 
 const PATH = 'artifacts/choose.png'
 const IMAGE_URL = 'https://files.example/choose.png'
@@ -21,28 +22,7 @@ const api = {
   },
 }
 
-type TLayoutEvent = { nativeEvent: { layout: { width: number; height: number } } }
-
-mock.module('react-native', () => ({
-  AppState: {
-    addEventListener: () => ({ remove: () => undefined }),
-    currentState: 'active',
-  },
-  Pressable: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
-  View: ({
-    children,
-    onLayout,
-  }: {
-    children?: ReactNode
-    onLayout?: (event: TLayoutEvent) => void
-  }) => {
-    useEffect(() => {
-      onLayout?.({ nativeEvent: { layout: { width: 300, height: 300 } } })
-    }, [onLayout])
-    return createElement('div', null, children)
-  },
-}))
+mock.module('react-native', reactNativeMock)
 
 mock.module('@dltech/atlas-ui-native', () => ({
   ETextRole: { Sm: 'sm' },
