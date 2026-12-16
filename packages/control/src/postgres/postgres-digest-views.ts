@@ -13,15 +13,12 @@ import type {
 } from '../port'
 import { trackedPullRequestsOf } from '../tracked-pull-requests'
 import {
-  branchesColumn,
-  leasesColumn,
+  digestFactsCodecs,
+  digestFactsColumns,
   liveSessionsColumn,
   markReadFactsColumn,
-  prStatesColumn,
   queuedSinceColumn,
   scopeOfSessions,
-  subscriptionsColumn,
-  threadsOfIdsColumn,
   threadsOfSessionsColumn,
   viewsColumn,
 } from './postgres-digest-view-sql'
@@ -121,47 +118,62 @@ const queuedOf = (rows: string): Map<string, string> =>
 
 const liveOf = (rows: string): Set<string> => new Set(z.array(z.string()).parse(JSON.parse(rows)))
 
+const rowsOf = (args: {
+  columns: Record<keyof typeof digestFactsCodecs, string>
+  views: SessionViewRow[]
+}): DigestViewRows => {
+  const rows = args.columns
+  const branches = z.array(branchSchema).parse(JSON.parse(rows.branches))
+  const subscriptions = z.array(subscriptionSchema).parse(JSON.parse(rows.subscriptions))
+  const prStates = z.array(prStateSchema).parse(JSON.parse(rows.prStates))
+  return {
+    threads: threadsOf(rows.threads),
+    views: args.views,
+    leases: z.array(leaseSchema).parse(JSON.parse(rows.leases)),
+    liveSessionIds: liveOf(rows.liveSessionIds),
+    queuedSince: queuedOf(rows.queuedSince),
+    pullRequests: trackedPullRequestsOf({ branches, subscriptions, states: prStates }),
+  }
+}
+
+const nullableText = { codecId: 'pg/text@1', nullable: true } as const
+
 export const readDigestViewsIn = async (params: {
   tx: Tx
   sessionIds: readonly string[]
   threadIds: readonly string[]
 }): Promise<DigestViewRows> => {
-  if (params.sessionIds.length === 0) return emptyRows()
+  const { tx, sessionIds, threadIds } = params
+  if (sessionIds.length === 0) return emptyRows()
   const scope = scopeOfSessions(params)
-  const [row] = await params.tx.query(
-    params.tx.raw.sql`SELECT
-      ${threadsOfIdsColumn({ ...scope, threads: JSON.stringify([...params.threadIds]) })},
-      ${viewsColumn(scope)},
-      ${leasesColumn(scope)},
-      ${liveSessionsColumn(scope)},
-      ${queuedSinceColumn(scope)},
-      ${branchesColumn(scope)},
-      ${subscriptionsColumn(scope)},
-      ${prStatesColumn(scope)}`
-      .returnsRow({
-        threads: 'pg/text@1',
-        views: 'pg/text@1',
-        leases: 'pg/text@1',
-        liveSessionIds: 'pg/text@1',
-        queuedSince: 'pg/text@1',
-        branches: 'pg/text@1',
-        subscriptions: 'pg/text@1',
-        prStates: 'pg/text@1',
-      })
+  const facts = digestFactsColumns({ ...scope, threads: JSON.stringify(threadIds) })
+  const [sessionId] = sessionIds
+  if (sessionIds.length === 1 && sessionId !== undefined) {
+    const [row] = await tx.query(
+      tx.raw.sql`SELECT ${facts},
+          v."sessionId", v."threadId", v."atSeq", v."foldKey", v."state"
+        FROM (VALUES (${sessionId}::text)) AS requested(id)
+        LEFT JOIN "public"."SessionView" v ON v."sessionId" = requested.id`
+        .returnsRow({
+          ...digestFactsCodecs,
+          sessionId: nullableText,
+          threadId: nullableText,
+          atSeq: { codecId: 'pg/int4@1', nullable: true },
+          foldKey: nullableText,
+          state: nullableText,
+        })
+        .build(),
+    )
+    if (row === undefined) return emptyRows()
+    return rowsOf({ columns: row, views: row.sessionId === null ? [] : [viewSchema.parse(row)] })
+  }
+  const [row] = await tx.query(
+    tx.raw.sql`SELECT ${facts}, ${viewsColumn(scope)}`
+      .returnsRow({ ...digestFactsCodecs, views: 'pg/text@1' })
       .build(),
   )
   if (row === undefined) return emptyRows()
-  const branches = z.array(branchSchema).parse(JSON.parse(row.branches))
-  const subscriptions = z.array(subscriptionSchema).parse(JSON.parse(row.subscriptions))
-  const prStates = z.array(prStateSchema).parse(JSON.parse(row.prStates))
-  return {
-    threads: threadsOf(row.threads),
-    views: viewsOf(row.views),
-    leases: z.array(leaseSchema).parse(JSON.parse(row.leases)),
-    liveSessionIds: liveOf(row.liveSessionIds),
-    queuedSince: queuedOf(row.queuedSince),
-    pullRequests: trackedPullRequestsOf({ branches, subscriptions, states: prStates }),
-  }
+  return rowsOf({ columns: row, views: viewsOf(row.views) })
 }
 
 export const readMarkReadViewsIn = async (params: {

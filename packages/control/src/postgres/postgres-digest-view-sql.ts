@@ -14,7 +14,7 @@ export const scopeOfSessions = (args: {
   sessions: JSON.stringify([...args.sessionIds]),
 })
 
-export const threadsOfIdsColumn = (args: DigestViewScope & { threads: string }) =>
+const threadsOfIdsColumn = (args: DigestViewScope & { threads: string }) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id', t."id", 'sessionId', t."sessionId", 'headSeq', t."headSeq",
       'headHash', t."headHash", 'visibility', t."visibility")), '[]'::jsonb)::text
@@ -42,7 +42,7 @@ export const viewsColumn = (args: DigestViewScope) =>
     { views: 'pg/text@1' },
   )
 
-export const leasesColumn = (args: DigestViewScope) =>
+const leasesColumn = (args: DigestViewScope) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'sessionId', l."sessionId", 'epoch', l."epoch", 'holderHostId', l."holderHostId",
       'wantsHolder', l."wantsHolder", 'attempts', l."attempts",
@@ -79,7 +79,7 @@ export const queuedSinceColumn = (args: DigestViewScope) =>
     queuedSince: 'pg/text@1',
   })
 
-export const branchesColumn = (args: DigestViewScope) =>
+const branchesColumn = (args: DigestViewScope) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'sessionId', b."sessionId", 'headRepo', b."headRepo", 'branch', b."branch",
       'firstSeenSeq', b."firstSeenSeq",
@@ -90,7 +90,7 @@ export const branchesColumn = (args: DigestViewScope) =>
     { branches: 'pg/text@1' },
   )
 
-export const subscriptionsColumn = (args: DigestViewScope) =>
+const subscriptionsColumn = (args: DigestViewScope) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'sessionId', p."sessionId", 'repo', p."repoFullName", 'number', p."prNumber")),
       '[]'::jsonb)::text
@@ -98,7 +98,7 @@ export const subscriptionsColumn = (args: DigestViewScope) =>
     WHERE p."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb))))
     AS "subscriptions"`.returnsRow({ subscriptions: 'pg/text@1' })
 
-export const prStatesColumn = (args: DigestViewScope) =>
+const prStatesColumn = (args: DigestViewScope) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(DISTINCT element), '[]'::jsonb)::text
     FROM (
       SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -138,6 +138,25 @@ export const prStatesColumn = (args: DigestViewScope) =>
     ) matched
     CROSS JOIN LATERAL jsonb_array_elements(matched."states") AS element)
     AS "prStates"`.returnsRow({ prStates: 'pg/text@1' })
+
+export const digestFactsCodecs = {
+  threads: 'pg/text@1',
+  leases: 'pg/text@1',
+  liveSessionIds: 'pg/text@1',
+  queuedSince: 'pg/text@1',
+  branches: 'pg/text@1',
+  subscriptions: 'pg/text@1',
+  prStates: 'pg/text@1',
+} as const
+
+export const digestFactsColumns = (args: DigestViewScope & { threads: string }) =>
+  args.tx.raw.sql`${threadsOfIdsColumn(args)},
+      ${leasesColumn(args)},
+      ${liveSessionsColumn(args)},
+      ${queuedSinceColumn(args)},
+      ${branchesColumn(args)},
+      ${subscriptionsColumn(args)},
+      ${prStatesColumn(args)}`.returnsRow(digestFactsCodecs)
 
 export const markReadFactsColumn = (args: { tx: Tx; sessionId: string }) =>
   args.tx.raw.sql`(SELECT jsonb_build_object(
