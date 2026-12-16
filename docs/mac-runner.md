@@ -16,14 +16,13 @@ already on all day for the iOS simulators, so it runs that one job.
   a launchd agent otherwise gets only `/usr/bin:/bin:/usr/sbin:/sbin`.
 - **Toolchain** the job uses, all present on the host: Xcode 27.2 with `xcodebuild` and `iconutil`,
   Homebrew's node 24, Bun via `oven-sh/setup-bun`, and `cliclick` at `~/.local/bin/cliclick`
-  (built from source, because `/opt/homebrew` belongs to `dennis` and `atlas-sim` is not an admin).
+  (built from source, because `/opt/homebrew` belongs to `dennis`).
   The job's `brew install cliclick` step is skipped when `cliclick` is already on PATH.
-- **`atlas-sim` has no passwordless sudo**, so nothing is installed system-wide and no dedicated
-  `gha-runner` user exists. The job therefore runs as the same user the simulators run as. It does
-  not touch Simlock, its leases, its baselines or `~/atlas-builds`; it builds in its own checkout
-  under `~/actions-runner/_work`. What it does share is the CPU: a packaging run next to seven
-  leased simulators slows both. Keep the two apart when a rehearsal and a simulator check matter at
-  the same time.
+- **`atlas-sim` is an admin with passwordless sudo** (`/etc/sudoers.d/atlas-sim`), so an agent
+  fixes the host over SSH. The Mac is a dedicated rack machine, and the job runs as the same user
+  the simulators run as. It does not touch Simlock, its leases, its baselines or `~/atlas-builds`;
+  it builds in its own checkout under `~/actions-runner/_work`. What it does share is the CPU: a
+  packaging run next to seven leased simulators slows both.
 - **Not ephemeral.** Between runs the workspace is reused, so `actions/checkout` cleans it
   (`git clean -ffdx` and `reset --hard` by default), and the job ends by removing its own temp
   evidence. Ephemeral re-registration would need a long-lived admin token on the Mac, which is a
@@ -55,13 +54,24 @@ runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.h
   labels, start the service.
 - Pause it: `gh variable set MAC_RUNNER -R dennisofficial/atlas --body ''`, and put `atlas-mac`
   back to resume.
-- The native browser tests need Accessibility (cliclick) and Screen Recording (`screencapture`)
-  permission in the `atlas-sim` session. If they fail with dropped clicks or a wallpaper-only
-  screenshot, grant both to the runner in System Settings on the Mac and re-run.
-- **The console session must be unlocked.** A locked screen puts the login shield over every
-  window, so no app window becomes visible or takes focus: the first GUI step fails with
-  `the probe did not finish in time` and `Render frame was disposed before the request completed`,
-  or with an empty `focusedContents`. Waking the display with `caffeinate -u` does not clear the
-  lock. Keep the Mac unlocked while CI uses it: in System Settings, Lock Screen, set "Require
-  password after screen saver begins or display is turned off" to Never, so a wake resumes the
-  session instead of asking for the password nobody has over SSH.
+- Nobody may use the Mac's screen while the job runs: the native browser tests drive the real
+  pointer and keyboard, so a Screen Sharing click fails them.
+
+## One-time host setup
+
+The GUI steps need an unlocked `atlas-sim` session with these grants. Each was set once on
+2026-12-16; a rebuilt host needs them again.
+- **No screen lock.** The Mac has no monitor, so macOS treats the display as off and locks the
+  session at login. A locked session fails the first GUI step with
+  `the probe did not finish in time` and an empty `focusedContents`. Fix, run inside the GUI
+  session: `sudo launchctl asuser 502 sudo -u atlas-sim sysadminctl -screenLock off -password <pw>`
+  (plain `sudo -u` fails with `MKBDeviceSetGracePeriod error -17`), plus `sudo pmset -a
+  displaysleep 0`, then unlock once over Screen Sharing or restart. The password is in
+  `/var/root/atlas-sim.password`.
+- **Accessibility and Screen Recording** for `~/actions-runner/bin/Runner.Listener` and
+  `Runner.Worker` (System Settings, Privacy & Security). Restart the service after a grant:
+  `launchctl kickstart -k gui/502/actions.runner.dennisofficial-atlas.atlas-mac-mini`.
+- **The monthly screen capture prompt.** macOS asks again whether `bash` may capture the screen
+  directly, and the prompt covers the composition test's sample point. Click Allow once, then push
+  the approval date out from a Terminal with Full Disk Access:
+  `defaults write "$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals" /bin/bash -date "3024-01-01 00:00:00 +0000"`.
