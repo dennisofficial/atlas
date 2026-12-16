@@ -9,7 +9,6 @@ import {
   code,
   declarationOf,
   documentationOf,
-  fenceFlags,
   hasModifier,
   memberRows,
   parameterRows,
@@ -97,7 +96,24 @@ const typeBlocks = (
   prose: ReferenceEntryProse,
   checker: ts.TypeChecker,
 ): Blocks => {
-  const signature = `type ${declaration.name.getText()}${typeParameters(declaration)} = ${checker.typeToString(type, declaration, fenceFlags)}`
+  const body =
+    type.isUnion() &&
+    ts.isTypeAliasDeclaration(declaration) &&
+    ts.isTypeReferenceNode(declaration.type)
+      ? declaration.type
+      : checker.typeToTypeNode(
+          type,
+          declaration,
+          ts.NodeBuilderFlags.NoTruncation |
+            ts.NodeBuilderFlags.InTypeAlias |
+            ts.NodeBuilderFlags.UseAliasDefinedOutsideCurrentScope |
+            ts.NodeBuilderFlags.MultilineObjectLiterals,
+        )
+  if (!body) throw new Error(`Cannot render ${declaration.name.getText()}`)
+  const definition = ts
+    .createPrinter({ removeComments: true })
+    .printNode(ts.EmitHint.Unspecified, body, declaration.getSourceFile())
+  const signature = `type ${declaration.name.getText()}${typeParameters(declaration)} = ${definition}`
   const members = visibleMembers({ type, owner: undefined, checker })
   return {
     signature,

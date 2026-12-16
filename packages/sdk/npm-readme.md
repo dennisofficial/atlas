@@ -4,6 +4,8 @@ Run a coding agent inside a Node.js or Bun application with the Vercel AI SDK. N
 
 [Quickstart](https://docs.byatlas.io/sdk/getting-started) | [Guides](https://docs.byatlas.io/sdk) | [Cookbooks](https://docs.byatlas.io/sdk#cookbooks) | [API reference](https://docs.byatlas.io/sdk/reference) | [Examples](https://github.com/dennisofficial/atlas/tree/main/packages/sdk/examples)
 
+[Send a screenshot or a PDF](https://docs.byatlas.io/sdk/conversations#send-an-image-or-a-file), [control tool execution](https://docs.byatlas.io/sdk/controls), [connect Vercel AI SDK UI](https://docs.byatlas.io/sdk/ai-sdk) or [troubleshoot a turn](https://docs.byatlas.io/sdk/troubleshooting).
+
 ## For coding agents
 
 Prefer the documentation shipped with the installed version:

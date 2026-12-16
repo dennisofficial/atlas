@@ -1,10 +1,5 @@
 import ts from 'typescript'
 
-export const fenceFlags =
-  ts.TypeFormatFlags.NoTruncation |
-  ts.TypeFormatFlags.InTypeAlias |
-  ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope
-
 export const cellFlags =
   ts.TypeFormatFlags.NoTruncation |
   ts.TypeFormatFlags.InTypeAlias |
@@ -148,10 +143,7 @@ const isLocalAlias = (symbol: ts.Symbol, documented: ReadonlySet<string>): boole
   return (symbol.declarations ?? []).some((declaration) => {
     const file = declaration.getSourceFile()
     if (file.isDeclarationFile || file.fileName.includes('/node_modules/')) return false
-    const generic =
-      (ts.isTypeAliasDeclaration(declaration) || ts.isInterfaceDeclaration(declaration)) &&
-      (declaration.typeParameters?.length ?? 0) > 0
-    return !generic
+    return true
   })
 }
 
@@ -219,7 +211,7 @@ export const parameterRows = (args: {
         code(parameter.name),
         code(typeName(type, node, args.checker)),
         isOptionalParameter(parameter) ? 'no' : 'yes',
-        documentationOf(parameter, args.checker) || `The \`${parameter.name}\` argument.`,
+        args.override?.[parameter.name] ?? documentationOf(parameter, args.checker),
       ],
     ]
   })

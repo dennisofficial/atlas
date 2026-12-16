@@ -58,6 +58,21 @@ describe('generateReference', () => {
     expect(tables(reference).length).toBeGreaterThan(10)
   })
 
+  test('explains every field, argument, method and enum value', () => {
+    const unexplained = tables(reference).flatMap((block) =>
+      block.split('\n').filter((row) => !cellsOf(row).at(-1)?.trim()),
+    )
+    expect(unexplained).toEqual([])
+    expect(reference).not.toMatch(/The `\w+` argument\./)
+    expect(sectionOf('fileStore')).toMatch(/\| `directory` \| `string` \| yes \| \S/)
+  })
+
+  test('keeps named event types compact and prints object fields on separate lines', () => {
+    expect(sectionOf('StoredEvent')).toContain('Stamped<EventBody | PluginEventBody>')
+    expect(sectionOf('AgentEventOf')).toMatch(/Extract<AgentEvent, \{\s+type: K;?\s+\}>/)
+    expect(sectionOf('Agent')).toMatch(/\n +send\(input: SendInput\)/)
+  })
+
   test('leaks no build path, internal module name or TODO', () => {
     expect(reference).not.toMatch(/\/atlas\/|packages\/|@dltech\/|\/home\/|import\(/)
     expect(reference).not.toContain('TODO')
@@ -96,6 +111,12 @@ describe('generateReference', () => {
     expect(postgres).toContain('| `db` | `PostgresPool` | yes |')
     expect(postgres).toContain('| `leaseMs` | `number` | no |')
     expect(postgres).not.toContain('| `options` |')
+  })
+
+  test('expands the adapter options even when they are generic', () => {
+    const adapter = sectionOf('asAiSdkAgent')
+    expect(adapter).toContain('| `id` | `string \\| undefined` | no |')
+    expect(adapter).toContain('| `tools` | `TOOLS \\| undefined` | no |')
   })
 
   test('expands a plugin’s options to the fields it reads', () => {

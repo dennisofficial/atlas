@@ -3,12 +3,26 @@
 These are the known limits of the in-process SDK.
 - No built-in compaction. Pass `contextRelief` to supply one. See [Advanced](./advanced.md#contextrelief).
 - No built-in sub-agents. Build one as a tool. See [Sub-agents](./sub-agents.md).
-- Plugins run only their pod slot. A member that needs the daemon or the control plane (`call`,
-  `control`, `messages`, `classifier`, `sessions`, `worktrees`, `analytics`, `resources`, `view`,
-  `onDaemonEvent`) throws `SdkUnsupportedError`.
+- No daemon and no control plane. A plugin runs only its pod slot: its tools, hooks, prompts and
+  events all work. A member that needs the daemon throws `SdkUnsupportedError`, which names the
+  member: `call`, `control.exposePort`, `control.settingsVersions`, `control.memory`, `view` and
+  `onDaemonEvent`. The others report the gap their own way: `crew` and `worktrees` throw an `Error`
+  that says the pod has none, `sessions.spawn` throws, `messages.send` and `sessions.archive`
+  return a `refused` result, and `classifier.status` reports `on: false`.
+- One agent serves one thread. `threadId` is fixed at `createAgent`, so there is no way to point a
+  running agent at another thread.
+- `enqueue` needs a `runtime`. With a store alone it rejects, because there is no durable inbox to
+  write to.
 - Rewound `tool_search` results are not excluded from tool selection.
 - `interrupt()` drops steers that it did not take in. Their `send` resolves with the interrupted
   outcome, and they do not replay on a later turn.
+- Tools run in your process. `effect` and `pathFields` describe a call: `effect` decides how a
+  missing result is recovered and whether calls may run together, and no permission gate reads
+  either one.
+- Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
+  [Conversations](./conversations.md#send-an-image-or-a-file).
+- A child agent shares no spend and no stream with its parent. See
+  [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 
 ## Durability and scheduling
 

@@ -7,19 +7,34 @@ const toolMembers = {
   inputSchema: 'A Zod schema; the loop validates the input before the tool runs.',
 }
 
+const claimMembers = {
+  pathFields:
+    'The input fields that name a path. `TAKES_NO_PATHS` when none do; absent means the tool may touch paths it cannot name.',
+  claimsDeeds:
+    'A claim of the deeds the call performs, for a host that classifies risk before it approves the call.',
+  isConcurrencySafe:
+    'Whether one parsed input may run beside other calls. Absent or false runs the call alone.',
+  revealsWholeFile:
+    'Whether the result gave the model a whole file, for a host that tracks what the model has read.',
+  revealsLinesOf: 'The files whose lines the result showed the model.',
+  cloudSettingsChangedBy:
+    'The Cloud settings a successful call changed, so the host reloads what depends on them.',
+}
+
 export const toolGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Tools',
     intro:
-      'Pass AI SDK tools or `ToolDefinition` instances in `tools`. Every tool call the model makes is dispatched through the loop, so limits, approvals and the event stream see it.',
+      'The prebuilt tools `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Import other symbols from `@byatlas/agent-sdk`. Pass AI SDK tools or `ToolDefinition` instances in `tools`. Every tool call the model makes is dispatched through the loop, so limits, approvals and the event stream see it.',
     entries: [
       {
         name: 'ToolDefinition',
         summary:
-          'The tool base class the loop understands. Set `deferred: true` to keep a tool out of the first step until the model picks it with `tool_search`.',
+          'The tool base class the loop understands. Set `deferred: true` on a subclass to keep the tool out of the first step until the model picks it with `tool_search`. The optional claims tell a host what the call touches.',
         members: {
           ...toolMembers,
-          deferred: 'Discoverable through `tool_search`, not declared up front.',
+          ...claimMembers,
+          invoke: 'Runs the call and returns its outcome. `SchemaTool` implements this for you.',
         },
       },
       {
@@ -38,25 +53,46 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
         summary: 'What `SchemaTool.run` receives.',
         members: {
           input: 'The parsed input.',
-          signal: 'Aborted when the turn is interrupted.',
-          idempotencyKey: 'Stable key for a retried call.',
+          signal: 'Aborts when the turn is interrupted, stopped or handed off.',
+          idempotencyKey: 'The run and call id of this call, stable when the loop retries it.',
           projectDirectory: 'The agent’s working directory.',
           homeDirectory: 'The home directory, when known.',
+          activeWorktree: 'The worktree the turn is in, when one was entered.',
           threadId: 'The thread the call belongs to.',
+          onOutput:
+            'Streams a `stdout` or `stderr` chunk to `tool-output` listeners while the call runs.',
+          threadRequest:
+            'Asks the host for the assembled thread and its tools, for a tool that runs its own model call.',
         },
       },
       {
         name: 'ToolOutcome',
         summary:
-          'What a tool returns: a result for the model, or a failure reason it can read and retry.',
+          'What a tool returns: a result for the model, a failure reason it can read and retry, or a parked call that waits for a result from outside the turn.',
       },
       {
         name: 'ToolDeclaration',
-        summary: 'The metadata the loop keeps for one tool: its name, description and effect.',
+        summary:
+          'The metadata the loop keeps for one tool: its name, description and effect, plus the claims it makes.',
+        members: {
+          name: toolMembers.name,
+          description: toolMembers.description,
+          effect: toolMembers.effect,
+          deferred: 'Kept out of the model’s tool list until `tool_search` selects it.',
+          inputSchema: 'The Zod schema the loop validates the input with.',
+          jsonSchema: 'A JSON schema to show the model instead of converting `inputSchema`.',
+          ...claimMembers,
+        },
       },
       {
         name: 'EToolEffect',
         summary: 'What a call may do to the world. AI SDK tools are treated as destructive.',
+        members: {
+          Read: 'Changes nothing. Recovery may run the call again when its result is missing.',
+          Write: 'Adds or changes data. A dispatched call with no recorded result is not replayed.',
+          Destructive:
+            'Removes or overwrites data, or may do either. Treated as the riskiest effect; a dispatched call with no recorded result is not replayed.',
+        },
       },
       {
         name: 'TAKES_NO_PATHS',
@@ -97,7 +133,7 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'AgentEvent',
         summary:
-          'The event union: the loop’s step events, each stored row as it is appended, and the turn’s outcome.',
+          'The event union: live step events, appended core events and the turn outcome. Read custom plugin rows from `history()`.',
       },
       {
         name: 'AgentEventOf',

@@ -9,7 +9,11 @@ import {
 } from '@byatlas/agent-sdk'
 
 class EchoModel extends ModelPort {
-  readonly identity: ProviderIdentity = { id: 'echo', modelId: 'echo-1' }
+  override readonly identity: ProviderIdentity = { id: 'echo', modelId: 'echo-1' }
+
+  override traits() {
+    return { contextWindow: 200_000, cost: { inputPerMillion: 3, outputPerMillion: 15 } }
+  }
 
   async step(_args: {
     assembled: Assembled
@@ -20,10 +24,13 @@ class EchoModel extends ModelPort {
       parts: [{ type: 'text', text: 'echo' }],
       toolCalls: [],
       finishReason: EFinishReason.Stop,
+      usage: { inputTokens: 12, outputTokens: 3 },
     }
   }
 }
 
 const agent = createAgent({ model: new EchoModel() })
 
-console.log((await agent.send('Say something.')).status)
+const outcome = await agent.send('Say something.')
+
+console.log(outcome.status, outcome.text, outcome.spend?.costUsd)

@@ -7,8 +7,16 @@
 ## What are you building?
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
-- **Chat app:** [Keep one thread per conversation](./conversations.md), [stream replies to AI SDK UI](./durable.md#use-ai-sdk-ui), [mount the agent in a web app](./web-chat.md) and [read committed events](./events.md) after a reconnect.
+- **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react) and [read committed events](./events.md) after a reconnect.
+- **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [validate the final answer](./controls.md#validate-the-final-reply).
+- **Automated workflow:** [Choose which tools can run](./controls.md#decide-which-tools-can-run), [set a budget](./controls.md#bound-a-turn) and [handle a failed turn](./troubleshooting.md).
 - **CI worker:** [Queue a job and resume it](./durable.md), [check status from another process](./durable.md#check-from-a-different-process), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
+
+## Choose an entry point
+
+Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`.
+
+For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 
 ## Cookbooks
 
@@ -35,7 +43,9 @@ The SDK does not restore your workspace or guarantee that an external action hap
 
 ## Extend the agent
 
-- [Models](./models.md): change providers or implement a model port.
+- [Models](./models.md): set generation options, switch providers or implement a model port.
+- [Conversations](./conversations.md): steer an active turn, send files and handle outcomes.
+- [Vercel AI SDK](./ai-sdk.md): generate a reply, stream one or answer a tool request from React.
 - [Plugins](./plugins.md): add prompts, hooks, tools and events.
 - [Sub-agents](./sub-agents.md): delegate work to a separate thread.
 - [Advanced](./advanced.md): supply context compaction or change loop dependencies.

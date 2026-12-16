@@ -1,7 +1,6 @@
 # Analytics
 
-Anonymous usage analytics are on by default. They go to the Atlas PostHog project. Nothing they
-carry identifies a person or a machine.
+Usage analytics are on by default. The SDK sends the events below to the Atlas PostHog project with a random process ID unless you configure another ID or destination.
 
 ## What is sent
 
@@ -12,26 +11,40 @@ Two events are sent.
 | `sdk agent created` | `sdkVersion`, `runtime`, `runtimeVersion`, `os`, `arch`, `toolCount`, `pluginNames`, `customPluginCount`, `storeKind`                                                 |
 | `sdk turn ended`    | `sdkVersion`, `status`, `providerId`, `modelId`, `steps`, `toolCalls`, `durationMs`, `inputTokens`, `outputTokens`, `cacheReadTokens`, and `failureKind` on a failure |
 
-The distinct id is one random UUID per process, shared by every agent in it. PostHog builds no
-person profile.
+`runtime` is `bun` or `node`. `storeKind` is `memory`, `file` or `custom`, and an agent with a
+`runtime` reports `custom`. `pluginNames` lists the built-in plugins only, and
+`customPluginCount` counts the rest.
+
+One `createAgent` sends `sdk agent created`. One driver run sends `sdk turn ended`, so a turn that
+keeps going after a steer can send more than one before it finally ends.
+
+The default distinct ID is one random UUID per process, shared by every agent in it. The default client disables person profiles. Use opaque identifiers: a custom `distinctId`, provider ID or model ID is sent as supplied.
 
 ## What is never sent
 
 Prompts, message text, tool names, tool inputs, tool outputs, file paths, the working directory,
 thread ids, error messages and credentials.
 
-Capture is fire-and-forget. It never throws and never blocks a turn.
+Capture is fire-and-forget. It never throws and never blocks a turn, and the default client sends
+at once with a one-second timeout, so a captured event never holds the process open.
 
 ## The three opt-outs
 
-| Opt-out                                    | Effect                        |
-| ------------------------------------------ | ----------------------------- |
-| `createAgent({ model, analytics: false })` | No analytics for this agent.  |
-| `DO_NOT_TRACK=1`                           | No analytics for the process. |
-| `ATLAS_TELEMETRY_DISABLED=1`               | No analytics for the process. |
+| Opt-out                                    | Effect                       |
+| ------------------------------------------ | ---------------------------- |
+| `createAgent({ model, analytics: false })` | No analytics for this agent. |
+| `DO_NOT_TRACK=1`                           | Disable the default sink.    |
+| `ATLAS_TELEMETRY_DISABLED=1`               | Disable the default sink.    |
 
-The two environment variables win over the default sink. Analytics are also off when `NODE_ENV` is
-`test` or `ATLAS_TESTING=1`, so a test never reaches PostHog.
+The default sink also stays off when `NODE_ENV=test` or `ATLAS_TESTING=1`. These settings do not disable an explicitly supplied custom sink.
+
+## A custom host
+
+`ATLAS_POSTHOG_HOST` points the default sink at another host, such as a local collector in a test:
+
+```sh
+ATLAS_POSTHOG_HOST=http://127.0.0.1:59599 node app.mjs
+```
 
 ## A custom sink
 
@@ -42,4 +55,27 @@ even when an environment opt-out is set. Pass `{ distinctId }` to set the id on 
 const agent = createAgent({ model, analytics: { distinctId: 'my-user' } })
 ```
 
-A custom sink implements `ProductAnalytics` from `@dltech/atlas-observability`: `capture({ userId, event, properties })` and `flush()`.
+To receive the events locally, use `CreateAgentOptions` for the type. No separate analytics package is required.
+
+```ts
+import { createAgent, type CreateAgentOptions } from '@byatlas/agent-sdk'
+
+const counts = new Map<string, number>()
+const analytics = {
+  capture({ event }) {
+    counts.set(event, (counts.get(event) ?? 0) + 1)
+  },
+  async flush() {
+    console.log(Object.fromEntries(counts))
+  },
+} satisfies CreateAgentOptions['analytics']
+
+const local = createAgent({ model, analytics })
+try {
+  await local.send('Say hello.')
+} finally {
+  await analytics.flush()
+}
+```
+
+A normal single turn should log one creation and one turn end. Implement both methods. The SDK calls only `capture`; keep it fast and synchronous. Your application decides when to flush buffered events.

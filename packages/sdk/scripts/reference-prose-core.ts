@@ -1,3 +1,4 @@
+import { modelGroups } from './reference-prose-models'
 import type { ReferenceGroupProse } from './reference-prose-types'
 
 export const creatingGroups: readonly ReferenceGroupProse[] = [
@@ -9,6 +10,10 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'createAgent',
         summary: 'Creates an agent without reading the store.',
+        members: {
+          options:
+            'The model, the tools, the system prompt and the options below. `model` is the only required field.',
+        },
         exampleFile: 'basic',
       },
       {
@@ -20,19 +25,29 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           systemPrompt: 'Text placed before the thread.',
           tools: 'AI SDK tools or `ToolDefinition` instances.',
           plugins: 'Plugins that add tools, hooks, prompts and events.',
-          store: 'Where the thread log lives. Defaults to an in-memory store.',
-          runtime: 'A durable inbox and one writer per thread, instead of `store`.',
-          toolApproval: 'Which tool calls must wait for an answer.',
-          analytics: 'Anonymous analytics. `false` opts out.',
+          store:
+            'Where the thread log lives. Defaults to an in-memory store, and `runtime` replaces it.',
+          runtime:
+            'A durable inbox and one writer per thread, instead of `store`. Pass one or the other.',
+          toolApproval:
+            'Which tool calls must wait for an answer. When omitted, a tool’s own `needsApproval` still decides.',
+          analytics:
+            'Anonymous analytics, sent by default. `false` opts out, and so do `DO_NOT_TRACK=1` and `ATLAS_TELEMETRY_DISABLED=1`.',
           threadId: 'The thread inside the store. Defaults to `main`.',
           cwd: 'The working directory. Defaults to `process.cwd()`.',
-          contextRelief: 'Supplies compaction when the thread nears the context window.',
-          output: 'Validates the turn’s final reply and resolves it as `result.output`.',
-          maxSteps: 'Stops after this many model steps in a turn.',
-          maxCostUsd: 'Stops once the turn’s reported spend reaches this many dollars.',
-          timeoutMs: 'Stops once the turn has run this long.',
-          stopWhen: 'Stops at a step boundary when it returns true.',
-          overrides: 'Replaces individual loop dependencies such as `retry`.',
+          contextRelief:
+            'Supplies compaction when the thread nears the context window. The SDK compacts nothing on its own.',
+          output:
+            'Validates the turn’s final reply and resolves it as `result.output`. No validation when omitted.',
+          maxSteps: 'Stops after this many model steps in a turn. No step limit when omitted.',
+          maxCostUsd:
+            'Stops once the turn’s reported spend reaches this many dollars. No cost limit when omitted.',
+          timeoutMs:
+            'Signals cancellation after this many milliseconds. No time limit when omitted.',
+          stopWhen:
+            'Stops at a step boundary when it returns true. Never stops the turn when omitted.',
+          overrides:
+            'Replaces individual loop dependencies such as `retry`, `onChunk` and `spend`. Each value wins over the default.',
         },
       },
       {
@@ -44,9 +59,11 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           pause: 'Pauses an active turn so it can resume later. An executing tool finishes first.',
           stop: 'Cancels the running turn, or marks an idle thread cancelled.',
           resume:
-            'Continues outstanding work and drains queued inputs. Idle when there is nothing to do.',
-          enqueue: 'Stores an input without running a turn. Resolves with its queue id.',
-          respondToApproval: 'Answers a paused tool call and continues the turn.',
+            'Continues outstanding work and drains queued inputs. Resolves `idle` when there is nothing to do.',
+          enqueue:
+            'Requires a runtime. Persists one input and returns its inbox ID without starting a worker.',
+          respondToApproval:
+            'Answers a paused tool call and continues the turn. Rejects with `SdkApprovalError` when the call is no longer paused.',
           send: 'Runs a turn when idle, or steers the running turn at its next step.',
           interrupt: 'Aborts the running turn; its `send` resolves with the interrupted outcome.',
           on: 'Subscribes to one event kind and returns an unsubscribe function.',
@@ -59,7 +76,7 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'TurnResult',
         summary:
-          'The turn outcome, plus the final assistant text, the turn’s spend and the validated output.',
+          'The turn outcome, plus `text` (the final assistant text when the turn completed), `spend` (its tokens, and its dollars when the model declares a price), `output` (the reply parsed with the `output` schema) and `stopReason`.',
       },
     ],
   },
@@ -83,7 +100,8 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
           Completed: 'The last turn completed.',
           Cancelled: 'The last turn was cancelled by `stop`.',
           Failed: 'The last turn failed; the failure is in the thread log.',
-          Recoverable: 'A worker died mid-turn; another worker can resume it.',
+          Recoverable:
+            'A worker died mid-turn, or inputs are queued; another worker can resume it.',
         },
       },
       {
@@ -128,24 +146,45 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
     entries: [
       {
         name: 'SendInput',
-        summary: 'What `send` and `enqueue` accept. Plain text lands in the operator lane.',
+        summary:
+          'What `send` and `enqueue` accept: plain text, or an object with `text`, an optional `lane` and `from`, and attachments. Plain text lands in the operator lane.',
       },
       {
         name: 'SendLane',
         summary:
-          'The lane a `send` message is placed in. `ELane` holds the same values, plus record-only lanes.',
+          'The lane a `send` message is placed in: `operator-said`, `agent-said`, `system-notice` or `system-untrusted`. `ELane` holds the same values, plus record-only lanes.',
       },
       {
         name: 'ELane',
         summary: 'Every lane a stored event can name.',
+        members: {
+          Operator: 'The operator’s message; the model answers it.',
+          Agent: 'The agent’s own earlier reply.',
+          Context: 'Harness context placed before the thread, such as project instructions.',
+          Notice: 'A short notice the model should read, such as a steering message.',
+          Untrusted: 'Data from outside the conversation, such as a fetched page.',
+        },
       },
       {
         name: 'ETurnStatus',
         summary: 'How a turn ended.',
+        members: {
+          Completed: 'The model finished its reply.',
+          Paused:
+            'A tool call waits for an answer. `callId` names it and `reason` says what it waits for.',
+          Idle: 'The turn found nothing to do.',
+          Interrupted: '`interrupt()`, a control or a stop ended the turn before it finished.',
+          HandoffPaused: 'The loop yielded at a pause boundary so another worker can continue.',
+          Failed: 'A model or tool failure ended the turn. `message` and `cause` say what failed.',
+          WaitingForModel: 'The turn waits for a model slot.',
+          Parked:
+            'A tool call handed its work outside the turn; `callId` names it and the result arrives later.',
+        },
       },
       {
         name: 'TurnOutcome',
-        summary: 'The outcome the loop reports for one turn.',
+        summary:
+          'The outcome the loop reports for one turn. Its fields depend on `status`; `TurnResult` adds `text`, `spend`, `output` and `stopReason`.',
       },
     ],
   },
@@ -159,12 +198,13 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
         summary: 'The limits and output schema that `CreateAgentOptions` extends.',
         members: {
           output:
-            'Parses and validates the final reply. Invalid output rejects with `SdkOutputError`.',
-          maxSteps: 'A whole number of model steps, at least 1.',
+            'Parses and validates the final reply. Invalid output rejects with `SdkOutputError`; no validation when omitted.',
+          maxSteps: 'A whole number of model steps, at least 1. No step limit when omitted.',
           maxCostUsd:
-            'A dollar limit for the turn. Priced steps are required, else `SdkCostUnknownError`.',
-          timeoutMs: 'A whole number of milliseconds.',
-          stopWhen: 'Checked at a step boundary, after the step’s tools settle.',
+            'A dollar limit for the turn, at least 0. Priced steps are required, else `SdkCostUnknownError`; no cost limit when omitted.',
+          timeoutMs: 'A whole number of milliseconds. No time limit when omitted.',
+          stopWhen:
+            'Checked at a step boundary, after the step’s tools settle. Never stops the turn when omitted.',
         },
       },
       {
@@ -179,14 +219,22 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'EStopReason',
         summary: 'The limit that stopped a turn, read from `result.stopReason`.',
+        members: {
+          MaxSteps: '`maxSteps` was reached.',
+          MaxCost: '`maxCostUsd` was reached.',
+          Timeout: '`timeoutMs` elapsed.',
+          StopWhen: '`stopWhen` returned true at a step boundary.',
+        },
       },
       {
         name: 'StopReason',
-        summary: 'The string value of `EStopReason`.',
+        summary:
+          'The string value of `EStopReason`: `max-steps`, `max-cost`, `timeout` or `stop-when`.',
       },
       {
         name: 'ToolApproval',
-        summary: 'Which tool calls may run. A record keys the answer by tool name.',
+        summary:
+          'Which tool calls may run. Use `approved` to allow, `denied` to refuse and `user-approval` or `true` to pause. `false`, a missing entry or no decision falls back to the tool’s `needsApproval`. A callback receives a `ToolApprovalRequest` and can return a promise.',
       },
       {
         name: 'ToolApprovalRequest',
@@ -200,7 +248,13 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'EToolApproval',
         summary:
-          'The named approval answers. `user-approval` pauses the turn and asks the operator.',
+          'The named approval answers. `true` counts as `user-approval`, which pauses the turn and asks the operator.',
+        members: {
+          Approved: 'The call runs without asking.',
+          Denied: 'The call does not run.',
+          UserApproval:
+            'The turn pauses and asks the operator, who answers with `respondToApproval`.',
+        },
       },
       {
         name: 'ApprovalAnswer',
@@ -213,57 +267,24 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'SdkOutputError',
         summary: 'The final reply did not match the `output` schema.',
+        members: {
+          text: 'The final reply text that failed the schema.',
+          issues: 'One message per schema violation.',
+        },
       },
       {
         name: 'SdkCostUnknownError',
         summary: '`maxCostUsd` was set, but a step reported no price.',
-      },
-      {
-        name: 'SdkApprovalError',
-        summary: 'An approval answer was stale: the call is no longer paused in this thread.',
-      },
-    ],
-  },
-  {
-    title: 'Models',
-    intro:
-      'Pass an AI SDK model, or implement `ModelPort` to answer with your own transport. A function form lets you swap models between steps by changing your own state.',
-    entries: [
-      {
-        name: 'ModelSource',
-        summary: 'A model, or a function called before every model step.',
-      },
-      {
-        name: 'ModelAnswer',
-        summary: 'A Vercel AI SDK language model, or a `ModelPort` subclass.',
-      },
-      {
-        name: 'ModelPort',
-        summary:
-          'Implement a model backend: subclass it with an `identity` and a `step` that returns a `ModelStepResult`.',
-      },
-      {
-        name: 'ModelStepResult',
-        summary: 'What one `ModelPort.step` returns.',
         members: {
-          parts: 'The reply parts: text, reasoning and images.',
-          toolCalls: 'The tool calls the model asked for.',
-          finishReason: 'Why the model stopped.',
-          usage: 'Tokens used by the step.',
+          spentUsd: 'The dollars priced before the unpriced step.',
         },
       },
       {
-        name: 'EFinishReason',
-        summary: 'Why a model step stopped.',
-      },
-      {
-        name: 'ProviderIdentity',
-        summary: 'The provider and model the SDK reports for a model port.',
-      },
-      {
-        name: 'Assembled',
-        summary: 'The messages and tool declarations the loop hands to a model step.',
+        name: 'SdkApprovalError',
+        summary:
+          'A tool or an approval is pending on a different call ID, the call is already settled, or `approved` is not a boolean.',
       },
     ],
   },
+  ...modelGroups,
 ]

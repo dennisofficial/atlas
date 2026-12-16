@@ -78,7 +78,7 @@ mkdirSync(tutorials)
 for (const name of readdirSync(join(installedDir, 'docs'))) {
   if (!name.endsWith('.md')) continue
   const guide = await Bun.file(join(installedDir, 'docs', name)).text()
-  if (!guide.startsWith('# Cookbook:')) continue
+  if (!guide.startsWith('# Cookbook:') && name !== 'getting-started.md') continue
   const files = tutorialFiles({ markdown: guide, slug: name.replace(/\.md$/, '') })
   for (const [path, source] of files) {
     const destination = join(tutorials, path)

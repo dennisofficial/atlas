@@ -158,6 +158,8 @@ const sdk: Section[] = [
           { slug: 'tools' },
           { slug: 'conversations' },
           { slug: 'events' },
+          { slug: 'controls' },
+          { slug: 'ai-sdk' },
         ],
       },
       {
@@ -196,7 +198,7 @@ const sdk: Section[] = [
   {
     title: 'Resources',
     resources: true,
-    groups: [{ pages: [{ slug: 'analytics' }, { slug: 'limits' }] }],
+    groups: [{ pages: [{ slug: 'troubleshooting' }, { slug: 'analytics' }, { slug: 'limits' }] }],
   },
 ]
 

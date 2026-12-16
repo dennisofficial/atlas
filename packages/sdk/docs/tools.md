@@ -1,7 +1,10 @@
 # Tools
 
-The model calls a tool by name and reads its result. Pass the tools in `createAgent({ tools })`.
+The model calls a tool by name and reads its result. Pass the tools in `createAgent({ model, tools })`.
 Use the AI SDK `tool()` helper, or extend `SchemaTool` when you want full control.
+
+Atlas, not the AI SDK, runs the loop. Every tool call is dispatched by Atlas, so limits, approvals,
+recovery and the event stream see it. The AI SDK only describes the tool.
 
 ## Write a tool with `tool()`
 
@@ -26,9 +29,19 @@ const agent = createAgent({
 The record key is the name the model calls. The description and the input schema are what the
 model sees.
 
-`execute` receives the input and returns a result. A string result is the model text as is. Any
-other value becomes JSON in the model text. A thrown error becomes a failed tool result whose
-`message` is the reason the model reads.
+`execute` receives the parsed input and a second argument with `toolCallId` and `abortSignal`.
+Atlas passes the per-call idempotency key as `toolCallId`, an empty `messages` list and
+`context: undefined`. Read anything else from the closure around the tool.
+
+The result becomes model text by these rules:
+
+| `execute` returns or throws | Model reads                                                        |
+| --------------------------- | ------------------------------------------------------------------ |
+| a string                    | The string as is.                                                  |
+| any other value             | Its JSON; a value that will not stringify becomes `String(value)`. |
+| throws                      | A failed `tool-result` whose message is the error.                 |
+
+A tool with no `execute` returns a failed result: `"<name> has no execute function"`. Use Zod to validate the input before `execute`. Plain JSON Schema objects with `type`, `properties`, `anyOf` or `$schema` can describe the input to the model, but the adapter does not validate them. Don’t assume every AI SDK schema wrapper works like a Zod schema.
 
 ## Ask before a tool runs
 
@@ -54,37 +67,47 @@ if (asked.status === 'paused') {
 }
 ```
 
-```ts
-createAgent({
-  model,
-  tools,
-  toolApproval: { bash: 'user-approval', deploy: 'denied' },
-})
-```
+`needsApproval` may be a boolean or a function of `(input, { toolCallId })` that returns one. The
+SDK `toolApproval` option takes `approved`, `denied` or `user-approval` for every tool or per tool,
+a callback that returns one from `{ name, input, callId }`, or `true` to ask for every call.
+`user-approval` ends the turn `paused` until you answer.
 
-`toolApproval` takes `approved`, `denied` or `user-approval` per tool, or a callback that returns
-one of them from `{ name, input, callId }`. `user-approval` returns `paused` until you
-answer. An explicit `toolApproval` decision wins over the tool's own `needsApproval`, and a tool
-with neither configured runs without asking. See [Events](./events.md#the-approval-lifecycle) for
-the record of an approval.
+`toolApproval` is checked first. A decision there wins over the tool's `needsApproval`. When the
+policy has no entry for that tool (`undefined`, `false`, or a record without the name), the SDK
+falls back to the AI SDK tool's own `needsApproval`. A tool with neither configured runs without
+asking. See [Events](./events.md#the-approval-lifecycle) for the record of an approval.
 
 ## Effects and repeating a call
 
 The SDK adapts every AI SDK tool with the conservative effect `EToolEffect.Destructive` and the
 path claim `TOUCHES_PATHS_IT_CANNOT_NAME`, because it cannot see what the tool does. Extend
-`SchemaTool` to declare a narrower effect. Only declare `Read` for a tool that is safe to rerun. Recovery may repeat a dispatched read if its result is missing. For a dispatched `Write` or `Destructive` call with no result, it records an interruption instead.
+`SchemaTool` to declare a narrower effect. Only declare `Read` for a tool that is safe to rerun.
+Recovery may repeat a dispatched read if its result is missing. For a dispatched `Write` or
+`Destructive` call with no result, it records an interrupted `tool-result` instead.
 
-The SDK reuses recorded results. It passes a per-call idempotency key to `execute` as `toolCallId`. If the model asks for the same write again, that new call has a different key. Use a stable identifier for the underlying action at the destination, or check the outcome before approving another write. See [Durable agents](./durable.md).
+The SDK reuses recorded results. It passes a per-call idempotency key to `execute` as `toolCallId`.
+If the model asks for the same write again, that new call has a different key. Use a stable
+identifier for the underlying action at the destination, or check the outcome before approving
+another write. See [Durable agents](./durable.md#what-happens-to-unfinished-tools).
 
 ## Prebuilt tools
 
 `@byatlas/agent-sdk/tools` ships plain AI SDK tools you can pass as is. They use Node built-ins and
 run in your process; there is no daemon.
 - `fileTools({ root })` returns `read`, `grep`, `glob`, `write` and `edit`. Every path is resolved
-  inside `root`; an absolute path, a `..` escape or a symlink that leaves the root is refused.
-  `read` numbers the lines with `offset` and `limit`. `edit` replaces one exact, unique string.
-- `bashTool({ cwd, timeoutMs?, env? })` returns `bash`. It runs `bash -lc` in `cwd`, returns the exit
-  code and the tail of stdout and stderr, and kills the process group when the turn aborts.
+  inside `root`; an absolute path, a `..` escape or a symlink that leaves the root throws
+  `PathOutsideRootError`.
+  - `read({ path, offset?, limit? })` numbers the lines. `offset` is zero-based and `limit`
+    defaults to 2000 lines.
+  - `grep({ pattern, glob?, maxResults? })` searches with a JavaScript regular expression, keeps
+    `path:line:text`, and defaults to `**/*` and 100 matches. Set `maxResults` to change the match limit.
+  - `glob({ pattern })` lists files under the root that match, such as `**/*.ts`.
+  - `write({ path, content })` writes the whole file and creates the directories above it.
+  - `edit({ path, oldString, newString })` replaces one exact, unique string and fails when it is
+    missing or appears more than once.
+- `bashTool({ cwd, timeoutMs?, env? })` returns `bash`. It runs `bash -lc` in `cwd`, returns the
+  exit code and the last 30,000 characters of output, and kills the process group on abort or after
+  `timeoutMs` (120000 by default). An aborted or timed-out command throws, so the model reads why.
 
 ```ts
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
@@ -94,6 +117,10 @@ const tools = {
   ...bashTool({ cwd: process.cwd(), timeoutMs: 30_000 }),
 }
 ```
+
+`cwd` is a starting directory, not a sandbox. A shell command runs with your process permissions; the `fileTools` root does not restrict it. Only expose the tools your application needs.
+
+Both factories return AI SDK tools, so the loop treats every call as `Destructive` with unnamed paths, including `read`. Recovery will not replay a `read` whose result is missing. Wrap the same work in a `SchemaTool` when you need a `Read` effect.
 
 ## Full control with `SchemaTool`
 
@@ -131,7 +158,9 @@ const agent = createAgent({
 ```
 
 Pass an array of `ToolDefinition` instances for this form. The name and the description are what
-the model sees.
+the model sees. Use one form per `tools` value: a `ToolSet` record or a `ToolDefinition` array, not
+both. `SchemaTool` validates the input with Zod and turns a failure into a failed result the model
+can correct on its next step.
 
 ## Tool members
 
@@ -145,24 +174,66 @@ the model sees.
 | `run`         | method           | Runs the call. Receives `ToolRun` and returns `ToolOutcome`.    |
 
 `TAKES_NO_PATHS` marks a tool that reads and writes no files. A tool that touches files declares
-the path fields instead, so the host can apply policy.
+its path fields instead, so the host can apply policy.
+
+A host that classifies risk can read more optional claims. They are absent from a plain
+`SchemaTool` unless you add them:
+
+| Member                   | Use it for                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `claimsDeeds`            | The deeds the call performs, for host approval policy.                        |
+| `isConcurrencySafe`      | Return `true` from a parsed input to let this call run beside other calls.    |
+| `revealsWholeFile`       | Whether the result gave the model a whole file.                               |
+| `revealsLinesOf`         | The files whose lines the result showed the model.                            |
+| `cloudSettingsChangedBy` | The Cloud settings a successful call changed, so the host reloads dependants. |
+
+An in-process agent does not need these. The loop still uses `effect` and `pathFields` for
+recovery, concurrency and policy.
+
+## ToolRun
+
+`run` receives a `ToolRun` with the parsed input and the turn it belongs to.
+
+| Field              | Use it for                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `input`            | The parsed input.                                                                   |
+| `signal`           | Aborts on interrupt, stop, timeout or handoff.                                      |
+| `idempotencyKey`   | `runId:callId`; stable when the loop retries this call.                             |
+| `projectDirectory` | The agent's working directory.                                                      |
+| `homeDirectory`    | The home directory, when known.                                                     |
+| `activeWorktree`   | The worktree the turn is in, when one was entered.                                  |
+| `threadId`         | The thread the call belongs to.                                                     |
+| `onOutput`         | Stream a `{ stream: 'stdout' \| 'stderr', text }` chunk to `tool-output` listeners. |
+| `threadRequest`    | Ask the host for the assembled thread and its tools for a nested model call.        |
 
 ## ToolOutcome
 
 Return one of these shapes from `run`.
 
-| Shape                             | Result                                               |
-| --------------------------------- | ---------------------------------------------------- |
-| `{ ok: true, output, modelText }` | Success. `modelText` is what the model reads.        |
-| `{ ok: false, reason }`           | Failure. `reason` is the error text the model reads. |
+| Shape                                 | Result                                               |
+| ------------------------------------- | ---------------------------------------------------- |
+| `{ ok: true, output, modelText }`     | Success. `modelText` is what the model reads.        |
+| `{ ok: false, reason }`               | Failure. `reason` is the error text the model reads. |
+| `{ ok: false, parked: true, reason }` | The call waits for a result from outside the turn.   |
 
 `output` is the value in the stored `tool-result` event. `modelText` is the text that goes back to
 the model, so you can send a short summary and keep the full value in `output`.
 
+A successful outcome can carry more:
+
+| Field             | Use it for                                                                |
+| ----------------- | ------------------------------------------------------------------------- |
+| `envelope`        | Tags `modelText` with its lane and source, so the model knows its origin. |
+| `modelParts`      | Content parts, such as images, sent instead of `modelText`.               |
+| `discoveredTools` | Names that `tool_search` made callable; set by the built-in search tool.  |
+| `usage`           | Tokens a nested model call spent, kept on the `tool-result` row.          |
+| `spanDetail`      | Names, ids and counts for tracing. Never sent to the model.               |
+
 ## Deferred tools
 
 A deferred tool stays hidden from the model until the model calls `tool_search`. Set
-`deferred = true` and the SDK lists it after a search.
+`deferred = true` on a `ToolDefinition` subclass and the SDK adds the search tool and lists the
+deferred tools to the model:
 
 ```ts
 class HiddenTool extends SchemaTool<typeof emptySchema> {
@@ -171,16 +242,36 @@ class HiddenTool extends SchemaTool<typeof emptySchema> {
 }
 ```
 
-`TOOL_SEARCH_NAME` is the name the model calls (`tool_search`). The SDK adds the search tool when
-at least one tool is deferred. The discovered tool is callable on the next step.
+`TOOL_SEARCH_NAME` is the name the model calls (`tool_search`). Its input is `{ query }`. It ranks
+matches on the tool name and description, returns at most five, and lists every deferred tool by
+server when nothing matches. `discoveredTools` on its result names what became callable on the next
+step. Deferred input from a model that had no schema for the call is typed back from the JSON
+schema, so booleans and numbers do not arrive as strings.
+
+An AI SDK tool has no `deferred` field; pass a `ToolDefinition` to defer a tool. A rewound
+`tool_search` result is not excluded from selection; see [Limits](./limits.md).
 
 ## Abort
 
-`ToolRun.signal` aborts when the turn is interrupted. Pass it to your work, or check it before a
-slow step. An AI SDK tool receives the same signal as `abortSignal`. The result that reaches the
-model is discarded after an interrupt.
+`ToolRun.signal` aborts when the turn is interrupted, stopped or handed off. Pass it to your work,
+or check it before a slow step. An AI SDK tool receives the same signal as `abortSignal`. A call the
+loop never dispatched gets a `tool-denied` row with `interrupted: true`. A dispatched call may still
+finish and record its result with `interrupted: true`; the model reads that row on resume. Do not
+assume an aborted call left no trace, and check external state before repeating a write.
+
+## Watch a tool run
+
+Two record rows describe every call in `history()` and on `on('event')`: `tool-called` has the name
+and input, and `tool-result` has `modelText`, `output` or `error`. A call that asks a person adds
+`approval-requested` and `approval-answered`; a call the loop never ran adds `tool-denied`. A
+parked call adds `tool-parked`.
+
+`tool-output` is separate: it streams `{ callId, stream, text }` while a `SchemaTool` writes to
+`onOutput`. It is live only. [Events](./events.md#the-event-types) lists every kind.
 
 ---
 
-Example: [`examples/custom-tool.ts`](../examples/custom-tool.ts) · Prebuilt:
-[`examples/prebuilt-tools.ts`](../examples/prebuilt-tools.ts)
+Examples: [`examples/custom-tool.ts`](../examples/custom-tool.ts) ·
+[`examples/prebuilt-tools.ts`](../examples/prebuilt-tools.ts) ·
+[`examples/deferred-tools.ts`](../examples/deferred-tools.ts) ·
+[`examples/tool-progress.ts`](../examples/tool-progress.ts)

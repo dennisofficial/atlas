@@ -201,4 +201,57 @@ describe('agent turns', () => {
     const outcome = await agent.send('hello')
     expect(outcome.status).toBe(ETurnStatus.Completed)
   })
+
+  test('enqueue rejects without a runtime', async () => {
+    const agent = createAgent({ model: new ScriptedModel([{ text: 'ok' }]) })
+
+    await expect(agent.enqueue('queued')).rejects.toThrow('enqueue requires a durable runtime')
+  })
+
+  test('an inline image reaches the model as an image part and is stored with its request id', async () => {
+    const model = new ScriptedModel([{ text: 'seen' }])
+    const agent = createAgent({ model })
+    const data =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/r7Z7VwAAAABJRU5ErkJggg=='
+
+    const outcome = await agent.send({
+      text: 'what is this?',
+      requestId: 'shot-1',
+      images: [{ path: 'shot.png', mediaType: 'image/png', data, width: 1, height: 1 }],
+    })
+
+    const parts = model.requests[0]?.assembled.messages.flatMap((entry) =>
+      entry.message.role === 'user' ? entry.message.content : [],
+    )
+    expect(outcome.status).toBe(ETurnStatus.Completed)
+    expect(parts?.some((part) => part.type === 'image')).toBe(true)
+    const said = (await agent.history()).find((event) => event.type === 'user-said')
+    expect(said).toMatchObject({
+      text: 'what is this?',
+      requestId: 'shot-1',
+      attachments: [{ name: 'shot.png', mediaType: 'image/png' }],
+    })
+  })
+
+  test('an image whose bytes are not that type is named to the model, not shown', async () => {
+    const model = new ScriptedModel([{ text: 'seen' }])
+    const agent = createAgent({ model })
+
+    await agent.send({
+      text: 'what is this?',
+      images: [
+        {
+          path: 'shot.png',
+          mediaType: 'image/png',
+          data: Buffer.from('not a png').toString('base64'),
+          width: 1,
+          height: 1,
+        },
+      ],
+    })
+
+    const shown = JSON.stringify(model.requests[0]?.assembled.messages)
+    expect(shown).not.toContain('"type":"image"')
+    expect(shown).toContain('shot.png')
+  })
 })
