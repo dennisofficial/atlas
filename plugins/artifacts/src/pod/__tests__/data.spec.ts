@@ -54,27 +54,17 @@ describe('artifact_data', () => {
 })
 
 describe('the prompt fragment', () => {
-  it('teaches the static first flow on every prompt group', () => {
+  it('points at the artifact tools and the atlas reference page', () => {
     const fragment = new ArtifactsFragment()
     const text = fragment.text()
 
     expect(fragment.id).toBe('artifacts.tools')
-    expect(text).toContain('artifact_create')
-    expect(text).toContain('artifact_push')
-    expect(text).toContain('artifact_pull')
-    expect(text).toContain('window.atlas.storage')
-    expect(text).toContain('_worker/')
-    expect(text).not.toContain('\u2014')
-  })
-
-  it('shows an example of each way to make an artifact', () => {
-    const text = new ArtifactsFragment().text()
-
-    expect(text).toContain("window.atlas.storage.get('visits')")
-    expect(text).toContain('"build": { "install": "bun install"')
-    expect(text).toContain('"runtime": "worker", "worker": { "main": "_worker/main.js" }')
-    expect(text).toContain('env.STORAGE.get')
-    expect(text).toContain('env.ASSETS.fetch(request)')
+    expect(text.startsWith('- Artifacts: ')).toBe(true)
+    expect(text).toContain('public app at a fixed URL')
+    expect(text).toContain('Visitors share')
+    expect(text).toContain('references/artifacts.md')
+    expect(text).not.toContain('window.atlas.storage')
+    expect(text).not.toContain('\n')
   })
 
   it('applies to a sub-agent prompt as well as the main thread', () => {

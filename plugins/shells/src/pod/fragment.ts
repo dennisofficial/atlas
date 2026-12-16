@@ -11,8 +11,7 @@ export class BackgroundShellsFragment extends PromptFragment {
 
   text(ctx: PromptContext): string {
     return [
-      'A background shell ends on its own, even after your turn ends, and its ending wakes you.',
-      'Never poll, sleep or loop to wait for one.',
+      '- Background shells: Run finite jobs across turns. Each ending wakes you. Never poll or sleep to wait.',
       ...(ctx.groups.includes(EPromptGroup.MainThread) ? [] : SUB_AGENT_LINES),
     ].join('\n')
   }

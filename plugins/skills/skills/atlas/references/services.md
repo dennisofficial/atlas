@@ -6,11 +6,12 @@ URL exposure, and the process is neither supervised nor resumed.
 
 ## Declared services
 
-Declare them in `.atlas/services.yaml` at the workspace root, then call `service_start({ name })` for each
-service you need. It starts the service plus whatever it `needs` or references by `url`/`port`, waits for health on
-fresh starts, and returns `{ name, status, url?, ready, reason? }` per service. It is idempotent: a service already
-running with an unchanged declaration returns `ready: true` at once, without a health wait (a hot-reloading
-server may be mid-rebuild). Call it freely before you need a URL.
+Declare them in `.atlas/services.yaml` at the workspace root, then call `service` with action `start`
+and that `name` for each service you need. It starts the service plus whatever it `needs` or
+references by `url`/`port`, waits for health on fresh starts, and names each started service with its
+id, port and URL, or the reason it did not start. It is idempotent: a service already running with
+an unchanged declaration is left running, without a health wait (a hot-reloading server may be
+mid-rebuild). Call it freely before you need a URL.
 
 ```yaml
 services:
@@ -77,31 +78,32 @@ automatically (below) and do not notify you; you hear about it only when Atlas g
 ### Stale services and restarts
 
 A service is stale when its own declaration (command, cwd, port, health, env, setup, portals) changed
-since its running instance started. Other edits to the file do not touch it. `service_start({ name })`
-restarts a stale service from the current declaration and reports it as `restarted`. Ports come
+since its running instance started. Other edits to the file do not touch it. `service` with action
+`start` and the `name` restarts a stale service from the current declaration and reports it as `restarted`. Ports come
 from the service name alone, so a restart keeps the same port and URL.
 
-`service_restart` of a declared service always re-reads `.atlas/services.yaml`. When the declaration
+`service` with action `restart` of a declared service always re-reads `.atlas/services.yaml`. When the declaration
 was removed or is invalid the restart fails and the running instance stays up.
 
-`service_start({ name })` on a declared name with no command runs its declaration (setup, dependencies,
+`service` with action `start` and a declared `name`, with no `command`, runs its declaration (setup, dependencies,
 health, URL); adding `command`, `workdir`, `port` or `exposePort` is refused.
 
 ### Operator controls
 
 The web Details sidebar and the TUI list every declared service with its state (stopped, starting,
 running, stale, failed, crash-looping) and its links. Start, Stop and Restart there call the same
-operations as `service_start`, `service_stop` and `service_restart`. Atlas watches the file, so
+operations as the `service` tool's `start`, `stop` and `restart` actions. Atlas watches the file, so
 edits show up in those lists immediately.
 
-Address services by declared name: `service_stop({ id: "web" })`, `service_restart({ id: "web" })`;
-`service_list` shows status and log paths. Declared services are restarted on crashes (backoff 1, 2,
+Address services by declared name: `service { action: "stop", name: "web" }` and
+`service { action: "restart", name: "web" }`; `service { action: "list" }` shows status and log
+paths. Declared services are restarted on crashes (backoff 1, 2,
 4, 8, 16 seconds) and re-ensured after the sandbox resumes.
 
 ## Writing a good services.yaml
 
 Use this when the user asks for previews, or the repo has no file or a poor one. Goal: every dev app
-starts with one press of play or one `service_start({ name })`, and previews work first time.
+starts with one press of play or one `service` call with action `start` and its `name`, and previews work first time.
 
 1. **Discover.** Read workspace `package.json` `dev` scripts (every monorepo member), `Procfile`,
    docker-compose files, the README's getting-started section and framework configs. List every
@@ -142,7 +144,7 @@ starts with one press of play or one `service_start({ name })`, and previews wor
     The symptom is `Blocked cross-origin request to Next.js dev resource /_next/hmr` in the log.
     Angular and webpack-dev-server have an `allowedHosts` option for the same purpose.
 10. **Secrets stay out of the file**; use the project's env tooling or cloud secrets.
-11. **Verify.** Run `service_start({ name })` for each service, fetch each portal URL (expect 200 and the app, not a
+11. **Verify.** Run `service` with action `start` and that `name` for each service, fetch each portal URL (expect 200 and the app, not a
     blocked-host page), then scan each log after loading the page for host-block errors
     (`Blocked cross-origin request`, `Invalid Host header`, `Blocked request`), not only the status
     code. Then tell the user each service has a play button.
@@ -178,7 +180,7 @@ services:
 
 ## One-off services
 
-`service_start` with a `command` runs an undeclared process (a database, a scratch server) with the same env
+`service` with action `start` and a `command` runs an undeclared process (a database, a scratch server) with the same env
 contract and a log file, but no declaration, no health wait and no resume. Pass `exposePort` for a
 public URL. Anything the repository will need again belongs in `services.yaml`.
 
@@ -216,14 +218,14 @@ and two previews signing in at once in one browser can cross. A provider that PO
 
 ## Troubleshooting
 
-- **Not ready** (`ready: false` after the 60 second budget): the URL is still returned. Read the log
-  path from `service_list`; check the server binds `0.0.0.0:$PORT`, and that `health` returns 2xx/3xx
+- **Not ready** after the ready budget: the URL is still returned, and start reports the reason. Read the log
+  path from `service { action: "list" }`; check the server binds `0.0.0.0:$PORT`, and that `health` returns 2xx/3xx
   (a 404 or redirect-to-login path fails it; point `health` at a route that answers).
 - **Crash-looping** (more than 5 crashes in 120 seconds): Atlas stops restarting it. Read the log
-  tail, fix the cause, then `service_restart`.
+  tail, fix the cause, then `service` with action `restart`.
 - **Port collision** (`EADDRINUSE`): drop the fixed `port` so Atlas picks the name-derived one, or stop the
-  process holding it (`service_list`, `service_stop`). Never kill by port from bash.
+  process holding it (`service` action `list`, then action `stop`). Never kill by port from bash.
 - **Blocked host / "Invalid Host header"**: see the framework notes; the host must be allowed.
-- **Stale service**: the declaration changed after the service started. Call `service_start({ name })`; it restarts the service.
+- **Stale service**: the declaration changed after the service started. Call `service` with action `start` and the `name`; it restarts the service.
 - **Setup failed**: read the command's output in the ensure reply, fix the command, start it again.
 - **Reference rejected**: check the target name exists, has a `portal` for `publicUrl`, and no cycle runs through the references.

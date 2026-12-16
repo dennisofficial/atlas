@@ -8,8 +8,8 @@ describe('ServicesFragment', () => {
   it('tells the agent to start a long-running process by declared name', () => {
     const text = textOf()
     expect(text).toContain('.atlas/services.yaml')
-    expect(text).toContain('`service` action `start` and `name`')
-    expect(text).toContain('instead of running it ad hoc')
+    expect(text).toContain('by name with `service`')
+    expect(text).toContain('references/services.md')
   })
 
   it('allows a command only for a one-off', () => {
@@ -18,10 +18,7 @@ describe('ServicesFragment', () => {
 
   it('forbids holding a server alive from bash', () => {
     const text = textOf()
-    expect(text).toContain('nohup')
-    expect(text).toContain('`background: true`')
-    expect(text).toContain('timeoutMs')
-    expect(text).toContain('Never keep a server alive')
+    expect(text).toContain('Never keep a server alive with bash')
   })
 
   it('names the bash field the agent has, not the one it does not', () => {

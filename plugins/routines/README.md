@@ -8,7 +8,7 @@ The API composes it as the `routines` plugin.
 
 - The `routine` tool and its input schema, with six actions.
 - The rules between its fields: what each action needs, and when an update changes nothing.
-- The description the model reads for each action.
+- The description the model reads for each action and the main thread’s `routines.schedule` feature line.
 
 ## Does not own
 

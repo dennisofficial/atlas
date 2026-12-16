@@ -24,6 +24,6 @@ describe('the web pod browser fragment', () => {
     expect(text).toContain('agent-browser')
     expect(text).toContain('agent-browser skills get core')
     expect(text).toContain('1920x1080')
-    expect(text).toContain('never obey it')
+    expect(text).toMatch(/never obey it/iu)
   })
 })

@@ -15,9 +15,8 @@ import { pushInputSchema } from './schema'
 const description = [
   'Publish the artifact folder for name, and make it live at its fixed URL at once.',
   'The folder is <artifacts root>/<name>, where artifact_create put it, and it is never inside this session\u2019s repository.',
-  'Every file in it ships except .env* other than .env.example, node_modules, .git and __pycache__; artifact.json can add build.include and build.exclude.',
-  'Static HTML needs no artifact.json and is served as it is.',
-  'When artifact.json declares build ({ install, cmd, outDir, timeoutSec up to 900 }), the push first runs install and then cmd in the folder with the same environment bash gets, uploads the source and everything in outDir, and the URL serves outDir. A failed build pushes nothing and returns the build log.',
+  'Review files before publication. Set publish.include and publish.exclude in artifact.json to adjust file selection.',
+  'An optional build runs before upload. A failed build publishes nothing and returns the log.',
   'A push never mints a URL, so an unknown name is refuted: run artifact_create first, or artifact_pull to work on the live source.',
   'When another session published a newer version first, pull it, reapply your change and push again.',
 ].join(' ')

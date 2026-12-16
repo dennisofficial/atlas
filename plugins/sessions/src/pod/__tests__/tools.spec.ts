@@ -47,8 +47,17 @@ describe('the sessions pod', () => {
     const text = sessionsPod.prompts[0]?.text(promptCtx) ?? ''
     expect(text).not.toContain('peer')
     expect(text).toContain('spawn_teammate')
-    expect(text).toContain('provenance')
+    expect(text).toContain('`spawn_session` for a top-level session')
     expect(text).toContain('own sandbox')
+  })
+
+  it('opens the feature line with the teammate bullet, with or without a spawner', () => {
+    const plain = sessionsPod.prompts[0]?.text(promptCtx) ?? ''
+    expect(plain.startsWith('- Teammates: ')).toBe(true)
+    const spawned =
+      sessionsPod.prompts[0]?.text({ ...promptCtx, spawner: { sessionId: 's0', title: null } }) ??
+      ''
+    expect(spawned.startsWith('- Teammates: ')).toBe(true)
   })
 
   it('names the session that created this one in the fragment', () => {
@@ -59,15 +68,14 @@ describe('the sessions pod', () => {
     expect(text).toContain('s0 (the parser) created this one')
     expect(text).toContain('not its owner')
     expect(text).toContain('Report the outcome to the operator in your own thread')
-    expect(text).toContain('in three cases: the brief asks for a')
-    expect(text).toContain('Send news that another teammate needs')
-    expect(text).toContain('straight to that teammate by its session id')
+    expect(text).toContain('only for a requested report, a blocker or an answer')
+    expect(text).toContain('directly to teammates by session id')
   })
 
   it('does not make every spawned session report back', () => {
     const text = sessionsPod.prompts[0]?.text(promptCtx) ?? ''
     expect(text).not.toContain('It reports the URL back')
-    expect(text).toContain('reports back only when its brief asks')
+    expect(text).toContain('Ask for a report in the brief')
   })
 
   it('says nothing about a creator when this session has no spawner', () => {

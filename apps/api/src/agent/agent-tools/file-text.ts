@@ -15,16 +15,9 @@ import {
 export const filePathSchema = z.string().min(1)
 
 export const pathEnvironmentNote = [
-  'A path may reference $ATLAS_HOME, the Atlas home directory of the sandbox.',
-  `One session owns one pod and its whole filesystem, and $${ATLAS_SESSION_DIR_ENV} is $${ATLAS_HOME_ENV}: the`,
-  `session and every sub-agent it spawns share that disk. $${ATLAS_CONTEXT_DIR_ENV} is the context`,
-  `folder inside it, and $${ATLAS_THREAD_DIR_ENV} is the private storage of the calling thread.`,
-  'A teammate runs in its own pod with its own clone and its own context folder, so the same absolute',
-  'path in a teammate names a different file, never a shared location.',
-  'A path that another session or teammate wrote inside its own pod home is not readable here: report',
-  'where it lives instead of claiming it as a file of this session.',
-  'Any other variable is an error rather than a literal directory name.',
-  'A leading ~ is an error rather than a literal directory name.',
+  `The session and its sub-agents share one pod: $${ATLAS_SESSION_DIR_ENV} is $${ATLAS_HOME_ENV}.`,
+  `$${ATLAS_CONTEXT_DIR_ENV} is shared. $${ATLAS_THREAD_DIR_ENV} is private to this thread. File tools reject other variables and a leading ~.`,
+  'Teammates have separate pods and clones. A path in another session is not a local file. Ask for the file or report its location.',
 ].join(' ')
 
 export type ToolPathResolution =

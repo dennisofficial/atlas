@@ -10,6 +10,7 @@ import {
   type ProviderIdentity,
 } from '@dltech/atlas-core'
 
+import { FeaturesFragment } from './prompt-fragments/features'
 import { AtlasIdentityFragment } from './prompt-fragments/identity'
 import { AdvisorFragment } from './prompt-fragments/advisor'
 import { DelegationFragment } from './prompt-fragments/agents'
@@ -40,10 +41,8 @@ const registryOf = (extraFragments: readonly PromptFragment[]): PromptFragmentRe
     new InvestigateThenExplainFragment(),
     new WorkLoopFragment(),
     new EndTurnMessageFragment(),
-    new TaskListFragment(),
     new ContextFolderFragment(),
     new PreferDedicatedToolsFragment(),
-    new AdvisorFragment(),
     new PathEnvironmentFragment(),
     new ParallelToolCallsFragment(),
     new DelegationFragment(),
@@ -52,6 +51,9 @@ const registryOf = (extraFragments: readonly PromptFragment[]): PromptFragmentRe
     new OutputShapeFragment(),
     new CiteFileAndLineFragment(),
     new AnswerInTextFragment(),
+    new FeaturesFragment(),
+    new TaskListFragment(),
+    new AdvisorFragment(),
     ...extraFragments,
   ])
 

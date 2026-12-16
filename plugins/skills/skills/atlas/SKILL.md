@@ -1,6 +1,6 @@
 ---
 name: atlas
-description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot Atlas Cloud settings, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, Cloud MCP servers, .atlas/services.yaml (service_start, needs, preview URLs, PORT), worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev."
+description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, artifacts, subscriptions, sandbox setup, logs and sign-in callbacks."
 ---
 
 # Atlas
@@ -18,7 +18,7 @@ All paths below are relative to this skill's directory when they start with `ref
 Create only what the repo needs; each item is optional and commit the shared ones. Settings and MCP servers are not repo files: they live in Atlas Cloud.
 
 1. Instructions: `AGENTS.md` at the repo root, and nested `AGENTS.md` files where a directory needs its own. Only that name is read; symlink `CLAUDE.md` → `AGENTS.md` when another harness needs the other name.
-2. `.atlas/services.yaml`: every dev server and API the agent should run and expose. A good file gives one-press previews: each app starts with one press of play or one `service_start({ name })`, and previews work first time. Follow "Writing a good services.yaml" in `references/services.md`.
+2. `.atlas/services.yaml`: every dev server and API the agent should run and expose. A good file gives one-press previews: each app starts with one press of play or one `service` call with action `start` and its `name`, and previews work first time. Follow "Writing a good services.yaml" in `references/services.md`.
 3. `.agents/skills/`, `.agents/agents/`: repo skills and agent types, the same directories other harnesses read. `.atlas/` holds only Atlas's own files (services, worktrees).
 4. Worktrees: Atlas creates them under `.atlas/worktrees` and writes its own `.gitignore` there. A fresh worktree has no gitignored files (`.env.keys`, local env files, caches). See `references/worktrees.md`.
 
@@ -41,10 +41,13 @@ Read the page for the task; do not load them all.
 | Page | Covers |
 | --- | --- |
 | `references/config.md` | Cloud settings, instruction files, skills, agent types, MCP, verifying a change |
-| `references/services.md` | Writing a good `services.yaml`, `services.yaml` fields, `needs`, `setup`, portals, env references, stale services, `service_start`, URLs, framework host allow-listing, crash loops |
+| `references/services.md` | Writing a good `services.yaml`, `services.yaml` fields, `needs`, `setup`, portals, env references, stale services, `service`, URLs, framework host allow-listing, crash loops |
 | `references/cloud.md` | Placement, sandbox setup, `/container`, sign-in and backup, parking, cloud logs |
 | `references/cloud-config.md` | `cloud_config` tool: project and personal settings, secrets, files, access grants and the project photo |
 | `references/worktrees.md` | `enter_worktree`, `exit_worktree`, `worktree_list`, worktree location |
+| `references/artifacts.md` | `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data`, the shared data store, the build and worker blocks, publish and pull |
+| `references/subscriptions.md` | The `subscription` tool, the two GitHub providers, PR and CI notices, one writer per round, one-shot workflow runs |
+| `references/agents.md` | `agent_spawn` and groups, `spawn_teammate`, `spawn_session`, readable context, file transfer, scope, integration, reporting and archiving |
 
 ## Sandbox image and toolchains
 

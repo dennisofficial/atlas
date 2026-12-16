@@ -8,11 +8,6 @@ export class TaskListFragment extends PromptFragment {
   }
 
   text(): string {
-    return [
-      'Open a task list for work of several distinct steps or for an explicit list. Skip it for a',
-      'single step. Skip it for a question. Keep exactly one task in progress. A failing test, a',
-      'partial change or an unresolved error keeps a task open, and what blocked it becomes a task of',
-      'its own.',
-    ].join('\n')
+    return '- Task list: Use `task_write` when a checklist helps the operator follow substantial work. Keep it current.'
   }
 }

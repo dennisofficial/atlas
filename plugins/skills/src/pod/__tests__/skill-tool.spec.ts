@@ -132,6 +132,30 @@ describe('the skill tool', () => {
     expect(textOf(reference)).toContain('services.yaml')
   })
 
+  it('indexes and serves the artifact, subscription and agents pages of the atlas skill', async () => {
+    const { ctx } = fakeDaemon({})
+    const cloud = fakeCloud({ entries: [] })
+    const entry = textOf(await invoke({ ctx, cloud, name: 'skill', input: { name: 'atlas' } }))
+    expect(entry).toContain('`references/artifacts.md`')
+    expect(entry).toContain('`references/subscriptions.md`')
+    expect(entry).toContain('`references/agents.md`')
+
+    for (const page of [
+      { path: 'references/artifacts.md', text: 'window.atlas.storage' },
+      { path: 'references/subscriptions.md', text: 'github.pull-request' },
+      { path: 'references/agents.md', text: 'agent_spawn' },
+    ]) {
+      const outcome = await invoke({
+        ctx,
+        cloud,
+        name: 'skill',
+        input: { name: 'atlas', path: page.path },
+      })
+      expect(outcome.ok).toBe(true)
+      expect(textOf(outcome)).toContain(page.text)
+    }
+  })
+
   it('answers that a bundled binary file cannot be read as text, naming its content type', async () => {
     const { ctx } = fakeDaemon({})
     const cloud = fakeCloud({ entries: [] })
