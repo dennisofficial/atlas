@@ -5,6 +5,7 @@ import type { PluginPodContext, PodArtifact } from '@dltech/atlas-plugin-sdk'
 
 import { runBuild, type BuildOutcome } from './build'
 import { messageOf, type DaemonCall } from './pod'
+import { captureAndUploadPreview } from './preview'
 import { distPathsOf, entriesOf, selectableOf, sourcePathsOf } from './source'
 import { specOf } from './spec'
 import { uploadsOf } from './uploads'
@@ -133,6 +134,15 @@ export const pushArtifact = async (args: {
       ...(read.raw === undefined ? {} : { spec: read.raw }),
       ...(build === null ? {} : { log: build.log, durationMs: build.durationMs }),
     })
+
+    if (begun.previewUploadUrl !== undefined) {
+      await captureAndUploadPreview({
+        ctx: args.ctx,
+        url: committed.url,
+        uploadUrl: begun.previewUploadUrl,
+        signal: args.signal,
+      })
+    }
 
     return {
       ok: true,

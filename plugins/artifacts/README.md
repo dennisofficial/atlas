@@ -42,6 +42,8 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
   file counts, or the reason it pushed nothing.
 - `runBuild({ ctx, folder, build, signal })`: runs `install` and then `cmd` inside the folder until
   `timeoutSec`, keeping the last `ARTIFACT_LOG_MAX_CHARS` characters of output.
+
+When the pod gets a `previewUploadUrl`, it captures a 960×600 JPEG of the live page after commit. Capture uses the pod's Playwright installation and permits only same-origin HTTPS GETs. A timeout, missing browser or failed upload leaves the push successful without a preview.
 - `artifactsRootOf({ projectDirectory, homeDirectory })` and `artifactFolderOf({ root, name })`: the
   folder a name maps to.
 - `artifactNameSchema`: a lowercase slug of 1 to 48 letters, digits and dashes.

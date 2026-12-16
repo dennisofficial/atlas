@@ -28,7 +28,11 @@ const entryOf = (args: { key: string; value: JsonValue }): PodArtifactDataEntry 
 })
 
 export const fakeArtifacts = (
-  args: { existing?: readonly string[]; sources?: readonly { path: string; url: string }[] } = {},
+  args: {
+    existing?: readonly string[]
+    sources?: readonly { path: string; url: string }[]
+    preview?: boolean | undefined
+  } = {},
 ): FakeArtifacts => {
   const artifacts = new Map(args.existing?.map((name) => [name, artifactOf(name)]) ?? [])
   const uploads = new Map<string, Uint8Array>()
@@ -74,6 +78,11 @@ export const fakeArtifacts = (
           tree: file.tree,
           url: `https://upload.test/${artifact.subdomain}/${version}/${file.tree}/${file.path}`,
         })),
+        ...(args.preview === true
+          ? {
+              previewUploadUrl: `https://upload.test/${artifact.subdomain}/${version}/preview.jpg`,
+            }
+          : {}),
       }
     },
     commitPublish: async (commit) => {

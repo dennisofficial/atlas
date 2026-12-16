@@ -12,6 +12,8 @@ import {
   manifestHash,
   parseManifest,
   parseSpec,
+  previewPrefixOf,
+  previewVersionOfKey,
   routePrefixOf,
   routeVersionOfKey,
   sourcePrefixOf,
@@ -200,6 +202,12 @@ export class ArtifactsService {
         prefix: sourcePrefixOf({ id: args.id }),
         version: args.version,
         versionOfKey: (key) => sourceVersionOfKey({ id: args.id, key }),
+      })
+      await pruneBelow({
+        blobs: this.blobs,
+        prefix: previewPrefixOf({ id: args.id }),
+        version: args.version,
+        versionOfKey: (key) => previewVersionOfKey({ id: args.id, key }),
       })
     } catch (error) {
       logger.warn(`could not prune the version folders of ${args.id}: ${messageOf(error)}`)

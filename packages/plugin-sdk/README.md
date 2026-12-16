@@ -174,6 +174,8 @@ host reloads every resource that follows that setting before the call result ret
   `data` (`list`, `get`, `set`, `delete`) over the JSON store that every visitor of the page
   shares. Its types are `PodArtifact`, `PodArtifactFile`, `PodArtifactPublish`,
   `PodArtifactUpload`, `PodArtifactCommit`, `PodArtifactDataEntry` and `PodArtifactData`.
+  `PodArtifactPublish` carries an optional `previewUploadUrl`: when the server answers one, the
+  pod captures a JPEG of the committed page and uploads it there, best effort.
 - `EMPTY_*` (`EMPTY_POD`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the default a tier spreads.
 
 ## Usage

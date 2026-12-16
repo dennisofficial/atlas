@@ -2,6 +2,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
+import { reactNativeMock } from '../../__tests__/react-native-mock'
 
 let rows: readonly StreamSessionRow[] | undefined
 const listeners = new Set<() => void>()
@@ -13,11 +14,7 @@ const push = (next: readonly StreamSessionRow[]): void => {
 
 const api = {}
 
-mock.module('react-native', () => ({
-  AppState: {
-    addEventListener: () => ({ remove: () => undefined }),
-  },
-}))
+mock.module('react-native', reactNativeMock)
 
 mock.module('../../../auth/auth-provider', () => ({
   useAuth: () => ({ api, user: { id: 'u1' } }),

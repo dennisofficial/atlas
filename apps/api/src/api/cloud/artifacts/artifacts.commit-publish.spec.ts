@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common'
 import {
+  previewPathOf,
   routeFilePathOf,
   routePathOf,
   sourceFilePathOf,
@@ -251,11 +252,15 @@ describe('ArtifactsRouter commitPublish', () => {
       blobs.seed({ pathname: sourceFilePathOf({ id: subdomain, version: 3, path: 'later.html' }) })
       blobs.seed({ pathname: routeFilePathOf({ id: subdomain, version: 3, path: 'later.html' }) })
       blobs.seed({ pathname: `artifacts/${subdomain}/_source/legacy.html` })
+      blobs.seed({ pathname: previewPathOf({ id: subdomain, version: 2 }) })
+      const current = previewPathOf({ id: subdomain, version: 3 })
+      blobs.seed({ pathname: current })
 
       const third = await publishArtifact({ app, blobs, input: withSubdomain(subdomain) })
 
       expect(second.version).toBe(2)
       expect(third.version).toBe(3)
+      expect(blobs.stored.has(current)).toBe(true)
       expect(blobs.stored.has(`artifacts/${subdomain}/_source/legacy.html`)).toBe(false)
       expect([...blobs.stored.keys()].filter((key) => key.includes('/v1/'))).toEqual([])
       expect([...blobs.stored.keys()].filter((key) => key.includes('/v2/'))).toEqual([])

@@ -2,6 +2,8 @@ export const ARTIFACTS_PREFIX = 'artifacts/'
 export const ROUTES_PREFIX = 'routes/'
 export const ROUTE_TREE = '_route'
 export const SOURCE_TREE = '_source'
+export const PREVIEW_TREE = '_preview'
+export const PREVIEW_FILE = 'preview.jpg'
 
 export class ArtifactPathError extends Error {
   constructor(message: string) {
@@ -61,6 +63,15 @@ export const routeVersionOfKey = ({ id, key }: { id: string; key: string }): num
 
 export const sourceVersionOfKey = ({ id, key }: { id: string; key: string }): number | null =>
   versionOfKey({ prefix: sourcePrefixOf({ id }), key })
+
+export const previewPrefixOf = ({ id }: { id: string }): string =>
+  `${ARTIFACTS_PREFIX}${id}/${PREVIEW_TREE}/`
+
+export const previewPathOf = ({ id, version }: { id: string; version: number }): string =>
+  `${versionFolderOf({ prefix: previewPrefixOf({ id }), version })}${PREVIEW_FILE}`
+
+export const previewVersionOfKey = ({ id, key }: { id: string; key: string }): number | null =>
+  versionOfKey({ prefix: previewPrefixOf({ id }), key })
 
 export const routePathOf = ({ id }: { id: string }): string => `${ROUTES_PREFIX}${id}.json`
 
