@@ -3,12 +3,10 @@ import {
   callIdsIn,
   dedupeCallIds,
   EModelPurpose,
-  EMPTY_STEP_RAW_RETRIES,
   openParkedCallOfState,
   projectDirectoryOfState,
   reliefSince,
   requestSizeOf,
-  retriableEmptyStep,
   type ThreadId,
   type RunId,
 } from '@dltech/atlas-core'
@@ -22,17 +20,12 @@ import { stepRetryDeps } from './step-retry-deps'
 import { settleBeforeStep } from './step-settle'
 import { stepStreamerFor } from './streamed-chunks'
 import type { TurnSpendTally } from '../ledger/record-turn-spend'
-import {
-  interruptedOutcomeOf,
-  recordAbandonedStep,
-  recordHandoffAborted,
-  watchTurnStep,
-} from './turn-step-helpers'
+import { interruptedOutcomeOf, recordAbandonedStep, watchTurnStep } from './turn-step-helpers'
 import { draftsFor, OPERATOR_STOP_REASON } from './step-drafts'
 import { prepareStepAssembly, stepPrepareDepsOf } from './step-prepare'
 import { openStep } from './step-open'
 import { idleOrSwallowed } from './swallowed-outcome'
-import { waitingIfBlocked } from './waiting-outcome'
+import { takeTurnStep } from './take-turn-step'
 import { messageArrivedAfter } from './turn-position'
 import { swallowedSince, tailForLoopGuard } from './turn-reads'
 import { ETurnStatus, type TurnOutcome } from './turn-outcome'
@@ -218,30 +211,8 @@ export async function runTrackedTurn(
 
     const releaseStep = pause?.beginStepSettle()
     try {
-      let stepped = await stepOnce()
-      if (stepped.ok && stepped.handoffAborted === true) {
-        await recordHandoffAborted({ deps, threadId, runId, result: stepped.result })
-        return { status: ETurnStatus.HandoffPaused, runId }
-      }
-      const denied = await waitingIfBlocked({ deps, stepped, threadId, runId })
-      if (denied !== undefined) return denied
-      position.modelSteps += 1
-
-      if (
-        stepped.ok &&
-        position.silentRetries < EMPTY_STEP_RAW_RETRIES &&
-        retriableEmptyStep(stepped.result)
-      ) {
-        position.silentRetries += 1
-        spend.countStep(stepped.result.usage)
-        stepped = await stepOnce()
-        if (stepped.ok && stepped.handoffAborted === true) {
-          await recordHandoffAborted({ deps, threadId, runId, result: stepped.result })
-          return { status: ETurnStatus.HandoffPaused, runId }
-        }
-        const deniedRetry = await waitingIfBlocked({ deps, stepped, threadId, runId })
-        if (deniedRetry !== undefined) return deniedRetry
-      }
+      const stepped = await takeTurnStep({ deps, threadId, runId, position, spend, stepOnce })
+      if ('status' in stepped) return stepped
 
       position.settleAttempted = undefined
       if (stepped.ok && preparedThrough !== position.seenThrough) {
