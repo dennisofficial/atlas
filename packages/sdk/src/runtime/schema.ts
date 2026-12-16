@@ -3,6 +3,7 @@ export const RUNTIME_TABLE = {
   event: 'atlas_sdk_runtime_event',
   inbox: 'atlas_sdk_runtime_inbox',
   lease: 'atlas_sdk_runtime_lease',
+  lifecycle: 'atlas_sdk_runtime_lifecycle',
 } as const
 
 export const RUNTIME_SCHEMA: readonly string[] = [
@@ -28,5 +29,10 @@ export const RUNTIME_SCHEMA: readonly string[] = [
     thread_id TEXT PRIMARY KEY,
     token TEXT NOT NULL,
     expires_at BIGINT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.lifecycle} (
+    thread_id TEXT PRIMARY KEY,
+    seq INTEGER NOT NULL DEFAULT 0,
+    mark TEXT NOT NULL
   )`,
 ]

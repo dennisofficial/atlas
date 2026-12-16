@@ -42,6 +42,17 @@ const typeOf = (draft: unknown): string => {
   return 'unknown'
 }
 
+export const coreEventsOf = (rows: readonly unknown[]): Event[] => {
+  const events: Event[] = []
+  for (const row of rows) {
+    const envelope = envelopeOf(row)
+    const body = eventBodySchema.safeParse(row)
+    if (envelope === undefined || !body.success) continue
+    events.push(stampEvent({ draft: body.data, envelope }))
+  }
+  return events
+}
+
 export type SdkRecordArgs = {
   ids: IdPort
   store: EventStore
@@ -74,15 +85,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   }
 
   eventsOf(threadId: ThreadId): readonly Event[] {
-    const rows = this.rowsByThread.get(threadId) ?? []
-    const events: Event[] = []
-    for (const row of rows) {
-      const envelope = envelopeOf(row)
-      const body = eventBodySchema.safeParse(row)
-      if (envelope === undefined || !body.success) continue
-      events.push(stampEvent({ draft: body.data, envelope }))
-    }
-    return events
+    return coreEventsOf(this.rawRowsOf(threadId))
   }
 
   rawRowsOf(threadId: ThreadId): readonly unknown[] {

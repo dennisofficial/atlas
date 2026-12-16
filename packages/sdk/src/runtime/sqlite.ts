@@ -1,6 +1,7 @@
+import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import type { AgentRuntime } from '../runtime'
+import type { ObservableRuntime } from '../runtime'
 import { createSqlRuntime, type SqlQuery, type SqlValue } from './sql-runtime'
 
 type SqliteStatement = {
@@ -74,7 +75,7 @@ const serialize = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
   return next
 }
 
-export const sqliteRuntime = (target: SqliteRuntimeTarget): AgentRuntime => {
+export const sqliteRuntime = (target: SqliteRuntimeTarget): ObservableRuntime => {
   const options = typeof target === 'string' ? { path: target } : target
   const path = databasePath(options.path)
   let opening: Promise<SqliteDatabase> | undefined
@@ -91,6 +92,16 @@ export const sqliteRuntime = (target: SqliteRuntimeTarget): AgentRuntime => {
     leaseMs: options.leaseMs,
     driver: {
       kind: 'sqlite',
+      exists: async () => {
+        if (opening || path === ':memory:' || path.startsWith('file:')) return true
+        try {
+          await stat(path)
+          return true
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+          return false
+        }
+      },
       now: SQLITE_NOW,
       lockLease: '',
       run: (sql, params) => read((db) => queryOf(db).run(sql, params)),

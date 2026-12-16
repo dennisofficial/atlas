@@ -4,6 +4,7 @@ import {
   HookChain,
   HookedToolDispatcher,
   LoopTurnRunner,
+  committedSinceLastMessage,
   deferredListingHook,
   type TurnOutcome,
 } from '@dltech/atlas-agent'
@@ -32,6 +33,7 @@ import { TurnDriver } from './turn-driver'
 import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
 
 export { asAiSdkAgent } from './vercel'
+export * from './lifecycle'
 export {
   EToolApproval,
   SdkApprovalError,
@@ -242,11 +244,10 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       })
     } catch {}
   }
-  const history = async () =>
-    recordLogOf({
-      schema: recordSchema,
-      events: runtime ? await runtime.load(threadId) : await record.rows(threadId),
-    })
+  const history = async () => {
+    const events = runtime ? await runtime.load(threadId) : await record.rows(threadId)
+    return recordLogOf({ schema: recordSchema, events })
+  }
   const driver = new TurnDriver<T>({
     runtime,
     controls,
@@ -272,19 +273,20 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     hub,
     threadId,
     reportTurn,
-    resolveModel: async () => {
-      await model.resolve()
-    },
+    resolveModel: () => model.resolve(),
     interruptedOutcome: () => {
-      const last = record.eventsOf(threadId).at(-1)
+      const events = record.eventsOf(threadId)
       return {
         status: ETurnStatus.Interrupted,
-        runId: last?.runId ?? ids.nextRunId(),
-        committed: last !== undefined,
+        runId: events.at(-1)?.runId ?? ids.nextRunId(),
+        committed: committedSinceLastMessage(events),
       }
     },
   })
   return {
+    status: () => driver.status(),
+    pause: () => driver.pause(),
+    stop: () => driver.stop(),
     send: (input) => driver.send(input),
     enqueue: (input) => intake.post(laneDraftOf(input)),
     resume: () => driver.resume(),

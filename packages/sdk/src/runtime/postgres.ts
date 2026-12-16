@@ -1,4 +1,4 @@
-import type { AgentRuntime } from '../runtime'
+import type { ObservableRuntime } from '../runtime'
 import { createSqlRuntime, type SqlQuery, type SqlValue } from './sql-runtime'
 
 export type PostgresResult = { rows: readonly unknown[]; rowCount: number | null }
@@ -41,7 +41,7 @@ const isSchemaConflict = (error: unknown): boolean => {
   return code === '42P07' || code === '42710' || code === '23505'
 }
 
-export const postgresRuntime = (options: PostgresRuntimeOptions): AgentRuntime => {
+export const postgresRuntime = (options: PostgresRuntimeOptions): ObservableRuntime => {
   const { db } = options
 
   return createSqlRuntime({

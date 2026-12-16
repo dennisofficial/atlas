@@ -7,6 +7,7 @@ import type { Plugin } from '@dltech/atlas-plugin-sdk'
 import type { ApprovalAnswer, ToolApproval } from './approvals'
 import type { ControlOptions, StopReason } from './controls'
 import type { AgentRuntime } from './runtime'
+import type { AgentStatus } from './lifecycle'
 import type { AgentEvent, AgentEventOf } from './events'
 import type { AnalyticsOption } from './analytics'
 import type { SendLane } from './lanes'
@@ -70,6 +71,9 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
 }
 
 export type Agent<T = unknown> = {
+  status(): Promise<AgentStatus>
+  pause(): Promise<AgentStatus>
+  stop(): Promise<AgentStatus>
   resume(): Promise<TurnResult<T>>
   enqueue(input: SendInput): Promise<number>
   respondToApproval(answer: ApprovalAnswer): Promise<TurnResult<T>>

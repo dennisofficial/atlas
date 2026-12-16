@@ -9,6 +9,7 @@ import { ETurnStatus } from '@dltech/atlas-agent'
 
 import { createAgent } from '../index'
 import type { AgentEvent } from '../events'
+import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import type { Agent } from '../types'
 import { asAiSdkAgent } from '../vercel'
 import { runAtlasTurn } from '../vercel/turn'
@@ -56,6 +57,8 @@ type ScriptedOutcome =
   | { status: ETurnStatus.Paused; callId: string }
   | { status: ETurnStatus.Failed }
 
+const idle = (): AgentStatus => ({ status: EAgentStatus.Idle, pendingInputs: 0 })
+
 const scriptedAgent = (
   script: (emit: (event: AgentEvent) => void) => void,
   onInterrupt: () => void = () => {},
@@ -100,6 +103,9 @@ const scriptedAgent = (
     events: async function* () {},
     history: async () => [],
     lastText: async () => undefined,
+    status: async () => idle(),
+    stop: async () => idle(),
+    pause: async () => idle(),
   }
 }
 
