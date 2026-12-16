@@ -43,6 +43,7 @@ const description = [
   'A PDF comes back as a file you can read natively, when it is small enough to send.',
   'Output is line-numbered and tab-separated, one output line per line of the file. Use offset to start at a given 1-based line, and limit to cap how many come back.',
   `At most ${DEFAULT_LINE_LIMIT} lines come back at a time, each clipped at ${MAX_LINE_CHARS} characters. When that happens, the result says so and names the line to resume from.`,
+  'Do not reread a file just to confirm a successful edit. Read it again if its contents may have changed.',
   'Use grep to find what you need in a file too large to take in one read.',
 ].join(' ')
 

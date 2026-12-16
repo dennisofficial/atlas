@@ -3,27 +3,23 @@ import { describe, expect, it } from 'bun:test'
 import { CiFeedFragment } from '../ci-fragment'
 
 describe('CiFeedFragment', () => {
-  it('reproduces a CI failure locally before the next push', () => {
-    const text = new CiFeedFragment().text().replace(/\n/gu, ' ')
-    expect(text).toContain('reproduce failures locally before editing')
-    expect(text).toContain('push only when all of them pass')
-    expect(text).toContain('Never push a guess to see what CI says')
+  const text = new CiFeedFragment().text()
+
+  it('indexes the subscription capability and points to provider procedures', () => {
+    expect(text).toStartWith('- Subscriptions:')
+    expect(text).toContain('`subscription` with action `list`')
+    expect(text).toContain('references/subscriptions.md')
+    expect(text).toContain('`github.workflow-run` for one run')
   })
 
-  it('keeps the subscription lifecycle with the main thread', () => {
-    const text = new CiFeedFragment().text().replace(/\n/gu, ' ')
-    expect(text).toContain('about it reaches you unless a thread subscribes')
-    expect(text).toContain('The latest CI notice is the truth about CI')
-    expect(text).toContain('Never wait on a run that a notice already called finished')
-  })
-
-  it('hands one round of feedback to one fresh ci worker', () => {
-    const text = new CiFeedFragment().text().replace(/\n/gu, ' ')
-    expect(text).toContain('`agent_spawn` with agentType `ci`')
-    expect(text).toContain('reviewed commit, current head')
-    expect(text).toContain('instead of starting a second writer')
-    expect(text).toContain(
-      'Keep subscriptions, replies, thread resolution, commits, pushes and merges on this thread',
-    )
+  it('keeps the trigger, wake rule and CI ownership in the main prompt', () => {
+    expect(text).toContain('After opening or pushing to a PR, subscribe to `github.pull-request`')
+    expect(text).toContain('end your turn')
+    expect(text).toContain('Never poll')
+    expect(text).toContain('latest CI notice')
+    expect(text).toContain('Never wait on a finished run')
+    expect(text).toContain('one fresh `ci` sub-agent')
+    expect(text).toContain('reviewed commit, current head and local CI commands')
+    expect(text).toContain('replies and publication on this thread')
   })
 })

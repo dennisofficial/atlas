@@ -32,7 +32,7 @@ const description = [
   '',
   'Give each task an `activeForm`: the same words with the verb in the -ing form. `Fix the token refresh` becomes `Fixing the token refresh`. The panel shows it while the task is in progress. Send it on every task.',
   '',
-  `Ordinary work needs no task list. Use one when the operator would otherwise ask what you are doing. Use at most ${PLAN_TASK_LIMIT} tasks.`,
+  `Use at most ${PLAN_TASK_LIMIT} tasks.`,
 ].join('\n')
 
 export class TaskWriteTool extends SchemaTool<typeof planInputSchema> {

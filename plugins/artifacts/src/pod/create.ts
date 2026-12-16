@@ -20,8 +20,7 @@ const description = [
   'name is a lowercase slug of 1 to 48 letters, digits and dashes, and it is the folder name and the link, so it must be new.',
   'The folder keeps any index.html it already holds; a starter page is written only when it has none.',
   'After this call, edit the files in the returned folder and run artifact_push with the same name. Static HTML needs nothing else.',
-  'Add artifact.json only to opt in: a build block for a bundler, or runtime "worker" with worker.main under _worker/ for server code.',
-  'Every page has window.atlas.storage.get/set/delete/list, a JSON store shared by every visitor; artifact_data reads or seeds it.',
+  'For builds, workers or shared data, load references/artifacts.md from the atlas skill.',
 ].join(' ')
 
 const starterOf = (name: string): string =>

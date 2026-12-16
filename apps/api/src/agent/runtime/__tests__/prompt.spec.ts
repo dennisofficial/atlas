@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { SUB_AGENT_PROMPT_GROUPS, type EPromptGroup } from '@dltech/atlas-core'
+import { builtInSkillEntry } from '@dltech/atlas-plugin-skills/pod'
 import { PROBE_FRAGMENT_TEXT, ProbeFragment } from '@dltech/atlas-plugin-sdk/testing'
 
 import { composedPluginsOf } from '../../registered-plugins'
@@ -18,13 +19,14 @@ describe('agentHostPrompt', () => {
     expect(text).toContain('You are Atlas')
   })
 
-  it('tells the model how to keep a mermaid diagram parseable', () => {
+  it('names the render capabilities the client draws', () => {
     const prompt = agentHostPrompt({ identity: identityOf })
     const text = prompt({ projectDirectory: '/workspace' })
       .blocks.map((block) => block.text)
       .join('\n\n')
     expect(text).toContain('```mermaid fence')
-    expect(text).toContain('double quotes')
+    expect(text).toContain('Write math as $$…$$')
+    expect(text).toContain('Point at code as path:line')
   })
 
   it('names the file tools the model reads and edits with', () => {
@@ -112,6 +114,7 @@ describe('agentHostPrompt for a sub-agent', () => {
     'operator.input',
     'plan.task-list',
     'sessions.peers',
+    'routines.schedule',
     'tools.advisor',
   ]
 
@@ -120,6 +123,46 @@ describe('agentHostPrompt for a sub-agent', () => {
       expect(idsOf(main)).toContain(id)
       expect(idsOf(subAgent)).not.toContain(id)
     }
+  })
+
+  it('lists only available features and keeps the tutorials out of both prompts', () => {
+    for (const compiled of [main, subAgent]) {
+      const index = textOf(compiled).split('## Atlas features')[1] ?? ''
+      for (const feature of [
+        'Skills',
+        'Services',
+        'Web',
+        'Artifacts',
+        'Images',
+        'Background shells',
+      ]) {
+        expect(index).toContain(`- ${feature}:`)
+      }
+      for (const feature of [
+        'Advisor',
+        'Task list',
+        'Subscriptions',
+        'Memory',
+        'Routines',
+        'Teammates',
+        'Sub-agents',
+        'Private input',
+      ]) {
+        expect(index.includes(`- ${feature}:`)).toBe(compiled === main)
+      }
+      expect(index).not.toContain('window.atlas.storage')
+      expect(index).not.toContain('"outDir"')
+    }
+  })
+
+  it('points only to text pages shipped in the Atlas skill', () => {
+    const pages = builtInSkillEntry('atlas')
+      ?.files.filter((file) => file.isText)
+      .map((file) => file.path)
+    const paths = [...textOf(main).matchAll(/`(references\/[\w-]+\.md)`/g)].map((match) => match[1])
+    expect(paths).toContain('references/artifacts.md')
+    expect(paths).toContain('references/subscriptions.md')
+    for (const path of paths) expect(pages).toContain(path)
   })
 
   it('keeps the envelope, safety, tool, shell and service fragments', () => {

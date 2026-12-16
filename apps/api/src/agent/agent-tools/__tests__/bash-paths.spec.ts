@@ -3,18 +3,10 @@ import { describe, expect, it } from 'bun:test'
 import { bashDescription } from '../bash-prose'
 
 describe('the bash session paths contract', () => {
-  it('marks session and context directories shared and the thread directory private', () => {
+  it('names the scratch path without repeating the shared filesystem guide', () => {
     const description = bashDescription({ defaultTimeoutMs: 120_000, maximumTimeoutMs: 600_000 })
-
-    expect(description).toContain('$ATLAS_SESSION_DIR is $ATLAS_HOME')
-    expect(description).toContain(
-      'The session and every sub-agent it spawns share that disk and its context folder',
-    )
-    expect(description).toContain(
-      'A teammate runs in its own pod with its own clone and its own context folder',
-    )
-    expect(description).toContain('$ATLAS_THREAD_DIR is the private storage of the calling thread')
-    expect(description).not.toContain('They are per-agent, not shared mutable state.')
+    expect(description).toContain('$ATLAS_SESSION_DIR/scratch')
+    expect(description).not.toContain('$ATLAS_THREAD_DIR')
   })
 
   it('sends file work to the file tools and keeps bash for programs', () => {

@@ -10,10 +10,6 @@ export class AnswerInTextFragment extends PromptFragment {
   }
 
   text(): string {
-    return [
-      'Write the answer as message text at the end of every turn. Never put the answer in reasoning',
-      'alone. The operator reads only message text. A reply that is only in reasoning shows nothing and',
-      'ends the turn. When the work is done, write the full answer as message text.',
-    ].join('\n')
+    return 'Write the answer as message text at the end of every turn. Reasoning alone leaves the operator with no reply.'
   }
 }

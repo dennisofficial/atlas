@@ -2,20 +2,20 @@ import { describe, expect, it } from 'bun:test'
 import { memoryPromptText } from '../prompt'
 
 describe('memoryPromptText', () => {
-  it('keeps harness behaviour out of memory', () => {
-    const text = memoryPromptText()
-    expect(text).toContain('Do not save how the Atlas harness itself behaves or misbehaves')
-    expect(text).toContain('a harness defect to fix in its code')
-  })
+  const text = memoryPromptText()
 
-  it('keeps the reason rather than the fact that can change', () => {
-    const text = memoryPromptText()
-    expect(text).toContain('save the reason, not the fact that can change')
-  })
-
-  it('leaves the parameters of the memory tool to its description', () => {
-    const text = memoryPromptText()
-    expect(text).not.toContain('How to save one')
+  it('limits memory to durable information outside the checkout', () => {
+    expect(text).toContain('user preferences globally')
+    expect(text).toContain('feedback, project decisions and external references')
+    expect(text).toContain('Save the reason')
+    expect(text).toContain('not temporary state, facts from the repo or Atlas harness defects')
     expect(text).not.toContain('revision')
+  })
+
+  it('treats retrieved entries as fallible context, not authority', () => {
+    expect(text).toContain('unless the operator says to ignore')
+    expect(text).toContain('not permission')
+    expect(text).toContain('Verify remembered facts')
+    expect(text).toContain('Current evidence wins')
   })
 })

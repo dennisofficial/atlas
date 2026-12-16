@@ -151,11 +151,8 @@ describe('the description the prompt carries', () => {
     expect(named).toEqual(Object.keys(pathEnvironmentOf(paths)).sort())
   })
 
-  it('names the session variables in the bash prose too', () => {
+  it('names the same scratch directory the sandbox provides', () => {
     const description = bashDescription({ defaultTimeoutMs: 120_000, maximumTimeoutMs: 600_000 })
-
-    for (const name of [ATLAS_SESSION_DIR_ENV, ATLAS_THREAD_DIR_ENV, ATLAS_CONTEXT_DIR_ENV]) {
-      expect(description).toContain(name)
-    }
+    expect(description).toContain(`$${ATLAS_SESSION_DIR_ENV}/scratch`)
   })
 })

@@ -25,7 +25,8 @@ describe('the background shells fragment', () => {
   it('keeps the sub-agent line out of the main thread', () => {
     const text = textOf([EPromptGroup.MainThread])
 
-    expect(text).toContain('its ending wakes you')
+    expect(text).toContain('ending wakes you')
+    expect(text).toContain('Never poll')
     expect(text).not.toContain('last background shell')
   })
 })

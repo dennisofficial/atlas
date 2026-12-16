@@ -51,9 +51,7 @@ const inputSchema = z.strictObject({
 const description = [
   'Ask a stronger advisor model one specific question about this conversation.',
   'The advisor sees everything this thread has seen, including tool calls and tool results, but it cannot run tools.',
-  'The advice comes back as this tool result and streams while it is written.',
-  'Call it before committing to an approach on non-trivial work, after failing twice at the same problem, or before reporting hard work as done.',
-  'It is slow and costly. Do not call it for routine steps.',
+  'Calls are slow and costly. Skip routine steps.',
 ].join(' ')
 
 const textOf = (parts: readonly AssistantPart[]): string =>

@@ -11,6 +11,7 @@ thread. The API composes it as the `images` plugin.
 - The routing between the two gateway shapes: `google/` image ids run as language models, and
   every other id runs as an image model.
 - The Zero Data Retention refusal, and the list of models that support it.
+- The `images.generate` feature line in the agent prompt.
 
 ## Does not own
 
