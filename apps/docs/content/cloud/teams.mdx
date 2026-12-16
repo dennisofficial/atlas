@@ -1,27 +1,37 @@
 ---
 title: Groups
-description: Reuse settings, skills, access and MCP servers across the projects in a group.
+description: Put projects in a group to share settings, secrets, skills and MCP servers, and see which layer supplies a value.
 task: Group related projects
 keywords:
   - team
+  - group
   - projects
   - shared configuration
   - group settings
+  - inherit
   - layer
   - scope
 ---
 
-A group lets every project in it reuse the same configuration. Use a group when several repositories need the same secrets, instructions and tools, so you set them once instead of on each project.
+A group is a layer over several projects. Set a secret, an instruction, a skill or an MCP server once on the group and every project in it uses that value. Use a group when several repositories need the same setup.
 
-Atlas Cloud projects are single-user: a group belongs to your account and is a layer over your own projects. It is not a way to share secrets or settings with other people.
+Atlas Cloud projects are single-user. A group belongs to your account and only lets your own projects reuse one value. It is not a way to share secrets or settings with other people.
 
-A project belongs to at most one group.
+A project belongs to at most one group. Adding a project that already belongs to another group moves it into this one.
 
 ## Create a group and add projects
 
-Open **Settings → Groups** and choose **New group**. Then use **Add project** on the group and pick each project that belongs to it. **Remove** takes a project out; the project keeps its own settings and loses what it inherited.
+<Steps>
 
-Open a group's settings from the group card to see its **Overview** with the projects in it.
+1. Open **Settings → Groups**.
+2. Choose **New group**, give it a name and choose **Create**.
+3. On the group card, choose **Add project** and pick a project. Repeat for each project that belongs in the group.
+
+</Steps>
+
+**Remove** on a project row inside the group takes that project out. The project keeps its own settings and loses what it inherited from the group. You can also assign a group from a project: open **Project settings → Overview** and change the **Group** field.
+
+Open a group with **Open settings** on its card. The sections are **Overview**, **Instructions**, **Skills**, **Sandbox**, **Access** and **MCP**. **Overview** holds the group name and lists its projects, with **Assign projects** linking back to the groups page.
 
 ## What a group provides
 
@@ -33,9 +43,7 @@ Open a group's settings from the group card to see its **Overview** with the pro
 | Access | Secrets and files sent to every session on the group's projects, each with an instruction saying what it grants |
 | MCP | Servers that reach every project in the group |
 
-A layer below the group wins: a project's own value replaces the group's for the same secret name, file path, skill name or MCP server ID. A project with no value keeps the group's, and leaves anything it does not set to your account defaults.
-
-The group card and the group settings show which values belong to the group and which are inherited.
+A value on the project wins over the group's value for the same secret name, file path, skill name or MCP server ID. A project with no value keeps the group's, and a group with no value leaves the account default in place.
 
 ## Layers, in order
 
@@ -46,12 +54,23 @@ For anything a group can set, the order is:
 3. The project's setting
 4. The repository, for instructions and skills
 
-Read the setting's source label to see which layer supplied the value you see.
+The project layer wins because it is the most specific. Open **Project settings → Instructions** and read **Inherited** to see the text a thread receives and which layer it came from.
 
 ## Reuse a value across projects
 
-A group is the right place for a credential that several of your repositories use, such as a vendor key every repository deploys with. Keep a personal credential personal, and put a project-only key on the project. Nothing in a group is shared with another person: it only lets your own projects reuse one value.
+A group is the right place for a credential that several of your repositories use, such as a vendor key every repository deploys with. Keep a personal credential personal, and put a project-only key on the project.
 
 <Callout type="info">
 Group access is available to every session on every project in the group. Add a secret to a group only when every one of those projects should have it.
 </Callout>
+
+## Rename or delete a group
+
+Open the row menu on the group card to **Rename** or **Delete** it. Deleting a group makes its projects ungrouped and deletes the group's secrets, files, settings, skills and MCP servers. The projects themselves, their sessions and their repositories are not deleted, and each project keeps its own values.
+
+## Related
+
+- [Configuration](/cloud/configuration) for the settings a group can carry.
+- [Access grants](/cloud/grants) for the secrets and files in the group layer.
+- [Projects and repositories](/cloud/projects) for the project layer above it.
+- [Skills](/cloud/skills) and [MCP servers](/cloud/mcp) for shared agent behaviour and tools.

@@ -1,0 +1,85 @@
+---
+title: Rewind and context
+description: Go back to an earlier message, choose whether code comes with it, and keep the context window small.
+task: Rewind a conversation
+keywords:
+  - rewind
+  - undo
+  - restore files
+  - checkpoint
+  - summarise
+  - summary
+  - rotate
+  - handoff
+  - context window
+  - compact
+  - fork
+  - go back
+---
+
+Rewind takes the conversation back to one of your messages so you can send it again with a different wording. You choose whether the files come with it. To shrink the context, summarise part of the conversation or rotate to a fresh context. Only rotation leaves the full conversation visible.
+
+## Rewind to a message
+
+On one of your messages, choose **Rewind to here**. In the terminal client the rewind action opens the same picker.
+
+The dialog lists everything started after that message that will stop: sub-agents, background shells and services. Confirm with one of the two scopes:
+
+| Scope | What it does |
+| --- | --- |
+| **Rewind code and chat** | Puts your files back to how they were when that turn started, and removes the messages after yours |
+| **Rewind chat only** | Removes the messages after yours and leaves the files as the agent left them |
+
+Either scope puts the message's text and attachments back into the message box, next to whatever you were already typing, so you can change it and send again.
+
+The last message cannot be rewound to, and neither can a tool result or the agent's answer: a rewind point is always one of your own messages with something after it.
+
+## What happens to the files
+
+Rewind code and chat restores a checkpoint of the working tree that Atlas takes as each turn starts.
+
+- Atlas keeps the most recent checkpoints of the thread, so an older checkpoint may no longer be available.
+- If no checkpoint covers the message, the scope is refused and only the chat can be rewound. Pick a later message, or use chat only.
+- Before the files are replaced, Atlas saves the tree it is about to lose at a backup ref in the repository. If you rewound by mistake, the previous state is recoverable from that ref with git.
+
+Files an agent changed in a worktree outside the main checkout are not covered by the main thread's checkpoint.
+
+<Callout type="warning">
+A code rewind discards uncommitted work after that point, including work you made by hand. Commit or stash what you want to keep first.
+</Callout>
+
+## Send a message again without rewinding
+
+When you only want a different answer to the same message, edit the queued row before it is sent, or stop the turn and let the message come back to the box. The transcript keeps the first attempt. That path is on [Messages](/cloud/messages).
+
+## Make the context smaller
+
+The model reads a limited window. Atlas shows how full it is with the context ring beside the message box; hover it to see the used and limit, a breakdown and what the thread has spent.
+
+Two actions change what the agent reads next:
+
+### Summarise
+
+Choose **Summarise up to here** on one of your messages, or send `/summarise` to summarise everything before your last message. Everything before that point becomes one written summary.
+
+- The replaced rows leave the transcript and can no longer be rewound to.
+- Files are left as they are.
+- The summary is written by the session's model, so it takes a model call.
+
+Use it when the thread is long and most of it is settled background.
+
+### Rotate
+
+Send `/rotate`, or `/rotate <instructions>` to say what the handoff must keep. Atlas writes a handoff brief from the thread and starts the rest of the conversation from it, with a divider in the transcript that marks the new context.
+
+The old transcript stays readable above the divider. You need new work in the thread before you can rotate again.
+
+### Automatic rotation
+
+Atlas rotates a thread on its own as the window fills. The threshold is under **Settings → Behaviour → Context and skills**, as a percentage of the model's window. Pressing `/rotate` still works with the percentage set to zero.
+
+## Where to go next
+
+- [Messages](/cloud/messages): queue, stop and retry.
+- [Changes](/cloud/changes): see what a turn changed before you rewind it.
+- [Configuration](/cloud/configuration): the settings that control rotation and the context ring.

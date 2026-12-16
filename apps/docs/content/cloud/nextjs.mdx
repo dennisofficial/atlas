@@ -1,0 +1,112 @@
+---
+title: Next.js preview
+description: "Take a new or existing Next.js app to a live dev preview that reloads as the agent edits."
+task: Preview a Next.js app
+keywords:
+  - nextjs
+  - next
+  - react
+  - dev server
+  - hmr
+  - allowedDevOrigins
+  - Next.js preview
+  - cookbook
+---
+
+This cookbook takes a Next.js app to a preview link you can click, with hot reload working while the agent edits the code. It works for an app that already exists and for one you are about to create.
+
+Use your existing app or create one in a new `apps/web` folder. This example uses Bun and a `dev` script that runs `next dev`.
+
+## Declare the dev server
+
+<Steps>
+
+1. For a new app, run `mkdir -p apps && bunx create-next-app@latest apps/web --use-bun --yes`. Create `.atlas/services.yaml` at the repository root. For an existing app at the root, change `cwd` to `.`.
+
+   ```yaml title=".atlas/services.yaml"
+   services:
+     web:
+       command: bun run dev
+       cwd: apps/web
+       port: 3000
+       health: /
+       portal:
+         title: App
+   ```
+
+2. Keep the `dev` script free of a hard-coded port. Next reads the port from the `PORT` variable Atlas sets, and listens on all interfaces by default, so a plain script is enough:
+
+   ```json title="package.json"
+   {
+     "scripts": {
+       "dev": "next dev"
+     }
+   }
+   ```
+
+   If the script pins a port or a host, drop the pin, or pass the flags explicitly: `next dev -H 0.0.0.0 -p $PORT`.
+
+3. In the current sandbox, install dependencies in the app directory with `bun install`. For a workspace, follow the repository's install instructions instead.
+
+4. For future sandboxes, set the project's **Settings → Sandbox → Setup script** to the install command. For a standalone app in `apps/web`:
+
+   ```bash title="Setup script"
+   cd apps/web && bun install
+   ```
+
+   See [Setup scripts](/cloud/setup-scripts) for what the script does and when it runs.
+
+</Steps>
+
+## Start it and check it
+
+<Steps>
+
+1. Ask the session to start the service:
+
+   > Start the `web` service and open it.
+
+2. The **Services** section shows `web` with port 3000 and an **open** button. Choose **open**. The app should render, and the URL in the address bar should look like `https://3000-a1b2c3.byatlas.dev`.
+
+3. Confirm the server answers on the port inside the sandbox. In **Terminal**:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
+   ```
+
+   A `200` means the server answers that route. No answer at all means nothing listens on that port: the server is bound elsewhere or exited. Another status such as `404` or `500` can still be the app's own response, so read the service log for the reason.
+
+4. Ask the agent to change a heading, and leave the preview open. The page should re-render without a reload. If it does not, read the service log for a blocked request from the preview host.
+
+</Steps>
+
+<Callout type="tip">
+If the page loads but the console fills with failed fonts or chunks, the app is still building. A Next dev server compiles a route on its first request, so the first load of a page can fail and pass on the second.
+</Callout>
+
+## Allow the development host if needed
+
+If Next.js blocks development requests, copy the hostname from your preview URL. Add it to `allowedDevOrigins` in the app's Next.js config and restart the service. Use only the hostname, not the scheme or path. Replace this example with your own:
+
+```ts title="next.config.ts"
+export default {
+  allowedDevOrigins: ['3000-a1b2c3.byatlas.dev'],
+}
+```
+
+A new sandbox can have a different hostname. Avoid a wildcard that trusts other sessions on the shared domain. Server Actions have separate origin checks. If a proxy changes the host, check that configuration rather than disabling the checks.
+
+## What goes wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Link opens a blank page | Server bound to another port, or inside a container without a published port | Run `next dev` with no hard-coded port, or pass `-H 0.0.0.0 -p $PORT` |
+| Log shows `Blocked cross-origin request` | The preview host is not allowed | Add the exact preview hostname to `allowedDevOrigins` |
+| `did not answer GET / within 60000 ms` | The server never became ready | Read the log for the compile error |
+| Page is stale after an edit | The dev server is not the one being edited | Confirm the service `cwd` matches the app folder |
+
+## Follow-up
+
+- A production build belongs in CI, not in a service. Never run `next build && next start` as the preview: it is slow, hides errors and does not reload.
+- Sign-in through a provider needs the callback host, which is described in [Previews](/cloud/previews).
+- More apps in one repository? See [Monorepo](/cloud/monorepo).

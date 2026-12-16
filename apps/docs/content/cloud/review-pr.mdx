@@ -1,0 +1,99 @@
+---
+title: Review a pull request
+description: A cookbook for a routine that reviews the pull requests waiting on you and posts a comment for each one.
+task: Automate pull request review
+keywords:
+  - cookbook
+  - automated review
+  - code review
+  - review routine
+  - review pull requests
+  - gh pr review
+  - review requested
+  - nightly review
+---
+
+This cookbook builds an automated first-pass review. A routine runs on a schedule, finds the pull requests that ask for your review, reads each diff, and posts one review comment naming what is risky and what to check. You still make the decision: the routine comments, it never approves or merges.
+
+## Before you start
+
+- A project whose repository is a GitHub repository you can review in. See [Projects and repositories](/cloud/projects).
+- Your GitHub account connected, so the sandbox has `gh` and your token. See [GitHub](/cloud/github).
+- A model you are happy to spend on diffs. A routine that reviews several pull requests reads a lot of code.
+- Test the prompt once in an ordinary session before you schedule it. A bad review prompt posts noise on other people's pull requests.
+
+## Steps
+
+<Steps>
+
+1. Confirm the search works from a session. Open a session in the project and ask:
+
+   ```
+   Run gh pr list --search "review-requested:@me" --json number,title,url,isDraft,updatedAt --limit 20 and show me the result.
+   ```
+
+   If the list is empty, the rest of the cookbook has nothing to do, and the GitHub connection or the search is the problem to fix first.
+
+2. Open **Routines** and choose **New routine**.
+
+3. Name it `Review requests`, choose the project, and set a schedule. `every weekday at 9am` suits a morning pass; `every 2 hours` suits a busy team. Read the next three run times the field shows.
+
+4. Keep **Model** on **Account default** unless you want reviews on a fixed model.
+
+5. Paste this prompt:
+
+   ```
+   Review the pull requests that ask for my review.
+
+   1. Run: gh pr list --search "review-requested:@me" --json number,title,url,isDraft,author --limit 20
+   2. Drop drafts. If nothing is left, answer "no review requests" and stop. Do not open a pull request.
+   3. For each remaining pull request, read the whole diff with gh pr diff <number>, and read the
+      files around the change when the diff alone is not enough to judge it.
+   4. Write one review comment per pull request with gh pr review <number> --comment --body-file -.
+      The comment has these sections and nothing else:
+      - What the change does, in two sentences.
+      - Risks: the places where it could break, with file and line.
+      - Questions: anything the author should answer before merge.
+      - Checked: what you read to reach this, such as tests and the callers.
+   5. Comment only. Never approve, never request changes, never merge, never push to the branch.
+   6. End with one line per pull request: the number and what you decided.
+   ```
+
+6. Choose **Run now** and read the run. Open the session, follow the turns, and look at one posted review on GitHub. If the comment is vague or too long, tighten section 4 of the prompt and run again.
+
+</Steps>
+
+The routine now reviews on its schedule. Each run is its own session, so yesterday's review cannot block today's.
+
+## Verify it works
+
+- **The run row says Started** and the session shows a `gh pr list` call with the expected pull requests. See [Routines](/cloud/routines) for the other outcomes.
+- **The review appears on GitHub** under your name, as a comment and not an approval.
+- **A run with nothing to review ends in one turn** with `no review requests`. That is the schedule working, not a failure.
+
+## Review one pull request now instead
+
+A routine waits for its schedule. When you want a review of one pull request while you wait on it, use a session:
+
+```text
+Review pull request #512 properly: read the diff and the files it touches, then comment with the risks,
+the questions and what you checked. Do not approve and do not merge. Then subscribe this thread to
+the pull request and end your turn.
+```
+
+The subscription is what brings the author's answer, a new commit or a failed check back to the thread as a notice. See [Subscriptions](/cloud/subscriptions).
+
+Nothing in Atlas watches for review requests by itself. Without a routine or a subscription, a request you were added to reaches GitHub and stops there.
+
+## Follow up and clean up
+
+- **Pause the routine** when the team is quiet, and resume it later. The schedule and the history stay.
+- **Change the window**: `--limit 20` caps the list. A large backlog of review requests is better handled in one run that says so than in a long queue of comments.
+- **Delete the routine** when the review habit moves into your own workflow. Sessions it already started stay, with their comments on GitHub.
+- **Keep the guardrails**. A review prompt that approves or merges is an automated decision on someone else's branch. If you want approval, make it a human step.
+
+## Related
+
+- [Routines](/cloud/routines) for schedules, models and run outcomes.
+- [Pull requests](/cloud/pull-requests) for the state Atlas shows about each pull request.
+- [Subscriptions](/cloud/subscriptions) for notices that wake a thread.

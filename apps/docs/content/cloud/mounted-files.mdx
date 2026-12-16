@@ -1,0 +1,88 @@
+---
+title: Mounted files
+description: Write a config file or certificate into every sandbox at a fixed path, with a mode of its own.
+task: Mount a config file
+keywords:
+  - file mount
+  - config file
+  - certificate
+  - credentials file
+  - home folder
+  - mode
+  - '0600'
+  - gitignore
+  - exclude
+  - dotfile
+---
+
+A **file** member of an access grant is a text file that Atlas writes into the sandbox at a path you set, with a permission mode. Use it for what a tool reads from disk instead of the environment: a config file, a certificate, or a credentials file.
+
+The storage is a grant, so the file lives in your account, the group or the project, exactly like a secret. See [Access grants](/cloud/grants).
+
+## What a file member holds
+
+| Field | Meaning |
+| --- | --- |
+| Path | Where the file is written. See the path rules below |
+| Contents | The text of the file, up to 64 KiB |
+| Mode | Octal permissions, such as `0600` (owner only, the default) or `0644` |
+
+Only text files are supported. Never commit a private key or a credential store to your repository.
+
+## Path rules
+
+- A path in a project or group grant is relative to the repository root, such as `.config/acme/config.toml`. A path starting with `~/` is in the sandbox's home folder instead.
+- A path in a personal grant must start with `~/` or `@/`, because a personal grant has no repository. `~/` uses the process home directory (`$HOME`). `@/` uses the separate Atlas home directory (`/atlas/home`).
+- Use forward slashes. No leading `/`, no `.` or `..` segments, no empty segments.
+- Atlas will not write inside `.git`.
+- A repository-relative path is also written into every git worktree of the checkout, so the same file exists wherever the agent runs a command.
+
+The **Add file** dialog in a project suggests paths from the repository tree. Typing a path that is not in the tree is allowed, including one that starts with `~/`.
+
+## Add a file
+
+<Steps>
+
+1. Open the project's settings and choose **Access**, then open the grant. For your own account, open **Settings → Access**.
+2. Choose **Add file** in the grant's **Files** section.
+3. Type the path, paste the contents, and set the mode. The dialog refuses a path that breaks a rule and contents over 64 KiB.
+4. Choose **Save file**.
+5. Send a message in the session, or start a new one, so the file is written.
+
+</Steps>
+
+## Check that the file arrived
+
+In the session's **Terminal**, check the path and its mode:
+
+```bash
+ls -l ~/.config/acme/config.toml
+```
+
+For mode `0600`, expect the permissions `-rw-------`. You do not need to print the contents. If the tool still complains, check that it reads that exact path; many tools accept a flag such as `--config` for a path outside their default one.
+
+## What git does
+
+A mounted file is not part of the repository, so Atlas keeps it out of your diffs:
+
+- If git tracks the path, Atlas does not write the file. A write would look like a change to commit, so the path is almost certainly wrong or the file needs to be untracked first. The agent is told, so it can tell you.
+- If the path is untracked, Atlas writes the file and adds it to `.git/info/exclude` in that clone, which keeps it out of `git status` without touching the repository.
+- If the exclude line cannot be added, git shows the file as untracked. The agent is told not to commit it and to offer a `.gitignore` line in a pull request.
+
+Add a `.gitignore` line yourself when the path is one the repository should always ignore. The exclude file is per clone, so it does not travel with the repository.
+
+## Changes and edits
+
+Atlas writes the files when the sandbox starts, and writes them again at the start of the next turn after you change one. A file you edit inside the sandbox is therefore lost at the next change in the settings, so change it in the grant instead.
+
+- **Edit** on a file's row opens the stored contents, so you can change the text or the mode. The path cannot be changed; delete the member and add it at the new path.
+- **Delete** on a file's row removes the member and leaves the rest of the grant alone.
+- **Move to** moves the member to another grant in the same scope.
+
+A file that the same path overrides in a higher scope is struck through with an **Overridden** badge, as with secrets. The project's file wins over the group's, which wins over yours.
+
+## Related
+
+- [Environment variables](/cloud/environment-variables) for a value that belongs in the environment.
+- [Access grants](/cloud/grants) for scopes, precedence and the settings pages.
+- [Give a session database access](/cloud/database-access) for an example of configuring a database connection.

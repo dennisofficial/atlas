@@ -1,0 +1,75 @@
+---
+title: Pull requests
+description: Open a pull request from a session, read its state and checks in Atlas, and tune which GitHub comment edits reach a thread.
+task: Track a pull request
+keywords:
+  - pull request
+  - PR
+  - draft pull request
+  - checks
+  - review
+  - merge queue
+  - auto-merge
+  - conflicts
+  - github settings
+  - comment edits
+---
+
+A session works on a branch and can open a pull request the same way you would: `git push`, then `gh pr create`. Atlas then keeps the pull request in view, so you can read its state without leaving the session.
+
+## Open a pull request
+
+Ask for the whole job, including the pull request:
+
+```
+Commit the change on a new branch fix/upload-timeout, push it, and open a draft pull request that explains the fix and lists what you tested.
+```
+
+Nothing opens a pull request on its own. Atlas never creates one, pushes one, or merges one unless the agent is asked to do that work in a turn, an instruction, or a routine. Keep it in draft until you have read the diff.
+
+The branch is the session's own. Two sessions on the same project push different branches, so their pull requests do not collide.
+
+## Read the pull request in the session
+
+Open the session's right pane. **Pull requests** lists each pull request the thread owns, with:
+
+- a state icon: open, draft, merged or closed, in the merge-queue colour while it waits in a queue;
+- a conflict warning when GitHub reports the branch cannot merge;
+- a checks tally, from the required and reported checks;
+- an auto-merge marker when auto-merge is on for that pull request.
+
+The sidebar row for the thread uses the same icon and tone, so a merged pull request is visible in the list without opening anything. Web, the Mac app and the iPhone app read one rule for this, so the icon and colour agree everywhere.
+
+**Pull requests from other threads** appears when a thread's pull request is also touched by another thread, such as a teammate's. A pull request belongs to the thread that opened it; the second list is a convenience, not a second owner.
+
+## Follow the pull request
+
+Subscribing is what makes GitHub events reach the session. Choose the bell next to the pull request in the right pane, or ask the agent to subscribe in the conversation. The bell fills when the thread is subscribed.
+
+A subscribed thread gets a notice for a checks verdict, a new comment or review, a merge conflict, the merge queue, auto-merge turning off, and the pull request merging or closing. The notice wakes the thread, so the agent can act on a failed check or a review without anyone polling GitHub.
+
+See [Subscriptions](/cloud/subscriptions) for providers, targets and the end of a subscription.
+
+## Which comment edits reach a thread
+
+Some bots rewrite one comment on every deploy. Others report a review by editing a single comment. Open **Project settings → Pull requests** to sort them by author login.
+
+- **Muted comment editors** never reach a subscribed thread. Put status bots that rewrite a comment on every deploy here.
+- **Urgent comment editors** wake a subscribed thread at once, instead of arriving with the next batch of routine updates. Put review bots here.
+
+Both fields take comma-separated GitHub logins. A bot's `[bot]` suffix is optional, so `github-actions` and `github-actions[bot]` mean the same account.
+
+The same page shows the **Tracking** rows for the project's repositories, which name the transport in force for each one. See [GitHub](/cloud/github).
+
+## When something does not arrive
+
+- **The pull request never appears in the pane.** The pane lists pull requests Atlas recognized for the thread's branches. Run `gh pr view --json number,url` in the session to confirm the branch has one, then ask the agent to subscribe by number or URL.
+- **Checks stay grey.** Nothing has reported yet, or the repository's required checks are still running. Read `gh pr checks` once in the session.
+- **A comment did not wake the thread.** Check the muted editors list on the project, then confirm the thread is still subscribed.
+- **The state is stale.** A webhook repository updates when GitHub sends the event; a polled one updates on the next refresh, which slows down as the rate limit runs low. See [GitHub](/cloud/github).
+
+## Related
+
+- [Subscriptions](/cloud/subscriptions) for the notices and how to end one.
+- [Review a pull request](/cloud/review-pr) to have a routine review pull requests for you.
+- [Sessions and threads](/cloud/sessions) for the right pane and thread rows.

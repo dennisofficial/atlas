@@ -1,0 +1,77 @@
+---
+title: Teammates
+description: Run a second workstream in its own session, with its own sandbox and clone, and report back.
+task: Start a teammate session
+keywords:
+  - teammate
+  - nested session
+  - parallel session
+  - workstream
+  - spawn_teammate
+  - mark as done
+  - report to parent
+---
+
+A teammate is a full session nested under another one. It has its own sandbox, its own clone of the repository and its own context folder, so it can edit files without touching yours. It has its own main thread and its own sub-agents, and you can open it and type in it like any session.
+
+## When a teammate is the right shape
+
+Use a teammate when the work needs its own checkout for a while:
+
+- A refactor on one branch while the main session finishes a fix on another.
+- A migration you want run and verified in isolation.
+- A research spike that will install tools and spend a long time.
+
+Use a [sub-agent](/cloud/sub-agents) instead when the work is reading, searching or reviewing in the same checkout, or when one bounded answer is all you need.
+
+## Ask for a teammate
+
+The agent starts the teammate. The brief it writes is the teammate's first message and the whole of what the teammate knows about your session:
+
+```text
+Start a teammate called "release notes draft". Its brief: read the merged pull requests
+since v0.9.0, group them under Added, Changed and Fixed, and write the draft to
+docs/release-notes/0.10.md on a branch named release-notes/0.10. Push the branch and
+message the parent session the branch name when it is done. Do not touch any other file.
+```
+
+Give the teammate everything it needs. A teammate cannot read this conversation, and a path on your sandbox does not exist in its sandbox.
+
+Its brief should say what done looks like, which branch to work on, and what to report back.
+
+## Find it in the sidebar
+
+A teammate appears indented under the session that started it, so the two sit together as one family. Select it to open that session: its transcript, its panes, its sandbox and its pull requests are its own.
+
+The agent can check on its teammates with a list of ids, titles and states, and can send one a message. A teammate that goes idle sends no notice on its own, so ask it to report when it finishes if you want to be told.
+
+## Mark a teammate as done
+
+A teammate row carries **Mark as done** where an ordinary session row carries **Archive thread**. Marking it done archives the teammate session: the current turn stops, its sandbox and services stop, and it moves behind the **Done** toggle under its parent.
+
+A toast offers **Undo** for a few seconds, and the row then shows **Reopen**, which restores the teammate exactly as a session restore works: the record, transcript and artifacts stay, and the next message starts a fresh sandbox and clones the project again.
+
+<Callout type="warning">
+Marking a teammate as done is not a merge. Push its branch or open a pull request first. Work that never left its sandbox cannot be recovered once the sandbox is deleted.
+</Callout>
+
+Archiving the parent session archives its teammates too. Reopening the parent does not reopen them, so reopen each teammate you still need.
+
+## Moving files between sessions
+
+Both shapes copy files once and then keep their own copies:
+
+- On spawn, the agent can attach files that already sit in your context folder.
+- Later, either side can send a message that carries files.
+
+Everything else stays put. A teammate cannot edit the files in your sandbox by path, and no file appears in both sandboxes automatically.
+
+## Model and effort
+
+**Settings → Models & Effort** has a **Model → Teammates** row and a **Teammates effort** row. Left empty, a teammate follows the main agent's model and effort as they stood when it was spawned. Changes apply to new teammates only, so set them before you start one.
+
+## Where to go next
+
+- [Sub-agents](/cloud/sub-agents): threads inside one session that share its sandbox.
+- [Sessions and threads](/cloud/sessions): the panes, archive rules and pull requests for any session, teammates included.
+- [Worktrees](/cloud/worktrees): a second checkout inside one session instead of a second session.

@@ -1,6 +1,6 @@
 ---
 title: Clients
-description: Use Atlas from the web, the Mac app, the iPhone app or the terminal, and switch between them.
+description: Use Atlas from the web, the Mac app, the iPhone app or the terminal, and move between them without losing the session.
 task: Use Atlas on another device
 keywords:
   - Mac app
@@ -11,57 +11,39 @@ keywords:
   - TUI
   - CLI
   - install
+  - switch devices
+  - browser
 ---
 
-A session is not tied to a client. Start it in one, read it in another, and the transcript, the sandbox and the pull requests are the same.
-
-Sign in to every client with the same Atlas Cloud account.
+A session is not tied to a client. Start it in one, read it in another, and the transcript, the sandbox and the pull requests are the same. Sign in to every client with the same Atlas Cloud account.
 
 ## Web
 
-[byatlas.io](https://byatlas.io) is the full client: sessions, projects, routines, settings and the sandbox panes. It works in a desktop browser and in a phone browser.
+[byatlas.io](https://byatlas.io) is the full client in a browser, on a desktop or a phone. It has sessions, projects, routines, settings and the sandbox panes. The web client is always the version Atlas deployed most recently. See [Web client](/cloud/web).
 
 ## Mac app
 
-On a Mac, sign in and open the account menu in the sidebar. Choose **Download Atlas for Mac** and open the disk image. The Mac app serves its own copy of the web client, so it starts faster and can run an MCP server on your Mac while it is open.
-
-The Mac app updates itself, including the interface it serves.
+On a Mac, the sidebar account menu offers **Download Atlas for Mac**. The app serves its own copy of the web interface, updates itself, and can run an MCP server on your Mac. See [Mac app](/cloud/mac).
 
 ## iPhone
 
-The iPhone app ships through TestFlight. Install TestFlight from the App Store, then open [the Atlas beta](https://testflight.apple.com/join/TbnspTgf) and accept the invitation. Sign in with your Atlas account.
-
-The phone app is built for reading and replying: follow a turn, answer a question, read the changes and manage sessions, projects and routines. When TestFlight has a newer build, Settings shows **Update in TestFlight**.
+The iPhone app ships through TestFlight. It is built for following a turn, answering a question, read aloud and dictation, and managing sessions, projects and routines. See [iPhone](/cloud/iphone).
 
 ## Terminal
 
-Install the `atlas` binary:
-
-```bash title="Terminal"
-curl -fsSL https://install.byatlas.io | bash
-```
-
-The script checks the download's sha256 and installs to `~/.local/bin`. No GitHub login is needed, and the binary self-updates. Then run:
-
-```bash title="Terminal"
-atlas
-```
-
-The first run asks you to sign in. Press Enter and finish in your browser, or press `c` to use a code instead, which is what a remote shell needs. The terminal client has the session list, the transcript, the panes and the slash commands, including `/model`.
-
-When a browser is available, Atlas listens on a loopback address for the callback. Over SSH or on a machine with no display, it uses the code flow instead.
+The installed `atlas` client runs in your own terminal and starts a session in the project your clone belongs to. It is a different thing from the **Terminal** panel, which is a shell inside the sandbox. See [Terminal client](/cloud/terminal-client).
 
 ## Keep accounts tidy
 
-**Settings → Devices & Sessions** lists the browsers, terminals and sandboxes signed in to your account. Sign out a device you no longer use, and it must sign in again.
+**Settings → Devices & Sessions** lists the browsers, terminals and sandboxes signed in to your account. Sign out one device, or sign out all other devices at once, and each must sign in again.
 
 ## What each client can do
 
-| Client | Start a task | Read and reply | Session details | Settings |
+| Client | Start a task | Read and reply | Settings | Sandbox views |
 | --- | --- | --- | --- | --- |
-| Web | Yes | Yes | Yes | Yes |
-| Mac | Yes | Yes | Yes | Yes |
-| iPhone | Yes | Yes | Yes | Yes |
-| Terminal | Yes | Yes | Yes | Yes |
+| Web | Yes | Yes | Yes | Details, Changes, Files, Terminal, Browser |
+| Mac | Yes | Yes | Yes | Same as web, with a native preview browser |
+| iPhone | Yes | Yes | Yes | A details sheet with the pod, services, shells, context and usage |
+| Terminal | Yes | Yes | Yes | Skills, MCP, shells and artifacts panels, plus the diff stat in the header |
 
-Every client talks to the same API and the same sessions, so the work you start anywhere continues everywhere.
+Read aloud works on every client, and dictation is on the iPhone. See [Voice and dictation](/cloud/voice). To carry one task from a desk to a phone, follow [Continue on another device](/cloud/switch-devices).

@@ -1,0 +1,48 @@
+---
+title: Frequently asked questions
+description: Choose where to work, what to share and which settings to use across sessions.
+task: Find answers about Atlas Cloud
+keywords: [FAQ, common questions, getting help, what is Atlas Cloud]
+---
+
+## Do I need a GitHub repository?
+
+No. You can start without a repository for a question or a small [artifact](/cloud/artifacts). To work on existing code, [connect GitHub](/cloud/github) and [add the repository](/cloud/repositories) to your project.
+
+## Can I close my laptop while Atlas works?
+
+Yes. A Cloud session runs in its [sandbox](/cloud/sandboxes), not on your laptop. Open the same session on [another device](/cloud/switch-devices) to follow the work. If the agent needs an answer from you, work can pause until you respond. Turn on [notifications](/cloud/notifications) to find out when it needs you.
+
+## Will another session see my changes?
+
+A new session has its own checkout. Push the branch before asking a different session to use your changes. To work on the files you have now, stay in this session or ask a [sub-agent](/cloud/sub-agents) to review the diff here. A [teammate](/cloud/teammates) has a separate clone.
+
+## Does archiving save my work?
+
+No. Push the commits you need and save any other files outside the sandbox before archiving. [Archive and unarchive](/cloud/sessions) control the session, not a backup of its disk. A local commit alone is not enough.
+
+## Can I share a group with a colleague?
+
+A [group](/cloud/teams) lets your own projects reuse settings. It does not give another person access to them. Share a convention through a repository's [instructions](/cloud/instructions) or a checked-in [skill](/cloud/writing-skills). Keep credentials out of both.
+
+## Should I use a skill or a custom agent?
+
+Use a [skill](/cloud/skills) to give the current agent a procedure. Use a [custom agent type](/cloud/custom-agents) when you want the agent to delegate a job with its own instructions and context. For example, a skill can run your release checklist. A sub-agent can independently check the release notes against the diff.
+
+## Where do I put an API key?
+
+For a model, use [Providers](/cloud/providers). For a command in the sandbox, add an [environment variable](/cloud/environment-variables) to a project grant. For a one-time login prompt, ask for [private input](/cloud/private-input). Do not paste the value in chat.
+
+## Is a preview the same as an artifact?
+
+No. A [preview](/cloud/previews) routes traffic to a running service in your sandbox. An [artifact](/cloud/artifacts) publishes a separate app that stays at its URL when the sandbox stops. Keep private data out of public links.
+
+## How do I ask Atlas to follow CI?
+
+Ask it to [subscribe](/cloud/subscriptions) to the pull request and say what to do if checks fail. A visible pull request alone does not wake the agent. A [routine](/cloud/routines) is for work on a schedule, not for waiting on one check.
+
+## Do I need the Agent SDK?
+
+No. Use [Atlas Cloud](/cloud) to send work to an agent. Use the [Agent SDK](/sdk) when you want to build an agent into your own application.
+
+If something did not work, start with [Troubleshooting](/cloud/troubleshooting).

@@ -1,8 +1,9 @@
 ---
 title: MCP servers
-description: Connect an MCP server at your account, a group or a project, and sign in to the ones that need it.
+description: Add an MCP server at your account, a group or a project, give its tools to the agent, sign in to the hosted ones and find the reason when a server fails.
 task: Connect an MCP server
 keywords:
+  - MCP
   - Model Context Protocol
   - tools
   - Playwright
@@ -10,47 +11,81 @@ keywords:
   - OAuth
   - stdio
   - HTTP
+  - needs-auth
 ---
 
-An MCP server gives the agent tools beyond the sandbox: a ticket tracker, a browser, a design tool, a database. Atlas connects the server for a session, and its tools appear to the agent like any other tool.
+An MCP server gives the agent tools beyond the sandbox: a ticket tracker, a browser, a design tool, a database. Atlas connects the server for a session, and its tools reach the model as `mcp__<server>__<tool>`.
 
 ## Add a server
 
-Open **Settings → Integrations & MCP**, or the **MCP** section of a group or a project, and choose **Add MCP server**.
+Open **Settings → Integrations & MCP**, find the **MCP servers** section, and choose **Add MCP Server**. A group or a project has an MCP section of its own in its settings.
 
-Give the server an **ID**. The ID is how the server is named in every layer, so use the server's own short name (`playwright`, `linear`).
+<Steps>
 
-Then pick a transport:
+### Name it
 
-- **Command (stdio)** runs a program. Enter the command, for example `bunx @playwright/mcp@latest`. The program runs inside the sandbox, so your setup script must install it.
-- **Remote (HTTP)** connects to a URL, for example `https://mcp.example.com/mcp`. Atlas signs in with OAuth when the server asks for it.
+Give the server a **Name**. The name is how the server appears everywhere, including inside its tool names, so use the short name the server uses (`linear`, `playwright`). Letters, digits, `_` and `-` are allowed.
 
-For a stdio server, **Environment** sets variables one per line. For an HTTP server, **Headers** sets request headers. In both, `$NAME` reads from the layer's secrets, so a token never sits in the server definition.
+### Pick a transport
+
+`stdio` runs a command in the sandbox. `http` connects to a URL.
+
+### Point it somewhere
+
+Fill **Command** for stdio, such as `npx -y @modelcontextprotocol/server-everything`, or **URL** for HTTP, such as `https://mcp.example.com/mcp`.
+
+### Fill the values
+
+Fill **Environment** as `KEY=value` lines for stdio, or **Headers** as `Header: value` lines for HTTP.
+
+### Save it
+
+Choose **Add server**. Each row has an **Enable** switch and a menu with **Remove**.
+
+</Steps>
+
+On the Mac app, **Run on my Mac** starts a stdio server on your Mac while the app is open, which suits a server that needs local files.
+
+## What the values mean
+
+Header and environment values are used exactly as written. Atlas does not expand a variable name inside them for MCP, so a hosted server that wants a token gets the token in the header:
 
 ```text title="Headers"
-Authorization: Bearer $LINEAR_TOKEN
+Authorization: Bearer the-token-from-the-provider
 ```
 
-On the Mac app, **Run on my Mac** starts a stdio server on the Mac while the app is open, which is useful for a server that needs local files.
+The values stay in Atlas Cloud with the server row. The agent sees the server's name, transport and URL, not the header or environment values. Never put a token in a repository file or in a message; if a server signs in with OAuth, use that instead and leave Headers empty.
 
-## Sign in
+## Sign in to a hosted server
 
-A remote server that uses OAuth shows a **Sign in** action. Finish the sign-in in the browser; the row then shows the server as connected. When the token expires the action reads **Sign in again**.
+A hosted server that uses OAuth shows **Sign in** on its row. Finish the sign-in in the browser, and the row then reads **Signed in** with a check mark. When the token expires, the row shows **Sign in again**.
 
-## Layer and override
+In a session, a server that needs a sign-in appears as a card in the transcript, and the agent can start the sign-in itself. In the terminal client, `/mcp` lists the servers and opens the browser for the one you pick.
 
-Servers are saved at the scope where you add them:
+## Choose the layer
 
-- Personal servers reach every project.
-- Group servers reach every project in the group.
-- Project servers reach that project only.
+- **Personal** servers reach every project.
+- **Group** servers reach every project in the group.
+- **Project** servers reach that project only.
 
-A project server overrides a group server, which overrides a personal server with the same ID. To override an inherited server, add one in the lower layer and reuse the ID.
+A project server overrides a group server, which overrides a personal server with the same name. An inherited row that a narrower layer replaces is marked as overridden, so you can tell which definition a session uses. To override an inherited server, add one in the narrower layer with the same name.
 
-## Use the server
+## Use the tools
 
-Start a task. The agent calls the server's tools when they fit the task, and the transcript shows each call. A server that fails to connect is listed as failed with the reason it gave, and the agent continues without its tools. In a session, `/mcp` points you at the settings to sign in again.
+Start a task that needs the server. The agent calls its tools and the transcript shows each call. A call during an outage answers that the server is unreachable and to retry, so the agent can tell you rather than guess.
 
 <Callout type="tip">
-Keep a server at the broadest scope where it belongs. A ticket tracker is usually personal, while a browser that needs a project's dev server belongs to the project.
+Keep a server at the broadest layer where it belongs. A ticket tracker is usually personal, while a browser that drives a project's dev server belongs to the project.
 </Callout>
+
+## Fix a server that does not work
+
+The settings row shows the sign-in state only: **Signed in**, **Sign in** or **Sign in again**. It shows no failure or error text, so look at the session for a reason: `/mcp` in the terminal client lists each server with its status, its tool count and any reason the server gave, and a tool call that could not reach the server answers so in the transcript.
+
+- **A tool call says the server is unreachable.** The server is set up but its connection is down, so retry. The tools stay declared, so the agent keeps its list of them.
+- **A stdio server never connects.** Its command runs inside the sandbox, so a command that is not installed fails with the command's own error. Install it in the sandbox setup script.
+- **The row offers Sign in again, or a sign-in was refused.** Choose **Sign in again**. A refusal ends in an error from the provider in the browser, and the row stays on **Sign in again** until an attempt succeeds.
+- **The tools are missing from a turn.** Check the layer: a project server with the same name may be replacing a personal one that you expected.
+- **A header is ignored.** Confirm you are editing the row the session actually uses. Overriding replaces the whole definition, transport included.
+
+[Connecting tools](/cloud/connect-tools) is the cookbook: it connects a hosted server, signs in, and proves a tool call in a session. [Access](/cloud/grants) holds the secrets that reach the sandbox as environment variables.

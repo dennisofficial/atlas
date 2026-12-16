@@ -1,0 +1,112 @@
+---
+title: Artifacts
+description: What an artifact is, how its public URL and shared data store work, and how to open, inspect and delete one.
+task: Open an artifact
+keywords:
+  - artifact
+  - artifacts page
+  - publish app
+  - public url
+  - shared data
+  - window.atlas.storage
+  - build log
+  - artifact data
+  - byatlas.site
+---
+
+An artifact is a small app an agent publishes at a fixed public URL, such as a prototype, a demo or an internal calculator. Its source lives in an artifact folder in the session, not in your repository. Anyone with the URL can open it.
+
+Publish one with [Publish an artifact](/cloud/publish-artifact). This page explains the page itself: where artifacts live, what the statuses mean, and what the shared data store does.
+
+## Find and open an artifact
+
+Open **Artifacts** in the sidebar. The page lists every artifact in your account, newest first, with:
+
+- a live thumbnail of the page;
+- the artifact name and a status: **Live**, **Building** or **Failed**;
+- the public URL and when it was last updated;
+- a copy button for the URL.
+
+Choose an artifact to open its detail page. **Preview** shows the live page in the app, and the build log underneath records the last push. **Data** edits the artifact's shared JSON store. **Open** opens the URL in a new tab, **Copy URL** copies it, and **Delete** removes the artifact.
+
+The URL is generated once, when the artifact is created, and does not change when you change the app or its files. The name identifies the artifact in the session and in the tools; it is not part of the URL.
+
+## What an artifact is not
+
+- It is not a preview of a development server in your repository. Artifacts have their own folder and their own hosting. See [Previews](/cloud/previews) for live previews of a project.
+- It is not private. There is no sign-in in front of an artifact, so share the URL only with people who should see it.
+- It is not version history you can browse. The updated version replaces what the URL serves.
+
+## Continue in another session
+
+Ask the agent to list your artifacts, pull the published source by name and make the change. A pull replaces the local artifact folder. Save unpublished edits outside that folder first. It brings back source files, not installed dependencies or generated output. Review the change and ask for a push to update the same URL.
+
+## The shared data store
+
+Every artifact has one JSON store on a key-value basis. It is public, has no per-visitor scope and carries no visitor identity. Every visitor sees and changes the same values.
+
+A page reads and writes it through `window.atlas.storage`, which Atlas injects into every HTML response:
+
+```js
+await window.atlas.storage.set('theme', { accent: 'green' })
+const theme = await window.atlas.storage.get('theme')
+const keys = await window.atlas.storage.list()
+await window.atlas.storage.delete('theme')
+```
+
+The **Data** tab shows the same keys. You can add a key, edit its JSON value and delete it there, and the next page load sees the change.
+
+- Keys are at most 200 characters and may contain any characters.
+- Values are any JSON up to 1 MiB each. A larger write is refused.
+- The last write wins. There is no lock and no history, so an earlier value is not recoverable.
+- Data writes are public. Any visitor can write or delete a key.
+
+The agent reaches the same store with the `artifact_data` tool, so it can seed keys or read what visitors stored. Pair a prompt that writes data with a Data tab check to confirm the key.
+
+## Builds and server code
+
+A static page needs no configuration: an `index.html` and any assets in the folder are served as they are. Publish an artifact created from a framework with an `artifact.json` in the folder:
+
+```json
+{
+  "build": {
+    "install": "bun install",
+    "cmd": "bun run build",
+    "outDir": "dist",
+    "timeoutSec": 300
+  }
+}
+```
+
+A push with a build runs `install` when it is set, then `cmd`, and serves `outDir`. A failed build publishes nothing, so the previous version stays live; read the build log on the detail page. A page that needs server code can opt into a Worker with `runtime: "worker"` and a module under `_worker/`.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Files per version | 2,000 |
+| Bytes per version | 25 MiB, source plus output |
+| Stored bytes per account | 500 MiB |
+| Build time | 300 seconds by default, 900 at most |
+| Data key | 200 characters |
+| Data value | 1 MiB |
+
+A version without a build counts twice against the account ceiling, because it is stored once as source and once as served files. Files such as `node_modules`, `.git` and `.env*` are not published, except `.env.example`. `publish.include` and `publish.exclude` in `artifact.json` adjust what is published.
+
+## When something is wrong
+
+- **The URL returns 404.** A push that was refused or never committed is not served. Open the detail page and read the status and build log, then ask the agent to push again.
+- **The build failed.** The build log shows the tail of the output. Send the error to the session and ask for a fix, then push again. The previous live version is still serving.
+- **The agent says a newer version is live.** Another session published after it read the source. Ask it to pull the live source, reapply the change and push again.
+- **A data key is missing.** Check the exact key in the Data tab and choose refresh. A later write may have replaced it, or a visitor deleted it.
+- **The preview is not updated.** A live preview follows the page, but it does not follow data written after the page loaded. Reload the preview.
+
+## Delete an artifact
+
+**Delete** removes the artifact, its published files, its source and its data, and the URL stops serving. Save a copy of any source or data you want to keep before deleting. Recreating the app is a new publication, not a way to restore the old URL or its data.
+
+## Related
+
+- [Publish an artifact](/cloud/publish-artifact) for a worked example from prompt to shared URL.
+- [Sessions and threads](/cloud/sessions) for the session that owns the artifact folder.
+- [Models and effort](/cloud/models) for the model an artifact build runs beside.

@@ -1,0 +1,82 @@
+---
+title: Voice and dictation
+description: Read replies aloud with the voice and speed you choose, and dictate into the message box on your phone.
+task: Read a reply aloud
+keywords:
+  - read aloud
+  - text to speech
+  - voice
+  - speed
+  - dictation
+  - microphone
+  - transcription
+  - accessibility
+---
+
+Two voice features use your **Vercel AI Gateway** key: reading a reply aloud, and dictating into the message box. Connect the key in [Providers](/cloud/providers) to turn them on. Atlas holds no key of its own for either.
+
+## Read a reply aloud
+
+A reply can be read out once it has finished. While a reply is still streaming there is no control, because the text is still changing.
+
+- **Web and Mac**: choose the speaker icon on a finished reply. A player bar opens under it.
+- **iPhone**: use the read aloud action on the message. A small player stays on screen with play and pause, one sentence back and forward, a speed control and a close button.
+- **Terminal**: press `ctrl+s` to read the last reply. Press it again to pause or resume while the player is open.
+
+On the web the player also takes keys while it is open: `Space` plays or pauses, `Left` and `Right` move one sentence, `[` and `]` change the speed, and `Escape` closes it.
+
+## Choose the voice and speed
+
+Open **Settings → Behaviour** and find **Read aloud**.
+
+| Voice | Accent |
+| --- | --- |
+| Harry | British |
+| Emily | British |
+| Harper | American |
+| Ethan | American |
+| Grant | American |
+| Sage | American |
+
+**Speed** offers 1×, 1.25×, 1.5× (the default), 1.75× and 2×. The voice and speed apply on every device you use.
+
+Audio is cached at normal speed, so changing the speed replays the same audio faster or slower and never asks the gateway again. Only voices that support Zero Data Retention are offered.
+
+## Dictate into the message box
+
+The iPhone message box has a microphone when your gateway key is connected.
+
+<Steps>
+
+### Start the dictation
+
+Put the cursor where the words should go and tap the microphone. It becomes a stop button and a waveform shows that recording is live.
+
+### Speak
+
+The words appear in the message box as you talk, in place, next to anything you already typed.
+
+### Stop
+
+Tap the stop button. Atlas takes a moment to settle the last words, then the transcript stays in the box.
+
+### Send or edit
+
+Read it, fix anything the transcription heard wrong, and send as usual.
+
+</Steps>
+
+Dictation starts and stops inside the composer. It does not send the message for you.
+
+## Troubleshoot
+
+- **No speaker on a reply.** Connect **Vercel AI Gateway** in [Providers](/cloud/providers). The control stays hidden without it.
+- **No microphone on the iPhone.** The same cause: the mic appears only when the gateway key is connected. Add the key and reopen the session.
+- **No sound in the terminal.** Read aloud needs `mpv`, `ffplay` or `afplay` on the machine. Install one and press `ctrl+s` again.
+- **Playback stops between sentences.** The next sentence is being fetched. Cached sentences play back to back.
+
+## Next
+
+- [Models and effort](/cloud/models) covers the models behind the conversation itself.
+- [iPhone](/cloud/iphone) covers the phone client where dictation lives.
+- [Terminal client](/cloud/terminal-client) covers the installed client and the system player it uses.

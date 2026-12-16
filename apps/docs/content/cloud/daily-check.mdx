@@ -1,0 +1,102 @@
+---
+title: Daily dependency check
+description: A cookbook for a routine that checks for outdated dependencies every weekday and opens a draft pull request for the safe bumps.
+task: Automate dependency maintenance
+keywords:
+  - cookbook
+  - dependency updates
+  - outdated packages
+  - security patches
+  - maintenance
+  - dependabot alternative
+  - weekly bump
+  - lockfile
+---
+
+This cookbook schedules dependency maintenance. A routine runs every weekday morning, reads which direct dependencies are behind, decides which bumps are safe, updates the lockfile, runs the test suite, and opens one draft pull request. On a quiet day it says so and stops.
+
+The work stays reviewable: the routine opens drafts, never merges, and never pushes to your base branch.
+
+## Before you start
+
+- A project with a repository whose dependencies you can bump. See [Projects and repositories](/cloud/projects).
+- Your GitHub account connected, so a run can push a branch and open a pull request. See [GitHub](/cloud/github).
+- A setup script that installs dependencies, so a fresh sandbox can build and test. See [Setup scripts](/cloud/setup-scripts).
+- A test command that runs in a few minutes. A dependency sweep that takes longer than its interval is skipped, not queued.
+
+## Steps
+
+<Steps>
+
+1. Test the sweep once by hand. Open a session in the project and ask:
+
+   ```text
+   Tell me which package manager this repository uses, which command lists outdated direct
+   dependencies, and which command runs the tests. Run the outdated command and show me the list.
+   ```
+
+   If the answer is vague, fix it now: the routine prompt depends on these three facts.
+
+2. Open **Routines** and choose **New routine**.
+
+3. Name it `Dependency sweep` and choose the project.
+
+4. Set the schedule to `every weekday at 7am`, in your own time zone, and read the next three run times before saving. A weekday morning leaves the pull request waiting when you start work.
+
+5. Keep **Model** on **Account default** unless you want the sweep on a fixed model.
+
+6. Paste this prompt:
+
+   ```text
+   Sweep the direct dependencies.
+
+   1. Read the repository's AGENTS.md and README for its package manager and test command, then use
+      that package manager's outdated command for direct dependencies only.
+   2. If nothing is outdated, answer "no outdated dependencies" and stop. Do not open a pull request.
+   3. For each outdated package, read the changelog of the newest minor or patch release. A bump that
+      only fixes bugs, security issues or types is safe. A major bump, a peer-dependency change, a
+      dropped runtime version or a new required configuration is not safe: list it and skip it.
+   4. Apply only the safe bumps in one commit per package family. Update the lockfile with the
+      package manager, never by hand.
+   5. Run the test command. If it fails, revert that commit, record why in your notes and continue
+      with the rest.
+   6. Push a branch named chore/dependency-sweep-<date>, then open one draft pull request titled
+      "chore: dependency sweep <date>" with: the packages and versions, the test result, the packages
+      you skipped and why.
+   7. Never merge, never force-push, never change the base branch, and never bump a major version.
+   8. End with a short summary: how many bumped, how many skipped, and the pull request link.
+   ```
+
+7. Choose **Run now** and read the run. Open the summary, then open the draft pull request on GitHub and check that the diff contains only lockfile and manifest changes.
+
+</Steps>
+
+The routine now runs every weekday. Each run is its own session on its own branch, so a pull request you have not merged yet does not stop the next morning's run.
+
+## Verify it works
+
+- **The run row says Started** and the session shows the outdated command with a real list.
+- **A draft pull request exists** with the test result in its body, and a branch name that carries the date.
+- **A run with nothing to bump ends in one turn** with `no outdated dependencies`. That is the routine working, not a failure.
+- **The checks on the draft pull request run** exactly as your repository normally runs them. The routine does not bypass CI; it still has to pass it.
+
+Read [Routines](/cloud/routines) for the other run outcomes and what a skip means.
+
+## Tune it after a week
+
+- **Too much in one pull request.** Split by ecosystem, or limit the prompt to one package family per day and give each family its own routine.
+- **A skipped package you want anyway.** Name it in the prompt with the reason, and say what to change to make the bump safe.
+- **Reviews pile up.** Pause the routine with **Pause**, land the open pull requests, then resume. The schedule and history stay.
+- **The tests are slow.** Narrow the routine to read-only: have it open an issue-like summary in the transcript instead of a pull request, and land the bumps by hand.
+
+## Follow up and clean up
+
+- **Delete the routine** if dependency maintenance moves back into your own workflow. Sessions it already started stay, and so do their pull requests; close those drafts on GitHub.
+- **Keep auto-merge off.** A dependency sweep that merges itself lands a broken lockfile at 7am with nobody watching.
+- **Watch the failure notices.** A run that cannot start sends a notification named after the routine. See [Notifications](/cloud/notifications).
+
+## Related
+
+- [Routines](/cloud/routines) for schedules, prompts and run outcomes.
+- [Pull requests](/cloud/pull-requests) for reading a pull request's checks in Atlas.
+- [GitHub](/cloud/github) for the connection and the event transports.

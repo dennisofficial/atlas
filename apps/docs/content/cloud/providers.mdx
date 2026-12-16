@@ -1,0 +1,90 @@
+---
+title: Providers
+description: "Connect a model account with a plan or an API key, choose which account is in use, and see which features need the Vercel AI Gateway."
+task: Connect a provider
+keywords:
+  - provider account
+  - API key
+  - Claude plan
+  - ChatGPT plan
+  - OpenRouter
+  - Inference.net
+  - Vercel AI Gateway
+  - reconnect
+  - usage meter
+---
+
+Atlas calls a model provider with a credential you connect. To start a conversation, connect a provider that offers a chat model.
+
+## Which providers Atlas supports
+
+Open **Settings → Providers**. Each card is a provider, with the accounts you connected below it.
+
+| Provider | What it covers | How to connect |
+| --- | --- | --- |
+| Anthropic | Claude Opus, Sonnet and Haiku | Sign in with a Claude Pro, Max or Team plan, or add an API key |
+| OpenAI | Available GPT models | Sign in with a ChatGPT Plus, Pro or Business plan, or add an API key |
+| OpenRouter | Supported OpenRouter models | Add an API key |
+| Inference.net | Open models on managed inference | Add an API key |
+| Vercel AI Gateway | Models from every major lab behind one key | Add an API key |
+| TypeSafe AI | Jev, the decision model behind the classifier | Add an API key |
+
+TypeSafe AI is not a chat model. It answers the small yes or no questions behind skill suggestion, and has its own row on **Settings → Behaviour**.
+
+## Add an account
+
+<Steps>
+
+### Open the provider card
+
+Go to **Settings → Providers** and find the provider.
+
+### Choose a sign-in or a key
+
+For Anthropic and OpenAI, choose **Add** to see both options. For other providers, choose **Add API key** directly.
+
+- **Sign in with Claude** or **Sign in with ChatGPT** opens the provider's page in your browser. Finish there and come back to Atlas.
+- **Add API key** asks for the key and a name, and the provider bills the requests directly. The key field's placeholder shows the prefix that provider uses, such as `sk-ant-` for Anthropic.
+
+### Confirm the account
+
+The account appears under its provider. The first account becomes the one in use.
+
+</Steps>
+
+<Callout type="warning">
+Paste an API key only into the Add API key dialog. Never put a key in a task, an instruction or a file in the repository, because the agent and the transcript can read those.
+</Callout>
+
+## Choose the account in use
+
+A provider can hold several accounts, for example a team plan and a personal key. The radio button marks the account **In use**, and Atlas uses that account whenever it calls the provider. Switching takes effect on the next request.
+
+## Manage an account
+
+Open the menu on an account row.
+
+- For an API key, **Rename** changes its label. **Replace key** updates the key on the same account. **Remove** deletes the key.
+- For a plan account, choose **Sign in again** to refresh the connection or **Sign out** to remove it.
+
+For a plan sign-in, the row also shows usage meters for the 5-hour and 7-day windows, with the time until each resets. A meter that was read a while ago says when it was read.
+
+## Reconnect an expired sign-in
+
+A plan sign-in expires from time to time. **Models & Effort** then shows an alert on the roles that use it, with **Reconnect**. Reconnecting repeats the provider sign-in and keeps the account.
+
+## Features that need the Vercel AI Gateway
+
+Three features call the gateway with your own key, and Atlas holds no key of its own for them:
+
+- **Images**: the `image_generate` tool. See [Images](/cloud/images).
+- **Dictation**: the microphone in the iPhone message box. See [Voice and dictation](/cloud/voice).
+- **Read aloud**: the speaker on a reply. See [Voice and dictation](/cloud/voice).
+
+Connect **Vercel AI Gateway** with an API key to turn them on. Without a gateway key those controls stay hidden, and a request made anyway is refused with "Dictation needs your own Vercel AI Gateway key." or "Read aloud needs your own Vercel AI Gateway key."
+
+## Next
+
+- [Models and effort](/cloud/models) explains which model each role runs.
+- [Images](/cloud/images) covers the image models and how to ask for an edit.
+- [Voice and dictation](/cloud/voice) covers reading replies aloud and dictating on your phone.

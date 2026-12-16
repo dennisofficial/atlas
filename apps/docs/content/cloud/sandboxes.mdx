@@ -1,85 +1,74 @@
 ---
-title: Sandboxes, services and previews
-description: Set the sandbox size and disk, run a setup script, and declare services with preview links.
-task: Run a service
+title: Sandboxes
+description: "The cloud machine a session runs on: its size, disk and lifecycle, plus the terminal, browser and the files it keeps."
+task: Size a sandbox
 keywords:
   - sandbox
   - pod
-  - setup script
-  - preview
-  - tunnel
-  - port
-  - services.yaml
+  - machine size
+  - vCPU
+  - disk
+  - resize
+  - sleep
+  - stop pod
   - terminal
+  - browser
 ---
 
-Every session runs in a sandbox: a cloud machine with the repository clone, your tools, and everything the setup script installs. A sandbox belongs to one session and keeps its files between turns.
+Every session runs in a sandbox: a cloud machine with the repository clone, your tools and everything the setup script installs. The sandbox belongs to the session and keeps its files between turns.
 
 ## Choose the machine
 
-Open **Settings → Sandbox** to set the defaults for new sandboxes. A group or a project can override them in its own **Sandbox** section.
+Open **Settings → Sandbox** to set the defaults for new sandboxes. A group or a project can override them in its own **Sandbox** section, and the nearest setting wins.
 
-- **Size** sets the vCPUs and memory a new sandbox boots with. It applies when a sandbox is created.
-- **Disk** sets the disk size. Pods grow automatically when they fill up.
+**Size** sets the vCPUs and memory a new sandbox boots with.
 
-Resize a running sandbox from its session: open **Details → Pod**, pick a size, and confirm the restart. A resize that has to wait can be queued for when the turn ends. Files are kept across a restart.
+| Size | Memory |
+| --- | --- |
+| 2 vCPU | 4 GB |
+| 4 vCPU | 8 GB |
+| 4 vCPU | 16 GB |
+| 4 vCPU | 32 GB |
+| 8 vCPU | 64 GB |
 
-## Run a setup script
+**Disk** sets the disk size: 20 GB by default, then 30, 40, 60, 80 or 100 GB. A 2 vCPU machine with 4 GB of memory stops at 60 GB. Pods also grow on their own when they fill up, so the disk setting is a starting point, not a ceiling you have to police.
 
-The **Setup script** is a project setting: set it in the project's **Sandbox** section. The account and group **Sandbox** sections set size and disk, not a setup script. The script runs once per sandbox, after the repository is cloned and before the agent starts.
+These settings apply to new sandboxes only. To change a sandbox that already exists, resize it.
 
-Use it for what every session needs, such as installing dependencies:
+## Resize a running sandbox
 
-```bash title="Setup script"
-bun install
-cp .env.example .env
-```
+Open the session's **Details → Pod** section and pick another size or disk. The change restarts the sandbox, so running shells and services stop, and files are kept. If a turn is in progress, Atlas offers to wait and apply the resize when the session goes idle.
 
-Keep it idempotent: a retried sandbox runs it again. It runs as a shell command, and its output appears in the session's terminal.
+Sleeping and stopped sandboxes resize the same way. The new size applies when the sandbox next starts.
+
+## Sleep, stop and start
+
+A sandbox sleeps after 30 minutes without use. A sleeping sandbox resumes in about a second, though one that has been asleep for many hours can take a few minutes to come back, with its progress shown in the session.
+
+The **Details → Pod** section shows the state, **Running**, **Sleeping** or **Stopped**, with **Stop pod** and **Start pod** buttons. Stopping takes the services and preview links down with it. The next message starts the sandbox again, and declared services come back with it.
+
+Files live as long as the sandbox. Archiving a session parks its sandbox, and its storage is removed six hours after the archive. The next message builds a new sandbox and clones the repository again.
+
+<Callout type="info">
+A sandbox is a container, not your laptop. Only what is in the repository, the setup script and the files you mount exists when a new sandbox starts.
+</Callout>
+
+## Terminal and browser
+
+**Terminal** opens a shell in the sandbox from the repository root. Commands you run there see the same files, secrets and tools as the agent, so a command that fails there fails for the agent too.
+
+**Browser** is the session's browser tab, for preview links and any page you want next to the work. It waits for a sleeping sandbox to wake and reloads the page when it does.
 
 ## Run commands with large logs
 
 Atlas streams the first 1 MiB of a foreground Bash command's output. For longer logs, it keeps up to 128 KiB from the end so the agent can see the final diagnostics. The command keeps running and reports its real exit code. If you need the full log, ask the agent to save it to a file in the sandbox.
 
-## Declare services
+## Install what every session needs
 
-A repository can declare long-running services in `.atlas/services.yaml` at its root. Atlas starts them for the session and lists them in **Details → Services**.
+The setup script runs once per sandbox, straight after the repository is cloned. It is the place to install dependencies for every session of a project. See [Setup scripts](/cloud/setup-scripts).
 
-```yaml title=".atlas/services.yaml"
-services:
-  web:
-    command: bun run dev -H 0.0.0.0
-    cwd: apps/web
-    port: 3001
-    health: /
-    setup:
-      - bun install
-```
+## Run servers and get links
 
-| Key | Meaning |
-| --- | --- |
-| `command` | What starts the service. Atlas sets `PORT` in its environment |
-| `cwd` | Directory to run in, relative to the repository |
-| `port` | The port the service listens on. Declare it to get a preview link |
-| `health` | A path Atlas requests until the service answers |
-| `setup` | Commands that run once before the service starts |
-| `env` | Environment variables for the service |
-| `portal` | A title for the preview link, so the link reads as a name |
+A repository declares its long-running processes in `.atlas/services.yaml`. Atlas starts one when you ask, starts it again after a wake, and gives a service that declares a port a public link. See [Services](/cloud/services) and [Previews](/cloud/previews).
 
-Services are restarted from the **Services** section with **Restart**. Their output appears in the session's **Terminal**.
-
-## Preview links
-
-A service that declares a port gets a preview link. Choose **Open** in the **Services** section to open it in your browser; the link is served through a tunnel to the sandbox, so it works from outside.
-
-Preview links are live only while the sandbox runs. **Stop pod** takes them down, and the next message brings them back. If a preview shows an error, check that the service is up in **Services** and that it listens on the declared port on all interfaces (`0.0.0.0`), not only on loopback.
-
-## Terminal and browser
-
-**Terminal** opens a shell in the sandbox, from the repository root. Commands you run there see the same files and environment as the agent's tools.
-
-**Browser** opens a browser inside the sandbox, which is useful for a page that needs a session the sandbox already has.
-
-## Access from the sandbox
-
-Secrets and files from your account, the project's group and the project are available inside the sandbox. See [Configuration](/cloud/configuration).
+Secrets, mounted files and environment variables reach the sandbox from your account, the project's group and the project. See [Configuration](/cloud/configuration).

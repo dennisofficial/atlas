@@ -1,67 +1,62 @@
 ---
 title: Atlas Cloud
-description: What Atlas Cloud is, what you need before your first task, and how to send one.
-task: Send your first task
+description: What Atlas Cloud runs for you, what you need before your first task, and how projects, sessions and artifacts fit together.
+task: Understand Atlas Cloud
 keywords:
-  - quickstart
+  - overview
+  - what is atlas cloud
   - getting started
-  - first session
-  - invite
+  - cloud sandbox
+  - projects
+  - sessions
+  - artifacts
 ---
 
-Atlas Cloud runs an Atlas session for you in a cloud sandbox. You give the agent a task in a GitHub repository, it works in a clone on its own machine, and your local files stay untouched.
-
-Every session belongs to a project. A project names a repository and the branch that sessions clone.
+Atlas Cloud runs your tasks in a sandbox. Describe a change and the agent can edit files, run tests and open a pull request. Your local files stay untouched. You can also start without a repository to ask a question or build a small [artifact](/cloud/artifacts).
 
 ## Before you start
 
-- An Atlas Cloud account. Atlas Cloud is invite-only for now. After you sign up, access is switched on for your account.
-- A GitHub account that can read the repository you want to work in.
-- A model provider connected in **Settings → Providers**. The model picker only lists models from a provider you have connected, so sign in with a plan or add an API key first. See [Models and effort](/cloud/models).
+- An Atlas Cloud account. Atlas Cloud is invite-only for now, and access is switched on for your account after you sign up.
+- A GitHub account if you want to work on a repository. You connect it in Atlas; sessions then act as you.
+- A model provider connected in **Settings → Providers**. The model picker lists models from the providers you have connected. See [Providers](/cloud/providers).
 
-## Sign in and send a task
+## The pieces
 
-<Steps>
+| Piece | What it is |
+| --- | --- |
+| Project | Settings for related sessions, with optional GitHub repositories and a base branch |
+| Session | A workspace with a main conversation and its own sandbox |
+| Artifact | A small public app an agent publishes at a fixed URL |
+| Group | A layer of settings, secrets, skills and MCP servers shared by your projects |
+| Routine | A prompt that runs on a schedule |
 
-### Sign in
+A session belongs to one project. The first message starts the sandbox, clones any configured repositories and starts the optional [setup script](/cloud/setup-scripts) in the background.
 
-Open [byatlas.io](https://byatlas.io) and sign in. An account that is still waiting for access sees the message "You're on the list". Sign out and back in once access is on.
+## Your first task
 
-An account with access lands on Threads, the list of your sessions.
+[Quickstart](/cloud/quickstart) takes you from signing in to a finished first task. The short version is: connect GitHub, connect a provider, create a project from a repository, then describe the task in the composer.
 
-### Connect GitHub
-
-Open **Settings → Integrations & MCP** in the sidebar. In the GitHub row, choose **Connect** and finish the sign-in in your browser. Atlas asks for the scopes it needs to clone repositories and open pull requests.
-
-If a later step says GitHub is missing a scope, the row shows which ones and offers **Reconnect**.
-
-### Create a project
-
-Open **Projects → New project**. Choose **Use an existing repository**, pick one of your repositories, then continue through **Choose a repository** and **Set up your project**, and choose **Create project**. The new project opens in the task composer.
-
-**No repository** starts a project with an empty workspace instead. See [Projects and repositories](/cloud/projects).
-
-### Send your first task
-
-Check the project and model under the message box, then describe the task and choose Send. A short task that does not change files is a good first run:
+A small first task is easier to check than a large one:
 
 ```text
 Find the test suite and explain how to run a single test. Do not change any files.
 ```
 
-Atlas creates the session, clones the repository into a new sandbox, and answers in the session. The session has its own page under `/sessions` and stays in the sidebar, so you can come back to it from any client.
+When you ask for a code change, [Your first pull request](/cloud/first-pr) walks through the branch, the diff, the pull request and its checks.
 
-</Steps>
+## What a session gives you
 
-## What happens when you send
+While a turn runs you can follow the edits in **Changes**, open files from **Files**, run commands in **Terminal**, and read the sandbox and pull requests in **Details**. Use [sub-agents](/cloud/sub-agents) for parallel work in the same session or [teammates](/cloud/teammates) for separate sandboxes.
 
-The first message starts a sandbox, clones the repository and runs your project's setup script, if it has one. Then the agent starts working. Later messages reuse the same sandbox while it is warm, and wake it when it has gone to sleep.
-
-While a turn runs you can follow the edits in **Changes**, open files from **Files**, run commands in **Terminal**, and read the pod, services and pull requests in **Details**.
+Sessions are not tied to one device. Open the same session on the web app, the Mac app or the iPhone app, or continue it in the terminal client.
 
 ## Where to go next
 
-- [Sessions and threads](/cloud/sessions) covers turns, sub-agents and teammates.
-- [Models and effort](/cloud/models) explains which model each part of the agent uses.
-- [Routines](/cloud/routines) runs a prompt on a schedule.
-- [SDK guides](/sdk) runs the same agent loop in your own process, without an Atlas Cloud account.
+- [Access grants](/cloud/grants) for secrets and mounted files.
+- [Cookbook](/cloud/cookbook) for step-by-step examples, from a Next.js preview to scheduled reviews.
+- [Glossary](/cloud/glossary) for terms you see in the app.
+- [Projects and repositories](/cloud/projects) for the repository a session clones.
+- [Sessions and threads](/cloud/sessions) for turns, controls and the panels around a session.
+- [Artifacts](/cloud/artifacts) for a small app you can share with a URL.
+- [Groups](/cloud/teams) to set a secret, instruction or tool once for several projects.
+- [Configuration](/cloud/configuration) for instructions, memory, skills and MCP servers.

@@ -1,27 +1,40 @@
 ---
 title: Projects and repositories
-description: Create a project from a GitHub repository, choose its base branch, and change its settings.
-task: Connect a repository
+description: Create a project from a GitHub repository, choose its base branch, change its settings and delete it cleanly.
+task: Set up a project
 keywords:
-  - repository
-  - clone
-  - branch
-  - GitHub
+  - project
+  - projects list
   - project settings
+  - project photo
+  - base branch
+  - group
+  - delete project
+  - repository
 ---
 
-A project tells Atlas which repository a session clones and which branch sessions start from. Every session belongs to one project, and the sidebar groups sessions under their project.
+A project tells Atlas which repository a session clones, which branch sessions start from, and which settings every session in it inherits. Every session belongs to one project, and the sidebar groups sessions under that project.
 
 ## Create a project
 
 Open **Projects → New project** and choose where the project's code comes from.
 
-- **Use an existing repository** picks one of your GitHub repositories, or a URL you paste.
-- **No repository** starts with an empty workspace. Add a repository later in project settings.
+- **Use an existing repository** picks one of your GitHub repositories, or a URL you paste. Recent repositories appear first, and **Find a repository** accepts `owner/name` or a GitHub URL.
+- **No repository** starts with an empty workspace. You can still send tasks and publish artifacts, but no repository is cloned.
 
-Then work through the remaining steps, and choose **Create project**. Atlas opens the task composer with the new project selected, so you can send the first task straight away.
+On **Choose a repository**, pick the repository and optionally a base branch. On **Set up your project**, give it a name and description, then choose **Create project**. A project name must be unique among your projects and at most 100 characters. Atlas opens the task composer with the project selected.
 
-The first send clones the repository into a new sandbox. Cloning the same project again reuses what GitHub and the sandbox already hold.
+The repository cannot be changed from project settings later. To work in a different repository, create another project.
+
+## The projects list
+
+Open **Projects** from the sidebar. Each row shows the project's photo, name and repository.
+
+- Choose the row to open a new task with that project selected.
+- Choose the settings gear to open project settings.
+- Choose the archive icon to read that project's archived sessions.
+
+A project created with **No repository** shows **No repository** in place of a repository name.
 
 ## Order projects in the sidebar
 
@@ -35,36 +48,40 @@ Atlas saves the order on your account and updates your other open clients. You c
 
 ## Project settings
 
-Open a project's settings from the project header. The sections are **Overview**, **Instructions**, **Sandbox**, **Access**, **Skills**, **MCP** and **Pull requests**.
+Open project settings from the gear on the project row. The sections are **Overview**, **Pull requests**, **Instructions**, **Skills**, **Sandbox**, **Access** and **MCP**.
 
 ### Overview
 
 | Field | What it sets |
 | --- | --- |
-| Name | The name shown in the sidebar and on sessions |
+| Name | The name in the sidebar and on sessions |
+| Project photo | The square image in the sidebar. Without one, Atlas uses the GitHub owner's avatar, or the first letter of the project name |
 | Description | A short note on what the project is for |
-| GitHub repository | The repository threads clone; change it here if you started without one |
-| Group | The group whose access, settings, skills and MCP servers this project inherits |
-| Base branch | Where new sessions branch from and where pull requests target; blank uses the repository default |
-| Additional repositories | Repositories cloned next to the main one, for work that spans repositories |
+| GitHub repository | A link to the repository that sessions clone. It is read-only here |
+| Group | The group whose settings, access, skills and MCP servers this project inherits. Choose **No group** to leave it |
+| Base branch | The branch sessions start from. Blank uses the repository's default branch |
+| Additional repositories | Up to 10 more repositories cloned beside the main one |
 
-The **Danger zone** deletes the project.
+The **Danger zone** deletes the project. Type the project's slug to confirm. The project, its secrets and its MCP servers are deleted, existing sessions and the GitHub repository are not touched, and Atlas returns to **Threads**.
+
+### Change the project photo
+
+In **Overview**, choose **Change photo** and select an image, such as the app icon. Check the result in the sidebar. Choose **Remove** to use the default image again. A distinct photo helps when two projects use the same GitHub owner.
 
 ### Pull requests
 
-- **Tracking** lists the repositories Atlas reads pull request and check events from.
-- **Comment edits** decides which commenters may edit code through a pull request comment. Choose commenters to mute, and commenters whose comments are urgent.
+**Tracking** shows how GitHub events for each repository reach Atlas. You do not choose the transport. **Comment edits** mutes or speeds up edits to pull request comments by author login. See [Pull requests](/cloud/pull-requests).
 
-### Sandbox, Access, Skills and MCP
+### Instructions, Skills, Sandbox, Access and MCP
 
-The project can override what it inherits from your account and from its group. See [Sandboxes, services and previews](/cloud/sandboxes), [Configuration](/cloud/configuration), [Skills](/cloud/skills) and [MCP servers](/cloud/mcp).
+A project can override what it inherits from your account and from its group. See [Configuration](/cloud/configuration), [Skills](/cloud/skills), [Sandboxes](/cloud/sandboxes), [Access grants](/cloud/grants) and [MCP servers](/cloud/mcp).
 
 ## Branching and pull requests
 
-A session works on its own branch, cut from the project's base branch. When the agent commits and opens a pull request, the session's **Details** pane lists the pull request with its checks, and a conflict marker when the branch cannot merge.
+Sessions start on the project's base branch. Ask the agent to create a branch before it commits, so two sessions on the same project do not collide. Name the base branch in the prompt when a pull request should target something other than the repository's default branch.
 
-Comment on a tracked pull request to ask for a change. The comment reaches the session that opened it, and Atlas counts the turn against that session.
+A session's **Details** pane lists its pull request with its checks, and a conflict marker when the branch cannot merge. Subscribe the thread to a pull request and its comments, reviews and checks reach the session. See [Your first pull request](/cloud/first-pr) and [Repositories](/cloud/repositories).
 
 <Callout type="tip">
-A project with several repositories clones all of them, so one session can change a library and the app that uses it in a single turn.
+A project with additional repositories clones all of them, so one session can change a library and the app that uses it in a single turn.
 </Callout>

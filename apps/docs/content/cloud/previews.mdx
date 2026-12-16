@@ -1,0 +1,86 @@
+---
+title: Previews
+description: "Open a running service in your browser through a public link, and fix a link that does not load."
+task: Open a preview
+keywords:
+  - preview
+  - tunnel
+  - public url
+  - byatlas.dev
+  - port
+  - oauth callback
+  - cookie
+  - link not loading
+---
+
+A preview is a public link to a port inside the sandbox. When a service starts with a `port`, Atlas tries to publish a link by default. The agent can request `exposePort: false` for that start. This is not a persistent setting in `.atlas/services.yaml`.
+
+## Open a service
+
+A started service with a port shows an **open** button in the session's **Services** section. It opens the link in the session's browser tab. The same link works pasted into any browser: it is served through a tunnel to the sandbox, not from your machine.
+
+Links look like `https://3000-a1b2c3.byatlas.dev`: the port first, then a short label for the sandbox, on the `byatlas.dev` domain.
+
+Inside the sandbox the tunnel connects to the port on `localhost`, so a server that listens only on `127.0.0.1` is reachable too. Bind `0.0.0.0` only when the server runs in a container or another network namespace, and publish its port. Read the port from `PORT` instead of hard-coding it:
+
+```bash
+vite --host 0.0.0.0 --port "$PORT"
+```
+
+## Portal and public URLs
+
+A `portal` marks a service as having a public page. Set it on a service whose link another service reads through `${services.web.publicUrl}`. See [Services](/cloud/services) for the reference rules.
+
+```yaml title=".atlas/services.yaml"
+services:
+  web:
+    command: bun run dev
+    cwd: apps/web
+    port: 3000
+    portal:
+      title: App
+```
+
+The session's **Services** section shows one row per running service, with an **open** button on a row that has a link. The button opens the service's URL and is labelled with the service name. The `portal` title and any extra `portals` entries are read at start but are not shown in that section yet, so rely on the service name to tell rows apart.
+
+## Keep the link working
+
+- **While the sandbox runs.** A sleeping or stopped sandbox takes its links down. The next message starts it again, and a declared service comes back with the link it had before.
+- **While the service runs.** A stopped process leaves the link pointing at nothing. Start the service again from **Services**.
+- **After archive.** Archiving a session removes its tunnel and its hostnames. If the sandbox has been deleted when you restore the session, open the new link after the service starts.
+
+## Fix a preview that does not load
+
+<Steps>
+
+1. Check the row in **Services**. A red or grey dot means the process is not running, so open the log and start it again.
+2. Check that the process listens on the port you declared. The tunnel connects to `localhost` inside the sandbox, so `127.0.0.1` works; a container must publish its port, and a server bound to a different interface is not reached.
+3. Load the page and, if it is blank or missing assets, read the log again. A dev server that rejects unknown hosts fails the way a wrong port fails, with a blocked request in the log rather than an empty browser.
+4. Confirm the port in the link is the port in `.atlas/services.yaml`. A service that picks its own port gets a link to nothing.
+
+</Steps>
+
+### Dev servers that reject the preview host
+
+The request reaches the service with the preview hostname in its `Host` header. A server with a host allow list, or one that checks where a dev request comes from, then refuses it. Add the preview domain to that list in the app's config.
+
+If Next.js reports a blocked development request, add your exact hostname to `allowedDevOrigins`. See the [Next.js recipe](/cloud/nextjs). For Vite, check `server.allowedHosts`. Do not allow every host on the shared domain.
+
+<Callout type="info">
+The link is public while the sandbox runs. Anyone who has it can open your app, so never publish a service that holds real credentials, and keep authentication in the app rather than in the link.
+</Callout>
+
+## Sign in from a preview
+
+A provider redirects to one fixed URL, so it cannot call back to a per-session link. Point the app's redirect URI at the callback host, `https://callback.byatlas.dev` plus the app's own callback path, and register that exact URL with the provider.
+
+The callback answers with a redirect to the preview you opened last in that browser, keeping the path and query. That means sign-in only works from a preview opened in its own browser tab, and two previews signing in at once in one browser can cross. The redirect keeps the request method and body, so a provider that submits its callback as a form POST works for a browser preview. Only the Atlas Mac app sign-in cannot take a posted callback, because its handoff needs a normal navigation.
+
+## Cookies in the preview pane
+
+A cookie set by your app works in the preview pane, and a preview opened in its own tab behaves like an ordinary site. Do not set `SameSite=None` in the app to make cookies work: Atlas already handles the partitioned cookie a framed page needs, and forcing it yourself creates a second copy of the same cookie name that the server may read instead of the real one.
+
+## Related
+
+- [Services](/cloud/services) for the declaration that produces a link.
+- [Next.js](/cloud/nextjs) and [Monorepo](/cloud/monorepo) for working preview setups.

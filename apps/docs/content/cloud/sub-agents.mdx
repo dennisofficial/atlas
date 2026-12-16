@@ -1,0 +1,106 @@
+---
+title: Sub-agents
+description: Understand the helper threads your session starts, read their work, and message or stop them.
+task: Delegate a task to a sub-agent
+keywords:
+  - sub-agent
+  - subagent
+  - agent_spawn
+  - parallel work
+  - delegate
+  - crew
+  - helper agent
+  - agent type
+---
+
+A sub-agent is a thread the agent starts inside your session. It runs in the same sandbox, sees the same files and works in the same checkout, and it hands one answer back to the thread that started it. You did not open it, and it is not a session of its own.
+
+## What a sub-agent is for
+
+The main thread keeps what it needs to keep. A sub-agent takes a task that would otherwise flood it: reading twenty files to answer one question, checking a library against its documentation, building one part of a change while the main thread builds another.
+
+You do not start sub-agents by hand. Ask for the outcome and the agent decides whether a sub-agent helps:
+
+```text
+Find every place the docs site links to /cloud/sessions. Tell me each file and line,
+and say which links point at a heading that no longer exists. Report only, change nothing.
+```
+
+That work becomes a sub-agent because it is bounded, it needs a broad search, and only the conclusion matters.
+
+## Read what a sub-agent does
+
+The session header shows a counter such as `2` with a popover listing two rows, one running and one finished. Open it to see one row for each sub-agent with its type, what it was asked to do, its status and how many turns and tool calls it has taken. Select a row to read that sub-agent's own transcript, which includes the prompt it was given and every tool it called.
+
+Rows that are still working offer **Message** and **Stop**. A row that has ended offers neither.
+
+Messages and answers also appear in the main thread. When a sub-agent ends, the main thread receives its final message, so you see the result in the conversation rather than in a hidden channel.
+
+## Steer a sub-agent yourself
+
+You can send more text to a running sub-agent, or end it, from the message box:
+
+```text
+/agent say agent-a1b2 also check the SDK guide, and say which file wins
+```
+
+```text
+/agent stop agent-a1b2
+```
+
+`say` adds the text to what that sub-agent already knows, and wakes it if it had ended. `stop` ends it after the step it is taking. Neither is in the slash menu, so type the whole command. Use the id from the header rows.
+
+A sub-agent works from its brief alone: it does not see your conversation with the main thread, and a message you send it is the only extra context it gets. If a new fact matters, say it in one sentence.
+
+## Several sub-agents at once
+
+When the agent starts more than one sub-agent in the same step, they form a group. It is not woken for each one: it is woken once, when the last member ends, and reads every ending together. A failure, or a stop you asked for, reaches it at once.
+
+That timing is what makes parallel work worth asking for. A prompt like this starts three of them in one step:
+
+```text
+Review the diff on this branch from three angles at once, one sub-agent each:
+1. correctness: does each change do what its commit message says
+2. tests: which new behavior has no test
+3. docs: which user-facing change has no guide update
+Give me one combined list, ordered by severity, with file and line.
+```
+
+Sub-agents share your checkout, so parallel edits to the same file collide. Parallel reading, searching and reviewing do not. [Review a change in parallel](/cloud/parallel-review) walks through this cookbook.
+
+## Which type runs
+
+Every sub-agent has a type. The six built-in types have fixed instructions:
+
+| Type | Runs as |
+| --- | --- |
+| `explore` | Traces code and explains how it fits together, without editing |
+| `researcher` | Reads primary sources and cites them, without editing |
+| `reviewer` | Reviews a change and reports findings, without editing |
+| `builder` | Implements and tests a scoped change |
+| `ci` | Handles one round of pull request feedback without publishing |
+| `general-purpose` | Anything a specialist type does not fit |
+
+You can also define types for your own repository in `.agents/agents`. See [Custom agent types](/cloud/custom-agents).
+
+## Model and effort
+
+Open **Settings → Models & Effort** to choose what sub-agents run on.
+
+- **Background processes → Sub-agents** sets the model for every sub-agent whose type has no row of its own. Left empty, a sub-agent runs on the model of the thread that spawned it.
+- **Background processes → Sub-agent effort** does the same for reasoning effort.
+- **Built-in sub-agents** holds one row per type, so you can give `reviewer` a stronger model than `explore`.
+
+Changes apply to sub-agents started after you save. A sub-agent already running keeps the model it started with.
+
+## Limits worth knowing
+
+- A sub-agent cannot start sub-agents of its own and cannot talk to you directly. Its parent relayes anything that matters.
+- A failed sub-agent's panel says that it failed and why. The session carries on, and you can send the same prompt again.
+- Sub-agents belong to a session, not to the sidebar. You cannot open one as a session, rename it or archive it. Ending the session ends them.
+
+## Where to go next
+
+- [Teammates](/cloud/teammates): a full session beside yours, for a workstream that must not edit the same files.
+- [Worktrees](/cloud/worktrees): give a sub-agent its own checkout when it must edit.
+- [Sessions and threads](/cloud/sessions): the transcript, panes and archive rules.

@@ -1,0 +1,100 @@
+---
+title: Subscriptions
+description: Subscribe a thread to a pull request or a workflow run so GitHub events arrive as notices that wake the thread.
+task: Subscribe to a pull request
+keywords:
+  - subscribe
+  - subscription
+  - subscriptions
+  - notifications from github
+  - watch ci
+  - wait for checks
+  - github events
+  - workflow run
+  - wake thread
+  - bell
+---
+
+A subscription is how GitHub events reach a thread. When a session shows a pull request, you can see its status without receiving notices. Subscribe the thread if you want the agent to act on changes. Once it subscribes, the events Atlas receives are delivered as notices, and a notice wakes the thread so the agent can act on it.
+
+## Why a thread has to subscribe
+
+Sessions do not poll GitHub. Waiting for a check to finish by reading it again and again spends minutes and API calls, and often misses a comment that arrives in between. A subscription replaces that loop:
+
+1. The thread pushes a branch or opens a pull request and subscribes to it.
+2. The turn ends. Nothing keeps running.
+3. GitHub sends an event. Atlas records it and delivers a notice.
+4. The notice wakes the thread, which reads the new state once and acts.
+
+Because the thread does not poll, Atlas also refuses a shell command that watches CI, such as `gh pr checks --watch` or `gh run watch`. The refusal names the subscription that makes the wait unnecessary. A one-shot read stays allowed: run `gh pr checks` without `--watch`, or `gh pr view`, then end the turn.
+
+## Subscribe
+
+Ask the agent in the conversation:
+
+```
+Subscribe this thread to pull request #482 and end your turn. When a notice arrives, read the failing check once, fix it and push.
+```
+
+Or use the bell next to the pull request in the session's right pane. The bell fills when the thread is subscribed and empties when it is not; choosing a filled bell unsubscribes.
+
+The agent subscribes with the `subscription` tool. Three actions:
+
+| Action        | What it does                                                       |
+| ------------- | ------------------------------------------------------------------ |
+| `subscribe`   | Subscribe this thread to a target.                                 |
+| `unsubscribe` | End one subscription by id.                                        |
+| `list`        | Show this thread's subscriptions and the providers it can use.     |
+
+Two providers are available:
+
+- **`github.pull-request`** delivers every notice for a pull request: a checks verdict, CI starting again, a merge conflict, the merge queue, auto-merge turning off, a comment, a review, a review comment on a line, and the pull request merging, closing or reopening. The subscription keeps going after a notice.
+- **`github.workflow-run`** delivers one notice for one run: the run's result and its failed jobs. The subscription ends after that notice.
+
+## Choose the target
+
+A pull request target can be written in several ways:
+
+| Target              | Means                                                        |
+| ------------------- | ------------------------------------------------------------ |
+| blank               | The pull request of the current branch in this checkout.     |
+| `#482`              | Pull request 482 in the repository the session is working in.|
+| `owner/repo#482`    | A pull request in another repository.                        |
+| a pull request URL  | The same, pasted from the browser.                           |
+
+A workflow run target:
+
+| Target                | Means                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| blank                 | The newest run for the commit just pushed.                                                     |
+| `#<run id>` or a URL  | That one run.                                                                                  |
+| `<workflow>@<branch>` | The first run of that workflow on that branch that covers the branch tip when you subscribe.   |
+
+A bare workflow file such as `deploy.yml` selects that workflow on the current branch. A bare name with no extension is refused, because two workflows can share a name.
+
+A target that has already finished, such as a merged pull request or a completed run, delivers its final notice at once and the subscription ends. That is deliberate: a session that subscribes after the work finished still learns the outcome.
+
+## Notice behaviour
+
+- A notice appears in the thread as a notice, and the thread takes a turn for it. A notice that needs no action deserves one line, not a new investigation.
+- A sub-agent cannot subscribe. Subscriptions belong to the main thread, so a delegated round reports back and the main thread decides what to watch.
+- The pull request settings for a project decide which comment edits are worth a notice at all. See [Pull requests](/cloud/pull-requests).
+
+## Read and remove subscriptions
+
+The session's right pane has a **Subscriptions** section. It lists what the thread is subscribed to and offers a remove button on each row. The agent reads the same list with `subscription` and action `list`, which returns the id each row needs for `unsubscribe`.
+
+Before you leave a session waiting on CI, check that the list includes the right target. If you want to stop following a pull request but keep the session, remove its subscription.
+
+## When no notice arrives
+
+- **Nothing arrives at first.** Confirm the target. A blank target follows this checkout's branch, and a branch without a pull request has nothing to subscribe to.
+- **Events arrive late.** Open **Project settings → Pull requests** and read the repository's Tracking row. A polled repository is read on a refresh queue that slows down as the GitHub rate limit runs low, so it can lag behind GitHub. A webhook repository updates when GitHub sends the event. See [GitHub](/cloud/github).
+- **The thread answered but nothing happened.** A notice that requires a decision leaves the thread waiting for you. Read the last notice in the transcript.
+- **A comment on a line is missing.** Check the muted comment editors for the project; a muted author's edits never reach a subscribed thread.
+
+## Related
+
+- [Pull requests](/cloud/pull-requests) for the state, checks and conflict markers Atlas draws.
+- [GitHub](/cloud/github) for the connection and the event transports.
+- [Sessions and threads](/cloud/sessions) for the right pane and thread controls.

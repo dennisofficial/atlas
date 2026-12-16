@@ -1,0 +1,94 @@
+---
+title: Continue on another device
+description: "Start a task at your desk, follow it on the phone and answer it, then pick it up in the browser or the terminal."
+task: Continue coding from your phone
+keywords:
+  - switch devices
+  - phone
+  - iPhone
+  - handoff
+  - continue a session
+  - notification
+  - answer from phone
+  - queue a message
+---
+
+A session runs in the cloud, not on the device you started it from. This cookbook starts a task on a computer, answers it from a phone, and finishes back at the desk. The same session is open on every device, and the sandbox keeps running the whole time.
+
+## Before you start
+
+- The same Atlas Cloud account signed in on both devices.
+- A project with a repository. See [Projects and repositories](/cloud/projects).
+- The Atlas iPhone app from [TestFlight](/cloud/iphone), for the phone steps.
+- For the voice steps, a **Vercel AI Gateway** key. See [Providers](/cloud/providers).
+
+## Start a task at the desk
+
+<Steps>
+
+### Open the project and pick a model
+
+In the browser at [byatlas.io](https://byatlas.io) or in the Mac app, open the project, choose the main model and its effort under the message box.
+
+### Send the task
+
+```text
+Add a GET /health endpoint that returns {"status":"ok"} and a test for it. Run the test suite, then open a draft pull request titled chore: add health endpoint.
+```
+
+### Leave it running
+
+You can close the tab or the laptop. The session runs in its own sandbox, and the turn continues without the device. The send returns immediately and the transcript fills in as the agent works.
+
+</Steps>
+
+## Follow it from the phone
+
+<Steps>
+
+### Open the session
+
+Open Atlas on the iPhone and choose the session from **Sessions**. The turn is still running, and the transcript matches the browser.
+
+### Answer a question
+
+If the agent asks something, a card appears in the transcript. Answer it there, for example that the endpoint should also answer `HEAD`. The turn resumes on the answer.
+
+### Queue a follow-up
+
+Send a message while the turn is still running and it waits in the queue:
+
+```text
+Also log one line per request at info level. Apply it in the same pull request.
+```
+
+While the message is queued, you can edit or remove it. The agent may read it during the current turn.
+
+### Change the model for the next turn
+
+Open the model control under the message box and choose another model, effort or fast mode. The change applies from the next turn and does not touch your account defaults.
+
+</Steps>
+
+## Hear the result and dictate a reply
+
+With a gateway key connected, use the read aloud action on the reply to hear it, and the microphone in the message box to dictate your answer. Both controls stay hidden without the key, so connect **Vercel AI Gateway** in [Providers](/cloud/providers) first. See [Voice and dictation](/cloud/voice).
+
+## Finish at the desk
+
+Open the same session in the browser, the Mac app or the terminal client. The transcript now holds the question you answered and the follow-up you queued from the phone, and the pull request link is in the header. Continue with the next task in the same session, or open the pull request for review.
+
+To be told when work finishes while you are away, open **Settings → Notifications** and turn on **Finished** and **Waiting for you**. Quiet hours apply per account, and each device can be switched off on its own.
+
+## Check that it worked
+
+- The phone transcript shows the same turn the browser shows, without a gap.
+- The follow-up you sent from the phone appears in the browser transcript after the turn.
+- The session header links to the draft pull request the agent opened.
+- **Settings → Devices & Sessions** lists the browser, the Mac and the phone.
+
+## Clean up
+
+There is nothing to stop. A session sleeps between turns and its pod wakes when you send the next message. When the work is done, archive the session from its row: a draft pull request stays on GitHub, but the sandbox and anything you did not push are deleted after a few hours. Push first if you need the work.
+
+If you used someone else's machine, sign it out in **Settings → Devices & Sessions**.

@@ -1,6 +1,6 @@
 ---
 title: Sessions and threads
-description: Follow a turn, read the diff, use the panes, and manage a session and its sandbox.
+description: Follow a turn, open the panes, stop or wake the pod, and archive a session safely.
 task: Work in a session
 keywords:
   - thread
@@ -8,58 +8,70 @@ keywords:
   - teammate
   - transcript
   - sandbox
+  - pod
   - archive
+  - restore
+  - sleep
 ---
 
-A session is one pod, one repository clone, and every thread that runs in it. You write in the main thread; the agent can start sub-agents, and you can start teammates.
+A session has its own [sandbox](/cloud/sandboxes), also called a pod. Its threads work in that sandbox with the repositories configured for the project. A thread is one conversation: you write in the main thread, the agent can start sub-agents inside it, and you can start teammates beside it.
+
+The session header shows its title and, for a repository, its branch. Rename it from the title in the header, or ask the agent to name it again from the transcript. The model picker beside the message box sets the model this session runs on.
 
 ## The main thread
 
-The main thread is the conversation you see. Each message you send is a turn: the agent reads the thread, calls tools and answers. While a turn runs you can queue another message; it is sent when the turn ends.
+The main thread is the conversation you see. Each message you send is a turn: the agent reads the thread, calls tools and answers. The transcript shows your messages, the agent's replies, every tool call, the files it loaded and the sub-agents it started.
 
-The agent can ask a question and wait for your reply. Answer in the same thread.
+How a message is queued, stopped or answered is on [Messages](/cloud/messages). The slash commands you can type are on [Commands](/cloud/commands).
 
 ## Sub-agents and teammates
 
-A **sub-agent** is a thread the agent starts inside the session. It shares the sandbox and the checkout. Its work is folded into the main thread when it reports. The transcript shows a card for each sub-agent. As it edits, the card shows how many files it has changed and how many lines it has added and removed. Editing the same file twice counts as one file, but both edits count toward the line totals. Open the card to see the work.
+A **sub-agent** is a thread the agent starts inside the session. It shares the sandbox and the checkout. Its work is folded into the main thread when it reports. Its card in the transcript shows how many files it changed and how many lines it added and removed. See [Sub-agents](/cloud/sub-agents).
 
-A **teammate** is a full session nested under another one. It has its own worktree, its own main thread and its own sub-agents, and you can talk to it directly from the sidebar. Teammates appear under their parent session.
+A **teammate** is a full session nested under another one. It has its own pod, its own clone and its own main thread, and you can talk to it directly from the sidebar. See [Teammates](/cloud/teammates).
 
-Use a teammate when you want two workstreams that must not edit the same files. Use a sub-agent when you want the same session to explore or build something in parallel.
+Use a teammate when two workstreams must not edit the same files. Use a sub-agent when the same session should explore or build something in parallel. A sub-agent that must edit without collisions can be given a worktree; see [Worktrees](/cloud/worktrees).
 
 ## Panes
 
-In the web and Mac clients a session shows panes beside the transcript.
+In the web and Mac clients a session shows panes beside the transcript. Open them from the tools button in the header, or resize the split when the window is wide enough.
 
 | Pane | What it shows |
 | --- | --- |
-| Details | The pod, services and previews, context, todos, pull requests and running background work |
-| Changes | Every checkout's diff. Open a file to read it or ask about it |
-| Files | The repository tree and file contents |
-| Terminal | A shell in the sandbox |
-| Browser | A browser tab inside the sandbox, for a page the services serve |
-
-The Details pane's **Pod** section shows the machine, its disk and a **Stop pod** action. **Services** lists the running services with a **Restart** action and a preview link for each one that declares a port.
+| Details | The pod, services, sub-agents, context, todos, pull requests, subscriptions and background work |
+| Changes | Every checkout's diff, for [reviewing what changed](/cloud/changes) |
+| Files | The repository tree and file contents, for [reading the checkout](/cloud/files) |
+| Terminal | A shell in the pod, for [running commands yourself](/cloud/terminal) |
+| Browser | A tab for opening a running service's [preview](/cloud/previews) |
 
 ## Stopping, waking and archiving
 
-- **Stop pod** pauses the sandbox. The current turn stops, services and shells pause, and preview links go down. Files are kept, and the next message starts the pod again.
-- An idle sandbox goes to sleep on its own. The next message wakes it, which takes about a second.
-- **Archive** ends the session. Archive from the session's row in the sidebar; the action is **Archive thread**. Archiving stops the sandbox, and six hours later the sandbox and its snapshots are deleted. The session record, its transcript and its artifacts stay, and you can open it from the **Archived** group in search and restore it.
-- A session with no activity for 72 hours is archived for you. Send it a message, or pin it where your client offers that, to keep it active.
+The pod's power button in the Details pane stops the pod and wakes it again.
 
-On Mac, web and iOS, Atlas keeps the cached transcript for a day after the device first sees the archive. This lets you reopen it without downloading the same messages again. Restoring the session cancels that cleanup. The local cache does not extend the life of the sandbox.
+- **Stop the pod** asks you to confirm, because the current turn stops. Check services and reopen any disconnected terminals after starting it again. Preview links are down while it sleeps, and files are kept. If a turn is running, Atlas stops it first.
+- The power action is not a rollback. Code the agent wrote is still in the checkout.
+- An idle pod goes to sleep on its own. The next message wakes it, in about a second.
 
-With the sandbox deleted, a restored session starts a fresh sandbox and clones the project again. Unpushed work in the old sandbox is gone, so push or open a pull request before you archive.
+**Archive** ends the session. Archive from the session's row in the sidebar; the action is **Archive thread**. Archiving stops the pod and ends its subscriptions, shells and services. After six hours in the archive, the sandbox is eligible for deletion. The session record, its transcript and its artifacts stay, and you can open it from the **Archived** group in search and restore it. Restore puts the session back where it was, still with the sandbox offline.
+
+With the sandbox deleted, a restored session starts a fresh pod and clones the project again. Work that never left the sandbox is gone, so push or open a pull request before you archive.
 
 <Callout type="warning">
-Archive is not a merge. Work that never left the sandbox cannot be recovered after the sandbox is deleted.
+Archive is not a merge. Work that never left the sandbox cannot be recovered after the six hours are up.
 </Callout>
+
+On Mac, web and iOS the device keeps its cached transcript for a day after it first sees the archive, so reopening the page does not download the same messages again. Restoring the session cancels that cleanup. The device cache does not extend the life of the sandbox.
 
 ## Pull requests
 
-When the agent opens a pull request, the session's Details pane lists it with the checks. A comment on that pull request reaches the session that opened it, so you can ask for a change without leaving GitHub.
+When the agent opens a pull request, the session's Details pane lists it with its checks. You can subscribe to it there so a later review, comment or failed check reaches this session. See [Pull requests](/cloud/pull-requests).
 
 ## Find an old session
 
-The sidebar holds current sessions per project. Search covers sessions and archived sessions; the archived results sit under the **Archived** heading. Rename a session from its row to make it easier to find later.
+The sidebar holds current sessions per project. Search covers sessions and archived sessions; archived results sit under the **Archived** heading. Rename a session from its row to make it easier to find later.
+
+## Where to go next
+
+- [Messages](/cloud/messages): send, queue, stop and answer.
+- [Changes](/cloud/changes): read the diff.
+- [Rewind](/cloud/rewind): go back to an earlier message.

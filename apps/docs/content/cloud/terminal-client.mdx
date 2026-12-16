@@ -1,0 +1,77 @@
+---
+title: Terminal client
+description: "Install the atlas terminal client, sign in, start a session from a clone, and use the commands that only the terminal has."
+task: Use the terminal client
+keywords:
+  - TUI
+  - CLI
+  - atlas command
+  - install
+  - terminal
+  - keyboard
+  - slash commands
+  - ssh
+---
+
+The terminal client is Atlas in your own terminal. It is the installed `atlas` binary, not the **Terminal** panel in a session; that panel is a shell inside the sandbox, and this page is the client that starts and reads sessions.
+
+## Install
+
+```bash title="Terminal"
+curl -fsSL https://install.byatlas.io | bash
+```
+
+The script downloads the build for your system, checks its sha256 and installs it to `~/.local/bin`. No GitHub login is needed, and the binary updates itself from then on.
+
+To install somewhere else, set `ATLAS_INSTALL_DIR`. To pin a version, pass it to the script:
+
+```bash title="Terminal"
+curl -fsSL https://install.byatlas.io | bash -s -- v1.0.0
+```
+
+If the shell cannot find `atlas` after installing, add `~/.local/bin` to `PATH` or call the binary by its full path.
+
+## Sign in
+
+Run `atlas` in a clone of the project's repository. The first run asks you to sign in.
+
+Press `Enter` to finish the sign-in in your browser, or press `c` to use a code instead, which is what a remote shell over SSH needs. The loopback callback only works when a browser can reach the machine.
+
+## Start a session
+
+The first message creates a session in the project the clone belongs to, so run the client from the repository you want to work in. The header shows the directory and the current diff stat. Pick a model before you send, or leave the first reachable model.
+
+## Commands
+
+Type `/` in the message box for the menu. These commands come from the terminal client itself:
+
+| Command | What it does |
+| --- | --- |
+| `/new` | Start a session in this clone |
+| `/sessions` | Go back to the session list |
+| `/model` | Change the model, its effort and fast mode; `ctrl+p` does the same |
+| `/auth` | Manage model provider accounts |
+| `/settings` | Open your account settings |
+| `/rewind` | Go back to an earlier point in the session |
+| `/skills`, `/mcp`, `/shells`, `/artifacts` | Open that panel |
+| `/wake` | Wake this session's pod |
+| `/replace-pod` | Start a new pod for this session |
+| `/restart` | Restart Atlas on the latest build |
+| `/exit` | Quit the client. The session keeps running |
+
+Skills and the commands the agent adds appear in the same menu, marked with their own group.
+
+## Read a reply aloud
+
+Press `ctrl+s` to read the last reply aloud, and again to pause or resume. The terminal needs `mpv`, `ffplay` or `afplay` on the machine; without one the client says which players it looked for. See [Voice and dictation](/cloud/voice).
+
+## Check that it worked
+
+After the first message, open [byatlas.io](https://byatlas.io) and look for the session under the same project. The transcript is the same, and a message you send in the browser arrives in the terminal on its next update. To leave, `/exit`; the session keeps running in the cloud.
+
+## Terminal client or terminal panel
+
+- The **terminal client** is the `atlas` binary on your machine. It starts sessions, lists them and reads them.
+- The **Terminal** panel is a shell in the session's sandbox. It runs on the sandbox, has the repository checked out, and stops when the pod stops.
+
+For the other clients, see [Clients](/cloud/clients).

@@ -1,13 +1,18 @@
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
 
-const frontmatter = z.object({ title: z.string().min(1), description: z.string().min(1) })
+const frontmatter = z.object({
+  title: z.string().min(1),
+  description: z.string().min(1),
+  task: z.string().trim().min(1),
+  keywords: z.array(z.string()).default([]),
+})
 
 export function cloudGuide(source: string) {
   const expanded = source.replaceAll('\r\n', '\n')
   const match = /^---\n([\s\S]+?)\n---\n/.exec(expanded)
   if (!match?.[1]) throw new Error('Expected page frontmatter')
-  const { title, description } = frontmatter.parse(parse(match[1]))
+  const metadata = frontmatter.parse(parse(match[1]))
   const body = expanded.slice(match[0].length).trim()
   const markdown = body
     .split(/^(```[^\n]*\n[\s\S]*?^```$)/gm)
@@ -23,7 +28,7 @@ export function cloudGuide(source: string) {
         .replaceAll('](/', '](https://docs.byatlas.io/')
     })
     .join('')
-  return { title, description, expanded, markdown: `# ${title}\n\n${markdown}\n` }
+  return { ...metadata, expanded, markdown: `# ${metadata.title}\n\n${markdown}\n` }
 }
 
 export function sdkGuide({ markdown, labels }: { markdown: string; labels: readonly string[] }) {

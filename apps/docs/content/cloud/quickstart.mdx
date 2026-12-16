@@ -1,0 +1,61 @@
+---
+title: Quickstart
+description: Sign in, connect GitHub and a model provider, create a project and send your first task to an Atlas Cloud sandbox.
+task: Send your first task
+keywords:
+  - quickstart
+  - getting started
+  - first session
+  - first task
+  - invite
+  - connect github
+  - connect provider
+  - create project
+---
+
+Start with a task you can verify without changing any files. These steps use the web app.
+
+## Before you start
+
+You need a GitHub account that can read the repository you want to work in, and a model provider to connect. You do not need to install anything.
+
+## Steps
+
+<Steps>
+
+1. **Sign in.** Open [byatlas.io](https://byatlas.io) and sign in. Atlas Cloud is invite-only for now: an account that is still waiting for access sees "You're on the list". Once access is switched on, sign out and back in to continue. An account with access lands on **Threads**.
+
+2. **Connect GitHub.** Open **Settings → Integrations & MCP**, choose **Connect GitHub** on the GitHub row, and approve Atlas in the browser window. The row shows your login when the connection is live. See [GitHub](/cloud/github) for the scopes it asks for.
+
+3. **Connect a model provider.** Open **Settings → Providers** and add an account, either a plan you already pay for or an API key. The model picker only offers models from providers you have connected. See [Providers](/cloud/providers).
+
+4. **Create a project.** Open **Projects → New project**, choose **Use an existing repository**, pick the repository, then continue through **Choose a repository** and **Set up your project**. Give it a name and choose **Create project**. Atlas opens the task composer with the new project selected. If you have no repository to connect, **No repository** gives you an empty workspace instead.
+
+5. **Send a task.** Check the project and model under the message box, then describe the task. A first task that reads rather than edits is easy to verify:
+
+   ```text
+   Find the test suite and explain how to run a single test. Do not change any files.
+   ```
+
+   Choose Send. Atlas creates the session, starts a sandbox, clones the repository and runs the project's setup script, if it has one.
+
+6. **Read the answer.** The session opens on its page under `/sessions`. If the agent changed files, open **Changes** to read the diff and **Files** to open a file in full.
+
+</Steps>
+
+## What you should see
+
+- The project appears in the **Projects** list and in the sidebar.
+- The session appears under its project in the sidebar and keeps its transcript.
+- The first turn takes longer than later turns, because the sandbox is starting and the repository is being cloned. Later messages reuse the same sandbox while it is warm and wake it when it has slept.
+
+The project's setup script runs in the background. The agent can answer before it finishes, and it is told when the script finishes or fails. Wait for that notice before you trust a command that needs the dependencies the script installs. See [Setup scripts](/cloud/setup-scripts).
+
+If a clone fails, check your GitHub access. If setup fails, you can still ask the agent to help fix the command. [Troubleshooting](/cloud/troubleshooting) covers the common cases.
+
+## Next
+
+- [Your first pull request](/cloud/first-pr) asks for a small change and opens it for review.
+- [Projects and repositories](/cloud/projects) explains the branch sessions start from.
+- [Sessions and threads](/cloud/sessions) covers the panels, controls and steering.
+- [Models and effort](/cloud/models) explains which model each part of the agent uses.

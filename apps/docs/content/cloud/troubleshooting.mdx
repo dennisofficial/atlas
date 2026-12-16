@@ -1,82 +1,81 @@
 ---
 title: Troubleshooting
-description: "Fix the common problems: access, GitHub, providers, sandboxes, previews, secrets, instructions and routines."
+description: Find the step that failed, from signing in and starting a sandbox to opening a preview or waiting for CI.
 task: Fix a stuck session
-keywords:
-  - error
-  - not working
-  - stuck
-  - reconnect
-  - missing scope
-  - preview
-  - wake
+keywords: [error, not working, stuck, reconnect, missing scope, wake, setup failed, missing secret, waitlist]
 ---
+
+Start with the last visible change. If the session never opened, check your account and repository. If the agent answered but a command failed, check the setup output and the command itself before you restart anything.
 
 ## The account is on a list
 
-Atlas Cloud is invite-only. An account waiting for access sees "You're on the list". Sign out and back in once access has been switched on.
+**You're on the list** means you signed in but do not yet have access to Atlas Cloud. Sign out and sign back in with the same account once you have access.
 
 ## GitHub shows a missing scope
 
-Open **Settings → Integrations & MCP**. The GitHub row names the scopes that are missing and offers **Reconnect**. Finish the browser flow, then reload the project list.
+Open **Settings → Integrations & MCP** and choose **Reconnect** on the GitHub row. Complete the browser approval. Check that the row shows the account that can open the repository on GitHub.
 
-If a repository of an organization is missing from the picker, the organization must grant Atlas access. Ask an organization owner to approve the installation, then reconnect.
+If only one organization's repositories are missing, check whether the organization needs to approve the Atlas OAuth app. Installing a webhook for pull request events does not give your account repository access. See [GitHub](/cloud/github).
 
 ## The model picker is empty or a model is stale
 
-Open **Settings → Providers**. If the provider's plan sign-in has expired, the account offers **Reconnect**. If no provider is connected, use **Add a provider** and either sign in with a plan or add an API key.
-
-A model a role still points at can disappear when a provider retires it. **Models & Effort** marks the affected role, and choosing **Follow** puts it back on the main agent's model.
+Open **Settings → Providers**. [Connect a provider](/cloud/providers) if none is available. Reconnect an expired account. If a provider no longer lists the model you chose, check the assignments under **Models & Effort** and [choose an available model](/cloud/models).
 
 ## A session does not start
 
-A new session first prepares the workspace: the sandbox boots, the repository clones, then the setup script runs. That can take a minute on a large repository.
+Check which step failed:
 
-- If the session reports a failed prepare, open **Terminal** and run the setup script by hand to see the error.
-- If the sandbox will not start, open **Details → Pod** and choose **Retry** (or **Start pod**). Stopping and starting keeps the same sandbox and its files; it does not provision a new one. If it still will not start, send the task in a new session, which gets a new sandbox and clones the repository again.
-- A repository that GitHub cannot clone fails the same way. Check that the project's repository is still reachable and that your GitHub connection has access.
+- **Sandbox startup**: use **Retry** if offered. For a stopped sandbox, open **Details → Pod** and choose **Start pod**.
+- **Repository clone**: check the repository and branch on GitHub with the connected account. Check the [project's repositories](/cloud/repositories) before you try again.
+- **Setup script**: the sandbox can already answer messages. Setup runs in the background and has a ten-minute limit. Read the failed step's output, fix the command and ask the agent to finish the installation. Update the [setup script](/cloud/setup-scripts) for future sandboxes.
+
+A new session gets a different sandbox. It will not have the unpushed work in this one.
 
 ## The sandbox feels slow
 
-A sleeping sandbox wakes in about a second, and the session shows that it is waking. A large clone or a slow setup script is the usual cause of a slow first turn, not the model.
+If the [sandbox](/cloud/sandboxes) is waking, let it finish. If the agent has already started a command, check the last tool result and any running [shells](/cloud/terminal). A command can be waiting for input, not doing work. Answer a [private request](/cloud/private-input) on its card, not in chat.
 
-If a turn seems stuck, open **Details** and check the running tool and the background shells. A tool waiting on input never finishes on its own; stop the turn and send a corrected instruction.
+If the install or build ran out of memory, check **Details → Pod**. Save your work before resizing. A resize interrupts running processes.
 
 ## A preview link does not open
 
-1. Open **Details → Services** and check that the service is running.
-2. Check the service listens on the port declared in `.atlas/services.yaml`, and on all interfaces (`0.0.0.0`), not only on loopback.
-3. Choose **Restart** and wait for the health check.
-4. If the sandbox slept, send a message to wake it; preview links are down while it sleeps.
+<Steps>
+
+1. Check that the sandbox is running. Send a message to wake it if necessary.
+2. In **Details → Services**, find the app and check its status. If it failed, read the startup output and check its dependencies.
+3. Check that the app listens on the port in `.atlas/services.yaml`. If the agent started the service with `exposePort: false`, Atlas did not publish a link for that start.
+4. Restart the service after a configuration change. Open the [preview link](/cloud/previews) Atlas returns, not a `localhost` address on your device.
+
+</Steps>
 
 ## A secret is missing in the sandbox
 
-- Check the name. Secrets are environment variables, so the tool expects the exact name.
-- Check the scope. A project or group value overrides your personal value with the same name.
-- Run the command again. A command started after the change sees the new value; a shell you opened earlier keeps the old environment.
-- Confirm the tool reads the variable at all, for example with `printenv NAME` in the terminal.
+Check the exact variable name under **Access**. A project value overrides a group value, which overrides a personal value. Send a new message after the change. Test in a new shell without showing the value:
+
+```sh
+if test -n "$REPORTING_DATABASE_URL"; then printf 'set\n'; else printf 'missing or empty\n'; fi
+```
+
+Replace `REPORTING_DATABASE_URL` with the name your app reads. Restart any service that still has the old environment. For a [mounted file](/cloud/mounted-files), check the path instead of the variable name.
 
 ## The agent ignores an instruction
 
-Instructions layer in this order: your personal instructions, the group's, the project's, then the repository's `AGENTS.md` files. A later layer is more specific but does not replace an earlier one.
+Look for a conflicting rule in your personal, group and project [instructions](/cloud/instructions), then in `AGENTS.md` at the root and under the affected package. A nested rule applies when the agent works there. Give a command and a success condition, for example: “Run `bun test` inside the package you changed. Report the first failure.”
 
-- If the text is over 8,000 characters, the lower end may not be sent.
-- If a repository rule must come first, put it in the repository's own agents file.
-- Rewrite a rule as a check the agent can run. A rule with a command is followed far more reliably than one without.
+If a [skill](/cloud/skills) or [custom agent](/cloud/custom-agents) is missing, ask Atlas which names it found and which files it skipped. Verify the file exists in this checkout, not just on another branch.
+
+## A pull request changed but nothing happened
+
+Seeing a pull request in the sidebar does not mean an agent is listening. Ask the agent to list this thread's [subscriptions](/cloud/subscriptions) and check the target. A workflow subscription ends with that run. For a missing phone or browser alert, check [notifications](/cloud/notifications) instead.
 
 ## A routine did not run
 
-- Check the routine's schedule and timezone. **Paused** routines do not run.
-- A schedule more frequent than every five minutes is not accepted, and the form refuses it.
-- The project's repository must still exist and be reachable.
-- A run with no changes still opens a session, so look for the run in the routine's recent runs before assuming it did not start.
+Check the [routine](/cloud/routines) for a paused schedule, the time zone and the last run. If a run opened a session, read the result there. No code changes may have been necessary. If it could not start, check access to the project's repository and model before running it again.
 
 ## A session or teammate is missing
 
-- Archive from a session row is **Archive thread**. Archived sessions live under **Archived** in search, not in the sidebar.
-- A session inactive for 72 hours is archived for you; send it a message to keep it active.
-- A teammate belongs to the session that started it, so it shows under that session, not on its own.
+Look in **Archived** for a [session](/cloud/sessions) you archived. On the web, **Unarchive thread** brings it back to the list. Open the parent session's row to find a [teammate](/cloud/teammates). Check **Done** and choose **Reopen** for a teammate you marked as done.
 
 ## An iPhone build is behind
 
-When TestFlight holds a newer build, Settings shows **Update in TestFlight**. Install it there; the older build cannot take the newer interface.
+If Settings shows **Update in TestFlight**, install the new build there. Then open the same project and session. See [iPhone](/cloud/iphone).

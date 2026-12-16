@@ -1,0 +1,118 @@
+---
+title: Review a change in parallel
+description: Run three independent reviewers over one diff in a single step, then combine their findings into one decision list.
+task: Review a change in parallel
+keywords:
+  - parallel review
+  - cookbook
+  - three reviewers
+  - combined findings
+  - sub-agent group
+  - review a branch
+  - triage findings
+---
+
+Three reviewers with different questions can find more than one reviewer asked to check everything. This cookbook runs them in one step and combines what they say.
+
+The reviews are read-only, so they cannot fight over the same files. That is why this shape works in parallel and a parallel refactor does not.
+
+## Before you start
+
+- A [session](/cloud/sessions) on a project with a repository, and a branch with the change you want reviewed. The change does not need to be committed: a dirty working tree is fine.
+- The base branch the change came from, usually `origin/main`.
+- The command that runs your tests, if you want the test reviewer to check it.
+
+## Run the reviews
+
+<Steps>
+
+### Ask for three reviews
+
+Send one message that asks for three reviews. Three requests in one message become three sub-agents in one step, and that is what makes them report together instead of interrupting you one at a time.
+
+```text
+Review the change in this working tree with three sub-agents, one per angle, all in this step.
+
+Shared context for all three: review the change on this working tree against origin/main.
+Read the diff from the merge base to the working tree, `git diff $(git merge-base
+origin/main HEAD)`, and include every untracked file with `git status --porcelain` and by
+reading it in full. Do not edit anything and do not run commands that change the repository.
+
+1. Agent type `reviewer`, intent "correctness": does each change do what it claims to
+   do, and does it break any caller? Report each real defect with path:line and the
+   failing scenario. Skip style preferences.
+2. Agent type `reviewer`, intent "tests": which new behavior has no test, and which test
+   would fail if the change were reverted? Run `<your test command>` if you need to
+   confirm. Report path:line for each gap.
+3. Agent type `reviewer`, intent "docs and config": which user-facing behavior changed
+   without a guide or README update, and does any setting example or default now
+   contradict the code? Report path:line.
+
+Report only. I will decide what to fix.
+```
+
+Replace `<your test command>` before sending, and replace `origin/main` if the change came from another base.
+
+### Watch the group
+
+Watch the group, not the rows. The header counter reads `3` and its popover lists three running rows. You do not need to poll it: the main thread is woken once, when the last of the three ends, and receives all three answers together.
+
+A reviewer that fails wakes you immediately. The other two still finish, so a failure costs you one notice, not the run.
+
+### Merge the reviews
+
+Ask for one list before you act:
+
+```text
+Merge the three reviews into one list. For each finding give path:line, which angle
+found it, its impact, and whether the other two agree. Put anything two reviewers
+raised first, then single findings. Do not fix anything yet.
+```
+
+Agreement between two independent reviewers is the strongest signal you get from this run. A single finding may still be real; read the code before you accept it.
+
+### Reproduce a finding
+
+Open the file at the reported line. Reproduce a bug before you agree to a fix: a failing test is the only proof that costs nothing to keep.
+
+```text
+For finding 2, write a test that fails on the current branch and show me the failure.
+Do not fix it yet.
+```
+
+If the test passes, the finding may be a reading of the code you disagree with rather than a bug. Read the code again at that line, then reply with the reason you decline it.
+
+### Fix what you confirmed
+
+Collect the confirmed findings and fix them in one pass:
+
+```text
+Fix findings 1, 3 and 4 in one commit. Run the tests for the files you touch, and the
+full suite if the change is more than a few lines. Show me the diff and the results.
+```
+
+You do not need three reviewers again for a follow-up of that size. One `reviewer` sub-agent over the new diff is enough.
+
+</Steps>
+
+## Check it worked
+
+- Three rows existed in the header at the same time. If you saw one, the prompt asked for reviews in sequence, so add "all in this step" and keep the three angles in one message.
+- The combined list has `path:line` for every finding, and each finding names its angle.
+- At least one finding was reproduced by a failing test before you fixed it, or was declined with a reason on the code.
+
+## When to use a different shape
+
+- **One question about the diff**: a single sub-agent, or just read it yourself.
+- **A change big enough to need its own checkout while it is reviewed**: a [teammate](/cloud/teammates), so the review does not share your files.
+- **Parallel edits, not reviews**: give each [sub-agent its own worktree](/cloud/worktrees) and merge the branches.
+
+## Clean up
+
+The reviewers end on their own and leave nothing behind: they are threads in your session, not sessions, so there is nothing to archive. If you gave any of them a worktree, that directory stays on disk on purpose. Leave it or remove it when you have merged its branch, as [Worktrees](/cloud/worktrees) describes.
+
+## Where to go next
+
+- [Sub-agents](/cloud/sub-agents): types, model settings and steering.
+- [Custom agent types](/cloud/custom-agents): a `conventions` or `test-writer` type for your repository, so the brief stays short.
+- [Sessions and threads](/cloud/sessions): the header, panes and archive rules.

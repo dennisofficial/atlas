@@ -1,0 +1,74 @@
+---
+title: Images
+description: "Generate and edit images with image_generate, pick the image model, and see why a model may be refused."
+task: Generate an image
+keywords:
+  - image
+  - picture
+  - image_generate
+  - Nano Banana
+  - MAI Image
+  - Grok Imagine
+  - edit a photo
+  - Zero Data Retention
+---
+
+The agent can make an image or change one you give it. Ask in the thread and the picture arrives where you typed, saved with the session.
+
+Images need a **Vercel AI Gateway** API key. Connect one in [Providers](/cloud/providers); without it the tool refuses the call with "This session has no Vercel AI Gateway account."
+
+## Ask for an image
+
+Describe the picture and what it is for. The image model sees only your prompt and any images you name, never the conversation, so the prompt has to stand alone.
+
+```text
+Generate a 1200 by 630 image for a changelog header. A soft graphite background, a single white folder icon at the left, and the words Release notes in a clean sans serif at 64 pixels. No logos, no border.
+```
+
+The reply shows the picture inline with its width and height. The tool writes the file under `generated-images/` in the session and returns its path, so you can name that path in a later turn.
+
+Ask for two versions in one message when you want a choice:
+
+```text
+Make two versions of the same header: one with the folder icon and one with a small checklist icon. Keep everything else identical.
+```
+
+## Choose the image model
+
+Open **Settings → Behaviour** and find **Images → Image model**. This is the model `image_generate` uses when the agent does not name one.
+
+| Option | Model | Good for |
+| --- | --- | --- |
+| Nano Banana 2 | `google/gemini-3.1-flash-image` | Everyday images and quick iterations; the default |
+| Nano Banana Pro | `google/gemini-3-pro-image` | More detailed compositions |
+| MAI Image 2.7 | `microsoft/mai-image-2.7` | Full source resolution |
+| MAI Image 2.7 Flash | `microsoft/mai-image-2.7-flash` | Faster iterations at lower cost |
+| Grok Imagine 2.0 | `spacexai/grok-imagine-image-2.0` | A different look |
+
+Only models that support Zero Data Retention are listed, because the gateway refuses the rest.
+
+## Edit an existing image
+
+A file you upload in the message box lands in `/atlas/home/uploads/`. Name its path in the task and describe the change, then say what must stay.
+
+```text
+Edit /atlas/home/uploads/photo.png: change the mug on the desk from white ceramic to matte black stoneware. Keep the desk, the laptop, the window light and the camera angle exactly as they are. Do not move anything.
+```
+
+The tool accepts up to 8 source images in one call and returns one image. After the first edit, name the original path again for each new attempt rather than describing the previous result from memory.
+
+<Callout type="tip">
+Read the picture before asking for an edit. Naming the thing to change, the finish you want, and the nearby objects that must not move gives a much smaller diff than a general request to improve it.
+</Callout>
+
+## Why a model may be refused
+
+When the gateway enforces Zero Data Retention, a model that does not support it is refused, and the refusal lists the models that do. Choose one of them in the answer or in Settings, then ask again. Nano Banana 2 and the other options in the table all support it.
+
+## Check that it worked
+
+- The picture appears inline under your message with its dimensions.
+- A picture too large to show inline comes back as text with the reason and the saved path.
+- The file is in the session's `generated-images/` folder.
+
+If no picture arrives and the tool reports a missing gateway account, connect **Vercel AI Gateway** in [Providers](/cloud/providers) and send the request again. If the model is refused, pick one of the models the refusal lists as the image model on **Settings → Behaviour**, or name it in the task.

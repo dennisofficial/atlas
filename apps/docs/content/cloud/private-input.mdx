@@ -1,0 +1,74 @@
+---
+title: Private input
+description: Answer a request for a value only you have, such as a login code, without the value entering the transcript.
+task: Answer a private request
+keywords:
+  - operator_input
+  - operator_shell_input
+  - private input
+  - login code
+  - two factor
+  - OTP
+  - password
+  - stdin
+  - secret
+  - not in transcript
+---
+
+Sometimes the agent needs a value that only you have: a login code, a one-time password, a password for a command it runs, or a token you would rather not store. Atlas has a way to ask for one without the value entering the conversation.
+
+## What you see
+
+The agent asks, and the session shows a card titled **Atlas needs you** with the question it wrote, such as "Paste the device code from the browser page". Type or paste the value into the field and choose **Send**. Enter sends it, and Escape cancels the request.
+
+Atlas delivers the value to the sandbox. The tool returns a file path or a byte count instead of the text. The agent can read the file, and a program that prints its input can expose it in the transcript.
+
+## The two ways the agent asks
+
+### A value it can read later
+
+`operator_input` writes your answer to a file in the session directory, at mode `0600`, and the agent receives that path. The agent can pass this file to a command and reuse it later in the session. For example:
+
+```text
+Ask me for the token with private input. Use the returned file as standard input for the login command. Do not print the token.
+```
+
+### A value typed into a program
+
+`operator_shell_input` types your answer into the standard input of a background shell the agent already started. Atlas presses Enter after it, unless the value already ends with a newline. Use it for a command that prompts, such as a CLI login:
+
+```bash
+bunx example-cli login
+```
+
+The command prints a code or opens a browser page, the agent passes that prompt to you, and your answer goes to the command's input. The agent gets the number of bytes it typed and reads the shell's output to see what the command did with it.
+
+The shell must still be running. If it has stopped by the time you answer, the call fails and names the shell, and the agent runs the command again.
+
+<Callout type="info">
+A sub-agent cannot ask you directly. When one needs a login, it asks the main thread to run it, so the card always appears in the session you are reading.
+</Callout>
+
+## How long it waits
+
+The call parks the turn. The agent has no result until you answer or cancel, and there is no deadline: a request can wait across a quiet hour, or while the tab is closed.
+
+The turn resumes when you answer. If you cancel, the session stops waiting, or the session took a new message instead, the agent is told which of those happened and can choose another route, such as asking you to do the step yourself.
+
+An answer is limited to 64 KiB, which is far more than a code or a token needs.
+
+## When the value should last longer
+
+A private answer is for this session. It is not added to a grant, so the next session asks again. When a value has to survive:
+
+- Put it in a grant as an environment variable. See [Environment variables](/cloud/environment-variables).
+- Or let the tool store its own credentials, for example a CLI that writes `~/.config/example/hosts.yml`, and keep the session's sandbox alive.
+
+When a code or a token was for one command only, revoke it at the provider afterwards, as you would for any other session.
+
+## Related
+
+- [Access grants](/cloud/grants) for values that every session should receive.
+- [Environment variables](/cloud/environment-variables) for a secret a command reads by name.
+- [Sessions and threads](/cloud/sessions) for the thread the card appears in.
+- [Give a session database access](/cloud/database-access) for a worked example with a stored credential.

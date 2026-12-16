@@ -1,0 +1,93 @@
+---
+title: Environment variables
+description: Add a secret once, in a grant, and every session of the scope reads it as an environment variable.
+task: Add a secret
+keywords:
+  - secret
+  - secrets
+  - environment variable
+  - env var
+  - API key
+  - token
+  - password
+  - write-only
+  - reveal
+  - override
+---
+
+A **secret** is an environment variable that Atlas exports to the sandbox. Commands the agent runs, and shells you open in the session, read it by name. Atlas encrypts the value at rest. The list of grants in the agent's context includes only the variable name.
+
+Secrets belong to a grant. Create the grant first, then add the secret to it. See [Access grants](/cloud/grants) for scopes and precedence.
+
+## Name the secret as the tool expects it
+
+The name reaches the tool unchanged, so use the name its documentation uses.
+
+- Start with a letter or an underscore.
+- Use letters, digits and underscores only. No dots, dashes or spaces.
+- Up to 200 characters.
+- The **Add secret** form uppercases what you type, so `linear_api_key` becomes `LINEAR_API_KEY`.
+
+Names beginning with `ATLAS_` are stored but not passed to the sandbox, because that prefix is reserved for Atlas itself.
+
+## Add a secret
+
+<Steps>
+
+1. Open the project's settings and choose **Access**, then open the grant that should hold the secret. For your own account, open **Settings → Access**.
+2. Choose **Add secret** in the grant's **Secrets** section.
+3. Type the name and paste the value, then choose **Add secret**. The form does not show the value again after it is saved.
+4. To paste a whole `.env` file, choose **Bulk add** instead. One `KEY=value` per line, blank lines and `#` comments are ignored, and the form reports the line numbers it could not read. A name that already exists is overwritten.
+
+</Steps>
+
+A new secret reaches the next shell this session starts. A shell that is already open keeps the environment it started with, and other sessions get the value in their next turn.
+
+## Use a secret
+
+Pass the variable to the command instead of the value:
+
+```bash
+psql "$REPORTING_DATABASE_URL" -c 'select current_database()'
+curl -H "Authorization: Bearer $TICKETS_API_KEY" https://api.example.test/issues
+```
+
+The agent knows the names from its access block, so a request such as "check the open issues with the tickets API key" is enough. Ask for a name when you are not sure what the grant contains.
+
+<Callout type="warning">
+Never paste a secret into a message, a commit or a file in the repository. Put it in a grant, and let the command read it from the environment.
+</Callout>
+
+## Check that a secret arrived
+
+Confirm the variable exists without printing it:
+
+```bash
+test -n "$REPORTING_DATABASE_URL" && echo set
+```
+
+Then run the command that uses it and read the command's error, not the value. If the variable is empty, read [Troubleshooting](/cloud/troubleshooting) for the common causes: a name that does not match, a scope that overrides it, or a shell that started before the change.
+
+## Read a value back
+
+The web app masks every value. Choose the eye icon on the row to reveal it. When your last identity confirmation is more than an hour old, Atlas asks you to confirm with your password or a code by email first, and keeps you signed in afterwards. Hide it again when you are done, and take care on a shared screen.
+
+The `cloud_config` tool lists names but refuses to read a secret value. Shells still have access to the value. Avoid commands that print the environment or log credentials: their output can appear in the transcript.
+
+## Change or remove a secret
+
+- **Edit** on a secret's row replaces the value and keeps the name. The next shell reads the new value.
+- **Delete** on a secret's row removes it from the grant; the rest of the grant is unchanged.
+- **Move to** on a secret's row moves it to another grant in the same scope.
+- **Delete grant** removes the grant and every secret and file in it, and cannot be undone.
+
+## Overrides between scopes
+
+The same name at two scopes resolves to one value: the project's, then the group's, then yours. The project's Access page lists inherited grants above the project's own, and a name that a higher scope replaces is struck through with an **Overridden** badge. To use a different value in one project, add the secret there instead of editing your personal one.
+
+## Related
+
+- [Access grants](/cloud/grants) for the group that holds secrets and files.
+- [Mounted files](/cloud/mounted-files) for a value that has to be a file, such as a certificate.
+- [Private input](/cloud/private-input) for a one-off login instead of a stored secret.
+- [Give a session database access](/cloud/database-access) for a worked example.

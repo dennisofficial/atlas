@@ -1,59 +1,62 @@
 ---
 title: Models and effort
-description: Connect a model provider, choose the model per role, and set effort and fast mode.
+description: Connect a provider account, choose the model for each part of the agent, and set effort and fast mode.
 task: Pick a model
 keywords:
   - provider
   - Anthropic
   - OpenAI
   - Claude
-  - Codex
+  - ChatGPT
+  - OpenRouter
   - effort
   - fast
   - API key
+  - model per role
 ---
 
-Atlas talks to a model provider. You connect a provider account once, then choose which model each part of the agent runs.
+Atlas talks to a model provider. You connect a provider account once, then choose which model each part of the agent runs. The model picker only offers models from the providers you have connected.
 
 ## Add a provider
 
-Open **Settings → Providers**.
-
-- **Connected** lists the provider accounts Atlas can use. Each provider has one account marked **In use**; choose another account to switch.
-- **Add a provider** offers two routes: sign in with a plan you already pay for (Claude or Codex), or add an API key that the provider bills directly.
-
-For a plan sign-in, Atlas opens the provider's page in your browser and completes the sign-in when you return. For an API key, paste the key and give the account a name.
-
-A plan sign-in expires from time to time. When it does, the model picker and the Models page offer **Reconnect**, which repeats the sign-in.
+Open **Settings → Providers** and read [Providers](/cloud/providers) for the full list of accounts, plans and API keys. One working provider account is enough to start.
 
 ## Choose a model per role
 
-Open **Settings → Models & Effort**. Each row is a role, and a role you leave alone follows the main agent.
+Open **Settings → Models & Effort**. Each row is a role. A role you leave alone follows the main agent.
 
 | Role | What it runs |
 | --- | --- |
 | Main agent | Plans the work, edits code and talks to you in the thread |
-| Teammates | Full sessions running beside the main agent; applies to new teammates |
-| Quick calls | Background calls such as session titles and the nudge judge |
-| Compaction | The summary written when the context fills |
-| Advisor | A second opinion the agent asks for, with no tools of its own |
-| Subagents | The default for the parallel workers the agent starts |
-| builder, ci, explore, general-purpose, preview, researcher, reviewer | One agent type, when you want it on a different model |
+| Teammates | Full sessions running beside the main agent as peers; applies to new teammates |
+| Quick calls | Background calls such as session titles |
+| Compaction | Summaries of older turns when the context fills |
+| Advisor | A second opinion the agent asks for; it reads the thread, answers once and runs no tools |
+| Subagents | The default for every sub-agent; the agent types below follow it |
+| builder, ci, explore, general-purpose, researcher, reviewer | One agent type, when you want it on a different model |
 
-Each row also sets **effort**: off, minimal, low, medium, high, xhigh or max. Higher effort lets the model think for longer. Only the levels the chosen model supports are offered.
+Each row also sets **effort**: off, minimal, low, medium, high, extra high or max. Higher effort lets the model think for longer, and only the levels the chosen model supports are offered. A row that follows another says so under its model, and you can give it its own model at any time.
 
-**Fast** asks for the same model with faster output at a higher price, where the provider offers it. The composer's picker has the same switch.
+**Fast** asks for the same model with faster output at a higher price, where the provider offers it.
+
+If a plan sign-in expires, a row that uses it shows an alert with **Reconnect**, which repeats the provider sign-in.
 
 ## Choose a model for one session
 
-The message box shows the current model. Open it to pick a model, its effort and fast mode for that session. In a running session the change applies from the next turn.
+The message box shows the current model. Open it to pick a model, its effort and fast mode for that session. A running session picks up the change for its next turn, and a new session starts on the model the picker shows. Neither changes your account defaults.
 
-A new task starts on the model the picker shows, so a pick there does not change your account defaults.
+The picker can filter to **Images**, **Reasoning** or **≥200k** context models, and you can pin the models you use often.
 
-## Use the SDK with your own key
+## Pin a model or add an account
 
-Atlas Cloud accounts and provider accounts are separate from the SDK. The SDK runs the same agent loop in your own process with a model you construct yourself. See [SDK guides](/sdk).
+Pin the models you use often so they stay at the top of the picker. A provider can hold several accounts, and the one marked **In use** is the account Atlas calls for that provider. Connecting two different providers lets you mix roles, for example a cheaper provider for quick calls and a stronger one for the main agent.
+
+## Check that it works
+
+Send a short task and open the model picker while the session runs. The main agent row should show the provider and model you chose. If the picker is empty, no provider account is connected yet, and the page offers **Open Providers**.
 
 <Callout type="info">
-One provider account is enough. Connecting both Claude and Codex lets you mix roles, for example a cheaper model for quick calls and a stronger one for the main agent.
+A ChatGPT plan lists the models that plan offers, read from the provider when the picker loads. If that read fails, the standard OpenAI list is shown instead.
 </Callout>
+
+The image model and the read-aloud voice are separate settings on **Settings → Behaviour**. See [Images](/cloud/images) and [Voice and dictation](/cloud/voice).

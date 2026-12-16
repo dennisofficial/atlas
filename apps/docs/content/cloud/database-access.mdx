@@ -1,0 +1,72 @@
+---
+title: Give a session database access
+description: Store a read-only PostgreSQL connection in a project grant and check access without printing the password or any rows.
+task: Give a session database access
+keywords: [database access, postgres, psql, connection string, read-only role, credentials, cookbook]
+---
+
+Use a test database and a dedicated read-only login. Atlas supplies the connection string to the sandbox. PostgreSQL, not the text of the grant, enforces the permissions.
+
+## Before you start
+
+Ask your database administrator for a connection string that works from the sandbox. For this example, `atlas_reader` can read `public.orders` in a test database called `reporting`. Substitute your own names. Use the TLS settings your database provider requires.
+
+Use a [project grant](/cloud/grants) so other projects do not inherit this login. If you need to install a CA certificate, ask the administrator for the public certificate and [mount it](/cloud/mounted-files) at the path your client expects.
+
+## Set up the connection
+
+<Steps>
+
+### Create a grant
+
+Open the project's settings, choose **Access → New grant** and name it `Reporting database`. Enter this instruction and choose **Create grant**:
+
+```text
+Use REPORTING_DATABASE_URL only for read-only reports on public.orders.
+Return aggregates, not individual rows. Do not print the connection string.
+```
+
+### Save the secret
+
+In the grant, choose **Add secret**. Enter `REPORTING_DATABASE_URL` as the name, paste the connection string in the value field and choose **Add secret**. Do not put the value in the instruction, a message or a repository file.
+
+### Check the environment
+
+Open a session in this project. If the session was already open, send a new message and use a new shell. This command checks for the variable without printing its value:
+
+```sh
+test -n "$REPORTING_DATABASE_URL" && printf 'set\n'
+```
+
+If you do not see `set`, check the name and scope in [Environment variables](/cloud/environment-variables) before continuing.
+
+### Verify the role without writing to the database
+
+The sandbox includes `psql`. In a new [terminal](/cloud/terminal), run:
+
+```sh
+psql -X -w "$REPORTING_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+SELECT current_database(), current_user,
+       has_table_privilege('public.orders', 'SELECT') AS can_read,
+       has_table_privilege('public.orders', 'INSERT, UPDATE, DELETE, TRUNCATE') AS can_change;
+SQL
+```
+
+Expect `reporting`, `atlas_reader`, `t` and `f`. This checks the named table privileges only. If the role or permissions differ, stop and ask the administrator to check the login. Do not test access by changing a row.
+
+### Run the first report
+
+Ask the agent:
+
+```text
+Use the Reporting database grant to count the rows in public.orders.
+Return only the count. Do not print the environment or connection string.
+```
+
+Compare the result with the count in your database client for the same table.
+
+</Steps>
+
+## Clean up
+
+When the session no longer needs access, remove the secret. If the whole grant was for this exercise, choose **Delete grant** instead. This removes all its members. End any processes that used the old value and ask the administrator to revoke the test login. Deleting a grant in Atlas does not revoke the database account.
