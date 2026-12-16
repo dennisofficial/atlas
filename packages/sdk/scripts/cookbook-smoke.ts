@@ -160,9 +160,24 @@ async function review(path: string) {
   assert.match(requests[2] ?? '', /UNSUPPORTED/)
 }
 
+async function webChat(path: string) {
+  const run = cookbook('web-chat-smoke')
+  await run({
+    args: [resolve('examples', path, 'app/api/chat/route.ts')],
+    responses: [
+      text('Visit the Colosseum.'),
+      text('Take a train to Tivoli.'),
+      text('Separate chat.'),
+    ],
+  })
+  assert.equal(requests[1]?.match(/Colosseum/g)?.length, 1)
+  assert.doesNotMatch(requests[2] ?? '', /Colosseum|Rome/)
+}
+
 try {
   for (const prefix of ['tutorials/', '']) {
     await chat(`${prefix}streaming-chat`)
+    await webChat(`${prefix}web-chat`)
     await triage(`${prefix}ticket-triage`)
     await lookup(`${prefix}order-lookup`)
     await digest(`${prefix}background-job`)

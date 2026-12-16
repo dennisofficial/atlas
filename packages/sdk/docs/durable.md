@@ -169,4 +169,4 @@ const adapter = asAiSdkAgent(agent)
 return createAgentUIStreamResponse({ agent: adapter, uiMessages })
 ```
 
-`asAiSdkAgent` exposes AI SDK 7 `generate` and `stream` results. Atlas owns the history and executes the tools. The adapter reads the latest user text or approval response; it does not import prior chat history. Use one agent per conversation and one active adapter request at a time. The stream is live, not a durable replay of token deltas. Read `history()` for committed events after reconnecting.
+`asAiSdkAgent` exposes AI SDK 7 `generate` and `stream` results. Atlas owns the history and executes the tools. The adapter reads the latest user text or approval response; it does not import prior chat history. Use one agent per conversation and one active adapter request at a time. The stream is live, not a durable replay of token deltas. Read `history()` for committed events after reconnecting. The [web chatbot cookbook](./web-chat.md) mounts the adapter in a Next.js App Router route and keeps the thread in SQLite.

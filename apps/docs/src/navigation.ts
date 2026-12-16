@@ -77,6 +77,7 @@ const sdk: Section[] = [
         topic: 'Cookbooks',
         pages: [
           { slug: 'streaming-chat', label: 'Stream a conversation' },
+          { slug: 'web-chat', label: 'Build a web chatbot' },
           { slug: 'ticket-triage', label: 'Triage support tickets' },
           { slug: 'order-lookup', label: 'Look up an order' },
           { slug: 'approve-refund', label: 'Approve a refund' },

@@ -155,6 +155,8 @@ Two failures are worth seeing. Delete the `!streamed` guard from step 3 and ever
 
 To keep the thread after the process exits, pass a [`fileStore`](./storage.md#filestore) as `store` and a fixed `threadId` to `createAgent`. The next run loads the same conversation and the traveller can still say “the last day”.
 
+To stream the same conversation into a browser instead of a terminal, see [Build a web chatbot](./web-chat.md).
+
 ## See a working example
 
 [Open the complete streaming chat](../examples/streaming-chat.ts). Copy it beside `chat.ts` and run it with the same settings:
