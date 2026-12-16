@@ -36,7 +36,7 @@ writeFileSync(
         module: 'NodeNext',
         moduleResolution: 'NodeNext',
         strict: true,
-        skipLibCheck: true,
+        skipLibCheck: false,
         noEmit: true,
         jsx: 'react-jsx',
         lib: ['ES2022', 'DOM', 'DOM.Iterable'],

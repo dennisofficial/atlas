@@ -21,6 +21,7 @@
     "@dltech/atlas-observability": "workspace:*",
     "@dltech/atlas-plugin-sdk": "workspace:*",
     "@dltech/atlas-plugin-web": "workspace:*",
+    "@types/json-schema": "7.0.15",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "^6.5.438",
     "posthog-node": "^5.54.1",
