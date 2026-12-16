@@ -1,0 +1,60 @@
+---
+title: Changes
+description: Read the diff of every file a session changed, across each checkout, and open a file to review it.
+task: Review what changed
+keywords:
+  - diff
+  - changes
+  - review
+  - patch
+  - git status
+  - before and after
+  - checkout
+  - files changed
+---
+
+The Changes pane shows everything the session changed, measured from the branch point. It is the quickest way to check the agent's work before you commit, push or open a pull request.
+
+## Open the pane
+
+Open the tools button in the session header and choose **Changes**, or open it in the panel beside the transcript. The pane's tool hint reads "Diff of the branch".
+
+Each changed file shows how many lines it added and removed.
+
+## Read the diff
+
+Select a file to open its diff in a viewer over the pane; close it to return to the list.
+
+- Added lines carry a `+` and removed lines a `−`, painted with the line numbers in the gutter.
+- Unchanged lines far from an edit collapse into a gap, so a small change in a long file stays short.
+- A changed image opens as a before and after pair rather than a line diff.
+- A very large file is diffed in the background so the pane stays responsive.
+
+The toggle at the top of the list switches between a flat list of paths and a tree grouped by directory. A flat list is faster to scan for a handful of files; a tree is easier when the change touches many directories.
+
+## One checkout per tree
+
+A session can have more than one checkout: the main clone, and a worktree when the agent or a sub-agent needs to edit without touching the same files. When there is more than one, a checkout selector appears at the top of the Changes and Files panes. It lists each worktree with its branch.
+
+Pick a checkout to see that tree's diff only. The pane remembers the checkout you picked for the session.
+
+## While the turn is still running
+
+The list updates as the agent edits, so you can watch a change take shape. A file that is mid-edit may show a partial diff; read it again once the turn ends.
+
+If the list is empty, the session has not changed a tracked file since the branch point, or you are looking at a checkout where nothing changed.
+
+## When the diff cannot be read
+
+The pane reads changed file contents from storage that the control plane keeps beside the session. Two messages mean it is unavailable rather than that nothing changed:
+
+- **Changes unavailable** means the request failed. Try again, or open the Files pane for the file's current contents.
+- **Change storage unavailable** means the deployment has no bucket for changed contents, so no diff can be read at all. Read the files directly in the [Files pane](/cloud/files) instead.
+
+The diff is not a replacement for your own review: it shows what the files say now against where the branch started, not why.
+
+## Where to go next
+
+- [Files](/cloud/files): read the full file, not only the diff.
+- [Rewind](/cloud/rewind): undo a change of code and conversation together.
+- [Pull requests](/cloud/pull-requests): move reviewed work to a PR.

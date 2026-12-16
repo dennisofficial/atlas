@@ -1,0 +1,66 @@
+---
+title: Web
+description: Use the full Atlas client in a browser, with the composer, the session panels, search and notifications.
+task: Work in the browser
+keywords:
+  - byatlas.io
+  - browser
+  - web app
+  - panel
+  - browser pane
+  - terminal panel
+  - home screen
+---
+
+The web client at [byatlas.io](https://byatlas.io) is the full Atlas client. It runs in a desktop browser and in a phone browser, and it needs nothing installed.
+
+## Sign in
+
+Sign in with your Atlas Cloud account. To work with a repository, connect GitHub as described in the [quickstart](/cloud/quickstart).
+
+## Find your way around
+
+The left side is the session list. The primary navigation holds four places:
+
+- **Threads**: your sessions, grouped by project.
+- **Routines**: scheduled runs and their history.
+- **Projects**: repositories, instructions and access for each project.
+- **Artifacts**: small apps published from a session.
+
+Press `Cmd+K` or `Ctrl+K` to search. Results include archived sessions under an archived heading, so an old session is one search away.
+
+## Send and steer a task
+
+The message box shows the project and the model. Choose both before the first message, describe the task and send.
+
+While a turn runs, you can type another message. The agent can pick up a [queued message](/cloud/messages) between tool steps. Edit or remove a queued message before it sends, or retry one that failed.
+
+Use the paperclip or paste a file to attach a picture or a document; uploads land in the session and can be named in a later prompt.
+
+A slash menu opens when you type `/` at the start of a message, with the skills and commands this session offers.
+
+## Open the panels
+
+The right side holds the session panels. Drag the divider to resize them, or close the panel when you want the transcript wide.
+
+| Panel | What it shows |
+| --- | --- |
+| Details | The pod, the plan and its todo list, GitHub and pull requests, context use, subscriptions, services and sub-agents |
+| Changes | The diff of what the agent changed in the workspace |
+| Files | The workspace files and the files a turn touched |
+| Terminal | Shells in the sandbox, one tab each; `+` starts a new shell |
+| Browser | A running service's address, rendered in the panel |
+
+A preview can also open in your browser or in the Mac app's own browser. See [Previews](/cloud/previews).
+
+## Hear a reply and get notified
+
+A finished reply has a speaker icon when your gateway key is connected. See [Voice and dictation](/cloud/voice).
+
+**Settings → Notifications** turns on push for a finished turn, a failed turn and a turn that waits for you, with optional quiet hours. Permission is asked per browser; allow it when the banner appears.
+
+## Install it on a screen
+
+The web client is a standalone app. In your browser's menu choose **Install** or **Add to Home Screen**, and Atlas opens in its own window without browser chrome. It still needs a connection, and sessions keep running in the cloud while the window is closed.
+
+To leave a device behind, open **Settings → Devices & Sessions** and sign it out. See [Clients](/cloud/clients) for the other clients.

@@ -1,0 +1,142 @@
+---
+title: Monorepo dev environment
+description: "Run a frontend, an API and a database together from one services file, with the API's port and URLs wired for you."
+task: Run a monorepo stack
+keywords:
+  - monorepo
+  - docker compose
+  - database
+  - postgres
+  - frontend
+  - api
+  - services.yaml
+  - cookbook
+  - cors
+---
+
+This cookbook takes a repository with an app, an API and a database to a working stack: one command to start everything, a public link for the app, and the URL the app calls filled in for you.
+
+The example assumes a Bun workspace with a `dev` script in each app, a `db:migrate` script in `apps/api`, and Docker Compose. The API must serve `/health` and allow the `WEB_ORIGIN` origin. Configure the frontend to use `API_URL` for browser requests. Use test data: the web and API links will be public.
+
+## Declare the stack
+
+<Steps>
+
+1. Write `compose.yaml` next to the API. It publishes the database on loopback only, and a health check lets a start wait until Postgres answers.
+
+   ```yaml title="apps/api/compose.yaml"
+   services:
+     database:
+       image: postgres:17
+       environment:
+         POSTGRES_USER: app
+         POSTGRES_PASSWORD: app
+         POSTGRES_DB: app
+       ports:
+         - '127.0.0.1:5432:5432'
+       healthcheck:
+         test: ['CMD-SHELL', 'pg_isready -U app -d app']
+         interval: 2s
+         timeout: 3s
+         retries: 30
+   ```
+
+2. Write `.atlas/services.yaml` at the repository root. The API starts the database in its own `setup` and waits for it to be healthy. The app waits for the API.
+
+   ```yaml title=".atlas/services.yaml"
+   services:
+     api:
+       command: bun run dev
+       cwd: apps/api
+       port: 4000
+       health: /health
+       setup:
+         - docker compose up -d --wait database
+         - bun run db:migrate
+       env:
+         DATABASE_URL: postgres://app:app@127.0.0.1:5432/app
+         WEB_ORIGIN: ${services.web.publicUrl}
+       portal:
+         title: API
+     web:
+       command: bun run dev
+       cwd: apps/web
+       port: 3000
+       health: /
+       needs: [api]
+       env:
+         API_URL: ${services.api.publicUrl}
+       portal:
+         title: App
+   ```
+
+   Three details do the work here.
+
+   - The database is not an entry in the file. `docker compose up -d --wait database` in the API's `setup` starts it detached and returns only when the health check passes, so the API never connects before Postgres is ready. Atlas tries to publish an HTTP link for each declared port. Keep the database out of `.atlas/services.yaml` and bind it to `127.0.0.1` only.
+   - The API connects to `127.0.0.1:5432`, the loopback port compose publishes. The migration runs after the database is healthy, as the second `setup` command.
+   - `web` declares `needs: [api]` and calls the API through its public URL, so the browser can reach it.
+
+3. Make each app listen where its declaration says. Atlas sets `PORT` to the declared port, so read it instead of hard-coding one.
+
+   ```ts title="apps/api/src/server.ts"
+   const port = Number(process.env.PORT ?? 4000)
+   Bun.serve({ port, hostname: '0.0.0.0', fetch: handleRequest })
+   ```
+
+   The app does the same through its own config: Next reads `PORT` on its own, Vite needs `vite --host 0.0.0.0 --port $PORT`. See [Next.js preview](/cloud/nextjs) for a framework walkthrough.
+
+4. Install dependencies once per sandbox. Open the project's **Settings → Sandbox** and set the **Setup script**:
+
+   ```bash title="Setup script"
+   bun install
+   ```
+
+   Keep the database start and the migration in the API's `setup`, not here, because they need Docker and a per-service start. See [Setup scripts](/cloud/setup-scripts).
+
+</Steps>
+
+## Start everything and check it
+
+<Steps>
+
+1. Ask the session:
+
+   > Wait for the project install to finish, or run `bun install` now if this sandbox predates the setup script. Start the `web` service and tell me when the stack is up.
+
+   Starting `web` starts the API, whose `setup` brings up the database and migrates it, then waits for each port and reports anything that failed.
+
+2. Open the session's **Services** section. The stack shows two rows, `api` and `web`, each with a port and an **open** link. The database is a container that the API started, not a service row.
+
+3. Check the API answers from inside the sandbox. In **Terminal**:
+
+   ```bash
+   curl -s http://127.0.0.1:4000/health
+   ```
+
+4. Open the app link and load a page that calls the API. The request should succeed. If the browser console shows a CORS error, the API is not accepting the preview origin, which the next section covers.
+
+5. Stop `web` and then `api`. Run `docker compose stop database` in `apps/api`. To use the stack again, run `docker compose up -d --wait database` first if the API's setup has already run.
+
+</Steps>
+
+## Fix the usual failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The API start fails with `not ready within 60000 ms` | The database never came up, or the API binds another port | Read the API setup output, then `docker compose logs database`, then the API log |
+| The API logs `ECONNREFUSED` on 5432 | The database URL is wrong, or the container publishes a different port | Use `postgres://app:app@127.0.0.1:5432/app` and match the compose `ports` entry |
+| The browser request fails with a CORS error | The API does not allow the app's preview origin | Set `WEB_ORIGIN` from `${services.web.publicUrl}` and allow that origin in the API's CORS config |
+| The app loads but calls `http://localhost:4000` | The app used the internal URL from the browser | Use `${services.api.publicUrl}` for anything the browser calls |
+| A migration fails on the first start | The database was not ready, or the migration ran twice | Keep `-d --wait` before the migration, and keep migrations idempotent |
+| `EADDRINUSE` on 5432 | A container from an earlier start still holds the port | Identify the process using the port and stop it if it is no longer needed |
+
+<Callout type="warning">
+`.atlas/services.yaml` is committed. Keep real credentials out of it and put them in [Configuration](/cloud/configuration), which reaches the sandbox as environment variables.
+</Callout>
+
+## Follow-up
+
+- Database data lives in the sandbox. A new sandbox starts from an empty volume, so seed it with a command in the API's `setup` when that matters.
+- A service that declares a `port` also gets a public link to that port. Keep credentials out of whatever listens there and let the app enforce its own authentication.
+- Two apps and one API in the same repository? Add an entry with its own `port` and `portal`, then allow both origins in the API's CORS config.
+- Building for production belongs in CI. These services are development processes only. See [Services](/cloud/services) for the full file reference.

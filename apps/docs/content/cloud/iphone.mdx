@@ -1,0 +1,70 @@
+---
+title: iPhone
+description: Install the Atlas iPhone app from TestFlight, follow a turn on your phone, answer questions and dictate a reply.
+task: Install the iPhone app
+keywords:
+  - iPhone app
+  - iOS
+  - TestFlight
+  - mobile
+  - dictation
+  - read aloud
+  - notifications
+  - answer a question
+---
+
+The iPhone app is for following work and answering it while you are away from a desk. It uses the same sessions as every other client.
+
+## Install from TestFlight
+
+<Steps>
+
+### Install TestFlight
+
+Install Apple's TestFlight app from the App Store.
+
+### Join the beta
+
+Open [the Atlas beta](https://testflight.apple.com/join/TbnspTgf) on the phone and accept the invitation. Atlas appears in TestFlight.
+
+### Install and sign in
+
+Install Atlas from TestFlight and sign in with your Atlas Cloud account.
+
+</Steps>
+
+When TestFlight holds a newer build, **Settings** in the app shows **Update in TestFlight**. Open it, update, and reopen Atlas.
+
+## Move around the app
+
+The tab bar has four places:
+
+- **Sessions**: your sessions and the button to start one.
+- **Routines**: scheduled runs and their history.
+- **Projects**: projects and their settings.
+- **Artifacts**: apps published from a session.
+
+## Follow and answer a turn
+
+Open a session from Sessions. The transcript follows the turn as it runs, and a question from the agent appears as a card you can answer in place.
+
+The message box works like the web one. It has the model, its effort and fast mode, attachments, and a queue: a message you send during a turn waits and sends when the turn ends. You can edit or remove a queued message.
+
+The header opens a details sheet with the pod, services, background shells, context use, usage, pull requests, subscriptions and the todo list. A shell's output can be read there; the phone does not run an interactive terminal.
+
+## Speak to it and hear it
+
+- **Dictation**: the microphone in the message box turns speech into text at the cursor. It appears when a Vercel AI Gateway key is connected.
+- **Read aloud**: the read aloud action on a reply plays it with a small player for play and pause, one sentence back and forward, and speed.
+
+Both use your own gateway key. See [Voice and dictation](/cloud/voice).
+
+## Get a notification
+
+**Settings → Notifications** turns on push for a finished turn, a failed turn and a turn that waits for you. The iPhone appears as a device in the same list as the web and the Mac, so you can switch it off for one device and keep it on for another. Quiet hours apply to all of them.
+
+## Check that it worked
+
+Start a task on the web, then open the same session on the phone. The turn you started should still be running, and the transcript should match the browser. Send a follow-up from the phone and check that it arrives in the browser transcript.
+
+To sign the phone out, open **Settings → Devices & Sessions** on any client. See [Continue on another device](/cloud/switch-devices) for the full round trip.

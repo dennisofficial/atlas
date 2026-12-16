@@ -1,0 +1,100 @@
+---
+title: Worktrees
+description: Give a session a second checkout on its own branch, then leave it or remove it without losing work.
+task: Isolate work in a worktree
+keywords:
+  - worktree
+  - git worktree
+  - branch
+  - second checkout
+  - isolate changes
+  - enter_worktree
+  - clean checkout
+---
+
+A worktree is a second checkout of the same repository, on its own branch, with its own working files. A session can move into one, and while it is there that directory is the whole project: tool paths resolve against it, commands start there, and the repository's main checkout is untouched.
+
+## Three ways to separate work
+
+| | What it is | Files it edits |
+| --- | --- | --- |
+| Sub-agent | A thread inside your session | Your session's checkout, unless it is spawned with a worktree |
+| Worktree | A second checkout used by the same session | Its own directory on its own branch |
+| [Teammate](/cloud/teammates) | A session of its own, with its own sandbox | Its own clone, in another sandbox |
+
+A worktree is the cheap middle: same sandbox, same conversation, different branch.
+
+## Enter a worktree
+
+Ask for a branch name and say why:
+
+```text
+Create a worktree called fix-login and make the change there. Run the login tests
+in it before you show me the diff.
+```
+
+Atlas cuts `.atlas/worktrees/fix-login` from a freshly fetched `origin` default branch, creates branch `fix-login`, and moves the session into it. The reply names the branch, the branch it was cut from, and what the worktree already holds.
+
+Name rules matter because the name is the branch: at most 64 characters, each slash-separated segment using letters, digits, dots, underscores and dashes and starting with a letter or digit. `you/fix-login` creates `.atlas/worktrees/you/fix-login` on branch `you/fix-login`, which is how a `<you>/<slug>` convention is followed.
+
+Two refusals you will see:
+
+- The session is already in a worktree. Leave it first, or enter the other one by path.
+- The directory is not a git repository. A worktree needs a repository with at least one commit.
+
+## Enter one that already exists
+
+If a colleague, a previous session or your own habit left a worktree on disk, point the session at it:
+
+```text
+There is already a worktree at .atlas/worktrees/release-fix. Work there.
+```
+
+The path must be one that `git worktree list` shows for this repository. Atlas will not enter the main checkout, a bare worktree, one git calls prunable, or one with a detached HEAD, and it names the reason.
+
+A worktree Atlas did not create is adopted. Atlas never removes an adopted worktree, whatever is asked later.
+
+## See where the work is
+
+- The session row in the sidebar shows the branch.
+- The **Changes** pane gains a **Checkout** picker once the session has more than one checkout, so you can read the diff of the main checkout and each worktree side by side.
+- The sub-agent rows in the session header print the branch and path of any worktree a sub-agent was given.
+- Ask `list the worktrees of this repository` to see them all, with the main checkout and the current one marked.
+
+## Leave or remove it
+
+Leaving is a decision, not cleanup:
+
+```text
+Leave the worktree and keep the branch. We will pick this up tomorrow.
+```
+
+- **keep** leaves the worktree and its branch on disk. The session returns to the main checkout and can enter it again later.
+- **remove** deletes the worktree and its branch. It is refused while the worktree holds uncommitted files, or commits that are on neither its upstream nor the branch it was cut from, and the refusal names what would be lost. Commit and push, or leave with keep, or tell the agent to remove it anyway and lose that work.
+- Outside a worktree, leaving does nothing and says so.
+
+Atlas only removes worktrees it created. A worktree you entered by path, or that the session was launched inside, stays on disk.
+
+## Prepare a fresh worktree
+
+A new worktree is a clean checkout, which means gitignored files are absent: no `node_modules`, no `.env`, no build output. Atlas does not copy them in.
+
+Put the install step in your repository instructions so the agent runs it, for example `bun install` after entering, and keep secrets out of the checkout in favour of [Cloud access](/cloud/configuration). Atlas writes a `.gitignore` holding `*` inside `.atlas/worktrees`, so its own checkouts never show up as untracked files in your repository.
+
+## Give a sub-agent its own checkout
+
+A sub-agent normally shares your checkout, and two writers in one directory collide. Ask for the worktree at spawn instead:
+
+```text
+Start two sub-agents. One takes the API change in a worktree called api-rename, the other
+takes the docs update in a worktree called docs-rename. Each reports its branch and its
+test result.
+```
+
+Each sub-agent gets a branch cut from the fetched default branch, works and tests there, and reports. You keep reviewing both from one conversation.
+
+## Where to go next
+
+- [Sub-agents](/cloud/sub-agents): briefs, groups and steering.
+- [Teammates](/cloud/teammates): a whole session in its own sandbox when one sandbox is not enough.
+- [Sessions and threads](/cloud/sessions): the Changes pane and panes in general.

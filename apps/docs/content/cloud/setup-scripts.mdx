@@ -1,0 +1,75 @@
+---
+title: Setup scripts
+description: "Install dependencies and prepare a project once per sandbox, with the commands every new sandbox runs."
+task: Prepare every sandbox
+keywords:
+  - setup script
+  - install dependencies
+  - bootstrap
+  - project settings
+  - bun install
+  - background
+  - failed setup
+---
+
+A setup script is a shell script a project runs once in each new sandbox, right after the repository is cloned. Use it to install dependencies, copy an example environment file, build a generated client or migrate a development database, so the agent starts with a working checkout.
+
+## Set the script
+
+Open the project's **Settings → Sandbox** and fill in **Setup script**, then choose **Save**. The setting belongs to the project, so every session in that project runs the same commands. Account and group sandbox settings set size and disk only; the script is always the project's.
+
+```bash title="Setup script"
+bun install
+[ -f .env ] || cp .env.example .env
+bun run db:generate
+```
+
+The script runs as `sh -c` in the repository root, with the session's variables and secrets in scope. Because it is a non-interactive shell it does not read your shell profile, so a tool that relies on a `.bashrc` line is not on `PATH` there even if it is in an interactive terminal.
+
+## What happens when it runs
+
+The setup script runs in the background, so the session answers your first message before it finishes. The session's boot steps show **Running setup script** and then **Setup script ran**. When the script finishes or fails, the agent is told, and the next reply takes it into account.
+
+Three rules follow from that.
+
+- **Write it to be run again.** A new sandbox runs it again from scratch, so a step that already ran must not break: use `bun install` rather than a command that fails when a folder exists.
+- **Keep it short.** A script gets 10 minutes. One that runs longer is stopped, the step reports that setup was interrupted, and it runs again the next time the sandbox is prepared.
+- **Do not start servers here.** The script returns when it ends; nothing it starts in the background is supervised, resumed or given a link. Long-running processes belong in `.atlas/services.yaml`. See [Services](/cloud/services).
+
+The output appears in the session's setup step while the script runs, and the agent receives the end of it when the script finishes or fails.
+
+## Fix a setup script that fails
+
+A failing script does not block the session. The step shows **Setup script failed** with the end of the output, and the agent is told what went wrong, so it can fix the command or work around it.
+
+<Steps>
+
+1. Open the session's boot steps and read the end of the output. Atlas keeps the last 16,000 characters.
+2. Run the same command in the session's **Terminal** from the repository root. You see the same files, and the failure usually reappears. An interactive terminal may also load your shell profile, which the setup script does not, so a missing tool can pass there and fail here.
+3. Fix the command, then update the project's **Setup script** and save. The next new sandbox runs the fixed version.
+4. To get the current sandbox working now, ask the agent to run the remaining commands itself. A new sandbox runs the fixed script from the start.
+
+</Steps>
+
+<Callout type="tip">
+Print what you install. A setup script whose output names the versions it installed is far easier to debug than one that prints nothing until it fails.
+</Callout>
+
+## Setup script or service setup?
+
+Both run shell commands, and they differ in when and how often.
+
+| | Setup script | Service `setup` |
+| --- | --- | --- |
+| Runs | Once per sandbox, after the clone | Once per service, before that service's first start |
+| Belongs to | The project | One entry in `.atlas/services.yaml` |
+| On failure | Reported, the session continues | That service does not start, and the start reports the failing command |
+| Use it for | Dependencies for the whole project | Seeding or migrating the database that one service uses |
+
+A repository that has both should put `bun install` in the setup script and the migration in the service's `setup`, so the migration runs against a database that is already up. See [Services](/cloud/services).
+
+## Related
+
+- [Sandboxes](/cloud/sandboxes) for the machine the script runs on.
+- [Configuration](/cloud/configuration) for the secrets and variables the script sees.
+- [Monorepo](/cloud/monorepo) for a setup script that prepares several apps at once.

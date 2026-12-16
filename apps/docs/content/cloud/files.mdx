@@ -1,0 +1,55 @@
+---
+title: Files
+description: Browse the checkout, search files by name, open a file and copy its contents without leaving the session.
+task: Read a file in the checkout
+keywords:
+  - files
+  - file tree
+  - browse
+  - search files
+  - open file
+  - download
+  - copy file
+  - checkout
+  - worktree
+---
+
+The Files pane is the repository as it is right now in the session's checkout. Use it to read a file the agent quoted, check one it did not touch, or grab its contents.
+
+## Open the pane
+
+Open the tools button in the session header and choose **Files**, or open it in the panel. The pane's tool hint reads "Browse the checkout".
+
+The tree starts at the root of the checkout. Directories open in place, and files the session changed carry a mark, so you can tell new work from the files around it.
+
+## Search by name
+
+The search box filters the tree by path as you type. Type part of a file name to narrow a large repository down to the files that match. Search matches names and paths, not contents; to find text inside files, ask the agent.
+
+## Open a file
+
+Select a file to open it over the pane.
+
+- A text file opens with its contents and the language highlighted. **Copy** copies the whole file.
+- A Markdown or HTML file has a **Rendered** and a **Source** toggle, so you can read it as a page or read the bytes.
+- An image, audio or video file opens as the media itself.
+- A file too big to read in the viewer says **Truncated** at the bottom; open it in the [terminal](/cloud/terminal) to read the rest.
+- A file the pod cannot serve says why instead of showing contents.
+
+The viewer keeps the code clean of surrounding chrome so you can select lines and copy out of it. Close the viewer, or press Escape, to get back to the tree.
+
+## More than one checkout
+
+When a session has a worktree as well as its main clone, a checkout selector appears above the tree, the same one the Changes pane uses. Pick a checkout to browse that tree.
+
+## The files the agent loaded
+
+The Details pane has a **Context** section listing the files the agent has loaded into the conversation. It is the answer to "where did that come from": select an entry to see the version the agent read, which can differ from the file on disk after later edits.
+
+To review what changed rather than read a file whole, use [Changes](/cloud/changes). To read an image the agent generated or a screenshot you took, open the attachment on the message instead.
+
+## Where to go next
+
+- [Changes](/cloud/changes): the diff of the branch.
+- [Terminal](/cloud/terminal): run grep, tests or any command yourself.
+- [Sessions and threads](/cloud/sessions): the pod and the archive.

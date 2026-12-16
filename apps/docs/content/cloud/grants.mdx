@@ -1,0 +1,96 @@
+---
+title: Access grants
+description: Group the secrets and files one job needs into a grant, at the scope where every session should receive them.
+task: Create an access grant
+keywords:
+  - access grant
+  - grant
+  - grants
+  - credentials
+  - secrets
+  - file mounts
+  - scope
+  - precedence
+  - override
+  - permissions
+  - environment variables
+---
+
+Use an **access grant** to give sessions the secrets and files they need for one job. For example, a reporting tool may need both a database URL and a certificate. Put them in one grant so you can move or remove them together.
+
+A grant has three parts:
+
+- A **name**, such as `Reporting database`.
+- An **instruction** in your own words, such as "Read-only access to the reporting replica. Never write to it."
+- **Members**, which are secrets and files. A secret becomes an environment variable; a file is written to a path in the sandbox.
+
+## Where grants live
+
+A grant belongs to one scope, and that scope decides which sessions get it.
+
+| Scope | Where you open it | Which sessions get it |
+| --- | --- | --- |
+| Personal | Settings → Access | Every session you start |
+| Group | The group's settings → Access | Every project in the group |
+| Project | The project's settings → Access | That project only |
+
+Use a personal grant for a key you use everywhere, such as a search API. Use a project grant for a database that only that repository reaches, so a new project does not inherit access it should not have.
+
+## What a session sees
+
+At the start of every turn Atlas writes the grants into the session's instructions. The agent receives each grant's name, the names of its environment variables, the paths of its files, and the instruction. This list does not include values. Programs in the sandbox can still read the secrets and files.
+
+```text title="The access block for one grant"
+Atlas Cloud gives you this access. The operator wrote each description.
+
+Reporting database
+Environment variables: REPORTING_DATABASE_URL
+Files: ~/certs/reporting-ca.pem
+Read-only access to the reporting replica. Never write to it.
+```
+
+Name the workspace, account or schema the agent should use. An instruction guides the agent. It does not limit what the credential can do. For read-only work, use a read-only account.
+
+## Precedence between scopes
+
+A secret name and a file path can appear at more than one scope. One value reaches the sandbox: the project's, then the group's, then yours.
+
+In a project's Access page, grants from the group and your account are listed above the project's own. A member that a lower scope replaces is struck through and carries an **Overridden** badge, so you can see what the session actually gets.
+
+## Create a grant
+
+<Steps>
+
+1. Open the project's settings and choose **Access**. For a personal grant, open **Settings → Access** instead.
+2. Choose **New grant**.
+3. Type a name and the instruction the agent should read, then choose **Create grant**. A name holds up to 80 characters and an instruction up to 2,000.
+4. Add the members: **Add secret** for an environment variable, **Add file** for a file on disk. To paste several secrets at once, use **Bulk add**.
+5. Start a new session, or send a message in an existing one, so the agent reads the grant.
+
+</Steps>
+
+A grant with no members is allowed and does nothing until you add one. See [Environment variables](/cloud/environment-variables) and [Mounted files](/cloud/mounted-files) for what each member does.
+
+## Change a grant
+
+Open the grant's row menu for the actions:
+
+- **Edit grant** changes the name or the instruction. The next turn reads the new text.
+- **Move to** moves the whole grant, with its members, to your account, the group or a project.
+- **Delete grant** deletes the grant and the secrets and files inside it. It cannot be undone.
+
+A member has its own row menu: **Edit** changes the value or contents, **Move to** moves only that member to another grant in the same scope, and **Delete** removes it and leaves the rest of the grant alone.
+
+## Ask the agent to manage access
+
+In a session, the agent can create and change grants with the `cloud_config` tool when you ask it to. It works with the same rules: a secret or file must name a grant, and a grant must exist before you can add to it. The agent can list grants and read one grant's members, but `cloud_config` does not return secret values or file contents.
+
+A change reaches the sandbox without a restart. A secret reaches shells started after the change, a file is written at the start of the next turn, and other sessions get it in their next turn.
+
+## Related
+
+- [Environment variables](/cloud/environment-variables) for secrets and how to change one.
+- [Mounted files](/cloud/mounted-files) for files at a path, their mode and git.
+- [Private input](/cloud/private-input) for a value you prefer to type once instead of storing.
+- [Configuration](/cloud/configuration) for instructions, memory and the settings page.
+- [Troubleshooting](/cloud/troubleshooting) when a secret does not reach the sandbox.

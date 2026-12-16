@@ -1,0 +1,117 @@
+---
+title: Write a skill for your team conventions
+description: Cookbook. Turn a convention your team repeats in review into a skill the agent loads, with a checklist, a bundled reference file and a test that proves it ran.
+task: Encode a team convention as a skill
+keywords:
+  - team conventions
+  - cookbook
+  - SKILL.md example
+  - review checklist
+  - shared skill
+  - group skill
+---
+
+A convention that lives in people's heads is re-explained in every review. This cookbook turns one into a skill that a session loads in one line: the rules for changing a database migration.
+
+## Before you start
+
+- A project in Atlas Cloud, with a repository clone you can commit to.
+- The convention written down somewhere, even if only in the last review comment. The skill is only as good as the rule it states.
+- Decide the scope. A rule for every project of the group is a group skill; a rule for one repository is a repository skill, which reviewers can see in a diff.
+
+## Steps
+
+<Steps>
+
+### Create the folder
+
+Create the skill folder in the repository.
+
+```bash
+mkdir -p .agents/skills/migration-review/references
+```
+
+### Write the skill
+
+Write `SKILL.md` with a description that names the situation and a body that lists the checks.
+
+```markdown title=".agents/skills/migration-review/SKILL.md"
+---
+name: migration-review
+description: Use when writing or reviewing a database migration in this repository, including a column, index or backfill change.
+argument-hint: the change you are making
+---
+
+## Read the rules
+
+Read `references/checks.md` before you write SQL. It lists the four checks this repository requires.
+
+## Check the change
+
+1. The migration is reversible: a down step that the previous release can run.
+2. A column added to a large table is nullable or has a default that does not rewrite the table.
+3. An index is created concurrently, outside a transaction.
+4. A backfill is a separate change from the schema change, and states how to stop it.
+
+## Report
+
+Reply with the four checks and what the change does for each. Name any check the change does not need, and why.
+```
+
+### Add the detail
+
+Put the detail in the reference file, so the body stays short.
+
+```markdown title=".agents/skills/migration-review/references/checks.md"
+# Migration checks
+
+## Reversible
+
+A down step must run on the schema the previous release expects. Dropping a column in the up step means the down step recreates it with its old type, default and comment.
+
+## Large tables
+
+Adding a column with a volatile default rewrites the table. Add it nullable, then backfill, then set the default.
+```
+
+### Commit it
+
+Commit the skill with the rest of the change, so the convention is reviewed like the code it governs.
+
+```bash
+git add .agents/skills/migration-review
+git commit -m "docs: add the migration review skill"
+```
+
+### Invoke it
+
+Start a session in the project, type `/`, and pick `migration-review`. Send it with the change you are making.
+
+```text
+/migration-review add a nullable reviewed_at column to orders
+```
+
+</Steps>
+
+## Verify it ran
+
+The message shows the skill as attached context, and the reply walks the four checks by name instead of summarizing them. Then ask a question the rule answers, such as whether an index can go in the same change as a column:
+
+```text
+Can I put the reviewed_at column and its index in one migration?
+```
+
+A correct answer names check 3 and says the index needs its own concurrent creation. If the reply is generic, the description did not match: send `/migration-review` again and look at what the agent does first.
+
+## Keep it current
+
+- When the convention changes, change `references/checks.md` in the same pull request as the code that needs it. The body rarely moves after the first draft.
+- Delete the skill when a test or a lint rule enforces the same thing. A check that fails a build is stronger than a paragraph the agent reads.
+- If the rule holds for more than one repository, copy it to a group skill, in the group's **Skills** section. A repository skill still wins when a repository needs a local variant of the same name.
+- Once a month, open **Settings → Skills** and the project's **Skills** section. The list shows files, size and updated date, so a skill nobody touched since a rewrite is easy to spot.
+
+## Related
+
+- [Skills](/cloud/skills) explains the frontmatter fields and the precedence between scopes.
+- [Instructions](/cloud/instructions) is the right home for a rule that always applies, such as the command to run.
+- [Configuration](/cloud/configuration) shows the settings that sit beside skills.

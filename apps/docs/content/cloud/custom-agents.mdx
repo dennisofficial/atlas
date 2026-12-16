@@ -1,0 +1,102 @@
+---
+title: Custom agent types
+description: Define your own sub-agent types in .agents/agents so the agent can hand repository-specific work to them.
+task: Define a custom agent type
+keywords:
+  - custom agent
+  - custom agents
+  - agent type
+  - .agents/agents
+  - subagent definition
+  - repo agent
+  - conventions agent
+  - skills vs agents
+---
+
+A custom agent type is a Markdown file in your repository that describes one kind of sub-agent. It sits beside the built-in types: once the file exists, the agent sees it and can hand work to it. It is read from the repository itself, so there is nothing to switch on in Atlas.
+
+## Write one
+
+Create `.agents/agents/<name>.md`. The frontmatter needs a `description`, and the body is the instruction that sub-agent runs under.
+
+```markdown title=".agents/agents/conventions.md"
+---
+name: conventions
+description: Checks a change for the conventions of this repository.
+---
+
+Read the change you are given and the files around it.
+
+Report each finding as `path:line`, what the rule is, and what the change does instead.
+Cover naming, error handling, layering and repeated literals.
+Do not edit anything. If the change follows the conventions, say so.
+```
+
+- `name` is optional. Without it the file name is used, so `conventions.md` and `name: conventions` are the same type.
+- A name takes lowercase letters, digits and dashes and starts with a letter.
+- `description` is what the agent reads to decide whether this type fits the task. Write it as a sentence about the work, not about the file.
+- The body is the prompt. Put the rules here rather than pointing at a long document, because the sub-agent reads only its brief and this text.
+
+Commit the file. Atlas reads `.agents/agents` again at the start of every turn, so a new type works in the next turn of a session that is already open.
+
+## Use one
+
+Nothing to invoke, but nothing to rely on either. The types appear in the agent's context alongside the built-in ones, and the agent picks a type when it spawns a sub-agent. That choice is its own, so a request that matches the description usually lands on the right type, and nothing guarantees it. A plain request is often enough:
+
+```text
+Check the diff on this branch against the repository conventions. Report only, change nothing.
+```
+
+Name the type when it matters, because that is the only way to be sure:
+
+```text
+Use the conventions agent type on the diff on this branch. Then write the tests the
+missing cases need and report both results with file and line.
+```
+
+To confirm what a repository defines, ask:
+
+```text
+Which agent types does this repository define, and what is each one for?
+```
+
+The answer comes from the files, so a typo in a file shows up as a refusal, not as a silent absence.
+
+## Why a file can be ignored
+
+Each file that Atlas will not load is reported with its path and a reason. The common ones:
+
+| Reason | Fix |
+| --- | --- |
+| `has no description` | Add `description` to the frontmatter |
+| `has no prompt` | Write the body under the frontmatter |
+| `is not a usable name` | Use lowercase letters, digits and dashes, starting with a letter |
+| `is a built-in agent type` | Rename it; `explore`, `reviewer` and the other built-ins keep their names |
+| `is reserved for the built-in teammate agent type` | Do not name a file `teammate` |
+| `is shadowed by .agents/agents/other.md` | Two files share a name; keep one |
+| `could not be read` | Check the path, the encoding and the file permissions |
+
+## Model and effort
+
+A custom type has no row of its own in **Settings → Models & Effort**. It runs on the **Background processes → Sub-agents** model and **Sub-agent effort**, or on the model of the thread that spawned it when those are empty. The built-in types each have a row under **Built-in sub-agents**, so you can tune one built-in type without touching the rest.
+
+## Skills or custom agent types
+
+They solve different problems and you will usually want both.
+
+| | Skill | Custom agent type |
+| --- | --- | --- |
+| What it is | A procedure the main agent follows in its own thread | A separate sub-agent with its own context and its own brief |
+| Where it lives | `.agents/skills` in the repository, or a personal, group or project skill in Settings | `.agents/agents` in the repository only |
+| How it is picked | You type `/name`, or the agent loads it when the description matches | The agent chooses the type when it spawns a sub-agent |
+| Good for | How to do a task once, in the thread you already have | Work that would flood the thread, or that must be isolated |
+| Shares your checkout | Yes, by default | Yes, by default; a worktree only when the request names one |
+
+A rule that every change must follow belongs in `AGENTS.md`, because the agent reads it on every turn whether or not it loads a skill. A procedure you want on demand is a skill. A second opinion from a fresh context is an agent type. See [Skills](/cloud/skills) for the skill side.
+
+## Where to go next
+
+- [Sub-agents](/cloud/sub-agents): the built-in types, groups and steering.
+- [Worktrees](/cloud/worktrees): give a sub-agent its own checkout.
+- [Configuration](/cloud/configuration): what every session loads before you type.
+- [Skills](/cloud/skills): procedures the agent follows in its own thread.

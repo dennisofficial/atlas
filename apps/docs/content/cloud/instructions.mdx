@@ -1,0 +1,89 @@
+---
+title: Instructions
+description: Write the text every thread reads, at your account, the group or the project, and see how it layers with the repository's AGENTS.md files.
+task: Write agent instructions
+keywords:
+  - AGENTS.md
+  - ATLAS.md
+  - house style
+  - system prompt
+  - project rules
+  - group rules
+  - CLAUDE.md
+---
+
+Instructions are the text the agent reads before it reads anything else. Use them for rules an agent cannot work out from the code: the house style, the commands to prefer, and what to leave alone.
+
+## Where they come from
+
+Three places hold instructions, and they all apply:
+
+- **Personal** in **Settings → Instructions**, for every thread on every project.
+- **Group** in the group's settings, for every project in that group.
+- **Project** in the project's settings, for that project only.
+
+On top of those, the repository contributes its own `AGENTS.md` files, which travel with the code and get reviewed with it.
+
+## The order the agent reads them
+
+The order the agent reads them is:
+
+1. Your personal instructions.
+2. The group's instructions, when the project belongs to a group.
+3. The project's instructions.
+4. `AGENTS.md` from the repository root down to the directory the session works in.
+5. An `AGENTS.md` in a subdirectory, once a tool touches a file in it.
+
+A later block refines an earlier one: a project rule can tighten a house style, and a package's `AGENTS.md` can tighten the repository's. Atlas reads only `AGENTS.md`. A repository that also serves Claude Code can symlink `CLAUDE.md` to `AGENTS.md` and keep one file.
+
+Every block is re-read each turn, so an edit in the editor or in the repository applies to the next message, with no restart.
+
+## Write personal instructions
+
+Open **Settings → Instructions**. The editor counts characters against 8,000 and disables **Save** while you are over.
+
+Keep it to what holds across every project:
+
+```text title="Personal instructions"
+Prefer Bun over npm, pnpm or yarn.
+Run `bun test` inside the package you changed, not at the root.
+Do not commit a lockfile change with an unrelated fix.
+When a check fails, fix the cause before you re-run it.
+```
+
+The text is stored in Atlas Cloud, not in a repository. It reaches a session through the account, so it follows you between projects and machines.
+
+## Write project instructions
+
+A project's settings have an **Instructions** editor with the same limit. Its page also shows the text it inherits, read only, so you can see what the group and you already say.
+
+Use the project text for facts about that product: how to run it, which services it needs, and what is out of scope.
+
+```text title="Project instructions"
+The API and the web app are separate deployments. A change to the API schema needs the web app's client regenerated with `bun run generate`.
+Never edit the files under `src/generated`.
+```
+
+## Put repository rules in the repository
+
+An `AGENTS.md` in the repository is the right home for anything that must change with the code, such as the build command, the test layout or a boundary the compiler enforces. It is reviewed with the change that needs it.
+
+Nested files are how a monorepo states a local rule. A package's `AGENTS.md` binds work in that package, and is read when the session works there.
+
+```markdown title="packages/api/AGENTS.md"
+# API package
+
+Every route lives in `src/routes` and is registered from `src/routes/index.ts`.
+Add the route's schema to `src/schema` in the same change.
+```
+
+A file larger than 100 KiB is skipped, and Atlas reads at most 64 `AGENTS.md` files per repository, ignoring `node_modules` and `.git`.
+
+## Fix instructions that do not apply
+
+- **A rule is ignored.** Check the order: a later block may contradict it. Say the rule in the narrowest layer that should own it, and remove the older copy.
+- **The project has no group instructions.** The project is not in a group. Group text reaches only the projects of its group.
+- **The editor will not save.** The counter is over 8,000. Move the part that belongs to one repository into that repository's `AGENTS.md`.
+- **A stale rule keeps coming back.** Search the repository for `AGENTS.md`. A nested file on the path is read even when you only edited the root.
+
+Instructions are context, not permission, and not the only setting that shapes a turn: [Memory](/cloud/memory) holds notes the agent saved, and [Skills](/cloud/skills) hold procedures it loads on demand.

@@ -1,0 +1,63 @@
+---
+title: Mac app
+description: "Install the Atlas app for Apple silicon, use it as a desktop client, and run MCP servers on your own Mac."
+task: Install the Mac app
+keywords:
+  - Mac app
+  - desktop app
+  - download
+  - Apple silicon
+  - MCP on Mac
+  - notifications
+  - preview browser
+---
+
+The Mac app is the Atlas client as a desktop app. It uses the same sessions and the same account, and it adds two things a browser tab cannot do: it runs MCP servers on your Mac, and it shows a preview in its own browser.
+
+## Install
+
+Open [byatlas.io](https://byatlas.io) in a browser on your Mac and sign in. Open the account menu at the bottom of the sidebar and choose **Download Atlas for Mac**. The disk image is the Apple silicon build; open it and launch Atlas.
+
+The menu item appears only in a browser on a Mac. On another system, use the web client or the iPhone app.
+
+## Sign in and start
+
+Sign in with the same Atlas Cloud account. Atlas opens the same session list, projects and routines, and a task you start here continues on the web, the phone or the terminal.
+
+## What the app adds
+
+- **Its own copy of the interface.** Atlas serves the web client from inside the app, so the app opens without loading it from the network each time.
+- **Automatic updates.** The app updates itself, including the interface it serves.
+- **A preview browser.** A Preview panel can open in the app's own browser instead of an embedded frame, with the usual tab shortcuts.
+- **Mac notifications.** When push is on, a finished turn or a question reaches the Mac as a notification even when the app is in the background.
+- **MCP servers on your Mac.** A server can run on your Mac instead of in the sandbox, which is how it reaches a local tool or a service behind your network.
+
+## Run an MCP server on your Mac
+
+<Steps>
+
+### Add the server
+
+Open **Settings → Integrations & MCP** and add the server as usual. See [MCP servers](/cloud/mcp) for the transport and the fields.
+
+### Turn on Run on my Mac
+
+Switch **Run on my Mac** on. The Mac app starts this server on your Mac instead of in the sandbox. The server row then shows a **Mac** badge.
+
+### Keep the app open
+
+The Mac app is what runs the server. While the app is closed, a session that needs that server cannot reach it. Reopen the app and the next call starts the server again.
+
+</Steps>
+
+<Callout type="warning">
+A server set to run on your Mac runs with your Mac's files, network and credentials. Only add servers whose code you trust, and check the command before you save it.
+</Callout>
+
+## Check that it worked
+
+Open a session and ask the agent to use a tool from that server, for example to list the items in the local service. A call that succeeds shows the tool result in the transcript. If it fails, open the server row and read the error; a stopped Mac app is the most common cause.
+
+## Sign out or switch device
+
+**Settings → Devices & Sessions** lists the Mac as a signed-in device. Sign it out from any client and the app must sign in again. To carry the work to the phone, see [Continue on another device](/cloud/switch-devices).

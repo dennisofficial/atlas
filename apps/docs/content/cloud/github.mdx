@@ -1,0 +1,107 @@
+---
+title: GitHub
+description: Connect your GitHub account so sessions can clone, push and open pull requests, and see how each repository's events reach Atlas.
+task: Connect GitHub
+keywords:
+  - github
+  - connect github
+  - github account
+  - git push
+  - permissions
+  - scopes
+  - app webhook
+  - polling
+  - gh cli
+  - repository access
+---
+
+Connect your GitHub account once, and sessions in your projects can clone, push branches, run `gh`, and open pull requests as you.
+
+## Connect your account
+
+<Steps>
+
+1. Open **Settings → Integrations & MCP**.
+2. Choose **Connect GitHub** on the GitHub row.
+3. Approve Atlas in the browser window that opens. The row shows **Waiting for GitHub** until you approve it.
+
+</Steps>
+
+When the row shows your login, ask the agent to check the connection in a new shell. Processes that are already running keep their previous environment.
+
+Atlas uses two separate GitHub integrations, and they do different jobs:
+
+- **Your account connection** is the access a session acts with. It is what lets a session clone, push, open a pull request and run `gh`. This is the connection this page is about.
+- **The Atlas GitHub App** is a webhook sender. Installed on a repository, it tells Atlas when a pull request's checks, comments or merge state change. It gives Atlas no ability to act as you, and it is optional: without it, Atlas reads the same state over the REST API.
+
+Having both is the setup that works best: the connection does the work, and the App makes the events arrive as GitHub sends them. With the connection alone, sessions work and Atlas reads pull request state over the REST API instead of receiving events.
+
+## What the connection grants
+
+Atlas asks for `repo`, `read:org`, `admin:repo_hook`, `admin:ssh_signing_key` and `workflow`. Each one has a job:
+
+- `repo` clones, pushes, and reads pull requests, checks, reviews and comments.
+- `read:org` lists the organisations and repositories your account can reach.
+- `admin:repo_hook` is the admin right that lets Atlas create and delete a webhook on a repository, which is how a repository tracks events without the App. It is scoped to repository hooks only.
+- `admin:ssh_signing_key` lets Atlas register a commit-signing key on your account, which is what makes a signed commit possible from a session.
+- `workflow` lets the agent change files under `.github/workflows`, which Git refuses to push with a narrower token.
+
+If GitHub granted less than Atlas asked for, the row lists the missing scopes and offers **Reconnect**. Reconnect asks again for the full set; everything that does not need the missing scope keeps working in the meantime.
+
+## Use GitHub in a session
+
+Ask for the work in ordinary words and the agent runs the commands:
+
+```text
+Create the branch fix/upload-timeout, commit the change, push it and open a draft pull request that explains the fix.
+```
+
+The session has `GH_TOKEN` in its shell, a git credential helper that reads it, and `git@github.com:` rewritten to HTTPS, so `git push` and `gh pr create` both work without a prompt. To check the connection in a session, run:
+
+```sh
+gh auth status
+```
+
+The answer names your login. Commit identity is your GitHub name and noreply address, so commits show on your profile.
+
+A session only reaches repositories your account can already see. Private repositories outside your account are not reachable, and a project never borrows another person's access.
+
+## How repository events reach Atlas
+
+Atlas learns that a pull request's checks, comments or merge state changed in one of three ways. It reports which one is in force for each repository; you do not choose it.
+
+Open **Project settings → Pull requests** and read the **Tracking** rows.
+
+| Row           | What it means                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| App webhook   | The Atlas GitHub App is installed on the repository, so GitHub sends events for it as they happen.                |
+| User webhook  | Atlas created a webhook on the repository with your token, so GitHub sends events for it as they happen.          |
+| Polled        | There is no webhook. Atlas reads the pull request from the REST API while it is open.                             |
+
+Webhooks arrive without a request from Atlas, and Atlas still checks the state over the REST API when an event is missed or a field GitHub does not send is needed. Polled repositories are read on a refresh queue that slows down as your GitHub rate limit runs low, so a polled pull request can lag behind GitHub, more so when several are open at once. Webhook delivery is the faster setup; polling is the one that works with no installation. In both cases the delay is Atlas's, not a promise of a fixed interval.
+
+To move a repository to the App, install the Atlas GitHub App on it on GitHub, then reload **Project settings → Pull requests**. The row reads **App webhook** on the next read.
+
+## Disconnect
+
+**Disconnect** removes the GitHub credential Atlas stores for you. New agent shells pick up the change. Disconnecting does not clear the environment of a process that is already running.
+
+Two things stay behind, because Atlas does not touch them:
+
+- The authorization stays on your GitHub account. Revoke the Atlas OAuth app in your GitHub settings if you want it gone there too.
+- Webhooks Atlas created on your repositories stay until they are deleted in the repository's settings on GitHub.
+
+To connect again, choose **Connect GitHub**.
+
+## When it does not work
+
+- **Connect GitHub fails or the browser closes.** Nothing changes. Choose Connect GitHub again and finish the approval in the window Atlas opens.
+- **Reconnect to grant `<scope>`.** GitHub withheld a scope, usually because the organisation restricts it. An organisation owner must approve the Atlas OAuth app before `read:org` or `repo` covers its repositories.
+- **`gh` says a repository does not exist.** The account cannot see it. Check the spelling and that your account, or the App installation, covers that repository.
+- **A pull request shows no checks.** Make a subscription to the pull request, so its events reach the thread. See [Subscriptions](/cloud/subscriptions).
+
+## Related
+
+- [Pull requests](/cloud/pull-requests) for what a session shows about its pull request.
+- [Subscriptions](/cloud/subscriptions) for notices that wake a thread.
+- [Projects and repositories](/cloud/projects) for the repository a project clones.

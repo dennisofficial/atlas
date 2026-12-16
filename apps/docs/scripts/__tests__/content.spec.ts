@@ -20,7 +20,7 @@ test('derives install tabs from npm instructions', () => {
 
 test('converts Cloud guide elements without rewriting a fenced example', () => {
   const source =
-    '---\ntitle: Settings\ndescription: Choose a model\n---\n<Steps>\n\n### Connect\n\n<Callout type="tip">\nSee [models](/cloud/models).\n</Callout>\n\n```md\n<Steps>\n```\n\n</Steps>'
+    '---\ntitle: Settings\ndescription: Choose a model\ntask: Set up a provider\n---\n<Steps>\n\n### Connect\n\n<Callout type="tip">\nSee [models](/cloud/models).\n</Callout>\n\n```md\n<Steps>\n```\n\n</Steps>'
   const { markdown } = cloudGuide(source)
   expect(markdown).toContain('> **TIP**: See [models](https://docs.byatlas.io/cloud/models).')
   expect(markdown.match(/<Steps>/g)).toHaveLength(1)

@@ -1,0 +1,131 @@
+---
+title: Connect Linear, Notion and GitHub
+description: Cookbook. Connect a hosted MCP server that signs in with OAuth, prove a tool call in a session, then connect GitHub as an integration rather than an MCP server.
+task: Connect a tool to the agent
+keywords:
+  - cookbook
+  - Linear
+  - Notion
+  - GitHub
+  - OAuth server
+  - mcp__ tools
+  - ticket tracker
+---
+
+The agent can read your tickets and notes only when a tool gives it access. This cookbook connects two hosted MCP servers and shows a tool call on screen, then connects GitHub the way Atlas supports it.
+
+## Before you start
+
+- An Atlas Cloud account and one project. The servers below work in every project, so personal scope is enough.
+- An account on each service, with permission to authorize an app.
+- A session on the project where you will test, which needs no setup script: the servers here are hosted, not started in the sandbox.
+
+## Connect Linear
+
+<Steps>
+
+### Open the MCP section
+
+Open **Settings → Integrations & MCP** and find the **MCP servers** section.
+
+### Add the server
+
+Choose **Add MCP Server**, set **Name** to `linear`, set **Transport** to the HTTP option, and set **URL**.
+
+```text title="Linear server"
+Name: linear
+URL: https://mcp.linear.app/mcp
+Headers: leave empty
+```
+
+### Save it
+
+Choose **Add server**. The row appears with a **Sign in** action.
+
+### Sign in
+
+Choose **Sign in** and finish in the browser. The row then reads **Signed in**.
+
+</Steps>
+
+Linear's server grants read and write access by default. Atlas signs in with OAuth, so no token goes into a header.
+
+## Connect Notion
+
+Repeat the same steps with these values.
+
+```text title="Notion server"
+Name: notion
+URL: https://mcp.notion.com/mcp
+Headers: leave empty
+```
+
+**Sign in** opens Notion's own consent screen, where you pick the workspace and pages the server may see. The row reads **Signed in** when the browser returns.
+
+## Prove the tools work
+
+<Steps>
+
+### Start a session
+
+Start a session on the project.
+
+### Ask for Linear
+
+Ask a question that needs the server, naming the thing you want.
+
+```text
+List my open Linear issues assigned to me, with their identifiers and titles.
+```
+
+### Read the call
+
+Watch the transcript. The call appears with the server in its name, such as `mcp__linear__list_issues`.
+
+### Ask for Notion
+
+Ask a question only Notion can answer.
+
+```text
+Find my Notion page on the release checklist and summarize its open items.
+```
+
+</Steps>
+
+If the calls appear and the answers match what you see in each app, both servers are working. If a call fails, the transcript says why the call did not run. A lapsed sign-in shows **Sign in again** on the server's settings row, and choosing it fixes it.
+
+## Connect GitHub
+
+GitHub is not an MCP server in Atlas. It is an integration, and it is what repository clones, branches and pull requests use.
+
+<Steps>
+
+### Open Integrations
+
+Open **Settings → Integrations & MCP** and find **Integrations**.
+
+### Connect
+
+Choose **Connect GitHub** and authorize Atlas in the browser.
+
+### Check the permissions
+
+The row reads **Connected as** with the account's login, and names any permission it still needs, as **Reconnect to grant** with the scope names. Reconnect if it asks for a missing one.
+
+</Steps>
+
+Then start a session on a project with a repository and ask it to work on a branch. [GitHub](/cloud/github) covers repositories, pull requests and what each permission allows.
+
+## Choose where each server lives
+
+Both servers above are personal, which is right for a tracker and a notes app you use in every project. Move a server to a project when the tool only makes sense there, such as a browser that drives that project's dev server. A project server with the same name overrides the personal one, and the inherited row is marked as overridden.
+
+## When to remove one
+
+A server the agent no longer needs still costs a connection and a line in its tool list. Open the row's menu and choose **Remove**, or switch it off with **Enable** if you want it back next week without signing in again. Removing a server does not revoke the app's access on the provider side: do that in the provider's settings.
+
+## Related
+
+- [MCP servers](/cloud/mcp) explains transports, headers, scopes and failure modes.
+- [Access](/cloud/grants) holds the secrets and files that reach the sandbox. A value from there is not expanded inside an MCP header, so a server that takes a token in a header gets the token written into the header itself.
+- [Configuration](/cloud/configuration) places these tools beside instructions, memory and skills.

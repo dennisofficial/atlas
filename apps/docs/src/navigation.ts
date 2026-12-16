@@ -8,28 +8,132 @@ export type Section<T = Guide> = {
 const cloud: Section[] = [
   {
     title: 'Get started',
-    groups: [{ pages: [{ slug: 'index', label: 'Overview' }, { slug: 'projects' }] }],
+    groups: [
+      {
+        pages: [
+          { slug: 'index', label: 'Overview' },
+          { slug: 'quickstart', label: 'Quickstart' },
+          { slug: 'first-pr', label: 'Your first pull request' },
+        ],
+      },
+    ],
   },
   {
     title: 'Use Atlas',
     groups: [
       {
-        topic: 'Work in Atlas',
+        topic: 'Projects and repositories',
+        pages: [{ slug: 'projects' }, { slug: 'repositories' }, { slug: 'teams' }],
+      },
+      {
+        topic: 'Sessions',
         pages: [
           { slug: 'sessions' },
-          { slug: 'models' },
-          { slug: 'sandboxes', label: 'Sandboxes and previews' },
+          { slug: 'messages' },
+          { slug: 'files' },
+          { slug: 'terminal' },
+          { slug: 'changes' },
+          { slug: 'rewind' },
+          { slug: 'commands' },
+        ],
+      },
+      {
+        topic: 'Sandboxes and previews',
+        pages: [
+          { slug: 'sandboxes' },
+          { slug: 'setup-scripts' },
+          { slug: 'services' },
+          { slug: 'previews' },
+          { slug: 'artifacts' },
+        ],
+      },
+      {
+        topic: 'Parallel work',
+        pages: [
+          { slug: 'sub-agents' },
+          { slug: 'teammates' },
+          { slug: 'custom-agents' },
+          { slug: 'worktrees' },
+        ],
+      },
+      {
+        topic: 'GitHub and automation',
+        pages: [
+          { slug: 'github' },
+          { slug: 'pull-requests' },
+          { slug: 'subscriptions' },
+          { slug: 'routines' },
+          { slug: 'notifications' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Configure',
+    groups: [
+      {
+        topic: 'Models and providers',
+        pages: [{ slug: 'providers' }, { slug: 'models' }, { slug: 'images' }, { slug: 'voice' }],
+      },
+      {
+        topic: 'Access and secrets',
+        pages: [
+          { slug: 'grants' },
+          { slug: 'environment-variables' },
+          { slug: 'mounted-files' },
+          { slug: 'private-input' },
         ],
       },
       {
         topic: 'Customization',
-        pages: [{ slug: 'configuration' }, { slug: 'skills' }, { slug: 'mcp' }],
+        pages: [
+          { slug: 'configuration' },
+          { slug: 'instructions' },
+          { slug: 'memory' },
+          { slug: 'skills' },
+          { slug: 'mcp' },
+        ],
       },
-      { topic: 'Automation', pages: [{ slug: 'routines' }] },
+      {
+        topic: 'Apps and devices',
+        pages: [
+          { slug: 'clients' },
+          { slug: 'web' },
+          { slug: 'mac' },
+          { slug: 'iphone' },
+          { slug: 'terminal-client' },
+        ],
+      },
     ],
   },
-  { title: 'Manage', groups: [{ pages: [{ slug: 'teams' }, { slug: 'clients' }] }] },
-  { title: 'Resources', resources: true, groups: [{ pages: [{ slug: 'troubleshooting' }] }] },
+  {
+    title: 'Learn',
+    groups: [
+      {
+        topic: 'Cookbooks',
+        pages: [
+          { slug: 'cookbook', label: 'All recipes' },
+          { slug: 'nextjs', label: 'Preview a Next.js app' },
+          { slug: 'monorepo', label: 'Run a monorepo' },
+          { slug: 'database-access', label: 'Connect a database' },
+          { slug: 'connect-tools', label: 'Connect project tools' },
+          { slug: 'writing-skills', label: 'Write a skill' },
+          { slug: 'parallel-review', label: 'Review in parallel' },
+          { slug: 'review-pr', label: 'Review a pull request' },
+          { slug: 'daily-check', label: 'Check dependencies' },
+          { slug: 'switch-devices', label: 'Continue on iPhone' },
+          { slug: 'publish-artifact', label: 'Publish an app' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Resources',
+    resources: true,
+    groups: [
+      { pages: [{ slug: 'troubleshooting' }, { slug: 'faq', label: 'FAQ' }, { slug: 'glossary' }] },
+    ],
+  },
 ]
 
 const sdk: Section[] = [

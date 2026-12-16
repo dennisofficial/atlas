@@ -1,0 +1,88 @@
+---
+title: Notifications
+description: Get a notification on your phone, Mac or browser when a turn ends, fails or needs you, and set quiet hours around it.
+task: Turn on notifications
+keywords:
+  - notifications
+  - push
+  - alert
+  - phone notification
+  - web push
+  - quiet hours
+  - do not disturb
+  - failed run
+  - routine failure
+  - devices
+---
+
+Atlas notifies you about the things that actually need you: a turn finishing, a turn failing, and a turn waiting on your answer. Notifications go to the browsers and devices you enable, and quiet hours hold them while you are away.
+
+## Turn on a device
+
+<Steps>
+
+1. Open **Settings → Notifications**.
+2. In **This device**, choose to enable notifications and allow them in the browser prompt.
+3. Choose **Send test notification** and confirm the notification arrives.
+
+</Steps>
+
+Repeat this on each browser you use. The **Devices** section lists every device that can receive a notification, with a switch for each one, so you can silence an old laptop without losing the rest. Three kinds appear:
+
+- **Web** for a browser, which uses web push.
+- **iPhone** for the iOS app.
+- **Mac** for the Mac app, which uses Apple push.
+
+A device that stops accepting notifications removes itself from the list.
+
+## Choose what notifies you
+
+The **Notify me when** switches apply on every device, so a moment you turn off is off everywhere.
+
+| Switch              | Fires when                                                        |
+| ------------------- | ----------------------------------------------------------------- |
+| **Finished**        | A turn ended and the agent is done.                               |
+| **Failed**          | A turn stopped on a failure.                                      |
+| **Waiting for you** | A tool call or a credential needs your answer.                    |
+
+**Waiting for you** is the one to keep on. A turn that asks for approval stays stopped until you answer, so a missed notification is a session that does nothing.
+
+## Quiet hours
+
+Turn **Quiet hours** on, and set a window and a time zone. Nothing leaves Atlas inside that window, read in that zone. The window is `22:00` to `07:00` until you change it, and a window crossing midnight works: `22:00` to `07:00` covers the night. The first time you open this page with an empty time zone, Atlas fills in this device's zone.
+
+Quiet hours silence every switch, including a routine's failure notice. A turn that ends inside the window stays unread; open Atlas and the work is there.
+
+Leave the time zone empty and the check is skipped. Set it, so a window means your night and not a server's.
+
+## When a notification arrives
+
+The rules that decide between a push, an in-app notice, and silence:
+
+- **The session is on screen.** No push. Atlas is already showing you the work.
+- **Atlas is open in another session.** You get an in-app notice instead of a push, because you are at the desk.
+- **You already read it.** Nothing is sent. Read state follows the session, so a session you opened from the sidebar is quiet.
+- **The turn belongs to a sub-agent or a teammate.** Nested work stays quiet except for **Waiting for you**. If you started the turn yourself, you can also get **Finished** and **Failed** alerts.
+- **No device is enabled.** Nothing is sent. Start with This device.
+- **A newer moment superseded it.** Only the latest moment for a session is worth a notification.
+
+A pushed notification names the session. For a routine, the client opens the routine rather than a session, because that is where the reason lives.
+
+## Routine failures
+
+A routine that cannot start a run sends a notification titled with the routine's name and a body naming the reason, such as a session that could not be created. It uses the **Failed** switch and obeys quiet hours. A run that does start is an ordinary session, so **Finished** and **Failed** cover it.
+
+See [Routines](/cloud/routines) for the run outcomes those notifications report.
+
+## When a notification does not arrive
+
+- **Nothing at all.** Check that the device has its switch on, the moment's switch on, and that quiet hours are not covering the current time in the configured zone.
+- **The browser asks again every time.** The site's permission was reset. Allow notifications for the site in the browser settings, then enable This device again.
+- **It arrives late.** A device that was offline receives nothing for events it missed. Open Atlas; the session list has the state.
+- **One device stays quiet.** The switch for that device is off, or the device removed itself after repeated delivery failures. Turn it on again, then send a test notification.
+
+## Related
+
+- [Sessions and threads](/cloud/sessions) for the switches on a session itself.
+- [Routines](/cloud/routines) for scheduled work and its failure notices.
+- [Clients](/cloud/clients) for installing the Mac and iPhone apps.

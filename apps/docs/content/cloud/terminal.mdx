@@ -1,0 +1,51 @@
+---
+title: Terminal
+description: Open a shell in the pod, run commands yourself, and tell your terminal apart from the agent's background shells.
+task: Run a command in the pod
+keywords:
+  - terminal
+  - shell
+  - bash
+  - command line
+  - background shell
+  - scrollback
+  - console
+  - pod shell
+---
+
+The Terminal pane is a real shell in the pod, in the same filesystem the agent works in. Use it for anything you want to read or run yourself: git status, a test run, a log tail, a script.
+
+## Open the pane
+
+Open the tools button in the session header and choose **Terminal**. The pane's tool hint reads "Shell in the pod".
+
+A new shell starts in the session's checkout, so `git status` and `ls` show the same repo the agent is editing.
+
+## Tabs
+
+- The plus button, **New terminal**, opens another shell. It enters that shell in the same directory.
+- Rename a tab with its pencil button.
+- Close a tab with its close button. Closing ends that shell.
+- The list button shows every terminal in the session, including ones that have ended.
+
+A session holds up to 8 shells at once.
+
+## What happens when the pod sleeps
+
+A shell lives in the pod. When the pod stops or goes to sleep, its shells stop with it and their scrollback is gone. The row stays with an explanation. With the pod asleep the pane shows **Disconnected** and a **Wake pod** button; wake it, then use the plus button to start a fresh shell. The old shell is not restarted for you.
+
+## Your shell is not the agent's shell
+
+The agent runs its own commands. A long-running command becomes a **background shell** that keeps going after the tool call returns, and the agent reads its output later. Those shells are not your tabs.
+
+Find the agent's background shells in the Details pane under **Background**. Each row opens that shell's output. This matters when you want to know what is still running in the pod before you stop it, or what is holding a port. In the terminal client, `/shells` opens the same list.
+
+## Ports and previews
+
+Ask the agent to start a [service](/cloud/services) with a preview link. Open the link from Details in the [Browser pane](/cloud/previews). A server you start by hand in a terminal is not a declared service, so it has no preview link and no browser tab. Use its log in the terminal, or declare it as a service so it gets one.
+
+## Where to go next
+
+- [Services](/cloud/services): declared services, previews and setup.
+- [Files](/cloud/files): read a file without a shell.
+- [Messages](/cloud/messages): queue a message while a command runs.

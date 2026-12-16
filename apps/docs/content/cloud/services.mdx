@@ -1,0 +1,131 @@
+---
+title: Services
+description: "Declare the long-running processes of a repository in .atlas/services.yaml, wire them together and keep them running."
+task: Declare a service
+keywords:
+  - services
+  - services.yaml
+  - dev server
+  - database
+  - docker compose
+  - health check
+  - port
+  - restart a service
+  - service logs
+---
+
+A service is a process that stays up while you keep working: a dev server, a database, a cache or a worker. Declare the services in `.atlas/services.yaml` at the repository root, and Atlas starts them, keeps them supervised and gives one that declares a port a public link.
+
+Do not start a server in a bash command. A background command from bash has no log viewer, no link, no restart control and no resume after a wake; a service has all four.
+
+## Describe a service
+
+Add the file to the repository:
+
+```yaml title=".atlas/services.yaml"
+services:
+  web:
+    command: bun run dev
+    cwd: apps/web
+    port: 3000
+    health: /
+    setup:
+      - bun install
+    portal:
+      title: Web
+```
+
+| Key | Meaning |
+| --- | --- |
+| `command` | Required. The shell command that starts the process |
+| `cwd` | Directory to run in, relative to the repository root |
+| `port` | The port it listens on. Atlas sets `PORT` to this value |
+| `health` | A path that starts with `/`. The service is ready when a GET to it answers 2xx |
+| `env` | Environment variables for this service |
+| `setup` | Commands that run once before the first start |
+| `needs` | Other declared services that must be up first |
+| `portal` | Publishes a public link: `true`, or `{ url, title, description }` |
+| `portals` | Extra links: a list of `{ url, title, description }` |
+
+Service names are lowercase letters, digits and dashes, up to 32 characters.
+
+Without `health`, a service is ready when its port accepts a connection. A start waits 60 seconds for the port and then for the health path; a service that is still not ready fails the start and its process is stopped, so the failure is visible straight away instead of leaving a dead server behind. A slow first build can need a longer wait, which the agent passes to the start as its own timeout.
+
+## Start one
+
+Ask the agent for the service by name:
+
+> Start the `web` service and give me its link.
+
+The agent calls the service tool, which starts `web` plus everything it needs, waits for it to be ready and reports its port and link. Starting a service that is already running with an unchanged declaration does nothing, so it is safe to ask again. When the declaration changed since the process started, the start replaces the old process with the new declaration.
+
+Services are restarted from the session's **Services** section, where **Restart** and **Stop** act on the running process. The tool takes the same actions, so you can also say "restart the API".
+
+## Wire services together
+
+An `env` value can point at another declared service. Atlas starts the target first and fills the value in:
+
+| Reference | Value |
+| --- | --- |
+| `${services.api.url}` | `http://127.0.0.1:<port>`, for server-to-server calls |
+| `${services.api.publicUrl}` | The public link, for anything a browser opens |
+| `${services.api.port}` | The port number |
+
+```yaml
+  api:
+    command: bun run dev
+    cwd: apps/api
+    port: 4000
+    health: /health
+    env:
+      DATABASE_URL: postgres://app:app@127.0.0.1:${services.database.port}/app
+      WEB_ORIGIN: ${services.web.publicUrl}
+    portal:
+      title: API
+```
+
+Two rules decide the start order.
+
+- A reference to `url` or `port` makes the target a dependency, and it starts first.
+- A reference to `publicUrl` does not start the target. Use `needs` when the target must be up, and remember the target must declare a `portal`.
+
+A reference to a service that is not declared, a `publicUrl` of a service without a `portal`, or a loop between services is refused with a message that names the problem. `PORT` is set by Atlas to the declared port. `PUBLIC_URL`, `ATLAS_THREAD_ID` and `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` are reserved names that cannot appear in `env`.
+
+## Exposure
+
+A declared service with a `port` gets a public link as soon as it starts. There is no key in the file to turn that off. The `service` start tool takes `exposePort: false` to keep one service, and the dependencies it starts in the same call, off the public domain. That choice applies only to that start: it is not written to the file, and a service re-started after the sandbox wakes is exposed again. To keep a service private for good, give it no `port` and let another service start it, as [Monorepo](/cloud/monorepo) does with its database.
+
+## Ready is a start check, not a monitor
+
+`health` decides when a start counts as successful. It is not polled afterwards. A service that exits later is marked ended in the **Services** section and the agent hears about it, but Atlas does not restart it on its own: restart it when you see it, or ask the agent to look at the log first.
+
+Declared services do come back after the sandbox sleeps and wakes. Atlas re-runs their start when the daemon comes back.
+
+## Read the log
+
+Open the session's **Services** section and choose a row to read its log. Here is where a start that failed and the reason it failed show up.
+
+<Callout type="tip">
+Write a service that prints its listening address and port on start. It is the fastest way to see whether the process bound `PORT` or a port it chose itself.
+</Callout>
+
+## Fix a service that will not start
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| `not ready within 60000 ms` | The port never opened, so Atlas stopped the process | Read the log. The command is wrong, or the server binds another port |
+| `did not answer GET /health within 60000 ms` | The port opened, the health path did not answer 2xx | Point `health` at a route that answers, not a redirect to sign-in or a 404 |
+| The page loads but assets fail, or the dev server answers "blocked" | The server rejects the preview hostname | See [Previews](/cloud/previews) for the header and origin settings |
+| `EADDRINUSE` | Something else holds the port | Stop the other process from **Services**, or change the declared port |
+| The log is empty and the row ends at once | The command exited immediately | Run the same command in **Terminal** to see the error in full |
+| The service has no **open** button | Its link could not be published, or it was started with `exposePort: false` | Restart without `exposePort: false`, then read the log |
+
+<Callout type="warning">
+Keep secrets out of `.atlas/services.yaml`; it is committed with the repository. Put a value in the service `env` only when it is not secret, and use [Configuration](/cloud/configuration) for anything else.
+</Callout>
+
+## Related
+
+- [Previews](/cloud/previews) for the public link of a service.
+- [Sandboxes](/cloud/sandboxes) for the machine services run on.
+- [Monorepo](/cloud/monorepo) for a full example with a database, an API and a frontend.

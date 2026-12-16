@@ -1,0 +1,46 @@
+---
+title: Glossary
+description: Learn the terms Atlas uses for conversations, workspaces, settings and automation.
+task: Look up an Atlas term
+keywords: [glossary, terminology, definitions, vocabulary]
+---
+
+## Conversations and people
+
+- **Operator**: you, the person asking Atlas to do the work.
+- **Agent**: the assistant that responds to messages and uses tools to work on your task.
+- **[Session](/cloud/sessions)**: a workspace and the conversation about the work in it. Reopen the same session to continue on another device.
+- **Thread**: one conversation inside a session. The main thread is where you ask for work.
+- **Turn**: one stretch of agent work in a thread. A message or a notice can start a turn. It can include many tool calls.
+- **Context**: the information the model receives for its next response. It can include instructions, messages, files and tool results. [Context commands](/cloud/commands) help with long conversations.
+- **[Sub-agent](/cloud/sub-agents)**: an agent that takes a brief, works in its own thread in the same session and reports back.
+- **[Teammate](/cloud/teammates)**: a separate session nested under the one that started it. It has its own sandbox.
+
+## Projects and files
+
+- **[Project](/cloud/projects)**: a home for related sessions, settings and repositories.
+- **[Group](/cloud/teams)**: a collection of your projects that can inherit common settings.
+- **[Sandbox](/cloud/sandboxes)**: the cloud machine for a session. The **Pod** controls let you manage it.
+- **[Checkout](/cloud/repositories)**: the local files for a Git repository at a particular branch or commit.
+- **[Worktree](/cloud/worktrees)**: an additional Git checkout in the same sandbox. It lets two branches have separate working files.
+- **[Service](/cloud/services)**: a long-running process, such as a web server, that Atlas starts and stops for you.
+- **[Preview](/cloud/previews)**: a URL for a running service.
+- **[Artifact](/cloud/artifacts)**: a public app published at a fixed URL, separate from the repository and the sandbox's running services.
+
+## Accounts and settings
+
+- **[Provider](/cloud/providers)**: the account or service that supplies a [model](/cloud/models). A model generates the agent's responses.
+- **[Scope](/cloud/configuration)**: where a setting applies, for example to one project or to all your projects.
+- **[Grant](/cloud/grants)**: a named collection of secrets and mounted files with an instruction for the agent. The underlying service controls actual permissions.
+- **[Secret](/cloud/environment-variables)**: a stored value that Atlas supplies to commands as an environment variable.
+- **[Mounted file](/cloud/mounted-files)**: a file Atlas writes to a configured path in the sandbox.
+- **[Instructions](/cloud/instructions)**: rules the agent reads for your account, group, project or repository.
+- **[Memory](/cloud/memory)**: a saved note the agent can consult in future sessions.
+- **[Skill](/cloud/skills)**: a named procedure the agent loads when needed.
+- **[MCP server](/cloud/mcp)**: a connection that gives the agent tools through the Model Context Protocol.
+
+## Automation
+
+- **[Routine](/cloud/routines)**: a saved prompt that starts a new session on a schedule or when you run it manually.
+- **[Subscription](/cloud/subscriptions)**: a request for GitHub events to reach a thread. A notice can wake the agent.
+- **[Notification](/cloud/notifications)**: an alert to you, for example when the agent needs your input.

@@ -1,70 +1,110 @@
 ---
 title: Skills
-description: Write a skill as a folder with a SKILL.md, choose the scope it loads in, and use it from a session.
+description: Write a procedure as a SKILL.md, choose the scope it loads in, invoke it with a slash command, and let the agent load it on its own.
 task: Add a skill
 keywords:
+  - skill
   - SKILL.md
   - slash command
   - procedure
   - playbook
   - personal skill
   - project skill
+  - built-in skills
 ---
 
-A skill teaches the agent a procedure it should not have to rediscover: how to cut a release, what to check before a migration, the shape of a house incident report.
+A skill teaches the agent a procedure it should not have to rediscover: how to cut a release, what to check before a migration, the shape of a house incident report. The agent sees each skill's name and description in its prompt, and loads the body only when the skill applies.
 
-## Write a skill
+## What a skill is
 
-A skill is a folder with a `SKILL.md` at its root and any files it needs beside it. In a repository, put it at `.agents/skills/release-notes/SKILL.md`, or as a single file at `.agents/skills/release-notes.md`.
+A skill is a `SKILL.md` with frontmatter and a body, plus any files the body references. In a repository it lives in a folder at `.agents/skills/release-notes/SKILL.md`, or as one flat file at `.agents/skills/release-notes.md`.
 
-```markdown title="SKILL.md"
+```markdown title=".agents/skills/release-notes/SKILL.md"
 ---
 name: release-notes
-description: Write release notes from merged pull requests
+description: Write release notes from the merged pull requests since the last tag
 ---
 
 ## Gather
 
-Read the merged pull requests since the last tag with `gh pr list --state merged`.
+Run `git log --oneline $(git describe --tags --abbrev=0)..HEAD` and `gh pr list --state merged`.
 
 ## Write
 
-Group them under Added, Changed and Fixed. One line each, in the past tense. Name the user-visible effect, not the file that changed.
+Group the entries under Added, Changed and Fixed, one line each, in the past tense. Name the user-visible effect, not the file that changed. Leave out internal refactors and dependency bumps.
 ```
 
-The frontmatter is required:
+The frontmatter carries `name` and `description`. The name is what you type to invoke the skill, and `description` is how the agent decides whether the body applies, so write the description as the situation, not as a summary.
 
-- `name` is the skill's name, in kebab case, and it is what you type to invoke it.
-- `description` says when the skill applies. The agent reads it to decide whether to load the skill.
+| Field | Meaning |
+| --- | --- |
+| `name` | Lowercase letters, digits and hyphens, at most 64 characters, equal to the folder name |
+| `description` | One line, at most 1,024 characters, saying when the skill applies |
+| `argument-hint` | Text the composer shows after the command name, such as a branch name |
+| `user-invocable` | Defaults to true. False keeps the skill out of the slash menu |
+| `disable-model-invocation` | Defaults to false. True keeps the agent from loading it on its own |
 
-The body is the procedure. Use as many sections and files as it needs; reference a bundled file by its path.
-
-Keep a skill general enough to reuse. One skill per procedure, and put details that change often in the repository instead.
+Use a folder rather than a flat file when the skill has more than a body: reference a bundled file by its path, and the agent reads it with the `skill` tool's `path` argument. In a folder skill that path is relative to the skill's folder; in a flat `name.md` it is relative to `.agents/skills`.
 
 ## Choose the scope
 
+| Scope | Loads in | Edited in |
+| --- | --- | --- |
+| Personal | Every thread on every project | Settings → Skills |
+| Group | Every project in the group | The group's Skills section |
+| Project | Threads on that project | The project's Skills section |
+| Repository | Threads working in that repository | `.agents/skills` in the repository |
+
+When two scopes hold the same name, one wins: a repository skill beats a project skill, which beats a group skill, which beats a personal skill, which beats a built-in. That lets a repository shadow a personal skill that has drifted.
+
+## Create one in Atlas Cloud
+
+<Steps>
+
+### Open the Skills page
+
 Open **Settings → Skills**, or the **Skills** section of a group or a project.
 
-| Scope | Loads in |
-| --- | --- |
-| Personal | Every thread on every project |
-| Group | Every project in the group |
-| Project | Threads on that project only |
-| Repository | `.agents/skills` in the clone, for threads that work in that repository |
+### Name it
 
-To create a skill in Atlas Cloud, open the scope's **Skills** section, choose **New skill**, enter a kebab-case name, and choose **Create skill**. Atlas makes an empty folder with a bare `SKILL.md`; write its frontmatter and body there and save. A repository skill is a file you add to the repository yourself.
+Choose **New skill**, enter a lowercase name with digits and dashes, and choose **Create skill**.
 
-A skill in the repository overrides a project skill, a project skill overrides a group skill, and a group skill overrides a personal one with the same name. That lets a repository shadow a personal skill that has drifted.
+### Write it
+
+Atlas creates an empty folder with a bare `SKILL.md` and opens it. Write the frontmatter and the body, and save.
+
+</Steps>
+
+A project's page also lists the skills it inherits from the group, so you can see what already applies before you add one. If the repository later ships a skill with the same name, the repository's version is the one sessions use.
 
 ## Use a skill
 
-In a session, type `/` in the message box and the menu lists the skills you can invoke next to the built-in commands. Choosing one puts `/name` in the box. Send it, with any extra detail, and the agent loads the skill and follows it for that turn.
+Type `/` in the message box. The menu lists the skills you can invoke beside the built-in commands, with each skill's description. Choosing one puts `/name` in the box; send it with any detail the skill needs.
 
-The agent can also load a skill on its own when the description matches the task. **Settings → Behaviour** has **Suggest a skill per turn**, which lets a small classifier propose a skill for the turn. It only suggests; you still choose.
+```text
+/release-notes the 1.4 line
+```
+
+A skill body can use `$ARGUMENTS` for the whole line after the name and `$1` to `$9` for single words.
+
+The agent also loads a skill without being asked when its description matches the task. **Settings → Behaviour → Agent** has **Suggest a skill per turn**: the classifier reads the last three messages and the agent's replies, asks one yes or no question per likely skill, and names at most one with its score as a hint the agent may ignore. It stays quiet when nothing scores high enough or two skills are close, and it is off entirely when no classifier is configured.
+
+In the terminal client, `/skills` lists the skills the session can run.
+
+Atlas also ships built-in skills that need no setup: `atlas` for how Atlas itself is configured, `commit` for a conventional commit message, `ui-design` for interface work, `video` for rendered clips and `resolving-merge-conflicts` for a conflict in progress. They sit at the bottom of the precedence order, so a skill of your own with the same name replaces one.
 
 ## Keep skills useful
 
-- Say what "done" looks like, so the agent can check its work.
-- Name the exact commands and paths.
-- Delete a skill once the repository enforces the same rule.
-- Ask the agent to write a skill after a task went well; it can create one in any scope you have access to. A Cloud skill appears in that scope's **Skills** section; a repository skill is written to `.agents/skills` in the clone.
+- **Name the done state.** End the procedure with the check the agent can run: the command whose output proves the work, not "make sure it looks right".
+- **Use exact commands and paths.** A skill that says "run the tests" is weaker than one that says `bun test` inside the changed package.
+- **Write one procedure per skill.** The description is the router; two procedures in one body make it harder to reach either.
+- **Delete a skill once the repository enforces the rule.** A lint rule or a test is cheaper than a paragraph the agent reads each turn.
+
+## Fix a skill that does not load
+
+- **The name is not in the menu.** Check the frontmatter. A missing `description` leaves the agent with nothing to route on, `user-invocable: false` hides the skill from the slash menu, and a name that differs from its folder is the one you have to type.
+- **A different skill runs.** Two scopes hold the same name. Open the list for the scope you edited and compare it with the repository's `.agents/skills`.
+- **The agent ignores the skill.** Its description did not match the task. Start the message with `/name` and send it.
+- **A bundled file is missing.** Paths are relative to the skill's own directory. A folder skill resolves them from its folder. A flat `.agents/skills/name.md` resolves them from `.agents/skills`, so a file in that folder is readable but a sibling folder must be named by its path from there.
+
+[Writing a skill](/cloud/writing-skills) is the cookbook, and [Configuration](/cloud/configuration) shows where skills sit beside instructions and memory.

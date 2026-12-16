@@ -1,0 +1,76 @@
+---
+title: Your first pull request
+description: Ask an Atlas session for a small code change, read the diff, open the pull request and follow its checks.
+task: Open your first pull request
+keywords:
+  - first pull request
+  - first pr
+  - code change
+  - diff
+  - draft pull request
+  - checks
+  - review a change
+---
+
+This walkthrough takes one small change from a prompt to a pull request you have read and checked. Use a repository you can push to and a change small enough to review in a minute, such as a wording fix or a missing test.
+
+## Before you start
+
+- A project whose repository you can push to. [Quickstart](/cloud/quickstart) creates one.
+- GitHub connected in **Settings → Integrations & MCP**, so the session can push and open the pull request as you. See [GitHub](/cloud/github).
+
+## Steps
+
+<Steps>
+
+1. **Ask for the whole job.** In the task composer, name the branch, the change, the test and the pull request:
+
+   ```text
+   On a new branch fix/help-text, fix the typo in the help text for the --output flag.
+   Run the tests that cover the command. Commit, push, and open a draft pull request
+   that says what changed and what you ran. Keep it in draft until I review the diff.
+   Subscribe to it and report any failed checks. Do not merge it.
+   ```
+
+   When the project's base branch is not the repository's default, name the base branch in the prompt too.
+
+2. **Watch the turn.** The session shows each command and edit as it happens. A small change usually takes a few minutes on a warm sandbox. The first turn in a project also clones the repository.
+
+3. **Read the diff before you read the pull request.** Open **Changes**. Check the files, the lines removed and added, and whether anything outside the task moved. If something is wrong, send a follow-up message in the same session and ask for the correction. The agent can amend its work before you review the pull request.
+
+4. **Find the pull request.** Open **Details** in the right pane. The pull request row shows its state, a checks tally and a conflict warning when GitHub reports the branch cannot merge. Choose the link to open it on GitHub.
+
+5. **Follow the checks.** Check whether the bell already shows a subscription. If not, choose it to subscribe the thread. GitHub check results, reviews and comments then arrive as notices that wake the thread, so you can ask the agent to fix a failure without polling. See [Subscriptions](/cloud/subscriptions).
+
+6. **Mark it ready when you are satisfied.** A draft pull request does not ask for review. If the session opened it as a draft, ask the agent to mark it ready, or do it on GitHub:
+
+   ```text
+   The diff looks right. Mark the pull request ready for review.
+   ```
+
+7. **Merge it yourself.** Merge on GitHub once the checks you require pass. Atlas does not merge a pull request unless a turn, an instruction or a routine asks the agent to do it.
+
+</Steps>
+
+## What you should see
+
+- A branch in the repository with the change, and a pull request from that branch to the base branch you named.
+- A session row in the sidebar carrying the pull request state, so a merged or failed pull request is visible without opening the session.
+- A notice in the thread for each subscribed pull request event.
+
+## When something goes wrong
+
+- **The push is refused.** The connected GitHub account cannot write to the repository, or the branch is protected. Check the session's error and the repository rules. [GitHub](/cloud/github) lists the scopes Atlas asks for.
+- **The pull request is not in the pane.** Ask the agent to subscribe to it by number or URL, then read **Details** again. [Pull requests](/cloud/pull-requests) covers the states and why one may not appear.
+- **A check fails.** Send the failing check's name and the error to the session, and ask for a fix on the same branch. The pull request updates in place.
+- **The branch conflicts.** Ask the agent to bring the base branch into its branch and resolve the conflict, then push again.
+
+## Clean up
+
+Merging closes the pull request. The session stays in the sidebar with its transcript. The branch stays in the repository until you delete it, unless the repository deletes merged branches on its own. Archive the session when you are done with it; see [Sessions and threads](/cloud/sessions).
+
+## Related
+
+- [Pull requests](/cloud/pull-requests) for the states, checks and comment edits.
+- [Subscriptions](/cloud/subscriptions) for the notices that reach a thread.
+- [Review a pull request](/cloud/review-pr) for a routine that reviews pull requests with you away.

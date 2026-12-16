@@ -1,0 +1,83 @@
+---
+title: Memory
+description: Keep notes the agent carries between sessions, choose the scope and type, and review or delete what it saved.
+task: Keep a memory
+keywords:
+  - remembered preferences
+  - notes
+  - feedback
+  - stale memory
+  - what the agent knows
+  - memory tool
+---
+
+A memory is a note the agent keeps between sessions. It is how a correction you make once still holds in a session you start next week.
+
+## What a memory holds
+
+Each entry has a name, a description, a type and a body.
+
+- `name` is lowercase words joined by hyphens, at most 100 characters, such as `never-squash-release-fixes`. It is the key you and the agent use to find the entry, and the same name can hold only one entry in one scope.
+- `description` is one line the agent sees in every request. Keep it under 200 characters, because every model call carries it.
+- `type` says what kind of note it is.
+- `body` is the note itself, at most 20,000 characters.
+
+| Type | Holds |
+| --- | --- |
+| User | How you like to work: your style, the formats you prefer, the questions you always ask. |
+| Feedback | A correction you gave, or an approach you explicitly asked the agent to keep using. |
+| Project | A decision or constraint the repository does not record. |
+| Reference | Where to find something outside the session, such as a document or a dashboard. |
+
+## Choose the scope
+
+| Scope | Applies to |
+| --- | --- |
+| Global | Every thread on every project |
+| Group | Every project in the group |
+| Project | That project only |
+
+A user preference belongs nowhere else than global. A constraint that only holds in one repository belongs to that project, or it will mislead the next session elsewhere.
+
+## How the agent uses memory
+
+Every request carries an index of the memories that apply: the global entries, then the group's, then the project's, each with its name and description. The model calls the `memory` tool to write, read, edit or delete one entry.
+
+The agent is told that memory is context, not permission. A memory that says how to run a migration does not authorize running it. It is also told to read an entry before relying on it, to check whether the reason behind it still applies, to update a stale entry instead of adding a second one, and to save the reason rather than temporary state.
+
+A sub-agent cannot call the `memory` tool. Memory is a decision the main thread makes.
+
+## Review and edit
+
+Open **Settings → Memory**. Pick a scope in **Scope**, and the list shows the entries stored there with their type and description. Filter by type with **All**, **User**, **Feedback**, **Project** and **Reference**, or type in **Search memories**.
+
+Open an entry to read its body, **Edit** to change it, or **Delete** to remove it. Select several rows to delete them together. **Clear scope** at the bottom of the page deletes every memory of the selected scope, and says which scopes it leaves alone.
+
+<Callout type="tip">
+Read the list once a month. Two entries that say the same thing, or one whose reason has gone, cost context on every request and can steer a session the wrong way.
+</Callout>
+
+## Ask the agent to remember something
+
+You can say it in a session:
+
+```text
+Remember that our staging database resets every night at 02:00 UTC, so a migration test there must finish before then.
+```
+
+The agent saves it in the scope that fits and tells you what it wrote. Say the scope when it matters:
+
+```text
+Save this as a global memory: always show me the plan before you change a migration.
+```
+
+Then check **Settings → Memory** and edit the wording. A memory you cannot find is a memory that will not help, and a description that names the claim is easier to spot than one that says "database notes".
+
+## Fix memory that gets in the way
+
+- **The agent keeps doing something you stopped wanting.** Edit or delete the entry. Correcting it in the thread does not remove it from the index.
+- **A memory from another project is applied here.** It is stored globally or in the group. Move the claim into the project entry and delete the broad one.
+- **The agent says a memory is out of date.** It checked the entry against the current session. Update the entry with the reason that holds now.
+- **A note is long and the index looks noisy.** Shorten the description to one claim and move the detail into the body. The description is the part that costs every request.
+
+Memory sits beside [Instructions](/cloud/instructions), which you write, and [Skills](/cloud/skills), which hold procedures rather than facts.

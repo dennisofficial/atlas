@@ -1,49 +1,111 @@
 ---
 title: Routines
-description: Run a prompt on a schedule as its own session, and read what each run produced.
+description: Run a prompt on a schedule as its own session, read what each run produced, and fix a run that did not start.
 task: Schedule a routine
 keywords:
   - schedule
   - cron
   - recurring
   - nightly
+  - every morning
   - timezone
   - automation
-  - run something every morning
-  - daily
-  - recurring tasks
+  - recurring task
+  - run a prompt daily
+  - monitor
 ---
 
-A routine sends a prompt to a project on a schedule. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request.
+A routine sends a prompt to a project on a schedule. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request. Routines are the way to make Atlas do work while you are not looking: a nightly check, a weekly report, a dependency sweep.
 
 ## Create a routine
 
-Open **Routines** and choose **New routine**.
+Open **Routines** in the sidebar and choose **New routine**.
 
-- **Name** tells the run apart in the list. Name it by the work, not the time.
-- **Project** decides the repository and the branch each run clones. It cannot change after the routine exists.
-- **Schedule** takes a phrase such as `every weekday at 7am`, or a cron expression such as `0 7 * * 1-5`. Set the timezone the phrase means; an empty timezone uses your account's default.
+- **Name** tells the runs apart. Name it by the work, not the time.
+- **Project** decides the repository and the branch each run clones. It cannot change after the routine exists, so a routine that moves to another project is a new routine.
+- **Schedule** takes a phrase such as `every weekday at 7am`, or a cron expression such as `0 7 * * 1-5`. The field shows the next three run times, so read them before saving.
 - **Model** is **Account default**, which follows your model setting when each run starts, or a model, effort and fast mode fixed for this routine.
-- **Prompt** is sent as the session's first message, unchanged.
+- **Prompt** is sent as the session's first message, unchanged. It can be up to 20,000 characters, so it can carry the whole checklist.
 
 Save, and the routine runs at its next scheduled time.
 
+Three limits are enforced when you save:
+
+- A cron more frequent than every five minutes is refused.
+- A cron the parser cannot read is refused.
+- A valid time zone is required. Check the prefilled zone and change it if necessary.
+
+## Write a prompt that finishes
+
+A routine has no one to ask. It runs unattended, so the prompt has to carry the decisions you would otherwise make in the conversation.
+
+- Say what done looks like, and what to do when there is nothing to do.
+- Name the commands to run and the evidence to collect.
+- Say where the result goes: a pull request, a comment on a thread, or a summary in the transcript.
+- Forbid the one thing you never want, such as a merge or a deploy.
+
+For example:
+
+```text
+Check the repository for outdated direct dependencies. For each one, read the release notes of the
+newest minor and patch version and decide whether the bump is safe. If nothing is outdated, answer
+"no outdated dependencies" and stop. If a bump is safe, update the lockfile, run the test suite, and
+open a draft pull request per package family that lists the versions and the test result. Never merge
+a pull request.
+```
+
+A run that finds nothing to do should say so and stop. A prompt that cannot end early opens an empty pull request every morning.
+
 ## Read the runs
 
-The routine page lists recent runs with their outcome. Open a run to read its session, its changes and any pull request it opened. A run that is still working shows as running with the session link.
+The routine page lists recent runs. Each row has an outcome:
 
-Each run starts from the project's base branch, so two runs do not build on each other. If a run must continue work, have it read the state it needs from the repository or from memory instead.
+| Outcome        | What it means                                                                    |
+| -------------- | -------------------------------------------------------------------------------- |
+| Started        | The run created a session. Open it to read the turns and any pull request.        |
+| Skipped, busy  | The routine's previous session had not finished, so this occurrence was skipped.  |
+| Skipped        | The routine is paused, or the occurrence was already handled.                     |
+| Failed         | The run could not start. The row carries the reason.                              |
 
-## Edit or pause
+If the previous session is still working, Atlas skips the next scheduled run. **Run now** can start a second session even while an earlier one is working. Check recent runs first to avoid duplicate work.
 
-Both you and the agent can edit a routine; whichever changes it, the other sees the change on the routine page. **Pause** stops future runs and keeps the schedule and history; **Resume** starts them again. Deleting a routine stops future runs and leaves the sessions it already started.
+Each run starts from the project's base branch, so two runs do not build on each other. If a run must continue work, have it read the state it needs from the repository, a pull request, or memory instead.
 
-<Callout type="info">
-A nightly routine that finds nothing to do should say so and stop. Give it a prompt that ends the run when the work is already done, rather than opening an empty pull request.
-</Callout>
+## Run, pause, resume, edit
+
+- **Run now** starts a run immediately, off the schedule, and leaves the next scheduled run where it was.
+- **Pause** stops future runs and keeps the schedule and the history. **Resume** starts them again.
+- Editing the prompt or the schedule takes effect at the next run. You and the agent can both edit a routine; changes made by either side show on the routine page.
+- Delete removes the routine. Sessions it already started stay, with their transcripts and pull requests.
+
+## Let the agent manage a routine
+
+The agent has the same controls, so you can describe a routine in a conversation:
+
+```text
+Create a routine named "Weekly dependency sweep" that runs every Monday at 8am in Europe/London.
+Its prompt is the dependency prompt above. Then list my routines.
+```
+
+The `routine` tool has six actions: `list`, `get`, `create`, `update`, `delete` and `run`. It reaches only the project of the current session, so a routine for another project needs a session in that project. A sub-agent cannot call it.
+
+## Know when a run did not start
+
+A scheduled run that cannot start, because the session could not be created or the run raised an error, sends a notification named after the routine instead of starting a session. Choose it to open the routine and read the reason.
+
+A run that does start is an ordinary session, so the **Finished** and **Failed** switches on [Notifications](/cloud/notifications) apply to it. Turning those off leaves a routine silent until you open its page.
 
 ## When a run does not start
 
-- Check the routine's timezone against the time you expected.
-- A schedule more frequent than every five minutes is not accepted.
-- A project must still have its repository, so a deleted or renamed repository stops the run.
+- Check the routine's time zone against the time you expected. The field shows the zone it will use.
+- Confirm the routine is not paused, and read the run row's outcome for the reason.
+- A project must still have its repository. A deleted or renamed repository stops the run.
+- A routine that skips with "busy" every time has a prompt that does not finish. Shorten the work or widen the interval.
+- A schedule that never fires again usually used a fixed date. Use a repeating cron such as `0 7 * * 1`.
+
+## Related
+
+- [Review a pull request](/cloud/review-pr) for a routine that reviews pull requests.
+- [Daily dependency check](/cloud/daily-check) for a full scheduled maintenance cookbook.
+- [Notifications](/cloud/notifications) for the switches that decide whether a run reaches your phone.
+- [Projects and repositories](/cloud/projects) for the repository and base branch a run clones.

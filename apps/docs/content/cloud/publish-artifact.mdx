@@ -1,0 +1,103 @@
+---
+title: Publish an artifact
+description: Build a small shareable app in a session, publish it at a public URL and keep data between visits.
+task: Publish a shareable app
+keywords:
+  - publish artifact
+  - create artifact
+  - artifacts cookbook
+  - share an app
+  - public url
+  - artifact data store
+  - static site
+---
+
+This cookbook publishes a small bill splitter and then makes it remember a choice between visits. The whole job happens in one session, and you need no repository and no deployment setup.
+
+## Before you start
+
+- A session in any project. Artifacts are per account, so a project without a repository works. See [Quickstart](/cloud/quickstart).
+- Nothing else. The artifact tools are available in every session.
+
+The rest is a conversation. The agent creates the artifact, writes its files, publishes them and gives you the URL.
+
+## Steps
+
+<Steps>
+
+1. **Create the artifact and describe the page.** In the session, send a prompt with the name, the content and the fact that it is static:
+
+   ```text
+   Create an artifact named bill-split. It is a static page with plain HTML, CSS and
+   JavaScript in index.html. The page asks for a bill total, a tip percentage and the
+   number of people, and shows the tip amount and the total per person.
+   Publish it and give me the URL.
+   ```
+
+   The name is a lowercase slug of 1 to 48 letters, digits and dashes. It is the folder name and it must be unique among your artifacts.
+
+2. **Check the first version.** When the agent creates the artifact, it publishes a starter page at once, so the URL is live before it writes your page. When it pushes again, open the URL and try a few values. The result appears at once; there is no deploy to wait for.
+
+3. **Ask for one change.** Keep the next prompt small so the result is easy to check:
+
+   ```text
+   Add a reset button that clears the fields. Keep the layout the same and push it.
+   ```
+
+   Reload the URL. The new version is live when the agent says the push finished.
+
+4. **Remember a value between visits.** The store is public. Every visitor can read or change the tip percentage. Do not put personal data in it. Ask the agent:
+
+   ```text
+   Remember the last tip percentage in the artifact's shared data store using
+   window.atlas.storage, and fill the field with it when the page loads.
+   Push it and tell me the key you used.
+   ```
+
+   Open the app, change the tip, then open the URL in a new tab. The page fills in the saved value.
+
+5. **Verify the data in Atlas.** Open **Artifacts**, choose `bill-split`, then open **Data**. The key the agent named appears with its JSON value. Edit it there, reload the app and see the field change. See [Artifacts](/cloud/artifacts) for the store's rules and limits.
+
+6. **Share the URL.** `Copy URL` on the artifact card copies the public link. The URL does not change when you publish another version, so the link you send keeps working.
+
+7. **Clean up when the demo is over.** Open the artifact and choose **Delete**. The URL stops serving and the artifact, its source and its data are removed. The folder remains in the session, so the same name can create it again.
+
+</Steps>
+
+## What you should see
+
+- The artifact appears in **Artifacts** with the status **Live** and the URL you opened.
+- Each push updates the live page and the build log on the detail page.
+- The Data tab lists the key the page uses, and every visitor shares that value.
+- The URL stays the same across pushes.
+
+## A build, when a single file is not enough
+
+A single static file needs no configuration. For a framework project, ask the agent to add an `artifact.json` with the build commands, then push:
+
+```json
+{
+  "build": {
+    "install": "bun install",
+    "cmd": "bun run build",
+    "outDir": "dist",
+    "timeoutSec": 300
+  }
+}
+```
+
+The push runs `install` when it is set, then `cmd`, and the URL serves `outDir`. A failed build publishes nothing and leaves the previous version live, with the log on the detail page.
+
+## When something goes wrong
+
+- **The name is already taken.** Names are unique among your artifacts. Ask for another name, or open the existing artifact with that name.
+- **A push says the folder does not exist.** The artifact was never created in this session. Ask the agent to create it, or to pull it if it was published elsewhere.
+- **A push says a newer version is live.** Another session published first. Save unpublished edits outside the folder first. Ask the agent to pull the live source, reapply the change and push again.
+- **The page is blank after a framework build.** The build may serve the wrong folder. Read the build log and check that `outDir` matches what the build writes.
+- **A data change is missing.** Check the key in the Data tab and reload the page. The last write wins, so a later write may have replaced the value.
+
+## Related
+
+- [Artifacts](/cloud/artifacts) for statuses, limits and the shared store.
+- [Sessions and threads](/cloud/sessions) for following the turn that publishes.
+- [Previews](/cloud/previews) for a live preview of a project, which is a different URL.

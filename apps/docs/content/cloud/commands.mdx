@@ -1,0 +1,100 @@
+---
+title: Commands
+description: Find the slash commands for context, sessions and workspace tools, and see which clients open each panel.
+task: Run a slash command
+keywords:
+  - slash command
+  - command list
+  - slash menu
+  - /help
+  - /rewind
+  - /summarise
+  - /rotate
+  - /model
+  - /rename
+  - /resume
+  - /resize
+  - /skills
+---
+
+A slash command is a message that starts with `/` and a known name. Most commands change the session rather than talking to the model.
+
+## Find a command
+
+Type `/` at the start of the message box to open the command menu. It groups the commands by what they touch: **Context**, **Session** and **Workspace**. Skills appear there too, by their own names.
+
+- Up and Down move through the list, Tab or Enter picks, Escape closes it.
+- Send `/help` to open the full list in a dialog.
+- A command must be the first thing in the message. Text above it or before the slash makes it an ordinary message.
+- A name that is neither a command nor a skill is sent to the model as written, so a stray slash is not an error.
+
+## Context commands
+
+These change what the model reads next. They do not delete your transcript unless the table says so.
+
+| Command | What it does |
+| --- | --- |
+| `/summarise` | Replaces everything before your last message with a summary |
+| `/rotate` | Writes a handoff brief and starts a fresh context from it |
+| `/rewind <message>` | Rewinds to one of your messages, given its position in the thread |
+
+Prefer the message actions where they exist: **Summarise up to here** and **Rewind to here** on one of your messages do the same with the message picked for you, so you never need its position. [Rewind and context](/cloud/rewind) explains the scopes and what happens to your files.
+
+## Session commands
+
+| Command | What it does |
+| --- | --- |
+| `/model` | Opens the model picker for this session |
+| `/rename` | Renames the session, or names it again from the transcript when you give no name |
+| `/resume` | Resumes a turn that stopped before it finished |
+| `/resize` | Resizes the pod and restarts its sandbox at the new size |
+| `/cancel-resize` | Cancels a resize that was waiting for the pod to go idle |
+| `/help` | Opens the list of commands |
+
+`/resize` takes virtual CPUs (1, or an even number up to 32), memory in GB, an optional disk size up to 100 GB, and `--idle` to wait:
+
+```text
+/resize 4 8
+/resize 4 8 60
+/resize 4 8 --idle
+```
+
+A resize restarts the sandbox, so the running turn stops and processes end. Files are kept. Without `--idle` it happens at once; with it, Atlas waits until the pod is idle. `/cancel-resize` cancels the waiting request.
+
+`/resume` takes an optional sub-agent id to resume that sub-agent's stopped work: `/resume --agent <id>`.
+
+## Workspace commands
+
+| Command | What it does |
+| --- | --- |
+| `/skills` | Shows the skills this session can run |
+| `/mcp` | Shows the session's MCP servers, and signs one in |
+| `/shells` | Shows the agent's background shells |
+| `/artifacts` | Browses the artifacts you own and edits the data they read |
+
+In Atlas web and Mac, `/model` and `/help` open their pickers. The other four answer that they open in the app: on those surfaces, read the same information in Settings, the Details pane or the artifacts page.
+
+## Commands that are not in the menu
+
+`/agent` works when typed in full but is kept out of the list, because you reach for it only to intervene in a sub-agent:
+
+```text
+/agent say <id> <text>
+/agent stop <id>
+```
+
+Take the sub-agent id from its row in the session header. [Sub-agents](/cloud/sub-agents) covers when to message one.
+
+Every other command outside the menu is internal: stopping a service or a shell from the Details pane uses the same actions, and those rows already carry **Stop** and **Restart** buttons, so there is nothing to type.
+
+Replacing a pod is deliberately not a typed command either. When a pod is unhealthy the transcript offers a **Replace pod** action; it retires the pod and starts a fresh one with a full setup.
+
+## Skills are slash commands
+
+Skills you can invoke appear by name. A skill marked `user-invocable: false` stays out of the menu. A skill takes its own arguments, so `/release-notes` may write your release notes and `/research <question>` may research one. Type the name, then its argument. See [Skills](/cloud/skills).
+
+## Where to go next
+
+- [Messages](/cloud/messages): queue, stop and attach.
+- [Rewind and context](/cloud/rewind): the two scopes and the context window.
+- [Sandboxes](/cloud/sandboxes): what a resize or restart does to the pod.

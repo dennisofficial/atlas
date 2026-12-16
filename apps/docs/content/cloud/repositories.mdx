@@ -1,0 +1,79 @@
+---
+title: Repositories
+description: How a project clones its main and additional repositories, which branch sessions start from, and what changes when you add more than one.
+task: Work across repositories
+keywords:
+  - repository
+  - repositories
+  - clone
+  - multi repo
+  - monorepo
+  - additional repositories
+  - base branch
+  - no repository
+  - private repository
+---
+
+A project clones its repositories into the session's own sandbox. Nothing is cloned onto the machine you are using, and one session never sees another session's checkout.
+
+## The main repository
+
+The project's GitHub repository is cloned when a session starts its sandbox. That checkout is the working directory for the session, so relative paths, builds and test commands run there.
+
+- The clone follows the project's **Base branch** when one is set, and the repository's default branch when it is blank.
+- Atlas clones with a blob filter and switches to your GitHub identity, so `git push` and `gh` work in the session without a prompt. See [GitHub](/cloud/github).
+- The repository is cloned once per sandbox. Later turns reuse the checkout, and a new sandbox clones it again.
+- Atlas can only clone a repository that the connected GitHub account can read. An organisation may also need to approve the Atlas OAuth app before its private repositories are visible.
+
+Change the base branch in **Project settings → Overview**. The repository field itself is read-only; create another project to work in a different repository. When a pull request should target a branch other than the repository default, name it in the prompt.
+
+## Additional repositories
+
+Use additional repositories when one change spans more than one repository, such as a library and the app that consumes it.
+
+1. Open **Project settings → Overview**.
+2. Under **Additional repositories**, choose **Add repository** and pick a repository or paste `owner/name`.
+3. Choose **Save**.
+
+Each additional repository is cloned as a sibling folder of the main checkout, named after the repository without its owner. The agent reaches it by that folder name or an absolute path inside the sandbox.
+
+- Up to 10 additional repositories can be added.
+- Additional repositories clone their default branch. The project's **Base branch** applies to the main repository.
+- Repository names must be distinct within a project, because the folders sit side by side.
+- Each additional repository can be changed or removed independently. Removing one leaves the main repository alone.
+
+For example, add `example/ui` to a project whose main repository is `example/store`. Start a new session and ask:
+
+```text
+Find the checkout for store and the sibling checkout for ui. Trace how store imports the button component from ui. Report both branches and the relevant files. Do not edit anything.
+```
+
+Check that the answer names files from both repositories. For a change that needs two pull requests, specify a branch and base for each one. Ask the agent to link the pull requests and explain which must merge first.
+
+## A project without a repository
+
+**No repository** creates an empty workspace at a stable path for the project. Use it for notes, research or an artifact that does not belong in a repository. Tasks run normally, but there is nothing to clone, commit or open a pull request against.
+
+## Branches and pull requests
+
+The default branch flow is one branch per change:
+
+1. The session starts with the base branch checked out.
+2. Ask for a new branch before the agent commits, as [Your first pull request](/cloud/first-pr) does.
+3. The agent commits and pushes; a pull request from that branch targets the base branch you name.
+
+A session does not create a branch on its own. If two sessions on one project both commit to the base branch, they share that branch and their pushes can collide.
+
+## When a clone fails
+
+- **The repository is missing.** Check the repository name and that the connected account can see it. Reconnect GitHub if the account lost access.
+- **The clone times out.** A very large repository may exceed the ten minute clone timeout. Send the message again to retry the clone.
+- **An additional repository is missing.** Its folder is not created when its clone fails, and the session reports which repository failed. Fix access and start the session again.
+- **The setup script fails after the clone.** The clone worked; the failure is in the setup step. See [Setup scripts](/cloud/setup-scripts).
+
+## Related
+
+- [Projects and repositories](/cloud/projects) for project settings and the projects list.
+- [Sandboxes](/cloud/sandboxes) for the machine the clone lands on.
+- [GitHub](/cloud/github) for the connection and its scopes.
+- [Pull requests](/cloud/pull-requests) for what a session shows about its pull request.

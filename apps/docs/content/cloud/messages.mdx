@@ -1,0 +1,80 @@
+---
+title: Messages
+description: Send a message, queue one while the agent works, stop a turn, attach files and answer a question.
+task: Send and steer a message
+keywords:
+  - send
+  - queue
+  - steer
+  - stop turn
+  - retry
+  - attach
+  - upload
+  - image
+  - operator input
+  - turn
+---
+
+A message you send starts a turn: the agent reads the thread, calls tools and answers. You can keep working while it does, and you can change what it is doing.
+
+## Send a message
+
+Type in the box at the bottom of the transcript and press Enter. Shift+Enter adds a line instead of sending. On a phone, use the send button.
+
+To give the agent a file, use the plus button, **Attach files**, or drag the file onto the message box. Pasted images attach too. The agent sees the file as an attachment on that message; for a screenshot it sees the image itself.
+
+- A message can carry up to 20 attachments. Extra files are dropped with a notice, not silently.
+- A large file is uploaded in parts, so a big image or log is attached rather than refused.
+- An image that fits is inlined so the agent sees it in the message; a larger one is attached as a file.
+
+## Queue a message while the agent works
+
+Send while a turn is running and the message queues above the box instead of interrupting. The agent picks it up between tool steps, so it can steer the turn in progress; if the turn ends first, it starts the next turn.
+
+A queued row offers:
+
+- **Edit** to change the text before it is read.
+- **Remove** to withdraw it.
+- **Retry** when it failed to send.
+
+If two queued rows exist, they are read in order.
+
+## Stop a turn
+
+The stop button in the message box ends the running turn. Escape does the same while it works.
+
+- If you stop immediately, before the agent has replied or done work such as running a tool, Atlas can return the message and attachments to the box for editing.
+- If it had already answered, the answer stays in the transcript and the turn ends where it was.
+- A stopped turn shows a **Stopped** line. When there is more work to finish, it offers **Resume**, or you can send `/resume`.
+
+Stopping is not a rewind. Files the agent already changed are left as they are. To put the code and the conversation back, use [Rewind](/cloud/rewind).
+
+## Answer the agent's question
+
+When the agent needs something only you have, such as a login code or a token, it parks the turn and asks in the transcript under **Atlas needs you**. The turn is not lost, however long you take.
+
+- Paste the value into the card and send it. Atlas sends [private input](/cloud/private-input) to a file or a waiting command rather than adding the value as a message.
+- **Cancel** ends the request. The agent gets a refusal saying why and can try another way.
+
+You are the only one who can answer. A sub-agent asks the main thread to collect the value instead.
+
+## Act on a message
+
+Each message carries its actions beside it.
+
+| On | Action |
+| --- | --- |
+| Your message | **Copy**, **Rewind to here**, **Summarise up to here** |
+| The agent's answer | **Copy** |
+
+**Rewind to here** and **Summarise up to here** change the conversation rather than adding to it. Both are covered in [Rewind and context](/cloud/rewind).
+
+## When a turn fails
+
+A failed turn shows a card with what went wrong and what to do about it. Depending on the cause it offers **Retry**, **Resume**, fixing a sign-in, switching the model or opening the sub-agent that failed. After you fix a credential or pick another model, retry the turn rather than retyping the message.
+
+## Where to go next
+
+- [Commands](/cloud/commands): the slash commands a message can run.
+- [Changes](/cloud/changes): read what the turn changed.
+- [Sessions and threads](/cloud/sessions): the pod, the panes and archive.
