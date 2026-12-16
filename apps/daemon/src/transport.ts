@@ -103,6 +103,7 @@ export const listenWebSocket = (args: {
       return new Response('atlas-daemon', { status: 200 })
     },
     websocket: {
+      closeOnBackpressureLimit: true,
       open(ws) {
         ws.data.link = args.engine.connect({
           send: (text) => {
