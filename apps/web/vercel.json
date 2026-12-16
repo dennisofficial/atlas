@@ -2,6 +2,12 @@
   "framework": "nextjs",
   "redirects": [
     { "source": "/docs", "destination": "https://docs.byatlas.io/", "permanent": true },
+    { "source": "/docs/", "destination": "https://docs.byatlas.io/", "permanent": true },
+    {
+      "source": "/docs/:path*/",
+      "destination": "https://docs.byatlas.io/:path*",
+      "permanent": true
+    },
     {
       "source": "/docs/:path*",
       "destination": "https://docs.byatlas.io/:path*",

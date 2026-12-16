@@ -3,9 +3,14 @@ import { describe, expect, test } from 'bun:test'
 import { ETurnStatus } from '@dltech/atlas-agent'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
-import { createAgent } from '../index'
+import { createAgent, type Agent } from '../index'
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const firstDelta = (agent: Agent) =>
+  new Promise<void>((resolve) => {
+    agent.on('chunk', ({ chunk }) => {
+      if (chunk.type === 'text-delta') resolve()
+    })
+  })
 
 const textOf = (request: { assembled: unknown } | undefined): string =>
   JSON.stringify(request?.assembled)
@@ -15,8 +20,9 @@ describe('interrupt settlement', () => {
     const model = new ScriptedModel([{ text: 'x'.repeat(60), streamMs: 600 }, { text: 'next' }])
     const agent = createAgent({ model })
 
+    const streaming = firstDelta(agent)
     const first = agent.send('go')
-    await sleep(30)
+    await streaming
     agent.interrupt()
     const late = agent.send('late')
     const [firstOutcome, lateOutcome] = await Promise.all([first, late])
@@ -51,8 +57,9 @@ describe('interrupt settlement', () => {
       freshDone()
     })
 
+    const streaming = firstDelta(agent)
     const first = agent.send('go')
-    await sleep(30)
+    await streaming
     agent.interrupt()
     const firstOutcome = await first
     await freshTurn
