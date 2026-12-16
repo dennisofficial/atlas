@@ -21,7 +21,9 @@ export function ProjectReorderProvider({
     if (event.canceled) return
     const { source } = event.operation
     if (!isSortable(source)) return
-    const move = projectMoveOf({ visibleIds, from: source.initialIndex, to: source.index })
+    const projectId = source.id
+    if (typeof projectId !== 'string') return
+    const move = projectMoveOf({ visibleIds, projectId, to: source.index })
     if (move !== null) onMoveProject(move)
   }
   return <DragDropProvider onDragEnd={handleDragEnd}>{children}</DragDropProvider>

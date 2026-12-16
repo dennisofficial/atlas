@@ -56,6 +56,8 @@ export const corsOptionsFor = (args: {
     'atlas-client-version',
     'trpc-accept',
     REQUEST_ID_HEADER,
+    'cache-control',
+    'last-event-id',
   ],
   exposedHeaders: ['set-auth-token', REQUEST_ID_HEADER],
 })

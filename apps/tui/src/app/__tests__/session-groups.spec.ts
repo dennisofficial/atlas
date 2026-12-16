@@ -3,7 +3,9 @@ import { describe, expect, test } from 'bun:test'
 import { ESessionStatus } from '@dltech/atlas-core'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
-import { NO_PROJECT_LABEL, sessionListingOf } from '../session-groups'
+import { NO_PROJECT_KEY, NO_PROJECT_NAME } from '@dltech/atlas-client/stream'
+
+import { sessionListingOf } from '../session-groups'
 
 const rowOf = (args: {
   sessionId: string
@@ -59,14 +61,14 @@ const ROWS = [
 const NOW = 1_800_000_000_000
 
 describe('sessionListingOf', () => {
-  test('groups sessions under projects in API order, newest first, no project first', () => {
+  test('groups sessions under projects in API order, oldest first, no project first', () => {
     const listing = sessionListingOf({ rows: ROWS, projects: PROJECTS, now: NOW })
 
-    expect(listing.rows.map((row) => row.threadId)).toEqual(['loose', 'b-one', 'a-new', 'a-old'])
+    expect(listing.rows.map((row) => row.threadId)).toEqual(['loose', 'b-one', 'a-old', 'a-new'])
     expect(listing.groups?.map((group) => [group.label, group.firstThreadId])).toEqual([
-      [NO_PROJECT_LABEL, 'loose'],
+      [NO_PROJECT_NAME, 'loose'],
       ['Beta', 'b-one'],
-      ['Alpha', 'a-new'],
+      ['Alpha', 'a-old'],
     ])
     expect(listing.shownProjectIds).toEqual(['beta', 'alpha'])
   })
@@ -75,7 +77,7 @@ describe('sessionListingOf', () => {
     const listing = sessionListingOf({ rows: ROWS, projects: PROJECTS, now: NOW })
 
     expect(listing.groups?.map((group) => [group.key, group.rowCount, group.unreadCount])).toEqual([
-      ['no-project', 1, 0],
+      [NO_PROJECT_KEY, 1, 0],
       ['beta', 1, 1],
       ['alpha', 2, 1],
     ])
@@ -106,7 +108,7 @@ describe('sessionListingOf', () => {
       now: NOW,
     })
 
-    expect(listing.groups?.map((group) => group.label)).toEqual([NO_PROJECT_LABEL])
+    expect(listing.groups?.map((group) => group.label)).toEqual([NO_PROJECT_NAME])
     expect(listing.projectOf.get('gone')).toBeNull()
   })
 

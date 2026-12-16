@@ -20,6 +20,7 @@ const rowOf = (sessionId: string): StreamSessionRow => ({
 const fakeList = () => {
   let rows: readonly StreamSessionRow[] | undefined
   const listeners = new Set<() => void>()
+  const projectsListeners = new Set<() => void>()
   const state = { closed: 0 }
   const list: FollowedSessionList = {
     getSnapshot: () => rows,
@@ -27,14 +28,31 @@ const fakeList = () => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
+    subscribeProjectsChanged: (listener) => {
+      projectsListeners.add(listener)
+      return () => void projectsListeners.delete(listener)
+    },
     close: () => void (state.closed += 1),
   }
   const push = (next: readonly StreamSessionRow[]) => {
     rows = next
     for (const listener of listeners) listener()
   }
-  return { list, push, state, listeners }
+  const pushSnapshot = (next: readonly StreamSessionRow[]) => {
+    push(next)
+    for (const listener of projectsListeners) listener()
+  }
+  const pushProjects = () => {
+    for (const listener of projectsListeners) listener()
+  }
+  return { list, push, pushSnapshot, pushProjects, state, listeners, projectsListeners }
 }
+
+const bareList = (followed: FollowedSessionList): FollowedSessionList => ({
+  getSnapshot: followed.getSnapshot,
+  subscribe: followed.subscribe,
+  close: followed.close,
+})
 
 describe('sessions feed', () => {
   it('writes nothing before the first snapshot and every change after', () => {
@@ -84,5 +102,77 @@ describe('sessions feed', () => {
     feed.retain()
     expect(written).toHaveLength(2)
     expect(fake.state.closed).toBe(1)
+  })
+
+  it('asks for projects on a projects change and on every snapshot, not on row deltas', () => {
+    const fake = fakeList()
+    let projects = 0
+    const written: (readonly StreamSessionRow[])[] = []
+    const feed = createSessionsFeed({
+      follow: () => fake.list,
+      write: (rows) => written.push(rows),
+      onProjectsChanged: () => void (projects += 1),
+    })
+    feed.retain()
+
+    fake.pushProjects()
+    expect(projects).toBe(1)
+
+    fake.pushSnapshot([rowOf('a')])
+    expect(projects).toBe(2)
+
+    fake.pushSnapshot([rowOf('a'), rowOf('b')])
+    expect(projects).toBe(3)
+
+    fake.push([rowOf('a'), rowOf('b'), rowOf('c')])
+    expect(projects).toBe(3)
+
+    expect(written.map((rows) => rows.length)).toEqual([1, 2, 3])
+  })
+
+  it('announces projects again on the snapshot of a re-opened connection', () => {
+    const fake = fakeList()
+    let projects = 0
+    const feed = createSessionsFeed({
+      follow: () => fake.list,
+      write: () => undefined,
+      onProjectsChanged: () => void (projects += 1),
+    })
+    const release = feed.retain()
+    fake.pushSnapshot([rowOf('a')])
+    release()
+    feed.retain()
+    fake.pushSnapshot([rowOf('a')])
+    expect(projects).toBe(2)
+  })
+
+  it('stops asking for projects after the last holder releases', () => {
+    const fake = fakeList()
+    let projects = 0
+    const feed = createSessionsFeed({
+      follow: () => fake.list,
+      write: () => undefined,
+      onProjectsChanged: () => void (projects += 1),
+    })
+    feed.retain()()
+    fake.pushSnapshot([rowOf('a')])
+    fake.pushProjects()
+    expect(projects).toBe(0)
+    expect(fake.projectsListeners.size).toBe(0)
+  })
+
+  it('follows a list that announces no projects at all', () => {
+    const fake = fakeList()
+    const written: (readonly StreamSessionRow[])[] = []
+    const feed = createSessionsFeed({
+      follow: () => bareList(fake.list),
+      write: (rows) => written.push(rows),
+      onProjectsChanged: () => {
+        throw new Error('a list without projects must not ask for them')
+      },
+    })
+    feed.retain()
+    fake.pushSnapshot([rowOf('a')])
+    expect(written.map((rows) => rows.length)).toEqual([1])
   })
 })

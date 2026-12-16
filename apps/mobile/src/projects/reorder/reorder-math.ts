@@ -1,4 +1,4 @@
-import { moveProjectId } from '@dltech/atlas-client/stream'
+import { moveProjectId, sidebarProjectMove } from '@dltech/atlas-client/stream'
 
 export interface ISpring {
   damping: number
@@ -82,16 +82,21 @@ export interface IProjectMove {
 
 export const projectMoveOf = ({
   ids,
-  from,
+  projectId,
   to,
 }: {
   ids: readonly string[]
-  from: number
+  projectId: string
   to: number
 }): IProjectMove | null => {
-  const projectId = ids[from]
-  if (projectId === undefined || from === to) return null
-  const rest = ids.filter((id) => id !== projectId)
-  const beforeProjectId = rest[to] ?? null
-  return { ids: moveProjectId({ ids, projectId, beforeProjectId }), projectId, beforeProjectId }
+  const move = sidebarProjectMove({ ids, projectId, to })
+  if (move === null) return null
+  return {
+    ...move,
+    ids: moveProjectId({
+      ids,
+      projectId: move.projectId,
+      beforeProjectId: move.beforeProjectId,
+    }),
+  }
 }

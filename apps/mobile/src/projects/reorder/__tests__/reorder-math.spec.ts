@@ -39,12 +39,12 @@ describe('projectMoveOf', () => {
   const ids = ['a', 'b', 'c', 'd']
 
   it('names the project it lands before', () => {
-    expect(projectMoveOf({ ids, from: 0, to: 2 })).toEqual({
+    expect(projectMoveOf({ ids, projectId: 'a', to: 2 })).toEqual({
       ids: ['b', 'c', 'a', 'd'],
       projectId: 'a',
       beforeProjectId: 'd',
     })
-    expect(projectMoveOf({ ids, from: 3, to: 1 })).toEqual({
+    expect(projectMoveOf({ ids, projectId: 'd', to: 1 })).toEqual({
       ids: ['a', 'd', 'b', 'c'],
       projectId: 'd',
       beforeProjectId: 'b',
@@ -52,16 +52,16 @@ describe('projectMoveOf', () => {
   })
 
   it('moves to the end with no project after it', () => {
-    expect(projectMoveOf({ ids, from: 1, to: 3 })).toEqual({
+    expect(projectMoveOf({ ids, projectId: 'b', to: 3 })).toEqual({
       ids: ['a', 'c', 'd', 'b'],
       projectId: 'b',
       beforeProjectId: null,
     })
   })
 
-  it('makes no move for a drop in place or an unknown index', () => {
-    expect(projectMoveOf({ ids, from: 2, to: 2 })).toBeNull()
-    expect(projectMoveOf({ ids, from: 9, to: 0 })).toBeNull()
+  it('makes no move for a drop in place or an unknown project', () => {
+    expect(projectMoveOf({ ids, projectId: 'c', to: 2 })).toBeNull()
+    expect(projectMoveOf({ ids, projectId: 'zz', to: 0 })).toBeNull()
   })
 })
 

@@ -36,7 +36,7 @@ export const ReorderProjectsScreen = () => {
     positions.value = positionsOf(idsKey.length === 0 ? [] : idsKey.split(','))
   }, [idsKey, positions])
 
-  const handleDrop = (move: { from: number; to: number }) => void handleMove(move)
+  const handleDrop = (move: { projectId: string; to: number }) => void handleMove(move)
 
   return (
     <ScrollView

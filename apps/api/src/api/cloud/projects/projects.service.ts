@@ -17,6 +17,7 @@ import {
   type ProjectPhotoService,
 } from '../../../agent'
 import { reposOf, toProject } from './live-project'
+import { lockProjectOrder, notifyProjectsChanged } from './projects-move'
 import { assertProjectRules } from './projects.rules'
 import { withRepoTracking } from './project-repo-tracking'
 
@@ -80,6 +81,7 @@ export class ProjectsService {
     beforeProjectId: string | null
   }): Promise<Project[]> {
     await db.transaction(async (tx) => {
+      await lockProjectOrder({ tx, userId: args.userId })
       const rows = await tx.orm.public.Project.select('id', 'sidebarPosition')
         .where({ ownerUserId: args.userId })
         .orderBy([(project) => project.sidebarPosition.asc(), (project) => project.createdAt.asc()])
@@ -95,11 +97,13 @@ export class ProjectsService {
         projectId: args.projectId,
         beforeProjectId: args.beforeProjectId,
       })
+      if (order.every((id, position) => ids[position] === id)) return
       const positionOf = new Map(rows.map((row) => [row.id, row.sidebarPosition]))
       for (const [position, id] of order.entries()) {
         if (positionOf.get(id) === position) continue
         await tx.orm.public.Project.where({ id }).update({ sidebarPosition: position })
       }
+      await notifyProjectsChanged({ tx, userId: args.userId })
     })
     return this.list({ userId: args.userId })
   }

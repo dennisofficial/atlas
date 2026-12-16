@@ -87,6 +87,11 @@ export class SessionsSubscription {
     this.args.connection.send({ type: 'remove', id: this.id, sessionId })
   }
 
+  projectsChanged(): void {
+    if (this.stopped) return
+    this.args.connection.send({ type: 'projects-changed', id: this.id })
+  }
+
   fail(): void {
     if (this.stopped) return
     this.args.connection.send({ type: 'error', id: this.id, code: EStreamErrorCode.Internal })

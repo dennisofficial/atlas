@@ -36,6 +36,7 @@ const rowOf = (args: {
   sessionId: string
   title: string
   updatedAt: string
+  createdAt?: string
   archivedAt?: string
 }): StreamSessionRow => ({
   sessionId: args.sessionId,
@@ -43,7 +44,7 @@ const rowOf = (args: {
   title: args.title,
   naming: false,
   mainThreadId: 'thread-1',
-  createdAt: args.updatedAt,
+  createdAt: args.createdAt ?? args.updatedAt,
   updatedAt: args.updatedAt,
   archivedAt: args.archivedAt ?? null,
   model: { ref: 'claude-sonnet-4-5', effort: 'high', fast: false },
@@ -56,12 +57,14 @@ const OPENED_TITLE = 'the session I had open'
 const NEWER = rowOf({
   sessionId: 'session-a',
   title: NEWER_TITLE,
+  createdAt: '2026-10-28T00:00:00.000Z',
   updatedAt: '2026-11-20T00:00:00.000Z',
 })
 
 const OPENED = rowOf({
   sessionId: 'session-b',
   title: OPENED_TITLE,
+  createdAt: '2026-10-30T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
 })
 

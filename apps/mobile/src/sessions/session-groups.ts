@@ -2,18 +2,18 @@ import {
   ESessionDisplay,
   EPeerBucket,
   isSessionUnreadOf,
+  NO_PROJECT_KEY,
+  NO_PROJECT_NAME,
   nestPeers,
   type PeerTreeNode,
   peerBucketOf,
   sessionDisplayOf,
+  sidebarGroupsOf,
   unreadCountsByProject,
 } from '@dltech/atlas-client/stream'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 
 export type SessionPullRequest = NonNullable<SessionSummary['pullRequest']>
-
-export const NO_PROJECT_KEY = '__no-project__'
-export const NO_PROJECT_NAME = 'No project'
 
 export enum EWorkKind {
   PullRequest = 'pull-request',
@@ -60,44 +60,6 @@ export interface IProjectGroup {
 export interface ISessionPartition {
   groups: IProjectGroup[]
   archived: IProjectGroup[]
-}
-
-interface IPlacedProject {
-  name: string
-  sessions: SessionSummary[]
-}
-
-const timeOf = (stamp: string): number => {
-  const parsed = Date.parse(stamp)
-  return Number.isNaN(parsed) ? 0 : parsed
-}
-
-const placementOf = ({
-  projectId,
-  nameOf,
-}: {
-  projectId: string | null
-  nameOf: ReadonlyMap<string, string>
-}): { key: string; name: string } | undefined => {
-  const name = projectId === null ? NO_PROJECT_NAME : nameOf.get(projectId)
-  return name === undefined ? undefined : { key: projectId ?? NO_PROJECT_KEY, name }
-}
-
-const placedOf = ({
-  sessions,
-  nameOf,
-}: {
-  sessions: readonly SessionSummary[]
-  nameOf: ReadonlyMap<string, string>
-}): Map<string, IPlacedProject> => {
-  const placed = new Map<string, IPlacedProject>()
-  for (const summary of sessions) {
-    const placement = placementOf({ projectId: summary.projectId, nameOf })
-    if (placement === undefined) continue
-    const current = placed.get(placement.key) ?? { name: placement.name, sessions: [] }
-    placed.set(placement.key, { ...current, sessions: [...current.sessions, summary] })
-  }
-  return placed
 }
 
 export const sessionWorkOf = (
@@ -173,12 +135,6 @@ const entryOf = ({
   }
 }
 
-const byCreated = (left: SessionSummary, right: SessionSummary): number =>
-  timeOf(left.createdAt) - timeOf(right.createdAt)
-
-export const sortSessions = (sessions: readonly ISessionEntry[]): ISessionEntry[] =>
-  [...sessions].sort((left, right) => timeOf(left.createdAt) - timeOf(right.createdAt))
-
 export const partitionSessions = ({
   projects,
   sessions,
@@ -186,40 +142,27 @@ export const partitionSessions = ({
   projects: readonly IProjectSummary[]
   sessions: readonly SessionSummary[]
 }): ISessionPartition => {
-  const nameOf = new Map(projects.map((project) => [project.id, project.name]))
-  const placed = placedOf({ sessions, nameOf })
   const unreadOf = activeUnreadCountsOf(sessions)
-  const entriesOfBucket: Record<EPeerBucket, Map<string, ISessionEntry[]>> = {
-    [EPeerBucket.Active]: new Map(),
-    [EPeerBucket.Archived]: new Map(),
-  }
-  for (const [key, project] of placed) {
-    for (const node of nestPeers([...project.sessions].sort(byCreated))) {
-      const entries = entriesOfBucket[peerBucketOf({ row: node })]
-      entries.set(key, [...(entries.get(key) ?? []), entryOf({ node, projectName: project.name })])
-    }
-  }
-  const groupsOf = (bucket: EPeerBucket): IProjectGroup[] => [
-    {
-      key: NO_PROJECT_KEY,
-      name: NO_PROJECT_NAME,
-      projectId: null,
-      photoUrl: null,
-      unread: unreadOf.get(null) ?? 0,
-      sessions: sortSessions(entriesOfBucket[bucket].get(NO_PROJECT_KEY) ?? []),
-    },
-    ...projects.map((project) => ({
-      key: project.id,
-      name: project.name,
-      projectId: project.id,
-      photoUrl: project.photoUrl,
-      unread: unreadOf.get(project.id) ?? 0,
-      sessions: sortSessions(entriesOfBucket[bucket].get(project.id) ?? []),
-    })),
-  ]
-  const nonEmpty = (group: IProjectGroup) => group.sessions.length > 0
+  const ordered = sidebarGroupsOf({ projects, sessions })
+  const groupsOf = (bucket: EPeerBucket): IProjectGroup[] =>
+    ordered.flatMap(({ project, sessions: nodes }) => {
+      const members = nodes
+        .filter((node) => peerBucketOf({ row: node }) === bucket)
+        .map((node) => entryOf({ node, projectName: project?.name ?? NO_PROJECT_NAME }))
+      if (members.length === 0) return []
+      return [
+        {
+          key: project?.id ?? NO_PROJECT_KEY,
+          name: project?.name ?? NO_PROJECT_NAME,
+          projectId: project?.id ?? null,
+          photoUrl: project?.photoUrl ?? null,
+          unread: unreadOf.get(project?.id ?? null) ?? 0,
+          sessions: members,
+        },
+      ]
+    })
   return {
-    groups: groupsOf(EPeerBucket.Active).filter(nonEmpty),
-    archived: groupsOf(EPeerBucket.Archived).filter(nonEmpty),
+    groups: groupsOf(EPeerBucket.Active),
+    archived: groupsOf(EPeerBucket.Archived),
   }
 }

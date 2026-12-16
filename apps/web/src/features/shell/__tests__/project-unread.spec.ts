@@ -4,8 +4,9 @@ import { ESessionStatus } from '@dltech/atlas-core'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 
 import { unreadByProjectOf } from '../project-unread'
-import { nestPeers, rowOf } from '../session-rows'
-import { agoIso } from './fixtures'
+import { mergeSessions } from '../session-rows'
+import type { ProjectThreads } from '../thread-partition'
+import { agoIso, projectOf } from './fixtures'
 
 const summaryOf = (args: {
   id: string
@@ -31,16 +32,24 @@ const summaryOf = (args: {
   ...(args.spawnedBy === undefined ? {} : { spawnedBy: args.spawnedBy }),
 })
 
-const groupOf = (args: { summaries: SessionSummary[] }) => ({
-  project: null,
-  sessions: nestPeers(args.summaries.map(rowOf)),
-})
+const groupOf = (args: {
+  projectId: string | null
+  summaries: SessionSummary[]
+}): ProjectThreads => {
+  const entries = [
+    { project: args.projectId === null ? null : projectOf(args.projectId), sessions: [] },
+  ]
+  const [group] = mergeSessions({ entries, sessions: args.summaries })
+  if (group === undefined) throw new Error('mergeSessions returned no group')
+  return group
+}
 
 describe('unreadByProjectOf', () => {
   it('counts unread sessions per project, and a teammate only while it waits', () => {
     const counts = unreadByProjectOf({
       groups: [
         groupOf({
+          projectId: 'p1',
           summaries: [
             summaryOf({ id: 'root', projectId: 'p1', unread: true }),
             summaryOf({ id: 'child', projectId: 'p1', unread: true, spawnedBy: 'root' }),
@@ -55,6 +64,7 @@ describe('unreadByProjectOf', () => {
           ],
         }),
         groupOf({
+          projectId: null,
           summaries: [summaryOf({ id: 'loose', projectId: null, unread: true })],
         }),
       ],
@@ -67,6 +77,7 @@ describe('unreadByProjectOf', () => {
     const counts = unreadByProjectOf({
       groups: [
         groupOf({
+          projectId: 'p1',
           summaries: [summaryOf({ id: 'root', projectId: 'p1', unread: true })],
         }),
       ],

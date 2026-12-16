@@ -1,6 +1,4 @@
-import { moveProjectId } from '@dltech/atlas-client/stream'
-
-import type { SessionProject } from './session-groups'
+export { reorderedProjects } from '@dltech/atlas-client/stream'
 
 export enum EProjectStep {
   Up = 'up',
@@ -35,17 +33,4 @@ export const projectMoveOf = (args: {
   const nextAt = args.projectIds.indexOf(next)
   if (nextAt === -1) return null
   return { projectId: args.projectId, beforeProjectId: args.projectIds[nextAt + 1] ?? null }
-}
-
-export const reorderedProjects = <Project extends SessionProject>(args: {
-  projects: readonly Project[]
-  move: ProjectMove
-}): readonly Project[] => {
-  const byId = new Map(args.projects.map((project) => [project.id, project]))
-  return moveProjectId({ ids: args.projects.map((project) => project.id), ...args.move }).flatMap(
-    (id) => {
-      const project = byId.get(id)
-      return project === undefined ? [] : [project]
-    },
-  )
 }

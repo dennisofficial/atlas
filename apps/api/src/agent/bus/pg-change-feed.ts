@@ -1,10 +1,19 @@
 import type { ChangeFeed } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
-import { PG_CHANGE_CHANNEL, sessionChangeSchema, type SessionChange } from '@dltech/atlas-protocol'
+import {
+  PG_CHANGE_CHANNEL,
+  PG_PROJECTS_CHANGED_CHANNEL,
+  projectsChangedOfPayload,
+  sessionChangeSchema,
+  type SessionChange,
+} from '@dltech/atlas-protocol'
 
 import { startPgListener, type PgListenerClient } from './pg-listener'
 
-export type PgChangeFeed = ChangeFeed & { close(): Promise<void> }
+export type PgChangeFeed = ChangeFeed & {
+  onProjectsChanged(listener: (userId: string) => void): () => void
+  close(): Promise<void>
+}
 
 export const startPgChangeFeed = (args: {
   url: string
@@ -13,10 +22,11 @@ export const startPgChangeFeed = (args: {
   log?: LogPort | undefined
 }): PgChangeFeed => {
   const changeListeners = new Set<(change: SessionChange) => void>()
+  const projectsListeners = new Set<(userId: string) => void>()
   const gapListeners = new Set<() => void>()
   const listener = startPgListener({
     url: args.url,
-    channels: [PG_CHANGE_CHANNEL],
+    channels: [PG_CHANGE_CHANNEL, PG_PROJECTS_CHANGED_CHANNEL],
     applicationName: args.applicationName ?? 'atlas-change-feed',
     createClient: args.createClient,
     log: args.log,
@@ -31,6 +41,17 @@ export const startPgChangeFeed = (args: {
     }
     for (const changeListener of [...changeListeners]) changeListener(change)
   })
+  listener.on(PG_PROJECTS_CHANGED_CHANNEL, (payload) => {
+    const change = projectsChangedOfPayload(payload)
+    if (change === undefined) {
+      args.log?.warn({
+        source: 'bus.pg-change-feed',
+        message: 'dropped malformed projects changed payload',
+      })
+      return
+    }
+    for (const projectsListener of [...projectsListeners]) projectsListener(change.userId)
+  })
   listener.onReconnect(() => {
     for (const gapListener of [...gapListeners]) gapListener()
   })
@@ -40,6 +61,13 @@ export const startPgChangeFeed = (args: {
       changeListeners.add(changeListener)
       return () => {
         changeListeners.delete(changeListener)
+      }
+    },
+
+    onProjectsChanged(projectsListener) {
+      projectsListeners.add(projectsListener)
+      return () => {
+        projectsListeners.delete(projectsListener)
       }
     },
 

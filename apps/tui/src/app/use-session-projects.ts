@@ -1,7 +1,9 @@
 import { useCallback, useRef, type MutableRefObject } from 'react'
 
+import { createProjectMoveGate, reorderedProjects } from '@dltech/atlas-client/stream'
+
 import { selectedThread, type ThreadsState } from '../ui/threads-model'
-import { projectMoveOf, reorderedProjects, type EProjectStep } from './project-reorder'
+import { projectMoveOf, type EProjectStep } from './project-reorder'
 import type { SessionListing, SessionProject } from './session-groups'
 import type { ArchiveScope } from './use-archived-sessions'
 
@@ -16,6 +18,7 @@ export type SessionProjectsPort = {
 export type SessionProjectsControl = {
   projectsOf: () => readonly ArchiveScope[]
   handleProjectsShown: () => void
+  handleProjectsChanged: () => void
   moveProject: (step: EProjectStep) => void
   selectedProject: () => ArchiveScope | null
   projectNameOf: (projectId: string | null) => string | null
@@ -30,6 +33,8 @@ export function useSessionProjects(args: {
   onProblem: (reason: string) => void
 }): SessionProjectsControl {
   const moveSequence = useRef(0)
+  const fetchSequence = useRef(0)
+  const gate = useRef(createProjectMoveGate())
   const argsRef = useRef(args)
   argsRef.current = args
 
@@ -44,13 +49,29 @@ export function useSessionProjects(args: {
     [],
   )
 
-  const handleProjectsShown = useCallback(() => {
+  const refreshProjects = useCallback(() => {
     const port = argsRef.current.port()
     if (port === null || port === undefined) return
-    port.listProjects().then(putProjects, () => {
-      argsRef.current.onProblem('could not list projects')
-    })
+    const sequence = fetchSequence.current + 1
+    fetchSequence.current = sequence
+    port.listProjects().then(
+      (listed) => {
+        if (fetchSequence.current === sequence) putProjects(listed)
+      },
+      () => {
+        if (fetchSequence.current === sequence) argsRef.current.onProblem('could not list projects')
+      },
+    )
   }, [putProjects])
+
+  const handleProjectsChanged = useCallback(() => {
+    if (!gate.current.requestRefresh()) return
+    refreshProjects()
+  }, [refreshProjects])
+
+  const settleMove = useCallback(() => {
+    if (gate.current.settleMove()) refreshProjects()
+  }, [refreshProjects])
 
   const moveProject = useCallback(
     (step: EProjectStep) => {
@@ -75,27 +96,28 @@ export function useSessionProjects(args: {
 
       const sequence = moveSequence.current + 1
       moveSequence.current = sequence
+      fetchSequence.current += 1
+      gate.current.startMove()
       const isLatest = (): boolean => moveSequence.current === sequence
 
       putProjects(reorderedProjects({ projects, move }))
       port.moveProject(move).then(
         (saved) => {
           if (isLatest()) putProjects(saved)
+          settleMove()
         },
         () => {
-          if (!isLatest()) return
-          putProjects(projects)
-          argsRef.current.onProblem('could not move the project')
-          port.listProjects().then(
-            (listed) => {
-              if (isLatest()) putProjects(listed)
-            },
-            () => undefined,
-          )
+          const refreshHeld = gate.current.settleMove()
+          const latest = isLatest()
+          if (latest) {
+            putProjects(projects)
+            argsRef.current.onProblem('could not move the project')
+          }
+          if (latest || refreshHeld) refreshProjects()
         },
       )
     },
-    [putProjects],
+    [putProjects, refreshProjects, settleMove],
   )
 
   const selectedProject = useCallback((): ArchiveScope | null => {
@@ -112,5 +134,12 @@ export function useSessionProjects(args: {
     return args.held.current?.find((project) => project.id === projectId)?.name ?? null
   }, [])
 
-  return { projectsOf, handleProjectsShown, moveProject, selectedProject, projectNameOf }
+  return {
+    projectsOf,
+    handleProjectsShown: handleProjectsChanged,
+    handleProjectsChanged,
+    moveProject,
+    selectedProject,
+    projectNameOf,
+  }
 }

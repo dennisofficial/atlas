@@ -86,7 +86,7 @@ const mount = async (
 }
 
 describe('the session list', () => {
-  test('paints a row per unarchived session, newest first', async () => {
+  test('paints a row per unarchived session, oldest first', async () => {
     const mounted = await mount()
 
     try {
@@ -105,7 +105,7 @@ describe('the session list', () => {
 
       const frame = await frameShowing({ setup: mounted.setup, text: 'newer work', within: WITHIN })
       expect(frame).toContain('older work')
-      expect(frame.indexOf('newer work')).toBeLessThan(frame.indexOf('older work'))
+      expect(frame.indexOf('older work')).toBeLessThan(frame.indexOf('newer work'))
     } finally {
       await teardown(mounted.setup)
     }

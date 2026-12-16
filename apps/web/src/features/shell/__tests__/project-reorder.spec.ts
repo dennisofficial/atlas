@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'bun:test'
-import { QueryClient } from '@tanstack/react-query'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 
 import type { Project, ProjectMove } from '@dltech/atlas-wire/web'
 
 import { PROJECTS_KEY } from '@/lib/cloud-keys'
 
 import { projectMoveOf, reorderedProjects } from '../project-reorder'
-import { moveProjectInCache } from '../use-project-reorder'
+import { moveProjectInCache, requestProjectsRefresh } from '../use-project-reorder'
 import { projectOf } from './fixtures'
 
 const idsOf = (projects: readonly Project[]) => projects.map((project) => project.id)
@@ -15,28 +15,60 @@ describe('projectMoveOf', () => {
   const visibleIds = ['a', 'b', 'c', 'd']
 
   it('targets the project after the drop slot when moving down', () => {
-    expect(projectMoveOf({ visibleIds, from: 0, to: 2 })).toEqual({
+    expect(projectMoveOf({ visibleIds, projectId: 'a', to: 2 })).toEqual({
       projectId: 'a',
       beforeProjectId: 'd',
     })
   })
 
   it('targets the project at the drop slot when moving up', () => {
-    expect(projectMoveOf({ visibleIds, from: 3, to: 0 })).toEqual({
+    expect(projectMoveOf({ visibleIds, projectId: 'd', to: 0 })).toEqual({
       projectId: 'd',
       beforeProjectId: 'a',
     })
   })
 
   it('moves to the end with a null target', () => {
-    expect(projectMoveOf({ visibleIds, from: 1, to: 3 })).toEqual({
+    expect(projectMoveOf({ visibleIds, projectId: 'b', to: 3 })).toEqual({
       projectId: 'b',
       beforeProjectId: null,
     })
   })
 
   it('skips a drop on the same slot', () => {
-    expect(projectMoveOf({ visibleIds, from: 2, to: 2 })).toBeNull()
+    expect(projectMoveOf({ visibleIds, projectId: 'c', to: 2 })).toBeNull()
+  })
+})
+
+describe('projectMoveOf during a live projects refresh', () => {
+  it('moves the dragged project when a refresh shifted it to another index', () => {
+    const visibleIds = ['d', 'a', 'b', 'c']
+
+    expect(projectMoveOf({ visibleIds, projectId: 'a', to: 0 })).toEqual({
+      projectId: 'a',
+      beforeProjectId: 'd',
+    })
+  })
+
+  it('never moves whatever now sits at the index the drag started on', () => {
+    const visibleIds = ['c', 'b', 'a']
+
+    expect(projectMoveOf({ visibleIds, projectId: 'a', to: 1 })).toEqual({
+      projectId: 'a',
+      beforeProjectId: 'b',
+    })
+  })
+
+  it('holds still when the refresh left the dragged project at the drop slot', () => {
+    const visibleIds = ['d', 'a', 'b', 'c']
+
+    expect(projectMoveOf({ visibleIds, projectId: 'a', to: 1 })).toBeNull()
+  })
+
+  it('drops the move when a refresh removed the dragged project', () => {
+    const visibleIds = ['b', 'c', 'd']
+
+    expect(projectMoveOf({ visibleIds, projectId: 'a', to: 2 })).toBeNull()
   })
 })
 
@@ -136,5 +168,64 @@ describe('moveProjectInCache', () => {
     await firstMove
     expect(cachedIds(client)).toEqual(['b', 'a', 'c'])
     expect(errors).toHaveLength(1)
+  })
+})
+
+describe('requestProjectsRefresh', () => {
+  it('refreshes projects at once when no move is in flight', async () => {
+    const client = clientWith(['a', 'b', 'c'].map(projectOf))
+    const invalidate = spyOn(client, 'invalidateQueries').mockImplementation(() =>
+      Promise.resolve(),
+    )
+    requestProjectsRefresh(client)
+    await Bun.sleep(0)
+    expect(invalidate.mock.calls).toHaveLength(1)
+  })
+
+  it('defers a refresh until an in-flight move settles', async () => {
+    const client = clientWith(['a', 'b', 'c'].map(projectOf))
+    const invalidate = spyOn(client, 'invalidateQueries').mockImplementation(() =>
+      Promise.resolve(),
+    )
+    const send = Promise.withResolvers<Project[]>()
+    const moving = moveProjectInCache({
+      client,
+      move,
+      send: () => send.promise,
+      onError: () => {},
+    })
+    await Bun.sleep(0)
+    requestProjectsRefresh(client)
+    expect(invalidate.mock.calls).toHaveLength(0)
+    send.resolve(['c', 'a', 'b'].map(projectOf))
+    await moving
+    await Bun.sleep(0)
+    expect(invalidate.mock.calls).toHaveLength(1)
+  })
+
+  it('refetches over a pending first read so a newer order is not lost', async () => {
+    const client = new QueryClient()
+    const first = Promise.withResolvers<{ value: Project[] }>()
+    const second = Promise.withResolvers<{ value: Project[] }>()
+    let calls = 0
+    const queryFn = (): Promise<{ value: Project[] }> => {
+      calls += 1
+      return calls === 1 ? first.promise : second.promise
+    }
+    const observer = new QueryObserver(client, {
+      queryKey: [PROJECTS_KEY],
+      queryFn,
+      staleTime: Infinity,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await Bun.sleep(0)
+    requestProjectsRefresh(client)
+    first.resolve({ value: ['a', 'b', 'c'].map(projectOf) })
+    await Bun.sleep(0)
+    expect(calls).toBe(2)
+    second.resolve({ value: ['c', 'a', 'b'].map(projectOf) })
+    await Bun.sleep(0)
+    expect(cachedIds(client)).toEqual(['c', 'a', 'b'])
+    unsubscribe()
   })
 })

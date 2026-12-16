@@ -82,6 +82,12 @@ export class SessionsListIndex {
     void this.request({ sessionId: change.sessionId, scope })
   }
 
+  handleProjectsChanged(userId: string): void {
+    for (const subscription of [...this.subscriptions]) {
+      if (subscription.userId === userId) subscription.projectsChanged()
+    }
+  }
+
   handleGap(): void {
     this.entries.clear()
     for (const subscription of [...this.subscriptions]) void subscription.resnap()

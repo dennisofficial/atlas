@@ -1,4 +1,10 @@
-import { EPeerBucket, peerBucketOf } from '@dltech/atlas-client/stream'
+import {
+  EPeerBucket,
+  NO_PROJECT_KEY,
+  NO_PROJECT_NAME,
+  peerBucketOf,
+  sortSidebarSessions,
+} from '@dltech/atlas-client/stream'
 import type {
   Project,
   SessionBucketCounts,
@@ -11,9 +17,7 @@ import type { RowView } from './row-status'
 export type SessionNode = WireSessionNode
 
 export { EPeerBucket as EThreadBucket } from '@dltech/atlas-client/stream'
-
-export const NO_PROJECT_KEY = '__no-project__'
-export const NO_PROJECT_NAME = 'No project'
+export { NO_PROJECT_KEY, NO_PROJECT_NAME }
 
 export type ShellSessionNode = SessionNode & {
   naming?: boolean
@@ -41,23 +45,11 @@ export interface ThreadPartition {
   archived: ProjectThreads[]
 }
 
-const isSet = (stamp: string | null | undefined): stamp is string =>
-  stamp !== null && stamp !== undefined
-
-const createdAtOf = (thread: WireThread): number => {
-  const parsed = Date.parse(thread.createdAt)
-  return Number.isNaN(parsed) ? 0 : parsed
-}
-
 export const bucketOf = (args: { thread: WireThread }): EPeerBucket =>
   peerBucketOf({ row: args.thread })
 
 export function sortSessions(sessions: readonly SessionNode[]): SessionNode[] {
-  return [...sessions].sort((left, right) => {
-    const pinned =
-      Number(isSet(right.mainThread.pinnedAt)) - Number(isSet(left.mainThread.pinnedAt))
-    return pinned !== 0 ? pinned : createdAtOf(left.mainThread) - createdAtOf(right.mainThread)
-  })
+  return sortSidebarSessions({ sessions, threadOf: (session) => session.mainThread })
 }
 
 const withSessions = (entries: ProjectThreads[]): ProjectThreads[] =>

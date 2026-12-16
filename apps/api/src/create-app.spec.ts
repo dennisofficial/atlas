@@ -83,3 +83,63 @@ describe('createApp credentialed CORS', () => {
     expect(corsOptions.origin).toBeFunction()
   })
 })
+
+const STREAM_REQUEST_HEADERS = [
+  'authorization',
+  'content-type',
+  'atlas-client-version',
+  'trpc-accept',
+  'cache-control',
+  'last-event-id',
+]
+
+describe('createApp CORS for the session stream', () => {
+  let app: INestApplication
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({}).compile()
+    app = module.createNestApplication()
+    app.enableCors(corsOptions)
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  const streamPreflight = (origin: string) =>
+    request(app.getHttpServer())
+      .options('/v1/trpc/sessionStream.list')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'GET')
+      .set('Access-Control-Request-Headers', STREAM_REQUEST_HEADERS.join(', '))
+
+  const allowedHeadersOf = (response: { headers: Record<string, string> }): string[] =>
+    (response.headers['access-control-allow-headers'] ?? '')
+      .split(',')
+      .map((header) => header.trim().toLowerCase())
+
+  it('lets the Expo web origin send every header the stream sends', async () => {
+    const response = await streamPreflight('http://localhost:8081')
+
+    expect(response.headers['access-control-allow-origin']).toBe('http://localhost:8081')
+    expect(response.headers['access-control-allow-credentials']).toBe('true')
+    const allowed = allowedHeadersOf(response)
+    for (const header of STREAM_REQUEST_HEADERS) expect(allowed).toContain(header)
+  })
+
+  it('lets the web origin resume a stream with its last event id', async () => {
+    const response = await streamPreflight('https://app.byatlas.io')
+
+    expect(response.headers['access-control-allow-origin']).toBe('https://app.byatlas.io')
+    const allowed = allowedHeadersOf(response)
+    expect(allowed).toContain('last-event-id')
+    expect(allowed).toContain('cache-control')
+  })
+
+  it('still refuses the stream headers of an untrusted origin', async () => {
+    const response = await streamPreflight('https://evil.test')
+
+    expect(response.headers['access-control-allow-origin']).not.toBe('https://evil.test')
+  })
+})

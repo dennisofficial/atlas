@@ -9,18 +9,22 @@ export type LoadedSessions = {
   sessions: readonly SessionSummary[]
 }
 
+export const loadProjects = async (args: {
+  api: ApiClient
+}): Promise<readonly IProjectSummary[]> => {
+  const projects = await args.api.projects.list.query()
+  return projects.map(({ id, name, createdAt, photoUrl }) => ({
+    id,
+    name,
+    createdAt,
+    photoUrl: photoUrl ?? null,
+  }))
+}
+
 export const loadSessions = async (args: { api: ApiClient }): Promise<LoadedSessions> => {
   const [projects, sessions] = await Promise.all([
-    args.api.projects.list.query(),
+    loadProjects({ api: args.api }),
     listSessions({ api: args.api }),
   ])
-  return {
-    projects: projects.map(({ id, name, createdAt, photoUrl }) => ({
-      id,
-      name,
-      createdAt,
-      photoUrl: photoUrl ?? null,
-    })),
-    sessions,
-  }
+  return { projects, sessions }
 }

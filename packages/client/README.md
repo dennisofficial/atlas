@@ -75,7 +75,7 @@ The headless client library that web, the TUI and the mobile app share.
   `SessionLogSnapshot.completeFrom` marks the first sequence from which the cache holds every visible event.
 - A restore shows all cached visible events. Once live, the follower fills gaps from sequence 1 to the tail in ranges of 1,000 events.
   A failed fill resumes when the follower next goes live. `close()` stops the fill.
-- `createSessionsFeed({ follow, write })` holds the session list.
+- `createSessionsFeed({ follow, write, onProjectsChanged })` holds the session list. `onProjectsChanged` runs for a saved project-order change and for every session snapshot, including the reconnect and gap snapshots, so a surface refetches only projects and closes the read/subscribe race. A session upsert or remove never calls it.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
   `browserNetworkSignal`: the ports that a surface supplies. `StreamTransport.events` is optional.
 - `loadOlder()` on a follower adds one older page to the window and resolves the number of events it added. It reads the log first, then `StreamTransport.events`, and writes the events it fetched to the log. It resolves `0` when no older event is visible. A later call continues below the events that it already scanned. The background fill is the usual path; this is the fallback for scrolling up before the fill reaches that range.
@@ -341,6 +341,22 @@ The headless client library that web, the TUI and the mobile app share.
   predicates, so the web can skip the active row.
 - `moveProjectId({ ids, projectId, beforeProjectId })`: the order after `projects.move`, for an
   optimistic update. `@dltech/atlas-core` owns it, and `/stream` re-exports it.
+- `sidebarGroupsOf({ projects, sessions })`: one `{ project, sessions }` group per project, the
+  no-project group first and then the supplied project order, empty groups included. A session
+  whose non-null project is unknown is skipped. Rows sort by creation ascending, with an invalid
+  timestamp as `0`, and `nestPeers` nests each teammate under its spawner. It returns active and
+  archived roots together; partition them with `peerBucketOf`. `NO_PROJECT_KEY` and
+  `NO_PROJECT_NAME` are the no-project group's key and label.
+- `sortSidebarSessions({ sessions, threadOf })`: a sorted copy of the rows, the rows carrying
+  legacy pinned metadata first, then creation ascending. `threadOf` gives a row's `createdAt` and
+  optional `pinnedAt`.
+- `sidebarProjectMove({ ids, projectId, to })`: the `{ projectId, beforeProjectId }` a drag of
+  `projectId` into the slot at `to` produces, or `null` when the project is gone or nothing moves. `reorderedProjects({ projects, move })`
+  applies such a move to any `{ id }` projects and keeps every field.
+- `createProjectMoveGate()`: the move-in-flight rule every surface shares. `startMove()` counts a
+  move that is under way, `requestRefresh()` answers whether to read the projects at once or hold
+  until the last move settles, `settleMove()` closes one move and answers `true` when a held read
+  is now due, and `isMoving()` reports an unsettled move.
 
 ### Keep the log and the view
 

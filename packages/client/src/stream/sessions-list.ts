@@ -5,12 +5,13 @@ import type { ListRetry } from './list-retry'
 export type FollowedSessionList = {
   getSnapshot(): readonly StreamSessionRow[] | undefined
   subscribe(listener: () => void): () => void
+  subscribeProjectsChanged?(listener: () => void): () => void
   close(): void
 }
 
 export type SessionsListMessage = Extract<
   StreamServerMessage,
-  { type: 'snapshot' | 'upsert' | 'remove' }
+  { type: 'snapshot' | 'upsert' | 'remove' | 'projects-changed' }
 >
 
 export type SessionsList = {
@@ -24,6 +25,12 @@ export type SessionsListFrameArgs = {
   stop(): void
 }
 
+const isSessionsListMessage = (frame: StreamServerMessage): frame is SessionsListMessage =>
+  frame.type === 'snapshot' ||
+  frame.type === 'upsert' ||
+  frame.type === 'remove' ||
+  frame.type === 'projects-changed'
+
 export const sessionsListFrameHandler =
   (args: SessionsListFrameArgs) =>
   (frame: StreamServerMessage): void => {
@@ -33,8 +40,7 @@ export const sessionsListFrameHandler =
       return
     }
     if (frame.type === 'snapshot') args.retry.settled()
-    if (frame.type !== 'snapshot' && frame.type !== 'upsert' && frame.type !== 'remove') return
-    args.list.handleMessage(frame)
+    if (isSessionsListMessage(frame)) args.list.handleMessage(frame)
   }
 
 export const foldSessionsMessage = (args: {
@@ -42,6 +48,7 @@ export const foldSessionsMessage = (args: {
   message: SessionsListMessage
 }): readonly StreamSessionRow[] | undefined => {
   const { rows, message } = args
+  if (message.type === 'projects-changed') return rows
   if (message.type === 'snapshot') return message.rows
   // A delta before the first snapshot would otherwise replace the whole list with one row.
   if (rows === undefined) return undefined
@@ -54,18 +61,29 @@ export const foldSessionsMessage = (args: {
 export const createSessionsList = (): SessionsList => {
   let rows: readonly StreamSessionRow[] | undefined
   const listeners = new Set<() => void>()
+  const projectsListeners = new Set<() => void>()
+  const notify = (targets: ReadonlySet<() => void>): void => {
+    for (const listener of [...targets]) listener()
+  }
   return {
     handleMessage: (message) => {
       const next = foldSessionsMessage({ rows, message })
-      if (next === rows) return
-      rows = next
-      for (const listener of [...listeners]) listener()
+      if (next !== rows) {
+        rows = next
+        notify(listeners)
+      }
+      if (message.type === 'snapshot' || message.type === 'projects-changed')
+        notify(projectsListeners)
     },
     view: {
       getSnapshot: () => rows,
       subscribe: (listener) => {
         listeners.add(listener)
         return () => void listeners.delete(listener)
+      },
+      subscribeProjectsChanged: (listener) => {
+        projectsListeners.add(listener)
+        return () => void projectsListeners.delete(listener)
       },
     },
   }

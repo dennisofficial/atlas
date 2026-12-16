@@ -1,5 +1,5 @@
 import { createSessionsFeed, gcSessionLog } from '@dltech/atlas-client/stream'
-import type { StreamSessionRow } from '@dltech/atlas-protocol'
+import type { SessionSummary, StreamSessionRow } from '@dltech/atlas-protocol'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -14,8 +14,9 @@ import {
   type TArchiveOverrides,
   withArchiveOverride,
 } from './archive-overrides'
-import { type LoadedSessions, loadSessions } from './load-sessions'
-import { type ISessionPartition, partitionSessions } from './session-groups'
+import { loadProjects, loadSessions } from './load-sessions'
+import { notifyProjectsChanged } from './projects-change'
+import { type IProjectSummary, type ISessionPartition, partitionSessions } from './session-groups'
 import { stableSessionRowsOf } from './stable-session-rows'
 
 export enum ELoadState {
@@ -33,13 +34,54 @@ export type TSetArchiveOverride = (args: {
 
 export const useSessions = () => {
   const { api } = useAuth()
-  const [loaded, setLoaded] = useState<LoadedSessions | undefined>(undefined)
+  const [projects, setProjects] = useState<readonly IProjectSummary[] | undefined>(undefined)
+  const [sessions, setSessions] = useState<readonly SessionSummary[] | undefined>(undefined)
   const [live, setLive] = useState<readonly StreamSessionRow[] | undefined>(undefined)
   const [loadState, setLoadState] = useState(ELoadState.Loading)
   const [refreshing, setRefreshing] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [archiveOverrides, setArchiveOverrides] = useState<TArchiveOverrides>(NO_ARCHIVE_OVERRIDES)
   const heldLive = useRef<readonly StreamSessionRow[] | undefined>(undefined)
+  const liveVersion = useRef(0)
+  const requestSeq = useRef(0)
+  const newestProjects = useRef(0)
+  const newestSessions = useRef(0)
+  const projectsRefresh = useRef({ inFlight: false, pending: false })
+
+  const applyProjects = useCallback(
+    ({ token, next }: { token: number; next: readonly IProjectSummary[] }) => {
+      if (token < newestProjects.current) return
+      newestProjects.current = token
+      setProjects(next)
+    },
+    [],
+  )
+
+  const refreshProjects = useCallback(async () => {
+    if (api === undefined) return
+    const state = projectsRefresh.current
+    if (state.inFlight) {
+      state.pending = true
+      return
+    }
+    state.inFlight = true
+    try {
+      do {
+        state.pending = false
+        const token = requestSeq.current + 1
+        requestSeq.current = token
+        try {
+          applyProjects({ token, next: await loadProjects({ api }) })
+        } catch {}
+      } while (state.pending)
+    } finally {
+      state.inFlight = false
+    }
+  }, [api, applyProjects])
+
+  const handleProjectsChanged = useCallback(() => {
+    void refreshProjects()
+  }, [refreshProjects])
 
   useEffect(() => {
     if (api === undefined) return undefined
@@ -50,28 +92,42 @@ export const useSessions = () => {
         const stable = stableSessionRowsOf({ previous: heldLive.current, next: rows })
         if (stable === heldLive.current) return
         heldLive.current = stable
+        liveVersion.current += 1
         setLive(stable)
       },
+      onProjectsChanged: () => {
+        notifyProjectsChanged()
+        handleProjectsChanged()
+      },
     }).retain()
-  }, [api])
+  }, [api, handleProjectsChanged])
 
   const load = useCallback(async () => {
     if (api === undefined) return
     const loadedAt = Date.now()
+    const token = requestSeq.current + 1
+    requestSeq.current = token
+    const liveBefore = liveVersion.current
     try {
       const fresh = await loadSessions({ api })
-      setLoaded(fresh)
+      applyProjects({ token, next: fresh.projects })
+      if (token >= newestSessions.current) {
+        newestSessions.current = token
+        setSessions(fresh.sessions)
+        setNow(loadedAt)
+        setLoadState(ELoadState.Ready)
+        if (liveVersion.current === liveBefore) {
+          heldLive.current = undefined
+          setLive(undefined)
+        }
+      }
       setArchiveOverrides((current) =>
         settledArchiveOverrides({ overrides: current, sessions: fresh.sessions }),
       )
-      heldLive.current = undefined
-      setLive(undefined)
-      setNow(loadedAt)
-      setLoadState(ELoadState.Ready)
     } catch {
       setLoadState((current) => (current === ELoadState.Ready ? current : ELoadState.Failed))
     }
-  }, [api])
+  }, [api, applyProjects])
 
   useFocusEffect(
     useCallback(() => {
@@ -91,7 +147,7 @@ export const useSessions = () => {
     )
   }, [])
 
-  const listed = live ?? loaded?.sessions
+  const listed = live ?? sessions
   useEffect(() => {
     if (listed === undefined) return
     void gcSessionLog({ log: sessionLog(), sessions: archiveStatesOf(listed) })
@@ -99,16 +155,13 @@ export const useSessions = () => {
 
   const partition = useMemo(
     () =>
-      loaded === undefined
+      projects === undefined || listed === undefined
         ? EMPTY
         : partitionSessions({
-            projects: loaded.projects,
-            sessions: applyArchiveOverrides({
-              sessions: live ?? loaded.sessions,
-              overrides: archiveOverrides,
-            }),
+            projects,
+            sessions: applyArchiveOverrides({ sessions: listed, overrides: archiveOverrides }),
           }),
-    [loaded, live, archiveOverrides],
+    [projects, listed, archiveOverrides],
   )
 
   return { partition, loadState, refreshing, refresh, reload: load, now, setArchiveOverride }

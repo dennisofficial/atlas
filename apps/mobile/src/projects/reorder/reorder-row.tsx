@@ -47,7 +47,7 @@ export const ReorderRow = ({
   drag: IReorderDrag
   onLift: () => void
   onCross: () => void
-  onDrop: (move: { from: number; to: number }) => void
+  onDrop: (move: { projectId: string; to: number }) => void
 }) => {
   const theme = useTheme()
   const id = project.id
@@ -92,7 +92,7 @@ export const ReorderRow = ({
       drag.top.value = withSpring(to * REORDER_ROW_HEIGHT, SHIFT_SPRING, () => {
         drag.activeId.value = null
       })
-      scheduleOnRN(onDrop, { from: startIndex.value, to })
+      scheduleOnRN(onDrop, { projectId: id, to })
     },
     onFinalize: () => {
       'worklet'

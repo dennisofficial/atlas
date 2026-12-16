@@ -175,15 +175,6 @@ export function useSessionList(args: {
   const write = useRef(putRows)
   write.current = putRows
 
-  const feed = useMemo(
-    () => createSessionsFeed({ follow, write: (rows) => write.current(rows) }),
-    [follow],
-  )
-
-  useEffect(() => feed.retain(), [feed])
-
-  const handlePick = useCallback((row: ThreadRow) => onPick(row), [onPick])
-
   const projects: SessionProjectsControl = useSessionProjects({
     held: heldProjects,
     port: () => argsRef.current.projects,
@@ -192,6 +183,20 @@ export function useSessionList(args: {
     rebuild,
     onProblem: (reason) => argsRef.current.onProblem?.(reason),
   })
+
+  const feed = useMemo(
+    () =>
+      createSessionsFeed({
+        follow,
+        write: (rows) => write.current(rows),
+        onProjectsChanged: projects.handleProjectsChanged,
+      }),
+    [follow, projects.handleProjectsChanged],
+  )
+
+  useEffect(() => feed.retain(), [feed])
+
+  const handlePick = useCallback((row: ThreadRow) => onPick(row), [onPick])
 
   const closeArchived = useRef<() => void>(() => undefined)
   const archived = useArchivedSessions({

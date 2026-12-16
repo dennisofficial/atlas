@@ -7,7 +7,7 @@ import {
   type RecordEventBody,
   type RecordEvent,
 } from '@dltech/atlas-core'
-import type { StreamServerMessage } from '@dltech/atlas-protocol'
+import type { StreamServerMessage, StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type {
   StreamFollowInput,
@@ -20,6 +20,18 @@ import type { SessionCursor } from '../session-window'
 const NOW = '2026-11-05T10:00:00.000Z'
 
 export const userSaid = (text: string): RecordEventBody => ({ type: 'user-said', text })
+
+export const rowOf = (sessionId: string): StreamSessionRow => ({
+  sessionId,
+  projectId: 'p1',
+  title: null,
+  naming: true,
+  mainThreadId: 'thr',
+  model: { ref: 'anthropic/claude-opus-5-5', effort: 'high', fast: false },
+  createdAt: NOW,
+  updatedAt: NOW,
+  archivedAt: null,
+})
 
 export const mintEvents = (params: {
   bodies: readonly RecordEventBody[]

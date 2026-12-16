@@ -13,6 +13,7 @@ import {
   eventsMessage,
   headOf,
   mintUserEvents,
+  rowOf,
   settle,
 } from './support'
 
@@ -37,12 +38,7 @@ const probeView: PluginViewFold<readonly number[]> = {
   fold: (state, event) => [...state, Number(event.seq)],
 }
 
-const rows = [
-  {
-    sessionId: 's1',
-    title: 'one',
-  },
-] as never
+const rows = [rowOf('s1')]
 
 describe('the stream connection', () => {
   it('folds the plugin views it is handed into every followed session', async () => {
@@ -84,7 +80,7 @@ describe('the stream connection', () => {
     lists[0]?.handlers.handleFrame({
       type: 'upsert',
       id: 'l1',
-      row: { sessionId: 's2', title: 'two' } as never,
+      row: rowOf('s2'),
     })
     expect(list.getSnapshot()).toHaveLength(2)
     lists[0]?.handlers.handleFrame({ type: 'remove', id: 'l1', sessionId: 's2' })
@@ -200,7 +196,7 @@ describe('the stream connection', () => {
     await settle()
     expect(lists).toHaveLength(2)
 
-    const fresh = [{ sessionId: 's9', title: 'nine' }] as never
+    const fresh = [rowOf('s9')]
     lists[1]?.handlers.handleFrame({ type: 'snapshot', id: 'l2', rows: fresh })
     expect(list.getSnapshot()).toEqual(fresh)
 
