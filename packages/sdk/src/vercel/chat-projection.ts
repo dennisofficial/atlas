@@ -100,9 +100,15 @@ const partOfItem = (args: { projection: Projection; item: Item }): ChatPart | un
 
 const messageOf = (args: { projection: Projection; draft: Draft }): ChatMessage | undefined => {
   const parts: ChatPart[] = []
+  let approval: ChatPart | undefined
   for (const item of args.draft.items) {
     const part = partOfItem({ projection: args.projection, item })
-    if (part !== undefined) parts.push(part)
+    if (part?.type === 'dynamic-tool' && part.state === 'approval-requested') approval = part
+    else if (part !== undefined) parts.push(part)
+  }
+  if (approval) {
+    if (parts.some((part) => part.type === 'dynamic-tool')) parts.push({ type: 'step-start' })
+    parts.push(approval)
   }
   if (parts.length === 0) return undefined
   return {

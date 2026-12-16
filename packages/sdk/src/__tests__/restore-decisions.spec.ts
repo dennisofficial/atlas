@@ -9,12 +9,18 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import { convertToModelMessages, createAgentUIStreamResponse, tool, type ToolSet } from 'ai'
+import {
+  convertToModelMessages,
+  createAgentUIStreamResponse,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+  tool,
+  type ToolSet,
+} from 'ai'
 import { z } from 'zod'
 
 import { EAgentStatus, EToolApproval, type RestoredChat } from '../index'
 import { asAiSdkAgent } from '../vercel'
-import { askOnce, partFor, toolParts, withChat } from './chat-fixture'
+import { answeredMessages, askOnce, partFor, toolParts, withChat } from './chat-fixture'
 
 const readSchema = z.object({ path: z.string() })
 
@@ -72,21 +78,6 @@ const grantedToolSet = (sdkRan: string[]): ToolSet => ({
 
 const approvalPartOf = (chat: RestoredChat) =>
   toolParts(chat.messages).filter((part) => part.state === 'approval-requested')
-
-const answerPartOf = (callId: string) => ({
-  id: `answer-${callId}`,
-  role: 'assistant' as const,
-  parts: [
-    {
-      type: 'dynamic-tool' as const,
-      toolCallId: callId,
-      toolName: 'read',
-      state: 'approval-responded' as const,
-      input: { path: 'a.txt' },
-      approval: { id: callId, approved: true },
-    },
-  ],
-})
 
 describe('restoring a failed tool call', () => {
   test('the default projection hides the thrown message', async () => {
@@ -251,9 +242,11 @@ describe('restoring two concurrency-safe calls that wait together', () => {
       const models = await convertToModelMessages(first.messages)
       expect(models.some((message) => message.role === 'user')).toBe(true)
 
+      const messages = answeredMessages(first)
+      expect(lastAssistantMessageIsCompleteWithApprovalResponses({ messages })).toBe(true)
       const response = await createAgentUIStreamResponse({
         agent: asAiSdkAgent(agent, { tools: grantedToolSet(sdkRan) }),
-        uiMessages: [...first.messages, answerPartOf(firstCallId)],
+        uiMessages: messages,
       })
       const body = await response.text()
 
@@ -265,9 +258,11 @@ describe('restoring two concurrency-safe calls that wait together', () => {
       const second = await thread.restore({ tools })
       expect(second.pendingApproval?.callId).toBe(secondCallId)
 
+      const answers = answeredMessages(second)
+      expect(lastAssistantMessageIsCompleteWithApprovalResponses({ messages: answers })).toBe(true)
       const last = await createAgentUIStreamResponse({
         agent: asAiSdkAgent(agent, { tools: grantedToolSet(sdkRan) }),
-        uiMessages: [...second.messages, answerPartOf(secondCallId)],
+        uiMessages: answers,
       })
       const finalBody = await last.text()
 

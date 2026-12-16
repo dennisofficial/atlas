@@ -81,6 +81,20 @@ export const twoAsks: readonly ScriptedModelStep[] = [
   { text: 'all written' },
 ]
 
+export const answeredMessages = (chat: RestoredChat): UIMessage[] =>
+  chat.messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      part.type === 'dynamic-tool' && part.state === 'approval-requested'
+        ? {
+            ...part,
+            state: 'approval-responded' as const,
+            approval: { ...part.approval, approved: true },
+          }
+        : part,
+    ),
+  }))
+
 export type ToolPart = DynamicToolUIPart
 
 const isToolPart = (part: UIMessage['parts'][number]): part is ToolPart =>

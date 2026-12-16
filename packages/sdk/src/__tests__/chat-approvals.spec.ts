@@ -1,10 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 
-import { createAgentUIStreamResponse } from 'ai'
+import {
+  createAgentUIStreamResponse,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+} from 'ai'
 
 import { ETurnStatus } from '../index'
 import { asAiSdkAgent } from '../vercel'
-import { askOnce, partFor, toolParts, twoAsks, withChat, writeTool } from './chat-fixture'
+import {
+  answeredMessages,
+  askOnce,
+  partFor,
+  toolParts,
+  twoAsks,
+  withChat,
+  writeTool,
+} from './chat-fixture'
 
 describe('restoring a thread that waits on a tool approval', () => {
   test('a refresh during approval runs nothing and offers no stale answer', async () => {
@@ -84,6 +95,8 @@ describe('restoring a thread that waits on a tool approval', () => {
       })
       expect(partFor(restored, 'c1')?.state).toBe('input-available')
       expect(partFor(restored, 'c1')?.input).toBeUndefined()
+      const messages = answeredMessages(restored)
+      expect(lastAssistantMessageIsCompleteWithApprovalResponses({ messages })).toBe(true)
       expect(partFor(restored, 'c2')?.state).toBe('approval-requested')
       expect(partFor(restored, 'c2')?.input).toEqual({ path: 'b.txt' })
       expect(ran).toEqual(['a.txt'])

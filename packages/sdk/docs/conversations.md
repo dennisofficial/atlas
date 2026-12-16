@@ -200,9 +200,9 @@ waits appears as `approval-requested`.
 One step can ask for several approvals at once, for example two reads that may run together. The
 record admits one answer at a time, so a restore offers only the call the thread's status names, the
 earliest unanswered request. A call that was requested but does not wait yet shows as
-`input-available` and keeps its input hidden. Answer the calls in the order they wait: the next call
-appears as `approval-requested` once you answer the one before it, in the same place and with the
-same id after every reload.
+`input-available` and keeps its input hidden. Answer the calls in the order they wait. The next call becomes `approval-requested` once you answer the one before it.
+
+If the message has other tool calls, `restoreChat` places the current approval in its own last UI step. This lets `lastAssistantMessageIsCompleteWithApprovalResponses` submit that answer even when a previous result is hidden or another call must wait.
 
 ### What reaches the browser
 
