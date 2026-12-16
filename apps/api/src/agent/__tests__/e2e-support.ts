@@ -22,7 +22,8 @@ import { fakeModelSourceOf } from '../testing/model-source'
 import type { ConfigSource } from '../config/agent-host-config'
 
 process.env.ATLAS_HOME = mkdtempSync(join(tmpdir(), 'atlas-api-agent-e2e-'))
-const E2E_WORKSPACE = mkdtempSync(join(tmpdir(), 'atlas-api-agent-e2e-workspace-'))
+const E2E_DISCOVERY_ROOT = mkdtempSync(join(tmpdir(), 'atlas-api-agent-e2e-repos-'))
+const E2E_WORKSPACE = mkdtempSync(join(E2E_DISCOVERY_ROOT, 'workspace-'))
 
 export const E2E_SECRET = 'e2e-daemon-secret'
 
