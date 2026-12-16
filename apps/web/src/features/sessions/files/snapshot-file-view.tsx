@@ -89,16 +89,10 @@ export function SnapshotFileView(props: {
     <section
       data-snapshot-file={props.snapshot.uploadId}
       aria-label={`Saved file ${props.snapshot.name}`}
-      className="flex h-full min-h-0 flex-col animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none"
+      className="@container flex h-full min-h-0 flex-col animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none"
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
+      <header className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-1.5 @min-[38rem]:gap-2">
         <PathLabel path={path} />
-        {file?.type !== 'text' || renderKind === null ? null : (
-          <ContextViewToggle
-            value={rendered ? EContextView.Rendered : EContextView.Source}
-            onValueChange={handleViewChange}
-          />
-        )}
         <span
           data-snapshot-saved
           title="The saved version from this message"
@@ -106,23 +100,33 @@ export function SnapshotFileView(props: {
         >
           Saved
         </span>
-        {file?.type === 'text' ? <CopyButton text={file.content} /> : null}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Download saved version"
-          title="Download saved version"
-          disabled={pathname === undefined || downloading}
-          aria-busy={downloading}
-          onClick={handleDownload}
-        >
-          <DownloadIcon />
-        </Button>
-        {latest === undefined ? null : (
-          <Button variant="ghost" size="sm" onClick={handleOpenLatest}>
-            Open latest
+        <div className="order-last flex w-full flex-wrap items-center justify-end gap-1 @min-[38rem]:order-none @min-[38rem]:w-auto @min-[38rem]:gap-2">
+          {file?.type !== 'text' || renderKind === null ? null : (
+            <div className="mr-auto">
+              <ContextViewToggle
+                value={rendered ? EContextView.Rendered : EContextView.Source}
+                onValueChange={handleViewChange}
+              />
+            </div>
+          )}
+          {file?.type === 'text' ? <CopyButton text={file.content} /> : null}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Download saved version"
+            title="Download saved version"
+            disabled={pathname === undefined || downloading}
+            aria-busy={downloading}
+            onClick={handleDownload}
+          >
+            <DownloadIcon />
           </Button>
-        )}
+          {latest === undefined ? null : (
+            <Button variant="ghost" size="sm" onClick={handleOpenLatest}>
+              Open latest
+            </Button>
+          )}
+        </div>
         <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onClose}>
           <XIcon />
         </Button>
