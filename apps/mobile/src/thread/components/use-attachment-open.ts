@@ -1,9 +1,12 @@
 import type { Attachment } from '@dltech/atlas-core'
+import { fileSnapshotOf } from '@dltech/atlas-client/transcript'
+import { router } from 'expo-router'
 import { useCallback, useMemo } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { type AttachmentView, sourceOf } from '../attachment-views'
 import { openFile, openStoredFile } from '../files/open-file'
+import { snapshotFileHrefOf } from '../files/snapshot-link'
 import { attachmentImageKeyOf } from '../photos/gallery'
 import { useImageOpener } from './transcript-gallery'
 
@@ -14,10 +17,12 @@ export type AttachmentOpen = {
 
 export const useAttachmentOpen = (args: {
   threadId: string | undefined
+  sessionId: string | undefined
+  allowLive: boolean
   attachments: readonly Attachment[]
 }): AttachmentOpen => {
   const { api } = useAuth()
-  const { threadId } = args
+  const { threadId, sessionId, allowLive } = args
   const openGalleryImage = useImageOpener()
   const attachmentOf = useMemo(
     () => new Map(args.attachments.map((attachment) => [attachment.id, attachment])),
@@ -27,6 +32,13 @@ export const useAttachmentOpen = (args: {
   const open = useCallback(
     (view: AttachmentView): void => {
       const attachment = attachmentOf.get(view.id)
+      if (attachment?.reference && sessionId !== undefined) {
+        const snapshot = fileSnapshotOf({ attachment, allowLive })
+        if (snapshot !== undefined) {
+          router.push(snapshotFileHrefOf({ sessionId, snapshot }))
+          return
+        }
+      }
       const source = attachment === undefined ? undefined : sourceOf(attachment)
       if (source?.kind !== 'fetch' || threadId === undefined || api === undefined) {
         openFile(view.uri)
@@ -38,7 +50,7 @@ export const useAttachmentOpen = (args: {
         return reply.found ? reply.downloadUrl : undefined
       })
     },
-    [api, attachmentOf, threadId],
+    [allowLive, api, attachmentOf, sessionId, threadId],
   )
 
   const openImage = useCallback(

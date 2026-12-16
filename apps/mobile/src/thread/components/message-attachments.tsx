@@ -103,7 +103,12 @@ export const MessageAttachments = ({
 }) => {
   const sources = useAttachmentSources({ threadId, sessionId, attachments })
   const views = viewsOf({ attachments, sources })
-  const { open, openImage } = useAttachmentOpen({ threadId, attachments })
+  const { open, openImage } = useAttachmentOpen({
+    threadId,
+    sessionId,
+    allowLive: false,
+    attachments,
+  })
   return <AttachmentRow views={views} onOpen={open} onOpenImage={openImage} />
 }
 

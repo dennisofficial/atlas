@@ -14,6 +14,8 @@ import { teardown } from '../markdown/__tests__/harness'
 
 export const WIDE = { width: 120, height: 30 }
 
+export const SESSION = 'session-1'
+
 export const HASH = 'a'.repeat(64)
 
 export const destination = 'file:///atlas/home/context/artifacts/build.log'
@@ -62,7 +64,7 @@ export const reply = (over: Partial<ModelSaidEntry> = {}): ModelSaidEntry => ({
 })
 
 export const reportReply = (over: Partial<ModelSaidEntry> = {}): ModelSaidEntry =>
-  reply({ text: `the report: [report](${capturedDestination})`, attachments: [report], ...over })
+  reply({ text: `captured [report](${capturedDestination})`, attachments: [report], ...over })
 
 export const signerPending = {
   sessionId: 'session-1',
@@ -180,6 +182,34 @@ export const mountedModelSaid = async (
 }
 
 export const tallyOf = (frame: string, text: string): number => frame.split(text).length - 1
+
+export type ViewerUrl = {
+  origin: string
+  session: string
+  snapshot: string | null
+  name: string | null
+  source: string | null
+}
+
+export const snapshotUrlOf = (url: string | null): ViewerUrl | null => {
+  if (url === null) return null
+  const parsed = new URL(url)
+  return {
+    origin: parsed.origin,
+    session: /^\/sessions\/([^/]+)$/.exec(parsed.pathname)?.[1] ?? '',
+    snapshot: parsed.searchParams.get('snapshot'),
+    name: parsed.searchParams.get('name'),
+    source: parsed.searchParams.get('source'),
+  }
+}
+
+export const viewerOf = (args: { uploadId: string; name: string; source?: string }): ViewerUrl => ({
+  origin: 'https://byatlas.io',
+  session: SESSION,
+  snapshot: args.uploadId,
+  name: args.name,
+  source: args.source ?? null,
+})
 
 const markdownFile = (args: {
   id: string

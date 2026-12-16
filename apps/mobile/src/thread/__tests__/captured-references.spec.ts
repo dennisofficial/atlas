@@ -69,6 +69,15 @@ describe('capturedReferencesOf', () => {
     expect(rows).toEqual([])
   })
 
+  it('opens a saved document without waiting for a signed download', () => {
+    const { bySource, standalone: rows } = capturedReferencesOf({
+      attachments: [{ ...standalone, reference: true, source: 'notes.pdf' }],
+      sources: new Map(),
+    })
+    expect(bySource.get('notes.pdf')).toMatchObject({ saved: true, uri: undefined })
+    expect(rows).toEqual([])
+  })
+
   it('keeps an explicit upload in the attachment row exactly once', () => {
     const { bySource, standalone: rows } = capturedReferencesOf({
       attachments: [standalone],

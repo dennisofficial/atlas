@@ -22,8 +22,9 @@ Each capture carries `source`, the semantic Markdown destination used by the ren
 ## Rendering
 
 - Web and Mac draw captured images inline. Mobile shows an image link in the prose and one cached thumbnail below it. The terminal opens stored image URLs in the browser rather than drawing bitmaps.
-- Captured file links open the stored copy. Sandbox paths are never used as download URLs for captured references.
-- While a stored URL is being signed, the known capture shows a loading state, never the original bytes.
+- Captured file links open the saved version in the Atlas file viewer on web, Mac and iOS. The terminal opens the same Atlas link in a browser. Copy Link points to the session with the upload ID and filename, not an expiring storage URL. Opening the link requires the owner's account and does not depend on the original message being in the loaded page.
+- Download requests a fresh URL for the full saved file. Open latest is a separate action for a resolvable source in the same live session. A missing snapshot never silently switches to the current file. Archived sessions can still read the saved copy.
+- Images show a loading state while Atlas signs the URL. Stored file links do not need a signed URL to open the viewer.
 - Web offers Retry when signing a stored URL fails. Retry is a user action; nothing polls.
 - An uncaptured same-session file link can open the current file in Atlas when the session viewer can resolve it. It is labelled `(not cached)` and does not claim to be a historical snapshot. Uncaptured paths from another session never resolve against the receiving session's files.
 - An image the host never captured shows "Image not available" with its source on its own line, instead of fetching an original remote URL.

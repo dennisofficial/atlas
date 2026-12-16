@@ -33,8 +33,12 @@ const attachment: Attachment = {
   content: { store: EAttachmentStore.Upload, uploadId: 'up_1', pathname: 'reports/report.md' },
 }
 
-function Probe() {
-  const { query, views } = useAttachmentSources({ sessionId: 'ses_1', attachments: [attachment] })
+function Probe({ captured, viewer }: { captured: boolean; viewer: boolean }) {
+  const { query, views } = useAttachmentSources({
+    sessionId: 'ses_1',
+    attachments: [captured ? { ...attachment, source: 'report.md', reference: true } : attachment],
+    renderSnapshotLinks: viewer,
+  })
   return (
     <div>
       <span data-status={query.statusOf(attachment)} />
@@ -48,13 +52,13 @@ function Probe() {
 
 const flush = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
 
-const mount = async () => {
+const mount = async ({ captured = false, viewer = true } = {}) => {
   const { createRoot } = await import('react-dom/client')
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   const mounted = root
-  await act(async () => mounted.render(<Probe />))
+  await act(async () => mounted.render(<Probe captured={captured} viewer={viewer} />))
   await flush()
 }
 
@@ -95,6 +99,18 @@ afterAll(async () => {
 })
 
 describe('useAttachmentSources transport', () => {
+  it('does not sign a download just to display a saved file link', async () => {
+    await mount({ captured: true })
+    expect(downloads).toBe(0)
+    expect(uriOf()).toBe('')
+  })
+
+  it('keeps the stored URL available without a session viewer', async () => {
+    firstFails = false
+    await mount({ captured: true, viewer: false })
+    expect(uriOf()).toBe(FRESH_URL)
+  })
+
   it('moves a failed stored url to ready when the user retries', async () => {
     await mount()
 

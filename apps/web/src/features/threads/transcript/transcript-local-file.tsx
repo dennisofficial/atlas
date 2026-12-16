@@ -1,9 +1,11 @@
 'use client'
 
+import { fileSnapshotOf, snapshotHrefOf } from '@dltech/atlas-client/transcript'
 import type { LocalFileProps } from '@dltech/atlas-ui/ai/message-response'
 import type { MouseEvent } from 'react'
 
 import { useCheckoutChoiceOptional } from '../../sessions/checkouts/checkout-choice-context'
+import { ESessionFileKind } from '../../sessions/panel/context-viewer-state'
 import { sessionFileTargetOf } from '../../sessions/panel/pane-open'
 import { useSessionPaneOptional } from '../../sessions/panel/pane-value'
 import { EAttachmentSourceState } from '../data/use-attachment-views'
@@ -83,7 +85,7 @@ export function TranscriptLocalFile({ path, children }: LocalFileProps) {
   const allowLive = useLiveFileFallback()
   if (captured === undefined) {
     const target =
-      allowLive && pane !== null
+      allowLive && pane !== null && !pane.readOnly
         ? sessionFileTargetOf({
             href: path,
             sessionId: pane.sessionId,
@@ -102,6 +104,27 @@ export function TranscriptLocalFile({ path, children }: LocalFileProps) {
       <CurrentFileAction path={path} open={() => open(target)}>
         {children}
       </CurrentFileAction>
+    )
+  }
+  const snapshot = fileSnapshotOf({
+    attachment: captured.attachment,
+    allowLive: allowLive && !pane?.readOnly,
+  })
+  if (snapshot && pane) {
+    const handleOpen = (event: MouseEvent<HTMLAnchorElement>) => {
+      if (!isPlainClick(event)) return
+      event.preventDefault()
+      pane.fileViewer.open({ kind: ESessionFileKind.Snapshot, snapshot })
+    }
+    return (
+      <a
+        data-slot="local-file-captured"
+        href={snapshotHrefOf({ sessionId: pane.sessionId, snapshot })}
+        onClick={handleOpen}
+        className={LINK_CLASSES}
+      >
+        {children}
+      </a>
     )
   }
   if (captured.status === EAttachmentSourceState.Failed)

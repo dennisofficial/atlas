@@ -1,3 +1,4 @@
+import { contextMirrorFileSchema } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
 import { threadIdWireSchema } from './request-wire'
@@ -27,8 +28,21 @@ export type ComposerUploadDiscardInput = z.infer<typeof composerUploadDiscardInp
 export const composerUploadDownloadInputSchema = z.strictObject({
   threadId: threadIdWireSchema,
   pathname: pathnameSchema,
+  forceDownload: z.boolean().optional(),
 })
 export type ComposerUploadDownloadInput = z.infer<typeof composerUploadDownloadInputSchema>
+
+export const composerUploadPreviewInputSchema = z.strictObject({
+  uploadId: z.string().min(1).max(64),
+  name: z.string().min(1).max(500),
+})
+export type ComposerUploadPreviewInput = z.infer<typeof composerUploadPreviewInputSchema>
+
+export const composerUploadPreviewReplySchema = z.strictObject({
+  file: contextMirrorFileSchema,
+  pathname: pathnameSchema,
+})
+export type ComposerUploadPreviewReply = z.infer<typeof composerUploadPreviewReplySchema>
 
 export const composerUploadDownloadReplySchema = z.discriminatedUnion('found', [
   z.object({ found: z.literal(false) }),

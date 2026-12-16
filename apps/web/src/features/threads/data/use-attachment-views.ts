@@ -1,4 +1,8 @@
-import { attachmentFetchesOf, attachmentSourceOf } from '@dltech/atlas-client/transcript'
+import {
+  attachmentFetchesOf,
+  attachmentSourceOf,
+  needsTranscriptUrl,
+} from '@dltech/atlas-client/transcript'
 import type { Attachment } from '@dltech/atlas-core'
 import type { MessageAttachment } from '@dltech/atlas-ui/ai/message-images'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -38,10 +42,13 @@ const urlsOf = (states: ReadonlyMap<string, SourceState>): ReadonlyMap<string, s
 export function useAttachmentSources(args: {
   sessionId: string | undefined
   attachments: readonly Attachment[] | undefined
+  renderSnapshotLinks?: boolean
 }): AttachmentSources {
   const { sessionId } = args
   const attachments = args.attachments ?? NO_ATTACHMENTS
-  const fetches = attachmentFetchesOf(attachments)
+  const fetches = attachmentFetchesOf(
+    args.renderSnapshotLinks ? attachments.filter(needsTranscriptUrl) : attachments,
+  )
   const key = fetches.map((fetch) => fetch.key).join(',')
   const [states, setStates] = useState<ReadonlyMap<string, SourceState>>(new Map())
   const [attempts, setAttempts] = useState<ReadonlyMap<string, number>>(new Map())

@@ -9,11 +9,13 @@ export type RecordedPresign = {
 
 export class FakeComposerUploadBlobStore extends ComposerUploadBlobStore {
   readonly uploaded = new Map<string, { size: number; uploadedAt: Date }>()
+  readonly readable = new Map<string, Uint8Array>()
   readonly presigned: RecordedPresign[] = []
   readonly deleted: string[] = []
 
   reset(): void {
     this.uploaded.clear()
+    this.readable.clear()
     this.presigned.length = 0
     this.deleted.length = 0
   }
@@ -36,14 +38,23 @@ export class FakeComposerUploadBlobStore extends ComposerUploadBlobStore {
     return found === undefined ? null : { size: found.size }
   }
 
-  async presignDownload(args: { pathname: string }) {
-    return { downloadUrl: `https://blob.test/get/${args.pathname}?sig=1` }
+  async read(args: { pathname: string; maxBytes: number }): Promise<Uint8Array | null> {
+    const found = this.uploaded.get(args.pathname)
+    if (found === undefined) return null
+    const stored = this.readable.get(args.pathname) ?? new Uint8Array()
+    return stored.subarray(0, args.maxBytes)
+  }
+
+  async presignDownload(args: { pathname: string; forceDownload?: boolean }) {
+    const download = args.forceDownload === true ? '&download=1' : ''
+    return { downloadUrl: `https://blob.test/get/${args.pathname}?sig=1${download}` }
   }
 
   async delete(args: { pathnames: string[] }): Promise<void> {
     for (const pathname of args.pathnames) {
       this.deleted.push(pathname)
       this.uploaded.delete(pathname)
+      this.readable.delete(pathname)
     }
   }
 }

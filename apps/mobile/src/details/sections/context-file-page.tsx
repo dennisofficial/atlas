@@ -47,7 +47,7 @@ const OpenLine = ({ url, description }: { url: string; description: string }) =>
   )
 }
 
-const FileBody = ({
+export const FileBody = ({
   view,
   reason,
   onRefresh,

@@ -18,11 +18,12 @@ const openDefault = (url: string): void => {
 
 function SaidAttachmentChip(props: {
   attachment: Attachment
+  allowLive: boolean
   onOpenUrl?: (url: string) => void
 }): React.ReactNode {
-  const { attachment, onOpenUrl } = props
+  const { attachment, allowLive, onOpenUrl } = props
   const data = inlineData(attachment)
-  const remote = remoteSourceOf(attachment)
+  const remote = remoteSourceOf({ attachment, allowLive })
   const open = onOpenUrl ?? openDefault
   const handleOpen = (): void => {
     if (data !== undefined) {
@@ -48,6 +49,7 @@ function SaidAttachmentChip(props: {
 
 export function SaidAttachments(props: {
   attachments: readonly Attachment[]
+  allowLive?: boolean
   onOpenUrl?: (url: string) => void
 }): React.ReactNode {
   if (props.attachments.length === 0) return null
@@ -64,6 +66,7 @@ export function SaidAttachments(props: {
         <SaidAttachmentChip
           key={attachment.id}
           attachment={attachment}
+          allowLive={props.allowLive ?? false}
           {...(props.onOpenUrl === undefined ? {} : { onOpenUrl: props.onOpenUrl })}
         />
       ))}

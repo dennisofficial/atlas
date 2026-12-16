@@ -169,6 +169,54 @@ describe('sessionFileRootHrefOf', () => {
   })
 })
 
+describe('snapshot destinations', () => {
+  const snapshot = { uploadId: 'up_9', name: 'report.md' }
+
+  it('routes a saved copy to the file viewer and reads it back', () => {
+    const href = detailsHrefOf({
+      kind: EDetailsDestination.File,
+      sessionId: 's1',
+      snapshot,
+      title: 'report.md',
+    })
+    expect(href).toEqual({
+      pathname: '/session-file',
+      params: { id: 's1', title: 'report.md', snapshot: 'up_9', name: 'report.md' },
+    })
+    expect(detailsDestinationOf({ kind: EDetailsDestination.File, params: href.params })).toEqual({
+      kind: EDetailsDestination.File,
+      sessionId: 's1',
+      snapshot,
+      title: 'report.md',
+    })
+  })
+
+  it('keeps a snapshot destination without a path, and answers nothing when the name is missing', () => {
+    expect(
+      detailsDestinationOf({
+        kind: EDetailsDestination.File,
+        params: { id: 's1', snapshot: 'up_9' },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('keeps the same-session source of a live capture through the route round trip', () => {
+    const live = { uploadId: 'up_9', name: 'report.md', source: 'artifacts/report.md' }
+    const href = detailsHrefOf({
+      kind: EDetailsDestination.File,
+      sessionId: 's1',
+      snapshot: live,
+      title: 'report.md',
+    })
+    expect(detailsDestinationOf({ kind: EDetailsDestination.File, params: href.params })).toEqual({
+      kind: EDetailsDestination.File,
+      sessionId: 's1',
+      snapshot: live,
+      title: 'report.md',
+    })
+  })
+})
+
 describe('keepsDetailsOpenOnBlur', () => {
   it('keeps the card open while a details screen is on top', () => {
     expect(keepsDetailsOpenOnBlur('[id]/file')).toBe(true)

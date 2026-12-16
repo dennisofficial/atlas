@@ -24,7 +24,7 @@ export const attachmentSourcesOf = (attachments: readonly Attachment[]): Attachm
   attachments.flatMap((attachment) => {
     const source = attachment.source
     if (source === undefined) return []
-    const remote = remoteSourceOf(attachment)
+    const remote = remoteSourceOf({ attachment, allowLive: true })
     return remote === undefined ? [] : [{ source, remote }]
   })
 
@@ -102,7 +102,7 @@ export function ModelSaidBlock(props: { entry: ModelSaidEntry; width: number }):
         streaming={props.entry.streaming}
         interrupted={props.entry.interrupted}
       />
-      <SaidAttachments attachments={props.entry.attachments ?? []} />
+      <SaidAttachments attachments={props.entry.attachments ?? []} allowLive />
     </LinkUrlProvider>
   )
 }
