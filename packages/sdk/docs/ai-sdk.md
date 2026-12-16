@@ -152,11 +152,14 @@ The [web chatbot](./web-chat.md) sends one message per request: user text or an 
 'use client'
 
 import { useChat } from '@ai-sdk/react'
-import { isToolUIPart, lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
+import { isToolUIPart } from 'ai'
 
 export function Planner() {
   const { messages, addToolApprovalResponse, sendMessage, status } = useChat({
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    sendAutomaticallyWhen: ({ messages }) =>
+      messages
+        .at(-1)
+        ?.parts.some((part) => isToolUIPart(part) && part.state === 'approval-responded') ?? false,
   })
   const pending = messages
     .at(-1)

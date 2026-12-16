@@ -81,9 +81,8 @@ const callOfChunk = (chunk: Chunk): LanguageModelV4StreamPart | undefined => {
 }
 
 type TurnParts = {
-  answeredId: string | undefined
   emit: TurnSink
-  known: Map<string, { name: string; input?: unknown }>
+  known: Map<string, { name: string; input?: unknown; restored?: boolean }>
   called: Set<string>
   asked: Set<string>
 }
@@ -102,7 +101,7 @@ const emitToolCall = (
     toolCallId: args.callId,
     toolName: args.name,
     input: JSON.stringify(input ?? {}),
-    ...(parts.answeredId === args.callId ? { providerMetadata: { atlas: { replay: true } } } : {}),
+    ...(known?.restored ? { providerMetadata: { atlas: { replay: true } } } : {}),
     providerExecuted: true,
     dynamic: true,
   })
@@ -149,7 +148,7 @@ const knownOf = (events: readonly RecordEvent[]): TurnParts['known'] => {
   const known: TurnParts['known'] = new Map()
   for (const event of events)
     if (event.type === 'tool-called')
-      known.set(idOf(event.callId), { name: event.name, input: event.input })
+      known.set(idOf(event.callId), { name: event.name, input: event.input, restored: true })
   return known
 }
 
@@ -195,7 +194,6 @@ export const runAtlasTurn = async <T = unknown>(args: {
   args.signal?.throwIfAborted()
   const readings = new TurnReadings()
   const parts: TurnParts = {
-    answeredId: undefined,
     emit: args.emit,
     known: knownOf(history),
     called: new Set(),
@@ -251,11 +249,10 @@ export const runAtlasTurn = async <T = unknown>(args: {
   const call = args.call
   let outcome: AtlasTurnOutcome<T>
   try {
-    if (call.kind === 'approval') {
-      const answer = answerOf(call.answers, awaitingOf(history))
-      parts.answeredId = answer.callId
-      outcome = await args.agent.respondToApproval(answer)
-    } else outcome = await args.agent.send(call.text)
+    outcome =
+      call.kind === 'approval'
+        ? await args.agent.respondToApproval(answerOf(call.answers, awaitingOf(history)))
+        : await args.agent.send(call.text)
   } finally {
     args.signal?.removeEventListener('abort', onAbort)
     for (const stop of unsubscribe) stop()

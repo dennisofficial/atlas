@@ -82,6 +82,29 @@ describe('approvals continue the same AI SDK assistant message', () => {
     }
   }
 
+  test('each call in the same model step has one card until the batch settles', async () => {
+    const chat = await setup([
+      {
+        calls: [
+          { callId: 'a', name: 'write', input: { path: 'a.txt' } },
+          { callId: 'b', name: 'write', input: { path: 'b.txt' } },
+        ],
+      },
+    ])
+    const question = await chat.ask()
+    const first = await chat.answer({ message: question, approved: true })
+    expect(states(first)).toEqual([
+      ['a', 'output-available'],
+      ['b', 'approval-requested'],
+    ])
+    const second = await chat.answer({ message: first, approved: false })
+    expect(states(second)).toEqual([
+      ['a', 'output-available'],
+      ['b', 'output-denied'],
+    ])
+    expect(chat.ran).toEqual(['a.txt'])
+  })
+
   test('the second approval updates its own call without replaying the first', async () => {
     const chat = await setup([writeFile('a.txt'), writeFile('b.txt')])
     const first = await chat.answer({ message: await chat.ask(), approved: true })

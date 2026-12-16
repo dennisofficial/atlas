@@ -167,25 +167,27 @@ async function review(path: string) {
 
 async function webChat(path: string) {
   const run = cookbook('web-chat-smoke')
-  const seat = (id: string, day: number) => {
-    const invocation = {
-      index: 0,
-      type: 'function',
-      id,
-      function: {
-        name: 'reserve_train',
-        arguments: JSON.stringify({ from: 'Rome', to: 'Tivoli', day }),
-      },
-    }
-    return { delta: { tool_calls: [invocation] }, finish_reason: 'tool_calls' }
-  }
+  const seats = (...days: number[]) => ({
+    delta: {
+      tool_calls: days.map((day, index) => ({
+        index,
+        type: 'function',
+        id: `seat_${day}`,
+        function: {
+          name: 'reserve_train',
+          arguments: JSON.stringify({ from: 'Rome', to: 'Tivoli', day }),
+        },
+      })),
+    },
+    finish_reason: 'tool_calls',
+  })
   await run({
     args: [resolve('examples', path, 'app/api/chat/route.ts')],
     responses: [
       text('Visit the Colosseum.'),
-      seat('call_seat_1', 3),
+      seats(3, 5),
       text('Seat held.'),
-      seat('call_seat_2', 4),
+      seats(4, 6),
       text('Seat held again.'),
       text('Separate chat.'),
     ],
