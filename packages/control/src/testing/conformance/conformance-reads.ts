@@ -4,6 +4,7 @@ import {
   chainHash,
   ECompactionAnchor,
   visibleEvents,
+  type RecordEventType,
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
@@ -15,6 +16,7 @@ import {
   makeHarness,
   readAll,
   said,
+  T0,
   seedGranted,
   THREAD,
   type Harness,
@@ -124,14 +126,15 @@ export function describeControlPlaneReads(
       for (const maxBytes of [0, 1, firstSize - 1, firstSize, firstSize + 500, 1_000_000]) {
         for (const limit of [1, 3, 100]) {
           for (const visible of [false, true]) {
-            for (const onlyTypes of [
-              undefined,
-              ['user-said'] as const,
-              ['fact-recorded'] as const,
+            for (const narrow of [
+              {},
+              { onlyTypes: ['user-said'] as const },
+              { onlyTypes: ['fact-recorded'] as const },
+              { onlySeqs: [1, 3] as const },
             ]) {
               let afterSeq = 0
               for (let guard = 0; guard < events.length + 1; guard += 1) {
-                const read = { threadId: THREAD, afterSeq, limit, visible, maxBytes, onlyTypes }
+                const read = { threadId: THREAD, afterSeq, limit, visible, maxBytes, ...narrow }
                 const expected = await store.transact(async (tx) => {
                   const row = await tx.readThread(THREAD)
                   if (row === undefined) throw new Error('missing thread')
@@ -200,6 +203,70 @@ export function describeControlPlaneReads(
         onlyTypes: ['user-said'],
       })
       expect(page.events).toEqual(events.filter((event) => event.type === 'user-said'))
+    })
+
+    it('filters by sequence before applying the page limits', async () => {
+      const fact = (key: string): RecordEventBody => ({ type: 'fact-recorded', key, kind: 'note' })
+      const { events } = await appendBodies({
+        harness,
+        epoch,
+        bodies: [said('first'), fact('a'), said('second'), fact('b')],
+      })
+      const read = (onlySeqs: readonly number[], onlyTypes?: readonly RecordEventType[]) =>
+        harness.plane.readEvents({
+          threadId: THREAD,
+          afterSeq: 0,
+          limit: 100,
+          visible: true,
+          onlySeqs,
+          onlyTypes,
+        })
+      expect((await read([1, 3])).events).toEqual(events.filter((e) => [1, 3].includes(e.seq)))
+      expect((await read([])).events).toEqual([])
+      expect((await read([2])).events).toEqual(events.filter((e) => e.seq === 2))
+      expect((await read([1, 2, 3], ['fact-recorded'])).events).toEqual(
+        events.filter((e) => e.seq === 2),
+      )
+      const paged: number[] = []
+      let afterSeq = 0
+      for (let guard = 0; guard < events.length + 1; guard += 1) {
+        const page = await harness.plane.readEvents({
+          threadId: THREAD,
+          afterSeq,
+          limit: 1,
+          visible: true,
+          onlySeqs: [1, 2, 4],
+          maxBytes: 1,
+        })
+        paged.push(...page.events.map((event) => event.seq))
+        if (page.next === undefined) break
+        afterSeq = page.next
+      }
+      expect(paged).toEqual([1, 2, 4])
+    })
+
+    it('does not extend an onlySeqs read to its commit boundary', async () => {
+      const posted: RecordEventBody = {
+        type: 'input-posted',
+        inboxId: 1,
+        kind: 'message',
+        postedAt: T0,
+        text: 'a',
+      }
+      const { events } = await appendBodies({
+        harness,
+        epoch,
+        bodies: [posted, said('commit'), said('next page')],
+      })
+      const page = await harness.plane.readEvents({
+        threadId: THREAD,
+        afterSeq: 0,
+        limit: 100,
+        visible: false,
+        onlySeqs: [1],
+      })
+      expect(page.events).toEqual(events.slice(0, 1))
+      expect(page.next).toBeUndefined()
     })
 
     it('leaves out the excluded event types, with or without a byte bound', async () => {

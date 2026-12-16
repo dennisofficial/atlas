@@ -708,6 +708,7 @@ export class ControlPlane {
     visible: boolean
     hiddenTypes?: readonly RecordEventType[] | undefined
     onlyTypes?: readonly RecordEventType[] | undefined
+    onlySeqs?: readonly number[] | undefined
     excludeTypes?: readonly RecordEventType[] | undefined
     maxBytes?: number | undefined
     timings?: ReadEventsTimings | undefined
@@ -717,18 +718,11 @@ export class ControlPlane {
     return this.store.transact(async (tx) => {
       const row = await this.requireThread({ tx, threadId: params.threadId })
       return readEventsIn({
+        ...params,
         tx,
         row,
-        afterSeq: params.afterSeq,
         limit,
-        visible: params.visible,
-        hiddenTypes: params.hiddenTypes,
-        onlyTypes: params.onlyTypes,
-        excludeTypes: params.excludeTypes,
-        maxBytes: params.maxBytes,
         eventSchema: this.eventSchema,
-        timings: params.timings,
-        deferDecode: params.deferDecode,
       })
     })
   }

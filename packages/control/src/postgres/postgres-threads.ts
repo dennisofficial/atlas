@@ -46,11 +46,13 @@ export const insertEventsIn = async (params: {
 export const readEventsIn = async (
   params: { tx: Tx } & ReadEventsParams,
 ): Promise<StoredEvent[]> => {
-  const { onlyTypes } = params
+  const { onlyTypes, onlySeqs } = params
+  if (onlySeqs !== undefined && onlySeqs.length === 0) return []
   let query = params.tx.orm.public.Event.where((e) =>
     and(e.threadId.eq(params.threadId), e.seq.gt(params.afterSeq), e.seq.lte(params.throughSeq)),
   )
   if (onlyTypes !== undefined) query = query.where((e) => e.type.in([...onlyTypes]))
+  if (onlySeqs !== undefined) query = query.where((e) => e.seq.in([...onlySeqs]))
   const { excludeTypes } = params
   if (excludeTypes !== undefined) query = query.where((e) => not(e.type.in([...excludeTypes])))
   const rows = await query
@@ -100,6 +102,8 @@ export const readEventsByBytesIn = async (
         AND "seq" > ${params.afterSeq} AND "seq" <= ${params.throughSeq}
         AND (${params.onlyTypes === undefined}::boolean
           OR "type" IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.onlyTypes ?? [])}::jsonb)))
+        AND (${params.onlySeqs === undefined}::boolean
+          OR "seq" IN (SELECT (jsonb_array_elements_text(${JSON.stringify(params.onlySeqs ?? [])}::jsonb))::int))
         AND (${params.excludeTypes === undefined}::boolean
           OR "type" NOT IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.excludeTypes ?? [])}::jsonb)))
       ORDER BY "seq" LIMIT ${params.limit}

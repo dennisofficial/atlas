@@ -127,6 +127,7 @@ export const readEventsIn = async (params: {
   visible: boolean
   hiddenTypes?: readonly RecordEventType[] | undefined
   onlyTypes?: readonly RecordEventType[] | undefined
+  onlySeqs?: readonly number[] | undefined
   maxBytes?: number | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
@@ -155,6 +156,7 @@ export const readEventsIn = async (params: {
       throughSeq: segment.throughSeq,
       limit: params.limit - rows.length,
       onlyTypes: segment.onlyTypes,
+      onlySeqs: params.onlySeqs,
       excludeTypes: params.excludeTypes,
     }
     const batch =
@@ -181,7 +183,7 @@ export const readEventsIn = async (params: {
       : boundRowsByBytes(rows, params.maxBytes)
   boundaries.stoppedEarly ||= stoppedEarly
   const extendedRows =
-    params.onlyTypes === undefined
+    params.onlyTypes === undefined && params.onlySeqs === undefined
       ? await extendPastCommit({ tx, row, rows: boundaries.kept })
       : boundaries.kept
   const lastRow = extendedRows[extendedRows.length - 1]
