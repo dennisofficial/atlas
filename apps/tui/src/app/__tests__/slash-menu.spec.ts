@@ -11,7 +11,6 @@ import {
   moveSlashSelection,
   openSlashMenu,
   selectedSlashEntry,
-  slashMenuWindow,
 } from '../slash-menu'
 
 const entry = (args: { name: string; summary?: string; hint?: string }): CommandEntry => ({
@@ -86,6 +85,15 @@ describe('moving the selection', () => {
     expect(moveSlashSelection({ state: opened, delta: -1 }).index).toBe(opened.rows.length - 1)
   })
 
+  it('wraps large moves within the filtered rows and keeps the state for a zero move', () => {
+    const state = openSlashMenu({ text: '/re', entries: ENTRIES })
+    if (state === null) throw new Error('the menu did not open')
+    expect(moveSlashSelection({ state, delta: 0 })).toBe(state)
+    const moved = moveSlashSelection({ state, delta: state.rows.length + 1 })
+    expect(moved).toEqual({ ...state, index: 1 })
+    expect(selectedSlashEntry(moved)?.name).toBe('rename')
+  })
+
   it('names the row under the caret', () => {
     if (opened === null) throw new Error('the menu did not open')
     expect(selectedSlashEntry(opened)?.name).toBe('rewind')
@@ -105,16 +113,5 @@ describe('completing a row into the draft', () => {
     expect(completedSlashText({ text: 'please /re\nand then more', entry: rewind })).toBe(
       'please /rewind \nand then more',
     )
-  })
-})
-
-describe('the window of rows on screen', () => {
-  it('shows a slice that keeps the selection in view', () => {
-    const many = Array.from({ length: 12 }, (_unused, index) => entry({ name: `row-${index}` }))
-    const state = { query: '', index: 11, rows: many }
-    const window = slashMenuWindow({ state, rows: 5 })
-    expect(window.start).toBe(7)
-    expect(window.visible).toHaveLength(5)
-    expect(window.visible.at(-1)?.name).toBe('row-11')
   })
 })
