@@ -5,6 +5,8 @@ import { generateReference } from '../../../packages/sdk/scripts/reference'
 import { navigation, pagesOf } from '../src/navigation'
 import { markdownUrl } from '../src/markdown-url'
 import { sdkLabels } from '../src/sdk-labels'
+import { home } from '../src/social'
+import { writePreview } from './preview'
 import { cloudGuide, sdkGuide, validateOrder } from './content'
 
 const root = join(import.meta.dir, '..')
@@ -32,6 +34,7 @@ validateOrder({
   pages: products.sdk,
   files: packed.docs.map((file) => (file === 'README.md' ? 'index' : file.slice(0, -3))),
 })
+await writePreview(home)
 for (const [section, pages] of Object.entries(products)) {
   const lines = [`## ${section === 'cloud' ? 'Atlas Cloud' : 'Agent SDK'}`]
   for (const slug of pages) {
@@ -45,6 +48,7 @@ for (const [section, pages] of Object.entries(products)) {
             markdown: await Bun.file(join(dist, `docs/${name}.md`)).text(),
             labels: sdkLabels[slug] ?? [],
           })
+    await writePreview({ url: `/${url}`, title })
     await Bun.write(join(root, 'generated', file), expanded)
     const raw = markdownUrl(`/${url}`)
     await Bun.write(join(root, 'public', raw), markdown)

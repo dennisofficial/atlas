@@ -10,6 +10,8 @@ Public, static Next.js site for Atlas Cloud and the Agent SDK. Fumadocs compiles
 
 Add each new guide to `src/navigation.ts` once, with `index` first in each product. Use `topic` for a collapsible group and `label` for a shorter link title. This order also sets the previous and next links, sitemap and Markdown indexes. The sidebar and mobile Pages filter match page titles, labels, topics and sections, including closed topics. Use Search docs to search the contents of both products.
 
+Link previews use the same title and description as the page. The build renders 1200 × 630 PNGs in `public/og/` and verifies the Open Graph and Twitter card tags in the static HTML. Edit `scripts/preview.tsx` for the shared design, not the generated images.
+
 ## Run and deploy
 
 Use Bun at the workspace root to install dependencies. In `apps/docs`, use Node 24 (`.nvmrc`) for Next and `bun run dev`. The command prepares the Markdown and generated reference before starting Next. Restart it after editing guide sources. `bun test` runs the docs specs. `bun run build` writes `out/`, then verifies page links, section anchors, search, the sitemap and SDK Markdown parity. Local CI needs Node 22.15+ on the 22.x line or Node 24 for the Fumadocs loader.
