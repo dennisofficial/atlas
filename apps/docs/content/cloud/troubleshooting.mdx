@@ -1,0 +1,82 @@
+---
+title: Troubleshooting
+description: "Fix the common problems: access, GitHub, providers, sandboxes, previews, secrets, instructions and routines."
+task: Fix a stuck session
+keywords:
+  - error
+  - not working
+  - stuck
+  - reconnect
+  - missing scope
+  - preview
+  - wake
+---
+
+## The account is on a list
+
+Atlas Cloud is invite-only. An account waiting for access sees "You're on the list". Sign out and back in once access has been switched on.
+
+## GitHub shows a missing scope
+
+Open **Settings → Integrations & MCP**. The GitHub row names the scopes that are missing and offers **Reconnect**. Finish the browser flow, then reload the project list.
+
+If a repository of an organization is missing from the picker, the organization must grant Atlas access. Ask an organization owner to approve the installation, then reconnect.
+
+## The model picker is empty or a model is stale
+
+Open **Settings → Providers**. If the provider's plan sign-in has expired, the account offers **Reconnect**. If no provider is connected, use **Add a provider** and either sign in with a plan or add an API key.
+
+A model a role still points at can disappear when a provider retires it. **Models & Effort** marks the affected role, and choosing **Follow** puts it back on the main agent's model.
+
+## A session does not start
+
+A new session first prepares the workspace: the sandbox boots, the repository clones, then the setup script runs. That can take a minute on a large repository.
+
+- If the session reports a failed prepare, open **Terminal** and run the setup script by hand to see the error.
+- If the sandbox will not start, open **Details → Pod** and choose **Retry** (or **Start pod**). Stopping and starting keeps the same sandbox and its files; it does not provision a new one. If it still will not start, send the task in a new session, which gets a new sandbox and clones the repository again.
+- A repository that GitHub cannot clone fails the same way. Check that the project's repository is still reachable and that your GitHub connection has access.
+
+## The sandbox feels slow
+
+A sleeping sandbox wakes in about a second, and the session shows that it is waking. A large clone or a slow setup script is the usual cause of a slow first turn, not the model.
+
+If a turn seems stuck, open **Details** and check the running tool and the background shells. A tool waiting on input never finishes on its own; stop the turn and send a corrected instruction.
+
+## A preview link does not open
+
+1. Open **Details → Services** and check that the service is running.
+2. Check the service listens on the port declared in `.atlas/services.yaml`, and on all interfaces (`0.0.0.0`), not only on loopback.
+3. Choose **Restart** and wait for the health check.
+4. If the sandbox slept, send a message to wake it; preview links are down while it sleeps.
+
+## A secret is missing in the sandbox
+
+- Check the name. Secrets are environment variables, so the tool expects the exact name.
+- Check the scope. A project or group value overrides your personal value with the same name.
+- Run the command again. A command started after the change sees the new value; a shell you opened earlier keeps the old environment.
+- Confirm the tool reads the variable at all, for example with `printenv NAME` in the terminal.
+
+## The agent ignores an instruction
+
+Instructions layer in this order: your personal instructions, the group's, the project's, then the repository's `AGENTS.md` files. A later layer is more specific but does not replace an earlier one.
+
+- If the text is over 8,000 characters, the lower end may not be sent.
+- If a repository rule must come first, put it in the repository's own agents file.
+- Rewrite a rule as a check the agent can run. A rule with a command is followed far more reliably than one without.
+
+## A routine did not run
+
+- Check the routine's schedule and timezone. **Paused** routines do not run.
+- A schedule more frequent than every five minutes is not accepted, and the form refuses it.
+- The project's repository must still exist and be reachable.
+- A run with no changes still opens a session, so look for the run in the routine's recent runs before assuming it did not start.
+
+## A session or teammate is missing
+
+- Archive from a session row is **Archive thread**. Archived sessions live under **Archived** in search, not in the sidebar.
+- A session inactive for 72 hours is archived for you; send it a message to keep it active.
+- A teammate belongs to the session that started it, so it shows under that session, not on its own.
+
+## An iPhone build is behind
+
+When TestFlight holds a newer build, Settings shows **Update in TestFlight**. Install it there; the older build cannot take the newer interface.

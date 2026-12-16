@@ -6,8 +6,10 @@ final text.
 ## Install
 
 ```sh
-npm i @byatlas/agent-sdk ai@7 @ai-sdk/anthropic zod@4
+npm i @byatlas/agent-sdk ai@7 @ai-sdk/provider@4 @ai-sdk/anthropic@4 zod@4
 ```
+
+Every export and option is in the [SDK reference](https://docs.byatlas.io/sdk/reference).
 
 Use Bun or Node 20+. For the optional [SQLite runtime](./durable.md), use Bun or Node 22.13+. The example uses Anthropic and reads `ANTHROPIC_API_KEY`. You can use [another provider](./models.md) instead.
 

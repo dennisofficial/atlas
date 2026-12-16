@@ -1,0 +1,83 @@
+---
+title: Configuration
+description: Set instructions, memory, behaviour and access so every session starts with the right context and secrets.
+task: Set agent instructions
+keywords:
+  - instructions
+  - ATLAS.md
+  - memory
+  - secrets
+  - environment variables
+  - file mounts
+  - access
+  - behaviour
+---
+
+Three settings shape what a session knows before you type anything: instructions, memory and access. All three layer, from your account to the project.
+
+## Instructions
+
+Open **Settings → Instructions**. The text is loaded into every thread, before the repository's own `AGENTS.md` files.
+
+Project and group instructions add to yours instead of replacing them. The order is:
+
+1. Your personal instructions
+2. The group's instructions, if the project has a group
+3. The project's instructions
+
+Atlas Cloud stores your instructions under `.atlas/ATLAS.md` in your account, not in the repository. The editor accepts up to 8,000 characters. Keep it to the rules an agent cannot infer from the repository: the house style, the commands to prefer, and what to leave alone.
+
+Put repository-specific rules in the repository's `AGENTS.md` instead, so they travel with the code and are reviewed with it.
+
+## Memory
+
+Open **Settings → Memory**. A memory is a note the agent keeps across sessions. Each one has a name, a description, a type and a body.
+
+- **User** memories describe how you like to work.
+- **Feedback** memories record a correction you gave.
+- **Project** memories hold what the agent learned about one repository.
+- **Reference** memories point at something outside the session, such as a URL.
+
+Memories apply at the scope you save them in: global memories everywhere, group memories in every project of the group, project memories only in that project. Filter by type, or search by name.
+
+The agent can save and update memories itself, so a correction you give once does not need repeating. Review the list and delete what is wrong or stale.
+
+## Behaviour
+
+Open **Settings → Behaviour**.
+
+**Agent** sets what the agent reads, which image model `image_generate` uses when the agent names none, the read-aloud voice and speed, and the default timezone for new routines.
+
+**Classifier** sets the one model that answers the small yes or no questions behind skill suggestion. It is never your chat model, and it has its own credential row.
+
+## Access: secrets and files
+
+Open **Settings → Access**. Access is organised in grants. A grant has a name, an instruction that says what it is for, and its members:
+
+- A **secret** is an environment variable in every thread of the scope.
+- A **file** is mounted at a path, with a mode. A project path is relative to the repository root; a path starting with `~/` is in the sandbox's home folder.
+
+The grant's instruction is sent to every session, so the agent knows what the credential lets it do. Name secrets as the tool expects them (`LINEAR_API_KEY`, not `linear-token`).
+
+Projects and groups have their own **Access** sections, and their values override yours for the same secret name or file path. A row shows which layer it came from and whether a lower layer shadows it.
+
+```text title="A grant for a ticketing tool"
+Name: Linear
+Instruction: Read and write issues in the Comp AI workspace.
+Secrets: LINEAR_API_KEY
+Files: ~/.config/linear/config.json, mode 0600
+```
+
+<Callout type="warning">
+Never paste a secret into a task. Put it in a grant, and the sandbox receives it as an environment variable.
+</Callout>
+
+## Appearance and notifications
+
+**Settings → Appearance** sets how file trees render: monochrome icons or each file type's brand colour.
+
+**Settings → Notifications** decides where Atlas gets your attention, including quiet hours.
+
+## Devices
+
+**Settings → Devices & Sessions** lists the clients signed in to your account and lets you sign one out. See [Clients](/cloud/clients).

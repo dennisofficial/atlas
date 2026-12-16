@@ -62,6 +62,7 @@ await turn
 if (paused.status === 'paused') await agent.resume()
 ```
 
+Complete files: [`examples/lifecycle.ts`](../examples/lifecycle.ts) pauses, resumes and stops a turn; [`examples/lifecycle-state.ts`](../examples/lifecycle-state.ts) reads the thread status without a model.
 - `await agent.pause()` suspends the active turn. An unfinished model request is abandoned and starts again on resume. A tool already executing gets to finish. The worker releases the lease before `pause()` resolves. If the turn finished first, check the returned status. With no active turn, `pause()` returns the current status.
 - `await agent.stop()` requests cancellation and waits for cleanup and lease release. It denies pending approvals and discards inputs pending at the cancellation cutoff. Later messages can start new work. A bare `resume()` does not restart a cancelled turn. Cancellation does not roll back external changes. Tools must honor their abort signals.
 - `agent.interrupt()` remains a synchronous signal. To know when cleanup is complete, await the original turn promise or use `await agent.stop()` instead. Do not await a stop or pause from inside a tool that the same operation must wait for.

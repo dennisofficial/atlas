@@ -1,0 +1,63 @@
+---
+title: Sessions and threads
+description: Follow a turn, read the diff, use the panes, and manage a session and its sandbox.
+task: Work in a session
+keywords:
+  - thread
+  - sub-agent
+  - teammate
+  - transcript
+  - sandbox
+  - archive
+---
+
+A session is one pod, one repository clone, and every thread that runs in it. You write in the main thread; the agent can start sub-agents, and you can start teammates.
+
+## The main thread
+
+The main thread is the conversation you see. Each message you send is a turn: the agent reads the thread, calls tools and answers. While a turn runs you can queue another message; it is sent when the turn ends.
+
+The agent can ask a question and wait for your reply. Answer in the same thread.
+
+## Sub-agents and teammates
+
+A **sub-agent** is a thread the agent starts inside the session. It shares the sandbox and the checkout. Its work is folded into the main thread when it reports. The transcript shows a card per sub-agent that you can open.
+
+A **teammate** is a full session nested under another one. It has its own worktree, its own main thread and its own sub-agents, and you can talk to it directly from the sidebar. Teammates appear under their parent session.
+
+Use a teammate when you want two workstreams that must not edit the same files. Use a sub-agent when you want the same session to explore or build something in parallel.
+
+## Panes
+
+In the web and Mac clients a session shows panes beside the transcript.
+
+| Pane | What it shows |
+| --- | --- |
+| Details | The pod, services and previews, context, todos, pull requests and running background work |
+| Changes | Every checkout's diff. Open a file to read it or ask about it |
+| Files | The repository tree and file contents |
+| Terminal | A shell in the sandbox |
+| Browser | A browser tab inside the sandbox, for a page the services serve |
+
+The Details pane's **Pod** section shows the machine, its disk and a **Stop pod** action. **Services** lists the running services with a **Restart** action and a preview link for each one that declares a port.
+
+## Stopping, waking and archiving
+
+- **Stop pod** pauses the sandbox. The current turn stops, services and shells pause, and preview links go down. Files are kept, and the next message starts the pod again.
+- An idle sandbox goes to sleep on its own. The next message wakes it, which takes about a second.
+- **Archive** ends the session. Archive from the session's row in the sidebar; the action is **Archive thread**. Archiving stops the sandbox, and six hours later the sandbox and its snapshots are deleted. The session record, its transcript and its artifacts stay, and you can open it from the **Archived** group in search and restore it.
+- A session with no activity for 72 hours is archived for you. Send it a message, or pin it where your client offers that, to keep it active.
+
+With the sandbox deleted, a restored session starts a fresh sandbox and clones the project again. Unpushed work in the old sandbox is gone, so push or open a pull request before you archive.
+
+<Callout type="warning">
+Archive is not a merge. Work that never left the sandbox cannot be recovered after the sandbox is deleted.
+</Callout>
+
+## Pull requests
+
+When the agent opens a pull request, the session's Details pane lists it with the checks. A comment on that pull request reaches the session that opened it, so you can ask for a change without leaving GitHub.
+
+## Find an old session
+
+The sidebar holds current sessions per project. Search covers sessions and archived sessions; the archived results sit under the **Archived** heading. Rename a session from its row to make it easier to find later.

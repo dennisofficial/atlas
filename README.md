@@ -12,6 +12,10 @@ provider implementation among several.
 
 Built with OpenTUI, React, and Bun. Ships as a single compiled binary.
 
+## Documentation
+
+[Atlas Cloud](https://docs.byatlas.io/cloud) | [Agent SDK](https://docs.byatlas.io/sdk) | [API reference](https://docs.byatlas.io/sdk/reference)
+
 ## Install
 
 ```sh

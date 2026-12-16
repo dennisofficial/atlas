@@ -154,6 +154,56 @@ jobs:
           NODE_ENV: production
         run: bun run --cwd apps/web build
 
+  docs-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2.2.0
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - run: bun install
+
+      - name: do the docs need building
+        id: reach
+        run: bun scripts/app-reach.ts --base "$REACH_BASE" --app apps/docs >> "$GITHUB_OUTPUT"
+        env:
+          REACH_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+
+      - uses: actions/cache/restore@v6
+        if: steps.reach.outputs.run == 'true'
+        with:
+          path: apps/docs/.next/cache
+          key: next-docs-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ hashFiles('apps/docs/src/**', 'apps/docs/content/**', 'apps/docs/*.ts', 'apps/docs/*.mjs', 'apps/docs/package.json') }}
+          restore-keys: |
+            next-docs-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
+            next-docs-${{ runner.os }}-
+
+      - uses: actions/setup-node@v4
+        if: steps.reach.outputs.run == 'true'
+        with:
+          node-version-file: apps/docs/.nvmrc
+
+      - name: build the docs
+        if: steps.reach.outputs.run == 'true'
+        env:
+          NODE_ENV: production
+        run: bun run --cwd apps/docs build
+
+      - name: deploy static docs to Cloudflare
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.reach.outputs.run == 'true'
+        env:
+          DOTENV_PRIVATE_KEY_PRODUCTION_ENC: ${{ secrets.INSTALL_WORKER_DOTENV_PRIVATE_KEY }}
+        run: >-
+          ./node_modules/.bin/dotenvx run --strict -f scripts/install-worker/.env.production.enc --
+          bun run --cwd apps/docs deploy
+
   # Every test suite, made incremental by bun-test-incremental (a bun:test preload): a spec
   # runs only when it has no cached pass for its exact current inputs (fingerprint pass-cache; a
   # failure is never cached, so it runs again until green). The pass-cache decides alone, and there is
@@ -499,7 +549,8 @@ jobs:
     # run reports workflow_dispatch here, so an event-dependent name would never satisfy the required
     # `ci` check on the pull request it was sent to rescue.
     runs-on: ubuntu-latest
-    needs: [check, binaries, web-build, test, mobile-hermes, mac-reach, mac-app-rehearsal]
+    needs:
+      [check, binaries, web-build, docs-build, test, mobile-hermes, mac-reach, mac-app-rehearsal]
     if: always()
     steps:
       - name: Fail unless every check passed

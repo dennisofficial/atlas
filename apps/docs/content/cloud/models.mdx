@@ -1,0 +1,59 @@
+---
+title: Models and effort
+description: Connect a model provider, choose the model per role, and set effort and fast mode.
+task: Pick a model
+keywords:
+  - provider
+  - Anthropic
+  - OpenAI
+  - Claude
+  - Codex
+  - effort
+  - fast
+  - API key
+---
+
+Atlas talks to a model provider. You connect a provider account once, then choose which model each part of the agent runs.
+
+## Add a provider
+
+Open **Settings → Providers**.
+
+- **Connected** lists the provider accounts Atlas can use. Each provider has one account marked **In use**; choose another account to switch.
+- **Add a provider** offers two routes: sign in with a plan you already pay for (Claude or Codex), or add an API key that the provider bills directly.
+
+For a plan sign-in, Atlas opens the provider's page in your browser and completes the sign-in when you return. For an API key, paste the key and give the account a name.
+
+A plan sign-in expires from time to time. When it does, the model picker and the Models page offer **Reconnect**, which repeats the sign-in.
+
+## Choose a model per role
+
+Open **Settings → Models & Effort**. Each row is a role, and a role you leave alone follows the main agent.
+
+| Role | What it runs |
+| --- | --- |
+| Main agent | Plans the work, edits code and talks to you in the thread |
+| Teammates | Full sessions running beside the main agent; applies to new teammates |
+| Quick calls | Background calls such as session titles and the nudge judge |
+| Compaction | The summary written when the context fills |
+| Advisor | A second opinion the agent asks for, with no tools of its own |
+| Subagents | The default for the parallel workers the agent starts |
+| builder, ci, explore, general-purpose, preview, researcher, reviewer | One agent type, when you want it on a different model |
+
+Each row also sets **effort**: off, minimal, low, medium, high, xhigh or max. Higher effort lets the model think for longer. Only the levels the chosen model supports are offered.
+
+**Fast** asks for the same model with faster output at a higher price, where the provider offers it. The composer's picker has the same switch.
+
+## Choose a model for one session
+
+The message box shows the current model. Open it to pick a model, its effort and fast mode for that session. In a running session the change applies from the next turn.
+
+A new task starts on the model the picker shows, so a pick there does not change your account defaults.
+
+## Use the SDK with your own key
+
+Atlas Cloud accounts and provider accounts are separate from the SDK. The SDK runs the same agent loop in your own process with a model you construct yourself. See [SDK guides](/sdk).
+
+<Callout type="info">
+One provider account is enough. Connecting both Claude and Codex lets you mix roles, for example a cheaper model for quick calls and a stronger one for the main agent.
+</Callout>

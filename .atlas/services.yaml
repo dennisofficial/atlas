@@ -43,6 +43,16 @@ services:
       - bun install
     portal:
       title: Storybook
+  docs:
+    command: bunx serve@14.2.8 out -l $PORT --no-clipboard
+    cwd: apps/docs
+    port: 3200
+    health: /
+    setup:
+      - bun install
+      - bun run build
+    portal:
+      title: Atlas Docs
   prototype:
     command: bun run dev -H 0.0.0.0
     cwd: apps/prototype

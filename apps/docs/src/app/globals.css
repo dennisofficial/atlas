@@ -1,0 +1,13 @@
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@fontsource-variable/space-grotesk/index.css";
+@import "@dltech/atlas-ui/theme.css";
+@import "@dltech/atlas-ui/base.css";
+
+@source "../../../../packages/ui/src";
+
+@theme {
+  --font-sans: "Geist Variable", sans-serif;
+  --font-display: "Space Grotesk Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+}

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const distDir = join(here, '..', 'dist')
-const examplesDir = join(here, '..', 'examples')
+const docsDir = join(here, '..', 'docs')
 
 const packOutput = execFileSync('bun', ['pm', 'pack'], { cwd: distDir, encoding: 'utf8' })
 const tarball = packOutput
@@ -20,10 +20,6 @@ const workdir = mkdtempSync(join(tmpdir(), 'atlas-sdk-smoke-'))
 copyFileSync(join(here, 'node-smoke.mjs'), join(workdir, 'smoke.mjs'))
 copyFileSync(join(here, 'consumer.ts'), join(workdir, 'consumer.ts'))
 mkdirSync(join(workdir, 'examples'), { recursive: true })
-for (const file of readdirSync(examplesDir)) {
-  if (!file.endsWith('.ts')) continue
-  copyFileSync(join(examplesDir, file), join(workdir, 'examples', file))
-}
 writeFileSync(
   join(workdir, 'examples', 'package.json'),
   `${JSON.stringify({ type: 'module' })}\n`,
@@ -66,6 +62,15 @@ execFileSync(
     stdio: 'inherit',
   },
 )
+const installedDir = join(workdir, 'node_modules', '@byatlas', 'agent-sdk')
+const shippedExamples = join(installedDir, 'examples')
+for (const file of readdirSync(shippedExamples)) {
+  if (!file.endsWith('.ts')) continue
+  copyFileSync(join(shippedExamples, file), join(workdir, 'examples', file))
+}
 execFileSync('bunx', ['tsc', '--noEmit', '-p', '.'], { cwd: workdir, stdio: 'inherit' })
-const output = execFileSync('node', ['smoke.mjs'], { cwd: workdir, encoding: 'utf8' })
+const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {
+  cwd: workdir,
+  encoding: 'utf8',
+})
 process.stdout.write(output)
