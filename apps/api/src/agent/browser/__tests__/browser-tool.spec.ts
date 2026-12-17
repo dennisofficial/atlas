@@ -38,6 +38,9 @@ describe('the browser tool', () => {
     expect(tool.effect).toBe(EToolEffect.Destructive)
     expect(tool.pathFields).toBe(TAKES_NO_PATHS)
     expect(tool.description).toContain('tabId')
+    expect(tool.description).toContain('snapshot')
+    expect(tool.description).toContain('ref')
+    expect(tool.description).not.toContain('inspect')
   })
 
   it('converts to an object JSON schema a provider accepts', () => {
@@ -108,9 +111,10 @@ describe('the browser tool', () => {
       tabId: 'tab-1',
       host: 'example.com',
     })
-    expect(outcome.modelText).toBe('Captured the visible page of example.com')
+    expect(outcome.modelText).toBe('Captured the visible page as a JPEG.')
+    expect(outcome.envelope).toBeUndefined()
     expect(outcome.modelParts).toEqual([
-      { type: 'text', text: 'Captured the visible page of example.com' },
+      { type: 'text', text: 'Captured the visible page as a JPEG.' },
       {
         type: 'image',
         bytes: { kind: 'inline', data: 'QUJD' },
@@ -120,10 +124,10 @@ describe('the browser tool', () => {
     ])
   })
 
-  it('sends text only when the result has no screenshot', async () => {
+  it('quotes what changed after a click as untrusted data', async () => {
     const actor = new RecordingActor({
       ok: true,
-      message: 'Clicked at 10,20 on example.com',
+      message: 'Clicked e7 (button "Sign in").\nNew on the page:\n- button "Continue" @e12',
       tabId: 'tab-1',
       host: 'example.com',
     })
@@ -131,36 +135,49 @@ describe('the browser tool', () => {
     const outcome = await invoke(actor, {
       action: EBrowserAction.Click,
       tabId: 'tab-1',
-      x: 10,
-      y: 20,
+      ref: 'e7',
     })
 
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.modelParts).toBeUndefined()
-    expect(outcome.envelope).toBeUndefined()
+    expect(outcome.envelope).toEqual({
+      lane: ELane.Untrusted,
+      source: 'example.com',
+      body: 'Clicked e7 (button "Sign in").\nNew on the page:\n- button "Continue" @e12',
+    })
     expect(outcome.spanDetail).toEqual({ 'browser.action': EBrowserAction.Click })
   })
 
-  it('quotes inspected page output as untrusted data', async () => {
+  it('quotes a snapshot as untrusted data', async () => {
     const actor = new RecordingActor({
       ok: true,
-      message: 'Sign in | Settings',
+      message: 'Page: Sign in\n- button "Sign in" @e2',
       tabId: 'tab-1',
       host: 'example.com',
     })
 
-    const outcome = await invoke(actor, { action: EBrowserAction.Inspect, tabId: 'tab-1' })
+    const outcome = await invoke(actor, { action: EBrowserAction.Snapshot, tabId: 'tab-1' })
 
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.envelope).toEqual({
       lane: ELane.Untrusted,
       source: 'example.com',
-      body: 'Sign in | Settings',
+      body: 'Page: Sign in\n- button "Sign in" @e2',
     })
-    expect(outcome.modelText.startsWith('The visible page text')).toBe(true)
-    expect(outcome.modelText).toContain('Sign in | Settings')
+    expect(outcome.modelText.startsWith('The page snapshot')).toBe(true)
+    expect(outcome.modelText).toContain('button "Sign in" @e2')
+  })
+
+  it('quotes the inspect alias with the snapshot heading', async () => {
+    const actor = new RecordingActor({ ok: true, message: 'Page: old', host: 'example.com' })
+
+    const outcome = await invoke(actor, { action: EBrowserAction.Inspect, tabId: 'tab-1' })
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.modelText.startsWith('The page snapshot')).toBe(true)
   })
 
   it('quotes the tab list as untrusted data when the host is unknown', async () => {
@@ -175,6 +192,7 @@ describe('the browser tool', () => {
       source: 'browser tabs',
       body: '1. Inbox (tab-1)',
     })
+    expect(outcome.modelText.startsWith('The loaded tabs')).toBe(true)
   })
 
   it('fails the call with the safe message the Mac sent', async () => {

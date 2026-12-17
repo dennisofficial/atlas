@@ -229,6 +229,30 @@ describe('browser history grouping', () => {
     expect(group.title).toBe('x.test')
   })
 
+  it('words a snapshot, a fill and a select', () => {
+    const snapshot = settled({ action: 'snapshot' })
+    const fill = settled({ action: 'fill' })
+    const select = settled({ action: 'select' })
+    const running = browser({
+      action: 'fill',
+      state: ECallState.Pending,
+      liveOutput: activity({}),
+    })
+    const failed = browser({
+      action: 'select',
+      tabId: tab,
+      output: { ok: false, message: 'no such option' },
+    })
+    const inspect = settled({ action: 'inspect' })
+
+    expect(browserGroupsOf([snapshot])[0]?.actions[0]?.label).toBe('Read the page')
+    expect(browserGroupsOf([fill])[0]?.actions[0]?.label).toBe('Filled a field')
+    expect(browserGroupsOf([select])[0]?.actions[0]?.label).toBe('Chose an option')
+    expect(browserGroupsOf([running])[0]?.actions[0]?.label).toBe('Filling a field')
+    expect(browserGroupsOf([failed])[0]?.actions[0]?.label).toBe('Could not choose the option')
+    expect(browserGroupsOf([inspect])[0]?.actions[0]?.label).toBe('Read the page')
+  })
+
   it('names an unknown tab Browser and an unknown action honestly', () => {
     const call = browser({ action: 'wat', output: { ok: true } })
     const group = only(browserGroupsOf([call]))

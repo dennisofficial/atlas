@@ -1,10 +1,5 @@
-import {
-  BrowserActionError,
-  createGuard,
-  cssSizeOf,
-  delay,
-  destroyedOf,
-} from './browser-action-page.js'
+import { BrowserActionError, createGuard, delay, destroyedOf } from './browser-action-page.js'
+import { viewportOf } from './browser-action-world.js'
 
 export const MOVE_LEAD_MS = 160
 export const CLICK_LEAD_MS = 40
@@ -49,11 +44,11 @@ const announce = ({ onPointer, phase, point }) => {
   }
 }
 
-const pointOf = async ({ webContents, x, y }) => {
+const pointOf = async ({ webContents, x, y, signal }) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
     throw new BrowserActionError('A position on the page is required')
   }
-  const size = await cssSizeOf(webContents)
+  const size = await viewportOf({ webContents, signal })
   if (x < 0 || y < 0 || x >= size.width || y >= size.height) {
     throw new BrowserActionError('The position is outside the page viewport')
   }
@@ -83,7 +78,7 @@ export const clickAt = async ({ webContents, input, signal, onPointer }) => {
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
-    const point = await pointOf({ webContents, x: input?.x, y: input?.y })
+    const point = await pointOf({ webContents, x: input?.x, y: input?.y, signal })
     guard.check()
     await movePointer({ webContents, point, signal, onPointer, guard })
     guard.check()
@@ -116,7 +111,7 @@ export const clickAt = async ({ webContents, input, signal, onPointer }) => {
         })
       }
     }
-    return `Clicked ${Math.round(point.x)}, ${Math.round(point.y)}`
+    return { message: `Clicked ${Math.round(point.x)}, ${Math.round(point.y)}`, point }
   } finally {
     guard.release()
   }
@@ -126,11 +121,11 @@ export const hoverAt = async ({ webContents, input, signal, onPointer }) => {
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
-    const point = await pointOf({ webContents, x: input?.x, y: input?.y })
+    const point = await pointOf({ webContents, x: input?.x, y: input?.y, signal })
     guard.check()
     await movePointer({ webContents, point, signal, onPointer, guard })
     guard.check()
-    return `Moved to ${Math.round(point.x)}, ${Math.round(point.y)}`
+    return { message: `Moved to ${Math.round(point.x)}, ${Math.round(point.y)}`, point }
   } finally {
     guard.release()
   }
@@ -152,8 +147,8 @@ export const scrollBy = async ({ webContents, input, signal, onPointer }) => {
     guard.check()
     const point =
       input?.x === undefined || input?.y === undefined
-        ? centerOf(await cssSizeOf(webContents))
-        : await pointOf({ webContents, x: input.x, y: input.y })
+        ? centerOf(await viewportOf({ webContents, signal }))
+        : await pointOf({ webContents, x: input.x, y: input.y, signal })
     guard.check()
     await movePointer({ webContents, point, signal, onPointer, guard })
     guard.check()
@@ -168,7 +163,7 @@ export const scrollBy = async ({ webContents, input, signal, onPointer }) => {
         canScroll: true,
       },
     })
-    return `Scrolled ${deltaX}, ${deltaY}`
+    return { message: `Scrolled ${deltaX}, ${deltaY}`, deltaX, deltaY }
   } finally {
     guard.release()
   }

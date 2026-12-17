@@ -63,23 +63,13 @@ export const delay = (ms, signal) =>
     signal?.addEventListener?.('abort', onAbort, { once: true })
   })
 
-export const cssSizeOf = async (webContents) => {
-  const size = await webContents.executeJavaScript(
-    '({ width: window.innerWidth, height: window.innerHeight })',
-    true,
-  )
-  const width = Number(size?.width)
-  const height = Number(size?.height)
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    throw new BrowserActionError('The page has no visible viewport')
-  }
-  return { width: Math.floor(width), height: Math.floor(height) }
-}
-
 export const createGuard = ({ webContents, signal }) => {
   let navigated = false
-  const onNavigate = (event, url, isInPlace, isMainFrame) => {
-    if (isMainFrame === false || isInPlace === true) return
+  const onNavigate = (details, url, isInPlace, isMainFrame) => {
+    const mainFrame = typeof details?.isMainFrame === 'boolean' ? details.isMainFrame : isMainFrame
+    const sameDocument =
+      typeof details?.isSameDocument === 'boolean' ? details.isSameDocument : isInPlace
+    if (mainFrame === false || sameDocument === true) return
     navigated = true
   }
   webContents.on?.('did-start-navigation', onNavigate)

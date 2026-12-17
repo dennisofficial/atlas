@@ -1,10 +1,5 @@
-import {
-  BrowserActionError,
-  createGuard,
-  cssSizeOf,
-  delay,
-  throwIfCancelled,
-} from './browser-action-page.js'
+import { BrowserActionError, createGuard, delay, throwIfCancelled } from './browser-action-page.js'
+import { viewportOf } from './browser-action-world.js'
 
 const JPEG_QUALITY = 80
 const MAX_JPEG_BYTES = 5 * 1024 * 1024
@@ -32,7 +27,7 @@ export const screenshotOf = async ({ webContents, signal }) => {
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
-    const size = await cssSizeOf(webContents)
+    const size = await viewportOf({ webContents, signal })
     guard.check()
     const image = await captureOf({ webContents, signal })
     guard.check()

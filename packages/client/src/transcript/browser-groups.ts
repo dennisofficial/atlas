@@ -41,6 +41,11 @@ const WORDING: Record<EBrowserAction, Wording> = {
     under: 'Listing the open tabs',
     failed: 'Could not list the tabs',
   },
+  [EBrowserAction.Snapshot]: {
+    done: 'Read the page',
+    under: 'Reading the page',
+    failed: 'Could not read the page',
+  },
   [EBrowserAction.Inspect]: {
     done: 'Read the page',
     under: 'Reading the page',
@@ -58,7 +63,17 @@ const WORDING: Record<EBrowserAction, Wording> = {
   },
   [EBrowserAction.Click]: { done: 'Clicked', under: 'Clicking', failed: 'Could not click' },
   [EBrowserAction.Hover]: { done: 'Hovered', under: 'Hovering', failed: 'Could not hover' },
+  [EBrowserAction.Fill]: {
+    done: 'Filled a field',
+    under: 'Filling a field',
+    failed: 'Could not fill the field',
+  },
   [EBrowserAction.Type]: { done: 'Typed', under: 'Typing', failed: 'Could not type' },
+  [EBrowserAction.Select]: {
+    done: 'Chose an option',
+    under: 'Choosing an option',
+    failed: 'Could not choose the option',
+  },
   [EBrowserAction.Press]: {
     done: 'Pressed a key',
     under: 'Pressing a key',
