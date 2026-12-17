@@ -57,8 +57,8 @@ function PaneFault(props: { message: string; onRetry: () => void }) {
   )
 }
 
-export function PaneSlot(props: { id: string; url: string }) {
-  const { id, url } = props
+export function PaneSlot(props: { id: string; url: string; profileId?: string | undefined }) {
+  const { id, url, profileId } = props
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const [failed, setFailed] = useState(false)
   const sync = useRef<PaneSync | undefined>(undefined)
@@ -98,6 +98,7 @@ export function PaneSlot(props: { id: string; url: string }) {
       id,
       url: latest.current,
       history: history.current,
+      profileId,
       send: async (command) => {
         const delivered = await sendPaneCommand({ id, command })
         const destination = destinationOf(command)
@@ -121,7 +122,7 @@ export function PaneSlot(props: { id: string; url: string }) {
       held.stop()
       sync.current = undefined
     }
-  }, [element, id])
+  }, [element, id, profileId])
 
   useEffect(() => {
     sync.current?.apply(url)

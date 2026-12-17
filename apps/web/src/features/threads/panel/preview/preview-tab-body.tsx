@@ -72,6 +72,7 @@ function BlockedNotice() {
 
 export function PreviewTabBody(props: {
   threadId: string
+  profileId?: string | undefined
   tabId: string
   url: string
   page: TabPage
@@ -98,7 +99,13 @@ export function PreviewTabBody(props: {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="min-h-0 flex-1">
-          {collapsed ? null : <PaneSlot id={paneTargetIdOf({ threadId, tabId })} url={url} />}
+          {collapsed ? null : (
+            <PaneSlot
+              id={paneTargetIdOf({ threadId, tabId })}
+              url={url}
+              profileId={props.profileId}
+            />
+          )}
         </div>
       </div>
     )

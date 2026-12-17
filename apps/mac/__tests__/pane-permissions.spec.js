@@ -139,4 +139,115 @@ describe('applyPanePermissions', () => {
     expect(await asked({ session, permission: 'unknown', url: 'https://example.com' })).toBe(false)
     expect(session.handlers.check({}, 'media', '')).toBe(false)
   })
+
+  test('answers a remembered decision from the profile snapshot without asking', async () => {
+    const session = sessionWith()
+    let prompts = 0
+    applyPanePermissions({
+      session,
+      initial: [
+        { origin: 'https://example.com', permission: 'media', allowed: true },
+        { origin: 'https://blocked.example', permission: 'geolocation', allowed: false },
+      ],
+      requestPermission: async () => {
+        prompts += 1
+        return true
+      },
+    })
+    expect(session.handlers.check({}, 'media', 'https://example.com')).toBe(true)
+    expect(await asked({ session, permission: 'media', url: 'https://example.com' })).toBe(true)
+    expect(
+      await asked({ session, permission: 'geolocation', url: 'https://blocked.example' }),
+    ).toBe(false)
+    expect(prompts).toBe(0)
+  })
+})
+
+describe('permission memory', () => {
+  const policyWith = ({ initial, requestPermission } = {}) => {
+    const changes = []
+    const policy = createPermissionPolicy({
+      initial,
+      requestPermission,
+      changed: () => changes.push('changed'),
+    })
+    return { changes, policy }
+  }
+
+  test('seeds the list from a snapshot, sorted and normalized', () => {
+    const { changes, policy } = policyWith({
+      initial: [
+        { origin: 'https://b.example/path', permission: 'media', allowed: true },
+        { origin: 'https://a.example', permission: 'notifications', allowed: false },
+        { origin: 'https://a.example', permission: 'geolocation', allowed: true },
+      ],
+    })
+    expect(policy.list()).toEqual([
+      { origin: 'https://a.example', permission: 'geolocation', allowed: true },
+      { origin: 'https://a.example', permission: 'notifications', allowed: false },
+      { origin: 'https://b.example', permission: 'media', allowed: true },
+    ])
+    expect(changes).toEqual([])
+  })
+
+  test('drops a snapshot entry it could never enforce', () => {
+    const { policy } = policyWith({
+      initial: [
+        { origin: undefined, permission: 'media', allowed: true },
+        { origin: 'about:blank', permission: 'media', allowed: true },
+        { origin: 'https://a.example', permission: 'fullscreen', allowed: false },
+        { origin: 'https://a.example', permission: 'unknown', allowed: true },
+      ],
+    })
+    expect(policy.list()).toEqual([])
+  })
+
+  test('sets and forgets a decision, telling the owner each time it changes', () => {
+    const { changes, policy } = policyWith()
+    policy.set({ origin: 'https://a.example/x', permission: 'media', allowed: true })
+    expect(policy.list()).toEqual([
+      { origin: 'https://a.example', permission: 'media', allowed: true },
+    ])
+    expect(changes).toEqual(['changed'])
+
+    policy.set({ origin: 'https://a.example', permission: 'media', allowed: true })
+    expect(changes).toEqual(['changed'])
+
+    policy.set({ origin: 'https://a.example', permission: 'media', allowed: false })
+    expect(policy.list()).toEqual([
+      { origin: 'https://a.example', permission: 'media', allowed: false },
+    ])
+    expect(policy.decided({ origin: 'https://a.example', permission: 'media' })).toBe(false)
+    expect(changes).toEqual(['changed', 'changed'])
+
+    policy.set({ origin: 'https://a.example', permission: 'media', allowed: null })
+    expect(policy.list()).toEqual([])
+    expect(changes).toEqual(['changed', 'changed', 'changed'])
+
+    policy.set({ origin: 'https://a.example', permission: 'media', allowed: null })
+    expect(changes).toEqual(['changed', 'changed', 'changed'])
+  })
+
+  test('ignores a decision it could never enforce', () => {
+    const { changes, policy } = policyWith()
+    policy.set({ origin: 'about:blank', permission: 'media', allowed: true })
+    policy.set({ origin: 'https://a.example', permission: 'fullscreen', allowed: true })
+    policy.set({ origin: 'https://a.example', permission: 'media', allowed: 'yes' })
+    policy.set()
+    expect(policy.list()).toEqual([])
+    expect(changes).toEqual([])
+  })
+
+  test('reports a prompted answer and reuses it', async () => {
+    const { changes, policy } = policyWith({
+      requestPermission: async ({ origin }) => origin === 'https://a.example',
+    })
+    expect(await policy.ask({ origin: 'https://a.example', permission: 'media' })).toBe(true)
+    expect(await policy.ask({ origin: 'https://b.example', permission: 'media' })).toBe(false)
+    expect(changes).toEqual(['changed', 'changed'])
+    expect(policy.list()).toEqual([
+      { origin: 'https://a.example', permission: 'media', allowed: true },
+      { origin: 'https://b.example', permission: 'media', allowed: false },
+    ])
+  })
 })

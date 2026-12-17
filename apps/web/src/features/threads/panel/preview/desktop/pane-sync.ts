@@ -53,6 +53,7 @@ export function createPaneSync(args: {
   id: string | undefined
   url: string
   send: PaneSender
+  profileId?: string | undefined
   history?: PaneHistory | undefined
   environment?: PaneEnvironment | undefined
 }): PaneSync {
@@ -145,8 +146,9 @@ export function createPaneSync(args: {
       shown = true
       sent = placement
       const previous = requestedUrl()
-      const restored = history !== undefined && previous === undefined ? { history } : {}
-      deliver({ kind: 'show', url, rect, ...roundedBy(radius), ...restored })
+      const restored = history && (previous === undefined || args.profileId) ? { history } : {}
+      const profile = args.profileId ? { profileId: args.profileId } : {}
+      deliver({ kind: 'show', url, rect, ...roundedBy(radius), ...restored, ...profile })
       const moved = previous !== undefined && previous !== url
       if (moved && !alreadyAt(url)) requestNavigation(url)
       rememberUrl(url)

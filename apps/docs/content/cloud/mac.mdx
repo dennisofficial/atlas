@@ -30,7 +30,7 @@ Sign in with the same Atlas Cloud account. Atlas opens the same session list, pr
 
 - **Its own copy of the interface.** Atlas serves the web client from inside the app, so the app opens without loading it from the network each time.
 - **Automatic updates.** The app updates itself, including the interface it serves.
-- **A preview browser.** Open a page in the Preview panel and use the usual tab shortcuts. Atlas dialogs, tooltips and notifications appear over the live page. You can keep typing and scrolling while a notification is visible.
+- **A built-in browser.** Open a preview, a Linear ticket or a dashboard beside the conversation. Use the usual tab shortcuts. Atlas dialogs and notifications appear over the live page.
 - **Mac notifications.** When push is on, a finished turn or a question reaches the Mac as a notification even when the app is in the background.
 - **MCP servers on your Mac.** A server can run on your Mac instead of in the sandbox, which is how it reaches a local tool or a service behind your network.
 
@@ -47,6 +47,33 @@ The **Atlas** cursor shows where the agent points and clicks. Your mouse stays w
 Choose **Take over** in the Mac browser toolbar to stop agent input, for example to enter a sign-in code yourself. Switching tabs does not return control. Choose **Return control** when you're done. This allows new actions; it doesn't repeat a stopped click. If the Mac disconnects during a submission, check the page before asking Atlas to try again.
 
 If Atlas can't reach the tab, check that the Mac app is up to date and connected, and the correct session and tab are visible. Atlas won't redirect a pending action to a different tab.
+
+## Browse beside a session
+
+Open **Browser** in a session. Press **⌘L** to enter a URL, a preview port such as `3000`, a path such as `/settings`, or a search. Suggestions come from your preview ports, bookmarks and recent visits. A web search goes to Google when you submit it.
+
+### Keep sign-ins separate
+
+**Default** keeps your existing browser sign-ins. Select the profile name beside the tabs and choose **New profile** to start with separate sign-ins. Switching reloads the page in that profile. Save any unfinished forms first.
+
+- Pick a profile to use it in this session.
+- To use it across a group, open the profile menu again and choose **Use [profile] for [group]**. For an ungrouped project, the same button sets the project default.
+- Pick the default again to follow future changes to the group or project default.
+
+Profiles, sign-ins, site permissions, bookmarks, visit history and the downloads list stay on this Mac. **Open tabs and their back and forward addresses still belong to the session** and can sync to your other devices. Switching profiles does not close these tabs.
+
+### Sign in on a website
+
+On a Mac with Touch ID, you can create and use a passkey for a website that supports it. The passkey works in the profile where you created it, on this Mac. It does not sync with iCloud Keychain or import your existing passkeys.
+
+For a saved password, right-click an editable field and choose **AutoFill → Passwords** if macOS offers it. Atlas does not install the iCloud Passwords browser extension or show its inline suggestions.
+
+### Manage browser data
+
+- **Bookmarks:** Select the star in the address bar to save or remove a page.
+- **Downloads:** Select the download icon to check progress, pause, resume or cancel a transfer, or show a file in Finder. Removing a download from the list leaves the file on your Mac.
+- **History:** Open the download icon and choose **History** or **Bookmarks** to search or remove entries. History keeps the last 1,000 visits per profile. Clearing it leaves bookmarks and open tabs intact.
+- **Site permissions:** Select the sliders beside the address. Choose **Allow**, **Block** or **Ask** to reset a decision. The profile remembers your choice for that site.
 
 ## Run an MCP server on your Mac
 

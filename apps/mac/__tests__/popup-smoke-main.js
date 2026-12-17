@@ -2,7 +2,8 @@ import { createServer } from 'node:http'
 
 import { app, BaseWindow, View, WebContentsView } from 'electron'
 
-import { BROWSER_PROFILE_PARTITION, paneWebPreferences } from '../browser-runtime.js'
+import { paneWebPreferences } from '../browser-runtime.js'
+import { partitionOfProfile } from '../pane-profile.js'
 import { createPaneView } from '../pane-create.js'
 import { createPaneRegistry } from '../panes.js'
 import { createWindowLayers } from '../window-layers.js'
@@ -67,11 +68,11 @@ const listen = () =>
 
 const note = (step) => process.stdout.write(`STEP ${step}\n`)
 
-const makePane = ({ options, win }) =>
+const makePane = ({ options, win, partition }) =>
   createPaneView({
     win: () => win,
-    partition: BROWSER_PROFILE_PARTITION,
-    webPreferences: paneWebPreferences({ options }),
+    partition,
+    webPreferences: paneWebPreferences({ options, partition }),
     webContents: options?.webContents,
   })
 
@@ -90,15 +91,16 @@ async function run() {
 
   const made = new Map()
   const events = []
-  const paneFor = ({ id, options }) => {
-    const pane = makePane({ options, win })
+  const profileId = '3f7c1a0e-9b2d-4c5f-8a61-2de4c7b09f13'
+  const paneFor = ({ id, options, profileId }) => {
+    const pane = makePane({ options, win, partition: partitionOfProfile(profileId) })
     made.set(id, pane)
     return pane
   }
   const layers = createWindowLayers({ win, View })
   const panes = createPaneRegistry({
-    create: (id) => paneFor({ id }),
-    createPopup: ({ id, options }) => paneFor({ id, options }),
+    create: paneFor,
+    createPopup: paneFor,
     release: ({ view }) => {
       if (!view.webContents.isDestroyed()) view.webContents.close()
     },
@@ -106,7 +108,7 @@ async function run() {
   })
   panes.attach({ win, layers })
 
-  panes.apply({ kind: 'show', id: PANE, url: `${origin}/opener`, rect: SLOT })
+  panes.apply({ kind: 'show', profileId, id: PANE, url: `${origin}/opener`, rect: SLOT })
   note('opener shown')
   const opener = made.get(PANE).view.webContents
   void opener.executeJavaScript(SCRIPT_OPEN, true).catch((error) => note(`open failed ${error}`))
@@ -117,6 +119,8 @@ async function run() {
     (event) => event !== undefined,
   )
   const popup = made.get(opened.id).view.webContents
+  const popupSession = popup.session
+  const sharedProfile = popupSession === opener.session
   note('popup adopted')
   const marker = () =>
     popup.executeJavaScript('document.getElementById("marker")?.textContent ?? ""')
@@ -126,7 +130,7 @@ async function run() {
     (value) => value === 'scripted document',
   )
 
-  panes.apply({ kind: 'show', id: opened.id, url: opened.url, rect: SLOT })
+  panes.apply({ kind: 'show', profileId, id: opened.id, url: opened.url, rect: SLOT })
   note('popup shown')
   await sleep(SETTLE)
   const afterShow = await marker()
@@ -161,12 +165,16 @@ async function run() {
     .executeJavaScript('window.child.document.getElementById("marker")?.textContent ?? ""')
     .catch((error) => `gone: ${error.message}`)
 
+  panes.apply({ kind: 'show', id: PANE, url: `${origin}/opener`, rect: SLOT })
+  const isolated = made.get(PANE).view.webContents.session !== popupSession
   panes.destroy()
   layers.destroy()
   server.close()
   win.destroy()
 
   return {
+    sharedProfile,
+    isolated,
     scripted,
     afterShow,
     throughOpener,

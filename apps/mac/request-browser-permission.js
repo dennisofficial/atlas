@@ -4,8 +4,12 @@ export async function requestBrowserPermission({ dialog, win, origin, permission
     buttons: ['Block', 'Allow'],
     defaultId: 0,
     cancelId: 0,
-    message: `Allow ${permission} access for ${origin}?`,
-    detail: 'This website runs in the browser panel. Blocking leaves the page usable without it.',
+    message:
+      permission === 'media'
+        ? `Allow ${origin} to use the camera and microphone?`
+        : `Allow ${permission} access for ${origin}?`,
+    detail:
+      'Atlas remembers your choice for this site in this browser profile. You can change it in Site permissions.',
   }
   const answer =
     win === undefined

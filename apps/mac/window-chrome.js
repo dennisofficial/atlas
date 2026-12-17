@@ -18,6 +18,12 @@ export function denyWindow(url) {
   return { action: 'deny' }
 }
 
+function popupOptions({ params, presenter }) {
+  const options = presenter === undefined ? {} : { window: presenter }
+  const frame = params.isEditable ? params.frame : null
+  return frame === null || frame === undefined ? options : { ...options, frame }
+}
+
 export function attachContextMenu({ win, contents }) {
   const presentationOf = () => (typeof win === 'function' ? win() : win)
   contents.on('context-menu', (_event, params) => {
@@ -32,6 +38,8 @@ export function attachContextMenu({ win, contents }) {
     if (template.length === 0) return
     const presenter = presentationOf()
     const alive = presenter !== undefined && presenter !== null && !presenter.isDestroyed()
-    Menu.buildFromTemplate(template).popup(alive ? { window: presenter } : {})
+    Menu.buildFromTemplate(template).popup(
+      popupOptions({ params, presenter: alive ? presenter : undefined }),
+    )
   })
 }

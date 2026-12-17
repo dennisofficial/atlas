@@ -3,6 +3,7 @@ import { createBrowserControl } from './browser-control.js'
 import { validCommand } from './pane-command.js'
 import { createPaneView } from './pane-create.js'
 import { createPaneRegistry } from './panes.js'
+import { DEFAULT_PROFILE_PARTITION, partitionOfProfile, profileIdOf } from './pane-profile.js'
 import { paneCommandOf, trustedWindowOf } from './pane-sender.js'
 
 const PANE_EVENT = 'atlas-desktop:pane-event'
@@ -12,7 +13,7 @@ const PANE_TITLED = 'atlas-desktop:pane-titled'
 export const PANE_COMMAND = 'atlas-desktop:pane-command'
 export const BROWSER_COMMAND = 'atlas-desktop:browser-command'
 export const BROWSER_ACTIVITY = 'atlas-desktop:browser-activity'
-export const BROWSER_PROFILE_PARTITION = 'persist:spike'
+export const BROWSER_PROFILE_PARTITION = DEFAULT_PROFILE_PARTITION
 
 const SECURE_WEB_PREFERENCES = {
   partition: BROWSER_PROFILE_PARTITION,
@@ -25,10 +26,14 @@ const SECURE_WEB_PREFERENCES = {
   preload: undefined,
 }
 
-export function paneWebPreferences({ options } = {}) {
+export function paneWebPreferences({ options, partition } = {}) {
+  const secure =
+    partition === undefined
+      ? { ...SECURE_WEB_PREFERENCES }
+      : { ...SECURE_WEB_PREFERENCES, partition }
   const wanted = options?.webPreferences
-  if (wanted === undefined || wanted === null) return { ...SECURE_WEB_PREFERENCES }
-  return { ...wanted, ...SECURE_WEB_PREFERENCES }
+  if (wanted === undefined || wanted === null) return secure
+  return { ...wanted, ...secure }
 }
 
 export function createBrowserRuntime({
@@ -37,6 +42,8 @@ export function createBrowserRuntime({
   reveal,
   shortcut = () => false,
   run = runBrowserAction,
+  prepareProfile = () => undefined,
+  trackPage = () => undefined,
 }) {
   let presentedWindow
   let control
@@ -46,17 +53,23 @@ export function createBrowserRuntime({
     presentedWindow.webContents.send(channel, payload)
   }
 
-  const createPane = ({ options } = {}) =>
-    createPaneView({
+  const createPane = ({ profileId, options } = {}) => {
+    const id = profileIdOf(profileId)
+    const partition = partitionOfProfile(id)
+    prepareProfile({ profileId: id, partition })
+    const pane = createPaneView({
       win: windowNow,
-      partition: BROWSER_PROFILE_PARTITION,
-      webPreferences: paneWebPreferences({ options }),
+      partition,
+      webPreferences: paneWebPreferences({ options, partition }),
       webContents: options?.webContents,
     })
+    trackPage({ profileId: id, contents: pane.view.webContents })
+    return pane
+  }
 
   const panes = createPaneRegistry({
-    create: () => createPane(),
-    createPopup: ({ options }) => createPane({ options }),
+    create: ({ profileId }) => createPane({ profileId }),
+    createPopup: ({ profileId, options }) => createPane({ profileId, options }),
     release: ({ view }) => {
       if (!view.webContents.isDestroyed()) view.webContents.close()
     },

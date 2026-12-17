@@ -23,6 +23,18 @@ describe('createPaneSync', () => {
     ])
   })
 
+  it('restores session history when a profile change replaces the native view', () => {
+    const { element } = slotAt(RECT)
+    const { sent, send } = recorder()
+    const { environment } = fakeEnvironment()
+    const history = { entries: ['https://example.org/', URL_A], index: 1 }
+    const args = { element, id: 'pane:change:tab-1', url: URL_A, history, send, environment }
+    createPaneSync({ ...args, profileId: 'default' }).stop()
+    const profileId = crypto.randomUUID()
+    createPaneSync({ ...args, profileId })
+    expect(sent.at(-1)).toMatchObject({ kind: 'show', profileId, history })
+  })
+
   it('says nothing while the slot is zero sized', () => {
     const { element } = slotAt({ left: 0, top: 0, width: 0, height: 0 })
     const { sent, send } = recorder()

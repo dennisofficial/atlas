@@ -8,7 +8,7 @@ import { usePreviewBrowser } from '@/features/threads/data/preview-browser/use-p
 import { useOptionalThreadPanel } from '@/features/threads/panel/thread-panel-context'
 
 import { SessionAgentPanel } from '../agents/session-agent-panel'
-import { BrowserTab } from './browser/browser-tab'
+import { ProfileBrowser } from './browser/profile-browser'
 import { FilesTab } from '../files/files-tab'
 import { TerminalTab } from '../terminal/terminal-tab'
 import { SessionDetailsTab } from './details-tab'
@@ -27,14 +27,19 @@ export type SessionPaneProps = {
 }
 
 function PaneBody({ tab }: { tab: ESessionPaneTab }) {
-  const { sessionId, view, viewLoaded } = useSessionPaneValue()
+  const { sessionId, projectId, view, viewLoaded } = useSessionPaneValue()
   if (tab === ESessionPaneTab.Details) return <SessionDetailsTab />
   if (tab === ESessionPaneTab.Changes) return <ChangesTab />
   if (tab === ESessionPaneTab.Files) return <FilesTab />
   if (tab === ESessionPaneTab.Terminal) return <TerminalTab />
   if (tab === ESessionPaneTab.Browser) {
     return (
-      <BrowserTab sessionId={sessionId} ports={previewPortsOf(view.previews)} loaded={viewLoaded} />
+      <ProfileBrowser
+        projectId={projectId}
+        sessionId={sessionId}
+        ports={previewPortsOf(view.previews)}
+        loaded={viewLoaded}
+      />
     )
   }
   return <PaneEmptyBody tab={tab} />

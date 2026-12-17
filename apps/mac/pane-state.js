@@ -2,6 +2,21 @@ import { historyOf } from './pane-history.js'
 
 const UNCOMMITTED_HISTORY = { entries: [], index: 0 }
 
+export function tabIdOf(id) {
+  const rest = id.startsWith('pane:') ? id.slice('pane:'.length) : id
+  const last = rest.lastIndexOf(':')
+  return last === -1 ? undefined : rest.slice(last + 1)
+}
+
+export function pageOf(entry) {
+  try {
+    const contents = entry.pane.view.webContents
+    return { host: new URL(contents.getURL()).hostname, title: contents.getTitle() }
+  } catch {
+    return { host: '', title: '' }
+  }
+}
+
 export function pendingDestinationOf({ entry, webContents }) {
   if (typeof entry.requested !== 'string') return false
   return entry.requested !== webContents.getURL()

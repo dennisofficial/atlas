@@ -29,6 +29,12 @@ The app is signed with the Developer ID identity and notarized in `mac-release`,
 published as `macos-arm64-Atlas.dmg` — the filename the site's download button and the Mac updater
 already read.
 
+## Browser profiles
+
+Browser profiles are local to the Mac app. The Electron main process owns the profile directory, site permissions, downloads, bookmarks and visit history. Each profile uses a separate persistent Electron session. The default profile keeps the original `persist:spike` partition. A group can select a default profile, with overrides for individual Atlas sessions. Tabs and their back/forward URLs still belong to the Atlas session, not to a profile.
+
+The web client runs previews in the user's browser, not an Electron session. The TUI and iOS app don't host Mac browser panes. None of these clients can select a Mac profile or manage its data. A web payload on an older Mac binary also keeps its previous controls until the app updates.
+
 ## Why
 
 The shell is the part of the app that has to behave like a Mac app on every release, and Electron

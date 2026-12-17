@@ -1,4 +1,5 @@
 import { validHistory } from './pane-history.js'
+import { validProfileId } from './pane-profile.js'
 
 const DEFAULT_PANE_ID = 'default'
 const SESSION_PREFIX = 'pane:'
@@ -42,7 +43,8 @@ export function validCommand(command) {
         typeof command.url === 'string' &&
         validRect(command.rect) &&
         validRadius(command.radius) &&
-        (command.history === undefined || validHistory(command.history))
+        (command.history === undefined || validHistory(command.history)) &&
+        (command.profileId === undefined || validProfileId(command.profileId))
       )
     case 'hide':
     case 'back':
