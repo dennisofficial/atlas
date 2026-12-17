@@ -107,7 +107,7 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   a browser authorization code. Its device methods remain for SSH and headless TUI sessions.
   A spec supplies `fetchFn` for either path.
 - `GithubRepoReads` lists repositories, branches and trees, and reads a file.
-- `GithubRepoReads.recentCommits({ source, token, owner, repo, ref })` reads up to four commits in one GraphQL call. Pass `ref: null` for the default branch. `RecentCommitsPage` includes the branch's commit list URL, or `url: null` if the read finds no repository. Each `RecentCommit` includes author and signature data. Without a check rollup, `checks` is `null`.
+- `GithubRepoReads.recentCommits({ source, token, owner, repo, ref })` reads up to four commits in one GraphQL call. Pass `ref: null` for the default branch. `RecentCommitsPage` includes the branch's commit list URL, or `url: null` if the read finds no repository. Each `RecentCommit` includes signature data and its authors: the GitHub login and avatar URL of each author with a GitHub account, or the git name with `avatarUrl: null` otherwise. Without a check rollup, `checks` is `null`.
 - `GithubUserReads` reads with the token that the caller passes: a user's OAuth token, or the App installation token of a covered repository. It reads check annotations, head checks, a pull request with its required contexts, and repository hooks.
 - `GithubHeadReads` reads the pulls of a head branch and the parent of a fork. Each instance caches the parent by repository name.
 

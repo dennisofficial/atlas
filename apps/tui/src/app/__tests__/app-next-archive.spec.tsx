@@ -48,7 +48,7 @@ const archivedOf = (args: {
 const COMMIT: ProjectCommitRow = {
   sha: 'abcdef0123456789',
   subject: 'fix(control): keep digests ordered',
-  authors: ['Dennis'],
+  authors: [{ name: 'Dennis', avatarUrl: null }],
   committedAt: '2026-12-15T00:00:00.000Z',
   verified: true,
   checks: 'passing',

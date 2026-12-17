@@ -71,7 +71,12 @@ export * from './github-pull-request-read'
 export * from './github-rate-limit'
 export * from './github-redis'
 export * from './github-realtime.types'
-export { ECommitChecks, type RecentCommit, type RecentCommitsPage } from './github-recent-commits'
+export {
+  ECommitChecks,
+  type RecentCommit,
+  type RecentCommitAuthor,
+  type RecentCommitsPage,
+} from './github-recent-commits'
 export * from './github-refresh-queue'
 export * from './github-refresh-seed'
 export * from './github-repo-access-proof'

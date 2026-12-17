@@ -9,7 +9,9 @@ export const SHORT_SHA_LENGTH = 7
 export const shortShaOf = (commit: ProjectCommit): string => commit.sha.slice(0, SHORT_SHA_LENGTH)
 
 export const authorsLabelOf = (commit: ProjectCommit): string =>
-  commit.authors.length === 0 ? 'Unknown author' : commit.authors.join(', ')
+  commit.authors.length === 0
+    ? 'Unknown author'
+    : commit.authors.map((author) => author.name).join(', ')
 
 export const checksLabelOf = (checks: ProjectCommitChecks | null): string | null =>
   checks === null ? null : `checks ${checks}`

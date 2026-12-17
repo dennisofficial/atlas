@@ -18,7 +18,7 @@ const NOW = Date.parse('2026-12-15T12:00:00.000Z')
 const commitOf = (overrides: Partial<ProjectCommit> = {}): ProjectCommit => ({
   sha: '1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d',
   subject: 'fix(web): tidy the release panel',
-  authors: ['A. Maintainer'],
+  authors: [{ name: 'A. Maintainer', avatarUrl: null }],
   committedAt: '2026-12-15T11:00:00.000Z',
   verified: true,
   checks: 'passing',
@@ -34,9 +34,16 @@ describe('shortShaOf', () => {
 
 describe('authorsLabelOf', () => {
   it('lists every author of the commit', () => {
-    expect(authorsLabelOf(commitOf({ authors: ['A. Maintainer', 'B. Maintainer'] }))).toBe(
-      'A. Maintainer, B. Maintainer',
-    )
+    expect(
+      authorsLabelOf(
+        commitOf({
+          authors: [
+            { name: 'A. Maintainer', avatarUrl: null },
+            { name: 'B. Maintainer', avatarUrl: null },
+          ],
+        }),
+      ),
+    ).toBe('A. Maintainer, B. Maintainer')
   })
 
   it('names an unknown author rather than showing nothing', () => {
