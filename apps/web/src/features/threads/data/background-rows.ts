@@ -118,6 +118,7 @@ function foldNeededOf(args: {
 }): BackgroundFold | null {
   const fold = foldOf(args)
   if (args.run.cards.length > 0) return fold
+  if (args.run.running) return null
   if (!args.run.rows.some(absorbsShellEnding)) return null
   return fold.hasWork || args.run.answer !== undefined ? fold : null
 }

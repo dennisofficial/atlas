@@ -35,7 +35,7 @@ afterEach(() => {
 })
 
 describe('a run the operator opened while it runs', () => {
-  it('stays open when a card lands and again when the answer arrives', async () => {
+  it('stays an ordinary turn until a card lands, then stays open once the answer arrives', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     const view = await mountLive({
       rewind: null,
@@ -45,8 +45,7 @@ describe('a run the operator opened while it runs', () => {
       spawns: feedOf({ spawns: [] }),
     })
 
-    await openFold()
-    expect(foldOpen()).toBe('true')
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
 
     await view.render({
       rewind: null,
@@ -55,6 +54,7 @@ describe('a run the operator opened while it runs', () => {
       answers: new Set(),
       spawns: feedOf({ spawns: [spawn] }),
     })
+    await openFold()
     expect(foldOpen()).toBe('true')
 
     await view.render({

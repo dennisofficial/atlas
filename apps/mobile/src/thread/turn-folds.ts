@@ -82,7 +82,8 @@ const foldedRunOf = (args: {
   const source = args.run[0]
   if (last === undefined || source === undefined) return args.run
   const parts = args.run.filter(isRunRow)
-  const answer = args.run.some(isSettledNotice) ? settledAnswerOf(parts) : undefined
+  const settled = !args.running && args.run.some(isSettledNotice)
+  const answer = settled ? settledAnswerOf(parts) : undefined
   const span =
     turnFoldSpanOf({
       parts: parts.map(partOf),

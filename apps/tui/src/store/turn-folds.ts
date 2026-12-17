@@ -113,7 +113,7 @@ export function turnFoldOf(args: {
     opening: openingOf(args.before),
     closing,
   })
-  const settled = span === null ? settledTailOf(parts) : null
+  const settled = span === null && !args.running ? settledTailOf(parts) : null
   const answered = closing === ETurnClosing.End && tail.part.kind === ETurnPart.Message
   const final =
     span ??
