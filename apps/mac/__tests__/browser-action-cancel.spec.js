@@ -22,7 +22,7 @@ describe('cancellation', () => {
       signal: controller.signal,
     })
     expect(result).toEqual({ ok: false, message: 'Cancelled' })
-    expect(state.scripts).toEqual([])
+    expect(state.worldCodes).toEqual([])
     expect(state.inputs).toEqual([])
   })
 
@@ -54,6 +54,20 @@ describe('cancellation', () => {
       signal: controller.signal,
     })
     expect(result.ok).toBe(false)
+    expect(state.inputs).toEqual([])
+  })
+
+  test('stops a hover before the pointer moves when the size read never answers', async () => {
+    const { contents, state } = fakeContents()
+    state.world = (call) => (call.name === 'readViewport' ? new Promise(() => undefined) : null)
+    const controller = new AbortController()
+    abortSoon(controller)
+    const result = await runBrowserAction({
+      webContents: contents,
+      input: { action: 'hover', x: 10, y: 10 },
+      signal: controller.signal,
+    })
+    expect(result).toEqual({ ok: false, message: 'Cancelled' })
     expect(state.inputs).toEqual([])
   })
 
@@ -102,10 +116,8 @@ describe('cancellation', () => {
       input: { action: 'navigate', url: 'https://example.com/slow' },
       signal: controller.signal,
     })
-    state.handlers['did-start-navigation']?.({
-      isMainFrame: true,
-      url: 'https://example.com/manual',
-    })
+    for (const handler of state.handlers['did-start-navigation'] ?? [])
+      handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/manual' })
     controller.abort()
     expect((await result).ok).toBe(false)
     expect(stopped).toBe(false)
@@ -168,25 +180,26 @@ describe('target stability', () => {
     expect(result).toEqual({ ok: false, message: 'The browser tab is no longer available' })
   })
 
-  test('drops an inspect that raced a navigation', async () => {
-    const { contents, state } = fakeContents({ inspect: { text: 'old page', targets: [] } })
-    state.execute = () => {
-      navigateNow({ state })
-      return state.inspect
-    }
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'inspect' } })
-    expect(result).toEqual({ ok: false, message: 'The page navigated before the action ran' })
-  })
-
   test('releases its navigation listener after success', async () => {
     const { contents, state } = fakeContents()
     await runBrowserAction({ webContents: contents, input: { action: 'click', x: 5, y: 5 } })
-    expect(state.handlers['did-start-navigation']).toBeUndefined()
+    expect(state.handlers['did-start-navigation'] ?? []).toEqual([])
   })
 
   test('releases its navigation listener after failure', async () => {
     const { contents, state } = fakeContents({ size: { width: 10, height: 10 } })
     await runBrowserAction({ webContents: contents, input: { action: 'hover', x: 50, y: 50 } })
-    expect(state.handlers['did-start-navigation']).toBeUndefined()
+    expect(state.handlers['did-start-navigation'] ?? []).toEqual([])
+  })
+
+  test('keeps the click result when the page navigates afterwards', async () => {
+    const { contents, state } = fakeContents({ url: 'https://example.com/next' })
+    state.navigateOn = 'main'
+    const result = await runBrowserAction({
+      webContents: contents,
+      input: { action: 'click', x: 5, y: 5 },
+    })
+    expect(result.ok).toBe(true)
+    expect(result.message).toContain('Now on Fixture — https://example.com/next')
   })
 })

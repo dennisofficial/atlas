@@ -1,0 +1,208 @@
+import { BrowserActionError } from './browser-action-page.js'
+import { CHANGE_CAP, changeOf, formatSnapshot, interactiveOf } from './browser-snapshot.js'
+import { runInWorld } from './browser-action-world.js'
+import { snapshotWalker } from './browser-snapshot-walker.js'
+
+export const NAVIGATION_WINDOW_MS = 300
+
+export const LOAD_CAP_MS = 8000
+
+const QUIET_MS = 100
+
+const QUIET_CAP_MS = 2000
+
+const STILL_LOADING = '(The page is still loading.)'
+
+export const quietWhenSettled = ({ quietMs, capMs }) =>
+  new Promise((resolve) => {
+    let quiet
+    let cap
+    const finish = (value) => {
+      observer.disconnect()
+      clearTimeout(quiet)
+      clearTimeout(cap)
+      resolve({ quiet: value })
+    }
+    const observer = new MutationObserver(() => {
+      clearTimeout(quiet)
+      quiet = setTimeout(() => finish(true), quietMs)
+    })
+    quiet = setTimeout(() => finish(true), quietMs)
+    cap = setTimeout(() => finish(false), capMs)
+    observer.observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    })
+  })
+
+const isMainFrameStart = (details) =>
+  details?.isMainFrame !== false && details?.isSameDocument !== true
+
+export const navigationWatch = ({ webContents }) => {
+  let navigated = false
+  const waits = new Set()
+  const onStart = (details) => {
+    if (!isMainFrameStart(details)) return
+    navigated = true
+    for (const settle of waits) settle()
+    waits.clear()
+  }
+  if (typeof webContents.on === 'function') webContents.on('did-start-navigation', onStart)
+  return {
+    within: ({ ms, signal }) =>
+      new Promise((resolve, reject) => {
+        let done = false
+        let timer
+        const finish = (value, error) => {
+          if (done) return
+          done = true
+          clearTimeout(timer)
+          waits.delete(settle)
+          signal?.removeEventListener?.('abort', onAbort)
+          if (error === undefined) resolve(value)
+          else reject(error)
+        }
+        const settle = () => finish(true)
+        const onAbort = () => finish(false, new BrowserActionError('Cancelled'))
+        if (navigated) {
+          resolve(true)
+          return
+        }
+        if (signal?.aborted === true) {
+          finish(false, new BrowserActionError('Cancelled'))
+          return
+        }
+        waits.add(settle)
+        timer = setTimeout(() => finish(false), ms)
+        signal?.addEventListener?.('abort', onAbort, { once: true })
+      }),
+    release: () => {
+      waits.clear()
+      webContents.removeListener?.('did-start-navigation', onStart)
+    },
+  }
+}
+
+const waitForStopLoading = ({ webContents, signal }) =>
+  new Promise((resolve) => {
+    if (typeof webContents.isLoading === 'function' && webContents.isLoading() === false) {
+      resolve(false)
+      return
+    }
+    if (typeof webContents.on !== 'function') {
+      resolve(false)
+      return
+    }
+    let done = false
+    let timer
+    const onStop = () => finish(false)
+    const onAbort = () => finish(true)
+    const finish = (value) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      webContents.removeListener?.('did-stop-loading', onStop)
+      signal?.removeEventListener?.('abort', onAbort)
+      resolve(value)
+    }
+    if (signal?.aborted === true) {
+      finish(true)
+      return
+    }
+    webContents.on('did-stop-loading', onStop)
+    timer = setTimeout(() => finish(true), LOAD_CAP_MS)
+    signal?.addEventListener?.('abort', onAbort, { once: true })
+  })
+
+const domQuietOf = async ({ webContents, signal }) => {
+  try {
+    const outcome = await runInWorld({
+      webContents,
+      fn: quietWhenSettled,
+      args: [{ quietMs: QUIET_MS, capMs: QUIET_CAP_MS }],
+      signal,
+    })
+    return outcome !== null && typeof outcome === 'object' && outcome.quiet === true
+  } catch {
+    if (signal?.aborted === true) throw new BrowserActionError('Cancelled')
+    return false
+  }
+}
+
+export const settleAfterAction = async ({ webContents, signal, watch }) => {
+  const navigated = await watch.within({ ms: NAVIGATION_WINDOW_MS, signal })
+  if (navigated) {
+    const stillLoading = await waitForStopLoading({ webContents, signal })
+    return { newDocument: true, stillLoading }
+  }
+  const quiet = await domQuietOf({ webContents, signal })
+  return { newDocument: false, stillLoading: quiet === false }
+}
+
+const urlOf = (webContents) => {
+  try {
+    return webContents.getURL?.() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export const newDocumentOf = async ({ webContents, signal }) => {
+  const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
+  const title =
+    data !== null && typeof data.title === 'string' && data.title !== ''
+      ? data.title
+      : urlOf(webContents)
+  const url =
+    data !== null && typeof data.url === 'string' && data.url !== '' ? data.url : urlOf(webContents)
+  return `Now on ${title} — ${url}\n${formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false })}`
+}
+
+export const baselineOf = async ({ webContents, signal }) => {
+  try {
+    const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
+    return interactiveOf(data)
+  } catch {
+    return undefined
+  }
+}
+
+const routeLineOf = ({ before, after }) => {
+  if (before.url !== after.url) return `URL: ${after.url}`
+  if (before.title !== after.title) return `Page: ${after.title}`
+  return undefined
+}
+
+export const messageAfterAction = async ({ webContents, signal, head, before, watch }) => {
+  let settled
+  try {
+    settled = await settleAfterAction({ webContents, signal, watch })
+  } catch (error) {
+    if (signal?.aborted === true) throw error
+    return head
+  }
+  if (settled.newDocument) return `${head}\n${await newDocumentOf({ webContents, signal })}`
+  if (before === undefined) return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
+  let after
+  try {
+    after = interactiveOf(
+      await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal }),
+    )
+  } catch {
+    return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
+  }
+  const change = changeOf({ before: before.lines, after: after.lines })
+  const parts = [head]
+  const route = routeLineOf({ before, after })
+  if (route !== undefined) parts.push(route)
+  if (change.kind !== 'fallback') {
+    parts.push(change.text)
+  } else {
+    const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
+    parts.push(change.text, formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false }))
+  }
+  if (settled.stillLoading) parts.push(STILL_LOADING)
+  return parts.join('\n')
+}

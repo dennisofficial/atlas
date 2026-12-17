@@ -255,7 +255,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `MAC_LINK_PATH`, `MAC_LINK_PROTOCOL_VERSION`, `jsonRpcMessageSchema`, `macServerTransportSchema`:
   the relay, the version the Mac app puts in its hello frame, and its transport.
 - `MacLinkTransport` includes a session-bound `browser` channel for Atlas in addition to the MCP transports. `macServerTransportSchema` does not allow a configured MCP server to select that channel.
-- `EBrowserAction`, `browserInputSchema`, `browserRequestSchema`, `browserActivitySchema` and `browserResultSchema` describe tab actions, their session and call IDs, confirmed execution and results. Import their `BrowserInput`, `BrowserRequest`, `BrowserActivity` and `BrowserResult` types from `/mac-link`.
+- `EBrowserAction`, `browserInputSchema`, `browserRequestSchema`, `browserActivitySchema` and `browserResultSchema` describe tab actions, their session and call IDs, confirmed execution and results. The actions are `tabs`, `snapshot`, `screenshot`, `navigate`, `click`, `hover`, `fill`, `type`, `select`, `press` and `scroll`; `inspect` stays as a deprecated alias of `snapshot`. A `ref` (such as `e3` or `@e3`, normalised to `e3`) addresses one control from the snapshot on click, hover, fill, select, scroll and snapshot; `type` and `press` go to the focused field and take no ref. `full` adds the page text to a snapshot. Import their `BrowserInput`, `BrowserRequest`, `BrowserActivity` and `BrowserResult` types from `/mac-link`.
 - `macLinkPresenceKey(userId)`, `macLinkChannel(userId)`: the presence key and channel of a user.
 - `macHostFrameSchema`, `macClientFrameSchema`, `macRelayFrameSchema`: the host frames, the client
   frames, and the relay envelope that carries one frame to a peer.

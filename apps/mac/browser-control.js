@@ -1,10 +1,13 @@
 const ACTIONS = new Set([
+  'snapshot',
   'inspect',
   'screenshot',
   'navigate',
   'click',
   'hover',
+  'fill',
   'type',
+  'select',
   'press',
   'scroll',
 ])

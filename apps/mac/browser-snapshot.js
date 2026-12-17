@@ -1,0 +1,158 @@
+import { BrowserActionError } from './browser-action-page.js'
+import { runInWorld } from './browser-action-world.js'
+import { snapshotWalker } from './browser-snapshot-walker.js'
+
+export const SNAPSHOT_CAP = 6000
+
+export const CHANGE_CAP = 2000
+
+const TITLE_CAP = 150
+
+const URL_CAP = 300
+
+const EMPTY = '(no readable content)'
+
+const NOTE_SUFFIX =
+  ' more lines. Snapshot a landmark ref, or use full with a ref, to see the rest.)'
+
+const EMITTED = new Set(['control', 'heading', 'landmark'])
+
+const textOf = (value) => (typeof value === 'string' ? value : '')
+
+const capOf = (text, limit) => (text.length > limit ? text.slice(0, limit) : text)
+
+const noteOf = (dropped) => `(${dropped}${NOTE_SUFFIX}`
+
+const itemsOf = (data) => {
+  if (data === null || typeof data !== 'object' || !Array.isArray(data.items))
+    throw new BrowserActionError('The page could not be read')
+  return data.items.filter(
+    (item) =>
+      item !== null &&
+      typeof item === 'object' &&
+      typeof item.line === 'string' &&
+      typeof item.kind === 'string' &&
+      Number.isFinite(item.depth),
+  )
+}
+
+const hasEmittedChild = (items, index) => {
+  const base = items[index].depth
+  for (let cursor = index + 1; cursor < items.length; cursor += 1) {
+    if (items[cursor].depth <= base) return false
+    if (EMITTED.has(items[cursor].kind)) return true
+  }
+  return false
+}
+
+export const visibleItemsOf = ({ items, full }) =>
+  full
+    ? items
+    : items.filter(
+        (item, index) =>
+          EMITTED.has(item.kind) && (item.kind !== 'landmark' || hasEmittedChild(items, index)),
+      )
+
+const indentedOf = (item) => `${'  '.repeat(Math.max(0, Math.min(item.depth, 40)))}- ${item.line}`
+
+const linesOf = ({ items, cap }) => {
+  const lines = []
+  let used = 0
+  let dropped = 0
+  let overflow = false
+  for (const item of items) {
+    const line = indentedOf(item)
+    if (overflow || used + line.length + 1 > cap) {
+      overflow = true
+      dropped += 1
+      continue
+    }
+    lines.push(line)
+    used += line.length + 1
+  }
+  return { text: lines.join('\n'), dropped }
+}
+
+const headerOf = (data) => {
+  const parts = [
+    `Page: ${capOf(textOf(data.title), TITLE_CAP)}`,
+    `URL: ${capOf(textOf(data.url), URL_CAP)}`,
+  ]
+  const scrollMax = Number(data.scrollMax)
+  if (Number.isFinite(scrollMax) && scrollMax > 0) {
+    const scrollY = Number.isFinite(Number(data.scrollY)) ? Math.round(Number(data.scrollY)) : 0
+    parts.push(`Scrolled ${scrollY} of ${Math.round(scrollMax)}`)
+  }
+  return parts
+}
+
+export const formatSnapshot = ({ data, full = false, cap = SNAPSHOT_CAP, header = true }) => {
+  const items = visibleItemsOf({ items: itemsOf(data), full })
+  const headerLines = header ? headerOf(data) : []
+  const headerText = headerLines.join('\n')
+  const headerLength = headerText === '' ? 0 : headerText.length + 1
+  const room = Math.max(0, cap - headerLength)
+
+  const fitOf = (budget) => {
+    const body = linesOf({ items, cap: budget })
+    const bodyText = body.text === '' ? EMPTY : body.text
+    const note = body.dropped > 0 ? noteOf(body.dropped) : ''
+    return { bodyText, note, total: bodyText.length + (note === '' ? 0 : note.length + 1) }
+  }
+
+  let fit = fitOf(room)
+  if (fit.total > room) {
+    const reserve = noteOf(items.length).length + 1 + EMPTY.length + 1
+    fit = fitOf(Math.max(0, room - reserve))
+  }
+  const lines = [...headerLines, fit.bodyText]
+  if (fit.note !== '') lines.push(fit.note)
+  return lines.join('\n')
+}
+
+export const interactiveOf = (data) => {
+  const items = visibleItemsOf({ items: itemsOf(data), full: false })
+  return {
+    items,
+    lines: items.map((item) => item.line),
+    url: textOf(data.url),
+    title: textOf(data.title),
+  }
+}
+
+const differenceOf = ({ before, after }) => {
+  const counts = new Map()
+  for (const line of before) counts.set(line, (counts.get(line) ?? 0) + 1)
+  const added = []
+  for (const line of after) {
+    const count = counts.get(line) ?? 0
+    if (count > 0) counts.set(line, count - 1)
+    else added.push(line)
+  }
+  let removed = 0
+  for (const count of counts.values()) removed += count
+  return { added, removed }
+}
+
+export const changeOf = ({ before, after }) => {
+  const { added, removed } = differenceOf({ before, after })
+  if (added.length === 0 && removed === 0)
+    return { kind: 'same', text: 'Nothing on the page changed.' }
+  const addedText = added.map((line) => `- ${line}`).join('\n')
+  const changed = added.length + removed
+  if (addedText.length > CHANGE_CAP || changed > Math.max(1, Math.round(after.length * 0.4)))
+    return { kind: 'fallback', text: 'The page changed:' }
+  const parts = []
+  if (added.length > 0) parts.push('New on the page:', addedText)
+  if (removed > 0) parts.push(`${removed} line${removed === 1 ? '' : 's'} left the page.`)
+  return { kind: 'changed', text: parts.join('\n') }
+}
+
+export const snapshotOf = async ({ webContents, input, signal }) => {
+  const raw = input?.ref
+  const scope = typeof raw === 'string' ? raw.replace(/^@/, '') : null
+  const data = await runInWorld({ webContents, fn: snapshotWalker, args: [scope], signal })
+  if (data !== null && typeof data === 'object' && data.missing === true)
+    throw new BrowserActionError(`Ref ${scope} is no longer on the page. Take a new snapshot.`)
+  return { message: formatSnapshot({ data, full: input?.full === true }) }
+}

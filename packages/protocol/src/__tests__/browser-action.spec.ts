@@ -51,10 +51,10 @@ describe('browser channel', () => {
 describe('browser actions', () => {
   test('supports signed deltas and targets at the viewport edge', () => {
     for (const input of [
+      { action: 'snapshot', tabId },
       { action: 'inspect', tabId },
       { action: 'screenshot', tabId },
       { action: 'scroll', tabId, deltaY: -120 },
-      { action: 'scroll', tabId, deltaX: 120, x: 0, y: 0 },
       { action: 'hover', tabId, x: 0, y: 2.5 },
       { action: 'click', tabId, x: 1, y: 0 },
       { action: 'navigate', tabId, url: 'https://example.org/' },
@@ -66,7 +66,7 @@ describe('browser actions', () => {
 
   test('does not dispatch incomplete targets, arbitrary commands or browser lifecycle calls', () => {
     for (const input of [
-      { action: 'inspect' },
+      { action: 'snapshot' },
       { action: 'screenshot' },
       { action: 'click', tabId },
       { action: 'hover', tabId, x: 0 },
@@ -82,5 +82,71 @@ describe('browser actions', () => {
       { action: 'tabs', sessionId: 'other' },
     ])
       expect(browserInputSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('refs and fields', () => {
+  test('accepts a ref with or without the at sign and normalises it', () => {
+    expect(browserInputSchema.parse({ action: 'click', tabId, ref: 'e12' }).ref).toBe('e12')
+    expect(browserInputSchema.parse({ action: 'click', tabId, ref: '@e12' }).ref).toBe('e12')
+    for (const ref of ['e', 'e-1', 'E3', 'button', '@', ''])
+      expect(browserInputSchema.safeParse({ action: 'click', tabId, ref }).success).toBe(false)
+  })
+
+  test('targets a ref or a point, never both', () => {
+    expect(browserInputSchema.safeParse({ action: 'click', tabId, ref: 'e2' }).success).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'hover', tabId, ref: 'e2' }).success).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'click', tabId, ref: 'e2', x: 1, y: 2 }).success,
+    ).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'click', tabId }).success).toBe(false)
+  })
+
+  test('fills a field with text or with empty text, and selects an option', () => {
+    expect(
+      browserInputSchema.safeParse({ action: 'fill', tabId, ref: 'e3', text: '' }).success,
+    ).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'fill', tabId, ref: 'e3', text: 'a@b.co' }).success,
+    ).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'fill', tabId, ref: 'e3' }).success).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'fill', tabId, text: 'x' }).success).toBe(false)
+    expect(
+      browserInputSchema.safeParse({ action: 'select', tabId, ref: 'e4', text: 'Canada' }).success,
+    ).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'select', tabId, ref: 'e4', text: '' }).success,
+    ).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'select', tabId, text: 'Canada' }).success).toBe(
+      false,
+    )
+  })
+
+  test('rejects a ref on type and press, and scrolls a ref into view', () => {
+    expect(browserInputSchema.safeParse({ action: 'type', tabId, text: 'hi' }).success).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'type', tabId, ref: 'e5', text: 'hi' }).success,
+    ).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'type', tabId, text: '' }).success).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'press', tabId, key: 'Tab' }).success).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'press', tabId, key: 'Tab', ref: 'e5' }).success,
+    ).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'scroll', tabId, ref: 'e9' }).success).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'scroll', tabId }).success).toBe(false)
+  })
+
+  test('scopes a snapshot to a ref and adds page text only to a snapshot', () => {
+    const scoped = browserInputSchema.parse({ action: 'snapshot', tabId, ref: '@e2', full: true })
+    expect(scoped).toMatchObject({ action: 'snapshot', ref: 'e2', full: true })
+    expect(browserInputSchema.safeParse({ action: 'snapshot', tabId, full: false }).success).toBe(
+      true,
+    )
+    expect(
+      browserInputSchema.safeParse({ action: 'click', tabId, x: 1, y: 2, full: true }).success,
+    ).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'snapshot', tabId, full: 'yes' }).success).toBe(
+      false,
+    )
   })
 })

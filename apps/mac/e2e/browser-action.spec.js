@@ -36,56 +36,119 @@ async function runElectron() {
 
 describe.skipIf(!ENABLED)('native browser actions', () => {
   test(
-    'inspects, clicks, types, presses, scrolls, zooms and cancels on a live page',
+    'snapshots, acts by ref, fills, selects, follows a link and cancels on a live page',
     async () => {
       const result = await runElectron()
       if (result.error !== undefined) throw new Error(result.error)
 
-      expect(result.navigate).toEqual({ ok: true, message: 'Page loaded', host: result.trueHost })
-      expect(result.inspect.ok).toBe(true)
-      expect(result.inspect.message).toContain('Browser action fixture')
-      expect(result.inspectTargets).toEqual(result.geometry)
-      expect(result.inspect.message).not.toContain('Off screen')
-      expect(result.inspect.message).not.toContain('Hidden text')
-      expect(result.inspect.message).toContain('button "Clipped" at 3, 85')
-      expect(result.scrolledText).not.toContain('Increment')
-      expect(result.scrolledText).toContain('Lower section')
-
-      expect(result.screenshot.ok).toBe(true)
-      expect(result.screenshot.signature).toBe('ffd8')
-      expect(result.screenshot.bytes).toBeGreaterThan(1000)
-      expect(result.screenshot.message).toBe(
-        `Captured ${result.screenshot.size.width}x${result.screenshot.size.height} viewport`,
-      )
-
-      expect(result.click.ok).toBe(true)
-      expect(result.click.pointer).toEqual([
-        { phase: 'move', x: result.geometry.button.x, y: result.geometry.button.y },
-        { phase: 'click', x: result.geometry.button.x, y: result.geometry.button.y },
-      ])
-      expect(result.click.clicks).toBe(1)
-
-      expect(result.type.ok).toBe(true)
-      expect(result.focused).toBe('field')
-      expect(result.field).toBe('hello')
-      expect(result.press.ok).toBe(true)
-      expect(result.keys).toContain('Enter')
-      expect(result.keys).toContain('Escape')
-      expect(result.submits).toBe(1)
-      expect(result.control).toEqual({
-        escape: true,
-        afterEscape: { human: false },
-        taken: { human: true },
-        blocked: false,
-        released: { human: false },
-        resumed: true,
-        events: ['start', 'end', 'control', 'control', 'start', 'move', 'end'],
-      })
-
       try {
-        if (result.scrollY.after <= result.scrollY.before) {
-          throw new Error('scroll did not move')
-        }
+        const origin = `http://127.0.0.1:${new URL(result.navigate.message.split(' — ')[1]).port}`
+        expect(result.navigate.ok).toBe(true)
+        expect(result.navigate.host).toBe(result.trueHost)
+        expect(
+          result.navigate.message.startsWith(`Now on Browser action fixture — ${origin}/app`),
+        ).toBe(true)
+
+        expect(result.snapshot.ok).toBe(true)
+        expect(result.snapshot.message).toContain('Page: Browser action fixture')
+        expect(result.snapshot.message).toContain(`URL: ${origin}/app`)
+        expect(result.snapshot.message).toContain('- heading "Browser action fixture" [h1]')
+        expect(result.snapshot.message).toContain('- navigation "Main" @e')
+        expect(result.snapshot.message).toContain('link "Second page" @e')
+        expect(result.snapshot.message).toContain('- main @e')
+        expect(result.snapshot.message).toContain('textbox "Email" @e')
+        expect(result.snapshot.message).toContain('textbox "Password" @e')
+        expect(result.snapshot.message).toContain('checkbox "Remember me" @e')
+        expect(result.snapshot.message).toContain('unchecked')
+        expect(result.snapshot.message).toContain('combobox "Country" @e')
+        expect(result.snapshot.message).toContain('value="United States"')
+        expect(result.snapshot.message).not.toContain('main "Increment')
+        expect(result.snapshot.message).toContain('button "Sign in" @e')
+        expect(result.snapshot.message).toContain('clickable "Reveal details" @e')
+        expect(result.snapshot.message).toContain('button "Far away" @e')
+        expect(result.snapshot.message).not.toContain('Hidden text')
+        expect(result.snapshot.message).not.toContain('Quiet text')
+        expect(result.snapshot.message).not.toContain('Off screen')
+        expect(result.full).toContain('- heading "Browser action fixture" [h1]')
+        expect(result.full).toContain('text: Lower section')
+        expect(result.full).toContain('text: Off screen')
+        expect(result.full).not.toContain('Hidden text')
+
+        expect(result.screenshot.ok).toBe(true)
+        expect(result.screenshot.signature).toBe('ffd8')
+        expect(result.screenshot.bytes).toBeGreaterThan(1000)
+        expect(result.screenshot.message).toBe(
+          `Captured ${result.screenshot.size.width}x${result.screenshot.size.height} viewport`,
+        )
+
+        expect(result.click.ok).toBe(true)
+        expect(result.click.message.startsWith('Clicked ')).toBe(true)
+        expect(result.click.pointer).toEqual([
+          { phase: 'move', x: result.geometry.button.x, y: result.geometry.button.y },
+          { phase: 'click', x: result.geometry.button.x, y: result.geometry.button.y },
+        ])
+        expect(result.click.clicks).toBe(1)
+
+        expect(result.type.ok).toBe(true)
+        expect(result.focused).toBe('field')
+        expect(result.field).toBe('hello')
+        expect(result.press.ok).toBe(true)
+        expect(result.keys).toContain('Enter')
+        expect(result.keys).toContain('Escape')
+        expect(result.submits).toBe(1)
+        expect(result.control).toEqual({
+          escape: true,
+          afterEscape: { human: false },
+          taken: { human: true },
+          blocked: false,
+          released: { human: false },
+          resumed: true,
+          events: ['start', 'end', 'control', 'control', 'start', 'move', 'end'],
+        })
+
+        expect(result.fill.ok).toBe(true)
+        expect(
+          result.fill.message.startsWith(`Filled ${result.refs.field}: value="hello@example.com".`),
+        ).toBe(true)
+        expect(result.filled).toBe('hello@example.com')
+        expect(result.fillClear.message.startsWith(`Filled ${result.refs.field}: value="".`)).toBe(
+          true,
+        )
+        expect(result.cleared).toBe('')
+        expect(result.typeRef.ok).toBe(true)
+        expect(result.typedRef).toBe('typed')
+
+        expect(result.password.ok).toBe(true)
+        expect(result.password.message).toContain(
+          `Filled ${result.refs.secret} (password, 7 characters).`,
+        )
+        expect(result.password.message).not.toContain('hunter2')
+        expect(result.passwordValue).toBe('hunter2')
+
+        expect(result.select.ok).toBe(true)
+        expect(result.select.message).toContain(`Selected "Canada" in ${result.refs.country}.`)
+        expect(result.country).toBe('ca')
+
+        expect(result.reveal.ok).toBe(true)
+        expect(result.reveal.message).toContain('New on the page:')
+        expect(result.reveal.message).toContain('button "Confirm" @e')
+        expect(result.confirmShown).toBe(true)
+
+        expect(result.shadow.ok).toBe(true)
+        expect(
+          result.shadow.message.startsWith(
+            `Clicked ${result.refs.shadow} (button "Shadow action").`,
+          ),
+        ).toBe(true)
+        expect(result.shadowClicks).toBe(1)
+
+        expect(result.far.ok).toBe(true)
+        expect(
+          result.far.message.startsWith(`Clicked ${result.refs.far} (button "Far away").`),
+        ).toBe(true)
+        expect(result.farClicks).toBe(1)
+        expect(result.farScroll.after).toBeGreaterThan(result.farScroll.before)
+
         expect(result.scrollY.after).toBeGreaterThan(result.scrollY.before)
         expect(result.scrollY.after).toBeGreaterThan(250)
         expect(result.scrollDebug.height).toBeGreaterThan(result.scrollDebug.viewport)
@@ -93,8 +156,6 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
 
         expect(result.zoom.factor).toBe(2)
         expect(result.zoom.inspect).toBe(true)
-        expect(Math.abs(result.zoom.target.x - result.geometry.button.x)).toBeLessThanOrEqual(2)
-        expect(Math.abs(result.zoom.target.y - result.geometry.button.y)).toBeLessThanOrEqual(2)
         expect(result.zoom.click.ok).toBe(true)
         expect(result.zoom.click.clicks).toBe(result.zoom.clicksBefore + 1)
         expect(result.zoom.screenshot.ok).toBe(true)
@@ -102,6 +163,14 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         expect(result.zoom.screenshot.message).toBe(
           `Captured ${result.zoom.screenshot.size.width}x${result.zoom.screenshot.size.height} viewport`,
         )
+
+        expect(result.nextPage.ok).toBe(true)
+        expect(result.nextPage.message).toContain(
+          `Clicked ${result.refs.next} (link "Second page").`,
+        )
+        expect(result.nextPage.message).toContain('\nNow on Second page — ')
+        expect(result.nextPage.message).toContain('- heading "Second page" [h1]')
+        expect(result.nextLocation).toBe('/next')
 
         expect(result.abortedBefore).toEqual({ ok: false, message: 'Cancelled' })
         expect(result.abortedDuring).toEqual({ ok: false, message: 'Cancelled' })
