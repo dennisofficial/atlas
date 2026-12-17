@@ -87,6 +87,7 @@ function AgentTurnView({
             onOpenChanges={actions.openChanges}
             resume={actions.resume}
             hint={actions.workHint}
+            {...(expanded === true ? { workStartsCollapsed: true } : {})}
           />
         ))
       ) : (

@@ -44,7 +44,7 @@ describe('backgroundFoldRowsOf reports', () => {
       rows,
       running: false,
       answerIds,
-      openFolds: new Set([`fold:bg:${ANSWER_ID}#0`]),
+      openFolds: new Set(['fold:bg:t1']),
     })
     expect(keysOf(opened).filter((key) => key === 'r1')).toHaveLength(1)
     expect(unique(keysOf(opened))).toBe(true)
@@ -66,8 +66,8 @@ describe('backgroundFoldRowsOf reports', () => {
       't1',
       'x1',
       'r1',
-      `fold:bg:${ANSWER_ID}#0`,
-      `spawn-group:bg:fold:bg:${ANSWER_ID}#0`,
+      'fold:bg:t2',
+      'spawn-group:bg:fold:bg:t2',
       `${ANSWER_ID}#0`,
     ])
     expect(unique(keysOf(folded))).toBe(true)
@@ -142,7 +142,7 @@ describe('backgroundFoldRowsOf boundaries', () => {
     const folded = foldedOf(rows)
     expect(keysOf(folded)).toEqual([
       'note',
-      `spawn-group:bg:fold:bg:${ANSWER_ID}#0`,
+      'spawn-group:bg:fold:bg:note',
       `${ANSWER_ID}#0`,
       'turn-1',
     ])
@@ -166,12 +166,12 @@ describe('backgroundFoldRowsOf boundaries', () => {
 
     const folded = foldedOf(rows)
     expect(keysOf(folded)).toEqual([
-      'fold:evt_answer#0',
+      'fold:t1',
       `${ANSWER_ID}#0`,
       'turn-1',
       'u2',
-      'fold:bg:evt_answer2#0',
-      'spawn-group:bg:fold:bg:evt_answer2#0',
+      'fold:bg:t2',
+      'spawn-group:bg:fold:bg:t2',
       'evt_answer2#0',
     ])
     expect(foldOf(folded).label).toBe('Worked for 12s')
@@ -188,8 +188,8 @@ describe('backgroundFoldRowsOf boundaries', () => {
 
     const folded = foldedOf(rows)
     expect(keysOf(folded)).toEqual([
-      `fold:bg:${ANSWER_ID}#0`,
-      `spawn-group:bg:fold:bg:${ANSWER_ID}#0`,
+      'fold:bg:t1',
+      'spawn-group:bg:fold:bg:t1',
       `${ANSWER_ID}#0`,
       'spawn-dock',
     ])

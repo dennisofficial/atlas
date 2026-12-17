@@ -132,7 +132,7 @@ export function turnFoldOf(args: {
   const durationMs = final.durationMs > 0 ? final.durationMs : (args.turnDurationMs ?? 0)
 
   return {
-    id: `fold:${last.key}`,
+    id: `fold:${args.entries[0]?.key ?? last.key}`,
     label: turnFoldLabelText({ label: final.label, duration: formatElapsed(durationMs) }),
     span: final,
     rows: [...rows, ...answer],

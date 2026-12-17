@@ -85,7 +85,7 @@ export const WorkRowView = ({
         icon={row.running ? <Spinner color={theme.mutedForeground} /> : undefined}
         title={labelOf({ row, elapsed })}
         description={descriptionOf({ row, hint })}
-        autoOpen={row.running}
+        autoOpen={row.running && row.startsCollapsed !== true}
         trailing={row.summary.failures > 0 ? <Failures count={row.summary.failures} /> : undefined}
       >
         {row.items.map((item) => (

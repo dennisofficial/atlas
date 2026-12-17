@@ -66,11 +66,11 @@ describe('backgroundFoldRowsOf', () => {
       rows,
       running: false,
       answerIds,
-      openFolds: new Set([`fold:bg:${ANSWER_ID}#0`]),
+      openFolds: new Set(['fold:bg:t1']),
     })
 
     expect(keysOf(folded)).toEqual([
-      'fold:bg:evt_answer#0',
+      'fold:bg:t1',
       't1',
       'spawn-group:thr_a',
       'x1',
@@ -118,6 +118,20 @@ describe('backgroundFoldRowsOf', () => {
     })
 
     expect(keysOf(folded)).toEqual(['fold:bg:t1', 't1', 'spawn-group:thr_a'])
+  })
+
+  it('keeps the live summary it opened open once the answer lands', () => {
+    const live = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
+    const answered = [...live, entry(said(`${ANSWER_ID}#0`))]
+    const openFolds = new Set(['fold:bg:t1'])
+
+    expect(
+      foldOf(backgroundFoldRowsOf({ rows: live, running: true, answerIds, openFolds })).open,
+    ).toBe(true)
+
+    const after = backgroundFoldRowsOf({ rows: answered, running: false, answerIds, openFolds })
+    expect(foldOf(after)).toMatchObject({ key: 'fold:bg:t1', open: true })
+    expect(keysOf(after)).toContain(`${ANSWER_ID}#0`)
   })
 
   it('keeps a failed call visible inside the folded summary', () => {
@@ -183,10 +197,10 @@ describe('backgroundFoldRowsOf', () => {
       rows,
       running: false,
       answerIds,
-      openFolds: new Set([`fold:bg:${ANSWER_ID}#0`]),
+      openFolds: new Set(['fold:bg:t1']),
     })
     expect(keysOf(opened)).toEqual([
-      'fold:bg:evt_answer#0',
+      'fold:bg:t1',
       't1',
       'spawn-group:thr_a',
       `${ANSWER_ID}#0`,
@@ -213,7 +227,7 @@ describe('backgroundFoldRowsOf', () => {
     })
 
     expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
-    expect(keysOf(folded)).toEqual(['fold:evt_answer#0', `${ANSWER_ID}#0`, 'turn-1'])
+    expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`, 'turn-1'])
   })
 
   it('leaves a single card without work as it is', () => {
@@ -271,7 +285,7 @@ describe('a clean shell ending that outlived the reply', () => {
       openFolds: new Set(),
     })
 
-    expect(keysOf(folded)).toEqual(['fold:sh-end-late', `${ANSWER_ID}#0`])
+    expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`])
     expect(foldOf(folded).label.startsWith('Worked')).toBe(true)
   })
 
@@ -280,16 +294,10 @@ describe('a clean shell ending that outlived the reply', () => {
       rows: lateRows(),
       running: false,
       answerIds,
-      openFolds: new Set(['fold:sh-end-late']),
+      openFolds: new Set(['fold:t1']),
     })
 
-    expect(keysOf(opened)).toEqual([
-      'fold:sh-end-late',
-      't1',
-      'x1',
-      `${ANSWER_ID}#0`,
-      'sh-end-late',
-    ])
+    expect(keysOf(opened)).toEqual(['fold:t1', 't1', 'x1', `${ANSWER_ID}#0`, 'sh-end-late'])
   })
 
   it('leaves an ending after an operator message to the run that follows', () => {
@@ -326,7 +334,7 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
     })
 
     expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
-    expect(keysOf(folded)).toEqual(['fold:evt_answer#0', `${ANSWER_ID}#0`])
+    expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`])
   })
 
   it('shows both ending rows in order once the fold opens', () => {
@@ -342,11 +350,11 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       rows,
       running: false,
       answerIds,
-      openFolds: new Set(['fold:evt_answer#0']),
+      openFolds: new Set(['fold:t1']),
     })
 
     expect(keysOf(opened)).toEqual([
-      'fold:evt_answer#0',
+      'fold:t1',
       't1',
       'x1',
       'sh-end-1',
@@ -371,11 +379,7 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       openFolds: new Set(),
     })
 
-    expect(keysOf(folded)).toEqual([
-      'fold:bg:evt_answer#0',
-      'spawn-group:bg:fold:bg:evt_answer#0',
-      `${ANSWER_ID}#0`,
-    ])
+    expect(keysOf(folded)).toEqual(['fold:bg:t1', 'spawn-group:bg:fold:bg:t1', `${ANSWER_ID}#0`])
     expect(groupOf(folded).members.map((member) => member.item.id)).toEqual(['sh_bad'])
     expect(keysOf(folded)).not.toContain('sh-end-ok')
   })
@@ -393,11 +397,11 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       rows,
       running: false,
       answerIds,
-      openFolds: new Set(['fold:bg:evt_answer#0']),
+      openFolds: new Set(['fold:bg:t1']),
     })
 
     expect(keysOf(opened)).toEqual([
-      'fold:bg:evt_answer#0',
+      'fold:bg:t1',
       't1',
       'x1',
       'sh-end-ok',

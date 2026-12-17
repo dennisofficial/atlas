@@ -80,6 +80,7 @@ export type WorkRow = {
   durationMs: number | undefined
   startedAt: string | undefined
   endedAt: string | undefined
+  startsCollapsed?: true
 }
 
 export type BrowserRow = {

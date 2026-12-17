@@ -12,7 +12,14 @@ import {
   type MessageRow,
   type ThreadRow,
 } from './row-types'
-import { FOLD_PREFIX, foldRowOf, foldedBodyOf, partOf, type RunRow } from './fold-body'
+import {
+  FOLD_PREFIX,
+  collapsedWorkRowsOf,
+  foldRowOf,
+  foldedBodyOf,
+  partOf,
+  type RunRow,
+} from './fold-body'
 import { aggregateGroupRowOf } from './spawn-groups'
 
 const isCardRow = (row: ThreadRow): row is CardRow =>
@@ -94,7 +101,7 @@ export const backgroundRunRowsOf = (args: {
     keepUnsettled: true,
   })
   const anchor = answer?.id ?? (args.running ? first.id : last.id)
-  const id = `${FOLD_PREFIX}${anchor}`
+  const id = `${FOLD_PREFIX}${first.id}`
   const fold = foldRowOf({
     id,
     span,
@@ -102,7 +109,7 @@ export const backgroundRunRowsOf = (args: {
     hiddenFrom: first.id,
     hiddenTo: last.id,
   })
-  if (fold.open) return [fold, ...args.rows]
+  if (fold.open) return [fold, ...collapsedWorkRowsOf(args.rows)]
   const group = aggregateGroupRowOf({ members: args.cards, answerId: anchor })
   return [fold, ...foldedBodyOf({ span, body }), group, ...(answer === undefined ? [] : [answer])]
 }

@@ -108,8 +108,7 @@ const consolidatedOf = (args: {
     const part = partOfRow(row)
     return part === undefined ? [] : [part]
   })
-  const anchor = answerRow ?? run.rows[0]
-  const id = `fold:bg:${anchor?.key ?? 'run'}`
+  const id = `fold:bg:${run.rows[0]?.key ?? 'run'}`
   const aggregate: Row = {
     kind: ESpawnDisplayKind.Group,
     key: `spawn-group:bg:${id}`,

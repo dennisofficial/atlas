@@ -117,12 +117,14 @@ export function SegmentView({
   onOpenChanges,
   resume,
   hint,
+  workStartsCollapsed,
 }: {
   segment: Segment
   now: number
   onOpenChanges: ((path: string) => void) | null
   resume: TranscriptResume | null
   hint?: string | undefined
+  workStartsCollapsed?: boolean | undefined
 }) {
   const messageId =
     segment.kind === ESegmentKind.Message ? eventIdOfEntryKey(segment.item.id) : null
@@ -225,6 +227,7 @@ export function SegmentView({
         failures={segment.summary.failures}
         {...(segment.summary.live === null ? {} : { live: segment.summary.live })}
         {...(hint === undefined ? {} : { hint })}
+        {...(workStartsCollapsed === true ? { defaultOpen: false } : {})}
       >
         {segment.items.map((item) => (
           <WorkItem key={item.id} item={item} onOpenChanges={onOpenChanges} />

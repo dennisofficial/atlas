@@ -97,6 +97,11 @@ const keptWorkRowOf = (args: { row: WorkRow; indexes: readonly number[] }): Work
   }
 }
 
+export const collapsedWorkRowsOf = (rows: readonly ThreadRow[]): ThreadRow[] =>
+  rows.map((row) =>
+    row.kind === ERowKind.Work && row.running ? { ...row, startsCollapsed: true as const } : row,
+  )
+
 export const foldRowOf = (args: {
   id: string
   span: TurnFoldSpan
