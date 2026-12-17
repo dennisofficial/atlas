@@ -124,23 +124,29 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
     ])
 
     const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
-    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'spawn-group:shell:sh_1@answer', 'answer'])
+    expect(idsOf(closed)).toEqual([
+      'u1',
+      'fold:work:run-a',
+      'spawn-group:shell:sh_1@answer',
+      'answer',
+    ])
 
     const open = foldedRowsOf({
       rows,
       running: false,
-      openFolds: new Set(['fold:answer']),
+      openFolds: new Set(['fold:work:run-a']),
       answerIds: ANSWER,
     })
     expect(idsOf(open)).toEqual([
       'u1',
-      'fold:answer',
+      'fold:work:run-a',
       'work:run-a',
       'shell:sh_1',
       'r1',
       'evt_spawn',
       'work:run-b',
       'answer',
+      'fold:work:run-a:collapse',
     ])
   })
 
@@ -278,24 +284,25 @@ describe('a background shell that finished cleanly', () => {
       answerIds: ANSWER,
     })
 
-    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'answer'])
+    expect(idsOf(closed)).toEqual(['u1', 'fold:work:run-a', 'answer'])
   })
 
   it('shows the ending in order once the fold opens', () => {
     const open = foldedRowsOf({
       rows: rowsOfCleanEnding(),
       running: false,
-      openFolds: new Set(['fold:answer']),
+      openFolds: new Set(['fold:work:run-a']),
       answerIds: ANSWER,
     })
 
     expect(idsOf(open)).toEqual([
       'u1',
-      'fold:answer',
+      'fold:work:run-a',
       'work:run-a',
       'shell-ok',
       'work:run-b',
       'answer',
+      'fold:work:run-a:collapse',
     ])
   })
 })
@@ -316,18 +323,25 @@ describe('a clean ending that outlived the reply', () => {
       answerIds: ANSWER,
     })
 
-    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'answer'])
+    expect(idsOf(closed)).toEqual(['u1', 'fold:work:run-a', 'answer'])
   })
 
   it('shows the late ending once, after the reply, when the fold opens', () => {
     const open = foldedRowsOf({
       rows: rowsOutlivingReply(),
       running: false,
-      openFolds: new Set(['fold:answer']),
+      openFolds: new Set(['fold:work:run-a']),
       answerIds: ANSWER,
     })
 
-    expect(idsOf(open)).toEqual(['u1', 'fold:answer', 'work:run-a', 'answer', 'shell-ok'])
+    expect(idsOf(open)).toEqual([
+      'u1',
+      'fold:work:run-a',
+      'work:run-a',
+      'answer',
+      'shell-ok',
+      'fold:work:run-a:collapse',
+    ])
   })
 
   it('gives a late ending after a reply with no work its own summary', () => {
@@ -351,7 +365,7 @@ describe('a clean ending that outlived the reply', () => {
     const open = foldedRowsOf({
       rows,
       running: false,
-      openFolds: new Set(['fold:answer']),
+      openFolds: new Set(['fold:shell:sh_1']),
       answerIds: ANSWER,
     })
 

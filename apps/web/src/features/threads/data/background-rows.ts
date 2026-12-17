@@ -132,14 +132,11 @@ export function backgroundFeedRunsOf(args: {
     running: args.running,
     kindOf: (row) => backgroundKindOf({ row, answers: args.answers }),
     agentsOf: cardAgentIdsOf,
-  }).map((run, index, runs) => {
-    const anchor = run.answer ?? run.cards[0] ?? run.rows[0]
-    return {
-      id: anchor?.id ?? DOCK_ROW_ID,
-      rows: run.rows,
-      cards: run.cards.flatMap((row) => (row.kind === EFeedRow.Spawns ? row.members : [])),
-      running: run.running,
-      fold: foldNeededOf({ run, previous: runs[index - 1]?.rows.at(-1) }),
-    }
-  })
+  }).map((run, index, runs) => ({
+    id: run.rows[0]?.id ?? DOCK_ROW_ID,
+    rows: run.rows,
+    cards: run.cards.flatMap((row) => (row.kind === EFeedRow.Spawns ? row.members : [])),
+    running: run.running,
+    fold: foldNeededOf({ run, previous: runs[index - 1]?.rows.at(-1) }),
+  }))
 }

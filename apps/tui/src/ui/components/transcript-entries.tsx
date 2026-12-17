@@ -6,10 +6,11 @@ import {
   type WorkSegmentSummary,
 } from '@dltech/atlas-client/transcript'
 
-import { EFoldRowKind, type FoldRow } from '../../store/turn-folds'
+import { EFoldRowKind, type FoldCollapseRow, type FoldRow } from '../../store/turn-folds'
 import type { MountSection } from '../entry-window'
 import { latestWakeOf, type PodStartSignal } from '../pod-start-signal'
 import { ESpawnDisplayKind, type SpawnDisplayEntry } from './blocks/spawn-entries'
+import { RunCollapseBlock } from './blocks/run-collapse-block'
 import { SpawnGroupBlock } from './blocks/spawn-group-block'
 import { openedInjectionsOf, type OpenedInjections } from './blocks/system-context-expansion'
 import { openedSubsetOf, type OpenedSubsets } from './blocks/tool-run-expansion'
@@ -17,7 +18,7 @@ import { EntryView } from './entry-view'
 import { NewDivider, UNSEEN_ANCHOR_ID } from './new-divider'
 import { TurnFoldBlock } from './blocks/turn-fold-block'
 
-export type TranscriptRow = SpawnDisplayEntry | FoldRow
+export type TranscriptRow = SpawnDisplayEntry | FoldRow | FoldCollapseRow
 
 export function mountedEntriesOf(args: {
   entries: readonly TranscriptRow[]
@@ -140,6 +141,10 @@ function DisplayView(props: {
         onToggle={() => props.onToggle(props.display.key)}
       />
     )
+  }
+  if (props.display.kind === EFoldRowKind.Collapse) {
+    const foldKey = props.display.foldKey
+    return <RunCollapseBlock width={props.width} onCollapse={() => props.onToggle(foldKey)} />
   }
   if (props.display.kind === ESpawnDisplayKind.Group) {
     return (

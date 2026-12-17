@@ -1,4 +1,4 @@
-import { WorkedDivider } from '@dltech/atlas-ui-native'
+import { RunCollapse, WorkedDivider } from '@dltech/atlas-ui-native'
 import { memo } from 'react'
 
 import type { MessageActionHandlers, QueuedMessageActions } from '../message-actions'
@@ -84,6 +84,9 @@ const ThreadRowContent = ({
         open={row.open}
         onToggle={() => onToggleFold?.(row.id)}
       />
+    ) : null}
+    {row.kind === ERowKind.FoldCollapse ? (
+      <RunCollapse onCollapse={() => onToggleFold?.(row.foldId)} />
     ) : null}
     {row.kind === ERowKind.Images ? <ImagesRowView row={row} sessionId={sessionId} /> : null}
     {row.kind === ERowKind.SignIn ? <SignInRowView row={row} /> : null}

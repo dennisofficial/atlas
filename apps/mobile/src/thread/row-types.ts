@@ -24,6 +24,7 @@ export enum ERowKind {
   Images = 'images',
   SignIn = 'sign-in',
   Fold = 'fold',
+  FoldCollapse = 'fold-collapse',
   Rotation = 'rotation',
 }
 
@@ -80,6 +81,7 @@ export type WorkRow = {
   durationMs: number | undefined
   startedAt: string | undefined
   endedAt: string | undefined
+  startsCollapsed?: true
 }
 
 export type BrowserRow = {
@@ -167,6 +169,12 @@ export type FoldRow = {
   hiddenTo?: string
 }
 
+export type FoldCollapseRow = {
+  kind: ERowKind.FoldCollapse
+  id: string
+  foldId: string
+}
+
 export type RotationRow = {
   kind: ERowKind.Rotation
   id: string
@@ -187,4 +195,5 @@ export type ThreadRow =
   | ImagesRow
   | SignInRow
   | FoldRow
+  | FoldCollapseRow
   | RotationRow

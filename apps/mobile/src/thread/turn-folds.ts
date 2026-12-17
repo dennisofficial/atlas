@@ -14,7 +14,15 @@ import {
   isSettledNotice,
 } from './background-fold'
 import { cardsIn } from './spawn-groups'
-import { foldRowOf, foldedBodyOf, partOf, FOLD_PREFIX, type RunRow } from './fold-body'
+import {
+  collapsedWorkRowsOf,
+  foldCollapseRowOf,
+  foldRowOf,
+  foldedBodyOf,
+  partOf,
+  FOLD_PREFIX,
+  type RunRow,
+} from './fold-body'
 import { EMessageAuthor, ERowKind, type ThreadRow } from './row-types'
 
 const EMPTY_ANSWERS: ReadonlySet<string> = new Set()
@@ -83,7 +91,7 @@ const foldedRunOf = (args: {
       closing: args.closing,
     }) ?? settledSpanOf({ parts, answer, running: args.running, opening: args.opening })
   if (span === null) return args.run
-  const id = `${FOLD_PREFIX}${(answer ?? last).id}`
+  const id = `${FOLD_PREFIX}${source.id}`
   const fold = foldRowOf({
     id,
     span,
@@ -91,7 +99,7 @@ const foldedRunOf = (args: {
     hiddenFrom: source.id,
     hiddenTo: last.id,
   })
-  if (fold.open) return [fold, ...args.run]
+  if (fold.open) return [fold, ...collapsedWorkRowsOf(args.run), foldCollapseRowOf(id)]
   const body = parts.slice(0, span.bodyLength)
   const answerRows = parts.slice(span.bodyLength)
   return [fold, ...foldedBodyOf({ span, body }), ...answerRows]

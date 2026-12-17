@@ -200,6 +200,37 @@ describe('a folded turn', () => {
     }
   }, 30_000)
 
+  it('folds the run again from the line at its end', async () => {
+    const setup = await testRender(
+      <box flexDirection="column" width={WIDTH} height={CLICK_HEIGHT}>
+        {transcript({ model: STOPPED, width: WIDTH })}
+      </box>,
+      { width: WIDTH, height: CLICK_HEIGHT },
+    )
+    try {
+      const folded = await drawn(setup)
+      expect(folded).not.toContain('Collapse run')
+
+      await act(async () => {
+        await setup.mockMouse.click(2, rowOf(folded, 'You stopped after'))
+      })
+      const opened = await drawn(setup)
+
+      expect(opened).toContain('▴ Collapse run')
+
+      await act(async () => {
+        await setup.mockMouse.click(2, rowOf(opened, 'Collapse run'))
+      })
+      const closed = await drawn(setup)
+
+      expect(closed).toContain('▸ You stopped after 28s')
+      expect(closed).not.toContain(INTERIM)
+      expect(closed).not.toContain('Collapse run')
+    } finally {
+      await teardown(setup)
+    }
+  }, 30_000)
+
   it('splits a steered run into Worked and Continued', async () => {
     const frame = await frameOf(transcript({ model: STEERED, width: WIDTH }), WIDTH)
 

@@ -28,6 +28,7 @@ export type {
 } from './markdown/sources'
 export { Reasoning } from './reasoning'
 export { Rule, Separator } from './separator'
+export { RunCollapse } from './run-collapse'
 export { Spinner } from './spinner'
 export { Switch } from './switch'
 export { type ISwitchColors, switchColorsOf } from './switch-colors'

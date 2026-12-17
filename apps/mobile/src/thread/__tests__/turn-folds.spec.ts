@@ -23,7 +23,7 @@ import {
 describe('foldedRowsOf', () => {
   it('folds an ended turn to the divider and the answer', () => {
     const rows = foldedRowsOf({ rows: turn(), running: false, openFolds: NONE })
-    expect(idsOf(rows)).toEqual(['u1', 'fold:answer', 'answer'])
+    expect(idsOf(rows)).toEqual(['u1', 'fold:work:a', 'answer'])
     expect(rows[1]).toMatchObject({
       kind: ERowKind.Fold,
       open: false,
@@ -36,9 +36,17 @@ describe('foldedRowsOf', () => {
     const rows = foldedRowsOf({
       rows: turn(),
       running: false,
-      openFolds: new Set(['fold:answer']),
+      openFolds: new Set(['fold:work:a']),
     })
-    expect(idsOf(rows)).toEqual(['u1', 'fold:answer', 'work:a', 'mid', 'work:b', 'answer'])
+    expect(idsOf(rows)).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      'mid',
+      'work:b',
+      'answer',
+      'fold:work:a:collapse',
+    ])
     expect(rows[1]).toMatchObject({ open: true })
   })
 
@@ -52,7 +60,7 @@ describe('foldedRowsOf', () => {
     const rows = [...turn(), you('u2'), work('c', 300, undefined, true), message('late', 310)]
     expect(idsOf(foldedRowsOf({ rows, running: true, openFolds: NONE }))).toEqual([
       'u1',
-      'fold:answer',
+      'fold:work:a',
       'answer',
       'u2',
       'work:c',
@@ -76,15 +84,15 @@ describe('foldedRowsOf', () => {
 
     const stopped = [you('u1'), work('a', 1), work('b', 2), message('answer', 5, { stopped: true })]
     const folded = foldedRowsOf({ rows: stopped, running: false, openFolds: NONE })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:answer', 'answer'])
-    expect(labelOf(folded, 'fold:answer').startsWith('You stopped')).toBe(true)
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'answer'])
+    expect(labelOf(folded, 'fold:work:a').startsWith('You stopped')).toBe(true)
   })
 
   it('folds a turn that stopped partway and then answered as Worked', () => {
     const rows = [you('u1'), work('a', 1, [thoughtItem(true)]), work('b', 2), message('answer', 5)]
     const folded = foldedRowsOf({ rows, running: false, openFolds: NONE })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:answer', 'answer'])
-    expect(labelOf(folded, 'fold:answer')).toBe('Worked for 4s')
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'answer'])
+    expect(labelOf(folded, 'fold:work:a')).toBe('Worked for 4s')
   })
 
   it('does not fold while a call is unsettled', () => {
@@ -123,8 +131,16 @@ describe('foldedRowsOf', () => {
     const images: ThreadRow = { kind: ERowKind.Images, id: 'images:x', images: [] }
     const rows = [you('u1'), work('a', 1), images, work('b', 5), message('answer', 9)]
     expect(
-      idsOf(foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:answer']) })),
-    ).toEqual(['u1', 'fold:answer', 'work:a', 'images:x', 'work:b', 'answer'])
+      idsOf(foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:work:a']) })),
+    ).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      'images:x',
+      'work:b',
+      'answer',
+      'fold:work:a:collapse',
+    ])
   })
 
   it('keeps images in view while the fold is closed', () => {
@@ -132,7 +148,7 @@ describe('foldedRowsOf', () => {
     const rows = [you('u1'), work('a', 1), images, work('b', 5), message('answer', 9)]
     expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
       'u1',
-      'fold:answer',
+      'fold:work:a',
       'images:x',
       'answer',
     ])
@@ -150,7 +166,7 @@ describe('foldedRowsOf', () => {
     ]
     expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
       'u1',
-      'fold:answer',
+      'fold:work:a',
       'images:x',
       'caption',
       'answer',
@@ -160,8 +176,8 @@ describe('foldedRowsOf', () => {
   it('labels a stopped turn and keeps its stopped row past the divider', () => {
     const rows = [you('u1'), work('a', 1), message('mid', 2), work('b', 3, [thoughtItem(true)])]
     const folded = foldedRowsOf({ rows, running: false, openFolds: NONE })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:work:b', 'work:b'])
-    expect(labelOf(folded, 'fold:work:b')).toBe('You stopped after 3s')
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'work:b'])
+    expect(labelOf(folded, 'fold:work:a')).toBe('You stopped after 3s')
   })
 
   it('splits a steered turn into a Worked run then a Continued run', () => {
@@ -177,9 +193,9 @@ describe('foldedRowsOf', () => {
       message('answer', 12),
     ]
     const folded = foldedRowsOf({ rows, running: false, openFolds: NONE })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:work:b', 's', 'fold:answer', 'answer'])
-    expect(labelOf(folded, 'fold:work:b')).toBe('Worked for 3s')
-    expect(labelOf(folded, 'fold:answer')).toBe('Continued for 7s')
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 's', 'fold:work:c', 'answer'])
+    expect(labelOf(folded, 'fold:work:a')).toBe('Worked for 3s')
+    expect(labelOf(folded, 'fold:work:c')).toBe('Continued for 7s')
   })
 
   it('opens a run after an answered request as Continued', () => {
@@ -195,8 +211,8 @@ describe('foldedRowsOf', () => {
       message('answer', 12),
     ]
     const folded = foldedRowsOf({ rows, running: false, openFolds: NONE })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:work:b', 'mid', 'req', 'fold:answer', 'answer'])
-    expect(labelOf(folded, 'fold:answer')).toBe('Continued for 7s')
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'mid', 'req', 'fold:work:c', 'answer'])
+    expect(labelOf(folded, 'fold:work:c')).toBe('Continued for 7s')
   })
 
   it('keeps a failed call visible while the turn is folded', () => {
@@ -209,7 +225,7 @@ describe('foldedRowsOf', () => {
       message('answer', 5),
     ]
     const folded = foldedRowsOf({ rows, running: false, openFolds: NONE })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:answer', 'kept:work:a', 'answer'])
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'kept:work:a', 'answer'])
     const kept = folded[2]
     expect(kept).toMatchObject({ kind: ERowKind.Work, id: 'kept:work:a' })
     if (kept?.kind !== ERowKind.Work) throw new Error('kept row is not work')
@@ -224,12 +240,12 @@ describe('foldHidingRowOf', () => {
 
   it('names the closed fold that hides a row', () => {
     const visible = foldedRowsOf({ rows, running: false, openFolds: NONE })
-    expect(foldHidingRowOf({ rows, visible, rowId: 'mid' })).toBe('fold:answer')
-    expect(foldHidingRowOf({ rows, visible, rowId: 'work:c' })).toBe('fold:second')
+    expect(foldHidingRowOf({ rows, visible, rowId: 'mid' })).toBe('fold:work:a')
+    expect(foldHidingRowOf({ rows, visible, rowId: 'work:c' })).toBe('fold:work:c')
   })
 
   it('names no fold for a row in view or one the thread lacks', () => {
-    const visible = foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:answer']) })
+    const visible = foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:work:a']) })
     expect(foldHidingRowOf({ rows, visible, rowId: 'mid' })).toBeUndefined()
     expect(foldHidingRowOf({ rows, visible, rowId: 'answer' })).toBeUndefined()
     expect(foldHidingRowOf({ rows, visible, rowId: 'gone' })).toBeUndefined()

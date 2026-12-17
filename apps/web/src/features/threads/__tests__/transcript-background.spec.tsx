@@ -1,13 +1,19 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
-import { act } from 'react'
 
-import { EAgentStatus } from '@dltech/atlas-core'
-import { EWorkAction } from '@dltech/atlas-client/transcript'
-import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
-
-import { ETranscriptKind, type TranscriptRow } from '../data/transcript-items'
-import type { SpawnFeed } from '../data/transcript-spawn-feed'
+import { ETranscriptKind } from '../data/transcript-items'
+import {
+  at,
+  callAt,
+  feedOf,
+  foldOpen,
+  follows,
+  openFold,
+  openWork,
+  reportOf,
+  rowsOf,
+  spawnOf,
+} from './transcript-background-fixtures'
 import { mountWith } from './transcript-mount'
 import { installVirtuaViewport } from './virtua-viewport'
 
@@ -27,76 +33,6 @@ afterAll(async () => {
 afterEach(() => {
   document.body.innerHTML = ''
 })
-
-const at = (second: number) => `2026-12-17T10:00:${String(second).padStart(2, '0')}.000Z`
-
-const callAt = (id: string) => ({
-  id,
-  kind: EToolKind.Shell,
-  state: EToolState.Done,
-  label: `ran ${id}`,
-  work: {
-    action: EWorkAction.Command,
-    path: null,
-    running: false,
-    failed: false,
-    live: `Running ${id}`,
-  },
-})
-
-const spawnOf = (args: { agentId: string; intent: string; endedAt?: string }) => ({
-  kind: ETranscriptKind.Spawn as const,
-  id: `evt_${args.agentId}`,
-  agentId: args.agentId,
-  agentType: 'explore',
-  intent: args.intent,
-  status: EAgentStatus.Finished,
-  brief: `Audit ${args.intent}`,
-  result: `Found ${args.intent}`,
-  at: at(1),
-  endedAt: args.endedAt ?? at(4),
-})
-
-const reportOf = (args: { agentId: string; intent: string }) => ({
-  kind: ETranscriptKind.Report as const,
-  id: `report_${args.agentId}`,
-  agentId: args.agentId,
-  agentType: 'explore',
-  intent: args.intent,
-  elapsed: '3s',
-  failed: false,
-  ending: true as const,
-  report: `Found ${args.intent}`,
-  at: at(4),
-})
-
-const feedOf = (args: { spawns: ReturnType<typeof spawnOf>[] }): SpawnFeed => ({
-  docked: [],
-  landedIds: new Set(args.spawns.map((spawn) => spawn.agentId)),
-  spawns: args.spawns,
-})
-
-const rowsOf = (args: { answer: string }): TranscriptRow[] => [
-  { kind: ETranscriptKind.User, id: 'u1', text: 'audit it', at: at(0) },
-  { kind: ETranscriptKind.Tools, id: 'tl1', calls: [callAt('c1')], at: at(1) },
-  {
-    kind: ETranscriptKind.Agent,
-    id: 'a1',
-    text: args.answer,
-    streaming: false,
-    at: at(2),
-  },
-]
-
-const openFold = () =>
-  act(async () =>
-    document.body.querySelector<HTMLButtonElement>('button[data-slot="worked-divider"]')?.click(),
-  )
-
-const follows = (first: string, second: string): boolean => {
-  const text = document.body.textContent ?? ''
-  return text.indexOf(first) >= 0 && text.indexOf(first) < text.indexOf(second)
-}
 
 describe('background work consolidation', () => {
   it('puts one aggregate card above the final answer and folds the work before it', async () => {
@@ -182,8 +118,13 @@ describe('background work consolidation', () => {
 
     await openFold()
 
+    expect(foldOpen()).toBe('true')
+    expect(document.body.textContent).toContain('Ran 1 command')
+
+    await openWork()
+
     expect(document.body.textContent).toContain('ran c1')
-    expect(document.body.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
   })
 
   it('puts the aggregate card before a reply when the run has no work of its own', async () => {

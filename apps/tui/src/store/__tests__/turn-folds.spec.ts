@@ -213,7 +213,7 @@ describe('the rows to mount', () => {
   it('puts one fold header in place of the run, then the answer', () => {
     const rows = grouped(entries)
 
-    expect(rows.map((row) => row.key)).toEqual(['u1', 'fold:m2', 'm2', 'turn-1'])
+    expect(rows.map((row) => row.key)).toEqual(['u1', 'fold:t1', 'm2', 'turn-1'])
     expect(rows[1]?.fold?.span.bodyLength).toBe(3)
   })
 
@@ -250,11 +250,11 @@ describe('the rows to mount', () => {
   })
 
   it('keeps the header above the whole run once it is opened', () => {
-    const rows = grouped(entries, { openFolds: new Set(['fold:m2']) })
+    const rows = grouped(entries, { openFolds: new Set(['fold:t1']) })
 
     expect(rows.map((row) => row.key)).toEqual([
       'u1',
-      'fold:m2',
+      'fold:t1',
       't1',
       'x1',
       'm1',

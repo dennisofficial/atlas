@@ -21,6 +21,7 @@ export type { RunPart }
 
 export enum EFoldRowKind {
   Fold = 'fold',
+  Collapse = 'collapse',
 }
 
 export type FoldRow = {
@@ -29,6 +30,12 @@ export type FoldRow = {
   label: string
   open: boolean
   files: FilesChanged | null
+}
+
+export type FoldCollapseRow = {
+  kind: EFoldRowKind.Collapse
+  key: string
+  foldKey: string
 }
 
 export type TurnFold = {
@@ -132,7 +139,7 @@ export function turnFoldOf(args: {
   const durationMs = final.durationMs > 0 ? final.durationMs : (args.turnDurationMs ?? 0)
 
   return {
-    id: `fold:${last.key}`,
+    id: `fold:${args.entries[0]?.key ?? last.key}`,
     label: turnFoldLabelText({ label: final.label, duration: formatElapsed(durationMs) }),
     span: final,
     rows: [...rows, ...answer],
@@ -146,6 +153,7 @@ export function foldedRowsOf<T extends { key: string }>(args: {
   running: boolean
   openFolds: ReadonlySet<string>
   foldRowOf: (fold: TurnFold, open: boolean) => T
+  collapseRowOf?: ((foldKey: string) => T) | undefined
   before?: TranscriptEntry | undefined
   after?: TranscriptEntry | undefined
 }): readonly T[] {
@@ -173,6 +181,7 @@ export function foldedRowsOf<T extends { key: string }>(args: {
     const open = args.openFolds.has(fold.id)
     out.push(args.foldRowOf(fold, open))
     out.push(...(open ? start : fold.rows.map(args.rowOf)))
+    if (open && args.collapseRowOf !== undefined) out.push(args.collapseRowOf(fold.id))
   }
 
   args.rows.forEach((row, index) => {
