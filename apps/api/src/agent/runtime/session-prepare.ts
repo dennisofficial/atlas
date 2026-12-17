@@ -9,6 +9,7 @@ import {
   type ProcessPort,
 } from '@dltech/atlas-core'
 import {
+  FilesReadyGate,
   RemoteCalls,
   ReadyTimeoutError,
   WorkspaceGate,
@@ -40,6 +41,7 @@ const SETUP_DEADLINE_MS = 15 * 60_000
 export type PrepareController = {
   gate: Promise<void>
   workspaceGate: WorkspaceGate
+  filesReadyGate: FilesReadyGate
   prepare(onStep?: PrepareStepReporter): Promise<PrepareResult>
   subscribeSetup(listener: (lifecycle: SetupLifecycle) => void): void
   checkedOutBaseOf(repoPath: string): string | null
@@ -183,6 +185,7 @@ export const prepareControllerOf = (args: {
           onCheckedOut: ({ path, branch }) => checkedOutBranches.set(path, branch),
           onMounted: (outcomes) => {
             mounted = outcomes
+            filesReadyGate.markFilesReady()
             args.onFilesMounted?.(outcomes)
           },
           ...(args.log === undefined ? {} : { log: args.log }),
@@ -222,6 +225,7 @@ export const prepareControllerOf = (args: {
   const deadlineMs = args.setupDeadlineMs ?? SETUP_DEADLINE_MS
   let failedAttempt: Promise<PrepareResult> | undefined
   const workspaceGate = new WorkspaceGate()
+  const filesReadyGate = new FilesReadyGate()
   const start = (previous: Promise<unknown>): Promise<PrepareResult> => {
     const controller = new AbortController()
     let deadline: unknown
@@ -250,12 +254,14 @@ export const prepareControllerOf = (args: {
       return result
     })
     workspaceGate.arm(outcome)
+    filesReadyGate.arm(outcome)
     return outcome
   }
   let current = start(Promise.resolve())
   return {
     gate: current.then(() => undefined),
     workspaceGate,
+    filesReadyGate,
     prepare: (onStep?: PrepareStepReporter): Promise<PrepareResult> => {
       if (onStep !== undefined) steps.subscribe(onStep)
       const previous = failedAttempt

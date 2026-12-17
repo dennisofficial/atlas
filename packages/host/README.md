@@ -121,6 +121,10 @@ only what it can rebuild or drop.
   made while the link is down waits `READY_TIMEOUT_MS` (60 s) instead.
 - `WorkspaceGate` (`result` is the current attempt; `markPodUp()` and `waitForPod(signal)`, answering `EPodWait`, split the pod being reachable from the whole prepare), `EPodWait`, `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
   `DaemonConnector`, `DaemonSocket`: hold a tool call until the workspace prepare settles, and connect.
+- `FilesReadyGate` (`arm(attempt)`, `markFilesReady()`, `wait(signal)`), `WorkspaceWait`: hold a
+  plugin resource refresh until the project files are mounted, or until the prepare attempt settles
+  when it never gets that far. A failed or aborted attempt answers the call the way `WorkspaceGate`
+  does, and a re-armed attempt closes the gate again.
 - `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
   `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` keeps a call ID that passes `callKeySchema`.
   Otherwise it returns `h` and the first 16 hex digits of the ID's SHA-256 hash.

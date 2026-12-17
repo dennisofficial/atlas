@@ -40,6 +40,7 @@ import { podAppendOf } from './pod-append'
 import { hostStepOf } from './record/host-step'
 import { resolvedEventsOf } from './plugin-hydration'
 import type { InFlightSteps } from '../calls/step-detach'
+import type { WorkspaceWait } from '../calls/files-ready-gate'
 
 export { watchDaemonReady } from './plugin-ready'
 
@@ -72,7 +73,7 @@ const teammateFallbackOf = (args: {
   },
 })
 
-export const pluginPodContextOf = (args: {
+export type PluginPodContextsArgs = {
   deps: HeldSessionDeps
   runtime: SessionRuntime
   record: SessionRecord
@@ -84,7 +85,17 @@ export const pluginPodContextOf = (args: {
   steps?: InFlightSteps | undefined
   mountedCheckouts?: Set<string> | undefined
   notify?: ((event: EventBody, options: { key: string }) => Promise<void>) | undefined
-}): PluginPodContext => {
+}
+
+export type PluginPodContexts = {
+  ctx: PluginPodContext
+  resources: PluginPodContext
+}
+
+export const pluginPodContextOf = (args: PluginPodContextsArgs): PluginPodContext =>
+  pluginPodContextsOf(args).ctx
+
+export const pluginPodContextsOf = (args: PluginPodContextsArgs): PluginPodContexts => {
   const { deps, runtime, record, threadId } = args
   const step = async (request: { op: string; input: object }) =>
     await hostStepOf({
@@ -95,7 +106,22 @@ export const pluginPodContextOf = (args: {
       input: request.input,
     })
   const append = podAppendOf({ record, threadId, deps })
-  const ctx: PluginPodContext = {
+  const callOf = (gate: WorkspaceWait | undefined): PluginPodContext['call'] =>
+    pluginCallOf({
+      invoke: (call) => runtime.remoteCalls.invoke(call),
+      ...(runtime.env === undefined ? {} : { env: runtime.env }),
+      ...(gate === undefined ? {} : { gate }),
+      steps: {
+        recorded: (scopeKey) => recordedStepsOf({ record, scopeKey }),
+        record: (step) => recordStep({ record, threadId, runId: deps.ids.nextRunId(), step }),
+      },
+      bootId: () => runtime.remoteCalls.bootId(),
+      ack: (key) => runtime.remoteCalls.ack({ key }),
+      ...(args.steps === undefined ? {} : { onStep: (event) => args.steps?.apply(event) }),
+    })
+  let resources: PluginPodContext | undefined
+  const resourceGate = runtime.filesReadyGate ?? runtime.workspaceGate
+  const contextOf = (call: PluginPodContext['call']): PluginPodContext => ({
     get runtime() {
       return pluginRuntimeOf({ deps, runtime })
     },
@@ -175,18 +201,7 @@ export const pluginPodContextOf = (args: {
       return resolvedEventsOf(record)
     },
     events: () => resolvedEventsOf(record),
-    call: pluginCallOf({
-      invoke: (call) => runtime.remoteCalls.invoke(call),
-      ...(runtime.env === undefined ? {} : { env: runtime.env }),
-      ...(runtime.workspaceGate === undefined ? {} : { gate: runtime.workspaceGate }),
-      steps: {
-        recorded: (scopeKey) => recordedStepsOf({ record, scopeKey }),
-        record: (step) => recordStep({ record, threadId, runId: deps.ids.nextRunId(), step }),
-      },
-      bootId: () => runtime.remoteCalls.bootId(),
-      ack: (key) => runtime.remoteCalls.ack({ key }),
-      ...(args.steps === undefined ? {} : { onStep: (event) => args.steps?.apply(event) }),
-    }),
+    call,
     live: (frame) => fireLive({ bus: deps.bus, key: deps.sessionId, frame }),
     onDaemonEvent: (listener) => {
       const off = runtime.remoteCalls.onEvent(listener)
@@ -195,10 +210,12 @@ export const pluginPodContextOf = (args: {
     },
     daemonCapabilities: () => runtime.remoteCalls.daemonCapabilities(),
     log: (message) => deps.log?.info({ source: 'holder.plugin', message }),
-    resources: podResourcesOf({ runtime, record, threadId, ctx: () => ctx }),
+    resources: podResourcesOf({ runtime, record, threadId, ctx: () => resources ?? base }),
     ...(runtime.env === undefined ? {} : { env: runtime.env }),
-  }
-  return ctx
+  })
+  const base = contextOf(callOf(runtime.workspaceGate))
+  resources = contextOf(callOf(resourceGate))
+  return { ctx: base, resources }
 }
 
 export const pluginToolsOf = (args: {
@@ -270,7 +287,7 @@ export const pluginPodOf = (args: {
     })
     return { tools, hooks }
   }
-  const ctx = pluginPodContextOf({ ...args, mountedCheckouts })
+  const { ctx, resources } = pluginPodContextsOf({ ...args, mountedCheckouts })
   watchDaemonReady({
     onReady: (listener) => args.runtime.remoteCalls.onReady(listener),
     bootId: () => args.runtime.remoteCalls.bootId(),
@@ -282,7 +299,7 @@ export const pluginPodOf = (args: {
   const slash = plugins.pod.slash(ctx)
   const sync = resourceSyncOf({
     runtime: args.runtime,
-    ctx,
+    ctx: resources,
     record: args.record,
     signal: args.signal,
   })

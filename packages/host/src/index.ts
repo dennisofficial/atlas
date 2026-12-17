@@ -47,6 +47,7 @@ export {
   WorkspaceGate,
   type WorkspaceGateOutcome,
 } from './calls/workspace-gate'
+export { FilesReadyGate, type WorkspaceWait } from './calls/files-ready-gate'
 export { DaemonAgentFileSystemPort } from './calls/ports/agent-filesystem'
 export { DaemonFileSystemPort } from './calls/ports/filesystem'
 export {
