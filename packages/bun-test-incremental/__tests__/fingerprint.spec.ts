@@ -93,6 +93,19 @@ describe('envDigest', () => {
     expect(envDigest(keys, azureRunner)).toBe(envDigest(keys, awsRunner))
     expect(setEnvNames(keys, azureRunner)).toEqual(['A'])
   })
+
+  test('the Go and Gradle paths a runner image installs never invalidate a test that enumerates process.env', () => {
+    const keys = ['A', ENV_NAMES_MARKER]
+    const olderImage = { A: '1', GOROOT_1_27_X64: '/go/1.27.3', GRADLE_HOME: '/gradle-9.2.0' }
+    const newerImage = {
+      A: '1',
+      GOROOT_1_27_X64: '/go/1.27.4',
+      GOROOT_1_28_X64: '/go/1.28.0',
+      GRADLE_HOME: '/gradle-9.3.0',
+    }
+    expect(envDigest(keys, newerImage)).toBe(envDigest(keys, olderImage))
+    expect(setEnvNames(keys, newerImage)).toEqual(['A'])
+  })
 })
 
 describe('envValueTags', () => {
