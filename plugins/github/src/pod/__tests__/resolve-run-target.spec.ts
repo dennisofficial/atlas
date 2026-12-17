@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   GITHUB_EVENT_RUN_ERROR,
   noCommitError,
+  noWorkflowError,
   NO_RUN_ERROR,
   NO_RUN_FOR_PUSH_ERROR,
   NO_RUN_REPOSITORY_ERROR,
@@ -19,8 +20,11 @@ import {
   SHA,
   HEAD_SHA,
   tipArgv,
+  tipArgvFor,
   tipAnswer,
   HEAD_RUN,
+  workflowsArgv,
+  workflowsAnswer,
 } from './workflow-run-rig'
 
 describe('resolveRunTarget', () => {
@@ -101,7 +105,8 @@ describe('resolveRunTarget', () => {
       },
       label: 'o/r deploy.yml@main 9f2c1d4',
     })
-    expect(calls).toEqual([NAME, tipArgv('main')])
+    expect(calls[0]).toBe(NAME)
+    expect(calls[1]).toBe(tipArgv('main'))
   })
 
   it('url-encodes a branch with a slash when it reads the tip', async () => {
@@ -152,6 +157,65 @@ describe('resolveRunTarget', () => {
     const { ctx } = rig({})
     expect(await resolveRunTarget({ ctx, input: 'not a run' })).toEqual({
       error: UNRECOGNIZED_RUN_ERROR,
+    })
+  })
+
+  it('takes a repo-qualified selector from the repository it names', async () => {
+    const { ctx, calls } = rig({
+      [tipArgvFor('trycompai/comp-v2', 'main')]: tipAnswer(),
+      [workflowsArgv('trycompai/comp-v2')]: workflowsAnswer([
+        { name: 'Deploy', path: '.github/workflows/deploy.yml' },
+      ]),
+    })
+    expect(await resolveRunTarget({ ctx, input: 'trycompai/comp-v2 Deploy@main' })).toEqual({
+      target: {
+        kind: 'selector',
+        repo: 'github.com/trycompai/comp-v2',
+        workflow: 'deploy.yml',
+        branch: 'main',
+        sha: SHA,
+        committedAt: '2026-11-30T10:00:00.000Z',
+      },
+      label: 'trycompai/comp-v2 deploy.yml@main 9f2c1d4',
+    })
+    expect(calls).not.toContain(NAME)
+  })
+
+  it('accepts a selector that matches a workflow by its file basename', async () => {
+    const { ctx } = rig({
+      [NAME]: exec('o/r'),
+      [tipArgv('main')]: tipAnswer(),
+      [workflowsArgv('o/r')]: workflowsAnswer([
+        { name: 'Continuous integration', path: '.github/workflows/ci.yml' },
+      ]),
+    })
+    expect(await resolveRunTarget({ ctx, input: 'ci.yml@main' })).toMatchObject({
+      target: { kind: 'selector', workflow: 'ci.yml', branch: 'main' },
+    })
+  })
+
+  it('refuses a selector whose workflow the repository does not have, naming the ones it has', async () => {
+    const { ctx } = rig({
+      [NAME]: exec('o/r'),
+      [tipArgv('main')]: tipAnswer(),
+      [workflowsArgv('o/r')]: workflowsAnswer([
+        { name: 'CI', path: '.github/workflows/ci.yml' },
+        { name: 'Release runner template', path: '.github/workflows/release.yml' },
+      ]),
+    })
+    expect(await resolveRunTarget({ ctx, input: 'Migrate production@main' })).toEqual({
+      error: noWorkflowError({
+        repo: 'o/r',
+        workflow: 'migrate production.yml',
+        names: ['CI', 'Release runner template'],
+      }),
+    })
+  })
+
+  it('subscribes a selector when the workflow list cannot be read', async () => {
+    const { ctx } = rig({ [NAME]: exec('o/r'), [tipArgv('main')]: tipAnswer() })
+    expect(await resolveRunTarget({ ctx, input: 'Deploy@main' })).toMatchObject({
+      target: { kind: 'selector', workflow: 'deploy.yml', branch: 'main' },
     })
   })
 })

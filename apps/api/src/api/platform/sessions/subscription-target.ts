@@ -49,9 +49,30 @@ const runTargetOf = (raw: string): ResolvedSubscriptionTarget => {
   const parsed = parseRunTargetInput(raw)
   if (parsed.kind === 'error') throw new SubscriptionTargetError(parsed.error)
   if (parsed.kind === 'current') throw new SubscriptionTargetError(NO_RUN_REPOSITORY_ERROR)
-  if (parsed.kind === 'selector') throw new SubscriptionTargetError(UNRECOGNIZED_RUN_ERROR)
+  if (parsed.kind === 'selector') return selectorTargetOf(parsed)
   if (parsed.repo === undefined) throw new SubscriptionTargetError(NO_RUN_REPOSITORY_ERROR)
   const target = { kind: 'run' as const, repo: parsed.repo, runId: parsed.runId }
+  return {
+    target,
+    label: runLabelOf(target),
+    lease: {
+      repo: target.repo,
+      subject: { kind: 'workflow-run', selector: runSelectorOf(target) },
+    },
+  }
+}
+
+const selectorTargetOf = (
+  parsed: Extract<ReturnType<typeof parseRunTargetInput>, { kind: 'selector' }>,
+): ResolvedSubscriptionTarget => {
+  if (parsed.repo === undefined || parsed.branch === undefined)
+    throw new SubscriptionTargetError(UNRECOGNIZED_RUN_ERROR)
+  const target = {
+    kind: 'selector' as const,
+    repo: parsed.repo,
+    workflow: parsed.workflow,
+    branch: parsed.branch,
+  }
   return {
     target,
     label: runLabelOf(target),

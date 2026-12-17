@@ -114,7 +114,7 @@ const PULL_REQUEST_HINT =
   "blank for this checkout's pull request, #number, owner/repo#number or a pull request URL"
 
 const RUN_HINT =
-  'Blank for this push\u2019s run, or #<run id>, owner/repo#<run id> or a run URL for that one run, or <workflow>@<branch> for the first run of that workflow that covers the tip of that branch now.'
+  'Blank for this push\u2019s run, or #<run id>, owner/repo#<run id> or a run URL for that one run, or [owner/repo#]<workflow>@<branch> for the first run of that workflow that covers the tip of that branch now.'
 
 export const PULL_REQUEST_NOTICES =
   'CI verdicts, CI starting again, merge conflicts, the merge queue, auto-merge turning off, comments, reviews, review comments, and the pull request merging, closing or reopening'

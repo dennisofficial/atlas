@@ -97,7 +97,11 @@ export const HEAD_SHA = 'git rev-parse HEAD'
 export const TIP_JQ = '--jq {sha: .sha, at: .commit.committer.date}'
 export const TIP_AT = '2026-11-30T10:00:00Z'
 export const TIP_MS = Date.parse(TIP_AT)
-export const tipArgv = (branch: string) =>
-  `gh api repos/o/r/commits/${encodeURIComponent(branch)} ${TIP_JQ}`
+export const tipArgvFor = (repo: string, branch: string) =>
+  `gh api repos/${repo}/commits/${encodeURIComponent(branch)} ${TIP_JQ}`
+export const tipArgv = (branch: string) => tipArgvFor('o/r', branch)
 export const tipAnswer = () => exec(JSON.stringify({ sha: SHA, at: TIP_AT }))
 export const HEAD_RUN = `gh run list --commit ${SHA} --limit 1 --json databaseId,name`
+export const workflowsArgv = (repo: string) => `gh api repos/${repo}/actions/workflows`
+export const workflowsAnswer = (workflows: readonly { name: string; path: string }[]) =>
+  exec(JSON.stringify({ workflows }))

@@ -19,6 +19,7 @@ import {
   type RunTarget,
 } from '../core'
 import { runGh, runGit } from './gh'
+import { refuseUnknownWorkflow } from './repo-workflows'
 
 type GhCtx = Pick<PluginPodContext, 'call'>
 
@@ -238,16 +239,24 @@ const readBranchTip = async (args: {
 const selectorInCheckout = async (args: {
   ctx: GhCtx
   cwd?: string | undefined
+  repo?: string | undefined
   workflow: string
   branch?: string | undefined
 }): Promise<RunResolveOutcome> => {
-  const repo = await checkoutRepo(args)
+  const repo = args.repo ?? (await checkoutRepo(args))
   if (repo === null) return { error: GITHUB_EVENT_RUN_ERROR }
   const branch = args.branch ?? (await checkoutBranch(args))
   if (branch.length === 0) return { error: GITHUB_EVENT_RUN_ERROR }
   const tip = await readBranchTip({ ctx: args.ctx, cwd: args.cwd, repo, branch })
   if (tip === null)
     return { error: noCommitError({ repo: repo.slice(GITHUB_HOST.length + 1), branch }) }
+  const refused = await refuseUnknownWorkflow({
+    ctx: args.ctx,
+    cwd: args.cwd,
+    repo,
+    workflow: args.workflow,
+  })
+  if (refused !== null) return refused
   return resolvedRun({ kind: 'selector', repo, workflow: args.workflow, branch, ...tip })
 }
 
@@ -273,6 +282,7 @@ export const resolveRunTarget = async (args: {
       : selectorInCheckout({
           ctx: args.ctx,
           cwd: args.cwd,
+          repo: parsed.repo,
           workflow: parsed.workflow,
           branch: parsed.branch,
         })
