@@ -38,7 +38,6 @@ export const useSessions = () => {
   const [sessions, setSessions] = useState<readonly SessionSummary[] | undefined>(undefined)
   const [live, setLive] = useState<readonly StreamSessionRow[] | undefined>(undefined)
   const [loadState, setLoadState] = useState(ELoadState.Loading)
-  const [refreshing, setRefreshing] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [archiveOverrides, setArchiveOverrides] = useState<TArchiveOverrides>(NO_ARCHIVE_OVERRIDES)
   const heldLive = useRef<readonly StreamSessionRow[] | undefined>(undefined)
@@ -135,12 +134,6 @@ export const useSessions = () => {
     }, [load]),
   )
 
-  const refresh = async () => {
-    setRefreshing(true)
-    await load()
-    setRefreshing(false)
-  }
-
   const setArchiveOverride: TSetArchiveOverride = useCallback(({ sessionId, archivedAt }) => {
     setArchiveOverrides((current) =>
       withArchiveOverride({ overrides: current, sessionId, archivedAt }),
@@ -164,5 +157,5 @@ export const useSessions = () => {
     [projects, listed, archiveOverrides],
   )
 
-  return { partition, loadState, refreshing, refresh, reload: load, now, setArchiveOverride }
+  return { partition, loadState, reload: load, now, setArchiveOverride }
 }
