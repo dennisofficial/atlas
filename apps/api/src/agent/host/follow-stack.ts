@@ -52,7 +52,7 @@ export class FollowStack {
   }
 
   async close(): Promise<void> {
-    this.follow?.close()
+    await this.follow?.close()
     await this.live?.close()
     await this.feed?.close()
   }

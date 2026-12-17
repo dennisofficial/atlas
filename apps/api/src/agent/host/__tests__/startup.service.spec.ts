@@ -9,7 +9,7 @@ const hostWatch = () => ({ recompute: () => undefined, close: async () => undefi
 describe('HostStartupService', () => {
   it('starts the holder, then the watch, then the follow stack and the stream', async () => {
     const calls: string[] = []
-    const subscriptions = { ...unimplementedSubscriptions, close: () => undefined }
+    const subscriptions = { ...unimplementedSubscriptions, close: async () => undefined }
     let hostId: number | undefined = 7
     let selfId: (() => number | undefined) | undefined
     let ring: (() => void) | undefined
@@ -80,7 +80,7 @@ describe('HostStartupService', () => {
       follow: {
         open: () => {
           calls.push('follow.open')
-          return { ...unimplementedSubscriptions, close: () => undefined }
+          return { ...unimplementedSubscriptions, close: async () => undefined }
         },
       },
       stream: {

@@ -214,7 +214,7 @@ export const createBenchWorld = async (args: {
     },
     close: () => {
       stream.stop()
-      follow.close()
+      void follow.close()
     },
   }
 }

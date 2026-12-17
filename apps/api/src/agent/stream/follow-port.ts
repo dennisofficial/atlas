@@ -16,7 +16,7 @@ import { SessionViews } from './session-views'
 import { sharedReads } from './shared-reads'
 import type { SubscriptionPort } from './subscription-port'
 
-export type FollowSubscriptions = SubscriptionPort & { close(): void }
+export type FollowSubscriptions = SubscriptionPort & { close(): Promise<void> }
 
 export const createFollowSubscriptions = (
   args: FollowDeps & {
@@ -105,13 +105,13 @@ export const createFollowSubscriptions = (
   }
   return {
     open: (connection) => new FollowSession({ connection, deps, index, sessions }),
-    close: () => {
+    close: async () => {
       offChange()
       offGap()
       offProjectsChanged?.()
-      sessionViews.close()
       sessions.close()
       overlay?.close()
+      await sessionViews.close()
     },
   }
 }

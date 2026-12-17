@@ -39,6 +39,8 @@ type Entry = {
 
 export class SessionViews {
   private readonly entries = new Map<string, Entry>()
+  private readonly reads = new Set<Promise<void>>()
+  private closed = false
 
   constructor(
     private readonly args: {
@@ -104,12 +106,14 @@ export class SessionViews {
     for (const [sessionId, entry] of this.entries) this.request({ sessionId, entry })
   }
 
-  close(): void {
+  async close(): Promise<void> {
+    this.closed = true
     for (const [sessionId, entry] of this.entries) {
       if (entry.timer !== undefined) this.args.timers.clearTimeout(entry.timer)
       this.args.onEmpty?.(sessionId)
     }
     this.entries.clear()
+    await Promise.all([...this.reads])
   }
 
   private created(args: { sessionId: string; threadId: string }): Entry {
@@ -127,6 +131,7 @@ export class SessionViews {
   }
 
   private request(args: { sessionId: string; entry: Entry }): void {
+    if (this.closed) return
     const { entry } = args
     if (entry.running) {
       entry.dirty = true
@@ -137,13 +142,22 @@ export class SessionViews {
     const dueIn =
       entry.lastRunAt === undefined ? 0 : entry.lastRunAt + VIEW_COALESCE_MS - timers.now()
     if (dueIn <= 0) {
-      void this.run(args)
+      this.start(args)
       return
     }
     entry.timer = timers.setTimeout(() => {
       entry.timer = undefined
-      void this.run(args)
+      this.start(args)
     }, dueIn)
+  }
+
+  private start(args: { sessionId: string; entry: Entry }): void {
+    const read = this.run(args)
+    this.reads.add(read)
+    const settle = (): void => {
+      this.reads.delete(read)
+    }
+    read.then(settle, settle)
   }
 
   private async run(args: { sessionId: string; entry: Entry }): Promise<void> {
