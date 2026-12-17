@@ -1,12 +1,19 @@
+import { ELane } from '../../../context/envelope'
+import type { EventOfType } from '../../../events/envelope'
 import { EInputConsumed } from '../../event'
+import { toLoopEvent } from '../../loop-events'
 import { EMessageOrigin, saidBy } from '../../../events/body'
 import type { OpenTurn } from '../../turns'
-import { isCached, type StepInput } from '../types'
+import { isCached, type SeqRef, type StepInput } from '../types'
 import * as work from './f05-work'
 
 export type OpenTurnFold = OpenTurn & { seq: number; prevEndSeq: number }
 
+type Prompt = EventOfType<'user-said'> | SeqRef
+
 export type TurnFold = {
+  prompts: readonly Prompt[]
+  rotationPrompts: readonly Prompt[]
   open: readonly OpenTurnFold[]
   lastPromptSeq: number
   lastStopSeq: number
@@ -18,6 +25,8 @@ export type TurnFold = {
 }
 
 export const initial: TurnFold = {
+  prompts: [],
+  rotationPrompts: [],
   open: [],
   lastPromptSeq: -1,
   lastStopSeq: -1,
@@ -30,6 +39,9 @@ export const initial: TurnFold = {
 
 const withTurnBoundary = (fold: TurnFold, input: StepInput): TurnFold => {
   const { event } = input
+  if (event.type === 'rotated') {
+    return { ...fold, rotationPrompts: fold.open.length === 0 ? [] : fold.prompts }
+  }
   if (event.type === 'turn-started') {
     const started = {
       turnId: event.turnId,
@@ -43,6 +55,7 @@ const withTurnBoundary = (fold: TurnFold, input: StepInput): TurnFold => {
   const index = fold.open.findLastIndex((turn) => turn.turnId === event.turnId)
   const ended = {
     ...fold,
+    prompts: [],
     open: index < 0 ? fold.open : fold.open.filter((_, at) => at !== index),
     operatorBeforeLastEnd: fold.operatorSinceLastEnd,
     operatorSinceLastEnd: false,
@@ -66,13 +79,21 @@ export const step = (fold: TurnFold, input: StepInput): TurnFold =>
 const stepCached = (fold: TurnFold, input: StepInput): TurnFold => {
   const { event } = input
   const boundary = withTurnBoundary(fold, input)
-  const prompts = withPrompts(boundary, event)
+  const turn = withPrompts(boundary, event)
   const said = event.type === 'user-said' && saidBy(event) === EMessageOrigin.Operator
+  const prompt =
+    input.visible &&
+    said &&
+    event.sender === undefined &&
+    (event.lane === undefined || event.lane === ELane.Operator)
+      ? toLoopEvent({ event })
+      : undefined
   return {
-    ...prompts,
+    ...turn,
+    prompts: prompt?.type === 'user-said' ? [...turn.prompts, prompt] : turn.prompts,
     lastAt: event.at,
-    operatorSinceLastEnd: prompts.operatorSinceLastEnd || said,
-    work: work.step(prompts.work, event),
+    operatorSinceLastEnd: turn.operatorSinceLastEnd || said,
+    work: work.step(turn.work, event),
   }
 }
 

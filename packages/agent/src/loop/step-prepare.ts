@@ -197,9 +197,10 @@ export async function assembleContext(
   args: ContextAssemblyArgs,
 ): Promise<ContextAssembly> {
   const laps = args.laps ?? new Laps()
-  const { events } = await laps.time('read', () =>
+  const projection = await laps.time('read', () =>
     deps.modelContext.read({ threadId: args.threadId }),
   )
+  const { events } = projection
   const files = laps.measure('files', () => filesInEvents({ events, threadId: args.threadId }))
   const placements = await laps.time('placements', () =>
     placementsForContext({ deps, threadId: args.threadId, files, place: args.place }),
@@ -221,7 +222,7 @@ export async function assembleContext(
         )
 
   const ctx: RuleContext = {
-    events,
+    ...projection,
     threadId: args.threadId,
     step: args.step,
     provider: args.provider,

@@ -51,7 +51,7 @@ const handoffFrom = async ({
   const content =
     instructions === undefined
       ? transcript
-      : `Operator instruction for this rotation: ${instructions}\n\n${transcript}`
+      : `Rotation instructions: ${instructions}\n\n${transcript}`
   const result = await model.step({
     assembled: {
       system: [{ text: ROTATE_INSTRUCTION }],

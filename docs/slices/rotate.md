@@ -704,10 +704,9 @@ then a forced rotation (hard token threshold), then auto (the percent of the win
 loop passes the events, the projected tokens, the window and the request sizes, and the host decides
 and acts.
 
-**The nudge.** Past the soft threshold the thread gets one `nudge` event with `contextTokens` set. It
-invites the agent to call `rotate_context` at a natural break. It lives until the next rotation cuts
-it from the projection, and there is at most one per context window: the rotation is the real change
-that re-arms it. The nudge asks the agent to save key state in `$ATLAS_CONTEXT_DIR` when permitted. The handoff reminds it that this folder survives rotation and can supply more detail.
+**The nudge.** At the soft threshold the thread gets one `nudge` event with `contextTokens` set. It reports usage, not a request to call a tool. Atlas should answer the current question or finish the current check first. It can skip rotation, or rotate between phases after saving key state in `$ATLAS_CONTEXT_DIR` when permitted. The next rotation removes the nudge and re-arms it.
+
+**Mid-turn handoff.** When a rotation cuts through an open turn, the turn fold saves that turn's operator messages in order. `rotationProjection` keeps them alongside the brief with their original source and attachments. They are not new inputs. The selection stays fixed until the next rotation so closing a turn does not change the model's cached prefix. Large messages use the checkpoint's sequence references.
 
 **Forced rotation.** At the hard threshold Atlas rotates the thread before its next step. A refused forced rotation is retried only after the context grows 50k tokens past the failed attempt. The percentage applies to every thread kind as a safety net for models with a small window. The session kind comes from
 the `Session` row in `ConfigReader.read`: `routineId` makes a routine, `spawnedBySessionId` with

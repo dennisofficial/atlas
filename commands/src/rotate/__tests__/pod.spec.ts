@@ -101,7 +101,10 @@ describe('rotateHandler', () => {
       args: { instructions: 'ship the migration first' },
     })
     expect(result).toEqual({ kind: 'done' })
-    expect(textOf(model)).toContain('ship the migration first')
+    expect(textOf(model)).toContain('Rotation instructions: ship the migration first')
+    expect(model.requests[0]?.assembled.system[0]?.text).toContain(
+      'latest unanswered operator question',
+    )
     expect(appended).toEqual([
       {
         type: 'rotated',
