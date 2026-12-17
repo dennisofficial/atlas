@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-16T21:15:31.928Z",
+  "generatedAt": "2026-12-17T06:10:49.407Z",
   "source": "models.dev + api.inference.net + ai-gateway.vercel.sh",
   "providerCount": 5,
   "modelCount": 675,
-  "hash": "5678b1b667f9ec32f8ed6636f75de84cdbade42688e4ded3c42443733973ad30"
+  "hash": "6f2f7c57d36fa239456e31d6ef37e67b8f26b34a9418c793f3a8ecf995bacf14"
 }

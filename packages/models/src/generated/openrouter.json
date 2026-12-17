@@ -1086,9 +1086,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.78599,
-      "outputPerMillion": 1.5594,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 0.62375,
+      "outputPerMillion": 1.5086,
+      "cacheReadPerMillion": 0.22
     },
     "effort": {
       "off": "none",
@@ -1212,11 +1212,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 384000,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.036,
-      "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.01
+      "inputPerMillion": 0.034,
+      "outputPerMillion": 0.46,
+      "cacheReadPerMillion": 0.009
     },
     "effort": {
       "off": "none",
@@ -1746,9 +1746,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.09,
-      "outputPerMillion": 0.27,
-      "cacheReadPerMillion": 0.045
+      "inputPerMillion": 0.0765,
+      "outputPerMillion": 0.2295,
+      "cacheReadPerMillion": 0.03825
     }
   },
   {
@@ -4817,11 +4817,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 64000,
+    "maxOutputTokens": 81920,
     "cost": {
-      "inputPerMillion": 0.6,
-      "outputPerMillion": 3.6,
-      "cacheReadPerMillion": 0.12
+      "inputPerMillion": 0.45,
+      "outputPerMillion": 3,
+      "cacheReadPerMillion": 0.22
     }
   },
   {
@@ -5412,7 +5412,7 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.3,
+      "inputPerMillion": 0.26,
       "outputPerMillion": 1,
       "cacheReadPerMillion": 0.04
     },
@@ -6688,11 +6688,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.036,
-      "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.01
+      "inputPerMillion": 0.034,
+      "outputPerMillion": 0.46,
+      "cacheReadPerMillion": 0.009
     },
     "effort": {
       "off": "none",
