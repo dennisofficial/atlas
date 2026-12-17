@@ -2,12 +2,11 @@
 
 ## Backlog (ranked)
 
-1. TUI `fileMenuWindow` and `FILE_MENU_ROWS`: only `components/file-menu.tsx` and specs use them. Like the slash menu, call `menuWindow` directly.
-2. Core spec-only `meterFill`, `toToolEffect`/`TOOL_EFFECTS`, `toolSearchTextOf`, `commandCandidates` and README-only `toggleValueOf`. Web still uses `activeQuery`.
-3. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
-4. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
-5. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
-6. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. Core spec-only `meterFill`, `toToolEffect`/`TOOL_EFFECTS`, `toolSearchTextOf`, `commandCandidates` and README-only `toggleValueOf`. Web still uses `activeQuery`.
+2. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
+3. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
+4. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
+5. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -174,3 +173,10 @@
 - Removed the old `command-menu-model.ts` and its spec. Only the row-count alias had a production caller.
 - Pinned shared window bounds, selection movement and the rendered eight-row slice before the change. All six new tests failed under mutations; restored the sources byte for byte.
 - No overlapping claims at #3727.
+
+### 2026-12-17
+
+- TUI `FileMenu` now calls `menuWindow` with `MENU_ROWS` directly. Removed `fileMenuWindow`, the `FILE_MENU_ROWS` alias and their two spec cases (`menu-model.spec.ts` pins the window bounds).
+- Pinned the rendered eight-row slice and the selected mark in `file-menu-render.spec.tsx` before the change.
+- Mutation-checked: rows `MENU_ROWS - 1` (1 fail), index forced to 0 (1 fail); restored byte for byte.
+- Open PRs #3759/#3749/#3724/#3722 touched none of these files.

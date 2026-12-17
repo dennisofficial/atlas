@@ -1,13 +1,8 @@
 import React from 'react'
 
-import {
-  FILE_MENU_ROWS,
-  fileMenuWindow,
-  pathOfEntry,
-  selectedEntry,
-  type FileMenuState,
-} from '../file-menu-model'
+import { pathOfEntry, selectedEntry, type FileMenuState } from '../file-menu-model'
 import { cellsOf } from '../hint-layout'
+import { menuWindow, MENU_ROWS } from '../menu-model'
 import { shortenPath } from '../path-shorten'
 import { glyph, theme } from '../theme'
 import { Panel, PANEL_INSET, PANEL_PAD } from './panel'
@@ -56,7 +51,11 @@ export function FileMenu(props: {
   label?: string
 }): React.ReactNode {
   const cells = Math.max(0, props.width - CHROME_COLUMNS)
-  const { start, visible } = fileMenuWindow({ state: props.state, rows: FILE_MENU_ROWS })
+  const { start, visible } = menuWindow({
+    entries: props.state.matches,
+    index: props.state.index,
+    rows: MENU_ROWS,
+  })
   const counted = `${props.state.index + 1}/${props.state.matches.length}`
   const verb = selectedEntry(props.state)?.isDirectory === true ? 'open' : 'attach'
 

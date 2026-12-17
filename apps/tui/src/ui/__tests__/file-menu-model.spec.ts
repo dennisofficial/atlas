@@ -3,7 +3,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   completedMention,
-  fileMenuWindow,
   mentionQueryOf,
   moveFileSelection,
   openFileMenu,
@@ -113,23 +112,5 @@ describe('completedMention', () => {
     const text = 'read @apps/t'
     const state = menuFor({ text, entries: [folder('tui')] })
     expect(completedMention({ text, state })).toBe('read @apps/tui/')
-  })
-})
-
-describe('fileMenuWindow', () => {
-  it('shows everything that fits', () => {
-    expect(fileMenuWindow({ state: menuFor({ text: 'read @' }), rows: 8 })).toEqual({
-      start: 0,
-      visible: LEVEL,
-    })
-  })
-
-  it('scrolls to keep the selection in view', () => {
-    const state = menuFor({ text: 'read @' })
-
-    expect(fileMenuWindow({ state: { ...state, index: 2 }, rows: 2 })).toEqual({
-      start: 1,
-      visible: [folder('packages'), file('README.md')],
-    })
   })
 })

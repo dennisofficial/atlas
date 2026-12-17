@@ -8,9 +8,7 @@ import {
   type MentionQuery,
 } from '@dltech/atlas-core'
 
-import { menuWindow, movedIndex, MENU_ROWS, type MenuWindow } from './menu-model'
-
-export const FILE_MENU_ROWS = MENU_ROWS
+import { movedIndex } from './menu-model'
 
 export const MAX_FILE_MATCHES = 50
 
@@ -64,11 +62,4 @@ export function completedMention(args: { text: string; state: FileMenuState }): 
   const completed = completedMentionPath({ directory: args.state.directory, entry })
 
   return completedFilePath({ text: args.text, path: completed.path, settled: completed.settled })
-}
-
-export function fileMenuWindow(args: {
-  state: FileMenuState
-  rows: number
-}): MenuWindow<DirectoryEntry> {
-  return menuWindow({ entries: args.state.matches, index: args.state.index, rows: args.rows })
 }
