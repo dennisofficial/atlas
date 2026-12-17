@@ -768,3 +768,58 @@ describe('what an advisor call reads as', () => {
     expect(broken.detail).toBe(EDetail.Output)
   })
 })
+
+describe('what a browser call reads as outside its tab card', () => {
+  it('names the tab host rather than the tool name', () => {
+    const call = reading(
+      aCall({
+        name: 'browser',
+        input: { action: 'click', tabId: 'tab-1' },
+        output: { ok: true, message: 'clicked', tabId: 'tab-1', host: 'dashboard.stripe.com' },
+      }),
+    )
+
+    expect(call.klass).toBe(EToolClass.External)
+    expect(call.line).toBe('dashboard.stripe.com')
+    expect(call.note).toBe('done')
+    expect(call.detail).toBe(EDetail.Output)
+  })
+
+  it('never lets a path or query stand in for the host', () => {
+    const call = reading(
+      aCall({
+        name: 'browser',
+        input: { action: 'navigate', url: 'https://x.test/account?token=secret' },
+        output: { ok: true, message: 'opened', host: 'x.test/account?token=secret' },
+      }),
+    )
+
+    expect(call.line).toBe('x.test')
+  })
+
+  it('falls back to plain words, and marks a refused call failed', () => {
+    expect(reading(aCall({ name: 'browser', input: { action: 'click' } })).line).toBe(
+      'Used the browser',
+    )
+    expect(
+      reading(
+        aCall({
+          name: 'browser',
+          input: { action: 'click' },
+          output: { ok: false, message: 'The browser is not available.' },
+          state: ECallState.Failed,
+          note: 'The browser is not available.',
+        }),
+      ).failed,
+    ).toBe(true)
+    expect(
+      reading(
+        aCall({
+          name: 'browser',
+          input: { action: 'click' },
+          output: { ok: false, message: 'The browser is not available.' },
+        }),
+      ).failed,
+    ).toBe(true)
+  })
+})

@@ -1,13 +1,11 @@
+import { subscribedTargetText, type ToolOutcome } from '@dltech/atlas-core'
 import {
-  EToolEffect,
-  SchemaTool,
-  subscribedTargetText,
-  TAKES_NO_PATHS,
-  type ToolOutcome,
-  type ToolRun,
-} from '@dltech/atlas-core'
-import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
-import { z } from 'zod'
+  ESubscriptionAction,
+  SubscriptionTool as ProviderNeutralSubscriptionTool,
+  type PluginPodContext,
+  type SubscriptionTargetArgs,
+  type SubscriptionToolHooks,
+} from '@dltech/atlas-plugin-sdk'
 
 import { GITHUB_PROVIDER, GITHUB_RUN_PROVIDER } from '../core'
 import {
@@ -18,37 +16,7 @@ import {
   unsubscribeFrom,
 } from './subscribe'
 
-export enum ESubscriptionAction {
-  Subscribe = 'subscribe',
-  Unsubscribe = 'unsubscribe',
-  List = 'list',
-}
-
-const baseSchema = z.strictObject({
-  action: z.enum(ESubscriptionAction),
-  provider: z.string().min(1).optional(),
-  target: z.string().optional(),
-  subscriptionId: z.string().min(1).optional(),
-})
-
-type SubscriptionInput = z.output<typeof baseSchema>
-
-const REQUIRED: Readonly<Record<ESubscriptionAction, readonly (keyof SubscriptionInput)[]>> = {
-  [ESubscriptionAction.Subscribe]: ['provider'],
-  [ESubscriptionAction.Unsubscribe]: ['subscriptionId'],
-  [ESubscriptionAction.List]: [],
-}
-
-const inputSchema = baseSchema.superRefine((input, context) => {
-  for (const field of REQUIRED[input.action]) {
-    if (input[field] !== undefined) continue
-    context.addIssue({
-      code: 'custom',
-      path: [field],
-      message: `action ${input.action} needs ${field}`,
-    })
-  }
-})
+export { ESubscriptionAction }
 
 const description = [
   'Subscribe this session to an external event source, so its occurrences reach you as notices that wake you. Nothing notifies you about a source you have not subscribed to.',
@@ -62,79 +30,65 @@ const description = [
   'Subscribing again to the same target returns the existing subscription.',
 ].join(' ')
 
-const missingRefusal = (action: ESubscriptionAction): ToolOutcome => ({
-  ok: false,
-  reason: `action ${action} needs ${REQUIRED[action].join(', ')}`,
-})
-
-export class SubscriptionTool extends SchemaTool<typeof inputSchema> {
-  readonly name = 'subscription'
-  readonly description = description
-  readonly effect = EToolEffect.Write
-  readonly inputSchema = inputSchema
-  override readonly pathFields = TAKES_NO_PATHS
-
-  constructor(private readonly ctx: PluginPodContext) {
-    super()
+const list = async (ctx: PluginPodContext): Promise<ToolOutcome> => {
+  const subscriptions = await ctx.control.subscriptions.list()
+  return {
+    ok: true,
+    output: { subscriptions },
+    modelText: listText(subscriptions),
   }
+}
 
-  override readonly isConcurrencySafe = (input: SubscriptionInput): boolean =>
-    input.action === ESubscriptionAction.List
-
-  protected override async run({
-    input,
-    projectDirectory,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
-    if (input.action === ESubscriptionAction.List) {
-      const subscriptions = await this.ctx.control.subscriptions.list()
-      return {
-        ok: true,
-        output: { subscriptions },
-        modelText: listText(subscriptions),
-      }
-    }
-
-    if (input.action === ESubscriptionAction.Unsubscribe) {
-      const { subscriptionId } = input
-      if (subscriptionId === undefined) return missingRefusal(input.action)
-      const outcome = await unsubscribeFrom({ ctx: this.ctx, subscriptionId })
-      if (!outcome.ok) return { ok: false, reason: outcome.error }
-      return {
-        ok: true,
-        output: { subscriptionId },
-        modelText: `Unsubscribed from ${outcome.label} (id ${subscriptionId}).`,
-      }
-    }
-
-    const { provider } = input
-    if (provider === undefined) return missingRefusal(input.action)
-    if (!isGithubProvider(provider)) {
-      return {
-        ok: false,
-        reason: `Unknown provider "${provider}". Use ${GITHUB_PROVIDER} or ${GITHUB_RUN_PROVIDER}.`,
-      }
-    }
-    const outcome = await subscribeTo({
-      ctx: this.ctx,
-      provider,
-      input: input.target ?? '',
-      cwd: projectDirectory,
-    })
-    if (!outcome.ok) return { ok: false, reason: outcome.error }
-    const { subscription, existed, target } = outcome
-    const headline = existed ? 'Already subscribed to' : 'Subscribed to'
-    const notices =
-      subscription.provider === GITHUB_PROVIDER
-        ? ` You get every notice: ${PULL_REQUEST_NOTICES}.`
-        : ''
+const subscribe = async (
+  ctx: PluginPodContext,
+  { provider, target, cwd }: SubscriptionTargetArgs,
+): Promise<ToolOutcome> => {
+  if (!isGithubProvider(provider)) {
     return {
-      ok: true,
-      output: {
-        subscriptionId: subscription.id,
-        existed,
-        ...(target === undefined ? {} : { target }),
-      },
-      modelText: `${headline} ${subscription.label} (id ${subscription.id}).${notices}${subscribedTargetText(target)}`,
+      ok: false,
+      reason: `Unknown provider "${provider}". Use ${GITHUB_PROVIDER} or ${GITHUB_RUN_PROVIDER}.`,
     }
+  }
+  const outcome = await subscribeTo({ ctx, provider, input: target, cwd })
+  if (!outcome.ok) return { ok: false, reason: outcome.error }
+  const { subscription, existed, target: resolved } = outcome
+  const headline = existed ? 'Already subscribed to' : 'Subscribed to'
+  const notices =
+    subscription.provider === GITHUB_PROVIDER
+      ? ` You get every notice: ${PULL_REQUEST_NOTICES}.`
+      : ''
+  return {
+    ok: true,
+    output: {
+      subscriptionId: subscription.id,
+      existed,
+      ...(resolved === undefined ? {} : { target: resolved }),
+    },
+    modelText: `${headline} ${subscription.label} (id ${subscription.id}).${notices}${subscribedTargetText(resolved)}`,
+  }
+}
+
+const unsubscribe = async (
+  ctx: PluginPodContext,
+  { subscriptionId }: { subscriptionId: string },
+): Promise<ToolOutcome> => {
+  const outcome = await unsubscribeFrom({ ctx, subscriptionId })
+  if (!outcome.ok) return { ok: false, reason: outcome.error }
+  return {
+    ok: true,
+    output: { subscriptionId },
+    modelText: `Unsubscribed from ${outcome.label} (id ${subscriptionId}).`,
+  }
+}
+
+export class SubscriptionTool extends ProviderNeutralSubscriptionTool {
+  constructor(ctx: PluginPodContext) {
+    const hooks: SubscriptionToolHooks = {
+      description,
+      list: () => list(ctx),
+      subscribe: (target) => subscribe(ctx, target),
+      unsubscribe: (args) => unsubscribe(ctx, args),
+    }
+    super(hooks)
   }
 }

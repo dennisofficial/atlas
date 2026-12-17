@@ -226,6 +226,7 @@ export * from './plan/from-events'
 export * from './plan/fold'
 export * from './plan/view'
 
+export * from './prompt/coding'
 export * from './prompt/group'
 export * from './prompt/context'
 export * from './prompt/fragment'

@@ -1,5 +1,6 @@
 import type { Attachment } from '@dltech/atlas-core'
 import type {
+  BrowserGroup,
   EEntryKind,
   FilesChanged,
   PodStartFacts,
@@ -15,6 +16,7 @@ import type { ToolPictureView } from './tool-pictures'
 export enum ERowKind {
   Message = 'message',
   Work = 'work',
+  Browser = 'browser',
   Spawn = 'spawn',
   Shell = 'shell',
   SpawnGroup = 'spawn-group',
@@ -78,6 +80,14 @@ export type WorkRow = {
   durationMs: number | undefined
   startedAt: string | undefined
   endedAt: string | undefined
+}
+
+export type BrowserRow = {
+  kind: ERowKind.Browser
+  id: string
+  at: string | undefined
+  group: BrowserGroup
+  open: boolean
 }
 
 export type SpawnRow = SpawnItem & { kind: ERowKind.Spawn }
@@ -168,6 +178,7 @@ export type RotationRow = {
 export type ThreadRow =
   | MessageRow
   | WorkRow
+  | BrowserRow
   | SpawnRow
   | ShellRow
   | SpawnGroupRow

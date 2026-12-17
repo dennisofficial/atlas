@@ -76,7 +76,11 @@ The old transcript stays readable above the divider. You need new work in the th
 
 ### Automatic rotation
 
-Atlas rotates a thread on its own as the window fills. The threshold is under **Settings → Behaviour → Context and skills**, as a percentage of the model's window. Pressing `/rotate` still works with the percentage set to zero.
+A context nudge tells Atlas how much of the window it has used. It does not require a rotation. Atlas can finish your question or check test results first, then rotate between tasks if more work remains.
+
+At a hard token limit or the configured percentage of the window, Atlas can still rotate mid-task. If that happens, Atlas keeps your messages from the active turn alongside the brief. They do not start a new turn.
+
+You can change the thresholds in **Settings → Agent**. Setting the percentage to zero does not disable the token limits or `/rotate`.
 
 ## Where to go next
 

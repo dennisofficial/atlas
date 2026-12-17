@@ -4,6 +4,7 @@ import { AdvisorFragment } from '../advisor'
 import { DelegationFragment } from '../agents'
 import { ContextFolderFragment } from '../context-folder'
 import { EnvelopeContractFragment } from '../envelope-contract'
+import { FeaturesFragment } from '../features'
 import { OutputShapeFragment } from '../output'
 import { TaskListFragment } from '../plan'
 import { DestructiveActionsFragment, GitEtiquetteFragment } from '../safety'
@@ -84,5 +85,12 @@ describe('context and discretion', () => {
     expect(text).toContain('Markdown, tables and fenced code')
     expect(text).toContain('diagrams and charts')
     expect(text).not.toContain('xychart-beta')
+  })
+
+  it('offers rotation between tasks rather than between tool calls', () => {
+    const text = new FeaturesFragment().text()
+    expect(text).toContain('`rotate_context` is optional')
+    expect(text).toContain('between tasks or phases')
+    expect(text).toContain('A tool finishing is not a reason to rotate')
   })
 })

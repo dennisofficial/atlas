@@ -16,6 +16,7 @@ import { settlesSetup } from './follower-views'
 import { closeOverlayForEvents, EMPTY_OVERLAY_STATE } from './overlay-store'
 import type { SessionLog } from './session-log'
 import { withoutEndedShells } from './shell-tails'
+import { NO_TOOL_OUTPUTS, withoutSettledOutputs } from './tool-output-tails'
 import {
   applyPageOutcome,
   EMPTY_WINDOW,
@@ -74,6 +75,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     prompts: [],
     setupOutput: '',
     shells: {},
+    toolOutputs: NO_TOOL_OUTPUTS,
     phase: EStreamConnectionState.Connecting,
     live: false,
     error: undefined,
@@ -155,6 +157,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
       window,
       overlay,
       shells: withoutEndedShells({ shells: inner.shells, events: message.events }),
+      toolOutputs: withoutSettledOutputs({ outputs: inner.toolOutputs, events: message.events }),
       setupOutput: settlesSetup(message.events) ? '' : inner.setupOutput,
       live: message.live,
       error: undefined,
@@ -197,6 +200,8 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
       isSetupOutputCallId(message.frame.callId)
     ) {
       frames.handleSetupOutput(message.frame.text)
+    } else if (message.type === 'frame' && message.frame.type === 'tool-output') {
+      frames.handleToolOutput(message.frame)
     } else if (message.type === 'frame' && message.frame.type === 'shell-output') {
       frames.handleShellOutput(message.frame)
     } else if (
@@ -263,7 +268,9 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     handleMessage,
     setConnection: (phase) => {
       if (phase === inner.phase) return
-      commit({ ...inner, phase, live: false })
+      const toolOutputs =
+        phase === EStreamConnectionState.Open ? inner.toolOutputs : NO_TOOL_OUTPUTS
+      commit({ ...inner, phase, live: false, toolOutputs })
     },
     setServerEventTypes: (types) => {
       const writerAhead = types?.some((type) => !knownEventTypes.has(type)) ?? false
@@ -271,7 +278,12 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
       commit({ ...inner, writerAhead })
     },
     markResubscribing: () => {
-      commit({ ...inner, live: false, overlay: { ...inner.overlay, open: undefined } })
+      commit({
+        ...inner,
+        live: false,
+        toolOutputs: NO_TOOL_OUTPUTS,
+        overlay: { ...inner.overlay, open: undefined },
+      })
     },
     loadOlder,
     loadThrough,

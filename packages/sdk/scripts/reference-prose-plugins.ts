@@ -56,7 +56,7 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'webPlugin',
         summary:
-          'A ready plugin with the `web_search` and `web_fetch` tools and the browser prompt fragment. `web_search` needs a Jina key; without one `web_fetch` reads pages over plain HTTP.',
+          'A ready plugin with the `web_search` and `web_fetch` tools and a reminder to treat page content as data. `web_search` needs a Jina key; without one `web_fetch` reads pages over plain HTTP.',
         members: {
           jinaKey:
             'Returns the Jina reader and search key when the agent is created, or `undefined` to run without one. Without it `web_search` fails and `web_fetch` reads directly, so `selector`, `remove`, `waitFor`, `render` and `page` are not applied.',
@@ -78,6 +78,7 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
         name: 'PromptContext',
         summary: 'What a prompt fragment can read when it composes its text.',
         members: {
+          toolNames: 'Names of the tools active for this model step.',
           groups: 'Prompt groups enabled by a host. Always an empty list in the embedded SDK.',
           provider: 'The provider id and model id the prompt is composed for.',
           projectDirectory: 'The directory the agent works in.',

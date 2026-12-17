@@ -241,7 +241,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       const body = bodies[index]
       const envelope = envelopes[index]
       if (body === undefined || envelope === undefined) continue
-      rows.push(stampEvent({ draft: body, envelope }))
+      rows.push({ ...body, ...envelope })
       const coreBody = eventBodySchema.safeParse(body)
       if (coreBody.success) core.push(stampEvent({ draft: coreBody.data, envelope }))
     }

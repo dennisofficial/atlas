@@ -9,6 +9,7 @@ import {
   type PreviewBrowserTab,
   type Viewport,
 } from './preview-browser'
+import { Button } from '#components/button'
 import { PreviewNewTab, PreviewOffline } from './preview-new-tab'
 import { EPreviewStatus, type PreviewPort } from './preview-ports'
 
@@ -103,6 +104,16 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+
+export const WithTabAction: Story = {
+  args: {
+    tabAction: (
+      <Button variant="outline" size="sm">
+        Take over
+      </Button>
+    ),
+  },
+}
 
 const TABLET: Viewport = { kind: EViewportKind.Fixed, width: 768, height: 1024 }
 

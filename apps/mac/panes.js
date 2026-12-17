@@ -38,6 +38,7 @@ export function createPaneRegistry({
   emit = () => undefined,
   onNavigate = () => undefined,
   onTitle = () => undefined,
+  onPresented = () => undefined,
   focusWindow = () => undefined,
 }) {
   const held = new Map()
@@ -46,10 +47,31 @@ export function createPaneRegistry({
 
   const isCurrent = (entry) => held.get(entry.id) === entry
 
+  const tabIdOf = (id) => {
+    const rest = id.startsWith('pane:') ? id.slice('pane:'.length) : id
+    const last = rest.lastIndexOf(':')
+    return last === -1 ? undefined : rest.slice(last + 1)
+  }
+
+  const pageOf = (entry) => {
+    try {
+      const contents = entry.pane.view.webContents
+      return { host: new URL(contents.getURL()).hostname, title: contents.getTitle() }
+    } catch {
+      return { host: '', title: '' }
+    }
+  }
+
   const publish = (entry) => {
     if (entry === undefined) return
     if (entry.pane.view.webContents.isDestroyed()) return
     emit(stateEventOf({ entry }))
+  }
+
+  const unpresent = () => {
+    if (shownId === undefined) return
+    shownId = undefined
+    onPresented(undefined)
   }
 
   const attachEntry = (entry) => {
@@ -134,6 +156,7 @@ export function createPaneRegistry({
     }
     placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
     showPane({ pane: entry.pane, visible: true })
+    if (shownId !== id) onPresented(id)
     shownId = id
     entry.layers?.setActive?.(id)
     publish(entry)
@@ -153,6 +176,7 @@ export function createPaneRegistry({
     switch (command.kind) {
       case 'hide':
         showPane({ pane: entry.pane, visible: false })
+        if (shownId === entry.id) unpresent()
         break
       case 'setRect':
         placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
@@ -225,6 +249,23 @@ export function createPaneRegistry({
     size: () => held.size,
     ids: () => [...held.keys()],
     has: (id) => held.has(id),
+    tabsOf: (sessionId) =>
+      [...held.values()]
+        .filter((entry) => sessionIdOfPane(entry.id) === sessionId)
+        .map((entry) => ({
+          id: entry.id,
+          tabId: tabIdOf(entry.id),
+          ...pageOf(entry),
+          presented: entry.id === shownId,
+        })),
+    targetOf: ({ sessionId, tabId }) => {
+      for (const entry of held.values()) {
+        if (sessionIdOfPane(entry.id) !== sessionId) continue
+        if (tabIdOf(entry.id) !== tabId) continue
+        return { entry, presented: entry.id === shownId, current: isCurrent(entry) }
+      }
+      return undefined
+    },
     attach: ({ win, layers }) => {
       if (presentation !== undefined && presentation.win !== win) {
         for (const entry of held.values()) detachEntry(entry)
@@ -238,6 +279,7 @@ export function createPaneRegistry({
       if (win !== undefined && presentation.win !== win) return
       for (const entry of held.values()) detachEntry(entry)
       presentation = undefined
+      unpresent()
     },
     destroy: () => {
       for (const entry of held.values()) {
@@ -246,6 +288,7 @@ export function createPaneRegistry({
       }
       held.clear()
       presentation = undefined
+      unpresent()
     },
   }
 }

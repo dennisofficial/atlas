@@ -90,13 +90,13 @@ const foldOf = (args: { run: Run<FeedRow>; previous: FeedRow | undefined }): Bac
   })
   const work = segments.filter((segment) => segment.kind === ESegmentKind.Work)
   const latest = work.findLast((segment) => segment.running) ?? work.at(-1)
+  const shown = new Set(span.shownWhenFolded)
+  segments.forEach((segment, index) => {
+    if (segment.kind === ESegmentKind.Browser && segment.item.group.failed) shown.add(index)
+  })
   return {
     body,
-    rows: foldRowsOf({
-      body: segments,
-      shown: new Set(span.shownWhenFolded),
-      keptCalls: span.keptCalls,
-    }),
+    rows: foldRowsOf({ body: segments, shown, keptCalls: span.keptCalls }),
     answer,
     span,
     live: latest?.summary.live ?? latest?.summary.actions,

@@ -1,4 +1,10 @@
-import { inputMessageOfRow, isSeqRef, type HostState, type RecordEvent } from '@dltech/atlas-core'
+import {
+  inputMessageOfRow,
+  isSeqRef,
+  toLoopEvent,
+  type HostState,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 
 import { itemAtSeq } from './seq-index'
 
@@ -8,6 +14,9 @@ export const refSeqsOf = (state: HostState): number[] => {
   if (state.loop.assistantRef !== undefined) seqs.add(state.loop.assistantRef)
   for (const entry of state.pending.pending) {
     if (entry.textRef !== undefined) seqs.add(entry.textRef)
+  }
+  for (const prompt of [...state.turn.prompts, ...state.turn.rotationPrompts]) {
+    if (isSeqRef(prompt)) seqs.add(prompt.ref)
   }
   return [...seqs]
 }
@@ -25,8 +34,20 @@ export const patchRefs = (args: {
   })
   const assistant = eventAt.get(state.loop.assistantRef ?? -1)
   const resolvedAssistant = assistant?.type === 'assistant-said' ? assistant : undefined
+  const resolvePrompts = (prompts: HostState['turn']['prompts']) =>
+    prompts.map((prompt) => {
+      if (!isSeqRef(prompt)) return prompt
+      const event = eventAt.get(prompt.ref)
+      const loop = event && toLoopEvent({ event })
+      return loop?.type === 'user-said' ? loop : prompt
+    })
   return {
     ...state,
+    turn: {
+      ...state.turn,
+      prompts: resolvePrompts(state.turn.prompts),
+      rotationPrompts: resolvePrompts(state.turn.rotationPrompts),
+    },
     loop: {
       ...state.loop,
       state: {

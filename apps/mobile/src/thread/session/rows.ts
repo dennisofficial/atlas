@@ -28,7 +28,7 @@ import {
   type TranscriptEntry,
   type TranscriptFold,
 } from '@dltech/atlas-client/transcript'
-import type { Attachment } from '@dltech/atlas-core'
+import type { Attachment, CallId } from '@dltech/atlas-core'
 import { projectDirectoryOf } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, rowsOf, type ThreadRow } from '../rows'
@@ -151,6 +151,8 @@ export const threadModelOf = (args: {
   durable: ThreadDurable
   overlay: SessionSnapshot['overlay']
   events: SessionSnapshot['events']
+  toolOutputs: ReadonlyMap<CallId, string>
+  working?: boolean | undefined
 }): ThreadModel => {
   const model = assembleTranscript({
     durable: args.durable.entries,
@@ -159,6 +161,8 @@ export const threadModelOf = (args: {
       events: transcriptEventsOf(args.events, eventTypes),
     }),
     directory: args.durable.directory,
+    outputs: args.toolOutputs,
+    working: args.working,
     durableFailure: args.durable.durableFailure,
     persistedFailure: args.durable.persistedFailure,
     failureDismissed: args.durable.failureDismissed,

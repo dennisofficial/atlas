@@ -50,6 +50,7 @@ function DerivedEntryView(props: {
   opened?: ReadonlySet<string>
   /** Whether the entry above was also a tool run, so this one continues a cluster rather than opening one. */
   continues?: boolean
+  trailing?: boolean
   /** How loudly a tool row's gutter should speak. Defaults to the shipped style. */
   mark?: EMark
   latestWake?: boolean
@@ -96,6 +97,8 @@ function DerivedEntryView(props: {
           {...(props.continues === undefined ? {} : { continues: props.continues })}
           {...(props.mark === undefined ? {} : { mark: props.mark })}
           {...(props.opened === undefined ? {} : { opened: props.opened })}
+          active={!entry.interrupted}
+          trailing={props.trailing === true}
           {...(onToggle ? { onToggle } : {})}
         />
       )

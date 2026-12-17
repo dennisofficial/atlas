@@ -6,6 +6,7 @@ import {
   type PromptSource,
   type ProviderIdentity,
   type SystemBlock,
+  type ToolDeclaration,
 } from '@dltech/atlas-core'
 
 export const ENVELOPE_CONTRACT = [
@@ -19,6 +20,7 @@ export const ENVELOPE_CONTRACT = [
 export const buildAssembly = (args: {
   systemPrompt?: string | undefined
   prompts: readonly PromptFragment[]
+  tools: () => readonly ToolDeclaration[]
   provider: () => ProviderIdentity
   launchDirectory: string
 }): AssemblyPipeline => {
@@ -26,6 +28,7 @@ export const buildAssembly = (args: {
 
   const context = (): PromptContext => ({
     groups: [],
+    toolNames: args.prompts.length ? args.tools().map((tool) => tool.name) : [],
     provider: args.provider(),
     projectDirectory: args.launchDirectory,
   })

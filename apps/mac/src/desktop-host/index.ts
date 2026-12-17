@@ -51,6 +51,9 @@ const host = await createDesktopHost({
       emit,
       spawn: Bun.spawn,
       path: login.path,
+      ...(paneOrigin === undefined
+        ? {}
+        : { browser: { endpoint: `${paneOrigin}/browser-action`, secret } }),
       log: (line) => process.stderr.write(`[mcp] ${line}\n`),
     })
     return runner

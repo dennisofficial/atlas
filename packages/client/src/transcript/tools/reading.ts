@@ -189,3 +189,14 @@ export function hostOf(url: string): string {
     return url
   }
 }
+
+export function bareHostOf(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? ''
+  if (trimmed.length === 0) return undefined
+  if (!trimmed.includes('://')) return trimmed.split('/')[0]?.split('?')[0] || undefined
+  try {
+    return new URL(trimmed).hostname.replace(/^www\./, '') || undefined
+  } catch {
+    return undefined
+  }
+}

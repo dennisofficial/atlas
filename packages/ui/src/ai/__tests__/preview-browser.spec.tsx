@@ -63,6 +63,10 @@ function buttonTag({ html, label }: { html: string; label: string }): string {
 const TABLET: Viewport = { kind: EViewportKind.Fixed, width: 768, height: 1024 }
 
 describe('PreviewBrowser', () => {
+  it('places the optional action outside the scrolling tab list', () => {
+    const html = render({ tabAction: <span>Take over</span> })
+    expect(html).toContain('</button></div><span>Take over</span>')
+  })
   it('renders every tab title with aria-selected on the active one', () => {
     const html = render()
     expect(html).toContain('Web app')

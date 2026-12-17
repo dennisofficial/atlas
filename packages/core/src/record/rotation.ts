@@ -1,4 +1,7 @@
+import type { TurnFold } from './checkpoint/folds/f05-turn'
+import { isSeqRef } from './checkpoint/types'
 import type { Event, EventOfType } from '../events/envelope'
+import type { EventId } from '../events/ids'
 
 export const NO_ROTATION = 0
 
@@ -13,6 +16,26 @@ export function rotationStartSeq(events: readonly Event[]): number {
 export function projectedEvents(events: readonly Event[]): readonly Event[] {
   const from = rotationStartSeq(events)
   return from === NO_ROTATION ? events : events.filter((event) => event.seq >= from)
+}
+
+export type RotationProjection = {
+  events: readonly Event[]
+  rotationPromptIds?: ReadonlySet<EventId>
+}
+
+export function rotationProjection(args: {
+  events: readonly Event[]
+  turn: TurnFold
+}): RotationProjection {
+  const events = projectedEvents(args.events)
+  const prompts = args.turn.rotationPrompts.filter(
+    (prompt): prompt is EventOfType<'user-said'> => !isSeqRef(prompt),
+  )
+  if (prompts.length === 0) return { events }
+  return {
+    events: [...prompts, ...events],
+    rotationPromptIds: new Set(prompts.map((prompt) => prompt.id)),
+  }
 }
 
 export function pendingRotationOf(

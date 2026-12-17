@@ -6,6 +6,8 @@ const PANE_NAVIGATED = 'atlas-desktop:pane-navigated'
 const PANE_TITLED = 'atlas-desktop:pane-titled'
 const PANE_COMMAND = 'atlas-desktop:pane-command'
 const PANE_EVENT = 'atlas-desktop:pane-event'
+const BROWSER_COMMAND = 'atlas-desktop:browser-command'
+const BROWSER_ACTIVITY = 'atlas-desktop:browser-activity'
 const PAGE_NAVIGATE = 'atlas-desktop:navigate'
 const FOCUS_WINDOW = 'atlas-desktop:focus-window'
 const SHORTCUT = 'atlas-desktop:shortcut'
@@ -19,6 +21,7 @@ const navigationListeners = new Set()
 const pageNavigationListeners = new Set()
 const titleListeners = new Set()
 const paneEventListeners = new Set()
+const browserActivityListeners = new Set()
 const shortcutListeners = new Set()
 const quitListeners = new Set()
 
@@ -36,6 +39,10 @@ ipcRenderer.on(PANE_TITLED, (_event, report) => {
 
 ipcRenderer.on(PANE_EVENT, (_event, paneEvent) => {
   for (const listener of paneEventListeners) listener(paneEvent)
+})
+
+ipcRenderer.on(BROWSER_ACTIVITY, (_event, activity) => {
+  for (const listener of browserActivityListeners) listener(activity)
 })
 
 ipcRenderer.on(PAGE_NAVIGATE, (_event, request) => {
@@ -93,6 +100,13 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   offPaneEvent: (listener) => {
     paneEventListeners.delete(listener)
   },
+  onBrowserActivity: (listener) => {
+    browserActivityListeners.add(listener)
+  },
+  offBrowserActivity: (listener) => {
+    browserActivityListeners.delete(listener)
+  },
+  browserControl: (request) => ipcRenderer.invoke(BROWSER_COMMAND, request),
   onShortcut: (listener) => {
     shortcutListeners.add(listener)
   },

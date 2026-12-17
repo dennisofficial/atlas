@@ -1,6 +1,7 @@
 import { EBlockKind, projectDirectoryOf, type CallId, type Event } from '@dltech/atlas-core'
 import { EStepEnd, type StepSignal } from '../channel'
 
+import { coalesceBrowserRuns } from './browser-run-merge'
 import { durableEntries } from './durable-entries'
 import type { TranscriptEntryFold } from './entry-builders'
 import {
@@ -16,7 +17,7 @@ import { pickFailure } from './pick-failure'
 import { revealedText, type RevealGate } from './reveal-gate'
 import { failureDismissedForTail, latestRunFailure, type DurableRunFailure } from './run-failure'
 import { modelEntries } from './model-entries'
-import { liveToolRuns, type LiveToolRun } from './tool-runs'
+import { liveToolRuns, settled, type LiveToolRun } from './tool-runs'
 import {
   foldThoughts,
   SHIPPED_THINKING,
@@ -128,6 +129,19 @@ function withLiveOutputs(
 
 const NO_OUTPUTS: ReadonlyMap<CallId, string> = new Map()
 
+function withStaleRuns(
+  entries: readonly TranscriptEntry[],
+  streaming: boolean,
+): readonly TranscriptEntry[] {
+  if (streaming) return entries
+
+  return entries.map((entry) =>
+    entry.kind === EEntryKind.ToolsRan && entry.run.calls.some((call) => !settled(call))
+      ? { ...entry, interrupted: true }
+      : entry,
+  )
+}
+
 const liveDirectoryOf = (entries: readonly TranscriptEntry[]): string => {
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index]
@@ -155,17 +169,17 @@ export function assembleTranscript(args: {
   const reveal = args.reveal ?? null
   const pending = args.pendingTldr ?? null
   const directory = args.directory || liveDirectoryOf(args.durable)
+  const streaming = args.live.some((step) => step.end === null) || args.working === true
+  const ordered = toolsAboveThoughts([
+    ...args.durable,
+    ...args.live.flatMap((step) => entriesOfStep({ step, reveal, directory })),
+  ])
+  const runs = coalesceBrowserRuns(withLiveOutputs(ordered, args.outputs ?? NO_OUTPUTS))
   const entries = [
     ...foldThoughts({
       entries: withTldrStatus({
         entries: withPendingTldr({
-          entries: withLiveOutputs(
-            toolsAboveThoughts([
-              ...args.durable,
-              ...args.live.flatMap((step) => entriesOfStep({ step, reveal, directory })),
-            ]),
-            args.outputs ?? NO_OUTPUTS,
-          ),
+          entries: withStaleRuns(runs, streaming),
           pending,
         }),
         enabled: args.tldrStatus ?? true,
@@ -174,7 +188,6 @@ export function assembleTranscript(args: {
     }),
     ...sandboxNoticeOf(args.sandbox ?? null),
   ]
-  const streaming = args.live.some((step) => step.end === null) || args.working === true
   const failure = stepFailureOf({
     steps: args.live,
     durable: args.durableFailure ?? null,

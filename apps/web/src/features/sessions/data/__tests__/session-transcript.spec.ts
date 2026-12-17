@@ -9,6 +9,7 @@ import {
   ETurnCause,
   ETurnEndedBy,
   ETurnOutcome,
+  ESessionStatus,
   foldableEvents,
   toCallId,
   toRunId,
@@ -192,6 +193,45 @@ describe('a sub-agent whose ending a compaction span hides', () => {
     expect(summary.running).toBe(false)
     expect(summary.counts).toBe('1 done')
     expect(summary.spanMs).toBe(0)
+  })
+})
+
+describe('a browser call whose turn is running', () => {
+  const click = () =>
+    mint([
+      {
+        type: 'tool-called',
+        callId: toCallId('call_browser'),
+        name: 'browser',
+        input: { action: 'click', tabId: 'tab_1' },
+        ordinal: 0,
+      },
+    ])
+
+  const labelOf = (status: SessionSnapshot['status']): string | undefined => {
+    const events = click()
+    const view = sessionTranscriptOf({
+      events,
+      foldable: events,
+      overlay: undefined,
+      status,
+      toolOutputs: new Map(),
+    })
+    const card = view.items.find((item) => item.kind === ETranscriptKind.Browser)
+    return card?.kind === ETranscriptKind.Browser ? card.group.actions[0]?.label : undefined
+  }
+
+  it('keeps waiting while its turn still runs', () => {
+    expect(
+      labelOf({
+        state: ESessionStatus.RunningTool,
+        lease: { epoch: 1, holderHostId: 1, live: true },
+      }),
+    ).toBe('Waiting for the browser')
+  })
+
+  it('does not keep waiting once the turn is over', () => {
+    expect(labelOf(undefined)).toBe('Did not finish')
   })
 })
 

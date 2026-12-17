@@ -84,7 +84,7 @@ export function PreviewTabStrip({
     <div
       role="tablist"
       aria-label="Preview tabs"
-      className="flex h-9 shrink-0 items-end gap-0.5 overflow-x-auto border-b bg-muted/40 px-1.5"
+      className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto"
     >
       {tabs.map((tab) => (
         <PreviewTab

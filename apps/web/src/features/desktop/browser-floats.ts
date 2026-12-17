@@ -1,4 +1,4 @@
-import { APP_ROOT_SELECTOR, OVERLAY_SELECTOR, type HoleRect } from './browser-hole'
+import { APP_ROOT_SELECTOR, CURSOR_SELECTOR, OVERLAY_SELECTOR, type HoleRect } from './browser-hole'
 
 const overlaps = ({ a, b }: { a: DOMRect; b: DOMRect }) =>
   b.width > 0 &&
@@ -17,6 +17,7 @@ function rootsOf(slot: Element) {
       if (child.contains(slot) || child.contains(app)) continue
       if (parent === app && !app?.contains(slot) && child.clientHeight > 0) continue
       if (child.matches(OVERLAY_SELECTOR) || child.querySelector(OVERLAY_SELECTOR)) continue
+      if (child.matches(CURSOR_SELECTOR) || child.querySelector(CURSOR_SELECTOR)) continue
       roots.add(child)
     }
   }

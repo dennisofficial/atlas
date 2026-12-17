@@ -97,6 +97,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Write a prompt fragment and order a hook
 
+- `CODING_GUIDANCE`: shared coding instructions. The host and embedded SDK select the parts that fit their capabilities. A host can supply `PromptContext.toolNames` for fragments that depend on the tools active in a step.
 - `PromptFragment`: abstract class with `id`, `applies(ctx)`, `text(ctx)`. `PromptContext`: what it reads. `EPromptGroup` names the groups a fragment can require in `applies`; `SUB_AGENT_PROMPT_GROUPS` is the set a sub-agent gets, with the main-thread groups left out.
 - `EHookPhase`, `EStage`, `orderHooks(hooks)`: the nine phases and the order inside a stage.
 - `HookRegistrations`: optional lists of `RegisteredHook` values for the nine phases. Each hook has a name, an order and a `run` function. `RegisteredBeforeTurn` can also supply `prepare`.
@@ -169,6 +170,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `compactionDisposition`, `ECompactionDisposition`, `compactionTarget`, `compactionWatermark`: what a compaction keeps, summarises and drops, and the range it covers.
 - `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({events, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
 - `reliefDecisionOf({ events, used, window, policy, failures, allowNudge })`, `EReliefDecision`, `EReliefTrigger`: whether a thread holds, gets the context nudge or rotates, and why (a `rotate_context` request, the hard token threshold, or the percent). `reliefPolicyOf({ settings, threadKind })`, `mainThreadKindOf(settings)`, `sessionThreadKindOf({ spawnedBySessionId, nested, routineId })`, `EContextThreadKind`: the thresholds that apply to a thread. `RotationSettings` holds separate nudge and rotation thresholds for `main` (top-level, spawned and routine sessions), `teammate` and `subAgent` in tokens; multiply a setting value by `TOKENS_PER_SETTING_UNIT` (1000). `rotateRequestOf(events)`, `ROTATE_CONTEXT_TOOL_NAME`, `rotateContextInputSchema`: the agent's own request to rotate. `contextNudgeSince(events)`, `contextNudgeText({ contextTokens, rotateAtTokens })`: the one context nudge of a window.
+- `rotationProjection({ events, turn })`: the model window from the latest rotation. `RotationProjection.rotationPromptIds` identifies the original operator messages carried over from the turn in progress at that rotation.
 - `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone.
 
 ### Read a derived view and the plan of a thread

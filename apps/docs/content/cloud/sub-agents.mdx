@@ -11,6 +11,7 @@ keywords:
   - crew
   - helper agent
   - agent type
+  - designer
 ---
 
 A sub-agent is a thread the agent starts inside your session. It runs in the same sandbox, sees the same files and works in the same checkout, and it hands one answer back to the thread that started it. You did not open it, and it is not a session of its own.
@@ -70,7 +71,7 @@ Sub-agents share your checkout, so parallel edits to the same file collide. Para
 
 ## Which type runs
 
-Every sub-agent has a type. The six built-in types have fixed instructions:
+Every sub-agent has a type. The built-in types have fixed instructions:
 
 | Type | Runs as |
 | --- | --- |
@@ -78,10 +79,23 @@ Every sub-agent has a type. The six built-in types have fixed instructions:
 | `researcher` | Reads primary sources and cites them, without editing |
 | `reviewer` | Reviews a change and reports findings, without editing |
 | `builder` | Implements and tests a scoped change |
+| `designer` | Designs, prototypes, builds or reviews an interface and checks the rendered result |
 | `ci` | Handles one round of pull request feedback without publishing |
 | `general-purpose` | Anything a specialist type does not fit |
 
-You can also define types for your own repository in `.agents/agents`. See [Custom agent types](/cloud/custom-agents).
+You can also define types for your own repository in `.agents/agents`. If you already have a custom `designer`, rename it. Built-in names take priority. See [Custom agent types](/cloud/custom-agents).
+
+## Give the designer a brief
+
+Name the user, the task and any screens to match. Say whether you want a review, a prototype or a working change.
+
+```text
+Use the designer sub-agent to build an order history screen.
+Customers need to find a receipt by date. Match the account page.
+Check the flow on phone and desktop, including an account with no orders.
+```
+
+For a review without edits, ask the designer to report problems and suggest fixes. It reports what it could check on screen and what it could not verify.
 
 ## Model and effort
 

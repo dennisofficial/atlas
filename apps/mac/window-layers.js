@@ -1,3 +1,4 @@
+import { sendingBrowserKey } from './browser-action-input.js'
 import { routePaneInput } from './pane-input.js'
 
 const TRANSPARENT = '#00000000'
@@ -27,6 +28,7 @@ export function createWindowLayers({
   let lastInput
   const observeInput = (contents, owner, id) => {
     const handleInput = (event, input) => {
+      if (sendingBrowserKey(contents)) return
       if (input.type === 'keyDown') {
         const handled = onShortcut({ win, event, input, id, paneId: id, contents }) === true
         if (handled) event?.preventDefault?.()

@@ -7,7 +7,7 @@ The engine choice remains [ADR 0028](decisions/0028-mac-shell-is-electron.md). T
 ## Ownership
 
 - Every Atlas session has its own browser workspace: ordered tabs, active tab, committed history, title and viewport.
-- The control plane stores that workspace in `SessionBrowser`. Browser actions do not enter the agent conversation or require its holder to run.
+- The control plane stores that workspace in `SessionBrowser`. Manual navigation does not enter the agent conversation or require its holder to run.
 - The shared client browser coordinator hydrates the saved workspace, serializes writes and drains them on flush. Renderer storage is a cache and imports existing local tabs when no saved workspace exists. A dirty marker retains unsaved local edits after a failed write; the browser offers Retry when synchronization fails.
 - The Mac runtime owns live pages in an app-lifetime registry keyed by `pane:<sessionId>:<tabId>`. Older variable names called `threadId` contain the session id, not an inner thread id.
 - First presentation creates a page. Switching tabs or sessions changes presentation without reloading retained pages. A tab close releases its actual WebContents. Archiving releases live pages without deleting the saved tab workspace.
@@ -21,6 +21,17 @@ There is no silent 20-page eviction cap. Native pages remain live until explicit
 Tabs are session-owned; browser storage is intentionally shared. All Mac website views use the operator's persistent browser partition, including popups. Existing profile data is retained so this change does not sign the operator out. Cookies and site storage do not synchronize through `SessionBrowser` or follow the tab record to another device.
 
 Sensitive site permissions are handled separately from trusting Atlas agents. The runtime uses an origin-specific consent policy, not Electron's blanket automatic permission grants. Website content never receives the trusted Atlas preload.
+
+## Agent actions
+
+The `browser` tool targets the existing local tab. Any client can start the turn. The agent host binds the user and session, opens a per-call browser channel over the authenticated Mac link and sends the tool call identity and input. This transport is not a configurable MCP server. The desktop host validates the request against the session on the channel and streams the result from Electron over the authenticated loopback route. There is no fallback to a different browser.
+
+`tabs` lists loaded pages for the session. Every page action names a tab. Electron checks the session, presentation, HTTP(S) page and local control state before execution. A tab change never retargets input. Take over cancels the current action and blocks further page actions on that Mac until control returns or the held tab closes. Neither the model nor the website can return control. A disconnect can leave the effect of an input unknown; the transport does not retry it.
+
+Three signals have different lifetimes:
+- The native executor sends pointer positions and clicks to the trusted React host. It draws a click-through cursor over the page. Fading is cosmetic. Pointer events never enter the transcript.
+- `browser.started` reports the tab and hostname after admission. The tool forwards it as live output. A pending request, a thinking pause and a finished call are not active browser work.
+- The shared transcript projection groups adjacent browser calls on the same tab. The history comes from tool calls and outcomes, not a model-issued stop or an inactivity timer. The card omits typed values, page contents and screenshots.
 
 ## Native interface
 
@@ -135,5 +146,7 @@ The inactive Electrobun DOM-webview adapter has been removed. The supported path
 ## Verification
 
 Package tests cover persistence races and failures, real Postgres ownership and migration behavior, native history/lifecycle/IPC, controls, loading, Retry and popup identities. Full typechecks run cold. Native startup, retained-page focus and popup checks run in real Electron when enabled.
+
+`ATLAS_BROWSER_E2E=1 bun test e2e/browser-action.spec.js` in `apps/mac` drives a local HTTP fixture in the production native pane. It checks CSS coordinates and screenshots at two zoom levels, form submission, Escape, pointer events, local takeover and cancellation. It uses Xvfb on headless Linux.
 
 On macOS the compositor test covers Sonner actions, typing and scrolling through the exposed page, an unlabelled portal and a click-through tooltip. The compositor acceptance test runs real Electron with a React host, the production overlay controller and actual native browser placement. It captures OS pixels, checks changing content beneath a dimmed backdrop, and uses OS input for browser/modal hit testing and focus restoration. It also checks stable page identity across repeated overlays and resize. Linux/Xvfb is useful development evidence; the macOS rehearsal is the merge gate for native behavior.

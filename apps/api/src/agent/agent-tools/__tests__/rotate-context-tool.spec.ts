@@ -48,8 +48,10 @@ describe('RotateContextTool', () => {
     expect(outcome.ok).toBe(false)
   })
 
-  it('says what stays and when to use it', () => {
+  it('keeps work in place and asks for a verified save before rotating', () => {
     expect(tool.description).toContain('Your files, branch, task list, running shells')
-    expect(tool.description).toContain('at a natural break')
+    expect(tool.description).toContain('Answer pending questions first')
+    expect(tool.description).toContain('check that the save succeeded')
+    expect(tool.description).toContain('$ATLAS_CONTEXT_DIR')
   })
 })

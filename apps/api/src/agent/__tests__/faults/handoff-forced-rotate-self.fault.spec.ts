@@ -6,6 +6,7 @@ import { expect } from 'bun:test'
 
 import type { HostKnobs, HostProcess } from '../../testing/fault-rig'
 import { describeHandoff, waitUntil } from '../../testing/handoff-suite'
+import { recordedRequestsOf } from '../../testing/model-requests'
 import {
   FRESH_USAGE,
   ofType,
@@ -105,6 +106,14 @@ describeHandoff({
     expect(rotated).toHaveLength(1)
     expect(rotated[0]?.instructions).toBe(INSTRUCTIONS)
     expect(rotated[0]?.auto).toBeUndefined()
+    const resumed = recordedRequestsOf(REQUESTS).find(
+      (request) =>
+        request.sessionId === ctx.sessionId && JSON.stringify(request.assembled).includes(BRIEF),
+    )
+    expect(
+      resumed?.assembled.messages.some((entry) => JSON.stringify(entry).includes(PROMPT)),
+    ).toBe(true)
+    expect(ofType(events, 'user-said')).toHaveLength(1)
     expect(saidOf(events, FINAL)).toBe(1)
     expect(saidOf(events, HOST_A_ANSWER)).toBe(0)
     expect(ofType(events, 'run-failed')).toHaveLength(0)

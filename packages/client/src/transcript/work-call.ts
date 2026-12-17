@@ -1,7 +1,7 @@
 import { clipCodePoints, mcpServerTitleOf } from '@dltech/atlas-core'
 
 import { ECallState, settled, type ToolCall } from './tool-runs'
-import { callKindOf, ECallKind } from './tools/call-kind'
+import { BROWSER_TOOL, callKindOf, ECallKind } from './tools/call-kind'
 import { classify } from './tools/classify'
 import { mcpToolOf } from './tools/mcp'
 import { hostOf, inputOf, outputOf, relativise, str } from './tools/reading'
@@ -52,6 +52,7 @@ const shownCommandOf = (call: ToolCall): string => {
 }
 
 function actionOf(call: ToolCall): EWorkAction {
+  if (call.name === BROWSER_TOOL) return EWorkAction.Browser
   if (call.name === 'web_search') return EWorkAction.WebSearch
   if (call.name === 'web_fetch') return EWorkAction.WebPage
   const kind = callKindOf(call.name)

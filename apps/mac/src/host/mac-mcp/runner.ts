@@ -1,11 +1,12 @@
 import type {
   JsonRpcMessage,
   MacClientFrame,
-  MacServerTransport,
+  MacLinkTransport,
 } from '@dltech/atlas-protocol/mac-link'
 
 import type { MacFrameSink } from '../mac-link/client'
-import { errnoReason, type MacMcpChannel } from './channel'
+import { errnoReason, type MacMcpChannel, type MacMcpChannelArgs } from './channel'
+import { openBrowserChannel } from './browser-channel'
 import { openHttpChannel } from './http-channel'
 import { openStdioChannel } from './stdio-channel'
 
@@ -17,6 +18,7 @@ export type MacMcpRunnerArgs = {
   emit: (frame: MacClientFrame) => void
   spawn: typeof Bun.spawn
   path: () => Promise<string>
+  browser?: { endpoint: string; secret: string } | undefined
   fetch?: typeof fetch
   now?: () => number
   log?: (line: string) => void
@@ -27,9 +29,45 @@ export type MacMcpRunnerArgs = {
 
 export type MacMcpRunner = MacFrameSink & { active(): readonly string[]; stop(): void }
 
-type OpenArgs = { channelId: string; server: { name: string; transport: MacServerTransport } }
+type OpenArgs = { channelId: string; server: { name: string; transport: MacLinkTransport } }
 
 type Holder = { channel?: MacMcpChannel; closed: boolean }
+
+const openChannel = async ({
+  args,
+  channelArgs,
+  server,
+}: {
+  args: MacMcpRunnerArgs
+  channelArgs: MacMcpChannelArgs
+  server: OpenArgs['server']
+}): Promise<MacMcpChannel> => {
+  const transport = server.transport
+  if (transport.kind === 'stdio') {
+    return openStdioChannel({
+      ...channelArgs,
+      transport,
+      spawn: args.spawn,
+      path: args.path,
+    })
+  }
+  if (transport.kind === 'browser') {
+    if (args.browser === undefined)
+      throw new Error('this Mac cannot reach its browser, so it cannot run browser actions')
+    return openBrowserChannel({
+      ...channelArgs,
+      sessionId: transport.sessionId,
+      endpoint: args.browser.endpoint,
+      secret: args.browser.secret,
+      ...(args.fetch === undefined ? {} : { fetch: args.fetch }),
+    })
+  }
+  return openHttpChannel({
+    ...channelArgs,
+    transport,
+    ...(args.fetch === undefined ? {} : { fetch: args.fetch }),
+  })
+}
 
 export const createMacMcpRunner = (args: MacMcpRunnerArgs): MacMcpRunner => {
   const now = args.now ?? Date.now
@@ -57,19 +95,7 @@ export const createMacMcpRunner = (args: MacMcpRunnerArgs): MacMcpRunner => {
       emit: (next: MacClientFrame) => forward(next, holder),
     }
     try {
-      const channel =
-        server.transport.kind === 'stdio'
-          ? await openStdioChannel({
-              ...channelArgs,
-              transport: server.transport,
-              spawn: args.spawn,
-              path: args.path,
-            })
-          : await openHttpChannel({
-              ...channelArgs,
-              transport: server.transport,
-              ...(args.fetch === undefined ? {} : { fetch: args.fetch }),
-            })
+      const channel = await openChannel({ args, channelArgs, server })
       holder.channel = channel
       if (holder.closed) return
       channels.set(channelId, channel)

@@ -1,4 +1,4 @@
-import type { JsonRpcMessage, MacServerTransport } from '@dltech/atlas-protocol/mac-link'
+import type { JsonRpcMessage, MacLinkTransport } from '@dltech/atlas-protocol/mac-link'
 
 export type MacChannel = {
   send(message: JsonRpcMessage): void
@@ -9,7 +9,7 @@ export type MacChannel = {
 
 export type MacOpenArgs = {
   userId: string
-  server: { name: string; transport: MacServerTransport }
+  server: { name: string; transport: MacLinkTransport }
   waitMs: number
 }
 

@@ -1,5 +1,6 @@
 import { type Attachment, isTeammateType } from '@dltech/atlas-core'
 import {
+  browserSegmentsOf,
   EEntryKind,
   eventIdOfEntryKey,
   type PodStartFacts,
@@ -36,6 +37,7 @@ export { ENoticeTone } from './notice-fields'
 export {
   EMessageAuthor,
   ERowKind,
+  type BrowserRow,
   type CommandRow,
   type FoldRow,
   type ImagesRow,
@@ -81,6 +83,18 @@ const agentMessageOf = (
 
 const isRequestEntry = (entry: TranscriptEntry): boolean =>
   entry.kind === EEntryKind.OperatorInput || entry.kind === EEntryKind.OperatorRequest
+
+const settlesCard = (row: ThreadRow): boolean =>
+  !(row.kind === ERowKind.Work && row.items.every((item) => item.kind === EEntryKind.ModelThought))
+
+function withBrowserOpen(args: { rows: AnchoredRow[]; working: boolean }): AnchoredRow[] {
+  const trailing = args.working ? args.rows.findLastIndex(({ row }) => settlesCard(row)) : -1
+  return args.rows.map((anchored, index) => {
+    if (anchored.row.kind !== ERowKind.Browser) return anchored
+    const open = index === trailing
+    return { ...anchored, row: { ...anchored.row, open } }
+  })
+}
 
 export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
@@ -235,18 +249,43 @@ export function rowsOf(args: {
         continue
       }
       case EEntryKind.ToolsRan: {
-        const calls = claimCallsOf({ calls: entry.run.calls, pool, claimed })
-        if (entry.run.calls.length === 0 || calls.length > 0) {
+        if (entry.run.calls.length === 0) {
           const work = open()
           work.items.push({
             kind: EEntryKind.ToolsRan,
             id: entry.key,
+            run: entry.run,
+            streaming: entry.streaming,
+          })
+          if (entry.streaming) work.running = true
+          continue
+        }
+        let segmentIndex = 0
+        for (const segment of browserSegmentsOf(entry.run.calls, { active: args.working })) {
+          if (segment.kind === 'browser') {
+            flush()
+            push({
+              kind: ERowKind.Browser,
+              id: `browser:${segment.group.key}`,
+              at: anchor,
+              group: segment.group,
+              open: true,
+            })
+            continue
+          }
+          const calls = claimCallsOf({ calls: segment.calls, pool, claimed })
+          if (calls.length === 0) continue
+          const work = open()
+          work.items.push({
+            kind: EEntryKind.ToolsRan,
+            id: segmentIndex === 0 ? entry.key : `${entry.key}#${segmentIndex}`,
             run: { ...entry.run, calls },
             streaming: entry.streaming,
           })
           work.startedAt ??= latestStamp(calls.map((call) => call.at))
           work.endedAt = latestStamp([work.endedAt, ...calls.map((call) => call.settledAt)])
           if (entry.streaming) work.running = true
+          segmentIndex += 1
         }
         const images = picturesIn(entry.run)
         if (images.length === 0) continue
@@ -298,7 +337,7 @@ export function rowsOf(args: {
 
   flush()
   return withSpawnRows({
-    rows,
+    rows: withBrowserOpen({ rows, working: args.working }),
     pool,
     claimed,
     extra: landedRestOf({ landedIds: args.landedIds, pool: allPool, rendered: ended }),

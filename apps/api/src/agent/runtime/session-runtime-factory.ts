@@ -70,6 +70,8 @@ import { RotateContextTool } from '../agent-tools/rotate-context-tool'
 import { TaskWriteTool } from '../agent-tools/task-write'
 import { configToolsOf } from './config-tools'
 import { daemonToolsOf } from './tools'
+import { BrowserTool } from '../browser/browser-tool'
+import type { BrowserControl } from '../browser/browser-port'
 import { DaemonShellLauncher } from './daemon-shell-launcher'
 import { ShellEnvCell } from './shell-env'
 import { envSecretsRefresher } from './env-secrets-refresh'
@@ -115,6 +117,7 @@ export type SessionRuntimeFactoryArgs = {
   panelHolds?: ((sessionId: string) => number) | undefined
   sessions?: FastRefusalSessions | undefined
   podSizing?: PodSizingStore | undefined
+  browser?: BrowserControl | undefined
 }
 
 export const createSessionRuntimeFactory = (
@@ -345,6 +348,14 @@ export const createSessionRuntimeFactory = (
       files: agentFiles,
       photos: args.projectPhotos,
     })
+    const browserTools =
+      args.browser === undefined
+        ? []
+        : [
+            new BrowserTool({
+              actor: args.browser.of({ sessionId, userId: config.userId }),
+            }),
+          ]
     let models: SessionModels
     const advisorModel = (): AdvisorModel => {
       const choice = models.choiceFor({ role: EModelRole.Advisor })
@@ -359,6 +370,7 @@ export const createSessionRuntimeFactory = (
       new TaskWriteTool(),
       new RotateContextTool(),
       ...configTools,
+      ...browserTools,
       new AdvisorTool({ models: { main: () => models.main, advisor: advisorModel } }),
     ]
     const registry = new InMemoryToolRegistry(tools)

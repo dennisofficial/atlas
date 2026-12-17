@@ -1,5 +1,7 @@
 import {
   assembleTranscript,
+  type BrowserGroup,
+  browserSegmentsOf,
   durableEntries,
   EEntryKind,
   EThinkingVisibility,
@@ -88,6 +90,7 @@ export type TranscriptItem = Timed &
         resume?: ResumePoint | null
       }
     | { kind: ETranscriptKind.Tools; id: string; calls: ToolCallItem[] }
+    | { kind: ETranscriptKind.Browser; id: string; group: BrowserGroup }
     | SignInItem
     | RequestItem
     | RotationItem
@@ -253,16 +256,37 @@ function rowsOfTools(args: {
   key: string
   calls: readonly ToolCall[]
   pool: Map<string, SpawnItem>
+  active: boolean
 }): TranscriptRow[] {
-  const segments = segmentsOf(args)
-  return segments.map((segment, index): TranscriptRow => {
-    if ('spawn' in segment) return segment.spawn
-    return {
-      kind: ETranscriptKind.Tools,
-      id: index === 0 ? args.key : `${args.key}#${index}`,
-      calls: segment.calls.map(toolCallItemOf),
+  const rows: TranscriptRow[] = []
+  let position = 0
+  browserSegmentsOf(args.calls, { active: args.active }).forEach((segment) => {
+    if (segment.kind === 'browser') {
+      const first = args.calls.find((call) => call.callId === segment.group.key)
+      rows.push({
+        kind: ETranscriptKind.Browser,
+        id: segment.group.key,
+        group: segment.group,
+        ...(first?.at === undefined || first.at === null ? {} : { at: first.at }),
+      })
+      position += 1
+      return
     }
+    segmentsOf({ calls: segment.calls, pool: args.pool }).forEach((found) => {
+      if ('spawn' in found) {
+        rows.push(found.spawn)
+        position += 1
+        return
+      }
+      rows.push({
+        kind: ETranscriptKind.Tools,
+        id: position === 0 ? args.key : `${args.key}#${position}`,
+        calls: found.calls.map(toolCallItemOf),
+      })
+      position += 1
+    })
   })
+  return rows
 }
 
 function stamped(args: { row: TranscriptRow; at: string | undefined }): TranscriptRow {
@@ -369,6 +393,7 @@ export function transcriptViewOf(args: {
   thinking?: EThinkingVisibility
   sessionNameOf?: SessionNameOf | undefined
   resume?: ResumePoint | null | undefined
+  activeBrowser?: boolean | undefined
 }): ThreadTranscriptView {
   const model = assembleTranscript({
     durable: args.durable.entries,
@@ -395,7 +420,12 @@ export function transcriptViewOf(args: {
     index += Math.max(run.length, 1)
     const found =
       entry.kind === EEntryKind.ToolsRan
-        ? rowsOfTools({ key: entry.key, calls: entry.run.calls, pool })
+        ? rowsOfTools({
+            key: entry.key,
+            calls: entry.run.calls,
+            pool,
+            active: args.activeBrowser ?? true,
+          })
         : [
             run.length > 0
               ? prNoticeItemOf(run)

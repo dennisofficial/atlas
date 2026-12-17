@@ -75,6 +75,17 @@ export function turnPartOf(segment: Segment): TurnPart {
     }
   }
   if (segment.kind === ESegmentKind.Images) return { kind: ETurnPart.Images, at: segment.at }
+  if (segment.kind === ESegmentKind.Browser) {
+    return {
+      kind: ETurnPart.Work,
+      startedAt: segment.at,
+      endedAt: segment.at,
+      stopped: false,
+      unsettled: segment.item.group.running,
+      edits: [],
+      calls: [],
+    }
+  }
   const calls = callsOf(segment)
   return {
     kind: ETurnPart.Work,
@@ -131,10 +142,15 @@ export function turnFoldOf(turn: AgentTurn, neighbours: TurnFoldNeighbours = {})
   if (span === null) return null
   const body = turn.segments.slice(0, span.bodyLength)
   const shown = new Set(span.shownWhenFolded)
+  turn.segments.forEach((segment, index) => {
+    if (segment.kind === ESegmentKind.Browser && segment.item.group.failed) shown.add(index)
+  })
   return {
     label: span.label,
     body,
-    shownWhenFolded: span.shownWhenFolded.flatMap((index) => body[index] ?? []),
+    shownWhenFolded: [...shown]
+      .sort((left, right) => left - right)
+      .flatMap((index) => body[index] ?? []),
     rows: foldRowsOf({ body, shown, keptCalls: span.keptCalls }),
     visibleTail: turn.segments.slice(span.bodyLength),
     endsOnStoppedWork: span.endsOnStoppedWork,

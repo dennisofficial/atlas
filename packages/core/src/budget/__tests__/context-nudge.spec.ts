@@ -37,7 +37,6 @@ describe('contextNudgeText', () => {
   it('names the size and the hard threshold', () => {
     const text = contextNudgeText({ contextTokens: 312_400, rotateAtTokens: 500_000 })
     expect(text).toContain('312k tokens')
-    expect(text).toContain('rotate_context')
     expect(text).toContain('At 500k tokens the context rotates by itself.')
   })
 
@@ -47,12 +46,14 @@ describe('contextNudgeText', () => {
     expect(text).not.toContain('rotates by itself')
   })
 
-  it('invites the agent to save state in the context folder and names its paths', () => {
-    const text = contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 0 })
+  it('stays informational: no tool name and no call to act now', () => {
+    const text = contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 500_000 })
 
-    expect(text).toContain('$ATLAS_CONTEXT_DIR')
-    expect(text).toContain('plan.md')
-    expect(text).toContain('decisions.md')
-    expect(text).toContain('evidence/')
+    expect(text).not.toContain('rotate_context')
+    expect(text).not.toContain('call ')
+    expect(text).toContain('No action is needed now')
+    expect(text).toContain('Answer the current question')
+    expect(text).toContain('checking any test results')
+    expect(text).toContain('finish without rotating')
   })
 })

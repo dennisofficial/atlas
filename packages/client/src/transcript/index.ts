@@ -1,6 +1,15 @@
 export * from './agent-answers'
 export * from './background-runs'
 export * from './attachment-sources'
+export {
+  browserGroupsOf,
+  browserSegmentsOf,
+  isBrowserCall,
+  type BrowserActionRow,
+  type BrowserGroup,
+  type BrowserGrouping,
+  type BrowserSegment,
+} from './browser-groups'
 export * from './file-snapshot'
 export * from './agent-ended-line'
 export * from './agent-status'

@@ -32,6 +32,7 @@ export enum ESegmentKind {
   Work = 'work',
   Message = 'message',
   Images = 'images',
+  Browser = 'browser',
 }
 
 export type WorkSegment = {
@@ -58,7 +59,15 @@ export type ImagesSegment = {
   at?: string
 }
 
-export type Segment = WorkSegment | MessageSegment | ImagesSegment
+export type BrowserSegment = {
+  kind: ESegmentKind.Browser
+  id: string
+  item: ItemOf<ETranscriptKind.Browser>
+  open: boolean
+  at?: string
+}
+
+export type Segment = WorkSegment | MessageSegment | ImagesSegment | BrowserSegment
 
 export type UserTurn = {
   kind: ETurnKind.User
@@ -180,9 +189,11 @@ function workSegmentOf(args: {
   }
 }
 
+type TurnItem = WorkItem | AgentItem | ItemOf<ETranscriptKind.Browser>
+
 function segmentsOf(args: {
   turnId: string
-  items: Array<WorkItem | AgentItem>
+  items: TurnItem[]
   startedAt: string | undefined
 }): Segment[] {
   const segments: Segment[] = []
@@ -203,6 +214,20 @@ function segmentsOf(args: {
     pending = []
   }
   args.items.forEach((item, index) => {
+    if (item.kind === ETranscriptKind.Browser) {
+      flush(item.at)
+      const id = `${args.turnId}:browser:${item.id}`
+      segments.push({
+        kind: ESegmentKind.Browser,
+        id,
+        item,
+        open: true,
+        ...(item.at === undefined ? {} : { at: item.at }),
+      })
+      after = id
+      startedAt = item.at
+      return
+    }
     if (item.kind !== ETranscriptKind.Agent) {
       pending.push(item)
       const images = imagesReadIn(item)
@@ -236,6 +261,7 @@ function workStartAfter(args: {
 }): string | undefined {
   if (args.tail?.kind === ESegmentKind.Message) return args.tail.item.at
   if (args.tail?.kind === ESegmentKind.Images) return args.tail.at
+  if (args.tail?.kind === ESegmentKind.Browser) return args.tail.at
   return args.fallback
 }
 
@@ -260,6 +286,7 @@ function withRunningTail(args: {
   const { segments } = args
   const tail = segments.at(-1)
   if (tail?.kind === ESegmentKind.Message && tail.item.streaming) return segments
+  if (tail?.kind === ESegmentKind.Browser) return segments
   if (tail?.kind === ESegmentKind.Work)
     return [
       ...segments.slice(0, -1),
@@ -282,6 +309,22 @@ function withRunningTail(args: {
 const isAgentSaid = (item: TranscriptRow): item is AgentItem =>
   item.kind === ETranscriptKind.Agent && item.sender !== undefined
 
+const settlesCard = (segment: Segment): boolean =>
+  segment.kind === ESegmentKind.Message ||
+  segment.kind === ESegmentKind.Browser ||
+  segment.kind === ESegmentKind.Images ||
+  (segment.kind === ESegmentKind.Work &&
+    segment.items.some((item) => item.kind !== ETranscriptKind.Thought))
+
+function withBrowserFolding(args: { segments: Segment[]; running: boolean }): Segment[] {
+  const trailing = args.running ? args.segments.findLastIndex(settlesCard) : -1
+  return args.segments.map((segment, index) => {
+    if (segment.kind !== ESegmentKind.Browser) return segment
+    const open = index === trailing
+    return segment.open === open ? segment : { ...segment, open }
+  })
+}
+
 const isFastItem = (item: TranscriptRow): boolean =>
   item.kind === ETranscriptKind.Agent && item.fast === true
 
@@ -293,12 +336,13 @@ function agentTurnOf(args: {
 }): AgentTurn {
   const { run } = args
   const spawns = run.filter((item): item is SpawnItem => item.kind === ETranscriptKind.Spawn)
-  const rest = run.filter(
-    (item): item is WorkItem | AgentItem => item.kind !== ETranscriptKind.Spawn,
-  )
+  const rest = run.filter((item): item is TurnItem => item.kind !== ETranscriptKind.Spawn)
   const id = `turn:${args.after?.id ?? run[0]?.id ?? WORKING_TURN_ID}`
   const startedAt = args.after?.at ?? run[0]?.at
-  const segments = segmentsOf({ turnId: id, items: rest, startedAt })
+  const segments = withBrowserFolding({
+    segments: segmentsOf({ turnId: id, items: rest, startedAt }),
+    running: args.running,
+  })
   return {
     kind: ETurnKind.Agent,
     id,

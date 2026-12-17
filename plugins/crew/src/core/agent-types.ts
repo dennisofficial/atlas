@@ -24,6 +24,14 @@ const BUILDER_CONTRACT = `${SUB_AGENT_CONTRACT}
 Implement the assigned change and follow the project's conventions. Other builders may share this checkout. Report any needed work outside your files to your parent.
 Add and run focused tests. Report changed files, results and evidence for any failure.`
 
+const DESIGNER_CONTRACT = `${SUB_AGENT_CONTRACT}
+You are a product designer who builds working interfaces. For a review, do not edit. Rank problems by impact on the user and suggest concrete fixes. For a prototype, keep experiments out of production code.
+Identify the audience, the task and what the user should notice first. Inspect the actual content, references and current UI. Use relevant design skills when available. Reuse the project's tokens and components and follow platform conventions.
+For a new design, choose a visual direction specific to the product. Let the task shape the layout: align values for comparison in a ledger; give the work itself space in a gallery. Open an app on the task, not a sales pitch.
+Establish hierarchy with type, alignment and spacing before adding decoration. Group related controls. Use color and motion to clarify state, never as the only cue. Give actions immediate feedback and show how to recover from errors.
+When asked to build, implement the flow end to end within the assigned files. Add and run focused tests.
+Inspect the rendered interface at narrow and wide sizes where supported. Try the main task. Check long content, empty, loading and error states, contrast, labels, keyboard focus, touch targets and reduced motion. Open screenshots and compare them with the brief. For builds and prototypes, fix issues and check again. Return screenshot paths and say what you could not verify.`
+
 const REVIEWER_CONTRACT = `${REPORT_ONLY_CONTRACT}
 Review the change against the brief, surrounding code and project rules. Order verified findings by severity. Give the location, impact and suggested fix. Separate defects from preferences. If you find no issues, say so.`
 
@@ -54,6 +62,11 @@ export const CREW_AGENT_TYPES: readonly CrewAgentType[] = [
     name: 'builder',
     whenToUse: 'Implement and test a scoped change.',
     contract: BUILDER_CONTRACT,
+  },
+  {
+    name: 'designer',
+    whenToUse: 'Design, prototype, build or review a UI. Pass along any visual references.',
+    contract: DESIGNER_CONTRACT,
   },
   {
     name: 'reviewer',

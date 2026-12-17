@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
+import { EResumePoint } from '@dltech/atlas-core'
 import type { DeltaChannel } from '@dltech/atlas-client/channel'
 
 import { createConversationStore, type ConversationStore } from '../conversation-store'
@@ -83,6 +84,29 @@ describe('what a running command has printed so far', () => {
       events: log([
         called({ n: 1, name: 'bash' }),
         result({ n: 1, name: 'bash', output: { stdout: 'done\n' } }),
+      ]),
+    })
+
+    expect(liveOutputOf(store, 1)).toBeUndefined()
+  })
+
+  it('drops the tail of a call the log marks as interrupted on resume', async () => {
+    store.setEvents({ events: log([called({ n: 1, name: 'bash' })]) })
+    channel
+      .publisherFor({ threadId: fixtureThreadId })
+      .toolOutput({ callId: callId(1), text: 'half way\n' })
+    await sleep(A_FRAME_OR_TWO)
+    expect(liveOutputOf(store, 1)).toBe('half way\n')
+
+    store.setEvents({
+      events: log([
+        called({ n: 1, name: 'bash' }),
+        {
+          type: 'resume-marked',
+          point: EResumePoint.ToolInterrupted,
+          discards: [],
+          callIds: ['call-1'],
+        },
       ]),
     })
 

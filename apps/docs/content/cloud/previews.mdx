@@ -19,6 +19,8 @@ A preview is a public link to a port inside the sandbox. When a service starts w
 
 A started service with a port shows an **open** button in the session's **Services** section. It opens the link in the session's browser tab. The same link works pasted into any browser: it is served through a tunnel to the sandbox, not from your machine.
 
+In the Mac app, you can [ask Atlas to use the visible browser tab](/cloud/mac#ask-atlas-to-use-the-browser) to check a signed-in page or walk through a flow with you.
+
 Links look like `https://3000-a1b2c3.byatlas.dev`: the port first, then a short label for the sandbox, on the `byatlas.dev` domain.
 
 Inside the sandbox the tunnel connects to the port on `localhost`, so a server that listens only on `127.0.0.1` is reachable too. Bind `0.0.0.0` only when the server runs in a container or another network namespace, and publish its port. Read the port from `PORT` instead of hard-coding it:
