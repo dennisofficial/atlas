@@ -51,7 +51,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   holds a step from its stream to the write that records it, and `whenStepSettled` reports when no
   such step is settling: that is the wait a drain takes, so the reply that streamed lands before the
   lease goes back and tool work never holds it.
-  A tool call that throws `CallHandedOffError` also ends the turn `relocation-paused`.
+  A tool call that throws `CallHandedOffError` from `@dltech/atlas-core` also ends the turn `relocation-paused`.
 - `ModelContextPort.read({ threadId })`: the events for assembly. After a mid-turn rotation the optional `rotationPromptIds` set identifies the original operator messages in these events, not new inputs.
 - `TurnDeps.uploads`: a `SaidUploadsPort` places on disk the files a said message or an agent report carries. The loop asks it only for the files the log holds no placement fact for, and appends one `upload-placement` fact per placed file through `AgentRecordPort.appendFacts`.
 - `TurnDeps.retry`, `RetryDeps`: the retry policy of a step, its sleep, its jitter, its clock-jump detector and its log. `TurnDeps.waitState`, `ModelWaitObserver`: the port that the loop tells when a model call waits and when the model admits the step.
@@ -96,7 +96,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `ToolDispatcher`: the abstract dispatcher. `HookedToolDispatcher` runs the hook phases around
   each call.
 - `DispatchArgs`, `DispatchableCall`: what a dispatcher receives for one call.
-- `DispatchArgs.threadRequest`, `ThreadRequestPort`: a dispatcher hands each tool a port that
+- `DispatchArgs.threadRequest`, core's `ThreadRequestPort`: a dispatcher hands each tool a port that
   reassembles this thread's own request for the provider identity the tool names, from the same
   rules and annotators the main step uses, and without `beforeStep` so a once-only hook never runs
   for it. Its optional `beforeAnnotators` shapes the messages the tool will not send before the

@@ -117,6 +117,14 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   `running` write that landed after that read wins the guard (`seedFailedStartOf` in
   `sandbox/agent37/agent37-provider-failure`). It never seeds a status Agent37 did not report.
 
+### Call the Agent37 API
+
+- `liveAgent37Client({ apiKey })`: the Agent37 API client, for a consumer that lists instances or
+  meters usage.
+- `platformCredentialsOf({ env })`: the platform credential, or the gap that names why the env
+  gives none.
+- `AGENT37_MAX_DISK_GB`: the largest disk any Agent37 shape holds.
+
 ### Read the sandbox config
 
 - `readSandboxConfig({ db, platform, sessionId })` returns the platform credentials
@@ -157,6 +165,10 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `POD_RESIZE_MAX_DURATION_SECONDS` is the pod-resize task budget. It outlasts the slowest
   agent37 resize, so a provider timeout fails the run before trigger.dev kills it.
 - `reconcileAgent37Usage` meters the instances the wallet billed.
+- `recordSandboxRunOpen`, `recordSandboxRunClose`, `recordSandboxRunCloseForInstance`,
+  `recordSandboxRunReopenForInstance` and `recordSandboxRunMeter` write the sandbox run rows that
+  attribute and bill pod compute. `sandboxComputeFor({ sessionId })` reads the compute of one
+  session.
 - `requestPodDiskResize({ deps, podSessionId, diskGb })` is the one way a disk grows. It records the
   desired disk at the pod's current shape, capped at what that shape holds (60 GB on 2 vCPU / 4 GB, 100 GB above), and dispatches a `pod-resize` run, so in-flight calls are
   interrupted with the reason "disk resize" and the agent gets a `pod-resized` notice after the
@@ -217,7 +229,9 @@ await sleeper.sleep({ sandboxSessionId: 'ses_123' })
 
 ## Rules
 
-- Build the deps by hand at the caller: this package holds no singleton and no connection.
+- Build the deps by hand at the caller: the provider factories and the pod jobs hold no singleton
+  and no connection. The pod sweep readers (`pods`, `linkedSandboxInstanceIds`, `endPodTerminals`)
+  and the sandbox run bookkeeping use the `@dltech/atlas-db` singleton.
 - Take the task ids and payload schemas from `@dltech/atlas-jobs`.
 
 ## See also

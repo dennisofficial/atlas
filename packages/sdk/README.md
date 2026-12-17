@@ -12,7 +12,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
-- Opt-in coding, workspace, delegation, MCP and subscription plugins for applications without a daemon.
+- Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -92,7 +92,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
 - [Compose a coding agent](docs/plugins.md#ready-made-plugins) with `codingAgentPlugin()` for Atlas coding guidance, `instructionsPlugin({ root })` for `AGENTS.md` and `skillsPlugin({ directories })` for `SKILL.md` and bundled files. Supply a read-only [`WorkspaceFiles` adapter](docs/workspace-files.md) as `files` to use a different filesystem.
-- [`await mcpPlugin({ servers })`](docs/mcp.md) connects to Streamable HTTP and stdio servers. [`subscriptionsPlugin({ adapters })`](docs/subscriptions.md) exposes your [event sources](docs/subscription-adapter.md) through the same `subscription` tool as Atlas Cloud. Call `close()` on each plugin in `finally`. You own credentials and access checks.
+- [`await mcpPlugin({ servers })`](docs/mcp.md) connects to Streamable HTTP and stdio servers. [`subscriptionsPlugin({ adapters })`](docs/subscriptions.md) exposes your [event sources](docs/subscription-adapter.md) through the same `subscription` tool as Atlas Cloud. Call `close()` on the `mcpPlugin` and `subscriptionsPlugin` results in `finally`. You own credentials and access checks.
 - `webPlugin(options?)` is a ready plugin with the `web_search` and `web_fetch` tools. Pass
   `{ jinaKey: () => process.env.JINA_API_KEY }` to use a Jina key.
 - `defineSdkPlugin({ name, tools?(ctx), hooks?(ctx), prompts?, events? })` builds a full `Plugin`

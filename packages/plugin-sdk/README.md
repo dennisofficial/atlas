@@ -14,7 +14,7 @@ author reads this package first. Every plugin in `plugins/*` builds its slots wi
 
 ## Does not own
 
-- Which plugins load, and the call to the composer: the app registries under `apps/`.
+- Which plugins load, and the call to the composer: the plugin registries that Rules lists.
 - The event and view engines: `@dltech/atlas-core`.
 - The command contract: `@dltech/atlas-commands`.
 
@@ -104,8 +104,9 @@ read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedErro
 `viewLogOf`, `foldedViewOf`, `listedByContext`, `visibleOf` to prove a view against its old reader.
 `ctx.crew` is a `PodCrew`: `spawn` with a `group` wakes the parent once, after every member ends,
 `report({text, attachments?})` answers the parent, and `say`, `stop`, `list` and `resume` act on one sub-agent.
-`ctx.messages` is a `PodMessages`: `send({to, text, files?})` delivers a message, and `files` names
-sandbox paths the host uploads before delivery so the receiver keeps them after the sender is gone.
+`ctx.messages` is a `PodMessages`: `send({to, text, files?})` delivers a message, and `to` takes an
+agent id or `PARENT_ADDRESS`. `files` names sandbox paths the host uploads before delivery, so the
+receiver keeps them after the sender is gone.
 `ctx.control` is a `PodControl`: `exposePort({port})`, `settingsVersions()`, `memory`,
 `gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `artifacts`, `subscriptions`.
 `ctx.classifier.classify` takes an optional `purpose` (`EModelPurpose`) that tags the host's

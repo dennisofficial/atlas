@@ -446,7 +446,7 @@ The headless client library that web, the TUI and the mobile app share.
   rows. `deriveTranscript` folds the log's directory and passes it as `directory`, which places a
   call still arriving in the project directory; without it, the last durable call's directory is the
   fallback. `summariesAtTarget(events)`: the events with each compaction summary at its target.
-  Pass `working` for the turn's live state: adjacent `browser` runs on one tab merge across the
+  Pass `working` to `assembleTranscript` for the turn's live state: adjacent `browser` runs on one tab merge across the
   durable/live seam, and a run whose call never settled is marked `interrupted` once the turn is not
   streaming, which is what stops its card spinning at rest.
 - `turnsBySeq(args)`, `settledAtOf(entries)`, `turnEndedEntry(turn)`: the turn rows and the settled

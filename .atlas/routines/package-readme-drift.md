@@ -61,7 +61,7 @@
 - `packages/protocol`: `git.checkpoint.*` ops need no own line; the ops list covers the `git.*` group.
 - `packages/host`: `holder.release`, `.release.prepare`, `.cleanup`, `.wake-wait` spans are `ETraceSource` members (`packages/observability/src/trace/trace.port.ts:22-27`).
 - `packages/plugin-sdk`: "the last 200 inbox entries" is `INBOX_IDEMPOTENCY_LOOKBACK` (`packages/control/src/inbox-ops.ts:18`).
-- `plugins/crew`: "five built-in agent types" is exact; `teammate` is a reserved name only (`src/core/agent-types.ts:59-90`).
+- `plugins/crew`: there are seven built-in agent types since #3753 added `designer`; `teammate` is a reserved name only (`src/core/agent-types.ts:45-81`).
 - `plugins/routines`: "more often than every five minutes" is `MINIMUM_ROUTINE_GAP_MINUTES` (`packages/control/src/routine-service.ts:28`).
 - `plugins/skills`: `SKILL_LISTING_BUDGET_CHARS` moved into the plugin (#3387); the README names no package, so it holds.
 - `packages/host`: `RecordCache.loadMeasured` is a static (`src/holder/record/record-cache.ts:95`).
@@ -100,6 +100,13 @@
 - `plugins/web`: `web_fetch` timeout 30 s, 90 s with `render`, at most 120 s (`src/pod/read/jina-reader.ts:7,27`, `src/pod/fetch-page.ts:24-26`).
 - `packages/models`: `CodexModelsCatalogue` takes a `CredentialPort` directly; only `codexCatalogueFor` builds one from `login` (`src/listing/codex-models-catalogue.ts:41–48`, `src/listing/codex-login.ts:13–36`).
 - `packages/protocol`: tunnel stop and registration use monotonic time (`apps/daemon/src/ops/previews/tunnel-clock.ts:25–26`, `tunnel-supervisor.ts:265–280`).
+- `packages/client`: `BrowserGrouping`, `browserTabOf`, `BROWSER_TOOL`, `coalesceBrowserRuns`, `NO_TOOL_OUTPUTS` have no outside consumer or entry point; they stay unlisted.
+- `packages/client`: the `designer` agent type needs no line; roles come from `PAGE_ROLES` (`src/settings/model-roles.ts:26`).
+- `packages/host`: exec delivery 10 s grace and resume from the last byte (`src/calls/exec-delivery.ts:5,35-40`).
+- `packages/control`: a page with `onlySeqs` or `onlyTypes` skips `extendPastCommit` (`src/read-events.ts:185-188`).
+- `packages/core`: `FileChangeCounter.add` returns `true` for a new path with no line change; the totals still change (`src/diff/files-changed.ts:22-33`).
+- `packages/models`: "the five `CatalogueSource` entries" holds after catalogue regenerations (`GENERATED_MANIFEST.providerCount` is 5).
+- `packages/model-runtime`: the Kimi K3 Fast deadline runs only from the first reasoning chunk to the first text or tool call (`src/first-output.ts:33-40`).
 
 ## Runs
 
@@ -231,3 +238,11 @@
 - #3730 corrects 23 READMEs: archive pages, failure actions, turn results, plugin contributions, notification transports and telemetry.
 - Left `core` to #3725, `bun-test-incremental` to #3726 and `control` to #3729.
 - Possible bugs: `bun-test-incremental run` still fails. `web_fetch` may omit the selector miss on a cache hit (`plugins/web/src/pod/fetch-tool.ts:213–216`).
+
+### 2026-12-17
+
+- 26 h, 36 commits, 22 changed directories (left out README-only #3730). Rotation: `packages/plugin-sdk`, `packages/pods`.
+- #3765 corrects 10 READMEs: sdk plugin list and `close()`, core prompt context and `awaited` hooks, pods Agent37 client, run rows and the singleton rule, web Mac pane browser fragment.
+- Also: agent core-owned types, client `working` on `assembleTranscript`, ui `BrowserActionView`, plugin-sdk `PARENT_ADDRESS`, crew `agent-say:` client id, mcp `/core` tier.
+- No drift: commands, host, control, protocol, model-runtime, models, bun-test-incremental, github, instructions, memory, services, shells, skills.
+- Possible bugs: `bun-test-incremental run` still fails; `web_fetch` cache hit drops the selector note; sdk `engines.node` is `>=20` but needs 22 (`packages/sdk/scripts/write-dist-manifest.ts:82`).
