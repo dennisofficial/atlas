@@ -69,6 +69,8 @@ const notesPlugin = defineSdkPlugin({
 
 Pass the plugin in `createAgent({ model, plugins: [notesPlugin] })`. `SaveNoteTool` is a `SchemaTool`. [Tools](./tools.md) shows how to build one. The complete implementation is in [the notes example](../examples/plugin.ts).
 
+A fragment whose `text` is empty or only whitespace adds no system block, so a listing with nothing to say costs nothing.
+
 `tools` and `hooks` are functions because the agent builds them once, at creation, from the context it passes: `ctx.sessionId` (the thread ID), `ctx.workspaceDirectory` and `ctx.append`. A plugin does not get a new context per turn.
 
 ### Arguments

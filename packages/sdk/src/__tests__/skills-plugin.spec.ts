@@ -74,6 +74,18 @@ describe('skillsPlugin discovery', () => {
     )
   })
 
+  test('sends no empty system block when no skill exists', async () => {
+    const cwd = await workspace()
+    const model = new ScriptedModel([{ text: 'done' }])
+    const agent = createAgent({ cwd, model, plugins: [skillsPlugin()] })
+
+    await agent.send('go')
+
+    const blocks = model.requests[0]?.assembled.system ?? []
+    expect(blocks.length).toBeGreaterThan(0)
+    expect(blocks.filter((block) => block.text.trim() === '')).toEqual([])
+  })
+
   test('hides a skill that disables model invocation', async () => {
     const cwd = await workspace()
     await writeSkill({
