@@ -17,6 +17,13 @@ export enum EReachApp {
   Mac = 'apps/mac',
 }
 
+export enum ECiGroup {
+  Builds = 'builds',
+  Tests = 'tests',
+  Checks = 'checks',
+  Mobile = 'mobile',
+}
+
 export type LocalStep = {
   job: ECiJob
   name: string
@@ -25,15 +32,77 @@ export type LocalStep = {
   env?: Record<string, string>
 }
 
+export type LocalGroup = { name: ECiGroup; steps: LocalStep[] }
+
 export type CiOnlyCheck = { job: ECiJob; reason: string }
 
-export type CiLocalPlan = { steps: LocalStep[]; ciOnly: CiOnlyCheck[] }
+export type CiLocalPlan = {
+  prerun: LocalStep[]
+  groups: LocalGroup[]
+  ciOnly: CiOnlyCheck[]
+}
 
+export const CI_LOCAL_CONCURRENCY = 2
+
+const WEB_PACKAGE = 'web'
+const DOCS_PACKAGE = '@dltech/atlas-docs'
 const GENERATED_ROUTER = 'packages/api-router/src/generated'
 
-function checkSteps(): LocalStep[] {
+function everyReachApp(): ReadonlySet<EReachApp> {
+  return new Set(Object.values(EReachApp))
+}
+
+function routerStep(): LocalStep {
+  return {
+    job: ECiJob.Check,
+    name: 'generated AppRouter matches the routers',
+    cwd: '.',
+    command: [
+      'bun run --cwd apps/api generate:trpc',
+      `test -z "$(git status --porcelain ${GENERATED_ROUTER})" || { git --no-pager diff ${GENERATED_ROUTER}; echo "${GENERATED_ROUTER} changed: commit it"; exit 1; }`,
+    ].join(' && '),
+  }
+}
+
+function turboFilterStep(args: {
+  job: ECiJob
+  name: string
+  packageName: string
+  turboEnv: Record<string, string>
+}): LocalStep {
+  const { job, name, packageName, turboEnv } = args
+  return {
+    job,
+    name,
+    cwd: '.',
+    command: `bunx turbo run build --filter ${packageName}`,
+    env: { ...turboEnv, NODE_ENV: 'production' },
+  }
+}
+
+function buildSteps(args: {
+  reached: ReadonlySet<EReachApp>
+  turboEnv: Record<string, string>
+}): LocalStep[] {
+  const { reached, turboEnv } = args
   return [
-    { job: ECiJob.Check, name: 'lint and format', cwd: '.', command: 'bun run lint' },
+    ...(reached.has(EReachApp.Tui)
+      ? [
+          {
+            job: ECiJob.Binaries,
+            name: 'build binary',
+            cwd: '.',
+            command: 'bun run build',
+            env: turboEnv,
+          },
+          {
+            job: ECiJob.Binaries,
+            name: 'smoke-run the binary',
+            cwd: 'apps/tui',
+            command: './bin/atlas --version',
+          },
+        ]
+      : []),
     {
       job: ECiJob.Check,
       name: 'build and smoke the sdk',
@@ -42,20 +111,36 @@ function checkSteps(): LocalStep[] {
     },
     {
       job: ECiJob.Check,
-      name: 'typecheck (cold)',
+      name: 'typecheck',
       cwd: '.',
-      command: 'bun run typecheck --force -- --incremental false',
+      command: 'bun run typecheck',
+      env: turboEnv,
     },
-    {
-      job: ECiJob.Check,
-      name: 'generated AppRouter matches the routers',
-      cwd: '.',
-      command: [
-        'bun run --cwd apps/api generate:trpc',
-        `test -z "$(git status --porcelain ${GENERATED_ROUTER})" || { git --no-pager diff ${GENERATED_ROUTER}; echo "${GENERATED_ROUTER} changed: commit it"; exit 1; }`,
-      ].join(' && '),
-    },
+    ...(reached.has(EReachApp.Web)
+      ? [
+          turboFilterStep({
+            job: ECiJob.WebBuild,
+            name: 'build the interface',
+            packageName: WEB_PACKAGE,
+            turboEnv,
+          }),
+        ]
+      : []),
+    ...(reached.has(EReachApp.Docs)
+      ? [
+          turboFilterStep({
+            job: ECiJob.DocsBuild,
+            name: 'build the docs',
+            packageName: DOCS_PACKAGE,
+            turboEnv,
+          }),
+        ]
+      : []),
   ]
+}
+
+function lintSteps(): LocalStep[] {
+  return [{ job: ECiJob.Check, name: 'lint and format', cwd: '.', command: 'bun run lint' }]
 }
 
 function testSteps(): LocalStep[] {
@@ -74,42 +159,6 @@ function testSteps(): LocalStep[] {
       cwd: 'packages/bun-test-incremental',
       command: 'bun test',
       env: { BUN_TEST_INCREMENTAL: '' },
-    },
-  ]
-}
-
-function binariesSteps(): LocalStep[] {
-  return [
-    { job: ECiJob.Binaries, name: 'build binary', cwd: '.', command: 'bun run build' },
-    {
-      job: ECiJob.Binaries,
-      name: 'smoke-run the binary',
-      cwd: 'apps/tui',
-      command: './bin/atlas --version',
-    },
-  ]
-}
-
-function webBuildSteps(): LocalStep[] {
-  return [
-    {
-      job: ECiJob.WebBuild,
-      name: 'build the interface',
-      cwd: 'apps/web',
-      command: 'bun run build',
-      env: { NODE_ENV: 'production' },
-    },
-  ]
-}
-
-function docsBuildSteps(): LocalStep[] {
-  return [
-    {
-      job: ECiJob.DocsBuild,
-      name: 'build the docs',
-      cwd: 'apps/docs',
-      command: 'bun run build',
-      env: { NODE_ENV: 'production' },
     },
   ]
 }
@@ -135,18 +184,23 @@ function mobileHermesSteps(hermesVmDir: string): LocalStep[] {
 export function ciLocalPlan(args: {
   reached: ReadonlySet<EReachApp>
   hermesVmDir: string
+  turboEnv?: Record<string, string>
 }): CiLocalPlan {
-  const { reached, hermesVmDir } = args
-  const steps = [
-    ...checkSteps(),
-    ...testSteps(),
-    ...(reached.has(EReachApp.Tui) ? binariesSteps() : []),
-    ...(reached.has(EReachApp.Web) ? webBuildSteps() : []),
-    ...(reached.has(EReachApp.Docs) ? docsBuildSteps() : []),
-    ...(reached.has(EReachApp.Mobile) ? mobileHermesSteps(hermesVmDir) : []),
+  const { reached, hermesVmDir, turboEnv = {} } = args
+  const groups: LocalGroup[] = [
+    { name: ECiGroup.Builds, steps: buildSteps({ reached, turboEnv }) },
+    { name: ECiGroup.Tests, steps: testSteps() },
   ]
+  if (reached.has(EReachApp.Mobile)) {
+    groups.push({ name: ECiGroup.Mobile, steps: mobileHermesSteps(hermesVmDir) })
+  }
+  groups.push({ name: ECiGroup.Checks, steps: lintSteps() })
   const ciOnly = reached.has(EReachApp.Mac)
     ? [{ job: ECiJob.MacAppRehearsal, reason: 'it needs the macOS runner and signing tools' }]
     : []
-  return { steps, ciOnly }
+  return { prerun: [routerStep()], groups, ciOnly }
+}
+
+export function reachedFromFlag(flag: string): ReadonlySet<EReachApp> | undefined {
+  return flag === '--all' ? everyReachApp() : undefined
 }
