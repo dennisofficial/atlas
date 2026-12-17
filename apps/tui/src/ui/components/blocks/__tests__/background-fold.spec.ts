@@ -373,6 +373,20 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
     ])
   })
 
+  it('keeps a clean ending in a still-running turn instead of folding it', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1')])),
+      entry(said('progress')),
+      entry(shellEnding('sh-end-live')),
+    ]
+
+    const folded = backgroundFoldRowsOf({ rows, running: true, answerIds, openFolds: new Set() })
+
+    expect(folded.some((row) => row.kind === EFoldRowKind.Fold)).toBe(false)
+    expect(keysOf(folded)).toEqual(['t1', 'x1', 'progress', 'sh-end-live'])
+  })
+
   it('draws a card holding only a failed shell, and hides the clean ending with the work', () => {
     const rows = [
       entry(thought('t1')),

@@ -305,6 +305,24 @@ describe('a background shell that finished cleanly', () => {
       'fold:work:run-a:collapse',
     ])
   })
+
+  it('keeps the ending in a still-running turn instead of folding it', () => {
+    const progress = (): TranscriptEntry => ({
+      ...sampleEntryOf[EEntryKind.ModelSaid],
+      key: 'progress',
+      text: 'checking',
+    })
+    const rows = rowsOf({
+      entries: [operatorSaid('u1'), toolEntry('run-a'), progress(), shellEndedClean()],
+      working: true,
+      shells: NO_SHELLS,
+    })
+
+    const folded = foldedRowsOf({ rows, running: true, openFolds: NONE, answerIds: ANSWER })
+
+    expect(folded.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+    expect(idsOf(folded)).toEqual(idsOf(rows))
+  })
 })
 
 describe('a clean ending that outlived the reply', () => {

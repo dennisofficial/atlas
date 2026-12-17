@@ -12,6 +12,7 @@ import {
   openWork,
   reportOf,
   rowsOf,
+  runningRows,
   spawnOf,
 } from './transcript-background-fixtures'
 import { mountWith } from './transcript-mount'
@@ -169,5 +170,20 @@ describe('background work consolidation', () => {
 
     expect(follows('Worked for', 'vault audit')).toBe(true)
     expect(follows('vault audit', 'Final answer')).toBe(true)
+  })
+
+  it('draws a live turn that absorbed a shell ending as an ordinary turn, not a background run', async () => {
+    await mountWith({
+      rewind: null,
+      working: true,
+      rows: runningRows(),
+      answers: new Set(),
+      spawns: feedOf({ spawns: [] }),
+    })
+
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
+    expect(document.body.querySelector('[data-slot="work-summary"]')).not.toBeNull()
+    expect(document.body.textContent).toContain('Ran 1 command')
+    expect(document.body.textContent).toContain('Working for')
   })
 })

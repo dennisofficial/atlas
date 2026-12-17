@@ -229,6 +229,50 @@ describe('a clean ending that outlived the reply', () => {
   })
 })
 
+describe('a live turn that killed a background shell mid-turn', () => {
+  const items: TranscriptItem[] = [
+    user('u1', 0),
+    tools('t1', 1, [call('c1')]),
+    reply('m1', 2),
+    tools('t2', 3, [call('c2')]),
+    shellEnded({ id: 'killed', second: 4 }),
+    tools('t3', 5, [call('c3')]),
+    reply('m2', 6),
+    tools('t4', 7, [call('c4')]),
+  ]
+
+  const liveRunsOf = () => {
+    const turns = turnsOf({ items, working: true })
+    const rows = feedRowsOf({
+      turns,
+      feed: { docked: [], landedIds: new Set(), spawns: [], shells: NO_SHELLS },
+    })
+    return backgroundFeedRunsOf({ rows, answers: new Set(), running: true })
+  }
+
+  it('keeps the shell-ending notice inside the still-running run', () => {
+    const run = liveRunsOf().at(-1)
+
+    expect(run?.running).toBe(true)
+    expect(run?.rows.some(absorbsShellEnding)).toBe(true)
+  })
+
+  it('does not fold the live turn, so the normal turn rendering draws it', () => {
+    expect(liveRunsOf().at(-1)?.fold).toBeNull()
+  })
+
+  it('folds the same rows once the turn has ended', () => {
+    const turns = turnsOf({ items, working: false })
+    const rows = feedRowsOf({
+      turns,
+      feed: { docked: [], landedIds: new Set(), spawns: [], shells: NO_SHELLS },
+    })
+    const runs = backgroundFeedRunsOf({ rows, answers: new Set(), running: false })
+
+    expect(foldedOf(runs, runs.length - 1)).not.toBeNull()
+  })
+})
+
 describe('a background shell that is still running', () => {
   it('docks it below the reply', () => {
     const running = {
