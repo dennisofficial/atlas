@@ -6,7 +6,6 @@
 
 - The HTTP request and response schemas that the API and its clients share.
 - The pod boot progress events and the pod status.
-- The channel ticket that a client presents to a pod.
 
 ## Does not own
 
@@ -18,7 +17,7 @@
 
 | Import                   | Use it for                                                                                                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-wire`     | The full contract: payload schemas and channel tickets.                                                                                                                |
+| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                               |
 | `@dltech/atlas-wire/web` | The browser-safe subset: thread, session, project, project group, settings, model, memory, MCP, secret, file, access grant, artifact, GitHub and notification schemas. |
 
 ## Capabilities
@@ -29,9 +28,6 @@
 - `saidImageWireSchema`, `saidFileWireSchema`: an image or a file that a message carries.
 - `ETurnStatus`, `turnOutcomeWireSchema`, `sendIdWireSchema`, `toSendId`: how a turn ended and
   the id of the send that started it.
-- `mintChannelTicket({ serveToken, threadId, ttlSeconds, nowMs })`,
-  `channelTicketThread({ serveToken, ticket, nowMs })`, `channelTicketValid`: a ticket that is
-  signed with the serve token and names one thread. A thread read returns `null` for a bad ticket.
 
 ### Share an HTTP payload
 
@@ -174,8 +170,8 @@ export function readSkillCatalogue(response: unknown) {
 
 ## Rules
 
-- Import `@dltech/atlas-wire/web` in a browser bundle. Do not import the root subpath there. It
-  loads `node:crypto` for the channel ticket.
+- Import `@dltech/atlas-wire/web` in a browser bundle. It is the browser-safe subset; do not import
+  the root subpath there.
 - `apps/api` sets `moduleResolution: Bundler` and reads the `types` entry, which points at `src`.
   The package also builds with its own `tsconfig.build.json` to `dist/`. Turbo builds it before the
   typecheck or test of a dependent. To build it alone, run

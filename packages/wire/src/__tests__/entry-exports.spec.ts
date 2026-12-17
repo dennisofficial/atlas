@@ -15,6 +15,9 @@ const LIVE_PAYLOAD_EXPORTS = [
   'sendIdWireSchema',
   'toSendId',
   'turnOutcomeWireSchema',
+  'EStepEnd',
+  'EWireRotationPhase',
+  'rotationStateWireSchema',
 ] as const
 
 describe('the wire entries', () => {

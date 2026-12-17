@@ -5,8 +5,6 @@ import {
   pendingEditReplySchema,
   readGitChangesParamsSchema,
   serviceSnapshotWireSchema,
-  terminalOpenParamsSchema,
-  terminalResizeParamsSchema,
   updatePendingParamsSchema,
 } from '../index'
 
@@ -18,16 +16,6 @@ describe('git changes wire', () => {
     expect(Object.values(EChangeScope).map(String)).toEqual(['all', 'uncommitted', 'last-commit'])
     expect(readGitChangesParamsSchema.safeParse({ scope: 'staged' }).success).toBe(false)
     expect(String(EChangeScope.LastCommit)).toBe('last-commit')
-  })
-})
-
-describe('terminal wire', () => {
-  it('bounds the dimensions', () => {
-    expect(terminalOpenParamsSchema.safeParse({ cols: 80, rows: 24 }).success).toBe(true)
-    expect(terminalOpenParamsSchema.safeParse({ cols: 0, rows: 24 }).success).toBe(false)
-    expect(
-      terminalResizeParamsSchema.safeParse({ terminalId: 't', cols: 9999, rows: 1 }).success,
-    ).toBe(false)
   })
 })
 
