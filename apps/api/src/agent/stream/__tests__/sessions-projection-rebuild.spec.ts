@@ -154,7 +154,7 @@ describe('sessions subscription during a projection rebuild', () => {
   afterEach(async () => {
     frames?.close()
     stream.stop()
-    follow.close()
+    await follow.close()
     await feed.close()
   })
 

@@ -294,6 +294,6 @@ export class FollowRig {
   }
 
   dispose(): void {
-    this.follow.close()
+    void this.follow.close()
   }
 }

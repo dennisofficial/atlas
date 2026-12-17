@@ -172,6 +172,6 @@ describe('sessions list targeted refresh', () => {
       state: 'merged',
     })
     expect(pullRequestOf(rig.frames('upsert')[0])).toMatchObject({ state: 'merged' })
-    other.close()
+    await other.close()
   })
 })

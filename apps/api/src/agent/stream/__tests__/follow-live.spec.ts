@@ -47,8 +47,8 @@ class ClientWindow {
     while (this.maxSeq() < seq) this.apply(await this.nextFrame())
   }
 
-  close(): void {
-    void this.frames.return(undefined)
+  close(): Promise<void> {
+    return this.frames.return(undefined).then(() => undefined)
   }
 
   apply(frame: StreamServerMessage): void {
@@ -155,9 +155,9 @@ describe('follow a session over a real stream', () => {
   })
 
   afterEach(async () => {
-    for (const client of clients.splice(0)) client.close()
     stream.stop()
-    follow.close()
+    for (const client of clients.splice(0)) await client.close()
+    await follow.close()
     await feed.close()
   })
 
@@ -177,7 +177,7 @@ describe('follow a session over a real stream', () => {
     const first = await connect()
     const events = await append([said('a'), said('b'), said('c')])
     await first.followUntil(3)
-    first.close()
+    await first.close()
     await append([said('d'), said('e')])
     const second = await connect({ seq: 3, hash: chainHash(events[2] as RecordEvent) })
     await second.followUntil(5)
