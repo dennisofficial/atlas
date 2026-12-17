@@ -2,7 +2,14 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
 import type { PaneRect } from '../pane-command'
-import { coveredOf, paneRadiusOf, samplePointsOf, sameRect, windowRectOf } from '../pane-geometry'
+import {
+  coveredOf,
+  paneRadiusOf,
+  paneViewportOf,
+  samplePointsOf,
+  sameRect,
+  windowRectOf,
+} from '../pane-geometry'
 
 const elementWith = (rect: { left: number; top: number; width: number; height: number }) => {
   const element = document.createElement('div')
@@ -53,6 +60,25 @@ describe('sameRect', () => {
     expect(sameRect(rect, { ...rect })).toBe(true)
     expect(sameRect(rect, { ...rect, y: 2.5 })).toBe(false)
     expect(sameRect(undefined, rect)).toBe(false)
+  })
+})
+
+describe('paneViewportOf', () => {
+  const rect: PaneRect = { x: 10, y: 20, width: 720, height: 450 }
+
+  it('names the layout size of a slot that is drawn scaled', () => {
+    expect(paneViewportOf({ rect, layout: { width: 1440, height: 900 } })).toEqual({
+      width: 1440,
+      height: 900,
+    })
+  })
+
+  it('names nothing when the slot is drawn at its own size, give or take a subpixel', () => {
+    expect(paneViewportOf({ rect, layout: { width: 720.25, height: 450 } })).toBeUndefined()
+  })
+
+  it('names nothing when the slot has no layout yet', () => {
+    expect(paneViewportOf({ rect, layout: { width: 0, height: 0 } })).toBeUndefined()
   })
 })
 

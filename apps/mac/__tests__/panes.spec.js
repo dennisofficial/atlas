@@ -179,16 +179,16 @@ describe('createPaneRegistry shows one page per target', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT, radius: 14 })
     registry.apply({ kind: 'setRect', id: 'a', rect: OTHER_RECT, radius: 0 })
-    expect(at('a').bounds).toEqual(OTHER_RECT)
-    expect(at('a').clip).toEqual({ x: 0, y: 0, width: 320, height: 200 })
-    expect(at('a').radius).toBe(0)
+    expect(at('a').bounds).toEqual({ ...OTHER_RECT, x: 1, y: 1 })
+    expect(at('a').clip).toEqual({ x: -1, y: -1, width: 322, height: 202 })
+    expect(at('a').radius).toBe(1)
   })
 
   test('carries a radius the command leaves out as square corners', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    expect(at('a').bounds).toEqual({ x: 0, y: 0, width: 704, height: 832 })
-    expect(at('a').radius).toBe(0)
+    expect(at('a').bounds).toEqual({ x: 1, y: 1, width: 704, height: 832 })
+    expect(at('a').radius).toBe(1)
   })
 
   test('routes navigation to its own target', () => {

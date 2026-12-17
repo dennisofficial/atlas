@@ -1,8 +1,30 @@
-export function paneBoundsOf({ rect, radius }) {
-  const clip = typeof radius === 'number' && radius > 0 ? radius : 0
+import { emulatePane } from './pane-emulation.js'
+
+const SQUARE_CORNER = 1
+
+// Electron clips a layered View with a border radius of 0 to an empty SkPath, which hides the page,
+// so a square pane keeps a 1px rounded layer whose corners sit outside the cover:
+// https://github.com/electron/electron/blob/v45.2.3/shell/browser/api/electron_api_view.cc
+function squareBoundsOf(rect) {
   return {
     cover: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-    clip: { x: 0, y: clip === 0 ? 0 : -clip, width: rect.width, height: rect.height + clip },
+    clip: {
+      x: -SQUARE_CORNER,
+      y: -SQUARE_CORNER,
+      width: rect.width + SQUARE_CORNER * 2,
+      height: rect.height + SQUARE_CORNER * 2,
+    },
+    content: { x: SQUARE_CORNER, y: SQUARE_CORNER, width: rect.width, height: rect.height },
+    radius: SQUARE_CORNER,
+  }
+}
+
+export function paneBoundsOf({ rect, radius }) {
+  const clip = typeof radius === 'number' && Number.isFinite(radius) ? Math.round(radius) : 0
+  if (clip <= 0) return squareBoundsOf(rect)
+  return {
+    cover: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+    clip: { x: 0, y: -clip, width: rect.width, height: rect.height + clip },
     content: { x: 0, y: clip, width: rect.width, height: rect.height },
     radius: clip,
   }
@@ -17,6 +39,13 @@ export function placePane({ pane, rect, radius }) {
   pane.clip.setBackgroundBlur(0)
   pane.clip.setBorderRadius(bounds.radius)
   pane.view.setBounds(bounds.content)
+}
+
+export function placeShownPane({ pane, command }) {
+  placePane({ pane, rect: command.rect, radius: command.radius })
+  const { webContents } = pane.view
+  if (webContents.isDestroyed()) return
+  emulatePane({ webContents, rect: command.rect, viewport: command.viewport })
 }
 
 export function showPane({ pane, visible }) {

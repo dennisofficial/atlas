@@ -24,8 +24,8 @@ describe('a tab opened in the background', () => {
     expect(at(opened.id).loads).toEqual([URL_B])
     expect(at(opened.id).cover).toEqual(RECT)
     expect(at(opened.id).bounds).toMatchObject({
-      x: 0,
-      y: 0,
+      x: 1,
+      y: 1,
       width: RECT.width,
       height: RECT.height,
     })

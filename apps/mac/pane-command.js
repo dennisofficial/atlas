@@ -1,3 +1,4 @@
+import { validViewport } from './pane-emulation.js'
 import { validHistory } from './pane-history.js'
 import { validProfileId } from './pane-profile.js'
 
@@ -43,6 +44,7 @@ export function validCommand(command) {
         typeof command.url === 'string' &&
         validRect(command.rect) &&
         validRadius(command.radius) &&
+        validViewport(command.viewport) &&
         (command.history === undefined || validHistory(command.history)) &&
         (command.profileId === undefined || validProfileId(command.profileId))
       )
@@ -59,7 +61,9 @@ export function validCommand(command) {
     case 'closeSession':
       return typeof command.sessionId === 'string' && command.sessionId !== ''
     case 'setRect':
-      return validRect(command.rect) && validRadius(command.radius)
+      return (
+        validRect(command.rect) && validRadius(command.radius) && validViewport(command.viewport)
+      )
     case 'navigate':
       return typeof command.url === 'string'
     case 'overlay':

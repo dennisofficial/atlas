@@ -4,6 +4,7 @@ import { createOpenCall } from './browser-control-open.js'
 import { createPerform } from './browser-control-perform.js'
 import { tabsMessageOf, withPopupNote } from './browser-control-report.js'
 import { sessionIdOfPane } from './pane-command.js'
+import { pageScaleOf } from './pane-emulation.js'
 import { tabIdOf } from './pane-state.js'
 
 const OPEN_APPEAR_MS = 5000
@@ -126,7 +127,7 @@ export function createBrowserControl({
     ({ id, call, webContents }) =>
     ({ phase, x, y }) => {
       if (call.signal.aborted) return
-      const zoom = webContents.getZoomFactor?.() ?? 1
+      const zoom = pageScaleOf(webContents)
       emit({
         id,
         kind: phase === 'click' ? 'click' : 'move',
