@@ -25,8 +25,7 @@ const workflowKeyOf = (raw: string | null | undefined): string | null => {
   return base.length === 0 ? null : base
 }
 
-export function runSnapshotOf(payload: GithubWorkflowRunWebhookPayload): WorkflowRunSnapshot {
-  const run = payload.workflow_run
+export function runSnapshotOf(run: GithubWorkflowRunWebhookRun): WorkflowRunSnapshot {
   return {
     id: String(run.id),
     status: run.status ?? '',
@@ -128,16 +127,13 @@ async function notifyOne(args: {
   return true
 }
 
-export async function recordWorkflowRunFinished(args: {
-  payload: GithubWorkflowRunWebhookPayload
+export async function deliverFinishedRun(args: {
+  repoFullName: string
+  run: GithubWorkflowRunWebhookRun
 }): Promise<number> {
-  if (args.payload.action !== 'completed') return 0
-  if (args.payload.workflow_run.status !== 'completed') return 0
-  const run = runSnapshotOf(args.payload)
-  const subscriptions = await subscriptionsFor({
-    repoFullName: args.payload.repository.full_name,
-    run: args.payload.workflow_run,
-  })
+  if (args.run.status !== undefined && args.run.status !== 'completed') return 0
+  const run = runSnapshotOf(args.run)
+  const subscriptions = await subscriptionsFor({ repoFullName: args.repoFullName, run: args.run })
   let notified = 0
   for (const subscription of subscriptions) {
     const outcome = await notifyOne({ subscription, run }).catch((failure: unknown) => {
@@ -149,4 +145,15 @@ export async function recordWorkflowRunFinished(args: {
     if (outcome) notified += 1
   }
   return notified
+}
+
+export async function recordWorkflowRunFinished(args: {
+  payload: GithubWorkflowRunWebhookPayload
+}): Promise<number> {
+  if (args.payload.action !== 'completed') return 0
+  if (args.payload.workflow_run.status !== 'completed') return 0
+  return deliverFinishedRun({
+    repoFullName: args.payload.repository.full_name,
+    run: args.payload.workflow_run,
+  })
 }

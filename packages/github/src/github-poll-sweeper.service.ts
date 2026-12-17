@@ -34,6 +34,8 @@ import {
   GithubUserReads,
   type PullObservationRead,
 } from './github-user-reads'
+import type { WorkflowRunReads } from './github-run-reads'
+import { pollWorkflowRunSubscriptions } from './github-workflow-run-poll'
 import { GithubService } from './github.service'
 
 export class GithubPollSweeperService {
@@ -45,6 +47,7 @@ export class GithubPollSweeperService {
     private readonly coordinator: GithubRequestCoordinator,
     private readonly headReads: GithubHeadReads,
     private readonly store: GithubPrStore,
+    private readonly runReads: WorkflowRunReads,
   ) {}
 
   async handlePoll(args: { limit?: number } = {}): Promise<void> {
@@ -53,21 +56,38 @@ export class GithubPollSweeperService {
     try {
       await withGithubRequestBudget({
         store: this.coordinator,
-        run: async () =>
-          refreshGithubQueue({
-            deps: {
-              hooks: this.hooks,
-              transport: new TransportSelector(readRepoTracking),
-              logger: this.logger,
-              refresh: (target) => this.pollOne(target),
-              lookUp: (target, transport) => this.lookUp({ target, transport }),
-            },
-            now: new Date(),
-            limit: args.limit ?? CLAIM_BATCH,
-          }),
+        run: () => this.sweep(args),
+      })
+    } catch (failure) {
+      this.logger.warn(`GitHub poll sweep paused; retrying next sweep: ${String(failure)}`)
+    }
+  }
+
+  private async sweep(args: { limit?: number }): Promise<void> {
+    try {
+      await refreshGithubQueue({
+        deps: {
+          hooks: this.hooks,
+          transport: new TransportSelector(readRepoTracking),
+          logger: this.logger,
+          refresh: (target) => this.pollOne(target),
+          lookUp: (target, transport) => this.lookUp({ target, transport }),
+        },
+        now: new Date(),
+        limit: args.limit ?? CLAIM_BATCH,
       })
     } catch (failure) {
       this.logger.warn(`GitHub refresh queue paused; retrying next sweep: ${String(failure)}`)
+    }
+    try {
+      await pollWorkflowRunSubscriptions({
+        findToken: (request) => this.github.findToken(request),
+        reads: this.runReads,
+        tracking: await readRepoTracking(),
+        logger: this.logger,
+      })
+    } catch (failure) {
+      this.logger.warn(`GitHub workflow-run poll paused; retrying next sweep: ${String(failure)}`)
     }
   }
 

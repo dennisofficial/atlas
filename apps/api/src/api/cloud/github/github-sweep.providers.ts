@@ -6,6 +6,7 @@ import { GithubHookLifecycleService } from '@dltech/atlas-github'
 import { GithubPollSweeperService } from '@dltech/atlas-github'
 import { GithubPrStore } from '@dltech/atlas-github'
 import { GithubRequestCoordinator } from '@dltech/atlas-github'
+import { GithubRunReads } from '@dltech/atlas-github'
 import { GithubSubscriptionsService } from '@dltech/atlas-github'
 import { GithubUserReads } from '@dltech/atlas-github'
 import { GithubService } from '@dltech/atlas-github'
@@ -19,6 +20,7 @@ export const pollSweeperProvider: Provider = {
     GithubRequestCoordinator,
     GithubHeadReads,
     GithubPrStore,
+    GithubRunReads,
   ],
   useFactory: (
     github: GithubService,
@@ -27,7 +29,8 @@ export const pollSweeperProvider: Provider = {
     coordinator: GithubRequestCoordinator,
     headReads: GithubHeadReads,
     store: GithubPrStore,
-  ) => new GithubPollSweeperService(github, reads, hooks, coordinator, headReads, store),
+    runReads: GithubRunReads,
+  ) => new GithubPollSweeperService(github, reads, hooks, coordinator, headReads, store, runReads),
 }
 
 export const subscriptionsServiceProvider: Provider = {
