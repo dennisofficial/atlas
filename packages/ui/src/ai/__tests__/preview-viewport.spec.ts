@@ -13,9 +13,21 @@ import {
   parseViewportParam,
   rotateViewport,
   type Viewport,
+  VIEWPORT_PRESETS,
 } from '../internal/viewport'
 
 const TABLET: Viewport = { kind: EViewportKind.Fixed, width: 768, height: 1024 }
+
+describe('VIEWPORT_PRESETS', () => {
+  it('names each display by its real resolution', () => {
+    const sizeOf = (label: string) => {
+      const preset = VIEWPORT_PRESETS.find((entry) => entry.label === label)
+      return preset && `${preset.width}x${preset.height}`
+    }
+    expect(sizeOf('4K')).toBe('3840x2160')
+    expect(sizeOf('1440p')).toBe('2560x1440')
+  })
+})
 
 describe('fitViewport', () => {
   it('fills the available space at full scale for the full viewport', () => {
