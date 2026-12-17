@@ -3,7 +3,7 @@ import { ETextRole, ETextTone, Text, useTheme, Spinner } from '@dltech/atlas-ui-
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo } from 'react'
-import { RefreshControl, SectionList, StyleSheet, View } from 'react-native'
+import { SectionList, StyleSheet, View } from 'react-native'
 import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -96,8 +96,7 @@ export const SessionsList = ({
   const theme = useTheme()
   const cardSurface = useGroupSurface({ selected: true })
   const insets = useSafeAreaInsets()
-  const { partition, loadState, refreshing, refresh, reload, now, setArchiveOverride } =
-    useSessions()
+  const { partition, loadState, reload, now, setArchiveOverride } = useSessions()
   const { handleArchive, handleUndo, failure, undo } = useArchiveSession({
     setArchiveOverride,
     reload,
@@ -211,14 +210,7 @@ export const SessionsList = ({
             CellRendererComponent={AnimatedListCell}
             stickySectionHeadersEnabled={false}
             ListHeaderComponent={header}
-            ListFooterComponent={<ListStatusView status={status} onRetry={() => void refresh()} />}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => void refresh()}
-                tintColor={theme.primary}
-              />
-            }
+            ListFooterComponent={<ListStatusView status={status} onRetry={() => void reload()} />}
             renderSectionHeader={({ section }) => (
               <SectionHeader
                 section={section}
