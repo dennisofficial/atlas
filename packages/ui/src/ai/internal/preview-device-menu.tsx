@@ -50,9 +50,16 @@ export function PreviewDeviceMenu({ viewport, fit, onChange }: PreviewDeviceMenu
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size={summary ? 'sm' : 'icon-sm'} aria-label="Device size">
+          <Button
+            variant="ghost"
+            size={summary ? 'sm' : 'icon-sm'}
+            aria-label="Device size"
+            title={summary || 'Device size'}
+          >
             <MonitorSmartphoneIcon data-icon={summary ? 'inline-start' : undefined} />
-            {summary ? <span className="font-mono tabular-nums">{summary}</span> : null}
+            {summary ? (
+              <span className="hidden font-mono tabular-nums @xl/toolbar:inline">{summary}</span>
+            ) : null}
           </Button>
         }
       />

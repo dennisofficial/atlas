@@ -9,7 +9,14 @@ export type PaneRect = { x: number; y: number; width: number; height: number }
 export type PaneHistory = { entries: string[]; index: number }
 
 export type PaneCommand =
-  | { kind: 'show'; url: string; rect: PaneRect; radius?: number; history?: PaneHistory }
+  | {
+      kind: 'show'
+      url: string
+      rect: PaneRect
+      radius?: number
+      history?: PaneHistory
+      profileId?: string
+    }
   | { kind: 'hide' }
   | { kind: 'setRect'; rect: PaneRect; radius?: number }
   | { kind: 'navigate'; url: string }

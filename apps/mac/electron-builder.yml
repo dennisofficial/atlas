@@ -32,6 +32,9 @@ mac:
   category: public.app-category.developer-tools
   icon: icon.icns
   hardenedRuntime: true
+  extendInfo:
+    NSCameraUsageDescription: Allow video on websites you approve in the Atlas browser.
+    NSMicrophoneUsageDescription: Allow audio on websites you approve in the Atlas browser.
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.inherit.plist
   # The app spawns Contents/Resources/bin/bun as its desktop host. @electron/osx-sign signs every path

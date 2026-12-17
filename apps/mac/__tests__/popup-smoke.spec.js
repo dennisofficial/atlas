@@ -68,6 +68,8 @@ describe.skipIf(!ENABLED)('native popup in an Electron window', () => {
       writeFileSync(join(EVIDENCE, 'popup-report.json'), JSON.stringify(result, null, 1))
       if (result.error !== undefined) throw new Error(`${result.error}\n${stderr}`)
 
+      expect(result.sharedProfile).toBe(true)
+      expect(result.isolated).toBe(true)
       expect(result.scripted).toBe('scripted document')
       expect(result.afterShow).toBe('scripted document')
       expect(result.throughOpener).toBe('scripted document')

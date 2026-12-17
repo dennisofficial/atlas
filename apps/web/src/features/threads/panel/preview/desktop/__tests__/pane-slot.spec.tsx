@@ -60,14 +60,13 @@ const stateEvent = (args: { id: string; url: string; error?: string }): PaneEven
   crashed: false,
 })
 
-async function mountSlot(args: { id: string; url: string }) {
+async function mountSlot(args: { id: string; url: string; profileId?: string }) {
   const { createRoot } = await import('react-dom/client')
   const { PaneSlot } = await import('../pane-slot')
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  const rerender = async (next: { id: string; url: string }) =>
-    act(async () => root.render(<PaneSlot id={next.id} url={next.url} />))
+  const rerender = async (next: typeof args) => act(async () => root.render(<PaneSlot {...next} />))
   await rerender(args)
   await settle()
   const alert = () => host.querySelector('[role="alert"]')
@@ -111,6 +110,17 @@ afterAll(async () => {
 })
 
 describe('the pane slot', () => {
+  it('presents the same address again under a different browser profile', async () => {
+    const args = { id: 'pane:profiles:tab-1', url: URL_A, profileId: 'default' }
+    const { root, rerender } = await mountSlot(args)
+    await settle()
+    const profileId = crypto.randomUUID()
+    await rerender({ ...args, profileId })
+    await settle()
+    expect(commandsOf('show')).toMatchObject([args, { ...args, profileId }])
+    await act(async () => root.unmount())
+  })
+
   it('does not keep an initial Stop spinning on an uncommitted URL', async () => {
     const id = 'pane:stopped-initial:tab-1'
     const { host, root } = await mountSlot({ id, url: URL_B })

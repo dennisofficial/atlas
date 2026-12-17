@@ -146,4 +146,38 @@ describe('pane route', () => {
     expect(response?.status).toBe(400)
     expect(seen).toEqual([])
   })
+
+  test('forwards the profile a show names, and the default when it names none', async () => {
+    const seen: PaneCommand[] = []
+    const uuid = '3f7c1a0e-9b2d-4c5f-8a61-2de4c7b09f13'
+    await handler(seen)(
+      post({ kind: 'show', url: 'https://x.test', rect, profileId: uuid }),
+      PANE_PATH,
+    )
+    await handler(seen)(
+      post({ kind: 'show', url: 'https://x.test', rect, profileId: 'default' }),
+      PANE_PATH,
+    )
+    await handler(seen)(post({ kind: 'show', url: 'https://x.test', rect }), PANE_PATH)
+    expect(seen).toEqual([
+      { kind: 'show', url: 'https://x.test', rect, profileId: uuid },
+      { kind: 'show', url: 'https://x.test', rect, profileId: 'default' },
+      { kind: 'show', url: 'https://x.test', rect },
+    ])
+  })
+
+  test('rejects a profile that is not a lowercase uuid v4', async () => {
+    const seen: PaneCommand[] = []
+    const uuid = '3F7C1A0E-9B2D-4C5F-8A61-2DE4C7B09F13'
+    const response = await handler(seen)(
+      post({ kind: 'show', url: 'https://x.test', rect, profileId: uuid }),
+      PANE_PATH,
+    )
+    expect(response?.status).toBe(400)
+    await handler(seen)(
+      post({ kind: 'show', url: 'https://x.test', rect, profileId: 'work' }),
+      PANE_PATH,
+    )
+    expect(seen).toEqual([])
+  })
 })

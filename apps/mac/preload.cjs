@@ -22,6 +22,7 @@ const pageNavigationListeners = new Set()
 const titleListeners = new Set()
 const paneEventListeners = new Set()
 const browserActivityListeners = new Set()
+const profileListeners = new Set()
 const shortcutListeners = new Set()
 const quitListeners = new Set()
 
@@ -43,6 +44,10 @@ ipcRenderer.on(PANE_EVENT, (_event, paneEvent) => {
 
 ipcRenderer.on(BROWSER_ACTIVITY, (_event, activity) => {
   for (const listener of browserActivityListeners) listener(activity)
+})
+
+ipcRenderer.on('atlas-desktop:profile-changed', (_event, change) => {
+  for (const listener of profileListeners) listener(change)
 })
 
 ipcRenderer.on(PAGE_NAVIGATE, (_event, request) => {
@@ -107,6 +112,11 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     browserActivityListeners.delete(listener)
   },
   browserControl: (request) => ipcRenderer.invoke(BROWSER_COMMAND, request),
+  browserProfile: (request) => ipcRenderer.invoke('atlas-desktop:profile', request),
+  onProfileChanged: (listener) => {
+    profileListeners.add(listener)
+  },
+  offProfileChanged: (listener) => profileListeners.delete(listener),
   onShortcut: (listener) => {
     shortcutListeners.add(listener)
   },

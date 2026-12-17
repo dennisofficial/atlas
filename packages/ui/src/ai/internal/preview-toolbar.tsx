@@ -79,6 +79,7 @@ export interface PreviewToolbarProps {
   error?: string | null
   onAddress: (input: string) => void
   addressInputRef?: Ref<HTMLInputElement>
+  addressBar?: ReactNode
   deviceMenu: ReactNode
 }
 
@@ -97,10 +98,11 @@ export function PreviewToolbar({
   error = null,
   onAddress,
   addressInputRef,
+  addressBar,
   deviceMenu,
 }: PreviewToolbarProps) {
   return (
-    <div className="relative flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5">
+    <div className="@container/toolbar relative flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5">
       <Button
         variant="ghost"
         size="icon-sm"
@@ -134,17 +136,19 @@ export function PreviewToolbar({
           <RotateCwIcon />
         </Button>
       )}
-      <AddressBar
-        key={`${activeId ?? ''}|${address}`}
-        address={address}
-        onSubmit={onAddress}
-        inputRef={addressInputRef}
-      />
+      {addressBar ?? (
+        <AddressBar
+          key={`${activeId ?? ''}|${address}`}
+          address={address}
+          onSubmit={onAddress}
+          inputRef={addressInputRef}
+        />
+      )}
       {deviceMenu}
       {error === null || onRetry === undefined ? null : (
         <Button variant="outline" size="sm" aria-label="Retry loading the page" onClick={onRetry}>
           <TriangleAlertIcon data-icon="inline-start" />
-          Retry
+          <span className="hidden @sm/toolbar:inline">Retry</span>
         </Button>
       )}
       {address === '' ? null : (

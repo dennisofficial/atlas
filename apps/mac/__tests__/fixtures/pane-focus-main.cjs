@@ -98,7 +98,7 @@ async function probe() {
   const layers = createWindowLayers({ win, View })
   const panes = new Map()
   const registry = createPaneRegistry({
-    create: (id) => {
+    create: ({ id }) => {
       const pane = createPaneView({
         win: () => win,
         partition: PARTITION,

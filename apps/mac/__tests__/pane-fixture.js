@@ -160,19 +160,21 @@ export const registryWith = (limit, extra = {}) => {
   const made = new Map()
   const released = []
   const created = []
+  const creates = []
   const popups = []
   const registry = createPaneRegistry({
-    create: (id) => {
+    create: ({ id, profileId }) => {
       const one = fakeView(id)
       made.set(id, one)
+      creates.push({ id, profileId })
       extra.decorate?.(one.state, id)
       return one.pane
     },
-    createPopup: ({ id, options }) => {
+    createPopup: ({ id, options, profileId }) => {
       const one = fakeView(id)
       made.set(id, one)
       created.push(id)
-      popups.push({ id, options })
+      popups.push({ id, options, profileId })
       extra.decorate?.(one.state, id)
       return one.pane
     },
@@ -183,7 +185,7 @@ export const registryWith = (limit, extra = {}) => {
     ...extra,
   })
   const at = (id) => made.get(id).state
-  return { registry, released, created, popups, at }
+  return { registry, released, created, creates, popups, at }
 }
 
 export const layersWith = () => {

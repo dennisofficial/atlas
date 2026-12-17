@@ -111,6 +111,18 @@ describe('the atlasDesktop bridge', () => {
     expect(invoked).toEqual([['atlas-desktop:pane-command', request]])
   })
 
+  test('requests profile data and unsubscribes from profile changes', async () => {
+    const { seen, listener } = listen('onProfileChanged')
+    const change = { profileId: 'default' }
+    emit('atlas-desktop:profile-changed', change)
+    exposed.atlasDesktop.offProfileChanged(listener)
+    emit('atlas-desktop:profile-changed', change)
+    expect(seen).toEqual([change])
+    const request = { scope: 'group:comp', kind: 'read' }
+    await exposed.atlasDesktop.browserProfile(request)
+    expect(invoked.at(-1)).toEqual(['atlas-desktop:profile', request])
+  })
+
   test('forwards browser activity and asks for the takeover state', async () => {
     const { seen, listener } = listen('onBrowserActivity')
     const activity = { id: 'pane:thread-1:tab-1', kind: 'move', x: 10, y: 20, human: false }

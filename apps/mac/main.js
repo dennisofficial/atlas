@@ -8,7 +8,8 @@ import electronUpdater from 'electron-updater'
 
 import { createAppWindow, windowOf } from './app-window.js'
 import { createApnsBridge, sessionIdOfLaunchInfo, userInfoOfLaunchInfo } from './apns.js'
-import { BROWSER_PROFILE_PARTITION, createBrowserRuntime } from './browser-runtime.js'
+import { createBrowserRuntime } from './browser-runtime.js'
+import { setupBrowserProfiles } from './browser-storage.js'
 import {
   createDeepLinkOpener,
   deepLinkOf,
@@ -30,12 +31,10 @@ import {
   createSessionOpener,
   revealWindow,
 } from './notification-clicks.js'
-import { applyPanePermissions } from './pane-permissions.js'
 import { createWindowLayers } from './window-layers.js'
 import { createPageNavigation } from './page-navigation.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
 import { createDesktopControls } from './desktop-controls.js'
-import { requestBrowserPermission } from './request-browser-permission.js'
 import {
   createElectronWebUpdater,
   manifestUrlOf,
@@ -55,7 +54,10 @@ const desktopSecret = process.env.ATLAS_SECRET ?? crypto.randomUUID()
 
 const hostTrust = createHostTrust({ sessionOf: () => electronSession.defaultSession })
 
+let profiles
 const browser = createBrowserRuntime({
+  prepareProfile: (args) => profiles.prepareProfile(args),
+  trackPage: (args) => profiles.trackPage(args),
   windowNow: () => windowNow(),
   windowOf: (contents) => windowOf(contents),
   reveal: (win) => revealWindow({ app, win }),
@@ -234,8 +236,6 @@ const controls = createDesktopControls({
   signals: process,
 })
 powerMonitor.on('shutdown', () => controls.allowQuit())
-const requestPanePermission = ({ origin, permission }) =>
-  requestBrowserPermission({ dialog, win: windowNow(), origin, permission })
 const openDeepLink = createDeepLinkOpener({
   windowNow,
   createWindow,
@@ -275,10 +275,7 @@ const clicks = createClickWatcher({
 
 app.whenReady().then(async () => {
   controls.start()
-  applyPanePermissions({
-    session: electronSession.fromPartition(BROWSER_PROFILE_PARTITION),
-    requestPermission: requestPanePermission,
-  })
+  profiles = setupBrowserProfiles({ app, dialog, ipcMain, windowNow, windowOf })
   if (app.isPackaged) {
     void apns.start()
     void clicks.start({ pushes: pushNotifications, app })

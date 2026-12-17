@@ -38,6 +38,9 @@ import { ETabPage, tabPageOf } from '@/features/threads/panel/preview/tab-page'
 
 import { BrowserControl } from './browser-control'
 import { BrowserFind } from './browser-find'
+import { ProfileAddress } from './profile-address'
+import { ProfileSwitcher } from './profile-switcher'
+import type { ProfileControls } from './profile-types'
 import { useShellPane } from './browser-shell'
 import { useBrowserCommands } from './use-browser-commands'
 import { useBrowserEscape } from './use-browser-escape'
@@ -65,8 +68,9 @@ export function BrowserTab(props: {
   sessionId: string
   ports: readonly PreviewPort[]
   loaded: boolean
+  controls?: ProfileControls
 }) {
-  const { sessionId, loaded } = props
+  const { sessionId, loaded, controls } = props
   const ports = useMemo(() => [...props.ports], [props.ports])
   const { state, update, syncStatus, retrySync } = usePreviewBrowser(sessionId)
   const { opened, loading } = useFrameRegistry()
@@ -198,7 +202,11 @@ export function BrowserTab(props: {
         <Notice
           icon={<GlobeIcon />}
           title="No tabs open"
-          description="Open a tab to browse the ports this session exposes."
+          description={
+            controls
+              ? 'Open a tab to search the web or preview a service.'
+              : 'Open a tab to browse the ports this session exposes.'
+          }
           action={
             <Button ref={newTabButton} variant="outline" size="sm" onClick={commands.open}>
               New tab
@@ -218,7 +226,25 @@ export function BrowserTab(props: {
     <div ref={root} className="flex h-full min-h-0 flex-col">
       {syncNotice}
       <PreviewBrowser
-        tabAction={<BrowserControl paneId={paneIdOf(tab.id)} />}
+        tabAction={
+          <>
+            <BrowserControl paneId={paneIdOf(tab.id)} />
+            {controls && <ProfileSwitcher controls={controls} />}
+          </>
+        }
+        addressBar={
+          controls && (
+            <ProfileAddress
+              key={`${tab.id}|${url}`}
+              controls={controls}
+              address={isNewTab ? '' : url}
+              title={titleOf({ url, title: tab.title })}
+              ports={ports}
+              inputRef={addressInput}
+              onNavigate={commands.navigate}
+            />
+          )
+        }
         tabs={state.tabs.map((heldTab) =>
           chromeTabOf({
             tab: heldTab,
@@ -261,6 +287,7 @@ export function BrowserTab(props: {
       >
         <PreviewTabBody
           threadId={sessionId}
+          profileId={controls?.profileId}
           tabId={tab.id}
           url={url}
           page={page}

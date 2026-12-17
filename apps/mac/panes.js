@@ -2,7 +2,8 @@ import { paneTargetOf, sessionIdOfPane } from './pane-command.js'
 import { validHistory } from './pane-history.js'
 import { loadInto, restoreEntry, retryInto, stopInto } from './pane-load.js'
 import { windowOpenHandlerOf } from './pane-popups.js'
-import { stateEventOf } from './pane-state.js'
+import { profileIdOf } from './pane-profile.js'
+import { pageOf, stateEventOf, tabIdOf } from './pane-state.js'
 import { placePane, showPane } from './pane-view.js'
 import { watchPane } from './pane-watch.js'
 
@@ -47,18 +48,12 @@ export function createPaneRegistry({
 
   const isCurrent = (entry) => held.get(entry.id) === entry
 
-  const tabIdOf = (id) => {
-    const rest = id.startsWith('pane:') ? id.slice('pane:'.length) : id
-    const last = rest.lastIndexOf(':')
-    return last === -1 ? undefined : rest.slice(last + 1)
-  }
-
-  const pageOf = (entry) => {
-    try {
-      const contents = entry.pane.view.webContents
-      return { host: new URL(contents.getURL()).hostname, title: contents.getTitle() }
-    } catch {
-      return { host: '', title: '' }
+  const sessionKeyOf = (id) => sessionIdOfPane(id) ?? id
+  const discardStale = ({ id, profileId }) => {
+    for (const otherId of [...held.keys()]) {
+      if (sessionKeyOf(otherId) !== sessionKeyOf(id)) continue
+      if (held.get(otherId).profileId === profileId) continue
+      closeEntry(otherId, 'discarded')
     }
   }
 
@@ -100,11 +95,12 @@ export function createPaneRegistry({
     return true
   }
 
-  const adopt = ({ id, openerId, pane }) => {
+  const adopt = ({ id, openerId, pane, profileId }) => {
     const entry = {
       id,
       openerId,
       pane,
+      profileId,
       requested: undefined,
       loading: false,
       error: null,
@@ -120,7 +116,14 @@ export function createPaneRegistry({
       onNavigate,
       onTitle,
       forget,
-      openHandler: windowOpenHandlerOf({ entry, createPopup, adopt, emit, publish }),
+      openHandler: windowOpenHandlerOf({
+        entry,
+        createPopup,
+        adopt,
+        emit,
+        publish,
+        isCurrent: () => isCurrent(entry),
+      }),
     })
     attachEntry(entry)
     return entry
@@ -145,8 +148,10 @@ export function createPaneRegistry({
 
   const showEntry = (command) => {
     const id = paneTargetOf(command)
+    const profileId = profileIdOf(command.profileId)
+    discardStale({ id, profileId })
     const known = held.get(id)
-    const entry = known ?? adopt({ id, pane: create(id) })
+    const entry = known ?? adopt({ id, pane: create({ id, profileId }), profileId })
     const current = () => isCurrent(entry)
     if (known === undefined && validHistory(command.history)) {
       entry.requested = command.url

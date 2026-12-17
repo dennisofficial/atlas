@@ -42,7 +42,7 @@ describe('createPaneRegistry adopts popups', () => {
     registry.apply({ kind: 'show', id: OPENER, url: URL_A, rect: RECT })
     const options = { webPreferences: { sandbox: false }, frame: false }
     at(OPENER).openHandler({ url: URL_B, frameName: '', features: '' }).createWindow(options)
-    expect(popups).toEqual([{ id: popups[0].id, options }])
+    expect(popups).toEqual([{ id: popups[0].id, options, profileId: 'default' }])
   })
 
   test('lets the runtime load the popup itself rather than loading the address again', () => {

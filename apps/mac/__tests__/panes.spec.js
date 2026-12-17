@@ -69,6 +69,17 @@ describe('validCommand', () => {
       }),
     ).toBe(false)
   })
+
+  test('accepts a profile only where a pane is created, and only a uuid v4', () => {
+    const uuid = '3f7c1a0e-9b2d-4c5f-8a61-2de4c7b09f13'
+    expect(validCommand({ kind: 'show', url: URL_A, rect: RECT, profileId: 'default' })).toBe(true)
+    expect(validCommand({ kind: 'show', url: URL_A, rect: RECT, profileId: uuid })).toBe(true)
+    expect(
+      validCommand({ kind: 'show', url: URL_A, rect: RECT, profileId: uuid.toUpperCase() }),
+    ).toBe(false)
+    expect(validCommand({ kind: 'show', url: URL_A, rect: RECT, profileId: 'work' })).toBe(false)
+    expect(validCommand({ kind: 'show', url: URL_A, rect: RECT, profileId: 7 })).toBe(false)
+  })
 })
 
 describe('sessionIdOfPane', () => {

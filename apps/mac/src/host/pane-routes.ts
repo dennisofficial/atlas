@@ -15,6 +15,10 @@ const RADIUS = z.number().nonnegative().optional()
 
 const TARGET = { id: z.string().min(1).optional() }
 
+const PROFILE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+const PROFILE_ID = z.literal('default').or(z.string().regex(PROFILE_UUID))
+
 const HISTORY = z
   .object({
     entries: z.array(URL).min(1),
@@ -30,6 +34,7 @@ export const paneCommandSchema = z.discriminatedUnion('kind', [
     rect: RECT,
     radius: RADIUS,
     history: HISTORY.optional(),
+    profileId: PROFILE_ID.optional(),
   }),
   z.object({ ...TARGET, kind: z.literal('hide') }),
   z.object({ ...TARGET, kind: z.literal('setRect'), rect: RECT, radius: RADIUS }),

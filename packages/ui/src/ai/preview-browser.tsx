@@ -49,6 +49,7 @@ export interface PreviewBrowserProps {
   viewport: Viewport
   onViewportChange: (viewport: Viewport) => void
   addressInputRef?: Ref<HTMLInputElement>
+  addressBar?: ReactNode
   tabAction?: ReactNode
   toolbarExtra?: ReactNode
   children: ReactNode
@@ -75,6 +76,7 @@ export function PreviewBrowser({
   viewport,
   onViewportChange,
   addressInputRef,
+  addressBar,
   tabAction,
   toolbarExtra,
   children,
@@ -111,6 +113,7 @@ export function PreviewBrowser({
         error={error}
         onAddress={onAddress}
         addressInputRef={addressInputRef}
+        addressBar={addressBar}
         deviceMenu={<PreviewDeviceMenu viewport={viewport} fit={fit} onChange={onViewportChange} />}
       />
       {toolbarExtra}

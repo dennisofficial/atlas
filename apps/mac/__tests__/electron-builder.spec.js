@@ -47,6 +47,13 @@ describe('the release build', () => {
     expect(entitlements).toContain('<string>production</string>')
   })
 
+  test('declares camera and microphone use for sites the operator allows', () => {
+    expect(config.mac.extendInfo.NSCameraUsageDescription).toContain('websites')
+    expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toContain('websites')
+    expect(entitlements).toContain('com.apple.security.device.camera')
+    expect(entitlements).toContain('com.apple.security.device.audio-input')
+  })
+
   test('notarizes', () => {
     expect(config.mac.notarize).toBe(true)
   })
