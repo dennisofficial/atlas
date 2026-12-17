@@ -147,6 +147,30 @@ describe('agent_spawn', () => {
     ])
   })
 
+  it('spawns a designer with the design and verification instructions before the brief', async () => {
+    const crew = fakeCrew()
+    const { ctx } = rig(crew.port)
+    const brief = 'Build the order history screen.'
+    const intent = 'design order history'
+    const outcome = await invoke({
+      ctx,
+      name: 'agent_spawn',
+      input: { agentType: 'designer', intent, brief },
+    })
+    expect(outcome.ok).toBe(true)
+    const contract = crewAgentTypeOf('designer')?.contract ?? ''
+    expect(contract).toContain('For a review, do not edit')
+    expect(contract).toContain('tokens and components')
+    expect(contract).toContain('Inspect the rendered interface')
+    expect(contract).not.toContain('Use your tools only to observe')
+    expect(crew.calls).toEqual([
+      {
+        method: 'spawn',
+        args: { agentType: 'designer', intent, prompt: `${contract}\n\n${brief}` },
+      },
+    ])
+  })
+
   it('spawns a ci worker with its pull request feedback contract', async () => {
     const crew = fakeCrew()
     const { ctx } = rig(crew.port)

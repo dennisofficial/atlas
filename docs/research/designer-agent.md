@@ -1,0 +1,13 @@
+# Design guidance for the designer sub-agent
+
+The [designer prompt](../../plugins/crew/src/core/agent-types.ts) gives the agent a way to make and check design decisions, not a house style. It works without installing a skill. Only the short role description goes into the main thread.
+
+| Source                                                                                                              | What to use in Atlas                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Anthropic’s frontend-design skill](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) | Choose a visual direction from the subject and audience. Use realistic content to judge the result.                                                                                       |
+| [OpenAI’s frontend prompt](https://developers.openai.com/api/docs/guides/frontend-prompt)                           | Distinguish a working app from a marketing page. Design for repeated tasks and follow the existing interface. Do not prescribe a specific library, font or corner radius across projects. |
+| [Impeccable](https://github.com/pbakaus/impeccable#how-it-works)                                                    | Read product and design context first. Separate critique from implementation. Rank findings by their effect on the user.                                                                  |
+| [Vercel’s Web Interface Guidelines](https://vercel.com/design/guidelines)                                           | Check real interactions as well as appearance. Test focus, touch targets, feedback, error recovery and reduced motion.                                                                    |
+| [OpenAI’s responsive design workflow](https://developers.openai.com/codex/use-cases/frontend-designs)               | Compare the rendered result with the reference at different sizes. Fix problems and check again.                                                                                          |
+
+For example, a ledger and a gallery can use the same components. A ledger needs aligned values so a reader can compare rows. A gallery needs room to see the work. A fixed template would miss that difference.
