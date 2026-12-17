@@ -9,25 +9,42 @@ const GITHUB_HOST = 'github.com'
 
 const WORKFLOWS_SUFFIX = '/actions/workflows'
 
+const WORKFLOW_JQ = '.workflows[] | {name: .name, path: .path}'
+
 type RepoWorkflow = { name: string; path: string }
 
 const workflowsArgv = (repo: string): readonly string[] => [
   'api',
+  '--paginate',
   `repos/${repo.slice(GITHUB_HOST.length + 1)}${WORKFLOWS_SUFFIX}`,
+  '-q',
+  WORKFLOW_JQ,
 ]
 
-const repoWorkflowsOf = (text: string): RepoWorkflow[] | null => {
+const lineWorkflowOf = (line: string): RepoWorkflow | null => {
+  let parsed: unknown
   try {
-    const { workflows } = JSON.parse(text) as { workflows?: unknown }
-    if (!Array.isArray(workflows)) return null
-    return workflows.flatMap((entry: unknown) => {
-      if (typeof entry !== 'object' || entry === null) return []
-      const { name, path } = entry as { name?: unknown; path?: unknown }
-      return typeof name === 'string' && typeof path === 'string' ? [{ name, path }] : []
-    })
+    parsed = JSON.parse(line)
   } catch {
     return null
   }
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const { name, path } = parsed as { name?: unknown; path?: unknown }
+  return typeof name === 'string' && typeof path === 'string' ? { name, path } : null
+}
+
+const repoWorkflowsOf = (text: string): RepoWorkflow[] | null => {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+  const workflows: RepoWorkflow[] = []
+  for (const line of lines) {
+    const workflow = lineWorkflowOf(line)
+    if (workflow === null) return null
+    workflows.push(workflow)
+  }
+  return workflows
 }
 
 const readRepoWorkflows = async (args: {

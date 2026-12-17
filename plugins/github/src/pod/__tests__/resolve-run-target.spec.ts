@@ -162,7 +162,7 @@ describe('resolveRunTarget', () => {
 
   it('takes a repo-qualified selector from the repository it names', async () => {
     const { ctx, calls } = rig({
-      [tipArgvFor('trycompai/comp-v2', 'main')]: tipAnswer(),
+      [tipArgvFor({ repo: 'trycompai/comp-v2', branch: 'main' })]: tipAnswer(),
       [workflowsArgv('trycompai/comp-v2')]: workflowsAnswer([
         { name: 'Deploy', path: '.github/workflows/deploy.yml' },
       ]),
@@ -192,6 +192,25 @@ describe('resolveRunTarget', () => {
     expect(await resolveRunTarget({ ctx, input: 'ci.yml@main' })).toMatchObject({
       target: { kind: 'selector', workflow: 'ci.yml', branch: 'main' },
     })
+  })
+
+  it('accepts a selector whose workflow sits on a later page of the workflow list', async () => {
+    const page = Array.from({ length: 30 }, (_unused, index) => ({
+      name: `Workflow ${index}`,
+      path: `.github/workflows/w${index}.yml`,
+    }))
+    const { ctx, calls } = rig({
+      [NAME]: exec('o/r'),
+      [tipArgv('main')]: tipAnswer(),
+      [workflowsArgv('o/r')]: workflowsAnswer([
+        ...page,
+        { name: 'Deploy production', path: '.github/workflows/deploy.yml' },
+      ]),
+    })
+    expect(await resolveRunTarget({ ctx, input: 'deploy.yml@main' })).toMatchObject({
+      target: { kind: 'selector', workflow: 'deploy.yml', branch: 'main' },
+    })
+    expect(calls).toContain(workflowsArgv('o/r'))
   })
 
   it('refuses a selector whose workflow the repository does not have, naming the ones it has', async () => {

@@ -19,7 +19,7 @@ const basenameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 
 
 const WORKFLOW_EXTENSION = /\.ya?ml$/i
 
-const workflowKeyOf = (raw: string | null | undefined): string | null => {
+export const workflowKeyOf = (raw: string | null | undefined): string | null => {
   if (raw === undefined || raw === null) return null
   const base = basenameOf(raw).toLowerCase().replace(WORKFLOW_EXTENSION, '')
   return base.length === 0 ? null : base

@@ -2,16 +2,18 @@ import { ERepoTracking } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { beforeEach, describe, expect, it } from 'bun:test'
 
-import type { GithubLogger } from './github-log'
-import type { RepoTracking } from './github-repo-coverage'
-import type { WorkflowRunReads } from './github-run-reads'
-import type {
-  GithubWorkflowRunWebhookJob,
-  GithubWorkflowRunWebhookRun,
-} from './github-webhook.types'
 import { pollWorkflowRunSubscriptions } from './github-workflow-run-poll'
 import { recordWorkflowRunFinished } from './github-workflow-run-webhook'
 import { ensureUsers } from './testing/github-seed'
+import {
+  CI_WORKFLOW,
+  REPO,
+  firstRunNotice,
+  pollArgs,
+  readsStub,
+  runOf,
+  trackingOf,
+} from './testing/workflow-run-poll-fixture'
 import {
   SESSION,
   USER,
@@ -19,81 +21,9 @@ import {
   noticesOf,
   payloadOf,
   rows,
-  runEventOf,
   seedRunRow,
   seedThread,
 } from './testing/workflow-run-fixtures'
-
-const REPO = 'compai/app'
-const TOKEN = 'ghu_1'
-
-const quietLogger: GithubLogger = {
-  log: () => undefined,
-  warn: () => undefined,
-  error: () => undefined,
-}
-
-const runOf = (
-  overrides: Partial<GithubWorkflowRunWebhookRun> = {},
-): GithubWorkflowRunWebhookRun => ({
-  id: 9001,
-  name: 'ci',
-  path: '.github/workflows/ci.yml',
-  status: 'completed',
-  conclusion: 'success',
-  head_branch: 'main',
-  head_sha: 'b'.repeat(40),
-  html_url: `https://github.com/${REPO}/actions/runs/9001`,
-  created_at: null,
-  ...overrides,
-})
-
-type ReadStub = {
-  runOf?: (runId: number) => GithubWorkflowRunWebhookRun | Error
-  runs?: readonly GithubWorkflowRunWebhookRun[]
-  failedJobs?: readonly GithubWorkflowRunWebhookJob[]
-}
-
-const readsStub = (args: ReadStub): WorkflowRunReads & { calls: string[] } => {
-  const calls: string[] = []
-  return {
-    calls,
-    readRun: async (request) => {
-      calls.push(`run:${request.runId}`)
-      const answer = args.runOf?.(request.runId) ?? new Error('github is down')
-      if (answer instanceof Error) throw answer
-      return answer
-    },
-    readFailedJobs: async (request) => {
-      calls.push(`jobs:${request.runId}`)
-      return [...(args.failedJobs ?? [])]
-    },
-    listCompletedRuns: async (request) => {
-      calls.push(`list:${request.branch}`)
-      if (args.runs === undefined) throw new Error('github is down')
-      return [...args.runs]
-    },
-  }
-}
-
-const trackingOf = (tracking: ERepoTracking): RepoTracking => ({ trackingOf: () => tracking })
-
-const pollArgs = (args: {
-  reads: WorkflowRunReads
-  tracking?: RepoTracking | undefined
-  token?: string | undefined
-}) => ({
-  findToken: async () => ('token' in args ? args.token : TOKEN),
-  reads: args.reads,
-  tracking: args.tracking ?? trackingOf(ERepoTracking.Polled),
-  logger: quietLogger,
-})
-
-const firstRunNotice = async (sessionId: string) => {
-  const [entry] = await noticesOf(sessionId)
-  if (entry === undefined) throw new Error('no run notice')
-  return runEventOf(entry)
-}
 
 describe('pollWorkflowRunSubscriptions', () => {
   useTestDatabase()
@@ -156,7 +86,7 @@ describe('pollWorkflowRunSubscriptions', () => {
       conclusion: 'failure',
       failedJobs: ['build (18)'],
     })
-    expect(reads.calls).toEqual(['run:9001', 'jobs:9001'])
+    expect(reads.calls).toEqual(['run:ghu_1:9001', 'jobs:ghu_1:9001'])
   })
 
   it('does not poll a repo the App or a personal hook covers', async () => {
@@ -182,14 +112,62 @@ describe('pollWorkflowRunSubscriptions', () => {
     expect(await inboxEvents(SESSION)).toHaveLength(0)
   })
 
-  it('delivers a selector row from the completed runs of its branch', async () => {
+  it('delivers a selector row from the completed runs of its resolved workflow', async () => {
     await seedThread()
     await seedRunRow({ branch: '#workflow:ci.yml@main', lastRunCreatedAt: new Date(0) })
-    const reads = readsStub({ runs: [runOf({ id: 9100 }), runOf()] })
+    const reads = readsStub({ workflowRuns: () => [runOf({ id: 9100 }), runOf()] })
 
     expect(await pollWorkflowRunSubscriptions(pollArgs({ reads }))).toBe(1)
-    expect(reads.calls).toEqual(['list:main'])
+    expect(reads.calls).toEqual(['workflows:ghu_1:1', 'runs:ghu_1:1:main'])
     expect(await firstRunNotice(SESSION)).toMatchObject({ workflowRunId: 9100 })
+  })
+
+  it('delivers the matching run even when newer runs of other workflows exist', async () => {
+    await seedThread()
+    await seedRunRow({ branch: '#workflow:ci.yml@main', lastRunCreatedAt: new Date(0) })
+    const newerOthers = Array.from({ length: 12 }, (_unused, index) =>
+      runOf({ id: 9800 + index, name: 'deploy', path: '.github/workflows/deploy.yml' }),
+    )
+    const reads = readsStub({
+      workflows: () => ({
+        workflows: [{ id: 2, name: 'Deploy', path: '.github/workflows/deploy.yml' }, CI_WORKFLOW],
+        totalCount: 2,
+      }),
+      workflowRuns: ({ workflowId }) => (workflowId === 1 ? [runOf({ id: 9100 })] : newerOthers),
+    })
+
+    expect(await pollWorkflowRunSubscriptions(pollArgs({ reads }))).toBe(1)
+    expect(reads.calls).toContain('runs:ghu_1:1:main')
+    expect(reads.calls).not.toContain('runs:ghu_1:2:main')
+    expect(await firstRunNotice(SESSION)).toMatchObject({ workflowRunId: 9100 })
+  })
+
+  it('pages through the workflow list to resolve a workflow on a later page', async () => {
+    await seedThread()
+    await seedRunRow({ branch: '#workflow:ci.yml@main', lastRunCreatedAt: new Date(0) })
+    const reads = readsStub({
+      workflows: ({ page }) =>
+        page === 1
+          ? {
+              workflows: [{ id: 3, name: 'Other', path: '.github/workflows/other.yml' }],
+              totalCount: 2,
+            }
+          : { workflows: [CI_WORKFLOW], totalCount: 2 },
+      workflowRuns: ({ workflowId }) => (workflowId === 1 ? [runOf({ id: 9100 })] : []),
+    })
+
+    expect(await pollWorkflowRunSubscriptions(pollArgs({ reads }))).toBe(1)
+    expect(reads.calls).toContain('workflows:ghu_1:2')
+    expect(await firstRunNotice(SESSION)).toMatchObject({ workflowRunId: 9100 })
+  })
+
+  it('skips a selector row whose workflow the repository does not have', async () => {
+    await seedThread()
+    await seedRunRow({ branch: '#workflow:missing.yml@main', lastRunCreatedAt: new Date(0) })
+    const reads = readsStub({ workflows: () => ({ workflows: [CI_WORKFLOW], totalCount: 1 }) })
+
+    expect(await pollWorkflowRunSubscriptions(pollArgs({ reads }))).toBe(0)
+    expect(reads.calls).not.toContain('runs:ghu_1:1:main')
   })
 
   it('keeps polling the other rows when one of them fails', async () => {
@@ -197,7 +175,7 @@ describe('pollWorkflowRunSubscriptions', () => {
     await seedRunRow({ branch: '#run:9001' })
     await seedRunRow({ branch: '#run:9002' })
     const reads = readsStub({
-      runOf: (runId) => (runId === 9002 ? new Error('boom') : runOf({ id: runId })),
+      runOf: ({ runId }) => (runId === 9002 ? new Error('boom') : runOf({ id: runId })),
     })
 
     expect(await pollWorkflowRunSubscriptions(pollArgs({ reads }))).toBe(1)
