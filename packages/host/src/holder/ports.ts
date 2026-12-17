@@ -31,6 +31,7 @@ import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { RemoteCalls } from '../calls/remote-calls'
 import type { SandboxWakeFailure } from '../calls/errors'
+import type { FilesReadyGate } from '../calls/files-ready-gate'
 import type { WorkspaceGate } from '../calls/workspace-gate'
 import type { PictureStore } from './record/record-pictures'
 import type { AttachmentCapture } from './record/record-captures'
@@ -115,6 +116,7 @@ export type SessionRuntime = {
   pluginScope?: PodRuntimeScope | undefined
   remoteCalls: RemoteCalls
   workspaceGate?: WorkspaceGate | undefined
+  filesReadyGate?: FilesReadyGate | undefined
   sandboxWake?: SandboxWakeWatch | undefined
   trace?: TracePort | undefined
   model: ModelPort

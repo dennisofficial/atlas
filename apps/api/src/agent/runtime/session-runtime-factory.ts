@@ -437,6 +437,7 @@ export const createSessionRuntimeFactory = (
     return {
       remoteCalls: calls,
       workspaceGate: prepareController.workspaceGate,
+      filesReadyGate: prepareController.filesReadyGate,
       sandboxWake: sandboxWakeWatchOf({
         provider,
         target,

@@ -15,10 +15,11 @@ import {
   scopeRecordedSteps,
 } from '../calls/call-scope'
 import { isReadOnlyOp } from '../calls/errors'
+import type { WorkspaceWait } from '../calls/files-ready-gate'
 import { wasHandedOff } from '../calls/remote-calls-frames'
 import type { StepEvent } from '../calls/step-detach'
 import { stepDigestOf } from '../calls/step-digest'
-import { POD_WAIT_INTERRUPTED, type WorkspaceGate } from '../calls/workspace-gate'
+import { POD_WAIT_INTERRUPTED } from '../calls/workspace-gate'
 import type { RecordedStep, StepRecord } from './record/call-steps'
 
 export type PluginSteps = {
@@ -77,7 +78,7 @@ export const pluginCallOf = (args: {
     replayed?: boolean | undefined
   }) => Promise<CallResult>
   env?: (() => Promise<Record<string, string>>) | undefined
-  gate?: WorkspaceGate | undefined
+  gate?: WorkspaceWait | undefined
   steps?: PluginSteps | undefined
   bootId?: (() => string | undefined) | undefined
   ack?: ((key: string) => Promise<unknown>) | undefined

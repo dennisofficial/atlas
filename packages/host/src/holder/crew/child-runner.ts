@@ -12,7 +12,7 @@ import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 import { dispatchableScopeKey, ScopedToolDispatcher } from '../../calls/call-scope'
 import { InFlightSteps } from '../../calls/step-detach'
 import type { HeldSessionDeps } from '../held-session-deps'
-import { cloudSyncOf, pluginPodContextOf, pluginToolsOf } from '../plugin-pod'
+import { cloudSyncOf, pluginPodContextsOf, pluginToolsOf } from '../plugin-pod'
 import { resourcesInBag } from '../plugin-resource-state'
 import { podAppendOf } from '../pod-append'
 import { pluginHooksOf, resourceSyncOf } from '../plugin-hooks'
@@ -46,7 +46,7 @@ export const childRunnerOf = (args: {
   const { deps, runtime, record } = args
   const steps = new InFlightSteps()
   const mountedCheckouts = new Set<string>()
-  const ctx = pluginPodContextOf({
+  const contexts = pluginPodContextsOf({
     deps,
     runtime,
     record,
@@ -66,13 +66,14 @@ export const childRunnerOf = (args: {
     steps,
     notify: (event, options) => args.notify(event, options),
   })
+  const ctx = contexts.ctx
   const registry = childToolsOf({
     base: pluginToolsOf({ runtime, ctx }),
     deny: [...(runtime.plugins?.pod.childDeny ?? []), ...(runtime.childDeny ?? [])],
   })
   const sync = resourceSyncOf({
     runtime,
-    ctx,
+    ctx: contexts.resources,
     record: args.parentRecord,
     signal: args.signal,
     shared: () => resourcesInBag(args.parentRecord.eventCache().hostState().pluginViews),
