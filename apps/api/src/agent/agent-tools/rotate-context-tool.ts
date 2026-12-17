@@ -8,7 +8,7 @@ import {
 } from '@dltech/atlas-core'
 
 const description =
-  'Rotate your own context. Before your next model step, one model call writes a handoff brief of the work so far: the goal, what is done, the next step, key files, open questions, the plan and dead ends. The brief then replaces your whole history in the context window, and you go on from it. Your files, branch, task list, running shells and sub-agents stay as they are. Use it at a natural break when the context is large and the history is no longer needed in full, for example after finishing a sub-task. instructions is optional: say what the brief must keep or what comes next. Do not call it twice in a row; nothing new would be in the second brief.'
+  'Replace the history with a handoff brief before your next step. Your files, branch, task list, running shells and sub-agents stay as they are. Use only between phases of a long task, once the next phase can proceed from a brief. Answer pending questions first. Save key state in $ATLAS_CONTEXT_DIR if permitted and check that the save succeeded before calling this tool. In instructions, name what remains and where to find the evidence. Do not rotate twice in a row.'
 
 export const ROTATE_CONTEXT_MODEL_TEXT =
   'The context rotates before your next model step. You go on from a handoff brief of the work so far.'

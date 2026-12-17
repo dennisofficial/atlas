@@ -59,8 +59,18 @@ const spillBook = (book: HostState['book']): HostState['book'] => ({
   ),
 })
 
+const spillPrompts = (prompts: HostState['turn']['prompts']) =>
+  prompts.map((prompt) =>
+    isSeqRef(prompt) || sizeOf(prompt) <= INLINE_VALUE_BYTES ? prompt : seqRefOf(prompt.seq),
+  )
+
 export const spillHostState = (state: HostState): HostState => ({
   ...state,
+  turn: {
+    ...state.turn,
+    prompts: spillPrompts(state.turn.prompts),
+    rotationPrompts: spillPrompts(state.turn.rotationPrompts),
+  },
   loop: spillLoop(state.loop),
   pending: spillPending(state.pending),
   book: spillBook(state.book),

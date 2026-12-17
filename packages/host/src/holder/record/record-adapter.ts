@@ -1,6 +1,7 @@
 import {
   chainEvents,
-  projectedEvents,
+  rotationProjection,
+  type RotationProjection,
   type Event,
   type FactRecord,
   type LoopState,
@@ -175,9 +176,12 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     return postedInputAtsOf(this.cache.hostState())
   }
 
-  async read(_args: { threadId: ThreadId }): Promise<{ events: readonly Event[] }> {
+  async read(_args: { threadId: ThreadId }): Promise<RotationProjection> {
     await this.cache.loopsReady()
-    return { events: projectedEvents(this.cache.visibleLoopEvents()) }
+    return rotationProjection({
+      events: this.cache.visibleLoopEvents(),
+      turn: this.cache.hostState().turn,
+    })
   }
 
   async factsOfKind(args: { threadId: ThreadId; kind: string }): Promise<readonly FactRecord[]> {

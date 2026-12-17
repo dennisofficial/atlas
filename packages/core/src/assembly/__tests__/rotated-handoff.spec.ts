@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
+import { ELane } from '../../context/envelope'
 import { EContextSlot } from '../../context/slot'
+import { EMessageOrigin } from '../../events/body'
+import { rotationProjection } from '../../record/rotation'
+import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
+import { foldHostState, initialHostState } from '../../record/checkpoint/host-state'
+import type { RecordEventBody } from '../../record/event'
+import { visibleLoopEvents } from '../../record/loop-events'
+import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../../record/turns'
 import type { Assembled, AssembledMessage } from '../assembled'
 import { messagesFromEvents } from '../rules/messages-from-events'
 import { rotatedHandoff } from '../rules/rotated-handoff'
@@ -22,6 +30,14 @@ const assembledWith = ({ events }: Entry): Assembled => {
 }
 
 const textOf = (assembled: Assembled): string => assembled.messages.map(messageTextOf).join('\n')
+
+const projectedTexts = (bodies: RecordEventBody[]): string[] => {
+  const events = chainBodies(bodies)
+  const { turn } = foldHostState({ state: initialHostState, events })
+  const projection = rotationProjection({ events: visibleLoopEvents(events), turn })
+  const ctx = { ...contextFor(projection), ...projection }
+  return rotatedHandoff()(messagesFromEvents()(EMPTY, ctx), ctx).messages.map(messageTextOf)
+}
 
 describe('rotatedHandoff', () => {
   it('leaves the request alone when the thread never rotated', () => {
@@ -52,6 +68,44 @@ describe('rotatedHandoff', () => {
     expect(text).not.toContain('also before')
     expect(text).toContain('carry on')
     expect(assembled.messages.slice(1).every((entry) => entry.origin.seq >= boundary)).toBe(true)
+  })
+
+  it('keeps the question and follow-up together, with a stable prefix through turn end', () => {
+    const before: RecordEventBody[] = [
+      { type: 'turn-started', turnId: 'one', cause: ETurnCause.Input },
+      { type: 'user-said', text: 'earlier turn' },
+      {
+        type: 'turn-ended',
+        turnId: 'one',
+        outcome: ETurnOutcome.Completed,
+        by: ETurnEndedBy.Agent,
+      },
+      { type: 'turn-started', turnId: 'two', cause: ETurnCause.Input },
+      { type: 'user-said', text: 'Will legacy products be safe?' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'I will check.' }] },
+      { type: 'user-said', text: 'and subscriptions?' },
+      { type: 'user-said', via: EMessageOrigin.PeerAgent, text: 'peer report' },
+      { type: 'user-said', lane: ELane.Untrusted, text: 'external content' },
+      { type: 'rotated', handoff: 'waiting for a key' },
+    ]
+    const texts = projectedTexts(before)
+    expect(texts).toHaveLength(3)
+    expect(texts[0]).toContain('waiting for a key')
+    expect(texts[1]).toEqual(operatorSaidAs('Will legacy products be safe?'))
+    expect(texts[2]).toEqual(operatorSaidAs('and subscriptions?'))
+    const after: RecordEventBody[] = [
+      ...before,
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'answer' }] },
+      {
+        type: 'turn-ended',
+        turnId: 'two',
+        outcome: ETurnOutcome.Completed,
+        by: ETurnEndedBy.Agent,
+      },
+      { type: 'user-said', text: 'new' },
+    ]
+    expect(projectedTexts(after)).toEqual([...texts, 'answer', operatorSaidAs('new')])
+    expect(projectedTexts([...after, { type: 'rotated', handoff: 'done' }])).toHaveLength(1)
   })
 
   it('prepends exactly one brief when the thread rotated twice', () => {

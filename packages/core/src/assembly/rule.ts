@@ -1,5 +1,5 @@
 import type { ResolvedMediaUrls } from '../attachments/media-urls'
-import type { Event } from '../events/envelope'
+import type { RotationProjection } from '../record/rotation'
 import type { ThreadId } from '../events/ids'
 import type { ImageCapabilities } from '../images/delivery'
 import type { ProviderIdentity } from '../provider'
@@ -7,8 +7,7 @@ import type { UploadPlacement } from '../uploads/placement'
 import type { Assembled } from './assembled'
 import type { AssemblyTrace } from './trace'
 
-export type RuleContext = {
-  events: readonly Event[]
+export type RuleContext = RotationProjection & {
   threadId: ThreadId
   step: number
   provider: ProviderIdentity

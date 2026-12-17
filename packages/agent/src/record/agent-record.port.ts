@@ -1,4 +1,12 @@
-import type { Event, EventDraft, FactRecord, LoopState, RunId, ThreadId } from '@dltech/atlas-core'
+import type {
+  Event,
+  EventDraft,
+  FactRecord,
+  LoopState,
+  RotationProjection,
+  RunId,
+  ThreadId,
+} from '@dltech/atlas-core'
 
 export abstract class AgentRecordPort {
   abstract append(args: {
@@ -37,7 +45,7 @@ export abstract class AgentRecordPort {
 }
 
 export abstract class ModelContextPort {
-  abstract read(args: { threadId: ThreadId }): Promise<{ events: readonly Event[] }>
+  abstract read(args: { threadId: ThreadId }): Promise<RotationProjection>
 }
 
 export type AppendRecord = Pick<AgentRecordPort, 'append'>

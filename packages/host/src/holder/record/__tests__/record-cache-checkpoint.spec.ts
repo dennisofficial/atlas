@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { ControlPlane } from '@dltech/atlas-control'
+import { ETurnCause, ETurnEndedBy, ETurnOutcome, rotationProjection } from '@dltech/atlas-core'
 
 import { ERecordLoadPath } from '../record-load-meter'
 import { RecordCache } from '../record-cache'
 import { WindowNotLoadedError } from '../record-window'
-import { rowOf, seeded } from './checkpoint-fixtures'
+import { openThread, rowOf, seeded } from './checkpoint-fixtures'
 import { THREAD, appendTo, said } from './resume-fixtures'
 
 const countReads = (plane: ControlPlane): { pages: () => number } => {
@@ -55,6 +56,42 @@ describe('RecordCache claimed from a checkpoint', () => {
     expect(cache.currentHead().seq).toBe(700)
     await cache.ready()
     expect(cache.windowEvents().at(-1)?.seq).toBe(700)
+  })
+
+  it('restores a large operator question beside the brief without loading the old window', async () => {
+    const { plane, epoch } = await openThread()
+    const question = 'check these results '.repeat(500)
+    const { events } = await appendTo({
+      plane,
+      epoch,
+      bodies: [
+        { type: 'turn-started', turnId: 't', cause: ETurnCause.Input },
+        said(question),
+        said('and subscriptions?'),
+        { type: 'rotated', handoff: 'waiting for the key' },
+        {
+          type: 'turn-ended',
+          turnId: 't',
+          outcome: ETurnOutcome.Completed,
+          by: ETurnEndedBy.Agent,
+        },
+        said('new question'),
+      ],
+    })
+    const row = rowOf({ events, atSeq: events.length })
+    expect(row.state).not.toContain(question)
+    await plane.writeCheckpoint(row)
+    const { cache, report } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
+    expect(report.path).toBe(ERecordLoadPath.Checkpoint)
+    await cache.loopsReady()
+    expect(cache.visibleLoopEvents()[0]?.type).toBe('rotated')
+    const projection = rotationProjection({
+      events: cache.visibleLoopEvents(),
+      turn: cache.hostState().turn,
+    })
+    expect(
+      projection.events.map((event) => (event.type === 'user-said' ? event.text : event.type)),
+    ).toEqual([question, 'and subscriptions?', 'rotated', 'new question'])
   })
 
   it('ignores rows of another fold version', async () => {
