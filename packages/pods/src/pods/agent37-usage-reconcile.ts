@@ -4,9 +4,8 @@ export type Agent37UsageReader = {
   }>
 }
 
-export type Agent37Meter = (params: {
-  sandboxInstanceId: string
-  computeMicros: number
+export type Agent37MeterMany = (params: {
+  instances: readonly { sandboxInstanceId: string; computeMicros: number }[]
   from: number
   to: number
 }) => Promise<number>
@@ -19,7 +18,7 @@ const dayStartOf = (day: string): number => Date.parse(`${day}T00:00:00Z`)
 
 export const reconcileAgent37Usage = async (args: {
   usage: Agent37UsageReader
-  meter: Agent37Meter
+  meterMany: Agent37MeterMany
   now: Date
   log: (line: string) => void
 }): Promise<Agent37UsageReconcileSummary> => {
@@ -29,16 +28,18 @@ export const reconcileAgent37Usage = async (args: {
   const windowEnd = args.now.getTime()
   const report = await args.usage.usage({ from: yesterday, to: today })
   const instances = report.instances ?? []
-  let meteredRuns = 0
-  for (const instance of instances) {
-    if (instance.compute_micros <= 0) continue
-    meteredRuns += await args.meter({
-      sandboxInstanceId: instance.id,
-      computeMicros: instance.compute_micros,
-      from: windowStart,
-      to: windowEnd,
-    })
-  }
+  const billed = instances.filter((instance) => instance.compute_micros > 0)
+  const meteredRuns =
+    billed.length === 0
+      ? 0
+      : await args.meterMany({
+          instances: billed.map((instance) => ({
+            sandboxInstanceId: instance.id,
+            computeMicros: instance.compute_micros,
+          })),
+          from: windowStart,
+          to: windowEnd,
+        })
   args.log(
     `agent37 usage ${yesterday}..${today}: ${instances.length} instances, metered ${meteredRuns} runs`,
   )

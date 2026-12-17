@@ -3,7 +3,7 @@ import {
   liveAgent37Client,
   readPodsEnv,
   reconcileAgent37Usage,
-  recordSandboxRunMeter,
+  recordSandboxRunMeterMany,
   type Agent37UsageReconcileSummary,
 } from '@dltech/atlas-pods'
 import '../init'
@@ -16,7 +16,7 @@ export async function runAgent37UsageReconcile(args: {
   if (agent37 === null) return { instances: 0, meteredRuns: 0 }
   return await reconcileAgent37Usage({
     usage: liveAgent37Client({ apiKey: agent37.apiKey }),
-    meter: recordSandboxRunMeter,
+    meterMany: recordSandboxRunMeterMany,
     now: args.now ?? new Date(),
     log: (line) => triggerLog.log(line),
   })

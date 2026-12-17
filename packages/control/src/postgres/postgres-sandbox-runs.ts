@@ -54,6 +54,8 @@ const rowOf = (row: RunRow): SandboxRunRow => ({
   costSource: costSourceOf(row.costSource),
 })
 
+const INSTANCE_READ_CHUNK = 1_000
+
 const lockSessionRuns = (args: { tx: Tx; sessionId: string }): Promise<void> =>
   lockAdvisoryXact({ tx: args.tx, key: `sandbox-run:${args.sessionId}` })
 
@@ -133,6 +135,31 @@ export class PostgresSandboxRunStore implements SandboxRunStore {
       .orderBy((run) => run.startedAt.asc())
       .all()) as RunRow[]
     return rows.map(rowOf)
+  }
+
+  async runsForInstances(
+    sandboxInstanceIds: readonly string[],
+  ): Promise<Map<string, SandboxRunRow[]>> {
+    const grouped = new Map<string, SandboxRunRow[]>()
+    const ids = [...new Set(sandboxInstanceIds)]
+    if (ids.length === 0) return grouped
+    for (let start = 0; start < ids.length; start += INSTANCE_READ_CHUNK) {
+      const chunk = ids.slice(start, start + INSTANCE_READ_CHUNK)
+      const rows = (await this.runs
+        .where((run) => run.sandboxInstanceId.in(chunk))
+        .orderBy((run) => run.startedAt.asc())
+        .all()) as RunRow[]
+      for (const row of rows) {
+        if (row.sandboxInstanceId === null) continue
+        const list = grouped.get(row.sandboxInstanceId)
+        if (list === undefined) {
+          grouped.set(row.sandboxInstanceId, [rowOf(row)])
+        } else {
+          list.push(rowOf(row))
+        }
+      }
+    }
+    return grouped
   }
 
   async runsForSession(sessionId: string): Promise<SandboxRunRow[]> {

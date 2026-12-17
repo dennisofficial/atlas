@@ -137,14 +137,13 @@ export const recordSandboxRunReopenForInstance = async (args: {
   }
 }
 
-export const recordSandboxRunMeter = async (args: {
-  sandboxInstanceId: string
-  computeMicros: number
+export const recordSandboxRunMeterMany = async (args: {
+  instances: readonly { sandboxInstanceId: string; computeMicros: number }[]
   from: number
   to: number
 }): Promise<number> => {
   try {
-    return await sandboxRuns.meter(args)
+    return await sandboxRuns.meterMany(args)
   } catch {
     return 0
   }
