@@ -49,7 +49,7 @@ consume it. The package ships TypeScript source with no build step.
 
 `ai/preview-browser` accepts a `tabAction` beside the scrollable tab list. It stays reachable when the tabs overflow. Pass `addressBar` to replace the default URL field with a custom search or address control.
 
-`ai/browser-card` renders a collapsible `BrowserCard` from a title, ordered action labels and their states. The caller decides when to open it and supplies display-safe labels, not raw tool inputs.
+`ai/browser-card` renders a collapsible `BrowserCard` from a title, ordered `BrowserActionView` items and the `open` state. An action holds an `id`, a `label` and one `EBrowserActionState` (`done`, `running`, `pending` or `failed`). The caller decides when to open the card and supplies display-safe labels, not raw tool inputs.
 
 ### Popup motion
 

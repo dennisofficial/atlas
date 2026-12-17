@@ -113,7 +113,8 @@ handler in `crewPod` calls `ctx.crew.say`, and `/agent stop` calls `ctx.crew.sto
 `/agent say needs the text to send`. Stopping a child that had already ended is `done`, not a
 refusal. `/agent` has no `resume` action: resume is its own feature. Once it has acted, the handler
 appends one `command-applied` row naming its inbox id, so a new holder knows it finished; a replay of
-`/agent say` posts the same text under the inbox id as its `clientId`, so the child gets it once.
+`/agent say` posts the same text with `agent-say:<inboxId>` as its `clientId`, so the child gets it
+once.
 
 ### Client tier (`crewClient`)
 
