@@ -4,6 +4,7 @@ import { globSync } from 'tinyglobby'
 import { envDigest, Hasher, sha256 } from './fingerprint'
 import { traceImports } from './import-graph'
 import { lockfileClosure } from './lockfile-closure'
+import { resolvingManifestDigest } from './manifest-digest'
 
 const ROOT_INPUTS = [
   'package.json',
@@ -80,15 +81,24 @@ export function computeGlobalKey(params: {
     ...(plugin.startsWith('..') ? [] : [`${plugin}/src/**/*.ts`, `${plugin}/index.ts`]),
     ...globalInputs,
   ]
+  const manifests = closure ? closure.manifests : workspaceManifests(repoRoot)
   const files = new Set([
     ...globSync(patterns, { cwd: repoRoot, dot: true, ignore: IGNORE }),
-    ...(closure ? [...closure.manifests, ...closure.patches] : workspaceManifests(repoRoot)),
+    ...manifests,
+    ...(closure?.patches ?? []),
   ])
+  const ownManifest = project === '.' ? 'package.json' : `${project}/package.json`
+  const foreignManifests = new Set(
+    ['package.json', ...manifests].filter((path) => path !== ownManifest),
+  )
   for (const path of preloadInputs({ repoRoot, projectRoot })) {
     const rel = isAbsolute(path) ? relative(repoRoot, path) : path
     if (!rel.startsWith('..') && !rel.includes('node_modules/')) files.add(rel)
   }
   const hasher = new Hasher(repoRoot)
+  const digestOf = (file: string) =>
+    (foreignManifests.has(file) ? resolvingManifestDigest({ repoRoot, path: file }) : undefined) ??
+    hasher.hash(`f:${file}`)
   const parts = [
     'schema=1',
     `project=${project}`,
@@ -96,7 +106,7 @@ export function computeGlobalKey(params: {
     `platform=${process.platform}-${process.arch}`,
     `env=${envDigest([...DEFAULT_ENV, ...env], process.env)}`,
     `lock=${closure?.digest ?? 'whole'}`,
-    ...[...files].sort().map((file) => `${file}=${hasher.hash(`f:${file}`)}`),
+    ...[...files].sort().map((file) => `${file}=${digestOf(file)}`),
   ]
   return { key: sha256(parts.join('\n')), inputs: files.size, closure }
 }

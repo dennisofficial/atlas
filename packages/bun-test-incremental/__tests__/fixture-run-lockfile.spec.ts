@@ -89,3 +89,30 @@ test('child', () => {
     expect(warm.reused).toBe(2)
   })
 })
+
+describe('the root manifest of a workspace project', () => {
+  const READS_ROOT = 'libs/other/__tests__/reads-root.spec.ts'
+  const PLAIN = 'libs/other/__tests__/plain.spec.ts'
+  const rootManifest = (lint: string) =>
+    JSON.stringify({ name: 'fx', private: true, workspaces: ['libs/*'], scripts: { lint } })
+
+  test('a root scripts change reruns only the spec that read the root manifest', () => {
+    const fixture = workspaceFixture({ linksOther: false })
+    fixture.write({
+      'package.json': rootManifest('biome ci .'),
+      [READS_ROOT]: `import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+test('lint script', () => {
+  expect(JSON.parse(readFileSync('../../package.json', 'utf8')).scripts.lint).toContain('biome')
+})`,
+      [PLAIN]: `import { expect, test } from 'bun:test'\nimport { x } from '../x'\ntest('x', () => { expect(x).toBe(1) })\n`,
+    })
+    const run = () => fixture.runIn({ project: 'libs/other', mode: '1' })
+    expect(run().recorded).toBe(2)
+    expect(run().reused).toBe(2)
+    fixture.write({ 'package.json': rootManifest('biome ci . && bun check.ts') })
+    const after = run()
+    expect(after.executed).toEqual([READS_ROOT])
+    expect(after.reused).toBe(1)
+  })
+})

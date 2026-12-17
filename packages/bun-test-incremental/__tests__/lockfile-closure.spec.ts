@@ -279,8 +279,7 @@ describe('the global key of a project', () => {
     expect(lockChange.after).not.toBe(lockChange.before)
     const manifestChange = repo.keyAfter({
       project: 'tools/x',
-      change: () =>
-        repo.write({ 'apps/web/package.json': '{ "name": "@fx/web", "version": "3" }' }),
+      change: () => repo.write({ 'apps/web/package.json': '{ "name": "@fx/web", "main": "x" }' }),
     })
     expect(manifestChange.after).not.toBe(manifestChange.before)
   })
