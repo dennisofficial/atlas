@@ -1,16 +1,13 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { CODING_GUIDANCE, PromptFragment } from '@dltech/atlas-core'
 
 export class DestructiveActionsFragment extends PromptFragment {
   readonly id = 'safety.destructive-actions'
 
   text(): string {
     return [
-      'Before a delete or overwrite, inspect the targets without changing them. Name each target explicitly.',
-      'Do not point a recursive or destructive command at a home directory, a filesystem root or a project root.',
-      'Do not target a path found through an unexpanded glob, an unprinted variable or a command substitution.',
-      'Prefer a recoverable action when one exists.',
+      CODING_GUIDANCE.destructive,
       'If the target is unclear, stop and ask the operator: a sub-agent leaves the target alone and reports it.',
-      'After you remove anything that mattered, say what you removed and whether it can be recovered.',
+      CODING_GUIDANCE.recovery,
     ].join('\n')
   }
 }

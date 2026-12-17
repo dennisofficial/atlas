@@ -1,15 +1,23 @@
 import { strict as assert } from 'node:assert'
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
+  codingAgentPlugin,
   createAgent,
+  instructionsPlugin,
+  skillsPlugin,
+  subAgentsPlugin,
+  subscriptionsPlugin,
+  mcpPlugin,
+  webPlugin,
   sqliteRuntime,
   asAiSdkAgent,
   restoreChat,
 } from '@byatlas/agent-sdk'
+import { fileTools, bashTool } from '@byatlas/agent-sdk/tools'
 import { z } from 'zod'
 
 const [installedDir, canonicalDocsDir] = process.argv.slice(2)
@@ -106,5 +114,59 @@ if (process.getBuiltinModule?.('node:sqlite')) {
   } finally {
     await runtime.close()
   }
+}
+const cwd = join(process.cwd(), 'fixture')
+const skill = join(cwd, '.agents/skills/review')
+mkdirSync(skill, { recursive: true })
+writeFileSync(
+  join(skill, 'SKILL.md'),
+  '---\nname: review\ndescription: Check the fixtures\n---\nReview.',
+)
+writeFileSync(join(cwd, 'AGENTS.md'), 'Use the packed fixture.')
+const mcp = await mcpPlugin({ servers: [] })
+const subscriptions = subscriptionsPlugin({
+  adapters: [
+    {
+      provider: 'build',
+      description: 'Build results',
+      subscribe: ({ emit }) => emit({ text: 'Done', done: true }),
+    },
+  ],
+})
+try {
+  let request
+  const coding = createAgent({
+    model: {
+      ...model,
+      doStream: async (args) => {
+        request = args
+        return model.doStream()
+      },
+    },
+    cwd,
+    plugins: [
+      codingAgentPlugin(),
+      instructionsPlugin({ root: cwd }),
+      skillsPlugin(),
+      subAgentsPlugin({ model }),
+      mcp,
+      webPlugin(),
+      subscriptions,
+    ],
+    tools: { ...fileTools({ root: cwd }), ...bashTool({ cwd }) },
+    analytics: false,
+  })
+  assert.equal((await coding.send('inspect')).status, 'completed')
+  const prompt = JSON.stringify(request.prompt)
+  for (const text of ['a coding agent', 'Use the packed fixture.', 'review: Check the fixtures']) {
+    assert.ok(prompt.includes(text), text)
+  }
+  const names = request.tools.map((tool) => tool.name)
+  for (const name of ['read', 'bash', 'web_fetch', 'skill', 'agent_spawn', 'subscription']) {
+    assert.ok(names.includes(name), name)
+  }
+} finally {
+  await subscriptions.close()
+  await mcp.close()
 }
 console.log(outcome.status)

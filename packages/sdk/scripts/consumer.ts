@@ -7,6 +7,13 @@ import {
   restoreChat,
   sqliteRuntime,
   createAgent,
+  instructionsPlugin,
+  skillsPlugin,
+  mcpPlugin,
+  subscriptionsPlugin,
+  type McpServer,
+  type SubscriptionAdapter,
+  type WorkspaceFiles,
   type CreateAgentOptions,
   type Agent,
   type ToolRun,
@@ -36,6 +43,24 @@ const compatible = createOpenAICompatible({
   baseURL: 'https://example.com/v1',
   apiKey: 'sk-test',
 })
+
+export const configure = async (
+  files: WorkspaceFiles,
+  servers: McpServer[],
+  adapters: SubscriptionAdapter[],
+) => {
+  const mcp = await mcpPlugin({ servers })
+  const subscriptions = subscriptionsPlugin({ adapters })
+  return {
+    plugins: [
+      instructionsPlugin({ files, root: '.' }),
+      skillsPlugin({ files }),
+      subscriptions,
+      mcp,
+    ],
+    close: () => Promise.all([mcp.close(), subscriptions.close()]),
+  }
+}
 
 export const review = async (): Promise<string | undefined> => {
   const runtime = sqliteRuntime('review.db')

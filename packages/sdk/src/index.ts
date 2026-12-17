@@ -20,7 +20,7 @@ import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
 import { laneDraftOf } from './lanes'
 import { finalReply, lastAssistantText } from './last-text'
-import { buildPlugins } from './plugins'
+import { buildPlugins, BUILTIN_PLUGIN_NAMES } from './plugins'
 import { buildAssembly } from './prompt'
 import { recordLogOf } from './record-log'
 import { sdkRetry } from './retry'
@@ -114,9 +114,8 @@ const isModelFunction = (source: ModelSource): source is () => ModelAnswer | Pro
 const sourceOf = (model: ModelSource): (() => ModelAnswer | Promise<ModelAnswer>) =>
   isModelFunction(model) ? model : () => model
 
-const BUILTIN_PLUGIN_NAMES: ReadonlySet<string> = new Set(['web'])
-
 export { webPlugin } from './define-plugin'
+export * from './coding-plugins'
 
 /** Build an agent from the options and load its thread from the store. */
 export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<T> => {
@@ -160,6 +159,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     intake,
     threadId,
     newRunId: () => ids.nextRunId(),
+    deliver: (input) => driver.deliver(input),
   })
   const tooling = buildTooling({
     definitions: [...toolDefinitionsOf(options.tools), ...plugin.tools],
@@ -183,6 +183,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     assembly: buildAssembly({
       systemPrompt: controls.systemPrompt(options.systemPrompt),
       prompts: plugin.prompts,
+      tools: tooling.declarations,
       provider: () => model.identity,
       launchDirectory: cwd,
     }),

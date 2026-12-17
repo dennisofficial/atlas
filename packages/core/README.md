@@ -97,6 +97,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Write a prompt fragment and order a hook
 
+- `CODING_GUIDANCE`: shared coding instructions. The host and embedded SDK select the parts that fit their capabilities. A host can supply `PromptContext.toolNames` for fragments that depend on the tools active in a step.
 - `PromptFragment`: abstract class with `id`, `applies(ctx)`, `text(ctx)`. `PromptContext`: what it reads. `EPromptGroup` names the groups a fragment can require in `applies`; `SUB_AGENT_PROMPT_GROUPS` is the set a sub-agent gets, with the main-thread groups left out.
 - `EHookPhase`, `EStage`, `orderHooks(hooks)`: the nine phases and the order inside a stage.
 - `HookRegistrations`: optional lists of `RegisteredHook` values for the nine phases. Each hook has a name, an order and a `run` function. `RegisteredBeforeTurn` can also supply `prepare`.

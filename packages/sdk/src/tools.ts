@@ -33,6 +33,8 @@ export const buildTooling = (args: {
   const deferred = base.declarations().some((declaration) => declaration.deferred === true)
   const registry = deferred ? withDiscoveryTools(base) : base
   const declarations = (): readonly ToolDeclaration[] =>
-    activeDeclarationsOf({ declarations: registry.declarations(), selected: args.selected() })
+    deferred
+      ? activeDeclarationsOf({ declarations: registry.declarations(), selected: args.selected() })
+      : registry.declarations()
   return { registry, declarations, deferred }
 }

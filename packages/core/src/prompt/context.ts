@@ -7,6 +7,7 @@ export type PromptSpawner = { sessionId: string; title: string | null }
 
 export type PromptContext = {
   groups: readonly EPromptGroup[]
+  toolNames?: readonly string[] | undefined
   provider: ProviderIdentity
   projectDirectory: string
   /** Where this session executes. Volatile: it is not part of promptContextKey, so a placement
@@ -20,6 +21,7 @@ export type PromptContext = {
 
 export function promptContextFor({
   groups,
+  toolNames,
   provider,
   projectDirectory,
   placement,
@@ -27,15 +29,28 @@ export function promptContextFor({
   spawner,
 }: {
   groups: readonly EPromptGroup[]
+  toolNames?: readonly string[] | undefined
   provider: ProviderIdentity
   projectDirectory: string
   placement?: EExecutionLocation | undefined
   runner?: ERunner | undefined
   spawner?: PromptSpawner | undefined
 }): PromptContext {
-  return { groups, provider, projectDirectory, placement, runner, spawner }
+  return { groups, toolNames, provider, projectDirectory, placement, runner, spawner }
 }
 
-export function promptContextKey({ groups, provider, projectDirectory }: PromptContext): string {
-  return JSON.stringify([[...groups].sort(), provider.id, provider.modelId, projectDirectory])
+export function promptContextKey({
+  groups,
+  provider,
+  projectDirectory,
+  toolNames,
+}: PromptContext): string {
+  const key: (string | string[])[] = [
+    [...groups].sort(),
+    provider.id,
+    provider.modelId,
+    projectDirectory,
+  ]
+  if (toolNames) key.push([...toolNames])
+  return JSON.stringify(key)
 }

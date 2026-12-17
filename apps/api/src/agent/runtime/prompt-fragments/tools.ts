@@ -1,4 +1,4 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { CODING_GUIDANCE, PromptFragment } from '@dltech/atlas-core'
 
 import { pathEnvironmentNote } from '../../agent-tools/file-text'
 
@@ -20,7 +20,7 @@ export class ParallelToolCallsFragment extends PromptFragment {
   readonly id = 'tools.parallel-calls'
 
   text(): string {
-    return 'Batch independent read-only calls in one response.'
+    return CODING_GUIDANCE.batch
   }
 }
 
