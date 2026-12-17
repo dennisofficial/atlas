@@ -2976,6 +2976,60 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "mistral/mistral-5-flash"
+    },
+    "label": "Mistral 5 Flash",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.21,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.025
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "mistral/mistral-5-nano"
+    },
+    "label": "Mistral 5 Nano",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.105,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.0125
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "mistral/mistral-large-3"
     },
     "label": "Mistral Large 3",
