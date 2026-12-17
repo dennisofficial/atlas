@@ -1,5 +1,6 @@
 import { BrowserActionError, createGuard, delay, destroyedOf } from './browser-action-page.js'
 import { viewportOf } from './browser-action-world.js'
+import { pageScaleOf } from './pane-emulation.js'
 
 export const MOVE_LEAD_MS = 420
 export const CLICK_LEAD_MS = 40
@@ -30,11 +31,6 @@ const KEY_CODES = {
   PageDown: 'PageDown',
 }
 
-const zoomOf = (webContents) => {
-  const factor = typeof webContents.getZoomFactor === 'function' ? webContents.getZoomFactor() : 1
-  return Number.isFinite(factor) && factor > 0 ? factor : 1
-}
-
 const announce = ({ onPointer, phase, point }) => {
   if (typeof onPointer !== 'function') return
   try {
@@ -58,7 +54,7 @@ const pointOf = async ({ webContents, x, y, signal }) => {
 const centerOf = (size) => ({ x: size.width / 2, y: size.height / 2 })
 
 const sendAt = ({ webContents, type, point, extra }) => {
-  const zoom = zoomOf(webContents)
+  const zoom = pageScaleOf(webContents)
   webContents.sendInputEvent({
     type,
     x: Math.round(point.x * zoom),
@@ -157,7 +153,7 @@ export const scrollBy = async ({ webContents, input, signal, onPointer, animate 
     guard.check()
     await movePointer({ webContents, point, signal, onPointer, guard, animate })
     guard.check()
-    const zoom = zoomOf(webContents)
+    const zoom = pageScaleOf(webContents)
     sendAt({
       webContents,
       type: 'mouseWheel',

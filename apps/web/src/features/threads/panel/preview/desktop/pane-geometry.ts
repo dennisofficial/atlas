@@ -1,4 +1,4 @@
-import type { PaneRect } from './pane-command'
+import type { PaneRect, PaneViewport } from './pane-command'
 
 const SAMPLE_INSET = 1
 
@@ -27,6 +27,25 @@ export function windowRectOf(element: Element): PaneRect {
 export function sameRect(a: PaneRect | undefined, b: PaneRect): boolean {
   if (a === undefined) return false
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+}
+
+const SCALE_TOLERANCE = 0.5
+
+export function paneViewportOf(args: {
+  rect: PaneRect
+  layout: PaneViewport
+}): PaneViewport | undefined {
+  const { rect, layout } = args
+  if (layout.width <= 0 || layout.height <= 0) return undefined
+  const scaled =
+    Math.abs(rect.width - layout.width) > SCALE_TOLERANCE ||
+    Math.abs(rect.height - layout.height) > SCALE_TOLERANCE
+  return scaled ? { width: layout.width, height: layout.height } : undefined
+}
+
+export function sameViewport(a: PaneViewport | undefined, b: PaneViewport | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return a.width === b.width && a.height === b.height
 }
 
 export type SamplePoint = { x: number; y: number }

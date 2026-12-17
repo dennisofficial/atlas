@@ -1,6 +1,6 @@
 import { browserSlotEnvironment, type SlotEnvironment } from '../placement'
-import type { PaneCommand, PaneHistory, PaneRect } from './pane-command'
-import { paneRadiusOf, sameRect, windowRectOf } from './pane-geometry'
+import type { PaneCommand, PaneHistory, PaneRect, PaneViewport } from './pane-command'
+import { paneRadiusOf, paneViewportOf, sameRect, sameViewport, windowRectOf } from './pane-geometry'
 import { notePaneLocation, paneLocationOf } from './pane-locations'
 
 export type PaneSender = (command: PaneCommand) => Promise<boolean>
@@ -41,12 +41,23 @@ const requestedUrlByTarget = new Map<string, string>()
 const ownerGenerations = new Map<string | undefined, number>()
 let generations = 0
 
-type PanePlacement = { rect: PaneRect; radius: number }
+type PanePlacement = { rect: PaneRect; radius: number; viewport: PaneViewport | undefined }
 
 const roundedBy = (radius: number): { radius?: number } => (radius > 0 ? { radius } : {})
 
+const scaledTo = (viewport: PaneViewport | undefined): { viewport?: PaneViewport } =>
+  viewport === undefined ? {} : { viewport }
+
 const samePlacement = ({ a, b }: { a: PanePlacement | undefined; b: PanePlacement }): boolean =>
-  a !== undefined && sameRect(a.rect, b.rect) && a.radius === b.radius
+  a !== undefined &&
+  sameRect(a.rect, b.rect) &&
+  a.radius === b.radius &&
+  sameViewport(a.viewport, b.viewport)
+
+const layoutOf = (element: HTMLElement): PaneViewport => ({
+  width: element.offsetWidth,
+  height: element.offsetHeight,
+})
 
 export function createPaneSync(args: {
   element: HTMLElement
@@ -63,7 +74,6 @@ export function createPaneSync(args: {
   let url = args.url
   let shown = false
   let sent: PanePlacement | undefined
-  let pending: PanePlacement | undefined
   let frame: number | undefined
   let inFlight = false
   const queued: PaneCommand[] = []
@@ -121,14 +131,52 @@ export function createPaneSync(args: {
     deliver({ kind: 'navigate', url: next })
   }
 
+  const placementNow = (): PanePlacement | undefined => {
+    const rect = windowRectOf(element)
+    if (rect.width <= 0 || rect.height <= 0) return undefined
+    const viewport = paneViewportOf({ rect, layout: layoutOf(element) })
+    return { rect, radius: paneRadiusOf(element), viewport }
+  }
+
+  const showWhenPlaced = (): void => {
+    const placement = placementNow()
+    if (placement === undefined) return
+    const { rect, radius, viewport } = placement
+    shown = true
+    sent = placement
+    const previous = requestedUrl()
+    const restored = history && (previous === undefined || args.profileId) ? { history } : {}
+    const profile = args.profileId ? { profileId: args.profileId } : {}
+    deliver({
+      kind: 'show',
+      url,
+      rect,
+      ...roundedBy(radius),
+      ...scaledTo(viewport),
+      ...restored,
+      ...profile,
+    })
+    const moved = previous !== undefined && previous !== url
+    if (moved && !alreadyAt(url)) requestNavigation(url)
+    rememberUrl(url)
+  }
+
   const flush = (): void => {
     frame = undefined
-    const placement = pending
-    pending = undefined
-    if (placement !== undefined && !samePlacement({ a: sent, b: placement })) {
-      sent = placement
-      deliver({ kind: 'setRect', rect: placement.rect, ...roundedBy(placement.radius) })
+    if (stopped) return
+    if (!shown) {
+      showWhenPlaced()
+      return
     }
+    const placement = placementNow()
+    if (placement === undefined || samePlacement({ a: sent, b: placement })) return
+    sent = placement
+    deliver({
+      kind: 'setRect',
+      rect: placement.rect,
+      ...roundedBy(placement.radius),
+      ...scaledTo(placement.viewport),
+    })
   }
 
   const schedule = (): void => {
@@ -138,25 +186,8 @@ export function createPaneSync(args: {
 
   const measure = (): void => {
     if (stopped) return
-    const rect = windowRectOf(element)
-    if (rect.width <= 0 || rect.height <= 0) return
-    const radius = paneRadiusOf(element)
-    const placement = { rect, radius }
-    if (!shown) {
-      shown = true
-      sent = placement
-      const previous = requestedUrl()
-      const restored = history && (previous === undefined || args.profileId) ? { history } : {}
-      const profile = args.profileId ? { profileId: args.profileId } : {}
-      deliver({ kind: 'show', url, rect, ...roundedBy(radius), ...restored, ...profile })
-      const moved = previous !== undefined && previous !== url
-      if (moved && !alreadyAt(url)) requestNavigation(url)
-      rememberUrl(url)
-      return
-    }
-    if (pending === undefined && samePlacement({ a: sent, b: placement })) return
-    pending = placement
-    schedule()
+    if (shown) schedule()
+    else showWhenPlaced()
   }
 
   const stops = [

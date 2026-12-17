@@ -9,9 +9,13 @@ export const RECT: Rect = { left: 512, top: 64, width: 704, height: 832 }
 
 export const settle = () => new Promise<void>((done) => setTimeout(done, 0))
 
-export const slotAt = (rect: Rect) => {
+export const slotAt = (rect: Rect, layout?: { width: number; height: number }) => {
   const state = { rect }
   const element = document.createElement('div')
+  if (layout !== undefined) {
+    Object.defineProperty(element, 'offsetWidth', { get: () => layout.width })
+    Object.defineProperty(element, 'offsetHeight', { get: () => layout.height })
+  }
   element.getBoundingClientRect = () => ({
     ...state.rect,
     x: state.rect.left,

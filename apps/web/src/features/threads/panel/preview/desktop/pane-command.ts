@@ -6,6 +6,8 @@ export enum EBrowserZoomDirection {
 
 export type PaneRect = { x: number; y: number; width: number; height: number }
 
+export type PaneViewport = { width: number; height: number }
+
 export type PaneHistory = { entries: string[]; index: number }
 
 export type PaneCommand =
@@ -14,11 +16,12 @@ export type PaneCommand =
       url: string
       rect: PaneRect
       radius?: number
+      viewport?: PaneViewport
       history?: PaneHistory
       profileId?: string
     }
   | { kind: 'hide' }
-  | { kind: 'setRect'; rect: PaneRect; radius?: number }
+  | { kind: 'setRect'; rect: PaneRect; radius?: number; viewport?: PaneViewport }
   | { kind: 'navigate'; url: string }
   | { kind: 'back' }
   | { kind: 'forward' }

@@ -7,7 +7,7 @@ import { windowOpenHandlerOf } from './pane-popups.js'
 import { profileIdOf } from './pane-profile.js'
 import { currentUrlOf, profileOfSession, tabsOfSession, targetEntryOf } from './pane-query.js'
 import { stateEventOf } from './pane-state.js'
-import { placePane, showPane, warmPane } from './pane-view.js'
+import { placeShownPane, showPane, warmPane } from './pane-view.js'
 import { watchPane } from './pane-watch.js'
 
 const DEFAULT_RECT = { x: 0, y: 0, width: 1280, height: 800 }
@@ -150,7 +150,7 @@ export function createPaneRegistry({
       loadInto({ entry, url: command.url, publish, isCurrent: current })
     }
     rememberRect(command.rect)
-    placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
+    placeShownPane({ pane: entry.pane, command })
     showPane({ pane: entry.pane, visible: true })
     if (shownId !== id) onPresented(id)
     shownId = id
@@ -175,7 +175,7 @@ export function createPaneRegistry({
         if (shownId === entry.id) unpresent()
         break
       case 'setRect':
-        placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
+        placeShownPane({ pane: entry.pane, command })
         if (shownId === entry.id) rememberRect(command.rect)
         break
       case 'navigate':
