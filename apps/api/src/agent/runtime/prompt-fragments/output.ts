@@ -1,4 +1,4 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { CODING_GUIDANCE, PromptFragment } from '@dltech/atlas-core'
 
 export class OutputShapeFragment extends PromptFragment {
   readonly id = 'output.shape'
@@ -15,6 +15,6 @@ export class CiteFileAndLineFragment extends PromptFragment {
   readonly id = 'output.cite-file-and-line'
 
   text(): string {
-    return 'Point at code as path:line.'
+    return CODING_GUIDANCE.cite
   }
 }

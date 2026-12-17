@@ -51,6 +51,12 @@ export class TurnDriver<T> {
     this.lifecycle = new ThreadLifecycle(args)
   }
 
+  async deliver(input: SendInput): Promise<unknown> {
+    if (this.args.runtime) return this.args.intake.post(laneDraftOf(input))
+    if (this.running?.controller.signal.aborted) await this.running.result
+    return this.send(input)
+  }
+
   async send(input: SendInput): Promise<TurnResult<T>> {
     const running = this.running
     if (!running) return this.start({ input })

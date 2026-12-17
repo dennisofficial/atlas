@@ -12,6 +12,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
+- Opt-in coding, workspace, delegation, MCP and subscription plugins for applications without a daemon.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -90,6 +91,8 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - Pass `definePlugin` plugins in `plugins`. Only the pod slot is used: its tools, hooks and prompt
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
+- [Compose a coding agent](docs/plugins.md#ready-made-plugins) with `codingAgentPlugin()` for Atlas coding guidance, `instructionsPlugin({ root })` for `AGENTS.md` and `skillsPlugin({ directories })` for `SKILL.md` and bundled files. Supply a read-only `WorkspaceFiles` adapter as `files` to use a different filesystem.
+- `await mcpPlugin({ servers })` connects to Streamable HTTP and stdio servers. `subscriptionsPlugin({ adapters })` exposes your event sources through the same `subscription` tool as Atlas Cloud. Call `close()` on each plugin in `finally`. You own credentials and access checks.
 - `webPlugin(options?)` is a ready plugin with the `web_search` and `web_fetch` tools. Pass
   `{ jinaKey: () => process.env.JINA_API_KEY }` to use a Jina key.
 - `defineSdkPlugin({ name, tools?(ctx), hooks?(ctx), prompts?, events? })` builds a full `Plugin`
@@ -125,11 +128,9 @@ The SDK keeps its defaults for the other dependencies.
 
 ### Sub-agents
 
-There are no built-in sub-agents; build one as a tool. The tool creates a child `createAgent` with
-the same store and its own `threadId`, forwards the tool signal to `child.interrupt()`, and returns
-the child's last message. [`examples/sub-agent.ts`](examples/sub-agent.ts) is the complete file.
+`subAgentsPlugin({ model, tools?, toolApproval?, systemPrompt?, maxSteps?, timeoutMs? })` adds `agent_spawn`. Each brief runs on a fresh in-memory thread. The child gets no tools, plugins or permissions from the parent. Grant its tools explicitly. [Coding agent example](examples/coding-agent.ts).
 
-To resume a child, reuse its `threadId` and store. Use a persistent store to resume across processes.
+For persistent children, [build a custom tool](examples/sub-agent.ts). Reuse the child’s `threadId` and store to resume it.
 
 ### Analytics
 

@@ -10,6 +10,7 @@ author reads this package first. Every plugin in `plugins/*` builds its slots wi
   client tier slot types.
 - The capability types: crew, messages, classifier, analytics, sessions, worktrees, routines,
   subscriptions, artifacts and MCP control, each with an `EMPTY_*` default.
+- The provider-neutral `SubscriptionTool` that a plugin builds with its own providers and hooks.
 
 ## Does not own
 
@@ -175,6 +176,12 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
   pod captures a JPEG of the committed page and uploads it there, best effort.
 - `EMPTY_*` (`EMPTY_POD`, `EMPTY_CONTROL`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the
   default a tier spreads.
+- `SubscriptionTool`: the `subscription` tool's shared schema, action dispatch and concurrency
+  rule. Build it with `new SubscriptionTool({description, list, subscribe, unsubscribe})`: `list`
+  and the `subscribe`/`unsubscribe` hooks answer a `ToolOutcome`, and `subscribe` receives
+  `{provider, target, cwd, signal}` with `target` as `''` when the model omits it. The tool's own
+  providers, target resolution and result text stay in the plugin. `ESubscriptionAction` names the
+  actions, and `subscriptionInputSchema` is the strict input schema.
 
 ## Usage
 

@@ -32,6 +32,21 @@ import { SdkUnsupportedError } from './errors'
 import type { SdkIntake } from './intake'
 import { recordLogOf } from './record-log'
 import type { SdkRecord } from './store-record'
+import type { SendInput } from './types'
+
+export const BUILTIN_PLUGIN_NAMES: ReadonlySet<string> = new Set([
+  'web',
+  'coding-agent',
+  'instructions',
+  'skills',
+  'sub-agents',
+  'mcp',
+  'subscriptions',
+])
+
+export type SdkPodContext = PluginPodContext & {
+  deliver?: (input: SendInput) => Promise<unknown>
+}
 
 const unsupported =
   (member: string): (() => never) =>
@@ -74,12 +89,14 @@ export const buildPlugins = (args: {
   intake: SdkIntake
   threadId: ThreadId
   newRunId: () => RunId
+  deliver: (input: SendInput) => Promise<unknown>
 }): PluginComposition => {
   const composed = composePod(args.plugins.map((plugin) => plugin.pod))
   const { record, intake, threadId } = args
   const eventSchema = eventSchemaOf(args.plugins)
   const context = {
     sessionId: args.sessionId,
+    deliver: args.deliver,
     workspaceDirectory: args.workspaceDirectory,
     control,
     crew: EMPTY_CREW,
@@ -102,7 +119,7 @@ export const buildPlugins = (args: {
     live: () => undefined,
     onDaemonEvent: unsupported('onDaemonEvent'),
     log: () => undefined,
-  } as PluginPodContext
+  } as SdkPodContext
   return {
     composed,
     context,

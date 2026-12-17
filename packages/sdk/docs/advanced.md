@@ -74,12 +74,14 @@ const agent = createAgent({ model, cwd: '/path/to/project' })
 
 The in-process SDK runs a loop over a thread, and nothing else. There is no daemon, so no background
 shell, no service and no session state beyond the thread; there is no control plane, so no sessions,
-worktrees, MCP servers, memory, artifacts or routines; there are no sub-agents. Ids are random, not
-shared with a host.
+worktrees, MCP registry, memory, artifacts or routines. A sub-agent exists only as the child of
+`subAgentsPlugin` or of a tool you write. Ids are random, not shared with a host.
 
 A shell command and file access still exist as tools: `bashTool` and `fileTools` from
-`@byatlas/agent-sdk/tools` run in your process, on your machine. What the SDK lacks is the record
-around them, so `afterShell` never fires and a command that outlives the turn is your problem.
+`@byatlas/agent-sdk/tools` run in your process, on your machine. The [coding plugins](./plugins.md#ready-made-plugins)
+add prompts, project instructions, skills, delegation and MCP connections, but no daemon either.
+What the SDK lacks is the record around them, so `afterShell` never fires and a command that
+outlives the turn is your problem.
 
 Reaching for one of those from a plugin member throws `SdkUnsupportedError`, or returns an empty
 stub, as [Plugins](./plugins.md#full-plugins) lists. Reach for a host, or for the API, when a turn
