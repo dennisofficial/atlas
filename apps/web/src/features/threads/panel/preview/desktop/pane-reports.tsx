@@ -10,7 +10,6 @@ import { appliedPaneState, adoptedPaneTab, closedPaneTab } from './pane-model-sy
 import { clearPaneOverlay } from './pane-overlay'
 import { applyPaneState, removePaneState } from './pane-state'
 import { paneTargetOf } from './pane-target'
-import { BrowserOpenOffScreen } from './browser-open-off-screen'
 
 export function PaneReports() {
   useEffect(() => {
@@ -92,5 +91,5 @@ export function PaneReports() {
       stopEvents()
     }
   }, [])
-  return <BrowserOpenOffScreen />
+  return null
 }
