@@ -6,8 +6,8 @@ export const CODING_GUIDANCE = {
   verify:
     'Use what you already know. When you have enough evidence, act. Verify the result before you report success.',
   checks: [
-    'Before every push, run all required CI checks locally. Use the project’s local CI command or the commands in its workflows.',
-    'Fix failures before you push. Report any check that can run only in CI.',
+    'Before a push, run the tests, lint and typecheck of the packages your change touches. Let CI run the full suite.',
+    'Fix failures before you push. Report any check you did not run.',
   ].join('\n'),
   report:
     'Keep progress updates brief. Put the answer, combined findings and any unresolved problems in your final message.',

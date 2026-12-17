@@ -28,12 +28,12 @@ describe('message authority', () => {
 })
 
 describe('verification and publication', () => {
-  it('requires local checks before a push, including projects without a local CI command', () => {
+  it('requires the checks a change touches before a push and leaves the full suite to CI', () => {
     const text = new WorkLoopFragment().text()
-    expect(text).toContain('Before every push, run all required CI checks locally')
-    expect(text).toContain('local CI command')
-    expect(text).toContain('commands in its workflows')
-    expect(text).toContain('Report any check that can run only in CI')
+    expect(text).toContain('run the tests, lint and typecheck of the packages your change touches')
+    expect(text).toContain('Let CI run the full suite')
+    expect(text).toContain('Report any check you did not run')
+    expect(text).not.toContain('local CI command')
     expect(text).not.toContain('read a file back')
   })
 

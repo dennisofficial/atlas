@@ -79,11 +79,10 @@ where the compiler should enforce a dependency rule.
   each with its own cache; every file runs on exactly one shard. The nightly runs everything.
 - Live Docker specs run only with `ATLAS_LIVE_DOCKER=1`, which CI does not set (several need
   repair).
-- Before every push, run `bun run ci:local` until it passes. It runs what the required `ci` check
-  runs (`scripts/ci-local-plan.ts`): lint, a cold typecheck, the AppRouter drift check, every test
-  suite, and each app build that the change reaches. Start the `test-postgres` and `test-redis`
-  services first. Only the macOS rehearsal stays CI-only. CI confirms a green push. It is not the
-  test loop.
+- Before a push, run `bun test`, `bunx biome check` and `tsc --noEmit` in each package you touched.
+  CI runs the full suite. Do not run `bun run ci:local` before a push: on a cold cache it takes
+  longer than CI. It runs the same plan as the `ci` check (`scripts/ci-local-plan.ts`), so use it
+  only to reproduce a CI failure, with the `test-postgres` and `test-redis` services started.
 - A v2 feature whose work outlives a turn or a prepare (a background setup script, a bash call)
   ships a `describeHandoff` scenario in `apps/api/src/agent/__tests__/faults/`. The scenario must
   survive a host draining, a host being SIGKILLed and a pod restart. It must run exactly once.
