@@ -122,7 +122,12 @@ export function ThreadTranscript({
 }) {
   const { user } = useSessionUser()
   const feed = spawns ?? EMPTY_SPAWN_FEED
-  const now = useTranscriptNow({ items, working, spawns: feed.spawns })
+  const now = useTranscriptNow({
+    items,
+    working,
+    spawns: feed.spawns,
+    shells: feed.shells?.docked,
+  })
   const handleRetryWake = useCallback(() => {
     void requestPodWake(sessionId).catch(() => undefined)
   }, [sessionId])

@@ -6,6 +6,7 @@ import {
   type RecordEventBody,
 } from '@dltech/atlas-core'
 import { transcriptEventsOf } from '@dltech/atlas-client/stream'
+import { EShellTone } from '@dltech/atlas-client/transcript'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
 import { durableTranscriptOf, transcriptViewOf } from '../transcript-items'
@@ -75,5 +76,40 @@ describe('the transcript clock', () => {
         ],
       }),
     ).toBe(true)
+  })
+
+  it('ticks while a docked background shell still runs', () => {
+    expect(
+      transcriptClockTicks({
+        items: [],
+        working: false,
+        shells: [
+          {
+            id: 'shell-1',
+            command: 'bun run ci:local',
+            tone: EShellTone.Running,
+            at: '2026-12-04T14:48:47.901Z',
+          },
+        ],
+      }),
+    ).toBe(true)
+  })
+
+  it('stops once every docked shell has ended', () => {
+    expect(
+      transcriptClockTicks({
+        items: [],
+        working: false,
+        shells: [
+          {
+            id: 'shell-1',
+            command: 'bun run ci:local',
+            tone: EShellTone.Done,
+            at: '2026-12-04T14:48:47.901Z',
+            endedAt: '2026-12-04T14:58:47.901Z',
+          },
+        ],
+      }),
+    ).toBe(false)
   })
 })
