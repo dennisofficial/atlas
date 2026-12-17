@@ -1,12 +1,8 @@
 import {
-  HOLDER_STATE_TYPES,
   editsHistory,
-  foldKeyOf,
   initialHostState,
   isVisible,
   queuedSinceOf,
-  resolveBody,
-  blobRefsOf,
   stepHostStateWith,
   type Event,
   type HostState,
@@ -19,36 +15,14 @@ import {
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
 
-import { eventsBytes } from './record-cache-parts'
-import {
-  CLAIM_PAGE_BYTES,
-  CLAIM_PAGE_EVENTS,
-  claimRecord,
-  isWindowMember,
-  type Claimed,
-} from './record-claim'
-import { RecordBlobs, fetchMissingBlobs } from './record-blobs'
+import { NO_VIEWS, contextLoadedData, eventsBytes, foldVersionOfArgs } from './record-cache-parts'
+import { claimRecord, isWindowMember, type Claimed } from './record-claim'
 import { RecordBookkeeping } from './record-bookkeeping'
+import { RecordHydration } from './record-hydration'
 import { RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
-import { readEventAtSeq, readPagesOf } from './record-pages'
-import { FactValues, resolveStateRefs } from './record-refs'
+import { resolveStateRefs } from './record-refs'
+import { RecordValues } from './record-values'
 import { RecordWindow } from './record-window'
-
-const NO_VIEWS: readonly PluginViewFold[] = []
-
-let keyWithoutViews: string | undefined
-
-const foldVersionOfArgs = (args: {
-  foldVersion?: string | undefined
-  views?: readonly PluginViewFold[] | undefined
-}): string => {
-  if (args.foldVersion !== undefined) return args.foldVersion
-  if (args.views === undefined || args.views.length === 0) {
-    keyWithoutViews ??= foldKeyOf({ views: NO_VIEWS })
-    return keyWithoutViews
-  }
-  return foldKeyOf({ views: args.views })
-}
 
 export type RecordCacheArgs = {
   plane: ControlPlane
@@ -62,17 +36,13 @@ export type RecordCacheArgs = {
 export class RecordCache {
   private state: HostState
   private readonly window = new RecordWindow()
-  private hydrated: RecordEvent[] | undefined = undefined
-  private hydrating: { generation: number; run: Promise<readonly RecordEvent[]> } | undefined
-  private generation = 0
+  private readonly hydration: RecordHydration
   private needsReload = false
   private readonly book = new RecordBookkeeping(() => this.state.book)
-  private blobs = new RecordBlobs()
+  private readonly values: RecordValues
   private meter = new RecordLoadMeter(() => 0)
-  private fetchedBytes = 0
   private head: LogHead = { seq: 0, hash: '' as LogHead['hash'] }
   private claimedPath: Claimed | undefined
-  private factValues = new FactValues()
   private reloaded: (() => void) | undefined
   private contextRead: RecordLoadReport | undefined
   private log: LogPort | undefined
@@ -83,6 +53,17 @@ export class RecordCache {
   constructor(private readonly args: RecordCacheArgs) {
     this.state = { ...initialHostState, threadId: args.threadId }
     this.foldKey = foldVersionOfArgs(args)
+    this.values = new RecordValues({
+      plane: args.plane,
+      threadId: args.threadId,
+      meter: () => this.meter,
+    })
+    this.hydration = new RecordHydration({
+      plane: args.plane,
+      threadId: args.threadId,
+      window: this.window,
+      resolveBlobsOf: (events) => this.resolveBlobsOf(events),
+    })
   }
 
   foldVersion(): string {
@@ -102,11 +83,12 @@ export class RecordCache {
     cache.log = args.log
     cache.clock = args.now ?? (() => performance.now())
     await cache.claim({ lazyBase: true })
-    if (cache.fetchedBytes > 0) {
+    const fetched = cache.values.fetchedBlobs()
+    if (fetched.bytes > 0) {
       args.log?.info({
         source: 'holder.record',
         message: 'resolved blob values into the record cache',
-        data: { blobs: cache.blobs.size(), bytes: cache.fetchedBytes },
+        data: fetched,
       })
     }
     const report = meter.report((cache.claimedPath as Claimed).path)
@@ -160,7 +142,7 @@ export class RecordCache {
     const state = await resolveStateRefs({
       state: claimed.state,
       window: claimed.window,
-      load: (seq) => this.readEventAt(seq),
+      load: (seq) => this.values.readEventAt(seq),
       resolved: (event) => this.resolvedEvent(event),
     })
     const { loadBase, loadContext } = claimed
@@ -181,45 +163,18 @@ export class RecordCache {
   }
 
   private reportContextLoaded(laps: { loadMs: number; prependMs: number }): void {
-    const read = this.contextRead
     this.log?.info({
       source: 'holder.record',
       message: 'loaded the model context',
-      data: {
-        loadMs: Math.round(laps.loadMs),
-        prependMs: Math.round(laps.prependMs),
-        ...(read === undefined
-          ? {}
-          : {
-              events: read.events,
-              pages: read.pages,
-              readMs: read.readMs,
-              decodeMs: read.decodeMs,
-              blobMs: read.blobMs,
-              blobs: read.blobs,
-              blobBytes: read.blobBytes,
-            }),
-      },
-    })
-  }
-
-  private readEventAt(seq: number): Promise<RecordEvent | undefined> {
-    return readEventAtSeq({
-      plane: this.args.plane,
-      threadId: this.args.threadId,
-      seq,
-      onEvent: (event) => this.resolveBlobsOf([event]),
+      data: contextLoadedData({ laps, read: this.contextRead }),
     })
   }
 
   private adopt(claimed: Claimed): void {
     this.claimedPath = claimed
     this.state = claimed.state
-    this.hydrated = undefined
-    this.hydrating = undefined
-    this.generation += 1
-    this.factValues = new FactValues()
-    this.blobs.prune(claimed.window)
+    this.hydration.reset()
+    this.values.adopt(claimed.window)
     this.window.reset({
       events: claimed.window,
       floor: claimed.floor,
@@ -238,17 +193,12 @@ export class RecordCache {
     this.reloaded?.()
   }
 
-  async resolveBlobsOf(events: readonly RecordEvent[], meter?: RecordLoadMeter): Promise<void> {
-    this.fetchedBytes += await fetchMissingBlobs({
-      plane: this.args.plane,
-      blobs: this.blobs,
-      meter: meter ?? this.meter,
-      events,
-    })
+  resolveBlobsOf(events: readonly RecordEvent[], meter?: RecordLoadMeter): Promise<void> {
+    return this.values.resolveBlobsOf(events, meter)
   }
 
   resolvedBlobBytes(): number {
-    return this.blobs.retainedBytes()
+    return this.values.retainedBytes()
   }
 
   retainedBytes(): number {
@@ -256,18 +206,11 @@ export class RecordCache {
   }
 
   resolvedEvent(event: RecordEvent): RecordEvent {
-    if (blobRefsOf(event).length === 0) return event
-    return resolveBody({ body: event, values: this.blobs.valuesOf() })
+    return this.values.resolvedEvent(event)
   }
 
   factValue(args: { value: unknown }): Promise<unknown> {
-    return this.factValues.valueOf({
-      value: args.value,
-      load: async (seq) => {
-        const event = await this.readEventAt(seq)
-        return event === undefined ? undefined : this.resolvedEvent(event)
-      },
-    })
+    return this.values.factValue(args)
   }
 
   currentHead(): LogHead {
@@ -294,39 +237,12 @@ export class RecordCache {
     return this.window.loadedEvents()
   }
 
-  async fullEvents(): Promise<readonly RecordEvent[]> {
-    await this.window.ready()
-    if (this.window.floorSeq() <= 1) return this.window.all()
-    if (this.hydrated !== undefined) return this.hydrated
-    if (this.hydrating?.generation !== this.generation) {
-      this.hydrating = { generation: this.generation, run: this.hydrate() }
-    }
-    return await this.hydrating.run
-  }
-
-  private async hydrate(): Promise<readonly RecordEvent[]> {
-    const generation = this.generation
-    const floor = this.window.floorSeq()
-    const below = await readPagesOf({
-      plane: this.args.plane,
-      threadId: this.args.threadId,
-      afterSeq: 0,
-      visible: true,
-      hiddenTypes: HOLDER_STATE_TYPES,
-      pageSize: CLAIM_PAGE_EVENTS,
-      maxPageBytes: CLAIM_PAGE_BYTES,
-      throughSeq: floor - 1,
-      yieldBetween: true,
-      onPage: (events) => this.resolveBlobsOf(events),
-    })
-    if (generation !== this.generation) return this.fullEvents()
-    this.hydrated = [...below, ...this.window.loadedEvents()]
-    return this.hydrated
+  fullEvents(): Promise<readonly RecordEvent[]> {
+    return this.hydration.full()
   }
 
   hydratedEvents(): readonly RecordEvent[] | undefined {
-    if (!this.window.isLoaded()) return undefined
-    return this.window.floorSeq() <= 1 ? this.window.all() : this.hydrated
+    return this.hydration.loaded()
   }
 
   visibleLoopEvents(): Event[] {
@@ -350,7 +266,7 @@ export class RecordCache {
     head: LogHead
     resolved?: ReadonlyMap<string, unknown> | undefined
   }): void {
-    for (const [hash, value] of args.resolved ?? []) this.blobs.retainLocal({ hash, value })
+    if (args.resolved !== undefined) this.values.retainLocal(args.resolved)
     for (const event of args.events) {
       if (event.seq <= this.state.atSeq) continue
       if (editsHistory(event)) this.needsReload = true
@@ -362,7 +278,7 @@ export class RecordCache {
       })
       if (!isWindowMember({ visibility: this.state.visibility, event })) continue
       this.window.push({ event, resolved, visible: isVisible(this.state.visibility, event) })
-      this.hydrated?.push(event)
+      this.hydration.push(event)
     }
     if (args.head.seq >= this.head.seq) this.head = args.head
   }
