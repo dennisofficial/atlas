@@ -1,3 +1,8 @@
+import {
+  type ESidebarDensity,
+  SIDEBAR_DENSITY_CHOICES,
+  SIDEBAR_DENSITY_TITLE,
+} from '@dltech/atlas-client/stream'
 import type { HeaderBarButtonItem, SearchBarProps } from 'react-native-screens'
 
 import { ESessionsListLayout } from '../layout/posture'
@@ -29,14 +34,41 @@ const archivedBarItemOf = ({ onPress }: { onPress: () => void }): HeaderBarButto
   type: 'button',
 })
 
+const densityBarItemOf = ({
+  density,
+  onDensity,
+}: {
+  density: ESidebarDensity
+  onDensity: (density: ESidebarDensity) => void
+}): HeaderBarButtonItem => ({
+  accessibilityLabel: 'View options',
+  icon: { type: 'sfSymbol', name: 'slider.horizontal.3' },
+  menu: {
+    title: SIDEBAR_DENSITY_TITLE,
+    singleSelection: true,
+    items: SIDEBAR_DENSITY_CHOICES.map((choice) => ({
+      onPress: () => onDensity(choice.density),
+      state: choice.density === density ? 'on' : 'off',
+      title: choice.label,
+      type: 'action',
+    })),
+  },
+  type: 'menu',
+})
+
 export const drawerBarItemsOf = ({
+  density,
+  onDensity,
   onNewSession,
   onOpenArchive,
 }: {
+  density: ESidebarDensity
+  onDensity: (density: ESidebarDensity) => void
   onNewSession: () => void
   onOpenArchive: () => void
 }): { right: HeaderBarButtonItem[] } => ({
   right: [
+    densityBarItemOf({ density, onDensity }),
     archivedBarItemOf({ onPress: onOpenArchive }),
     newSessionBarItemOf({ onPress: onNewSession }),
   ],

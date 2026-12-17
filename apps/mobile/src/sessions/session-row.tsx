@@ -1,5 +1,5 @@
 import { relativeTime } from '@dltech/atlas-client/settings'
-import { ESessionDisplay } from '@dltech/atlas-client/stream'
+import { ESessionDisplay, ESidebarDensity } from '@dltech/atlas-client/stream'
 import {
   EFontFamily,
   ETextRole,
@@ -15,12 +15,14 @@ import { CalendarClock } from 'lucide-react-native'
 import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native'
 import { Pressable } from 'react-native-gesture-handler'
 
+import { CompactWork } from './compact-work'
 import type { ISessionEntry } from './session-groups'
 import { rowFillOf } from './session-row-fill'
 import { sessionRowActionsOf } from './session-row-actions'
 import { ROW_LINE_GAP, ROW_PADDING_Y } from './session-row-layout'
 import { rowStatusLabelOf } from './session-status-label'
 import { StatusIcon } from './status-icon'
+import { useSessionDensity } from './use-session-density'
 import { WorkSummary } from './work-summary'
 
 const ROUTINE_ICON_SIZE = 16
@@ -60,6 +62,7 @@ export const SessionRow = ({
 }) => {
   const theme = useTheme()
   const dark = useIsDark()
+  const compact = useSessionDensity().density === ESidebarDensity.Compact
   const status = rowStatusLabelOf(entry.status)
   const fill = rowFillOf({ dark })
   const selectedFill = withAlpha({ color: theme[fill.selected.color], alpha: fill.selected.alpha })
@@ -70,6 +73,9 @@ export const SessionRow = ({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={
+        compact ? [entry.title, status].filter((part) => part !== undefined).join(', ') : undefined
+      }
       accessibilityState={{ selected }}
       accessibilityActions={actions.length === 0 ? undefined : actions}
       onAccessibilityAction={handleAccessibilityAction}
@@ -84,7 +90,12 @@ export const SessionRow = ({
         <View style={styles.iconSlot}>
           <StatusIcon status={entry.status} unread={entry.unread} />
         </View>
-        <Text size={ETextRole.Base} numberOfLines={2} style={styles.title}>
+        {compact ? (
+          <View style={styles.iconSlot}>
+            <CompactWork work={entry.work} />
+          </View>
+        ) : null}
+        <Text size={ETextRole.Base} numberOfLines={compact ? 1 : 2} style={styles.title}>
           {entry.title}
         </Text>
         {entry.routine ? (
@@ -93,19 +104,21 @@ export const SessionRow = ({
           </View>
         ) : null}
       </View>
-      <View style={styles.secondary}>
-        <View style={styles.details}>
-          {status === undefined ? null : (
-            <Text size={ETextRole.Xs} tone={statusToneOf(entry.status)} numberOfLines={1}>
-              {status}
-            </Text>
-          )}
-          <WorkSummary work={entry.work} />
+      {compact ? null : (
+        <View style={styles.secondary}>
+          <View style={styles.details}>
+            {status === undefined ? null : (
+              <Text size={ETextRole.Xs} tone={statusToneOf(entry.status)} numberOfLines={1}>
+                {status}
+              </Text>
+            )}
+            <WorkSummary work={entry.work} />
+          </View>
+          <Text size={ETextRole.Xs} family={EFontFamily.Mono} tone={ETextTone.Muted}>
+            {relativeTime({ from: entry.updatedAt, now })}
+          </Text>
         </View>
-        <Text size={ETextRole.Xs} family={EFontFamily.Mono} tone={ETextTone.Muted}>
-          {relativeTime({ from: entry.updatedAt, now })}
-        </Text>
-      </View>
+      )}
     </Pressable>
   )
 }

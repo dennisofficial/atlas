@@ -1,3 +1,4 @@
+import { SIDEBAR_DENSITY_TITLE } from '@dltech/atlas-client/stream'
 import {
   Button,
   EButtonSize,
@@ -8,7 +9,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
-import { Archive, PanelLeft } from 'lucide-react-native'
+import { Archive, PanelLeft, SlidersHorizontal } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,9 +20,11 @@ import { NewSessionButton } from '../navigation/new-session-button'
 import { showsHideSessionsButtonOf } from './drawer-layout'
 import { archivedHrefOf } from './archive-route'
 import { SearchField } from './search-field'
+import { nextSessionDensityOf } from './session-density'
 import type { ISessionEntry } from './session-groups'
 import { useSessionsDrawer } from './sessions-drawer-state'
 import { SessionsList } from './sessions-list'
+import { useSessionDensity } from './use-session-density'
 
 export const SessionsDrawerShell = ({
   activeId,
@@ -35,6 +38,8 @@ export const SessionsDrawerShell = ({
   const [query, setQuery] = useState('')
   const { setOpen } = useSessionsDrawer()
   const handleHide = () => setOpen(false)
+  const { density, setDensity } = useSessionDensity()
+  const handleDensity = () => setDensity(nextSessionDensityOf(density))
   return (
     <View style={[styles.content, { paddingTop: insets.top + space(2) }]}>
       <View style={styles.header}>
@@ -48,6 +53,13 @@ export const SessionsDrawerShell = ({
         </Text>
         <View style={styles.actions}>
           <AccountButton />
+          <Button
+            label={`${SIDEBAR_DENSITY_TITLE}: ${density}`}
+            icon={SlidersHorizontal}
+            variant={EButtonVariant.Ghost}
+            size={EButtonSize.IconLg}
+            onPress={handleDensity}
+          />
           <Button
             label="Archived sessions"
             icon={Archive}

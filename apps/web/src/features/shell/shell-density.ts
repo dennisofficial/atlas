@@ -1,11 +1,9 @@
 'use client'
 
+import { ESidebarDensity, sidebarDensityOf } from '@dltech/atlas-client/stream'
 import { useSyncExternalStore } from 'react'
 
-export enum ESidebarDensity {
-  Comfortable = 'comfortable',
-  Compact = 'compact',
-}
+export { ESidebarDensity }
 
 const STORAGE_KEY = 'atlas:sidebar-density'
 const listeners = new Set<() => void>()
@@ -19,11 +17,7 @@ function publish(next: ESidebarDensity) {
 
 function readStoredDensity() {
   try {
-    publish(
-      window.localStorage.getItem(STORAGE_KEY) === ESidebarDensity.Compact
-        ? ESidebarDensity.Compact
-        : ESidebarDensity.Comfortable,
-    )
+    publish(sidebarDensityOf(window.localStorage.getItem(STORAGE_KEY)))
   } catch {}
 }
 

@@ -27,6 +27,7 @@ import {
 } from './drawer-search'
 import type { ISessionEntry } from './session-groups'
 import { SessionsList } from './sessions-list'
+import { useSessionDensity } from './use-session-density'
 
 type TDrawerScreenProps = {
   activeId: string | null
@@ -51,6 +52,7 @@ const DrawerScreen = ({ activeId, onOpen }: TDrawerScreenProps) => {
   const [search, setSearch] = useState(emptyDrawerSearchOf)
   const nativeSearch = usesNativeSearchOf({ listLayout: posture.sessionsList })
   const glass = usesGlassHeader()
+  const { density, setDensity } = useSessionDensity()
 
   const handleNewSession = () => router.push('/new')
   const handleOpenArchive = () => router.push(archivedHrefOf({}))
@@ -66,6 +68,8 @@ const DrawerScreen = ({ activeId, onOpen }: TDrawerScreenProps) => {
   const handleSearchCancel = () => setSearch(searchClearedOf)
 
   const items = drawerBarItemsOf({
+    density,
+    onDensity: setDensity,
     onNewSession: handleNewSession,
     onOpenArchive: handleOpenArchive,
   })

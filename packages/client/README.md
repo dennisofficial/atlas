@@ -354,6 +354,10 @@ The headless client library that web, the TUI and the mobile app share.
 - `sidebarProjectMove({ ids, projectId, to })`: the `{ projectId, beforeProjectId }` a drag of
   `projectId` into the slot at `to` produces, or `null` when the project is gone or nothing moves. `reorderedProjects({ projects, move })`
   applies such a move to any `{ id }` projects and keeps every field.
+- `ESidebarDensity`, `sidebarDensityOf(stored)`, `SIDEBAR_DENSITY_CHOICES` and
+  `SIDEBAR_DENSITY_TITLE`: the session row density of the sidebar view options. Comfortable shows
+  two lines per row and Compact one. `sidebarDensityOf` reads a stored value and falls back to
+  Comfortable. Each surface stores the choice on its own device.
 - `createProjectMoveGate()`: the move-in-flight rule every surface shares. `startMove()` counts a
   move that is under way, `requestRefresh()` answers whether to read the projects at once or hold
   until the last move settles, `settleMove()` closes one move and answers `true` when a held read
