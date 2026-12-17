@@ -56,11 +56,11 @@ const turns: TurnSpend[] = [
 ]
 
 const foldedTo = (args: { events: Event[]; turns?: TurnSpend[]; splits: number[] }): void => {
+  const full = durableEntries({ events: args.events, turns: args.turns })
   for (const split of args.splits) {
     const fold = createTranscriptFold()
     fold({ events: args.events.slice(0, split), turns: args.turns })
     const incremental = fold({ events: args.events, turns: args.turns })
-    const full = durableEntries({ events: args.events, turns: args.turns })
     expect(incremental).toEqual(full)
   }
 }

@@ -23,13 +23,25 @@ import type { TranscriptEntry } from './transcript-model'
 import { turnsBySeq } from './turn-rows'
 import type { TurnSpend } from './turn-spend'
 
+function visibleEventsOf(events: readonly Event[]): Event[] {
+  const landedShells = new Set<string>()
+  return events.filter((event) => {
+    if (event.type !== 'background-shell-ended' || event.notice === undefined) {
+      return !isNoticeArrival(event)
+    }
+    if (landedShells.has(event.notice.id)) return false
+    landedShells.add(event.notice.id)
+    return true
+  })
+}
+
 export function durableEntries(args: {
   events: readonly Event[]
   turns?: readonly TurnSpend[] | undefined
   pluginEntries?: readonly TranscriptEntryFold[] | undefined
   fragments?: FragmentCache | undefined
 }): TranscriptEntry[] {
-  const events = summariesAtTarget(args.events.filter((event) => !isNoticeArrival(event)))
+  const events = summariesAtTarget(visibleEventsOf(args.events))
   const repeated = new Set([...redundantEndingIds(events), ...supersededEndingIds(events)])
   const dropped = droppedShellEndingIds({ events, repeated })
   const opened = new Map<string, ToolRun>(toolRuns(events).map((run) => [run.openedBy, run]))

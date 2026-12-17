@@ -31,6 +31,20 @@ const endingsOf = (drafts: Parameters<typeof log>[0]): BackgroundShellEndedEntry
     (entry): entry is BackgroundShellEndedEntry => entry.kind === EEntryKind.BackgroundShellEnded,
   )
 
+describe('the shell card and its transcript position', () => {
+  const arrival = shellEnded({ notice: { id: 'notice', stage: 'arrived' } })
+  const delivery = shellEnded({ notice: { id: 'notice', stage: 'delivered' } })
+
+  it('lands immediately at the same event as the shell lifecycle', () => {
+    expect(endingsOf([arrival]).map((entry) => entry.key)).toEqual(['event-1'])
+    expect(endingsOf([arrival, delivery]).map((entry) => entry.key)).toEqual(['event-1'])
+  })
+
+  it('keeps a delivery when the arrival is outside the window', () => {
+    expect(endingsOf([delivery]).map((entry) => entry.key)).toEqual(['event-1'])
+  })
+})
+
 describe('a teardown that re-recorded a shell its turn had already settled', () => {
   it('keeps only the ending that carried the output', () => {
     const endings = endingsOf([

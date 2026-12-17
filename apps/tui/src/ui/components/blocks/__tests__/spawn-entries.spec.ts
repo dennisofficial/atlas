@@ -141,20 +141,6 @@ const spawnedEventOf = (agentId: string, group?: string): RecordEvent =>
     ...(group === undefined ? {} : { group }),
   })
 
-const turnStartedEventOf = (turnId: string): RecordEvent =>
-  recordOf({ type: 'turn-started', turnId, cause: 'input' })
-
-const reportedEventOf = (args: { agentId: string; at: string }): RecordEvent =>
-  recordOf({
-    type: 'agent-reported',
-    agentId: args.agentId,
-    agentType: 'builder',
-    intent: 'Move jobs',
-    prose: 'a note',
-    kind: 'progress',
-    at: args.at,
-  })
-
 const endingEventOf = (args: {
   agentId: string
   at: string
@@ -239,21 +225,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Entry])
   })
 
-  it('lands a held fleet member at its release as one card', () => {
-    const events = [
-      turnStartedEventOf('t1'),
-      spawnedEventOf('thr_a', 'step-1'),
-      spawnedEventOf('thr_b', 'step-1'),
-      endingEventOf({
-        agentId: 'thr_a',
-        at: '2026-10-22T10:00:05.000Z',
-        prose: 'a done',
-        held: true,
-      }),
-      reportedEventOf({ agentId: 'thr_c', at: '2026-10-22T10:00:06.000Z' }),
-      endingEventOf({ agentId: 'thr_b', at: '2026-10-22T10:00:09.000Z', prose: 'b done' }),
-      turnStartedEventOf('t2'),
-    ]
+  it('lands every ended fleet member as one card', () => {
     const spawns = [
       spawnItemOf({
         agentId: 'thr_a',
@@ -268,7 +240,7 @@ describe('spawnDisplayEntriesOf placement', () => {
         group: 'step-1',
       }),
     ]
-    const dock = spawnDockOf({ items: spawns, events })
+    const dock = spawnDockOf({ items: spawns })
     const displays = spawnDisplayEntriesOf({
       entries: [
         reportedEntryOf({ agentId: 'thr_c' }),

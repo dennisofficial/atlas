@@ -134,15 +134,7 @@ export function ChatScreen(props: {
       }),
     [transcript.events, transcript.foldable],
   )
-  const dock = useMemo(
-    () =>
-      spawnDockOf({
-        items: spawns,
-        events: transcript.rawEvents,
-        lifecycle: transcript.foldable,
-      }),
-    [spawns, transcript.rawEvents, transcript.foldable],
-  )
+  const dock = useMemo(() => spawnDockOf({ items: spawns }), [spawns])
 
   const shellCards = useMemo(
     () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),

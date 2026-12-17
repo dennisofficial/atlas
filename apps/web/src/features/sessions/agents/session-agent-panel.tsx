@@ -215,6 +215,7 @@ function AgentPanelBody({
               <ThreadTranscript
                 sessionId={sessionId}
                 items={transcriptItems}
+                answers={transcript.answers}
                 spawns={transcript.spawns}
                 failureCard={null}
                 failedLabel={null}

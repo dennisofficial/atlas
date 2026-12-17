@@ -56,6 +56,7 @@ export default function AgentScreen() {
       <McpIconsProvider icons={agent.mcpIcons}>
         <Transcript
           rows={agent.loaded ? agent.rows : NO_ROWS}
+          answerIds={agent.answerIds}
           docked={agent.loaded ? agent.docked : NO_DOCKED}
           shells={agent.loaded ? agent.shells : undefined}
           working={agent.loaded && agent.turnRunning}

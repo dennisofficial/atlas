@@ -168,8 +168,8 @@ export function rowsOf(args: {
     }
     if (entry.kind === EEntryKind.BackgroundShellEnded) {
       const shell = args.shells?.landed.get(eventIdOfEntryKey(entry.key))
+      if (shell !== undefined || entry.failed !== true) flush()
       if (shell !== undefined) {
-        flush()
         push(shellRowOf(shell))
         continue
       }

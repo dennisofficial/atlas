@@ -112,7 +112,7 @@ export function SubagentGroup({
         onClick={handleToggle}
         className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-foreground/[0.04] focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <span className="flex shrink-0 -space-x-1">
+        <span className="hidden shrink-0 -space-x-1 @md:flex">
           {shown.map((mark) => (
             <MarkTile key={mark.key} mark={mark} />
           ))}
@@ -121,12 +121,12 @@ export function SubagentGroup({
         <span className="min-w-0 truncate whitespace-nowrap text-sm text-foreground">{title}</span>
         <StateMark running={running} failed={failed} />
         <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{counts}</span>
-        <span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+        <span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground @max-sm:sr-only">
           {span}
         </span>
         <ChevronRightIcon
           className={cn(
-            'size-3.5 shrink-0 text-muted-foreground/50 transition-transform',
+            'size-3.5 shrink-0 text-muted-foreground/50 transition-transform @max-sm:ml-auto',
             open && 'rotate-90',
           )}
         />

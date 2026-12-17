@@ -23,6 +23,7 @@ export enum ETurnClosing {
 }
 
 export enum ETurnFoldLabel {
+  Working = 'working',
   Worked = 'worked',
   Continued = 'continued',
   Stopped = 'stopped',
@@ -197,25 +198,63 @@ export function turnFoldSpanOf(args: TurnFoldArgs): TurnFoldSpan | null {
   if (first === undefined) return null
   if (!body.some((part) => part.kind === ETurnPart.Work)) return null
   if (body.some(blocksFold)) return null
-  const stopped = selection.stopped
-  const startedAt = startOf(first)
-  const endedAt = selection.answer === undefined ? latestEndOf(body) : selection.answer.at
+  const span = spanOf({ ...selection, opening: args.opening, closing: args.closing })
+  return body.length - span.shownWhenFolded.length <= 1 ? null : span
+}
+
+export function backgroundFoldSpanOf(args: {
+  body: readonly TurnPart[]
+  answer: TurnPart | undefined
+  running: boolean
+  keepUnsettled?: boolean
+  opening: ETurnOpening
+}): TurnFoldSpan {
+  const last = args.answer ?? args.body.at(-1)
+  const stopped = last !== undefined && isStoppedPart(last)
+  const keep = args.body.flatMap((part, index) => {
+    if (part.kind === ETurnPart.Message && (args.running || part.streaming || !args.answer))
+      return [index]
+    if (part.kind === ETurnPart.Work && part.unsettled && (!args.running || args.keepUnsettled))
+      return [index]
+    return []
+  })
+  const span = spanOf({
+    body: args.body,
+    opening: args.opening,
+    keep,
+    closing: ETurnClosing.End,
+    answer: args.answer?.kind === ETurnPart.Message ? args.answer : undefined,
+    stopped,
+    endsOnStoppedWork: stopped && last?.kind === ETurnPart.Work,
+  })
+  return args.running ? { ...span, label: ETurnFoldLabel.Working } : span
+}
+
+function spanOf(
+  args: FoldSelection & {
+    opening: ETurnOpening
+    closing: ETurnClosing
+    keep?: readonly number[]
+  },
+): TurnFoldSpan {
+  const { body, stopped, answer } = args
+  const first = body[0]
+  const startedAt = first === undefined ? undefined : startOf(first)
+  const endedAt = answer === undefined ? latestEndOf(body) : answer.at
   const retained = retainedReplyIndexes({
     body,
     closing: args.closing,
-    answer: selection.answer,
+    answer,
     stopped,
   })
-  const shownWhenFolded = [...new Set([...shownWhenFoldedOf(body), ...retained])].sort(
-    (left, right) => left - right,
-  )
-  if (body.length - shownWhenFolded.length <= 1) return null
+  const visible = new Set([...shownWhenFoldedOf(body), ...retained, ...(args.keep ?? [])])
+  const shownWhenFolded = [...visible].sort((left, right) => left - right)
   return {
     label: labelOf({ stopped, opening: args.opening }),
     bodyLength: body.length,
     shownWhenFolded,
     keptCalls: keptCallsOf(body),
-    endsOnStoppedWork: selection.endsOnStoppedWork,
+    endsOnStoppedWork: args.endsOnStoppedWork,
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(endedAt === undefined ? {} : { endedAt }),
     durationMs: spanMsOf({ startedAt, endedAt }),
@@ -224,6 +263,7 @@ export function turnFoldSpanOf(args: TurnFoldArgs): TurnFoldSpan | null {
 }
 
 export function turnFoldLabelText(args: { label: ETurnFoldLabel; duration: string }): string {
+  if (args.label === ETurnFoldLabel.Working) return 'Working'
   if (args.label === ETurnFoldLabel.Stopped) {
     return args.duration === '' ? 'You stopped' : `You stopped after ${args.duration}`
   }

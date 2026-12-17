@@ -228,6 +228,7 @@ export function ArchivedSessionView({
               <ThreadTranscript
                 sessionId={sessionId}
                 items={items}
+                answers={view.answers}
                 spawns={view.spawns}
                 marks={railMarks}
                 onRevealMark={handleRevealMark}

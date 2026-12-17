@@ -42,6 +42,7 @@ const NO_SHELLS: readonly ShellCardItem[] = []
 
 export const Transcript = ({
   rows: allRows,
+  answerIds,
   docked,
   shells,
   working,
@@ -67,6 +68,7 @@ export const Transcript = ({
   onRetryWake,
 }: {
   rows: readonly ThreadRow[]
+  answerIds?: ReadonlySet<string> | undefined
   docked: readonly SpawnItem[]
   shells?: readonly ShellCardItem[] | undefined
   working: boolean
@@ -99,6 +101,7 @@ export const Transcript = ({
     rows: allRows,
     running: working,
     threadId,
+    answerIds,
   })
   const { rows: groupedRows, handleToggleGroup } = useSpawnGroups({
     rows: foldedRows,

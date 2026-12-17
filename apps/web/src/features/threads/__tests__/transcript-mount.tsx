@@ -47,6 +47,7 @@ type MountArgs = {
   client?: QueryClient
   rows?: TranscriptRow[]
   spawns?: SpawnFeed
+  answers?: ReadonlySet<string>
   failureCard?: RunFailureCardProps | null
   failedLabel?: string | null
   working?: boolean
@@ -65,6 +66,7 @@ export const treeOf = (args: MountArgs) => (
         sessionId="ses-transcript"
         items={args.rows ?? items}
         {...(args.spawns === undefined ? {} : { spawns: args.spawns })}
+        {...(args.answers === undefined ? {} : { answers: args.answers })}
         failureCard={args.failureCard ?? null}
         failedLabel={args.failedLabel ?? null}
         working={args.working ?? false}

@@ -57,10 +57,12 @@ export function shellCardsOf(args: { events: readonly RecordEvent[] }): ShellCar
       })
       continue
     }
+    const tone = shellToneOf(ended)
+    if (tone !== EShellTone.Failed) continue
     landed.set(ended.id as string, {
       id: shellKey(lifecycle.started),
       command: lifecycle.command,
-      tone: shellToneOf(ended),
+      tone,
       ...(lifecycle.description === undefined ? {} : { description: lifecycle.description }),
       at: lifecycle.started.at,
       endedAt: ended.at,

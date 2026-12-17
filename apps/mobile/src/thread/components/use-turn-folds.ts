@@ -9,10 +9,12 @@ export const useTurnFolds = ({
   rows,
   running,
   threadId,
+  answerIds,
 }: {
   rows: readonly ThreadRow[]
   running: boolean
   threadId: string | undefined
+  answerIds: ReadonlySet<string> | undefined
 }) => {
   const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(NONE)
 
@@ -21,8 +23,8 @@ export const useTurnFolds = ({
   }, [threadId])
 
   const folded = useMemo(
-    () => foldedRowsOf({ rows, running, openFolds }),
-    [rows, running, openFolds],
+    () => foldedRowsOf({ rows, running, openFolds, answerIds }),
+    [rows, running, openFolds, answerIds],
   )
 
   const handleToggleFold = useCallback((id: string) => {

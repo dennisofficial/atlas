@@ -1,31 +1,28 @@
 import { useMemo } from 'react'
 
-import { EFoldRowKind, foldedRowsOf, type FoldRow } from '../../store/turn-folds'
-import { ESpawnDisplayKind, type SpawnDisplayEntry } from '../components/blocks/spawn-entries'
+import type { RecordEvent } from '@dltech/atlas-core'
+import { turnAnswerIdsOf } from '@dltech/atlas-client/transcript'
+
+import { backgroundFoldRowsOf } from '../components/blocks/background-fold'
+import type { SpawnDisplayEntry } from '../components/blocks/spawn-entries'
 import type { TranscriptRow } from '../components/transcript-entries'
 
 export function useFoldedRows(args: {
   displays: readonly SpawnDisplayEntry[]
   running: boolean
   opened: ReadonlySet<string>
+  events?: readonly RecordEvent[] | undefined
 }): readonly TranscriptRow[] {
-  const { displays, running, opened } = args
+  const { displays, running, opened, events } = args
+  const answerIds = useMemo(() => turnAnswerIdsOf(events ?? []), [events])
   return useMemo(
     () =>
-      foldedRowsOf<TranscriptRow>({
+      backgroundFoldRowsOf({
         rows: displays,
-        entryOf: (row) => (row.kind === ESpawnDisplayKind.Entry ? row.entry : undefined),
-        rowOf: (entry) => ({ kind: ESpawnDisplayKind.Entry, key: entry.key, entry }),
         running,
+        answerIds,
         openFolds: opened,
-        foldRowOf: (fold, open): FoldRow => ({
-          kind: EFoldRowKind.Fold,
-          key: fold.id,
-          label: fold.label,
-          open,
-          files: fold.span.files,
-        }),
       }),
-    [displays, running, opened],
+    [displays, running, answerIds, opened],
   )
 }

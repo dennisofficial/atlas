@@ -9,6 +9,7 @@ import {
   type RevealGate,
   type TranscriptFold,
 } from '@dltech/atlas-client/transcript'
+import { turnAnswerIdsOf } from '@dltech/atlas-client/transcript'
 import { resumePointOf } from '@dltech/atlas-core'
 
 import {
@@ -26,7 +27,10 @@ type TranscriptExtras = {
   sessionNameOf?: SessionNameOf | undefined
 }
 
-export type SessionTranscript = ThreadTranscriptView & { spawns: SpawnFeed }
+export type SessionTranscript = ThreadTranscriptView & {
+  spawns: SpawnFeed
+  answers: ReadonlySet<string>
+}
 
 export const sessionDurableOf = (args: {
   events: SessionSnapshot['events']
@@ -42,6 +46,7 @@ export const sessionDurableOf = (args: {
   return {
     transcript,
     resume: resumePointOf({ events: args.foldable }),
+    answers: turnAnswerIdsOf(args.events),
     spawns: spawnFeedOfEvents({
       durable: transcript,
       events: args.events,
@@ -86,7 +91,11 @@ export const sessionTranscriptWith = (
     ...(snapshot.reveal === undefined ? {} : { reveal: snapshot.reveal }),
     ...(snapshot.sessionNameOf === undefined ? {} : { sessionNameOf: snapshot.sessionNameOf }),
   })
-  return { ...view, spawns: snapshot.durable.spawns }
+  return {
+    ...view,
+    spawns: snapshot.durable.spawns,
+    answers: snapshot.durable.answers,
+  }
 }
 
 export const sessionTranscriptOf = (

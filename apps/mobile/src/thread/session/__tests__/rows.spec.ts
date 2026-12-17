@@ -232,14 +232,24 @@ describe('viewOf for a sub-agent spawn', () => {
     })
   })
 
-  it('takes the result from the ending that lands later into the docked item', () => {
+  it('lands a sub-agent with its result as soon as its ending arrives', () => {
     const view = viewAt({ snapshot: snapshotOf([said, answered, spawned, childEnded]) })
-    const spawn = view.docked.find((item) => item.agentId === 'thr_child')
+    expect(view.docked).toEqual([])
+    const spawn = view.rows.find((row) => row.kind === ERowKind.Spawn)
     expect(spawn).toMatchObject({
+      kind: ERowKind.Spawn,
+      agentId: 'thr_child',
       status: EAgentStatus.Finished,
       result: 'Found 3 issues',
       endedAt: '2026-11-08T20:00:05.000Z',
     })
+  })
+
+  it('lands a held sub-agent that ended without a report yet', () => {
+    const held = { ...childEnded, id: 'evt_6', seq: 6, held: true, prose: '' }
+    const view = viewAt({ snapshot: snapshotOf([said, answered, spawned, held]) })
+    expect(view.docked).toEqual([])
+    expect(view.rows.some((row) => row.kind === ERowKind.Spawn)).toBe(true)
   })
 
   it('keeps a docked sub-agent docked across a clock tick', () => {

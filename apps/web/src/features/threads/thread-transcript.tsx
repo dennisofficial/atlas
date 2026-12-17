@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { bootViewAt, type BootView } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
@@ -15,6 +15,7 @@ import { requestPodWake } from '@/features/sessions/data/use-pod-power'
 import type { QueuedTranscript } from '@/features/sessions/data/queued-transcript'
 
 import type { TranscriptRow } from './data/transcript'
+import { backgroundFeedRunsOf, foldedRunOf } from './data/background-rows'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, turnsOf, type Turn } from './data/transcript-turns'
@@ -23,6 +24,7 @@ import {
   EMPTY_SPAWN_FEED,
   EFeedRow,
   feedRowsOf,
+  type FeedRow,
   type SpawnFeed,
 } from './data/transcript-spawn-feed'
 import { useTranscriptNow } from './data/use-transcript-now'
@@ -30,6 +32,7 @@ import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
 import { sandboxBootPropsOf } from './sandbox-boot-props'
 import { ChatHandleProvider } from './transcript/chat-handle-context'
+import { BackgroundRunView } from './transcript/background-run'
 import { RepairCard, type RepairCardProps } from './transcript/repair-card'
 import { RunFailureCard, type RunFailureCardProps } from './transcript/run-failure-card'
 import { QueuedRowItem } from './transcript/queued-row'
@@ -46,7 +49,7 @@ import { GalleryTurn, TranscriptGallery } from './transcript/transcript-gallery'
 export type { TranscriptResume, TranscriptRewind, TranscriptSummarise }
 
 const BOOT_TICK_MS = 100
-
+const EMPTY_ANSWERS: ReadonlySet<string> = new Set()
 const JUMP_RETRY_FRAMES = 20
 
 const chatKeyOf = (turn: Turn): string =>
@@ -70,6 +73,7 @@ export function ThreadTranscript({
   sessionId,
   items,
   spawns,
+  answers = EMPTY_ANSWERS,
   failureCard,
   repairCard,
   failedLabel,
@@ -94,6 +98,7 @@ export function ThreadTranscript({
   sessionId: string
   items: readonly TranscriptRow[]
   spawns?: SpawnFeed
+  answers?: ReadonlySet<string>
   marks?: readonly RailPromptMark[]
   onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
   failureCard: RunFailureCardProps | null
@@ -127,6 +132,10 @@ export function ThreadTranscript({
     [items, working, waking, turnStartedAt],
   )
   const feedRows = useMemo(() => feedRowsOf({ turns, feed }), [turns, feed])
+  const runs = useMemo(
+    () => backgroundFeedRunsOf({ rows: feedRows, answers, running: working }),
+    [feedRows, answers, working],
+  )
   const folds = useMemo(() => turnFoldsOf(turns), [turns])
   const markByKey = useMemo(() => new Map(marks.map((mark) => [mark.key, mark])), [marks])
   const railPositions = useRef<{ key: string; positions: number[] }>({ key: '', positions: [] })
@@ -170,6 +179,15 @@ export function ThreadTranscript({
           )
         }
   const userName = user?.name
+  const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set())
+  const handleToggleRun = useCallback((id: string) => {
+    setOpenRuns((held) => {
+      const next = new Set(held)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
   const actions = useMemo(
     () => ({
       rewind,
@@ -195,6 +213,30 @@ export function ThreadTranscript({
     ],
   )
   const fixedItemCount = sessionBoot == null ? 0 : 1
+  const renderFeedRow = (args: { row: FeedRow; expanded?: boolean }) => {
+    const { row } = args
+    if (row.kind !== EFeedRow.Turn) {
+      return (
+        <ChatItem key={row.id} id={row.id}>
+          <SpawnGroupView members={row.members} now={now} onOpenAgent={actions.openAgent} />
+        </ChatItem>
+      )
+    }
+    return (
+      <ChatItem key={chatKeyOf(row.turn)} id={row.turn.id}>
+        <GalleryTurn turnId={row.turn.id}>
+          <TurnView
+            turn={row.turn}
+            fold={folds.get(row.turn.id) ?? null}
+            now={isLiveTurn(row.turn) || row.turn.kind === ETurnKind.Notice ? now : 0}
+            userName={userName}
+            actions={actions}
+            {...(args.expanded === undefined ? {} : { expanded: args.expanded })}
+          />
+        </GalleryTurn>
+      </ChatItem>
+    )
+  }
   return (
     <ToolPictureSessionProvider value={sessionId}>
       <TranscriptGallery sessionId={sessionId} turns={turns} chatRef={chatRef}>
@@ -212,25 +254,22 @@ export function ThreadTranscript({
                 <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
               </ChatItem>
             )}
-            {feedRows.map((row) =>
-              row.kind === EFeedRow.Turn ? (
-                <ChatItem key={chatKeyOf(row.turn)} id={row.turn.id}>
-                  <GalleryTurn turnId={row.turn.id}>
-                    <TurnView
-                      turn={row.turn}
-                      fold={folds.get(row.turn.id) ?? null}
-                      now={isLiveTurn(row.turn) || row.turn.kind === ETurnKind.Notice ? now : 0}
-                      userName={userName}
-                      actions={actions}
-                    />
-                  </GalleryTurn>
-                </ChatItem>
-              ) : (
-                <ChatItem key={row.id} id={row.id}>
-                  <SpawnGroupView members={row.members} now={now} onOpenAgent={actions.openAgent} />
-                </ChatItem>
-              ),
-            )}
+            {runs.map((run) => {
+              const folded = foldedRunOf(run)
+              return folded === null
+                ? run.rows.map((row) => renderFeedRow({ row }))
+                : BackgroundRunView({
+                    run: folded,
+                    renderRow: renderFeedRow,
+                    now,
+                    onOpenAgent: actions.openAgent,
+                    onOpenChanges: actions.openChanges,
+                    resume: actions.resume,
+                    ...(actions.workHint === undefined ? {} : { hint: actions.workHint }),
+                    open: openRuns.has(run.id),
+                    onToggle: () => handleToggleRun(run.id),
+                  })
+            })}
             {repairCard === undefined || repairCard === null ? null : (
               <ChatItem id="turn-failure">
                 <RepairCard {...repairCard} />
