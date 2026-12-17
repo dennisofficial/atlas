@@ -1086,8 +1086,8 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.888188,
-      "outputPerMillion": 1.5082,
+      "inputPerMillion": 0.84347,
+      "outputPerMillion": 1.5381,
       "cacheReadPerMillion": 0.2
     },
     "effort": {
@@ -1162,9 +1162,9 @@
     ],
     "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.045,
-      "outputPerMillion": 0.25,
-      "cacheReadPerMillion": 0.0025
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 0.4,
+      "cacheReadPerMillion": 0.002
     },
     "effort": {
       "off": "none",
@@ -2513,7 +2513,7 @@
     },
     "label": "MiniMax-M4",
     "api": "openai-completions",
-    "contextWindow": 1000000,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text",
@@ -2592,6 +2592,56 @@
       "inputPerMillion": 0.15,
       "outputPerMillion": 0.15,
       "cacheReadPerMillion": 0.015
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "mistralai/mistral-5-flash"
+    },
+    "label": "Mistral 5 Flash",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.105,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.0125
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "mistralai/mistral-5-nano"
+    },
+    "label": "Mistral 5 Nano",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.0525,
+      "outputPerMillion": 0.15,
+      "cacheReadPerMillion": 0.00625
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
     }
   },
   {
@@ -5095,11 +5145,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.035,
-      "outputPerMillion": 1.5,
-      "cacheReadPerMillion": 0.0175
+      "inputPerMillion": 0.04,
+      "outputPerMillion": 1.35,
+      "cacheReadPerMillion": 0.018
     },
     "effort": {
       "off": "none",
@@ -5342,9 +5392,9 @@
     ],
     "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 1.875,
-      "cacheReadPerMillion": 0.0375
+      "inputPerMillion": 0.2,
+      "outputPerMillion": 2.5,
+      "cacheReadPerMillion": 0.05
     },
     "effort": {
       "off": "none",
@@ -5777,35 +5827,6 @@
       "cacheReadPerMillion": 0.03
     },
     "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "thinkingmachines/inkling-small"
-    },
-    "label": "Inkling Small",
-    "api": "openai-completions",
-    "contextWindow": 524288,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "audio"
-    ],
-    "maxOutputTokens": 262144,
-    "cost": {
-      "inputPerMillion": 0.45,
-      "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.1
-    },
-    "effort": {
-      "off": "none",
       "minimal": "minimal",
       "low": "low",
       "medium": "medium",
@@ -6349,9 +6370,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.074,
-      "outputPerMillion": 0.24,
-      "cacheReadPerMillion": 0.02
+      "inputPerMillion": 0.042,
+      "outputPerMillion": 0.184,
+      "cacheReadPerMillion": 0.041
     },
     "effort": {
       "low": "low",
@@ -7140,11 +7161,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.074,
-      "outputPerMillion": 0.24,
-      "cacheReadPerMillion": 0.02
+      "inputPerMillion": 0.042,
+      "outputPerMillion": 0.184,
+      "cacheReadPerMillion": 0.041
     },
     "effort": {
       "low": "low",
