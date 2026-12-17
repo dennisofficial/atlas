@@ -95,6 +95,7 @@ const consolidatedOf = (args: {
   opening: ReturnType<typeof openingOf>
 }): TranscriptRow[] | null => {
   const { run } = args
+  if (run.running) return null
   if (run.cards.length === 0) return null
   if (!run.rows.every((row) => !isCardRow(row) || settledCard(row))) return null
 
@@ -131,7 +132,6 @@ const consolidatedOf = (args: {
   const span = backgroundFoldSpanOf({
     body: parts,
     answer: answerPart,
-    running: run.running,
     opening: args.opening,
   })
 

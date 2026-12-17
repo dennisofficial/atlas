@@ -25,7 +25,7 @@ describe('backgroundFoldSpanOf', () => {
   const opening = ETurnOpening.Prompt
 
   it('keeps a single segment expandable when it contains background work', () => {
-    const span = backgroundFoldSpanOf({ body: [work], answer: message, opening, running: false })
+    const span = backgroundFoldSpanOf({ body: [work], answer: message, opening })
     expect(span.durationMs).toBe(10000)
     expect(span.files).toEqual({ count: 1, added: 3, removed: 1 })
     expect(span.keptCalls).toEqual([{ part: 0, call: 0 }])
@@ -33,12 +33,10 @@ describe('backgroundFoldSpanOf', () => {
 
   it('keeps messages visible during work and images visible after it ends', () => {
     const body = [work, message, work, { kind: ETurnPart.Images } as const]
-    expect(
-      backgroundFoldSpanOf({ body, answer: undefined, opening, running: true }).shownWhenFolded,
-    ).toEqual([1, 3])
-    expect(
-      backgroundFoldSpanOf({ body, answer: message, opening, running: false }).shownWhenFolded,
-    ).toEqual([3])
+    expect(backgroundFoldSpanOf({ body, answer: undefined, opening }).shownWhenFolded).toEqual([
+      1, 3,
+    ])
+    expect(backgroundFoldSpanOf({ body, answer: message, opening }).shownWhenFolded).toEqual([3])
   })
 })
 

@@ -23,7 +23,6 @@ export enum ETurnClosing {
 }
 
 export enum ETurnFoldLabel {
-  Working = 'working',
   Worked = 'worked',
   Continued = 'continued',
   Stopped = 'stopped',
@@ -205,20 +204,16 @@ export function turnFoldSpanOf(args: TurnFoldArgs): TurnFoldSpan | null {
 export function backgroundFoldSpanOf(args: {
   body: readonly TurnPart[]
   answer: TurnPart | undefined
-  running: boolean
-  keepUnsettled?: boolean
   opening: ETurnOpening
 }): TurnFoldSpan {
   const last = args.answer ?? args.body.at(-1)
   const stopped = last !== undefined && isStoppedPart(last)
   const keep = args.body.flatMap((part, index) => {
-    if (part.kind === ETurnPart.Message && (args.running || part.streaming || !args.answer))
-      return [index]
-    if (part.kind === ETurnPart.Work && part.unsettled && (!args.running || args.keepUnsettled))
-      return [index]
+    if (part.kind === ETurnPart.Message && (part.streaming || !args.answer)) return [index]
+    if (part.kind === ETurnPart.Work && part.unsettled) return [index]
     return []
   })
-  const span = spanOf({
+  return spanOf({
     body: args.body,
     opening: args.opening,
     keep,
@@ -227,7 +222,6 @@ export function backgroundFoldSpanOf(args: {
     stopped,
     endsOnStoppedWork: stopped && last?.kind === ETurnPart.Work,
   })
-  return args.running ? { ...span, label: ETurnFoldLabel.Working } : span
 }
 
 function spanOf(
@@ -263,7 +257,6 @@ function spanOf(
 }
 
 export function turnFoldLabelText(args: { label: ETurnFoldLabel; duration: string }): string {
-  if (args.label === ETurnFoldLabel.Working) return 'Working'
   if (args.label === ETurnFoldLabel.Stopped) {
     return args.duration === '' ? 'You stopped' : `You stopped after ${args.duration}`
   }

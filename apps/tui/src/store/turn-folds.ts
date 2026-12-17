@@ -122,7 +122,6 @@ export function turnFoldOf(args: {
       : backgroundFoldSpanOf({
           body: settled.body.map((runPart) => runPart.part),
           answer: settled.answer.part,
-          running: args.running,
           opening: openingOf(args.before),
         }))
   if (final === null) return null

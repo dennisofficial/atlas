@@ -270,7 +270,6 @@ export function ThreadTranscript({
                     onOpenAgent: actions.openAgent,
                     onOpenChanges: actions.openChanges,
                     resume: actions.resume,
-                    ...(actions.workHint === undefined ? {} : { hint: actions.workHint }),
                     open: openRuns.has(run.id),
                     onToggle: () => handleToggleRun(run.id),
                   })

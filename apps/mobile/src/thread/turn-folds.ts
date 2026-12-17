@@ -52,7 +52,6 @@ const closingOf = (row: ThreadRow | undefined): ETurnClosing => {
 const settledSpanOf = (args: {
   parts: readonly RunRow[]
   answer: RunRow | undefined
-  running: boolean
   opening: ETurnOpening
 }): TurnFoldSpan | null =>
   args.answer === undefined
@@ -60,9 +59,7 @@ const settledSpanOf = (args: {
     : backgroundFoldSpanOf({
         body: args.parts.filter((row) => row !== args.answer).map(partOf),
         answer: partOf(args.answer),
-        running: args.running,
         opening: args.opening,
-        keepUnsettled: true,
       })
 
 const settledAnswerOf = (parts: readonly RunRow[]): RunRow | undefined => {
@@ -90,7 +87,7 @@ const foldedRunOf = (args: {
       running: args.running,
       opening: args.opening,
       closing: args.closing,
-    }) ?? settledSpanOf({ parts, answer, running: args.running, opening: args.opening })
+    }) ?? settledSpanOf({ parts, answer, opening: args.opening })
   if (span === null) return args.run
   const id = `${FOLD_PREFIX}${source.id}`
   const fold = foldRowOf({
@@ -164,6 +161,7 @@ export function foldedRowsOf(args: {
   return runs.flatMap((run, index) => {
     const opening = openingOf(runs[index - 1]?.rows.at(-1))
     const openFolds = args.openFolds
+    if (run.running) return [...run.rows]
     if (run.cards.length === 0) {
       const closing = closingOf(runs[index + 1]?.rows[0])
       return foldedPlainRowsOf({ ...run, opening, closing, openFolds })
