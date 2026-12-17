@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Retire remaining v1 serve contracts in `wire`: channel ticket, subscription and terminal ops, rotation requests, signal payloads. Preserve `EStepEnd` and `RotationStateWire` while client uses them. Check orphaned roster schemas and `core/src/attachments/legacy-send-fields.ts`.
+1. Retire remaining v1 serve contracts in `wire`: signal payloads (`channelSignalSchema`, `chunkWireSchema`, `pendingEntryWireSchema`, `operatorInputRequestWireSchema`), the request params in `request-wire.ts`, `rewind-wire.ts` and `pending-wire.ts`. Preserve `EStepEnd` and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Wire's roster enums duplicate core's (`EAgentStatus`, `EServiceStatus`, `EKilledBy`); web `preview-ports.ts` and `details-model.ts` still use `RosterWire`/`ServiceSnapshotWire`. Check `core/src/attachments/legacy-send-fields.ts`.
 2. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
 3. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
 4. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
@@ -28,6 +28,11 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-17
+
+- Deleted wire's v1 serve channel ticket (`channel-ticket.ts`, the root's only `node:crypto` import), subscription ops (`subscription-wire.ts`), terminal ops (`terminal-wire.ts`) and the rotate request/reply schemas, with 2 specs and 4 spec cases. No consumer outside wire; plugin-sdk owns its own `EMPTY_SUBSCRIPTIONS`. README updated.
+- Pinned `EStepEnd`, `EWireRotationPhase`, `rotationStateWireSchema` in `entry-exports.spec.ts` (passed on main first). Mutations: drop the rotation web export (fails 2), drop the signal root export (fails 1). Restored both index files byte for byte.
 
 ### 2026-12-16
 

@@ -1,45 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  channelSignalSchema,
-  EWireRotationPhase,
-  rotateReplySchema,
-  rotateRequestParamsSchema,
-  rotationStateWireSchema,
-  threadIdWireSchema,
-} from '../index'
+import { channelSignalSchema, EWireRotationPhase, rotationStateWireSchema } from '../index'
 
-describe('rotation wire schemas', () => {
-  it('round-trips a rotate request with and without instructions', () => {
-    const withText = {
-      threadId: threadIdWireSchema.parse('thread-1'),
-      operationId: 'op-1',
-      instructions: 'keep auth',
-    }
-    const bare = { threadId: threadIdWireSchema.parse('thread-1'), operationId: 'op-2' }
-
-    expect(rotateRequestParamsSchema.parse(JSON.parse(JSON.stringify(withText)))).toEqual(withText)
-    expect(rotateRequestParamsSchema.parse(JSON.parse(JSON.stringify(bare)))).toEqual(bare)
-  })
-
-  it('refuses a rotate request with an empty operation id', () => {
-    const result = rotateRequestParamsSchema.safeParse({ threadId: 'thread-1', operationId: '' })
-
-    expect(result.success).toBe(false)
-  })
-
-  it('round-trips each rotate reply variant', () => {
-    const started = { type: 'started' as const }
-    const refused = { type: 'refused' as const, reason: 'already rotating' }
-
-    expect(rotateReplySchema.parse(JSON.parse(JSON.stringify(started)))).toEqual(started)
-    expect(rotateReplySchema.parse(JSON.parse(JSON.stringify(refused)))).toEqual(refused)
-  })
-
-  it('refuses a refused reply without a reason', () => {
-    expect(rotateReplySchema.safeParse({ type: 'refused' }).success).toBe(false)
-  })
-
+describe('rotation state wire schema', () => {
   it('accepts a failed state with a null or absent reason', () => {
     expect(
       rotationStateWireSchema.safeParse({ phase: EWireRotationPhase.Failed, reason: null }).success,

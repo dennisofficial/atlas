@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { threadIdWireSchema } from './request-wire'
-
 export enum EWireRotationPhase {
   Settling = 'settling',
   Summarising = 'summarising',
@@ -16,16 +14,3 @@ export const rotationStateWireSchema = z.object({
   reason: z.string().nullish(),
 })
 export type RotationStateWire = z.infer<typeof rotationStateWireSchema>
-
-export const rotateRequestParamsSchema = z.object({
-  threadId: threadIdWireSchema,
-  operationId: z.string().min(1),
-  instructions: z.string().optional(),
-})
-export type RotateRequestParams = z.infer<typeof rotateRequestParamsSchema>
-
-export const rotateReplySchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('started') }),
-  z.object({ type: z.literal('refused'), reason: z.string() }),
-])
-export type RotateReply = z.infer<typeof rotateReplySchema>
