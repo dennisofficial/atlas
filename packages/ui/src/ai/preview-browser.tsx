@@ -49,6 +49,7 @@ export interface PreviewBrowserProps {
   viewport: Viewport
   onViewportChange: (viewport: Viewport) => void
   addressInputRef?: Ref<HTMLInputElement>
+  tabAction?: ReactNode
   toolbarExtra?: ReactNode
   children: ReactNode
 }
@@ -74,6 +75,7 @@ export function PreviewBrowser({
   viewport,
   onViewportChange,
   addressInputRef,
+  tabAction,
   toolbarExtra,
   children,
 }: PreviewBrowserProps) {
@@ -84,13 +86,16 @@ export function PreviewBrowser({
   })
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PreviewTabStrip
-        tabs={tabs}
-        activeId={activeId}
-        onActivate={onActivate}
-        onClose={onClose}
-        onOpen={onOpen}
-      />
+      <div className="flex h-9 shrink-0 items-center border-b bg-muted/40 px-1.5">
+        <PreviewTabStrip
+          tabs={tabs}
+          activeId={activeId}
+          onActivate={onActivate}
+          onClose={onClose}
+          onOpen={onOpen}
+        />
+        {tabAction}
+      </div>
       <PreviewToolbar
         activeId={activeId}
         address={address}

@@ -90,6 +90,21 @@ describe('workSummaryOf', () => {
     expect(summary.actions).toBe('Used the browser')
   })
 
+  it('counts the browser tool as browser work, not as an unknown tool', () => {
+    const browsing = step(
+      callOf({
+        name: 'browser',
+        input: { action: 'click' },
+        output: { ok: true, message: 'clicked', host: 'dashboard.stripe.com' },
+      }),
+    )
+    expect(workSummaryOf([browsing]).actions).toBe('Used the browser')
+    const running = step(
+      callOf({ name: 'browser', input: { action: 'click' }, state: ECallState.Pending }),
+    )
+    expect(workSummaryOf([running]).live).toBe('Using the browser')
+  })
+
   it('says Thought for a segment of reasoning alone, and ignores reasoning beside tools', () => {
     expect(workSummaryOf([thought(), thought()]).actions).toBe('Thought')
     expect(workSummaryOf([thought(), read('a.ts')]).actions).toBe('Read 1 file')

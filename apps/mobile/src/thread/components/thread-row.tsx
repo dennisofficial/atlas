@@ -6,6 +6,7 @@ import { ERowKind, type SessionNameOf, type ThreadRow } from '../rows'
 import { isStoppedRow, type RowResume } from '../stopped-line'
 import type { AgentLinks } from '../session/agent-links'
 import { ImagesRowView } from './images-row'
+import { BrowserRowView } from './browser-row'
 import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
 import { RotationRowView } from './rotation-row'
@@ -61,6 +62,7 @@ const ThreadRowContent = ({
     {row.kind === ERowKind.Work ? (
       <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
     ) : null}
+    {row.kind === ERowKind.Browser ? <BrowserRowView row={row} /> : null}
     {row.kind === ERowKind.Spawn ? <SpawnRowView row={row} onOpenAgent={onOpenAgent} /> : null}
     {row.kind === ERowKind.SpawnGroup ? (
       <SpawnGroupView

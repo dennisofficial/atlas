@@ -7,6 +7,7 @@ import { answerUpdate } from './updates.js'
 
 const PANE_PATH = '/pane'
 const DESKTOP_PANE_PATH = '/desktop/pane'
+const BROWSER_PATH = '/browser-action'
 const SECRET_HEADER = 'x-atlas-desktop-secret'
 
 async function readBody(request) {
@@ -32,7 +33,7 @@ export function secretMatches({ provided, secret }) {
   return timingSafeEqual(left, right)
 }
 
-function commandOf(body) {
+const commandOf = (body) => {
   let parsed
   try {
     parsed = JSON.parse(body)
@@ -43,7 +44,47 @@ function commandOf(body) {
   return command !== null && validCommand(command) ? command : null
 }
 
-export async function startDesktopServer({ panes, updates, secret }) {
+async function answerBrowser({ browser, request, response }) {
+  const control = browser
+  if (control === undefined) {
+    respond(response, 503, { ok: false, error: 'browser control unavailable' })
+    return
+  }
+  let body
+  try {
+    body = JSON.parse(await readBody(request))
+  } catch {
+    respond(response, 400, { ok: false, error: 'invalid request' })
+    return
+  }
+  const abort = new AbortController()
+  let settled = false
+  response.writeHead(200, {
+    'content-type': 'application/x-ndjson',
+    'cache-control': 'no-store',
+  })
+  const write = (line) => {
+    if (response.writableEnded || response.destroyed) return
+    response.write(`${JSON.stringify(line)}\n`)
+  }
+  response.on('close', () => {
+    if (!settled) abort.abort()
+  })
+  const onStarted = (activity) => {
+    write({ started: { tabId: activity.tabId, host: activity.host } })
+  }
+  let result
+  try {
+    result = await control.execute(body, { onStarted, signal: abort.signal })
+  } catch {
+    result = { ok: false, message: 'The browser action failed' }
+  }
+  settled = true
+  write({ result })
+  response.end()
+}
+
+export async function startDesktopServer({ panes, updates, secret, browser }) {
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
     const answered = answerUpdate({ updates, request, pathname })
@@ -59,6 +100,18 @@ export async function startDesktopServer({ panes, updates, secret }) {
         },
         (error) => respond(response, 500, { ok: false, error: String(error) }),
       )
+      return
+    }
+    if (pathname === BROWSER_PATH) {
+      if (request.method !== 'POST') {
+        respond(response, 405, { ok: false, error: 'method not allowed' })
+        return
+      }
+      if (!secretMatches({ provided: request.headers[SECRET_HEADER], secret })) {
+        respond(response, 403, { ok: false, error: 'forbidden' })
+        return
+      }
+      void answerBrowser({ browser, request, response })
       return
     }
     if (pathname !== PANE_PATH && pathname !== DESKTOP_PANE_PATH) {

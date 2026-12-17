@@ -1,4 +1,5 @@
 import { EResumePoint, type ResumePoint } from '@dltech/atlas-core'
+import type { BrowserGroup } from '@dltech/atlas-client/transcript'
 
 import { ETranscriptKind, type ToolCallItem, type TranscriptItem } from './transcript-items'
 
@@ -26,6 +27,25 @@ const isSameCall = (previous: ToolCallItem, next: ToolCallItem): boolean =>
   previous.errorText === next.errorText &&
   previous.elapsed === next.elapsed
 
+const isSameBrowserGroup = (previous: BrowserGroup, next: BrowserGroup): boolean =>
+  previous.key === next.key &&
+  previous.tabId === next.tabId &&
+  previous.title === next.title &&
+  previous.running === next.running &&
+  previous.failed === next.failed &&
+  previous.actions.length === next.actions.length &&
+  previous.actions.every((action, index) => {
+    const other = next.actions[index]
+    return (
+      other !== undefined &&
+      action.callId === other.callId &&
+      action.label === other.label &&
+      action.pending === other.pending &&
+      action.running === other.running &&
+      action.failed === other.failed
+    )
+  })
+
 export function isSameItem(args: { previous: TranscriptItem; next: TranscriptItem }): boolean {
   const { previous, next } = args
   if (previous === next) return true
@@ -42,6 +62,11 @@ export function isSameItem(args: { previous: TranscriptItem; next: TranscriptIte
     )
   }
   if (previous.kind === ETranscriptKind.Tools) return false
+  if (next.kind === ETranscriptKind.Browser) {
+    if (previous.kind !== ETranscriptKind.Browser) return false
+    return isSameBrowserGroup(previous.group, next.group)
+  }
+  if (previous.kind === ETranscriptKind.Browser) return false
   if (next.kind === ETranscriptKind.SignIn || previous.kind === ETranscriptKind.SignIn)
     return (
       previous.kind === ETranscriptKind.SignIn &&

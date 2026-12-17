@@ -6,6 +6,7 @@ import { acceptsView, adoptRewindable, viewSettlesCatchUp } from './follower-vie
 import type { FollowedState } from './follower-state'
 import { applyOverlayMessage, closeOverlayForEvents } from './overlay-store'
 import { applyShellOutput } from './shell-tails'
+import { appendToolOutput } from './tool-output-tails'
 
 const SETUP_OUTPUT_TAIL_CHARS = 16_000
 
@@ -18,9 +19,12 @@ type OverlayMessage = Extract<
   { type: 'overlay' | 'delta' | 'overlay-clear' | 'frame' }
 >
 
+type ToolOutputFrame = { callId: string; text: string }
+
 export type FollowerFrames = {
   handleShellOutput(frame: ShellFrame): void
   handleSetupOutput(text: string): void
+  handleToolOutput(frame: ToolOutputFrame): void
   handleView(message: Extract<StreamServerMessage, { type: 'view' }>): void
   handleOverlayMessage(message: OverlayMessage): void
 }
@@ -42,6 +46,16 @@ export const createFollowerFrames = (args: {
   const handleSetupOutput = (text: string): void => {
     const inner = innerOf()
     commit({ ...inner, setupOutput: (inner.setupOutput + text).slice(-SETUP_OUTPUT_TAIL_CHARS) })
+  }
+
+  const handleToolOutput = (frame: ToolOutputFrame): void => {
+    const inner = innerOf()
+    const toolOutputs = appendToolOutput({
+      outputs: inner.toolOutputs,
+      callId: frame.callId,
+      text: frame.text,
+    })
+    if (toolOutputs !== inner.toolOutputs) commit({ ...inner, toolOutputs })
   }
 
   const handleView = (message: Extract<StreamServerMessage, { type: 'view' }>): void => {
@@ -80,5 +94,11 @@ export const createFollowerFrames = (args: {
     if (applied.needsResnap) args.onResnap()
   }
 
-  return { handleShellOutput, handleSetupOutput, handleView, handleOverlayMessage }
+  return {
+    handleShellOutput,
+    handleSetupOutput,
+    handleToolOutput,
+    handleView,
+    handleOverlayMessage,
+  }
 }

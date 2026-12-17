@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export * from './browser-action'
+
 export const MAC_LINK_PATH = '/mac-link'
 
 export const MAC_LINK_PROTOCOL_VERSION = 1
@@ -69,10 +71,17 @@ const readyFrame = z.strictObject({
   deviceId: z.string().min(1),
 })
 
+const macLinkTransportSchema = z.union([
+  macServerTransportSchema,
+  z.strictObject({ kind: z.literal('browser'), sessionId: z.string().min(1) }),
+])
+
+export type MacLinkTransport = z.infer<typeof macLinkTransportSchema>
+
 const openFrame = z.strictObject({
   type: z.literal('open'),
   channelId: z.string().min(1),
-  server: z.strictObject({ name: z.string().min(1), transport: macServerTransportSchema }),
+  server: z.strictObject({ name: z.string().min(1), transport: macLinkTransportSchema }),
 })
 
 const rpcFrame = z.strictObject({

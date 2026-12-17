@@ -36,6 +36,7 @@ import {
 import { PreviewTabBody } from '@/features/threads/panel/preview/preview-tab-body'
 import { ETabPage, tabPageOf } from '@/features/threads/panel/preview/tab-page'
 
+import { BrowserControl } from './browser-control'
 import { BrowserFind } from './browser-find'
 import { useShellPane } from './browser-shell'
 import { useBrowserCommands } from './use-browser-commands'
@@ -217,6 +218,7 @@ export function BrowserTab(props: {
     <div ref={root} className="flex h-full min-h-0 flex-col">
       {syncNotice}
       <PreviewBrowser
+        tabAction={<BrowserControl paneId={paneIdOf(tab.id)} />}
         tabs={state.tabs.map((heldTab) =>
           chromeTabOf({
             tab: heldTab,

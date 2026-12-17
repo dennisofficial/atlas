@@ -29,6 +29,7 @@ const snapshotOf = (raw: readonly unknown[]): SessionSnapshot => ({
   overlay: undefined,
   prompts: [],
   shells: {},
+  toolOutputs: new Map(),
   connection: ESessionConnection.Live,
   error: undefined,
   skipped: 0,
@@ -65,7 +66,12 @@ const durableOf = (snapshot: SessionSnapshot) =>
 
 const modelOf = (snapshot: SessionSnapshot) => {
   const durable = durableOf(snapshot)
-  return threadModelOf({ durable, overlay: snapshot.overlay, events: snapshot.events })
+  return threadModelOf({
+    durable,
+    overlay: snapshot.overlay,
+    events: snapshot.events,
+    toolOutputs: snapshot.toolOutputs,
+  })
 }
 
 const viewAt = (args: { snapshot: SessionSnapshot; previous?: readonly ThreadRow[] }) =>

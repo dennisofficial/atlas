@@ -8,6 +8,7 @@ import { claimPaneOverlay } from '@/features/threads/panel/preview/desktop/pane-
 import { EPaneMode, usePaneMode } from '@/features/threads/panel/preview/desktop/use-pane-mode'
 
 import { floatingLayers } from './browser-floats'
+import { currentPointer, subscribePointer } from './browser-pointer-store'
 import {
   type HoleRect,
   APP_ROOT_SELECTOR,
@@ -44,6 +45,7 @@ export function BrowserOverlay() {
     let slotObserver: ResizeObserver | undefined
     let revision = 0
     let stopped = false
+    let pointerId: string | null = null
 
     const restore = () => {
       for (const [element, previous] of clipped) {
@@ -118,7 +120,16 @@ export function BrowserOverlay() {
             overlay instanceof Element && found !== null && overlay.contains(found),
         }) !== null
       const floating = supportsFloats && found !== null ? floatingLayers(found) : undefined
-      const regions = blocking ? undefined : floating?.regions
+      const held = currentPointer()
+      const cursor = supportsFloats && held !== null && held.id === id ? held : null
+      const regions =
+        blocking || found === null
+          ? undefined
+          : floating?.regions !== undefined
+            ? floating.regions
+            : cursor === null
+              ? undefined
+              : []
       const open = blocking || regions !== undefined
       const nextTargets = floating?.targets ?? new Set<Element>()
       if (found) nextTargets.add(found)
@@ -176,6 +187,13 @@ export function BrowserOverlay() {
       else raise()
     }
 
+    const handlePointer = () => {
+      const next = currentPointer()?.id ?? null
+      if (next === pointerId) return
+      pointerId = next
+      sync()
+    }
+    const unwatchPointer = subscribePointer(handlePointer)
     const mutations = new MutationObserver((entries) => {
       if (
         entries.some(
@@ -211,6 +229,7 @@ export function BrowserOverlay() {
       stopped = true
       revision += 1
       mutations.disconnect()
+      unwatchPointer()
       slotObserver?.disconnect()
       cancelFrames()
       if (animation !== undefined) window.cancelAnimationFrame(animation)

@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'bun:test'
+import { browserInputSchema, EBrowserAction } from '@dltech/atlas-protocol/mac-link'
+import type { BrowserInput, BrowserResult } from '@dltech/atlas-protocol/mac-link'
+import { ELane, EToolEffect, TAKES_NO_PATHS, toThreadId } from '@dltech/atlas-core'
+import { z } from 'zod'
+
+import type { BrowserActor, BrowserRunArgs } from '../browser-port'
+import { BrowserTool } from '../browser-tool'
+
+const threadId = toThreadId('thread-1')
+
+class RecordingActor implements BrowserActor {
+  readonly runs: BrowserRunArgs[] = []
+
+  constructor(private readonly reply: BrowserResult) {}
+
+  async run(args: BrowserRunArgs): Promise<BrowserResult> {
+    this.runs.push(args)
+    args.onStarted({ tabId: 'tab-1', host: 'example.com' })
+    return this.reply
+  }
+}
+
+const invoke = (actor: BrowserActor, input: BrowserInput = { action: EBrowserAction.Tabs }) =>
+  new BrowserTool({ actor }).invoke({
+    input,
+    signal: new AbortController().signal,
+    idempotencyKey: 'run-1:call-1',
+    projectDirectory: '/workspace',
+    threadId,
+  })
+
+describe('the browser tool', () => {
+  it('is a destructive first-party tool named browser', () => {
+    const tool = new BrowserTool({ actor: new RecordingActor({ ok: true, message: 'ok' }) })
+
+    expect(tool.name).toBe('browser')
+    expect(tool.effect).toBe(EToolEffect.Destructive)
+    expect(tool.pathFields).toBe(TAKES_NO_PATHS)
+    expect(tool.description).toContain('tabId')
+  })
+
+  it('converts to an object JSON schema a provider accepts', () => {
+    const schema = z.toJSONSchema(browserInputSchema, { io: 'input' }) as Record<string, unknown>
+
+    expect(schema['type']).toBe('object')
+    expect(schema['required']).toEqual(['action'])
+    expect(schema['additionalProperties']).toBe(false)
+  })
+
+  it('passes the model input and the call id through to the actor', async () => {
+    const actor = new RecordingActor({ ok: true, message: 'done' })
+
+    const outcome = await invoke(actor, {
+      action: EBrowserAction.Click,
+      tabId: 'tab-1',
+      x: 10,
+      y: 20,
+    })
+
+    expect(outcome.ok).toBe(true)
+    expect(actor.runs).toHaveLength(1)
+    expect(actor.runs[0]?.callId).toBe('run-1:call-1')
+    expect(actor.runs[0]?.input).toEqual({
+      action: EBrowserAction.Click,
+      tabId: 'tab-1',
+      x: 10,
+      y: 20,
+    })
+  })
+
+  it('emits one parseable activity line when the action starts', async () => {
+    const chunks: string[] = []
+    const actor = new RecordingActor({ ok: true, message: 'done' })
+
+    await new BrowserTool({ actor }).invoke({
+      input: { action: EBrowserAction.Tabs },
+      signal: new AbortController().signal,
+      idempotencyKey: 'run-1:call-1',
+      projectDirectory: '/workspace',
+      threadId,
+      onOutput: (chunk) => chunks.push(`${chunk.stream}:${chunk.text}`),
+    })
+
+    expect(chunks).toEqual(['stdout:{"tabId":"tab-1","host":"example.com"}'])
+    expect(JSON.parse(chunks[0]?.slice('stdout:'.length) ?? '')).toEqual({
+      tabId: 'tab-1',
+      host: 'example.com',
+    })
+  })
+
+  it('returns the result without the screenshot bytes', async () => {
+    const actor = new RecordingActor({
+      ok: true,
+      message: 'Captured the visible page of example.com',
+      tabId: 'tab-1',
+      host: 'example.com',
+      jpeg: 'QUJD',
+    })
+
+    const outcome = await invoke(actor, { action: EBrowserAction.Screenshot, tabId: 'tab-1' })
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.output).toEqual({
+      ok: true,
+      message: 'Captured the visible page of example.com',
+      tabId: 'tab-1',
+      host: 'example.com',
+    })
+    expect(outcome.modelText).toBe('Captured the visible page of example.com')
+    expect(outcome.modelParts).toEqual([
+      { type: 'text', text: 'Captured the visible page of example.com' },
+      {
+        type: 'image',
+        bytes: { kind: 'inline', data: 'QUJD' },
+        mediaType: 'image/jpeg',
+        source: 'example.com',
+      },
+    ])
+  })
+
+  it('sends text only when the result has no screenshot', async () => {
+    const actor = new RecordingActor({
+      ok: true,
+      message: 'Clicked at 10,20 on example.com',
+      tabId: 'tab-1',
+      host: 'example.com',
+    })
+
+    const outcome = await invoke(actor, {
+      action: EBrowserAction.Click,
+      tabId: 'tab-1',
+      x: 10,
+      y: 20,
+    })
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.modelParts).toBeUndefined()
+    expect(outcome.envelope).toBeUndefined()
+    expect(outcome.spanDetail).toEqual({ 'browser.action': EBrowserAction.Click })
+  })
+
+  it('quotes inspected page output as untrusted data', async () => {
+    const actor = new RecordingActor({
+      ok: true,
+      message: 'Sign in | Settings',
+      tabId: 'tab-1',
+      host: 'example.com',
+    })
+
+    const outcome = await invoke(actor, { action: EBrowserAction.Inspect, tabId: 'tab-1' })
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.envelope).toEqual({
+      lane: ELane.Untrusted,
+      source: 'example.com',
+      body: 'Sign in | Settings',
+    })
+    expect(outcome.modelText.startsWith('The visible page text')).toBe(true)
+    expect(outcome.modelText).toContain('Sign in | Settings')
+  })
+
+  it('quotes the tab list as untrusted data when the host is unknown', async () => {
+    const actor = new RecordingActor({ ok: true, message: '1. Inbox (tab-1)' })
+
+    const outcome = await invoke(actor, { action: EBrowserAction.Tabs })
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.envelope).toEqual({
+      lane: ELane.Untrusted,
+      source: 'browser tabs',
+      body: '1. Inbox (tab-1)',
+    })
+  })
+
+  it('fails the call with the safe message the Mac sent', async () => {
+    const actor = new RecordingActor({
+      ok: false,
+      message: 'the presented tab is not tab-1, so the action was not run',
+    })
+
+    const outcome = await invoke(actor, { action: EBrowserAction.Inspect, tabId: 'tab-1' })
+
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'the presented tab is not tab-1, so the action was not run',
+      spanDetail: { 'browser.action': EBrowserAction.Inspect },
+    })
+  })
+})

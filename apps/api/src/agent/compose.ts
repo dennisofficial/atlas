@@ -26,6 +26,7 @@ import { envSecretsReader } from './config/env-secrets'
 import { projectFilesSourceOf } from './config/project-files'
 import { mcpControlPort } from './config/mcp-control'
 import type { MacLink } from './mac-link/port'
+import { macBrowserControlOf } from './browser/mac-browser-control'
 import type { McpIconService } from './mcp-icons/mcp-icon-service'
 import type { ProjectPhotoPort } from './project-photos/project-photo-port'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
@@ -133,6 +134,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       panelHolds: (sessionId) => panelDemand.countOf(sessionId),
       podSizing: args.plane,
       sessions: args.plane,
+      browser: macBrowserControlOf({ macLink: args.macLink }),
       ...(args.log === undefined ? {} : { log: args.log }),
     }),
     ids: new RandomIds(),

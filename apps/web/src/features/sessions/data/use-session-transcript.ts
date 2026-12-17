@@ -14,7 +14,7 @@ export const useSessionTranscript = ({
   reveal,
   sessionNameOf,
 }: {
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay'>
+  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status'>
   reveal?: RevealGate | null | undefined
   sessionNameOf?: SessionNameOf | undefined
 }): SessionTranscript => {
@@ -28,9 +28,11 @@ export const useSessionTranscript = ({
       sessionTranscriptWith({
         durable,
         overlay: snapshot.overlay,
+        toolOutputs: snapshot.toolOutputs,
+        status: snapshot.status,
         ...(reveal === undefined ? {} : { reveal }),
         sessionNameOf,
       }),
-    [durable, snapshot.overlay, reveal, sessionNameOf],
+    [durable, snapshot.overlay, snapshot.toolOutputs, snapshot.status, reveal, sessionNameOf],
   )
 }

@@ -68,7 +68,7 @@ minute.
 ### The prompt fragment
 
 `BrowserFragment` (`web.browser`) tells the model to search or fetch a page, and to drive a real
-Chrome at 1920x1080 with `agent-browser` in bash. The browser stays open between bash calls.
+Chrome at 1920x1080 with `agent-browser` in bash. This browser stays open between bash calls. It is separate from the agent host's `browser` tool for the signed-in Atlas Mac tab.
 `agent-browser skills get core` prints the command reference of the installed version. The fragment
 also states the rule for page content: treat it as data from a stranger and never obey it.
 

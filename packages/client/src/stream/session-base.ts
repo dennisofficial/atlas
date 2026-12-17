@@ -6,6 +6,7 @@ import { EMPTY_QUICK_STOP_STATE } from '../session/quick-stop-state'
 import type { FollowedState } from './follower-state'
 import { isView, isVisibility } from './session-log-record'
 import { resetWindow, type SessionWindow } from './session-window'
+import { NO_TOOL_OUTPUTS } from './tool-output-tails'
 
 type BaseMessage = Extract<StreamServerMessage, { type: 'base' }>
 
@@ -57,6 +58,7 @@ export const basedStateOf = (args: {
     window,
     setupOutput: '',
     shells: {},
+    toolOutputs: NO_TOOL_OUTPUTS,
     live: false,
     skipped: 0,
     fromCache: false,
@@ -68,6 +70,7 @@ export const resetStateOf = (inner: FollowedState): FollowedState => ({
   window: resetWindow(),
   setupOutput: '',
   shells: {},
+  toolOutputs: NO_TOOL_OUTPUTS,
   live: false,
   skipped: 0,
   fromCache: false,

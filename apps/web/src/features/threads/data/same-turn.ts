@@ -29,6 +29,15 @@ function isSameSegment(previous: Segment, next: Segment): boolean {
       previous.images.every((image, index) => image.id === next.images[index]?.id)
     )
   }
+  if (previous.kind === ESegmentKind.Browser) {
+    return (
+      next.kind === ESegmentKind.Browser &&
+      previous.id === next.id &&
+      previous.open === next.open &&
+      previous.at === next.at &&
+      isSameItem({ previous: previous.item, next: next.item })
+    )
+  }
   return (
     next.kind === ESegmentKind.Work &&
     previous.id === next.id &&

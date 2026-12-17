@@ -1,4 +1,4 @@
-import type { PendingInputsState, PromptMark, RecordEvent } from '@dltech/atlas-core'
+import type { CallId, PendingInputsState, PromptMark, RecordEvent } from '@dltech/atlas-core'
 import type {
   EStreamErrorCode,
   SessionStatusOutput,
@@ -31,6 +31,7 @@ export type SessionSnapshot = {
   overlay: OpenOverlay | undefined
   setupOutput?: string | undefined
   shells: Readonly<Record<string, ShellTail>>
+  toolOutputs: ReadonlyMap<CallId, string>
   connection: ESessionConnection
   error: EStreamErrorCode | undefined
   skipped: number
@@ -45,6 +46,7 @@ export type FollowedState = {
   prompts: readonly PromptMark[]
   setupOutput: string
   shells: Readonly<Record<string, ShellTail>>
+  toolOutputs: ReadonlyMap<CallId, string>
   phase: EStreamConnectionState
   live: boolean
   error: EStreamErrorCode | undefined
@@ -74,6 +76,7 @@ export const snapshotOf = (args: {
   overlay: args.inner.overlay.open,
   setupOutput: args.inner.setupOutput,
   shells: args.inner.shells,
+  toolOutputs: args.inner.toolOutputs,
   connection: connectionOf(args.inner),
   error: args.inner.error,
   skipped: args.inner.skipped,

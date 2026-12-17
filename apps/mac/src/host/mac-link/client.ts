@@ -3,7 +3,7 @@ import {
   macHostFrameSchema,
   type JsonRpcMessage,
   type MacClientFrame,
-  type MacServerTransport,
+  type MacLinkTransport,
 } from '@dltech/atlas-protocol/mac-link'
 
 import { macLinkUrlOf } from './url'
@@ -15,7 +15,7 @@ export const BACKOFF_MAX_MS = 30_000
 const BAD_TOKEN_CLOSE_CODES = new Set([4401, 4409])
 
 export type MacFrameSink = {
-  open(args: { channelId: string; server: { name: string; transport: MacServerTransport } }): void
+  open(args: { channelId: string; server: { name: string; transport: MacLinkTransport } }): void
   rpc(args: { channelId: string; message: JsonRpcMessage }): void
   close(args: { channelId: string }): void
   disconnected(): void

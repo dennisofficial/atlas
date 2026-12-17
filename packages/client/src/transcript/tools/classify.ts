@@ -13,12 +13,14 @@ import { memoizedClassify } from './classify-cache'
 import { awaitingApproval, denied } from './call-state'
 import { agentCall } from './agents'
 import { readShell } from './bash'
+import { BROWSER_TOOL } from './call-kind'
 import { imageRead } from './images'
 import { changed, pending } from './classify-change'
 import { mcpToolOf, toolLabelOf } from './mcp'
 import { memoryCall } from './memory'
 import { EDetail, EGather, EToolClass, type Classification } from './kinds'
 import {
+  bareHostOf,
   commandLabel,
   count,
   detailOf,
@@ -196,6 +198,20 @@ function mcpOf(name: string): Classification['mcp'] {
 const marked = (classification: Classification, mcp: Classification['mcp']): Classification =>
   mcp === undefined ? classification : { ...classification, line: `${mcp.server} ${mcp.tool}`, mcp }
 
+function browserCall(call: ToolCall): Classification {
+  const host = bareHostOf(str(outputOf(call).host))
+  const ok = call.state === ECallState.Ok && outputOf(call).ok !== false
+  return {
+    klass: EToolClass.External,
+    gather: null,
+    line: host ?? 'Used the browser',
+    failed: !ok,
+    note: ok ? 'done' : 'failed',
+    metric: null,
+    detail: EDetail.Output,
+  }
+}
+
 /** A call that settled — every state but denied, awaiting approval and still running. */
 function settledCall(args: { call: ToolCall; cwd: string }): Classification {
   const { call } = args
@@ -236,6 +252,10 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classification {
 
   const byName = gatheredByName(args)
   if (byName !== null) return byName
+
+  if (call.name === BROWSER_TOOL) {
+    return browserCall(call)
+  }
 
   if (call.name === 'shell_kill') {
     return {
