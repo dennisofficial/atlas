@@ -164,6 +164,11 @@ The packed package ships these guides, a generated `docs/reference.md` and the l
 CI publishes `@byatlas/agent-sdk` after a merge to `main` passes `ci` and the packed files differ from npm.
 It compares the files at the previous release version. Each release has an `sdk-vX.Y.Z` tag and npm provenance.
 
+The same job then publishes the same build and version as `@trycompai/agent-sdk`, the Comp AI copy.
+`scripts/write-mirror.ts` renames the package in the manifest, the docs and the examples. The step
+skips a version the copy already has, and a failed copy does not block the `@byatlas` release.
+Both packages use npm trusted publishing from `ci.yml`.
+
 The version uses commit titles for the SDK and its workspace dependencies since the last tag.
 `feat` increases the minor version. A breaking change increases the major version, or the minor version before 1.0.
 Other releases increase the patch version.
