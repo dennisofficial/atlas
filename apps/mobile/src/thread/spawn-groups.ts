@@ -65,6 +65,9 @@ const memberFailed = (member: CardRow): boolean =>
     ? member.tone === 'failed'
     : spawnToneOf(member.status) === ESpawnTone.Failed
 
+export const cardsIn = (rows: readonly ThreadRow[]): CardRow[] =>
+  rows.filter((row): row is CardRow => isCardRow(row))
+
 const groupRowOf = ({
   members,
   overrideOf,
@@ -82,6 +85,19 @@ const groupRowOf = ({
     failed: !running && members.some(memberFailed),
     open: overrideOf(key) ?? (running && members.length > 1),
   }
+}
+
+const NEVER_OVERRIDDEN = () => undefined
+
+export const aggregateGroupRowOf = ({
+  members,
+  answerId,
+}: {
+  members: readonly CardRow[]
+  answerId: string
+}): SpawnGroupRow => {
+  const group = groupRowOf({ members, overrideOf: NEVER_OVERRIDDEN })
+  return { ...group, id: `${group.id}@${answerId}`, open: false }
 }
 
 const groupOfRow = (row: ThreadRow): string | undefined => {
@@ -102,10 +118,21 @@ export function groupedSpawnRowsOf({
     groupOf: groupOfRow,
   })
   return runs.flatMap((run) => {
-    if (run.kind === ESpawnRunKind.Row) return [run.row]
+    if (run.kind === ESpawnRunKind.Row) return [openedGroupRowOf({ row: run.row, overrideOf })]
     const members = run.rows.filter(isCardRow)
     return [groupRowOf({ members, overrideOf })]
   })
+}
+
+const openedGroupRowOf = ({
+  row,
+  overrideOf,
+}: {
+  row: ThreadRow
+  overrideOf: (key: string) => boolean | undefined
+}): ThreadRow => {
+  if (row.kind !== ERowKind.SpawnGroup) return row
+  return { ...row, open: overrideOf(row.id) ?? row.open }
 }
 
 export function dockRowsOf({

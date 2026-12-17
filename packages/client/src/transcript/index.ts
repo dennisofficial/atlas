@@ -1,4 +1,5 @@
 export * from './agent-answers'
+export * from './background-runs'
 export * from './attachment-sources'
 export * from './file-snapshot'
 export * from './agent-ended-line'

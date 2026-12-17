@@ -200,6 +200,29 @@ describe('sessionTranscriptOf', () => {
     expect(sessionTranscriptOf(snapshotOf({})).items).toEqual([])
   })
 
+  it('carries the last reply of an ended turn as an answer, not a live one', () => {
+    const events = mint([
+      { type: 'user-said', text: 'go' },
+      { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'working' }] },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'done' }] },
+      {
+        type: 'turn-ended',
+        turnId: 'turn-1',
+        outcome: ETurnOutcome.Completed,
+        by: ETurnEndedBy.Agent,
+      },
+      { type: 'user-said', text: 'again' },
+      { type: 'turn-started', turnId: 'turn-2', cause: ETurnCause.Input },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'still going' }] },
+    ])
+    const answers = events
+      .filter((event) => event.type === 'assistant-said')
+      .map((event) => event.id)
+
+    expect([...sessionTranscriptOf(snapshotOf({ events })).answers]).toEqual([answers[1]])
+  })
+
   it('keeps a teammate spawn row but leaves a sub-agent spawn to the feed', () => {
     const events = mint([
       {

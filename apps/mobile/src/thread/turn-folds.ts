@@ -1,82 +1,20 @@
 import {
-  ECallState,
-  editStatOf,
-  EEntryKind,
+  backgroundRunsOf,
   ETurnClosing,
   ETurnOpening,
-  ETurnPart,
-  formatElapsed,
-  isUnsettledCall,
-  turnFoldLabelText,
   turnFoldSpanOf,
-  workSummaryOf,
-  type EditStat,
-  type FoldCall,
-  type ToolCall,
-  type TurnFoldSpan,
-  type TurnPart,
 } from '@dltech/atlas-client/transcript'
 
-import {
-  EMessageAuthor,
-  ERowKind,
-  type FoldRow,
-  type MessageRow,
-  type ThreadRow,
-  type WorkItem,
-  type WorkRow,
-} from './row-types'
-import { stepsOf } from './work-rows'
+import { backgroundKindOf, backgroundRunRowsOf, backgroundAgentsOf } from './background-fold'
+import { cardsIn } from './spawn-groups'
+import { foldRowOf, foldedBodyOf, partOf, FOLD_PREFIX, type RunRow } from './fold-body'
+import { EMessageAuthor, ERowKind, type ThreadRow } from './row-types'
 
-type RunRow = MessageRow | WorkRow | Extract<ThreadRow, { kind: ERowKind.Images }>
-
-const FOLD_PREFIX = 'fold:'
-const KEPT_PREFIX = 'kept:'
+const EMPTY_ANSWERS: ReadonlySet<string> = new Set()
 
 const isRunRow = (row: ThreadRow): row is RunRow => {
   if (row.kind === ERowKind.Work || row.kind === ERowKind.Images) return true
   return row.kind === ERowKind.Message && row.author === EMessageAuthor.Atlas && row.report !== true
-}
-
-const toolCallsOf = (row: WorkRow): readonly ToolCall[] =>
-  row.items.flatMap((item) => (item.kind === EEntryKind.ToolsRan ? item.run.calls : []))
-
-const callsOf = (row: WorkRow): readonly FoldCall[] =>
-  toolCallsOf(row).map((call) => ({ name: call.name, failed: call.state === ECallState.Failed }))
-
-const editsOf = (row: WorkRow): EditStat[] =>
-  row.items.flatMap((item) =>
-    item.kind === EEntryKind.ToolsRan
-      ? item.run.calls.flatMap((call) => editStatOf(call) ?? [])
-      : [],
-  )
-
-const isUnsettledWork = (row: WorkRow): boolean =>
-  row.running ||
-  row.items.some(
-    (item) => item.kind === EEntryKind.ToolsRan && item.run.calls.some(isUnsettledCall),
-  )
-
-const partOf = (row: RunRow): TurnPart => {
-  if (row.kind === ERowKind.Work) {
-    return {
-      kind: ETurnPart.Work,
-      startedAt: row.startedAt,
-      endedAt: row.endedAt,
-      stopped: row.items.some((item) => item.kind === EEntryKind.ModelThought && item.stopped),
-      unsettled: isUnsettledWork(row),
-      edits: editsOf(row),
-      calls: callsOf(row),
-    }
-  }
-  if (row.kind === ERowKind.Images) return { kind: ETurnPart.Images }
-  return {
-    kind: ETurnPart.Message,
-    at: row.at,
-    text: row.text,
-    streaming: row.streaming,
-    stopped: row.stopped === true,
-  }
 }
 
 const isRequestRow = (row: ThreadRow | undefined): boolean =>
@@ -92,66 +30,6 @@ const closingOf = (row: ThreadRow | undefined): ETurnClosing => {
   if (row?.kind === ERowKind.Message && row.steer) return ETurnClosing.Steer
   if (isRequestRow(row)) return ETurnClosing.Request
   return ETurnClosing.End
-}
-
-const keptWorkRowOf = (args: { row: WorkRow; indexes: readonly number[] }): WorkRow | undefined => {
-  const calls = toolCallsOf(args.row)
-  const kept = args.indexes.flatMap((index) => calls[index] ?? [])
-  const first = kept[0]
-  if (first === undefined) return undefined
-  const id = `${KEPT_PREFIX}${args.row.id}`
-  const items: WorkItem[] = [
-    {
-      kind: EEntryKind.ToolsRan,
-      id,
-      run: { key: id, openedBy: first.callId, calls: kept },
-      streaming: false,
-    },
-  ]
-  return {
-    kind: ERowKind.Work,
-    id,
-    items,
-    summary: workSummaryOf(stepsOf(items)),
-    running: false,
-    durationMs: args.row.durationMs,
-    startedAt: args.row.startedAt,
-    endedAt: args.row.endedAt,
-  }
-}
-
-const foldedBodyOf = (args: { span: TurnFoldSpan; body: readonly RunRow[] }): ThreadRow[] => {
-  const whole = new Map<number, RunRow>()
-  for (const index of args.span.shownWhenFolded) {
-    const row = args.body[index]
-    if (row !== undefined) whole.set(index, row)
-  }
-  if (args.span.endsOnStoppedWork) {
-    const index = args.body.length - 1
-    const row = args.body[index]
-    if (row !== undefined) whole.set(index, row)
-  }
-  const keptByPart = new Map<number, number[]>()
-  for (const kept of args.span.keptCalls) {
-    if (whole.has(kept.part)) continue
-    const indexes = keptByPart.get(kept.part) ?? []
-    indexes.push(kept.call)
-    keptByPart.set(kept.part, indexes)
-  }
-  const rows: ThreadRow[] = []
-  for (let index = 0; index < args.body.length; index += 1) {
-    const row = args.body[index]
-    if (row === undefined) continue
-    const wholeRow = whole.get(index)
-    if (wholeRow !== undefined) {
-      rows.push(wholeRow)
-      continue
-    }
-    if (row.kind !== ERowKind.Work) continue
-    const keptRow = keptWorkRowOf({ row, indexes: keptByPart.get(index) ?? [] })
-    if (keptRow !== undefined) rows.push(keptRow)
-  }
-  return rows
 }
 
 const foldedRunOf = (args: {
@@ -171,41 +49,44 @@ const foldedRunOf = (args: {
   })
   if (span === null) return args.run
   const id = `${FOLD_PREFIX}${last.id}`
-  const open = args.openFolds.has(id)
-  const fold: FoldRow = {
-    kind: ERowKind.Fold,
+  const source = args.run[0]
+  const fold = foldRowOf({
     id,
-    open,
-    label: turnFoldLabelText({ label: span.label, duration: formatElapsed(span.durationMs) }),
-    files: span.files,
-  }
+    span,
+    open: args.openFolds.has(id),
+    hiddenFrom: source?.id ?? last.id,
+    hiddenTo: last.id,
+  })
   const body = args.run.slice(0, span.bodyLength)
   const answer = args.run.slice(span.bodyLength)
-  if (open) return [fold, ...body, ...answer]
+  if (fold.open) return [fold, ...body, ...answer]
   return [fold, ...foldedBodyOf({ span, body }), ...answer]
 }
 
-export function foldedRowsOf(args: {
+const foldedPlainRowsOf = (args: {
   rows: readonly ThreadRow[]
   running: boolean
   openFolds: ReadonlySet<string>
-}): readonly ThreadRow[] {
+  opening: ETurnOpening
+  closing: ETurnClosing
+}): ThreadRow[] => {
   const folded: ThreadRow[] = []
   let run: RunRow[] = []
   let start = 0
 
   const flush = (closingRow: ThreadRow | undefined, endsRows: boolean) => {
-    if (run.length > 0) {
-      folded.push(
-        ...foldedRunOf({
-          run,
-          running: args.running && endsRows,
-          openFolds: args.openFolds,
-          opening: openingOf(args.rows[start - 1]),
-          closing: closingOf(closingRow),
-        }),
-      )
-    }
+    if (run.length === 0) return
+    const opening = start === 0 ? args.opening : openingOf(args.rows[start - 1])
+    const closing = endsRows ? args.closing : closingOf(closingRow)
+    folded.push(
+      ...foldedRunOf({
+        run,
+        running: args.running && endsRows,
+        openFolds: args.openFolds,
+        opening,
+        closing,
+      }),
+    )
     run = []
   }
 
@@ -224,6 +105,30 @@ export function foldedRowsOf(args: {
   return folded
 }
 
+export function foldedRowsOf(args: {
+  rows: readonly ThreadRow[]
+  running: boolean
+  openFolds: ReadonlySet<string>
+  answerIds?: ReadonlySet<string> | undefined
+}): readonly ThreadRow[] {
+  const answerIds = args.answerIds ?? EMPTY_ANSWERS
+  const runs = backgroundRunsOf({
+    rows: args.rows,
+    kindOf: (row) => backgroundKindOf({ row, answerIds }),
+    agentsOf: backgroundAgentsOf,
+    running: args.running,
+  })
+  return runs.flatMap((run, index) => {
+    const opening = openingOf(runs[index - 1]?.rows.at(-1))
+    const openFolds = args.openFolds
+    if (run.cards.length === 0) {
+      const closing = closingOf(runs[index + 1]?.rows[0])
+      return foldedPlainRowsOf({ ...run, opening, closing, openFolds })
+    }
+    return backgroundRunRowsOf({ ...run, opening, openFolds, cards: cardsIn(run.cards) })
+  })
+}
+
 export const foldHidingRowOf = (args: {
   rows: readonly ThreadRow[]
   visible: readonly ThreadRow[]
@@ -235,8 +140,14 @@ export const foldHidingRowOf = (args: {
   if (position === undefined) return undefined
   const fold = args.visible.find((row) => {
     if (row.kind !== ERowKind.Fold) return false
-    const answer = positions.get(row.id.slice(FOLD_PREFIX.length))
-    return answer !== undefined && answer >= position
+    const from = row.hiddenFrom === undefined ? undefined : positions.get(row.hiddenFrom)
+    const to =
+      row.hiddenTo === undefined
+        ? positions.get(row.id.slice(FOLD_PREFIX.length))
+        : positions.get(row.hiddenTo)
+    if (to === undefined) return false
+    if (from === undefined) return to >= position
+    return position >= from && position <= to
   })
   return fold?.id
 }

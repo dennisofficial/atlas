@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'bun:test'
+
+import { EAgentStatus } from '@dltech/atlas-core'
+
+import {
+  EAuthor,
+  EEntryKind,
+  EShellTone,
+  type ShellCardItem,
+  type SpawnItem,
+  type ToolRun,
+  type TranscriptEntry,
+} from '@dltech/atlas-client/transcript'
+
+import { ERowKind, type ThreadRow, rowsOf } from '../rows'
+import { foldedRowsOf } from '../turn-folds'
+import { showWorkingOf } from '../components/show-working'
+import { sampleEntryOf } from './entry-samples'
+import { ANSWER, NONE, call, idsOf, labelOf, stamp } from './fold-fixtures'
+
+const operatorSaid = (key: string): TranscriptEntry => ({
+  kind: EEntryKind.OperatorSaid,
+  author: EAuthor.Operator,
+  key,
+  text: 'go',
+  said: ['go'],
+  steer: false,
+  skills: [],
+  files: [],
+  attachments: [],
+})
+
+const toolEntry = (key: string, streaming = false): TranscriptEntry => ({
+  ...sampleEntryOf[EEntryKind.ToolsRan],
+  key,
+  streaming,
+  run: {
+    key,
+    openedBy: 'call_1' as ToolRun['openedBy'],
+    calls: [call({ name: 'read' })],
+  },
+})
+
+const shell = (): ShellCardItem => ({
+  id: 'shell:sh_1',
+  command: 'bun test',
+  tone: EShellTone.Done,
+  at: stamp(3),
+  endedAt: stamp(4),
+})
+
+const shells = { docked: [], landed: new Map([['shell-1', shell()]]) }
+
+const shellEnded = (): TranscriptEntry => ({
+  ...sampleEntryOf[EEntryKind.BackgroundShellEnded],
+  key: 'shell-1',
+})
+
+const spawnItem = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
+  id: 'evt_spawn',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  status: EAgentStatus.Finished,
+  at: stamp(3),
+  endedAt: stamp(4),
+  ...extra,
+})
+
+const reported = (args: { key: string; agentId: string; agentType?: string }): TranscriptEntry => ({
+  ...sampleEntryOf[EEntryKind.AgentReported],
+  key: args.key,
+  agentId: args.agentId,
+  agentType: args.agentType ?? 'explore',
+  report: 'halfway',
+})
+
+const ended = (args: { key: string; agentId: string }): TranscriptEntry => ({
+  ...sampleEntryOf[EEntryKind.AgentEnded],
+  key: args.key,
+  agentId: args.agentId,
+  report: 'all done',
+})
+
+const answer = (): TranscriptEntry => ({
+  ...sampleEntryOf[EEntryKind.ModelSaid],
+  key: 'answer',
+  text: 'done',
+})
+
+describe('foldedRowsOf on rows built from a real transcript', () => {
+  it('folds a real sub-agent report with the card it belongs to', () => {
+    const rows = rowsOf({
+      entries: [
+        operatorSaid('u1'),
+        toolEntry('run-a'),
+        shellEnded(),
+        reported({ key: 'r1', agentId: 'thr_child' }),
+        ended({ key: 'end-1', agentId: 'thr_child' }),
+        toolEntry('run-b'),
+        answer(),
+      ],
+      working: false,
+      spawns: [spawnItem()],
+      landedIds: new Set(['thr_child']),
+      shells,
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Work,
+      ERowKind.Shell,
+      ERowKind.Notice,
+      ERowKind.Spawn,
+      ERowKind.Work,
+      ERowKind.Message,
+    ])
+
+    const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
+    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'spawn-group:shell:sh_1@answer', 'answer'])
+
+    const open = foldedRowsOf({
+      rows,
+      running: false,
+      openFolds: new Set(['fold:answer']),
+      answerIds: ANSWER,
+    })
+    expect(idsOf(open)).toEqual([
+      'u1',
+      'fold:answer',
+      'work:run-a',
+      'shell:sh_1',
+      'r1',
+      'evt_spawn',
+      'work:run-b',
+      'answer',
+    ])
+  })
+
+  it('keeps a real report without a landed card in view', () => {
+    const rows = rowsOf({
+      entries: [
+        operatorSaid('u1'),
+        toolEntry('run-a'),
+        shellEnded(),
+        reported({ key: 'r1', agentId: 'thr_missing' }),
+        toolEntry('run-b'),
+        answer(),
+      ],
+      working: false,
+      spawns: [],
+      landedIds: new Set(),
+      shells,
+    })
+    expect(rows.map((row) => row.kind)).toContain(ERowKind.Notice)
+
+    const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
+    expect(idsOf(closed)).toContain('r1')
+    expect(idsOf(closed).at(-1)).toBe('answer')
+  })
+
+  it('keeps a teammate report outside the card aggregate', () => {
+    const rows = rowsOf({
+      entries: [
+        operatorSaid('u1'),
+        toolEntry('run-a'),
+        shellEnded(),
+        reported({ key: 'msg', agentId: 'thr_team', agentType: 'teammate' }),
+        toolEntry('run-b'),
+        answer(),
+      ],
+      working: false,
+      spawns: [],
+      landedIds: new Set(),
+      shells,
+    })
+    const report = rows.find((row) => row.id === 'msg')
+    expect(report).toMatchObject({ kind: ERowKind.Message, report: true })
+
+    const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
+    expect(idsOf(closed)).toContain('msg')
+    expect(idsOf(closed).at(-1)).toBe('answer')
+  })
+
+  it('labels a working run Working and holds its fold key from the first row until the answer', () => {
+    const streamed = (): TranscriptEntry => ({
+      ...sampleEntryOf[EEntryKind.ModelSaid],
+      key: 'note',
+      text: 'halfway',
+      streaming: true,
+    })
+
+    const liveRows = (extra: boolean): ThreadRow[] =>
+      rowsOf({
+        entries: [
+          operatorSaid('u1'),
+          toolEntry('run-a'),
+          shellEnded(),
+          toolEntry('run-b', true),
+          ...(extra ? [streamed()] : []),
+        ],
+        working: true,
+        shells,
+      })
+
+    const before = foldedRowsOf({
+      rows: liveRows(false),
+      running: true,
+      openFolds: NONE,
+      answerIds: ANSWER,
+    })
+    const after = foldedRowsOf({
+      rows: liveRows(true),
+      running: true,
+      openFolds: NONE,
+      answerIds: ANSWER,
+    })
+
+    expect(labelOf(before, 'fold:work:run-a')).toBe('Working')
+    expect(labelOf(after, 'fold:work:run-a')).toBe('Working')
+    expect(idsOf(after)).toEqual([
+      'u1',
+      'fold:work:run-a',
+      'work:run-b',
+      'note',
+      'spawn-group:shell:sh_1@work:run-a',
+    ])
+    expect(idsOf(after).filter((id) => id === 'work:run-b')).toHaveLength(1)
+    expect(showWorkingOf({ rows: after, working: true, waking: false })).toBe(false)
+  })
+
+  it('draws a run of cards with no work without a fold', () => {
+    const rows = rowsOf({
+      entries: [operatorSaid('u1'), shellEnded()],
+      working: false,
+      shells,
+    })
+    expect(foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })).toEqual(rows)
+  })
+})

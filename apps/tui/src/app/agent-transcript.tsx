@@ -39,15 +39,7 @@ export function AgentTranscriptScreen(props: {
       }),
     [transcript.events, transcript.foldable],
   )
-  const dock = React.useMemo(
-    () =>
-      spawnDockOf({
-        items: spawns,
-        events: transcript.rawEvents,
-        lifecycle: transcript.foldable,
-      }),
-    [spawns, transcript.rawEvents, transcript.foldable],
-  )
+  const dock = React.useMemo(() => spawnDockOf({ items: spawns }), [spawns])
 
   const shells = React.useMemo(
     () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),

@@ -156,7 +156,14 @@ describe('rowsOf', () => {
       title: 'A sub-agent reported',
       body: 'found two parsers',
       tone: ENoticeTone.Ok,
+      report: true,
     })
+  })
+
+  it('leaves a plain notice unmarked as a sub-agent report', () => {
+    const rows = rowsNow([sampleEntryOf[EEntryKind.SandboxNotice]])
+    expect(rows[0]).toMatchObject({ kind: ERowKind.Notice })
+    expect(rows[0]).not.toHaveProperty('report')
   })
 
   it('collapses a successful sub-agent ending into one notice that keeps the full body', () => {
@@ -1063,7 +1070,7 @@ describe('rowsOf for a sub-agent spawn', () => {
         group: 'step-1',
       }),
     ]
-    const dock = spawnDockOf({ items: spawns, events })
+    const dock = spawnDockOf({ items: spawns })
     const rows = rowsOf({
       entries: [
         {

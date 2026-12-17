@@ -44,7 +44,7 @@ export const spawnFeedOf = (args: {
   lifecycle?: readonly RecordEvent[] | undefined
 }): SpawnFeed => {
   const merged = mergedOf({ events: args.events, lifecycle: args.lifecycle ?? [] })
-  const dock = spawnDockOf({ items: args.spawns, events: merged })
+  const dock = spawnDockOf({ items: args.spawns })
   const byId = new Map(args.spawns.map((spawn) => [spawn.agentId, spawn]))
   const docked = dock.docked.flatMap((item) => {
     const own = byId.get(item.agentId)

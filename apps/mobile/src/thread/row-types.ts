@@ -116,6 +116,8 @@ export type NoticeRow = {
   replacePod?: true
   attachments?: readonly Attachment[]
   files?: FilesChanged
+  report?: true
+  agentId?: string
   request?: true
   wakeWaiting?: WakeWaiting
 }
@@ -150,6 +152,8 @@ export type FoldRow = {
   open: boolean
   label: string
   files: FilesChanged | null
+  hiddenFrom?: string
+  hiddenTo?: string
 }
 
 export type RotationRow = {

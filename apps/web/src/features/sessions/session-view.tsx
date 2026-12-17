@@ -437,6 +437,7 @@ function ActiveSessionView({
                             <ThreadTranscript
                               sessionId={sessionId}
                               items={queuedTranscript.transcript}
+                              answers={view.answers}
                               spawns={view.spawns}
                               marks={railMarks}
                               onRevealMark={handleRevealMark}

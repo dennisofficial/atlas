@@ -60,13 +60,15 @@ function AgentTurnView({
   fold,
   now,
   actions,
+  expanded,
 }: {
   turn: AgentTurn
   fold?: TurnFold | null
   now: number
   actions: TranscriptActions
+  expanded?: boolean
 }) {
-  const resolved = fold ?? turnFoldOf(turn)
+  const resolved = expanded === true ? null : (fold ?? turnFoldOf(turn))
   const final = turn.segments.at(-1)
   const answer = final?.kind === ESegmentKind.Message && final.final ? final : null
   const body = answer === null ? turn.segments : turn.segments.slice(0, -1)
@@ -118,6 +120,7 @@ function TurnViewBody({
   actions,
   fold,
   queued,
+  expanded,
 }: {
   turn: Turn
   now: number
@@ -125,6 +128,7 @@ function TurnViewBody({
   actions: TranscriptActions
   fold?: TurnFold | null
   queued?: QueuedTurnActions | undefined
+  expanded?: boolean
 }) {
   switch (turn.kind) {
     case ETurnKind.User:
@@ -172,7 +176,15 @@ function TurnViewBody({
         <RotationDivider item={turn.item} timestamp={messageTimeOf({ at: turn.item.at, now })} />
       )
     case ETurnKind.Agent:
-      return <AgentTurnView turn={turn} fold={fold ?? null} now={now} actions={actions} />
+      return (
+        <AgentTurnView
+          turn={turn}
+          fold={fold ?? null}
+          now={now}
+          actions={actions}
+          {...(expanded === undefined ? {} : { expanded })}
+        />
+      )
   }
 }
 
@@ -184,5 +196,6 @@ export const TurnView = memo(
     previous.userName === next.userName &&
     previous.actions === next.actions &&
     previous.fold === next.fold &&
-    previous.queued === next.queued,
+    previous.queued === next.queued &&
+    previous.expanded === next.expanded,
 )

@@ -18,6 +18,7 @@ import {
   spawnDockOf,
   spawnItemsOf,
   stabilisedBy,
+  turnAnswerIdsOf,
   type DurableRunFailure,
   type ShellCardItem,
   type ShellCards,
@@ -46,6 +47,7 @@ export type ThreadDurable = {
   persistedFailure: StepFailure | null
   failureDismissed: boolean
   atByEntry: ReadonlyMap<string, string>
+  answerIds: ReadonlySet<string>
   spawns: readonly SpawnItem[]
   dock: SpawnDock
   shells: ShellCards
@@ -53,6 +55,7 @@ export type ThreadDurable = {
 
 export type ThreadView = {
   rows: readonly ThreadRow[]
+  answerIds: ReadonlySet<string>
   docked: readonly SpawnItem[]
   shells: readonly ShellCardItem[]
   working: boolean
@@ -111,8 +114,9 @@ export const durableThreadOf = (args: {
     persistedFailure: persistedFailureOf(events),
     failureDismissed: failureDismissedForTail(events),
     atByEntry: new Map(snapshot.events.map((event) => [event.id, event.at])),
+    answerIds: turnAnswerIdsOf(snapshot.events),
     spawns,
-    dock: spawnDockOf({ items: spawns, events: snapshot.events, lifecycle: snapshot.foldable }),
+    dock: spawnDockOf({ items: spawns }),
     shells: shellCardsOf({ events: snapshot.events.filter((event) => event.depth === 0) }),
   }
 }
@@ -191,6 +195,7 @@ export const viewOf = (args: {
   )
   return {
     rows,
+    answerIds: args.durable.answerIds,
     docked: args.durable.dock.docked,
     shells: args.durable.shells.docked,
     working: isSessionWorking(args.snapshot.status),

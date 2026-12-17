@@ -64,7 +64,7 @@ function editStatOf(call: ToolCallItem): EditStat | null {
   return { path, added: 0, removed: 0 }
 }
 
-function partOf(segment: Segment): TurnPart {
+export function turnPartOf(segment: Segment): TurnPart {
   if (segment.kind === ESegmentKind.Message) {
     return {
       kind: ETurnPart.Message,
@@ -87,7 +87,7 @@ function partOf(segment: Segment): TurnPart {
   }
 }
 
-function rowsOf(args: {
+export function foldRowsOf(args: {
   body: readonly Segment[]
   shown: ReadonlySet<number>
   keptCalls: readonly KeptCall[]
@@ -109,7 +109,7 @@ function rowsOf(args: {
   return rows
 }
 
-const openingOf = (previous: Turn | undefined): ETurnOpening => {
+export const openingOf = (previous: Turn | undefined): ETurnOpening => {
   if (previous?.kind === ETurnKind.User && previous.item.steer === true) return ETurnOpening.Steer
   if (previous?.kind === ETurnKind.Request) return ETurnOpening.Request
   return ETurnOpening.Prompt
@@ -123,7 +123,7 @@ const closingOf = (next: Turn | undefined): ETurnClosing => {
 
 export function turnFoldOf(turn: AgentTurn, neighbours: TurnFoldNeighbours = {}): TurnFold | null {
   const span = turnFoldSpanOf({
-    parts: turn.segments.map(partOf),
+    parts: turn.segments.map(turnPartOf),
     running: turn.running,
     opening: neighbours.opening ?? ETurnOpening.Prompt,
     closing: neighbours.closing ?? ETurnClosing.End,
@@ -135,7 +135,7 @@ export function turnFoldOf(turn: AgentTurn, neighbours: TurnFoldNeighbours = {})
     label: span.label,
     body,
     shownWhenFolded: span.shownWhenFolded.flatMap((index) => body[index] ?? []),
-    rows: rowsOf({ body, shown, keptCalls: span.keptCalls }),
+    rows: foldRowsOf({ body, shown, keptCalls: span.keptCalls }),
     visibleTail: turn.segments.slice(span.bodyLength),
     endsOnStoppedWork: span.endsOnStoppedWork,
     ...(span.startedAt === undefined ? {} : { startedAt: span.startedAt }),

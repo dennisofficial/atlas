@@ -133,6 +133,7 @@ export default function SessionScreen() {
           <McpIconsProvider icons={session.mcpIcons}>
             <Transcript
               rows={session.loaded ? transcriptRows : NO_ROWS}
+              answerIds={session.answerIds}
               docked={session.loaded ? session.docked : NO_DOCKED}
               shells={session.loaded ? session.shells : undefined}
               working={session.loaded && session.turnRunning}

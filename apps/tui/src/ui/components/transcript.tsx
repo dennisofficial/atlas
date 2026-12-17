@@ -109,7 +109,12 @@ function DerivedTranscript(props: {
   const opened = props.opened ?? ownOpened
   const handleToggle = props.onToggle ?? handleOwnToggle
 
-  const folded = useFoldedRows({ displays, running: model.streaming, opened })
+  const folded = useFoldedRows({
+    displays,
+    running: model.streaming,
+    opened,
+    ...(props.events === undefined ? {} : { events: props.events }),
+  })
   const anchorIndex = folded.findIndex((entry) => entry.key === anchorKey)
   const peekKeys = useMemo(
     () =>

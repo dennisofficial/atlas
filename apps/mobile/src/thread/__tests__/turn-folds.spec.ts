@@ -1,125 +1,24 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  ECallState,
-  EEntryKind,
-  type ToolCall,
-  type ToolRun,
-  workSummaryOf,
-} from '@dltech/atlas-client/transcript'
+import { ECallState, EEntryKind } from '@dltech/atlas-client/transcript'
 
-import {
-  EMessageAuthor,
-  ERowKind,
-  ENoticeTone,
-  type MessageRow,
-  type NoticeRow,
-  type ThreadRow,
-  type WorkItem,
-  type WorkRow,
-} from '../rows'
+import { ERowKind, type ThreadRow } from '../rows'
 import { foldedRowsOf, foldHidingRowOf } from '../turn-folds'
-import { stepsOf } from '../work-rows'
-
-const NONE: ReadonlySet<string> = new Set()
-
-const stamp = (seconds: number): string =>
-  new Date(Date.parse('2026-11-08T20:00:00.000Z') + seconds * 1000).toISOString()
-
-const call = (overrides: Partial<ToolCall> & { name: string }): ToolCall => ({
-  callId: `call_${overrides.name}` as ToolCall['callId'],
-  input: {},
-  output: 'ok',
-  modelText: '',
-  state: ECallState.Ok,
-  note: null,
-  at: stamp(0),
-  settledAt: stamp(1),
-  attachments: [],
-  ...overrides,
-})
-
-const editCall = (path: string, newString: string): ToolCall =>
-  call({ name: 'edit', input: { path, newString }, callId: `call_${path}` as ToolCall['callId'] })
-
-const toolsItem = (calls: ToolCall[]): WorkItem => ({
-  kind: EEntryKind.ToolsRan,
-  id: `run-${calls[0]?.callId}`,
-  run: { key: 'run', openedBy: calls[0]?.callId, calls } as ToolRun,
-  streaming: false,
-})
-
-const thoughtItem = (stopped = false): WorkItem => ({
-  kind: EEntryKind.ModelThought,
-  id: 'thought',
-  text: 'hmm',
-  streaming: false,
-  stopped,
-})
-
-const work = (
-  id: string,
-  startedAt: number,
-  items: WorkItem[] = [toolsItem([call({ name: 'read' })])],
-  running = false,
-): WorkRow => ({
-  kind: ERowKind.Work,
-  id: `work:${id}`,
-  items,
-  summary: workSummaryOf(stepsOf(items)),
-  running,
-  durationMs: undefined,
-  startedAt: stamp(startedAt),
-  endedAt: stamp(startedAt + 1),
-})
-
-const message = (
-  id: string,
-  at: number,
-  overrides: Partial<MessageRow> = {},
-  author = EMessageAuthor.Atlas,
-): MessageRow => ({
-  kind: ERowKind.Message,
-  id,
-  author,
-  at: stamp(at),
-  text: id,
-  streaming: false,
-  steer: false,
-  attachments: [],
-  ...overrides,
-})
-
-const you = (id: string): MessageRow => message(id, 0, {}, EMessageAuthor.You)
-
-const steer = (id: string, at: number): MessageRow =>
-  message(id, at, { steer: true }, EMessageAuthor.You)
-
-const notice = (id: string, request = false): NoticeRow => ({
-  kind: ERowKind.Notice,
-  id,
-  at: undefined,
-  title: id,
-  body: '',
-  tone: ENoticeTone.Quiet,
-  ...(request ? { request: true as const } : {}),
-})
-
-const idsOf = (rows: readonly ThreadRow[]) => rows.map((row) => row.id)
-
-const labelOf = (rows: readonly ThreadRow[], id: string): string => {
-  const row = rows.find((entry) => entry.id === id)
-  if (row?.kind !== ERowKind.Fold) throw new Error(`no fold ${id}`)
-  return row.label
-}
-
-const turn = (): ThreadRow[] => [
-  you('u1'),
-  work('a', 1),
-  message('mid', 5),
-  work('b', 6),
-  message('answer', 252),
-]
+import {
+  NONE,
+  call,
+  editCall,
+  idsOf,
+  labelOf,
+  message,
+  notice,
+  steer,
+  thoughtItem,
+  toolsItem,
+  turn,
+  work,
+  you,
+} from './fold-fixtures'
 
 describe('foldedRowsOf', () => {
   it('folds an ended turn to the divider and the answer', () => {
@@ -207,57 +106,6 @@ describe('foldedRowsOf', () => {
   it('renders the turn open when the fold would hide only one part', () => {
     const rows = [you('u1'), work('a', 1), message('answer', 5)]
     expect(foldedRowsOf({ rows, running: false, openFolds: NONE })).toEqual(rows)
-  })
-
-  it('keeps an earlier answer folded and unhidden when a report arrives before the next answer', () => {
-    const report = message('report', 6, { report: true, caption: 'From explore (map the parser)' })
-    const rows = [
-      you('u1'),
-      work('a1', 1),
-      work('a2', 2),
-      message('first', 5),
-      report,
-      work('b1', 7),
-      work('b2', 8),
-      message('second', 11),
-    ]
-    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
-      'u1',
-      'fold:first',
-      'first',
-      'report',
-      'fold:second',
-      'second',
-    ])
-  })
-
-  it('splits runs at a report message and a notice', () => {
-    const report = message('report', 3, { report: true })
-    const rows = [
-      you('u1'),
-      work('a1', 1),
-      work('a2', 2),
-      message('first', 5),
-      report,
-      work('b1', 7),
-      work('b2', 8),
-      message('second', 11),
-      notice('n1'),
-      work('c1', 13),
-      work('c2', 14),
-      message('third', 17),
-    ]
-    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
-      'u1',
-      'fold:first',
-      'first',
-      'report',
-      'fold:second',
-      'second',
-      'n1',
-      'fold:third',
-      'third',
-    ])
   })
 
   it('counts the files changed by edit calls', () => {

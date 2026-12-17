@@ -465,19 +465,15 @@ The headless client library that web, the TUI and the mobile app share.
   shell with no ending is `docked` and ticking and a shell that ended is `landed` at its ending
   event's id, where the surface replaces that ending's notice row with the card; a lost shell that
   the sandbox dropped without an ending stays docked. Services and foreground bash calls leave
-  both lists. Each shell lands alone.
+  both lists. Each shell keeps its own position in the expanded transcript.
 - `cardSummaryOf({ members, now })`, `CardMember`, `ECardMemberKind`, `agentMembersOf(items)`,
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
   one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
   Multiple members show counts by kind, such as `2 sub-agents, 1 shell`. The card shows failure only after all members stop.
-- `spawnDockOf({ items, events, lifecycle? })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`,
-  `SPAWN_LIST_CAP`: the sub-agent dock. It reads only the `depth === 0` events, walks them in log
-  order (seq) to find, for each agent's ending, the turn open at that point or else the next turn
-  that started after it. Use `lifecycle` for events outside the window. Sequence, not time, decides the turn.
-  `landedIds` places the card at the notice, even in the latest turn. A delivery copy takes precedence.
-- `docked` keeps active members oldest first, then members without a notice turn, newest ending first.
+- `backgroundRunsOf({ rows, kindOf, agentsOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. Return the agent IDs in a card or report from `agentsOf`. Reports without a matching card stay visible. Each group keeps the original `rows` for expansion. Show its settled `cards` together before the `answer` when folded. Completions just after a reply stay with it. Operator input, requests and other boundaries stay separate.
+- `spawnDockOf({ items })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps only active members, oldest first. `landedIds` includes all finished members, even before a group wakes the parent.
   Neither list includes teammates. Both caps default to five. `spawnCapOf` keeps every active member and the first `shown` settled members.
-- `fleetReleasesOf(events)` maps a held member to the first later non-held ending in its group. Until then the member stays docked.
+- `fleetReleasesOf(events)` maps a held member to the first later non-held ending in its group. This determines the group's report order, not the running state.
   A restart invalidates the earlier ending. `redundantEndingIds(events)` identifies nonfailed endings that repeat a report from the same agent.
 - `noticeEntriesOf(event)` preserves `agentType` for reports and endings. An `AgentEnded` row can also show changed files and line counts.
   Use `agentMessageCaption`, `agentEndedLine` and `serviceEndedLine` for notice text. `agentEndingFailed` flags blocked and failed members.
@@ -515,6 +511,7 @@ The headless client library that web, the TUI and the mobile app share.
   place the marks on a transcript rail and give the mark that an `EPromptStep` moves to.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
+- `backgroundFoldSpanOf({ body, answer, running, opening, keepUnsettled? })` summarizes a run with settled cards. Pass only the ordinary turn parts in `body`, without the answer or cards. This fold can span a single work part or a live turn. It keeps replies visible while the turn runs. Set `keepUnsettled` to show pending work rows instead of supplying live status separately.
 - `turnFoldSpanOf({ parts, running, opening, closing })` returns a `TurnFoldSpan` or `null`. Supply `TurnPart` items by `ETurnPart`.
   A fold requires work and at least two parts to hide. Active turns, unsettled calls and incomplete messages prevent a fold.
   A normal end leaves the final reply visible. A turn without a reply can fold after stopped work, a steer or a request.

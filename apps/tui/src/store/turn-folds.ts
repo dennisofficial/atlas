@@ -240,10 +240,12 @@ export function foldedRowsOf<T extends { key: string }>(args: {
   running: boolean
   openFolds: ReadonlySet<string>
   foldRowOf: (fold: TurnFold, open: boolean) => T
+  before?: TranscriptEntry | undefined
+  after?: TranscriptEntry | undefined
 }): readonly T[] {
   const out: T[] = []
   let run: T[] = []
-  let before: TranscriptEntry | undefined
+  let before = args.before
 
   const flush = (after: TranscriptEntry | undefined, atTail: boolean): void => {
     const start = run
@@ -272,7 +274,7 @@ export function foldedRowsOf<T extends { key: string }>(args: {
     if (entry !== undefined && isRunEntry(entry)) {
       if (run.length === 0) {
         const previous = args.rows[index - 1]
-        before = previous === undefined ? undefined : args.entryOf(previous)
+        before = previous === undefined ? args.before : args.entryOf(previous)
       }
       run.push(row)
       return
@@ -280,7 +282,7 @@ export function foldedRowsOf<T extends { key: string }>(args: {
     flush(entry, false)
     out.push(row)
   })
-  flush(undefined, true)
+  flush(args.after, true)
 
   return out
 }
