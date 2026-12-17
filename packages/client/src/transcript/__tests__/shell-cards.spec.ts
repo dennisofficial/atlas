@@ -90,7 +90,7 @@ const shellOf = (args: {
 })
 
 describe('shellCardsOf', () => {
-  it('docks a shell that has not ended and lands a shell at its ending event', () => {
+  it('docks a shell that has not ended and leaves a shell that finished cleanly to the work summary', () => {
     const cards = shellCardsOf({
       events: [
         shellStarted({ seq: 1, seconds: 1, shellId: 'sh_a' }),
@@ -101,11 +101,21 @@ describe('shellCardsOf', () => {
 
     expect(cards.docked.map((item) => item.command)).toEqual(['bun run sh_b'])
     expect(cards.docked[0]?.tone).toBe(EShellTone.Running)
-    expect(cards.landed.get('evt_3')).toMatchObject({
-      command: 'bun run sh_a',
-      tone: EShellTone.Done,
-      endedAt: at(3),
+    expect(cards.landed.size).toBe(0)
+  })
+
+  it('lands two shells that finished cleanly nowhere, so neither is counted', () => {
+    const cards = shellCardsOf({
+      events: [
+        shellStarted({ seq: 1, seconds: 1, shellId: 'sh_a' }),
+        shellStarted({ seq: 2, seconds: 2, shellId: 'sh_b' }),
+        shellEnded({ seq: 3, seconds: 3, shellId: 'sh_a', exitCode: 0 }),
+        shellEnded({ seq: 4, seconds: 4, shellId: 'sh_b', exitCode: 0 }),
+      ],
     })
+
+    expect(cards.landed.size).toBe(0)
+    expect(cards.docked).toEqual([])
   })
 
   it('reads a non-zero exit as a failed shell', () => {
@@ -117,6 +127,21 @@ describe('shellCardsOf', () => {
     })
 
     expect(cards.landed.get('evt_2')?.tone).toBe(EShellTone.Failed)
+  })
+
+  it('lands only the failed shell of a turn that also finished one cleanly', () => {
+    const cards = shellCardsOf({
+      events: [
+        shellStarted({ seq: 1, seconds: 1, shellId: 'sh_ok' }),
+        shellStarted({ seq: 2, seconds: 2, shellId: 'sh_bad' }),
+        shellEnded({ seq: 3, seconds: 3, shellId: 'sh_ok', exitCode: 0 }),
+        shellEnded({ seq: 4, seconds: 4, shellId: 'sh_bad', exitCode: 1 }),
+      ],
+    })
+
+    expect([...cards.landed.entries()].map(([id, item]) => [id, item.command])).toEqual([
+      ['evt_4', 'bun run sh_bad'],
+    ])
   })
 
   it('docks a shell that started and never ended, so it keeps ticking', () => {

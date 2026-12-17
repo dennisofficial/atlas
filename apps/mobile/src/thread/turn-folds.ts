@@ -1,11 +1,18 @@
 import {
+  backgroundFoldSpanOf,
   backgroundRunsOf,
   ETurnClosing,
   ETurnOpening,
   turnFoldSpanOf,
+  type TurnFoldSpan,
 } from '@dltech/atlas-client/transcript'
 
-import { backgroundKindOf, backgroundRunRowsOf, backgroundAgentsOf } from './background-fold'
+import {
+  backgroundKindOf,
+  backgroundRunRowsOf,
+  backgroundAgentsOf,
+  isSettledNotice,
+} from './background-fold'
 import { cardsIn } from './spawn-groups'
 import { foldRowOf, foldedBodyOf, partOf, FOLD_PREFIX, type RunRow } from './fold-body'
 import { EMessageAuthor, ERowKind, type ThreadRow } from './row-types'
@@ -16,6 +23,8 @@ const isRunRow = (row: ThreadRow): row is RunRow => {
   if (row.kind === ERowKind.Work || row.kind === ERowKind.Images) return true
   return row.kind === ERowKind.Message && row.author === EMessageAuthor.Atlas && row.report !== true
 }
+
+const runsThrough = (row: ThreadRow): boolean => isRunRow(row) || isSettledNotice(row)
 
 const isRequestRow = (row: ThreadRow | undefined): boolean =>
   row?.kind === ERowKind.Notice && row.request === true
@@ -32,35 +41,60 @@ const closingOf = (row: ThreadRow | undefined): ETurnClosing => {
   return ETurnClosing.End
 }
 
+const settledSpanOf = (args: {
+  parts: readonly RunRow[]
+  answer: RunRow | undefined
+  running: boolean
+  opening: ETurnOpening
+}): TurnFoldSpan | null =>
+  args.answer === undefined
+    ? null
+    : backgroundFoldSpanOf({
+        body: args.parts.filter((row) => row !== args.answer).map(partOf),
+        answer: partOf(args.answer),
+        running: args.running,
+        opening: args.opening,
+        keepUnsettled: true,
+      })
+
+const settledAnswerOf = (parts: readonly RunRow[]): RunRow | undefined => {
+  const tail = parts.at(-1)
+  if (tail === undefined || tail.kind !== ERowKind.Message || tail.streaming) return undefined
+  return tail
+}
+
 const foldedRunOf = (args: {
-  run: readonly RunRow[]
+  run: readonly ThreadRow[]
   running: boolean
   openFolds: ReadonlySet<string>
   opening: ETurnOpening
   closing: ETurnClosing
 }): readonly ThreadRow[] => {
   const last = args.run.at(-1)
-  if (last === undefined) return args.run
-  const span = turnFoldSpanOf({
-    parts: args.run.map(partOf),
-    running: args.running,
-    opening: args.opening,
-    closing: args.closing,
-  })
-  if (span === null) return args.run
-  const id = `${FOLD_PREFIX}${last.id}`
   const source = args.run[0]
+  if (last === undefined || source === undefined) return args.run
+  const parts = args.run.filter(isRunRow)
+  const answer = args.run.some(isSettledNotice) ? settledAnswerOf(parts) : undefined
+  const span =
+    turnFoldSpanOf({
+      parts: parts.map(partOf),
+      running: args.running,
+      opening: args.opening,
+      closing: args.closing,
+    }) ?? settledSpanOf({ parts, answer, running: args.running, opening: args.opening })
+  if (span === null) return args.run
+  const id = `${FOLD_PREFIX}${(answer ?? last).id}`
   const fold = foldRowOf({
     id,
     span,
     open: args.openFolds.has(id),
-    hiddenFrom: source?.id ?? last.id,
+    hiddenFrom: source.id,
     hiddenTo: last.id,
   })
-  const body = args.run.slice(0, span.bodyLength)
-  const answer = args.run.slice(span.bodyLength)
-  if (fold.open) return [fold, ...body, ...answer]
-  return [fold, ...foldedBodyOf({ span, body }), ...answer]
+  if (fold.open) return [fold, ...args.run]
+  const body = parts.slice(0, span.bodyLength)
+  const answerRows = parts.slice(span.bodyLength)
+  return [fold, ...foldedBodyOf({ span, body }), ...answerRows]
 }
 
 const foldedPlainRowsOf = (args: {
@@ -71,7 +105,7 @@ const foldedPlainRowsOf = (args: {
   closing: ETurnClosing
 }): ThreadRow[] => {
   const folded: ThreadRow[] = []
-  let run: RunRow[] = []
+  let run: ThreadRow[] = []
   let start = 0
 
   const flush = (closingRow: ThreadRow | undefined, endsRows: boolean) => {
@@ -93,7 +127,7 @@ const foldedPlainRowsOf = (args: {
   for (let index = 0; index < args.rows.length; index += 1) {
     const row = args.rows[index]
     if (row === undefined) continue
-    if (isRunRow(row)) {
+    if (runsThrough(row)) {
       if (run.length === 0) start = index
       run.push(row)
       continue

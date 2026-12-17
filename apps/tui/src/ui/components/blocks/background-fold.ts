@@ -16,6 +16,7 @@ import {
 import {
   EFoldRowKind,
   foldedRowsOf,
+  isShellEndingWork,
   openingOf,
   partsOf,
   type FoldRow,
@@ -48,7 +49,13 @@ const backgroundKindOf = (args: { row: Row; answerIds: ReadonlySet<string> }): E
   }
   if (entry.kind === EEntryKind.TurnEnded) return EBackgroundRow.Footer
   if (isReportEntry(entry)) return EBackgroundRow.Report
+  if (isShellEndingWork(entry)) return EBackgroundRow.Settled
   return EBackgroundRow.Boundary
+}
+
+const settledRow = (row: Row): boolean => {
+  const entry = entryOfRow(row)
+  return entry !== undefined && isShellEndingWork(entry)
 }
 
 const settledCard = (row: Row): boolean =>
@@ -116,7 +123,7 @@ const consolidatedOf = (args: {
       ...body.filter((row) => !isCardRow(row)),
       group,
       answerRow,
-      ...late.filter((row) => !isCardRow(row)),
+      ...late.filter((row) => !isCardRow(row) && !settledRow(row)),
     ]
   }
   const answerEntry = answerRow === undefined ? undefined : entryOfRow(answerRow)
@@ -139,7 +146,9 @@ const consolidatedOf = (args: {
   if (open) return [fold, ...run.rows]
 
   const visible = visibleBackgroundBodyOf({ rows: body, span, agentIds })
-  const visibleLate = late.filter((row) => !isCardRow(row) && !absorbedReportOf({ row, agentIds }))
+  const visibleLate = late.filter(
+    (row) => !isCardRow(row) && !settledRow(row) && !absorbedReportOf({ row, agentIds }),
+  )
   return answerRow === undefined
     ? [fold, ...visible, aggregate]
     : [fold, ...visible, aggregate, answerRow, ...visibleLate]

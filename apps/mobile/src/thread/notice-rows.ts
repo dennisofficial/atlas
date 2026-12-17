@@ -48,6 +48,7 @@ const noticeOf = (args: {
   ...(args.fields.copyText === undefined ? {} : { copyText: args.fields.copyText }),
   ...(args.fields.retry === undefined ? {} : { retry: true as const }),
   ...(args.fields.replacePod === undefined ? {} : { replacePod: true as const }),
+  ...(args.fields.shellEnded === undefined ? {} : { shellEnded: true as const }),
   ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
   ...(args.fields.files === undefined ? {} : { files: args.fields.files }),
 })

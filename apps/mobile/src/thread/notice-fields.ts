@@ -30,6 +30,7 @@ export type NoticeFields = {
   copyText?: string
   retry?: true
   replacePod?: true
+  shellEnded?: true
   files?: FilesChanged
 }
 
@@ -106,6 +107,12 @@ export function noticeFieldsOf(args: {
       }
     }
     case EEntryKind.BackgroundShellEnded:
+      return {
+        title: entry.text,
+        body: entry.output,
+        tone: toneOfFailed(entry.failed),
+        ...(entry.failed ? {} : { shellEnded: true as const }),
+      }
     case EEntryKind.ServiceEnded:
       return { title: entry.text, body: entry.output, tone: toneOfFailed(entry.failed) }
     case EEntryKind.BackgroundShellAwaitingInput:

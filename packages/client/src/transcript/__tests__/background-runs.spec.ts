@@ -4,7 +4,7 @@ import { recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import { backgroundRunsOf, EBackgroundRow, turnAnswerIdsOf } from '../background-runs'
 import { backgroundFoldSpanOf, ETurnOpening, ETurnPart, type TurnPart } from '../turn-fold'
 
-const { Work, Report, Card, Message, Answer, Boundary, Dock } = EBackgroundRow
+const { Work, Report, Card, Message, Answer, Boundary, Settled, Dock } = EBackgroundRow
 
 describe('backgroundFoldSpanOf', () => {
   const work: TurnPart = {
@@ -100,6 +100,32 @@ describe('backgroundRunsOf', () => {
     const runs = runsOf([Card, Answer, Answer, Card, Dock], true)
     expect(runs.map((run) => run.rows)).toEqual([[Card, Answer], [Answer, Card], [Dock]])
     expect(runs.every((run) => !run.running)).toBe(true)
+  })
+
+  it('keeps a settled row that outlived the reply inside the answered run', () => {
+    const rows = [Work, Card, Answer, Settled, Settled]
+    expect(runsOf(rows)).toEqual([{ rows, cards: [Card], answer: Answer, running: false }])
+  })
+
+  it('keeps a settled row with a reply that has no work before it', () => {
+    const rows = [Message, Settled]
+    expect(runsOf(rows)).toEqual([{ rows, cards: [], answer: Message, running: false }])
+  })
+
+  it('treats a settled row before any reply as the work of its run', () => {
+    const runs = runsOf([Work, Settled, Answer])
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Settled, Answer]])
+  })
+
+  it('starts a new run when a boundary sits between the reply and a settled row', () => {
+    const runs = runsOf([Work, Answer, Boundary, Settled])
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Answer], [Boundary], [Settled]])
+    expect(runs.map((run) => run.answer)).toEqual([Answer, undefined, undefined])
+  })
+
+  it('still takes a card that follows a settled row into the answered run', () => {
+    const rows = [Card, Answer, Settled, Card]
+    expect(runsOf(rows)).toEqual([{ rows, cards: [Card, Card], answer: Answer, running: false }])
   })
 
   it('uses a trailing message when a transcript has no turn markers', () => {

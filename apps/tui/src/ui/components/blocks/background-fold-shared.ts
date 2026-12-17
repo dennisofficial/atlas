@@ -5,7 +5,7 @@ import {
   type TurnPart,
 } from '@dltech/atlas-client/transcript'
 
-import { partsOf } from '../../../store/turn-folds'
+import { isShellEndingWork, partsOf } from '../../../store/turn-folds'
 import type { TranscriptRow } from '../transcript-entries'
 import { ESpawnDisplayKind, type SpawnDisplayEntry } from './spawn-entries'
 
@@ -28,7 +28,8 @@ export const isReportEntry = (entry: TranscriptEntry): entry is ReportEntry =>
 export const isPartEntry = (entry: TranscriptEntry): boolean =>
   entry.kind === EEntryKind.ModelThought ||
   entry.kind === EEntryKind.ToolsRan ||
-  entry.kind === EEntryKind.ModelSaid
+  entry.kind === EEntryKind.ModelSaid ||
+  isShellEndingWork(entry)
 
 export const hasAttachments = (entry: TranscriptEntry): boolean =>
   'attachments' in entry && (entry.attachments?.length ?? 0) > 0

@@ -44,7 +44,7 @@ const toolEntry = (key: string, streaming = false): TranscriptEntry => ({
 const shell = (): ShellCardItem => ({
   id: 'shell:sh_1',
   command: 'bun test',
-  tone: EShellTone.Done,
+  tone: EShellTone.Failed,
   at: stamp(3),
   endedAt: stamp(4),
 })
@@ -54,7 +54,15 @@ const shells = { docked: [], landed: new Map([['shell-1', shell()]]) }
 const shellEnded = (): TranscriptEntry => ({
   ...sampleEntryOf[EEntryKind.BackgroundShellEnded],
   key: 'shell-1',
+  failed: true,
 })
+
+const shellEndedClean = (key = 'shell-ok'): TranscriptEntry => ({
+  ...sampleEntryOf[EEntryKind.BackgroundShellEnded],
+  key,
+})
+
+const NO_SHELLS = { docked: [], landed: new Map() }
 
 const spawnItem = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
   id: 'evt_spawn',
@@ -235,5 +243,138 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
       shells,
     })
     expect(foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })).toEqual(rows)
+  })
+})
+
+describe('a background shell that finished cleanly', () => {
+  const rowsOfCleanEnding = (): ThreadRow[] =>
+    rowsOf({
+      entries: [
+        operatorSaid('u1'),
+        toolEntry('run-a'),
+        shellEndedClean(),
+        toolEntry('run-b'),
+        answer(),
+      ],
+      working: false,
+      shells: NO_SHELLS,
+    })
+
+  it('draws its ending as a notice row rather than a card', () => {
+    expect(rowsOfCleanEnding().map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Work,
+      ERowKind.Notice,
+      ERowKind.Work,
+      ERowKind.Message,
+    ])
+  })
+
+  it('folds the ending away with the work', () => {
+    const closed = foldedRowsOf({
+      rows: rowsOfCleanEnding(),
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWER,
+    })
+
+    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'answer'])
+  })
+
+  it('shows the ending in order once the fold opens', () => {
+    const open = foldedRowsOf({
+      rows: rowsOfCleanEnding(),
+      running: false,
+      openFolds: new Set(['fold:answer']),
+      answerIds: ANSWER,
+    })
+
+    expect(idsOf(open)).toEqual([
+      'u1',
+      'fold:answer',
+      'work:run-a',
+      'shell-ok',
+      'work:run-b',
+      'answer',
+    ])
+  })
+})
+
+describe('a clean ending that outlived the reply', () => {
+  const rowsOutlivingReply = (): ThreadRow[] =>
+    rowsOf({
+      entries: [operatorSaid('u1'), toolEntry('run-a'), answer(), shellEndedClean()],
+      working: false,
+      shells: NO_SHELLS,
+    })
+
+  it('hides the late ending under the summary of the run it belongs to', () => {
+    const closed = foldedRowsOf({
+      rows: rowsOutlivingReply(),
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWER,
+    })
+
+    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'answer'])
+  })
+
+  it('shows the late ending once, after the reply, when the fold opens', () => {
+    const open = foldedRowsOf({
+      rows: rowsOutlivingReply(),
+      running: false,
+      openFolds: new Set(['fold:answer']),
+      answerIds: ANSWER,
+    })
+
+    expect(idsOf(open)).toEqual(['u1', 'fold:answer', 'work:run-a', 'answer', 'shell-ok'])
+  })
+
+  it('gives a late ending after a reply with no work its own summary', () => {
+    const rows = rowsOf({
+      entries: [operatorSaid('u1'), answer(), shellEndedClean()],
+      working: false,
+      shells: NO_SHELLS,
+    })
+    const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
+
+    expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'answer'])
+  })
+
+  it('hides a late ending in a run whose card is its only work', () => {
+    const rows = rowsOf({
+      entries: [operatorSaid('u1'), shellEnded(), answer(), shellEndedClean()],
+      working: false,
+      shells,
+    })
+    const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
+    const open = foldedRowsOf({
+      rows,
+      running: false,
+      openFolds: new Set(['fold:answer']),
+      answerIds: ANSWER,
+    })
+
+    expect(idsOf(closed)).not.toContain('shell-ok')
+    expect(idsOf(closed).at(-1)).toBe('answer')
+    expect(idsOf(open)).toContain('shell-ok')
+    expect(idsOf(open).filter((id) => id === 'shell-ok')).toHaveLength(1)
+  })
+
+  it('leaves an ending after an operator message visible below it', () => {
+    const rows = rowsOf({
+      entries: [
+        operatorSaid('u1'),
+        toolEntry('run-a'),
+        answer(),
+        operatorSaid('u2'),
+        shellEndedClean(),
+      ],
+      working: false,
+      shells: NO_SHELLS,
+    })
+    const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
+
+    expect(idsOf(closed)).toEqual(['u1', 'work:run-a', 'answer', 'u2', 'shell-ok'])
   })
 })

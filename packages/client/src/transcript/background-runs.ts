@@ -4,6 +4,7 @@ export enum EBackgroundRow {
   Work = 'work',
   Report = 'report',
   Card = 'card',
+  Settled = 'settled',
   Message = 'message',
   Answer = 'answer',
   Footer = 'footer',
@@ -95,6 +96,13 @@ export function backgroundRunsOf<T>(args: BackgroundRows<T>): BackgroundRun<T>[]
       (run.answer !== undefined || trailingMessage !== undefined)
     ) {
       run.answer ??= trailingMessage
+      run.rows.push(row)
+      continue
+    }
+    if (
+      kind === EBackgroundRow.Settled &&
+      (run.answer !== undefined || trailingMessage !== undefined)
+    ) {
       run.rows.push(row)
       continue
     }

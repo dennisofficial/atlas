@@ -307,11 +307,11 @@ describe('feedRowsOf', () => {
     ).toEqual([{ kind: 'turn', id: 't1', turn: turnOf('t1') }])
   })
 
-  it('replaces a background shell ending notice with the shell card', () => {
+  it('replaces a failed background shell ending notice with the shell card', () => {
     const shell = {
       id: 'sh_build',
       command: 'bun run build',
-      tone: EShellTone.Done,
+      tone: EShellTone.Failed,
       at: '2026-12-11T10:00:00.000Z',
       endedAt: '2026-12-11T10:05:00.000Z',
     } as const
@@ -424,7 +424,7 @@ describe('spawnFeedOf', () => {
     expect(feed.landedIds.size).toBe(0)
   })
 
-  it('docks a running background shell and lands a finished one at its ending', () => {
+  it('docks a running background shell and leaves a clean ending out of both lists', () => {
     const events = mintEvents({
       bodies: [
         { type: 'background-shell-started', shellId: 'sh_watch', command: 'bun run watch' },
@@ -442,11 +442,9 @@ describe('spawnFeedOf', () => {
       ],
     })
     const feed = spawnFeedOf({ spawns: [], events })
-    const [landed] = [...feed.shells.landed.values()]
 
     expect(feed.shells?.docked.map((item) => item.command)).toEqual(['bun run watch'])
-    expect(landed?.command).toBe('bun run build')
-    expect(landed?.tone).toBe('done')
+    expect(feed.shells?.landed.size).toBe(0)
   })
 
   it('leaves teammates out of the feed', () => {

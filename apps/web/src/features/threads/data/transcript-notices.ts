@@ -28,6 +28,7 @@ export type NoticeItem = {
   tone: ENoticeTone
   contexts?: NoticeContext[]
   action?: ENoticeAction | undefined
+  shellEnded?: true
   working?: boolean
   copy?: NoticeCopy
   at?: string | undefined
@@ -53,6 +54,13 @@ const noticeOf = (args: { id: string; fields: NoticeFields }): NoticeItem => ({
 function shellNoticeOf(entry: TranscriptEntry): NoticeFields | null {
   switch (entry.kind) {
     case EEntryKind.BackgroundShellEnded:
+      return {
+        title: entry.text,
+        body: entry.output,
+        emptyNote: PRINTED_NOTHING,
+        tone: toneOfFailed(entry.failed),
+        ...(entry.failed ? {} : { shellEnded: true as const }),
+      }
     case EEntryKind.ServiceEnded:
       return {
         title: entry.text,

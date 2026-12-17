@@ -61,6 +61,9 @@ function backgroundKindOf(args: { row: FeedRow; answers: ReadonlySet<string> }):
       ? EBackgroundRow.Boundary
       : EBackgroundRow.Report
   }
+  if (turn.kind === ETurnKind.Notice) {
+    return turn.item.shellEnded === true ? EBackgroundRow.Settled : EBackgroundRow.Boundary
+  }
   if (turn.kind !== ETurnKind.Agent) return EBackgroundRow.Boundary
   const message = lastMessageIn(turn)
   if (message && args.answers.has(eventIdOfEntryKey(message.item.id))) return EBackgroundRow.Answer
@@ -104,6 +107,21 @@ const foldOf = (args: { run: Run<FeedRow>; previous: FeedRow | undefined }): Bac
   }
 }
 
+export const absorbsShellEnding = (row: FeedRow): boolean =>
+  row.kind === EFeedRow.Turn &&
+  row.turn.kind === ETurnKind.Notice &&
+  row.turn.item.shellEnded === true
+
+function foldNeededOf(args: {
+  run: Run<FeedRow>
+  previous: FeedRow | undefined
+}): BackgroundFold | null {
+  const fold = foldOf(args)
+  if (args.run.cards.length > 0) return fold
+  if (!args.run.rows.some(absorbsShellEnding)) return null
+  return fold.hasWork || args.run.answer !== undefined ? fold : null
+}
+
 export function backgroundFeedRunsOf(args: {
   rows: readonly FeedRow[]
   answers: ReadonlySet<string>
@@ -121,7 +139,7 @@ export function backgroundFeedRunsOf(args: {
       rows: run.rows,
       cards: run.cards.flatMap((row) => (row.kind === EFeedRow.Spawns ? row.members : [])),
       running: run.running,
-      fold: run.cards.length === 0 ? null : foldOf({ run, previous: runs[index - 1]?.rows.at(-1) }),
+      fold: foldNeededOf({ run, previous: runs[index - 1]?.rows.at(-1) }),
     }
   })
 }

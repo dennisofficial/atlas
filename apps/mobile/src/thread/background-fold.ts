@@ -18,6 +18,9 @@ import { aggregateGroupRowOf } from './spawn-groups'
 const isCardRow = (row: ThreadRow): row is CardRow =>
   row.kind === ERowKind.Spawn || row.kind === ERowKind.Shell
 
+export const isSettledNotice = (row: ThreadRow): boolean =>
+  row.kind === ERowKind.Notice && row.shellEnded === true
+
 export const backgroundKindOf = (args: {
   row: ThreadRow
   answerIds: ReadonlySet<string>
@@ -26,7 +29,8 @@ export const backgroundKindOf = (args: {
   if (row.kind === ERowKind.Work || row.kind === ERowKind.Images) return EBackgroundRow.Work
   if (isCardRow(row)) return EBackgroundRow.Card
   if (row.kind === ERowKind.Notice) {
-    return row.report === true ? EBackgroundRow.Report : EBackgroundRow.Boundary
+    if (row.report === true) return EBackgroundRow.Report
+    return row.shellEnded === true ? EBackgroundRow.Settled : EBackgroundRow.Boundary
   }
   if (row.kind !== ERowKind.Message) return EBackgroundRow.Boundary
   if (row.author === EMessageAuthor.You) return EBackgroundRow.Boundary
@@ -78,7 +82,8 @@ export const backgroundRunRowsOf = (args: {
   if (first === undefined || last === undefined) return []
   const answer = answerRowOf(args.answer)
   const body = args.rows.filter((row): row is RunRow => isBodyRow(row) && row !== answer)
-  if (!body.some((row) => row.kind === ERowKind.Work)) {
+  const settledLate = answer !== undefined && args.rows.some(isSettledNotice)
+  if (!body.some((row) => row.kind === ERowKind.Work) && !settledLate) {
     return groupedWithoutWorkOf({ rows: args.rows, cards: args.cards, answer })
   }
   const span = backgroundFoldSpanOf({

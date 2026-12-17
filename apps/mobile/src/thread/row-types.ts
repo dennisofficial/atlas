@@ -129,6 +129,7 @@ export type NoticeRow = {
   report?: true
   agentId?: string
   request?: true
+  shellEnded?: true
   wakeWaiting?: WakeWaiting
 }
 

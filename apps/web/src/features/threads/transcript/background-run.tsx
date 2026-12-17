@@ -7,7 +7,11 @@ import { formatElapsed, turnFoldLabelText } from '@dltech/atlas-client/transcrip
 import { ChatItem } from '@dltech/atlas-ui/ai/chat'
 import { WorkedDivider } from '@dltech/atlas-ui/ai/worked-divider'
 
-import type { FoldedBackgroundRun, PlacedSegment } from '../data/background-rows'
+import {
+  absorbsShellEnding,
+  type FoldedBackgroundRun,
+  type PlacedSegment,
+} from '../data/background-rows'
 import { EFeedRow } from '../data/transcript-spawn-feed'
 import { ESegmentKind, ETurnKind } from '../data/transcript-turns'
 import type { FoldRow } from '../data/turn-fold'
@@ -53,7 +57,10 @@ export function BackgroundRunView({
   const turnId = turnIdIn(run)
   const { span } = run.fold
   const label = turnFoldLabelText({ label: span.label, duration: formatElapsed(span.durationMs) })
-  const card = <SpawnGroupView members={[...run.cards]} now={now} onOpenAgent={onOpenAgent} />
+  const card =
+    run.cards.length === 0 ? null : (
+      <SpawnGroupView members={[...run.cards]} now={now} onOpenAgent={onOpenAgent} />
+    )
   const live = run.running ? (hint ?? run.fold.live) : undefined
   const liveNode =
     live === undefined || live === '' ? null : (
@@ -97,9 +104,10 @@ export function BackgroundRunView({
     run.fold.hasWork && !run.running && span.endsOnStoppedWork ? (
       <StoppedLine resume={stoppedResume} action={resume} />
     ) : null
-  const header = run.fold.hasWork ? (
-    <WorkedDivider label={label} {...filesProps} open={false} onToggle={onToggle} />
-  ) : null
+  const header =
+    run.fold.hasWork || run.rows.some(absorbsShellEnding) ? (
+      <WorkedDivider label={label} {...filesProps} open={false} onToggle={onToggle} />
+    ) : null
   const body = run.fold.hasWork ? run.fold.rows.map(foldRowNode) : run.fold.body.map(segmentNode)
   const answer = run.fold.answer === undefined ? null : segmentNode(run.fold.answer)
   return [

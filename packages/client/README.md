@@ -475,15 +475,17 @@ The headless client library that web, the TUI and the mobile app share.
   The summary counts each tone and measures the span from the first start to the last end or to now.
 - `shellCardsOf({ events })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
   background shells that draw in the card. It walks the depth-0 events' shell lifecycles, so a
-  shell with no ending is `docked` and ticking and a shell that ended is `landed` at its ending
-  event's id, where the surface replaces that ending's notice row with the card; a lost shell that
-  the sandbox dropped without an ending stays docked. Services and foreground bash calls leave
-  both lists. Each shell keeps its own position in the expanded transcript.
+  shell with no ending is `docked` and ticking, including a shell waiting for input; a lost shell
+  that the sandbox dropped without an ending stays docked too. Only a shell that failed is
+  `landed`, at its ending event's id, where the surface replaces that ending's notice row with the
+  card. A shell that finished cleanly is in neither list: it is an ordinary command, so its ending
+  folds into the work summary and it is not counted in the card. Services and foreground bash calls
+  leave both lists. Each shell keeps its own position in the expanded transcript.
 - `cardSummaryOf({ members, now })`, `CardMember`, `ECardMemberKind`, `agentMembersOf(items)`,
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
   one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
   Multiple members show counts by kind, such as `2 sub-agents, 1 shell`. The card shows failure only after all members stop.
-- `backgroundRunsOf({ rows, kindOf, agentsOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. Return the agent IDs in a card or report from `agentsOf`. Reports without a matching card stay visible. Each group keeps the original `rows` for expansion. Show its settled `cards` together before the `answer` when folded. Completions just after a reply stay with it. Operator input, requests and other boundaries stay separate.
+- `backgroundRunsOf({ rows, kindOf, agentsOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. Return the agent IDs in a card or report from `agentsOf`. Reports without a matching card stay visible. Each group keeps the original `rows` for expansion. Show its settled `cards` together before the `answer` when folded. Classify a settled row that may outlive the reply, such as a clean shell ending, as `EBackgroundRow.Settled`: it joins the run of the reply it follows like a card, and a run with no card of its own still folds to hide it. Completions just after a reply stay with it. Operator input, requests and other boundaries stay separate, and a settled row after one belongs to the run that follows.
 - `spawnDockOf({ items })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps only active members, oldest first. `landedIds` includes all finished members, even before a group wakes the parent.
   Neither list includes teammates. Both caps default to five. `spawnCapOf` keeps every active member and the first `shown` settled members.
 - `fleetReleasesOf(events)` maps a held member to the first later non-held ending in its group. This determines the group's report order, not the running state.

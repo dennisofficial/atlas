@@ -1,25 +1,23 @@
 import {
-  ECallState,
   EEntryKind,
   ETurnClosing,
   ETurnOpening,
   ETurnPart,
-  editStatOf,
+  backgroundFoldSpanOf,
   formatElapsed,
-  isUnsettledCall,
   toolsRanEntry,
   turnFoldLabelText,
   turnFoldSpanOf,
   type FilesChanged,
-  type FoldCall,
   type KeptCall,
-  type ModelSaidEntry,
-  type ToolCall,
   type TranscriptEntry,
-  type ToolsRanEntry,
   type TurnFoldSpan,
-  type TurnPart,
 } from '@dltech/atlas-client/transcript'
+
+import { isRunEntry, isShellEndingWork, partsOf, type PlacedCall, type RunPart } from './run-parts'
+
+export { isRunEntry, isShellEndingWork, partsOf }
+export type { RunPart }
 
 export enum EFoldRowKind {
   Fold = 'fold',
@@ -40,121 +38,7 @@ export type TurnFold = {
   rows: readonly TranscriptEntry[]
 }
 
-type PlacedCall = { entry: ToolsRanEntry; call: ToolCall }
-
-type RunPart = {
-  part: TurnPart
-  entries: readonly TranscriptEntry[]
-  placed: readonly PlacedCall[]
-}
-
-const RUN_KINDS: readonly EEntryKind[] = [
-  EEntryKind.ModelThought,
-  EEntryKind.ToolsRan,
-  EEntryKind.ModelSaid,
-]
-
 const REQUEST_KINDS: readonly EEntryKind[] = [EEntryKind.OperatorInput, EEntryKind.OperatorRequest]
-
-export const isRunEntry = (entry: TranscriptEntry): boolean => RUN_KINDS.includes(entry.kind)
-
-const isWorkEntry = (entry: TranscriptEntry): boolean =>
-  entry.kind === EEntryKind.ModelThought || entry.kind === EEntryKind.ToolsRan
-
-const failedCall = (call: ToolCall): boolean =>
-  call.state === ECallState.Failed || call.state === ECallState.Denied
-
-const timeOf = (call: ToolCall): string | null => call.at
-
-const settledTimeOf = (call: ToolCall): string | null => call.settledAt ?? call.at
-
-const firstTimeOf = (placed: readonly PlacedCall[]): string | undefined => {
-  for (const { call } of placed) {
-    const at = timeOf(call)
-    if (at !== null) return at
-  }
-  return undefined
-}
-
-const lastTimeOf = (placed: readonly PlacedCall[]): string | undefined => {
-  for (let index = placed.length - 1; index >= 0; index -= 1) {
-    const placedCall = placed[index]
-    if (placedCall === undefined) continue
-    const at = settledTimeOf(placedCall.call)
-    if (at !== null) return at
-  }
-  return undefined
-}
-
-const unsettledEntryOf = (entry: TranscriptEntry): boolean => {
-  if (entry.kind === EEntryKind.ModelThought) return entry.streaming
-  if (entry.kind !== EEntryKind.ToolsRan) return false
-  return entry.streaming || entry.run.calls.some(isUnsettledCall)
-}
-
-const stoppedWorkOf = (entries: readonly TranscriptEntry[]): boolean =>
-  entries.some((entry) => entry.kind === EEntryKind.ModelThought && entry.interrupted)
-
-function workPartOf(entries: readonly TranscriptEntry[]): RunPart {
-  const placed = entries.flatMap((entry) =>
-    entry.kind === EEntryKind.ToolsRan
-      ? entry.run.calls.map((call): PlacedCall => ({ entry, call }))
-      : [],
-  )
-  const calls: FoldCall[] = placed.map(({ call }) => ({
-    name: call.name,
-    failed: failedCall(call),
-  }))
-  const edits = placed.flatMap(({ call }) => editStatOf(call) ?? [])
-  const startedAt = firstTimeOf(placed)
-  const endedAt = lastTimeOf(placed)
-
-  return {
-    part: {
-      kind: ETurnPart.Work,
-      ...(startedAt === undefined ? {} : { startedAt }),
-      ...(endedAt === undefined ? {} : { endedAt }),
-      stopped: stoppedWorkOf(entries),
-      unsettled: entries.some(unsettledEntryOf),
-      edits,
-      calls,
-    },
-    entries,
-    placed,
-  }
-}
-
-const messagePartOf = (entry: ModelSaidEntry): RunPart => ({
-  part: {
-    kind: ETurnPart.Message,
-    text: entry.text,
-    streaming: entry.streaming,
-    stopped: entry.stopped === true || entry.interrupted,
-  },
-  entries: [entry],
-  placed: [],
-})
-
-export function partsOf(entries: readonly TranscriptEntry[]): readonly RunPart[] {
-  const parts: RunPart[] = []
-  let work: TranscriptEntry[] = []
-  const flush = (): void => {
-    if (work.length === 0) return
-    parts.push(workPartOf(work))
-    work = []
-  }
-
-  for (const entry of entries) {
-    if (isWorkEntry(entry)) {
-      work.push(entry)
-      continue
-    }
-    flush()
-    if (entry.kind === EEntryKind.ModelSaid) parts.push(messagePartOf(entry))
-  }
-  flush()
-  return parts
-}
 
 export const openingOf = (entry: TranscriptEntry | undefined): ETurnOpening => {
   if (entry === undefined) return ETurnOpening.Prompt
@@ -190,6 +74,17 @@ const keptRowsOfPart = (args: {
       return placed === undefined ? [] : [keptRowOf(placed)]
     })
 
+const settledTailOf = (
+  parts: readonly RunPart[],
+): { body: readonly RunPart[]; answer: RunPart } | null => {
+  const tail = parts.at(-1)
+  const answer = parts.at(-2)
+  if (tail === undefined || answer === undefined) return null
+  if (!tail.entries.every(isShellEndingWork)) return null
+  if (answer.part.kind !== ETurnPart.Message) return null
+  return { body: parts.slice(0, -2), answer }
+}
+
 export function turnFoldOf(args: {
   entries: readonly TranscriptEntry[]
   before: TranscriptEntry | undefined
@@ -211,24 +106,35 @@ export function turnFoldOf(args: {
     opening: openingOf(args.before),
     closing,
   })
-  if (span === null) return null
-
+  const settled = span === null ? settledTailOf(parts) : null
   const answered = closing === ETurnClosing.End && tail.part.kind === ETurnPart.Message
-  const body = answered ? parts.slice(0, -1) : parts
-  if (body.length !== span.bodyLength) return null
+  const final =
+    span ??
+    (settled === null
+      ? null
+      : backgroundFoldSpanOf({
+          body: settled.body.map((runPart) => runPart.part),
+          answer: settled.answer.part,
+          running: args.running,
+          opening: openingOf(args.before),
+        }))
+  if (final === null) return null
+
+  const body = settled === null ? (answered ? parts.slice(0, -1) : parts) : settled.body
+  if (body.length !== final.bodyLength) return null
 
   const rows = body.flatMap((runPart, index) =>
-    span.shownWhenFolded.includes(index)
+    final.shownWhenFolded.includes(index)
       ? runPart.entries
-      : keptRowsOfPart({ part: runPart, index, keptCalls: span.keptCalls }),
+      : keptRowsOfPart({ part: runPart, index, keptCalls: final.keptCalls }),
   )
-  const answer = answered ? tail.entries : []
-  const durationMs = span.durationMs > 0 ? span.durationMs : (args.turnDurationMs ?? 0)
+  const answer = settled !== null ? settled.answer.entries : answered ? tail.entries : []
+  const durationMs = final.durationMs > 0 ? final.durationMs : (args.turnDurationMs ?? 0)
 
   return {
     id: `fold:${last.key}`,
-    label: turnFoldLabelText({ label: span.label, duration: formatElapsed(durationMs) }),
-    span,
+    label: turnFoldLabelText({ label: final.label, duration: formatElapsed(durationMs) }),
+    span: final,
     rows: [...rows, ...answer],
   }
 }
@@ -271,7 +177,7 @@ export function foldedRowsOf<T extends { key: string }>(args: {
 
   args.rows.forEach((row, index) => {
     const entry = args.entryOf(row)
-    if (entry !== undefined && isRunEntry(entry)) {
+    if (entry !== undefined && (isRunEntry(entry) || isShellEndingWork(entry))) {
       if (run.length === 0) {
         const previous = args.rows[index - 1]
         before = previous === undefined ? args.before : args.entryOf(previous)

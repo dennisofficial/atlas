@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ECallState, EEntryKind } from '@dltech/atlas-client/transcript'
+import {
+  EAuthor,
+  ECallState,
+  ECardMemberKind,
+  EEntryKind,
+  EShellTone,
+  type ShellCardItem,
+  type TranscriptEntry,
+} from '@dltech/atlas-client/transcript'
 
 import { EFoldRowKind } from '../../../../store/turn-folds'
 import { backgroundFoldRowsOf } from '../background-fold'
-import { ESpawnDisplayKind } from '../spawn-entries'
+import { ESpawnDisplayKind, type SpawnDisplayEntry } from '../spawn-entries'
 import {
   ANSWER_ID,
+  AT,
   answerIds,
   call,
   card,
@@ -17,6 +26,7 @@ import {
   reported,
   said,
   spawnItemOf,
+  operatorSaid,
   thought,
   tools,
   turnEnded,
@@ -217,5 +227,182 @@ describe('backgroundFoldRowsOf', () => {
     })
 
     expect(keysOf(folded)).toEqual(['spawn-group:thr_a', `${ANSWER_ID}#0`])
+  })
+})
+
+const shellEnding = (key: string, failed = false): TranscriptEntry => ({
+  kind: EEntryKind.BackgroundShellEnded,
+  author: EAuthor.Model,
+  key,
+  text: 'Background shell `bun test` completed (exit code 0)',
+  shellId: 'sh_1',
+  output: '261 pass\n',
+  failed,
+})
+
+const shellCard = (over: Partial<ShellCardItem> = {}): ShellCardItem => ({
+  id: 'sh_bad',
+  command: 'bun run lint',
+  tone: EShellTone.Failed,
+  at: AT,
+  endedAt: AT,
+  ...over,
+})
+
+const shellCardRow = (item: ShellCardItem): SpawnDisplayEntry => ({
+  kind: ESpawnDisplayKind.Group,
+  key: `spawn-group:${item.id}`,
+  members: [{ kind: ECardMemberKind.Shell, item }],
+})
+
+describe('a clean shell ending that outlived the reply', () => {
+  const lateRows = () => [
+    entry(thought('t1')),
+    entry(tools('x1', [call('c1')])),
+    entry(said(`${ANSWER_ID}#0`)),
+    entry(shellEnding('sh-end-late')),
+  ]
+
+  it('folds the late ending under the summary of the run it belongs to', () => {
+    const folded = backgroundFoldRowsOf({
+      rows: lateRows(),
+      running: false,
+      answerIds,
+      openFolds: new Set(),
+    })
+
+    expect(keysOf(folded)).toEqual(['fold:sh-end-late', `${ANSWER_ID}#0`])
+    expect(foldOf(folded).label.startsWith('Worked')).toBe(true)
+  })
+
+  it('shows the late ending once, after the reply, when the fold opens', () => {
+    const opened = backgroundFoldRowsOf({
+      rows: lateRows(),
+      running: false,
+      answerIds,
+      openFolds: new Set(['fold:sh-end-late']),
+    })
+
+    expect(keysOf(opened)).toEqual([
+      'fold:sh-end-late',
+      't1',
+      'x1',
+      `${ANSWER_ID}#0`,
+      'sh-end-late',
+    ])
+  })
+
+  it('leaves an ending after an operator message to the run that follows', () => {
+    const folded = backgroundFoldRowsOf({
+      rows: [
+        ...lateRows().slice(0, 3),
+        entry(operatorSaid('op-2')),
+        entry(shellEnding('sh-end-late')),
+      ],
+      running: false,
+      answerIds,
+      openFolds: new Set(),
+    })
+
+    expect(keysOf(folded).at(-1)).toBe('sh-end-late')
+  })
+})
+
+describe('backgroundFoldRowsOf over background shell endings', () => {
+  it('folds two shells that finished cleanly into the work summary, with no card', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1'), call('c2')])),
+      entry(shellEnding('sh-end-1')),
+      entry(shellEnding('sh-end-2')),
+      entry(said(`${ANSWER_ID}#0`)),
+    ]
+
+    const folded = backgroundFoldRowsOf({
+      rows,
+      running: false,
+      answerIds,
+      openFolds: new Set(),
+    })
+
+    expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
+    expect(keysOf(folded)).toEqual(['fold:evt_answer#0', `${ANSWER_ID}#0`])
+  })
+
+  it('shows both ending rows in order once the fold opens', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1'), call('c2')])),
+      entry(shellEnding('sh-end-1')),
+      entry(shellEnding('sh-end-2')),
+      entry(said(`${ANSWER_ID}#0`)),
+    ]
+
+    const opened = backgroundFoldRowsOf({
+      rows,
+      running: false,
+      answerIds,
+      openFolds: new Set(['fold:evt_answer#0']),
+    })
+
+    expect(keysOf(opened)).toEqual([
+      'fold:evt_answer#0',
+      't1',
+      'x1',
+      'sh-end-1',
+      'sh-end-2',
+      `${ANSWER_ID}#0`,
+    ])
+  })
+
+  it('draws a card holding only a failed shell, and hides the clean ending with the work', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1')])),
+      entry(shellEnding('sh-end-ok')),
+      shellCardRow(shellCard()),
+      entry(said(`${ANSWER_ID}#0`)),
+    ]
+
+    const folded = backgroundFoldRowsOf({
+      rows,
+      running: false,
+      answerIds,
+      openFolds: new Set(),
+    })
+
+    expect(keysOf(folded)).toEqual([
+      'fold:bg:evt_answer#0',
+      'spawn-group:bg:fold:bg:evt_answer#0',
+      `${ANSWER_ID}#0`,
+    ])
+    expect(groupOf(folded).members.map((member) => member.item.id)).toEqual(['sh_bad'])
+    expect(keysOf(folded)).not.toContain('sh-end-ok')
+  })
+
+  it('restores the failed card and the clean ending in order once opened', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1')])),
+      entry(shellEnding('sh-end-ok')),
+      shellCardRow(shellCard()),
+      entry(said(`${ANSWER_ID}#0`)),
+    ]
+
+    const opened = backgroundFoldRowsOf({
+      rows,
+      running: false,
+      answerIds,
+      openFolds: new Set(['fold:bg:evt_answer#0']),
+    })
+
+    expect(keysOf(opened)).toEqual([
+      'fold:bg:evt_answer#0',
+      't1',
+      'x1',
+      'sh-end-ok',
+      'spawn-group:sh_bad',
+      `${ANSWER_ID}#0`,
+    ])
   })
 })
