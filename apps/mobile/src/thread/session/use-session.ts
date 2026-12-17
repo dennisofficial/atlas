@@ -20,6 +20,7 @@ const NOT_FOLLOWING: SessionSnapshot = {
   prompts: [],
   overlay: undefined,
   shells: {},
+  toolOutputs: new Map(),
   connection: ESessionConnection.Reconnecting,
   error: undefined,
   skipped: 0,

@@ -21,6 +21,8 @@ describe('the web pod browser fragment', () => {
     const pod = webPodOf({ jinaKey: () => undefined })
     const text = pod.prompts[0]?.text(promptCtx) ?? ''
 
+    expect(text).toContain('Atlas Mac Browser pane, use `browser`')
+    expect(text).toContain('Sandbox Chrome is separate')
     expect(text).toContain('agent-browser')
     expect(text).toContain('agent-browser skills get core')
     expect(text).toContain('1920x1080')

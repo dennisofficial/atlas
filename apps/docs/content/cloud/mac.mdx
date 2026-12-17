@@ -10,9 +10,11 @@ keywords:
   - MCP on Mac
   - notifications
   - preview browser
+  - browser control
+  - take over
 ---
 
-The Mac app is the Atlas client as a desktop app. It uses the same sessions and the same account, and it adds two things a browser tab cannot do: it runs MCP servers on your Mac, and it shows a preview in its own browser.
+The Mac app uses the same sessions and account as the web client. It can run MCP servers on your Mac and let Atlas work in a browser tab where you're already signed in.
 
 ## Install
 
@@ -31,6 +33,20 @@ Sign in with the same Atlas Cloud account. Atlas opens the same session list, pr
 - **A preview browser.** Open a page in the Preview panel and use the usual tab shortcuts. Atlas dialogs, tooltips and notifications appear over the live page. You can keep typing and scrolling while a notification is visible.
 - **Mac notifications.** When push is on, a finished turn or a question reaches the Mac as a notification even when the app is in the background.
 - **MCP servers on your Mac.** A server can run on your Mac instead of in the sandbox, which is how it reaches a local tool or a service behind your network.
+
+## Ask Atlas to use the browser
+
+Open **Browser** in your session on the Mac. Load the site and sign in there. Leave that tab visible and ask in the same session, for example:
+
+> In the Mac Browser tab, find the most recent paid invoice and tell me its date and amount.
+
+You can ask from the Mac, web, iPhone or terminal. Atlas works in the tab on your Mac, not in Safari, Chrome or a browser in the sandbox. It can read the page, take a screenshot, follow links, open a URL, scroll, click and type. Page text and screenshots can go to the model. Actions use your permissions on the site.
+
+The **Atlas** cursor shows where the agent points and clicks. Your mouse stays where you left it. The chat card groups actions on the same tab. It shows activity only while the Mac is running an action. You can expand the card to review earlier steps.
+
+Choose **Take over** in the Mac browser toolbar to stop agent input, for example to enter a sign-in code yourself. Switching tabs does not return control. Choose **Return control** when you're done. This allows new actions; it doesn't repeat a stopped click. If the Mac disconnects during a submission, check the page before asking Atlas to try again.
+
+If Atlas can't reach the tab, check that the Mac app is up to date and connected, and the correct session and tab are visible. Atlas won't redirect a pending action to a different tab.
 
 ## Run an MCP server on your Mac
 

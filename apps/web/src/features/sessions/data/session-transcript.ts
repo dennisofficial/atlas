@@ -1,4 +1,8 @@
-import { transcriptEventsOf, type SessionSnapshot } from '@dltech/atlas-client/stream'
+import {
+  isTurnRunning,
+  transcriptEventsOf,
+  type SessionSnapshot,
+} from '@dltech/atlas-client/stream'
 import {
   EThinkingVisibility,
   overlayStepOf,
@@ -68,15 +72,17 @@ const spawnFeedOfEvents = (args: {
   })
 
 export const sessionTranscriptWith = (
-  snapshot: Pick<SessionSnapshot, 'overlay'> &
+  snapshot: Pick<SessionSnapshot, 'overlay' | 'toolOutputs' | 'status'> &
     TranscriptExtras & { durable: ReturnType<typeof sessionDurableOf> },
 ): SessionTranscript => {
   const view = transcriptViewOf({
     durable: snapshot.durable.transcript,
     live: overlayStepOf(snapshot.overlay),
+    outputs: snapshot.toolOutputs,
     thinking: EThinkingVisibility.Keep,
     claimSpawns: false,
     resume: snapshot.durable.resume,
+    activeBrowser: isTurnRunning(snapshot.status),
     ...(snapshot.reveal === undefined ? {} : { reveal: snapshot.reveal }),
     ...(snapshot.sessionNameOf === undefined ? {} : { sessionNameOf: snapshot.sessionNameOf }),
   })
@@ -84,5 +90,6 @@ export const sessionTranscriptWith = (
 }
 
 export const sessionTranscriptOf = (
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay'> & TranscriptExtras,
+  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status'> &
+    TranscriptExtras,
 ): SessionTranscript => sessionTranscriptWith({ ...snapshot, durable: sessionDurableOf(snapshot) })

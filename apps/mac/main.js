@@ -8,7 +8,7 @@ import electronUpdater from 'electron-updater'
 
 import { createAppWindow, windowOf } from './app-window.js'
 import { createApnsBridge, sessionIdOfLaunchInfo, userInfoOfLaunchInfo } from './apns.js'
-import { BROWSER_PROFILE_PARTITION, PANE_COMMAND, createBrowserRuntime } from './browser-runtime.js'
+import { BROWSER_PROFILE_PARTITION, createBrowserRuntime } from './browser-runtime.js'
 import {
   createDeepLinkOpener,
   deepLinkOf,
@@ -59,10 +59,9 @@ const browser = createBrowserRuntime({
   windowNow: () => windowNow(),
   windowOf: (contents) => windowOf(contents),
   reveal: (win) => revealWindow({ app, win }),
+  shortcut: (args) => controls.handleInput(args),
 })
-const panes = browser.panes
-
-ipcMain.handle(PANE_COMMAND, (event, request) => browser.handleCommand(event.sender, request))
+browser.bind(ipcMain)
 
 const apns = createApnsBridge({
   secret: desktopSecret,
@@ -106,9 +105,9 @@ async function createWindow({ sessionId, path } = {}) {
   })
   attachContextMenu({ win, contents: win.webContents })
 
-  const layers = createWindowLayers({ win, View, onShortcut: controls.handleInput })
+  const layers = createWindowLayers({ win, View, onShortcut: browser.onShortcut })
   browser.attachWindow(win)
-  panes.attach({ win, layers })
+  browser.panes.attach({ win, layers })
   controls.attachWindow({ win, layers })
 
   const script = resolveHostScript({
@@ -177,7 +176,8 @@ async function createWindow({ sessionId, path } = {}) {
     binary,
   })
 
-  session = await startDesktopServer({ panes, updates, secret: desktopSecret })
+  const desktop = { panes: browser.panes, updates, secret: desktopSecret, browser }
+  session = await startDesktopServer(desktop)
 
   win.on('closed', () => {
     payloads.stop()
@@ -185,7 +185,7 @@ async function createWindow({ sessionId, path } = {}) {
     void host?.stop()
     session.server.close()
     browser.detachWindow(win)
-    panes.detach(win)
+    browser.panes.detach(win)
     controls.detachWindow(win)
     layers.destroy()
   })
@@ -229,7 +229,7 @@ const controls = createDesktopControls({
   reveal: (win) => revealWindow({ app, win }),
   cleanup: () => {
     electronSession.defaultSession.flushStorageData()
-    panes.destroy()
+    browser.panes.destroy()
   },
   signals: process,
 })

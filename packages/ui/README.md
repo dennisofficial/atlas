@@ -45,6 +45,12 @@ consume it. The package ships TypeScript source with no build step.
 
 ## Capabilities
 
+### Browser activity
+
+`ai/preview-browser` accepts a `tabAction` beside the scrollable tab list. It stays reachable when the tabs overflow.
+
+`ai/browser-card` renders a collapsible `BrowserCard` from a title, ordered action labels and their states. The caller decides when to open it and supplies display-safe labels, not raw tool inputs.
+
 ### Popup motion
 
 - `lib/popup-motion`: `popupMotion` is the shared Base UI popup transition; `popupChevronMotion` rotates the built-in trigger chevron.

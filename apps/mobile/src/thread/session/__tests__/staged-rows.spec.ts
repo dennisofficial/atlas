@@ -31,6 +31,7 @@ const snapshotOf = (args: { events?: readonly unknown[]; working?: boolean }): S
   overlay: undefined,
   prompts: [],
   shells: {},
+  toolOutputs: new Map(),
   connection: ESessionConnection.Live,
   error: undefined,
   skipped: 0,

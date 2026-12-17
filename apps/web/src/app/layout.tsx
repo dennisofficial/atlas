@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 
+import { BrowserCursor } from '@/features/desktop/browser-cursor'
 import { BrowserOverlay } from '@/features/desktop/browser-overlay'
 import { DesktopChrome } from '@/features/desktop/desktop-chrome'
 import { AnalyticsProvider } from '@/lib/analytics/provider'
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {children}
         </div>
         <BrowserOverlay />
+        <BrowserCursor />
       </body>
     </html>
   )

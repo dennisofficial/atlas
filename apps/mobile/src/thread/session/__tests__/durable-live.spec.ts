@@ -41,6 +41,7 @@ const snapshotOf = (
   overlay,
   prompts: [],
   shells: {},
+  toolOutputs: new Map(),
   connection: ESessionConnection.Live,
   error: undefined,
   skipped: 0,
@@ -82,6 +83,7 @@ describe('the durable and live halves', () => {
       durable,
       overlay: snapshot.overlay,
       events: snapshot.events,
+      toolOutputs: snapshot.toolOutputs,
     })
 
     const whole = deriveTranscript({

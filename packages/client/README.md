@@ -83,6 +83,7 @@ The headless client library that web, the TUI and the mobile app share.
   Each call requests at most `THROUGH_MAX_REQUESTS` ranges of `THROUGH_FETCH_LIMIT` events.
   The follower publishes only complete ranges. A later call waits for the current load and retries any incomplete range on its path.
 - `SessionSnapshot.prompts` is every visible operator message of the thread, pushed by the server as its own `prompts` view part whenever the marks change. `railPromptMarksOf({prompts, events})` adds `loaded` from the events the window holds, and `railJumpKeysOf({marks, key})` gives the rows to try in order when a message merged into the one before it has no row of its own.
+- `SessionSnapshot.toolOutputs` is the live stdout a running tool has emitted, keyed by `CallId`, filled from `tool-output` frames. A followed session drops one the moment its `tool-result` or `tool-denied` lands, drops all of them on `turn-ended`, and clears the map on a disconnect or a resubscribe. Pass it to `assembleTranscript({ outputs })` so each `ToolCall` carries `liveOutput`, and clear it wherever the surface settles a turn itself.
 - `nestPeers(rows)` nests each teammate under its spawner (re-exported from `@dltech/atlas-core`). `peerBucketOf({ row })` and
   `EPeerBucket` give a row's bucket; `splitTeammates(rows)` gives its active and done teammates.
 
@@ -413,6 +414,15 @@ The headless client library that web, the TUI and the mobile app share.
   and the label of its first row, or `WORKING` while no call settled. Each call is classified in the
   directory it carries, and `cwd` is the fallback for a call that has none. `CLAUSES`, `Read` and
   `Segment` are the words and types.
+- `browserGroupsOf(calls, { active? })`, `browserSegmentsOf(calls, { active? })`, `isBrowserCall(call)`,
+  `BrowserGroup`, `BrowserActionRow`, `BrowserSegment`: the browser work of a run as same-tab cards.
+  Each adjacent stretch of `browser` calls on one tab is one group, keyed by its first call and named
+  for its tab's host, with one row per call. `browserSegmentsOf` returns those cards in the order they
+  happened beside the ordinary calls, so a renderer draws every browser call exactly once. A call is
+  `running` only when its `liveOutput` carries a confirmed activity for it; pass `active: false` when
+  the turn is no longer live so a call that never settled reads as unfinished rather than waiting, and
+  no spinner outlives it. Labels and titles never carry typed text, a
+  query string or page contents.
 - `mcpToolOf(name)`, `toolLabelOf(tool)`, `McpTool`: the server and tool in a
   `mcp__<server>__<tool>` name, and a tool name as a sentence.
 - `imageOf(call)`, `imageSummary({ call, cwd })`, `humanBytes(byteLength)`, `ReadImage`: the picture
@@ -436,6 +446,9 @@ The headless client library that web, the TUI and the mobile app share.
   rows. `deriveTranscript` folds the log's directory and passes it as `directory`, which places a
   call still arriving in the project directory; without it, the last durable call's directory is the
   fallback. `summariesAtTarget(events)`: the events with each compaction summary at its target.
+  Pass `working` for the turn's live state: adjacent `browser` runs on one tab merge across the
+  durable/live seam, and a run whose call never settled is marked `interrupted` once the turn is not
+  streaming, which is what stops its card spinning at rest.
 - `turnsBySeq(args)`, `settledAtOf(entries)`, `turnEndedEntry(turn)`: the turn rows and the settled
   time. `turnStartedAtOf({ events, status? })`: the open turn's start, or a queued session's `since`. `TurnSpend`, `totalSpend`, `SpendTotals` and `NOTHING_SPENT`: what a turn spent.
 - `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`: the tool

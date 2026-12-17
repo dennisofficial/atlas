@@ -39,6 +39,7 @@ export function mountedEntriesOf(args: {
   turnSummaries?: ReadonlyMap<string, WorkSegmentSummary> | undefined
 }): React.ReactNode[] {
   const mounted: React.ReactNode[] = []
+  const trailing = trailingIndexOf(args.entries)
   const latestWakeKey = latestWakeOf(entryStatesOf(args.entries))?.key ?? null
 
   args.sections.forEach((section, sectionIndex) => {
@@ -78,6 +79,7 @@ export function mountedEntriesOf(args: {
             cwd={args.cwd}
             now={args.now}
             latestWakeKey={latestWakeKey}
+            trailing={index === trailing}
             {...(args.onBeginSignIn === undefined ? {} : { onBeginSignIn: args.onBeginSignIn })}
             {...(args.onOpenAgent === undefined ? {} : { onOpenAgent: args.onOpenAgent })}
             {...(args.podStart === undefined ? {} : { podStart: args.podStart })}
@@ -89,6 +91,19 @@ export function mountedEntriesOf(args: {
   })
 
   return mounted
+}
+
+const isThought = (display: TranscriptRow): boolean =>
+  display.kind === ESpawnDisplayKind.Entry && display.entry.kind === EEntryKind.ModelThought
+
+const trailingIndexOf = (displays: readonly TranscriptRow[]): number => {
+  for (let index = displays.length - 1; index >= 0; index -= 1) {
+    const display = displays[index]
+    if (display === undefined || isThought(display)) continue
+    if (display.kind !== ESpawnDisplayKind.Entry) return -1
+    return display.entry.kind === EEntryKind.ToolsRan ? index : -1
+  }
+  return -1
 }
 
 const entryStatesOf = (displays: readonly TranscriptRow[]) =>
@@ -113,6 +128,7 @@ function DisplayView(props: {
   onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
   turnSummaries?: ReadonlyMap<string, WorkSegmentSummary> | undefined
+  trailing: boolean
 }): React.ReactNode {
   if (props.display.kind === EFoldRowKind.Fold) {
     return (
@@ -169,6 +185,7 @@ function DisplayView(props: {
         ? { podStart: props.podStart }
         : {})}
       latestWake={entry.kind === EEntryKind.SandboxWake && entry.key === props.latestWakeKey}
+      {...(entry.kind === EEntryKind.ToolsRan && props.trailing ? { trailing: true } : {})}
       {...(entry.kind === EEntryKind.TurnEnded && props.turnSummaries !== undefined
         ? { turnSummary: props.turnSummaries.get(entry.key) }
         : {})}

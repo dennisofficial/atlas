@@ -18,6 +18,7 @@ const snapshotOf = (raw: readonly unknown[]): SessionSnapshot => ({
   overlay: undefined,
   prompts: [],
   shells: {},
+  toolOutputs: new Map(),
   connection: ESessionConnection.Live,
   error: undefined,
   skipped: 0,
@@ -29,7 +30,12 @@ describe('plugin entries on mobile', () => {
   it('shows the MCP sign-in card from a real operator_mcp_sign_in call', () => {
     const snapshot = snapshotOf(wisprSignInEvents)
     const durable = durableThreadOf({ snapshot, fold: createTranscriptFold() })
-    const model = threadModelOf({ durable, overlay: snapshot.overlay, events: snapshot.events })
+    const model = threadModelOf({
+      durable,
+      overlay: snapshot.overlay,
+      events: snapshot.events,
+      toolOutputs: snapshot.toolOutputs,
+    })
     const view = viewOf({ durable, model, snapshot })
     expect(view.rows.find((row) => row.kind === ERowKind.SignIn)).toMatchObject({
       kind: ERowKind.SignIn,

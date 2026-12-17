@@ -25,6 +25,8 @@ const KIND_OF_TOOL: Record<string, ECallKind> = {
   task_write: ECallKind.Plan,
 }
 
+export const BROWSER_TOOL = 'browser'
+
 const AGENT_TOOL_PREFIX = 'agent_'
 
 export const callKindOf = (name: string): ECallKind => {

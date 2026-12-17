@@ -3,6 +3,7 @@ export enum ETranscriptKind {
   Agent = 'agent',
   Thought = 'thought',
   Tools = 'tools',
+  Browser = 'browser',
   Spawn = 'spawn',
   Report = 'report',
   Notice = 'notice',

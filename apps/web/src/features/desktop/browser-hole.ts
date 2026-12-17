@@ -12,6 +12,8 @@ export const OVERLAY_SELECTOR = [
   '[data-slot="context-menu-content"]',
 ].join(',')
 
+export const CURSOR_SELECTOR = '[data-atlas-browser-cursor]'
+
 export type OverlayElement = {
   getAttribute(name: string): string | null
   getClientRects(): ArrayLike<unknown>

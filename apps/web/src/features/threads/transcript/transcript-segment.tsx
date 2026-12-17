@@ -3,12 +3,14 @@
 import { memo, useMemo, useRef } from 'react'
 
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
+import { BrowserCard, EBrowserActionState } from '@dltech/atlas-ui/ai/browser-card'
 import { EReadAloudState } from '@dltech/atlas-ui/ai/read-aloud-action'
 import { ESpeechClip } from '@dltech/atlas-core'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Reasoning } from '@dltech/atlas-ui/ai/reasoning'
 import { WorkSummary } from '@dltech/atlas-ui/ai/work-summary'
 import {
+  type BrowserActionRow,
   eventIdOfEntryKey,
   formatElapsed,
   messageTimeOf,
@@ -34,6 +36,13 @@ import { TranscriptToolPicture } from './transcript-tool-picture'
 import { ToolRow } from './transcript-tool-row'
 
 const AGENT_AUTHOR = 'Atlas'
+
+const browserStateOf = (row: BrowserActionRow): EBrowserActionState => {
+  if (row.failed) return EBrowserActionState.Failed
+  if (row.running) return EBrowserActionState.Running
+  if (row.pending) return EBrowserActionState.Pending
+  return EBrowserActionState.Done
+}
 
 type ReadAloudControl = { state: EReadAloudState; onToggle: () => void }
 
@@ -184,6 +193,19 @@ export function SegmentView({
           <TranscriptToolPicture key={image.id} {...image} />
         ))}
       </div>
+    )
+  }
+  if (segment.kind === ESegmentKind.Browser) {
+    return (
+      <BrowserCard
+        title={segment.item.group.title}
+        open={segment.open}
+        actions={segment.item.group.actions.map((action) => ({
+          id: action.callId,
+          label: action.label,
+          state: browserStateOf(action),
+        }))}
+      />
     )
   }
   const duration = formatElapsed(
