@@ -1,10 +1,12 @@
 import {
+  ESkipReason,
   plainPipeline,
   type AssemblyPipeline,
   type PromptContext,
   type PromptFragment,
   type PromptSource,
   type ProviderIdentity,
+  type SkippedFragment,
   type SystemBlock,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
@@ -35,12 +37,19 @@ export const buildAssembly = (args: {
   const prompt: PromptSource = () => {
     const built = context()
     const blocks: SystemBlock[] = []
+    const skipped: SkippedFragment[] = []
     if (text !== '') blocks.push({ text })
     blocks.push({ text: ENVELOPE_CONTRACT })
     for (const fragment of args.prompts) {
-      if (fragment.applies(built)) blocks.push({ text: fragment.text(built) })
+      if (!fragment.applies(built)) continue
+      const fragmentText = fragment.text(built)
+      if (fragmentText.trim() === '') {
+        skipped.push({ id: fragment.id, reason: ESkipReason.Empty })
+        continue
+      }
+      blocks.push({ text: fragmentText })
     }
-    return { blocks, parts: [], skipped: [] }
+    return { blocks, parts: [], skipped }
   }
   return plainPipeline({ prompt, launchDirectory: args.launchDirectory })
 }

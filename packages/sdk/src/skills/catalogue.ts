@@ -46,7 +46,15 @@ export class SkillCatalogueFragment extends PromptFragment {
     super()
   }
 
+  override applies(ctx: PromptContext): boolean {
+    return this.listingOf(ctx) !== ''
+  }
+
   text(ctx: PromptContext): string {
+    return this.listingOf(ctx)
+  }
+
+  private listingOf(ctx: PromptContext): string {
     return this.state.listings.get(resolve(ctx.projectDirectory)) ?? ''
   }
 }
