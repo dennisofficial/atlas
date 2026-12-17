@@ -45,6 +45,7 @@ export const phaseAfter = (phase: EPointerPhase): EPointerPhase | null => {
   return null
 }
 
-export const POINTER_DIM_MS = 700
-export const POINTER_HOLD_MS = 250
-export const POINTER_FADE_MS = 300
+export const POINTER_GLIDE_MS = 400
+export const POINTER_DIM_MS = 2500
+export const POINTER_HOLD_MS = 1500
+export const POINTER_FADE_MS = 500

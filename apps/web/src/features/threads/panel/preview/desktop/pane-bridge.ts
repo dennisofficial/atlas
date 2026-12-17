@@ -4,12 +4,20 @@ import { parsePaneEvent, type PaneEvent } from './pane-events'
 
 const paneNavigationSchema = z.object({ id: z.string().min(1), url: z.string().min(1) })
 const paneTitleSchema = z.object({ id: z.string().min(1), title: z.string() })
+const browserOpenSchema = z.object({
+  requestId: z.string().min(1),
+  sessionId: z.string().min(1),
+  url: z.string().min(1),
+  sentAt: z.number().optional(),
+})
 
 export type PaneNavigation = z.infer<typeof paneNavigationSchema>
 export type PaneTitle = z.infer<typeof paneTitleSchema>
+export type BrowserOpen = z.infer<typeof browserOpenSchema>
 
 type BridgeListener = (report: unknown) => void
 type BridgeCall = (listener: BridgeListener) => void
+type BridgeInvoke = (payload: unknown) => Promise<unknown> | undefined
 
 const bridgeOf = (host: object): object | null => {
   const bridge: unknown = Reflect.get(host, 'atlasDesktop')
@@ -20,6 +28,12 @@ const callOf = (bridge: object | null, name: string): BridgeCall | null => {
   if (bridge === null) return null
   const value = Reflect.get(bridge, name)
   return typeof value === 'function' ? (value as BridgeCall) : null
+}
+
+const invokeOf = (bridge: object | null, name: string): BridgeInvoke | null => {
+  if (bridge === null) return null
+  const value = Reflect.get(bridge, name)
+  return typeof value === 'function' ? (value as BridgeInvoke) : null
 }
 
 const parsedInto = <T>(schema: z.ZodType<T>) => {
@@ -82,3 +96,29 @@ export const watchPaneEvents = (args: {
 
 export const paneEventsSupported = (host: object): boolean =>
   callOf(bridgeOf(host), 'onPaneEvent') !== null
+
+export const watchBrowserOpens = (args: {
+  host: object
+  onOpen: (request: BrowserOpen) => void
+}): (() => void) =>
+  watch({
+    ...args,
+    on: 'onBrowserOpen',
+    off: 'offBrowserOpen',
+    parse: parsedInto(browserOpenSchema),
+    onReport: args.onOpen,
+  })
+
+export const answerBrowserOpen = (args: {
+  host: object
+  answer: { requestId: string; tabId?: string; problem?: string }
+}): Promise<unknown> | undefined => {
+  const bridge = bridgeOf(args.host)
+  const invoke = invokeOf(bridge, 'browserOpened')
+  if (bridge === null || invoke === null) return undefined
+  try {
+    return Promise.resolve(invoke.call(bridge, args.answer)).catch(() => undefined)
+  } catch {
+    return undefined
+  }
+}

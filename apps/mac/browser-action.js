@@ -1,5 +1,6 @@
 import { clickAt, hoverAt, pressKey, scrollBy, typeText } from './browser-action-input.js'
 import { navigateTo } from './browser-action-navigate.js'
+import { openAction } from './browser-action-open.js'
 import {
   BrowserActionError,
   delay,
@@ -25,6 +26,7 @@ import { snapshotOf } from './browser-snapshot.js'
 
 export const EBrowserAction = Object.freeze({
   Tabs: 'tabs',
+  Open: 'open',
   Snapshot: 'snapshot',
   Inspect: 'inspect',
   Screenshot: 'screenshot',
@@ -77,7 +79,7 @@ const watched = async ({ webContents, run }) => {
   }
 }
 
-const clickAction = ({ webContents, input, signal, onPointer }) =>
+const clickAction = ({ webContents, input, signal, onPointer, animate }) =>
   watched({
     webContents,
     run: async (watch) => {
@@ -88,6 +90,7 @@ const clickAction = ({ webContents, input, signal, onPointer }) =>
         input: targetInputOf({ input, point }),
         signal,
         onPointer,
+        animate,
       })
       const head =
         point === undefined
@@ -97,13 +100,14 @@ const clickAction = ({ webContents, input, signal, onPointer }) =>
     },
   })
 
-const hoverAction = async ({ webContents, input, signal, onPointer }) => {
+const hoverAction = async ({ webContents, input, signal, onPointer, animate }) => {
   const point = await pointOfRef({ webContents, input, signal })
   const outcome = await hoverAt({
     webContents,
     input: targetInputOf({ input, point }),
     signal,
     onPointer,
+    animate,
   })
   const head =
     point === undefined
@@ -187,13 +191,13 @@ const pressAction = ({ webContents, input, signal }) =>
     },
   })
 
-const scrollAction = async ({ webContents, input, signal, onPointer }) => {
+const scrollAction = async ({ webContents, input, signal, onPointer, animate }) => {
   const ref = refOf(input)
   if (ref !== undefined) {
     const at = await scrollRefIntoView({ webContents, ref, signal })
     return { message: `Scrolled to ${at.y}.` }
   }
-  const outcome = await scrollBy({ webContents, input, signal, onPointer })
+  const outcome = await scrollBy({ webContents, input, signal, onPointer, animate })
   return { message: outcome.message }
 }
 
@@ -202,7 +206,7 @@ const navigateAction = async ({ webContents, input, signal }) => {
   return { message: await newDocumentOf({ webContents, signal }) }
 }
 
-const performOf = async ({ webContents, input, signal, onPointer }) => {
+const performOf = async ({ webContents, input, signal, onPointer, animate }) => {
   switch (input?.action) {
     case EBrowserAction.Tabs:
       throw new BrowserActionError('Tabs is resolved by the bridge')
@@ -213,10 +217,12 @@ const performOf = async ({ webContents, input, signal, onPointer }) => {
       return screenshotOf({ webContents, signal })
     case EBrowserAction.Navigate:
       return navigateAction({ webContents, input, signal })
+    case EBrowserAction.Open:
+      return openAction({ webContents, signal })
     case EBrowserAction.Click:
-      return clickAction({ webContents, input, signal, onPointer })
+      return clickAction({ webContents, input, signal, onPointer, animate })
     case EBrowserAction.Hover:
-      return hoverAction({ webContents, input, signal, onPointer })
+      return hoverAction({ webContents, input, signal, onPointer, animate })
     case EBrowserAction.Fill:
       return fillAction({ webContents, input, signal })
     case EBrowserAction.Type:
@@ -226,20 +232,20 @@ const performOf = async ({ webContents, input, signal, onPointer }) => {
     case EBrowserAction.Press:
       return pressAction({ webContents, input, signal })
     case EBrowserAction.Scroll:
-      return scrollAction({ webContents, input, signal, onPointer })
+      return scrollAction({ webContents, input, signal, onPointer, animate })
     default:
       throw new BrowserActionError('That browser action is not supported')
   }
 }
 
-export const runBrowserAction = async ({ webContents, input, signal, onPointer } = {}) => {
+export const runBrowserAction = async ({ webContents, input, signal, onPointer, animate } = {}) => {
   if (destroyedOf(webContents)) {
     return { ok: false, message: 'The browser tab is not available' }
   }
   if (signal?.aborted === true) return { ok: false, message: 'Cancelled' }
   try {
     throwIfCancelled(signal)
-    const outcome = await performOf({ webContents, input, signal, onPointer })
+    const outcome = await performOf({ webContents, input, signal, onPointer, animate })
     const payload = typeof outcome === 'string' ? { message: outcome } : outcome
     return successOf({ webContents, ...payload })
   } catch (error) {

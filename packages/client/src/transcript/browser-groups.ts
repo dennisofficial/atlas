@@ -41,6 +41,11 @@ const WORDING: Record<EBrowserAction, Wording> = {
     under: 'Listing the open tabs',
     failed: 'Could not list the tabs',
   },
+  [EBrowserAction.Open]: {
+    done: 'Opened a tab',
+    under: 'Opening a tab',
+    failed: 'Could not open a tab',
+  },
   [EBrowserAction.Snapshot]: {
     done: 'Read the page',
     under: 'Reading the page',

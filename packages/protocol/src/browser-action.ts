@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export enum EBrowserAction {
   Tabs = 'tabs',
+  Open = 'open',
   Snapshot = 'snapshot',
   Inspect = 'inspect',
   Screenshot = 'screenshot',
@@ -49,7 +50,12 @@ export const browserInputSchema = z
   })
   .superRefine((input, context) => {
     const fail = (message: string) => context.addIssue({ code: 'custom', message })
-    if (input.action !== EBrowserAction.Tabs && !input.tabId) fail('Use tabs to get a tabId first.')
+    if (
+      input.action !== EBrowserAction.Tabs &&
+      input.action !== EBrowserAction.Open &&
+      !input.tabId
+    )
+      fail('Use tabs to get a tabId first, or open with a url.')
     if (input.ref !== undefined && !REF_ACTIONS.has(input.action))
       fail('Use a ref with click, hover, fill, select, scroll or snapshot. Focus the field first.')
     if ((input.x === undefined) !== (input.y === undefined)) fail('Supply both x and y.')
@@ -82,6 +88,19 @@ export const browserInputSchema = z
         break
       case EBrowserAction.Navigate:
         if (!input.url) fail('Supply an HTTP or HTTPS URL.')
+        break
+      case EBrowserAction.Open:
+        if (!input.url) fail('Supply the HTTP or HTTPS URL to open.')
+        if (input.tabId !== undefined) fail('open starts a new tab, so leave out tabId.')
+        if (
+          input.text !== undefined ||
+          input.key !== undefined ||
+          input.x !== undefined ||
+          input.y !== undefined ||
+          input.deltaX !== undefined ||
+          input.deltaY !== undefined
+        )
+          fail('open takes only the action and its url.')
         break
       case EBrowserAction.Type:
         if (!input.text) fail('Supply text to insert.')

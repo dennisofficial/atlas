@@ -27,10 +27,11 @@ export const fakeWindow = ({ width = 1280, height = 820, origin = { x: 0, y: 0 }
   const listeners = new Map()
   const content = {
     children: [],
-    addChildView(view) {
+    addChildView(view, index) {
       const at = this.children.indexOf(view)
       if (at !== -1) this.children.splice(at, 1)
-      this.children.push(view)
+      if (typeof index === 'number') this.children.splice(index, 0, view)
+      else this.children.push(view)
     },
     removeChildView(view) {
       const at = this.children.indexOf(view)

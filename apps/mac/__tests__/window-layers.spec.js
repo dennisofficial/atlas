@@ -37,6 +37,24 @@ describe('createWindowLayers', () => {
     expect(layers.size()).toBe(0)
   })
 
+  test('keeps a warmed cover below the host until it is shown, and hides it under an overlay', () => {
+    const { content, host, layers } = setup()
+    const cover = new FakeView()
+    layers.addCover({ id: 'pane:warm', view: cover })
+    layers.setBelow('pane:warm')
+    expectStack(content, [cover, host])
+    expect(layers.focusedPaneId()).toBeUndefined()
+
+    layers.setOverlay(true)
+    expect(cover.visible).toBe(false)
+    layers.setOverlay(false)
+    expect(cover.visible).toBe(true)
+    expectStack(content, [cover, host])
+
+    layers.setActive('pane:warm')
+    expectStack(content, [host, cover])
+  })
+
   test('raises each cover without overwriting the measured pane bounds', () => {
     const { win, content, host, layers } = setup()
     const cover = new FakeView()

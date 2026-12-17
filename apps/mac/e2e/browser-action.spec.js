@@ -172,6 +172,28 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         expect(result.nextPage.message).toContain('- heading "Second page" [h1]')
         expect(result.nextLocation).toBe('/next')
 
+        expect(result.hidden.snapshot.ok).toBe(true)
+        expect(result.hidden.snapshot.hasIncrement).toBe(true)
+        expect(result.hidden.click.ok).toBe(true)
+        expect(result.hidden.click.after).toBe(result.hidden.click.before + 1)
+        expect(result.hidden.fill).toEqual({ ok: true, value: 'hidden@example.com' })
+        expect(result.hidden.press.ok).toBe(true)
+        expect(result.hidden.press.submits).toBe(2)
+        expect(result.hidden.screenshot.ok).toBe(true)
+        expect(result.hidden.screenshot.signature).toBe('ffd8')
+        expect(result.hidden.screenshot.bytes).toBeGreaterThan(1000)
+        expect(result.hidden.screenshot.message).toMatch(/^Captured \d+x\d+ viewport$/)
+
+        expect(result.background.tabId.startsWith('tab-')).toBe(true)
+        expect(result.background.viewport.width).toBeGreaterThan(0)
+        expect(result.background.screenshot.message).toBe(
+          `Captured ${result.background.viewport.width}x${result.background.viewport.height} viewport`,
+        )
+        expect(result.background.click).toEqual({ ok: true, clicks: 1 })
+        expect(result.background.screenshot.ok).toBe(true)
+        expect(result.background.screenshot.signature).toBe('ffd8')
+        expect(result.background.screenshot.bytes).toBeGreaterThan(1000)
+
         expect(result.abortedBefore).toEqual({ ok: false, message: 'Cancelled' })
         expect(result.abortedDuring).toEqual({ ok: false, message: 'Cancelled' })
         expect(result.abort.after).toBe(result.abort.before)

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { watchPaneNavigations, watchPaneTitles } from '../pane-bridge'
+import {
+  watchPaneNavigations,
+  watchPaneTitles,
+  watchBrowserOpens,
+  answerBrowserOpen,
+} from '../pane-bridge'
 
 type Call = { name: string; listener: (report: unknown) => void }
 
@@ -75,5 +80,44 @@ describe('watchPaneTitles', () => {
     stop()
     expect(seen).toEqual([{ id: 'pane:thread-1:tab-1', title: 'Inbox' }])
     expect(calls.map((call) => call.name)).toEqual(['onPaneTitled', 'offPaneTitled'])
+  })
+})
+
+const OPEN_NAMES = ['onBrowserOpen', 'offBrowserOpen'] as const
+
+describe('browser open requests', () => {
+  it('hands a readable request to its listener and drops the rest', () => {
+    const { host, emit } = hostWith(OPEN_NAMES)
+    const seen: unknown[] = []
+    watchBrowserOpens({ host, onOpen: (request) => seen.push(request) })
+
+    emit('onBrowserOpen', { requestId: '', sessionId: 's', url: 'https://example.com/a' })
+    emit('onBrowserOpen', { requestId: 'open-1', sessionId: 's' })
+    emit('onBrowserOpen', { requestId: 'open-1', sessionId: 's', url: 'https://example.com/a' })
+
+    expect(seen).toEqual([{ requestId: 'open-1', sessionId: 's', url: 'https://example.com/a' }])
+  })
+
+  it('answers through the invoke the bridge exposes', async () => {
+    const answered: unknown[] = []
+    const host = {
+      atlasDesktop: {
+        browserOpened: (answer: unknown) => {
+          answered.push(answer)
+          return Promise.resolve(true)
+        },
+      },
+    }
+
+    await answerBrowserOpen({ host, answer: { requestId: 'open-1', tabId: 'tab-2' } })
+
+    expect(answered).toEqual([{ requestId: 'open-1', tabId: 'tab-2' }])
+  })
+
+  it('does nothing when the host has no browser bridge', () => {
+    expect(answerBrowserOpen({ host: {}, answer: { requestId: 'open-1', tabId: 'tab-2' } })).toBe(
+      undefined,
+    )
+    expect(() => watchBrowserOpens({ host: {}, onOpen: () => undefined })()).not.toThrow()
   })
 })

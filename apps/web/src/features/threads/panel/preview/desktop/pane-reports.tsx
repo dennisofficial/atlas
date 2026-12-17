@@ -63,6 +63,16 @@ export function PaneReports() {
           })
           return
         }
+        if (event.kind === 'opened') {
+          const opened = paneTargetOf(event.id)
+          if (opened === null) return
+          notePaneLocation({ id: event.id, url: event.url })
+          updatePreviewBrowser({
+            threadId: opened.threadId,
+            change: ({ state }) => adoptedPaneTab({ state, id: opened.tabId, url: event.url }),
+          })
+          return
+        }
         if (event.kind === 'find-result') return
         removePaneState(event.id)
         void clearPaneOverlay(event.id)

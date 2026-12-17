@@ -7,6 +7,7 @@ import { BrowserReturnReader } from '@/features/auth/browser-return'
 import { InAppNotices } from '@/features/notifications/in-app-notices'
 import { SessionGate } from '@/features/auth/session-gate'
 import { SettingsFileIconsProvider } from '@/features/settings/file-icons-provider'
+import { BrowserOpenOffScreen } from '@/features/threads/panel/preview/desktop/browser-open-off-screen'
 import { PaneReports } from '@/features/threads/panel/preview/desktop/pane-reports'
 import { PreviewFrameLayer } from '@/features/threads/panel/preview/preview-frame-layer'
 import { QueryProvider } from '@/lib/query-provider'
@@ -21,6 +22,7 @@ export default function PrivateLayout({ children }: { children: ReactNode }) {
           {children}
           <PreviewFrameLayer />
           <PaneReports />
+          <BrowserOpenOffScreen />
         </SessionGate>
       </SettingsFileIconsProvider>
       <Toaster />

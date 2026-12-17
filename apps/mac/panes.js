@@ -1,36 +1,16 @@
 import { paneTargetOf, sessionIdOfPane } from './pane-command.js'
+import { openBackgroundPane } from './pane-background.js'
+import { applyZoom, findInto, stopFindInto } from './pane-find.js'
 import { validHistory } from './pane-history.js'
 import { loadInto, restoreEntry, retryInto, stopInto } from './pane-load.js'
 import { windowOpenHandlerOf } from './pane-popups.js'
 import { profileIdOf } from './pane-profile.js'
-import { pageOf, stateEventOf, tabIdOf } from './pane-state.js'
-import { placePane, showPane } from './pane-view.js'
+import { currentUrlOf, profileOfSession, tabsOfSession, targetEntryOf } from './pane-query.js'
+import { stateEventOf } from './pane-state.js'
+import { placePane, showPane, warmPane } from './pane-view.js'
 import { watchPane } from './pane-watch.js'
 
-const ZOOM_STEP = 0.5
-const ZOOM_MIN = -7
-const ZOOM_MAX = 9
-
-const applyZoom = ({ webContents, direction }) => {
-  if (direction === 'reset') {
-    webContents.setZoomLevel?.(0)
-    return
-  }
-  const current = webContents.getZoomLevel?.() ?? 0
-  const next = current + (direction === 'in' ? ZOOM_STEP : -ZOOM_STEP)
-  webContents.setZoomLevel?.(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)))
-}
-
-const findInto = ({ entry, text, forward, next }) => {
-  const requestId = entry.pane.view.webContents.findInPage?.(text, { forward, findNext: next })
-  entry.findText = text
-  entry.findRequestId = requestId
-}
-
-const stopFindInto = ({ entry }) => {
-  entry.pane.view.webContents.stopFindInPage?.('clearSelection')
-  entry.findRequestId = undefined
-}
+const DEFAULT_RECT = { x: 0, y: 0, width: 1280, height: 800 }
 
 export function createPaneRegistry({
   create,
@@ -45,8 +25,18 @@ export function createPaneRegistry({
   const held = new Map()
   let presentation
   let shownId
+  let lastRect = DEFAULT_RECT
 
   const isCurrent = (entry) => held.get(entry.id) === entry
+
+  const rememberRect = (rect) => {
+    if (rect !== undefined) lastRect = rect
+  }
+
+  const warmEntry = (entry) =>
+    warmPane({ pane: entry.pane, rect: lastRect }).then(() => {
+      if (shownId !== entry.id) entry.layers?.setBelow?.(entry.id)
+    })
 
   const sessionKeyOf = (id) => sessionIdOfPane(id) ?? id
   const discardStale = ({ id, profileId }) => {
@@ -156,9 +146,10 @@ export function createPaneRegistry({
     if (known === undefined && validHistory(command.history)) {
       entry.requested = command.url
       restoreEntry({ entry, history: command.history, publish, isCurrent: current })
-    } else if (entry.requested !== command.url) {
+    } else if (entry.requested !== command.url && currentUrlOf(entry) !== command.url) {
       loadInto({ entry, url: command.url, publish, isCurrent: current })
     }
+    rememberRect(command.rect)
     placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
     showPane({ pane: entry.pane, visible: true })
     if (shownId !== id) onPresented(id)
@@ -185,6 +176,7 @@ export function createPaneRegistry({
         break
       case 'setRect':
         placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
+        if (shownId === entry.id) rememberRect(command.rect)
         break
       case 'navigate':
         loadInto({ entry, url: command.url, publish, isCurrent: () => isCurrent(entry) })
@@ -254,23 +246,28 @@ export function createPaneRegistry({
     size: () => held.size,
     ids: () => [...held.keys()],
     has: (id) => held.has(id),
-    tabsOf: (sessionId) =>
-      [...held.values()]
-        .filter((entry) => sessionIdOfPane(entry.id) === sessionId)
-        .map((entry) => ({
-          id: entry.id,
-          tabId: tabIdOf(entry.id),
-          ...pageOf(entry),
-          presented: entry.id === shownId,
-        })),
-    targetOf: ({ sessionId, tabId }) => {
+    openBackground: ({ sessionId, url, profileId }) =>
+      openBackgroundPane({
+        sessionId,
+        url,
+        profileId: profileIdOf(
+          profileId ?? profileOfSession({ entries: held.values(), sessionId }),
+        ),
+        create,
+        adopt,
+        emit,
+        publish,
+        isCurrent,
+        warmEntry,
+      }),
+    rewarm: () => {
       for (const entry of held.values()) {
-        if (sessionIdOfPane(entry.id) !== sessionId) continue
-        if (tabIdOf(entry.id) !== tabId) continue
-        return { entry, presented: entry.id === shownId, current: isCurrent(entry) }
+        if (entry.id !== shownId) warmEntry(entry)
       }
-      return undefined
     },
+    tabsOf: (sessionId) => tabsOfSession({ entries: [...held.values()], shownId, sessionId }),
+    targetOf: ({ sessionId, tabId }) =>
+      targetEntryOf({ entries: held.values(), shownId, isCurrent, sessionId, tabId }),
     attach: ({ win, layers }) => {
       if (presentation !== undefined && presentation.win !== win) {
         for (const entry of held.values()) detachEntry(entry)

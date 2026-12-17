@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import { TAB_ONE, call, click, harness } from './browser-fixture.js'
+import { TAB_ONE, TAB_TWO, call, click, harness } from './browser-fixture.js'
+import { RECT } from './pane-fixture.js'
 
 describe('browser tabs', () => {
   test('lists the session tabs and marks the one on screen', async () => {
@@ -15,10 +16,13 @@ describe('browser tabs', () => {
     expect(h.events).toEqual([])
   })
 
-  test('answers when the session has no tab and reads a page with no host', async () => {
+  test('answers with no tabs when the session has none, and reads a page with no host', async () => {
     const h = harness()
     const missing = await h.execute({ sessionId: 's9', callId: 'c1', input: { action: 'tabs' } })
-    expect(missing).toEqual({ ok: false, message: 'No browser tab is open for this session' })
+    expect(missing).toEqual({
+      ok: true,
+      message: 'No browser tab is open for this session. Use open with a url to open one.',
+    })
 
     h.at(TAB_ONE).url = 'data:text/html,hi'
     const odd = await h.execute({ sessionId: 's1', callId: 'c2', input: { action: 'tabs' } })
@@ -38,12 +42,38 @@ describe('browser actions', () => {
     expect(h.events.map((event) => event.kind)).toEqual(['start', 'end'])
   })
 
-  test('refuses a tab that is not the one on screen instead of retargeting', async () => {
-    const h = harness()
+  test('drives a tab that is not on screen, without drawing the pointer', async () => {
+    const seen = {}
+    const h = harness({
+      run: async (args) => {
+        seen.onPointer = args.onPointer
+        seen.animate = args.animate
+        return { ok: true, message: 'Done' }
+      },
+    })
     const result = await h.execute(click({ tabId: 'tab-2' }))
 
-    expect(result).toEqual({ ok: false, message: 'That browser tab is not the one on screen' })
+    expect(result).toEqual({ ok: true, message: 'Done', tabId: 'tab-2', host: 'b.example' })
     expect(h.calls).toEqual([])
+    expect(seen.onPointer).toBeUndefined()
+    expect(seen.animate).toBe(false)
+    expect(h.events.map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(h.started).toEqual([{ tabId: 'tab-2', host: 'b.example' }])
+  })
+
+  test('announces the pointer on the tab that is on screen', async () => {
+    const seen = {}
+    const h = harness({
+      run: async (args) => {
+        seen.onPointer = args.onPointer
+        seen.animate = args.animate
+        return { ok: true, message: 'Done' }
+      },
+    })
+    await h.execute(click())
+
+    expect(typeof seen.onPointer).toBe('function')
+    expect(seen.animate).toBe(true)
   })
 
   test('refuses an unknown tab, an unknown session and malformed input', async () => {
@@ -164,17 +194,33 @@ describe('browser actions', () => {
     expect((await h.execute(call('c2'))).ok).toBe(true)
   })
 
-  test('runs one action at a time', async () => {
-    let release = () => undefined
+  test('runs one action at a time per session, and two sessions at once', async () => {
+    const releases = []
     const h = harness({
       run: () =>
         new Promise((resolve) => {
-          release = () => resolve({ ok: true, message: 'Late' })
+          releases.push(() => resolve({ ok: true, message: 'Late' }))
         }),
     })
+    h.registry.apply({ kind: 'show', id: 'pane:s2:tab-1', url: 'https://d.example/d', rect: RECT })
     const first = h.execute(click())
     expect((await h.execute(call('c2'))).message).toBe('Another browser action is running')
-    release()
+    const other = h.execute({
+      sessionId: 's2',
+      callId: 'c3',
+      input: { action: 'click', tabId: 'tab-1', x: 1, y: 2 },
+    })
+    expect(releases).toHaveLength(2)
+    for (const release of releases) release()
     expect((await first).ok).toBe(true)
+    expect((await other).ok).toBe(true)
+  })
+
+  test('turns background throttling off on a hidden tab and restores it', async () => {
+    const h = harness()
+    await h.execute(click({ tabId: 'tab-2' }))
+
+    expect(h.at(TAB_TWO).throttles).toEqual([false, true])
+    expect(h.at(TAB_ONE).throttles).toEqual([])
   })
 })

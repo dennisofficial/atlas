@@ -1,52 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ECallState } from '../tool-runs'
-import {
-  browserGroupsOf,
-  browserSegmentsOf,
-  isBrowserCall,
-  type BrowserGroup,
-} from '../browser-groups'
-import { aCall, aShell } from '../tools/__tests__/fixture'
-
-const tab = 'tab-1'
-
-const activity = (args: { tabId?: string; host?: string }) =>
-  JSON.stringify({ tabId: args.tabId ?? tab, host: args.host ?? 'dashboard.stripe.com' })
-
-const browser = (args: {
-  action: string
-  tabId?: string
-  output?: unknown
-  state?: ECallState
-  liveOutput?: string
-  text?: string
-}) => {
-  const call = aCall({
-    name: 'browser',
-    input: {
-      action: args.action,
-      ...(args.tabId === undefined ? {} : { tabId: args.tabId }),
-      ...(args.text === undefined ? {} : { text: args.text }),
-    },
-    output: args.output,
-    ...(args.state === undefined ? {} : { state: args.state }),
-  })
-  return args.liveOutput === undefined ? call : { ...call, liveOutput: args.liveOutput }
-}
-
-const settled = (args: { action: string; tabId?: string; host?: string }) =>
-  browser({
-    action: args.action,
-    ...(args.tabId === undefined ? {} : { tabId: args.tabId }),
-    output: { ok: true, message: 'done', tabId: args.tabId ?? tab, host: args.host ?? 'x.test' },
-  })
-
-const only = (groups: readonly BrowserGroup[]): BrowserGroup => {
-  const [group] = groups
-  if (group === undefined) throw new Error('expected a browser group')
-  return group
-}
+import { browserGroupsOf, browserSegmentsOf, isBrowserCall } from '../browser-groups'
+import { aShell } from '../tools/__tests__/fixture'
+import { activity, browser, only, settled, tab } from './browser-groups.fixture'
 
 describe('browser history grouping', () => {
   it('makes one card of adjacent calls on one tab, named for its first call and its host', () => {

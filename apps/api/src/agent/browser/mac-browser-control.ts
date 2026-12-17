@@ -65,7 +65,9 @@ const exchange = (args: {
       if (settled) return
       if (message.method === BROWSER_STARTED_METHOD) {
         const activity = browserActivitySchema.safeParse(message.params)
-        if (started || !activity.success || activity.data.tabId !== args.request.input.tabId) return
+        if (started || !activity.success) return
+        const wanted = args.request.input.tabId
+        if (wanted !== undefined && activity.data.tabId !== wanted) return
         started = true
         args.onStarted(activity.data)
         return
