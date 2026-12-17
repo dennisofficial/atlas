@@ -63,6 +63,14 @@ const memoryStoreOf = (): SandboxRunStore & { rows: SandboxRunRow[] } => {
     runsForSession: async (sessionId) => rows.filter((row) => row.sessionId === sessionId),
     runsForInstance: async (sandboxInstanceId) =>
       rows.filter((row) => row.sandboxInstanceId === sandboxInstanceId),
+    runsForInstances: async (sandboxInstanceIds) => {
+      const grouped = new Map<string, SandboxRunRow[]>()
+      for (const id of sandboxInstanceIds) {
+        const matches = rows.filter((row) => row.sandboxInstanceId === id)
+        if (matches.length > 0) grouped.set(id, matches)
+      }
+      return grouped
+    },
   }
 }
 
@@ -163,5 +171,118 @@ describe('sandbox run metering', () => {
     })
     expect(again).toBe(0)
     expect(store.rows[0]?.costUsd).toBeCloseTo(0.5, 9)
+  })
+})
+
+describe('sandbox run batch metering', () => {
+  const instanceRun = {
+    ...openParams,
+    provider: ESandboxCostProvider.Agent37,
+    diskGb: 32,
+  }
+
+  const openRunsOf = async (args: {
+    store: SandboxRunStore
+    sandboxInstanceId: string
+    sessions: readonly { sessionId: string; start: number; end: number }[]
+  }) => {
+    const recorder = recorderOf(args.store)
+    for (const run of args.sessions) {
+      await recorder.open({
+        ...instanceRun,
+        sessionId: run.sessionId,
+        sandboxInstanceId: args.sandboxInstanceId,
+        at: run.start,
+      })
+      await recorder.close({ sessionId: run.sessionId, at: run.end })
+    }
+  }
+
+  const countingStoreOf = () => {
+    const store = memoryStoreOf()
+    let reads = 0
+    const batch = store.runsForInstances.bind(store)
+    store.runsForInstances = async (sandboxInstanceIds) => {
+      reads += 1
+      return batch(sandboxInstanceIds)
+    }
+    return { store, reads: () => reads }
+  }
+
+  test('meters every instance from a single store read', async () => {
+    const { store, reads } = countingStoreOf()
+    await openRunsOf({
+      store,
+      sandboxInstanceId: 'ins-1',
+      sessions: [
+        { sessionId: 'ses-1', start: 0, end: 30 * 60_000 },
+        { sessionId: 'ses-2', start: 30 * 60_000, end: 60 * 60_000 },
+      ],
+    })
+    await openRunsOf({
+      store,
+      sandboxInstanceId: 'ins-2',
+      sessions: [{ sessionId: 'ses-3', start: 0, end: 60 * 60_000 }],
+    })
+
+    const metered = await recorderOf(store).meterMany({
+      instances: [
+        { sandboxInstanceId: 'ins-1', computeMicros: 1_000_000 },
+        { sandboxInstanceId: 'ins-2', computeMicros: 1_000_000 },
+      ],
+      from: 0,
+      to: 2 * HOUR,
+    })
+
+    expect(reads()).toBe(1)
+    expect(metered).toBe(3)
+    expect(store.rows[0]?.costUsd).toBeCloseTo(0.5, 9)
+    expect(store.rows[1]?.costUsd).toBeCloseTo(0.5, 9)
+    expect(store.rows[2]?.costUsd).toBeCloseTo(1, 9)
+  })
+
+  test('skips instances that have no runs without metering them', async () => {
+    const { store, reads } = countingStoreOf()
+    await openRunsOf({
+      store,
+      sandboxInstanceId: 'ins-1',
+      sessions: [{ sessionId: 'ses-1', start: 0, end: 60 * 60_000 }],
+    })
+
+    const metered = await recorderOf(store).meterMany({
+      instances: [
+        { sandboxInstanceId: 'ins-1', computeMicros: 1_000_000 },
+        { sandboxInstanceId: 'ins-absent', computeMicros: 1_000_000 },
+      ],
+      from: 0,
+      to: 2 * HOUR,
+    })
+
+    expect(reads()).toBe(1)
+    expect(metered).toBe(1)
+    expect(store.rows).toHaveLength(1)
+    expect(store.rows[0]?.costUsd).toBeCloseTo(1, 9)
+  })
+
+  test('shares match the per-instance meter for the same rows', async () => {
+    const { store } = countingStoreOf()
+    await openRunsOf({
+      store,
+      sandboxInstanceId: 'ins-1',
+      sessions: [
+        { sessionId: 'ses-1', start: 0, end: 30 * 60_000 },
+        { sessionId: 'ses-2', start: 30 * 60_000, end: 60 * 60_000 },
+      ],
+    })
+
+    const metered = await recorderOf(store).meterMany({
+      instances: [{ sandboxInstanceId: 'ins-1', computeMicros: 1_000_000 }],
+      from: 0,
+      to: 2 * HOUR,
+    })
+
+    expect(metered).toBe(2)
+    expect(store.rows[0]?.costUsd).toBeCloseTo(0.5, 9)
+    expect(store.rows[1]?.costUsd).toBeCloseTo(0.5, 9)
   })
 })

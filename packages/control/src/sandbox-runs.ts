@@ -48,6 +48,12 @@ export type MeterSandboxRunsParams = {
   to: number
 }
 
+export type MeterSandboxRunsManyParams = {
+  instances: readonly { sandboxInstanceId: string; computeMicros: number }[]
+  from: number
+  to: number
+}
+
 export type SandboxRunStore = {
   openRunOf(sessionId: string): Promise<SandboxRunRow | undefined>
   insertRun(params: OpenSandboxRunParams & { id: string }): Promise<void>
@@ -55,13 +61,40 @@ export type SandboxRunStore = {
   meterRun(params: MeterSandboxRunParams): Promise<void>
   runsForSession(sessionId: string): Promise<SandboxRunRow[]>
   runsForInstance(sandboxInstanceId: string): Promise<SandboxRunRow[]>
+  runsForInstances(sandboxInstanceIds: readonly string[]): Promise<Map<string, SandboxRunRow[]>>
 }
 
 export type SandboxRunRecorder = {
   open(params: OpenSandboxRunParams): Promise<void>
   close(params: CloseSandboxRunParams): Promise<void>
   meter(params: MeterSandboxRunsParams): Promise<number>
+  meterMany(params: MeterSandboxRunsManyParams): Promise<number>
   compute(params: { sessionId: string; at: number }): Promise<SandboxCompute>
+}
+
+const meterRowsOf = async (args: {
+  store: SandboxRunStore
+  rows: readonly SandboxRunRow[]
+  computeMicros: number
+  from: number
+  to: number
+}): Promise<number> => {
+  const shares = meteredRunSharesOf({
+    computeMicros: args.computeMicros,
+    runs: args.rows,
+    windowStart: args.from,
+    windowEnd: args.to,
+  })
+  const byId = new Map(args.rows.map((row) => [row.id, row]))
+  for (const share of shares) {
+    const row = byId.get(share.id)
+    await args.store.meterRun({
+      id: share.id,
+      costUsd: share.costUsd,
+      awakeMs: Math.max(0, Math.round((row?.endedAt ?? args.to) - (row?.startedAt ?? args.to))),
+    })
+  }
+  return shares.length
 }
 
 export const sandboxRunRecorderOf = (args: {
@@ -100,27 +133,29 @@ export const sandboxRunRecorderOf = (args: {
       awakeMs: awakeMs === null ? null : Math.round(awakeMs),
     })
   },
-  meter: async (params) => {
-    const rows = await args.store.runsForInstance(params.sandboxInstanceId)
-    const shares = meteredRunSharesOf({
+  meter: async (params) =>
+    meterRowsOf({
+      store: args.store,
+      rows: await args.store.runsForInstance(params.sandboxInstanceId),
       computeMicros: params.computeMicros,
-      runs: rows,
-      windowStart: params.from,
-      windowEnd: params.to,
-    })
-    const byId = new Map(rows.map((row) => [row.id, row]))
-    for (const share of shares) {
-      const row = byId.get(share.id)
-      await args.store.meterRun({
-        id: share.id,
-        costUsd: share.costUsd,
-        awakeMs: Math.max(
-          0,
-          Math.round((row?.endedAt ?? params.to) - (row?.startedAt ?? params.to)),
-        ),
+      from: params.from,
+      to: params.to,
+    }),
+  meterMany: async (params) => {
+    const rowsById = await args.store.runsForInstances(
+      params.instances.map((instance) => instance.sandboxInstanceId),
+    )
+    let metered = 0
+    for (const instance of params.instances) {
+      metered += await meterRowsOf({
+        store: args.store,
+        rows: rowsById.get(instance.sandboxInstanceId) ?? [],
+        computeMicros: instance.computeMicros,
+        from: params.from,
+        to: params.to,
       })
     }
-    return shares.length
+    return metered
   },
   compute: async (params) =>
     sumCompute({
