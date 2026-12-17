@@ -15,6 +15,8 @@ import {
   ownsModel,
   PAGE_ROLES,
   resolveRoles,
+  roleTipOf,
+  roleTitleOf,
   staleOwnerOf,
 } from '../model-roles'
 import { modelsDraftFrom, type IModelsDraft } from '../models-settings'
@@ -35,14 +37,22 @@ describe('resolveRoles', () => {
     expect(subagents.stale).toBe(false)
   })
 
-  it.each(['researcher', 'ci'])('offers %s a model that follows subagents', (agentType) => {
-    const draft = { ...saved(), subagents: { model: MAIN_MODEL, effort: 'medium', fast: false } }
-    const choices = resolveRoles({ draft, models: optionsFixture() })
-    const choice = choiceOf({ choices, role: { agentType } })
-    expect(PAGE_ROLES).toContainEqual({ agentType })
-    expect(refKey(choice.ref)).toBe(MAIN_MODEL)
-    expect(choice.follows).toBe(EModelRole.Subagents)
-  })
+  it.each(['researcher', 'ci', 'designer'])(
+    'offers %s a model that follows subagents',
+    (agentType) => {
+      const draft = {
+        ...saved(),
+        subagents: { model: MAIN_MODEL, effort: 'medium', fast: false },
+      }
+      const choices = resolveRoles({ draft, models: optionsFixture() })
+      const choice = choiceOf({ choices, role: { agentType } })
+      expect(PAGE_ROLES).toContainEqual({ agentType })
+      expect(roleTitleOf({ agentType })).toBe(agentType)
+      expect(roleTipOf({ agentType })).not.toBe('')
+      expect(refKey(choice.ref)).toBe(MAIN_MODEL)
+      expect(choice.follows).toBe(EModelRole.Subagents)
+    },
+  )
 
   it('lets an agent type follow subagents unless it has its own model', () => {
     const draft: IModelsDraft = {

@@ -6,7 +6,7 @@ Gives a thread its sub-agents and its git worktrees. The main thread starts a su
 
 - The three crew tools: `agent_spawn`, `agent_stop` and `agent_list`.
 - The three worktree tools: `enter_worktree`, `exit_worktree` and `worktree_list`.
-- The six built-in agent types `general-purpose`, `explore`, `researcher`, `builder`, `reviewer` and `ci`, each with its prompt contract.
+- The built-in agent types `general-purpose`, `explore`, `researcher`, `builder`, `designer`, `reviewer` and `ci`, each with its prompt contract.
 - The agent types that a repository defines in `.agents/agents/*.md`. Each file needs a `description` and a prompt body.
 - The `crew` view: one row for each sub-agent of the session.
 - The `crew-worktree-track` hook, which turns the output of the worktree tools into the
@@ -38,6 +38,7 @@ Gives a thread its sub-agents and its git worktrees. The main thread starts a su
   it triages the comments of a round, fixes a red check and resolves a conflict, and reports each
   item with a draft reply. It never subscribes, replies, commits, pushes or merges, so the parent
   keeps the subscription and the publishing.
+- `designer` designs, prototypes, builds or reviews an interface. Its [prompt](src/core/agent-types.ts) asks it to check the rendered result and report any checks it could not run. A review brief calls for findings, not edits. See [design prompt sources](../../docs/research/designer-agent.md).
 - `parseRepoAgentType({ text, fallbackName, definedIn })`: reads one `.agents/agents` file. The result holds the type, or the reason the parser refuses the type.
 - `reservationOf(name)`: says why a name is not available to a repository agent type, such as a built-in name.
 - `foldCrew(state, event)`: folds the agent events into the `crew` rows. `crewOfEvents(events)` applies the fold to a list.
