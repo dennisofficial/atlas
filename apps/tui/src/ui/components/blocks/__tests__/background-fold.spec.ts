@@ -75,6 +75,7 @@ describe('backgroundFoldRowsOf', () => {
       'spawn-group:thr_a',
       'x1',
       `${ANSWER_ID}#0`,
+      'fold:bg:t1:collapse',
     ])
   })
 
@@ -117,7 +118,7 @@ describe('backgroundFoldRowsOf', () => {
       openFolds: new Set(['fold:bg:t1']),
     })
 
-    expect(keysOf(folded)).toEqual(['fold:bg:t1', 't1', 'spawn-group:thr_a'])
+    expect(keysOf(folded)).toEqual(['fold:bg:t1', 't1', 'spawn-group:thr_a', 'fold:bg:t1:collapse'])
   })
 
   it('keeps the live summary it opened open once the answer lands', () => {
@@ -206,6 +207,7 @@ describe('backgroundFoldRowsOf', () => {
       `${ANSWER_ID}#0`,
       'turn-1',
       'spawn-group:thr_b',
+      'fold:bg:t1:collapse',
     ])
   })
 
@@ -297,7 +299,14 @@ describe('a clean shell ending that outlived the reply', () => {
       openFolds: new Set(['fold:t1']),
     })
 
-    expect(keysOf(opened)).toEqual(['fold:t1', 't1', 'x1', `${ANSWER_ID}#0`, 'sh-end-late'])
+    expect(keysOf(opened)).toEqual([
+      'fold:t1',
+      't1',
+      'x1',
+      `${ANSWER_ID}#0`,
+      'sh-end-late',
+      'fold:t1:collapse',
+    ])
   })
 
   it('leaves an ending after an operator message to the run that follows', () => {
@@ -360,6 +369,7 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       'sh-end-1',
       'sh-end-2',
       `${ANSWER_ID}#0`,
+      'fold:t1:collapse',
     ])
   })
 
@@ -407,6 +417,35 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       'sh-end-ok',
       'spawn-group:sh_bad',
       `${ANSWER_ID}#0`,
+      'fold:bg:t1:collapse',
     ])
+  })
+
+  it('ends an open run with a line that folds it again', () => {
+    const rows = [
+      entry(thought('t1')),
+      card([spawnItemOf()]),
+      entry(tools('x1', [call('c1')])),
+      entry(said(`${ANSWER_ID}#0`)),
+    ]
+
+    const opened = backgroundFoldRowsOf({
+      rows,
+      running: false,
+      answerIds,
+      openFolds: new Set(['fold:bg:t1']),
+    })
+    const closed = backgroundFoldRowsOf({
+      rows,
+      running: false,
+      answerIds,
+      openFolds: new Set(),
+    })
+
+    expect(opened.at(-1)).toMatchObject({
+      kind: EFoldRowKind.Collapse,
+      foldKey: 'fold:bg:t1',
+    })
+    expect(closed.some((row) => row.kind === EFoldRowKind.Collapse)).toBe(false)
   })
 })

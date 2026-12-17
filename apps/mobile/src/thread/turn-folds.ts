@@ -16,6 +16,7 @@ import {
 import { cardsIn } from './spawn-groups'
 import {
   collapsedWorkRowsOf,
+  foldCollapseRowOf,
   foldRowOf,
   foldedBodyOf,
   partOf,
@@ -98,7 +99,7 @@ const foldedRunOf = (args: {
     hiddenFrom: source.id,
     hiddenTo: last.id,
   })
-  if (fold.open) return [fold, ...collapsedWorkRowsOf(args.run)]
+  if (fold.open) return [fold, ...collapsedWorkRowsOf(args.run), foldCollapseRowOf(id)]
   const body = parts.slice(0, span.bodyLength)
   const answerRows = parts.slice(span.bodyLength)
   return [fold, ...foldedBodyOf({ span, body }), ...answerRows]

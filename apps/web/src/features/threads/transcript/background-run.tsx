@@ -5,6 +5,7 @@ import { LoaderCircleIcon } from 'lucide-react'
 
 import { formatElapsed, turnFoldLabelText } from '@dltech/atlas-client/transcript'
 import { ChatItem } from '@dltech/atlas-ui/ai/chat'
+import { RunCollapse } from '@dltech/atlas-ui/ai/run-collapse'
 import { WorkedDivider } from '@dltech/atlas-ui/ai/worked-divider'
 
 import {
@@ -95,6 +96,9 @@ export function BackgroundRunView({
         </GalleryTurn>
       </ChatItem>,
       ...run.rows.map((row) => renderRow({ row, expanded: true })),
+      <ChatItem key={`collapse:${run.id}`} id={`collapse:${run.id}`}>
+        <RunCollapse onCollapse={onToggle} />
+      </ChatItem>,
     ]
   }
   const last = run.fold.body.at(-1)?.segment

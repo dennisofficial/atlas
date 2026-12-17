@@ -142,7 +142,7 @@ const consolidatedOf = (args: {
     span: span.durationMs === 0 && footer ? { ...span, durationMs: footer.durationMs } : span,
     open,
   })
-  if (open) return [fold, ...run.rows]
+  if (open) return [fold, ...run.rows, collapseRowOf(id)]
 
   const visible = visibleBackgroundBodyOf({ rows: body, span, agentIds })
   const visibleLate = late.filter(
@@ -152,6 +152,12 @@ const consolidatedOf = (args: {
     ? [fold, ...visible, aggregate]
     : [fold, ...visible, aggregate, answerRow, ...visibleLate]
 }
+
+const collapseRowOf = (foldKey: string): TranscriptRow => ({
+  kind: EFoldRowKind.Collapse,
+  key: `${foldKey}:collapse`,
+  foldKey,
+})
 
 const foldRowOfTurn = (args: {
   fold: { id: string; label: string; span: TurnFoldSpan }
@@ -180,6 +186,7 @@ const turnsOf = (args: {
     before: args.before,
     after: args.after,
     foldRowOf: (fold, open) => foldRowOfTurn({ fold, open }),
+    collapseRowOf,
   })
 
 export function backgroundFoldRowsOf(args: {

@@ -1,3 +1,5 @@
+import { act } from 'react'
+
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 
@@ -102,5 +104,58 @@ describe('a run the operator opened while it runs', () => {
     })
 
     expect(document.body.textContent).toContain('ran c1')
+  })
+})
+
+const collapseButton = () =>
+  document.body.querySelector<HTMLButtonElement>('button[data-slot="run-collapse"]')
+
+const chatItems = () => [...document.body.querySelectorAll('[data-chat-item-id]')]
+
+const collapseClick = () => act(async () => collapseButton()?.click())
+
+const openRunWithSpawn = async () => {
+  const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
+  await mountWith({
+    rewind: null,
+    working: true,
+    rows: runningRows(),
+    answers: new Set(),
+    spawns: feedOf({ spawns: [spawn] }),
+  })
+  await openFold()
+}
+
+describe('collapsing an open run from its end', () => {
+  it('offers Collapse run as the last item of an open run', async () => {
+    await openRunWithSpawn()
+
+    expect(foldOpen()).toBe('true')
+    expect(collapseButton()).not.toBeNull()
+    expect(chatItems().at(-1)?.contains(collapseButton())).toBe(true)
+  })
+
+  it('folds the run and removes the control once it is clicked', async () => {
+    await openRunWithSpawn()
+
+    await collapseClick()
+
+    expect(foldOpen()).toBe('false')
+    expect(collapseButton()).toBeNull()
+    expect(document.body.textContent).not.toContain('Collapse run')
+  })
+
+  it('offers no end control while the run is folded', async () => {
+    const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
+    await mountWith({
+      rewind: null,
+      working: true,
+      rows: runningRows(),
+      answers: new Set(),
+      spawns: feedOf({ spawns: [spawn] }),
+    })
+
+    expect(foldOpen()).toBe('false')
+    expect(collapseButton()).toBeNull()
   })
 })

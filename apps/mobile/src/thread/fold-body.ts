@@ -16,6 +16,7 @@ import {
 
 import {
   ERowKind,
+  type FoldCollapseRow,
   type FoldRow,
   type ImagesRow,
   type MessageRow,
@@ -101,6 +102,12 @@ export const collapsedWorkRowsOf = (rows: readonly ThreadRow[]): ThreadRow[] =>
   rows.map((row) =>
     row.kind === ERowKind.Work && row.running ? { ...row, startsCollapsed: true as const } : row,
   )
+
+export const foldCollapseRowOf = (foldId: string): FoldCollapseRow => ({
+  kind: ERowKind.FoldCollapse,
+  id: `${foldId}:collapse`,
+  foldId,
+})
 
 export const foldRowOf = (args: {
   id: string

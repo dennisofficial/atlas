@@ -146,6 +146,7 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
       'evt_spawn',
       'work:run-b',
       'answer',
+      'fold:work:run-a:collapse',
     ])
   })
 
@@ -301,6 +302,7 @@ describe('a background shell that finished cleanly', () => {
       'shell-ok',
       'work:run-b',
       'answer',
+      'fold:work:run-a:collapse',
     ])
   })
 })
@@ -332,7 +334,14 @@ describe('a clean ending that outlived the reply', () => {
       answerIds: ANSWER,
     })
 
-    expect(idsOf(open)).toEqual(['u1', 'fold:work:run-a', 'work:run-a', 'answer', 'shell-ok'])
+    expect(idsOf(open)).toEqual([
+      'u1',
+      'fold:work:run-a',
+      'work:run-a',
+      'answer',
+      'shell-ok',
+      'fold:work:run-a:collapse',
+    ])
   })
 
   it('gives a late ending after a reply with no work its own summary', () => {

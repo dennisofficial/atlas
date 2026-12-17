@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
+  `Icon`, `Input`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The text tone enum `ETextTone`. The package re-exports `ETextRole`, `EFontFamily` and
@@ -107,6 +107,9 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `WorkedDivider`: the row that folds an ended turn, such as "Worked for 4m 12s". The caller gives
   the `label`, plus `open` and `onToggle`; it keeps no state. A `files` summary draws on the right,
   and a `null` shows no summary and no count in the accessibility label.
+- `RunCollapse`: the line that closes an open fold from its end. `onCollapse` folds it again; the
+  row reads "Collapse run" with an up chevron and a hairline, and the caller shows it only while the
+  fold is open.
 - `FilesChangedSummary`: the "3 files +12 −4" line for a row that has no divider. `files` is
   `{ count, added, removed }`.
 

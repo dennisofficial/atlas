@@ -15,6 +15,7 @@ import {
 import {
   FOLD_PREFIX,
   collapsedWorkRowsOf,
+  foldCollapseRowOf,
   foldRowOf,
   foldedBodyOf,
   partOf,
@@ -109,7 +110,7 @@ export const backgroundRunRowsOf = (args: {
     hiddenFrom: first.id,
     hiddenTo: last.id,
   })
-  if (fold.open) return [fold, ...collapsedWorkRowsOf(args.rows)]
+  if (fold.open) return [fold, ...collapsedWorkRowsOf(args.rows), foldCollapseRowOf(id)]
   const group = aggregateGroupRowOf({ members: args.cards, answerId: anchor })
   return [fold, ...foldedBodyOf({ span, body }), group, ...(answer === undefined ? [] : [answer])]
 }

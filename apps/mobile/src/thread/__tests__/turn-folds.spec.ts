@@ -38,7 +38,15 @@ describe('foldedRowsOf', () => {
       running: false,
       openFolds: new Set(['fold:work:a']),
     })
-    expect(idsOf(rows)).toEqual(['u1', 'fold:work:a', 'work:a', 'mid', 'work:b', 'answer'])
+    expect(idsOf(rows)).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      'mid',
+      'work:b',
+      'answer',
+      'fold:work:a:collapse',
+    ])
     expect(rows[1]).toMatchObject({ open: true })
   })
 
@@ -124,7 +132,15 @@ describe('foldedRowsOf', () => {
     const rows = [you('u1'), work('a', 1), images, work('b', 5), message('answer', 9)]
     expect(
       idsOf(foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:work:a']) })),
-    ).toEqual(['u1', 'fold:work:a', 'work:a', 'images:x', 'work:b', 'answer'])
+    ).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      'images:x',
+      'work:b',
+      'answer',
+      'fold:work:a:collapse',
+    ])
   })
 
   it('keeps images in view while the fold is closed', () => {

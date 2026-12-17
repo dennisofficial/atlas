@@ -51,7 +51,16 @@ describe('foldedRowsOf around background cards', () => {
       answerIds: ANSWER,
     })
 
-    expect(idsOf(rows)).toEqual(['u1', 'fold:work:a', 'work:a', 's1', 'note', 'work:b', 'answer'])
+    expect(idsOf(rows)).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      's1',
+      'note',
+      'work:b',
+      'answer',
+      'fold:work:a:collapse',
+    ])
     expect(rows.some((row) => row.kind === ERowKind.SpawnGroup)).toBe(false)
   })
 
@@ -123,7 +132,15 @@ describe('foldedRowsOf around background cards', () => {
       openFolds: new Set(['fold:work:a']),
       answerIds: ANSWER,
     })
-    expect(idsOf(open)).toEqual(['u1', 'fold:work:a', 'work:a', 's1', 'answer', 's2'])
+    expect(idsOf(open)).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      's1',
+      'answer',
+      's2',
+      'fold:work:a:collapse',
+    ])
     expect(foldHidingRowOf({ rows: late, visible: closed, rowId: 's2' })).toBe('fold:work:a')
   })
 
@@ -144,7 +161,14 @@ describe('foldedRowsOf around background cards', () => {
       openFolds: new Set(['fold:work:a']),
       answerIds: ANSWER,
     })
-    expect(idsOf(open)).toEqual(['u1', 'fold:work:a', 'work:a', 's1', 'work:b'])
+    expect(idsOf(open)).toEqual([
+      'u1',
+      'fold:work:a',
+      'work:a',
+      's1',
+      'work:b',
+      'fold:work:a:collapse',
+    ])
   })
 
   it('folds an ended run that has cards but no answer', () => {
@@ -274,5 +298,27 @@ describe('foldedRowsOf on a run with cards and no work', () => {
   it('keeps a plain notice run unchanged', () => {
     const rows = [you('u1'), notice('n1'), message('answer', 9)]
     expect(foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })).toEqual(rows)
+  })
+
+  it('ends an open fold with a control that folds it again', () => {
+    const open = foldedRowsOf({
+      rows: backgroundTurn(),
+      running: false,
+      openFolds: new Set(['fold:work:a']),
+      answerIds: ANSWER,
+    })
+    const closed = foldedRowsOf({
+      rows: backgroundTurn(),
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWER,
+    })
+
+    expect(open.at(-1)).toMatchObject({
+      kind: ERowKind.FoldCollapse,
+      id: 'fold:work:a:collapse',
+      foldId: 'fold:work:a',
+    })
+    expect(closed.some((row) => row.kind === ERowKind.FoldCollapse)).toBe(false)
   })
 })
