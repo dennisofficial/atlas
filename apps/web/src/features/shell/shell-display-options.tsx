@@ -13,14 +13,15 @@ import {
   DropdownMenuTrigger,
 } from '@dltech/atlas-ui/components/dropdown-menu'
 
-import { ESidebarDensity, useSidebarDensity } from './shell-density'
+import { SIDEBAR_DENSITY_CHOICES, SIDEBAR_DENSITY_TITLE } from '@dltech/atlas-client/stream'
+
+import { useSidebarDensity } from './shell-density'
 
 export function ShellDisplayOptions() {
   const { density, setDensity } = useSidebarDensity()
   const handleDensityChange = (value: unknown) => {
-    if (value === ESidebarDensity.Comfortable || value === ESidebarDensity.Compact) {
-      setDensity(value)
-    }
+    const choice = SIDEBAR_DENSITY_CHOICES.find((candidate) => candidate.density === value)
+    if (choice !== undefined) setDensity(choice.density)
   }
 
   return (
@@ -33,12 +34,13 @@ export function ShellDisplayOptions() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Thread density</DropdownMenuLabel>
+          <DropdownMenuLabel>{SIDEBAR_DENSITY_TITLE}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={density} onValueChange={handleDensityChange}>
-            <DropdownMenuRadioItem value={ESidebarDensity.Comfortable}>
-              Comfortable
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value={ESidebarDensity.Compact}>Compact</DropdownMenuRadioItem>
+            {SIDEBAR_DENSITY_CHOICES.map((choice) => (
+              <DropdownMenuRadioItem key={choice.density} value={choice.density}>
+                {choice.label}
+              </DropdownMenuRadioItem>
+            ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
       </DropdownMenuContent>

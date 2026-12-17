@@ -106,7 +106,12 @@ in the same PR.
   opens Reorder projects, where a touch and hold drags a project (`reorder-projects-screen.tsx`).
   Sessions are neither draggable nor pinnable: v2 has no pin API, and the row's `pinnedAt` stays
   unset (optional in `packages/wire/src/session-wire.ts`)
-- [ ] Offer Comfortable and Compact session rows, as the sidebar view options do on web and Mac.
+- [x] Offer Comfortable and Compact session rows, as the sidebar view options do on web and Mac.
+  A `slider.horizontal.3` menu in the Sessions bar picks the density, and the choice is stored
+  on the device (`atlas-sidebar` kv, `sidebar-density`). Compact shows one line: the status, the
+  branch or pull request glyph, the title and the routine mark. The density rule and its choices
+  are `ESidebarDensity`, `sidebarDensityOf` and `SIDEBAR_DENSITY_CHOICES` in
+  `packages/client/src/stream/sidebar-density.ts`, shared with web
 - [ ] Keep the Sessions title readable after the project reorder sheet closes. On the iPhone 18 Pro Max simulator the title sometimes truncates to “Sessio…” even with room in the bar.
 - Routines tab
   - [x] 1. The routine list, grouped by project as web's sidebar list: name, schedule and next
