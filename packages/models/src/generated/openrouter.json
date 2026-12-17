@@ -972,11 +972,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 64000,
     "cost": {
-      "inputPerMillion": 0.28,
-      "outputPerMillion": 0.42,
-      "cacheReadPerMillion": 0.028
+      "inputPerMillion": 0.26,
+      "outputPerMillion": 0.38,
+      "cacheReadPerMillion": 0.13
     }
   },
   {
@@ -1086,9 +1086,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.62375,
-      "outputPerMillion": 1.5086,
-      "cacheReadPerMillion": 0.22
+      "inputPerMillion": 0.888188,
+      "outputPerMillion": 1.5082,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "off": "none",
@@ -1746,9 +1746,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.0765,
-      "outputPerMillion": 0.2295,
-      "cacheReadPerMillion": 0.03825
+      "inputPerMillion": 0.09,
+      "outputPerMillion": 0.27,
+      "cacheReadPerMillion": 0.045
     }
   },
   {
@@ -2844,9 +2844,9 @@
     ],
     "maxOutputTokens": 770000,
     "cost": {
-      "inputPerMillion": 0.21,
+      "inputPerMillion": 0.207,
       "outputPerMillion": 8.1,
-      "cacheReadPerMillion": 0.18
+      "cacheReadPerMillion": 0.155
     },
     "effort": {
       "off": "none",
@@ -2954,11 +2954,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 128000,
     "cost": {
-      "inputPerMillion": 0.5,
-      "outputPerMillion": 2.2,
-      "cacheReadPerMillion": 0.1
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1.2,
+      "cacheReadPerMillion": 0.06
     },
     "effort": {
       "off": "none",
@@ -5165,32 +5165,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "qwen/qwen3.8-flash-next"
-    },
-    "label": "Qwen3.8 Flash Next",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video"
-    ],
-    "maxOutputTokens": 32768,
-    "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.03
-    },
-    "effort": {
-      "low": 1024,
-      "medium": 2048,
-      "high": 16384
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "qwen/qwen3.8-max-0902"
     },
     "label": "Qwen3.8 Max 0902",
@@ -5288,9 +5262,8 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.024,
-      "outputPerMillion": 0.144,
-      "cacheReadPerMillion": 0.0012
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.15
     },
     "effort": {
       "off": "none",
@@ -5412,9 +5385,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.26,
-      "outputPerMillion": 1,
-      "cacheReadPerMillion": 0.04
+      "inputPerMillion": 0.125,
+      "outputPerMillion": 0.4,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "low": "low",
@@ -6288,9 +6261,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.9394,
-      "outputPerMillion": 2.9524,
-      "cacheReadPerMillion": 0.17446
+      "inputPerMillion": 1.4,
+      "outputPerMillion": 4.4,
+      "cacheReadPerMillion": 0.26
     }
   },
   {
@@ -6968,9 +6941,9 @@
     ],
     "maxOutputTokens": 693000,
     "cost": {
-      "inputPerMillion": 0.21,
+      "inputPerMillion": 0.207,
       "outputPerMillion": 8.1,
-      "cacheReadPerMillion": 0.18
+      "cacheReadPerMillion": 0.155
     },
     "effort": {
       "off": "none",
