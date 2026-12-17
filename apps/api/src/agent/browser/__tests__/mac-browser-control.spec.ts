@@ -3,10 +3,9 @@ import {
   EBrowserAction,
   type BrowserActivity,
   type BrowserResult,
-  type JsonRpcMessage,
 } from '@dltech/atlas-protocol/mac-link'
 
-import type { MacChannel, MacLink, MacOpenArgs } from '../../mac-link/port'
+import type { MacOpenArgs } from '../../mac-link/port'
 import {
   BROWSER_CLOSED_MESSAGE,
   BROWSER_INTERRUPTED_MESSAGE,
@@ -17,64 +16,7 @@ import {
   BROWSER_UNREADABLE_MESSAGE,
   macBrowserControlOf,
 } from '../mac-browser-control'
-
-type Reply = (message: JsonRpcMessage) => void
-
-class FakeChannel implements MacChannel {
-  readonly sent: JsonRpcMessage[] = []
-  closed = false
-  private readonly messages = new Set<(message: JsonRpcMessage) => void>()
-  private readonly closedListeners = new Set<(reason: string) => void>()
-
-  constructor(private readonly reply?: Reply) {}
-
-  send(message: JsonRpcMessage): void {
-    this.sent.push(message)
-    this.reply?.(message)
-  }
-
-  onMessage(cb: (message: JsonRpcMessage) => void): void {
-    this.messages.add(cb)
-  }
-
-  onClosed(cb: (reason: string) => void): void {
-    this.closedListeners.add(cb)
-  }
-
-  close(): void {
-    this.closed = true
-  }
-
-  deliver(message: JsonRpcMessage): void {
-    for (const cb of [...this.messages]) cb(message)
-  }
-
-  endFromMac(reason: string): void {
-    for (const cb of [...this.closedListeners]) cb(reason)
-  }
-}
-
-const macLinkOf = (args: {
-  online?: boolean
-  channel?: FakeChannel
-  opened?: MacOpenArgs[]
-}): MacLink => ({
-  online: async () => args.online ?? true,
-  open: async (openArgs) => {
-    args.opened?.push(openArgs)
-    if (args.channel === undefined) throw new Error('no channel')
-    return args.channel
-  },
-})
-
-const runArgs = () => ({
-  callId: 'call-1',
-  input: { action: EBrowserAction.Tabs } as const,
-  signal: new AbortController().signal,
-  onStarted: () => undefined,
-})
-
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+import { FakeChannel, macLinkOf, runArgs, settle } from './mac-browser-control.fixture'
 
 describe('the Mac browser control', () => {
   it('fails at once when the Mac is offline', async () => {

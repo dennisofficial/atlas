@@ -10,6 +10,7 @@ import { appliedPaneState, adoptedPaneTab, closedPaneTab } from './pane-model-sy
 import { clearPaneOverlay } from './pane-overlay'
 import { applyPaneState, removePaneState } from './pane-state'
 import { paneTargetOf } from './pane-target'
+import { BrowserOpenOffScreen } from './browser-open-off-screen'
 
 export function PaneReports() {
   useEffect(() => {
@@ -63,6 +64,16 @@ export function PaneReports() {
           })
           return
         }
+        if (event.kind === 'opened') {
+          const opened = paneTargetOf(event.id)
+          if (opened === null) return
+          notePaneLocation({ id: event.id, url: event.url })
+          updatePreviewBrowser({
+            threadId: opened.threadId,
+            change: ({ state }) => adoptedPaneTab({ state, id: opened.tabId, url: event.url }),
+          })
+          return
+        }
         if (event.kind === 'find-result') return
         removePaneState(event.id)
         void clearPaneOverlay(event.id)
@@ -81,5 +92,5 @@ export function PaneReports() {
       stopEvents()
     }
   }, [])
-  return null
+  return <BrowserOpenOffScreen />
 }

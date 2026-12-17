@@ -59,10 +59,28 @@ export async function openBrowserFixture(url) {
       events: await host('window.activity'),
     }
   }
+  const openBackground = async (url) => {
+    const opened = runtime.panes.openBackground({ sessionId, url })
+    await opened.warm
+    const { webContents: contents } = runtime.panes.targetOf({ sessionId, tabId: opened.tabId })
+      .entry.pane.view
+    if (contents.isLoading()) await once(contents, 'did-finish-load')
+    return { ...opened, webContents: contents }
+  }
   return {
     win,
     webContents,
     checkControl,
+    openBackground,
+    hide: () => runtime.panes.apply({ kind: 'hide', id }),
+    show: () =>
+      runtime.panes.apply({
+        kind: 'show',
+        id,
+        url,
+        rect: { x: 50, y: 50, width: 1000, height: 700 },
+        radius: 12,
+      }),
     close: () => {
       runtime.panes.destroy()
       layers.destroy()

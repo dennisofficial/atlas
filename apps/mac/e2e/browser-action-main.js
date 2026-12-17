@@ -2,28 +2,11 @@ import { createServer } from 'node:http'
 
 import { app } from 'electron'
 
+import { runBackgroundChecks, runHiddenChecks } from './browser-action-background.js'
 import { openBrowserFixture } from './browser-action-pane.js'
 import { NEXT_PAGE, PAGE } from './browser-action-pages.js'
+import { refOf, sleep, valueOf, waitUntil } from './browser-action-support.js'
 import { runBrowserAction } from '../browser-action.js'
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-const refOf = (message, pattern) => {
-  const match = new RegExp(pattern).exec(message)
-  if (match === null) throw new Error(`snapshot did not list ${pattern}`)
-  return match[1]
-}
-
-const valueOf = (webContents, script) => webContents.executeJavaScript(script, true)
-
-const waitUntil = async ({ webContents, script, accept, attempts = 50 }) => {
-  let value = await valueOf(webContents, script)
-  for (let attempt = 1; attempt < attempts && !accept(value); attempt += 1) {
-    await sleep(40)
-    value = await valueOf(webContents, script)
-  }
-  return value
-}
 
 const serve = () =>
   new Promise((resolve, reject) => {
@@ -39,7 +22,8 @@ const run = async () => {
   const server = await serve()
   const { port } = server.address()
   const url = `http://127.0.0.1:${port}/app`
-  const { win, webContents, checkControl, close } = await openBrowserFixture(url)
+  const { win, webContents, checkControl, hide, openBackground, close } =
+    await openBrowserFixture(url)
   const report = {}
   const runOne = (input, extra = {}) => runBrowserAction({ webContents, input, ...extra })
 
@@ -244,6 +228,9 @@ const run = async () => {
       clicksBefore: clicksBeforeZoom,
       screenshot: { ok: zoomedShot.ok, message: zoomedShot.message, size: zoomedSize },
     }
+
+    report.hidden = await runHiddenChecks({ webContents, runOne, hide })
+    report.background = await runBackgroundChecks({ url, openBackground })
 
     const abortController = new AbortController()
     abortController.abort()

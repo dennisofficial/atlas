@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createPortal } from 'react-dom'
 
 import { EBrowserActivityKind, subscribeBrowserActivity } from './browser-activity'
-import { EPointerPhase, type BrowserPointer } from './browser-pointer'
+import { EPointerPhase, POINTER_GLIDE_MS, type BrowserPointer } from './browser-pointer'
 import { applyBrowserActivity, currentPointer, subscribePointer } from './browser-pointer-store'
 
 const SLOT_SELECTOR = '[data-native-browser-slot]'
@@ -36,7 +36,7 @@ function AtlasPointer(props: { pointer: BrowserPointer; element: React.Ref<HTMLD
       style={{ transform: `translate(${pointer.x}px,${pointer.y}px)` }}
     >
       <div
-        className={`transition-opacity duration-300 ease-out motion-reduce:transition-none ${opacityOf(pointer.phase)}`}
+        className={`transition-opacity duration-500 ease-out motion-reduce:transition-none ${opacityOf(pointer.phase)}`}
       >
         {pulsing ? (
           <span
@@ -80,7 +80,7 @@ export function BrowserCursor() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     node.animate?.(
       [{ transform: `translate(${from.x}px,${from.y}px)` }, { transform: node.style.transform }],
-      { duration: 150, easing: 'ease-out' },
+      { duration: POINTER_GLIDE_MS, easing: 'ease-in-out' },
     )
   }, [pointer, anchor])
 

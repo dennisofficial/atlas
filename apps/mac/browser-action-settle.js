@@ -85,7 +85,7 @@ export const navigationWatch = ({ webContents }) => {
   }
 }
 
-const waitForStopLoading = ({ webContents, signal }) =>
+export const waitForStopLoading = ({ webContents, signal, capMs = LOAD_CAP_MS }) =>
   new Promise((resolve) => {
     if (typeof webContents.isLoading === 'function' && webContents.isLoading() === false) {
       resolve(false)
@@ -112,7 +112,7 @@ const waitForStopLoading = ({ webContents, signal }) =>
       return
     }
     webContents.on('did-stop-loading', onStop)
-    timer = setTimeout(() => finish(true), LOAD_CAP_MS)
+    timer = setTimeout(() => finish(true), capMs)
     signal?.addEventListener?.('abort', onAbort, { once: true })
   })
 

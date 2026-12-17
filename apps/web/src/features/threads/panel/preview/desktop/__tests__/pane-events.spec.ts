@@ -36,6 +36,12 @@ describe('parsePaneEvent', () => {
     expect(parsePaneEvent({ kind: 'discarded', id: 'pane:thread-1:tab-1' })).not.toBeNull()
   })
 
+  it('reads a tab the app opened in the background, with no opener', () => {
+    const opened = { kind: 'opened', id: 'pane:thread-1:tab-9', url: 'https://example.com/new' }
+    expect(parsePaneEvent(opened)).toEqual(opened)
+    expect(parsePaneEvent({ kind: 'opened', id: 'pane:thread-1:tab-9' })).toBeNull()
+  })
+
   it('drops a report it cannot read', () => {
     expect(parsePaneEvent(null)).toBeNull()
     expect(parsePaneEvent(state({ loading: 'yes' }))).toBeNull()

@@ -42,11 +42,15 @@ Open **Browser** in your session on the Mac. Load the site and sign in there. Le
 
 You can ask from the Mac, web, iPhone or terminal. Atlas works in the tab on your Mac, not in Safari, Chrome or a browser in the sandbox. It reads the page as a list of controls and text, each labelled with a short ref. From that list it clicks, fills a field, chooses an option, types, scrolls, opens a URL, follows a link and takes a screenshot. Clicking, filling, typing, choosing an option and opening a URL report what changed on the page afterwards, so one step rarely needs a second look. Page text and screenshots can go to the model. Actions use your permissions on the site.
 
+Atlas keeps working in the session's tabs when you switch to another session or hide the Mac window. You don't need to keep the tab visible while Atlas works; watching is optional. **Take over** still stops it.
+
+Atlas can also open a new tab in the session's browser, on screen or in the background. It asks for a URL, brings the new tab forward when the session is on screen and works in it. A link that opens its own tab is followed: the link opens the tab, and Atlas carries on there.
+
 The **Atlas** cursor shows where the agent points and clicks. Your mouse stays where you left it. The chat card groups actions on the same tab. It shows activity only while the Mac is running an action. You can expand the card to review earlier steps.
 
 Choose **Take over** in the Mac browser toolbar to stop agent input, for example to enter a sign-in code yourself. Switching tabs does not return control. Choose **Return control** when you're done. This allows new actions; it doesn't repeat a stopped click. If the Mac disconnects during a submission, check the page before asking Atlas to try again.
 
-If Atlas can't reach the tab, check that the Mac app is up to date and connected, and the correct session and tab are visible. Atlas won't redirect a pending action to a different tab.
+If Atlas can't reach the tab, check that the Mac app is up to date and connected, and that the tab is still open in that session. Atlas acts only on http and https pages.
 
 ## Browse beside a session
 

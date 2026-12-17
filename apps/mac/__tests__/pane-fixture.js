@@ -24,6 +24,8 @@ const fakeView = (id) => {
     restoreError: undefined,
     restoreReject: undefined,
     zoomLevel: 0,
+    throttles: [],
+    backgroundThrottling: true,
     finds: [],
     stoppedFinds: [],
     findRequestId: 0,
@@ -102,6 +104,11 @@ const fakeView = (id) => {
       reload: () => state.history.push('reload'),
       reloadIgnoringCache: () => state.history.push('reload-ignoring-cache'),
       stop: () => state.history.push('stop'),
+      getBackgroundThrottling: () => state.backgroundThrottling,
+      setBackgroundThrottling: (value) => {
+        state.backgroundThrottling = value
+        state.throttles.push(value)
+      },
       getZoomLevel: () => state.zoomLevel,
       setZoomLevel: (level) => {
         state.zoomLevel = level

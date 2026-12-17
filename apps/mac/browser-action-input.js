@@ -1,7 +1,7 @@
 import { BrowserActionError, createGuard, delay, destroyedOf } from './browser-action-page.js'
 import { viewportOf } from './browser-action-world.js'
 
-export const MOVE_LEAD_MS = 160
+export const MOVE_LEAD_MS = 420
 export const CLICK_LEAD_MS = 40
 
 const sendingKeys = new WeakSet()
@@ -67,23 +67,28 @@ const sendAt = ({ webContents, type, point, extra }) => {
   })
 }
 
-const movePointer = async ({ webContents, point, signal, onPointer, guard }) => {
+const leadDelay = async ({ ms, animate, signal }) => {
+  if (animate === false) return
+  await delay(ms, signal)
+}
+
+const movePointer = async ({ webContents, point, signal, onPointer, guard, animate }) => {
   announce({ onPointer, phase: 'move', point })
-  await delay(MOVE_LEAD_MS, signal)
+  await leadDelay({ ms: MOVE_LEAD_MS, animate, signal })
   guard.check()
   sendAt({ webContents, type: 'mouseMove', point })
 }
 
-export const clickAt = async ({ webContents, input, signal, onPointer }) => {
+export const clickAt = async ({ webContents, input, signal, onPointer, animate }) => {
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
     const point = await pointOf({ webContents, x: input?.x, y: input?.y, signal })
     guard.check()
-    await movePointer({ webContents, point, signal, onPointer, guard })
+    await movePointer({ webContents, point, signal, onPointer, guard, animate })
     guard.check()
     announce({ onPointer, phase: 'click', point })
-    await delay(CLICK_LEAD_MS, signal)
+    await leadDelay({ ms: CLICK_LEAD_MS, animate, signal })
     guard.check()
     let pressed = false
     try {
@@ -117,13 +122,13 @@ export const clickAt = async ({ webContents, input, signal, onPointer }) => {
   }
 }
 
-export const hoverAt = async ({ webContents, input, signal, onPointer }) => {
+export const hoverAt = async ({ webContents, input, signal, onPointer, animate }) => {
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
     const point = await pointOf({ webContents, x: input?.x, y: input?.y, signal })
     guard.check()
-    await movePointer({ webContents, point, signal, onPointer, guard })
+    await movePointer({ webContents, point, signal, onPointer, guard, animate })
     guard.check()
     return { message: `Moved to ${Math.round(point.x)}, ${Math.round(point.y)}`, point }
   } finally {
@@ -133,7 +138,7 @@ export const hoverAt = async ({ webContents, input, signal, onPointer }) => {
 
 const invert = (delta) => (delta === 0 ? 0 : -delta)
 
-export const scrollBy = async ({ webContents, input, signal, onPointer }) => {
+export const scrollBy = async ({ webContents, input, signal, onPointer, animate }) => {
   const deltaX = Number(input?.deltaX ?? 0)
   const deltaY = Number(input?.deltaY ?? 0)
   if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
@@ -150,7 +155,7 @@ export const scrollBy = async ({ webContents, input, signal, onPointer }) => {
         ? centerOf(await viewportOf({ webContents, signal }))
         : await pointOf({ webContents, x: input.x, y: input.y, signal })
     guard.check()
-    await movePointer({ webContents, point, signal, onPointer, guard })
+    await movePointer({ webContents, point, signal, onPointer, guard, animate })
     guard.check()
     const zoom = zoomOf(webContents)
     sendAt({

@@ -38,6 +38,7 @@ describe('the browser tool', () => {
     expect(tool.effect).toBe(EToolEffect.Destructive)
     expect(tool.pathFields).toBe(TAKES_NO_PATHS)
     expect(tool.description).toContain('tabId')
+    expect(tool.description).toContain('open')
     expect(tool.description).toContain('snapshot')
     expect(tool.description).toContain('ref')
     expect(tool.description).not.toContain('inspect')

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EBrowserActivityKind } from '../browser-activity'
-import { EPointerPhase, phaseAfter, pointerOf } from '../browser-pointer'
+import {
+  EPointerPhase,
+  POINTER_DIM_MS,
+  POINTER_GLIDE_MS,
+  POINTER_HOLD_MS,
+  phaseAfter,
+  pointerOf,
+} from '../browser-pointer'
 
 const ID = 'pane:s1:tab-1'
 
@@ -106,5 +113,10 @@ describe('the Atlas pointer lifecycle', () => {
     expect(phaseAfter(EPointerPhase.Live)).toBe(EPointerPhase.Dimmed)
     expect(phaseAfter(EPointerPhase.Dimmed)).toBe(EPointerPhase.Leaving)
     expect(phaseAfter(EPointerPhase.Leaving)).toBeNull()
+  })
+
+  it('stays on screen long enough to follow, about four seconds after the last action', () => {
+    expect(POINTER_DIM_MS + POINTER_HOLD_MS).toBeGreaterThanOrEqual(3500)
+    expect(POINTER_GLIDE_MS).toBeGreaterThanOrEqual(300)
   })
 })

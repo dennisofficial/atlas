@@ -16,8 +16,9 @@ import {
 import type { BrowserActor } from './browser-port'
 
 const description = [
-  'Drive the browser tab the operator has open in the Atlas Mac app, with their sign-in. It acts on the visible pane, not a sandbox browser or a new window.',
-  'Call tabs first to get a tabId; every other action needs one, and a tab that is not presented fails instead of being retargeted.',
+  "Drive the session's browser tabs in the Atlas Mac app, on screen or in the background, with the operator's sign-in. It never opens a sandbox browser or a new window.",
+  "tabs lists the open tabs, and an empty list is fine. open shows a url in a new tab of this session's browser and answers its tabId with what is on the page.",
+  'Every other action needs a tabId from tabs or open.',
   'snapshot lists the controls with refs such as e3, plus the headings and landmarks. full adds the page text, and ref scopes it to one subtree.',
   'Act by ref: click, hover, fill (replaces the text of a field), select (a native select, by value or label), scroll (a ref into view, or deltaX and deltaY).',
   'type and press go to the focused field, so fill the field or click it first; focus stays on the last field you filled or clicked.',

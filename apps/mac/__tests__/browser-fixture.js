@@ -4,7 +4,7 @@ import { RECT, registryWith } from './pane-fixture.js'
 export const TAB_ONE = 'pane:s1:tab-1'
 export const TAB_TWO = 'pane:s1:tab-2'
 
-export const harness = ({ run, send } = {}) => {
+export const harness = ({ run, send, openTab, openAppearMs } = {}) => {
   const events = []
   const started = []
   const calls = []
@@ -22,6 +22,8 @@ export const harness = ({ run, send } = {}) => {
         return { ok: true, message: 'Done' }
       }),
     send: send ?? ((activity) => events.push(activity)),
+    ...(openTab === undefined ? {} : { openTab }),
+    ...(openAppearMs === undefined ? {} : { openAppearMs }),
   })
   registry.apply({ kind: 'show', id: TAB_ONE, url: 'https://a.example/one', rect: RECT })
   registry.apply({ kind: 'show', id: TAB_TWO, url: 'https://b.example/two', rect: RECT })

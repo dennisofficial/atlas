@@ -66,12 +66,18 @@ export function createWindowLayers({
     if (regions !== undefined) routeInput({ win, regions })
   }
 
+  const raiseCovers = () => {
+    for (const { view, below } of covers.values()) {
+      if (below !== true) raise(view)
+    }
+    const active = covers.get(activeId)
+    if (active !== undefined && active.below !== true) raise(active.view)
+  }
+
   const stack = () => {
     applyLayout()
     if (overlayOpen) return raiseHost()
-    for (const { view } of covers.values()) raise(view)
-    const active = covers.get(activeId)
-    if (active !== undefined) raise(active.view)
+    raiseCovers()
   }
 
   const focusTop = () => {
@@ -91,7 +97,12 @@ export function createWindowLayers({
     if (typeof id !== 'string' || id === '') throw new TypeError('addCover needs a pane id')
     if (!(view instanceof View)) throw new TypeError('addCover needs a View')
     covers.get(id)?.stopInput()
-    covers.set(id, { view, contents, stopInput: observeInput(contents, 'browser', id) })
+    covers.set(id, {
+      view,
+      contents,
+      below: false,
+      stopInput: observeInput(contents, 'browser', id),
+    })
     activeId = id
     raise(view)
     applyLayout()
@@ -119,6 +130,9 @@ export function createWindowLayers({
         lastInput === undefined ? host.webContents?.isFocused?.() !== true : lastInput === 'browser'
     }
     if (wasOpen !== overlayOpen) {
+      for (const cover of covers.values()) {
+        if (cover.below === true) cover.view.setVisible(!overlayOpen)
+      }
       paintHost(overlayOpen)
       stack()
     } else if (regions !== undefined) {
@@ -135,9 +149,21 @@ export function createWindowLayers({
     removeCover,
     setOverlay,
     setActive: (id) => {
-      if (!covers.has(id)) return
+      const cover = covers.get(id)
+      if (cover === undefined) return
+      cover.below = false
       activeId = id
       if (!overlayOpen) stack()
+    },
+    setBelow: (id) => {
+      const cover = covers.get(id)
+      if (cover === undefined) return
+      cover.below = true
+      content.addChildView(cover.view, 0)
+      if (activeId === id)
+        activeId = [...covers.keys()].filter((key) => covers.get(key).below !== true).at(-1)
+      if (overlayOpen) cover.view.setVisible(false)
+      stack()
     },
     focusedPaneId: () => {
       if (blocking()) return undefined

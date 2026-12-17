@@ -6,6 +6,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 
 import { resetBrowserActivityFeed } from '../browser-activity'
 import { BrowserCursor } from '../browser-cursor'
+import { POINTER_DIM_MS } from '../browser-pointer'
 import { resetBrowserPointer } from '../browser-pointer-store'
 
 const ID = 'pane:s1:tab-1'
@@ -111,7 +112,7 @@ describe('the Atlas pointer over the Mac browser pane', () => {
 
   it('dims after the input settles', async () => {
     await emit({ id: ID, kind: 'move', x: 10, y: 20, human: false })
-    await act(async () => new Promise<void>((done) => setTimeout(done, 750)))
+    await act(async () => new Promise<void>((done) => setTimeout(done, POINTER_DIM_MS + 100)))
     expect(cursorOf()?.innerHTML).toContain('opacity-60')
   })
 

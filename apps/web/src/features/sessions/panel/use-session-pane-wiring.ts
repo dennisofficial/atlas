@@ -26,6 +26,7 @@ import { useSessionSnapshotSearch } from './use-session-snapshot-search'
 import { enteredWorktreePathOf } from '../data/entered-worktree'
 import { usePreviewWake } from '../data/use-preview-wake'
 import { useTurnEndCount } from '@/features/threads/data/use-turn-end-count'
+import { useBrowserOpenRequest } from '@/features/threads/panel/preview/desktop/use-browser-open'
 
 export type PaneSnapshot = Pick<
   SessionSnapshot,
@@ -66,6 +67,7 @@ export function useSessionPaneWiring(args: {
   const turnEnds = useTurnEndCount(isSessionWorking(status))
   const ports = useMemo(() => previewPortsOf(model.previews), [model.previews])
   const openBrowserTab = useCallback(() => openTab(ESessionPaneTab.Browser), [openTab])
+  useBrowserOpenRequest({ sessionId, openTab: openBrowserTab })
   const handleOpen = useCallback(
     (url: string) => {
       openBrowserUrl({ sessionId, url, ports })

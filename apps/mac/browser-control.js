@@ -1,60 +1,29 @@
-const ACTIONS = new Set([
-  'snapshot',
-  'inspect',
-  'screenshot',
-  'navigate',
-  'click',
-  'hover',
-  'fill',
-  'type',
-  'select',
-  'press',
-  'scroll',
-])
+import { createAnsweredCalls, resultOf } from './browser-control-calls.js'
+import { hostOf, inputProblemOf, pageUrlOf } from './browser-control-input.js'
+import { createOpenCall } from './browser-control-open.js'
+import { createPerform } from './browser-control-perform.js'
+import { tabsMessageOf, withPopupNote } from './browser-control-report.js'
+import { sessionIdOfPane } from './pane-command.js'
+import { tabIdOf } from './pane-state.js'
 
-const httpUrlOf = (value) => {
-  if (typeof value !== 'string') return undefined
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : undefined
-  } catch {
-    return undefined
-  }
-}
+const OPEN_APPEAR_MS = 5000
 
-const inputProblemOf = (input) => {
-  if (typeof input !== 'object' || input === null) return 'The browser input is missing'
-  const { action } = input
-  if (action === 'tabs') return undefined
-  if (typeof action !== 'string' || !ACTIONS.has(action))
-    return 'That browser action is not supported'
-  if (typeof input.tabId !== 'string' || input.tabId === '') return 'Choose a browser tab first'
-  if (action === 'navigate' && httpUrlOf(input.url) === undefined) {
-    return 'Atlas can only open an http or https page'
-  }
-  return undefined
-}
-
-const pageUrlOf = (webContents) => {
-  try {
-    return new URL(webContents.getURL())
-  } catch {
-    return undefined
-  }
-}
-
-const hostOf = (webContents) => pageUrlOf(webContents)?.hostname ?? ''
+const TAKEN_OVER = 'Browser control is taken over on this Mac'
 
 const failureOf = (message) => ({ ok: false, message })
 
-const ANSWERED_LIMIT = 256
-
-export function createBrowserControl({ panes, run, send = () => undefined }) {
-  let active
+export function createBrowserControl({
+  panes,
+  run,
+  openTab,
+  send = () => undefined,
+  openAppearMs = OPEN_APPEAR_MS,
+}) {
+  const activeOf = new Map()
   let humanId
   let shownId
-  let visible = true
-  const answered = new Set()
+  const answered = createAnsweredCalls()
+  const waiters = new Set()
 
   const emit = (activity) => {
     try {
@@ -64,10 +33,25 @@ export function createBrowserControl({ panes, run, send = () => undefined }) {
     }
   }
 
-  const cancel = (reason) => {
-    if (active === undefined) return
-    active.reason ??= reason
-    active.controller.abort()
+  const checkWaiters = () => {
+    for (const waiter of [...waiters]) waiter()
+  }
+
+  const callOnPane = (paneId) => {
+    for (const call of activeOf.values()) {
+      if (call.id === paneId) return call
+    }
+    return undefined
+  }
+
+  const stopCall = (call, reason) => {
+    call.reason ??= reason
+    call.controller.abort()
+  }
+
+  const cancelPane = (paneId, reason) => {
+    const call = callOnPane(paneId)
+    if (call !== undefined) stopCall(call, reason)
   }
 
   const releaseHuman = (id) => {
@@ -76,61 +60,120 @@ export function createBrowserControl({ panes, run, send = () => undefined }) {
     emit({ id, kind: 'control', human: false })
   }
 
-  const tabsOf = (sessionId) => {
-    const tabs = panes.tabsOf(sessionId)
-    if (tabs.length === 0) return failureOf('No browser tab is open for this session')
-    const described = tabs.map((tab) => {
-      const name = tab.host === '' ? 'a page' : tab.host
-      const marks = []
-      if (tab.presented) marks.push('on screen')
-      if (tab.id === humanId || tab.id === active?.id) marks.push('controlled')
-      const label = `${tab.tabId ?? 'tab'} ${name}`
-      return marks.length === 0 ? label : `${label} (${marks.join(', ')})`
+  const tabsOf = (sessionId) =>
+    tabsMessageOf({
+      tabs: panes.tabsOf(sessionId),
+      humanId,
+      activeId: activeOf.get(sessionId)?.id,
     })
-    const shown = tabs.find((tab) => tab.presented)
-    return {
-      ok: true,
-      message: `Open tabs: ${described.join('; ')}`,
-      ...(shown === undefined ? {} : { tabId: shown.tabId, host: shown.host }),
-    }
-  }
 
   const targetOf = (request, input) => {
     const target = panes.targetOf({ sessionId: request.sessionId, tabId: input.tabId })
     if (target === undefined) return { message: 'That browser tab is not open' }
     if (!target.current) return { message: 'That browser tab is no longer open' }
-    if (!target.presented) return { message: 'That browser tab is not the one on screen' }
     const page = pageUrlOf(target.entry.pane.view.webContents)
     if (page === undefined || (page.protocol !== 'https:' && page.protocol !== 'http:')) {
       return { message: 'Atlas only controls http and https pages' }
     }
-    return { entry: target.entry }
+    return { entry: target.entry, presented: target.presented === true }
   }
 
-  const settle = (call, outcome, { tabId, host }) => {
-    if (call.signal.aborted) {
-      return failureOf(call.reason ?? 'The browser action was cancelled')
-    }
-    if (typeof outcome !== 'object' || outcome === null) {
-      return failureOf('The browser action failed')
-    }
-    const message = typeof outcome.message === 'string' ? outcome.message : ''
-    if (outcome.ok !== true)
-      return failureOf(message === '' ? 'The browser action failed' : message)
-    return {
-      ok: true,
-      message,
-      tabId,
-      host,
-      ...(typeof outcome.jpeg === 'string' && outcome.jpeg !== '' ? { jpeg: outcome.jpeg } : {}),
-    }
+  const available = ({ sessionId, tabId }) => {
+    const target = panes.targetOf({ sessionId, tabId })
+    return target !== undefined && target.current === true
   }
 
-  const remember = (callId) => {
-    answered.add(callId)
-    if (answered.size <= ANSWERED_LIMIT) return
-    answered.delete(answered.values().next().value)
+  const awaitTarget = ({ sessionId, tabId, signal, ms = openAppearMs }) =>
+    new Promise((resolve) => {
+      let timer
+      let done = false
+      const finish = (value) => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        waiters.delete(check)
+        signal?.removeEventListener?.('abort', onAbort)
+        resolve(value)
+      }
+      const check = () => {
+        if (available({ sessionId, tabId })) finish(true)
+      }
+      const onAbort = () => finish(false)
+      timer = setTimeout(() => finish(available({ sessionId, tabId })), ms)
+      waiters.add(check)
+      if (signal?.aborted === true) {
+        finish(false)
+        return
+      }
+      signal?.addEventListener?.('abort', onAbort, { once: true })
+      check()
+    })
+
+  const perform = createPerform({ run })
+
+  const startOf = ({ call, id, tabId, host, onStarted }) => {
+    try {
+      onStarted({ tabId, host })
+    } catch {
+      return false
+    }
+    call.id = id
+    emit({ id, kind: 'start', human: false, callId: call.callId })
+    return true
   }
+
+  const pointerOf =
+    ({ id, call, webContents }) =>
+    ({ phase, x, y }) => {
+      if (call.signal.aborted) return
+      const zoom = webContents.getZoomFactor?.() ?? 1
+      emit({
+        id,
+        kind: phase === 'click' ? 'click' : 'move',
+        x: x * zoom,
+        y: y * zoom,
+        human: false,
+        callId: call.callId,
+      })
+    }
+
+  const takenOverOnSession = (sessionId) =>
+    humanId !== undefined && sessionIdOfPane(humanId) === sessionId ? TAKEN_OVER : undefined
+
+  const actCall = async ({ request, input, call, onStarted }) => {
+    const target = targetOf(request, input)
+    if (target.entry === undefined) return failureOf(target.message)
+    const { webContents } = target.entry.pane.view
+    const id = target.entry.id
+    if (humanId === id) return failureOf(TAKEN_OVER)
+    const host = hostOf(webContents)
+    if (!startOf({ call, id, tabId: input.tabId, host, onStarted })) {
+      return failureOf('The browser action was cancelled')
+    }
+    let outcome
+    try {
+      outcome = await perform({
+        webContents,
+        presented: target.presented,
+        input,
+        signal: call.signal,
+        onPointer: target.presented ? pointerOf({ id, call, webContents }) : undefined,
+      })
+    } catch {
+      outcome = undefined
+    }
+    return resultOf(call, outcome, { tabId: input.tabId, host: hostOf(webContents) || host })
+  }
+
+  const openCall = createOpenCall({
+    panes,
+    openTab,
+    takenOver: takenOverOnSession,
+    perform,
+    settle: resultOf,
+    startOf,
+    awaitTarget,
+  })
 
   const execute = async (request, { signal, onStarted = () => undefined } = {}) => {
     if (typeof request !== 'object' || request === null) return failureOf('Invalid browser request')
@@ -142,56 +185,33 @@ export function createBrowserControl({ panes, run, send = () => undefined }) {
     const problem = inputProblemOf(input)
     if (problem !== undefined) return failureOf(problem)
     if (answered.has(callId)) return failureOf('That browser call was already answered')
-    remember(callId)
+    answered.remember(callId)
     if (input.action === 'tabs') return tabsOf(sessionId)
-    if (!visible) return failureOf('The Atlas window is not visible')
-    if (humanId !== undefined) return failureOf('Browser control is taken over on this Mac')
-    if (active !== undefined) return failureOf('Another browser action is running')
-    const target = targetOf(request, input)
-    if (target.entry === undefined) return failureOf(target.message)
-
-    const { webContents } = target.entry.pane.view
-    const id = target.entry.id
-    const host = hostOf(webContents)
-    const call = { id, callId, controller: new AbortController(), reason: undefined }
+    if (activeOf.has(sessionId)) return failureOf('Another browser action is running')
+    const call = {
+      id: undefined,
+      callId,
+      popups: [],
+      controller: new AbortController(),
+      reason: undefined,
+    }
     const combined =
       signal === undefined
         ? call.controller.signal
         : AbortSignal.any([signal, call.controller.signal])
     call.signal = combined
-    try {
-      onStarted({ tabId: input.tabId, host })
-    } catch {
-      return failureOf('The browser action was cancelled')
-    }
-    active = call
-    emit({ id, kind: 'start', human: false, callId })
-    const onPointer = ({ phase, x, y }) => {
-      if (combined.aborted) return
-      const zoom = webContents.getZoomFactor?.() ?? 1
-      emit({
-        id,
-        kind: phase === 'click' ? 'click' : 'move',
-        x: x * zoom,
-        y: y * zoom,
-        human: false,
-        callId,
-      })
-    }
+    activeOf.set(sessionId, call)
     let result
     try {
-      let outcome
-      try {
-        outcome = await run({ webContents, input, signal: combined, onPointer })
-      } catch {
-        outcome = undefined
-      }
-      result = settle(call, outcome, { tabId: input.tabId, host: hostOf(webContents) || host })
+      result =
+        input.action === 'open'
+          ? await openCall({ sessionId, input, call, onStarted })
+          : await actCall({ request, input, call, onStarted })
     } finally {
-      if (active === call) active = undefined
-      emit({ id, kind: 'end', human: false, callId })
+      if (activeOf.get(sessionId) === call) activeOf.delete(sessionId)
+      if (call.id !== undefined) emit({ id: call.id, kind: 'end', human: false, callId })
     }
-    return result
+    return withPopupNote(result, call.popups)
   }
 
   const control = (request) => {
@@ -207,7 +227,7 @@ export function createBrowserControl({ panes, run, send = () => undefined }) {
       return { human: false }
     }
     if (humanId !== id) {
-      cancel('Browser control was taken over')
+      cancelPane(id, 'Browser control was taken over')
       humanId = id
       emit({ id, kind: 'control', human: true })
     }
@@ -216,9 +236,9 @@ export function createBrowserControl({ panes, run, send = () => undefined }) {
 
   const key = ({ input, paneId }) => {
     if (input?.type !== 'keyDown' || input.key !== 'Escape') return false
-    if (paneId === undefined || active?.id !== paneId) return false
+    if (paneId === undefined || callOnPane(paneId) === undefined) return false
     if (humanId === paneId) return false
-    cancel('Browser control was taken over')
+    cancelPane(paneId, 'Browser control was taken over')
     humanId = paneId
     emit({ id: paneId, kind: 'control', human: true })
     return true
@@ -227,30 +247,33 @@ export function createBrowserControl({ panes, run, send = () => undefined }) {
   const paneEvent = (event) => {
     const id = typeof event?.id === 'string' ? event.id : undefined
     if (id === undefined) return
+    checkWaiters()
+    if (event.kind === 'popup') {
+      const call = callOnPane(event.openerId)
+      if (call === undefined) return
+      const tabId = tabIdOf(id)
+      if (tabId !== undefined && !call.popups.includes(tabId)) call.popups.push(tabId)
+      return
+    }
     if (event.kind !== 'closed' && event.kind !== 'discarded') return
     releaseHuman(id)
-    if (active?.id === id) cancel('The browser tab closed')
+    cancelPane(id, 'The browser tab closed')
   }
 
   const presented = (id) => {
+    checkWaiters()
     const previous = shownId
     shownId = id
     if (previous === undefined || previous === id) return
-    if (active?.id === previous) cancel('That browser tab is not the one on screen')
     emit({ id: previous, kind: 'hide', human: false })
   }
 
-  const setVisible = (next) => {
-    visible = next === true
-    if (!visible) cancel('The Atlas window is not visible')
-  }
-
   const close = () => {
-    cancel('The Atlas window closed')
+    for (const call of activeOf.values()) stopCall(call, 'The Atlas window closed')
     humanId = undefined
   }
 
-  return { execute, control, key, paneEvent, presented, setVisible, close }
+  return { execute, control, key, paneEvent, presented, close }
 }
 
 export { inputProblemOf }

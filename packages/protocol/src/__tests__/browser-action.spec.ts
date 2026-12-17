@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  EBrowserAction,
   browserActivitySchema,
   browserInputSchema,
   browserRequestSchema,
@@ -80,6 +81,35 @@ describe('browser actions', () => {
       { action: 'stop', tabId },
       { action: 'start' },
       { action: 'tabs', sessionId: 'other' },
+    ])
+      expect(browserInputSchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('opening a tab', () => {
+  test('takes a url and no tab, because it starts a new one', () => {
+    const opened = browserInputSchema.parse({
+      action: EBrowserAction.Open,
+      url: 'https://example.org/',
+    })
+    expect(opened).toEqual({ action: EBrowserAction.Open, url: 'https://example.org/' })
+    expect(browserInputSchema.safeParse({ action: 'open' }).success).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'open', url: 'file:///tmp/file' }).success).toBe(
+      false,
+    )
+    expect(
+      browserInputSchema.safeParse({ action: 'open', url: 'https://example.org/', tabId }).success,
+    ).toBe(false)
+  })
+
+  test('takes no field of another action', () => {
+    for (const input of [
+      { action: 'open', url: 'https://example.org/', ref: 'e2' },
+      { action: 'open', url: 'https://example.org/', x: 1, y: 2 },
+      { action: 'open', url: 'https://example.org/', text: 'hi' },
+      { action: 'open', url: 'https://example.org/', key: 'Enter' },
+      { action: 'open', url: 'https://example.org/', deltaY: 40 },
+      { action: 'open', url: 'https://example.org/', full: true },
     ])
       expect(browserInputSchema.safeParse(input).success).toBe(false)
   })

@@ -3,8 +3,39 @@ import { viewportOf } from './browser-action-world.js'
 
 const JPEG_QUALITY = 80
 const MAX_JPEG_BYTES = 5 * 1024 * 1024
-const CAPTURE_ATTEMPTS = 3
+const CAPTURE_ATTEMPTS = 2
 const CAPTURE_RETRY_MS = 60
+const CAPTURE_TIMEOUT_MS = 2000
+
+const STAY = { stayHidden: true, stayAwake: true }
+
+const TIMEOUT_MESSAGE = 'The page could not be captured'
+
+const withinOf = ({ promise, ms }) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new BrowserActionError(TIMEOUT_MESSAGE)), ms)
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+
+const grabOf = async (webContents) => {
+  try {
+    return await withinOf({
+      promise: webContents.capturePage(undefined, STAY),
+      ms: CAPTURE_TIMEOUT_MS,
+    })
+  } catch {
+    return await withinOf({ promise: webContents.capturePage(), ms: CAPTURE_TIMEOUT_MS })
+  }
+}
 
 const captureOf = async ({ webContents, signal }) => {
   for (let attempt = 0; attempt < CAPTURE_ATTEMPTS; attempt += 1) {
@@ -12,7 +43,7 @@ const captureOf = async ({ webContents, signal }) => {
     throwIfCancelled(signal)
     let image
     try {
-      image = await webContents.capturePage()
+      image = await grabOf(webContents)
     } catch {
       image = undefined
     }

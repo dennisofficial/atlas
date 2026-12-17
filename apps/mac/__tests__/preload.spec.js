@@ -123,6 +123,21 @@ describe('the atlasDesktop bridge', () => {
     expect(invoked.at(-1)).toEqual(['atlas-desktop:profile', request])
   })
 
+  test('forwards a browser open request and answers it through the main process', async () => {
+    const { seen, listener } = listen('onBrowserOpen')
+    const request = { requestId: 'open-1', sessionId: 'thread-1', url: 'https://example.com/a' }
+    emit('atlas-desktop:browser-open', request)
+    expect(seen).toEqual([request])
+    exposed.atlasDesktop.offBrowserOpen(listener)
+    emit('atlas-desktop:browser-open', request)
+    expect(seen).toEqual([request])
+
+    invoked.length = 0
+    const answer = { requestId: 'open-1', tabId: 'tab-3' }
+    expect(await exposed.atlasDesktop.browserOpened(answer)).toBe(true)
+    expect(invoked).toEqual([['atlas-desktop:browser-opened', answer]])
+  })
+
   test('forwards browser activity and asks for the takeover state', async () => {
     const { seen, listener } = listen('onBrowserActivity')
     const activity = { id: 'pane:thread-1:tab-1', kind: 'move', x: 10, y: 20, human: false }
