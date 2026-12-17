@@ -1,3 +1,5 @@
+import { messageOf } from '@dltech/atlas-core'
+
 import type { PrepareResult } from '../holder/ports'
 import type { WakeWaitResult } from '../holder/held-wake'
 import { sandboxWakeFailureOf, type SandboxWakeFailure } from './errors'
@@ -33,7 +35,7 @@ const failedOf = (error: unknown): PrepareResult => {
   const wakeFailure = sandboxWakeFailureOf(error)
   return {
     ok: false,
-    reason: error instanceof Error ? error.message : String(error),
+    reason: messageOf(error),
     ...(wakeFailure === undefined ? {} : { wakeFailure }),
   }
 }

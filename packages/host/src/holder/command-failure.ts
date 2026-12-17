@@ -1,12 +1,10 @@
 import type { Command } from '@dltech/atlas-commands'
+import { messageOf } from '@dltech/atlas-core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { LeaseLostError } from './record/lease-lost-error'
 
 const LOST_SESSION_ERROR_NAMES: ReadonlySet<string> = new Set(['AbortError', 'TurnAbortedError'])
-
-export const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const sessionLostOf = (error: unknown): boolean =>
   error instanceof LeaseLostError ||
@@ -20,7 +18,7 @@ export const refuseFailedCommand = async (params: {
 }): Promise<void> => {
   const { error, command, log } = params
   if (sessionLostOf(error)) throw error
-  const reason = reasonOf(error)
+  const reason = messageOf(error)
   log?.error({
     source: 'holder.command',
     message: `${command.spec.name} failed: ${reason}`,

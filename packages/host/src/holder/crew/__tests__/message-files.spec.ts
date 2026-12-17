@@ -224,6 +224,21 @@ describe('a message that carries files', () => {
     expect(peer).toEqual([])
   })
 
+  it('reads an upload failure that is not an Error as the string it becomes', async () => {
+    const messages = podMessagesOf({
+      sessionId: 'session-1',
+      crew: crewOf({ said: [], reported: [] }),
+      plane: planeOf({ peer: [], reported: [] }),
+      uploadMessageFiles: async () => {
+        throw { message: 'nope' }
+      },
+    })
+
+    expect(await messages.send({ to: 'session-2', text: 'x', files: ['shot.png'] })).toEqual({
+      refused: '[object Object]',
+    })
+  })
+
   it('refuses the files when this session cannot read them', async () => {
     const peer: PeerParams[] = []
     const messages = podMessagesOf({

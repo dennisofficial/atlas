@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { ECallStatus } from '@dltech/atlas-protocol'
 import { createInMemoryDaemon, inMemoryDaemonToken } from '@dltech/atlas-protocol/testing'
+import type { LogPort } from '@dltech/atlas-observability'
 
 import { RemoteCalls, type DaemonConnector, type DaemonSocket } from '../..'
 import type { DaemonLinkHandlers } from '../socket'
@@ -182,5 +183,73 @@ describe('link health on a fake clock', () => {
     expect(fatal).toBeNull()
     expect(closed).toBe(false)
     link.teardown()
+  })
+})
+
+const flushMicrotasks = async (times = 5): Promise<void> => {
+  for (let index = 0; index < times; index += 1) await Promise.resolve()
+}
+
+const downReasonsOf = async (args: {
+  connector: () => Promise<DaemonConnector>
+}): Promise<string[]> => {
+  const messages: string[] = []
+  const link = new DaemonLink({
+    timers: fakeTimers(),
+    events: {
+      onFrame: () => {},
+      onDown: () => {},
+      onSuperseded: () => {},
+      onUnauthenticated: () => {},
+      onFatal: () => {},
+    },
+    log: {
+      warn: (entry: { message: string }) => {
+        messages.push(entry.message)
+      },
+    } as unknown as LogPort,
+  })
+  link.start({
+    connector: args.connector,
+    hello: () => ({ kind: 'hello', sessionId: 's-link-reason', epoch: 1, token: 'tok' }),
+  })
+  await flushMicrotasks()
+  link.teardown()
+  return messages
+}
+
+describe('link down reasons', () => {
+  it('names the reason a connector failure gave, with no Error prefix', async () => {
+    const messages = await downReasonsOf({
+      connector: () => Promise.reject(new Error('boom')),
+    })
+    expect(messages).toContain('daemon link down: the connector failed: boom')
+  })
+
+  it('reads a connector failure that is not an Error as the string it becomes', async () => {
+    const messages = await downReasonsOf({
+      connector: () => Promise.reject({ message: 'nope' }),
+    })
+    expect(messages).toContain('daemon link down: the connector failed: [object Object]')
+  })
+
+  it('names the reason a socket that did not open gave', async () => {
+    const messages = await downReasonsOf({
+      connector: () =>
+        Promise.resolve(() => {
+          throw new Error('boom')
+        }),
+    })
+    expect(messages).toContain('daemon link down: the socket did not open: boom')
+  })
+
+  it('reads a socket failure that is not an Error as the string it becomes', async () => {
+    const messages = await downReasonsOf({
+      connector: () =>
+        Promise.resolve(() => {
+          throw { message: 'nope' }
+        }),
+    })
+    expect(messages).toContain('daemon link down: the socket did not open: [object Object]')
   })
 })

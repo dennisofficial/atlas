@@ -211,3 +211,39 @@ describe('childModelOf', () => {
     expect(main.calls).toBe(1)
   })
 })
+
+describe('the message a child fallback hands the normalizer', () => {
+  const recording = (seen: string[]): NormalizeFailure => {
+    return ({ message }) => {
+      seen.push(message)
+      return {
+        kind: EProviderFailureKind.Network,
+        scope: EProviderFailureScope.Route,
+        retry: EProviderRetry.Transient,
+        message,
+      }
+    }
+  }
+
+  it('names a fault that is an Error without an Error prefix', async () => {
+    const seen: string[] = []
+    const child = new FakeModel('child', new Error('boom'))
+    const { runtime } = runtimeOver({ child, normalizeFailure: recording(seen) })
+    const model = childModelOf({ runtime, model: OWN, onFallback: () => {} })
+
+    await expect(model.step({ assembled: ASSEMBLED, tools: [], signal })).rejects.toThrow('boom')
+    expect(seen).toEqual(['boom'])
+  })
+
+  it('reads a fault that is not an Error as the string it becomes', async () => {
+    const seen: string[] = []
+    const child = new FakeModel('child', { message: 'nope' })
+    const { runtime } = runtimeOver({ child, normalizeFailure: recording(seen) })
+    const model = childModelOf({ runtime, model: OWN, onFallback: () => {} })
+
+    await expect(model.step({ assembled: ASSEMBLED, tools: [], signal })).rejects.toEqual({
+      message: 'nope',
+    })
+    expect(seen).toEqual(['[object Object]'])
+  })
+})

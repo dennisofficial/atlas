@@ -1,11 +1,8 @@
-import type { ProcessPort } from '@dltech/atlas-core'
+import { messageOf, type ProcessPort } from '@dltech/atlas-core'
 
 export type GitRun = { ok: boolean; stdout: string; stderr: string }
 
 const MESSAGE_LIMIT = 400
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const textOf = (stream: ReadableStream<Uint8Array>): Promise<string> => new Response(stream).text()
 

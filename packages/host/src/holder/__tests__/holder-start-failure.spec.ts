@@ -77,6 +77,25 @@ describe('SessionHolder start failures', () => {
     expect(fault.state.attempts).toBe(1)
   })
 
+  it('records a failure whose thrown value is not an Error as the string it becomes', async () => {
+    const fault = faultingRuntime({
+      times: 1,
+      error: () => ({ message: 'nope' }) as unknown as Error,
+    })
+    const rig = await makeRig({
+      beforeRuntime: fault.beforeRuntime,
+      isPermanentStartError: () => true,
+    })
+    await seedSession(rig)
+    await rig.post('hello')
+    await rig.holder.start()
+    await rig.wake()
+    expect(await flushUntil({ check: recorded(rig) })).toBe(true)
+    await rig.flush()
+
+    expect(await startFailure(rig)).toMatchObject({ reason: '[object Object]' })
+  })
+
   it('answers the next message after the factory is fixed', async () => {
     const fault = faultingRuntime({
       times: 1,

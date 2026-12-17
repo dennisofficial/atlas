@@ -105,6 +105,7 @@ export type AnswerRigOptions = {
   failure?: { code: ECallFailure; op: string } | undefined
   loadLoops?: (() => Promise<void>) | undefined
   podReady?: ((signal: AbortSignal) => Promise<boolean>) | undefined
+  openValue?: ((sealed: string) => string) | undefined
 }
 
 export const answerRigOf = (options?: AnswerRigOptions) => {
@@ -164,7 +165,7 @@ export const answerRigOf = (options?: AnswerRigOptions) => {
       sessionId: SESSION,
       threadId: THREAD,
       sessionDir: SESSION_DIR,
-      openValue,
+      openValue: options?.openValue ?? openValue,
       record,
       newRunId: () => toRunId('run_2'),
       ...(options?.podReady === undefined ? {} : { podReady: options.podReady }),

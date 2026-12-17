@@ -1,12 +1,9 @@
-import { chainEvents, EHeldOutcome, type Lease, type ThreadId } from '@dltech/atlas-core'
+import { chainEvents, EHeldOutcome, messageOf, type Lease, type ThreadId } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { readFullInbox } from './held-inbox'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { SessionRecord } from './record/record-adapter'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const recordStartFailure = async (args: {
   deps: HeldSessionDeps

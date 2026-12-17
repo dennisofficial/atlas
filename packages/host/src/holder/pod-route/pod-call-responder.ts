@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import {
   ELiveOpFailure,
   EPodCallFailure,
@@ -233,9 +234,6 @@ export class PodCallResponder {
     })
   }
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const failureOf = (error: unknown): PodCallReplyOutcome =>
   error instanceof FencedError

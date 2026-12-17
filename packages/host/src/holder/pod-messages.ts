@@ -1,6 +1,7 @@
 import {
   agentDisplayName,
   attachmentsOf,
+  messageOf,
   type Attachment,
   type SaidUpload,
   type ThreadId,
@@ -37,9 +38,6 @@ export type PodMessagesSource = {
   baseDirectoryOf?: (() => string | undefined) | undefined
   timers?: HostTimers | undefined
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const refusing = (refused: string): MessageSent => ({
   refused: refused.endsWith('.') ? `${refused} ${FIND_IDS}` : `${refused}. ${FIND_IDS}`,

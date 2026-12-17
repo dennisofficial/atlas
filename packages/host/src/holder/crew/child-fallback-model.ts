@@ -2,6 +2,7 @@ import {
   EProviderFailureKind,
   EProviderFailureScope,
   ERunFailureKind,
+  messageOf,
   ModelPort,
   type Assembled,
   type ChunkFilter,
@@ -11,9 +12,6 @@ import {
   type ToolDeclaration,
 } from '@dltech/atlas-core'
 import { causeChainOf, TurnFault, type NormalizeFailure } from '@dltech/atlas-agent'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const missingCredentialIn = (chain: readonly unknown[]): boolean =>
   chain.some((link) => link instanceof TurnFault && link.kind === ERunFailureKind.MissingCredential)

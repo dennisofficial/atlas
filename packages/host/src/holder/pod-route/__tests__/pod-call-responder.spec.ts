@@ -81,6 +81,22 @@ describe('PodCallResponder', () => {
     ])
   })
 
+  it('reads a thrown value that is not an Error as the string it becomes', async () => {
+    const rig = makeResponder({
+      runtime: runtimeOf({
+        invoke: async () => {
+          throw { message: 'nope' }
+        },
+      }),
+    })
+    rig.bus.emitRequest(invokeRequest())
+    await flush()
+
+    expect(rig.bus.replies).toEqual([
+      { requestId: 'req-1', outcome: { state: 'failed', message: '[object Object]' } },
+    ])
+  })
+
   it('opens a stream, publishes its frames and holds the terminal demand', async () => {
     const rig = makeResponder({ runtime: runtimeOf({ invoke: async () => STAT_OK }) })
     rig.bus.emitRequest(followRequest())

@@ -40,6 +40,28 @@ const seedLog = async (args: {
 const typesOf = async (rig: Awaited<ReturnType<typeof makeRig>>): Promise<string[]> =>
   (await rig.events()).map((event) => event.type)
 
+const rigWithThrowingPrepare = async (thrown: unknown) => {
+  const rig = await makeRig({
+    prepare: async () => {
+      throw thrown
+    },
+  })
+  await seedSession(rig)
+  await rig.post('hello')
+  await rig.holder.start()
+  await rig.wake()
+  const failed = await flushUntil({
+    check: async () => (await typesOf(rig)).includes('workspace-prepare-failed'),
+  })
+  expect(failed).toBe(true)
+  await rig.flush()
+  return rig
+}
+
+const failureEventOf = async (rig: Awaited<ReturnType<typeof makeRig>>) =>
+  (await rig.plane.readEvents({ threadId: THREAD_ID, afterSeq: 0, limit: 10, visible: false }))
+    .events[2]
+
 describe('SessionHolder prepare', () => {
   it('prepares a new session before its first turn, with no model call before it', async () => {
     const pending = gate()
@@ -100,25 +122,18 @@ describe('SessionHolder prepare', () => {
   })
 
   it('still records a failure when the prepare itself throws', async () => {
-    const rig = await makeRig({
-      prepare: async () => {
-        throw new Error('sandbox could not be created')
-      },
-    })
-    await seedSession(rig)
-    await rig.post('hello')
-    await rig.holder.start()
-    await rig.wake()
-    const failed = await flushUntil({
-      check: async () => (await typesOf(rig)).includes('workspace-prepare-failed'),
-    })
-    expect(failed).toBe(true)
-    await rig.flush()
+    const rig = await rigWithThrowingPrepare(new Error('sandbox could not be created'))
     expect(await typesOf(rig)).toEqual([
       'input-posted',
       'workspace-attempt-started',
       'workspace-prepare-failed',
     ])
+    expect(await failureEventOf(rig)).toMatchObject({ reason: 'sandbox could not be created' })
+  })
+
+  it('reads a prepare that threw a value that is not an Error as the string it becomes', async () => {
+    const rig = await rigWithThrowingPrepare({ message: 'nope' })
+    expect(await failureEventOf(rig)).toMatchObject({ reason: '[object Object]' })
   })
 
   it('retries the prepare on the next message and then runs the turn', async () => {

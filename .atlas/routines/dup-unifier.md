@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Use core `messageOf` for remaining exact copies: host `holder` outside record and plugin resources, host `calls`, daemon, agent, sandbox, pods, classifier, web (`threads/data/message-of`), api and plugins.
+1. Use core `messageOf` for remaining exact copies: daemon, agent, sandbox, pods, protocol, previews, classifier, sdk, web (`threads/data/message-of` and 3 more), mobile, api and plugins. Check each package depends on core first.
 2. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
 3. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
 4. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
@@ -40,7 +40,7 @@
 - Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
-- Core `messageOf`: assembly, find, host record and plugin resources, TUI via re-export.
+- Core `messageOf`: assembly, find, host (all of `packages/host/src`), TUI via re-export.
 
 ## Runs
 
@@ -190,3 +190,12 @@
 - Pinned object throws in assembly, invalid regex, failed version read, permanent append failure and attachment/picture warnings. Existing TUI tests cover the re-export.
 - Always stringify → 7 failures; trust any `message` field → 3. Each changed test failed. SHA-256 matched after each restore. All 42 focused tests passed before and after.
 - Added storage deadlines and abortable sleeps to the backlog.
+
+### 2026-12-17
+
+- Open PRs #3759, #3749, #3724, #3722 (version bumps) touch none of these files. #3763 is this run.
+- Backlog 1: the last 14 host copies (9 named, 5 inline, incl. `command-failure` `reasonOf`) → core `messageOf`. Same expression, so the truth table matches for every input.
+- Pinned 13 sites first with an Error case (no `Error:` prefix) and an object-with-`message` case (`[object Object]`); green on main. Each site's local copy mutated 2 ways failed its spec; restored by SHA-256.
+- `child-run` `settleFailure` is not pinned: only a throwing `driveLifecycle` reaches it, with no seam. Core spec covers the expression.
+- After the move, core `messageOf` always-stringify → 17 failures, trust-`message` → 15; every site fails both. Restored by SHA-256.
+- Kept touched specs at 300 lines or under (moved the upload case to `message-files`, folded `pod-control` into `it.each`).
