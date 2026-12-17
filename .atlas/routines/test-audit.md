@@ -22,18 +22,20 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-16.
-1. **Never cached in five runs through 49746655086.** Eight spawns remain: mac payload `tar` ×2,
-   daemon `cat` ×2, `bun -e` ×2, `process-exit` and `read-deadline`. Try a temp cwd in the MCP rig.
-   Mac `panes-authority` imports web code outside its lockfile closure; keep that guard.
-2. **Shared barrels.** Of 3,258 file reruns, 2,219 named `core/src/memory/prompt.ts`,
-   444 `plugin-sdk/src/artifacts.ts` and 260 `api/src/agent/agent-tools/advisor-tool.ts`.
+Ordered by value. Rechecked 2026-12-17.
+1. **Shared barrels.** Of 1,619 file reruns in 5 main runs to 50007037652, 545 named
+   `models/src/generated/manifest.json` (the 1–2×/day catalogue regenerate: only `generatedAt` and
+   `hash` move, beside `openrouter.json`; `models/src/index.ts:1` re-exports it), 392
+   `client/src/transcript/durable-entries.ts`, 346 `core/src/index.ts`. Earlier: `core/src/memory/prompt.ts`.
    `import-graph.ts` traces whole files. Trace named re-exports only where unreferenced
    modules are side-effect free; prove it on a core-only change first.
-3. **A root `package.json` change reruns every spec.** It stays hashed whole: d6cc18e21 (only
-   `patchedDependencies`) and 66fd026ed reran all 3,718 files. Hash only the fields a resolver
-   or runner reads (`workspaces`, `overrides`, `patchedDependencies`, `trustedDependencies`, root
-   deps); `scripts` and metadata are not inputs.
+2. **Env reads leak across files of one process.** Old code, `packages/host/src/calls` run twice
+   with a new `GOROOT_1_27_X64`: 32 of 33 reran, only the first file was reused; alone each file is
+   reused. Some shared module spreads `process.env` once and every later file records it.
+3. **Never cached in five runs through 50007037652.** Nine specs, each under 0.4s except
+   `process-exit` (up to 7.8s): mac payload `tar` ×2, daemon `cat` ×2, `bun -e` ×2, `read-deadline`,
+   SDK `mcp-stdio` (missing command). Mac `panes-authority` reads web code outside its lockfile
+   closure; keep that guard.
 4. **Handoff and lease faults time out (flaky).** Red on main 48976449822 shard 4
    (`handoff-context-restore` "survives the pod restarting mid-work", 64s, same `FencedError … closed
    its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
@@ -44,7 +46,7 @@ Ordered by value. Rechecked 2026-12-16.
    `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
    `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
 5. **Handoff fault specs are the slowest files.** Slowest cases in the last 5 main runs:
-   F37 crash quarantine 35.4s, handoff clean drain 30.6s. Also SDK `runtime-faults` and
+   F37 crash quarantine 34.6–36.8s, `handoff-long-wake` 31–32s ×3. Also SDK `runtime-faults` and
    `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
    Expire the killed worker's SQLite lease in the fixture; don't shorten the live status window.
 6. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
@@ -84,8 +86,11 @@ Ordered by value. Rechecked 2026-12-16.
     `prose-stream.bench.spec.tsx` is an assertion-free bench. `code-block.spec.ts:149` checks JSX
     text, not rendered breaks. SDK `runtimes-postgres` and `lifecycle-sql` silently skip without a DB.
 13. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-14. **Env value reruns.** 0 `changed: env` in 5 main runs to 49746655086; recheck weekly.
-15. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
+14. **Env value reruns.** 348 `value changed: GOROOT_1_27_X64, GRADLE_HOME` reruns in 5 main runs
+    to 50007037652 (image 20261111 vs 20261129), fixed 2026-12-17; recheck weekly for new tool paths.
+15. **CI setup is 104–157s per shard**, mostly 7–9 sequential `actions/cache/restore` steps of ~10s;
+    a no-op run (49996483727) spent 3–7s in tests. A `ci.yml` change, so it needs Dennis.
+16. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
     time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
 
 ## Ruled out — do not re-investigate
@@ -142,6 +147,19 @@ Ordered by value. Rechecked 2026-12-16.
 - **Expired archive reads and shared pod restore** have coverage in `sessions.recovery.spec.ts`,
   `sessions.blob.spec.ts` and `session-soft-delete.spec.ts:209`.
 - **SDK reference timeout** on 49738637449 shard 3 (5.30s) already raised to 30s in #3720.
+- **Main 50007037652 "failure"** is `mac-release` cancelled after 15 min without a macOS runner;
+  all 8 test shards passed.
+
+## 2026-12-17
+
+- **Root manifest scripts and metadata no longer rerun every spec** (former backlog 3; 6 of 9 root
+  `package.json` commits since 11-17 were scripts or version only). Other workspaces' manifests drop
+  `scripts`, `version` and metadata from the key; a project's own manifest stays whole (`scripts.test`
+  sets flags). `packages/protocol`, second run after a root script change: before 0/31 reused, after 31/31.
+- **Runner image Go and Gradle paths** join `SESSION_ONLY_ENV`. `packages/host/src/calls`, second
+  run with a new `GOROOT_1_27_X64`: before 1/33 reused, after 33/33. 7 breaks red, listed in #3769.
+- Main slowest shards: 50007037652 383s, 50001784909 431s, 49996483727 153s, 49995043046 379s,
+  49989170305 410s. All 40 green. API peaked at 262s. 1,619 file, 348 env, 1 dir reruns, 0 no result.
 
 ## 2026-12-16
 

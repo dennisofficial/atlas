@@ -25,9 +25,19 @@ export class Fixture {
   }
 
   run(mode: string, args: string[] = [], extraEnv: Record<string, string> = {}) {
+    return this.runIn({ project: '.', mode, args, extraEnv })
+  }
+
+  runIn(params: {
+    project: string
+    mode: string
+    args?: string[]
+    extraEnv?: Record<string, string>
+  }) {
+    const { project, mode, args = [], extraEnv = {} } = params
     const summary = join(this.root, 'summary.json')
     const result = Bun.spawnSync(['bun', 'test', '--preload', PRELOAD_PATH, ...args], {
-      cwd: this.root,
+      cwd: join(this.root, project),
       env: {
         ...process.env,
         BUN_TEST_INCREMENTAL: mode,

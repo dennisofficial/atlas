@@ -24,6 +24,20 @@ describe('incremental pass cache env inputs', () => {
     expect(fixture.run('1', [], { ImageVersion: '20261122.9' }).executed).toEqual([])
   })
 
+  test('the Go and Gradle paths of a runner image are not inputs of a spec that enumerates env', () => {
+    const fixture = new Fixture({ '__tests__/spread.spec.ts': SPREAD_SPEC })
+    fixture.run('1', [], {
+      GOROOT_1_27_X64: '/opt/hostedtoolcache/go/1.27.3/x64',
+      GRADLE_HOME: '/usr/share/gradle-9.2.0',
+    })
+    const nextImage = {
+      GOROOT_1_27_X64: '/opt/hostedtoolcache/go/1.27.4/x64',
+      GOROOT_1_28_X64: '/opt/hostedtoolcache/go/1.28.0/x64',
+      GRADLE_HOME: '/usr/share/gradle-9.3.0',
+    }
+    expect(fixture.run('1', [], nextImage).executed).toEqual([])
+  })
+
   test('an env rerun names the variable that appeared since the pass', () => {
     const fixture = new Fixture({ '__tests__/spread.spec.ts': SPREAD_SPEC })
     fixture.run('1')
