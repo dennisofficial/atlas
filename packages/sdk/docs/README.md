@@ -18,9 +18,22 @@ Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 
+## Plugins
+
+[Choose a plugin](./plugins.md) or [build your own](./plugins.md#definesdkplugin). Each built-in is optional.
+- [Coding guidance](./coding-agent.md): give a reviewer a prompt that matches its tools.
+- [Repository instructions](./instructions.md): load `AGENTS.md` at startup and when the agent touches a directory.
+- [Skills](./skills.md): offer procedures and bundled references on demand.
+- [Sub-agents](./sub-agents.md): delegate with separate tools and permissions.
+- [MCP clients](./mcp.md): connect tools over stdio or Streamable HTTP.
+- [Web search and fetch](./web.md): read a URL or search with a Jina key.
+- [Subscriptions](./subscriptions.md): receive notices from the event sources you provide.
+
 ## Cookbooks
 
 Each tutorial builds one program. Add the blocks in order to the files named in the steps. Compare your result with the working example at the end.
+- [Connect an event source](./subscription-adapter.md). Start a watch, wake an idle agent and release the listener.
+- [Read a virtual workspace](./workspace-files.md). Use one file adapter for instructions and skills.
 - [Stream a conversation](./streaming-chat.md). Print each part of a reply once and keep the context for a follow-up.
 - [Build a web chatbot](./web-chat.md). Stream to AI SDK UI and restore a chat or a pending approval from SQLite after a reload.
 - [Triage support tickets](./ticket-triage.md). Validate the model’s output with Zod and route uncertain cases to a person.
@@ -46,7 +59,5 @@ The SDK does not restore your workspace or guarantee that an external action hap
 - [Models](./models.md): set generation options, switch providers or implement a model port.
 - [Conversations](./conversations.md): steer an active turn, send files and handle outcomes.
 - [Vercel AI SDK](./ai-sdk.md): generate a reply, stream one or answer a tool request from React.
-- [Plugins](./plugins.md): start from the coding and web plugins, or add prompts, hooks, tools and events.
-- [Sub-agents](./sub-agents.md): delegate work with `subAgentsPlugin` or a tool of your own.
 - [Advanced](./advanced.md): supply context compaction or change loop dependencies.
 - [Analytics](./analytics.md): see what the SDK sends and how to opt out.

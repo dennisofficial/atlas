@@ -21,12 +21,11 @@ These are the known limits of the in-process SDK.
 - Tools run in your process. `effect` and `pathFields` describe a call: `effect` decides how a
   missing result is recovered and whether calls may run together, and no permission gate reads
   either one.
-- The [instructions](./plugins.md#instructionsplugin) and [skills](./plugins.md#skillsplugin)
+- The [instructions](./instructions.md) and [skills](./skills.md)
   plugins use local files or your `WorkspaceFiles` adapter. There is no managed skill catalogue or Cloud
   instruction store.
-- [Subscriptions](./plugins.md#subscriptionsplugin) watch from your process. Nothing replays after a
-  restart, and no event arrives while the process is down.
-- [MCP](./plugins.md#mcpplugin) servers connect from your process. A stdio server is a child that
+- [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
+- [MCP](./mcp.md) servers connect from your process. A stdio server is a child that
   stays alive until you close the plugin.
 - Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
   [Conversations](./conversations.md#send-an-image-or-a-file).

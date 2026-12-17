@@ -61,6 +61,7 @@ execFileSync(
     '@ai-sdk/anthropic',
     '@ai-sdk/openai',
     '@ai-sdk/openai-compatible',
+    '@modelcontextprotocol/sdk@1',
     '@ai-sdk/react@4',
     'react@19',
     '@types/react@19',
@@ -76,10 +77,20 @@ cpSync(shippedExamples, join(workdir, 'examples'), { recursive: true })
 copyFileSync(join(here, 'web-chat-smoke.ts'), join(workdir, 'examples', 'web-chat-smoke.ts'))
 const tutorials = join(workdir, 'examples', 'tutorials')
 mkdirSync(tutorials)
+const programs = new Set([
+  'getting-started.md',
+  'coding-agent.md',
+  'instructions.md',
+  'skills.md',
+  'sub-agents.md',
+  'subscriptions.md',
+  'mcp.md',
+  'web.md',
+])
 for (const name of readdirSync(join(installedDir, 'docs'))) {
   if (!name.endsWith('.md')) continue
   const guide = await Bun.file(join(installedDir, 'docs', name)).text()
-  if (!guide.startsWith('# Cookbook:') && name !== 'getting-started.md') continue
+  if (!guide.startsWith('# Cookbook:') && !programs.has(name)) continue
   const files = tutorialFiles({ markdown: guide, slug: name.replace(/\.md$/, '') })
   for (const [path, source] of files) {
     const destination = join(tutorials, path)

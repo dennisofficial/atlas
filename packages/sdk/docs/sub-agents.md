@@ -7,27 +7,39 @@ take a different prompt per call, or run beside other children.
 ## subAgentsPlugin
 
 `subAgentsPlugin(options)` adds one tool, `agent_spawn`. The model sends a self-contained `brief`
-and waits for the child's final message.
+and waits for the child's final message. Use `SubAgentsPluginOptions` to decide which tools the child can use. For example, give the parent a reviewer that can read files but cannot change them.
+
+Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and save the following as `reviewer.ts` in a trusted project with a README.
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
 import { createAgent, subAgentsPlugin } from '@byatlas/agent-sdk'
 import { fileTools } from '@byatlas/agent-sdk/tools'
 
+const model = anthropic('claude-opus-4-5')
 const files = fileTools({ root: process.cwd() })
 const inspectTools = Object.fromEntries(
   Object.entries(files).filter(([name]) => name === 'read' || name === 'grep' || name === 'glob'),
 )
 
 const subAgents = subAgentsPlugin({
-  model: anthropic('claude-opus-4-5'),
+  model,
   tools: inspectTools,
   systemPrompt: 'Inspect the repository and report findings.',
   maxSteps: 8,
 })
 
 const agent = createAgent({ model, plugins: [subAgents] })
+const result = await agent.send('Use agent_spawn to check the installation steps in README.md.')
+console.log(result.status, result.text)
+for (const event of await agent.history()) {
+  if (event.type === 'tool-result' && event.name === 'agent_spawn') {
+    console.log('Reviewer:', event.error?.message ?? event.output)
+  }
+}
 ```
+
+Run `bun reviewer.ts`. Look for `Reviewer:` and the child's findings. If the line is absent, the parent didn't call `agent_spawn`. If your program always needs the review, call a separate agent directly as in the [CI investigator](./ci-investigator.md).
 
 A child inherits no tools, so pass the set it needs. Restrict the set; do not pass a write tool and
 ask the child to behave. A prompt is a request, a tool is a permission.
@@ -51,15 +63,27 @@ parent's abort signal to `child.interrupt()`. A child that pauses for approval, 
 returns a failed tool result that names the reason, instead of text. Its history ends with the call:
 the next spawn starts a fresh child on a fresh store.
 
-[`examples/coding-agent.ts`](../examples/coding-agent.ts) wires it beside the file, shell, web,
-skill and instruction plugins.
-
 ## The delegate recipe
 
 Build a tool when the delegate needs a shared store or a different child for each call. The tool
 creates a child agent, sends it a task, and returns the child's last message.
 
+The custom version below uses the same `createAgent` and `model` as the reviewer. `EventStore` and the tool types come from the SDK. Add this block after the reviewer to define the alternative tool.
+
 ```ts
+import {
+  EToolEffect,
+  ETurnStatus,
+  SchemaTool,
+  TAKES_NO_PATHS,
+  type EventStore,
+  type ToolOutcome,
+  type ToolRun,
+} from '@byatlas/agent-sdk'
+import { z } from 'zod'
+
+const taskSchema = z.object({ task: z.string() }).strict()
+
 class DelegateTool extends SchemaTool<typeof taskSchema> {
   readonly name = 'delegate'
   readonly description = 'Run a child agent and return its last message.'
@@ -73,13 +97,13 @@ class DelegateTool extends SchemaTool<typeof taskSchema> {
 
   protected override async run(args: ToolRun<typeof taskSchema>): Promise<ToolOutcome> {
     const child = createAgent({
-      model: anthropic('claude-opus-4-5'),
+      model,
       store: this.store,
       threadId: `child-${args.threadId}-${args.idempotencyKey}`,
       analytics: false,
     })
-    const onAbort = (): void => child.interrupt()
-    args.signal.addEventListener('abort', onAbort, { once: true })
+    const handleAbort = (): void => child.interrupt()
+    args.signal.addEventListener('abort', handleAbort, { once: true })
     try {
       const outcome = await child.send(args.input.task)
       if (outcome.status !== ETurnStatus.Completed) {
@@ -88,13 +112,11 @@ class DelegateTool extends SchemaTool<typeof taskSchema> {
       const text = await child.lastText()
       return { ok: true, output: text ?? null, modelText: text ?? '' }
     } finally {
-      args.signal.removeEventListener('abort', onAbort)
+      args.signal.removeEventListener('abort', handleAbort)
     }
   }
 }
 ```
-
-The example is [`examples/sub-agent.ts`](../examples/sub-agent.ts).
 
 ## Read the child outcome
 
@@ -145,3 +167,7 @@ and the handler awaits only its own child. Several child results can reach the p
 
 A spawn from `subAgentsPlugin` is one child and never overlaps another, because `agent_spawn` is
 `Destructive`. Fan out with your own read-only tool.
+
+## See a working example
+
+[Reviewer](../examples/reviewer.ts) uses the built-in plugin. [Coding agent](../examples/coding-agent.ts) combines it with other plugins. [Custom delegate](../examples/sub-agent.ts) shows the shared-store alternative.
