@@ -7,7 +7,7 @@ import type { DirectoryEntry } from '@dltech/atlas-core'
 import { FileMenu } from '../components/file-menu'
 import type { FileMenuState } from '../file-menu-model'
 import { grammarsReady, teardown } from '../markdown/__tests__/harness'
-import { theme } from '../theme'
+import { glyph, theme } from '../theme'
 import { drawn, HEIGHT } from './transcript-fixture'
 
 await grammarsReady()
@@ -111,6 +111,23 @@ describe('the file menu', () => {
     expect(row).toContain('__tests__/containment.spec.ts')
     expect(row).toContain('p/h/')
     expect(row).not.toContain('packages/')
+  })
+
+  it('scrolls eight rows to keep the selected file in view', async () => {
+    const matches = Array.from({ length: 12 }, (_, index) => file(`row-${index}.ts`))
+    const { frame } = await shown(menu({ directory: '', matches, index: 9 }))
+
+    expect(frame.match(/row-\d+\.ts/g)).toEqual([
+      'row-2.ts',
+      'row-3.ts',
+      'row-4.ts',
+      'row-5.ts',
+      'row-6.ts',
+      'row-7.ts',
+      'row-8.ts',
+      'row-9.ts',
+    ])
+    expect(frame).toContain(`${glyph.selected} row-9.ts`)
   })
 
   it('shows a file at the starting directory as just its name', async () => {
