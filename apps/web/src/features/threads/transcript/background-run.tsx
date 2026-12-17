@@ -1,13 +1,11 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { LoaderCircleIcon } from 'lucide-react'
 
 import { formatElapsed, turnFoldLabelText } from '@dltech/atlas-client/transcript'
 import { ChatItem } from '@dltech/atlas-ui/ai/chat'
 import { RunCollapse } from '@dltech/atlas-ui/ai/run-collapse'
 import { WorkedDivider } from '@dltech/atlas-ui/ai/worked-divider'
-
 import {
   absorbsShellEnding,
   type FoldedBackgroundRun,
@@ -41,7 +39,6 @@ export function BackgroundRunView({
   onOpenAgent,
   onOpenChanges,
   resume,
-  hint,
   open,
   onToggle,
 }: {
@@ -51,7 +48,6 @@ export function BackgroundRunView({
   onOpenAgent: ((id: string) => void) | null
   onOpenChanges: ((path: string) => void) | null
   resume: TranscriptResume | null
-  hint?: string | undefined
   open: boolean
   onToggle: () => void
 }): ReactNode {
@@ -61,14 +57,6 @@ export function BackgroundRunView({
   const card =
     run.cards.length === 0 ? null : (
       <SpawnGroupView members={[...run.cards]} now={now} onOpenAgent={onOpenAgent} />
-    )
-  const live = run.running ? (hint ?? run.fold.live) : undefined
-  const liveNode =
-    live === undefined || live === '' ? null : (
-      <span className="flex items-center gap-1.5 text-muted-foreground text-sm">
-        <LoaderCircleIcon className="size-3.5 animate-spin" />
-        {live}
-      </span>
     )
   const turnIdOf = new Map(run.fold.body.map((placed) => [placed.segment.id, placed.turnId]))
   const filesProps = span.files === null ? {} : { files: span.files }
@@ -105,7 +93,7 @@ export function BackgroundRunView({
   const stoppedResume =
     span.endsOnStoppedWork && last?.kind === ESegmentKind.Work ? workResume(last.items) : null
   const stoppedNode =
-    run.fold.hasWork && !run.running && span.endsOnStoppedWork ? (
+    run.fold.hasWork && span.endsOnStoppedWork ? (
       <StoppedLine resume={stoppedResume} action={resume} />
     ) : null
   const header =
@@ -118,20 +106,9 @@ export function BackgroundRunView({
     <ChatItem key={run.id} id={run.id}>
       <GalleryTurn turnId={turnId}>
         <div className="relative flex flex-col gap-4">
-          {run.fold.hasWork && run.running ? (
-            <div className="flex flex-col">
-              {header}
-              {liveNode}
-              {body}
-            </div>
-          ) : (
-            <>
-              {header}
-              {body}
-              {liveNode}
-              {stoppedNode}
-            </>
-          )}
+          {header}
+          {body}
+          {stoppedNode}
           {card}
           {answer}
         </div>

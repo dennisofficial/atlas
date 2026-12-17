@@ -530,7 +530,7 @@ The headless client library that web, the TUI and the mobile app share.
   place the marks on a transcript rail and give the mark that an `EPromptStep` moves to.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
-- `backgroundFoldSpanOf({ body, answer, running, opening, keepUnsettled? })` summarizes a run with settled cards. Pass only the ordinary turn parts in `body`, without the answer or cards. This fold can span a single work part or a live turn. It keeps replies visible while the turn runs. Set `keepUnsettled` to show pending work rows instead of supplying live status separately.
+- `backgroundFoldSpanOf({ body, answer, opening })` summarizes an ended run with settled cards. Pass only the ordinary turn parts in `body`, without the answer or cards. This fold can span a single work part or a whole turn. A running run never folds; each of its rows renders in place.
 - `turnFoldSpanOf({ parts, running, opening, closing })` returns a `TurnFoldSpan` or `null`. Supply `TurnPart` items by `ETurnPart`.
   A fold requires work and at least two parts to hide. Active turns, unsettled calls and incomplete messages prevent a fold.
   A normal end leaves the final reply visible. A turn without a reply can fold after stopped work, a steer or a request.

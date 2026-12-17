@@ -6,10 +6,8 @@ import {
   at,
   callAt,
   feedOf,
-  foldOpen,
   follows,
   openFold,
-  openWork,
   reportOf,
   rowsOf,
   runningRows,
@@ -82,7 +80,7 @@ describe('background work consolidation', () => {
     expect(document.body.textContent).not.toContain('reported')
   })
 
-  it('keeps one working summary with the settled cards grouped under it', async () => {
+  it('keeps a running turn with landed cards unfolded', async () => {
     const first = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     const second = { ...spawnOf({ agentId: 'thr_other', intent: 'token audit' }), at: at(2) }
     await mountWith({
@@ -96,15 +94,15 @@ describe('background work consolidation', () => {
       spawns: feedOf({ spawns: [first, second] }),
     })
 
-    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(1)
-    expect(document.body.textContent).toContain('Working')
-    expect(follows('Working', 'vault audit')).toBe(true)
-    expect(follows('Working', 'token audit')).toBe(true)
-    expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
-    expect(document.getElementById('agent-spawn-thr_other')).not.toBeNull()
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
+    expect(document.body.querySelector('[data-slot="work-summary"]')).not.toBeNull()
+    expect(follows('Ran 1 command', 'vault audit')).toBe(true)
+    expect(follows('Ran 1 command', 'token audit')).toBe(true)
+    expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[id="agent-spawn-thr_other"]')).toHaveLength(1)
   })
 
-  it('expands a live run back to its original rows', async () => {
+  it('shows the live work and the landed card inline', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     await mountWith({
       rewind: null,
@@ -117,14 +115,23 @@ describe('background work consolidation', () => {
       spawns: feedOf({ spawns: [spawn] }),
     })
 
-    await openFold()
-
-    expect(foldOpen()).toBe('true')
     expect(document.body.textContent).toContain('Ran 1 command')
-
-    await openWork()
-
     expect(document.body.textContent).toContain('ran c1')
+    expect(follows('ran c1', 'vault audit')).toBe(true)
+    expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
+  })
+
+  it('does not fold a running turn when a landed sub-agent card arrives', async () => {
+    const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
+    await mountWith({
+      rewind: null,
+      working: true,
+      rows: runningRows(),
+      answers: new Set(),
+      spawns: feedOf({ spawns: [spawn] }),
+    })
+
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
     expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
   })
 

@@ -16,7 +16,7 @@ import { ERowKind, type ThreadRow, rowsOf } from '../rows'
 import { foldedRowsOf } from '../turn-folds'
 import { showWorkingOf } from '../components/show-working'
 import { sampleEntryOf } from './entry-samples'
-import { ANSWER, NONE, call, idsOf, labelOf, stamp } from './fold-fixtures'
+import { ANSWER, NONE, call, idsOf, stamp } from './fold-fixtures'
 
 const operatorSaid = (key: string): TranscriptEntry => ({
   kind: EEntryKind.OperatorSaid,
@@ -195,7 +195,7 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
     expect(idsOf(closed).at(-1)).toBe('answer')
   })
 
-  it('labels a working run Working and holds its fold key from the first row until the answer', () => {
+  it('does not fold a running run with a landed card', () => {
     const streamed = (): TranscriptEntry => ({
       ...sampleEntryOf[EEntryKind.ModelSaid],
       key: 'note',
@@ -216,30 +216,26 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
         shells,
       })
 
-    const before = foldedRowsOf({
-      rows: liveRows(false),
+    const before = liveRows(false)
+    const after = liveRows(true)
+    const foldedBefore = foldedRowsOf({
+      rows: before,
       running: true,
       openFolds: NONE,
       answerIds: ANSWER,
     })
-    const after = foldedRowsOf({
-      rows: liveRows(true),
+    const foldedAfter = foldedRowsOf({
+      rows: after,
       running: true,
       openFolds: NONE,
       answerIds: ANSWER,
     })
 
-    expect(labelOf(before, 'fold:work:run-a')).toBe('Working')
-    expect(labelOf(after, 'fold:work:run-a')).toBe('Working')
-    expect(idsOf(after)).toEqual([
-      'u1',
-      'fold:work:run-a',
-      'work:run-b',
-      'note',
-      'spawn-group:shell:sh_1@work:run-a',
-    ])
-    expect(idsOf(after).filter((id) => id === 'work:run-b')).toHaveLength(1)
-    expect(showWorkingOf({ rows: after, working: true, waking: false })).toBe(false)
+    expect(foldedBefore.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+    expect(foldedAfter.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+    expect(idsOf(foldedBefore)).toEqual(idsOf(before))
+    expect(idsOf(foldedAfter)).toEqual(idsOf(after))
+    expect(showWorkingOf({ rows: foldedAfter, working: true, waking: false })).toBe(false)
   })
 
   it('draws a run of cards with no work without a fold', () => {

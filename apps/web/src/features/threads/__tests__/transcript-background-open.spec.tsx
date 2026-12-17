@@ -35,7 +35,7 @@ afterEach(() => {
 })
 
 describe('a run the operator opened while it runs', () => {
-  it('stays an ordinary turn until a card lands, then stays open once the answer arrives', async () => {
+  it('stays an ordinary turn while a card lands, and folds only once the run ends', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     const view = await mountLive({
       rewind: null,
@@ -54,8 +54,9 @@ describe('a run the operator opened while it runs', () => {
       answers: new Set(),
       spawns: feedOf({ spawns: [spawn] }),
     })
-    await openFold()
-    expect(foldOpen()).toBe('true')
+
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
+    expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
 
     await view.render({
       rewind: null,
@@ -64,12 +65,16 @@ describe('a run the operator opened while it runs', () => {
       answers: new Set(['a1']),
       spawns: feedOf({ spawns: [spawn] }),
     })
+
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(1)
+    expect(foldOpen()).toBe('false')
+    await openFold()
     expect(foldOpen()).toBe('true')
 
     await view.done()
   })
 
-  it('shows the open run with its running work still collapsed', async () => {
+  it('shows a running turn with its landed card inline and its work summarized', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     await mountWith({
       rewind: null,
@@ -82,13 +87,9 @@ describe('a run the operator opened while it runs', () => {
       spawns: feedOf({ spawns: [spawn] }),
     })
 
-    expect(foldOpen()).toBe('false')
-
-    await openFold()
-
-    expect(foldOpen()).toBe('true')
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
     expect(document.body.querySelector('[data-slot="work-summary"]')).not.toBeNull()
-    expect(document.body.textContent).not.toContain('ran c1')
+    expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
   })
 
   it('still opens running work inside an ordinary turn', async () => {
@@ -118,9 +119,9 @@ const openRunWithSpawn = async () => {
   const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
   await mountWith({
     rewind: null,
-    working: true,
-    rows: runningRows(),
-    answers: new Set(),
+    working: false,
+    rows: answeredRows(),
+    answers: new Set(['a1']),
     spawns: feedOf({ spawns: [spawn] }),
   })
   await openFold()
@@ -149,9 +150,9 @@ describe('collapsing an open run from its end', () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     await mountWith({
       rewind: null,
-      working: true,
-      rows: runningRows(),
-      answers: new Set(),
+      working: false,
+      rows: answeredRows(),
+      answers: new Set(['a1']),
       spawns: feedOf({ spawns: [spawn] }),
     })
 

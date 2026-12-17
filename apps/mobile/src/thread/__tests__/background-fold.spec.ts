@@ -144,7 +144,7 @@ describe('foldedRowsOf around background cards', () => {
     expect(foldHidingRowOf({ rows: late, visible: closed, rowId: 's2' })).toBe('fold:work:a')
   })
 
-  it('keeps live work in view while a run with settled cards keeps working', () => {
+  it('does not fold a running run with a landed card', () => {
     const rows: ThreadRow[] = [
       you('u1'),
       work('a', 1),
@@ -152,23 +152,25 @@ describe('foldedRowsOf around background cards', () => {
       work('b', 6, undefined, true),
     ]
     const folded = foldedRowsOf({ rows, running: true, openFolds: NONE, answerIds: ANSWER })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'work:b', 'spawn-group:agent-s1@work:a'])
-    expect(memberIdsOf(folded)).toEqual(['s1'])
+    expect(folded.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+    expect(idsOf(folded)).toEqual(['u1', 'work:a', 's1', 'work:b'])
+  })
 
+  it('keeps a running run in place even when its would-be fold is open', () => {
+    const rows: ThreadRow[] = [
+      you('u1'),
+      work('a', 1),
+      settled('s1', 3),
+      work('b', 6, undefined, true),
+    ]
     const open = foldedRowsOf({
       rows,
       running: true,
       openFolds: new Set(['fold:work:a']),
       answerIds: ANSWER,
     })
-    expect(idsOf(open)).toEqual([
-      'u1',
-      'fold:work:a',
-      'work:a',
-      's1',
-      'work:b',
-      'fold:work:a:collapse',
-    ])
+    expect(open.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+    expect(idsOf(open)).toEqual(['u1', 'work:a', 's1', 'work:b'])
   })
 
   it('folds an ended run that has cards but no answer', () => {
@@ -177,7 +179,7 @@ describe('foldedRowsOf around background cards', () => {
     expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'spawn-group:agent-s1@work:b'])
   })
 
-  it('keeps the fold it opened while the run lived open when the answer lands', () => {
+  it('folds an answered run open when its fold is marked open', () => {
     const live: ThreadRow[] = [
       you('u1'),
       work('a', 1),
@@ -194,36 +196,11 @@ describe('foldedRowsOf around background cards', () => {
     const openFolds = new Set(['fold:work:a'])
 
     const opened = foldedRowsOf({ rows: live, running: true, openFolds, answerIds: ANSWER })
-    expect(opened[1]).toMatchObject({ kind: ERowKind.Fold, id: 'fold:work:a', open: true })
+    expect(opened.some((row) => row.kind === ERowKind.Fold)).toBe(false)
 
     const after = foldedRowsOf({ rows: answered, running: false, openFolds, answerIds: ANSWER })
     expect(after[1]).toMatchObject({ kind: ERowKind.Fold, id: 'fold:work:a', open: true })
     expect(idsOf(after)).toContain('answer')
-  })
-
-  it('starts the running work collapsed inside the fold it shows open', () => {
-    const rows: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      work('b', 6, undefined, true),
-    ]
-
-    const open = foldedRowsOf({
-      rows,
-      running: true,
-      openFolds: new Set(['fold:work:a']),
-      answerIds: ANSWER,
-    })
-    expect(open.find((row) => row.kind === ERowKind.Work && row.running)).toMatchObject({
-      id: 'work:b',
-      startsCollapsed: true,
-    })
-
-    const closed = foldedRowsOf({ rows, running: true, openFolds: NONE, answerIds: ANSWER })
-    const outside = closed.find((row) => row.kind === ERowKind.Work && row.running)
-    if (outside?.kind !== ERowKind.Work) throw new Error('no running work row')
-    expect(outside.startsCollapsed).toBeUndefined()
   })
 
   it('keeps a cross-session message visible instead of folding it', () => {

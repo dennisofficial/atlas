@@ -93,7 +93,7 @@ describe('backgroundFoldRowsOf', () => {
     expect(groupOf(folded)).toBeDefined()
   })
 
-  it('keeps the live work behind a summary while it is still running', () => {
+  it('renders a running run in place with its landed card inline', () => {
     const rows = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
 
     const folded = backgroundFoldRowsOf({
@@ -103,12 +103,11 @@ describe('backgroundFoldRowsOf', () => {
       openFolds: new Set(),
     })
 
-    expect(keysOf(folded)).toEqual(['fold:bg:t1', 'spawn-group:bg:fold:bg:t1'])
-    expect(foldOf(folded).label).toBe('Working')
-    expect(foldOf(folded).open).toBe(false)
+    expect(folded.some((row) => row.kind === EFoldRowKind.Fold)).toBe(false)
+    expect(keysOf(folded)).toEqual(['t1', 'spawn-group:thr_a'])
   })
 
-  it('restores mixed running and ended work when the live summary is opened', () => {
+  it('keeps a running run in place even when its would-be fold is open', () => {
     const rows = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
 
     const folded = backgroundFoldRowsOf({
@@ -118,20 +117,27 @@ describe('backgroundFoldRowsOf', () => {
       openFolds: new Set(['fold:bg:t1']),
     })
 
-    expect(keysOf(folded)).toEqual(['fold:bg:t1', 't1', 'spawn-group:thr_a', 'fold:bg:t1:collapse'])
+    expect(folded.some((row) => row.kind === EFoldRowKind.Fold)).toBe(false)
+    expect(keysOf(folded)).toEqual(['t1', 'spawn-group:thr_a'])
   })
 
-  it('keeps the live summary it opened open once the answer lands', () => {
+  it('folds a run with a card only once the answer lands', () => {
     const live = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
     const answered = [...live, entry(said(`${ANSWER_ID}#0`))]
-    const openFolds = new Set(['fold:bg:t1'])
 
     expect(
-      foldOf(backgroundFoldRowsOf({ rows: live, running: true, answerIds, openFolds })).open,
-    ).toBe(true)
+      backgroundFoldRowsOf({ rows: live, running: true, answerIds, openFolds: new Set() }).some(
+        (row) => row.kind === EFoldRowKind.Fold,
+      ),
+    ).toBe(false)
 
-    const after = backgroundFoldRowsOf({ rows: answered, running: false, answerIds, openFolds })
-    expect(foldOf(after)).toMatchObject({ key: 'fold:bg:t1', open: true })
+    const after = backgroundFoldRowsOf({
+      rows: answered,
+      running: false,
+      answerIds,
+      openFolds: new Set(),
+    })
+    expect(foldOf(after)).toMatchObject({ key: 'fold:bg:t1', open: false })
     expect(keysOf(after)).toContain(`${ANSWER_ID}#0`)
   })
 

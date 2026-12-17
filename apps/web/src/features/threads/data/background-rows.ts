@@ -22,7 +22,6 @@ type BackgroundFold = {
   rows: readonly FoldRow[]
   answer: PlacedSegment | undefined
   span: TurnFoldSpan
-  live: string | undefined
   hasWork: boolean
 }
 
@@ -88,11 +87,9 @@ const foldOf = (args: { run: Run<FeedRow>; previous: FeedRow | undefined }): Bac
   const span = backgroundFoldSpanOf({
     body: segments.map(turnPartOf),
     answer: message === undefined ? undefined : turnPartOf(message),
-    running: run.running,
     opening: openingOf(previous?.kind === EFeedRow.Turn ? previous.turn : undefined),
   })
   const work = segments.filter((segment) => segment.kind === ESegmentKind.Work)
-  const latest = work.findLast((segment) => segment.running) ?? work.at(-1)
   const shown = new Set(span.shownWhenFolded)
   segments.forEach((segment, index) => {
     if (segment.kind === ESegmentKind.Browser && segment.item.group.failed) shown.add(index)
@@ -102,7 +99,6 @@ const foldOf = (args: { run: Run<FeedRow>; previous: FeedRow | undefined }): Bac
     rows: foldRowsOf({ body: segments, shown, keptCalls: span.keptCalls }),
     answer,
     span,
-    live: latest?.summary.live ?? latest?.summary.actions,
     hasWork: work.length > 0,
   }
 }
@@ -116,9 +112,9 @@ function foldNeededOf(args: {
   run: Run<FeedRow>
   previous: FeedRow | undefined
 }): BackgroundFold | null {
+  if (args.run.running) return null
   const fold = foldOf(args)
   if (args.run.cards.length > 0) return fold
-  if (args.run.running) return null
   if (!args.run.rows.some(absorbsShellEnding)) return null
   return fold.hasWork || args.run.answer !== undefined ? fold : null
 }

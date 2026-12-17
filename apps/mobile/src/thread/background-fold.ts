@@ -82,7 +82,6 @@ export const backgroundRunRowsOf = (args: {
   cards: readonly CardRow[]
   answer: ThreadRow | undefined
   openFolds: ReadonlySet<string>
-  running: boolean
   opening: ETurnOpening
 }): ThreadRow[] => {
   const first = args.rows[0]
@@ -97,11 +96,9 @@ export const backgroundRunRowsOf = (args: {
   const span = backgroundFoldSpanOf({
     body: body.map(partOf),
     answer: answer === undefined ? undefined : partOf(answer),
-    running: args.running,
     opening: args.opening,
-    keepUnsettled: true,
   })
-  const anchor = answer?.id ?? (args.running ? first.id : last.id)
+  const anchor = answer?.id ?? last.id
   const id = `${FOLD_PREFIX}${first.id}`
   const fold = foldRowOf({
     id,
