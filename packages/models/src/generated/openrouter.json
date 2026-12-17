@@ -1086,9 +1086,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.49024,
-      "outputPerMillion": 1.5027,
-      "cacheReadPerMillion": 0.23
+      "inputPerMillion": 0.78599,
+      "outputPerMillion": 1.5594,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "off": "none",
@@ -1212,11 +1212,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.003
+      "inputPerMillion": 0.036,
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "off": "none",
@@ -2146,6 +2146,37 @@
       "inputPerMillion": 0.1,
       "outputPerMillion": 0.5,
       "cacheReadPerMillion": 0.004
+    },
+    "effort": {
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "meta/muse-ember-1.1"
+    },
+    "label": "Muse Ember 1.1",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video",
+      "pdf",
+      "audio"
+    ],
+    "maxOutputTokens": 524288,
+    "cost": {
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.35,
+      "cacheReadPerMillion": 0.002
     },
     "effort": {
       "minimal": "minimal",
@@ -4624,10 +4655,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.09,
-      "outputPerMillion": 1.1
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 1.1,
+      "cacheReadPerMillion": 0.07
     }
   },
   {
@@ -4643,11 +4675,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.2,
-      "outputPerMillion": 0.88,
-      "cacheReadPerMillion": 0.11
+      "inputPerMillion": 0.21,
+      "outputPerMillion": 1.9,
+      "cacheReadPerMillion": 0.1
     }
   },
   {
@@ -4764,11 +4796,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 1,
-      "cacheReadPerMillion": 0.05
+      "inputPerMillion": 0.065,
+      "outputPerMillion": 0.75,
+      "cacheReadPerMillion": 0.0325
     }
   },
   {
@@ -6170,6 +6202,25 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "z-ai/glm-4.7"
+    },
+    "label": "GLM-4.7",
+    "api": "openai-completions",
+    "contextWindow": 202752,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 0.4,
+      "outputPerMillion": 1.75,
+      "cacheReadPerMillion": 0.08
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "z-ai/glm-4.7-flash"
     },
     "label": "GLM-4.7-Flash",
@@ -6637,11 +6688,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.003
+      "inputPerMillion": 0.036,
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "off": "none",
