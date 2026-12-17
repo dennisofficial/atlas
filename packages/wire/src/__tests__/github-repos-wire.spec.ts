@@ -18,7 +18,13 @@ describe('github repos wire', () => {
     const commit = {
       sha: 'abc123',
       subject: 'fix(api): trim the log',
-      authors: ['dennisofficial'],
+      authors: [
+        {
+          name: 'dennisofficial',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/34203433?s=64&v=4',
+        },
+        { name: 'Tofik', avatarUrl: null },
+      ],
       committedAt: '2026-12-10T09:00:00Z',
       verified: true,
       checks: 'passing',
@@ -42,5 +48,11 @@ describe('github repos wire', () => {
         url: 'https://github.com/acme/atlas/commits/main',
       }).success,
     ).toBe(true)
+    expect(
+      projectRecentCommitsSchema.safeParse({
+        commits: [{ ...commit, authors: ['dennisofficial'] }],
+        url: null,
+      }).success,
+    ).toBe(false)
   })
 })

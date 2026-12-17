@@ -13,7 +13,7 @@ const NOW = Date.parse('2026-12-15T12:00:00.000Z')
 
 const commitOf = (overrides: Partial<ProjectCommit> & { sha: string }): ProjectCommit => ({
   subject: 'fix(api): reject expired device codes',
-  authors: ['dltech'],
+  authors: [{ name: 'dltech', avatarUrl: null }],
   committedAt: '2026-12-15T09:00:00.000Z',
   verified: true,
   checks: 'passing',
@@ -61,9 +61,20 @@ describe('ProjectHoverCardBody commits', () => {
     expect(html).toContain('https://github.com/compai/comp-v2/commit/bbb222')
   })
 
-  it('shows author initials and hides the overflow behind a count', () => {
+  it('shows initials for authors without a github avatar and hides the overflow behind a count', () => {
     const html = render(
-      ready(pageOf(commitOf({ sha: 'aaa111', authors: ['dltech', 'Ada King', 'Mia Rossi'] }))),
+      ready(
+        pageOf(
+          commitOf({
+            sha: 'aaa111',
+            authors: [
+              { name: 'dltech', avatarUrl: null },
+              { name: 'Ada King', avatarUrl: null },
+              { name: 'Mia Rossi', avatarUrl: null },
+            ],
+          }),
+        ),
+      ),
     )
     expect(html).toContain('>DL<')
     expect(html).toContain('>AK<')

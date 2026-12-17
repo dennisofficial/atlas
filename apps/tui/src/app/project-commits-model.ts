@@ -22,7 +22,7 @@ export const commitRowsOf = (args: {
     sha: commit.sha,
     shortSha: commit.sha.slice(0, 7),
     subject: commit.subject,
-    authors: commit.authors.join(', '),
+    authors: commit.authors.map((author) => author.name).join(', '),
     age: projectCommitAge({ committedAt: commit.committedAt, now: args.now }),
     verified: commit.verified,
     checks: commit.checks,

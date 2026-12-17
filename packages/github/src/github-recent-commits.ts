@@ -10,6 +10,7 @@ import {
 
 const RECENT_COMMIT_COUNT = 4
 const RECENT_AUTHOR_COUNT = 4
+const AVATAR_SIZE_PX = 64
 const GRAPHQL_ERROR_STATUS = 502
 
 export enum ECommitChecks {
@@ -18,10 +19,15 @@ export enum ECommitChecks {
   Pending = 'pending',
 }
 
+export type RecentCommitAuthor = {
+  name: string
+  avatarUrl: string | null
+}
+
 export type RecentCommit = {
   sha: string
   subject: string
-  authors: string[]
+  authors: RecentCommitAuthor[]
   committedAt: string
   verified: boolean
   checks: ECommitChecks | null
@@ -35,7 +41,7 @@ export type RecentCommitsPage = {
 
 interface RawGitActor {
   name: string | null
-  user: { login: string } | null
+  user: { login: string; avatarUrl: string } | null
 }
 
 interface RawCommitNode {
@@ -70,7 +76,7 @@ const RECENT_COMMITS_QUERY = `query RecentCommits($owner: String!, $repo: String
             url
             signature { isValid }
             statusCheckRollup { state }
-            authors(first: ${RECENT_AUTHOR_COUNT}) { nodes { name user { login } } }
+            authors(first: ${RECENT_AUTHOR_COUNT}) { nodes { name user { login avatarUrl(size: ${AVATAR_SIZE_PX}) } } }
           }
         }
       }
@@ -89,10 +95,14 @@ const CHECK_STATES: Record<string, ECommitChecks> = {
 export const commitChecksOf = (state: string | null | undefined): ECommitChecks | null =>
   state === null || state === undefined ? null : (CHECK_STATES[state.toLowerCase()] ?? null)
 
-const authorsOf = (node: RawCommitNode): string[] =>
-  node.authors.nodes
-    .map((actor) => actor.user?.login ?? actor.name)
-    .filter((author): author is string => author !== null && author.length > 0)
+const authorOf = (actor: RawGitActor): RecentCommitAuthor | null => {
+  if (actor.user !== null) return { name: actor.user.login, avatarUrl: actor.user.avatarUrl }
+  if (actor.name === null || actor.name.length === 0) return null
+  return { name: actor.name, avatarUrl: null }
+}
+
+const authorsOf = (node: RawCommitNode): RecentCommitAuthor[] =>
+  node.authors.nodes.map(authorOf).filter((author): author is RecentCommitAuthor => author !== null)
 
 const recentCommitOf = (node: RawCommitNode): RecentCommit => ({
   sha: node.oid,

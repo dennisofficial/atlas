@@ -15,7 +15,17 @@ const node = (overrides: Record<string, unknown> = {}) => ({
   url: 'https://github.com/acme/atlas/commit/abc123',
   signature: { isValid: true },
   statusCheckRollup: { state: 'SUCCESS' },
-  authors: { nodes: [{ name: 'Dennis', user: { login: 'dennisofficial' } }] },
+  authors: {
+    nodes: [
+      {
+        name: 'Dennis',
+        user: {
+          login: 'dennisofficial',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/34203433?s=64&v=4',
+        },
+      },
+    ],
+  },
   ...overrides,
 })
 
@@ -65,10 +75,11 @@ describe('GithubRepoReads.recentCommits', () => {
     expect(body.variables).toEqual({ owner: 'acme', repo: 'atlas', ref: 'main' })
     expect(body.query).toContain('history(first: 4)')
     expect(body.query).toContain('statusCheckRollup')
+    expect(body.query).toContain('avatarUrl(size: 64)')
     expect(body.query).not.toContain('email')
   })
 
-  it('maps a node to a commit, preferring the login and reading the outer branch url', async () => {
+  it('maps a node to a commit, preferring the github account and reading the outer branch url', async () => {
     fetchStub.mockResolvedValue(
       json(
         dataOf([
@@ -90,13 +101,18 @@ describe('GithubRepoReads.recentCommits', () => {
     expect(page.commits[0]).toEqual({
       sha: 'abc123',
       subject: 'fix(api): trim the log',
-      authors: ['dennisofficial'],
+      authors: [
+        {
+          name: 'dennisofficial',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/34203433?s=64&v=4',
+        },
+      ],
       committedAt: '2026-12-10T09:00:00Z',
       verified: true,
       checks: ECommitChecks.Passing,
       url: 'https://github.com/acme/atlas/commit/abc123',
     })
-    expect(page.commits[1]?.authors).toEqual(['Tofik'])
+    expect(page.commits[1]?.authors).toEqual([{ name: 'Tofik', avatarUrl: null }])
     expect(page.commits[1]?.verified).toBe(false)
     expect(page.commits[1]?.checks).toBe(ECommitChecks.Failing)
   })

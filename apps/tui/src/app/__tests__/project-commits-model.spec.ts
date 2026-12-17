@@ -18,7 +18,7 @@ const commitOf = (args: {
 }): ProjectCommitRow => ({
   sha: args.sha ?? 'abcdef0123456789',
   subject: args.subject ?? 'fix(control): keep digests ordered',
-  authors: [...(args.authors ?? ['Dennis'])],
+  authors: [...(args.authors ?? ['Dennis'])].map((name) => ({ name, avatarUrl: null })),
   committedAt: args.committedAt ?? '2026-12-15T00:00:00.000Z',
   verified: args.verified ?? true,
   checks: args.checks === undefined ? null : args.checks,

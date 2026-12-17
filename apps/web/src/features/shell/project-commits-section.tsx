@@ -8,9 +8,14 @@ import {
   AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
+  AvatarImage,
 } from '@dltech/atlas-ui/components/avatar'
 import { Badge } from '@dltech/atlas-ui/components/badge'
-import type { ProjectCommit, ProjectRecentCommits } from '@dltech/atlas-wire/web'
+import type {
+  ProjectCommit,
+  ProjectCommitAuthor,
+  ProjectRecentCommits,
+} from '@dltech/atlas-wire/web'
 
 import { EQueryState, type CloudQuery } from '@/lib/use-cloud-query'
 
@@ -19,13 +24,16 @@ import { commitAgeOf, initialsOf } from './project-commits'
 const VISIBLE_AUTHORS = 2
 const SKELETON_KEYS = ['a', 'b', 'c']
 
-function CommitAuthors({ authors }: { authors: string[] }) {
+function CommitAuthors({ authors }: { authors: ProjectCommitAuthor[] }) {
   const hidden = authors.length - VISIBLE_AUTHORS
   return (
-    <AvatarGroup className="w-16 shrink-0" title={authors.join(', ')}>
+    <AvatarGroup className="w-16 shrink-0" title={authors.map((author) => author.name).join(', ')}>
       {authors.slice(0, VISIBLE_AUTHORS).map((author, index) => (
-        <Avatar key={`${author}:${index}`} size="xs">
-          <AvatarFallback>{initialsOf(author)}</AvatarFallback>
+        <Avatar key={`${author.name}:${index}`} size="xs">
+          {author.avatarUrl === null ? null : (
+            <AvatarImage src={author.avatarUrl} alt={author.name} />
+          )}
+          <AvatarFallback>{initialsOf(author.name)}</AvatarFallback>
         </Avatar>
       ))}
       {hidden > 0 ? <AvatarGroupCount>+{hidden}</AvatarGroupCount> : null}
