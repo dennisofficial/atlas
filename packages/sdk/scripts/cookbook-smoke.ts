@@ -68,6 +68,66 @@ function cookbook(path: string) {
   }
 }
 
+async function subscriptions(path: string) {
+  const run = cookbook(path)
+  const output = await run({
+    responses: [
+      call({
+        name: 'subscription',
+        input: { action: 'subscribe', provider: 'alerts', target: 'alerts' },
+      }),
+      text('Watching.'),
+      text('Deployed.'),
+      text('Recovered.'),
+      text('Watch ended.'),
+    ],
+  })
+  assert.match(requests[2] ?? '', /deploy finished: api@3\.4\.0/)
+  assert.match(requests[3] ?? '', /error rate back under 1%/)
+  assert.match(requests[4] ?? '', /the alert bus closed/)
+  assert.match(output, /Watch ended\.[\s\S]*listeners left: 0/)
+  const skipped = await run({ responses: [text('No watch.')] })
+  assert.match(skipped, /listeners left: 0/)
+}
+
+async function mcp(path: string) {
+  const output = await cookbook(path)({
+    responses: [
+      call({ name: 'tool_search', input: { query: 'order_status' } }),
+      call({ name: 'mcp__orders__order_status', input: { orderNumber: '1042' } }),
+      text('Shipped.'),
+    ],
+  })
+  assert.match(requests[2] ?? '', /JD014600003128445/)
+  assert.match(output, /called mcp__orders__order_status/)
+}
+
+async function web(path: string) {
+  await cookbook(path)({
+    responses: [
+      call({ name: 'web_search', input: { query: 'Bun releases' } }),
+      text('Please provide a URL.'),
+    ],
+  })
+  assert.match(requests[1] ?? '', /no Jina key/)
+}
+
+async function workspaceFiles(path: string) {
+  const output = await cookbook(path)({
+    responses: [
+      call({ name: 'skill', input: { name: 'release', arguments: '3.4.0' } }),
+      call({ name: 'read', input: { path: '/workspace/apps/web/src/page.ts' } }),
+      text('Release checklist loaded.'),
+    ],
+  })
+  assert.match(output, /context instructions \/workspace\/AGENTS\.md/)
+  assert.match(output, /context nested-instructions \/workspace\/apps\/web\/AGENTS\.md/)
+  assert.match(output, /export const releasePage = true/)
+  assert.match(requests[0] ?? '', /release: Prepare a release for the current repository/)
+  assert.match(requests[1] ?? '', /Run the release checklist for 3\.4\.0\./)
+  assert.match(requests[2] ?? '', /The web app reads the release version/)
+}
+
 async function chat(path: string) {
   const run = cookbook(path)
   const output = await run({
@@ -214,6 +274,10 @@ async function approvalAdapter() {
 try {
   await approvalAdapter()
   for (const prefix of ['tutorials/', '']) {
+    await subscriptions(`${prefix}subscription-adapter`)
+    await workspaceFiles(`${prefix}workspace-files`)
+    await mcp(`${prefix}mcp`)
+    await web(`${prefix}web`)
     await chat(`${prefix}streaming-chat`)
     await webChat(`${prefix}web-chat`)
     await triage(`${prefix}ticket-triage`)

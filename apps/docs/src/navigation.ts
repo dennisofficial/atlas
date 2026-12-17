@@ -166,12 +166,30 @@ const sdk: Section[] = [
         topic: 'Memory and state',
         pages: [{ slug: 'storage' }, { slug: 'durable', label: 'Durable agents' }],
       },
+      { pages: [{ slug: 'advanced', label: 'Advanced settings' }] },
+    ],
+  },
+  {
+    title: 'Plugins',
+    groups: [
+      { pages: [{ slug: 'plugins', label: 'Overview' }] },
       {
-        topic: 'Advanced usage',
+        topic: 'Built-in plugins',
         pages: [
-          { slug: 'plugins' },
+          { slug: 'coding-agent' },
+          { slug: 'instructions' },
+          { slug: 'skills' },
           { slug: 'sub-agents' },
-          { slug: 'advanced', label: 'Advanced settings' },
+          { slug: 'mcp' },
+          { slug: 'web' },
+          { slug: 'subscriptions' },
+        ],
+      },
+      {
+        topic: 'Adapter tutorials',
+        pages: [
+          { slug: 'subscription-adapter', label: 'Connect an event source' },
+          { slug: 'workspace-files', label: 'Read a virtual workspace' },
         ],
       },
     ],
