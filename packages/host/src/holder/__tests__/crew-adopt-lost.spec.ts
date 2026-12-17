@@ -41,6 +41,21 @@ describe('adopting a child whose record the new host cannot continue', () => {
     })
   })
 
+  it('reads a record it could not open that failed with a value that is not an Error as the string it becomes', async () => {
+    const plane = planeOf(() => Promise.reject({ message: 'nope' }))
+
+    const adopted = await adoptRecordOf({
+      args: argsOf(plane),
+      agentId: AGENT,
+      onLeaseLost: () => undefined,
+    })
+
+    expect(adopted).toEqual({
+      ok: false,
+      lost: { cause: EAgentLostCause.RecordUnreadable, detail: '[object Object]' },
+    })
+  })
+
   it('names an empty log as never started', async () => {
     const plane = planeOf(() => Promise.resolve({ events: [], next: undefined }))
 

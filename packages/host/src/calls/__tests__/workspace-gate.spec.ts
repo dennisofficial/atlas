@@ -156,4 +156,22 @@ describe('WorkspaceGate', () => {
     expect(await gate.wait()).toEqual(failed)
     expect(await gate.wait()).toEqual(failed)
   })
+
+  it('reads a required check that rejected with a value that is not an Error as the string it becomes', async () => {
+    const gate = new WorkspaceGate()
+    gate.require(Promise.reject({ message: 'nope' }))
+    expect(await gate.wait()).toEqual({
+      state: 'failed',
+      message: 'the workspace failed to prepare: [object Object]',
+    })
+  })
+
+  it('reads a required check that rejected with an Error by its message alone', async () => {
+    const gate = new WorkspaceGate()
+    gate.require(Promise.reject(new Error('boom')))
+    expect(await gate.wait()).toEqual({
+      state: 'failed',
+      message: 'the workspace failed to prepare: boom',
+    })
+  })
 })

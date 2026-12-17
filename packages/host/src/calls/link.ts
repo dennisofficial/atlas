@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import { daemonFrameSchema, type DaemonFrame, type HostFrame } from '@dltech/atlas-protocol'
 import type { LogPort } from '@dltech/atlas-observability'
 
@@ -25,9 +26,6 @@ export type LinkEvents = {
   onUnauthenticated(reason: string): void
   onFatal(error: Error): void
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export class DaemonLink {
   private readonly delivery: ExecDelivery

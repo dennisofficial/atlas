@@ -1,6 +1,7 @@
 import {
   ESetupPhase,
   EWorkspaceStep,
+  messageOf,
   prepareAttemptOfState,
   preparedBeforeOfState,
   setupInFlightOfState,
@@ -181,7 +182,7 @@ export class HeldPrepare {
       const wakeFailure = sandboxWakeFailureOf(error)
       return {
         ok: false,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: messageOf(error),
         ...(wakeFailure === undefined ? {} : { wakeFailure }),
       }
     })

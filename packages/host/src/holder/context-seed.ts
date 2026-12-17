@@ -1,4 +1,4 @@
-import { type InboxEntry, type SpawnFile } from '@dltech/atlas-core'
+import { messageOf, type InboxEntry, type SpawnFile } from '@dltech/atlas-core'
 import { inboxMessageSchema } from '@dltech/atlas-protocol'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
@@ -27,9 +27,6 @@ const filesOf = (entry: InboxEntry | undefined): readonly SpawnFile[] => {
     'base64' in file ? [{ path: file.path, base64: file.base64 }] : [],
   )
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const failureOf = (args: { placed: ContextFilePlacement; error: unknown }): ContextSeedOutcome => {
   if (args.error !== undefined) {

@@ -65,6 +65,16 @@ const seedWith = async (
   return { placed, reads }
 }
 
+const recordOf = (): SessionRecord =>
+  ({
+    eventCache: () => ({
+      hostState: () => ({
+        ...initialHostState,
+        marks: { ...initialHostState.marks, firstPostedInboxId: INBOX_ID },
+      }),
+    }),
+  }) as unknown as SessionRecord
+
 describe('seeding the first message context files', () => {
   it('places them from the entries decide already read, without a second inbox read', async () => {
     const { placed, reads } = await seedWith([entryOf()])
@@ -90,5 +100,95 @@ describe('seeding the first message context files', () => {
     const { placed } = await seedWith([entryOf([{ path: 'plan.md', text: 'the plan' }])])
 
     expect(placed).toEqual([])
+  })
+
+  it('reads a placement that threw as the reason, with no Error prefix', async () => {
+    const deps = {
+      sessionId: SESSION,
+      plane: { readInboxEntry: async () => entryOf() },
+    } as unknown as HeldSessionDeps
+    const runtime = {
+      placeContextFiles: async () => {
+        throw new Error('boom')
+      },
+    } as unknown as SessionRuntime
+
+    const outcome = await seedContextFiles({
+      deps,
+      runtime,
+      record: recordOf(),
+      entries: [entryOf()],
+    })
+
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'could not place the attached context files: boom',
+    })
+  })
+
+  it('reads a placement that threw a value that is not an Error as the string it becomes', async () => {
+    const deps = {
+      sessionId: SESSION,
+      plane: { readInboxEntry: async () => entryOf() },
+    } as unknown as HeldSessionDeps
+    const runtime = {
+      placeContextFiles: async () => {
+        throw { message: 'nope' }
+      },
+    } as unknown as SessionRuntime
+
+    const outcome = await seedContextFiles({
+      deps,
+      runtime,
+      record: recordOf(),
+      entries: [entryOf()],
+    })
+
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'could not place the attached context files: [object Object]',
+    })
+  })
+
+  it('reads a throw from the inbox read as the reason, with no Error prefix', async () => {
+    const deps = {
+      sessionId: SESSION,
+      plane: {
+        readInboxEntry: async () => {
+          throw new Error('boom')
+        },
+      },
+    } as unknown as HeldSessionDeps
+    const runtime = {
+      placeContextFiles: async () => ({ written: 0, refused: [] }),
+    } as unknown as SessionRuntime
+
+    const outcome = await seedContextFiles({ deps, runtime, record: recordOf() })
+
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'could not read the attached context files: boom',
+    })
+  })
+
+  it('reads an inbox read that threw a value that is not an Error as the string it becomes', async () => {
+    const deps = {
+      sessionId: SESSION,
+      plane: {
+        readInboxEntry: async () => {
+          throw { message: 'nope' }
+        },
+      },
+    } as unknown as HeldSessionDeps
+    const runtime = {
+      placeContextFiles: async () => ({ written: 0, refused: [] }),
+    } as unknown as SessionRuntime
+
+    const outcome = await seedContextFiles({ deps, runtime, record: recordOf() })
+
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'could not read the attached context files: [object Object]',
+    })
   })
 })

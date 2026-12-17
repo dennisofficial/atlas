@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import type {
   ESubscriptionActor,
   ESubscriptionEnd,
@@ -207,8 +208,7 @@ export const podControlOf = (args: {
     try {
       return await args.client.exposePort({ threadId: args.threadId, port })
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : String(failure)
-      throw new Error(`could not expose port ${port}: ${message}`)
+      throw new Error(`could not expose port ${port}: ${messageOf(failure)}`)
     }
   },
   settingsVersions: async () => {

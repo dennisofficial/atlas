@@ -132,8 +132,33 @@ describe('the operator answer intake', () => {
       {
         type: 'tool-result',
         callId: CALL,
-        output: { outcome: EOperatorRequestOutcome.Failed },
-        error: { message: expect.stringContaining('could not be decrypted') },
+        output: {
+          outcome: EOperatorRequestOutcome.Failed,
+          reason: 'the stored answer could not be decrypted: malformed sealed value',
+        },
+      },
+    ])
+  })
+
+  it('reads a decryption that threw a value that is not an Error as the string it becomes', async () => {
+    const rig = answerRigOf({
+      openValue: () => {
+        throw { message: 'nope' }
+      },
+    })
+
+    const outcome = await rig.intake.handle(entryOf())
+
+    expect(outcome.wakesTurn).toBe(true)
+    expect(rig.calls).toEqual([])
+    expect(rig.appended).toMatchObject([
+      {
+        type: 'tool-result',
+        callId: CALL,
+        output: {
+          outcome: EOperatorRequestOutcome.Failed,
+          reason: 'the stored answer could not be decrypted: [object Object]',
+        },
       },
     ])
   })

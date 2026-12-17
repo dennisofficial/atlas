@@ -178,7 +178,10 @@ describe('podControlOf', () => {
     )
   })
 
-  it('wraps a client rejection with the port', async () => {
+  it.each([
+    [new Error('the control plane said no'), 'the control plane said no'],
+    [{ message: 'nope' }, '[object Object]'],
+  ])('wraps a client rejection with the port', async (thrown, reason) => {
     const control = podControlOf({
       client: {
         artifacts: artifactsStub,
@@ -188,13 +191,13 @@ describe('podControlOf', () => {
         settingsVersions: versionsStub,
         gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
         exposePort: async () => {
-          throw new Error('the control plane said no')
+          throw thrown
         },
       },
       threadId: THREAD_ID,
     })
     await expect(control.exposePort({ port: 4317 })).rejects.toThrow(
-      'could not expose port 4317: the control plane said no',
+      `could not expose port 4317: ${reason}`,
     )
   })
 })

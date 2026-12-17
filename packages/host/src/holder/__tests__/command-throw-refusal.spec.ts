@@ -104,6 +104,17 @@ describe('a command handler that throws', () => {
     expect(typesOf(appends)).toEqual(['input-posted', 'input-consumed', 'input-refused'])
   })
 
+  it('reads a throw that is not an Error as the string it becomes', async () => {
+    const appends: IntakeDraft[][] = []
+    const intake = intakeOver({ appends })
+
+    await run({ intake, handler: throwing({ message: 'nope' }) })
+
+    expect(refusalsOf(appends)).toEqual([
+      { type: 'input-refused', inboxId: entry.inboxId, reason: '[object Object]' },
+    ])
+  })
+
   it('logs the throw with its error', async () => {
     const log = new MessageLog()
     const intake = intakeOver({ appends: [], log })

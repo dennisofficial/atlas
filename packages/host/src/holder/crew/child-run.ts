@@ -9,6 +9,7 @@ import {
   EResumePoint,
   INBOX_KIND_EVENT,
   inboxEventPayloadOf,
+  messageOf,
   resumeMarkedDraft,
   resumePointOf,
   type EventBody,
@@ -488,8 +489,7 @@ export class ChildRun {
 
   private async settleFailure(error: unknown): Promise<void> {
     if (this.lifecycle.handingOff) return
-    const message = error instanceof Error ? error.message : String(error)
-    await this.end({ status: EAgentStatus.Failed, failure: message, killedBy: undefined })
+    await this.end({ status: EAgentStatus.Failed, failure: messageOf(error), killedBy: undefined })
   }
 
   private async endSettledTurn(): Promise<void> {

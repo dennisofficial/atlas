@@ -1,5 +1,6 @@
 import {
   EAgentLostCause,
+  messageOf,
   type AgentLost,
   type Attachment,
   type EAgentStatus,
@@ -81,9 +82,6 @@ export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> => {
 }
 
 export type AdoptRecordResult = { ok: true; record: SessionRecord } | { ok: false; lost: AgentLost }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const settleCallsOf = (spec: RecordArgs & { record: SessionRecord }): Promise<unknown> =>
   settleCrashedCalls({

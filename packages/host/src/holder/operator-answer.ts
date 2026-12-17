@@ -15,6 +15,7 @@ import {
   type OperatorRequest,
 } from '@dltech/atlas-plugin-operator/core'
 import {
+  messageOf,
   openParkedCallsOf,
   parkedResultDraft,
   type CallId,
@@ -187,7 +188,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     } catch (error) {
       return {
         ok: false,
-        reason: `${UNDECRYPTABLE_REASON}: ${error instanceof Error ? error.message : String(error)}`,
+        reason: `${UNDECRYPTABLE_REASON}: ${messageOf(error)}`,
       }
     }
   }
