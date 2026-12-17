@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { RunCollapse } from '@dltech/atlas-ui/ai/run-collapse'
 import { WorkedDivider } from '@dltech/atlas-ui/ai/worked-divider'
 import { formatElapsed, turnFoldLabelText } from '@dltech/atlas-client/transcript'
 
@@ -74,6 +75,7 @@ export function EndedTurnFold({
           resume={resume}
         />
       ))}
+      {open ? <RunCollapse onCollapse={handleToggle} /> : null}
       {open || !fold.endsOnStoppedWork ? null : (
         <StoppedLine resume={stoppedResume} action={resume} />
       )}
