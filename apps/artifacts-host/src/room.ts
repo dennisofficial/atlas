@@ -10,7 +10,12 @@ import {
   broadcastPeers,
   broadcastToOthers,
   bytesOfText,
+  partitionLiveSockets,
+  ROOM_PING_FRAME,
+  ROOM_PONG_FRAME,
+  STALE_SOCKET_CLOSE_CODE,
   readClientMessageOf,
+  type SocketLiveness,
 } from './realtime-room'
 
 const websocketUpgrade = (request: Request): boolean =>
@@ -26,7 +31,21 @@ const publishResponse = ({ delivered }: { delivered: number }): Response =>
     },
   })
 
+const acceptedAtOf = (ws: WebSocket): number => {
+  try {
+    const attachment = ws.deserializeAttachment() as { acceptedAt?: unknown } | null
+    return typeof attachment?.acceptedAt === 'number' ? attachment.acceptedAt : 0
+  } catch {
+    return 0
+  }
+}
+
 export class ArtifactRoom extends DurableObject<ArtifactHostEnv> {
+  constructor(ctx: DurableObjectState, env: ArtifactHostEnv) {
+    super(ctx, env)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ROOM_PING_FRAME, ROOM_PONG_FRAME))
+  }
+
   override async fetch(request: Request): Promise<Response> {
     const pathname = new URL(request.url).pathname
     if (pathname === PUBLISH_PATH) return this.publish(request)
@@ -45,7 +64,8 @@ export class ArtifactRoom extends DurableObject<ArtifactHostEnv> {
     const client = pair[0]
     const server = pair[1]
     this.ctx.acceptWebSocket(server)
-    broadcastPeers({ sockets: this.ctx.getWebSockets() })
+    server.serializeAttachment({ acceptedAt: Date.now() })
+    broadcastPeers({ sockets: this.liveSockets() })
     return new Response(null, { status: 101, webSocket: client })
   }
 
@@ -61,12 +81,12 @@ export class ArtifactRoom extends DurableObject<ArtifactHostEnv> {
 
   override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     this.closeQuietly({ ws, code, reason })
-    broadcastPeers({ sockets: this.othersOf(ws) })
+    this.broadcastPeersExcept({ ws })
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
     this.closeQuietly({ ws, code: 1011, reason: 'socket error' })
-    broadcastPeers({ sockets: this.othersOf(ws) })
+    this.broadcastPeersExcept({ ws })
   }
 
   private async publish(request: Request): Promise<Response> {
@@ -88,8 +108,34 @@ export class ArtifactRoom extends DurableObject<ArtifactHostEnv> {
     return publishResponse({ delivered })
   }
 
-  private othersOf(ws: WebSocket): WebSocket[] {
-    return this.ctx.getWebSockets().filter((socket) => socket !== ws)
+  private broadcastPeersExcept({ ws }: { ws: WebSocket }): void {
+    const others = this.liveSockets().filter((socket) => socket !== ws)
+    broadcastPeers({ sockets: others })
+  }
+
+  private liveSockets(): WebSocket[] {
+    const now = Date.now()
+    const sockets = this.ctx.getWebSockets().map((socket) => ({
+      socket,
+      liveness: {
+        acceptedAt: acceptedAtOf(socket),
+        lastPongAt: this.lastPongAtOf(socket),
+      } satisfies SocketLiveness,
+    }))
+    const { live, stale } = partitionLiveSockets({ sockets, now })
+    for (const socket of stale) {
+      this.closeQuietly({ ws: socket, code: STALE_SOCKET_CLOSE_CODE, reason: 'socket is stale' })
+    }
+    return live
+  }
+
+  private lastPongAtOf(ws: WebSocket): number | null {
+    try {
+      const stamp = this.ctx.getWebSocketAutoResponseTimestamp(ws)
+      return stamp === null ? null : stamp.getTime()
+    } catch {
+      return null
+    }
   }
 
   private closeQuietly({

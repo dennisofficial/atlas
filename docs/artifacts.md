@@ -151,6 +151,8 @@ room.close()
 
 - `window.atlas.realtime.join(room)` connects to `GET /_atlas/realtime?room=<name>` over the same origin. The room name is 1 to 200 characters and may contain any characters.
 - `open` fires on the first connect and on every reconnect. `close` fires when a live connection drops; the client reconnects on its own with exponential backoff from 0.5 s to 10 s, and at once when the browser comes back online or the page becomes visible.
+- A phone that sleeps can leave a socket open that is dead. The client pings every 20 s and drops the socket when no frame arrives within 10 s, so `close` fires and it reconnects. On `online` and on becoming visible it pings within 3 s. The host answers pings without waking the room and reports a socket as a peer only while it has been heard from in the last 60 s.
+- A request whose `Origin` host is not the artifact host is refused with 403. A request with no `Origin`, such as the worker publish path, is allowed.
 - `send` gives the value to every other socket in the room. It answers `false` when the socket is not open. A value over 64 KiB or one that is not JSON throws, and nothing is sent.
 - `on('peers', count)` reports how many sockets are in the room. The host sends it on every join and leave.
 - Messages are not queued or replayed. A client that was disconnected misses what was sent while it was away, so an app keeps its state in the data store and re-reads it on `open`.

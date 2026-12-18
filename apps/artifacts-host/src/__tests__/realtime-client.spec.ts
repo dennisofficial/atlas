@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { REALTIME_CLIENT_SCRIPT } from '../realtime-script'
+import { ROOM_PING_FRAME, ROOM_PONG_FRAME } from '../realtime-room'
 
 type FrameEvent = { data: string }
 
@@ -25,6 +26,11 @@ class FakeSocket {
   receive(frame: unknown): void {
     this.readyState = 1
     this.onmessage?.({ data: JSON.stringify(frame) })
+  }
+
+  receiveRaw(data: string): void {
+    this.readyState = 1
+    this.onmessage?.({ data })
   }
 
   drop(): void {
@@ -155,6 +161,21 @@ const socketAt = (index: number): FakeSocket => {
   if (socket === undefined) throw new Error(`no socket at ${index}`)
   return socket
 }
+
+const timerWithDelay = (harness: Harness, delay: number): Timer => {
+  const found = harness.timer.queued.find((timer) => timer.delay === delay)
+  if (found === undefined) throw new Error(`no timer of ${delay}ms`)
+  return found
+}
+
+const runTimer = (harness: Harness, delay: number): void => {
+  const found = timerWithDelay(harness, delay)
+  harness.timer.queued.splice(harness.timer.queued.indexOf(found), 1)
+  found.run()
+}
+
+const delaysOf = (harness: Harness): number[] =>
+  harness.timer.queued.map((timer) => timer.delay).sort((left, right) => left - right)
 
 const connect = (harness: Harness, room = 'game-abc') => {
   const events: string[] = []
@@ -359,5 +380,107 @@ describe('realtime page client', () => {
     const room = harness.atlas.realtime.join('lobby')
 
     expect(room.on('open', () => {})).toBe(room)
+  })
+})
+
+describe('realtime heartbeat', () => {
+  test('pings every twenty seconds while open', () => {
+    const harness = harnessOf()
+    connect(harness)
+    socketAt(0).open()
+
+    expect(delaysOf(harness)).toEqual([20000])
+    runTimer(harness, 20000)
+    expect(socketAt(0).sent).toEqual([ROOM_PING_FRAME])
+    expect(delaysOf(harness)).toEqual([10000, 20000])
+  })
+
+  test('drops and reconnects a socket that never answers a ping', () => {
+    const harness = harnessOf()
+    const room = connect(harness)
+    socketAt(0).open()
+    runTimer(harness, 20000)
+
+    runTimer(harness, 10000)
+
+    expect(room.events).toEqual(['open', 'close'])
+    expect(delaysOf(harness)).toHaveLength(1)
+    harness.timer.runNext()
+    expect(FakeSocket.created).toHaveLength(2)
+    socketAt(1).open()
+    expect(room.events).toEqual(['open', 'close', 'open'])
+  })
+
+  test('keeps a socket that answers with a pong and hides the pong', () => {
+    const harness = harnessOf()
+    const room = connect(harness)
+    socketAt(0).open()
+    runTimer(harness, 20000)
+
+    socketAt(0).receiveRaw(ROOM_PONG_FRAME)
+
+    expect(room.messages).toEqual([])
+    expect(room.events).toEqual(['open'])
+    expect(delaysOf(harness)).toEqual([20000])
+  })
+
+  test('treats any frame as a sign of life', () => {
+    const harness = harnessOf()
+    connect(harness)
+    socketAt(0).open()
+    runTimer(harness, 20000)
+
+    socketAt(0).receive({ type: 'peers', count: 2 })
+
+    expect(delaysOf(harness)).toEqual([20000])
+  })
+
+  test('drops a socket that stays silent after a message', () => {
+    const harness = harnessOf()
+    const room = connect(harness)
+    socketAt(0).open()
+    runTimer(harness, 20000)
+    socketAt(0).receive({ type: 'message', data: 1 })
+
+    runTimer(harness, 20000)
+    runTimer(harness, 10000)
+
+    expect(room.events).toEqual(['open', 'close'])
+  })
+
+  test('pings at once with a short deadline when the page becomes visible', () => {
+    const harness = harnessOf()
+    const room = connect(harness)
+    socketAt(0).open()
+
+    harness.emitDocument('visibilitychange')
+
+    expect(socketAt(0).sent).toEqual([ROOM_PING_FRAME])
+    expect(delaysOf(harness)).toEqual([3000, 20000])
+
+    runTimer(harness, 3000)
+    expect(room.events).toEqual(['open', 'close'])
+    expect(delaysOf(harness)).toHaveLength(1)
+  })
+
+  test('pings at once with a short deadline when the network comes back', () => {
+    const harness = harnessOf()
+    connect(harness)
+    socketAt(0).open()
+
+    harness.emitWindow('online')
+
+    expect(socketAt(0).sent).toEqual([ROOM_PING_FRAME])
+    expect(delaysOf(harness)).toEqual([3000, 20000])
+  })
+
+  test('stops the heartbeat on close', () => {
+    const harness = harnessOf()
+    const room = connect(harness)
+    socketAt(0).open()
+
+    room.joined.close()
+
+    expect(delaysOf(harness)).toEqual([])
   })
 })

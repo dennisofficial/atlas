@@ -2,6 +2,55 @@ import { MAX_ROOM_MESSAGE_BYTES, MAX_ROOM_NAME_CHARS } from '@dltech/atlas-artif
 
 export type RoomSocket = { send(data: string): void }
 
+export const ROOM_PING_FRAME = '{"type":"ping"}'
+
+export const ROOM_PONG_FRAME = '{"type":"pong"}'
+
+export const ROOM_SOCKET_STALE_MS = 60_000
+
+export const STALE_SOCKET_CLOSE_CODE = 1001
+
+export type SocketLiveness = { acceptedAt: number; lastPongAt: number | null }
+
+export const lastSeenAtOf = ({ acceptedAt, lastPongAt }: SocketLiveness): number =>
+  lastPongAt === null ? acceptedAt : Math.max(acceptedAt, lastPongAt)
+
+export function partitionLiveSockets<S extends RoomSocket>({
+  sockets,
+  now,
+  staleAfterMs = ROOM_SOCKET_STALE_MS,
+}: {
+  sockets: readonly { socket: S; liveness: SocketLiveness }[]
+  now: number
+  staleAfterMs?: number
+}): { live: S[]; stale: S[] } {
+  const live: S[] = []
+  const stale: S[] = []
+  for (const entry of sockets) {
+    const lastSeenAt = lastSeenAtOf(entry.liveness)
+    if (now - lastSeenAt > staleAfterMs) stale.push(entry.socket)
+    else live.push(entry.socket)
+  }
+  return { live, stale }
+}
+
+export const originProblemOf = ({
+  origin,
+  host,
+}: {
+  origin: string | null
+  host: string
+}): string | null => {
+  if (origin === null || origin.length === 0) return null
+  let parsed: URL
+  try {
+    parsed = new URL(origin)
+  } catch {
+    return 'request origin does not match the artifact'
+  }
+  return parsed.host === host ? null : 'request origin does not match the artifact'
+}
+
 export type ClientMessage =
   | { kind: 'message'; data: unknown }
   | { kind: 'drop' }

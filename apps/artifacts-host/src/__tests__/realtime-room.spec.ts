@@ -7,6 +7,9 @@ import {
   broadcastPeers,
   broadcastToOthers,
   bytesOfText,
+  lastSeenAtOf,
+  originProblemOf,
+  partitionLiveSockets,
   peersFrameOf,
   readClientMessageOf,
   roomNameProblem,
@@ -149,5 +152,103 @@ describe('publish data', () => {
       ok: false,
       reason: `value exceeds ${MAX_ROOM_MESSAGE_BYTES} bytes`,
     })
+  })
+})
+
+describe('socket liveness', () => {
+  const NOW = 1_700_000_000_000
+
+  test('counts from the accept time until a pong arrives', () => {
+    expect(lastSeenAtOf({ acceptedAt: NOW - 1000, lastPongAt: null })).toBe(NOW - 1000)
+  })
+
+  test('takes the later of the accept time and the last pong', () => {
+    expect(lastSeenAtOf({ acceptedAt: NOW - 5000, lastPongAt: NOW - 1000 })).toBe(NOW - 1000)
+    expect(lastSeenAtOf({ acceptedAt: NOW - 1000, lastPongAt: NOW - 5000 })).toBe(NOW - 1000)
+  })
+
+  test('keeps a socket that pinged within a minute', () => {
+    const socket = socketOf()
+    const { live, stale } = partitionLiveSockets({
+      sockets: [{ socket, liveness: { acceptedAt: NOW - 120_000, lastPongAt: NOW - 30_000 } }],
+      now: NOW,
+    })
+
+    expect(live).toEqual([socket])
+    expect(stale).toEqual([])
+  })
+
+  test('keeps a socket accepted recently that has not pinged yet', () => {
+    const socket = socketOf()
+    const { live, stale } = partitionLiveSockets({
+      sockets: [{ socket, liveness: { acceptedAt: NOW - 5_000, lastPongAt: null } }],
+      now: NOW,
+    })
+
+    expect(live).toEqual([socket])
+    expect(stale).toEqual([])
+  })
+
+  test('marks a socket silent for over a minute as stale', () => {
+    const socket = socketOf()
+    const { live, stale } = partitionLiveSockets({
+      sockets: [{ socket, liveness: { acceptedAt: NOW - 300_000, lastPongAt: NOW - 61_000 } }],
+      now: NOW,
+    })
+
+    expect(live).toEqual([])
+    expect(stale).toEqual([socket])
+  })
+
+  test('marks a socket that never pinged long after connecting as stale', () => {
+    const socket = socketOf()
+    const { stale } = partitionLiveSockets({
+      sockets: [{ socket, liveness: { acceptedAt: NOW - 90_000, lastPongAt: null } }],
+      now: NOW,
+    })
+
+    expect(stale).toEqual([socket])
+  })
+
+  test('splits a mixed room', () => {
+    const fresh = socketOf()
+    const silent = socketOf()
+    const { live, stale } = partitionLiveSockets({
+      sockets: [
+        { socket: fresh, liveness: { acceptedAt: NOW - 1000, lastPongAt: NOW - 1000 } },
+        { socket: silent, liveness: { acceptedAt: NOW - 300_000, lastPongAt: NOW - 90_000 } },
+      ],
+      now: NOW,
+    })
+
+    expect(live).toEqual([fresh])
+    expect(stale).toEqual([silent])
+  })
+})
+
+describe('request origin', () => {
+  test('allows a request without an origin', () => {
+    expect(originProblemOf({ origin: null, host: 'abc.byatlas.site' })).toBeNull()
+  })
+
+  test('allows the artifact origin', () => {
+    expect(
+      originProblemOf({ origin: 'https://abc.byatlas.site', host: 'abc.byatlas.site' }),
+    ).toBeNull()
+  })
+
+  test('refuses another site', () => {
+    expect(originProblemOf({ origin: 'https://evil.example', host: 'abc.byatlas.site' })).toBe(
+      'request origin does not match the artifact',
+    )
+  })
+
+  test('refuses a null or unreadable origin', () => {
+    expect(originProblemOf({ origin: 'null', host: 'abc.byatlas.site' })).toBe(
+      'request origin does not match the artifact',
+    )
+    expect(originProblemOf({ origin: 'not a url', host: 'abc.byatlas.site' })).toBe(
+      'request origin does not match the artifact',
+    )
   })
 })

@@ -37,7 +37,8 @@ room.close()
 ```
 
 - `send` returns `false` when the socket is not open. Messages are not queued or replayed, so an app keeps its state in storage and re-reads it on `open`.
-- The client reconnects on its own with backoff, on `online` and when the page becomes visible.
+- The client reconnects on its own with backoff, on `online` and when the page becomes visible. It pings every 20 s and reconnects when a dead socket does not answer, so a phone that slept shows as gone.
+- Only the artifact's own origin may open a socket. Any other `Origin` host gets 403.
 - A worker publishes to every socket with `await env.REALTIME.publish('game-abc', data)`.
 
 ## Build a bundle

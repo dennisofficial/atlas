@@ -7,6 +7,7 @@ import { REALTIME_PATH } from '../realtime-script'
 import {
   bucketFor,
   envOf,
+  HOST,
   ID,
   loaderOf,
   requestOf,
@@ -189,6 +190,56 @@ describe('realtime routing', () => {
     })
 
     expect(response).toBeNull()
+  })
+})
+
+describe('realtime origin', () => {
+  const withOrigin = (origin: string): ServeOptions => ({
+    ...upgradeOf('game-abc'),
+    headers: { upgrade: 'websocket', origin },
+  })
+
+  test('accepts the artifact origin', async () => {
+    const stubs = stubsOf()
+    const response = await handleRequest({
+      request: requestOf(withOrigin(`https://${HOST}`)),
+      env: envOf({ bucket: bucketFor() }),
+      stubs,
+    })
+
+    expect(response.status).toBe(200)
+    expect(stubs.roomArgs).toHaveLength(1)
+  })
+
+  test('accepts a request without an origin', async () => {
+    const stubs = stubsOf()
+    const response = await handleRequest({
+      request: requestOf(upgradeOf('game-abc')),
+      env: envOf({ bucket: bucketFor() }),
+      stubs,
+    })
+
+    expect(response.status).toBe(200)
+    expect(stubs.roomArgs).toHaveLength(1)
+  })
+
+  test('refuses another site with 403 and never reaches the room', async () => {
+    const stubs = stubsOf()
+    const response = await handleRequest({
+      request: requestOf(withOrigin('https://evil.example')),
+      env: envOf({ bucket: bucketFor() }),
+      stubs,
+    })
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: 'request origin does not match the artifact' })
+    expect(stubs.roomArgs).toEqual([])
+  })
+
+  test('refuses a null origin', async () => {
+    const response = await serve(withOrigin('null'))
+
+    expect(response.status).toBe(403)
   })
 })
 

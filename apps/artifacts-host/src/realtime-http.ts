@@ -1,7 +1,7 @@
 import { jsonError } from './data-http'
 import type { ArtifactHostEnv } from './env'
 import { REALTIME_PATH } from './realtime-script'
-import { roomNameProblem, serializedDataOf } from './realtime-room'
+import { originProblemOf, roomNameProblem, serializedDataOf } from './realtime-room'
 
 const ROOM_KEY_SEPARATOR = ':'
 
@@ -54,6 +54,12 @@ export async function handleRealtimeRequest({
     })
   }
   if (!upgradeRequested(request)) return upgradeRequired({ method: request.method })
+  const origin = request.headers.get('origin')
+  const host = request.headers.get('host') ?? new URL(request.url).host
+  const originProblem = originProblemOf({ origin, host })
+  if (originProblem !== null) {
+    return jsonError({ status: 403, error: originProblem, method: request.method })
+  }
   const room = new URL(request.url).searchParams.get('room')
   if (room === null) {
     return jsonError({ status: 400, error: 'room is required', method: request.method })
