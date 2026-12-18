@@ -801,7 +801,7 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
       { path: "references/assembly.md", digest: "dcb0a86dfeb63078334b9956261dd3a000e7915c86adf4da9ca4f0cf00a82095", sizeBytes: 3696, isText: true },
       { path: "references/browser-recording.md", digest: "b93e7998c286b526549c68376b4324e2de5030e60b4e9b528bcbab5bfb709017", sizeBytes: 7768, isText: true },
       { path: "references/hyperframes.md", digest: "d2be7be86e748138db2f55b7da1f8a15e509c108e814d73fd7470b959ee11f71", sizeBytes: 6416, isText: true },
-      { path: "references/promo.md", digest: "67d16569fc9b5eaf4f1ad2bfd2a40fb21ab02140fa6f67610a1f6c9028e90dbd", sizeBytes: 13727, isText: true },
+      { path: "references/promo.md", digest: "4f65ea3d704ba462a3e66210e441508fd255a2e1e68801cc114e72eb91495fe8", sizeBytes: 13772, isText: true },
       { path: "references/remotion.md", digest: "a3e8a6f9d1fdd9e68f750e631312826c3d5f6e06df4a87d9ac99eda351819897", sizeBytes: 2957, isText: true },
       { path: "references/terminal.md", digest: "4490ae6dc8a13a46bd8e0b96ad40ddcde0317bf677590fb55e6cd146be6399fc", sizeBytes: 2076, isText: true },
       { path: "references/workflow.md", digest: "f966c34766085189e3e7def6a66e57d3fd0a09e2dc30cee7a9517f6b405d9036", sizeBytes: 5681, isText: true },

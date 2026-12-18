@@ -13,6 +13,22 @@ export {
   type SkillListingEntry,
 } from './listing'
 export { expandSkillBody } from './expand'
+export { skillPathOf, type SkillPathResult } from './file-path'
+export {
+  ESkillFileKind,
+  SKILL_INDEX_MAX_LINES,
+  skillFileIndexLinesOf,
+  skillFileKindOf,
+  skillFileSizeOf,
+  type SkillFileEntry,
+} from './file-index'
+export {
+  SKILL_TEXT_BYTE_LIMIT,
+  SKILL_TEXT_LINE_CHARS,
+  SKILL_TEXT_LINE_LIMIT,
+  skillTextWindowOf,
+  type SkillTextWindow,
+} from './text-window'
 export { skillFrontmatterOf, skillSpecOf, type ParsedSkillSpec } from './parse'
 export {
   resolveSkillShadowing,

@@ -91,6 +91,39 @@ describe('the cloud skill port', () => {
     ).toBeNull()
   })
 
+  it('lists the files of a cloud skill and returns a binary row as bytes', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+    const skill = await db.orm.public.Skill.first({ userId: 'user-1', name: 'alpha' })
+    if (skill === null || skill === undefined) throw new Error('the fixture seeded no skill')
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    await db.orm.public.SkillFile.create({
+      skillId: skill.id,
+      path: 'assets/logo.png',
+      revision: 1,
+      contentHash: 'h-logo',
+      content: png,
+      isText: false,
+      size: png.byteLength,
+    })
+    const source = skillCloudPort({ db }).source(SESSION)
+
+    expect(await source.files({ name: 'alpha', description: 'a', scope: 'user' })).toEqual([
+      { path: 'SKILL.md', isText: true, sizeBytes: 4 },
+      { path: 'assets/logo.png', isText: false, sizeBytes: png.byteLength },
+    ])
+    const found = await source.file(
+      { name: 'alpha', description: 'a', scope: 'user' },
+      'assets/logo.png',
+    )
+    expect(found?.isText).toBe(false)
+    expect(Array.from(found?.bytes ?? [])).toEqual(Array.from(png))
+  })
+
   it('writes a skill the source sees on its next read, refuses a stale edit, and removes it', async () => {
     const { db } = testDb()
     await seedOwner(db)

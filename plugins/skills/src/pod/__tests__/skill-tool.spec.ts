@@ -15,6 +15,14 @@ const repoTree = (
   ...extra,
 })
 
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+const imagePartOf = (outcome: Awaited<ReturnType<typeof invoke>>) =>
+  outcome.ok ? outcome.modelParts?.find((part) => part.type === 'image') : undefined
+
 describe('the skill tool', () => {
   it('loads a repo skill with the directory note and the arguments expanded', async () => {
     const { ctx } = fakeDaemon(repoTree())
@@ -77,8 +85,55 @@ describe('the skill tool', () => {
     expect(textOf(fromCloud)).toBe('cloud file')
   })
 
-  it('refuses a path outside the skill and a path that is not there', async () => {
+  it('reads a file two levels deep on every origin', async () => {
+    const { ctx } = fakeDaemon(
+      repoTree({
+        '/repo/.agents/skills/alpha/references/deep/notes/two.md': {
+          kind: 'file',
+          text: 'two levels',
+        },
+      }),
+    )
+    const repo = await invoke({
+      ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'alpha', path: 'references/deep/notes/two.md' },
+    })
+    expect(textOf(repo)).toBe('two levels')
+
+    const builtIn = await invoke({
+      ctx: fakeDaemon({}).ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'video', path: 'assets/promo/plan.py' },
+    })
+    expect(builtIn.ok).toBe(true)
+    expect(textOf(builtIn)).toContain('def frame_box')
+
+    const cloud = fakeCloud({
+      entries: [{ name: 'deep', description: 'd', scope: 'user' }],
+      texts: { 'user:deep:references/a/b/three.md': 'three levels' },
+    })
+    const fromCloud = await invoke({
+      ctx: fakeDaemon({}).ctx,
+      cloud,
+      name: 'skill',
+      input: { name: 'deep', path: 'references/a/b/three.md' },
+    })
+    expect(textOf(fromCloud)).toBe('three levels')
+  })
+
+  it('resolves a link that climbs with .. but refuses one that leaves the skill root', async () => {
     const { ctx } = fakeDaemon(repoTree())
+    const up = await invoke({
+      ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'alpha', path: 'references/../references/one.md' },
+    })
+    expect(textOf(up)).toBe('reference one')
+
     const escaped = await invoke({
       ctx,
       cloud: fakeCloud({ entries: [] }),
@@ -87,6 +142,17 @@ describe('the skill tool', () => {
     })
     expect(textOf(escaped)).toContain('is not a path inside the alpha skill')
 
+    const builtIn = await invoke({
+      ctx: fakeDaemon({}).ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'ui-design', path: 'references/../assets/book-outline.json' },
+    })
+    expect(textOf(builtIn)).toContain('Starting from Scratch')
+  })
+
+  it('refuses a path that is not there', async () => {
+    const { ctx } = fakeDaemon(repoTree())
     const missing = await invoke({
       ctx,
       cloud: fakeCloud({ entries: [] }),
@@ -132,6 +198,50 @@ describe('the skill tool', () => {
     expect(textOf(reference)).toContain('services.yaml')
   })
 
+  it('indexes the files a built-in bundles, with their kind and size', async () => {
+    const { ctx } = fakeDaemon({})
+    const entry = textOf(
+      await invoke({
+        ctx,
+        cloud: fakeCloud({ entries: [] }),
+        name: 'skill',
+        input: { name: 'atlas' },
+      }),
+    )
+    expect(entry).toContain('It bundles these files')
+    expect(entry).toContain('- references/services.md (text,')
+  })
+
+  it('keeps the ui-design asset list bounded and collapses the page scans', async () => {
+    const { ctx } = fakeDaemon({})
+    const entry = textOf(
+      await invoke({
+        ctx,
+        cloud: fakeCloud({ entries: [] }),
+        name: 'skill',
+        input: { name: 'ui-design' },
+      }),
+    )
+    expect(entry).toContain('assets/book-page-001.jpg … book-page-')
+    expect(entry).toMatch(/\(\d+ images, [\d.]+ MB total\)/)
+    expect(entry).toContain('assets/coverage/book.json (text,')
+    expect(entry.length).toBeLessThan(40_000)
+  })
+
+  it('indexes a cloud skill from its rows, without the entry file', async () => {
+    const { ctx } = fakeDaemon({})
+    const cloud = fakeCloud({
+      entries: [{ name: 'c', description: 'd', scope: 'user' }],
+      texts: {
+        'user:c': '---\nname: c\n---\n\nbody',
+        'user:c:references/a.md': 'a',
+      },
+    })
+    const entry = textOf(await invoke({ ctx, cloud, name: 'skill', input: { name: 'c' } }))
+    expect(entry).toContain('- references/a.md (text, 1 B)')
+    expect(entry).not.toContain('- SKILL.md')
+  })
+
   it('indexes and serves the feature guides of the atlas skill', async () => {
     const { ctx } = fakeDaemon({})
     const cloud = fakeCloud({ entries: [] })
@@ -155,7 +265,7 @@ describe('the skill tool', () => {
     }
   })
 
-  it('answers that a bundled binary file cannot be read as text, naming its content type', async () => {
+  it('sends a built-in picture to the model as an image part', async () => {
     const { ctx } = fakeDaemon({})
     const cloud = fakeCloud({ entries: [] })
     const outcome = await invoke({
@@ -164,8 +274,105 @@ describe('the skill tool', () => {
       name: 'skill',
       input: { name: 'ui-design', path: 'assets/book-page-195.jpg' },
     })
+    expect(outcome.ok).toBe(true)
+    const image = imagePartOf(outcome)
+    expect(image?.type).toBe('image')
+    expect(image?.type === 'image' ? image.mediaType : '').toBe('image/jpeg')
+    expect(textOf(outcome)).toContain('assets/book-page-195.jpg — image/jpeg')
+  })
+
+  it('sends a cloud picture to the model as an image part and refuses another binary', async () => {
+    const { ctx } = fakeDaemon({})
+    const cloud = fakeCloud({
+      entries: [{ name: 'pic', description: 'd', scope: 'user' }],
+      texts: { 'user:pic': '---\nname: pic\n---\n\nbody' },
+      binary: {
+        'user:pic:assets/logo.png': new Uint8Array(PNG),
+        'user:pic:assets/report.pdf': new TextEncoder().encode('%PDF-1.4 binary body'),
+      },
+    })
+
+    const picture = await invoke({
+      ctx,
+      cloud,
+      name: 'skill',
+      input: { name: 'pic', path: 'assets/logo.png' },
+    })
+    expect(picture.ok).toBe(true)
+    expect(imagePartOf(picture)?.type).toBe('image')
+
+    const pdf = await invoke({
+      ctx,
+      cloud,
+      name: 'skill',
+      input: { name: 'pic', path: 'assets/report.pdf' },
+    })
+    expect(pdf.ok).toBe(false)
+    expect(textOf(pdf)).toContain('is a PDF file in the pic skill')
+    expect(textOf(pdf)).toContain('cannot read it as text or send it as a picture')
+  })
+
+  it('never decodes a binary cloud row as text', async () => {
+    const { ctx } = fakeDaemon({})
+    const cloud = fakeCloud({
+      entries: [{ name: 'bin', description: 'd', scope: 'user' }],
+      texts: { 'user:bin': '---\nname: bin\n---\n\nbody' },
+      binary: { 'user:bin:assets/data.bin': new Uint8Array([0xff, 0xfe, 0x00, 0x01]) },
+    })
+    const outcome = await invoke({
+      ctx,
+      cloud,
+      name: 'skill',
+      input: { name: 'bin', path: 'assets/data.bin' },
+    })
     expect(outcome.ok).toBe(false)
-    expect(textOf(outcome)).toContain('is a image/jpeg file in the ui-design skill')
+    expect(textOf(outcome)).not.toContain('\uFFFD')
+    expect(textOf(outcome)).toContain('is a bin binary file in the bin skill (4 B)')
+  })
+
+  it('refuses path for a flat repo skill, which would otherwise read a sibling', async () => {
+    const { ctx } = fakeDaemon(
+      repoTree({
+        '/repo/.agents/skills/solo.md': {
+          kind: 'file',
+          text: '---\nname: solo\ndescription: one file\n---\n\nsolo body',
+        },
+        '/repo/.agents/skills/notes.md': { kind: 'file', text: 'a sibling skill' },
+      }),
+    )
+    const outcome = await invoke({
+      ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'solo', path: 'notes.md' },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toContain('single file rather than a directory')
+  })
+
+  it('bounds a long text file and names the offset to continue from', async () => {
+    const long = Array.from({ length: 3_000 }, (_one, index) => `line ${index + 1}`).join('\n')
+    const { ctx } = fakeDaemon(
+      repoTree({
+        '/repo/.agents/skills/alpha/references/long.md': { kind: 'file', text: long },
+      }),
+    )
+    const outcome = await invoke({
+      ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'alpha', path: 'references/long.md' },
+    })
+    expect(textOf(outcome)).toContain('Stopped after 2000 of 3000 lines')
+    expect(textOf(outcome)).toContain('offset 2001')
+
+    const next = await invoke({
+      ctx,
+      cloud: fakeCloud({ entries: [] }),
+      name: 'skill',
+      input: { name: 'alpha', path: 'references/long.md', offset: 2999 },
+    })
+    expect(textOf(next)).toBe('line 2999\nline 3000')
   })
 
   it('names the closest skills for an unknown name', async () => {

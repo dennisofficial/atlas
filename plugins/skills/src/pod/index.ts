@@ -9,6 +9,8 @@ import { SkillManageTool } from './write-tool'
 
 export type {
   CloudSkillEntry,
+  CloudSkillFile,
+  CloudSkillFileBody,
   CloudSkillSource,
   CloudSkillWriter,
   CloudSkillWriteRequest,

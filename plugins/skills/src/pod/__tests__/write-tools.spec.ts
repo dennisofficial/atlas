@@ -38,6 +38,7 @@ const cloudStore = () => {
         ? null
         : { text: row.body, revision: row.revision, hash: `h-${row.name}` }
     },
+    files: async () => [],
     file: async () => null,
   }
 

@@ -11,7 +11,7 @@ import {
 
 import { scopedSettingsOf } from './scoped-settings'
 import { sessionDataOf, type DatabaseSource, type SessionOwner } from './session-data'
-import { skillFrontmattersOf, skillTextOf } from './skill-body'
+import { skillFilesOf, skillFrontmattersOf, skillFileBytesOf, skillTextOf } from './skill-body'
 import { skillIndexOf } from './skill-index'
 import { skillWriterOf } from './skill-writes'
 
@@ -56,10 +56,20 @@ const sourceOf = (args: {
         name: entry.name,
       })
     },
+    files: async (entry) => {
+      const owner = await args.owner()
+      if (owner === null) return []
+      return await skillFilesOf({
+        db: args.db(),
+        owner,
+        scope: entry.scope,
+        name: entry.name,
+      })
+    },
     file: async (entry, path) => {
       const owner = await args.owner()
       if (owner === null) return null
-      return await skillTextOf({
+      return await skillFileBytesOf({
         db: args.db(),
         owner,
         scope: entry.scope,

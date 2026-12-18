@@ -6,11 +6,21 @@ export type CloudSkillText = { scope: SkillScopeName; name: string; text: string
 
 export type CloudSkillBody = { text: string; revision: number; hash: string }
 
+export type CloudSkillFile = { path: string; isText: boolean; sizeBytes: number }
+
+export type CloudSkillFileBody = {
+  bytes: Uint8Array
+  isText: boolean
+  revision: number
+  hash: string
+}
+
 export type CloudSkillSource = {
   entries(): readonly CloudSkillEntry[]
+  files(entry: CloudSkillEntry): Promise<readonly CloudSkillFile[]>
   frontmatter(): Promise<readonly CloudSkillText[]>
   body(entry: CloudSkillEntry): Promise<CloudSkillBody | null>
-  file(entry: CloudSkillEntry, path: string): Promise<CloudSkillBody | null>
+  file(entry: CloudSkillEntry, path: string): Promise<CloudSkillFileBody | null>
 }
 
 export type CloudSkillWriteRequest = {
