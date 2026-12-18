@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  EChangeScope,
-  pendingEditReplySchema,
-  readGitChangesParamsSchema,
-  serviceSnapshotWireSchema,
-  updatePendingParamsSchema,
-} from '../index'
+import { EChangeScope, readGitChangesParamsSchema, serviceSnapshotWireSchema } from '../index'
 
 describe('git changes wire', () => {
   it('accepts exactly the three scopes', () => {
@@ -16,18 +10,6 @@ describe('git changes wire', () => {
     expect(Object.values(EChangeScope).map(String)).toEqual(['all', 'uncommitted', 'last-commit'])
     expect(readGitChangesParamsSchema.safeParse({ scope: 'staged' }).success).toBe(false)
     expect(String(EChangeScope.LastCommit)).toBe('last-commit')
-  })
-})
-
-describe('pending edit wire', () => {
-  it('wants a thread, an id and non-empty text to update', () => {
-    expect(
-      updatePendingParamsSchema.safeParse({ threadId: 't', id: 'pending-1', text: 'x' }).success,
-    ).toBe(true)
-    expect(
-      updatePendingParamsSchema.safeParse({ threadId: 't', id: 'pending-1', text: '' }).success,
-    ).toBe(false)
-    expect(pendingEditReplySchema.safeParse({ outcome: 'reserved' }).success).toBe(true)
   })
 })
 

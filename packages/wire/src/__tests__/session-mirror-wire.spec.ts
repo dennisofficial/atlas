@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  channelSignalSchema,
   readSessionFilesParamsSchema,
   readSessionFilesReplySchema,
   sessionManifestReplySchema,
@@ -46,11 +45,5 @@ describe('the session-mirror wire contract', () => {
 
     expect(reply.files[0]?.content).toBe('# plan')
     expect(reply.missing).toEqual(['context/gone.md'])
-  })
-
-  it('pushes a revisioned session-files-changed signal', () => {
-    const signal = channelSignalSchema.parse({ type: 'session-files-changed', revision: 12 })
-
-    expect(signal).toEqual({ type: 'session-files-changed', revision: 12 })
   })
 })

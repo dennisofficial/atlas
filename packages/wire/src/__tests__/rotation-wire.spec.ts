@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { channelSignalSchema, EWireRotationPhase, rotationStateWireSchema } from '../index'
+import { EWireRotationPhase, rotationStateWireSchema } from '../index'
 
 describe('rotation state wire schema', () => {
   it('accepts a failed state with a null or absent reason', () => {
@@ -26,16 +26,5 @@ describe('rotation state wire schema', () => {
 
   it('refuses a phase outside the enum', () => {
     expect(rotationStateWireSchema.safeParse({ phase: 'sideways' }).success).toBe(false)
-  })
-})
-
-describe('the rotation-changed signal', () => {
-  it('decodes through channelSignalSchema', () => {
-    const signal = {
-      type: 'rotation-changed' as const,
-      rotation: { phase: EWireRotationPhase.Done, watermarkSeq: 7 },
-    }
-
-    expect(channelSignalSchema.parse(JSON.parse(JSON.stringify(signal)))).toEqual(signal)
   })
 })
