@@ -1,3 +1,5 @@
+import { messageOf } from '@dltech/atlas-core'
+
 export const HOOK_BUDGET_MS = 5_000
 
 export enum EHookMishapKind {
@@ -10,9 +12,6 @@ export enum EHookMishapKind {
 export type HookMishap = { label: string; kind: EHookMishapKind; detail: string }
 
 export type OnHookMishap = (mishap: HookMishap) => void
-
-const detailOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 type Settled<T> = { value: T } | { mishap: HookMishap }
 
@@ -64,7 +63,7 @@ export async function withinBudget<T>(args: {
       return { value }
     } catch (error) {
       return {
-        mishap: { label: args.label, kind: EHookMishapKind.Threw, detail: detailOf(error) },
+        mishap: { label: args.label, kind: EHookMishapKind.Threw, detail: messageOf(error) },
       }
     }
   })()
