@@ -56,7 +56,12 @@ export function BackgroundRunView({
   const label = turnFoldLabelText({ label: span.label, duration: formatElapsed(span.durationMs) })
   const card =
     run.cards.length === 0 ? null : (
-      <SpawnGroupView members={[...run.cards]} now={now} onOpenAgent={onOpenAgent} />
+      <SpawnGroupView
+        groupKey={`cards:${run.id}`}
+        members={[...run.cards]}
+        now={now}
+        onOpenAgent={onOpenAgent}
+      />
     )
   const turnIdOf = new Map(run.fold.body.map((placed) => [placed.segment.id, placed.turnId]))
   const filesProps = span.files === null ? {} : { files: span.files }

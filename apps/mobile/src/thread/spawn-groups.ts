@@ -83,7 +83,7 @@ const groupRowOf = ({
     members,
     running,
     failed: !running && members.some(memberFailed),
-    open: overrideOf(key) ?? (running && members.length > 1),
+    open: overrideOf(key) ?? true,
   }
 }
 
@@ -97,7 +97,7 @@ export const aggregateGroupRowOf = ({
   answerId: string
 }): SpawnGroupRow => {
   const group = groupRowOf({ members, overrideOf: NEVER_OVERRIDDEN })
-  return { ...group, id: `${group.id}@${answerId}`, open: false }
+  return { ...group, id: `${group.id}@${answerId}` }
 }
 
 const groupOfRow = (row: ThreadRow): string | undefined => {

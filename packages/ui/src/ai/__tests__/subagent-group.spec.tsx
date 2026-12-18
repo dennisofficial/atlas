@@ -27,9 +27,9 @@ const body = (
 )
 
 describe('SubagentGroup markup', () => {
-  it('shows the header and keeps the rows mounted but hidden when settled and collapsed', () => {
+  it('shows the header and keeps the rows mounted but hidden when collapsed', () => {
     const html = renderToStaticMarkup(
-      <SubagentGroup {...props} running={false}>
+      <SubagentGroup {...props} running={false} defaultOpen={false}>
         {body}
       </SubagentGroup>,
     )
@@ -42,9 +42,9 @@ describe('SubagentGroup markup', () => {
     expect(html).toContain('hidden=""')
   })
 
-  it('reveals the rows when open', () => {
+  it('reveals the rows by default', () => {
     const html = renderToStaticMarkup(
-      <SubagentGroup {...props} running={false} defaultOpen>
+      <SubagentGroup {...props} running={false}>
         {body}
       </SubagentGroup>,
     )
@@ -134,7 +134,7 @@ describe('SubagentGroup markup', () => {
   })
 })
 
-describe('SubagentGroup auto-open', () => {
+describe('SubagentGroup disclosure', () => {
   beforeAll(() => {
     GlobalRegistrator.register()
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -165,6 +165,8 @@ describe('SubagentGroup auto-open', () => {
   const header = (container: Element) =>
     container.querySelector('button[aria-expanded]') as HTMLButtonElement | null
 
+  const expanded = (container: Element) => header(container)?.getAttribute('aria-expanded')
+
   const rowsHidden = (container: Element) =>
     container.querySelector('[data-slot="subagent-group-rows"]')?.hasAttribute('hidden') ?? null
 
@@ -173,86 +175,96 @@ describe('SubagentGroup auto-open', () => {
       element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     })
 
-  it('opens while a member runs and collapses once all settle', async () => {
-    const view = await mount(
-      <SubagentGroup {...props} running>
-        {body}
-      </SubagentGroup>,
-    )
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('true')
-    expect(rowsHidden(view.container)).toBe(false)
+  const one = {
+    ...props,
+    title: 'Prototype admin state pages',
+    counts: '1 running',
+    marks: [{ key: 'a', brand: EBrand.OpenAI, monogram: 'G', running: true }],
+  }
 
-    await view.render(
-      <SubagentGroup {...props} running={false}>
-        {body}
-      </SubagentGroup>,
-    )
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
-    expect(rowsHidden(view.container)).toBe(true)
-  })
-
-  it('keeps the operator choice over the running state', async () => {
-    const view = await mount(
-      <SubagentGroup {...props} running>
-        {body}
-      </SubagentGroup>,
-    )
-    await click(header(view.container))
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
-
-    await view.render(
-      <SubagentGroup {...props} running={false}>
-        {body}
-      </SubagentGroup>,
-    )
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
-
-    await view.render(
-      <SubagentGroup {...props} running>
-        {body}
-      </SubagentGroup>,
-    )
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
-    expect(rowsHidden(view.container)).toBe(true)
-  })
-
-  it('keeps a card of one collapsed while its member runs, and opens it on the operator toggle', async () => {
-    const one = {
-      ...props,
-      title: 'Land held fleet endings at release',
-      counts: '1 running',
-      marks: [{ key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: true }],
-    }
+  it('opens a card of one while its member runs', async () => {
     const view = await mount(
       <SubagentGroup {...one} running>
         {body}
       </SubagentGroup>,
     )
 
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('false')
-    expect(rowsHidden(view.container)).toBe(true)
-
-    await click(header(view.container))
-
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('true')
+    expect(expanded(view.container)).toBe('true')
     expect(rowsHidden(view.container)).toBe(false)
   })
 
-  it('lets the operator open a settled group and keeps it open', async () => {
+  it('opens a settled group, as a reloaded thread draws it', async () => {
     const view = await mount(
       <SubagentGroup {...props} running={false}>
         {body}
       </SubagentGroup>,
     )
+
+    expect(expanded(view.container)).toBe('true')
+    expect(rowsHidden(view.container)).toBe(false)
+  })
+
+  it('stays open when every member settles', async () => {
+    const view = await mount(
+      <SubagentGroup {...props} running>
+        {body}
+      </SubagentGroup>,
+    )
+    await view.render(
+      <SubagentGroup {...props} running={false}>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect(expanded(view.container)).toBe('true')
+    expect(rowsHidden(view.container)).toBe(false)
+  })
+
+  it('keeps the operator collapse across new state', async () => {
+    const view = await mount(
+      <SubagentGroup {...props} running>
+        {body}
+      </SubagentGroup>,
+    )
     await click(header(view.container))
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('true')
+    expect(expanded(view.container)).toBe('false')
 
     await view.render(
       <SubagentGroup {...props} running={false}>
         {body}
       </SubagentGroup>,
     )
-    expect(header(view.container)?.getAttribute('aria-expanded')).toBe('true')
+    expect(expanded(view.container)).toBe('false')
+
+    await view.render(
+      <SubagentGroup {...props} running>
+        {body}
+      </SubagentGroup>,
+    )
+    expect(expanded(view.container)).toBe('false')
+    expect(rowsHidden(view.container)).toBe(true)
+  })
+
+  it('follows a held open state and reports each toggle', async () => {
+    const changes: boolean[] = []
+    const handleOpenChange = (open: boolean) => changes.push(open)
+    const view = await mount(
+      <SubagentGroup {...props} running open={false} onOpenChange={handleOpenChange}>
+        {body}
+      </SubagentGroup>,
+    )
+    expect(expanded(view.container)).toBe('false')
+
+    await click(header(view.container))
+    expect(changes).toEqual([true])
+    expect(expanded(view.container)).toBe('false')
+
+    await view.render(
+      <SubagentGroup {...props} running open onOpenChange={handleOpenChange}>
+        {body}
+      </SubagentGroup>,
+    )
+    expect(expanded(view.container)).toBe('true')
     expect(rowsHidden(view.container)).toBe(false)
   })
 })

@@ -145,16 +145,17 @@ describe('the spawn group mounts', () => {
     expect(frame).toContain('Typecheck failed in apps/web after 3 attempts')
   })
 
-  it('keeps a card of one collapsed while its member runs', async () => {
+  it('opens a card of one while its member runs', async () => {
     const frame = await frameOf(
       <SpawnGroupBlock members={agentMembersOf([itemOf()])} cells={100} now={NOW} />,
       100,
     )
-    expect(frame).toContain('Move ubuntu-latest jobs to runbox')
     expect(frame).toContain('1 running')
+    expect(frame.split('Move ubuntu-latest jobs to runbox')).toHaveLength(3)
+    expect(frame).toContain('builder')
   })
 
-  it('hides the members behind the header once all settle', async () => {
+  it('keeps the members listed once all settle', async () => {
     const settled = FOUR.map((item) =>
       item.status === EAgentStatus.Running
         ? { ...item, status: EAgentStatus.Finished, endedAt: at(18) }
@@ -162,6 +163,22 @@ describe('the spawn group mounts', () => {
     )
     const frame = await frameOf(
       <SpawnGroupBlock members={agentMembersOf(settled)} cells={100} now={NOW} />,
+      100,
+    )
+    expect(frame).toContain('4 sub-agents')
+    expect(frame).toContain('Move all ubuntu-latest jobs to runbox')
+    expect(frame).toContain('Fix the flaky diff worker spec')
+  })
+
+  it('hides the members once the operator collapses the group', async () => {
+    const frame = await frameOf(
+      <SpawnGroupBlock
+        members={agentMembersOf(FOUR)}
+        cells={100}
+        now={NOW}
+        open={false}
+        onToggle={() => undefined}
+      />,
       100,
     )
     expect(frame).toContain('4 sub-agents')

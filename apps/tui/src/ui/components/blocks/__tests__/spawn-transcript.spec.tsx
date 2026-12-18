@@ -135,7 +135,7 @@ const landedLog = (): Event[] => [
 ]
 
 describe('a landed sub-agent', () => {
-  it('renders its ending as a collapsed spawn group instead of the notice rows', async () => {
+  it('renders its ending as an open spawn group instead of the notice rows', async () => {
     const events = landedLog()
     const model = deriveTranscript({ events, signals: [] })
     const spawns = spawnItemsOf({ events })
@@ -154,6 +154,8 @@ describe('a landed sub-agent', () => {
     )
 
     expect(frame).toContain('2 sub-agents')
+    expect(frame).toContain('read the tracing tree')
+    expect(frame).toContain('inventory the client')
     expect(frame).not.toContain('finished after')
   })
 })
