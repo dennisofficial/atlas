@@ -118,9 +118,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 1,
-      "outputPerMillion": 3,
-      "cacheReadPerMillion": 0.03
+      "inputPerMillion": 0.78,
+      "outputPerMillion": 2.34,
+      "cacheReadPerMillion": 0.02574
     },
     "effort": {
       "low": "low",
@@ -144,9 +144,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.6375,
-      "outputPerMillion": 1.9875,
-      "cacheReadPerMillion": 0.021356
+      "inputPerMillion": 0.85,
+      "outputPerMillion": 2.65,
+      "cacheReadPerMillion": 0.028475
     },
     "effort": {
       "low": "low",
@@ -1215,8 +1215,34 @@
     "maxOutputTokens": 393216,
     "cost": {
       "inputPerMillion": 0.034,
-      "outputPerMillion": 0.46,
-      "cacheReadPerMillion": 0.009
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.011
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "deepseek/deepseek-v4.1-flash-1214:tee"
+    },
+    "label": "DeepSeek V4.1 Flash 1214 (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 384000,
+    "cost": {
+      "inputPerMillion": 0.6,
+      "outputPerMillion": 1.45,
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "off": "none",
@@ -1746,9 +1772,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.0765,
-      "outputPerMillion": 0.2295,
-      "cacheReadPerMillion": 0.03825
+      "inputPerMillion": 0.032878,
+      "outputPerMillion": 0.120553,
+      "cacheReadPerMillion": 0.009225
     }
   },
   {
@@ -1787,9 +1813,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.032,
-      "outputPerMillion": 0.117,
-      "cacheReadPerMillion": 0.00864
+      "inputPerMillion": 0.04,
+      "outputPerMillion": 0.146,
+      "cacheReadPerMillion": 0.0108
     }
   },
   {
@@ -1848,9 +1874,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.096,
-      "outputPerMillion": 0.296,
-      "cacheReadPerMillion": 0.05664
+      "inputPerMillion": 0.12,
+      "outputPerMillion": 0.37,
+      "cacheReadPerMillion": 0.0708
     }
   },
   {
@@ -2550,9 +2576,9 @@
     ],
     "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.105,
-      "outputPerMillion": 0.3,
-      "cacheReadPerMillion": 0.0125
+      "inputPerMillion": 0.084,
+      "outputPerMillion": 0.24,
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "low": "low",
@@ -2575,9 +2601,9 @@
     ],
     "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.0525,
-      "outputPerMillion": 0.15,
-      "cacheReadPerMillion": 0.00625
+      "inputPerMillion": 0.042,
+      "outputPerMillion": 0.12,
+      "cacheReadPerMillion": 0.005
     },
     "effort": {
       "low": "low",
@@ -4768,9 +4794,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.18,
-      "outputPerMillion": 1.5,
-      "cacheReadPerMillion": 0.045
+      "inputPerMillion": 0.225,
+      "outputPerMillion": 1.88,
+      "cacheReadPerMillion": 0.05625
     }
   },
   {
@@ -4890,10 +4916,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 81920,
+    "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.32,
-      "outputPerMillion": 3.2
+      "inputPerMillion": 0.45,
+      "outputPerMillion": 3.2,
+      "cacheReadPerMillion": 0.1
     }
   },
   {
@@ -4912,9 +4939,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.249,
-      "outputPerMillion": 2.43,
-      "cacheReadPerMillion": 0.09462
+      "inputPerMillion": 0.31,
+      "outputPerMillion": 3.04,
+      "cacheReadPerMillion": 0.1178
     }
   },
   {
@@ -5086,11 +5113,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.45,
-      "outputPerMillion": 3,
-      "cacheReadPerMillion": 0.1
+      "inputPerMillion": 0.04,
+      "outputPerMillion": 1.35,
+      "cacheReadPerMillion": 0.018
     },
     "effort": {
       "off": "none",
@@ -5115,9 +5142,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 1.25,
-      "cacheReadPerMillion": 0.01632
+      "inputPerMillion": 0.075,
+      "outputPerMillion": 1.56,
+      "cacheReadPerMillion": 0.0204
     },
     "effort": {
       "off": "none",
@@ -5253,8 +5280,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.02,
-      "outputPerMillion": 0.15
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.36,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
@@ -5279,9 +5307,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.029,
-      "outputPerMillion": 0.175,
-      "cacheReadPerMillion": 0.00145
+      "inputPerMillion": 0.036,
+      "outputPerMillion": 0.22,
+      "cacheReadPerMillion": 0.0018
     },
     "effort": {
       "off": "none",
@@ -5707,9 +5735,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 0.24,
-      "cacheReadPerMillion": 0.012
+      "inputPerMillion": 0.02475,
+      "outputPerMillion": 0.099,
+      "cacheReadPerMillion": 0.01176
     },
     "effort": {
       "off": "none",
@@ -5735,9 +5763,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.0241,
-      "outputPerMillion": 0.0965,
-      "cacheReadPerMillion": 0.011399
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.24,
+      "cacheReadPerMillion": 0.02838
     },
     "effort": {
       "off": "none",
@@ -6607,8 +6635,8 @@
     "maxOutputTokens": 393216,
     "cost": {
       "inputPerMillion": 0.034,
-      "outputPerMillion": 0.46,
-      "cacheReadPerMillion": 0.009
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.011
     },
     "effort": {
       "off": "none",
@@ -6632,9 +6660,9 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.3,
-      "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.006
+      "inputPerMillion": 0.6,
+      "outputPerMillion": 1.45,
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "off": "none",
