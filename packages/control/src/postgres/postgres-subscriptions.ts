@@ -1,6 +1,7 @@
 import type { Tx } from '@dltech/atlas-db'
 import { jsonValueSchema, normalizedPrRepo, type JsonValue } from '@dltech/atlas-core'
 
+import { pollBackedIn } from './github-repo-coverage'
 import { expiresAtOf, expiryInstantOf } from './no-expiry'
 import {
   subscriptionSubjectKey,
@@ -28,13 +29,14 @@ export const upsertSubscriptionLeaseIn = async (
   const key = rowOf(params)
   const prNumber = prNumberOf(params)
   const expiresAt = new Date(params.expiresAt)
+  const pollBacked = await pollBackedIn({ tx: params.tx, repoFullName: key.repoFullName })
   await params.tx.orm.public.GithubSubscription.upsert({
     conflictOn: key,
     create: {
       ...key,
       kind: params.subject.kind,
       prNumber,
-      pollBacked: true,
+      pollBacked,
       expiresAt,
       liveUntil: expiresAt,
       events: [...params.events],
@@ -42,6 +44,7 @@ export const upsertSubscriptionLeaseIn = async (
     update: {
       kind: params.subject.kind,
       prNumber,
+      pollBacked,
       expiresAt,
       liveUntil: expiresAt,
       events: [...params.events],
@@ -183,6 +186,7 @@ export const insertSubscriptionRowIn = async (params: {
       provider: row.provider,
       kind: row.kind,
       prNumber: row.prNumber,
+      pollBacked: await pollBackedIn({ tx: params.tx, repoFullName: row.repoFullName }),
       target: row.target,
       label: row.label,
       createdBy: row.createdBy,
@@ -201,6 +205,7 @@ export const insertSubscriptionRowIn = async (params: {
 export const updateSubscriptionRowIn = async (params: {
   tx: Tx
   subscriptionId: string
+  repoFullName: string
   provider: string
   target: JsonValue
   label: string
@@ -212,6 +217,7 @@ export const updateSubscriptionRowIn = async (params: {
     id: params.subscriptionId,
   }).updateAndCount({
     provider: params.provider,
+    pollBacked: await pollBackedIn({ tx: params.tx, repoFullName: params.repoFullName }),
     target: params.target,
     label: params.label,
     events: [...params.events],

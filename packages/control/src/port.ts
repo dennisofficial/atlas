@@ -602,6 +602,7 @@ export interface ControlTx {
   insertSubscriptionRow(row: SubscriptionDraft): Promise<WrittenSubscriptionRow>
   updateSubscriptionRow(params: {
     subscriptionId: string
+    repoFullName: string
     provider: string
     target: JsonValue
     label: string

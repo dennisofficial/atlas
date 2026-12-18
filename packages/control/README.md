@@ -10,7 +10,8 @@ a thread's event log.
 - The session lifecycle: create, title, rename, archive, mark read, and the peer and teammate messages.
 - The thread record: the hash-chained event log, the reads, the blobs and the plugin views.
 - The holder leases, the claims, the pod wakes, the pod park state and the host presence.
-- The inbox, the subscriptions and their endings.
+- The inbox, the subscriptions and their endings, and whether polling has to keep a subscription
+  fresh (`pollBacked`, read from the App installations and active hooks that cover its repo).
 - The terminals, the worktree changes and the change-blob garbage collection.
 - The routines: the rows, the runs and the due check.
 - The sandbox run rows and the compute sum.

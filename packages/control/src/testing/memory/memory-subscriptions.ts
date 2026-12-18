@@ -61,6 +61,7 @@ export const insertSubscriptionRowIn = (params: {
 export const updateSubscriptionRowIn = (params: {
   state: State
   subscriptionId: string
+  repoFullName: string
   provider: string
   target: SubscriptionRow['target']
   label: string
