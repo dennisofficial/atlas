@@ -58,12 +58,12 @@ const overrideFor = (key: string, value: boolean) => (candidate: string) =>
   candidate === key ? value : undefined
 
 describe('groupedSpawnRowsOf', () => {
-  it('draws a lone spawn as a collapsed card of one', () => {
+  it('draws a lone spawn as an open card of one', () => {
     const rows = groupedSpawnRowsOf({ rows: [spawnOf()], overrideOf: overrideNever })
 
     expect(rows).toHaveLength(1)
     expect(rows[0]?.kind).toBe(ERowKind.SpawnGroup)
-    expect(rows[0]?.kind === ERowKind.SpawnGroup ? rows[0].open : true).toBe(false)
+    expect(rows[0]?.kind === ERowKind.SpawnGroup ? rows[0].open : false).toBe(true)
   })
 
   it('collects two or more consecutive spawns of one spawn step into one group keyed on the first agent', () => {
@@ -123,21 +123,21 @@ describe('groupedSpawnRowsOf', () => {
     expect(group?.open).toBe(false)
   })
 
-  it('collapses a running group when it settles untouched', () => {
+  it('keeps a group open when it settles untouched', () => {
     const [group] = groupsIn({ rows: settled() })
 
     expect(group?.running).toBe(false)
-    expect(group?.open).toBe(false)
+    expect(group?.open).toBe(true)
   })
 
-  it('stays open once the operator opens a settled group', () => {
+  it('stays collapsed once the operator collapses a settled group', () => {
     const [group] = groupsIn({
       rows: settled(),
-      overrideOf: overrideFor('spawn-group:thr_child', true),
+      overrideOf: overrideFor('spawn-group:thr_child', false),
     })
 
     expect(group?.running).toBe(false)
-    expect(group?.open).toBe(true)
+    expect(group?.open).toBe(false)
   })
 })
 
@@ -169,7 +169,7 @@ describe('toggledOverrideOf', () => {
 })
 
 describe('aggregateGroupRowOf', () => {
-  it('keys the aggregate on the run anchor and its answer and starts collapsed', () => {
+  it('keys the aggregate on the run anchor and its answer and starts open', () => {
     const group = aggregateGroupRowOf({
       members: [
         spawnOf({ id: 's1', agentId: 'first', status: EAgentStatus.Finished }),
@@ -179,7 +179,7 @@ describe('aggregateGroupRowOf', () => {
     })
 
     expect(group.id).toBe('spawn-group:first@a1')
-    expect(group.open).toBe(false)
+    expect(group.open).toBe(true)
     expect(group.failed).toBe(true)
     expect(group.members.map((member) => member.id)).toEqual(['s1', 'evt_fail'])
   })
@@ -191,17 +191,17 @@ describe('aggregateGroupRowOf', () => {
     )
   })
 
-  it('lets the operator open an aggregate card through its override', () => {
+  it('lets the operator collapse an aggregate card through its override', () => {
     const aggregate = aggregateGroupRowOf({
       members: [spawnOf({ status: EAgentStatus.Finished })],
       answerId: 'a1',
     })
     const rows = groupedSpawnRowsOf({
       rows: [aggregate],
-      overrideOf: overrideFor(aggregate.id, true),
+      overrideOf: overrideFor(aggregate.id, false),
     })
 
-    expect(rows.map((row) => (row.kind === ERowKind.SpawnGroup ? row.open : null))).toEqual([true])
+    expect(rows.map((row) => (row.kind === ERowKind.SpawnGroup ? row.open : null))).toEqual([false])
   })
 
   it('does not merge a card that follows the aggregate into its own group again', () => {
@@ -266,7 +266,7 @@ describe('dockRowsOf', () => {
     expect(group.open).toBe(true)
   })
 
-  it('draws a lone running shell as a collapsed card of its own with its command', () => {
+  it('draws a lone running shell as an open card of its own with its command', () => {
     const rows = dockRowsOf({
       docked: [],
       shells: [
@@ -283,35 +283,35 @@ describe('dockRowsOf', () => {
     expect(rows).toHaveLength(1)
     const group = rows[0]
     if (group?.kind !== ERowKind.SpawnGroup) throw new Error('expected a group')
-    expect(group.open).toBe(false)
+    expect(group.open).toBe(true)
     expect(group.members[0]).toMatchObject({ kind: ERowKind.Shell, command: 'bun run watch' })
   })
 
-  it('keeps a lone docked agent collapsed while it runs, and opens it on the operator toggle', () => {
+  it('opens a lone docked agent while it runs, and collapses it on the operator toggle', () => {
     const untouched = dockRowsOf({ docked: [itemOf()], shells: [], overrideOf: overrideNever })
-    const opened = dockRowsOf({
+    const collapsed = dockRowsOf({
       docked: [itemOf()],
       shells: [],
-      overrideOf: overrideFor('spawn-group:thr_child', true),
+      overrideOf: overrideFor('spawn-group:thr_child', false),
     })
 
-    expect(untouched[0]?.kind === ERowKind.SpawnGroup ? untouched[0].open : true).toBe(false)
-    expect(opened[0]?.kind === ERowKind.SpawnGroup ? opened[0].open : false).toBe(true)
+    expect(untouched[0]?.kind === ERowKind.SpawnGroup ? untouched[0].open : false).toBe(true)
+    expect(collapsed[0]?.kind === ERowKind.SpawnGroup ? collapsed[0].open : true).toBe(false)
   })
 
-  it('collapses a settled dock group unless the operator opens it', () => {
+  it('keeps a settled dock group open unless the operator collapses it', () => {
     const docked = [
       itemOf({ agentId: 'first', status: EAgentStatus.Finished }),
       itemOf({ agentId: 'second', status: EAgentStatus.Failed }),
     ]
     const untouched = dockRowsOf({ docked, shells: [], overrideOf: overrideNever })
-    const opened = dockRowsOf({
+    const collapsed = dockRowsOf({
       docked,
       shells: [],
-      overrideOf: overrideFor('spawn-group:first', true),
+      overrideOf: overrideFor('spawn-group:first', false),
     })
 
-    expect(untouched[0]?.kind === ERowKind.SpawnGroup ? untouched[0].open : true).toBe(false)
-    expect(opened[0]?.kind === ERowKind.SpawnGroup ? opened[0].open : false).toBe(true)
+    expect(untouched[0]?.kind === ERowKind.SpawnGroup ? untouched[0].open : false).toBe(true)
+    expect(collapsed[0]?.kind === ERowKind.SpawnGroup ? collapsed[0].open : true).toBe(false)
   })
 })

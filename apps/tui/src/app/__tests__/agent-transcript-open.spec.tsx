@@ -59,18 +59,12 @@ describe('a nested spawn inside a sub-agent transcript', () => {
         live: true,
       })
 
-      const frame = await frameWhen({
+      await frameWhen({
         setup,
         holds: (text) => text.includes('inventory the client'),
         within: WITHIN,
         describe: 'the nested spawn card',
       })
-      const head = frame.split('\n').findIndex((line) => line.includes('inventory the client'))
-      expect(head).toBeGreaterThanOrEqual(0)
-      const title = (frame.split('\n')[head] ?? '').indexOf('inventory the client')
-
-      await setup.mockMouse.click(title + 2, head)
-      await setup.flush()
 
       const expanded = await frameWhen({
         setup,

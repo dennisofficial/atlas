@@ -30,7 +30,9 @@ export interface SubagentGroupProps {
   failed?: boolean
   marks: SubagentGroupMark[]
   tileCap?: number
+  open?: boolean
   defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
   children: ReactNode
 }
 
@@ -95,12 +97,17 @@ export function SubagentGroup({
   failed = false,
   marks,
   tileCap = SUBAGENT_TILE_CAP,
-  defaultOpen,
+  open: heldOpen,
+  defaultOpen = true,
+  onOpenChange,
   children,
 }: SubagentGroupProps) {
-  const [userOpen, setUserOpen] = useState<boolean>()
-  const open = userOpen ?? defaultOpen ?? (running && marks.length > 1)
-  const handleToggle = () => setUserOpen(!open)
+  const [ownOpen, setOwnOpen] = useState(defaultOpen)
+  const open = heldOpen ?? ownOpen
+  const handleToggle = () => {
+    setOwnOpen(!open)
+    onOpenChange?.(!open)
+  }
   const shown = marks.length > tileCap ? marks.slice(0, tileCap) : marks
   const hidden = marks.length - shown.length
 

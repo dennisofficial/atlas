@@ -48,7 +48,7 @@ export function SpawnGroupBlock(props: {
     () => props.members.some((member) => cardMemberRunning(member)),
     [props.members],
   )
-  const expanded = props.open ?? (running && props.members.length > 1)
+  const expanded = props.open ?? true
   const [showAll, setShowAll] = useState(false)
 
   const shown = useMemo(
