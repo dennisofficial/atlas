@@ -54,7 +54,7 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 
 ### Built-in skills
 
-The source of the five built-in skills is `plugins/skills/skills`. Run `bun run generate` in this package after you change it.
+The source of the six built-in skills is `plugins/skills/skills`. Run `bun run generate` in this package after you change it.
 - `BUILT_IN_SKILL_NAMES`: the names of the built-in skills, from the pod tier.
 - `BUILT_IN_SKILL_CATALOGUE`: the name, the description, the entry digest and the digested resource files of each built-in skill. The API serves it.
 - `builtInSkills`, `builtInSkillEntry`, `builtInSkillNames`, `isBuiltInSkillName`: lookups over that catalogue.
