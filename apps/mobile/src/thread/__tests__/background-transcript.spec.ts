@@ -97,7 +97,7 @@ const answer = (): TranscriptEntry => ({
 })
 
 describe('foldedRowsOf on rows built from a real transcript', () => {
-  it('folds a real sub-agent report with the card it belongs to', () => {
+  it('draws a real sub-agent report and its card where they landed', () => {
     const rows = rowsOf({
       entries: [
         operatorSaid('u1'),
@@ -126,27 +126,12 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
     const closed = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
     expect(idsOf(closed)).toEqual([
       'u1',
-      'fold:work:run-a',
-      'spawn-group:shell:sh_1@answer',
-      'answer',
-    ])
-
-    const open = foldedRowsOf({
-      rows,
-      running: false,
-      openFolds: new Set(['fold:work:run-a']),
-      answerIds: ANSWER,
-    })
-    expect(idsOf(open)).toEqual([
-      'u1',
-      'fold:work:run-a',
       'work:run-a',
       'shell:sh_1',
       'r1',
       'evt_spawn',
       'work:run-b',
       'answer',
-      'fold:work:run-a:collapse',
     ])
   })
 
@@ -172,7 +157,7 @@ describe('foldedRowsOf on rows built from a real transcript', () => {
     expect(idsOf(closed).at(-1)).toBe('answer')
   })
 
-  it('keeps a teammate report outside the card aggregate', () => {
+  it('keeps a teammate report in place above the turn it woke', () => {
     const rows = rowsOf({
       entries: [
         operatorSaid('u1'),
@@ -369,7 +354,7 @@ describe('a clean ending that outlived the reply', () => {
     expect(idsOf(closed)).toEqual(['u1', 'fold:answer', 'answer'])
   })
 
-  it('hides a late ending in a run whose card is its only work', () => {
+  it('hides a late ending under the summary of the reply it followed', () => {
     const rows = rowsOf({
       entries: [operatorSaid('u1'), shellEnded(), answer(), shellEndedClean()],
       working: false,
@@ -379,13 +364,11 @@ describe('a clean ending that outlived the reply', () => {
     const open = foldedRowsOf({
       rows,
       running: false,
-      openFolds: new Set(['fold:shell:sh_1']),
+      openFolds: new Set(['fold:answer']),
       answerIds: ANSWER,
     })
 
-    expect(idsOf(closed)).not.toContain('shell-ok')
-    expect(idsOf(closed).at(-1)).toBe('answer')
-    expect(idsOf(open)).toContain('shell-ok')
+    expect(idsOf(closed)).toEqual(['u1', 'shell:sh_1', 'fold:answer', 'answer'])
     expect(idsOf(open).filter((id) => id === 'shell-ok')).toHaveLength(1)
   })
 

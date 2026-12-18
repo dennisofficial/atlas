@@ -11,7 +11,7 @@ import {
 } from '../background-rows'
 import { ENoticeTone, ETranscriptKind, type TranscriptItem } from '../transcript-items'
 import type { ToolCallItem } from '../transcript-tools'
-import { feedRowsOf, type SpawnFeed } from '../transcript-spawn-feed'
+import { feedRowsOf, EFeedRow, type SpawnFeed } from '../transcript-spawn-feed'
 import { ETurnKind, turnsOf } from '../transcript-turns'
 
 const at = (second: number): string => new Date(Date.UTC(2026, 11, 11, 10, 0, second)).toISOString()
@@ -110,8 +110,13 @@ const noticeIdsOf = (run: BackgroundRun | undefined): string[] =>
     row.kind === 'turn' && row.turn.kind === ETurnKind.Notice ? [row.turn.id] : [],
   )
 
-const shellCommandsOf = (run: BackgroundRun | undefined): (string | undefined)[] =>
-  (run?.cards ?? []).map((member) => (member.kind === 'shell' ? member.item.command : undefined))
+const memberItemsOf = (run: BackgroundRun | undefined) =>
+  (run?.rows ?? []).flatMap((row) =>
+    row.kind === EFeedRow.Spawns ? row.members.map((member) => member.item) : [],
+  )
+
+const cardRunsOf = (runs: BackgroundRun[]): string[] =>
+  runs.filter((run) => run.rows.some((row) => row.kind === EFeedRow.Spawns)).map((run) => run.id)
 
 const twoCleanShells: TranscriptItem[] = [
   user('u1', 0),
@@ -123,7 +128,7 @@ const twoCleanShells: TranscriptItem[] = [
 
 describe('a turn that finished two background shells cleanly', () => {
   it('draws no card, because a clean ending is an ordinary command', () => {
-    expect(turnRunOf({ items: twoCleanShells })?.cards).toEqual([])
+    expect(cardRunsOf(runsOfItems({ items: twoCleanShells }))).toEqual([])
   })
 
   it('folds the run behind the reply', () => {
@@ -152,8 +157,8 @@ describe('a turn that failed one background shell and finished another', () => {
     endedAt: at(9),
   } as const
 
-  const run = () =>
-    turnRunOf({
+  const runs = () =>
+    runsOfItems({
       items: [
         user('u1', 0),
         tools('run-a', 1, [call('c1')]),
@@ -164,17 +169,23 @@ describe('a turn that failed one background shell and finished another', () => {
       shells: { docked: [], landed: new Map([['n2', failedShell]]) },
     })
 
-  it('draws a card holding only the failed shell', () => {
-    expect(shellCommandsOf(run())).toEqual(['bun run lint'])
+  it('draws the failed shell as its own card run below the work', () => {
+    expect(runs().map((run) => run.id)).toEqual(['u1', 'turn:u1', 'sh_bad', 'turn:n2'])
+    expect(memberItemsOf(runs()[2])).toEqual([failedShell])
+    expect(runs()[2]?.fold).toBeNull()
   })
 
   it('folds the successful shell away with the work instead of drawing it', () => {
-    expect(noticeIdsOf(run())).toEqual(['n1'])
-    expect(run()?.fold?.rows).toEqual([])
+    expect(noticeIdsOf(runs()[1])).toEqual(['n1'])
+    expect(foldedOf(runs(), 1)?.fold.rows).toEqual([])
   })
 
   it('keeps the work segments in the fold body', () => {
-    expect(run()?.fold?.body.map((placed) => placed.segment.kind)).toEqual(['work'])
+    expect(foldedOf(runs(), 1)?.fold.body.map((placed) => placed.segment.kind)).toEqual(['work'])
+  })
+
+  it('draws the reply as the ordinary turn that follows the card', () => {
+    expect(runs()[3]?.fold).toBeNull()
   })
 })
 
@@ -270,28 +281,5 @@ describe('a live turn that killed a background shell mid-turn', () => {
     const runs = backgroundFeedRunsOf({ rows, answers: new Set(), running: false })
 
     expect(foldedOf(runs, runs.length - 1)).not.toBeNull()
-  })
-})
-
-describe('a background shell that is still running', () => {
-  it('docks it below the reply', () => {
-    const running = {
-      id: 'sh_watch',
-      command: 'bun run watch',
-      tone: EShellTone.Running,
-      at: at(1),
-    } as const
-    const turns = turnsOf({ items: [user('u1', 0), reply('reply', 2)], working: false })
-    const rows = feedRowsOf({
-      turns,
-      feed: {
-        docked: [],
-        landedIds: new Set(),
-        spawns: [],
-        shells: { docked: [running], landed: new Map() },
-      },
-    })
-
-    expect(rows.at(-1)?.id).toBe('spawn-dock')
   })
 })

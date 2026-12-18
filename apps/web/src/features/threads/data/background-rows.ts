@@ -2,13 +2,13 @@ import {
   backgroundFoldSpanOf,
   backgroundRunsOf,
   EBackgroundRow,
-  ECardMemberKind,
   eventIdOfEntryKey,
   type BackgroundRun as Run,
   type TurnFoldSpan,
 } from '@dltech/atlas-client/transcript'
 
-import { DOCK_ROW_ID, EFeedRow, type FeedRow, type WebCardMember } from './transcript-spawn-feed'
+import { isLiveTurn } from './is-live-turn'
+import { DOCK_ROW_ID, EFeedRow, type FeedRow } from './transcript-spawn-feed'
 import { foldRowsOf, openingOf, turnPartOf, type FoldRow } from './turn-fold'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Segment } from './transcript-turns'
 
@@ -28,7 +28,6 @@ type BackgroundFold = {
 export type BackgroundRun = {
   id: string
   rows: readonly FeedRow[]
-  cards: readonly WebCardMember[]
   running: boolean
   fold: BackgroundFold | null
 }
@@ -38,28 +37,15 @@ export type FoldedBackgroundRun = BackgroundRun & { fold: BackgroundFold }
 export const foldedRunOf = (run: BackgroundRun): FoldedBackgroundRun | null =>
   run.fold === null ? null : { ...run, fold: run.fold }
 
-const cardAgentIdsOf = (row: FeedRow): readonly string[] => {
-  if (row.kind === EFeedRow.Spawns)
-    return row.members.flatMap((member) =>
-      member.kind === ECardMemberKind.Agent ? [member.item.agentId] : [],
-    )
-  return row.turn.kind === ETurnKind.Report ? [row.turn.item.agentId] : []
-}
-
 const lastMessageIn = (turn: AgentTurn) =>
   turn.segments.findLast((segment) => segment.kind === ESegmentKind.Message)
 
 function backgroundKindOf(args: { row: FeedRow; answers: ReadonlySet<string> }): EBackgroundRow {
   const { row } = args
   if (row.kind === EFeedRow.Spawns) {
-    return row.id === DOCK_ROW_ID ? EBackgroundRow.Dock : EBackgroundRow.Card
+    return row.id === DOCK_ROW_ID ? EBackgroundRow.Dock : EBackgroundRow.Boundary
   }
   const { turn } = row
-  if (turn.kind === ETurnKind.Report) {
-    return turn.item.attachments?.length || turn.item.failed
-      ? EBackgroundRow.Boundary
-      : EBackgroundRow.Report
-  }
   if (turn.kind === ETurnKind.Notice) {
     return turn.item.shellEnded === true ? EBackgroundRow.Settled : EBackgroundRow.Boundary
   }
@@ -103,6 +89,12 @@ const foldOf = (args: { run: Run<FeedRow>; previous: FeedRow | undefined }): Bac
   }
 }
 
+const hasLiveTurn = (run: Run<FeedRow>): boolean =>
+  run.rows.some((row) => row.kind === EFeedRow.Turn && isLiveTurn(row.turn))
+
+const stillRunning = (args: { run: Run<FeedRow>; working: boolean }): boolean =>
+  args.run.running || (args.working && args.run.answer === undefined && hasLiveTurn(args.run))
+
 export const absorbsShellEnding = (row: FeedRow): boolean =>
   row.kind === EFeedRow.Turn &&
   row.turn.kind === ETurnKind.Notice &&
@@ -113,9 +105,8 @@ function foldNeededOf(args: {
   previous: FeedRow | undefined
 }): BackgroundFold | null {
   if (args.run.running) return null
-  const fold = foldOf(args)
-  if (args.run.cards.length > 0) return fold
   if (!args.run.rows.some(absorbsShellEnding)) return null
+  const fold = foldOf(args)
   return fold.hasWork || args.run.answer !== undefined ? fold : null
 }
 
@@ -128,12 +119,13 @@ export function backgroundFeedRunsOf(args: {
     rows: args.rows,
     running: args.running,
     kindOf: (row) => backgroundKindOf({ row, answers: args.answers }),
-    agentsOf: cardAgentIdsOf,
-  }).map((run, index, runs) => ({
-    id: run.rows[0]?.id ?? DOCK_ROW_ID,
-    rows: run.rows,
-    cards: run.cards.flatMap((row) => (row.kind === EFeedRow.Spawns ? row.members : [])),
-    running: run.running,
-    fold: foldNeededOf({ run, previous: runs[index - 1]?.rows.at(-1) }),
-  }))
+  }).map((run, index, runs) => {
+    const running = stillRunning({ run, working: args.running })
+    return {
+      id: run.rows[0]?.id ?? DOCK_ROW_ID,
+      rows: run.rows,
+      running,
+      fold: foldNeededOf({ run: { ...run, running }, previous: runs[index - 1]?.rows.at(-1) }),
+    }
+  })
 }

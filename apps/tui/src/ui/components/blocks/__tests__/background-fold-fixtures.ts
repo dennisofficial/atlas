@@ -118,7 +118,7 @@ export const call = (id: string, state = ECallState.Ok): ToolCall => ({
 export const tools = (key: string, calls: readonly ToolCall[]): TranscriptEntry =>
   toolsRanEntry({ key, openedBy: calls[0]?.callId ?? toCallId('c0'), calls })
 
-export const turnEnded = (): TurnEndedEntry => ({
+export const turnEnded = (over: Partial<TurnEndedEntry> = {}): TurnEndedEntry => ({
   kind: EEntryKind.TurnEnded,
   author: EAuthor.Model,
   key: 'turn-1',
@@ -127,6 +127,7 @@ export const turnEnded = (): TurnEndedEntry => ({
   outputTokens: 0,
   endedAt: AT,
   interrupted: false,
+  ...over,
 })
 
 export const spawnItemOf = (over: Partial<SpawnItem> = {}): SpawnItem => ({
@@ -155,17 +156,6 @@ export const card = (items: readonly SpawnItem[]): SpawnDisplayEntry => ({
 export const foldOf = (rows: readonly TranscriptRow[]): FoldRow => {
   const found = rows.find((row): row is FoldRow => row.kind === EFoldRowKind.Fold)
   if (found === undefined) throw new Error('expected a fold row')
-  return found
-}
-
-export const groupOf = (
-  rows: readonly TranscriptRow[],
-): Extract<TranscriptRow, { kind: ESpawnDisplayKind.Group }> => {
-  const found = rows.find(
-    (row): row is Extract<TranscriptRow, { kind: ESpawnDisplayKind.Group }> =>
-      row.kind === ESpawnDisplayKind.Group && row.key.startsWith('spawn-group:bg:'),
-  )
-  if (found === undefined) throw new Error('expected an aggregate card')
   return found
 }
 

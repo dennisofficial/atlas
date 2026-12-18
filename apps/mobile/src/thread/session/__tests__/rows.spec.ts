@@ -5,6 +5,7 @@ import { createTranscriptFold } from '@dltech/atlas-client/transcript'
 import { EAgentStatus, ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../../rows'
+import { groupedSpawnRowsOf } from '../../spawn-groups'
 import { eventSchema } from '../registered-plugins'
 import { createThreadDurable, durableThreadOf, threadModelOf, viewOf } from '../rows'
 
@@ -290,5 +291,71 @@ describe('viewOf for a sub-agent spawn', () => {
       status: EAgentStatus.Finished,
       result: 'Found 3 issues',
     })
+  })
+})
+
+describe('viewOf for a fleet that ends one member at a time', () => {
+  const fleetSpawn = (seq: number, agentId: string) => ({
+    ...envelope(seq),
+    type: 'agent-spawned',
+    agentId,
+    agentType: 'explore',
+    intent: 'vault audit',
+    mode: 'fresh',
+    group: 'step-1',
+  })
+
+  const fleetEnding = (args: { seq: number; agentId: string; held?: boolean }) => ({
+    ...envelope(args.seq),
+    type: 'agent-ended',
+    agentId: args.agentId,
+    agentType: 'explore',
+    intent: 'vault audit',
+    status: 'finished',
+    prose: `${args.agentId} done`,
+    turns: 1,
+    toolCalls: 1,
+    ...(args.held === true ? { held: true } : {}),
+  })
+
+  const reply = {
+    ...envelope(5),
+    type: 'assistant-said',
+    parts: [{ type: 'text', text: 'picked it up' }],
+  }
+
+  const heldFleet = (): SessionSnapshot =>
+    snapshotOf([
+      said,
+      fleetSpawn(2, 'thr_a'),
+      fleetSpawn(3, 'thr_b'),
+      fleetEnding({ seq: 4, agentId: 'thr_a', held: true }),
+      reply,
+      fleetEnding({ seq: 6, agentId: 'thr_b' }),
+    ])
+
+  it('keeps a held member card at its own ending, above the reply it outlived', () => {
+    const view = viewAt({ snapshot: heldFleet() })
+
+    expect(view.rows.map((row) => (row.kind === ERowKind.Spawn ? row.agentId : row.kind))).toEqual([
+      ERowKind.Message,
+      'thr_a',
+      ERowKind.Message,
+      'thr_b',
+    ])
+  })
+
+  it('leaves the two cards apart, one on each side of the reply', () => {
+    const view = viewAt({ snapshot: heldFleet() })
+    const groups = groupedSpawnRowsOf({ rows: view.rows, overrideOf: () => undefined }).filter(
+      (row) => row.kind === ERowKind.SpawnGroup,
+    )
+
+    expect(groups).toHaveLength(2)
+    expect(
+      groups.flatMap((group) =>
+        group.members.flatMap((member) => (member.kind === ERowKind.Spawn ? [member.agentId] : [])),
+      ),
+    ).toEqual(['thr_a', 'thr_b'])
   })
 })

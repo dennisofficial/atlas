@@ -16,7 +16,6 @@ import { ESegmentKind, ETurnKind } from '../data/transcript-turns'
 import type { FoldRow } from '../data/turn-fold'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
 import { GalleryTurn } from './transcript-gallery'
-import { SpawnGroupView } from './transcript-agents'
 import { SegmentView } from './transcript-segment'
 import { ToolRow } from './transcript-tool-row'
 
@@ -36,7 +35,6 @@ export function BackgroundRunView({
   run,
   renderRow,
   now,
-  onOpenAgent,
   onOpenChanges,
   resume,
   open,
@@ -45,7 +43,6 @@ export function BackgroundRunView({
   run: FoldedBackgroundRun
   renderRow: RenderFeedRow
   now: number
-  onOpenAgent: ((id: string) => void) | null
   onOpenChanges: ((path: string) => void) | null
   resume: TranscriptResume | null
   open: boolean
@@ -54,15 +51,6 @@ export function BackgroundRunView({
   const turnId = turnIdIn(run)
   const { span } = run.fold
   const label = turnFoldLabelText({ label: span.label, duration: formatElapsed(span.durationMs) })
-  const card =
-    run.cards.length === 0 ? null : (
-      <SpawnGroupView
-        groupKey={`cards:${run.id}`}
-        members={[...run.cards]}
-        now={now}
-        onOpenAgent={onOpenAgent}
-      />
-    )
   const turnIdOf = new Map(run.fold.body.map((placed) => [placed.segment.id, placed.turnId]))
   const filesProps = span.files === null ? {} : { files: span.files }
   const segmentNode = (placed: PlacedSegment) => (
@@ -114,7 +102,6 @@ export function BackgroundRunView({
           {header}
           {body}
           {stoppedNode}
-          {card}
           {answer}
         </div>
       </GalleryTurn>

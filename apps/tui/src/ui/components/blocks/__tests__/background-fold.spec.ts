@@ -19,21 +19,30 @@ import {
   answerIds,
   call,
   card,
+  dock,
   entry,
   foldOf,
-  groupOf,
   keysOf,
-  reported,
+  operatorSaid,
   said,
   spawnItemOf,
-  operatorSaid,
   thought,
   tools,
   turnEnded,
 } from './background-fold-fixtures'
 
-describe('backgroundFoldRowsOf', () => {
-  it('folds work and a settled card into one summary and one card above the answer', () => {
+const secondTurnAnswers = new Set([ANSWER_ID, 'evt_answer2'])
+
+const foldedOf = (
+  rows: readonly SpawnDisplayEntry[],
+  over: Partial<Parameters<typeof backgroundFoldRowsOf>[0]> = {},
+) => backgroundFoldRowsOf({ rows, running: false, answerIds, openFolds: new Set(), ...over })
+
+const isFold = (rows: readonly { kind: string }[]): boolean =>
+  rows.some((row) => row.kind === EFoldRowKind.Fold)
+
+describe('a card that lands after a reply', () => {
+  it('stays in place between the work and the reply', () => {
     const rows = [
       entry(thought('t1')),
       card([spawnItemOf()]),
@@ -41,183 +50,28 @@ describe('backgroundFoldRowsOf', () => {
       entry(said(`${ANSWER_ID}#0`)),
     ]
 
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-
-    const fold = foldOf(folded)
-    expect(fold.label.startsWith('Worked')).toBe(true)
-    expect(keysOf(folded)).toEqual([fold.key, groupOf(folded).key, `${ANSWER_ID}#0`])
-    expect(folded.at(-1)).toBe(rows.at(-1))
+    expect(keysOf(foldedOf(rows))).toEqual(['t1', 'spawn-group:thr_a', 'x1', `${ANSWER_ID}#0`])
   })
 
-  it('restores the original chronological rows once opened, with no aggregate card', () => {
+  it('renders below the last reply when no turn follows it', () => {
     const rows = [
       entry(thought('t1')),
-      card([spawnItemOf()]),
       entry(tools('x1', [call('c1')])),
-      entry(said(`${ANSWER_ID}#0`)),
-    ]
-
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(['fold:bg:t1']),
-    })
-
-    expect(keysOf(folded)).toEqual([
-      'fold:bg:t1',
-      't1',
-      'spawn-group:thr_a',
-      'x1',
-      `${ANSWER_ID}#0`,
-      'fold:bg:t1:collapse',
-    ])
-  })
-
-  it('folds one work part with one card', () => {
-    const rows = [entry(thought('t1')), card([spawnItemOf()]), entry(said(`${ANSWER_ID}#0`))]
-
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-
-    expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
-    expect(groupOf(folded)).toBeDefined()
-  })
-
-  it('renders a running run in place with its landed card inline', () => {
-    const rows = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
-
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: true,
-      answerIds,
-      openFolds: new Set(),
-    })
-
-    expect(folded.some((row) => row.kind === EFoldRowKind.Fold)).toBe(false)
-    expect(keysOf(folded)).toEqual(['t1', 'spawn-group:thr_a'])
-  })
-
-  it('keeps a running run in place even when its would-be fold is open', () => {
-    const rows = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
-
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: true,
-      answerIds,
-      openFolds: new Set(['fold:bg:t1']),
-    })
-
-    expect(folded.some((row) => row.kind === EFoldRowKind.Fold)).toBe(false)
-    expect(keysOf(folded)).toEqual(['t1', 'spawn-group:thr_a'])
-  })
-
-  it('folds a run with a card only once the answer lands', () => {
-    const live = [entry(thought('t1', { streaming: true })), card([spawnItemOf()])]
-    const answered = [...live, entry(said(`${ANSWER_ID}#0`))]
-
-    expect(
-      backgroundFoldRowsOf({ rows: live, running: true, answerIds, openFolds: new Set() }).some(
-        (row) => row.kind === EFoldRowKind.Fold,
-      ),
-    ).toBe(false)
-
-    const after = backgroundFoldRowsOf({
-      rows: answered,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-    expect(foldOf(after)).toMatchObject({ key: 'fold:bg:t1', open: false })
-    expect(keysOf(after)).toContain(`${ANSWER_ID}#0`)
-  })
-
-  it('keeps a failed call visible inside the folded summary', () => {
-    const rows = [
-      entry(thought('t1')),
-      entry(tools('x1', [call('c1', ECallState.Failed)])),
-      card([spawnItemOf()]),
-      entry(said(`${ANSWER_ID}#0`)),
-    ]
-
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-
-    const kept = folded.find(
-      (row) => row.kind === ESpawnDisplayKind.Entry && row.entry.kind === EEntryKind.ToolsRan,
-    )
-    expect(kept === undefined ? undefined : kept.kind).toBe(ESpawnDisplayKind.Entry)
-  })
-
-  it('hides progress report rows with the work they belong to', () => {
-    const rows = [
-      entry(thought('t1')),
-      entry(reported('r1', 'thr_a')),
-      card([spawnItemOf()]),
-      entry(said(`${ANSWER_ID}#0`)),
-    ]
-
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-
-    expect(folded.some((row) => row.key === 'r1')).toBe(false)
-  })
-
-  it('includes a card that landed after the answer in the aggregate and restores it later', () => {
-    const rows = [
-      entry(thought('t1')),
-      card([spawnItemOf()]),
       entry(said(`${ANSWER_ID}#0`)),
       entry(turnEnded()),
       card([spawnItemOf({ agentId: 'thr_b', id: 'spawn-b' })]),
     ]
 
-    const collapsed = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-    const aggregate = groupOf(collapsed)
-    expect(aggregate.kind === ESpawnDisplayKind.Group && aggregate.members).toHaveLength(2)
-    expect(keysOf(collapsed).slice(-2)).toEqual([`${ANSWER_ID}#0`, 'turn-1'])
-    expect(foldOf(collapsed).label).toBe('Worked for 12s')
-
-    const opened = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(['fold:bg:t1']),
-    })
-    expect(keysOf(opened)).toEqual([
-      'fold:bg:t1',
+    expect(keysOf(foldedOf(rows))).toEqual([
       't1',
-      'spawn-group:thr_a',
+      'x1',
       `${ANSWER_ID}#0`,
       'turn-1',
       'spawn-group:thr_b',
-      'fold:bg:t1:collapse',
     ])
   })
 
-  it('leaves a run without cards to the existing turn fold', () => {
+  it('renders the card, then the turn it woke, in that order', () => {
     const rows = [
       entry(thought('t1')),
       entry(tools('x1', [call('c1')])),
@@ -225,30 +79,75 @@ describe('backgroundFoldRowsOf', () => {
       entry(tools('x2', [call('c2')])),
       entry(said(`${ANSWER_ID}#0`)),
       entry(turnEnded()),
+      card([spawnItemOf()]),
+      entry(thought('t2')),
+      entry(tools('x3', [call('c3')])),
+      entry(said('interim2', 'Checking the diff.')),
+      entry(tools('x4', [call('c4')])),
+      entry(said('evt_answer2#0')),
+      entry(turnEnded({ key: 'turn-2' })),
     ]
 
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
-
-    expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
-    expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`, 'turn-1'])
+    expect(keysOf(foldedOf(rows, { answerIds: secondTurnAnswers }))).toEqual([
+      'fold:t1',
+      `${ANSWER_ID}#0`,
+      'turn-1',
+      'spawn-group:thr_a',
+      'fold:t2',
+      'evt_answer2#0',
+      'turn-2',
+    ])
   })
 
-  it('leaves a single card without work as it is', () => {
+  it('holds the card above the running turn and leaves the dock last', () => {
+    const rows = [
+      card([spawnItemOf()]),
+      entry(thought('t2', { streaming: true })),
+      dock([spawnItemOf({ agentId: 'thr_b', id: 'spawn-b' })]),
+    ]
+
+    const folded = foldedOf(rows, { running: true })
+
+    expect(isFold(folded)).toBe(false)
+    expect(keysOf(folded)).toEqual(['spawn-group:thr_a', 't2', 'spawn-dock'])
+  })
+
+  it('does not fold the work on either side of the card together', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1')])),
+      card([spawnItemOf()]),
+      entry(tools('x2', [call('c2')])),
+      entry(tools('x3', [call('c3')])),
+      entry(said(`${ANSWER_ID}#0`)),
+    ]
+
+    const folded = foldedOf(rows)
+
+    expect(isFold(folded)).toBe(false)
+    expect(keysOf(folded)).toEqual(['t1', 'x1', 'spawn-group:thr_a', 'x2', 'x3', `${ANSWER_ID}#0`])
+  })
+
+  it('keeps a card without work and the reply under it', () => {
     const rows = [card([spawnItemOf()]), entry(said(`${ANSWER_ID}#0`))]
 
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
+    expect(keysOf(foldedOf(rows))).toEqual(['spawn-group:thr_a', `${ANSWER_ID}#0`])
+  })
 
-    expect(keysOf(folded)).toEqual(['spawn-group:thr_a', `${ANSWER_ID}#0`])
+  it('keeps the dock last when a card landed before the reply', () => {
+    const rows = [
+      entry(thought('t1')),
+      card([spawnItemOf()]),
+      entry(said(`${ANSWER_ID}#0`)),
+      dock([spawnItemOf({ agentId: 'thr_b', id: 'spawn-b' })]),
+    ]
+
+    expect(keysOf(foldedOf(rows))).toEqual([
+      't1',
+      'spawn-group:thr_a',
+      `${ANSWER_ID}#0`,
+      'spawn-dock',
+    ])
   })
 })
 
@@ -286,24 +185,14 @@ describe('a clean shell ending that outlived the reply', () => {
   ]
 
   it('folds the late ending under the summary of the run it belongs to', () => {
-    const folded = backgroundFoldRowsOf({
-      rows: lateRows(),
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
+    const folded = foldedOf(lateRows())
 
     expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`])
     expect(foldOf(folded).label.startsWith('Worked')).toBe(true)
   })
 
   it('shows the late ending once, after the reply, when the fold opens', () => {
-    const opened = backgroundFoldRowsOf({
-      rows: lateRows(),
-      running: false,
-      answerIds,
-      openFolds: new Set(['fold:t1']),
-    })
+    const opened = foldedOf(lateRows(), { openFolds: new Set(['fold:t1']) })
 
     expect(keysOf(opened)).toEqual([
       'fold:t1',
@@ -316,18 +205,47 @@ describe('a clean shell ending that outlived the reply', () => {
   })
 
   it('leaves an ending after an operator message to the run that follows', () => {
-    const folded = backgroundFoldRowsOf({
-      rows: [
-        ...lateRows().slice(0, 3),
-        entry(operatorSaid('op-2')),
-        entry(shellEnding('sh-end-late')),
-      ],
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
+    const folded = foldedOf([
+      ...lateRows().slice(0, 3),
+      entry(operatorSaid('op-2')),
+      entry(shellEnding('sh-end-late')),
+    ])
 
     expect(keysOf(folded).at(-1)).toBe('sh-end-late')
+  })
+})
+
+describe('a failed shell card in the timeline', () => {
+  const rowsOf = () => [
+    entry(thought('t1')),
+    entry(tools('x1', [call('c1')])),
+    entry(shellEnding('sh-end-ok')),
+    shellCardRow(shellCard()),
+    entry(said(`${ANSWER_ID}#0`)),
+  ]
+
+  it('draws the card after the clean ending and hides neither', () => {
+    const folded = foldedOf(rowsOf())
+
+    expect(isFold(folded)).toBe(false)
+    expect(keysOf(folded)).toEqual([
+      't1',
+      'x1',
+      'sh-end-ok',
+      'spawn-group:sh_bad',
+      `${ANSWER_ID}#0`,
+    ])
+  })
+
+  it('keeps a failed shell card after the reply that preceded it', () => {
+    const rows = [
+      entry(thought('t1')),
+      entry(tools('x1', [call('c1')])),
+      entry(said(`${ANSWER_ID}#0`)),
+      shellCardRow(shellCard()),
+    ]
+
+    expect(keysOf(foldedOf(rows))).toEqual(['t1', 'x1', `${ANSWER_ID}#0`, 'spawn-group:sh_bad'])
   })
 })
 
@@ -341,12 +259,7 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       entry(said(`${ANSWER_ID}#0`)),
     ]
 
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
+    const folded = foldedOf(rows)
 
     expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
     expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`])
@@ -361,12 +274,7 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       entry(said(`${ANSWER_ID}#0`)),
     ]
 
-    const opened = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(['fold:t1']),
-    })
+    const opened = foldedOf(rows, { openFolds: new Set(['fold:t1']) })
 
     expect(keysOf(opened)).toEqual([
       'fold:t1',
@@ -387,85 +295,44 @@ describe('backgroundFoldRowsOf over background shell endings', () => {
       entry(shellEnding('sh-end-live')),
     ]
 
-    const folded = backgroundFoldRowsOf({ rows, running: true, answerIds, openFolds: new Set() })
+    const folded = foldedOf(rows, { running: true })
 
-    expect(folded.some((row) => row.kind === EFoldRowKind.Fold)).toBe(false)
+    expect(isFold(folded)).toBe(false)
     expect(keysOf(folded)).toEqual(['t1', 'x1', 'progress', 'sh-end-live'])
   })
 
-  it('draws a card holding only a failed shell, and hides the clean ending with the work', () => {
+  it('leaves a run without cards to the existing turn fold', () => {
     const rows = [
       entry(thought('t1')),
       entry(tools('x1', [call('c1')])),
-      entry(shellEnding('sh-end-ok')),
-      shellCardRow(shellCard()),
+      entry(said('interim', 'Reading the rest.')),
+      entry(tools('x2', [call('c2')])),
       entry(said(`${ANSWER_ID}#0`)),
+      entry(turnEnded()),
     ]
 
-    const folded = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
+    const folded = foldedOf(rows)
 
-    expect(keysOf(folded)).toEqual(['fold:bg:t1', 'spawn-group:bg:fold:bg:t1', `${ANSWER_ID}#0`])
-    expect(groupOf(folded).members.map((member) => member.item.id)).toEqual(['sh_bad'])
-    expect(keysOf(folded)).not.toContain('sh-end-ok')
+    expect(folded[0]?.kind).toBe(EFoldRowKind.Fold)
+    expect(keysOf(folded)).toEqual(['fold:t1', `${ANSWER_ID}#0`, 'turn-1'])
   })
+})
 
-  it('restores the failed card and the clean ending in order once opened', () => {
+describe('backgroundFoldRowsOf over failed work', () => {
+  it('keeps a failed call visible next to the card that landed with it', () => {
     const rows = [
       entry(thought('t1')),
-      entry(tools('x1', [call('c1')])),
-      entry(shellEnding('sh-end-ok')),
-      shellCardRow(shellCard()),
-      entry(said(`${ANSWER_ID}#0`)),
-    ]
-
-    const opened = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(['fold:bg:t1']),
-    })
-
-    expect(keysOf(opened)).toEqual([
-      'fold:bg:t1',
-      't1',
-      'x1',
-      'sh-end-ok',
-      'spawn-group:sh_bad',
-      `${ANSWER_ID}#0`,
-      'fold:bg:t1:collapse',
-    ])
-  })
-
-  it('ends an open run with a line that folds it again', () => {
-    const rows = [
-      entry(thought('t1')),
+      entry(tools('x1', [call('c1', ECallState.Failed)])),
       card([spawnItemOf()]),
-      entry(tools('x1', [call('c1')])),
       entry(said(`${ANSWER_ID}#0`)),
     ]
 
-    const opened = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(['fold:bg:t1']),
-    })
-    const closed = backgroundFoldRowsOf({
-      rows,
-      running: false,
-      answerIds,
-      openFolds: new Set(),
-    })
+    const folded = foldedOf(rows)
 
-    expect(opened.at(-1)).toMatchObject({
-      kind: EFoldRowKind.Collapse,
-      foldKey: 'fold:bg:t1',
-    })
-    expect(closed.some((row) => row.kind === EFoldRowKind.Collapse)).toBe(false)
+    expect(keysOf(folded)).toEqual(['t1', 'x1', 'spawn-group:thr_a', `${ANSWER_ID}#0`])
+    const failed = folded.find(
+      (row) => row.kind === ESpawnDisplayKind.Entry && row.entry.kind === EEntryKind.ToolsRan,
+    )
+    expect(failed?.kind).toBe(ESpawnDisplayKind.Entry)
   })
 })

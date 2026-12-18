@@ -250,7 +250,6 @@ export function ThreadTranscript({
                       run: folded,
                       renderRow: renderFeedRow,
                       now,
-                      onOpenAgent: actions.openAgent,
                       onOpenChanges: actions.openChanges,
                       resume: actions.resume,
                       open: openRuns.has(run.id),

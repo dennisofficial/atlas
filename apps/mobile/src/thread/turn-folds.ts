@@ -7,13 +7,7 @@ import {
   type TurnFoldSpan,
 } from '@dltech/atlas-client/transcript'
 
-import {
-  backgroundKindOf,
-  backgroundRunRowsOf,
-  backgroundAgentsOf,
-  isSettledNotice,
-} from './background-fold'
-import { cardsIn } from './spawn-groups'
+import { backgroundKindOf, isSettledNotice } from './background-fold'
 import {
   collapsedWorkRowsOf,
   foldCollapseRowOf,
@@ -155,18 +149,17 @@ export function foldedRowsOf(args: {
   const runs = backgroundRunsOf({
     rows: args.rows,
     kindOf: (row) => backgroundKindOf({ row, answerIds }),
-    agentsOf: backgroundAgentsOf,
     running: args.running,
   })
   return runs.flatMap((run, index) => {
-    const opening = openingOf(runs[index - 1]?.rows.at(-1))
-    const openFolds = args.openFolds
     if (run.running) return [...run.rows]
-    if (run.cards.length === 0) {
-      const closing = closingOf(runs[index + 1]?.rows[0])
-      return foldedPlainRowsOf({ ...run, opening, closing, openFolds })
-    }
-    return backgroundRunRowsOf({ ...run, opening, openFolds, cards: cardsIn(run.cards) })
+    return foldedPlainRowsOf({
+      rows: run.rows,
+      running: run.running,
+      opening: openingOf(runs[index - 1]?.rows.at(-1)),
+      closing: closingOf(runs[index + 1]?.rows[0]),
+      openFolds: args.openFolds,
+    })
   })
 }
 

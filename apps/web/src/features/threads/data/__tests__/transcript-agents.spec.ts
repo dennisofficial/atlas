@@ -413,7 +413,7 @@ describe('agent notices stamped at arrival and delivery', () => {
     expect([...reportItemsOf(eventsFromWire(events)).values()]).toMatchObject([{ id: 'evt_5' }])
   })
 
-  it('places a held fleet member report at its release instant', () => {
+  it('keeps a held fleet member report at its own end, not the sibling ending that released it', () => {
     const events = [
       said(1),
       spawned(2, 'thr_a', 'g1'),
@@ -423,6 +423,9 @@ describe('agent notices stamped at arrival and delivery', () => {
     ]
     const reports = [...reportItemsOf(eventsFromWire(events)).values()]
     expect(reports.find((report) => report.agentId === 'thr_a')?.at).toBe(
+      '2026-10-22T10:00:05.000Z',
+    )
+    expect(reports.find((report) => report.agentId === 'thr_b')?.at).toBe(
       '2026-10-22T10:00:09.000Z',
     )
   })

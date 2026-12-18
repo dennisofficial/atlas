@@ -4,7 +4,8 @@ import { recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import { backgroundRunsOf, EBackgroundRow, turnAnswerIdsOf } from '../background-runs'
 import { backgroundFoldSpanOf, ETurnOpening, ETurnPart, type TurnPart } from '../turn-fold'
 
-const { Work, Report, Card, Message, Answer, Boundary, Settled, Dock } = EBackgroundRow
+const { Work, Message, Answer, Boundary, Settled, Dock } = EBackgroundRow
+const Card = Boundary
 
 describe('backgroundFoldSpanOf', () => {
   const work: TurnPart = {
@@ -41,73 +42,44 @@ describe('backgroundFoldSpanOf', () => {
 })
 
 const runsOf = (rows: EBackgroundRow[], running = false) =>
-  backgroundRunsOf({ rows, running, kindOf: (kind) => kind, agentsOf: () => ['agent'] })
+  backgroundRunsOf({ rows, running, kindOf: (kind) => kind })
 
 describe('backgroundRunsOf', () => {
-  it('keeps one working run across completions and keeps the live dock outside it', () => {
-    const rows = [Work, Card, Report, Work, Card, Work]
-    const runs = runsOf([...rows, Dock], true)
+  it('pins a finished card where it landed, so the next output follows it', () => {
+    const runs = runsOf([Work, Card, Work, Dock], true)
     expect(runs).toEqual([
-      { rows, cards: [Card, Card], answer: undefined, running: true },
-      { rows: [Dock], cards: [], answer: undefined, running: false },
+      { rows: [Work], answer: undefined, running: false },
+      { rows: [Card], answer: undefined, running: false },
+      { rows: [Work], answer: undefined, running: true },
+      { rows: [Dock], answer: undefined, running: false },
     ])
   })
 
-  it('keeps late completions with the reply but leaves the original order for expansion', () => {
-    const first = [Work, Message, Card, Work, Answer, Report, Card]
-    const second = [Work, Card, Answer]
-    const runs = runsOf([...first, ...second])
-    expect(runs).toEqual([
-      { rows: first, cards: [Card, Card], answer: Answer, running: false },
-      { rows: second, cards: [Card], answer: Answer, running: false },
-    ])
+  it('never lifts a card above a reply that came before it', () => {
+    const runs = runsOf([Work, Answer, Card, Work, Answer])
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Answer], [Card], [Work, Answer]])
+    expect(runs.map((run) => run.answer)).toEqual([Answer, undefined, Answer])
   })
 
-  it('only folds reports with a matching card in the same run', () => {
-    const rows = [
-      { kind: Card, agent: 'one' },
-      { kind: Report, agent: 'two' },
-      { kind: Report, agent: 'outside' },
-      { kind: Work },
-      { kind: Report, agent: 'two' },
-      { kind: Card, agent: 'two' },
-      { kind: Work },
-    ]
-    const runs = backgroundRunsOf({
-      rows,
-      running: true,
-      kindOf: (row) => row.kind,
-      agentsOf: (row) => (row.agent ? [row.agent] : []),
-    })
-    expect(runs.map((run) => run.rows.map((row) => row.kind))).toEqual([
-      [Card],
-      [Report],
-      [Report],
-      [Work, Report, Card, Work],
-    ])
-    expect(runs.map((run) => run.running)).toEqual([false, false, false, true])
-  })
-
-  it('isolates requests and unrelated notices from the fold', () => {
-    const runs = runsOf([Work, Card, Boundary, Card, Work], true)
-    expect(runs.map((run) => run.rows)).toEqual([[Work, Card], [Boundary], [Card, Work]])
-    expect(runs.map((run) => run.running)).toEqual([false, false, true])
+  it('keeps a card that lands after the last reply below it', () => {
+    const runs = runsOf([Work, Answer, Card])
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Answer], [Card]])
   })
 
   it('keeps consecutive replies separate and does not reopen an ended run', () => {
-    const runs = runsOf([Card, Answer, Answer, Card, Dock], true)
-    expect(runs.map((run) => run.rows)).toEqual([[Card, Answer], [Answer, Card], [Dock]])
+    const runs = runsOf([Work, Answer, Answer, Card, Dock], true)
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Answer], [Answer], [Card], [Dock]])
     expect(runs.every((run) => !run.running)).toBe(true)
   })
 
   it('keeps a settled row that outlived the reply inside the answered run', () => {
-    const rows = [Work, Card, Answer, Settled, Settled]
-    expect(runsOf(rows)).toEqual([{ rows, cards: [Card], answer: Answer, running: false }])
+    const rows = [Work, Answer, Settled, Settled]
+    expect(runsOf(rows)).toEqual([{ rows, answer: Answer, running: false }])
   })
 
   it('keeps a settled row with a reply that has no work before it', () => {
     const rows = [Message, Settled]
-    expect(runsOf(rows)).toEqual([{ rows, cards: [], answer: Message, running: false }])
+    expect(runsOf(rows)).toEqual([{ rows, answer: Message, running: false }])
   })
 
   it('treats a settled row before any reply as the work of its run', () => {
@@ -121,15 +93,10 @@ describe('backgroundRunsOf', () => {
     expect(runs.map((run) => run.answer)).toEqual([Answer, undefined, undefined])
   })
 
-  it('still takes a card that follows a settled row into the answered run', () => {
-    const rows = [Card, Answer, Settled, Card]
-    expect(runsOf(rows)).toEqual([{ rows, cards: [Card, Card], answer: Answer, running: false }])
-  })
-
   it('uses a trailing message when a transcript has no turn markers', () => {
-    expect(runsOf([Message, Work, Card])[0]?.answer).toBeUndefined()
-    expect(runsOf([Work, Message, Card])[0]?.answer).toBe(Message)
-    expect(runsOf([Work, Message, Card], true)[0]?.answer).toBeUndefined()
+    expect(runsOf([Message, Work])[0]?.answer).toBeUndefined()
+    expect(runsOf([Work, Message])[0]?.answer).toBe(Message)
+    expect(runsOf([Work, Message], true)[0]?.answer).toBeUndefined()
   })
 })
 

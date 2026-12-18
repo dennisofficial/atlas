@@ -15,25 +15,12 @@ import {
   type MessageSegment,
   type WorkSegment,
 } from '../data/transcript-turns'
-import { ETranscriptKind } from '../data/transcript-items'
+import { ENoticeTone, ETranscriptKind } from '../data/transcript-items'
 import { BackgroundRunView, type RenderFeedRow } from '../transcript/background-run'
 import { GalleryTurn } from '../transcript/transcript-gallery'
 import { SegmentView } from '../transcript/transcript-segment'
 
 const at = (second: number) => `2026-12-17T10:00:${String(second).padStart(2, '0')}.000Z`
-
-const spawn = {
-  kind: ETranscriptKind.Spawn as const,
-  id: 'evt_thr_child',
-  agentId: 'thr_child',
-  agentType: 'explore',
-  intent: 'vault audit',
-  status: EAgentStatus.Finished,
-  brief: 'Audit the vault',
-  result: 'Found it',
-  at: at(1),
-  endedAt: at(2),
-}
 
 const messageSegment = (args: { id: string; text: string }): MessageSegment => ({
   kind: ESegmentKind.Message,
@@ -82,22 +69,58 @@ const turnRow = (turn: AgentTurn): FeedRow => ({
 const cardRow: FeedRow = {
   kind: EFeedRow.Spawns,
   id: 'thr_child',
-  members: [{ kind: ECardMemberKind.Agent, item: spawn }],
+  members: [
+    {
+      kind: ECardMemberKind.Agent,
+      item: {
+        kind: ETranscriptKind.Spawn,
+        id: 'evt_thr_child',
+        agentId: 'thr_child',
+        agentType: 'explore',
+        intent: 'vault audit',
+        status: EAgentStatus.Finished,
+        at: at(1),
+        endedAt: at(2),
+      },
+    },
+  ],
 }
+
+const shellEndTurn = (id: string): FeedRow => ({
+  kind: EFeedRow.Turn,
+  id,
+  turn: {
+    kind: ETurnKind.Notice,
+    id,
+    item: {
+      kind: ETranscriptKind.Notice,
+      id,
+      title: 'Background shell `ls` completed (exit code 0)',
+      body: '',
+      tone: ENoticeTone.Ok,
+      shellEnded: true,
+      at: at(1),
+    },
+  },
+})
 
 const caption = messageSegment({ id: 'caption', text: 'Look at this' })
 const answer = messageSegment({ id: 'answer', text: 'Final answer' })
 const rows: FeedRow[] = [
-  cardRow,
   turnRow(agentTurn({ id: 'turn1', segments: [workSegment('w1'), imagesSegment('i1'), caption] })),
+  shellEndTurn('n1'),
   turnRow(agentTurn({ id: 'turn2', segments: [answer] })),
+  cardRow,
 ]
 
 const runOf = (): BackgroundRun => {
-  const [run] = backgroundFeedRunsOf({ rows, answers: new Set(['answer']), running: false })
-  if (run === undefined) throw new Error('expected a background run')
-  return run
+  const folded = runs().find((run) => run.id === 'turn1')
+  if (folded === undefined) throw new Error('expected a background run')
+  return folded
 }
+
+const runs = (): BackgroundRun[] =>
+  backgroundFeedRunsOf({ rows, answers: new Set(['answer']), running: false })
 
 const foldedOf = (): BackgroundRun & { fold: NonNullable<BackgroundRun['fold']> } => {
   const folded = foldedRunOf(runOf())
@@ -112,7 +135,6 @@ const view = (open: boolean): ReactNode =>
     run: foldedOf(),
     renderRow,
     now: 0,
-    onOpenAgent: null,
     onOpenChanges: null,
     resume: null,
     open,
@@ -140,8 +162,12 @@ describe('background run navigation', () => {
     const ids = (nodes as AnyElement[]).map((node) => node.props.id)
     expect(ids).toContain('turn1')
     expect(ids).toContain('turn2')
-    expect(ids).toContain('thr_child')
     for (const node of nodes as AnyElement[]) expect(node.type).toBe(ChatItem)
+  })
+
+  it('renders a landed card as its own run below the run it followed', () => {
+    expect(runs().map((run) => run.id)).toEqual(['turn1', 'thr_child'])
+    expect(runs()[1]?.fold).toBeNull()
   })
 
   it('wraps each shown segment in the gallery turn that owns it', () => {
