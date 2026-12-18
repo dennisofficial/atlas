@@ -455,8 +455,9 @@ The headless client library that web, the TUI and the mobile app share.
   streaming, which is what stops its card spinning at rest.
 - `turnsBySeq(args)`, `settledAtOf(entries)`, `turnEndedEntry(turn)`: the turn rows and the settled
   time. `turnStartedAtOf({ events, status? })`: the open turn's start, or a queued session's `since`. `TurnSpend`, `totalSpend`, `SpendTotals` and `NOTHING_SPENT`: what a turn spent.
-- `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`: the tool
-  runs and their attachments. A `ToolCall` carries `cwd`, the project directory the agent stood in
+- `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`,
+  `settled(call)`: the tool runs, their attachments, and whether a call has finished. A `ToolCall`
+  carries `cwd`, the project directory the agent stood in
   when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
   reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
