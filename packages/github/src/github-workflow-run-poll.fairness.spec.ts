@@ -1,10 +1,17 @@
 import { ERepoTracking } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { GithubHttpBudgetUnavailable } from '@dltech/atlas-github'
 import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { pollWorkflowRunSubscriptions } from './github-workflow-run-poll'
 import { ensureUsers } from './testing/github-seed'
-import { pollArgs, readsStub, runOf, trackingOfRepos } from './testing/workflow-run-poll-fixture'
+import {
+  pollArgs,
+  readsStub,
+  runOf,
+  TOKEN,
+  trackingOfRepos,
+} from './testing/workflow-run-poll-fixture'
 import { USER, controlPlane, seedRunRow, seedThread } from './testing/workflow-run-fixtures'
 
 const COVERED_REPO = 'compai/covered'
@@ -67,6 +74,33 @@ describe('pollWorkflowRunSubscriptions fairness', () => {
     const seen = new Set(runIdsPolled(reads.calls))
     const expected = Array.from({ length: 51 }, (_unused, index) => 1000 + index)
     expect([...seen].sort((a, b) => a - b)).toEqual(expected)
+  })
+
+  it('stops the sweep on the first budget refusal and logs once', async () => {
+    for (let index = 0; index < 3; index += 1)
+      await seedRunRow({
+        threadId: `thr_ref_${index}`,
+        branch: `#run:${2000 + index}`,
+        liveUntil: live(BASE),
+      })
+    const reads = readsStub({ runOf: () => new GithubHttpBudgetUnavailable() })
+    const warns: string[] = []
+
+    const notified = await pollWorkflowRunSubscriptions({
+      findToken: async () => TOKEN,
+      reads,
+      tracking: trackingOfRepos({}),
+      logger: {
+        log: () => undefined,
+        error: () => undefined,
+        warn: (message: string) => warns.push(message),
+      },
+      now: BASE,
+    })
+
+    expect(notified).toBe(0)
+    expect(warns).toHaveLength(1)
+    expect(reads.calls).toHaveLength(1)
   })
 
   it('reads a shared run again for a second user instead of reusing a failed read', async () => {

@@ -9,6 +9,7 @@ import {
   TRACKING_MERGED_SETTLE_WINDOW_MS,
   TRACKING_POLLED_HEAD_MS,
   TRACKING_POLLED_PULL_MS,
+  TRACKING_POLLED_SLOW_MS,
   TRACKING_REFUSAL_RETRY_MS,
   nextDueOf,
 } from '../next-due'
@@ -53,6 +54,13 @@ describe('nextDueOf', () => {
     })
   })
 
+  it('makes a budget window refusal due again at once so it leads the next sweep', () => {
+    expect(due({ outcome: ETargetOutcome.BudgetRefused, failures: 1 })).toEqual({
+      nextDueAt: NOW,
+      failures: 1,
+    })
+  })
+
   it('backs a failure off exponentially from its failure count', () => {
     expect(due({ outcome: ETargetOutcome.Failed, failures: 0 })).toEqual({
       nextDueAt: NOW + TRACKING_BACKOFF_BASE_MS,
@@ -83,20 +91,42 @@ describe('nextDueOf', () => {
     }
   })
 
-  it('polls an uncovered head in a minute and a pull in half a minute', () => {
+  it('polls a covered transport on the fast cadence when no lookup has happened yet', () => {
+    for (const transport of [ETrackingTransport.AppWebhook, ETrackingTransport.UserWebhook]) {
+      expect(
+        due({ outcome: ETargetOutcome.Polled, kind: ETargetKind.Head, transport, lookedUp: false }),
+      ).toEqual({
+        nextDueAt: NOW + TRACKING_POLLED_HEAD_MS,
+        failures: 0,
+      })
+      expect(
+        due({
+          outcome: ETargetOutcome.Polled,
+          kind: ETargetKind.PullRequest,
+          transport,
+          lookedUp: false,
+        }),
+      ).toEqual({ nextDueAt: NOW + TRACKING_POLLED_PULL_MS, failures: 0 })
+    }
+  })
+
+  it('polls polled heads and unsubscribed pulls slowly, a subscribed pull fast', () => {
     expect(due({ outcome: ETargetOutcome.LookedUp, kind: ETargetKind.Head })).toEqual({
-      nextDueAt: NOW + TRACKING_POLLED_HEAD_MS,
+      nextDueAt: NOW + TRACKING_POLLED_SLOW_MS,
       failures: 0,
     })
     expect(due({ outcome: ETargetOutcome.Polled, kind: ETargetKind.PullRequest })).toEqual({
-      nextDueAt: NOW + TRACKING_POLLED_PULL_MS,
+      nextDueAt: NOW + TRACKING_POLLED_SLOW_MS,
       failures: 0,
     })
+    expect(
+      due({ outcome: ETargetOutcome.Polled, kind: ETargetKind.PullRequest, subscribed: true }),
+    ).toEqual({ nextDueAt: NOW + TRACKING_POLLED_PULL_MS, failures: 0 })
   })
 
   it('treats a superseded target as looked up', () => {
     expect(due({ outcome: ETargetOutcome.Superseded, kind: ETargetKind.Head })).toEqual({
-      nextDueAt: NOW + TRACKING_POLLED_HEAD_MS,
+      nextDueAt: NOW + TRACKING_POLLED_SLOW_MS,
       failures: 0,
     })
   })

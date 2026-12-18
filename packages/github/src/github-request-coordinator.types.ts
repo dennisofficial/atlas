@@ -19,15 +19,11 @@ export const githubHttpParentOf = (
 
 export const githubHttpBudgetOf = (category?: EGithubHttpCategory): number => {
   if (category === EGithubHttpCategory.Authorization) return GITHUB_AUTH_HTTP_BUDGET_PER_MINUTE
-  if (category === EGithubHttpCategory.Refresh || category === EGithubHttpCategory.Lookup)
-    return GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE
+  if (category === EGithubHttpCategory.Lookup)
+    return GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE - GITHUB_REFRESH_RESERVED_FOR_REFRESH
+  if (category === EGithubHttpCategory.Refresh) return GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE
   return GITHUB_HTTP_BUDGET_PER_MINUTE
 }
-
-export const githubHttpCeilingOf = (category?: EGithubHttpCategory): number =>
-  category === EGithubHttpCategory.Lookup
-    ? GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE - GITHUB_REFRESH_RESERVED_FOR_REFRESH
-    : githubHttpBudgetOf(category)
 
 export type GithubRequestIdentity = {
   credentialFingerprint: string

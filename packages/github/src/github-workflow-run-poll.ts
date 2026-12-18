@@ -3,7 +3,7 @@ import { db, type Row } from '@dltech/atlas-db'
 
 import type { GithubLogger } from './github-log'
 import type { RepoTracking } from './github-repo-coverage'
-import { credentialFingerprint } from './github-request-budget'
+import { credentialFingerprint, isGithubBudgetParked } from './github-request-budget'
 import { WORKFLOW_RUN_KIND, runSelectorOf, type RunSelector } from './github-run-selector'
 import type { GithubWorkflow, WorkflowRunReads } from './github-run-reads'
 import type {
@@ -279,15 +279,19 @@ export async function pollWorkflowRunSubscriptions(deps: WorkflowRunPollDeps): P
   }
   let notified = 0
   for (const row of batch) {
-    const outcome = await pollRow({ row, tokens, reads, warnUnresolved }).catch(
-      (failure: unknown) => {
+    try {
+      notified += await pollRow({ row, tokens, reads, warnUnresolved })
+    } catch (failure) {
+      if (isGithubBudgetParked(failure)) {
         deps.logger.warn(
-          `polling the workflow run for thread ${row.threadId} of ${row.repoFullName} failed: ${failureText(failure)}`,
+          `GitHub budget refused the workflow-run poll; pausing the rest of this sweep: ${failureText(failure)}`,
         )
-        return 0
-      },
-    )
-    notified += outcome
+        break
+      }
+      deps.logger.warn(
+        `polling the workflow run for thread ${row.threadId} of ${row.repoFullName} failed: ${failureText(failure)}`,
+      )
+    }
   }
   return notified
 }

@@ -9,7 +9,7 @@ import {
   ESubscriptionActor,
   ESubscriptionEnd,
 } from '@dltech/atlas-core'
-import { GithubHeadReads } from './github-head-reads'
+import { GithubHeadReads, pullStateOf } from './github-head-reads'
 import {
   dropLapsedSubscriptionsWithoutThread,
   lapsedSubscriptionsWithThread,
@@ -28,7 +28,12 @@ import { renewTrackedHeadTargets } from './github-tracked-head-renewal'
 import { parkedAttemptOf, refreshGithubQueue, type TargetAttempt } from './github-refresh-queue'
 import { ensurePullTarget } from './github-refresh-seed'
 import { CLAIM_BATCH } from './github-due-scheduler'
-import { withGithubRequestBudget, credentialFingerprint } from './github-request-budget'
+import {
+  withGithubRequestBudget,
+  credentialFingerprint,
+  withGithubCallCategory,
+} from './github-request-budget'
+import { EGithubHttpCategory } from './github-request-coordinator.types'
 import {
   GithubUserReadFailed,
   GithubUserReads,
@@ -160,20 +165,24 @@ export class GithubPollSweeperService {
       })
       for (const pull of pulls) {
         await this.recordPull({ repoFullName, pull })
-        await ensurePullTarget({
+        const state = pullStateOf(pull)
+        if (state === 'merged' || state === 'closed') continue
+        const tracked = await ensurePullTarget({
           userId: args.target.userId,
           repoFullName,
           prNumber: pull.number,
           liveUntil: args.target.liveUntil,
           now: new Date(),
         })
-        if (!args.refreshFound) continue
-        const attempt = await this.pollOne({
-          userId: args.target.userId,
-          repoFullName,
-          prNumber: pull.number,
-          token: args.token,
-        })
+        if (!args.refreshFound || tracked) continue
+        const attempt = await withGithubCallCategory(EGithubHttpCategory.Refresh, () =>
+          this.pollOne({
+            userId: args.target.userId,
+            repoFullName,
+            prNumber: pull.number,
+            token: args.token,
+          }),
+        )
         if (attempt.outcome !== ETargetOutcome.Polled) held = attempt
       }
     }

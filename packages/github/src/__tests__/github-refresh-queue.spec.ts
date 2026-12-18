@@ -139,6 +139,45 @@ describe('sweep installation lookups', () => {
   })
 })
 
+describe('sweep rotates refused targets ahead of the ones it served', () => {
+  useTestDatabase()
+
+  it('serves every due target within ceil(M/N) sweeps when one lookup lane refuses the rest', async () => {
+    await ensureUsers('usr_1')
+    const M = 5
+    const N = 2
+    for (let index = 0; index < M; index += 1)
+      await seedTarget(index, { nextDueAt: new Date(Date.now() - 60_000 + index) })
+
+    const servedAt = new Map<number, number>()
+    let callsThisSweep = 0
+    let maxCallsPerSweep = 0
+    let sweeps = 0
+    const lookUp = async (target: { branch: string }) => {
+      callsThisSweep += 1
+      if (callsThisSweep > N) return { outcome: ETargetOutcome.BudgetRefused }
+      const index = Number(target.branch.slice('dennis/head-'.length))
+      if (!servedAt.has(index)) servedAt.set(index, sweeps + 1)
+      return { outcome: ETargetOutcome.LookedUp }
+    }
+
+    const needed = Math.ceil(M / N)
+    for (let sweep = 0; sweep < needed; sweep += 1) {
+      callsThisSweep = 0
+      await refreshQueueAt(
+        new Date(Date.now() + sweep * 60_000),
+        queueDeps({ lookUp, refresh: lookUpNothing }),
+      )
+      maxCallsPerSweep = Math.max(maxCallsPerSweep, callsThisSweep)
+      sweeps += 1
+    }
+
+    expect(servedAt.size).toBe(M)
+    expect(Math.max(...servedAt.values())).toBeLessThanOrEqual(needed)
+    expect(maxCallsPerSweep).toBeLessThanOrEqual(N + 1)
+  })
+})
+
 describe('sweep reads a pull on a repo nothing covers', () => {
   useTestDatabase()
 

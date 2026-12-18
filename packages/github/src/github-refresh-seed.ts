@@ -89,7 +89,7 @@ export const ensurePullTarget = async (args: {
   prNumber: number
   liveUntil: Date
   now: Date
-}): Promise<void> => {
+}): Promise<boolean> => {
   const key: SeedKey = {
     userId: args.userId,
     kind: 'pull-request',
@@ -97,12 +97,9 @@ export const ensurePullTarget = async (args: {
     branch: '',
     prNumber: args.prNumber,
   }
-  await seedTargetIfChanged({
-    key,
-    liveUntil: args.liveUntil,
-    now: args.now,
-    stored: await storedLiveUntil([key]),
-  })
+  const stored = await storedLiveUntil([key])
+  await seedTargetIfChanged({ key, liveUntil: args.liveUntil, now: args.now, stored })
+  return stored.has(keyId(key))
 }
 
 export async function releaseIdleHooks(now: Date): Promise<void> {

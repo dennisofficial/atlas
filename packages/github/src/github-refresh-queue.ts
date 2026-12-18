@@ -88,6 +88,7 @@ async function sweepQueue(args: {
   await seedSubscriptionTargets({ transport: args.deps.transport, now: args.now })
   const claimed = await claimedTargets({ now: args.now, limit: args.limit ?? CLAIM_BATCH })
   const attempted = new Set<string>()
+  const refused = new Set<EGithubHttpCategory>()
   for (const target of claimed) {
     if (leaseNeedsRenewal({ leaseUntil: target.leaseUntil, now: new Date() })) {
       const held = await renewClaim({
@@ -100,16 +101,26 @@ async function sweepQueue(args: {
     const identity = `${normalizedPrRepo(target.repoFullName)}#${target.prNumber}`
     const duplicate = target.prNumber > 0 && attempted.has(identity)
     if (target.prNumber > 0) attempted.add(identity)
-    const { attempt, transport } = duplicate
+    const hasSubscription =
+      target.kind === 'pull-request' && target.prNumber > 0 ? await subscribed(target) : false
+    const outcome = duplicate
       ? { attempt: { outcome: ETargetOutcome.LookedUp }, transport: ETrackingTransport.Polled }
-      : await attemptOf({ deps: args.deps, target })
-    const verdict = await verdictOutcomeOf({ attempt, target })
+      : await attemptOf({ deps: args.deps, target, refused, subscribed: hasSubscription })
+    const lane = 'lane' in outcome ? outcome.lane : undefined
+    if (
+      outcome.attempt.outcome === ETargetOutcome.BudgetRefused &&
+      outcome.attempt.retryAtMs === undefined &&
+      lane !== undefined
+    )
+      refused.add(lane)
+    const verdict = await verdictOutcomeOf({ attempt: outcome.attempt, target })
     await settleTarget({
       target,
       now: new Date(),
-      transport,
-      outcome: verdict?.outcome ?? attempt.outcome,
-      retryAtMs: attempt.retryAtMs,
+      transport: outcome.transport,
+      outcome: verdict?.outcome ?? outcome.attempt.outcome,
+      subscribed: hasSubscription,
+      retryAtMs: outcome.attempt.retryAtMs,
       mergedAtMs: verdict?.mergedAtMs,
     })
   }
@@ -119,11 +130,33 @@ async function sweepQueue(args: {
 const lapsed = (target: Row<'GithubTrackingTarget'>): boolean =>
   target.liveUntil.getTime() <= Date.now()
 
+const laneOf = (args: {
+  target: Row<'GithubTrackingTarget'>
+  transport: ETrackingTransport
+  subscribed: boolean
+}): EGithubHttpCategory | undefined => {
+  if (args.target.lookedUpAt !== null && args.transport !== ETrackingTransport.Polled)
+    return undefined
+  if (args.target.kind === 'head') return EGithubHttpCategory.Lookup
+  if (args.target.lookedUpAt === null && !args.subscribed) return EGithubHttpCategory.Lookup
+  if (args.transport !== ETrackingTransport.Polled) return undefined
+  return EGithubHttpCategory.Refresh
+}
+
+type AttemptOutcome = {
+  attempt: TargetAttempt
+  transport: ETrackingTransport
+  lane?: EGithubHttpCategory | undefined
+}
+
 async function attemptOf(args: {
   deps: QueueDeps
   target: ClaimedTarget
-}): Promise<{ attempt: TargetAttempt; transport: ETrackingTransport }> {
+  refused: Set<EGithubHttpCategory>
+  subscribed: boolean
+}): Promise<AttemptOutcome> {
   let transport = ETrackingTransport.Polled
+  let lane: EGithubHttpCategory | undefined
   try {
     transport = await transportOf(args.deps.transport, args.target.repoFullName)
     const state = stateReaderOf(args.target)
@@ -133,24 +166,18 @@ async function attemptOf(args: {
       await coverTarget({ deps: args.deps, target: args.target })
       return { attempt: { outcome: ETargetOutcome.LookedUp }, transport }
     }
-    const firstFill = args.target.kind === 'head' || !(await subscribed(args.target))
-    if (firstFill && args.target.lookedUpAt === null)
-      return {
-        attempt: await withGithubCallCategory(EGithubHttpCategory.Lookup, () =>
-          args.deps.lookUp(args.target, transport),
-        ),
-        transport,
-      }
-    if (transport !== ETrackingTransport.Polled) {
+    lane = laneOf({ target: args.target, transport, subscribed: args.subscribed })
+    if (lane === undefined) {
       await coverTarget({ deps: args.deps, target: args.target })
       return { attempt: { outcome: ETargetOutcome.LookedUp }, transport }
     }
-    if (args.target.kind === 'head')
+    if (args.refused.has(lane))
+      return { attempt: { outcome: ETargetOutcome.BudgetRefused }, transport, lane }
+    if (lane === EGithubHttpCategory.Lookup)
       return {
-        attempt: await withGithubCallCategory(EGithubHttpCategory.Lookup, () =>
-          args.deps.lookUp(args.target, transport),
-        ),
+        attempt: await withGithubCallCategory(lane, () => args.deps.lookUp(args.target, transport)),
         transport,
+        lane,
       }
     return {
       attempt: await args.deps.refresh({
@@ -159,9 +186,10 @@ async function attemptOf(args: {
         prNumber: args.target.prNumber,
       }),
       transport,
+      lane,
     }
   } catch (failure) {
-    return { attempt: parkedAttemptOf(failure, args.deps.logger), transport }
+    return { attempt: parkedAttemptOf(failure, args.deps.logger), transport, lane }
   }
 }
 
