@@ -22,13 +22,12 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-17.
-1. **Shared barrels.** Of 1,619 file reruns in 5 main runs to 50007037652, 545 named
-   `models/src/generated/manifest.json` (the 1–2×/day catalogue regenerate: only `generatedAt` and
-   `hash` move, beside `openrouter.json`; `models/src/index.ts:1` re-exports it), 392
-   `client/src/transcript/durable-entries.ts`, 346 `core/src/index.ts`. Earlier: `core/src/memory/prompt.ts`.
-   `import-graph.ts` traces whole files. Trace named re-exports only where unreferenced
-   modules are side-effect free; prove it on a core-only change first.
+Ordered by value. Rechecked 2026-12-18.
+1. **Shared barrels, beyond core.** Core is narrowed since 2026-12-18 (`sideEffects: false`).
+   Left: `models/src/generated/gateway.json` reran 468 files on 50245281012 (catalogue regenerate,
+   `models/src/index.ts` re-exports it), `client/src/transcript/*` (551 on 50219689985), and an
+   edit of `core/src/index.ts` itself (1,802 on 50236671341; the barrel stays an input). Next:
+   check `packages/models` and `packages/client` for import-time side effects, then flag them.
 2. **Env reads leak across files of one process.** Old code, `packages/host/src/calls` run twice
    with a new `GOROOT_1_27_X64`: 32 of 33 reran, only the first file was reused; alone each file is
    reused. Some shared module spreads `process.env` once and every later file records it.
@@ -36,8 +35,10 @@ Ordered by value. Rechecked 2026-12-17.
    `process-exit` (up to 7.8s): mac payload `tar` ×2, daemon `cat` ×2, `bun -e` ×2, `read-deadline`,
    SDK `mcp-stdio` (missing command). Mac `panes-authority` reads web code outside its lockfile
    closure; keep that guard.
-4. **Handoff and lease faults time out (flaky).** Red on main 48976449822 shard 4
-   (`handoff-context-restore` "survives the pod restarting mid-work", 64s, same `FencedError … closed
+4. **Handoff and lease faults time out (flaky).** Red on main 50197895025 shard 5
+   (`handoff-context-restore` "survives the pod restarting mid-work", 63.7s, "timed out waiting for
+   the restore to consume the marker"); bd65ae2 ("wait for a running context restore") may fix it.
+   Earlier: 48976449822 shard 4 (same case, same `FencedError … closed
    its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
    shard 2 (F36 "answers the late message within a tick", 33.5s, `lease-fault-support.ts:23`).
    Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
@@ -149,6 +150,18 @@ Ordered by value. Rechecked 2026-12-17.
 - **SDK reference timeout** on 49738637449 shard 3 (5.30s) already raised to 30s in #3720.
 - **Main 50007037652 "failure"** is `mac-release` cancelled after 15 min without a macOS runner;
   all 8 test shards passed.
+
+## 2026-12-18
+
+- **A core-only edit no longer reruns every core importer** (former backlog 1). In a package whose
+  manifest sets `sideEffects: false` (now core), the tracer follows only the re-exports that supply
+  the imported names. Static trace of 4,224 specs: `core/src/github/next-due.ts` dependants
+  2,731 → 215, traced files 2.84M → 1.66M, 0 files gained. Main 50197895025 (a `next-due.ts`
+  edit) reran 2,593 files. Client, second run after that edit: before 52/292 reused, after 292/292.
+- A `nestPeers` break still reran the 3 specs that use it, and `sidebar-groups` went red. 8 tracer
+  breaks, each red; listed in #3805. Needs Dennis: `packages/core/package.json` gains the flag.
+- Main slowest shards: 50245281012 421s, 50236671341 413s, 50219689985 348s, 50217329399 162s,
+  50213372722 182s. 0 env reruns, 8–12 never-cached per run (backlog 3).
 
 ## 2026-12-17
 

@@ -124,9 +124,12 @@ describe.each(WITH_AND_WITHOUT_LOCK)('the global key of a project, $label', ({ l
     ).toBe(false)
   })
 
-  test('changes when a linked workspace changes its exports', () => {
+  test.each([
+    ['exports', { ...CORE, exports: { '.': './src/index.ts' } }],
+    ['sideEffects', { ...CORE, sideEffects: false }],
+  ])('changes when a linked workspace changes its %s', (_, core) => {
     const repo = new Repo({ lock })
-    const content = JSON.stringify({ ...CORE, exports: { '.': './src/index.ts' } })
+    const content = JSON.stringify(core)
     expect(
       repo.keyChanges({ project: 'apps/api', path: 'packages/core/package.json', content }),
     ).toBe(true)

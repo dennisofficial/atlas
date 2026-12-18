@@ -1,100 +1,102 @@
-import { readFileSync, realpathSync } from 'node:fs'
-import { dirname, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { starEdges } from './export-names'
+import { isScript, type Edge, type ModuleShape, type ShapeContext, shapeOf } from './module-shape'
+import { Demand, EVERY_NAME, type Request } from './request'
 
-// Bun's native ESM loader has no user hook from a preload, so dependencies are
-// traced statically. Dynamic `import()` with a non-literal specifier is not followed.
-const SCRIPT = /\.[cm]?[jt]sx?$/
-const OPAQUE = /^(node|bun):/
+export { isScript, loaderFor } from './module-shape'
+
 const readFile = readFileSync
-const realpath = realpathSync
-
-type Loader = 'ts' | 'tsx' | 'js' | 'jsx'
-
-interface DirectImports {
-  imports: string[]
-  failure: string | undefined
-}
+const packagePurity = new Map<string, boolean | undefined>()
+const filePurity = new Map<string, boolean>()
+const NO_NAMES: ReadonlySet<string> = new Set()
 
 export interface TracedImports {
   files: string[]
   failure: string | undefined
 }
 
-const transpilers = new Map<Loader, Bun.Transpiler>()
-const directImports = new Map<string, DirectImports>()
+const isMissing = (error: unknown) =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT'
 
-export const isScript = (path: string) => SCRIPT.test(path)
-
-export function loaderFor(path: string): Loader {
-  if (path.endsWith('.tsx')) return 'tsx'
-  if (path.endsWith('.jsx')) return 'jsx'
-  return /\.[cm]?ts$/.test(path) ? 'ts' : 'js'
-}
-
-function transpilerFor(loader: Loader) {
-  let transpiler = transpilers.get(loader)
-  if (!transpiler) {
-    transpiler = new Bun.Transpiler({ loader })
-    transpilers.set(loader, transpiler)
-  }
-  return transpiler
-}
-
-function isLocal(params: { path: string; repoRoot: string }) {
-  const { path, repoRoot } = params
-  return path.startsWith(`${repoRoot}/`) && !path.includes('/node_modules/')
-}
-
-function resolveImport(params: { specifier: string; from: string; repoRoot: string }) {
-  const { specifier, from, repoRoot } = params
-  if (OPAQUE.test(specifier)) return undefined
+function manifestPurity(dir: string) {
+  if (packagePurity.has(dir)) return packagePurity.get(dir)
+  let purity: boolean | undefined
   try {
-    const resolved = realpath(Bun.resolveSync(specifier, dirname(from)))
-    return isLocal({ path: resolved, repoRoot }) ? resolved : undefined
-  } catch {
-    return undefined
+    const manifest: unknown = JSON.parse(readFile(join(dir, 'package.json'), 'utf8'))
+    purity =
+      typeof manifest === 'object' &&
+      manifest !== null &&
+      'sideEffects' in manifest &&
+      manifest.sideEffects === false
+  } catch (error) {
+    purity = isMissing(error) ? undefined : false
+  }
+  packagePurity.set(dir, purity)
+  return purity
+}
+
+function purityOf(repoRoot: string) {
+  const lookup = (path: string) => {
+    for (let dir = dirname(path); dir.startsWith(repoRoot); dir = dirname(dir)) {
+      const purity = manifestPurity(dir)
+      if (purity !== undefined) return purity
+      if (dir === repoRoot) return false
+    }
+    return false
+  }
+  return (path: string) => {
+    let purity = filePurity.get(path)
+    if (purity === undefined) {
+      purity = lookup(path)
+      filePurity.set(path, purity)
+    }
+    return purity
   }
 }
 
-function scanFile(params: { file: string; repoRoot: string }): DirectImports {
-  const { file, repoRoot } = params
-  try {
-    const scanned = transpilerFor(loaderFor(file)).scanImports(readFile(file, 'utf8'))
-    const resolved = new Set<string>()
-    for (const { path: specifier } of scanned) {
-      const target = resolveImport({ specifier, from: file, repoRoot })
-      if (target) resolved.add(target)
-    }
-    return { imports: [...resolved], failure: undefined }
-  } catch {
-    return {
-      imports: [],
-      failure: `could not trace imports of ${relative(repoRoot, file)}`,
-    }
-  }
+function exportEdges(params: {
+  file: string
+  shape: ModuleShape
+  request: Request
+  context: ShapeContext
+}): Edge[] {
+  const { shape, request } = params
+  const routed =
+    request === EVERY_NAME
+      ? [...shape.routes.values()].flat()
+      : [...request].flatMap((name) => shape.routes.get(name) ?? [])
+  return [...routed, ...starEdges(params)]
 }
 
-function importsOf(params: { file: string; repoRoot: string }) {
-  const known = directImports.get(params.file)
-  if (known) return known
-  const scanned = scanFile(params)
-  directImports.set(params.file, scanned)
-  return scanned
+function exportTargets(shape: ModuleShape): Edge[] {
+  const targets = [...shape.routes.values()].flat().map(([target]) => target)
+  return [...targets, ...shape.stars].map((target) => [target, NO_NAMES] as const)
 }
 
 export function traceImports(params: { entry: string; repoRoot: string }): TracedImports {
   const { entry, repoRoot } = params
-  const seen = new Set<string>()
-  const stack = [entry]
-  let failure: string | undefined
-  while (stack.length > 0) {
-    const file = stack.pop()
-    if (file === undefined || seen.has(file)) continue
-    seen.add(file)
-    if (!isScript(file)) continue
-    const direct = importsOf({ file, repoRoot })
-    failure ??= direct.failure
-    stack.push(...direct.imports)
+  const context: ShapeContext = { repoRoot, isPure: purityOf(repoRoot) }
+  const demand = new Demand()
+  const visited = new Set<string>()
+  const queue: string[] = []
+  const follow = ([file, names]: Edge) => {
+    const wanted = context.isPure(file) ? names : EVERY_NAME
+    if (demand.add({ file, names: wanted })) queue.push(file)
   }
-  return { files: [...seen], failure }
+  let failure: string | undefined
+  follow([entry, EVERY_NAME])
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    const added = demand.take(file)
+    if (added === undefined || !isScript(file)) continue
+    const shape = shapeOf({ file, context })
+    failure ??= shape.failure
+    if (!visited.has(file)) {
+      visited.add(file)
+      for (const edge of shape.imports) follow(edge)
+      for (const edge of exportTargets(shape)) follow(edge)
+    }
+    for (const edge of exportEdges({ file, shape, request: added, context })) follow(edge)
+  }
+  return { files: demand.files(), failure }
 }
