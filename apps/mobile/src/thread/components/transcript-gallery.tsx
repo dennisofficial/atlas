@@ -122,9 +122,12 @@ export const useImageCentreReport = () => useContext(TranscriptGalleryContext)?.
 export const useImageOpener = () => {
   const gallery = useContext(TranscriptGalleryContext)
   return useCallback(
-    (args: { id: string; photo: Photo }) => {
-      if (gallery?.open({ id: args.id, uri: args.photo.uri }) === true) return
-      openPhoto(args.photo)
+    (args: { id: string; photo: Omit<Photo, 'uri'> & { uri: string | undefined } }): boolean => {
+      if (gallery?.open({ id: args.id, uri: args.photo.uri }) === true) return true
+      const { uri } = args.photo
+      if (uri === undefined) return false
+      openPhoto({ ...args.photo, uri })
+      return true
     },
     [gallery],
   )

@@ -10,18 +10,23 @@ import {
 import { space } from '@dltech/atlas-ui/tokens'
 import * as WebBrowser from 'expo-web-browser'
 import { useMemo } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
+import { ContentBoundary } from '../../thread/components/content-boundary'
+import { ImageNotAvailable, MarkdownImage } from '../../thread/components/markdown-image'
 import { useSessionFileLinkPress } from '../../thread/links/use-session-file-link-press'
 import { DetailsAction } from '../primitives/details-action'
 import { DetailsEmpty } from '../primitives/details-empty'
 import { DetailsLoading } from '../primitives/details-loading'
-import { type ContextFileView, contextFileViewOf, EContextFileView } from './context-model'
+import {
+  type ContextFileView,
+  contextFileViewOf,
+  EContextFileView,
+  fileNameOf,
+} from './context-model'
 import { useContextRefreshKey } from './use-context-refresh-key'
 import { useContextFile } from './use-context-file'
-
-const IMAGE_HEIGHT = 240
 
 const fileLinkBaseOf = (args: {
   path: string
@@ -48,11 +53,13 @@ const OpenLine = ({ url, description }: { url: string; description: string }) =>
 }
 
 export const FileBody = ({
+  name,
   view,
   reason,
   onRefresh,
   onLinkPress,
 }: {
+  name: string
   view: ContextFileView
   reason: string | undefined
   onRefresh: () => void
@@ -99,7 +106,9 @@ export const FileBody = ({
   if (view.type === EContextFileView.Image) {
     return (
       <>
-        <Image source={{ uri: view.url }} resizeMode="contain" style={styles.image} />
+        <ContentBoundary fallback={<ImageNotAvailable />}>
+          <MarkdownImage source={view.url} alt={name} galleryId={view.url} />
+        </ContentBoundary>
         <DetailsEmpty text={view.size} />
       </>
     )
@@ -137,6 +146,7 @@ export const ContextFilePage = ({
         {path}
       </Text>
       <FileBody
+        name={fileNameOf(path)}
         view={contextFileViewOf({ file, failed })}
         reason={reason}
         onRefresh={refresh}
@@ -159,9 +169,5 @@ const styles = StyleSheet.create({
   actions: {
     alignItems: 'flex-start',
     flexDirection: 'row',
-  },
-  image: {
-    alignSelf: 'stretch',
-    height: IMAGE_HEIGHT,
   },
 })

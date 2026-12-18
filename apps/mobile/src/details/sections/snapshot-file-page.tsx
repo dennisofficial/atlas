@@ -112,6 +112,7 @@ export const SnapshotFilePage = ({
         target={target}
       />
       <FileBody
+        name={snapshot.name}
         view={contextFileViewOf({ file, failed })}
         reason={undefined}
         onRefresh={refresh}

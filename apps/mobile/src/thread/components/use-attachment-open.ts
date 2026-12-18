@@ -1,18 +1,17 @@
 import type { Attachment } from '@dltech/atlas-core'
 import { fileSnapshotOf } from '@dltech/atlas-client/transcript'
-import { router } from 'expo-router'
 import { useCallback, useMemo } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { type AttachmentView, sourceOf } from '../attachment-views'
 import { openFile, openStoredFile } from '../files/open-file'
-import { snapshotFileHrefOf } from '../files/snapshot-link'
+import { openSnapshotFile } from '../files/open-snapshot-file'
 import { attachmentImageKeyOf } from '../photos/gallery'
 import { useImageOpener } from './transcript-gallery'
 
 export type AttachmentOpen = {
   open: (view: AttachmentView) => void
-  openImage: (view: AttachmentView) => void
+  openImage: (view: AttachmentView) => boolean
 }
 
 export const useAttachmentOpen = (args: {
@@ -29,13 +28,23 @@ export const useAttachmentOpen = (args: {
     [args.attachments],
   )
 
+  const openImage = useCallback(
+    (view: AttachmentView): boolean =>
+      openGalleryImage({
+        id: attachmentImageKeyOf(view.id),
+        photo: { uri: view.uri, name: view.name, mediaType: view.mediaType, size: view.size },
+      }),
+    [openGalleryImage],
+  )
+
   const open = useCallback(
     (view: AttachmentView): void => {
+      if (view.image && openImage(view)) return
       const attachment = attachmentOf.get(view.id)
       if (attachment?.reference && sessionId !== undefined) {
         const snapshot = fileSnapshotOf({ attachment, allowLive })
         if (snapshot !== undefined) {
-          router.push(snapshotFileHrefOf({ sessionId, snapshot }))
+          openSnapshotFile({ sessionId, snapshot })
           return
         }
       }
@@ -50,18 +59,7 @@ export const useAttachmentOpen = (args: {
         return reply.found ? reply.downloadUrl : undefined
       })
     },
-    [allowLive, api, attachmentOf, sessionId, threadId],
-  )
-
-  const openImage = useCallback(
-    (view: AttachmentView): void => {
-      if (view.uri === undefined) return
-      openGalleryImage({
-        id: attachmentImageKeyOf(view.id),
-        photo: { uri: view.uri, name: view.name, mediaType: view.mediaType, size: view.size },
-      })
-    },
-    [openGalleryImage],
+    [allowLive, api, attachmentOf, openImage, sessionId, threadId],
   )
 
   return { open, openImage }
