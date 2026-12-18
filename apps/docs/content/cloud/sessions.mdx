@@ -22,7 +22,7 @@ The session header shows its title and, for a repository, its branch. Rename it 
 
 The main thread is the conversation you see. Each message you send is a turn: the agent reads the thread, calls tools and answers. The transcript shows your messages, the agent's replies, every tool call, the files it loaded and the sub-agents it started.
 
-The transcript follows the order in which things happened. Sub-agents and background shells that are still running stay at the very end, below everything else. When one finishes, its card stays at that point in the transcript, and what the agent does next appears below it. Sub-agents that finish together share one card, and a background shell that failed gets a card too. You can see how many failed without opening the card.
+The transcript follows the order in which things happened. Sub-agents and background shells that are still running stay at the very end, below everything else. When one finishes, its card stays at that point in the transcript, and what the agent does next appears below it. Sub-agents that finish together share one card, and a background shell that failed gets a card too. You can see how many failed without opening the card. The card opens with one row per sub-agent; select its header to collapse it, and it stays collapsed while the thread updates.
 
 A [background shell](/cloud/terminal) that finished successfully is an ordinary command: it gets no card. Its ending folds into the work summary, and the expanded summary shows the ending where it happened.
 

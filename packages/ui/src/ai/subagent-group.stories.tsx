@@ -76,7 +76,6 @@ const meta = {
     span: '17m 6s',
     running: false,
     marks: MARKS,
-    defaultOpen: true,
     children: null,
   },
   decorators: [
@@ -103,7 +102,6 @@ export const Running: Story = {
   args: {
     counts: '1 running, 2 done, 1 failed',
     running: true,
-    defaultOpen: undefined,
     marks: MARKS.map((mark, index) => ({ ...mark, running: index === 0 })),
   },
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
@@ -115,7 +113,6 @@ export const OneRunning: Story = {
     counts: '1 running',
     span: '4m 40s',
     running: true,
-    defaultOpen: undefined,
     marks: [{ key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: true }],
   },
   render: (args) => (
@@ -139,7 +136,6 @@ export const OneDone: Story = {
     counts: '1 done',
     span: '4m 18s',
     running: false,
-    defaultOpen: false,
     marks: [{ key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: false }],
   },
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
@@ -152,7 +148,6 @@ export const AllFailed: Story = {
     span: '2m 3s',
     running: false,
     failed: true,
-    defaultOpen: false,
     marks: [{ key: 'd', brand: EBrand.Gemini, monogram: 'G', running: false }],
   },
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
@@ -164,7 +159,6 @@ export const AgentsAndShell: Story = {
     counts: '2 running, 1 done',
     span: '6m 2s',
     running: true,
-    defaultOpen: undefined,
     marks: [
       { key: 'a', brand: EBrand.Anthropic, monogram: 'O', running: true },
       { key: 'b', brand: EBrand.OpenAI, monogram: 'G', running: false },
@@ -217,7 +211,6 @@ export const Capped: Story = {
     counts: '1 running, 8 done',
     running: true,
     marks: MANY_MARKS,
-    defaultOpen: undefined,
   },
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
 }
@@ -228,7 +221,6 @@ export const NarrowWidth: Story = {
     counts: '2 running, 2 done',
     span: '3m 17s',
     running: true,
-    defaultOpen: undefined,
     marks: MARKS.map((mark, index) => ({ ...mark, running: index < 2 })),
   },
   decorators: [

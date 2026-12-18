@@ -12,7 +12,7 @@ import { EAttachmentSourceState, type AttachmentSourceQuery } from '../../data/u
 import { ETranscriptKind } from '../../data/transcript-items'
 import { ESegmentKind, type MessageSegment } from '../../data/transcript-turns'
 import { CapturedSourcesProvider } from '../captured-sources'
-import { ReportMessage } from '../transcript-agents'
+import { ReportMessage } from '../transcript-reports'
 import { LiveFileFallbackProvider } from '../live-file-fallback'
 import { TranscriptMarkdown } from '../transcript-markdown'
 import { SegmentView } from '../transcript-segment'

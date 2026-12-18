@@ -80,7 +80,7 @@ const groupRowOf = ({
     members,
     running,
     failed: !running && members.some(memberFailed),
-    open: overrideOf(key) ?? (running && members.length > 1),
+    open: overrideOf(key) ?? true,
   }
 }
 

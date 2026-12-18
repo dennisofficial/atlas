@@ -22,7 +22,7 @@ import {
 
 const ANSWERS = new Set(['answer', 'again'])
 
-const neverOpen = () => undefined
+const noOverride = () => undefined
 
 describe('foldedRowsOf keeps a landed card in timeline order', () => {
   it('folds a turn and leaves the card that landed in it where it landed', () => {
@@ -234,7 +234,7 @@ describe('a card pinned while the turn it woke still runs', () => {
       openFolds: NONE,
       answerIds: ANSWERS,
     })
-    const grouped = groupedSpawnRowsOf({ rows: folded, overrideOf: neverOpen })
+    const grouped = groupedSpawnRowsOf({ rows: folded, overrideOf: noOverride })
     const docked = dockRowsOf({
       docked: [],
       shells: [
@@ -245,7 +245,7 @@ describe('a card pinned while the turn it woke still runs', () => {
           at: '2026-11-08T20:00:30.000Z',
         },
       ],
-      overrideOf: neverOpen,
+      overrideOf: noOverride,
     })
     const rows = [...grouped, ...docked]
 
@@ -258,7 +258,7 @@ describe('a card pinned while the turn it woke still runs', () => {
       ERowKind.SpawnGroup,
     ])
     expect(memberIdsOf(grouped)).toEqual(['s1'])
-    expect(groupOf(grouped).open).toBe(false)
+    expect(groupOf(grouped).open).toBe(true)
     expect(idsOf(rows).indexOf('work:c')).toBeLessThan(idsOf(rows).indexOf('spawn-group:sh:watch'))
   })
 })

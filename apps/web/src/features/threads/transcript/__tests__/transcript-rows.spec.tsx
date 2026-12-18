@@ -14,7 +14,9 @@ import {
   type SpawnItem,
 } from '../../data/transcript-items'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../../panel/thread-panel-context'
-import { ReportNotice, SpawnGroupView, SpawnRowView } from '../transcript-agents'
+import { SpawnGroupDisclosureProvider } from '../spawn-group-disclosure'
+import { SpawnGroupView, SpawnRowView } from '../transcript-agents'
+import { ReportNotice } from '../transcript-reports'
 import { ToolRow } from '../transcript-tool-row'
 
 beforeAll(async () => {
@@ -67,6 +69,10 @@ const click = (element: Element | null | undefined) =>
 
 const buttonNamed = (name: string) =>
   [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes(name))
+
+const groupHeader = () => document.body.querySelector('button[aria-expanded]')
+
+const groupRows = () => document.body.querySelector('[data-slot="subagent-group-rows"]')
 
 const spawn: SpawnItem = {
   kind: ETranscriptKind.Spawn,
@@ -312,7 +318,14 @@ describe('SpawnGroupView', () => {
   it('renders a lone sub-agent as the card, titled by its intent', async () => {
     await mount({
       panel: panelOf({}),
-      element: <SpawnGroupView members={agentMembersOf([spawn])} now={0} onOpenAgent={null} />,
+      element: (
+        <SpawnGroupView
+          groupKey="row-1"
+          members={agentMembersOf([spawn])}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
     })
 
     expect(document.body.textContent).toContain('vault audit')
@@ -325,6 +338,7 @@ describe('SpawnGroupView', () => {
       panel: panelOf({}),
       element: (
         <SpawnGroupView
+          groupKey="row-1"
           members={[
             {
               kind: ECardMemberKind.Shell,
@@ -352,6 +366,7 @@ describe('SpawnGroupView', () => {
       panel: panelOf({}),
       element: (
         <SpawnGroupView
+          groupKey="row-1"
           members={agentMembersOf([
             spawn,
             { ...spawn, id: 'evt_4', agentId: 'thr_child_2', intent: 'second audit' },
@@ -376,13 +391,68 @@ describe('SpawnGroupView', () => {
     }))
     await mount({
       panel: panelOf({}),
-      element: <SpawnGroupView members={agentMembersOf(many)} now={0} onOpenAgent={null} />,
+      element: (
+        <SpawnGroupView
+          groupKey="row-1"
+          members={agentMembersOf(many)}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
     })
     expect(document.getElementById('agent-spawn-thr_child_4')).not.toBeNull()
     expect(document.getElementById('agent-spawn-thr_child_5')).toBeNull()
     await click(buttonNamed('Show all 8'))
     expect(document.getElementById('agent-spawn-thr_child_7')).not.toBeNull()
     expect(buttonNamed('Show all 8')).toBeUndefined()
+  })
+
+  it('shows the rows of a finished lone sub-agent without a click', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <SpawnGroupView
+          groupKey="row-1"
+          members={agentMembersOf([spawn])}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
+    })
+
+    expect(groupHeader()?.getAttribute('aria-expanded')).toBe('true')
+    expect(groupRows()?.hasAttribute('hidden')).toBe(false)
+  })
+
+  it('keeps a collapse when the list unmounts the card and mounts it again', async () => {
+    const { createRoot } = await import('react-dom/client')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const view = (shown: boolean) => (
+      <ThreadPanelProvider value={panelOf({})}>
+        <SpawnGroupDisclosureProvider>
+          {shown ? (
+            <SpawnGroupView
+              groupKey="row-1"
+              members={agentMembersOf([spawn])}
+              now={0}
+              onOpenAgent={null}
+            />
+          ) : null}
+        </SpawnGroupDisclosureProvider>
+      </ThreadPanelProvider>
+    )
+    await act(async () => root.render(view(true)))
+    await click(groupHeader())
+    expect(groupHeader()?.getAttribute('aria-expanded')).toBe('false')
+
+    await act(async () => root.render(view(false)))
+    await act(async () => root.render(view(true)))
+
+    expect(groupHeader()?.getAttribute('aria-expanded')).toBe('false')
+    expect(groupRows()?.hasAttribute('hidden')).toBe(true)
+    await act(async () => root.unmount())
   })
 })
 

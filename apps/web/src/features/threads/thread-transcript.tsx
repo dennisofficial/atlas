@@ -1,11 +1,10 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 
-import { bootViewAt, type BootView } from '@dltech/atlas-client/session'
+import type { BootView } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
 import { railFocusOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
-import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
 import { Chat, ChatItem, type ChatHandle, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
 import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
 import { RunFailedMarker } from '@dltech/atlas-ui/ai/run-failed-marker'
@@ -28,15 +27,16 @@ import {
   type SpawnFeed,
 } from './data/transcript-spawn-feed'
 import { useTranscriptNow } from './data/use-transcript-now'
-import { useNowEvery } from './data/use-now'
+import { useToggledSet } from './data/use-toggled-set'
 import { useThreadPanel } from './panel/thread-panel-context'
-import { sandboxBootPropsOf } from './sandbox-boot-props'
 import { ChatHandleProvider } from './transcript/chat-handle-context'
 import { BackgroundRunView } from './transcript/background-run'
 import { RepairCard, type RepairCardProps } from './transcript/repair-card'
 import { RunFailureCard, type RunFailureCardProps } from './transcript/run-failure-card'
 import { QueuedRowItem } from './transcript/queued-row'
 import { SpawnGroupView } from './transcript/transcript-agents'
+import { SpawnGroupDisclosureProvider } from './transcript/spawn-group-disclosure'
+import { TickingSandboxBoot } from './ticking-sandbox-boot'
 import {
   TurnView,
   type TranscriptRewind,
@@ -48,26 +48,11 @@ import { GalleryTurn, TranscriptGallery } from './transcript/transcript-gallery'
 
 export type { TranscriptResume, TranscriptRewind, TranscriptSummarise }
 
-const BOOT_TICK_MS = 100
 const EMPTY_ANSWERS: ReadonlySet<string> = new Set()
 const JUMP_RETRY_FRAMES = 20
 
 const chatKeyOf = (turn: Turn): string =>
   turn.kind === ETurnKind.User && turn.item.clientId !== undefined ? turn.item.clientId : turn.id
-
-function TickingSandboxBoot({ view, onRetry }: { view: BootView; onRetry?: () => void }) {
-  const { startedAtMs } = view
-  const now = useNowEvery({
-    enabled: startedAtMs !== undefined,
-    tickMs: BOOT_TICK_MS,
-  })
-  return (
-    <SandboxBoot
-      {...sandboxBootPropsOf(bootViewAt({ view, now }))}
-      {...(onRetry ? { onRetry } : {})}
-    />
-  )
-}
 
 export function ThreadTranscript({
   sessionId,
@@ -184,15 +169,7 @@ export function ThreadTranscript({
           )
         }
   const userName = user?.name
-  const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set())
-  const handleToggleRun = useCallback((id: string) => {
-    setOpenRuns((held) => {
-      const next = new Set(held)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }, [])
+  const [openRuns, handleToggleRun] = useToggledSet()
   const actions = useMemo(
     () => ({
       rewind,
@@ -223,7 +200,12 @@ export function ThreadTranscript({
     if (row.kind !== EFeedRow.Turn) {
       return (
         <ChatItem key={row.id} id={row.id}>
-          <SpawnGroupView members={row.members} now={now} onOpenAgent={actions.openAgent} />
+          <SpawnGroupView
+            groupKey={row.id}
+            members={row.members}
+            now={now}
+            onOpenAgent={actions.openAgent}
+          />
         </ChatItem>
       )
     }
@@ -244,68 +226,70 @@ export function ThreadTranscript({
   }
   return (
     <ToolPictureSessionProvider value={sessionId}>
-      <TranscriptGallery sessionId={sessionId} turns={turns} chatRef={chatRef}>
-        <ChatHandleProvider value={chatRef}>
-          <Chat
-            ref={chatRef}
-            topInset={topInset}
-            jumpKey={lastSentClientId}
-            fixedItemCount={fixedItemCount}
-            {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
-            {...(renderRail === undefined ? {} : { renderRail })}
-          >
-            {sessionBoot === undefined || sessionBoot === null ? null : (
-              <ChatItem key="session-boot" id="session-boot">
-                <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
-              </ChatItem>
-            )}
-            {runs.map((run) => {
-              const folded = foldedRunOf(run)
-              return folded === null
-                ? run.rows.map((row) => renderFeedRow({ row }))
-                : BackgroundRunView({
-                    run: folded,
-                    renderRow: renderFeedRow,
-                    now,
-                    onOpenChanges: actions.openChanges,
-                    resume: actions.resume,
-                    open: openRuns.has(run.id),
-                    onToggle: () => handleToggleRun(run.id),
-                  })
-            })}
-            {repairCard === undefined || repairCard === null ? null : (
-              <ChatItem id="turn-failure">
-                <RepairCard {...repairCard} />
-              </ChatItem>
-            )}
-            {failureCard !== null ? (
-              <ChatItem id="turn-failure">
-                <RunFailureCard {...failureCard} />
-              </ChatItem>
-            ) : failedLabel === null ? null : (
-              <ChatItem id="turn-failure">
-                <RunFailedMarker label={failedLabel} />
-              </ChatItem>
-            )}
-            {queued === undefined
-              ? null
-              : queued.rows.map((row) => (
-                  <ChatItem key={row.id} id={row.id}>
-                    <QueuedRowItem
-                      row={row}
-                      now={now}
-                      userName={userName}
-                      actions={actions}
-                      waitLabel={queued.waitLabel}
-                      onEdit={queued.onEdit}
-                      onRemove={queued.onRemove}
-                      onRetry={queued.onRetry}
-                    />
-                  </ChatItem>
-                ))}
-          </Chat>
-        </ChatHandleProvider>
-      </TranscriptGallery>
+      <SpawnGroupDisclosureProvider>
+        <TranscriptGallery sessionId={sessionId} turns={turns} chatRef={chatRef}>
+          <ChatHandleProvider value={chatRef}>
+            <Chat
+              ref={chatRef}
+              topInset={topInset}
+              jumpKey={lastSentClientId}
+              fixedItemCount={fixedItemCount}
+              {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
+              {...(renderRail === undefined ? {} : { renderRail })}
+            >
+              {sessionBoot === undefined || sessionBoot === null ? null : (
+                <ChatItem key="session-boot" id="session-boot">
+                  <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
+                </ChatItem>
+              )}
+              {runs.map((run) => {
+                const folded = foldedRunOf(run)
+                return folded === null
+                  ? run.rows.map((row) => renderFeedRow({ row }))
+                  : BackgroundRunView({
+                      run: folded,
+                      renderRow: renderFeedRow,
+                      now,
+                      onOpenChanges: actions.openChanges,
+                      resume: actions.resume,
+                      open: openRuns.has(run.id),
+                      onToggle: () => handleToggleRun(run.id),
+                    })
+              })}
+              {repairCard === undefined || repairCard === null ? null : (
+                <ChatItem id="turn-failure">
+                  <RepairCard {...repairCard} />
+                </ChatItem>
+              )}
+              {failureCard !== null ? (
+                <ChatItem id="turn-failure">
+                  <RunFailureCard {...failureCard} />
+                </ChatItem>
+              ) : failedLabel === null ? null : (
+                <ChatItem id="turn-failure">
+                  <RunFailedMarker label={failedLabel} />
+                </ChatItem>
+              )}
+              {queued === undefined
+                ? null
+                : queued.rows.map((row) => (
+                    <ChatItem key={row.id} id={row.id}>
+                      <QueuedRowItem
+                        row={row}
+                        now={now}
+                        userName={userName}
+                        actions={actions}
+                        waitLabel={queued.waitLabel}
+                        onEdit={queued.onEdit}
+                        onRemove={queued.onRemove}
+                        onRetry={queued.onRetry}
+                      />
+                    </ChatItem>
+                  ))}
+            </Chat>
+          </ChatHandleProvider>
+        </TranscriptGallery>
+      </SpawnGroupDisclosureProvider>
     </ToolPictureSessionProvider>
   )
 }
