@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'bun:test'
 
 import { writeFileAtomically } from '../atomic-write'
+import { RecordingFileSystemPort } from './support-filesystem'
 import { files } from './support'
 
 let root = ''
@@ -162,5 +163,46 @@ describe('writeFileAtomically', () => {
 
     expect(bodies).toContain(await readFile(path, 'utf8'))
     expect(await readdir(directory)).toEqual(['race.txt'])
+  })
+
+  it('makes no parent directory when the caller says the parent is already there', async () => {
+    const recording = new RecordingFileSystemPort()
+    const path = join(root, 'known', 'present.txt')
+    await mkdir(join(root, 'known'), { recursive: true })
+
+    await writeFileAtomically({ files: recording, path, content: 'kept\n', parentExists: true })
+
+    expect(await readFile(path, 'utf8')).toBe('kept\n')
+    expect(recording.names()).not.toContain('mkdir')
+  })
+
+  it('starts the link chain from a first hop the caller has already read', async () => {
+    const recording = new RecordingFileSystemPort()
+    const directory = join(root, 'prefetched')
+    await mkdir(directory, { recursive: true })
+    const target = join(directory, 'real.txt')
+    const link = join(directory, 'link.txt')
+    await writeFile(target, 'old\n')
+    await symlink(target, link)
+
+    await writeFileAtomically({
+      files: recording,
+      path: link,
+      content: 'new\n',
+      firstLinkTarget: target,
+    })
+
+    expect(await readFile(target, 'utf8')).toBe('new\n')
+    expect(recording.names().filter((name) => name === 'readLink')).toHaveLength(1)
+  })
+
+  it('takes a first hop of none as the answer that the path is not a link', async () => {
+    const recording = new RecordingFileSystemPort()
+    const path = join(root, 'direct.txt')
+
+    await writeFileAtomically({ files: recording, path, content: 'x\n', firstLinkTarget: null })
+
+    expect(await readFile(path, 'utf8')).toBe('x\n')
+    expect(recording.names()).not.toContain('readLink')
   })
 })

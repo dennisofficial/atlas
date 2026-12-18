@@ -11,8 +11,8 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { nullIfMissing } from './interrupted'
 import { writeFileAtomically } from './atomic-write'
+import { probeFileEntry } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { filePathSchema, resolveToolPath } from './file-text'
 import type { PathEnvironment } from '../runtime/session-paths'
@@ -64,7 +64,8 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
       threadId,
       path,
       write: async (): Promise<ToolOutcome> => {
-        const stats = await this.files.stat({ path, threadId }).catch(nullIfMissing)
+        const probe = await probeFileEntry({ path, files: this.files, threadId })
+        const { stats } = probe
         if (stats !== null && !stats.isFile()) {
           return { ok: false, reason: `${path} already exists and is not a regular file.` }
         }
@@ -75,6 +76,8 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
           mode: stats?.mode,
           files: this.files,
           threadId,
+          parentExists: stats !== null,
+          firstLinkTarget: probe.linkTarget,
         })
         const created = stats === null
 
