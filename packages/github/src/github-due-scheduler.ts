@@ -20,34 +20,13 @@ export type ClaimedTarget = Row<'GithubTrackingTarget'> & {
   leaseToken: string
 }
 
-const terminalStates: ReadonlySet<string> = new Set([EPrState.Merged, EPrState.Closed])
-
-const stillOpen = async (args: {
-  tx: Tx
-  targets: Row<'GithubTrackingTarget'>[]
-}): Promise<Row<'GithubTrackingTarget'>[]> => {
-  if (args.targets.length === 0) return []
-  const repos = [...new Set(args.targets.map((target) => target.repoFullName))]
-  const states = await args.tx.orm.public.GithubPrState.where((state) =>
-    state.repoFullName.in(repos),
-  )
-    .select('repoFullName', 'prNumber', 'state')
-    .all()
-  const terminal = new Set(
-    states
-      .filter((state) => terminalStates.has(state.state))
-      .map((state) => `${state.repoFullName}#${state.prNumber}`),
-  )
-  return args.targets.filter((target) => !terminal.has(`${target.repoFullName}#${target.prNumber}`))
-}
-
 const finishingTargets = async (args: {
   tx: Tx
   now: Date
   limit: number
 }): Promise<Row<'GithubTrackingTarget'>[]> => {
   if (args.limit <= 0) return []
-  const expired = await args.tx.orm.public.GithubTrackingTarget.where((target) =>
+  return args.tx.orm.public.GithubTrackingTarget.where((target) =>
     and(
       target.kind.eq(ETargetKind.PullRequest),
       target.prNumber.gt(0),
@@ -57,11 +36,18 @@ const finishingTargets = async (args: {
     ),
   )
     .where((target) => or(target.leaseUntil.isNull(), target.leaseUntil.lt(args.now)))
+    .where((target, { fns }) =>
+      fns.raw`NOT EXISTS (
+        SELECT 1 FROM "public"."GithubPrState" settled
+         WHERE settled."repoFullName" = ${target.repoFullName}
+           AND settled."prNumber" = ${target.prNumber}
+           AND settled."state" IN (${EPrState.Merged}, ${EPrState.Closed})
+      )`.returns('pg/bool@1'),
+    )
     .orderBy((target) => target.nextDueAt.asc())
     .limit(args.limit)
     .forUpdate({ skipLocked: true })
     .all()
-  return stillOpen({ tx: args.tx, targets: expired })
 }
 
 export const claimedTargets = (args: { now: Date; limit: number }) =>
@@ -113,6 +99,11 @@ export const releaseTarget = (args: {
     leaseToken: null,
   })
 
+const graceDeadlineMsOf = (args: { liveUntil: Date; now: Date }): number =>
+  args.liveUntil.getTime() <= args.now.getTime()
+    ? args.liveUntil.getTime() + PULL_FINISH_GRACE_MS
+    : args.liveUntil.getTime()
+
 export const settleTarget = (args: {
   target: ClaimedTarget
   now: Date
@@ -129,7 +120,7 @@ export const settleTarget = (args: {
     outcome: args.outcome,
     failures: args.target.failures,
     retryAtMs: args.retryAtMs,
-    liveUntilMs: args.target.liveUntil.getTime(),
+    liveUntilMs: graceDeadlineMsOf({ liveUntil: args.target.liveUntil, now: args.now }),
     mergedAtMs: args.mergedAtMs,
   })
   return releaseTarget({

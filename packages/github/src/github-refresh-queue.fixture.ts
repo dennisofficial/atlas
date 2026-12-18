@@ -11,6 +11,7 @@ import {
 import type { TransportSelector } from './github-transport-selector'
 
 export const COVERED_REPO = 'compai/covered'
+export const USER_COVERED_REPO = 'compai/user-covered'
 export const POLLED_REPO = 'compai/polled'
 export const LOOKUP_SHARE =
   GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE - GITHUB_REFRESH_RESERVED_FOR_REFRESH
@@ -45,8 +46,12 @@ export const queueDeps = (args: {
   hooks: { ensureHook: async () => 'poll-backed' } as unknown as GithubHookLifecycleService,
   transport: {
     transportOf: async (repo: string) =>
-      repo === COVERED_REPO ? ERepoTracking.App : ERepoTracking.Polled,
-    polls: async (repo: string) => repo !== COVERED_REPO,
+      repo === COVERED_REPO
+        ? ERepoTracking.App
+        : repo === USER_COVERED_REPO
+          ? ERepoTracking.User
+          : ERepoTracking.Polled,
+    polls: async (repo: string) => repo !== COVERED_REPO && repo !== USER_COVERED_REPO,
   } as unknown as TransportSelector,
   logger: githubLogOf('refresh-queue-spec'),
   refresh: args.refresh,

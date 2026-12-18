@@ -116,6 +116,9 @@ async function sweepQueue(args: {
   await releaseIdleHooks(new Date())
 }
 
+const lapsed = (target: Row<'GithubTrackingTarget'>): boolean =>
+  target.liveUntil.getTime() <= Date.now()
+
 async function attemptOf(args: {
   deps: QueueDeps
   target: ClaimedTarget
@@ -126,6 +129,10 @@ async function attemptOf(args: {
     const state = stateReaderOf(args.target)
     const settled = await settledMergeOf({ target: args.target, state })
     if (settled !== undefined) return { attempt: settled, transport }
+    if (lapsed(args.target) && transport !== ETrackingTransport.Polled) {
+      await coverTarget({ deps: args.deps, target: args.target })
+      return { attempt: { outcome: ETargetOutcome.LookedUp }, transport }
+    }
     const firstFill = args.target.kind === 'head' || !(await subscribed(args.target))
     if (firstFill && args.target.lookedUpAt === null)
       return {

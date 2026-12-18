@@ -1,6 +1,7 @@
 import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { ETargetOutcome, ETrackingTransport, TRACKING_BACKOFF_BASE_MS } from '@dltech/atlas-core'
 import { ensureUsers, seedPrState } from './testing/github-seed'
 import {
   CLAIM_LEASE_MS,
@@ -8,6 +9,7 @@ import {
   claimedTargets,
   releaseTarget,
   renewClaim,
+  settleTarget,
 } from './github-due-scheduler'
 
 const NOW = Date.parse('2026-11-18T12:00:00Z')
@@ -219,5 +221,69 @@ describe('claimedTargets', () => {
     })
 
     expect(await claimedTargets({ now: new Date(NOW), limit: 10 })).toHaveLength(0)
+  })
+
+  it('claims an open lapsed pull target behind settled ones instead of rescanning them', async () => {
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 29, state: 'merged' })
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 30, state: 'closed' })
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 31, state: 'open' })
+    await seedPullTarget({
+      prNumber: 29,
+      liveUntil: new Date(NOW - 3_000),
+      nextDueAt: new Date(NOW - 3_000),
+    })
+    await seedPullTarget({
+      prNumber: 30,
+      liveUntil: new Date(NOW - 2_000),
+      nextDueAt: new Date(NOW - 2_000),
+    })
+    const open = await seedPullTarget({
+      prNumber: 31,
+      liveUntil: new Date(NOW - 1_000),
+      nextDueAt: new Date(NOW - 1_000),
+    })
+
+    const claimed = await claimedTargets({ now: new Date(NOW), limit: 1 })
+
+    expect(claimed.map((row) => row.id)).toEqual([open.id])
+  })
+
+  it('holds a failing grace claim until its retry is due', async () => {
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 31, state: 'open' })
+    await seedPullTarget({ liveUntil: new Date(NOW - 1_000), nextDueAt: new Date(NOW - 1_000) })
+    const [claimed] = await claimedTargets({ now: new Date(NOW), limit: 1 })
+    if (claimed === undefined) throw new Error('no grace claim')
+
+    await settleTarget({
+      target: claimed,
+      now: new Date(NOW),
+      transport: ETrackingTransport.Polled,
+      outcome: ETargetOutcome.Failed,
+    })
+
+    const held = await db.orm.public.GithubTrackingTarget.where({ id: claimed.id }).first()
+    expect(held?.nextDueAt.getTime()).toBe(NOW + TRACKING_BACKOFF_BASE_MS)
+    expect(await claimedTargets({ now: new Date(NOW + 1_000), limit: 10 })).toHaveLength(0)
+    expect(
+      await claimedTargets({ now: new Date(NOW + TRACKING_BACKOFF_BASE_MS), limit: 10 }),
+    ).toHaveLength(1)
+  })
+
+  it('holds a refused grace claim until the refusal names a later retry', async () => {
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 31, state: 'open' })
+    await seedPullTarget({ liveUntil: new Date(NOW - 1_000), nextDueAt: new Date(NOW - 1_000) })
+    const [claimed] = await claimedTargets({ now: new Date(NOW), limit: 1 })
+    if (claimed === undefined) throw new Error('no grace claim')
+
+    await settleTarget({
+      target: claimed,
+      now: new Date(NOW),
+      transport: ETrackingTransport.Polled,
+      outcome: ETargetOutcome.BudgetRefused,
+      retryAtMs: NOW + 60_000,
+    })
+
+    expect(await claimedTargets({ now: new Date(NOW + 1_000), limit: 10 })).toHaveLength(0)
+    expect(await claimedTargets({ now: new Date(NOW + 60_000), limit: 10 })).toHaveLength(1)
   })
 })

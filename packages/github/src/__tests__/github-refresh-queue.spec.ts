@@ -9,6 +9,7 @@ import { runInGithubSweep } from '../github-sweep-memo'
 import {
   COVERED_REPO,
   POLLED_REPO,
+  USER_COVERED_REPO,
   queueDeps,
   seedTarget,
   sweep,
@@ -201,5 +202,58 @@ describe('sweep reads a pull on a repo nothing covers', () => {
     )
 
     expect(refreshed).toEqual([])
+  })
+})
+
+describe('sweep reads a lapsed pull on the transport that covers its repo', () => {
+  useTestDatabase()
+
+  const seedLapsedPull = async (args: { repoFullName: string; prNumber: number }) => {
+    await ensureUsers('usr_1')
+    await seedTarget(0, {
+      kind: 'pull-request',
+      repoFullName: args.repoFullName,
+      branch: '',
+      prNumber: args.prNumber,
+      liveUntil: new Date(Date.now() - 60_000),
+      nextDueAt: new Date(Date.now() - 60_000),
+    })
+    await seedPrState({
+      repoFullName: args.repoFullName,
+      prNumber: args.prNumber,
+      state: 'open',
+      updatedAt: new Date(Date.now() - 2 * 60 * 1_000),
+    })
+  }
+
+  const readsOf = async (repoFullName: string) => {
+    const lookedUp: number[] = []
+    const refreshed: number[] = []
+    await seedLapsedPull({ repoFullName, prNumber: 41 })
+    await sweep(
+      queueDeps({
+        lookUp: async (target) => {
+          lookedUp.push(target.prNumber)
+          return { outcome: ETargetOutcome.LookedUp }
+        },
+        refresh: async (args) => {
+          refreshed.push(args.prNumber)
+          return { outcome: ETargetOutcome.Polled }
+        },
+      }),
+    )
+    return { lookedUp, refreshed }
+  }
+
+  it('rests a lapsed pull under an app hook without reading it', async () => {
+    expect(await readsOf(COVERED_REPO)).toEqual({ lookedUp: [], refreshed: [] })
+  })
+
+  it('rests a lapsed pull under a user hook without reading it', async () => {
+    expect(await readsOf(USER_COVERED_REPO)).toEqual({ lookedUp: [], refreshed: [] })
+  })
+
+  it('reads a lapsed pull once more on a polled repo', async () => {
+    expect(await readsOf(POLLED_REPO)).toEqual({ lookedUp: [41], refreshed: [] })
   })
 })

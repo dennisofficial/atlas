@@ -27,14 +27,20 @@ const fillTokensWith = (calls: string[]): GithubFillTokens =>
     appTokens: appTokensOf(calls, async () => 'ghs_app'),
   })
 
-const readsOf = async (args: { table: string; run: () => Promise<unknown> }): Promise<number> => {
+const readsOf = async (args: {
+  table: string
+  run: () => Promise<unknown>
+  match?: (sql: string) => boolean
+}): Promise<number> => {
   const counter = countQueries()
   try {
     await args.run()
   } finally {
     counter.stop()
   }
-  return counter.statements.filter((sql) => sql.includes(`"public"."${args.table}"`)).length
+  return counter.statements
+    .filter((sql) => sql.includes(`"public"."${args.table}"`))
+    .filter((sql) => args.match?.(sql) ?? true).length
 }
 
 describe('sweep-scoped lookups', () => {
@@ -138,7 +144,11 @@ describe('sweep-scoped database reads', () => {
       refresh: async () => ({ outcome: ETargetOutcome.Polled }),
     })
 
-    const reads = await readsOf({ table: 'GithubPrState', run: () => sweep(deps) })
+    const reads = await readsOf({
+      table: 'GithubPrState',
+      match: (sql) => sql.includes('FROM "public"."GithubPrState" WHERE'),
+      run: () => sweep(deps),
+    })
 
     expect(reads).toBe(2)
   })
