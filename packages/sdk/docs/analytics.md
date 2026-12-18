@@ -37,7 +37,7 @@ at once with a one-second timeout, so a captured event never holds the process o
 | `DO_NOT_TRACK=1`                           | Disable the default sink.    |
 | `ATLAS_TELEMETRY_DISABLED=1`               | Disable the default sink.    |
 
-The default sink also stays off when `NODE_ENV=test` or `ATLAS_TESTING=1`. These settings do not disable an explicitly supplied custom sink.
+The default sink also stays off when `NODE_ENV=test` or `ATLAS_TESTING=1`, and in a source build (`sdkVersion` `0.0.0-dev`), such as an example run from a clone of the repository. These settings do not disable an explicitly supplied custom sink.
 
 ## A custom host
 

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { ProductAnalytics, type ProductAnalyticsProperties } from '@dltech/atlas-observability'
 
 import { createSdkAnalytics } from '../analytics'
+import { DEV_SDK_VERSION } from '../sdk-version'
 
 type Captured = { userId: string; event: string; properties?: ProductAnalyticsProperties }
 
@@ -83,6 +84,25 @@ describe('sdk analytics', () => {
     expect(
       createSdkAnalytics({ option: undefined, env: { ATLAS_TELEMETRY_DISABLED: '1' } }),
     ).toBeUndefined()
+  })
+
+  test('a source build sends nothing through the default sink', () => {
+    expect(
+      createSdkAnalytics({ option: undefined, env: {}, sdkVersion: DEV_SDK_VERSION }),
+    ).toBeUndefined()
+  })
+
+  test('a released build keeps the default sink', () => {
+    const env = { ATLAS_POSTHOG_HOST: 'http://127.0.0.1:9' }
+    expect(createSdkAnalytics({ option: undefined, env, sdkVersion: '1.2.3' })).toBeDefined()
+  })
+
+  test('a source build still uses an explicit sink', () => {
+    const sink = new FakeAnalytics()
+    createSdkAnalytics({ option: sink, env: {}, sdkVersion: DEV_SDK_VERSION })?.captureTurnEnded(
+      turnEnded,
+    )
+    expect(sink.captured).toHaveLength(1)
   })
 
   test('an explicit sink is used even when an env opt-out is set', () => {

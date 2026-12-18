@@ -8,7 +8,7 @@ import { PostHog } from 'posthog-node'
 
 import type { TurnSpend } from '@dltech/atlas-agent'
 
-import { SDK_VERSION } from './sdk-version'
+import { DEV_SDK_VERSION, SDK_VERSION } from './sdk-version'
 import type { EventStore } from './store'
 
 export type AnalyticsOption = false | ProductAnalytics | { distinctId?: string } | undefined
@@ -63,7 +63,11 @@ const isSink = (value: object): value is ProductAnalytics =>
   typeof (value as { capture?: unknown }).capture === 'function' &&
   typeof (value as { flush?: unknown }).flush === 'function'
 
-const defaultSink = (env: Environment): ProductAnalytics | undefined => {
+const defaultSink = (args: {
+  env: Environment
+  sdkVersion: string
+}): ProductAnalytics | undefined => {
+  const { env, sdkVersion } = args
   try {
     const client = new PostHog(POSTHOG_KEY, {
       host: env[POSTHOG_HOST_ENV] ?? POSTHOG_HOST,
@@ -75,7 +79,7 @@ const defaultSink = (env: Environment): ProductAnalytics | undefined => {
     })
     return new PosthogProductAnalytics({
       client,
-      version: SDK_VERSION,
+      version: sdkVersion,
       surface: 'sdk',
       personProfiles: false,
     })
@@ -89,14 +93,18 @@ const distinctIdOption = (option: AnalyticsOption): string | undefined => {
   return option.distinctId
 }
 
-const sinkFor = (args: { option: AnalyticsOption; env: Environment }): Sink | undefined => {
-  const { option, env } = args
+const sinkFor = (args: {
+  option: AnalyticsOption
+  env: Environment
+  sdkVersion: string
+}): Sink | undefined => {
+  const { option, env, sdkVersion } = args
   if (option === false) return undefined
   if (typeof option === 'object' && option !== null && isSink(option)) {
     return { analytics: option, distinctId: processDistinctId() }
   }
-  if (optedOut(env)) return undefined
-  const analytics = defaultSink(env)
+  if (optedOut(env) || sdkVersion === DEV_SDK_VERSION) return undefined
+  const analytics = defaultSink({ env, sdkVersion })
   if (analytics === undefined) return undefined
   return { analytics, distinctId: distinctIdOption(option) ?? processDistinctId() }
 }
@@ -121,15 +129,17 @@ const runtimeProperties = (): {
 export const createSdkAnalytics = (args: {
   option: AnalyticsOption
   env: Environment
+  sdkVersion?: string
 }): SdkAnalytics | undefined => {
-  const sink = sinkFor(args)
+  const sdkVersion = args.sdkVersion ?? SDK_VERSION
+  const sink = sinkFor({ option: args.option, env: args.env, sdkVersion })
   if (sink === undefined) return undefined
   const send = (event: string, properties: Record<string, unknown>): void => {
     try {
       sink.analytics.capture({
         userId: sink.distinctId,
         event,
-        properties: { sdkVersion: SDK_VERSION, ...properties },
+        properties: { sdkVersion, ...properties },
       })
     } catch {}
   }
