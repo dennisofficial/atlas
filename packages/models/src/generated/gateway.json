@@ -1663,9 +1663,35 @@
     ],
     "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.3,
-      "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.007
+      "inputPerMillion": 0.25,
+      "outputPerMillion": 1,
+      "cacheReadPerMillion": 0.005
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "deepseek/deepseek-v4.1-flash-1214-fast"
+    },
+    "label": "DeepSeek V4.1 Flash 1214 Fast",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.5,
+      "outputPerMillion": 2,
+      "cacheReadPerMillion": 0.01
     },
     "effort": {
       "off": "none",

@@ -880,10 +880,10 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16000,
+    "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.2574,
-      "outputPerMillion": 1.0287
+      "inputPerMillion": 0.32,
+      "outputPerMillion": 0.89
     }
   },
   {
@@ -1086,8 +1086,8 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.84347,
-      "outputPerMillion": 1.5381,
+      "inputPerMillion": 0.888188,
+      "outputPerMillion": 1.5082,
       "cacheReadPerMillion": 0.2
     },
     "effort": {
@@ -1746,9 +1746,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.09,
-      "outputPerMillion": 0.27,
-      "cacheReadPerMillion": 0.045
+      "inputPerMillion": 0.0765,
+      "outputPerMillion": 0.2295,
+      "cacheReadPerMillion": 0.03825
     }
   },
   {
@@ -2274,35 +2274,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "meta/muse-spark-1.2-contributor"
-    },
-    "label": "Muse Spark 1.2 Contributor",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video",
-      "pdf"
-    ],
-    "maxOutputTokens": 943718,
-    "cost": {
-      "inputPerMillion": 0.1,
-      "outputPerMillion": 0.2,
-      "cacheReadPerMillion": 0.002
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "meta/muse-spark-1.3"
     },
     "label": "Muse Spark 1.3",
@@ -2320,36 +2291,6 @@
       "inputPerMillion": 1.25,
       "outputPerMillion": 4.25,
       "cacheReadPerMillion": 0.15
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "meta/muse-spark-1.3-contributor"
-    },
-    "label": "Muse Spark 1.3 Contributor",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video",
-      "pdf"
-    ],
-    "maxOutputTokens": 943718,
-    "cost": {
-      "inputPerMillion": 0.1,
-      "outputPerMillion": 0.2,
-      "cacheReadPerMillion": 0.002
     },
     "effort": {
       "minimal": "minimal",
@@ -5145,11 +5086,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.04,
-      "outputPerMillion": 1.35,
-      "cacheReadPerMillion": 0.018
+      "inputPerMillion": 0.45,
+      "outputPerMillion": 3,
+      "cacheReadPerMillion": 0.1
     },
     "effort": {
       "off": "none",
@@ -5766,9 +5707,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.075,
-      "outputPerMillion": 0.3,
-      "cacheReadPerMillion": 0.015
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.24,
+      "cacheReadPerMillion": 0.012
     },
     "effort": {
       "off": "none",
@@ -6191,25 +6132,6 @@
       "inputPerMillion": 0.3,
       "outputPerMillion": 0.9,
       "cacheReadPerMillion": 0.05
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "z-ai/glm-4.7"
-    },
-    "label": "GLM-4.7",
-    "api": "openai-completions",
-    "contextWindow": 202752,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 131072,
-    "cost": {
-      "inputPerMillion": 0.4,
-      "outputPerMillion": 1.75,
-      "cacheReadPerMillion": 0.08
     }
   },
   {
