@@ -37,7 +37,7 @@ const recording = new WeakMap<object, Map<string, Promise<void>>>()
 
 const inRecordOrder = (args: {
   ctx: Ctx
-  resource: string
+  resources: readonly string[]
   work: () => Promise<void>
 }): Promise<void> => {
   let byResource = recording.get(args.ctx)
@@ -46,11 +46,17 @@ const inRecordOrder = (args: {
     recording.set(args.ctx, byResource)
   }
   const chain = byResource
-  const run = (chain.get(args.resource) ?? Promise.resolve()).then(args.work)
+  const before = args.resources.flatMap((resource) => {
+    const previous = chain.get(resource)
+    return previous === undefined ? [] : [previous]
+  })
+  const run = Promise.all(before).then(args.work)
   const settled = run.catch(() => undefined)
-  chain.set(args.resource, settled)
+  for (const resource of args.resources) chain.set(resource, settled)
   void settled.then(() => {
-    if (chain.get(args.resource) === settled) chain.delete(args.resource)
+    for (const resource of args.resources) {
+      if (chain.get(resource) === settled) chain.delete(resource)
+    }
   })
   return run
 }
@@ -131,32 +137,48 @@ export const appendReloadedOf = <T>(args: {
 }): Promise<void> =>
   inRecordOrder({
     ctx: args.ctx,
-    resource: args.resource.name,
+    resources: [args.resource.name],
     work: () => appendOf({ ctx: args.ctx, trace: args.trace, drafts: draftsOf(args) }),
   })
 
-export const appendLoadedOf = <T>(args: {
+export type LoadedValue = {
+  readonly resource: PodResource<unknown>
+  readonly value: unknown
+  readonly fingerprint: string
+}
+
+const noteLoaded = (args: { ctx: Ctx; loaded: LoadedValue }): void => {
+  const name = args.loaded.resource.name
+  const latest = latestResourceIn({ state: resourcesOf(args.ctx), resource: name })
+  if (latest === undefined) return
+  loadedOf(args.ctx).set(`${latest.threadId}:${name}`, {
+    id: latest.id,
+    fingerprint: args.loaded.fingerprint,
+  })
+}
+
+export const appendAllLoadedOf = (args: {
   ctx: Ctx
   trace: TracePort | undefined
-  resource: PodResource<T>
-  value: T
-  fingerprint: string
+  loaded: readonly LoadedValue[]
 }): Promise<void> =>
   inRecordOrder({
     ctx: args.ctx,
-    resource: args.resource.name,
+    resources: args.loaded.map((loaded) => loaded.resource.name),
     work: async () => {
-      await appendOf({ ctx: args.ctx, trace: args.trace, drafts: draftsOf(args) })
-      const latest = latestResourceIn({
-        state: resourcesOf(args.ctx),
-        resource: args.resource.name,
-      })
-      if (latest === undefined) return
-      loadedOf(args.ctx).set(`${latest.threadId}:${args.resource.name}`, {
-        id: latest.id,
-        fingerprint: args.fingerprint,
-      })
+      const drafts = args.loaded.flatMap((loaded) => draftsOf({ ...loaded, ctx: args.ctx }))
+      await appendOf({ ctx: args.ctx, trace: args.trace, drafts })
+      for (const loaded of args.loaded) noteLoaded({ ctx: args.ctx, loaded })
     },
+  })
+
+export const appendLoadedOf = (
+  args: LoadedValue & { ctx: Ctx; trace: TracePort | undefined },
+): Promise<void> =>
+  appendAllLoadedOf({
+    ctx: args.ctx,
+    trace: args.trace,
+    loaded: [{ resource: args.resource, value: args.value, fingerprint: args.fingerprint }],
   })
 
 const loadAndAppendOf = async (args: {

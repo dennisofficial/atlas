@@ -102,7 +102,7 @@ const rig = () => {
       projectDirectory: '/work',
       trace: undefined,
       shared: undefined,
-      adopt: async () => false,
+      adopt: async () => new Set(),
     })
   return {
     contexts,

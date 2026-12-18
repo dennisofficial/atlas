@@ -2,7 +2,7 @@ import { latestResourceIn, loadedUnderCloudOf, type ResourcesViewState } from '@
 import { EResourceWait, ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type { ECloudSetting, PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
-import type { Adoption } from './plugin-resource-refresh'
+import type { Adopt } from './plugin-resource-refresh'
 import { cloudStringOf, versionsKnownOf, versionsOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
 import { resourcesOf, type SharedResources } from './plugin-resource-state'
@@ -38,7 +38,7 @@ export type ResourceTurnArgs = {
   plannedOf(): Promise<void> | undefined
   refreshLoadOf(name: string): Promise<void> | undefined
   backgroundLoadOf(name: string): Promise<void> | undefined
-  adoptOf(adoption: Adoption): Promise<boolean>
+  adopt: Adopt
   reload(args: {
     resource: PodResource<unknown>
     directory: string
@@ -91,20 +91,12 @@ export class ResourceTurn {
     if (missing.length === 0) return []
     if (this.args.shared === undefined) return missing
     const shared = this.args.shared()
-    const stillMissing: PodResource<unknown>[] = []
-    for (const resource of missing) {
+    const adoptions = missing.flatMap((resource) => {
       const snapshot = this.adoptedOf({ state: shared, resource, versions: args.versions })
-      const adopted =
-        snapshot === undefined
-          ? false
-          : await this.args.adoptOf({
-              resource,
-              fingerprint: snapshot.fingerprint,
-              value: snapshot.value,
-            })
-      if (!adopted) stillMissing.push(resource)
-    }
-    return stillMissing
+      return snapshot === undefined ? [] : [{ resource, ...snapshot }]
+    })
+    const adopted = adoptions.length === 0 ? new Set<string>() : await this.args.adopt(adoptions)
+    return missing.filter((resource) => !adopted.has(resource.name))
   }
 
   private adoptedOf(args: {

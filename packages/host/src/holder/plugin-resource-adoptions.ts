@@ -1,9 +1,17 @@
 import type { TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
-import { appendLoadedOf, loadedFingerprintOf } from './plugin-resource-loads'
+import { appendAllLoadedOf, loadedFingerprintOf } from './plugin-resource-loads'
 import type { Adoption } from './plugin-resource-refresh'
 import { resourcesOf } from './plugin-resource-state'
+
+const keyOf = (adoption: Adoption): string => `${adoption.resource.name}:${adoption.fingerprint}`
+
+const adoptedBy = (attempt: Promise<void>): Promise<boolean> =>
+  attempt.then(
+    () => true,
+    () => false,
+  )
 
 export class ResourceAdoptions {
   private readonly running = new Map<string, Promise<void>>()
@@ -15,26 +23,52 @@ export class ResourceAdoptions {
     this.trace = args.trace
   }
 
-  adopt(adoption: Adoption): Promise<boolean> {
-    const key = `${adoption.resource.name}:${adoption.fingerprint}`
-    const running = this.running.get(key)
-    if (running !== undefined) return running.then(() => true).catch(() => false)
+  async adopt(adoptions: readonly Adoption[]): Promise<ReadonlySet<string>> {
+    const outcomes: Promise<{ name: string; adopted: boolean }>[] = []
+    const fresh: Adoption[] = []
+    for (const adoption of adoptions) {
+      const name = adoption.resource.name
+      const running = this.running.get(keyOf(adoption))
+      if (running !== undefined) {
+        outcomes.push(adoptedBy(running).then((adopted) => ({ name, adopted })))
+        continue
+      }
+      if (this.loadedAlready(adoption)) {
+        outcomes.push(Promise.resolve({ name, adopted: true }))
+        continue
+      }
+      fresh.push(adoption)
+    }
+    if (fresh.length > 0) {
+      const attempt = this.appendAll(fresh)
+      for (const adoption of fresh) {
+        outcomes.push(
+          adoptedBy(attempt).then((adopted) => ({ name: adoption.resource.name, adopted })),
+        )
+      }
+    }
+    const settled = await Promise.all(outcomes)
+    return new Set(settled.flatMap((outcome) => (outcome.adopted ? [outcome.name] : [])))
+  }
+
+  private loadedAlready(adoption: Adoption): boolean {
     const fingerprint = loadedFingerprintOf({
       ctx: this.ctx,
       state: resourcesOf(this.ctx),
       resource: adoption.resource.name,
     })
-    if (fingerprint === adoption.fingerprint) return Promise.resolve(true)
-    const attempt = appendLoadedOf({
-      ctx: this.ctx,
-      trace: this.trace,
-      resource: adoption.resource,
-      value: adoption.value,
-      fingerprint: adoption.fingerprint,
-    }).finally(() => {
-      if (this.running.get(key) === attempt) this.running.delete(key)
+    return fingerprint === adoption.fingerprint
+  }
+
+  private appendAll(adoptions: readonly Adoption[]): Promise<void> {
+    const attempt = appendAllLoadedOf({ ctx: this.ctx, trace: this.trace, loaded: adoptions })
+    const keys = adoptions.map(keyOf)
+    const tracked = attempt.finally(() => {
+      for (const key of keys) {
+        if (this.running.get(key) === tracked) this.running.delete(key)
+      }
     })
-    this.running.set(key, attempt)
-    return attempt.then(() => true).catch(() => false)
+    for (const key of keys) this.running.set(key, tracked)
+    return tracked
   }
 }
