@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Retire remaining v1 serve contracts in `wire`: signal payloads (`channelSignalSchema`, `chunkWireSchema`, `pendingEntryWireSchema`, `operatorInputRequestWireSchema`), the request params in `request-wire.ts`, `rewind-wire.ts` and `pending-wire.ts`. Preserve `EStepEnd` and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Wire's roster enums duplicate core's (`EAgentStatus`, `EServiceStatus`, `EKilledBy`); web `preview-ports.ts` and `details-model.ts` still use `RosterWire`/`ServiceSnapshotWire`. Check `core/src/attachments/legacy-send-fields.ts`.
+1. Retire remaining v1 serve contracts in `wire`. Live: `EStepEnd` (`step-end-wire.ts`) and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Check the rest of the root-only exports (`session-mirror-wire`, `changes-wire`, `roster-wire` params) for consumers outside wire. Wire's roster enums duplicate core's (`EAgentStatus`, `EServiceStatus`, `EKilledBy`); web `preview-ports.ts` and `details-model.ts` still use `RosterWire`/`ServiceSnapshotWire`. Check `core/src/attachments/legacy-send-fields.ts`.
 2. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
 3. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
 4. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
@@ -28,6 +28,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-18
+
+- Deleted wire's v1 serve channel signal contract (`signal-wire.ts`: `channelSignalSchema`, `chunkWireSchema`, wire copies of `Chunk`/`EFinishReason`/`ERetryReason`/`ModelUsage`/`JsonValue`/`ProviderOptions`, pending entry and operator input schemas), `rewind-wire.ts` and `pending-wire.ts`, with `conformance.spec.ts` and 3 spec cases. No consumer outside wire; same-named types elsewhere come from core. `EStepEnd` moved to `step-end-wire.ts`. `request-wire.ts` stays: compaction, upload, diagram and mention schemas use it.
+- Pinned `EStepEnd` values in `entry-exports.spec.ts` (passed on main first). Mutations: change a value (fails 1), drop the web export (fails 1). Restored both files byte for byte (sha256 checked).
+- Typechecked every wire dependent: client, api-router, web, mobile, mac, trigger, api.
 
 ### 2026-12-17
 

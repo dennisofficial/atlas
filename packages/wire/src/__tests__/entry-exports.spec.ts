@@ -25,4 +25,14 @@ describe('the wire entries', () => {
     expect(root[name]).toBeDefined()
     expect(web[name]).toBe(root[name])
   })
+
+  it('keeps the step end values the client reads', () => {
+    expect(Object.values(root.EStepEnd).map(String)).toEqual([
+      'completed',
+      'interrupted',
+      'failed',
+      'retried',
+      'detached',
+    ])
+  })
 })
