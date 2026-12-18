@@ -51,11 +51,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R41 | JSON cap 8 MB, artifact value 1 MiB, Codex cache 300 s, archive grace 6 h                                | `apps/api/AGENTS.md:32,39,119,160`         | trace body parser, artifact writes, catalogue TTL and orphan sweep                                   |
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 
-2026-12-17: R37 clean on the new navigation rule: 59 Cloud guides and 32 SDK guides plus `reference`, each listed once, `index` first in both products. Other rows as on 2026-12-16 (R2–4, R6–12, R14–34, R38–42 clean).
+2026-12-18: rows as on 2026-12-17 (R2–4, R6–12, R14–34, R37–42 clean). `AGENTS.md:82` (pre-push checks) is process, not code.
 
 ## Backlog (ranked)
 
-1. R1 — 45 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx`). Next: `packages/host/src/holder/plugin-pod.ts:301` (301), then `packages/host/src/holder/crew/child-run.ts:301` (572). Largest: `packages/control/src/control-plane.ts:301` (1202). Split one responsibility per run.
+1. R1 — 42 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: `packages/host/src/holder/crew/child-run.ts:301` (572); it needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`) is one candidate, and `failure` is write-only (`:82,472,556`). Then `packages/control/src/port.ts:301` (655). Largest: `packages/control/src/control-plane.ts:301` (1202). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -84,6 +84,12 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-18
+
+- Only instruction edit since 2026-12-17: `AGENTS.md:82` pre-push checks (#3777): process. Rule list unchanged. `plugin-pod.ts` is already 126 lines.
+- Fixed R1 at `packages/protocol/src/api.ts:301` (747 → 30). `api.ts` re-exports `session-inputs`, `session-summary`, `session-status`, `session-pod`, `session-view`, `session-changes` and `routines`, and keeps the host port and account schemas. A scratch dump of every export (JSON Schema in and out, function source, values) is byte-identical to main.
+- New `api-outputs.spec.ts` (7 cases) passed on main's file. A dropped row `power`, an extra pod phase, a non-strict view, a renamed refusal, a dropped `skipped-busy`, a dropped spend field and a dropped pod `sizing` each failed a pin. Restored byte for byte (sha256).
 
 ### 2026-12-17
 
