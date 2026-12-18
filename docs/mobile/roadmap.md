@@ -112,7 +112,10 @@ in the same PR.
   branch or pull request glyph, the title and the routine mark. The density rule and its choices
   are `ESidebarDensity`, `sidebarDensityOf` and `SIDEBAR_DENSITY_CHOICES` in
   `packages/client/src/stream/sidebar-density.ts`, shared with web
-- [ ] Keep the Sessions title readable after the project reorder sheet closes. On the iPhone 18 Pro Max simulator the title sometimes truncates to “Sessio…” even with room in the bar.
+- The Sessions title after the project reorder sheet closes: not reproducible on main (2026-12-18,
+  iPhone 18 Pro Max simulator, iOS 27.2, two projects). The title stayed at its full 70 pt width
+  through about 20 openings closed with Done, a slow and a fast swipe down, a drag before the
+  close, and an open search field. Add it back with a screenshot and the steps if it shows again
 - Routines tab
   - [x] 1. The routine list, grouped by project as web's sidebar list: name, schedule and next
     run line, and the working, idle, skipped or off word (`@dltech/atlas-client/routines`, shared
