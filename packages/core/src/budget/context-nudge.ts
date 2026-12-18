@@ -14,13 +14,12 @@ export function contextNudgeSince(events: readonly Event[]): EventOfType<'nudge'
 
 const thousands = (tokens: number): number => Math.round(tokens / TOKENS_PER_SETTING_UNIT)
 
-export function contextNudgeText(args: { contextTokens: number; rotateAtTokens: number }): string {
-  const size = `Your context holds about ${thousands(args.contextTokens)}k tokens.`
-  const priority =
-    'No action is needed now. Answer the current question or finish the current task first, including checking any test results. You can finish without rotating.'
-  const threshold =
-    args.rotateAtTokens <= 0
-      ? ''
-      : ` At ${thousands(args.rotateAtTokens)}k tokens the context rotates by itself.`
-  return `${size}${threshold} ${priority}`
+export function contextNudgeText(contextTokens: number): string {
+  return [
+    `Your context holds about ${thousands(contextTokens)}k tokens.`,
+    'No action is needed now.',
+    'Keep working until all work in flight is finished, including the current task, its checks and any test results.',
+    'Rotate only between tasks, once that work is done and substantial work remains.',
+    'You can finish without rotating.',
+  ].join(' ')
 }

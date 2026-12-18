@@ -130,7 +130,7 @@ describe('reliefDecisionOf', () => {
     expect(decide({ used: 300_000 })).toEqual({
       kind: EReliefDecision.Nudge,
       contextTokens: 300_000,
-      text: contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 500_000 }),
+      text: contextNudgeText(300_000),
     })
   })
 
@@ -168,7 +168,7 @@ describe('reliefDecisionOf', () => {
     expect(decide({ used: 700_000, policy })).toEqual({
       kind: EReliefDecision.Nudge,
       contextTokens: 700_000,
-      text: contextNudgeText({ contextTokens: 700_000, rotateAtTokens: 0 }),
+      text: contextNudgeText(700_000),
     })
   })
 

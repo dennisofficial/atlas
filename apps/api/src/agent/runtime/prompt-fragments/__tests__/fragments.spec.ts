@@ -91,6 +91,7 @@ describe('context and discretion', () => {
     const text = new FeaturesFragment().text()
     expect(text).toContain('`rotate_context` is optional')
     expect(text).toContain('between tasks or phases')
+    expect(text).toContain('Finish all work in flight first')
     expect(text).toContain('A tool finishing is not a reason to rotate')
   })
 })

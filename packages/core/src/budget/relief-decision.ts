@@ -71,7 +71,7 @@ const nudgeOf = (args: {
   return {
     kind: EReliefDecision.Nudge,
     contextTokens: used,
-    text: contextNudgeText({ contextTokens: used, rotateAtTokens: tokens.rotateAtTokens }),
+    text: contextNudgeText(used),
   }
 }
 
