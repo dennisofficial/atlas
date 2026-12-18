@@ -2,7 +2,6 @@ import type { Redis } from 'ioredis'
 import {
   GITHUB_HTTP_BUDGET_PER_MINUTE,
   githubHttpBudgetOf,
-  githubHttpCeilingOf,
   githubHttpParentOf,
   repoAccessProofSchema,
   type RepoAccessProof,
@@ -117,7 +116,7 @@ export class RedisCoordinatorAdapter implements CoordinatorAdapter {
       Date.now(),
       GITHUB_HTTP_BUDGET_PER_MINUTE,
       githubHttpBudgetOf(identity?.category),
-      parent === undefined ? 0 : githubHttpCeilingOf(identity?.category),
+      parent === undefined ? 0 : githubHttpBudgetOf(parent),
     )
     return result === 1
   }

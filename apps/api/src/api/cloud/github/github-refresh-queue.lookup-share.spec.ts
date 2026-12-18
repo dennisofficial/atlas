@@ -133,7 +133,7 @@ describe('refreshGithubQueue lookup share of the refresh window', () => {
       const outcomes = await Promise.all(
         lookUp.mock.results.map((result) => result.value as Promise<TargetAttempt>),
       )
-      expect(lookUp).toHaveBeenCalledTimes(48)
+      expect(lookUp).toHaveBeenCalledTimes(Math.floor(LOOKUP_SHARE / NUMBERED_LOOKUP_CALLS) + 1)
       expect(
         outcomes.filter((outcome) => outcome.outcome === ETargetOutcome.LookedUp),
       ).toHaveLength(Math.floor(LOOKUP_SHARE / NUMBERED_LOOKUP_CALLS))

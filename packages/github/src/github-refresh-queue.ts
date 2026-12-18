@@ -7,6 +7,13 @@ import {
   ETrackingTransport,
 } from '@dltech/atlas-core'
 import { repoPattern } from './github-pr-identity'
+import {
+  closedOf,
+  stateOf,
+  stateReaderOf,
+  subscribed,
+  type StateReader,
+} from './github-refresh-queue-reads'
 import type { GithubHookLifecycleService } from './github-hook-lifecycle.service'
 import type { TransportSelector } from './github-transport-selector'
 import {
@@ -88,6 +95,7 @@ async function sweepQueue(args: {
   await seedSubscriptionTargets({ transport: args.deps.transport, now: args.now })
   const claimed = await claimedTargets({ now: args.now, limit: args.limit ?? CLAIM_BATCH })
   const attempted = new Set<string>()
+  const refused = new Set<string>()
   for (const target of claimed) {
     if (leaseNeedsRenewal({ leaseUntil: target.leaseUntil, now: new Date() })) {
       const held = await renewClaim({
@@ -100,16 +108,36 @@ async function sweepQueue(args: {
     const identity = `${normalizedPrRepo(target.repoFullName)}#${target.prNumber}`
     const duplicate = target.prNumber > 0 && attempted.has(identity)
     if (target.prNumber > 0) attempted.add(identity)
-    const { attempt, transport } = duplicate
+    const state = stateReaderOf(target)
+    const liveSubscription =
+      target.kind === 'pull-request' && target.prNumber > 0
+        ? await subscribed({ target, state })
+        : false
+    const closed = target.prNumber > 0 ? await closedOf(state) : false
+    const outcome = duplicate
       ? { attempt: { outcome: ETargetOutcome.LookedUp }, transport: ETrackingTransport.Polled }
-      : await attemptOf({ deps: args.deps, target })
-    const verdict = await verdictOutcomeOf({ attempt, target })
+      : await attemptOf({
+          deps: args.deps,
+          target,
+          refused,
+          subscribed: liveSubscription,
+          state,
+        })
+    const lane = 'lane' in outcome ? outcome.lane : undefined
+    if (
+      outcome.attempt.outcome === ETargetOutcome.BudgetRefused &&
+      outcome.attempt.retryAtMs === undefined &&
+      lane !== undefined
+    )
+      refused.add(refusalKey({ userId: target.userId, lane }))
+    const verdict = await verdictOutcomeOf({ attempt: outcome.attempt, target })
     await settleTarget({
       target,
       now: new Date(),
-      transport,
-      outcome: verdict?.outcome ?? attempt.outcome,
-      retryAtMs: attempt.retryAtMs,
+      transport: outcome.transport,
+      outcome: verdict?.outcome ?? outcome.attempt.outcome,
+      subscribed: closed ? false : liveSubscription,
+      retryAtMs: outcome.attempt.retryAtMs,
       mergedAtMs: verdict?.mergedAtMs,
     })
   }
@@ -119,38 +147,58 @@ async function sweepQueue(args: {
 const lapsed = (target: Row<'GithubTrackingTarget'>): boolean =>
   target.liveUntil.getTime() <= Date.now()
 
+const laneOf = (args: {
+  target: Row<'GithubTrackingTarget'>
+  transport: ETrackingTransport
+  subscribed: boolean
+}): EGithubHttpCategory | undefined => {
+  if (args.target.lookedUpAt !== null && args.transport !== ETrackingTransport.Polled)
+    return undefined
+  if (args.target.kind === 'head') return EGithubHttpCategory.Lookup
+  if (args.target.lookedUpAt === null && !args.subscribed) return EGithubHttpCategory.Lookup
+  if (args.transport !== ETrackingTransport.Polled) return undefined
+  return EGithubHttpCategory.Refresh
+}
+
+type AttemptOutcome = {
+  attempt: TargetAttempt
+  transport: ETrackingTransport
+  lane?: EGithubHttpCategory | undefined
+}
+
+const refusalKey = (args: { userId: string; lane: EGithubHttpCategory }): string =>
+  `${args.userId}\u0000${args.lane}`
+
 async function attemptOf(args: {
   deps: QueueDeps
   target: ClaimedTarget
-}): Promise<{ attempt: TargetAttempt; transport: ETrackingTransport }> {
+  refused: Set<string>
+  subscribed: boolean
+  state: StateReader
+}): Promise<AttemptOutcome> {
   let transport = ETrackingTransport.Polled
+  let lane: EGithubHttpCategory | undefined
   try {
     transport = await transportOf(args.deps.transport, args.target.repoFullName)
-    const state = stateReaderOf(args.target)
+    const state = args.state
     const settled = await settledMergeOf({ target: args.target, state })
     if (settled !== undefined) return { attempt: settled, transport }
     if (lapsed(args.target) && transport !== ETrackingTransport.Polled) {
       await coverTarget({ deps: args.deps, target: args.target })
       return { attempt: { outcome: ETargetOutcome.LookedUp }, transport }
     }
-    const firstFill = args.target.kind === 'head' || !(await subscribed(args.target))
-    if (firstFill && args.target.lookedUpAt === null)
-      return {
-        attempt: await withGithubCallCategory(EGithubHttpCategory.Lookup, () =>
-          args.deps.lookUp(args.target, transport),
-        ),
-        transport,
-      }
-    if (transport !== ETrackingTransport.Polled) {
+    lane = laneOf({ target: args.target, transport, subscribed: args.subscribed })
+    if (lane === undefined) {
       await coverTarget({ deps: args.deps, target: args.target })
       return { attempt: { outcome: ETargetOutcome.LookedUp }, transport }
     }
-    if (args.target.kind === 'head')
+    if (args.refused.has(refusalKey({ userId: args.target.userId, lane })))
+      return { attempt: { outcome: ETargetOutcome.BudgetRefused }, transport, lane }
+    if (lane === EGithubHttpCategory.Lookup)
       return {
-        attempt: await withGithubCallCategory(EGithubHttpCategory.Lookup, () =>
-          args.deps.lookUp(args.target, transport),
-        ),
+        attempt: await withGithubCallCategory(lane, () => args.deps.lookUp(args.target, transport)),
         transport,
+        lane,
       }
     return {
       attempt: await args.deps.refresh({
@@ -159,9 +207,10 @@ async function attemptOf(args: {
         prNumber: args.target.prNumber,
       }),
       transport,
+      lane,
     }
   } catch (failure) {
-    return { attempt: parkedAttemptOf(failure, args.deps.logger), transport }
+    return { attempt: parkedAttemptOf(failure, args.deps.logger), transport, lane }
   }
 }
 
@@ -194,26 +243,6 @@ async function settledMergeOf(args: {
   const withinWindow = Date.now() - new Date(state.updatedAt).getTime() <= MERGED_SETTLE_WINDOW_MS
   if (!settled && withinWindow) return undefined
   return { outcome: ETargetOutcome.TerminalSettled }
-}
-
-async function subscribed(target: Row<'GithubTrackingTarget'>): Promise<boolean> {
-  if (target.prNumber <= 0) return false
-  const row = await db.orm.public.GithubSubscription.where({ prNumber: target.prNumber }).first()
-  if (row === null || row === undefined) return false
-  return normalizedPrRepo(row.repoFullName) === normalizedPrRepo(target.repoFullName)
-}
-
-const stateOf = (target: Row<'GithubTrackingTarget'>) =>
-  db.orm.public.GithubPrState.where({
-    repoFullName: normalizedPrRepo(target.repoFullName),
-    prNumber: target.prNumber,
-  }).first()
-
-type StateReader = () => ReturnType<typeof stateOf>
-
-const stateReaderOf = (target: Row<'GithubTrackingTarget'>): StateReader => {
-  let held: ReturnType<StateReader> | undefined
-  return () => (held ??= stateOf(target))
 }
 
 export const MERGED_SETTLE_WINDOW_MS = 30 * 60 * 1_000

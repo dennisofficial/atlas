@@ -1,7 +1,6 @@
 import {
   GITHUB_HTTP_BUDGET_PER_MINUTE,
   githubHttpBudgetOf,
-  githubHttpCeilingOf,
   githubHttpParentOf,
   type RepoAccessProof,
   type CoordinatorAdapter,
@@ -85,10 +84,7 @@ export class LocalCoordinatorAdapter implements CoordinatorAdapter {
     const parent = githubHttpParentOf(identity?.category)
     if ((window.categories.get(category) ?? 0) >= githubHttpBudgetOf(identity?.category))
       return false
-    if (
-      parent !== undefined &&
-      (window.categories.get(parent) ?? 0) >= githubHttpCeilingOf(identity?.category)
-    )
+    if (parent !== undefined && (window.categories.get(parent) ?? 0) >= githubHttpBudgetOf(parent))
       return false
     window.categories.set(category, (window.categories.get(category) ?? 0) + 1)
     if (parent !== undefined)

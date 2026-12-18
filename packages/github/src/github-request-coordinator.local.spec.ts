@@ -63,6 +63,14 @@ describe('same-process request coordinator adapter', () => {
       expect(await take(EGithubHttpCategory.Authorization)).toBe(true)
     expect(await take(EGithubHttpCategory.Authorization)).toBe(false)
   })
+  it('grants a lookup after a refresh-first sweep has spent the refresh share', async () => {
+    const adapter = new LocalCoordinatorAdapter()
+    const identity = { credentialFingerprint: 'one', resource: 'core' }
+    const take = (category: EGithubHttpCategory) => adapter.takeHttpSlot({ ...identity, category })
+    for (let index = 0; index < GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE - LOOKUP_SHARE; index += 1)
+      expect(await take(EGithubHttpCategory.Refresh)).toBe(true)
+    expect(await take(EGithubHttpCategory.Lookup)).toBe(true)
+  })
   it('holds a low-quota reserve per credential and resource until it expires', async () => {
     const adapter = new LocalCoordinatorAdapter()
     const identity = { credentialFingerprint: 'one', resource: 'core' }

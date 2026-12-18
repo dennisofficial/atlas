@@ -26,6 +26,7 @@ export const TRACKING_BACKOFF_MAX_MS = 15 * 60 * 1_000
 export const TRACKING_COVERED_RECHECK_MS = 10 * 60 * 1_000
 export const TRACKING_POLLED_HEAD_MS = 60_000
 export const TRACKING_POLLED_PULL_MS = 30_000
+export const TRACKING_POLLED_SLOW_MS = 300_000
 export const TRACKING_MERGED_SETTLED_MS = 30_000
 export const TRACKING_MERGED_SETTLE_WINDOW_MS = 30 * 60 * 1_000
 export const TRACKING_REFUSAL_RETRY_MS = 60_000
@@ -49,6 +50,7 @@ const dueOf = (args: {
   kind: ETargetKind
   transport: ETrackingTransport
   lookedUp: boolean
+  subscribed?: boolean | undefined
   outcome: ETargetOutcome
   failures: number
   retryAtMs?: number | undefined
@@ -57,10 +59,9 @@ const dueOf = (args: {
 }): { nextDueAt: number; failures: number } => {
   if (args.outcome === ETargetOutcome.TerminalSettled)
     return { nextDueAt: args.liveUntilMs, failures: args.failures }
-  if (
-    args.outcome === ETargetOutcome.BudgetRefused ||
-    args.outcome === ETargetOutcome.CredentialLimited
-  )
+  if (args.outcome === ETargetOutcome.BudgetRefused)
+    return { nextDueAt: args.retryAtMs ?? args.nowMs, failures: args.failures }
+  if (args.outcome === ETargetOutcome.CredentialLimited)
     return {
       nextDueAt: args.retryAtMs ?? args.nowMs + TRACKING_REFUSAL_RETRY_MS,
       failures: args.failures,
@@ -81,12 +82,18 @@ const dueOf = (args: {
   }
   if (handledByCoverage(args))
     return { nextDueAt: args.nowMs + TRACKING_COVERED_RECHECK_MS, failures: 0 }
-  return {
-    nextDueAt:
-      args.nowMs +
-      (args.kind === ETargetKind.Head ? TRACKING_POLLED_HEAD_MS : TRACKING_POLLED_PULL_MS),
-    failures: 0,
-  }
+  return { nextDueAt: args.nowMs + polledCadenceOf(args), failures: 0 }
+}
+
+const polledCadenceOf = (args: {
+  kind: ETargetKind
+  transport: ETrackingTransport
+  subscribed?: boolean | undefined
+}): number => {
+  if (args.transport !== ETrackingTransport.Polled)
+    return args.kind === ETargetKind.Head ? TRACKING_POLLED_HEAD_MS : TRACKING_POLLED_PULL_MS
+  if (args.kind === ETargetKind.Head) return TRACKING_POLLED_SLOW_MS
+  return args.subscribed === true ? TRACKING_POLLED_PULL_MS : TRACKING_POLLED_SLOW_MS
 }
 
 export function nextDueOf(args: {
@@ -94,6 +101,7 @@ export function nextDueOf(args: {
   kind: ETargetKind
   transport: ETrackingTransport
   lookedUp: boolean
+  subscribed?: boolean | undefined
   outcome: ETargetOutcome
   failures: number
   retryAtMs?: number | undefined

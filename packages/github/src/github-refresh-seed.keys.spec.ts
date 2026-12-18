@@ -16,7 +16,7 @@ const versions = async (): Promise<Map<string, string>> => {
   return new Map(rows.map((row) => [row.id, row.version]))
 }
 
-const trackedReads = async (run: () => Promise<void>): Promise<string[]> => {
+const trackedReads = async (run: () => Promise<unknown>): Promise<string[]> => {
   const counter = countQueries()
   try {
     await run()

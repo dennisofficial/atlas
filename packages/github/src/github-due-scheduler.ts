@@ -109,6 +109,7 @@ export const settleTarget = (args: {
   now: Date
   transport: ETrackingTransport
   outcome: ETargetOutcome
+  subscribed?: boolean | undefined
   retryAtMs?: number | undefined
   mergedAtMs?: number | undefined
 }): Promise<number> => {
@@ -117,6 +118,7 @@ export const settleTarget = (args: {
     kind: args.target.kind === 'head' ? ETargetKind.Head : ETargetKind.PullRequest,
     transport: args.transport,
     lookedUp: args.target.lookedUpAt !== null,
+    subscribed: args.subscribed,
     outcome: args.outcome,
     failures: args.target.failures,
     retryAtMs: args.retryAtMs,

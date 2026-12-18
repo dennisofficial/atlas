@@ -71,6 +71,20 @@ describe('RedisCoordinatorAdapter over independent real Redis connections', () =
     expect(await take(EGithubHttpCategory.Authorization)).toBe(false)
   })
 
+  it('grants a lookup after a refresh-first sweep has spent the refresh share', async () => {
+    setSystemTime(new Date('2035-01-01T00:00:00.000Z'))
+    const credential = fixture.identity('refresh-first')
+    const take = (category: EGithubHttpCategory) =>
+      fixture.second.takeHttpSlot({ ...credential, category })
+    const refreshes = await Promise.all(
+      Array.from({ length: GITHUB_REFRESH_HTTP_BUDGET_PER_MINUTE - LOOKUP_SHARE }, () =>
+        take(EGithubHttpCategory.Refresh),
+      ),
+    )
+    expect(refreshes.every(Boolean)).toBe(true)
+    expect(await take(EGithubHttpCategory.Lookup)).toBe(true)
+  })
+
   it('shares a low-quota reserve only with the credential it belongs to', async () => {
     const now = new Date('2035-01-01T00:00:00.000Z').getTime()
     setSystemTime(new Date(now))

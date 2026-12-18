@@ -1,10 +1,17 @@
 import { ERepoTracking } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { GithubHttpBudgetUnavailable } from '@dltech/atlas-github'
 import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { pollWorkflowRunSubscriptions } from './github-workflow-run-poll'
 import { ensureUsers } from './testing/github-seed'
-import { pollArgs, readsStub, runOf, trackingOfRepos } from './testing/workflow-run-poll-fixture'
+import {
+  pollArgs,
+  readsStub,
+  runOf,
+  TOKEN,
+  trackingOfRepos,
+} from './testing/workflow-run-poll-fixture'
 import { USER, controlPlane, seedRunRow, seedThread } from './testing/workflow-run-fixtures'
 
 const COVERED_REPO = 'compai/covered'
@@ -69,6 +76,33 @@ describe('pollWorkflowRunSubscriptions fairness', () => {
     expect([...seen].sort((a, b) => a - b)).toEqual(expected)
   })
 
+  it('stops the sweep on the first budget refusal and logs once', async () => {
+    for (let index = 0; index < 3; index += 1)
+      await seedRunRow({
+        threadId: `thr_ref_${index}`,
+        branch: `#run:${2000 + index}`,
+        liveUntil: live(BASE),
+      })
+    const reads = readsStub({ runOf: () => new GithubHttpBudgetUnavailable() })
+    const warns: string[] = []
+
+    const notified = await pollWorkflowRunSubscriptions({
+      findToken: async () => TOKEN,
+      reads,
+      tracking: trackingOfRepos({}),
+      logger: {
+        log: () => undefined,
+        error: () => undefined,
+        warn: (message: string) => warns.push(message),
+      },
+      now: BASE,
+    })
+
+    expect(notified).toBe(0)
+    expect(warns).toHaveLength(1)
+    expect(reads.calls).toHaveLength(1)
+  })
+
   it('reads a shared run again for a second user instead of reusing a failed read', async () => {
     await seedThread()
     await controlPlane().createSession({
@@ -93,5 +127,34 @@ describe('pollWorkflowRunSubscriptions fairness', () => {
     expect(notified).toBe(2)
     expect(reads.calls).toContain('run:ghu_1:9001')
     expect(reads.calls).toContain('run:ghu_2:9001')
+  })
+
+  it('pauses only the refused credential instead of the whole sweep', async () => {
+    await seedRunRow({ id: 'a', userId: USER, branch: '#run:9001' })
+    await seedRunRow({ id: 'b', userId: 'usr-2', threadId: 'thr_other', branch: '#run:9002' })
+    await ensureUsers('usr-2')
+    const reads = readsStub({
+      runOf: ({ token }) =>
+        token === 'ghu_1'
+          ? new GithubHttpBudgetUnavailable()
+          : runOf({ status: 'in_progress', conclusion: null }),
+    })
+    const warns: string[] = []
+
+    const notified = await pollWorkflowRunSubscriptions({
+      findToken: async ({ userId }) => (userId === USER ? 'ghu_1' : 'ghu_2'),
+      reads,
+      tracking: trackingOfRepos({}),
+      logger: {
+        log: () => undefined,
+        error: () => undefined,
+        warn: (message: string) => warns.push(message),
+      },
+      now: new Date(0),
+    })
+
+    expect(notified).toBe(0)
+    expect(reads.calls).toContain('run:ghu_2:9002')
+    expect(warns).toHaveLength(1)
   })
 })
