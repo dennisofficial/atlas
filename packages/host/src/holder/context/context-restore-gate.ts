@@ -59,7 +59,10 @@ export class ContextRestoreGate {
   }
 
   async untilSettled(): Promise<void> {
-    await this.running
+    await this.running?.then(
+      () => undefined,
+      () => undefined,
+    )
   }
 
   retryAtTurnStart(): void {

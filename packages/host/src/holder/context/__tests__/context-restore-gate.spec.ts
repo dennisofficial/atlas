@@ -131,6 +131,22 @@ describe('ContextRestoreGate after a replace', () => {
     await until(() => settled)
   })
 
+  it('settles quietly when the restore running now fails', async () => {
+    const context = await rig({})
+    await replaced(context)
+    context.plane.listContextFiles = async () => {
+      throw new Error('the plane is down')
+    }
+    const gate = gateOf({ context })
+    const restoring = gate.restore().then(
+      () => 'restored',
+      () => 'failed',
+    )
+
+    await gate.untilSettled()
+    expect(await restoring).toBe('failed')
+  })
+
   it('settles at once when no restore is running', async () => {
     const context = await rig({})
 
