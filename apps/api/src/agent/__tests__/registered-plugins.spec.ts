@@ -4,7 +4,7 @@ import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import {
   deferredDeclarationsOf,
   modelFacingDeclarationsOf,
-  toolSearchTextOf,
+  toolSearchAnswerOf,
 } from '@dltech/atlas-core'
 import { eventTypesOf } from '@dltech/atlas-plugin-sdk'
 
@@ -105,7 +105,7 @@ describe('the agent host plugin composition', () => {
           deferred: true,
         }) as const,
     )
-    const text = toolSearchTextOf({
+    const { text } = toolSearchAnswerOf({
       declarations: [...distractors, target],
       query: 'list projects',
     })

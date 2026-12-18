@@ -8,8 +8,6 @@ export type Submission = {
   skills: readonly Invocation[]
 }
 
-const SEGMENT_BREAK = /[:\-_]/
-
 function index(specs: readonly CommandSpec[]): ReadonlyMap<string, CommandSpec> {
   const byName = new Map<string, CommandSpec>()
 
@@ -81,23 +79,4 @@ export function activeQuery(text: string): string | null {
   if (before !== undefined && !/\s/.test(before)) return null
 
   return text.slice(start)
-}
-
-const matches = ({ name, query }: { name: string; query: string }): boolean => {
-  const lowered = name.toLowerCase()
-  if (lowered.startsWith(query)) return true
-  return lowered.split(SEGMENT_BREAK).some((segment) => segment.startsWith(query))
-}
-
-export function commandCandidates(args: {
-  text: string
-  specs: readonly CommandSpec[]
-}): readonly CommandSpec[] {
-  const query = activeQuery(args.text)
-  if (query === null) return []
-
-  const lowered = query.toLowerCase()
-  return args.specs.filter((spec) =>
-    [spec.name, ...(spec.aliases ?? [])].some((name) => matches({ name, query: lowered })),
-  )
 }

@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  DEFAULT_WARN_PERCENT,
-  EMeterBand,
-  isPressured,
-  meterBand,
-  meterFill,
-  meterThresholds,
-} from '../meter'
+import { DEFAULT_WARN_PERCENT, EMeterBand, isPressured, meterBand, meterThresholds } from '../meter'
 import { EUsageWindow } from '../window'
 
 const bandAt = (args: { utilization: number | null; warnAt?: number }): EMeterBand =>
@@ -70,21 +63,5 @@ describe('isPressured', () => {
 
   it('is false where there is nothing to say', () => {
     expect([EMeterBand.Normal, EMeterBand.Unknown].map(isPressured)).toEqual([false, false])
-  })
-})
-
-describe('meterFill', () => {
-  it('shows a cell the moment a window is touched at all', () => {
-    expect(meterFill({ utilization: 1, cells: 5 })).toBe(1)
-  })
-
-  it('leaves the gauge empty when there is nothing to draw', () => {
-    expect(meterFill({ utilization: null, cells: 5 })).toBe(0)
-    expect(meterFill({ utilization: 0, cells: 5 })).toBe(0)
-  })
-
-  it('never draws past the gauge', () => {
-    expect(meterFill({ utilization: 100, cells: 5 })).toBe(5)
-    expect(meterFill({ utilization: 140, cells: 5 })).toBe(5)
   })
 })
