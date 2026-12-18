@@ -21,6 +21,26 @@ const entries = await window.atlas.storage.list('todo:')
 
 `get` returns the value or `null`. `list` returns entries with `key`, `size` and `updatedAt`. The last write wins. The example counter is not atomic.
 
+## Real-time with other visitors
+
+`window.atlas.realtime` is injected with the storage script. A room is a WebSocket group on the artifact's origin, and messages go to every other socket in it. Everyone who knows the URL and the room name can join, so keep secrets out.
+
+```js
+const room = window.atlas.realtime.join('game-abc')
+room.on('open', async () => {
+  state = (await window.atlas.storage.get('state')) ?? state
+})
+room.on('message', (data) => apply(data))
+room.on('peers', (count) => showPlayers(count))
+room.send({ type: 'moved', version: 7 })
+room.close()
+```
+
+- `send` returns `false` when the socket is not open. Messages are not queued or replayed, so an app keeps its state in storage and re-reads it on `open`.
+- The client reconnects on its own with backoff, on `online` and when the page becomes visible. It pings every 20 s and reconnects when a dead socket does not answer, so a phone that slept shows as gone.
+- Only the artifact's own origin may open a socket. Any other `Origin` host gets 403.
+- A worker publishes to every socket with `await env.REALTIME.publish('game-abc', data)`.
+
 ## Build a bundle
 
 For a bundler, add `artifact.json` to the folder. The push runs `install` and then `cmd` in the pod. The host serves `outDir`. A pull restores source, not dependencies or build output.
@@ -40,7 +60,7 @@ Set the worker entry in `artifact.json`. Put `_worker/` in the served root. With
 { "runtime": "worker", "worker": { "main": "_worker/index.js" } }
 ```
 
-The worker receives requests outside `/_atlas/`. `env.STORAGE` is the same public store. `env.ARTIFACT` is the subdomain. Forward file requests to `env.ASSETS`.
+The worker receives requests outside `/_atlas/`. `env.STORAGE` is the same public store. `env.REALTIME.publish(room, data)` reaches every socket in a room. `env.ARTIFACT` is the subdomain. Forward file requests to `env.ASSETS`.
 
 ```js
 export default {

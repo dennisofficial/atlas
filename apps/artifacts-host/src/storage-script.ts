@@ -1,4 +1,5 @@
 import { securityHeaders } from './http-headers'
+import { REALTIME_CLIENT_SCRIPT } from './realtime-script'
 
 export const STORAGE_SCRIPT_PATH = '/_atlas/storage.js'
 
@@ -53,7 +54,7 @@ export const STORAGE_SCRIPT = `(function () {
     }
   }
 })()
-`
+${REALTIME_CLIENT_SCRIPT}`
 
 export function storageScriptResponse({ request }: { request: Request }): Response {
   if (request.method !== 'GET' && request.method !== 'HEAD') {

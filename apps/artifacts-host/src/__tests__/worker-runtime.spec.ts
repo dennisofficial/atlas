@@ -100,6 +100,7 @@ describe('worker runtime', () => {
     expect(loader.code()?.env).toEqual({
       STORAGE: { binding: 'storage', subdomain: ID },
       ASSETS: { binding: 'assets', subdomain: ID, version: VERSION },
+      REALTIME: { binding: 'realtime', subdomain: ID },
       ARTIFACT: ID,
     })
   })

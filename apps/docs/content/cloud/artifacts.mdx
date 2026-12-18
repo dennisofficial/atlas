@@ -9,6 +9,9 @@ keywords:
   - public url
   - shared data
   - window.atlas.storage
+  - window.atlas.realtime
+  - real-time
+  - websocket
   - build log
   - artifact data
   - byatlas.site
@@ -63,6 +66,25 @@ The **Data** tab shows the same keys. You can add a key, edit its JSON value and
 
 The agent reaches the same store with the `artifact_data` tool, so it can seed keys or read what visitors stored. Pair a prompt that writes data with a Data tab check to confirm the key.
 
+## Real-time between visitors
+
+An artifact can show one visitor's change to another at once: a two-player game, a shared board, a live poll. The page joins a named room, and anything it sends reaches every other visitor of that room:
+
+```js
+const room = window.atlas.realtime.join('game-abc')
+room.on('message', (data) => apply(data))
+room.on('peers', (count) => showPlayers(count))
+room.send({ type: 'moved', version: 7 })
+```
+
+- The room name is 1 to 200 characters. Anyone who knows the artifact URL and the room name can join, so treat a room as public and never send secrets.
+- `peers` reports how many visitors are in the room and changes as they join and leave.
+- Messages are not replayed. A visitor who joins late or loses the connection misses what was sent while they were away, so keep the state in the shared data store and re-read it on `open` (which fires on every reconnect).
+- The page reconnects on its own with backoff, when the device comes back online, and when the page becomes visible.
+- A page with server code can message every visitor in a room through `env.REALTIME.publish('game-abc', data)`.
+
+A room fits up to 64 connected visitors, and one message is at most 64 KiB.
+
 ## Builds and server code
 
 A static page needs no configuration: an `index.html` and any assets in the folder are served as they are. Publish an artifact created from a framework with an `artifact.json` in the folder:
@@ -90,6 +112,9 @@ A push with a build runs `install` when it is set, then `cmd`, and serves `outDi
 | Build time | 300 seconds by default, 900 at most |
 | Data key | 200 characters |
 | Data value | 1 MiB |
+| Room name | 200 characters |
+| Room message | 64 KiB |
+| Visitors per room | 64 |
 
 A version without a build counts twice against the account ceiling, because it is stored once as source and once as served files. Files such as `node_modules`, `.git` and `.env*` are not published, except `.env.example`. `publish.include` and `publish.exclude` in `artifact.json` adjust what is published.
 

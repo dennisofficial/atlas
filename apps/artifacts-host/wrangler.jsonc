@@ -25,5 +25,19 @@
     {
       "binding": "LOADER"
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "ArtifactRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ArtifactRoom"]
+    }
   ]
 }

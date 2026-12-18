@@ -3,6 +3,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers'
 import { listData, readData, removeData, writeData } from './data-store'
 import type { ArtifactHostEnv } from './env'
 import { createObjectFetcher, createRouteFetcher, type ArtifactBucket } from './route-object'
+import { publishToRoom, roomLookupOf } from './realtime-http'
 import {
   SERVED_METHODS,
   deploymentNotFound,
@@ -14,6 +15,8 @@ import {
 export type ArtifactStorageProps = { subdomain: string }
 
 export type ArtifactAssetsProps = { subdomain: string; version: number }
+
+export type ArtifactRealtimeProps = { subdomain: string }
 
 const bucketOf = (env: ArtifactHostEnv): ArtifactBucket => {
   const bucket = env.ARTIFACTS
@@ -45,6 +48,17 @@ export class ArtifactStorage extends WorkerEntrypoint<ArtifactHostEnv, ArtifactS
 
   async delete(key: string) {
     return removeData({ bucket: bucketOf(this.env), id: this.ctx.props.subdomain, key })
+  }
+}
+
+export class ArtifactRealtime extends WorkerEntrypoint<ArtifactHostEnv, ArtifactRealtimeProps> {
+  async publish(room: string, data: unknown): Promise<{ delivered: number }> {
+    return publishToRoom({
+      roomOf: roomLookupOf(this.env),
+      subdomain: this.ctx.props.subdomain,
+      room,
+      data,
+    })
   }
 }
 

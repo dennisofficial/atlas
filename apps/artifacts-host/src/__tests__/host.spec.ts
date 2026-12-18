@@ -150,6 +150,12 @@ describe('artifact host', () => {
     expect(await response.text()).toContain('window.atlas.storage')
   })
 
+  test('serves the realtime client with the storage script', async () => {
+    const response = await serve({ path: '/_atlas/storage.js' })
+
+    expect(await response.text()).toContain('atlas.realtime = { join: join }')
+  })
+
   test('answers a json 404 for an unknown atlas path', async () => {
     const response = await serve({ path: '/_atlas/unknown' })
 

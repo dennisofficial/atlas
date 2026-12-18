@@ -137,14 +137,28 @@ export const requestOf = ({
 export type FakeStubs = ArtifactRuntimeStubs & {
   readonly storageArgs: { subdomain: string }[]
   readonly assetsArgs: { subdomain: string; version: number }[]
+  readonly realtimeArgs: { subdomain: string }[]
+  readonly roomArgs: { subdomain: string; room: string }[]
 }
+
+export type FakeRoom = { binding: string; key: string; fetch(request: Request): Promise<Response> }
+
+export const fakeRoomOf = ({ key, response }: { key: string; response?: Response }): FakeRoom => ({
+  binding: 'room',
+  key,
+  fetch: async () => response ?? new Response(null, { status: 200 }),
+})
 
 export const stubsOf = (): FakeStubs => {
   const storageArgs: { subdomain: string }[] = []
   const assetsArgs: { subdomain: string; version: number }[] = []
+  const realtimeArgs: { subdomain: string }[] = []
+  const roomArgs: { subdomain: string; room: string }[] = []
   return {
     storageArgs,
     assetsArgs,
+    realtimeArgs,
+    roomArgs,
     storage: (args) => {
       storageArgs.push(args)
       return { binding: 'storage', subdomain: args.subdomain }
@@ -152,6 +166,14 @@ export const stubsOf = (): FakeStubs => {
     assets: (args) => {
       assetsArgs.push(args)
       return { binding: 'assets', subdomain: args.subdomain, version: args.version }
+    },
+    realtime: (args) => {
+      realtimeArgs.push(args)
+      return { binding: 'realtime', subdomain: args.subdomain }
+    },
+    room: (args) => {
+      roomArgs.push(args)
+      return fakeRoomOf({ key: `${args.subdomain}:${args.room}` })
     },
   }
 }

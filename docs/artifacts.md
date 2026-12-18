@@ -135,6 +135,38 @@ browser's dot-segment normalisation: `.`, `..`, `/`, spaces and unicode included
 - **The clients** reach them through the same procedures from a Data tab on web, iOS and TUI.
 - **A worker** reads the store through `env.STORAGE`, which is the same objects under the same keys. `env.STORAGE.get/set/delete/list` answer like the page SDK: `get` resolves the value or `null`.
 
+## Real-time rooms
+
+Two visitors of one artifact can see each other's changes at once. A room is a named WebSocket group on the artifact's own origin, and the page holds it through `window.atlas.realtime`, injected with the storage script:
+
+```js
+const room = window.atlas.realtime.join('game-abc')
+room.on('open', () => {})
+room.on('message', (data) => {})
+room.on('peers', (count) => {})
+room.on('close', () => {})
+room.send({ type: 'moved', version: 7 })
+room.close()
+```
+
+- `window.atlas.realtime.join(room)` connects to `GET /_atlas/realtime?room=<name>` over the same origin. The room name is 1 to 200 characters and may contain any characters.
+- `open` fires on the first connect and on every reconnect. `close` fires when a live connection drops; the client reconnects on its own with exponential backoff from 0.5 s to 10 s, and at once when the browser comes back online or the page becomes visible.
+- A phone that sleeps can leave a socket open that is dead. The client pings every 20 s and drops the socket when no frame arrives within 10 s, so `close` fires and it reconnects. On `online` and on becoming visible it pings within 3 s. The host answers pings without waking the room and reports a socket as a peer only while it has been heard from in the last 60 s.
+- A request whose `Origin` host is not the artifact host is refused with 403. A request with no `Origin`, such as the worker publish path, is allowed.
+- `send` gives the value to every other socket in the room. It answers `false` when the socket is not open. A value over 64 KiB or one that is not JSON throws, and nothing is sent.
+- `on('peers', count)` reports how many sockets are in the room. The host sends it on every join and leave.
+- Messages are not queued or replayed. A client that was disconnected misses what was sent while it was away, so an app keeps its state in the data store and re-reads it on `open`.
+
+A worker publishes to every socket in a room through `env.REALTIME`:
+
+```js
+await env.REALTIME.publish('game-abc', { type: 'moved', version: 7 })
+```
+
+It answers `{ delivered }`, the number of sockets that took the frame.
+
+Every artifact gets one room group per name, so `<subdomain>:<room>` names its Durable Object. The host owns the `ArtifactRoom` class, bound as `ROOMS` in `wrangler.jsonc`, and it uses the WebSocket Hibernation API, so a room with no traffic costs nothing. Like the data store, rooms are public: anyone who knows the artifact URL and the room name can join.
+
 ## The worker runtime
 
 A page that needs server code opts in with `runtime: "worker"` and a `main` module under `_worker/`.
@@ -158,7 +190,7 @@ sequenceDiagram
 - The Worker id is `<subdomain>:v<version>`, so a new version is a new Worker and the old one is never reused.
 - Its modules are every object under `_route/v<N>/_worker/`, read at load time. A module's type follows its extension: `.js` and `.mjs` are ES modules, `.cjs` is CommonJS, `.json` is data, `.wasm` is a Wasm module, and anything else is text.
 - The Worker runs with compatibility date `2026-11-11` and the `nodejs_compat` flag.
-- Its environment is `STORAGE`, `ASSETS` and `ARTIFACT`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `ARTIFACT` is the subdomain.
+- Its environment is `STORAGE`, `ASSETS`, `REALTIME` and `ARTIFACT`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `REALTIME` is an RPC stub with `publish(room, data)`. `ARTIFACT` is the subdomain.
 - Outbound `fetch` is allowed.
 - Files under `_worker/` are never served as static files.
 - The runtime is Cloudflare Dynamic Workers through the `worker_loaders` binding in `wrangler.jsonc`. It is an open beta on Workers Paid, which the account has.
@@ -221,6 +253,9 @@ stateDiagram-v2
 | build timeout          | 300 s by default, 900 s at most |
 | data key               | 200 characters                  |
 | data value             | 1 MiB                           |
+| room name              | 200 characters                  |
+| room message           | 64 KiB                          |
+| sockets per room       | 64                              |
 
 A version without a build counts twice against the user ceiling, because it is stored both as source and as served files.
 
@@ -231,3 +266,5 @@ A version without a build counts twice against the user ceiling, because it is s
 - A Worker bundle that fails to load answers a Cloudflare 500. Nothing checks the bundle before the loader runs.
 - Data has no history. The last write wins and an earlier value is not recoverable.
 - One store per artifact, with no per-visitor scope and no viewer identity.
+- Rooms do not replay. A socket that joins late or reconnects misses what was sent while it was away.
+- A worker publishes to its own artifact's rooms only. The room name is not scoped further than the artifact.

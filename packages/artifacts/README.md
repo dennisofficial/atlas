@@ -49,6 +49,8 @@ route resolution and the file selection. The API and the serving worker agree th
 - `MAX_FILES_PER_VERSION`, `MAX_BYTES_PER_VERSION`, `MAX_BYTES_PER_USER`: the version and user
   limits.
 - `MAX_DATA_KEY_CHARS`, `MAX_DATA_VALUE_BYTES`: the data-store limits, 200 characters and 1 MiB.
+- `MAX_ROOM_NAME_CHARS`, `MAX_ROOM_MESSAGE_BYTES`, `MAX_ROOM_SOCKETS`: the real-time room limits,
+  200 characters, 64 KiB and 64 sockets.
 
 ### Build storage keys
 
