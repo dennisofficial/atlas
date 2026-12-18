@@ -81,6 +81,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ### Tracking, polling and subscriptions
 
 - `refreshGithubQueue` walks the due tracking targets under `GithubRequestCoordinator`.
+- `claimedTargets` claims the due targets. A pull target whose lease lapsed within
+  `PULL_FINISH_GRACE_MS` is still claimed while its pull is open, so a merge just before the lapse
+  is recorded; a merged or closed pull is left out.
 - `GithubPollSweeperService` seeds targets, polls them, and expires the ones nobody watches.
 - `pollWorkflowRunSubscriptions({ findToken, reads, tracking, logger })` delivers workflow-run
   subscriptions on a repo only polling covers (`ERepoTracking.Polled`), where no `workflow_run`

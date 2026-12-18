@@ -1,8 +1,14 @@
 import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { ensureUsers } from './testing/github-seed'
-import { CLAIM_LEASE_MS, claimedTargets, releaseTarget, renewClaim } from './github-due-scheduler'
+import { ensureUsers, seedPrState } from './testing/github-seed'
+import {
+  CLAIM_LEASE_MS,
+  PULL_FINISH_GRACE_MS,
+  claimedTargets,
+  releaseTarget,
+  renewClaim,
+} from './github-due-scheduler'
 
 const NOW = Date.parse('2026-11-18T12:00:00Z')
 const LIVE_UNTIL = new Date(NOW + 6 * 60 * 60 * 1_000)
@@ -29,6 +35,25 @@ const seedTarget = (args: {
   })
 
 const branches = (rows: { branch: string }[]): string[] => rows.map((row) => row.branch).sort()
+
+const seedPullTarget = (args: {
+  liveUntil: Date
+  nextDueAt: Date
+  prNumber?: number
+}): Promise<{ id: string }> =>
+  db.orm.public.GithubTrackingTarget.create({
+    userId: 'usr_1',
+    kind: 'pull-request',
+    repoFullName: 'compai/app',
+    branch: '',
+    prNumber: args.prNumber ?? 31,
+    lookedUpAt: null,
+    attemptedAt: null,
+    failures: 0,
+    leaseUntil: null,
+    nextDueAt: args.nextDueAt,
+    liveUntil: args.liveUntil,
+  })
 
 describe('claimedTargets', () => {
   useTestDatabase()
@@ -149,5 +174,50 @@ describe('claimedTargets', () => {
     const ids = [...first.map((row) => row.id), ...second.map((row) => row.id)]
     expect(new Set(ids).size).toBe(10)
     expect(ids).toHaveLength(10)
+  })
+
+  it('claims a lapsed pull target once more while its pull is still open', async () => {
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 31, state: 'open' })
+    const target = await seedPullTarget({
+      liveUntil: new Date(NOW - 1_000),
+      nextDueAt: new Date(NOW - 1_000),
+    })
+
+    const claimed = await claimedTargets({ now: new Date(NOW), limit: 10 })
+
+    expect(claimed.map((row) => row.id)).toEqual([target.id])
+  })
+
+  it('leaves a lapsed pull target alone once its pull is merged or closed', async () => {
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 31, state: 'merged' })
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 32, state: 'closed' })
+    await seedPullTarget({ liveUntil: new Date(NOW - 1_000), nextDueAt: new Date(NOW - 1_000) })
+    await seedPullTarget({
+      prNumber: 32,
+      liveUntil: new Date(NOW - 1_000),
+      nextDueAt: new Date(NOW - 1_000),
+    })
+
+    expect(await claimedTargets({ now: new Date(NOW), limit: 10 })).toHaveLength(0)
+  })
+
+  it('stops reading a lapsed pull target once the grace window passes', async () => {
+    await seedPrState({ repoFullName: 'compai/app', prNumber: 31, state: 'open' })
+    await seedPullTarget({
+      liveUntil: new Date(NOW - PULL_FINISH_GRACE_MS - 1),
+      nextDueAt: new Date(NOW - PULL_FINISH_GRACE_MS - 1),
+    })
+
+    expect(await claimedTargets({ now: new Date(NOW), limit: 10 })).toHaveLength(0)
+  })
+
+  it('keeps a lapsed head target out of the claim', async () => {
+    await seedTarget({
+      branch: 'lapsed',
+      nextDueAt: new Date(NOW - 1),
+      liveUntil: new Date(NOW - 1),
+    })
+
+    expect(await claimedTargets({ now: new Date(NOW), limit: 10 })).toHaveLength(0)
   })
 })

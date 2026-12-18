@@ -126,8 +126,6 @@ async function attemptOf(args: {
     const state = stateReaderOf(args.target)
     const settled = await settledMergeOf({ target: args.target, state })
     if (settled !== undefined) return { attempt: settled, transport }
-    if (await restingOnWebhook({ target: args.target, state, transport }))
-      return { attempt: { outcome: ETargetOutcome.LookedUp }, transport }
     const firstFill = args.target.kind === 'head' || !(await subscribed(args.target))
     if (firstFill && args.target.lookedUpAt === null)
       return {
@@ -159,8 +157,6 @@ async function attemptOf(args: {
     return { attempt: parkedAttemptOf(failure, args.deps.logger), transport }
   }
 }
-
-const COVERED_RECHECK_MS = 10 * 60 * 1_000
 
 async function coverTarget(args: {
   deps: QueueDeps
@@ -200,22 +196,6 @@ async function subscribed(target: Row<'GithubTrackingTarget'>): Promise<boolean>
   return normalizedPrRepo(row.repoFullName) === normalizedPrRepo(target.repoFullName)
 }
 
-async function restingOnWebhook(args: {
-  target: Row<'GithubTrackingTarget'>
-  transport: ETrackingTransport
-  state: StateReader
-}): Promise<boolean> {
-  const { target } = args
-  if (args.transport !== ETrackingTransport.Polled || target.prNumber <= 0) return false
-  const subscription = await db.orm.public.GithubSubscription.where({
-    prNumber: target.prNumber,
-  }).first()
-  if (subscription === null || subscription === undefined || subscription.pollBacked) return false
-  if (normalizedPrRepo(subscription.repoFullName) !== normalizedPrRepo(target.repoFullName))
-    return false
-  return !(await stateIsStale({ target, state: args.state }))
-}
-
 const stateOf = (target: Row<'GithubTrackingTarget'>) =>
   db.orm.public.GithubPrState.where({
     repoFullName: normalizedPrRepo(target.repoFullName),
@@ -230,16 +210,6 @@ const stateReaderOf = (target: Row<'GithubTrackingTarget'>): StateReader => {
 }
 
 export const MERGED_SETTLE_WINDOW_MS = 30 * 60 * 1_000
-
-async function stateIsStale(args: {
-  target: Row<'GithubTrackingTarget'>
-  state: StateReader
-}): Promise<boolean> {
-  if (args.target.prNumber <= 0) return true
-  const state = await args.state()
-  if (state === null || state === undefined) return true
-  return Date.now() - new Date(state.updatedAt).getTime() > COVERED_RECHECK_MS
-}
 
 async function verdictOutcomeOf(args: {
   attempt: TargetAttempt

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { prStateRows } from '../../../../test/github-seed'
 import { advanceTimersByTimeAsync } from '../../../../test/fake-timers'
 import {
+  covered,
   preparePollSweeper,
   REST_FIELDS,
   seedPrState,
@@ -97,7 +98,19 @@ describe('GithubPollSweeperService polling', () => {
     expect(readPullRequest).toHaveBeenCalled()
   })
 
-  it('leaves a hook-backed subscription alone while webhooks keep its state row fresh', async () => {
+  it('leaves an app-covered subscription alone while webhooks keep its state row fresh', async () => {
+    const readPullRequest = vi.fn(async () => REST_FIELDS)
+    const { service } = serviceWith({ tokens: { usr_1: 'ghu_1' }, readPullRequest })
+    await covered()
+    await seedSubscription({ pollBacked: false })
+    await seedPrState({ updatedAt: new Date(Date.now() - 2 * 60 * 1_000) })
+
+    await service.handlePoll()
+
+    expect(readPullRequest).not.toHaveBeenCalled()
+  })
+
+  it('polls a subscription the row calls hook-backed on a repo nothing covers', async () => {
     const readPullRequest = vi.fn(async () => REST_FIELDS)
     const { service } = serviceWith({ tokens: { usr_1: 'ghu_1' }, readPullRequest })
     await seedSubscription({ pollBacked: false })
@@ -105,7 +118,7 @@ describe('GithubPollSweeperService polling', () => {
 
     await service.handlePoll()
 
-    expect(readPullRequest).not.toHaveBeenCalled()
+    expect(readPullRequest).toHaveBeenCalled()
   })
 
   it('skips a subscription whose owner has no token', async () => {
