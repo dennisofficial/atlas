@@ -7,6 +7,7 @@ import {
 
 import { injectStorageScript } from './html-inject'
 import { securityHeaders } from './http-headers'
+import type { RoomStub } from './realtime-http'
 import type { ArtifactBucket, BucketObject, RouteObject } from './route-object'
 import { listAllKeys } from './route-object'
 
@@ -21,7 +22,12 @@ export type WorkerModule =
   | { json: unknown }
   | { wasm: ArrayBuffer }
 
-export type ArtifactWorkerEnv = { STORAGE: unknown; ASSETS: unknown; ARTIFACT: string }
+export type ArtifactWorkerEnv = {
+  STORAGE: unknown
+  ASSETS: unknown
+  REALTIME: unknown
+  ARTIFACT: string
+}
 
 export type ArtifactWorkerCode = {
   compatibilityDate: string
@@ -42,6 +48,8 @@ export type ArtifactWorkerLoader = {
 export type ArtifactRuntimeStubs = {
   storage(args: { subdomain: string }): unknown
   assets(args: { subdomain: string; version: number }): unknown
+  realtime(args: { subdomain: string }): unknown
+  room(args: { subdomain: string; room: string }): RoomStub | null
 }
 
 const moduleOf = async ({
@@ -92,6 +100,7 @@ export async function workerCodeOf({
     env: {
       STORAGE: stubs.storage({ subdomain }),
       ASSETS: stubs.assets({ subdomain, version: route.version }),
+      REALTIME: stubs.realtime({ subdomain }),
       ARTIFACT: subdomain,
     },
   }

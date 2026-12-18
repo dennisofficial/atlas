@@ -17,8 +17,8 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
 
 - The artifact record, the version, the presigned URLs and the live route. The control plane does
   that through `ctx.control.artifacts` (`PodArtifacts`).
-- The served page, the injected `window.atlas.storage` SDK and the worker runtime. `apps/artifacts-host`
-  owns those.
+- The served page, the injected `window.atlas.storage` and `window.atlas.realtime` SDK and the
+  worker runtime. `apps/artifacts-host` owns those.
 - The build limits and the selection policy. `@dltech/atlas-artifacts` owns them.
 
 ## Entry points

@@ -30,11 +30,13 @@ const jsonResponse = ({
   body,
   method,
   allow,
+  headers,
 }: {
   status: number
   body: unknown
   method: string
   allow?: string
+  headers?: Record<string, string>
 }): Response =>
   new Response(method === 'HEAD' ? null : JSON.stringify(body), {
     status,
@@ -43,6 +45,7 @@ const jsonResponse = ({
       'Cache-Control': 'no-store',
       'Content-Type': 'application/json; charset=utf-8',
       ...(allow === undefined ? {} : { Allow: allow }),
+      ...headers,
     },
   })
 
@@ -51,13 +54,21 @@ export const jsonError = ({
   error,
   method,
   allow,
+  headers,
 }: {
   status: number
   error: string
   method: string
   allow?: string
+  headers?: Record<string, string>
 }): Response =>
-  jsonResponse({ status, body: { error }, method, ...(allow === undefined ? {} : { allow }) })
+  jsonResponse({
+    status,
+    body: { error },
+    method,
+    ...(allow === undefined ? {} : { allow }),
+    ...(headers === undefined ? {} : { headers }),
+  })
 
 const errorResponseOf = ({ error, method }: { error: unknown; method: string }): Response => {
   if (error instanceof ArtifactDataKeyError) {

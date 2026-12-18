@@ -3,6 +3,7 @@ import type { ArtifactHostEnv } from './env'
 import { subdomainOf } from './host-label'
 import { securityHeaders } from './http-headers'
 import { previewRequested, previewResponse } from './preview'
+import { handleRealtimeRequest } from './realtime-http'
 import { createObjectFetcher, createRouteFetcher } from './route-object'
 import {
   SERVED_METHODS,
@@ -72,6 +73,8 @@ export async function handleRequest({ request, env, stubs }: HandleRequestArgs):
   }
 
   if (isAtlasPath(pathname)) {
+    const realtime = await handleRealtimeRequest({ request, subdomain, roomOf: stubs.room })
+    if (realtime !== null) return realtime
     const response = await handleStorageRequest({ request, subdomain, bucket })
     return response ?? jsonError({ status: 404, error: 'not found', method: request.method })
   }
