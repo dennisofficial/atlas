@@ -11,7 +11,7 @@ const description =
   'Replace the history with a handoff brief before your next step. Your files, branch, task list, running shells and sub-agents stay as they are. Use only between phases of a long task, once the next phase can proceed from a brief. Answer pending questions first. Save key state in $ATLAS_CONTEXT_DIR if permitted and check that the save succeeded before calling this tool. In instructions, name what remains and where to find the evidence. Do not rotate twice in a row.'
 
 export const ROTATE_CONTEXT_MODEL_TEXT =
-  'The context rotates before your next model step. You go on from a handoff brief of the work so far.'
+  'Rotation requested. Before your next model step, Atlas writes a handoff brief and replaces your history with it. If the rotation fails, a notice tells you so and your history stays as it is.'
 
 export class RotateContextTool extends SchemaTool<typeof rotateContextInputSchema> {
   readonly name = ROTATE_CONTEXT_TOOL_NAME

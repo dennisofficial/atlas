@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import {
   ECompactionAnchor,
+  EFinishReason,
   EModelPurpose,
   type Event,
   type EventDraft,
@@ -10,7 +11,6 @@ import {
 } from '@dltech/atlas-core'
 
 import {
-  REFUSAL_ROTATE_EMPTY,
   REFUSAL_ROTATE_FAILED,
   REFUSAL_ROTATE_NO_MODEL,
   REFUSAL_ROTATE_NOTHING,
@@ -60,6 +60,12 @@ const run = async ({
 
 const textOf = (model: ScriptedModel): string =>
   JSON.stringify(model.requests[0]?.assembled.messages[0]?.message ?? '')
+
+const handoffOf = (appended: readonly (EventDraft | RecordBody)[]): string => {
+  const first = appended[0]
+  if (first === undefined || first.type !== 'rotated') throw new Error('no rotated event')
+  return first.handoff
+}
 
 describe('rotateHandler', () => {
   it('appends exactly one rotated event with the trimmed brief, closed by the command inbox', async () => {
@@ -277,10 +283,40 @@ describe('rotateHandler', () => {
     ])
   })
 
-  it('refuses an empty handoff', async () => {
+  it('rotates with a brief written without a model when the model returns an empty one', async () => {
     const { appended, result } = await run({ model: new ScriptedModel([{ text: ' ' }]) })
-    expect(result).toEqual({ kind: 'refused', reason: REFUSAL_ROTATE_EMPTY })
-    expect(appended).toEqual([])
+    expect(result).toEqual({ kind: 'done' })
+    const handoff = handoffOf(appended)
+    expect(handoff).toContain('the model returned an empty handoff brief')
+    expect(handoff).toContain('first')
+    expect(handoff).toContain('one')
+  })
+
+  it('rotates with a brief written without a model when the content filter blocks the brief', async () => {
+    const model = new ScriptedModel([
+      { text: 'I cannot help with', finishReason: EFinishReason.ContentFilter },
+    ])
+    const { appended, result } = await run({
+      model,
+      args: { instructions: 'ship the migration first' },
+      visibleEvents: () =>
+        eventsFrom([
+          said('first'),
+          replied('one'),
+          rotated('old brief'),
+          said('second'),
+          replied('two'),
+        ]),
+    })
+    expect(result).toEqual({ kind: 'done' })
+    const handoff = handoffOf(appended)
+    expect(handoff).toContain("the model's content filter blocked the handoff brief")
+    expect(handoff).toContain('## Rotation instructions\n\nship the migration first')
+    expect(handoff).toContain('second')
+    expect(handoff).toContain('two')
+    expect(handoff).not.toContain('I cannot help with')
+    expect(handoff).not.toContain('old brief')
+    expect(appended[0]).toMatchObject({ instructions: 'ship the migration first', inboxId: 7 })
   })
 
   it('refuses when the model throws', async () => {
