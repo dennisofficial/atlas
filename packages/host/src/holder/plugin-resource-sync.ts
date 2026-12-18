@@ -63,7 +63,7 @@ export class ResourceSync {
       plannedOf: () => (this.refreshing === undefined ? undefined : this.planned),
       refreshLoadOf: (name) => this.refreshLoads.get(name),
       backgroundLoadOf: (name) => this.backgroundLoads.get(name),
-      adoptOf: (adoption) => this.adoptOf(adoption),
+      adopt: (adoptions) => this.adopt(adoptions),
       reload: (reload) => this.reload(reload),
     })
     args.signal?.addEventListener('abort', () => this.stop(), { once: true })
@@ -122,8 +122,8 @@ export class ResourceSync {
     while (this.notified.size > 0) await Promise.all([...this.notified])
   }
 
-  adoptOf(adoption: Adoption): Promise<boolean> {
-    return this.adoptions.adopt(adoption)
+  adopt(adoptions: readonly Adoption[]): Promise<ReadonlySet<string>> {
+    return this.adoptions.adopt(adoptions)
   }
 
   async settled(): Promise<void> {
@@ -179,7 +179,7 @@ export class ResourceSync {
           projectDirectory: directory,
           trace: this.args.trace,
           shared: this.args.shared,
-          adopt: (adoption) => this.adoptOf(adoption),
+          adopt: (adoptions) => this.adopt(adoptions),
           armAhead: reason !== undefined,
           loadingOf: (resource) => this.backgroundLoads.has(resource),
           onBackground: (background) => this.trackBackground(background),

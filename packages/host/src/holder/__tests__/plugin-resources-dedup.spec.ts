@@ -262,12 +262,14 @@ describe('unchanged plugin resources', () => {
     await turn.run()
 
     expect(
-      await turn.sync.adoptOf({
-        resource,
-        fingerprint: `instance-2:3::${DIRECTORY}`,
-        value: 'one',
-      }),
-    ).toBe(true)
+      await turn.sync.adopt([
+        {
+          resource,
+          fingerprint: `instance-2:3::${DIRECTORY}`,
+          value: 'one',
+        },
+      ]),
+    ).toEqual(new Set(['tools']))
     expect(turn.events).toHaveLength(1)
   })
 })

@@ -33,7 +33,7 @@ export type Adoption = {
   readonly value: unknown
 }
 
-export type Adopt = (adoption: Adoption) => Promise<boolean>
+export type Adopt = (adoptions: readonly Adoption[]) => Promise<ReadonlySet<string>>
 
 export const watchOf = (args: {
   resource: PodResource<unknown>
@@ -100,14 +100,13 @@ const sharedValueOf = (args: {
   return { value: parsed.data }
 }
 
-const adoptOf = async (args: {
+const adoptionOf = (args: {
   ctx: Ctx
-  adopt: Adopt
   candidate: Candidate
   shared: ResourcesViewState
   instance: string
   directory: string
-}): Promise<boolean> => {
+}): Adoption | undefined => {
   const known = resourceFingerprintOf({
     instance: args.instance,
     seq: args.candidate.seq,
@@ -121,12 +120,24 @@ const adoptOf = async (args: {
     fingerprint: known,
     live: args.candidate.watch === undefined || args.candidate.seq !== undefined,
   })
-  if (snapshot === undefined) return false
-  return args.adopt({
-    resource: args.candidate.resource,
-    fingerprint: known,
-    value: snapshot.value,
+  if (snapshot === undefined) return undefined
+  return { resource: args.candidate.resource, fingerprint: known, value: snapshot.value }
+}
+
+const adoptedOf = async (args: {
+  ctx: Ctx
+  adopt: Adopt
+  candidates: readonly Candidate[]
+  shared: ResourcesViewState
+  instance: string
+  directory: string
+}): Promise<ReadonlySet<string>> => {
+  const adoptions = args.candidates.flatMap((candidate) => {
+    const adoption = adoptionOf({ ...args, candidate })
+    return adoption === undefined ? [] : [adoption]
   })
+  if (adoptions.length === 0) return new Set()
+  return args.adopt(adoptions)
 }
 
 const workOf = async (args: {
@@ -235,23 +246,18 @@ export const refresh = async (args: {
     versions,
     directory: projectDirectory,
   })
-  const sharedState = shared?.() ?? EMPTY_RESOURCES_VIEW
-
-  const loadable: Candidate[] = []
-  for (const candidate of candidates) {
-    if (shared !== undefined) {
-      const adopted = await adoptOf({
-        ctx,
-        adopt: args.adopt,
-        candidate,
-        shared: sharedState,
-        instance: status.instance,
-        directory: projectDirectory,
-      })
-      if (adopted) continue
-    }
-    loadable.push(candidate)
-  }
+  const adopted =
+    shared === undefined
+      ? new Set<string>()
+      : await adoptedOf({
+          ctx,
+          adopt: args.adopt,
+          candidates,
+          shared: shared(),
+          instance: status.instance,
+          directory: projectDirectory,
+        })
+  const loadable = candidates.filter((candidate) => !adopted.has(candidate.resource.name))
 
   const unreached = { value: false }
   const awaited: Promise<void>[] = []
