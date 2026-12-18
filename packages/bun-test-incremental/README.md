@@ -78,6 +78,11 @@ BUN_TEST_INCREMENTAL=1 bun test
 - A spec that imports code outside its project's lockfile closure is never cached. The same rule
   applies to traced child processes. Reading a fixture or scanning another workspace as data is
   different: the cache checks the files and directory listings the spec read.
+- In a package whose `package.json` sets `"sideEffects": false`, an import follows only the
+  re-exports that supply the names it imports. An edit to a module behind a barrel that the spec
+  never names keeps the spec cached. A namespace import, a dynamic import, a `require`, or a name
+  that no re-export supplies follows every re-export. A module in a package without that flag is
+  always followed, and a change to the flag changes the global key.
 - Put an environment variable name that a spec reads in `BUN_TEST_INCREMENTAL_ENV`, as a
   comma-separated list, to add it to the global key.
 - Put `BUN_TEST_INCREMENTAL_CACHE_DIR` in the environment to move the cache. The default is
