@@ -880,10 +880,10 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 16000,
     "cost": {
-      "inputPerMillion": 0.32,
-      "outputPerMillion": 0.89
+      "inputPerMillion": 0.2574,
+      "outputPerMillion": 1.0287
     }
   },
   {
@@ -1086,7 +1086,7 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.888188,
+      "inputPerMillion": 0.881228,
       "outputPerMillion": 1.5082,
       "cacheReadPerMillion": 0.2
     },
@@ -1212,11 +1212,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 384000,
     "cost": {
       "inputPerMillion": 0.034,
-      "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.011
+      "outputPerMillion": 0.55,
+      "cacheReadPerMillion": 0.0135
     },
     "effort": {
       "off": "none",
@@ -1572,8 +1572,7 @@
     "cost": {
       "inputPerMillion": 4,
       "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.2,
-      "cacheWritePerMillion": 0.375
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "low": "low",
@@ -1601,8 +1600,7 @@
     "cost": {
       "inputPerMillion": 4,
       "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.2,
-      "cacheWritePerMillion": 0.375
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "low": "low",
@@ -1630,8 +1628,7 @@
     "cost": {
       "inputPerMillion": 1.5,
       "outputPerMillion": 7.5,
-      "cacheReadPerMillion": 0.075,
-      "cacheWritePerMillion": 0.083333
+      "cacheReadPerMillion": 0.075
     },
     "effort": {
       "low": "low",
@@ -1660,10 +1657,39 @@
     "cost": {
       "inputPerMillion": 3,
       "outputPerMillion": 15,
-      "cacheReadPerMillion": 0.15,
-      "cacheWritePerMillion": 0.083333
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "google/gemini-helium"
+    },
+    "label": "Gemini Helium",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video",
+      "audio",
+      "pdf"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.075
+    },
+    "effort": {
+      "minimal": "minimal",
       "low": "low",
       "medium": "medium",
       "high": "high",
@@ -2226,11 +2252,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.13,
-      "outputPerMillion": 0.9,
-      "cacheReadPerMillion": 0.02
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1.2,
+      "cacheReadPerMillion": 0.04
     },
     "effort": {
       "low": "low",
@@ -2894,6 +2920,26 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "nex-agi/nex-ic"
+    },
+    "label": "Nex-IC",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 235929,
+    "cost": {
+      "inputPerMillion": 0.6,
+      "outputPerMillion": 2.4,
+      "cacheReadPerMillion": 0.012
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "nvidia/nemotron-3-nano-30b-a3b"
     },
     "label": "Nemotron 3 Nano 30B A3B",
@@ -3013,16 +3059,16 @@
     },
     "label": "Nemotron 3.5 Lightning 30B A3B",
     "api": "openai-completions",
-    "contextWindow": 1048576,
+    "contextWindow": 262144,
     "imageTier": "standard",
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 262144,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.03,
-      "outputPerMillion": 0.15,
-      "cacheReadPerMillion": 0.006
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.096,
+      "cacheReadPerMillion": 0.01
     }
   },
   {
@@ -6632,11 +6678,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 943718,
     "cost": {
       "inputPerMillion": 0.034,
-      "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.011
+      "outputPerMillion": 0.55,
+      "cacheReadPerMillion": 0.0135
     },
     "effort": {
       "off": "none",
@@ -6741,8 +6787,7 @@
     "cost": {
       "inputPerMillion": 4,
       "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.2,
-      "cacheWritePerMillion": 0.375
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "low": "low",
@@ -6766,14 +6811,44 @@
       "text",
       "video"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 65536,
     "cost": {
       "inputPerMillion": 1.5,
       "outputPerMillion": 7.5,
-      "cacheReadPerMillion": 0.075,
-      "cacheWritePerMillion": 0.083333
+      "cacheReadPerMillion": 0.075
     },
     "effort": {
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "~google/gemini-helium-latest"
+    },
+    "label": "Gemini Helium Latest",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "audio",
+      "pdf",
+      "image",
+      "text",
+      "video"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.075
+    },
+    "effort": {
+      "minimal": "minimal",
       "low": "low",
       "medium": "medium",
       "high": "high",
@@ -6796,14 +6871,14 @@
       "text",
       "video"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 65536,
     "cost": {
       "inputPerMillion": 1.5,
       "outputPerMillion": 7.5,
-      "cacheReadPerMillion": 0.075,
-      "cacheWritePerMillion": 0.083333
+      "cacheReadPerMillion": 0.075
     },
     "effort": {
+      "minimal": "minimal",
       "low": "low",
       "medium": "medium",
       "high": "high",
@@ -6830,8 +6905,7 @@
     "cost": {
       "inputPerMillion": 3,
       "outputPerMillion": 15,
-      "cacheReadPerMillion": 0.15,
-      "cacheWritePerMillion": 0.083333
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
       "low": "low",
@@ -6860,8 +6934,7 @@
     "cost": {
       "inputPerMillion": 4,
       "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.2,
-      "cacheWritePerMillion": 0.375
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "low": "low",
