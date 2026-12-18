@@ -133,7 +133,10 @@ describe('collapsing an open run from its end', () => {
 
     expect(foldOpen()).toBe('true')
     expect(collapseButton()).not.toBeNull()
-    expect(chatItems().at(-1)?.contains(collapseButton())).toBe(true)
+    const items = chatItems()
+    const collapseIndex = items.findIndex((item) => item.contains(collapseButton()))
+    expect(collapseIndex).toBe(items.length - 2)
+    expect(items.at(-1)?.querySelector('[id="agent-spawn-thr_child"]')).not.toBeNull()
   })
 
   it('folds the run and removes the control once it is clicked', async () => {

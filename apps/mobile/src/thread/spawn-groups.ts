@@ -65,9 +65,6 @@ const memberFailed = (member: CardRow): boolean =>
     ? member.tone === 'failed'
     : spawnToneOf(member.status) === ESpawnTone.Failed
 
-export const cardsIn = (rows: readonly ThreadRow[]): CardRow[] =>
-  rows.filter((row): row is CardRow => isCardRow(row))
-
 const groupRowOf = ({
   members,
   overrideOf,
@@ -85,19 +82,6 @@ const groupRowOf = ({
     failed: !running && members.some(memberFailed),
     open: overrideOf(key) ?? (running && members.length > 1),
   }
-}
-
-const NEVER_OVERRIDDEN = () => undefined
-
-export const aggregateGroupRowOf = ({
-  members,
-  answerId,
-}: {
-  members: readonly CardRow[]
-  answerId: string
-}): SpawnGroupRow => {
-  const group = groupRowOf({ members, overrideOf: NEVER_OVERRIDDEN })
-  return { ...group, id: `${group.id}@${answerId}`, open: false }
 }
 
 const groupOfRow = (row: ThreadRow): string | undefined => {

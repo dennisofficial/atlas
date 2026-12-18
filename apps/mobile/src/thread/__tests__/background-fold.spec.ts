@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EShellTone } from '@dltech/atlas-client/transcript'
+
 import { ERowKind, type ThreadRow } from '../rows'
+import { dockRowsOf, groupedSpawnRowsOf } from '../spawn-groups'
 import { foldedRowsOf, foldHidingRowOf } from '../turn-folds'
 import {
-  ANSWER,
   NONE,
   groupOf,
   idsOf,
@@ -18,284 +20,245 @@ import {
   you,
 } from './fold-fixtures'
 
-const images = (id: string): ThreadRow => ({ kind: ERowKind.Images, id, images: [] })
+const ANSWERS = new Set(['answer', 'again'])
 
-const backgroundTurn = (): ThreadRow[] => [
-  you('u1'),
-  work('a', 1),
-  settled('s1', 3),
-  subagentReport('note', 'agent-s1'),
-  work('b', 6),
-  message('answer', 252),
-]
+const neverOpen = () => undefined
 
-describe('foldedRowsOf around background cards', () => {
-  it('folds work, a matched report and settled cards into one summary and one card above the answer', () => {
+describe('foldedRowsOf keeps a landed card in timeline order', () => {
+  it('folds a turn and leaves the card that landed in it where it landed', () => {
     const rows = foldedRowsOf({
-      rows: backgroundTurn(),
+      rows: [you('u1'), work('a', 1), work('b', 2), message('answer', 5), settled('s1', 9)],
       running: false,
       openFolds: NONE,
-      answerIds: ANSWER,
+      answerIds: ANSWERS,
     })
 
-    expect(idsOf(rows)).toEqual(['u1', 'fold:work:a', 'spawn-group:agent-s1@answer', 'answer'])
-    expect(labelOf(rows, 'fold:work:a')).toBe('Worked for 4m 11s')
-    expect(memberIdsOf(rows)).toEqual(['s1'])
+    expect(idsOf(rows)).toEqual(['u1', 'fold:work:a', 'answer', 's1'])
+    expect(labelOf(rows, 'fold:work:a')).toBe('Worked for 4s')
   })
 
-  it('restores the work, cards and reports in order when the fold opens', () => {
+  it('draws a card that landed after a reply above the turn it woke', () => {
     const rows = foldedRowsOf({
-      rows: backgroundTurn(),
+      rows: [
+        you('u1'),
+        work('a', 1),
+        message('answer', 5),
+        settled('s1', 9),
+        work('c', 11),
+        work('d', 12),
+        message('again', 20),
+      ],
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWERS,
+    })
+
+    expect(idsOf(rows)).toEqual(['u1', 'work:a', 'answer', 's1', 'fold:work:c', 'again'])
+    expect(labelOf(rows, 'fold:work:c')).toBe('Worked for 9s')
+  })
+
+  it('draws a card that landed after the last reply below that reply', () => {
+    const rows = foldedRowsOf({
+      rows: [you('u1'), work('a', 1), work('b', 2), message('answer', 5), settled('s1', 9)],
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWERS,
+    })
+
+    expect(idsOf(rows).indexOf('s1')).toBeGreaterThan(idsOf(rows).indexOf('answer'))
+    expect(idsOf(rows).at(-1)).toBe('s1')
+  })
+
+  it('splits the work of one turn around a card that landed between it', () => {
+    const rows = foldedRowsOf({
+      rows: [you('u1'), work('a', 1), settled('s1', 3), work('b', 6), message('answer', 9)],
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWERS,
+    })
+
+    expect(idsOf(rows)).toEqual(['u1', 'work:a', 's1', 'work:b', 'answer'])
+    expect(rows.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+  })
+
+  it('restores the work of the turn around the card when the fold opens', () => {
+    const rows = foldedRowsOf({
+      rows: [
+        you('u1'),
+        work('a', 1),
+        work('b', 2),
+        message('answer', 5),
+        settled('s1', 9),
+        work('c', 11),
+        work('d', 12),
+        message('again', 20),
+      ],
       running: false,
       openFolds: new Set(['fold:work:a']),
-      answerIds: ANSWER,
+      answerIds: ANSWERS,
     })
 
     expect(idsOf(rows)).toEqual([
       'u1',
       'fold:work:a',
       'work:a',
-      's1',
-      'note',
       'work:b',
       'answer',
       'fold:work:a:collapse',
-    ])
-    expect(rows.some((row) => row.kind === ERowKind.SpawnGroup)).toBe(false)
-  })
-
-  it('keeps a teammate report as a boundary instead of folding it with the cards', () => {
-    const rows = foldedRowsOf({
-      rows: [
-        you('u1'),
-        work('a', 1),
-        settled('s1', 3),
-        teammateReport('report', 5),
-        work('b', 6),
-        message('answer', 9),
-      ],
-      running: false,
-      openFolds: NONE,
-      answerIds: ANSWER,
-    })
-
-    expect(idsOf(rows)).toEqual([
-      'u1',
-      'fold:work:a',
-      'spawn-group:agent-s1@s1',
-      'report',
-      'work:b',
-      'answer',
-    ])
-  })
-
-  it('keeps an unmatched report visible instead of swallowing it into another card run', () => {
-    const rows = foldedRowsOf({
-      rows: [
-        you('u1'),
-        work('a', 1),
-        settled('s1', 3),
-        subagentReport('note', 'agent-other'),
-        work('b', 6),
-        message('answer', 9),
-      ],
-      running: false,
-      openFolds: NONE,
-      answerIds: ANSWER,
-    })
-
-    expect(idsOf(rows)).toEqual([
-      'u1',
-      'fold:work:a',
-      'spawn-group:agent-s1@s1',
-      'note',
-      'work:b',
-      'answer',
-    ])
-  })
-
-  it('keeps a late card in the answered turn and shows it after the answer when open', () => {
-    const late: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      message('answer', 5),
-      settled('s2', 9),
-    ]
-    const closed = foldedRowsOf({ rows: late, running: false, openFolds: NONE, answerIds: ANSWER })
-    expect(idsOf(closed)).toEqual(['u1', 'fold:work:a', 'spawn-group:agent-s1@answer', 'answer'])
-    expect(memberIdsOf(closed)).toEqual(['s1', 's2'])
-
-    const open = foldedRowsOf({
-      rows: late,
-      running: false,
-      openFolds: new Set(['fold:work:a']),
-      answerIds: ANSWER,
-    })
-    expect(idsOf(open)).toEqual([
-      'u1',
-      'fold:work:a',
-      'work:a',
       's1',
-      'answer',
-      's2',
-      'fold:work:a:collapse',
+      'fold:work:c',
+      'again',
     ])
-    expect(foldHidingRowOf({ rows: late, visible: closed, rowId: 's2' })).toBe('fold:work:a')
   })
 
-  it('does not fold a running run with a landed card', () => {
-    const rows: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      work('b', 6, undefined, true),
-    ]
-    const folded = foldedRowsOf({ rows, running: true, openFolds: NONE, answerIds: ANSWER })
-    expect(folded.some((row) => row.kind === ERowKind.Fold)).toBe(false)
-    expect(idsOf(folded)).toEqual(['u1', 'work:a', 's1', 'work:b'])
-  })
+  it('names no fold that hides a landed card', () => {
+    const rows = [you('u1'), work('a', 1), work('b', 2), message('answer', 5), settled('s1', 9)]
+    const visible = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWERS })
 
-  it('keeps a running run in place even when its would-be fold is open', () => {
-    const rows: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      work('b', 6, undefined, true),
-    ]
-    const open = foldedRowsOf({
-      rows,
-      running: true,
-      openFolds: new Set(['fold:work:a']),
-      answerIds: ANSWER,
-    })
-    expect(open.some((row) => row.kind === ERowKind.Fold)).toBe(false)
-    expect(idsOf(open)).toEqual(['u1', 'work:a', 's1', 'work:b'])
-  })
-
-  it('folds an ended run that has cards but no answer', () => {
-    const rows = [you('u1'), work('a', 1), settled('s1', 3), work('b', 6)]
-    const folded = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
-    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'spawn-group:agent-s1@work:b'])
-  })
-
-  it('folds an answered run open when its fold is marked open', () => {
-    const live: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      work('b', 6, undefined, true),
-    ]
-    const answered: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      work('b', 6),
-      message('answer', 9),
-    ]
-    const openFolds = new Set(['fold:work:a'])
-
-    const opened = foldedRowsOf({ rows: live, running: true, openFolds, answerIds: ANSWER })
-    expect(opened.some((row) => row.kind === ERowKind.Fold)).toBe(false)
-
-    const after = foldedRowsOf({ rows: answered, running: false, openFolds, answerIds: ANSWER })
-    expect(after[1]).toMatchObject({ kind: ERowKind.Fold, id: 'fold:work:a', open: true })
-    expect(idsOf(after)).toContain('answer')
-  })
-
-  it('keeps a cross-session message visible instead of folding it', () => {
-    const rows: ThreadRow[] = [
-      you('u1'),
-      work('a', 1),
-      settled('s1', 3),
-      message('other', 5, { report: true, senderSessionId: 'ses_other', sender: 'other' }),
-      work('b', 6),
-      message('answer', 9),
-    ]
-    const folded = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })
-    expect(idsOf(folded)).toContain('other')
-    expect(idsOf(folded).at(-1)).toBe('answer')
+    expect(foldHidingRowOf({ rows, visible, rowId: 's1' })).toBeUndefined()
+    expect(foldHidingRowOf({ rows, visible, rowId: 'work:b' })).toBe('fold:work:a')
   })
 })
 
-describe('foldedRowsOf on a run with cards and no work', () => {
-  it('keeps every message and image and puts one settled group before the answer', () => {
+describe('foldedRowsOf keeps a report where it landed', () => {
+  it('keeps a sub-agent report after the card it belongs to', () => {
     const rows = foldedRowsOf({
       rows: [
         you('u1'),
-        images('images:x'),
+        work('a', 1),
+        work('b', 2),
         settled('s1', 3),
-        message('progress', 4),
-        settled('s2', 6),
+        subagentReport('note', 'agent-s1'),
+        work('c', 6),
         message('answer', 9),
       ],
       running: false,
       openFolds: NONE,
-      answerIds: ANSWER,
+      answerIds: ANSWERS,
     })
 
-    expect(idsOf(rows)).toEqual([
-      'u1',
-      'images:x',
-      'progress',
-      'spawn-group:agent-s1@answer',
-      'answer',
-    ])
-    expect(rows.some((row) => row.kind === ERowKind.Fold)).toBe(false)
-    expect(memberIdsOf(rows)).toEqual(['s1', 's2'])
-    expect(idsOf(rows)).not.toContain('s1')
+    expect(idsOf(rows)).toEqual(['u1', 'work:a', 'work:b', 's1', 'note', 'work:c', 'answer'])
   })
 
-  it('gathers a card that lands after the answer into the same group', () => {
+  it('keeps an unmatched report in view between the cards of its turn', () => {
     const rows = foldedRowsOf({
-      rows: [you('u1'), settled('s1', 3), message('answer', 5), settled('s2', 9)],
+      rows: [
+        you('u1'),
+        work('a', 1),
+        work('b', 2),
+        settled('s1', 3),
+        subagentReport('note', 'agent-other'),
+        work('c', 6),
+        message('answer', 9),
+      ],
       running: false,
       openFolds: NONE,
-      answerIds: ANSWER,
+      answerIds: ANSWERS,
     })
 
-    expect(idsOf(rows)).toEqual(['u1', 'spawn-group:agent-s1@answer', 'answer'])
-    expect(memberIdsOf(rows)).toEqual(['s1', 's2'])
-    expect(idsOf(rows).filter((id) => id === 's2')).toEqual([])
+    expect(idsOf(rows)).toEqual(['u1', 'work:a', 'work:b', 's1', 'note', 'work:c', 'answer'])
   })
 
-  it('leaves a single card without work as one group', () => {
+  it('keeps a teammate report as its own boundary above the turn it woke', () => {
     const rows = foldedRowsOf({
-      rows: [you('u1'), settled('s1', 3), message('answer', 9)],
+      rows: [
+        you('u1'),
+        work('a', 1),
+        work('b', 2),
+        settled('s1', 3),
+        teammateReport('report', 5),
+        work('c', 6),
+        work('d', 7),
+        message('answer', 9),
+      ],
       running: false,
       openFolds: NONE,
-      answerIds: ANSWER,
+      answerIds: ANSWERS,
     })
 
-    expect(idsOf(rows)).toEqual(['u1', 'spawn-group:agent-s1@answer', 'answer'])
-    expect(groupOf(rows).members).toHaveLength(1)
-    expect(rows.some((row) => row.kind === ERowKind.Fold)).toBe(false)
+    expect(idsOf(rows)).toEqual(['u1', 'work:a', 'work:b', 's1', 'report', 'fold:work:c', 'answer'])
   })
 
-  it('keeps a plain notice run unchanged', () => {
+  it('keeps a cross-session message visible instead of folding it', () => {
+    const rows = foldedRowsOf({
+      rows: [
+        you('u1'),
+        work('a', 1),
+        work('b', 2),
+        message('other', 5, { report: true, senderSessionId: 'ses_other', sender: 'other' }),
+        work('c', 6),
+        work('d', 7),
+        message('answer', 9),
+      ],
+      running: false,
+      openFolds: NONE,
+      answerIds: ANSWERS,
+    })
+
+    expect(idsOf(rows)).toEqual(['u1', 'work:a', 'work:b', 'other', 'fold:work:c', 'answer'])
+  })
+
+  it('leaves a plain notice run unchanged', () => {
     const rows = [you('u1'), notice('n1'), message('answer', 9)]
-    expect(foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWER })).toEqual(rows)
+    const folded = foldedRowsOf({ rows, running: false, openFolds: NONE, answerIds: ANSWERS })
+
+    expect(folded).toEqual(rows)
+  })
+})
+
+describe('a card pinned while the turn it woke still runs', () => {
+  const live = (): ThreadRow[] => [
+    you('u1'),
+    work('a', 1),
+    work('b', 2),
+    message('answer', 5),
+    settled('s1', 9),
+    work('c', 11, undefined, true),
+  ]
+
+  it('keeps the card above the running turn and folds nothing', () => {
+    const folded = foldedRowsOf({
+      rows: live(),
+      running: true,
+      openFolds: NONE,
+      answerIds: ANSWERS,
+    })
+
+    expect(idsOf(folded)).toEqual(['u1', 'fold:work:a', 'answer', 's1', 'work:c'])
   })
 
-  it('ends an open fold with a control that folds it again', () => {
-    const open = foldedRowsOf({
-      rows: backgroundTurn(),
-      running: false,
-      openFolds: new Set(['fold:work:a']),
-      answerIds: ANSWER,
-    })
-    const closed = foldedRowsOf({
-      rows: backgroundTurn(),
-      running: false,
+  it('puts the running turn and the dock under the card', () => {
+    const folded = foldedRowsOf({
+      rows: live(),
+      running: true,
       openFolds: NONE,
-      answerIds: ANSWER,
+      answerIds: ANSWERS,
     })
+    const grouped = groupedSpawnRowsOf({ rows: folded, overrideOf: neverOpen })
+    const docked = dockRowsOf({
+      docked: [],
+      shells: [
+        {
+          id: 'sh:watch',
+          command: 'bun run watch',
+          tone: EShellTone.Running,
+          at: '2026-11-08T20:00:30.000Z',
+        },
+      ],
+      overrideOf: neverOpen,
+    })
+    const rows = [...grouped, ...docked]
 
-    expect(open.at(-1)).toMatchObject({
-      kind: ERowKind.FoldCollapse,
-      id: 'fold:work:a:collapse',
-      foldId: 'fold:work:a',
-    })
-    expect(closed.some((row) => row.kind === ERowKind.FoldCollapse)).toBe(false)
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Fold,
+      ERowKind.Message,
+      ERowKind.SpawnGroup,
+      ERowKind.Work,
+      ERowKind.SpawnGroup,
+    ])
+    expect(memberIdsOf(grouped)).toEqual(['s1'])
+    expect(groupOf(grouped).open).toBe(false)
+    expect(idsOf(rows).indexOf('work:c')).toBeLessThan(idsOf(rows).indexOf('spawn-group:sh:watch'))
   })
 })

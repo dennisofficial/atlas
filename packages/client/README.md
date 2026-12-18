@@ -489,11 +489,10 @@ The headless client library that web, the TUI and the mobile app share.
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
   one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
   Multiple members show counts by kind, such as `2 sub-agents, 1 shell`. The card shows failure only after all members stop.
-- `backgroundRunsOf({ rows, kindOf, agentsOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. Return the agent IDs in a card or report from `agentsOf`. Reports without a matching card stay visible. Each group keeps the original `rows` for expansion. Show its settled `cards` together before the `answer` when folded. Classify a settled row that may outlive the reply, such as a clean shell ending, as `EBackgroundRow.Settled`: it joins the run of the reply it follows like a card, and a run with no card of its own still folds to hide it. Completions just after a reply stay with it. Operator input, requests and other boundaries stay separate, and a settled row after one belongs to the run that follows.
+- `backgroundRunsOf({ rows, kindOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. The transcript keeps the order of the timeline: a finished sub-agent or shell card, a report and every other boundary is its own run at the point where it happened, so the agent's next output follows it. Classify a settled row that may outlive the reply, such as a clean shell ending, as `EBackgroundRow.Settled`: it joins the run of the reply it follows, and that run folds to hide it. Each group keeps the original `rows` for expansion. A settled row after a boundary belongs to the run that follows.
 - `spawnDockOf({ items })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps only active members, oldest first. `landedIds` includes all finished members, even before a group wakes the parent.
   Neither list includes teammates. Both caps default to five. `spawnCapOf` keeps every active member and the first `shown` settled members.
-- `fleetReleasesOf(events)` maps a held member to the first later non-held ending in its group. This determines the group's report order, not the running state.
-  A restart invalidates the earlier ending. `redundantEndingIds(events)` identifies nonfailed endings that repeat a report from the same agent.
+- `redundantEndingIds(events)` identifies nonfailed endings that repeat a report from the same agent. A held fleet member's ending stays where it was recorded, so its card lands when the member finishes.
 - `noticeEntriesOf(event)` preserves `agentType` for reports and endings. An `AgentEnded` row can also show changed files and line counts.
   Use `agentMessageCaption`, `agentEndedLine` and `serviceEndedLine` for notice text. `agentEndingFailed` flags blocked and failed members.
 - Use `shellEndedLine`, `shellAwaitingInputLine` and `shellMatchedNoticeLine` for shell notices.
@@ -530,7 +529,7 @@ The headless client library that web, the TUI and the mobile app share.
   place the marks on a transcript rail and give the mark that an `EPromptStep` moves to.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
-- `backgroundFoldSpanOf({ body, answer, opening })` summarizes an ended run with settled cards. Pass only the ordinary turn parts in `body`, without the answer or cards. This fold can span a single work part or a whole turn. A running run never folds; each of its rows renders in place.
+- `backgroundFoldSpanOf({ body, answer, opening })` summarizes an ended run that absorbed a settled row. Pass only the ordinary turn parts in `body`, without the answer. This fold can span a single work part or a whole turn. A running run never folds; each of its rows renders in place.
 - `turnFoldSpanOf({ parts, running, opening, closing })` returns a `TurnFoldSpan` or `null`. Supply `TurnPart` items by `ETurnPart`.
   A fold requires work and at least two parts to hide. Active turns, unsettled calls and incomplete messages prevent a fold.
   A normal end leaves the final reply visible. A turn without a reply can fold after stopped work, a steer or a request.

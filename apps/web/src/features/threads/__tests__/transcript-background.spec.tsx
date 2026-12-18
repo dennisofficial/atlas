@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 describe('background work consolidation', () => {
-  it('puts one aggregate card above the final answer and folds the work before it', async () => {
+  it('puts the card of a sub-agent that ended after the reply below it, after the folded work', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     await mountWith({
       rewind: null,
@@ -43,8 +43,8 @@ describe('background work consolidation', () => {
       spawns: feedOf({ spawns: [spawn] }),
     })
 
-    expect(follows('Worked for', 'vault audit')).toBe(true)
-    expect(follows('vault audit', 'Final answer')).toBe(true)
+    expect(follows('Worked for', 'Final answer')).toBe(true)
+    expect(follows('Final answer', 'vault audit')).toBe(true)
     expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
   })
 
@@ -135,7 +135,7 @@ describe('background work consolidation', () => {
     expect(document.querySelectorAll('[id="agent-spawn-thr_child"]')).toHaveLength(1)
   })
 
-  it('puts the aggregate card before a reply when the run has no work of its own', async () => {
+  it('puts the card below a reply when the run has no work of its own', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     await mountWith({
       rewind: null,
@@ -153,10 +153,11 @@ describe('background work consolidation', () => {
       spawns: feedOf({ spawns: [spawn] }),
     })
 
-    expect(follows('vault audit', 'Final answer')).toBe(true)
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
+    expect(follows('Final answer', 'vault audit')).toBe(true)
   })
 
-  it('still folds a card above the last reply when no turn markers name an answer', async () => {
+  it('keeps the work unfolded when no turn marker names an answer, with the card below the reply', async () => {
     const spawn = spawnOf({ agentId: 'thr_child', intent: 'vault audit' })
     await mountWith({
       rewind: null,
@@ -175,8 +176,9 @@ describe('background work consolidation', () => {
       spawns: feedOf({ spawns: [spawn] }),
     })
 
-    expect(follows('Worked for', 'vault audit')).toBe(true)
-    expect(follows('vault audit', 'Final answer')).toBe(true)
+    expect(document.body.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
+    expect(follows('Ran 1 command', 'Final answer')).toBe(true)
+    expect(follows('Final answer', 'vault audit')).toBe(true)
   })
 
   it('draws a live turn that absorbed a shell ending as an ordinary turn, not a background run', async () => {

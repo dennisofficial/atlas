@@ -286,6 +286,61 @@ describe('spawnDisplayEntriesOf placement', () => {
     ])
   })
 
+  it('keeps a held fleet member card at its own ending, not at its later sibling ending', () => {
+    const spawnA = spawnedEventOf('thr_a', 'step-1')
+    const spawnB = spawnedEventOf('thr_b', 'step-1')
+    const endA = endingEventOf({
+      agentId: 'thr_a',
+      at: '2026-10-22T10:00:05.000Z',
+      prose: 'a is done',
+      held: true,
+    })
+    const endB = endingEventOf({
+      agentId: 'thr_b',
+      at: '2026-10-22T10:00:09.000Z',
+      prose: 'b is done',
+    })
+
+    const displays = spawnDisplayEntriesOf({
+      entries: [
+        saidEntryOf('reply-1'),
+        endedEntryOf({ agentId: 'thr_a', key: endA.id }),
+        saidEntryOf('reply-2'),
+        endedEntryOf({ agentId: 'thr_b', key: endB.id }),
+      ],
+      spawns: [
+        spawnItemOf({
+          agentId: 'thr_a',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-10-22T10:00:05.000Z',
+          group: 'step-1',
+        }),
+        spawnItemOf({
+          agentId: 'thr_b',
+          status: EAgentStatus.Finished,
+          endedAt: '2026-10-22T10:00:09.000Z',
+          group: 'step-1',
+        }),
+      ],
+      landedIds: new Set(['thr_a', 'thr_b']),
+      events: [spawnA, spawnB, endA, endB],
+    })
+
+    expect(displays.map((display) => display.key)).toEqual([
+      'reply-1',
+      'spawn-group:thr_a',
+      'reply-2',
+      'spawn-group:thr_b',
+    ])
+    const held = displays[1]
+    const members = held?.kind === ESpawnDisplayKind.Group ? held.members : []
+    expect(
+      members.flatMap((member) =>
+        member.kind === ECardMemberKind.Agent ? [member.item.agentId] : [],
+      ),
+    ).toEqual(['thr_a'])
+  })
+
   it('lands an ending in the latest turn at its notice, ahead of the reply', () => {
     const displays = spawnDisplayEntriesOf({
       entries: [endedEntryOf({ agentId: 'thr_a' }), saidEntryOf('reply')],

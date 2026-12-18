@@ -222,7 +222,7 @@ describe('feedRowsOf', () => {
     expect(rows).toEqual([{ kind: 'spawns', id: first.id, members: [m(first), m(second)] }])
   })
 
-  it('lands a held fleet member and its release as one card at the release point', () => {
+  it('merges adjacent cards of one spawn step into one card', () => {
     const held = spawnOf({
       agentId: 'a',
       status: EAgentStatus.Finished,
@@ -240,7 +240,7 @@ describe('feedRowsOf', () => {
     const rows = feedRowsOf({
       turns: [
         turnOf('t1'),
-        reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true, at: '2026-12-11T10:09:00.000Z' }),
+        reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true, at: '2026-12-11T10:05:00.000Z' }),
         reportTurnOf({ agentId: 'c', turnId: 'r2', ending: true, at: '2026-12-11T10:09:00.000Z' }),
       ],
       feed: feedOf({ spawns: [held, release], docked: [], landed: ['a', 'c'] }),
@@ -250,6 +250,36 @@ describe('feedRowsOf', () => {
       { kind: 'turn', id: 't1', turn: turnOf('t1') },
       { kind: 'spawns', id: held.id, members: [m(held), m(release)] },
     ])
+  })
+
+  it('lands a held fleet member at its own end, before anything that came after it', () => {
+    const held = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:05:00.000Z',
+      group: 'step-1',
+    })
+    const sibling = spawnOf({
+      agentId: 'c',
+      status: EAgentStatus.Finished,
+      at: '2026-12-11T10:00:01.000Z',
+      endedAt: '2026-12-11T10:09:00.000Z',
+      group: 'step-1',
+    })
+    const rows = feedRowsOf({
+      turns: [
+        turnOf('t1'),
+        reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true, at: '2026-12-11T10:05:00.000Z' }),
+        turnAt('t2', '2026-12-11T10:07:00.000Z'),
+        reportTurnOf({ agentId: 'c', turnId: 'r2', ending: true, at: '2026-12-11T10:09:00.000Z' }),
+      ],
+      feed: feedOf({ spawns: [held, sibling], docked: [], landed: ['a', 'c'] }),
+    })
+
+    expect(rows.map((row) => row.kind)).toEqual(['turn', 'spawns', 'turn', 'spawns'])
+    expect(rows[1]).toMatchObject({ members: [m(held)] })
+    expect(rows[3]).toMatchObject({ members: [m(sibling)] })
   })
 
   it('keeps one-by-one reports of separate spawn steps apart', () => {

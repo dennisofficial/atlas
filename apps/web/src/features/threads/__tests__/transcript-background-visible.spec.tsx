@@ -81,7 +81,7 @@ const follows = (first: string, second: string): boolean => {
 }
 
 describe('background runs without work', () => {
-  it('keeps earlier assistant messages visible above the aggregate and the answer', async () => {
+  it('keeps earlier assistant messages visible, with the card below the reply that ended the run', async () => {
     const spawn = spawnOf({
       agentId: 'thr_child',
       intent: 'vault audit',
@@ -112,12 +112,12 @@ describe('background runs without work', () => {
     })
 
     expect(document.body.textContent).toContain('Earlier note')
-    expect(follows('Earlier note', 'vault audit')).toBe(true)
-    expect(follows('vault audit', 'Final answer')).toBe(true)
+    expect(follows('Earlier note', 'Final answer')).toBe(true)
+    expect(follows('Final answer', 'vault audit')).toBe(true)
     expect(document.querySelectorAll('button[data-slot="worked-divider"]')).toHaveLength(0)
   })
 
-  it('keeps an earlier tool call visible through the ordinary fold', async () => {
+  it('keeps an earlier tool call visible through the ordinary fold, with the card below the reply', async () => {
     const spawn = spawnOf({
       agentId: 'thr_child',
       intent: 'vault audit',
@@ -141,8 +141,8 @@ describe('background runs without work', () => {
       spawns: feedOf({ spawns: [spawn] }),
     })
 
-    expect(follows('Worked for', 'vault audit')).toBe(true)
-    expect(follows('vault audit', 'Final answer')).toBe(true)
+    expect(follows('Worked for', 'Final answer')).toBe(true)
+    expect(follows('Final answer', 'vault audit')).toBe(true)
   })
 })
 

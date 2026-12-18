@@ -10,13 +10,7 @@ import {
   type SpawnRow,
   type ThreadRow,
 } from '../rows'
-import {
-  dockRowsOf,
-  groupedSpawnRowsOf,
-  spawnGroupKeyOf,
-  toggledOverrideOf,
-  aggregateGroupRowOf,
-} from '../spawn-groups'
+import { dockRowsOf, groupedSpawnRowsOf, spawnGroupKeyOf, toggledOverrideOf } from '../spawn-groups'
 
 const spawnOf = (extra: Partial<SpawnRow> = {}): SpawnRow => ({
   kind: ERowKind.Spawn,
@@ -168,53 +162,25 @@ describe('toggledOverrideOf', () => {
   })
 })
 
-describe('aggregateGroupRowOf', () => {
-  it('keys the aggregate on the run anchor and its answer and starts collapsed', () => {
-    const group = aggregateGroupRowOf({
-      members: [
+describe('groupedSpawnRowsOf on cards of one spawn step that end apart', () => {
+  it('keeps two members of one step in their own cards when a row lands between them', () => {
+    const rows = groupedSpawnRowsOf({
+      rows: [
         spawnOf({ id: 's1', agentId: 'first', status: EAgentStatus.Finished }),
-        spawnOf({ id: 'evt_fail', agentId: 'second', status: EAgentStatus.Failed }),
+        imagesOf('img'),
+        spawnOf({ id: 's2', agentId: 'second', status: EAgentStatus.Finished }),
       ],
-      answerId: 'a1',
-    })
-
-    expect(group.id).toBe('spawn-group:first@a1')
-    expect(group.open).toBe(false)
-    expect(group.failed).toBe(true)
-    expect(group.members.map((member) => member.id)).toEqual(['s1', 'evt_fail'])
-  })
-
-  it('keeps the same agent apart in two turns', () => {
-    const members = [spawnOf({ id: 's1', agentId: 'first', status: EAgentStatus.Finished })]
-    expect(aggregateGroupRowOf({ members, answerId: 'a1' }).id).not.toBe(
-      aggregateGroupRowOf({ members, answerId: 'a2' }).id,
-    )
-  })
-
-  it('lets the operator open an aggregate card through its override', () => {
-    const aggregate = aggregateGroupRowOf({
-      members: [spawnOf({ status: EAgentStatus.Finished })],
-      answerId: 'a1',
-    })
-    const rows = groupedSpawnRowsOf({
-      rows: [aggregate],
-      overrideOf: overrideFor(aggregate.id, true),
-    })
-
-    expect(rows.map((row) => (row.kind === ERowKind.SpawnGroup ? row.open : null))).toEqual([true])
-  })
-
-  it('does not merge a card that follows the aggregate into its own group again', () => {
-    const aggregate = aggregateGroupRowOf({
-      members: [spawnOf({ id: 's1', agentId: 'first', status: EAgentStatus.Finished })],
-      answerId: 'a1',
-    })
-    const rows = groupedSpawnRowsOf({
-      rows: [aggregate, spawnOf({ id: 's2', agentId: 'second', status: EAgentStatus.Finished })],
       overrideOf: overrideNever,
     })
 
-    expect(rows.map((row) => row.id)).toEqual([aggregate.id, 'spawn-group:second'])
+    expect(
+      rows.flatMap((row) => (row.kind === ERowKind.SpawnGroup ? row.members : [])).map((m) => m.id),
+    ).toEqual(['s1', 's2'])
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.SpawnGroup,
+      ERowKind.Images,
+      ERowKind.SpawnGroup,
+    ])
   })
 })
 

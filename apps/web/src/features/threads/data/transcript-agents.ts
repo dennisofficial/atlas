@@ -1,5 +1,4 @@
 import {
-  fleetReleasesOf,
   formatElapsed,
   redundantEndingIds,
   claimSpawn as claimSpawnShared,
@@ -119,7 +118,6 @@ export function reportItemsOf(events: readonly Event[]): Map<string, ReportItem>
     spawnItemsOfShared({ events }).map((spawn) => [spawn.agentId, spawn.at]),
   )
   const repeated = redundantEndingIds(events)
-  const releases = fleetReleasesOf(events)
   const reports = new Map<string, ReportItem>()
   for (const event of events) {
     if (event.type !== 'agent-reported' && event.type !== 'agent-ended') continue
@@ -127,9 +125,7 @@ export function reportItemsOf(events: readonly Event[]): Map<string, ReportItem>
     if (repeated.has(event.id as string)) continue
     const item = reportItemOf({ event, startedAt })
     if (item === null) continue
-    const release =
-      event.type === 'agent-ended' && event.held === true ? releases.get(event.agentId) : undefined
-    reports.set(item.id, release?.at === undefined ? item : { ...item, at: release.at })
+    reports.set(item.id, item)
   }
   return reports
 }
