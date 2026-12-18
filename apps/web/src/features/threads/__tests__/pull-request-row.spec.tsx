@@ -10,6 +10,7 @@ import { ROW_SURFACE } from '@/features/sessions/panel/details/rows'
 const row = (over: Partial<PullRequestRow> = {}): PullRequestRow => ({
   key: 'o/r#1',
   label: '#1',
+  title: undefined,
   url: 'https://github.com/o/r/pull/1',
   branch: 'dennis/fix',
   state: EPullRequestStateWire.Open,
@@ -44,6 +45,24 @@ describe('PullRequestRowItem card layout', () => {
   it('keeps the default table layout for other consumers', () => {
     expect(render()).toContain('<tr')
     expect(render()).toContain('<td')
+  })
+})
+
+describe('PullRequestRowItem title', () => {
+  it('shows the pull request title after its number in both layouts', () => {
+    const titled = { title: 'Show PR names' }
+    const card = renderToStaticMarkup(
+      <PullRequestRowItem row={row(titled)} layout={EPullRequestRowLayout.Row} />,
+    )
+    for (const html of [card, render(titled)]) {
+      expect(html).toContain('>#1</span> Show PR names</a>')
+      expect(html).toContain('title="Show PR names"')
+    }
+  })
+
+  it('shows only the number when the title is unknown', () => {
+    expect(render()).toContain('>#1</span></a>')
+    expect(render()).not.toContain('title=')
   })
 })
 

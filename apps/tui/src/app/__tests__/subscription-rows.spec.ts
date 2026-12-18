@@ -12,6 +12,7 @@ const ENTRY: PullRequestEntry = {
   url: 'https://github.com/owner/name/pull/12',
   branch: 'feat/x',
   state: 'open',
+  title: null,
   checks: null,
   current: true,
 }
