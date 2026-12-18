@@ -73,6 +73,29 @@ function ChecksAndConflicts({ row }: { row: PullRequestRow }) {
   )
 }
 
+function PullRequestLink({ row, className }: { row: PullRequestRow; className?: string }) {
+  return (
+    <a
+      href={row.url}
+      target="_blank"
+      rel="noreferrer"
+      title={row.title}
+      className={cn(
+        'truncate rounded-sm outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring/50',
+        className,
+      )}
+    >
+      {row.title === undefined ? (
+        <span className="tabular-nums">{row.label}</span>
+      ) : (
+        <>
+          <span className="tabular-nums text-muted-foreground">{row.label}</span> {row.title}
+        </>
+      )}
+    </a>
+  )
+}
+
 export enum EPullRequestRowLayout {
   Table = 'table',
   Row = 'row',
@@ -96,14 +119,7 @@ export function PullRequestRowItem(props: {
         leading={<StateIcon state={row.state} queued={row.mergeQueued} />}
         title={
           <span className="flex min-w-0 items-baseline gap-1.5">
-            <a
-              href={row.url}
-              target="_blank"
-              rel="noreferrer"
-              className="truncate rounded-sm tabular-nums outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              {row.label}
-            </a>
+            <PullRequestLink row={row} />
             {row.polled ? (
               <span className="shrink-0 text-xs text-muted-foreground">polled</span>
             ) : null}
@@ -136,14 +152,7 @@ export function PullRequestRowItem(props: {
         {cell(
           <>
             <div className="flex min-w-0 items-baseline gap-1.5">
-              <a
-                href={row.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block truncate rounded-sm text-[13px] leading-4 tabular-nums outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                {row.label}
-              </a>
+              <PullRequestLink row={row} className="block text-[13px] leading-4" />
               {row.polled ? (
                 <span className="shrink-0 text-xs text-muted-foreground">polled</span>
               ) : null}

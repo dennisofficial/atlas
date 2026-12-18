@@ -2,6 +2,7 @@ import type { StreamSessionRow, SessionViewOutput } from '@dltech/atlas-protocol
 import { EPullRequestState } from '@dltech/atlas-core'
 
 import type { Span } from '../ui/components/spans'
+import { truncateCells } from '../ui/components/sidebar/cells'
 import { EFooterItemReach, type FooterItem } from '../ui/footer-item'
 import { cellsOf } from '../ui/hint-layout'
 import {
@@ -25,6 +26,7 @@ export type PullRequestEntry = {
   url: string
   branch: string
   state: string | null
+  title: string | null
   checks: PullRequestChecks | null
   current: boolean
 }
@@ -40,6 +42,7 @@ const linkedEntryOf = (args: {
   url: args.entry.url,
   branch: args.entry.branch,
   state: args.entry.state?.state ?? null,
+  title: args.entry.state?.title ?? null,
   checks: args.entry.state?.checks ?? null,
   current: args.primaryBranch !== null && args.entry.branch === args.primaryBranch,
 })
@@ -63,6 +66,7 @@ export const pullRequestEntriesOf = (args: {
     url: stub.url,
     branch: matched?.branch ?? '',
     state: stub.state ?? matched?.state?.state ?? null,
+    title: matched?.state?.title ?? null,
     checks: matched?.state?.checks ?? stub.checks,
     current: args.branch !== null && matched?.branch === args.branch,
   }
@@ -122,6 +126,7 @@ const PASSED = '✓'
 const FAILED = '✗'
 const GROUP_SEPARATOR = '  '
 const SIDE_GAP = 2
+const MIN_TITLE_CELLS = 6
 
 const joined = (groups: readonly Span[][]): readonly Span[] =>
   groups
@@ -134,6 +139,19 @@ const widthOf = (spans: readonly Span[]): number =>
 const fits = (rung: SidebarRowSplit, cells: number): boolean => {
   const gap = rung.right.length === 0 ? 0 : SIDE_GAP
   return widthOf(rung.left) + gap + widthOf(rung.right) <= cells
+}
+
+const titledRung = (args: {
+  number: readonly Span[]
+  title: string
+  right: readonly Span[]
+  cells: number
+}): SidebarRowSplit | undefined => {
+  const gap = args.right.length === 0 ? 0 : SIDE_GAP
+  const room = args.cells - widthOf(args.number) - 1 - gap - widthOf(args.right)
+  if (room < MIN_TITLE_CELLS) return undefined
+  const title = truncateCells({ text: args.title, cells: room })
+  return { left: [...args.number, { text: ` ${title}`, fg: theme.body }], right: args.right }
 }
 
 export const pullRequestRowOf = (args: {
@@ -163,8 +181,14 @@ export const pullRequestRowOf = (args: {
     { left: number, right: [] },
   ]
 
-  return (cells: number): SidebarRowSplit =>
-    ladder.find((rung) => fits(rung, cells)) ?? { left: number, right: [] }
+  return (cells: number): SidebarRowSplit => {
+    const title = entry.title?.trim()
+    const named =
+      title === undefined || title === ''
+        ? undefined
+        : titledRung({ number, title, right: joined([running, passed, failed]), cells })
+    return named ?? ladder.find((rung) => fits(rung, cells)) ?? { left: number, right: [] }
+  }
 }
 
 export const pullRequestSectionOf = (args: {

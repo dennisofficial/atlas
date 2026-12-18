@@ -44,6 +44,12 @@ describe('pullRequestRowOf', () => {
     expect(pullRequestRowOf(entryOf({ via: { threadId: 'n', title: null } })).via).toBeUndefined()
   })
 
+  it('carries the pull request title, or nothing when it is blank or unknown', () => {
+    expect(pullRequestRowOf(entryOf({ title: 'Show PR names' })).title).toBe('Show PR names')
+    expect(pullRequestRowOf(entryOf({ title: '  ' })).title).toBeUndefined()
+    expect(pullRequestRowOf(entryOf()).title).toBeUndefined()
+  })
+
   it('reads the queue flags as booleans', () => {
     const row = pullRequestRowOf(entryOf({ mergeQueued: true, autoMerge: undefined }))
     expect(row.mergeQueued).toBe(true)

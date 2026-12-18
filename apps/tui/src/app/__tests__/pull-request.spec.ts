@@ -8,6 +8,7 @@ import {
   pullRequestChipOf,
   pullRequestEntriesOf,
   pullRequestItemOf,
+  pullRequestRowOf,
 } from '../pull-request'
 import { sessionRowFixture } from './view-fixture'
 
@@ -55,6 +56,7 @@ describe('pull request entries', () => {
       number: 12,
       branch: 'feat/x',
       current: true,
+      title: 'the change',
       checks: { passed: 3, failed: 0 },
     })
   })
@@ -93,5 +95,30 @@ describe('pull request entries', () => {
 
     expect(opened).toEqual([URL])
     expect(item.spans[0]?.text).toBe('#12 +1')
+  })
+})
+
+const textOf = (spans: readonly { text: string }[]): string =>
+  spans.map((span) => span.text).join('')
+
+describe('pull request sidebar row', () => {
+  const [entry] = pullRequestEntriesOf({ row: row(), linked: [linked()], branch: 'feat/x' })
+
+  test('names the pull request after its number', () => {
+    const split = pullRequestRowOf({ entry: entry!, now: 0 })(40)
+    expect(textOf(split.left)).toBe('#12 the change')
+    expect(textOf(split.right)).toBe('3 ✓')
+  })
+
+  test('truncates a long title to the room beside the checks', () => {
+    const long = { ...entry!, title: 'a much longer pull request title' }
+    const split = pullRequestRowOf({ entry: long, now: 0 })(24)
+    expect(textOf(split.left)).toBe('#12 a much longer …')
+    expect(textOf(split.left).length + 2 + textOf(split.right).length).toBe(24)
+  })
+
+  test('falls back to the state when the title is unknown', () => {
+    const split = pullRequestRowOf({ entry: { ...entry!, title: null }, now: 0 })(40)
+    expect(textOf(split.left)).toBe('#12 open')
   })
 })
