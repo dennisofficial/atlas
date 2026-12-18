@@ -54,4 +54,11 @@ describe('RotateContextTool', () => {
     expect(tool.description).toContain('check that the save succeeded')
     expect(tool.description).toContain('$ATLAS_CONTEXT_DIR')
   })
+
+  it('rotates only between tasks, after the work in flight is finished', () => {
+    expect(tool.description).toContain('Use only between tasks')
+    expect(tool.description).toContain('all work in flight is finished')
+    expect(tool.description).toContain('after you mark a task-list item completed')
+    expect(tool.description).toContain('Never call it in the middle of a task or a check')
+  })
 })

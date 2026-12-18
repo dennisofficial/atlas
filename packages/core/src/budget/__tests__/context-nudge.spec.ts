@@ -34,26 +34,31 @@ describe('contextNudgeSince', () => {
 })
 
 describe('contextNudgeText', () => {
-  it('names the size and the hard threshold', () => {
-    const text = contextNudgeText({ contextTokens: 312_400, rotateAtTokens: 500_000 })
-    expect(text).toContain('312k tokens')
-    expect(text).toContain('At 500k tokens the context rotates by itself.')
+  it('names the size', () => {
+    expect(contextNudgeText(312_400)).toContain('312k tokens')
   })
 
-  it('leaves the threshold out when it is off', () => {
-    const text = contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 0 })
-    expect(text).toContain('300k tokens')
+  it('leaves out the hard threshold, so the agent feels no deadline', () => {
+    const text = contextNudgeText(300_000)
+
     expect(text).not.toContain('rotates by itself')
+    expect(text).not.toContain('500k')
   })
 
   it('stays informational: no tool name and no call to act now', () => {
-    const text = contextNudgeText({ contextTokens: 300_000, rotateAtTokens: 500_000 })
+    const text = contextNudgeText(300_000)
 
     expect(text).not.toContain('rotate_context')
     expect(text).not.toContain('call ')
     expect(text).toContain('No action is needed now')
-    expect(text).toContain('Answer the current question')
-    expect(text).toContain('checking any test results')
     expect(text).toContain('finish without rotating')
+  })
+
+  it('asks to finish the work in flight before any rotation', () => {
+    const text = contextNudgeText(300_000)
+
+    expect(text).toContain('Keep working until all work in flight is finished')
+    expect(text).toContain('any test results')
+    expect(text).toContain('Rotate only between tasks')
   })
 })
