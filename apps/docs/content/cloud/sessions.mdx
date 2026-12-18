@@ -22,7 +22,7 @@ The session header shows its title and, for a repository, its branch. Rename it 
 
 The main thread is the conversation you see. Each message you send is a turn: the agent reads the thread, calls tools and answers. The transcript shows your messages, the agent's replies, every tool call, the files it loaded and the sub-agents it started.
 
-Finished sub-agents share one card above the reply, and a background shell that failed joins it. You can see how many failed without opening the card. Expand the work summary to see each command, report and card in order.
+Finished sub-agents share one card above the reply, and a background shell that failed joins it. A sub-agent that finishes after a reply joins the card of the next reply instead, so it never shows above a reply it outlived. When no reply follows, it joins the card above the last reply. You can see how many failed without opening the card. Expand the work summary to see each command, report and card in order.
 
 A [background shell](/cloud/terminal) that finished successfully is an ordinary command: it gets no card and is not counted in the card. Its ending folds into the work summary, and the expanded summary shows the ending where it happened.
 

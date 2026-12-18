@@ -53,14 +53,29 @@ describe('backgroundRunsOf', () => {
     ])
   })
 
-  it('keeps late completions with the reply but leaves the original order for expansion', () => {
-    const first = [Work, Message, Card, Work, Answer, Report, Card]
-    const second = [Work, Card, Answer]
+  it('keeps completions before the reply in its run and leaves the order for expansion', () => {
+    const first = [Work, Message, Card, Work, Answer]
+    const second = [Report, Card, Work, Card, Answer]
     const runs = runsOf([...first, ...second])
     expect(runs).toEqual([
-      { rows: first, cards: [Card, Card], answer: Answer, running: false },
-      { rows: second, cards: [Card], answer: Answer, running: false },
+      { rows: first, cards: [Card], answer: Answer, running: false },
+      { rows: second, cards: [Card, Card], answer: Answer, running: false },
     ])
+  })
+
+  it('places a completion that lands after the reply below it, with the turn it wakes', () => {
+    const runs = runsOf([Work, Answer, Card, Work, Answer])
+    expect(runs.map((run) => run.rows)).toEqual([
+      [Work, Answer],
+      [Card, Work, Answer],
+    ])
+    expect(runs.map((run) => run.cards)).toEqual([[], [Card]])
+  })
+
+  it('keeps a completion after the reply in its run while no later turn follows', () => {
+    const runs = runsOf([Work, Answer, Card])
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Answer, Card]])
+    expect(runs.map((run) => run.cards)).toEqual([[Card]])
   })
 
   it('only folds reports with a matching card in the same run', () => {
@@ -124,6 +139,19 @@ describe('backgroundRunsOf', () => {
   it('still takes a card that follows a settled row into the answered run', () => {
     const rows = [Card, Answer, Settled, Card]
     expect(runsOf(rows)).toEqual([{ rows, cards: [Card, Card], answer: Answer, running: false }])
+  })
+
+  it('keeps a late card before a settled row that came after it', () => {
+    const runs = runsOf([Work, Answer, Card, Settled])
+    expect(runs.map((run) => run.rows)).toEqual([[Work, Answer, Card, Settled]])
+  })
+
+  it('moves a late card past a settled row to the turn that follows', () => {
+    const runs = runsOf([Work, Answer, Settled, Card, Work, Answer])
+    expect(runs.map((run) => run.rows)).toEqual([
+      [Work, Answer, Settled],
+      [Card, Work, Answer],
+    ])
   })
 
   it('uses a trailing message when a transcript has no turn markers', () => {

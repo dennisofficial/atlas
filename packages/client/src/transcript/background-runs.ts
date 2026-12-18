@@ -76,7 +76,19 @@ export function backgroundRunsOf<T>(args: BackgroundRows<T>): BackgroundRun<T>[]
   let run = emptyRun<T>()
   let reports: T[] = []
   let trailingMessage: T | undefined
+  let late: T[] = []
+  let lateAt = 0
+  const admit = (row: T) => {
+    if (args.kindOf(row) === EBackgroundRow.Card) run.cards.push(row)
+    else reports.push(row)
+  }
+  const settleLate = () => {
+    for (const row of late) admit(row)
+    run.rows.splice(lateAt, 0, ...late)
+    late = []
+  }
   const flush = (tail: boolean) => {
+    settleLate()
     if (run.rows.length === 0) return
     run.running = tail && args.running && run.answer === undefined
     if (!run.running) run.answer ??= trailingMessage
@@ -116,12 +128,22 @@ export function backgroundRunsOf<T>(args: BackgroundRows<T>): BackgroundRun<T>[]
       continue
     }
     if (kind === EBackgroundRow.Card || kind === EBackgroundRow.Report) {
-      if (kind === EBackgroundRow.Card) run.cards.push(row)
-      else reports.push(row)
+      if (run.answer !== undefined) {
+        if (late.length === 0) lateAt = run.rows.length
+        late.push(row)
+        continue
+      }
+      admit(row)
       run.rows.push(row)
       continue
     }
-    if (run.answer !== undefined) flush(false)
+    if (run.answer !== undefined) {
+      const landedAfterAnswer = late
+      late = []
+      flush(false)
+      for (const row of landedAfterAnswer) admit(row)
+      run.rows.push(...landedAfterAnswer)
+    }
     if (kind === EBackgroundRow.Answer) run.answer = row
     trailingMessage = kind === EBackgroundRow.Message ? row : undefined
     run.rows.push(row)
