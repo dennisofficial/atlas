@@ -102,4 +102,18 @@ describe('the dispatch marker when the append fails', () => {
       'the dispatch marker for bash did not persist, so the call was not run: disk full',
     )
   })
+
+  it('stringifies a failure that is not an error, even with a message field', async () => {
+    const failure = await markDispatchStarted({
+      onDispatchStarted: async () => {
+        throw { message: 'shaped like an error' }
+      },
+      call,
+      logPort: undefined,
+    })
+
+    expect(failure).toBe(
+      'the dispatch marker for bash did not persist, so the call was not run: [object Object]',
+    )
+  })
 })

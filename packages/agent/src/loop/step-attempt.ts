@@ -1,4 +1,4 @@
-import type { Assembled, ModelStepResult } from '@dltech/atlas-core'
+import { messageOf, type Assembled, type ModelStepResult } from '@dltech/atlas-core'
 
 import { blockedErrorOf, type ModelAdmissionBlockedError } from '../model/admission-blocked'
 import { causeChainOf } from '../model/cause-chain'
@@ -13,9 +13,6 @@ type StepAttempt =
       thrown: boolean
       blocked?: ModelAdmissionBlockedError | undefined
     }
-
-export const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export async function attemptModelStep(
   args: Parameters<typeof takeModelStep>[0],

@@ -4,6 +4,7 @@ import {
   EProviderFailureKind,
   EProviderFailureScope,
   EProviderRetry,
+  messageOf,
   planRetry,
   retryReasonOf,
   rotatesOn,
@@ -21,7 +22,7 @@ import { preparedFailureMessage, type PreparedStep } from './step-prepare'
 
 import type { NormalizeFailure } from '../model/run-failure'
 import type { SteppedTurn } from './model-step'
-import { attemptModelStep, messageOf } from './step-attempt'
+import { attemptModelStep } from './step-attempt'
 import type { StepStreamer } from './streamed-chunks'
 import {
   HandoffAborted,

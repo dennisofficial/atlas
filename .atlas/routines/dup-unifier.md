@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Use core `messageOf` for remaining exact copies: daemon, agent, sandbox, pods, protocol, previews, classifier, sdk, web (`threads/data/message-of` and 3 more), mobile, api and plugins. Check each package depends on core first.
+1. Use core `messageOf` for remaining exact copies: daemon (7), sandbox, pods, protocol, previews, classifier, sdk, web (`threads/data/message-of` and 3 more), mobile, api, plugins, commands, models, github, trigger, model-runtime. Check each package depends on core first.
 2. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
 3. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
 4. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
@@ -40,7 +40,7 @@
 - Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
-- Core `messageOf`: assembly, find, host (all of `packages/host/src`), TUI via re-export.
+- Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), TUI via re-export.
 
 ## Runs
 
@@ -199,3 +199,12 @@
 - `child-run` `settleFailure` is not pinned: only a throwing `driveLifecycle` reaches it, with no seam. Core spec covers the expression.
 - After the move, core `messageOf` always-stringify → 17 failures, trust-`message` → 15; every site fails both. Restored by SHA-256.
 - Kept touched specs at 300 lines or under (moved the upload case to `message-files`, folded `pod-control` into `it.each`).
+
+### 2026-12-18
+
+- Open PRs #3794, #3785, #3759, #3724 (version bumps) touch none of these files. #3798 is this run.
+- Backlog 1: the 6 agent copies (3 named, `budget` `detailOf`, `recorded-failures` inline, `step-attempt` export used by `retrying-step`) → core `messageOf`. Same expression, so the truth table matches for every input.
+- Pinned 6 sites first with an Error case (no `Error:` prefix) and an object-with-`message` case (`[object Object]`); new `recorded-failures` spec. Green on main.
+- Each local copy mutated to `String(error)` / `JSON.stringify`: all 14 affected cases failed; restored by SHA-256.
+- After the move, core always-stringify → 8 failures, trust-`message` → 6; every site fails both. Restored by SHA-256.
+- `bunx biome check src` in agent has pre-existing `noConfusingVoidType` errors on main (`intake-wake-scheduler`); touched files are clean.

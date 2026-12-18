@@ -1,6 +1,7 @@
 import {
   CallHandedOffError,
   CallInterruptedError,
+  messageOf,
   type ActiveWorktree,
   type OnToolOutput,
   type ThreadId,
@@ -12,9 +13,6 @@ import {
 import { errorClassOf, logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { HandoffAborted } from '../loop/retry-ledger'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export async function invokeTool(args: {
   definition: ToolDefinition

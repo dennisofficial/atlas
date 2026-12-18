@@ -141,6 +141,23 @@ describe('a model step on a used-up account', () => {
     expect(logs).toEqual([{ willRetry: true }])
   })
 
+  it.each([
+    { thrown: new Error('context gone'), message: 'context gone' },
+    { thrown: { message: 'shaped like an error' }, message: '[object Object]' },
+  ])('returns $message when the re-prepare throws', async ({ thrown, message }) => {
+    const model = new RotatingQuotaModel(['quota', 'ok'], ['account-a', 'account-b'])
+
+    const result = await stepOf({
+      model,
+      prepare: async () => {
+        throw thrown
+      },
+    })
+
+    expect(result).toEqual({ ok: false, message, cause: thrown })
+    expect(model.calls).toBe(1)
+  })
+
   it('makes one call per account, then returns the failure when every account is used up', async () => {
     const model = new RotatingQuotaModel(['quota', 'quota', 'ok'], ['account-a', 'account-b'])
 
