@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EContextRestoreOutcome } from '../context-restore-gate'
-import { fakeFs, putFile, rig, ROOT, rowsOf, SESSION, until } from './context-mirror-rig'
+import { fakeFs, putFile, rig, ROOT, rowsOf, SESSION, settle, until } from './context-mirror-rig'
 import {
   FILES,
   gateOf,
@@ -96,5 +96,45 @@ describe('ContextRestoreGate after a replace', () => {
   it('opens at once when no restore is pending', async () => {
     const context = await rig({})
     expect(await isOpen(gateOf({ context }))).toBe(true)
+  })
+
+  it('settles only after the restore running now has finished', async () => {
+    const context = await rig({})
+    await replaced(context)
+    const download = context.fs.download
+    if (download === undefined) throw new Error('the rig has no download')
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let blocking = true
+    context.fs.download = async (url) => {
+      if (blocking) {
+        blocking = false
+        await held
+      }
+      return download(url)
+    }
+    const gate = gateOf({ context })
+    const restoring = gate.restore()
+    let settled = false
+    void gate.untilSettled().then(() => {
+      settled = true
+    })
+
+    await until(() => context.fs.fetches.length > 0)
+    await settle(10)
+    expect(settled).toBe(false)
+
+    release()
+    expect(await restoring).toBe(EContextRestoreOutcome.Restored)
+    await until(() => settled)
+  })
+
+  it('settles at once when no restore is running', async () => {
+    const context = await rig({})
+
+    await gateOf({ context }).untilSettled()
+    expect(await rowsOf({ plane: context.plane })).toHaveLength(0)
   })
 })

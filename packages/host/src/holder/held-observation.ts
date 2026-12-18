@@ -96,6 +96,7 @@ export class HeldObservation {
   private readonly context: ContextMirror | undefined
   private readonly preparation: IdleReleasePreparation
   private readonly contextReady: (() => Promise<void>) | undefined
+  private readonly restoreRunning: (() => Promise<void>) | undefined
   private ended = false
   private contextOpen = false
   private unsubscribeCheckouts: (() => void) | undefined
@@ -109,6 +110,7 @@ export class HeldObservation {
     oom?: OomObserver | undefined
     podSamples?: PodSampleObserver | undefined
     contextReady?: (() => Promise<void>) | undefined
+    restoreRunning?: (() => Promise<void>) | undefined
     request(): void
   }) {
     this.deps = args.deps
@@ -123,6 +125,7 @@ export class HeldObservation {
     this.changes = createChangesSnapshotter(args)
     this.context = createContextMirror(args)
     this.contextReady = args.contextReady
+    this.restoreRunning = args.restoreRunning
     this.preparation = new IdleReleasePreparation({
       work: () => this.preparedObservation(),
       faulted: (error: unknown) => this.faulted(error),
@@ -250,6 +253,10 @@ export class HeldObservation {
       fields: { sessionId: this.deps.sessionId },
       run: async (span) => {
         try {
+          await laps.time({
+            name: 'contextRestore',
+            work: () => this.restoreRunning?.() ?? Promise.resolve(),
+          })
           await laps.time({
             name: 'contextRescan',
             work: async () => {
