@@ -25,6 +25,7 @@ Visual examples are part of the explanation. Open the linked source-page images 
 - Adapt examples to the actual platform. Browser screenshots illustrate visual principles, not terminal or native implementation contracts.
 - Treat historical font-provider and license listings as source information, not verified current availability. Verify licensing before adopting a font.
 - Palette assets preserve the original JSON-with-comments format, including role comments and trailing commas. Keep each palette's namespaced values intact; similarly named colors in global swatches can differ.
+- This skill does not cover motion, feedback or interaction timing. Load the `interaction-design` skill for animation, transitions, micro-interactions, gestures, focus staging, target size, choice count, perceived latency and reduced motion.
 
 ## References
 
