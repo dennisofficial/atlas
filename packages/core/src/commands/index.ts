@@ -7,7 +7,6 @@ export {
 } from './mention'
 export {
   activeQuery,
-  commandCandidates,
   resolveSubmission,
   type Invocation,
   type Submission,

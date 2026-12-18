@@ -17,6 +17,7 @@ import { ModelAdmissionBlockedError } from '../../model/admission-blocked'
 import { ModelStreamError } from '../../model/errors'
 import type { NormalizeFailure } from '../../model/run-failure'
 import { takeModelStepWithRetry, type RetryDeps } from '../retrying-step'
+import { attemptModelStep } from '../step-attempt'
 
 const ASSEMBLED: Assembled = { system: [], messages: [] }
 
@@ -92,6 +93,33 @@ describe('a step that throws', () => {
       ok: false,
       message: 'cut',
       cause: inner,
+    })
+  })
+})
+
+describe('the message of a thrown attempt', () => {
+  const attemptOf = (error: unknown) =>
+    attemptModelStep({
+      model: new ThrowingModel(() => error),
+      tools: [],
+      onChunk: undefined,
+      assembled: ASSEMBLED,
+      signal: new AbortController().signal,
+    })
+
+  it('is the error message, without the error name', async () => {
+    expect(await attemptOf(new Error('boom'))).toMatchObject({
+      ok: false,
+      message: 'boom',
+      thrown: true,
+    })
+  })
+
+  it('stringifies anything that is not an error, even with a message field', async () => {
+    expect(await attemptOf({ message: 'shaped like an error' })).toMatchObject({
+      ok: false,
+      message: '[object Object]',
+      thrown: true,
     })
   })
 })

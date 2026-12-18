@@ -1,5 +1,5 @@
 import { runFailureWith, type NormalizeFailure } from '../model/run-failure'
-import type { RunFailure, RunId, ThreadId } from '@dltech/atlas-core'
+import { messageOf, type RunFailure, type RunId, type ThreadId } from '@dltech/atlas-core'
 
 import type { AgentRecordPort } from '../record/agent-record.port'
 
@@ -41,7 +41,7 @@ export async function recordEscapedFailure(args: {
   const { error } = args
   const failure = runFailureWith({
     normalize: args.normalizeFailure,
-    message: error instanceof Error ? error.message : String(error),
+    message: messageOf(error),
     cause: error,
     escaped: true,
     providerId: args.identity.id,

@@ -70,7 +70,9 @@ BUN_TEST_INCREMENTAL=1 bun test
 - The global key of a project holds the part of `bun.lock` that the project can resolve: the root
   workspace, the project, the workspaces they link, and every package entry reached by resolving
   each dependency up its lockfile key path. It also holds the manifests of those workspaces and the
-  patches of those packages. A dependency bump in another project therefore reruns nothing here.
+  patches of those packages. In another workspace's manifest, the key reads only the fields that a
+  dependency resolution can use, so a change to a `script`, a version or a description does not
+  change the key. A dependency bump in another project therefore reruns nothing here.
   An unmodelled `lockfileVersion`, a required dependency with no entry, or a project that is no
   workspace falls back to the whole lockfile and every workspace manifest. A package that imports
   a dependency it does not declare gets the hoisted version, which the key does not see; the

@@ -166,9 +166,9 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   agent37 resize, so a provider timeout fails the run before trigger.dev kills it.
 - `reconcileAgent37Usage` meters the instances the wallet billed.
 - `recordSandboxRunOpen`, `recordSandboxRunClose`, `recordSandboxRunCloseForInstance`,
-  `recordSandboxRunReopenForInstance` and `recordSandboxRunMeter` write the sandbox run rows that
-  attribute and bill pod compute. `sandboxComputeFor({ sessionId })` reads the compute of one
-  session.
+  `recordSandboxRunReopenForInstance` and `recordSandboxRunMeterMany` write the sandbox run rows
+  that attribute and bill pod compute; the last one meters many instances from one store read.
+  `sandboxComputeFor({ sessionId })` reads the compute of one session.
 - `requestPodDiskResize({ deps, podSessionId, diskGb })` is the one way a disk grows. It records the
   desired disk at the pod's current shape, capped at what that shape holds (60 GB on 2 vCPU / 4 GB, 100 GB above), and dispatches a `pod-resize` run, so in-flight calls are
   interrupted with the reason "disk resize" and the agent gets a `pod-resized` notice after the

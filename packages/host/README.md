@@ -124,7 +124,8 @@ only what it can rebuild or drop.
 - `FilesReadyGate` (`arm(attempt)`, `markFilesReady()`, `wait(signal)`), `WorkspaceWait`: hold a
   plugin resource refresh until the project files are mounted, or until the prepare attempt settles
   when it never gets that far. A failed or aborted attempt answers the call the way `WorkspaceGate`
-  does, and a re-armed attempt closes the gate again.
+  does, and a re-armed attempt closes the gate again. Give it to the host as
+  `SessionRuntime.filesReadyGate`; without it, the refresh waits on `workspaceGate`.
 - `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
   `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` keeps a call ID that passes `callKeySchema`.
   Otherwise it returns `h` and the first 16 hex digits of the ID's SHA-256 hash.

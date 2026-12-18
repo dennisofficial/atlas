@@ -68,7 +68,8 @@ decides nothing.
 
 - `PullRequestEntry`, `pullRequestKeyOf`, `repoIdentityOf`: the entry, its stable key and the
   lower-case `owner/name` of any GitHub spelling.
-- `pullRequestRowOf`: the `PullRequestRow` with label, checks, conflicts and queue flags.
+- `pullRequestRowOf`: the `PullRequestRow` with its `title`, label, checks, conflicts, queue flags
+  and `via`.
 - `checksTallyOf`, `entryHasConflicts`, `entryIsSettled`, `pullRequestFactsOf`: the checks tally and
   the settled and conflict facts of an entry.
 - `pullRequestStatusOf`, `ECheckCountTone`: the state word (or "State unknown") and the "N running,

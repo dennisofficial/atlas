@@ -65,6 +65,18 @@ describe('invokeTool when the holder handed the record back', () => {
     expect(outcome.ok).toBe(false)
   })
 
+  it.each([
+    { thrown: new Error('boom'), detail: 'boom' },
+    { thrown: { message: 'shaped like an error' }, detail: '[object Object]' },
+  ])('names the tool and $detail in the reason', async ({ thrown, detail }) => {
+    const outcome = await invoke(thrown)
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      reason: `the services_start tool threw: ${detail}`,
+    })
+  })
+
   it('still rethrows a call the pod interrupted', async () => {
     await expect(
       invoke(new CallInterruptedError({ message: 'interrupted' })),

@@ -174,11 +174,6 @@ export const toolSearchAnswerOf = (args: {
   }
 }
 
-export const toolSearchTextOf = (args: {
-  declarations: readonly ToolDeclaration[]
-  query: string
-}): string => toolSearchAnswerOf(args).text
-
 const selectedDeclarationsOf = (args: {
   declarations: readonly ToolDeclaration[]
   selected: readonly string[]

@@ -1,4 +1,5 @@
 import {
+  messageOf,
   toolTakesClause,
   type CallId,
   type EventDraft,
@@ -9,9 +10,6 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { DispatchableCall } from './dispatch'
 import type { LogPort } from '@dltech/atlas-observability'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const SANDBOX_UNAVAILABLE_NAME = 'SandboxUnavailableError'
 

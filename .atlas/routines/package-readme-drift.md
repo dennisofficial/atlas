@@ -3,7 +3,7 @@
 ## Ruled-out claims
 
 - `packages/schedule`: `minimumGapMinutes` gives 60 for a once-a-day cron. The gap is cyclic (`src/gap.ts:5-17`).
-- `packages/previews`: two concurrent `expose` calls make one tunnel (`pg_advisory_xact_lock`, `src/preview-tunnels.ts:24-29`).
+- `packages/previews`: two concurrent `expose` calls make one tunnel (`pg_advisory_xact_lock`, `src/preview-rows.ts:26-33`).
 - `plugins/skills`: "five built-in skills" matches `src/pod/builtin.generated.ts:24-44`.
 - `plugins/sessions`: "32 files, 2 MB each, 4 MB in all" are decimal units (`packages/core/src/paths/context-files.ts:1-3`).
 - `plugins/memory`: description "at most 200 characters" is the tool limit (`src/pod/write.ts:21-22`). The zod schema allows 300.
@@ -107,6 +107,11 @@
 - `packages/core`: `FileChangeCounter.add` returns `true` for a new path with no line change; the totals still change (`src/diff/files-changed.ts:22-33`).
 - `packages/models`: "the five `CatalogueSource` entries" holds after catalogue regenerations (`GENERATED_MANIFEST.providerCount` is 5).
 - `packages/model-runtime`: the Kimi K3 Fast deadline runs only from the first reasoning chunk to the first text or tool call (`src/first-output.ts:33-40`).
+- `packages/github`: "up to four commits in one GraphQL call" is `RECENT_COMMIT_COUNT` (`src/github-recent-commits.ts:11`); `ECommitChecks`, `RecentCommitAuthor` have no outside consumer.
+- `packages/host`: without `SessionRuntime.filesReadyGate` the resource refresh waits on `workspaceGate` by design (`src/holder/plugin-contexts.ts:110`); the idle-release wait ignores a failed restore (`src/holder/context/context-restore-gate.ts:61-66`).
+- `packages/previews`: a `Creating` row older than the 120 s claim lifetime is retried (`src/preview-claim.ts:4,17-30`).
+- `packages/client`: `succeeded` in `transcript/tool-runs.ts` has no outside consumer; it stays unlisted.
+- `packages/protocol`: the new `browserViewportSchema` and `browserFrameLoadSchema` are covered by the tab-workspace line.
 
 ## Runs
 
@@ -246,3 +251,11 @@
 - Also: agent core-owned types, client `working` on `assembleTranscript`, ui `BrowserActionView`, plugin-sdk `PARENT_ADDRESS`, crew `agent-say:` client id, mcp `/core` tier.
 - No drift: commands, host, control, protocol, model-runtime, models, bun-test-incremental, github, instructions, memory, services, shells, skills.
 - Possible bugs: `bun-test-incremental run` still fails; `web_fetch` cache hit drops the selector note; sdk `engines.node` is `>=20` but needs 22 (`packages/sdk/scripts/write-dist-manifest.ts:82`).
+
+### 2026-12-18
+
+- 26 h, 36 commits, 19 changed directories. Rotation: `packages/previews`, `packages/protocol`. Left `core` to #3800 and `wire` to #3799.
+- #3802 corrects 12 READMEs: github `liveUntil` grace, workflow poll reads and `readRepoTracking`; control and pods `meterMany`; ui sub-agent group default open and `RunCollapse`; host `filesReadyGate`.
+- Also: client `settled`, protocol routine schemas and presence TTL, sdk `snapshot()`, session-details PR `title`, bun-test-incremental inert manifest fields; removed commands `fallbackBriefOf` and a previews file path.
+- No drift: model-runtime, models, ui-native, plugins/github, plugins/web.
+- Possible bugs: `bun-test-incremental run` still fails; sdk `engines.node` `>=20` still open.

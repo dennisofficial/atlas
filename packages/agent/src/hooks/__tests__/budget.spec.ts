@@ -40,6 +40,21 @@ describe('withinBudget', () => {
     expect(seen).toEqual([{ label: 'thrower', kind: EHookMishapKind.Threw, detail: 'boom' }])
   })
 
+  it('stringifies a thrown value that is not an error, even with a message field', async () => {
+    const { seen, onMishap } = collect()
+
+    await withinBudget({
+      label: 'odd',
+      run: async () => {
+        throw { message: 'shaped like an error' }
+      },
+      fallback: () => 'fallback',
+      onMishap,
+    })
+
+    expect(seen).toEqual([{ label: 'odd', kind: EHookMishapKind.Threw, detail: '[object Object]' }])
+  })
+
   it('falls back and reports when the hook outlives its budget', async () => {
     const { seen, onMishap } = collect()
 

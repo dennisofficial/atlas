@@ -7,7 +7,7 @@ import {
   modelFacingDeclarationsOf,
   serverListingTextOf,
   toolNamesByServerOf,
-  toolSearchTextOf,
+  toolSearchAnswerOf,
 } from '../deferred'
 import type { ToolDeclaration } from '../tool'
 import { declaration, declarations, readFile, shownNamesOf } from './discovery-fixtures'
@@ -71,7 +71,7 @@ describe('the deferred listing text', () => {
 
 describe('tool_search text', () => {
   it('matches a word from the description and renders the name and the description without a schema', () => {
-    const text = toolSearchTextOf({ declarations, query: 'posthog' })
+    const { text } = toolSearchAnswerOf({ declarations, query: 'posthog' })
 
     expect(text).toContain('1 deferred tool matched; callable on your next step:')
     expect(text).toContain('mcp__posthog__exec')
@@ -81,18 +81,20 @@ describe('tool_search text', () => {
   })
 
   it('names a match that carries no description beyond its declaration', () => {
-    const text = toolSearchTextOf({ declarations, query: 'transcripts' })
+    const { text } = toolSearchAnswerOf({ declarations, query: 'transcripts' })
 
     expect(text).toContain('mcp__wispr-flow__search_meetings')
     expect(text).toContain('Search meetings and transcripts')
   })
 
   it('lists every deferred name by server for an empty query', () => {
-    expect(toolSearchTextOf({ declarations, query: '' })).toBe(deferredListingTextOf(declarations))
+    expect(toolSearchAnswerOf({ declarations, query: '' }).text).toBe(
+      deferredListingTextOf(declarations),
+    )
   })
 
   it('says nothing matched and still lists every deferred name', () => {
-    const text = toolSearchTextOf({ declarations, query: 'kubernetes' })
+    const { text } = toolSearchAnswerOf({ declarations, query: 'kubernetes' })
 
     expect(text.startsWith('No deferred tool matched "kubernetes".')).toBe(true)
     expect(text).toContain('posthog: mcp__posthog__exec')
@@ -104,7 +106,7 @@ describe('tool_search text', () => {
       declaration({ name: `mcp__docs__tool_${index}`, description: 'documents', deferred: true }),
     )
 
-    const text = toolSearchTextOf({ declarations: many, query: 'documents' })
+    const { text } = toolSearchAnswerOf({ declarations: many, query: 'documents' })
 
     expect(text).toContain('7 deferred tools matched; the first 5 are callable on your next step:')
     expect(text).toContain('mcp__docs__tool_4')
@@ -112,7 +114,7 @@ describe('tool_search text', () => {
   })
 
   it('says so when nothing is deferred', () => {
-    expect(toolSearchTextOf({ declarations: [readFile], query: '' })).toBe(
+    expect(toolSearchAnswerOf({ declarations: [readFile], query: '' }).text).toBe(
       'no deferred tools are in this session.',
     )
   })
@@ -134,7 +136,7 @@ describe('tool_search relevance', () => {
       deferred: true,
     })
 
-    const text = toolSearchTextOf({
+    const { text } = toolSearchAnswerOf({
       declarations: [...distractors, listProjects],
       query: 'list projects',
     })
@@ -157,7 +159,10 @@ describe('tool_search relevance', () => {
       deferred: true,
     })
 
-    const text = toolSearchTextOf({ declarations: [mcpList, atlasList], query: 'list projects' })
+    const { text } = toolSearchAnswerOf({
+      declarations: [mcpList, atlasList],
+      query: 'list projects',
+    })
 
     expect(shownNamesOf(text)).toEqual(['list_projects', 'mcp__linear__list_projects'])
   })
@@ -174,7 +179,10 @@ describe('tool_search relevance', () => {
       deferred: true,
     })
 
-    const text = toolSearchTextOf({ declarations: [mentioned, named], query: 'search meetings' })
+    const { text } = toolSearchAnswerOf({
+      declarations: [mentioned, named],
+      query: 'search meetings',
+    })
 
     expect(shownNamesOf(text)).toEqual(['mcp__wispr-flow__search_meetings', 'mcp__notes__lookup'])
   })
@@ -191,7 +199,7 @@ describe('tool_search relevance', () => {
       deferred: true,
     })
 
-    const text = toolSearchTextOf({ declarations: [archive, spawn], query: 'spawn_session' })
+    const { text } = toolSearchAnswerOf({ declarations: [archive, spawn], query: 'spawn_session' })
 
     expect(shownNamesOf(text)).toEqual(['spawn_session', 'archive_session'])
   })
@@ -213,7 +221,7 @@ describe('tool_search relevance', () => {
       deferred: true,
     })
 
-    const text = toolSearchTextOf({
+    const { text } = toolSearchAnswerOf({
       declarations: [described, oneWord, manyWords],
       query: 'list projects',
     })
@@ -237,7 +245,7 @@ describe('tool_search relevance', () => {
       deferred: true,
     })
 
-    const text = toolSearchTextOf({ declarations: [alpha, beta], query: 'documents' })
+    const { text } = toolSearchAnswerOf({ declarations: [alpha, beta], query: 'documents' })
 
     expect(shownNamesOf(text)).toEqual(['mcp__docs__alpha', 'mcp__docs__beta'])
   })
