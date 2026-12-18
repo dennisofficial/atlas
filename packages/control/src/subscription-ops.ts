@@ -83,6 +83,7 @@ export const subscribeIn = async (args: SubscribeArgs): Promise<SubscribeResult>
     }
     const updated = await args.tx.updateSubscriptionRow({
       subscriptionId: held.subscriptionId,
+      repoFullName: key.repoFullName,
       provider: args.provider,
       target: args.target,
       label: args.label,

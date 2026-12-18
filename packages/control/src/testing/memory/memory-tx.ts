@@ -668,6 +668,7 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
 
   async updateSubscriptionRow(params: {
     subscriptionId: string
+    repoFullName: string
     provider: string
     target: SubscriptionRow['target']
     label: string

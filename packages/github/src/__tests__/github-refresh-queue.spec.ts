@@ -6,8 +6,15 @@ import { CLAIM_LEASE_MS, leaseNeedsRenewal } from '../github-due-scheduler'
 import type { GithubHookLifecycleService } from '../github-hook-lifecycle.service'
 import { refreshGithubQueue, type QueueDeps } from '../github-refresh-queue'
 import { runInGithubSweep } from '../github-sweep-memo'
-import { COVERED_REPO, queueDeps, seedTarget, sweep } from '../github-refresh-queue.fixture'
-import { ensureUsers } from '../testing/github-seed'
+import {
+  COVERED_REPO,
+  POLLED_REPO,
+  USER_COVERED_REPO,
+  queueDeps,
+  seedTarget,
+  sweep,
+} from '../github-refresh-queue.fixture'
+import { ensureUsers, seedPrState, seedSubscription } from '../testing/github-seed'
 
 const statementsOf = async (run: () => Promise<unknown>): Promise<string[]> => {
   const counter = countQueries()
@@ -129,5 +136,124 @@ describe('sweep installation lookups', () => {
     })
 
     expect(lookups).toHaveLength(2)
+  })
+})
+
+describe('sweep reads a pull on a repo nothing covers', () => {
+  useTestDatabase()
+
+  const seedPull = async (args: {
+    repoFullName: string
+    pollBacked: boolean
+    prNumber: number
+  }) => {
+    await ensureUsers('usr_1')
+    await seedTarget(0, {
+      kind: 'pull-request',
+      repoFullName: args.repoFullName,
+      branch: '',
+      prNumber: args.prNumber,
+      liveUntil: new Date(Date.now() + 3_600_000),
+    })
+    await seedSubscription({
+      userId: 'usr_1',
+      repoFullName: args.repoFullName,
+      branch: `#${args.prNumber}`,
+      prNumber: args.prNumber,
+      pollBacked: args.pollBacked,
+    })
+    await seedPrState({
+      repoFullName: args.repoFullName,
+      prNumber: args.prNumber,
+      state: 'open',
+      updatedAt: new Date(Date.now() - 2 * 60 * 1_000),
+    })
+  }
+
+  it('polls a subscription the row calls webhook-backed when no installation or hook covers the repo', async () => {
+    await seedPull({ repoFullName: POLLED_REPO, pollBacked: false, prNumber: 31 })
+    const refreshed: number[] = []
+
+    await sweep(
+      queueDeps({
+        lookUp: lookUpNothing,
+        refresh: async (args) => {
+          refreshed.push(args.prNumber)
+          return { outcome: ETargetOutcome.Polled }
+        },
+      }),
+    )
+
+    expect(refreshed).toEqual([31])
+  })
+
+  it('rests a subscription on a repo the app covers instead of polling it', async () => {
+    await seedPull({ repoFullName: COVERED_REPO, pollBacked: false, prNumber: 32 })
+    const refreshed: number[] = []
+
+    await sweep(
+      queueDeps({
+        lookUp: lookUpNothing,
+        refresh: async (args) => {
+          refreshed.push(args.prNumber)
+          return { outcome: ETargetOutcome.Polled }
+        },
+      }),
+    )
+
+    expect(refreshed).toEqual([])
+  })
+})
+
+describe('sweep reads a lapsed pull on the transport that covers its repo', () => {
+  useTestDatabase()
+
+  const seedLapsedPull = async (args: { repoFullName: string; prNumber: number }) => {
+    await ensureUsers('usr_1')
+    await seedTarget(0, {
+      kind: 'pull-request',
+      repoFullName: args.repoFullName,
+      branch: '',
+      prNumber: args.prNumber,
+      liveUntil: new Date(Date.now() - 60_000),
+      nextDueAt: new Date(Date.now() - 60_000),
+    })
+    await seedPrState({
+      repoFullName: args.repoFullName,
+      prNumber: args.prNumber,
+      state: 'open',
+      updatedAt: new Date(Date.now() - 2 * 60 * 1_000),
+    })
+  }
+
+  const readsOf = async (repoFullName: string) => {
+    const lookedUp: number[] = []
+    const refreshed: number[] = []
+    await seedLapsedPull({ repoFullName, prNumber: 41 })
+    await sweep(
+      queueDeps({
+        lookUp: async (target) => {
+          lookedUp.push(target.prNumber)
+          return { outcome: ETargetOutcome.LookedUp }
+        },
+        refresh: async (args) => {
+          refreshed.push(args.prNumber)
+          return { outcome: ETargetOutcome.Polled }
+        },
+      }),
+    )
+    return { lookedUp, refreshed }
+  }
+
+  it('rests a lapsed pull under an app hook without reading it', async () => {
+    expect(await readsOf(COVERED_REPO)).toEqual({ lookedUp: [], refreshed: [] })
+  })
+
+  it('rests a lapsed pull under a user hook without reading it', async () => {
+    expect(await readsOf(USER_COVERED_REPO)).toEqual({ lookedUp: [], refreshed: [] })
+  })
+
+  it('reads a lapsed pull once more on a polled repo', async () => {
+    expect(await readsOf(POLLED_REPO)).toEqual({ lookedUp: [41], refreshed: [] })
   })
 })

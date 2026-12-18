@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { normalizedPrRepo } from './pr-repo'
+
 export const GITHUB_REPO_PATTERN = /^[A-Za-z0-9-]+\/(?!\.+$)[A-Za-z0-9_.-]+$/
 export const GIT_BRANCH_PATTERN = /^(?!-)[A-Za-z0-9._/-]+$/
 
@@ -10,6 +12,26 @@ export enum ERepoTracking {
   App = 'app',
   User = 'user',
   Polled = 'polled',
+}
+
+export type RepoTrackingSources = {
+  installationRepos: readonly string[]
+  hookedRepos: readonly string[]
+}
+
+export type RepoTracking = { trackingOf: (repoFullName: string) => ERepoTracking }
+
+export const trackingOf = (sources: RepoTrackingSources): RepoTracking => {
+  const installed = new Set(sources.installationRepos.map(normalizedPrRepo))
+  const hooked = new Set(sources.hookedRepos.map(normalizedPrRepo))
+  return {
+    trackingOf: (repoFullName) => {
+      const repo = normalizedPrRepo(repoFullName)
+      if (installed.has(repo)) return ERepoTracking.App
+      if (hooked.has(repo)) return ERepoTracking.User
+      return ERepoTracking.Polled
+    },
+  }
 }
 
 export const githubRepoSummarySchema = z.object({
