@@ -30,11 +30,11 @@ A bounded draggable object, not the page scroller. It still needs a button or ke
 For real scrolling, prefer the native scroll view over a Reanimated simulation. For a custom drag, use the gesture library's continuous update handler while the finger is down, then clamp and spring on release.
 
 ```tsx
-<ScrollView bounces={!rm} overScrollMode={rm ? "never" : "auto"}>{content}</ScrollView>
+<ScrollView bounces={!rm} overScrollMode={rm ? "never" : "auto"} scrollsToTop={false}>{content}</ScrollView>
 x.value = withSpring(clamp(x.value, 0, 300), { stiffness: 500, damping: 35, mass: 1, reduceMotion: ReduceMotion.System });
 ```
 
-The two lines are separate options; do not combine them on one scroller. `bounces` is iOS-only and `overScrollMode` is Android-only, and they do not promise identical physics.
+The two lines are separate options; do not combine them on one scroller. `bounces` is iOS-only and `overScrollMode` is Android-only, and they do not promise identical physics. Keep the props the app requires on every scroll view; Atlas's `apps/mobile` requires `scrollsToTop={false}`.
 
 ## Reduced motion
 

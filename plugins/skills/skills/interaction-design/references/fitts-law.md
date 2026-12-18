@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Apple HIG | 44×44 pt default, 28×28 pt minimum for iOS/iPadOS | Aim for the 44 pt default. Do not misquote the HIG as an absolute 44 pt minimum. |
 | Android accessibility | 48×48 dp | Recommended focusable and touch target; larger is fine. |
-| WCAG 2.2 SC 2.5.8 AA | 24×24 CSS px, with exceptions | A conformance floor, not the preferred mobile target. Targets can pass by the spacing exception when 24 px circles centered on them do not intersect another target. |
+| WCAG 2.2 SC 2.5.8 AA | 24×24 CSS px, with exceptions | A conformance floor, not the preferred mobile target. Targets can pass by the spacing exception when the 24 px circle centered on each one does not intersect another target or the circle of another undersized target. |
 | WCAG SC 2.5.5 AAA | 44×44 CSS px, with its own exceptions | A different criterion from Apple's points and from AA. |
 
 CSS px, native pt/dp and hardware pixels are not the same unit.
