@@ -11,8 +11,7 @@ records that no row owns. The API's preview path and the `preview-reconcile` tri
 - `claimPreviewTunnel`, `releasePreviewTunnelClaim`, `EPreviewClaim`: the claim on a pod's
   `PreviewTunnel` row. One process at a time creates a pod's tunnel.
 - `CloudflareTunnelClient`: the Cloudflare API calls, with an injectable `fetch`.
-- `preview-reconciler.ts`: the one pass that makes Cloudflare match the rows, and the orphan
-  sweep.
+- The pass that makes Cloudflare match the rows, and the orphan sweep.
 - The hostname format `<port>-<label>.<domain>` and the tunnel name `atlas-<podSessionId>`. The
   domain comes from the caller.
 - The errors that the caller maps to a status.

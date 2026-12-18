@@ -80,15 +80,22 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 
 ### Tracking, polling and subscriptions
 
+- `readRepoTracking()` gives the `RepoTracking` of the App installations and active hooks.
+  Its method `trackingOf(repoFullName)` answers `ERepoTracking.App`, `ERepoTracking.User` or `ERepoTracking.Polled`;
+  the last means the repo has no installation and no hook.
 - `refreshGithubQueue` walks the due tracking targets under `GithubRequestCoordinator`.
-- `claimedTargets` claims the due targets. A pull target whose lease lapsed within
-  `PULL_FINISH_GRACE_MS` is still claimed while its pull is open, so a merge just before the lapse
-  is recorded; a merged or closed pull is left out.
+- `claimedTargets({ now, limit })` claims the due targets. A pull target whose `liveUntil` ended
+  within `PULL_FINISH_GRACE_MS` is still claimed while its pull is open, so a merge just before
+  that end is recorded. A merged or closed pull is left out.
 - `GithubPollSweeperService` seeds targets, polls them, and expires the ones nobody watches.
 - `pollWorkflowRunSubscriptions({ findToken, reads, tracking, logger })` delivers workflow-run
   subscriptions on a repo only polling covers (`ERepoTracking.Polled`), where no `workflow_run`
-  webhook ever arrives. It reads the run the row names, or the completed runs of the row's branch,
-  and delivers through the same path the webhook uses, so a run reaches a thread once.
+  webhook ever arrives. It reads the run that the row names, or the completed runs of the row's
+  workflow on its branch. It skips a row whose workflow the repository does not have, and it
+  delivers through the same path the webhook uses, so a run reaches a thread once.
+- `GithubRunReads` implements `WorkflowRunReads`: it reads one run, the failed jobs of a run, the
+  workflows of a repository and the completed runs of one workflow on a branch. Pass it as `reads`
+  to the workflow-run poll.
 - `GithubHookLifecycleService` and `GithubHookRetirement` create, repair and retire a repository
   hook.
 - `GithubSubscriptionsService` subscribes a thread to a pull request or a branch, and writes the

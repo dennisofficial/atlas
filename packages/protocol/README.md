@@ -176,6 +176,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   metrics stream.
 - `sessionDraftPutInputSchema`, `sessionDraftGetInputSchema`, `sessionDraftClearInputSchema`: the
   unsent message of a session, or of the composer before a session exists.
+- `routineListInputSchema`, `routineCreateInputSchema`, `routineUpdateInputSchema`,
+  `routineRunsInputSchema`: list, create, update and read the runs of a routine.
+  `routineRunOutputSchema` answers the `sessionId` that a run starts.
 - `browserWorkspaceStateSchema`, `BrowserWorkspaceState`, `browserTabSchema` and `BrowserTabState`:
   the tab workspace of a session. A tab has at least one history entry, and its `index` names one.
   A tab also has a `viewport`: `full`, or a `fixed` width and height. `BROWSER_NEW_TAB_URL` is the
@@ -257,13 +260,14 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `MacLinkTransport` includes a session-bound `browser` channel for Atlas in addition to the MCP transports. `macServerTransportSchema` does not allow a configured MCP server to select that channel.
 - `EBrowserAction`, `browserInputSchema`, `browserRequestSchema`, `browserActivitySchema` and `browserResultSchema` describe tab actions, their session and call IDs, confirmed execution and results. The actions are `tabs`, `open`, `snapshot`, `screenshot`, `navigate`, `click`, `hover`, `fill`, `type`, `select`, `press` and `scroll`; `inspect` stays as a deprecated alias of `snapshot`. `open` takes only a `url`: it starts a new tab of the session's browser and answers its `tabId`. Every other action needs a `tabId`, so call `tabs` or `open` first. A `ref` (such as `e3` or `@e3`, normalised to `e3`) addresses one control from the snapshot on click, hover, fill, select, scroll and snapshot; `type` and `press` go to the focused field and take no ref. `full` adds the page text to a snapshot. Import their `BrowserInput`, `BrowserRequest`, `BrowserActivity` and `BrowserResult` types from `/mac-link`.
 - `macLinkPresenceKey(userId)`, `macLinkChannel(userId)`: the presence key and channel of a user.
+  `MAC_LINK_PRESENCE_TTL_SECONDS` (60) is how long a presence lasts.
 - `macHostFrameSchema`, `macClientFrameSchema`, `macRelayFrameSchema`: the host frames, the client
   frames, and the relay envelope that carries one frame to a peer.
 
 ### Test against a fake daemon
 
-- `createInMemoryDaemon({ version, sandboxName, secret, groups? })`: a daemon that serves the link
-  from memory. `inMemoryDaemonToken`: the token that its hello frame needs.
+- `createInMemoryDaemon({ version, sandboxName, secret, groups? })`: an async factory for a daemon
+  that serves the link from memory. `inMemoryDaemonToken`: the token that its hello frame needs.
 - `FrameQueue`, `sessionOverQueue({ queue, sendText, close, closed })`: a queue of parsed daemon
   frames, and a host session that sends over it.
 - `MemoryFileSystem`, `fakeDaemonGroups({ fs })`: an in-memory filesystem, and the fake op groups

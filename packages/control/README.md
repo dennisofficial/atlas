@@ -93,7 +93,8 @@ a thread's event log.
 ### Read the operator messages
 
 - `readPrompts({ sessionId, threadId, afterSeq, held? })` extends a `PromptMarkFold` with operator messages, rewinds and summaries after `afterSeq`.
-  It reads `PROMPTS_PAGE` rows at a time. `visiblePromptMarks` applies the visibility rules to the marks.
+  It reads `PROMPTS_PAGE` rows at a time. Apply the visibility rules to the marks with
+  `visiblePromptMarks` from `@dltech/atlas-core`.
   Keep the `PromptMarksRead.fold` as `held` for the next read. Resume at `throughSeq`, the greater of the head sequence and `afterSeq`.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session
   with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`
@@ -153,8 +154,10 @@ a thread's event log.
 
 ### Record a sandbox run
 
-- `sandboxRunRecorderOf({ store, ids, now })`: a `SandboxRunRecorder` with `open`, `close`, `meter`
-  and `compute`. `PostgresSandboxRunStore` is the `SandboxRunStore` over a `Db`.
+- `sandboxRunRecorderOf({ store, ids, now })`: a `SandboxRunRecorder` with `open`, `close`, `meter`,
+  `meterMany` and `compute`. `meterMany` meters several instances after one read of their rows.
+  `PostgresSandboxRunStore` is the `SandboxRunStore` over a `Db`. A store adapter also implements
+  `runsForInstances`.
 
 ### Run a routine
 

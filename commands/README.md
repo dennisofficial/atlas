@@ -78,8 +78,8 @@ adds them to the command registry of every session.
   calls it too, and so does the pre-step relief of a running turn, which passes its abort `signal`.
   The brief prioritizes the operator's unanswered question. The optional instructions guide the brief, not the next task.
   When the model returns an empty brief or its content filter blocks it, Atlas builds the brief
-  without a model (`fallbackBriefOf`): the instructions, the messages since the last rotation and
-  the end of the transcript. The rotation still happens.
+  without a model: the instructions, the messages since the last rotation and the end of the
+  transcript. The rotation still happens.
   A manual `/rotate` passes its `inboxId`, which lands on the event so it closes that command.
   After the `rotated` event it appends one `context-loaded` event for each current context block, so
   the blocks stay after the rotation. A `context-loaded` event alone does not count as work for a

@@ -61,7 +61,7 @@ re-exported, so you can subclass your own port.
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
   when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
 - `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `agent.interrupt()` only sends the abort signal.
-- `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId` or `stopReason` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
+- `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId` or `stopReason` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. `agent.snapshot()` returns the status and the rows of the thread in one call, and writes nothing. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
 - Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
 - `agent.on(kind, listener)` subscribes to one event kind; `agent.events()` is an async iterator
   that never ends on its own. `agent.history()` reads the stored log; `agent.lastText()` returns the
