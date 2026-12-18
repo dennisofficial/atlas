@@ -199,6 +199,7 @@ export class HeldSession {
       actions: this.actions,
       draining: () => this.draining,
       contextReady: () => this.restore.opened(),
+      restoreRunning: () => this.restore.untilSettled(),
       request: () => this.reconciler?.request(),
       onLeaseLost: (error) => this.ending.lose(lostOutcome(error)),
     })

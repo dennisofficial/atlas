@@ -21,7 +21,7 @@ const gateOf = (): Gate => {
   return { promise, open }
 }
 
-const rigOf = (args?: { failRefresh?: boolean; gate?: Gate; gates?: Gate[] }) => {
+const rigOf = (args?: { failRefresh?: boolean; gate?: Gate; gates?: Gate[]; restore?: Gate }) => {
   const order: string[] = []
   const warnings: unknown[] = []
   let requests = 0
@@ -54,6 +54,9 @@ const rigOf = (args?: { failRefresh?: boolean; gate?: Gate; gates?: Gate[] }) =>
     record: {} as SessionRecord,
     threadId: THREAD_ID,
     branches,
+    ...(args?.restore === undefined
+      ? {}
+      : { restoreRunning: () => args.restore?.promise ?? Promise.resolve() }),
     request: () => {
       requests += 1
     },
@@ -86,7 +89,11 @@ describe('preparing the final observation before an idle release', () => {
     expect(span?.ended).toBe(true)
     expect(span?.parent).toBeUndefined()
     expect(span?.fields.sessionId).toBe(SESSION)
-    expect(span?.fields.timings).toEqual({ contextRescan: 0, branchesRefresh: 0 })
+    expect(span?.fields.timings).toEqual({
+      contextRestore: 0,
+      contextRescan: 0,
+      branchesRefresh: 0,
+    })
   })
 
   it('starts a fresh snapshot when the generation was invalidated', async () => {
@@ -163,6 +170,30 @@ describe('preparing the final observation before an idle release', () => {
 
     expect(rig.refreshes()).toBe(1)
     expect(rig.trace.named(ESpan.ReleasePrepare).length).toBe(1)
+  })
+
+  it('does not report readiness while a context restore is still running', async () => {
+    const restore = gateOf()
+    const rig = rigOf({ restore })
+
+    expect(rig.observation.prepareRelease()).toBe(false)
+    await untilRefreshed(rig)
+    await settleTicks(4)
+    expect(rig.observation.prepareRelease()).toBe(false)
+    expect(rig.requests()).toBe(0)
+
+    restore.open()
+    expect(await waitForReadiness(rig)).toBe(true)
+    expect(rig.requests()).toBe(1)
+    expect(rig.trace.named(ESpan.ReleasePrepare).length).toBe(1)
+  })
+
+  it('reports readiness at once when no context restore is running', async () => {
+    const rig = rigOf()
+
+    expect(rig.observation.prepareRelease()).toBe(false)
+    expect(await waitForReadiness(rig)).toBe(true)
+    expect(rig.requests()).toBe(1)
   })
 })
 

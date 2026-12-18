@@ -199,7 +199,9 @@ only what it can rebuild or drop.
   session changed. The checkout id is `sha256(sessionId, repo, realpath(worktreePath))`, so it is
   session-scoped: one worktree path keeps two rows for two sessions.
 - Idle release: while the holder still owns the lease and the runtime, it starts the last context
-  rescan and branch refresh in the background. A message that arrives while it runs still starts its
+  rescan and branch refresh in the background, and waits for a context restore that is still
+  running: the runtime's daemon link closes with the release, so a restore cut off there would leave
+  the folder short of files. A message that arrives while it runs still starts its
   turn. The release quiesces the changes mirror and awaits that work, then quiesces the context
   mirror. A turn start, a resize, a child retry, a queued command, a stop or a prepare drops the
   prepared work. The release runs only when a fresh reconcile chooses `Release` after the work is
