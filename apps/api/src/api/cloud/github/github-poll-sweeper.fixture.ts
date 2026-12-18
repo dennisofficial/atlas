@@ -14,6 +14,7 @@ import { GithubHeadReads } from '@dltech/atlas-github'
 import { observationReadOf } from '@dltech/atlas-github/testing'
 import { storeFixture } from '@dltech/atlas-github/testing'
 import { GithubPollSweeperService } from '@dltech/atlas-github'
+import { GithubRunReads } from '@dltech/atlas-github'
 import type { GithubHookLifecycleService } from '@dltech/atlas-github'
 import { GithubPrFanoutService } from '@dltech/atlas-github'
 import type { PullRequestCacheFields } from '@dltech/atlas-github'
@@ -69,6 +70,7 @@ export function serviceWith(args: {
       localCoordinator(github),
       args.headReads ?? (new GithubHeadReads() as unknown as GithubHeadReads),
       storeFixture({ fanout }),
+      new GithubRunReads(),
     ),
     fanout,
   }

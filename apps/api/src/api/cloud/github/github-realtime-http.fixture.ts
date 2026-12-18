@@ -15,6 +15,7 @@ import { GithubHookLifecycleService } from '@dltech/atlas-github'
 import { GithubRequestCoordinator } from '@dltech/atlas-github'
 import { GithubHeadReads } from '@dltech/atlas-github'
 import { GithubPollSweeperService } from '@dltech/atlas-github'
+import { GithubRunReads } from '@dltech/atlas-github'
 import { GithubPrDiscussionDeliveryService } from '@dltech/atlas-github'
 import { GithubPrEventMailboxService } from '@dltech/atlas-github'
 import { GithubPrFanoutService } from '@dltech/atlas-github'
@@ -194,6 +195,7 @@ export function realGithubGraph(args: {
     coordinator,
     new GithubHeadReads(),
     storeFixture({ fanout }),
+    new GithubRunReads(),
   )
   return {
     github,

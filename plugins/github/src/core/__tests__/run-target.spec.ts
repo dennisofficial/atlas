@@ -73,6 +73,14 @@ describe('parseRunTargetInput', () => {
     })
   })
 
+  it('keeps a slash inside a workflow path when no repository is named', () => {
+    expect(parseRunTargetInput('deploy/prod.yaml@main')).toEqual({
+      kind: 'selector',
+      workflow: 'deploy/prod.yaml',
+      branch: 'main',
+    })
+  })
+
   it('refuses a zero id in every form', () => {
     for (const input of ['#0', '0', 'dltech/atlas#0']) {
       expect(parseRunTargetInput(input)).toEqual({ kind: 'error', error: BAD_RUN_ID_ERROR })

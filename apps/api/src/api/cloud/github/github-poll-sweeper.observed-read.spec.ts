@@ -7,6 +7,7 @@ import { prStateRows } from '../../../../test/github-seed'
 import { DrainStateService } from '../../platform/health/drain-state.service'
 import type { GithubHookLifecycleService } from '@dltech/atlas-github'
 import { GithubHeadReads } from '@dltech/atlas-github'
+import { GithubRunReads } from '@dltech/atlas-github'
 import { preparePollSweeper, seedSubscription } from './github-poll-sweeper.fixture'
 import { GithubPrFanoutService } from '@dltech/atlas-github'
 import { GithubPollSweeperService } from '@dltech/atlas-github'
@@ -143,6 +144,7 @@ describe('GithubPollSweeperService over a real read', () => {
       localCoordinator(github),
       new GithubHeadReads(),
       storeFixture({ fanout: fanoutOf() }),
+      new GithubRunReads(),
     )
   }
 
@@ -184,6 +186,7 @@ describe('GithubPollSweeperService over a real read', () => {
       localCoordinator(github),
       new GithubHeadReads(),
       store,
+      new GithubRunReads(),
     )
 
     const polled = service.handlePoll()

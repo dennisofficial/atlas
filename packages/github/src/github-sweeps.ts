@@ -19,6 +19,7 @@ import type { GithubPrOutboxDispatcher } from './github-pr-outbox'
 import type { GithubPrStore } from './github-pr-store'
 import type { GithubRedis, GithubSecretCipher } from './github-ports'
 import { GithubRequestCoordinator } from './github-request-coordinator'
+import { GithubRunReads } from './github-run-reads'
 import { GithubService } from './github.service'
 import { GithubUserReads } from './github-user-reads'
 import { GithubWebhookInboxService } from './github-webhook-inbox.service'
@@ -78,6 +79,7 @@ export function buildGithubSweeps(args: {
       coordinator,
       new GithubHeadReads(),
       store,
+      new GithubRunReads(),
     ),
     hookSweep: new GithubHookSweepService(
       new GithubAppSyncService(appClient, installations, syncGate),

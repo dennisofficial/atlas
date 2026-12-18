@@ -30,6 +30,27 @@ describe('resolvedSubscriptionTargetOf', () => {
     })
   })
 
+  it('reads a repo-qualified workflow selector into the selector target and its lease', () => {
+    expect(
+      resolvedSubscriptionTargetOf({
+        provider: 'github.workflow-run',
+        target: 'trycompai/comp-v2 Deploy@main',
+      }),
+    ).toEqual({
+      target: {
+        kind: 'selector',
+        repo: 'github.com/trycompai/comp-v2',
+        workflow: 'deploy.yml',
+        branch: 'main',
+      },
+      label: 'trycompai/comp-v2 deploy.yml@main',
+      lease: {
+        repo: 'github.com/trycompai/comp-v2',
+        subject: { kind: 'workflow-run', selector: '#workflow:deploy.yml@main' },
+      },
+    })
+  })
+
   it.each([
     { provider: 'github.pull-request', target: '#7' },
     { provider: 'github.pull-request', target: 'acme/atlas' },

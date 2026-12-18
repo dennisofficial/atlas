@@ -10,6 +10,7 @@ import { GithubAppSyncService } from '@dltech/atlas-github'
 import { GithubConfig } from '@dltech/atlas-github'
 import { GithubDeliveryService } from '@dltech/atlas-github'
 import { GithubHeadReads } from '@dltech/atlas-github'
+import { GithubRunReads } from '@dltech/atlas-github'
 import { GithubHookLifecycleService } from '@dltech/atlas-github'
 import { GithubHookSweepService } from '@dltech/atlas-github'
 import { GithubInstallationTokens } from '@dltech/atlas-github'
@@ -38,6 +39,11 @@ export const githubUserReadsProvider: Provider = {
 export const githubHeadReadsProvider: Provider = {
   provide: GithubHeadReads,
   useFactory: (): GithubHeadReads => new GithubHeadReads(),
+}
+
+export const githubRunReadsProvider: Provider = {
+  provide: GithubRunReads,
+  useFactory: (): GithubRunReads => new GithubRunReads(),
 }
 
 export const githubWebhookInboxProvider: Provider = {

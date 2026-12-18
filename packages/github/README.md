@@ -82,6 +82,10 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 
 - `refreshGithubQueue` walks the due tracking targets under `GithubRequestCoordinator`.
 - `GithubPollSweeperService` seeds targets, polls them, and expires the ones nobody watches.
+- `pollWorkflowRunSubscriptions({ findToken, reads, tracking, logger })` delivers workflow-run
+  subscriptions on a repo only polling covers (`ERepoTracking.Polled`), where no `workflow_run`
+  webhook ever arrives. It reads the run the row names, or the completed runs of the row's branch,
+  and delivers through the same path the webhook uses, so a run reaches a thread once.
 - `GithubHookLifecycleService` and `GithubHookRetirement` create, repair and retire a repository
   hook.
 - `GithubSubscriptionsService` subscribes a thread to a pull request or a branch, and writes the
@@ -89,6 +93,7 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `recordWorkflowRunFinished({ payload })` gives each workflow-run subscription the completed run
   that matches it, and ends that subscription. The notice carries `subscriptionEnded: true`. A
   selector takes the first run that is not cancelled and that covers its pinned commit.
+  `deliverFinishedRun({ repoFullName, run })` is the same delivery for a run read over REST.
 - `GithubSubscriptionTargetStates` reads the current state of a subscription target, and
   `githubAppTargetStatesOf({ appId, appPrivateKey })` builds it from the App credentials.
 - `prStreamFrames({ signal, attach, onEnded? })` turns a fan-out attachment into the frames of a
