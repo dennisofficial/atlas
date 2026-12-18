@@ -549,7 +549,7 @@
     },
     "label": "Qwen 4 35B A3B",
     "api": "ai-gateway",
-    "contextWindow": 1000000,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text",
@@ -560,8 +560,7 @@
     "cost": {
       "inputPerMillion": 0.06,
       "outputPerMillion": 0.36,
-      "cacheReadPerMillion": 0.003,
-      "cacheWritePerMillion": 0.075
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
@@ -2190,6 +2189,35 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "google/gemini-helium"
+    },
+    "label": "Gemini Helium",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf",
+      "video"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.075
+    },
+    "effort": {
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "google/gemma-4-26b-a4b-it"
     },
     "label": "Gemma 4 26B A4B IT",
@@ -2903,7 +2931,8 @@
     "imageTier": "standard",
     "inputModalities": [
       "text",
-      "image"
+      "image",
+      "video"
     ],
     "maxOutputTokens": 262144,
     "cost": {
@@ -5338,8 +5367,10 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0,
-      "outputPerMillion": 0
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.4,
+      "cacheWritePerMillion": 5
     },
     "effort": {
       "low": "low",
