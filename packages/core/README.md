@@ -88,7 +88,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
-- `toolSearchAnswerOf({declarations, query})`, `toolSearchTextOf({declarations, query})`, `activeDeclarationsOf({declarations, selected})`: the answer `tool_search` gives from the deferred tools that hold every query word, and the declarations a step offers. The answer carries the text the model reads and `discoveredTools`, the at-most-five names it showed; an empty query or a query that matches nothing lists every deferred name and discovers none. `activeDeclarationsOf` keeps every eager declaration and appends the selected deferred ones in first-discovery order, so a discovered tool is callable without reloading the catalogue. `selectedToolNamesOfState(state)` reads that selection back from a `HostState`.
+- `toolSearchAnswerOf({declarations, query})`, `activeDeclarationsOf({declarations, selected})`: the answer `tool_search` gives from the deferred tools that hold every query word, and the declarations a step offers. The answer carries the text the model reads and `discoveredTools`, the at-most-five names it showed; an empty query or a query that matches nothing lists every deferred name and discovers none. `activeDeclarationsOf` keeps every eager declaration and appends the selected deferred ones in first-discovery order, so a discovered tool is callable without reloading the catalogue. `selectedToolNamesOfState(state)` reads that selection back from a `HostState`.
 
 ### Place text on a model lane
 
@@ -110,7 +110,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `ESettingId`, `ATLAS_SETTINGS`, `SETTING_PAGES`: the catalogue of settings. The accent defaults to graphite; sky, clay, slate, moss and plum remain available.
 - `resolveSettings({...})`: the effective value of each setting, with the layer that won. `EConfigLayer`, `CONFIG_LAYER_ORDER`, `layeredByKey({layers, keyOf})` and `effectiveByKey({layers, keyOf})` layer any other domain by key, from built-in to project, and name the layer that overrides an item.
-- `toggleValueOf`, `choiceValueOf`, `textValueOf`: read one resolved value.
+- `choiceValueOf`, `textValueOf`, `rangeValueOf`: read one resolved value.
 
 ### Bind a port
 

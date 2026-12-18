@@ -68,11 +68,6 @@ export function resolveSettings(args: {
   return { settings, rejected }
 }
 
-export function toggleValueOf(args: { resolution: SettingsResolution; id: string }): boolean {
-  const held = args.resolution.settings.get(args.id)
-  return typeof held?.value === 'boolean' ? held.value : false
-}
-
 export function choiceValueOf(args: {
   resolution: SettingsResolution
   id: string

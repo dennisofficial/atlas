@@ -219,7 +219,6 @@ export * from './tools/deferred'
 export * from './tools/deferred-input'
 export * from './tools/parameters'
 export * from './tools/tool'
-export * from './tools/effect-order'
 export * from './tools/dynamic-source'
 
 export * from './plan/plan'

@@ -42,8 +42,3 @@ export function meterBand(args: { utilization: number | null; warnAt: number }):
 export function isPressured(band: EMeterBand): boolean {
   return band !== EMeterBand.Normal && band !== EMeterBand.Unknown
 }
-
-export function meterFill(args: { utilization: number | null; cells: number }): number {
-  if (args.utilization === null || args.utilization <= 0) return 0
-  return Math.min(args.cells, Math.ceil((args.utilization / 100) * args.cells))
-}

@@ -2,11 +2,10 @@
 
 ## Backlog (ranked)
 
-1. Core spec-only `meterFill`, `toToolEffect`/`TOOL_EFFECTS`, `toolSearchTextOf`, `commandCandidates` and README-only `toggleValueOf`. Web still uses `activeQuery`.
-2. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
-3. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
-4. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
-5. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
+2. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
+3. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
+4. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -180,3 +179,10 @@
 - Pinned the rendered eight-row slice and the selected mark in `file-menu-render.spec.tsx` before the change.
 - Mutation-checked: rows `MENU_ROWS - 1` (1 fail), index forced to 0 (1 fail); restored byte for byte.
 - Open PRs #3759/#3749/#3724/#3722 touched none of these files.
+
+### 2026-12-18
+
+- Deleted five spec-only core exports: `toolSearchTextOf` (pass-through to `toolSearchAnswerOf`), `meterFill`, `toToolEffect`/`TOOL_EFFECTS` (whole `effect-order.ts`), `commandCandidates` and `toggleValueOf`. README updated; web `menu-model.ts` keeps its own command matcher.
+- `deferred.spec.ts` and api `registered-plugins.spec.ts` now assert through `toolSearchAnswerOf(...).text`.
+- Mutation-checked: limit +1 (2 fail), ranking sort disabled (5 core + 1 api fail); restored byte for byte.
+- Open PR #3798 and the bump PRs touched none of these files.

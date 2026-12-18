@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { activeQuery, commandCandidates, resolveSubmission } from '../resolve'
+import { activeQuery, resolveSubmission } from '../resolve'
 import { ECommandGroup, ECommandKind, type CommandSpec } from '../spec'
 
 const skill = (name: string): CommandSpec => ({
@@ -137,42 +137,5 @@ describe('activeQuery', () => {
 
   it('is null inside a path', () => {
     expect(activeQuery('src/rev')).toBeNull()
-  })
-})
-
-describe('commandCandidates', () => {
-  it('lists everything for a bare slash', () => {
-    expect(commandCandidates({ text: '/', specs: SPECS })).toHaveLength(5)
-  })
-
-  it('filters by prefix', () => {
-    expect(commandCandidates({ text: '/re', specs: SPECS }).map((one) => one.name)).toEqual([
-      'rewind',
-      'review',
-    ])
-  })
-
-  it('matches a word inside a hyphenated name', () => {
-    const specs = [skill('code-review')]
-
-    expect(commandCandidates({ text: '/rev', specs }).map((one) => one.name)).toEqual([
-      'code-review',
-    ])
-  })
-
-  it('matches an alias, returning the command it belongs to once', () => {
-    const specs = [local('new', ['clear'])]
-
-    expect(commandCandidates({ text: '/cle', specs }).map((one) => one.name)).toEqual(['new'])
-  })
-
-  it('matches an alias on a word inside it', () => {
-    const specs = [local('new', ['fresh-conversation'])]
-
-    expect(commandCandidates({ text: '/conv', specs }).map((one) => one.name)).toEqual(['new'])
-  })
-
-  it('lists nothing when no token is being typed', () => {
-    expect(commandCandidates({ text: 'hello', specs: SPECS })).toEqual([])
   })
 })
