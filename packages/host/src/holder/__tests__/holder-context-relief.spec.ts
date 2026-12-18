@@ -5,9 +5,12 @@ import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import {
   CONTEXT_NUDGE_LIFETIME_STEPS,
   EContextThreadKind,
+  EFinishReason,
   EReliefDecision,
   EReliefTrigger,
   ROTATE_CONTEXT_TOOL_NAME,
+  ROTATION_REFUSED_NOTICE_STEPS,
+  rotationRefusedText,
   toCallId,
   type Event,
   type EventDraft,
@@ -258,7 +261,31 @@ describe('HeldRotation contextRelief: a self request', () => {
     expect(outcome).toBe(EReliefOutcome.Held)
     expect(next.kind).toBe(EReliefDecision.Hold)
     expect(model.requests).toHaveLength(1)
-    expect(appended).toEqual([])
+    expect(appended).toEqual([
+      {
+        type: 'nudge',
+        text: rotationRefusedText({
+          trigger: EReliefTrigger.Self,
+          reason: 'The handoff could not be written: no handoff',
+        }),
+        lifetimeSteps: ROTATION_REFUSED_NOTICE_STEPS,
+      },
+    ])
+  })
+
+  it('rotates when the content filter blocks the brief', async () => {
+    const { rotation, events, appended } = rotationOver({
+      used: 100,
+      atPercent: 0,
+      model: new ScriptedModel([{ text: '', finishReason: EFinishReason.ContentFilter }]),
+      drafts: requestDrafts('keep the plan'),
+    })
+
+    const choice = decideWith({ rotation, events, projected: null, window: 1_000 })
+    const outcome = await relieveWith({ rotation, choice, projected: null, window: 1_000 })
+
+    expect(outcome).toBe(EReliefOutcome.Rotated)
+    expect(appended[0]).toMatchObject({ type: 'rotated', instructions: 'keep the plan' })
   })
 })
 

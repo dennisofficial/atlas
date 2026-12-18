@@ -21,6 +21,12 @@ import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 import { percentOf, rotationInstructionsOf, windowOrNull } from './rotation-inputs'
+import {
+  appendRotationRefusal,
+  NOT_ROTATED,
+  type RotationAttempt,
+  type TracedRotationArgs,
+} from './rotation-refusal'
 import { ERotationReason, ERotationStatus, nudgeSpan, rotationSpan } from './rotation-telemetry'
 
 export type HeldRotationRecord = Pick<SessionRecord, 'threadId' | 'eventCache' | 'append'>
@@ -128,9 +134,9 @@ export class RotationRelief {
     }
     const instructions = rotationInstructionsOf({ instructions: choice.instructions, agents })
     const auto = choice.trigger === EReliefTrigger.Self ? undefined : percentOf({ used, window })
-    let rotated = false
+    let attempt: RotationAttempt = NOT_ROTATED
     try {
-      rotated = await this.rotateTraced({
+      attempt = await this.attemptTraced({
         reason,
         root: args.root,
         used,
@@ -139,32 +145,39 @@ export class RotationRelief {
         auto,
         signal: args.signal,
       })
-      return rotated
     } finally {
-      if (!rotated) this.recordFailure({ choice, used })
+      if (!attempt.rotated) this.recordFailure({ choice, used })
     }
+    if (attempt.rotated) return true
+    await appendRotationRefusal({
+      record: this.args.record(),
+      ids: this.args.ids,
+      trigger: choice.trigger,
+      attempt,
+      inTurn: !args.root && args.signal?.aborted !== true,
+    })
+    return false
   }
 
-  async rotateTraced(args: {
-    reason: ERotationReason
-    root: boolean
-    used: number | null
-    window: number | null
-    instructions?: string | undefined
-    auto?: { percent: number } | undefined
-    signal?: AbortSignal | undefined
-  }): Promise<boolean> {
+  async rotateTraced(args: TracedRotationArgs): Promise<boolean> {
+    return (await this.attemptTraced(args)).rotated
+  }
+
+  private async attemptTraced(args: TracedRotationArgs): Promise<RotationAttempt> {
+    let attempt: RotationAttempt = NOT_ROTATED
     const status = await this.spanned({
       reason: args.reason,
       root: args.root,
       used: args.used,
       window: args.window,
       instructed: args.instructions !== undefined,
-      run: async () =>
-        (await this.rotateNowWith(args)) ? ERotationStatus.Rotated : ERotationStatus.Refused,
+      run: async () => {
+        attempt = await this.rotateNowWith(args)
+        return attempt.rotated ? ERotationStatus.Rotated : ERotationStatus.Refused
+      },
     })
     if (status === ERotationStatus.Rotated) this.failures.forcedAtTokens = undefined
-    return status === ERotationStatus.Rotated
+    return attempt
   }
 
   async spanned(args: {
@@ -250,10 +263,10 @@ export class RotationRelief {
     auto?: { percent: number } | undefined
     instructions?: string | undefined
     signal?: AbortSignal | undefined
-  }): Promise<boolean> {
+  }): Promise<RotationAttempt> {
     const record = this.args.record()
     const runtime = this.args.runtime()
-    if (record === undefined || runtime === undefined) return false
+    if (record === undefined || runtime === undefined) return NOT_ROTATED
     const result = await rotateNow({
       model: runtime.model,
       visibleEvents: () => record.eventCache().visibleLoopEvents(),
@@ -274,8 +287,8 @@ export class RotationRelief {
         source: 'holder.rotation',
         message: `the rotation was refused: ${result.reason}`,
       })
-      return false
+      return { rotated: false, reason: result.reason }
     }
-    return true
+    return { rotated: true }
   }
 }

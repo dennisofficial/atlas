@@ -4,6 +4,7 @@ import {
   contextCarriedAcrossRotation,
   latestRotationOf,
   transcriptOfRange,
+  type EFinishReason,
   type Event,
   type EventDraft,
   type EventRef,
@@ -13,12 +14,12 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 
+import { fallbackBriefOf, needsFallbackBrief } from './fallback-brief'
 import { ROTATE_INSTRUCTION } from './prompt'
 import { rotateArgs } from './spec'
 
 export const REFUSAL_ROTATE_NOTHING = 'There is nothing to rotate: this thread has no messages yet.'
 export const REFUSAL_ROTATE_NO_MODEL = 'This session has no model to rotate with.'
-export const REFUSAL_ROTATE_EMPTY = 'The handoff came back empty.'
 export const REFUSAL_ROTATE_FAILED = 'The handoff could not be written'
 export const REFUSAL_ROTATE_UNCHANGED = 'This thread has nothing since the last rotation.'
 
@@ -47,7 +48,7 @@ const handoffFrom = async ({
   transcript: string
   instructions?: string | undefined
   signal: AbortSignal
-}): Promise<string> => {
+}): Promise<{ text: string; finishReason: EFinishReason }> => {
   const content =
     instructions === undefined
       ? transcript
@@ -61,10 +62,11 @@ const handoffFrom = async ({
     signal,
     call: { purpose: EModelPurpose.RotationBrief, threadId },
   })
-  return result.parts
+  const text = result.parts
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('')
     .trim()
+  return { text, finishReason: result.finishReason }
 }
 
 export async function rotateNow(args: {
@@ -92,9 +94,9 @@ export async function rotateNow(args: {
   const transcript = transcriptOfRange({ events, fromSeq, throughSeq: head.seq })
   const timeout = AbortSignal.timeout(ROTATE_TIMEOUT_MS)
   const signal = args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout])
-  let handoff: string
+  let written: Awaited<ReturnType<typeof handoffFrom>>
   try {
-    handoff = await handoffFrom({
+    written = await handoffFrom({
       model: args.model,
       origin: { eventId: head.id, seq: head.seq },
       threadId: head.threadId,
@@ -106,7 +108,16 @@ export async function rotateNow(args: {
     const detail = failure instanceof Error ? failure.message : String(failure)
     return { kind: 'refused', reason: `${REFUSAL_ROTATE_FAILED}: ${detail}` }
   }
-  if (handoff.length === 0) return { kind: 'refused', reason: REFUSAL_ROTATE_EMPTY }
+  const fallback = needsFallbackBrief(written)
+  const handoff = fallback
+    ? fallbackBriefOf({
+        events,
+        fromSeq,
+        throughSeq: head.seq,
+        finishReason: written.finishReason,
+        instructions: args.instructions,
+      })
+    : written.text
   await args.append([
     {
       type: 'rotated',
@@ -117,7 +128,9 @@ export async function rotateNow(args: {
     },
     ...contextCarriedAcrossRotation(events),
   ])
-  args.log?.(`rotated from seq ${fromSeq} through ${head.seq}`)
+  args.log?.(
+    `rotated from seq ${fromSeq} through ${head.seq}${fallback ? ` with a brief written without a model (${written.finishReason})` : ''}`,
+  )
   return { kind: 'done' }
 }
 

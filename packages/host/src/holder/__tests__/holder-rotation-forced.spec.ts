@@ -21,17 +21,31 @@ const mainOver = (args: {
   pending?: { auto: { percent: number } } | undefined
   drafts?: readonly EventDraft[] | undefined
   used?: number | undefined
+  model?: ScriptedModel | undefined
 }) =>
   rotationOver({
     used: args.used ?? 600_000,
     atPercent: args.atPercent ?? 0,
     window: 1_000_000,
-    model: new ScriptedModel([{ text: 'the brief' }]),
+    model: args.model ?? new ScriptedModel([{ text: 'the brief' }]),
     settings: { sessionKind: args.sessionKind, teammate: THRESHOLDS },
     runningAgents: () => RUNNING,
     pending: args.pending,
     drafts: args.drafts,
   })
+
+describe('HeldRotation at turn end: a refused rotation', () => {
+  it('appends no notice, so the refusal never wakes the agent', async () => {
+    const { rotation, appended } = mainOver({
+      sessionKind: EContextThreadKind.Teammate,
+      model: new ScriptedModel([{ throws: new Error('overloaded') }]),
+    })
+
+    await rotation.maybeAutoRotate()
+
+    expect(appended).toEqual([])
+  })
+})
 
 describe('HeldRotation at turn end: a teammate main thread', () => {
   it('rotates past the token threshold while a sub-agent runs, with no pending rotation', async () => {
