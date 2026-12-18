@@ -202,7 +202,8 @@ Also `npx --yes hyperframes lint` must pass with 0 errors.
 
 ## Files
 
-All in `assets/promo/` (bundled with this skill; copy them into the working directory):
+All in `assets/promo/` (bundled with this skill; read each one with `skill` and `path`, then
+`write` it into the working directory):
 
 - `record.py` — recording driver: runs `steps`, logs every issued cursor coordinate and event to
   `events.json`, asserts clicks equal glide ends, retakes on a moov-less mp4.

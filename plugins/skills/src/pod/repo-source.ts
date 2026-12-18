@@ -46,6 +46,7 @@ const skillAt = async (args: {
   ctx: Ctx
   directory: string
   entryPath: string
+  singleFile: boolean
   fallbackName: string
   signal?: AbortSignal | undefined
 }): Promise<RepoCatalogueSkill | undefined> => {
@@ -70,6 +71,7 @@ const skillAt = async (args: {
     origin: ESkillOrigin.Repo,
     directory: args.directory,
     entryPath: args.entryPath,
+    singleFile: args.singleFile,
     warnings,
   }
 }
@@ -92,6 +94,7 @@ const entrySkillOf = async (args: {
       ctx: args.ctx,
       directory: path,
       entryPath: join(path, filename),
+      singleFile: false,
       fallbackName: args.entry.name,
       signal: args.signal,
     })
@@ -104,6 +107,7 @@ const entrySkillOf = async (args: {
     ctx: args.ctx,
     directory: args.root,
     entryPath: path,
+    singleFile: true,
     fallbackName: basename(args.entry.name, extension),
     signal: args.signal,
   })

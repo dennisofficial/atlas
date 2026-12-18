@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
+import { repoTree } from './skill-fixtures'
 import { fakeCloud, fakeDaemon, invoke, skillDir, textOf, turn } from './support'
-
-const repoTree = (
-  extra: Record<string, { kind: 'file'; text: string } | { kind: 'dir' }> = {},
-) => ({
-  '/repo/.agents/skills': { kind: 'dir' as const },
-  '/repo/.agents/skills/alpha': { kind: 'dir' as const },
-  '/repo/.agents/skills/alpha/SKILL.md': {
-    kind: 'file' as const,
-    text: '---\nname: alpha\ndescription: does alpha\nwhen_to_use: alpha work\n---\n\nrun $1 with $ARGUMENTS',
-  },
-  '/repo/.agents/skills/alpha/references/one.md': { kind: 'file' as const, text: 'reference one' },
-  ...extra,
-})
 
 describe('the skill tool', () => {
   it('loads a repo skill with the directory note and the arguments expanded', async () => {
@@ -54,48 +42,6 @@ describe('the skill tool', () => {
     expect(textOf(outcome)).toContain('cloud body')
   })
 
-  it('returns one bundled file by path for a repo skill and for a cloud skill', async () => {
-    const { ctx } = fakeDaemon(repoTree())
-    const repo = await invoke({
-      ctx,
-      cloud: fakeCloud({ entries: [] }),
-      name: 'skill',
-      input: { name: 'alpha', path: 'references/one.md' },
-    })
-    expect(textOf(repo)).toBe('reference one')
-
-    const cloud = fakeCloud({
-      entries: [{ name: 'c', description: 'd', scope: 'project' }],
-      texts: { 'project:c:refs/a.md': 'cloud file' },
-    })
-    const fromCloud = await invoke({
-      ctx: fakeDaemon({}).ctx,
-      cloud,
-      name: 'skill',
-      input: { name: 'c', path: 'refs/a.md' },
-    })
-    expect(textOf(fromCloud)).toBe('cloud file')
-  })
-
-  it('refuses a path outside the skill and a path that is not there', async () => {
-    const { ctx } = fakeDaemon(repoTree())
-    const escaped = await invoke({
-      ctx,
-      cloud: fakeCloud({ entries: [] }),
-      name: 'skill',
-      input: { name: 'alpha', path: '../beta/SKILL.md' },
-    })
-    expect(textOf(escaped)).toContain('is not a path inside the alpha skill')
-
-    const missing = await invoke({
-      ctx,
-      cloud: fakeCloud({ entries: [] }),
-      name: 'skill',
-      input: { name: 'alpha', path: 'missing.md' },
-    })
-    expect(textOf(missing)).toContain('bundles no readable file')
-  })
-
   it('refuses a skill that sets disable-model-invocation', async () => {
     const { ctx } = fakeDaemon(
       repoTree({
@@ -114,58 +60,6 @@ describe('the skill tool', () => {
     })
     expect(outcome.ok).toBe(false)
     expect(textOf(outcome)).toContain('disable-model-invocation')
-  })
-
-  it("reads one of a built-in bundle's reference files through the tool", async () => {
-    const { ctx } = fakeDaemon({})
-    const cloud = fakeCloud({ entries: [] })
-    const loaded = await invoke({ ctx, cloud, name: 'skill', input: { name: 'atlas' } })
-    expect(textOf(loaded)).toContain('Read a file it bundles by calling this tool again with path')
-
-    const reference = await invoke({
-      ctx,
-      cloud,
-      name: 'skill',
-      input: { name: 'atlas', path: 'references/services.md' },
-    })
-    expect(reference.ok).toBe(true)
-    expect(textOf(reference)).toContain('services.yaml')
-  })
-
-  it('indexes and serves the feature guides of the atlas skill', async () => {
-    const { ctx } = fakeDaemon({})
-    const cloud = fakeCloud({ entries: [] })
-    const entry = textOf(await invoke({ ctx, cloud, name: 'skill', input: { name: 'atlas' } }))
-
-    for (const page of [
-      { path: 'references/artifacts.md', text: 'window.atlas.storage' },
-      { path: 'references/subscriptions.md', text: 'github.pull-request' },
-      { path: 'references/agents.md', text: 'agent_spawn' },
-      { path: 'references/memory.md', text: 'Related: project/release-rule' },
-    ]) {
-      expect(entry).toContain(`\`${page.path}\``)
-      const outcome = await invoke({
-        ctx,
-        cloud,
-        name: 'skill',
-        input: { name: 'atlas', path: page.path },
-      })
-      expect(outcome.ok).toBe(true)
-      expect(textOf(outcome)).toContain(page.text)
-    }
-  })
-
-  it('answers that a bundled binary file cannot be read as text, naming its content type', async () => {
-    const { ctx } = fakeDaemon({})
-    const cloud = fakeCloud({ entries: [] })
-    const outcome = await invoke({
-      ctx,
-      cloud,
-      name: 'skill',
-      input: { name: 'ui-design', path: 'assets/book-page-195.jpg' },
-    })
-    expect(outcome.ok).toBe(false)
-    expect(textOf(outcome)).toContain('is a image/jpeg file in the ui-design skill')
   })
 
   it('names the closest skills for an unknown name', async () => {

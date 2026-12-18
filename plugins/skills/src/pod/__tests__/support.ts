@@ -120,6 +120,13 @@ export const fakeDaemon = (nodes: Record<string, FakeNode>) => {
     }
     if (op.op === 'watch.start') return ok(op.op, op.roots)
     if (op.op === 'watch.stop') return ok(op.op, null)
+    if (op.op === 'readBytes') {
+      const real = targetOf(op.path)
+      const node = real === undefined ? undefined : nodes[real]
+      if (real === undefined || node === undefined || node.kind !== 'file')
+        return failed(op.op, `no such file: ${op.path}`)
+      return ok(op.op, Buffer.from(node.text, 'binary').toString('base64'))
+    }
     if (op.op === 'readFile') {
       const real = targetOf(op.path)
       const node = real === undefined ? undefined : nodes[real]
@@ -185,17 +192,49 @@ export const fakeDaemon = (nodes: Record<string, FakeNode>) => {
 const bodyAt = (text: string | undefined): CloudSkillBody | null =>
   text === undefined ? null : { text, revision: 1, hash: `h-${text.length}` }
 
-export const fakeCloud = (args: {
+export type FakeTextFile = { text: string }
+export type FakeCloudArgs = {
   entries: readonly CloudSkillEntry[]
   texts?: Record<string, string>
+  binary?: Record<string, Uint8Array>
   frontmatter?: readonly CloudSkillText[]
-}): CloudSkillSource => {
+}
+
+const bytesOfText = (text: string): Uint8Array => new TextEncoder().encode(text)
+
+export const fakeCloud = (args: FakeCloudArgs): CloudSkillSource => {
   const texts = args.texts ?? {}
+  const binary = args.binary ?? {}
   return {
     entries: () => args.entries,
+    files: async (entry) =>
+      Object.keys(texts)
+        .filter((key) => key.startsWith(`${entry.scope}:${entry.name}:`))
+        .map((key) => ({
+          path: key.slice(`${entry.scope}:${entry.name}:`.length),
+          isText: true,
+          sizeBytes: bytesOfText(texts[key] ?? '').byteLength,
+        }))
+        .concat(
+          Object.keys(binary)
+            .filter((key) => key.startsWith(`${entry.scope}:${entry.name}:`))
+            .map((key) => ({
+              path: key.slice(`${entry.scope}:${entry.name}:`.length),
+              isText: false,
+              sizeBytes: binary[key]?.byteLength ?? 0,
+            })),
+        ),
     frontmatter: async () => args.frontmatter ?? [],
     body: async (entry) => bodyAt(texts[`${entry.scope}:${entry.name}`]),
-    file: async (entry, path) => bodyAt(texts[`${entry.scope}:${entry.name}:${path}`]),
+    file: async (entry, path) => {
+      const text = texts[`${entry.scope}:${entry.name}:${path}`]
+      if (text !== undefined)
+        return { bytes: bytesOfText(text), isText: true, revision: 1, hash: `h-${text.length}` }
+      const bytes = binary[`${entry.scope}:${entry.name}:${path}`]
+      return bytes === undefined
+        ? null
+        : { bytes, isText: false, revision: 1, hash: `h-${bytes.byteLength}` }
+    },
   }
 }
 

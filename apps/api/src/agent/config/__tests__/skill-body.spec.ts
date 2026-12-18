@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
-import { skillFrontmattersOf, skillTextOf } from '../skill-body'
+import { skillFileBytesOf, skillFilesOf, skillFrontmattersOf, skillTextOf } from '../skill-body'
 import { seedGroup, seedOwner, seedSkill } from './config-reader.fixture'
 
 const testDb = useTestDatabase()
@@ -12,16 +12,27 @@ const seedFile = async (args: {
   skillId: string
   path: string
   text: string
+  isText?: boolean
 }): Promise<void> => {
+  const isText = args.isText ?? true
   await args.db.orm.public.SkillFile.create({
     skillId: args.skillId,
     path: args.path,
     revision: 1,
     contentHash: `h-${args.path}`,
     content: Buffer.from(args.text),
-    isText: true,
-    size: args.text.length,
+    isText,
+    size: Buffer.byteLength(args.text),
   })
+}
+
+const skillIdOf = async (args: {
+  db: ReturnType<typeof testDb>['db']
+  name: string
+}): Promise<string> => {
+  const skill = await args.db.orm.public.Skill.first({ userId: 'user-1', name: args.name })
+  if (skill === null || skill === undefined) throw new Error('the fixture seeded no skill')
+  return skill.id
 }
 
 describe('skillTextOf', () => {
@@ -158,6 +169,35 @@ describe('skillTextOf', () => {
     ).toBeNull()
   })
 
+  it('prefers an exact path match and refuses an ambiguous case-insensitive one', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+    const skill = await db.orm.public.Skill.first({ userId: 'user-1', name: 'alpha' })
+    if (skill === null || skill === undefined) throw new Error('the fixture seeded no skill')
+    await seedFile({ db, skillId: skill.id, path: 'refs/One.md', text: 'upper' })
+    await seedFile({ db, skillId: skill.id, path: 'refs/one.md', text: 'lower' })
+
+    expect(
+      await skillTextOf({
+        db,
+        owner: OWNER,
+        scope: 'user',
+        name: 'alpha',
+        path: 'refs/one.md',
+      }),
+    ).toMatchObject({ text: 'lower' })
+    expect(
+      await skillTextOf({
+        db,
+        owner: OWNER,
+        scope: 'user',
+        name: 'alpha',
+        path: 'refs/ONE.MD',
+      }),
+    ).toBeNull()
+  })
+
   it('answers null for an unknown skill, an unknown file, and the other scope', async () => {
     const { db } = testDb()
     await seedOwner(db)
@@ -168,5 +208,90 @@ describe('skillTextOf', () => {
       await skillTextOf({ db, owner: OWNER, scope: 'user', name: 'alpha', path: 'nope.md' }),
     ).toBeNull()
     expect(await skillTextOf({ db, owner: OWNER, scope: 'project', name: 'alpha' })).toBeNull()
+  })
+})
+
+describe('skillFilesOf', () => {
+  it('lists each row of a skill with its kind, size and path order', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+    const skillId = await skillIdOf({ db, name: 'alpha' })
+    await seedFile({ db, skillId, path: 'references/one.md', text: 'one' })
+    await seedFile({
+      db,
+      skillId,
+      path: 'assets/logo.png',
+      text: 'not really a png',
+      isText: false,
+    })
+
+    const files = await skillFilesOf({ db, owner: OWNER, scope: 'user', name: 'alpha' })
+    expect(files).toEqual([
+      { path: 'SKILL.md', isText: true, sizeBytes: 4 },
+      { path: 'assets/logo.png', isText: false, sizeBytes: 16 },
+      { path: 'references/one.md', isText: true, sizeBytes: 3 },
+    ])
+  })
+
+  it('answers an empty list for an unknown skill and for a scope the owner lacks', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+
+    expect(await skillFilesOf({ db, owner: OWNER, scope: 'user', name: 'nope' })).toEqual([])
+    expect(await skillFilesOf({ db, owner: OWNER, scope: 'group', name: 'alpha' })).toEqual([])
+  })
+})
+
+describe('skillFileBytesOf', () => {
+  it('returns the bytes of a binary row undecoded, with its kind', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+    const skillId = await skillIdOf({ db, name: 'alpha' })
+    await seedFile({
+      db,
+      skillId,
+      path: 'assets/data.bin',
+      text: '\u00ff\u00fe\u0000\u0001',
+      isText: false,
+    })
+
+    const found = await skillFileBytesOf({
+      db,
+      owner: OWNER,
+      scope: 'user',
+      name: 'alpha',
+      path: 'assets/data.bin',
+    })
+    expect(found?.isText).toBe(false)
+    expect(Array.from(found?.bytes ?? [])).toEqual([0xc3, 0xbf, 0xc3, 0xbe, 0x00, 0x01])
+    expect(found?.revision).toBe(1)
+  })
+
+  it('answers null for a missing file and a missing skill', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+
+    expect(
+      await skillFileBytesOf({
+        db,
+        owner: OWNER,
+        scope: 'user',
+        name: 'alpha',
+        path: 'nope.md',
+      }),
+    ).toBeNull()
+    expect(
+      await skillFileBytesOf({
+        db,
+        owner: OWNER,
+        scope: 'user',
+        name: 'missing',
+        path: 'SKILL.md',
+      }),
+    ).toBeNull()
   })
 })

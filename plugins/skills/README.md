@@ -41,6 +41,14 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 - `validateSkill`: the names, the limits (`SKILL_NAME_MAX_LENGTH`, `SKILL_DESCRIPTION_MAX_LENGTH`) and the warnings (`ESkillWarning`).
 - `resolveSkillShadowing`: which skill wins when two layers hold the same name. A repo skill beats a cloud project skill. A cloud project skill beats a cloud group skill. A cloud group skill beats a cloud user skill. A cloud user skill beats a built-in skill.
 - `expandSkillBody`, `renderSkillListing`, `skillSummaryOf`, `skillListRowSchema`, `skillsChangedSchema`, `ESkillOrigin`.
+- `skillPathOf(raw)`: a bundled-file path resolved from the skill root, or the reason it cannot be,
+  such as an absolute path or one whose `..` segments leave the root.
+- `skillFileIndexLinesOf(files)`: the load-note index of a skill's files, one `path (kind, size)`
+  line each, with a run of five or more consecutive numbered files in one folder collapsed, and the
+  count of the files past `SKILL_INDEX_MAX_LINES`.
+- `skillTextWindowOf({ text, offset, limit })`: the lines a bundled-text read returns, bounded by
+  `SKILL_TEXT_LINE_LIMIT` lines, `SKILL_TEXT_LINE_CHARS` characters a line and
+  `SKILL_TEXT_BYTE_LIMIT` bytes, with the line to resume from.
 - `skillSuggestionStateOf({ events })`: the last `SKILL_SUGGEST_TURNS` operator messages, each with
   the agent's last reply, and the skills already loaded. An operator message still waiting in the
   inbox counts as the latest turn, and `trigger` names it as `inbox:<id>`. Nothing when the latest
@@ -75,10 +83,10 @@ The source of the six built-in skills is `plugins/skills/skills`. Run `bun run g
 
 ### The tools the model sees
 
-| Tool           | What it does                                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `skill`        | Load the skill named `name`. `arguments` names the subject of the task; `path` reads one file the skill bundles. |
-| `skill_manage` | `install`, `edit` or `delete` a skill in the `user`, `group`, `project` or `repo` layer.                         |
+| Tool           | What it does                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skill`        | Load the skill named `name`. `arguments` names the subject of the task; `path` reads one file the skill bundles, with `offset` and `limit` for paging a long text file. A PNG, JPEG, GIF or WebP comes back as a picture. |
+| `skill_manage` | `install`, `edit` or `delete` a skill in the `user`, `group`, `project` or `repo` layer.                                                                                                                                  |
 
 `install` and `edit` need `body`. `edit` replaces `SKILL.md`, or the file that `path` names in the skill directory. A cloud `edit` also needs `baseRevision`. `install` refuses a cloud skill that already exists.
 
@@ -92,6 +100,14 @@ package.
 `skills-suggestion` and `skills-listing` hooks and the pod's `slash` source. `SKILL_TOOLS` names the two tools, and `SKILL_CHILD_DENIED` keeps `skill_manage` off a sub-agent. `skillsResource(options)`
 builds the resource alone. It watches `<project>/.agents/skills` and the cloud `Skills` setting,
 and it announces `skills-changed` with the whole catalogue.
+
+A load of a skill without a directory on the machine (built-in or cloud) appends a bounded index of
+the files it bundles: one `path (kind, size)` line each, sorted by path, with a run of five or more
+consecutive numbered files in one folder collapsed to one line and the remainder counted. `noteOf`
+builds it from `BUILT_IN_SKILL_CATALOGUE` and the cloud `SkillFile` rows through
+`skillFileIndexLinesOf`. `skillFileOf` loads one bundled file as text or bytes:
+`skillFileOutcomeOf` then returns the text window, an image part, or a refusal that names the kind
+and the size.
 
 `slash(ctx).names()` is every user-invocable skill of the catalogue, including one that sets
 `disable-model-invocation`, because the operator may still type it. `slash(ctx).load({name,

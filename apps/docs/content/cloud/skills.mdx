@@ -44,7 +44,7 @@ The frontmatter carries `name` and `description`. The name is what you type to i
 | `user-invocable` | Defaults to true. False keeps the skill out of the slash menu |
 | `disable-model-invocation` | Defaults to false. True keeps the agent from loading it on its own |
 
-Use a folder rather than a flat file when the skill has more than a body: reference a bundled file by its path, and the agent reads it with the `skill` tool's `path` argument. In a folder skill that path is relative to the skill's folder; in a flat `name.md` it is relative to `.agents/skills`.
+Use a folder rather than a flat file when the skill has more than a body: reference a bundled file by its path, and the agent reads it with the `skill` tool's `path` argument. In a folder skill that path is relative to the skill's folder. A flat `name.md` skill bundles no other file, so `path` is refused for it. A link inside a nested file is relative to that file, so `../assets/page.jpg` resolves from there to a path from the skill root.
 
 ## Choose the scope
 
@@ -87,6 +87,8 @@ Type `/` in the message box. The menu lists the skills you can invoke beside the
 
 A skill body can use `$ARGUMENTS` for the whole line after the name and `$1` to `$9` for single words.
 
+A built-in or Cloud skill has no folder on the machine, so loading it also lists the files it bundles, one `path (kind, size)` line each, with a long run of numbered pictures shown as one line. The agent reads one with `skill` and `path`. A picture comes back as an image it can look at; any other binary is refused by kind and size.
+
 The agent also loads a skill without being asked when its description matches the task. **Settings → Behaviour → Agent** has **Suggest a skill per turn**: the classifier reads the last three messages and the agent's replies, asks one yes or no question per likely skill, and names at most one with its score as a hint the agent may ignore. It stays quiet when nothing scores high enough or two skills are close, and it is off entirely when no classifier is configured.
 
 In the terminal client, `/skills` lists the skills the session can run.
@@ -105,6 +107,6 @@ Atlas also ships built-in skills that need no setup: `atlas` for how Atlas itsel
 - **The name is not in the menu.** Check the frontmatter. A missing `description` leaves the agent with nothing to route on, `user-invocable: false` hides the skill from the slash menu, and a name that differs from its folder is the one you have to type.
 - **A different skill runs.** Two scopes hold the same name. Open the list for the scope you edited and compare it with the repository's `.agents/skills`.
 - **The agent ignores the skill.** Its description did not match the task. Start the message with `/name` and send it.
-- **A bundled file is missing.** Paths are relative to the skill's own directory. A folder skill resolves them from its folder. A flat `.agents/skills/name.md` resolves them from `.agents/skills`, so a file in that folder is readable but a sibling folder must be named by its path from there.
+- **A bundled file is missing.** Paths are relative to the skill's own directory. A folder skill resolves them from its folder. A flat `.agents/skills/name.md` skill has no folder of its own, so it bundles no other file.
 
 [Writing a skill](/cloud/writing-skills) is the cookbook, and [Configuration](/cloud/configuration) shows where skills sit beside instructions and memory.

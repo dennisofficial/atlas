@@ -116,3 +116,18 @@ export const textOf = async (args: {
   if (answer.value.op !== 'readFile') return { ok: false, reason: WRONG_ANSWER }
   return { ok: true, value: answer.value.value }
 }
+
+export const bytesOf = async (args: {
+  ctx: Ctx
+  path: string
+  signal?: AbortSignal | undefined
+}): Promise<DaemonCall<Uint8Array>> => {
+  const answer = await run({
+    ctx: args.ctx,
+    signal: args.signal,
+    op: { op: 'readBytes', path: args.path },
+  })
+  if (!answer.ok) return answer
+  if (answer.value.op !== 'readBytes') return { ok: false, reason: WRONG_ANSWER }
+  return { ok: true, value: new Uint8Array(Buffer.from(answer.value.value, 'base64')) }
+}

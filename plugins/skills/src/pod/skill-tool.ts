@@ -1,5 +1,3 @@
-import { isAbsolute, join } from 'node:path'
-
 import {
   EToolEffect,
   SchemaTool,
@@ -10,46 +8,35 @@ import {
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
+import { skillPathOf } from '../core'
 import { catalogueOf } from './catalogue-source'
-import type { BuiltInFile } from './builtin-files'
-import { textOf } from './daemon'
-import type { CloudSkillBody } from './port'
 import type { SkillsPodOptions } from './resources'
 import {
   entryPathOf,
-  isBuiltInSkill,
-  isCloudSkill,
-  isRepoSkill,
+  isFlatRepoSkill,
   loadSkillBodyOf,
   SKILLS_UNREADABLE_REASON,
   unknownReason,
 } from './skill-body'
-import type { CatalogueSkill, CloudCatalogueSkill } from './types'
-
-const isBinaryFile = (file: BuiltInFile): file is { path: string; binary: string } =>
-  'binary' in file
+import { skillFileOf } from './skill-file'
+import { skillFileOutcomeOf } from './skill-file-outcome'
+import type { CatalogueSkill } from './types'
 
 const inputSchema = z.strictObject({
   name: z.string().min(1),
   arguments: z.string().optional(),
   path: z.string().min(1).optional(),
+  offset: z.number().int().min(1).optional(),
+  limit: z.number().int().min(1).optional(),
 })
 
 const description = [
   'Load a skill: a packaged set of instructions for one kind of work, which becomes your procedure for it.',
   'Call it whenever a skill listed in your system prompt covers the task in front of you, before you plan an approach of your own. The packaged instructions know things about this project directory that you cannot infer.',
   'Pass name exactly as the listing spells it, and arguments only when the task has a subject the skill should be pointed at. Most skills need none.',
-  'Pass path to read one file a skill bundles: the path is relative to the skill\u2019s own directory.',
+  'Pass path to read one file a skill bundles: the path is relative to the skill root. A link inside a nested file is relative to that file, so resolve it from there to a path from the skill root.',
+  'A PNG, JPEG, GIF or WebP file comes back as a picture you can look at when it is small enough to send. Pass offset to start at a given 1-based line and limit to cap how many lines come back from a long text file.',
 ].join(' ')
-
-const isInsideDirectory = (path: string): boolean =>
-  !isAbsolute(path) && path.split('/').every((segment) => segment !== '..')
-
-const cloudEntryOf = (skill: CloudCatalogueSkill) => ({
-  name: skill.name,
-  description: skill.description,
-  scope: skill.scope,
-})
 
 export class SkillTool extends SchemaTool<typeof inputSchema> {
   readonly name = 'skill'
@@ -87,67 +74,50 @@ export class SkillTool extends SchemaTool<typeof inputSchema> {
         reason: `the ${found.name} skill sets disable-model-invocation, so only the operator can load it`,
       }
 
-    if (input.path !== undefined) return await this.readFile({ skill: found, path: input.path })
+    if (input.path !== undefined)
+      return await this.readFile({
+        skill: found,
+        path: input.path,
+        offset: input.offset,
+        limit: input.limit,
+      })
     return await this.loadBody({ skill: found, arguments: input.arguments })
   }
 
-  private async readFile(args: { skill: CatalogueSkill; path: string }): Promise<ToolOutcome> {
-    if (!isInsideDirectory(args.path))
-      return {
-        ok: false,
-        reason: `"${args.path}" is not a path inside the ${args.skill.name} skill`,
-      }
-
-    const binary = isBuiltInSkill(args.skill)
-      ? args.skill.files.find(
-          (file) => isBinaryFile(file) && file.path.toLowerCase() === args.path.toLowerCase(),
-        )
-      : undefined
-    if (binary !== undefined && isBinaryFile(binary))
-      return {
-        ok: false,
-        reason: `"${args.path}" is a ${binary.binary} file in the ${args.skill.name} skill, so it cannot be read as text`,
-      }
-
-    const bundled = await this.bundledText({ skill: args.skill, path: args.path })
-    if (bundled === null)
-      return {
-        ok: false,
-        reason: `the ${args.skill.name} skill bundles no readable file at "${args.path}"`,
-      }
-    return {
-      ok: true,
-      output: {
-        name: args.skill.name,
-        path: args.path,
-        text: bundled.text,
-        revision: bundled.revision,
-        hash: bundled.hash,
-      },
-      modelText: bundled.text,
-    }
-  }
-
-  private async bundledText(args: {
+  private async readFile(args: {
     skill: CatalogueSkill
     path: string
-  }): Promise<CloudSkillBody | null> {
-    if (isCloudSkill(args.skill)) {
-      const cloud = this.options.cloud(this.ctx)
-      return await cloud.file(cloudEntryOf(args.skill), args.path)
-    }
-    if (isBuiltInSkill(args.skill)) {
-      const found = args.skill.files.find(
-        (file) => !isBinaryFile(file) && file.path.toLowerCase() === args.path.toLowerCase(),
-      )
-      return found === undefined || isBinaryFile(found)
-        ? null
-        : { text: found.text, revision: 0, hash: '' }
-    }
-    if (!isRepoSkill(args.skill)) return null
+    offset?: number | undefined
+    limit?: number | undefined
+  }): Promise<ToolOutcome> {
+    const inside = skillPathOf(args.path)
+    if (!inside.ok)
+      return {
+        ok: false,
+        reason: `"${args.path}" is not a path inside the ${args.skill.name} skill: ${inside.reason}`,
+      }
 
-    const read = await textOf({ ctx: this.ctx, path: join(args.skill.directory, args.path) })
-    return read.ok ? { text: read.value, revision: 0, hash: '' } : null
+    if (isFlatRepoSkill(args.skill))
+      return {
+        ok: false,
+        reason: `the ${args.skill.name} skill is a single file rather than a directory, so it bundles no other file to read`,
+      }
+
+    const read = await skillFileOf({
+      ctx: this.ctx,
+      cloud: this.options.cloud(this.ctx),
+      skill: args.skill,
+      path: inside.path,
+    })
+    if (!read.ok) return { ok: false, reason: read.reason }
+
+    return skillFileOutcomeOf({
+      name: args.skill.name,
+      path: inside.path,
+      file: read.file,
+      offset: args.offset,
+      limit: args.limit,
+    })
   }
 
   private async loadBody(args: {

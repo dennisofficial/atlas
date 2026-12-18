@@ -146,6 +146,7 @@ const snapshottedSkillSchema = z.discriminatedUnion('origin', [
     origin: z.literal(ESkillOrigin.Repo),
     directory: z.string(),
     entryPath: z.string(),
+    singleFile: z.boolean().default(false),
   }),
   z.object({
     ...skillFields,
