@@ -12,8 +12,8 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { nullIfMissing } from './interrupted'
 import { writeFileAtomically } from './atomic-write'
+import { probeFileContent, requireFileContent, type ContentProbe } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { filePathSchema, resolveToolPath, toLf } from './file-text'
 import type { PathEnvironment } from '../runtime/session-paths'
@@ -40,8 +40,7 @@ const created = (path: string): string => `File created successfully at: ${path}
 async function createFile(args: {
   path: string
   newString: string
-  existing: string | null
-  mode: number | undefined
+  probe: ContentProbe
   files: AgentFileSystemPort
   threadId: ThreadId
 }): Promise<ToolOutcome> {
@@ -53,16 +52,20 @@ async function createFile(args: {
     }
   }
 
-  if (args.existing !== null && args.existing.trim() !== '') {
+  const existing = args.probe.stats === null ? null : requireFileContent(args.probe)
+
+  if (existing !== null && existing.trim() !== '') {
     return { ok: false, reason: 'Cannot create new file: the file already exists.' }
   }
 
   await writeFileAtomically({
     path: args.path,
     content: args.newString,
-    mode: args.mode,
+    mode: args.probe.stats?.mode,
     files: args.files,
     threadId: args.threadId,
+    parentExists: args.probe.stats !== null,
+    firstLinkTarget: args.probe.linkTarget,
   })
 
   return {
@@ -71,27 +74,27 @@ async function createFile(args: {
       path: args.path,
       diff: renderUnifiedDiff({
         path: args.path,
-        oldContent: args.existing,
+        oldContent: existing,
         newContent: args.newString,
       }),
     },
-    modelText: args.existing === null ? created(args.path) : updated(args.path),
+    modelText: existing === null ? created(args.path) : updated(args.path),
   }
 }
 
 async function replaceInFile(args: {
   path: string
+  raw: string
   oldString: string
   newString: string
   replaceAll: boolean
   mode: number
   files: AgentFileSystemPort
   threadId: ThreadId
+  firstLinkTarget: string | null
 }): Promise<ToolOutcome> {
-  const raw = await args.files.readFile({ path: args.path, threadId: args.threadId })
-
   const replaced = replaceInContent({
-    content: raw,
+    content: args.raw,
     oldString: args.oldString,
     newString: args.newString,
     replaceAll: args.replaceAll,
@@ -104,6 +107,8 @@ async function replaceInFile(args: {
     mode: args.mode,
     files: args.files,
     threadId: args.threadId,
+    parentExists: true,
+    firstLinkTarget: args.firstLinkTarget,
   })
 
   return {
@@ -112,7 +117,7 @@ async function replaceInFile(args: {
       path: args.path,
       diff: renderUnifiedDiff({
         path: args.path,
-        oldContent: toLf(raw),
+        oldContent: toLf(args.raw),
         newContent: toLf(replaced.content),
       }),
     },
@@ -156,18 +161,17 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
       threadId,
       path,
       write: async (): Promise<ToolOutcome> => {
-        const stats = await this.files.stat({ path, threadId }).catch(nullIfMissing)
+        const probe = await probeFileContent({ path, files: this.files, threadId })
+        const { stats } = probe
         if (stats !== null && !stats.isFile()) {
           return { ok: false, reason: `${path} is not a regular file.` }
         }
 
         if (oldString === '') {
-          const existing = stats === null ? null : await this.files.readFile({ path, threadId })
           return await createFile({
             path,
             newString,
-            existing,
-            mode: stats?.mode,
+            probe,
             files: this.files,
             threadId,
           })
@@ -177,12 +181,14 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
 
         return await replaceInFile({
           path,
+          raw: requireFileContent(probe),
           oldString,
           newString,
           replaceAll: replaceAll ?? false,
           mode: stats.mode,
           files: this.files,
           threadId,
+          firstLinkTarget: probe.linkTarget,
         })
       },
     })

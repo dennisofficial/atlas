@@ -16,10 +16,16 @@ async function resolveLinkChain(args: {
   path: string
   files: AgentFileSystemPort
   threadId?: ThreadId | undefined
+  firstTarget?: string | null | undefined
 }): Promise<string> {
   let current = args.path
+  let pending = args.firstTarget
   for (let hop = 0; hop < MAX_LINK_HOPS; hop++) {
-    const target = await args.files.readLink({ path: current, threadId: args.threadId })
+    const target =
+      pending === undefined
+        ? await args.files.readLink({ path: current, threadId: args.threadId })
+        : pending
+    pending = undefined
     if (target === null) return current
     current = isAbsolute(target) ? target : join(dirname(current), target)
   }
@@ -32,10 +38,19 @@ export async function writeFileAtomically(args: {
   mode?: number | undefined
   files: AgentFileSystemPort
   threadId?: ThreadId | undefined
+  parentExists?: boolean | undefined
+  firstLinkTarget?: string | null | undefined
 }): Promise<number> {
   const { files } = args
-  const path = await resolveLinkChain({ path: args.path, files, threadId: args.threadId })
-  await files.mkdir({ path: dirname(path), threadId: args.threadId })
+  const path = await resolveLinkChain({
+    path: args.path,
+    files,
+    threadId: args.threadId,
+    firstTarget: args.firstLinkTarget,
+  })
+  if (args.parentExists !== true) {
+    await files.mkdir({ path: dirname(path), threadId: args.threadId })
+  }
 
   const temporary = temporaryBeside(path)
   const mode = args.mode === undefined ? DEFAULT_FILE_MODE : args.mode & PERMISSION_BITS

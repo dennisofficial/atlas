@@ -11,8 +11,8 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { nullIfMissing } from './interrupted'
 import { writeFileAtomically } from './atomic-write'
+import { probeFileContent, requireFileContent } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { filePathSchema, resolveToolPath, toLf } from './file-text'
 import type { PathEnvironment } from '../runtime/session-paths'
@@ -83,11 +83,12 @@ export class MultiEditTool extends SchemaTool<typeof inputSchema> {
           }
         }
 
-        const stats = await this.files.stat({ path, threadId }).catch(nullIfMissing)
+        const probe = await probeFileContent({ path, files: this.files, threadId })
+        const { stats } = probe
         if (stats === null) return { ok: false, reason: `File does not exist: ${path}` }
         if (!stats.isFile()) return { ok: false, reason: `${path} is not a regular file.` }
 
-        const raw = await this.files.readFile({ path, threadId })
+        const raw = requireFileContent(probe)
 
         let content = raw
         for (const [index, edit] of input.edits.entries()) {
@@ -106,7 +107,15 @@ export class MultiEditTool extends SchemaTool<typeof inputSchema> {
           content = replaced.content
         }
 
-        await writeFileAtomically({ path, content, mode: stats.mode, files: this.files, threadId })
+        await writeFileAtomically({
+          path,
+          content,
+          mode: stats.mode,
+          files: this.files,
+          threadId,
+          parentExists: true,
+          firstLinkTarget: probe.linkTarget,
+        })
 
         return {
           ok: true,
