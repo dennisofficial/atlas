@@ -128,4 +128,33 @@ describe('pollWorkflowRunSubscriptions fairness', () => {
     expect(reads.calls).toContain('run:ghu_1:9001')
     expect(reads.calls).toContain('run:ghu_2:9001')
   })
+
+  it('pauses only the refused credential instead of the whole sweep', async () => {
+    await seedRunRow({ id: 'a', userId: USER, branch: '#run:9001' })
+    await seedRunRow({ id: 'b', userId: 'usr-2', threadId: 'thr_other', branch: '#run:9002' })
+    await ensureUsers('usr-2')
+    const reads = readsStub({
+      runOf: ({ token }) =>
+        token === 'ghu_1'
+          ? new GithubHttpBudgetUnavailable()
+          : runOf({ status: 'in_progress', conclusion: null }),
+    })
+    const warns: string[] = []
+
+    const notified = await pollWorkflowRunSubscriptions({
+      findToken: async ({ userId }) => (userId === USER ? 'ghu_1' : 'ghu_2'),
+      reads,
+      tracking: trackingOfRepos({}),
+      logger: {
+        log: () => undefined,
+        error: () => undefined,
+        warn: (message: string) => warns.push(message),
+      },
+      now: new Date(0),
+    })
+
+    expect(notified).toBe(0)
+    expect(reads.calls).toContain('run:ghu_2:9002')
+    expect(warns).toHaveLength(1)
+  })
 })

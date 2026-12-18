@@ -1,3 +1,4 @@
+import { db } from '@dltech/atlas-db'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 import { describe, expect, it } from 'bun:test'
 import { ETargetOutcome } from '@dltech/atlas-core'
@@ -294,5 +295,146 @@ describe('sweep reads a lapsed pull on the transport that covers its repo', () =
 
   it('reads a lapsed pull once more on a polled repo', async () => {
     expect(await readsOf(POLLED_REPO)).toEqual({ lookedUp: [41], refreshed: [] })
+  })
+})
+
+const nextDueOfId = async (id: string): Promise<number> => {
+  const row = await db.orm.public.GithubTrackingTarget.where({ id }).first()
+  if (row === null || row === undefined) throw new Error(`target ${id} is gone`)
+  return row.nextDueAt.getTime()
+}
+
+const seedPolledPull = async (args: { repoFullName: string; prNumber: number; state: string }) => {
+  await ensureUsers('usr_1')
+  const target = await seedTarget(0, {
+    kind: 'pull-request',
+    repoFullName: args.repoFullName,
+    branch: '',
+    prNumber: args.prNumber,
+    liveUntil: new Date(Date.now() + 3_600_000),
+  })
+  await seedPrState({
+    repoFullName: args.repoFullName,
+    prNumber: args.prNumber,
+    state: args.state,
+    headBranch: 'dennis/topic',
+    headRepoFullName: args.repoFullName,
+    updatedAt: new Date(Date.now() - 2 * 60 * 1_000),
+  })
+  return target
+}
+
+describe('sweep cadence follows the subscription delivery uses', () => {
+  useTestDatabase()
+
+  const readsAll = () =>
+    queueDeps({
+      lookUp: async () => ({ outcome: ETargetOutcome.LookedUp }),
+      refresh: async () => ({ outcome: ETargetOutcome.Polled }),
+    })
+
+  it('gives a branch-only subscriber the fast cadence', async () => {
+    const target = await seedPolledPull({ repoFullName: POLLED_REPO, prNumber: 77, state: 'open' })
+    await seedSubscription({
+      userId: 'usr_1',
+      repoFullName: POLLED_REPO,
+      branch: 'dennis/topic',
+      prNumber: null,
+      pollBacked: true,
+    })
+
+    await sweep(readsAll())
+
+    expect((await nextDueOfId(target.id)) - Date.now()).toBeLessThanOrEqual(60_000)
+  })
+
+  it('does not let a same-number subscription in another repo hide a real one', async () => {
+    await seedSubscription({ userId: 'usr_1', repoFullName: 'compai/other', prNumber: 5 })
+    const target = await seedPolledPull({ repoFullName: POLLED_REPO, prNumber: 5, state: 'open' })
+    await seedSubscription({ userId: 'usr_1', repoFullName: POLLED_REPO, prNumber: 5 })
+
+    await sweep(readsAll())
+
+    expect((await nextDueOfId(target.id)) - Date.now()).toBeLessThanOrEqual(60_000)
+  })
+
+  it('does not let a same-number subscription in another repo count as one', async () => {
+    await seedSubscription({ userId: 'usr_1', repoFullName: 'compai/other', prNumber: 6 })
+    const target = await seedPolledPull({ repoFullName: POLLED_REPO, prNumber: 6, state: 'open' })
+
+    await sweep(readsAll())
+
+    expect((await nextDueOfId(target.id)) - Date.now()).toBeGreaterThan(120_000)
+  })
+
+  it('ignores an expired subscription', async () => {
+    const target = await seedPolledPull({ repoFullName: POLLED_REPO, prNumber: 7, state: 'open' })
+    await seedSubscription({
+      userId: 'usr_1',
+      repoFullName: POLLED_REPO,
+      prNumber: 7,
+      liveUntil: new Date(Date.now() - 60_000),
+    })
+
+    await sweep(readsAll())
+
+    expect((await nextDueOfId(target.id)) - Date.now()).toBeGreaterThan(120_000)
+  })
+})
+
+describe('sweep rests a closed pull on the slow cadence', () => {
+  useTestDatabase()
+
+  const readsAll = () =>
+    queueDeps({
+      lookUp: async () => ({ outcome: ETargetOutcome.LookedUp }),
+      refresh: async () => ({ outcome: ETargetOutcome.Polled }),
+    })
+
+  it('keeps a subscribed closed pull polling slowly so a reopen is still seen', async () => {
+    const target = await seedPolledPull({ repoFullName: POLLED_REPO, prNumber: 8, state: 'closed' })
+    await seedSubscription({
+      userId: 'usr_1',
+      repoFullName: POLLED_REPO,
+      prNumber: 8,
+      liveUntil: new Date(Date.now() + 3_600_000),
+    })
+
+    await sweep(readsAll())
+
+    expect((await nextDueOfId(target.id)) - Date.now()).toBeGreaterThan(120_000)
+  })
+
+  it('gives a subscribed open pull the fast cadence', async () => {
+    const target = await seedPolledPull({ repoFullName: POLLED_REPO, prNumber: 9, state: 'open' })
+    await seedSubscription({ userId: 'usr_1', repoFullName: POLLED_REPO, prNumber: 9 })
+
+    await sweep(readsAll())
+
+    expect((await nextDueOfId(target.id)) - Date.now()).toBeLessThanOrEqual(60_000)
+  })
+})
+
+describe('sweep keys a refused lane by credential', () => {
+  useTestDatabase()
+
+  it('refuses only the credential that hit the wall', async () => {
+    await ensureUsers('usr_1', 'usr_2')
+    await seedTarget(0, { userId: 'usr_1', nextDueAt: new Date(Date.now() - 2_000) })
+    await seedTarget(1, { userId: 'usr_2', nextDueAt: new Date(Date.now() - 1_000) })
+    const served: string[] = []
+
+    await sweep(
+      queueDeps({
+        lookUp: async (target) => {
+          if (target.userId === 'usr_1') return { outcome: ETargetOutcome.BudgetRefused }
+          served.push(target.userId)
+          return { outcome: ETargetOutcome.LookedUp }
+        },
+        refresh: lookUpNothing,
+      }),
+    )
+
+    expect(served).toEqual(['usr_2'])
   })
 })

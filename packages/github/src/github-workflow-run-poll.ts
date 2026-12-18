@@ -6,10 +6,8 @@ import type { RepoTracking } from './github-repo-coverage'
 import { credentialFingerprint, isGithubBudgetParked } from './github-request-budget'
 import { WORKFLOW_RUN_KIND, runSelectorOf, type RunSelector } from './github-run-selector'
 import type { GithubWorkflow, WorkflowRunReads } from './github-run-reads'
-import type {
-  GithubWorkflowRunWebhookJob,
-  GithubWorkflowRunWebhookRun,
-} from './github-webhook.types'
+import type { GithubWorkflowRunWebhookRun } from './github-webhook.types'
+import { readOnceOf, type Reads } from './github-workflow-run-poll-reads'
 import {
   deliverFinishedRun,
   runMatchesSelector,
@@ -17,10 +15,8 @@ import {
 } from './github-workflow-run-webhook'
 
 const FAILURE_CONCLUSION = 'failure'
-const LISTED_RUNS = 10
 const POLL_BATCH = 50
 const SWEEP_MS = 60_000
-const MAX_WORKFLOW_PAGES = 20
 
 export type WorkflowRunPollDeps = {
   findToken: (args: { userId: string }) => Promise<string | undefined>
@@ -65,94 +61,6 @@ const tokenCacheOf = (findToken: WorkflowRunPollDeps['findToken']): Tokens => {
   return async (userId) => {
     if (!held.has(userId)) held.set(userId, await findToken({ userId }))
     return held.get(userId)
-  }
-}
-
-type Reads = {
-  runOf: (args: {
-    token: string
-    repoFullName: string
-    runId: number
-  }) => Promise<GithubWorkflowRunWebhookRun>
-  failedJobsOf: (args: {
-    token: string
-    repoFullName: string
-    runId: number
-  }) => Promise<GithubWorkflowRunWebhookJob[]>
-  workflowsOf: (args: { token: string; repoFullName: string }) => Promise<readonly GithubWorkflow[]>
-  runsOf: (args: {
-    token: string
-    repoFullName: string
-    workflowId: number
-    branch: string
-  }) => Promise<GithubWorkflowRunWebhookRun[]>
-}
-
-const once = <T>(args: {
-  held: Map<string, Promise<T>>
-  key: string
-  read: () => Promise<T>
-}): Promise<T> => {
-  const cached = args.held.get(args.key)
-  if (cached !== undefined) return cached
-  const fresh = args.read().catch((failure: unknown) => {
-    args.held.delete(args.key)
-    throw failure
-  })
-  args.held.set(args.key, fresh)
-  return fresh
-}
-
-const readWorkflows = async (args: {
-  source: WorkflowRunReads
-  token: string
-  repoFullName: string
-}): Promise<readonly GithubWorkflow[]> => {
-  const held: GithubWorkflow[] = []
-  for (let page = 1; page <= MAX_WORKFLOW_PAGES; page += 1) {
-    const answer = await args.source.listWorkflows({
-      token: args.token,
-      repoFullName: args.repoFullName,
-      page,
-    })
-    held.push(...answer.workflows)
-    if (answer.workflows.length === 0 || held.length >= answer.totalCount) break
-  }
-  return held
-}
-
-const readOnceOf = (source: WorkflowRunReads): Reads => {
-  const runs = new Map<string, Promise<GithubWorkflowRunWebhookRun>>()
-  const jobs = new Map<string, Promise<GithubWorkflowRunWebhookJob[]>>()
-  const workflows = new Map<string, Promise<readonly GithubWorkflow[]>>()
-  const lists = new Map<string, Promise<GithubWorkflowRunWebhookRun[]>>()
-  const keyOf = (args: { token: string; repoFullName: string }): string =>
-    `${credentialFingerprint(args.token)}#${args.repoFullName}`
-  return {
-    runOf: (args) =>
-      once({
-        held: runs,
-        key: `${keyOf(args)}#${args.runId}`,
-        read: () => source.readRun(args),
-      }),
-    failedJobsOf: (args) =>
-      once({
-        held: jobs,
-        key: `${keyOf(args)}#${args.runId}`,
-        read: () => source.readFailedJobs(args),
-      }),
-    workflowsOf: (args) =>
-      once({
-        held: workflows,
-        key: `${keyOf(args)}#workflows`,
-        read: () => readWorkflows({ source, token: args.token, repoFullName: args.repoFullName }),
-      }),
-    runsOf: (args) =>
-      once({
-        held: lists,
-        key: `${keyOf(args)}#${args.workflowId}#${args.branch}`,
-        read: () => source.listWorkflowRuns({ ...args, perPage: LISTED_RUNS }),
-      }),
   }
 }
 
@@ -242,22 +150,20 @@ const pollWorkflowRow = async (args: {
 
 const pollRow = async (args: {
   row: Row<'GithubSubscription'>
-  tokens: Tokens
+  token: string
   reads: Reads
   warnUnresolved: (key: string) => void
 }): Promise<number> => {
   const selector = runSelectorOf(args.row.branch)
   if (selector === null) return 0
-  const token = await args.tokens(args.row.userId)
-  if (token === undefined) return 0
   const shared = {
     row: args.row,
-    token,
+    token: args.token,
     reads: args.reads,
     warnUnresolved: args.warnUnresolved,
   }
   return selector.selector === 'run'
-    ? pollRunRow({ row: args.row, selector, token, reads: args.reads })
+    ? pollRunRow({ row: args.row, selector, token: args.token, reads: args.reads })
     : pollWorkflowRow({ ...shared, selector })
 }
 
@@ -278,15 +184,22 @@ export async function pollWorkflowRunSubscriptions(deps: WorkflowRunPollDeps): P
     deps.logger.warn(`cannot resolve the workflow ${key}; skipping its polled rows this sweep`)
   }
   let notified = 0
+  const parked = new Set<string>()
   for (const row of batch) {
+    let credential: string | undefined
     try {
-      notified += await pollRow({ row, tokens, reads, warnUnresolved })
+      const token = await tokens(row.userId)
+      if (token === undefined) continue
+      credential = credentialFingerprint(token)
+      if (parked.has(credential)) continue
+      notified += await pollRow({ row, token, reads, warnUnresolved })
     } catch (failure) {
-      if (isGithubBudgetParked(failure)) {
+      if (isGithubBudgetParked(failure) && credential !== undefined) {
+        parked.add(credential)
         deps.logger.warn(
-          `GitHub budget refused the workflow-run poll; pausing the rest of this sweep: ${failureText(failure)}`,
+          `GitHub budget refused the workflow-run poll; pausing this credential for the rest of the sweep: ${failureText(failure)}`,
         )
-        break
+        continue
       }
       deps.logger.warn(
         `polling the workflow run for thread ${row.threadId} of ${row.repoFullName} failed: ${failureText(failure)}`,
