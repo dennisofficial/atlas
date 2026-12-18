@@ -9,6 +9,7 @@ import {
 } from '@dltech/atlas-core'
 
 import {
+  ESkillFileKind,
   SKILL_TEXT_LINE_CHARS,
   skillFileSizeOf,
   skillTextWindowOf,
@@ -22,9 +23,9 @@ const extensionOf = (path: string): string => {
   return dot > slash ? path.slice(dot + 1).toLowerCase() : ''
 }
 
-const typeLabelOf = (path: string, mediaType: string | null): string => {
-  if (mediaType !== null) return mediaType
-  const extension = extensionOf(path)
+const typeLabelOf = (args: { path: string; mediaType: string | null }): string => {
+  if (args.mediaType !== null) return args.mediaType
+  const extension = extensionOf(args.path)
   if (extension === 'pdf') return 'PDF'
   return extension === '' ? 'binary' : `${extension} binary`
 }
@@ -47,7 +48,7 @@ const textNoticeOf = (window: SkillTextWindow): string => {
 const textOutcomeOf = (args: {
   name: string
   path: string
-  file: Extract<LoadedSkillFile, { kind: 'text' }>
+  file: Extract<LoadedSkillFile, { kind: ESkillFileKind.Text }>
   offset?: number | undefined
   limit?: number | undefined
 }): ToolOutcome => {
@@ -63,7 +64,7 @@ const textOutcomeOf = (args: {
       reason: `"${args.path}" has ${window.totalLines} lines in the ${args.name} skill, so line ${String(args.offset ?? 1)} is past the end`,
     }
 
-  if (window.text === '')
+  if (window.totalLines === 0)
     return {
       ok: true,
       output: {
@@ -159,7 +160,7 @@ const imageOutcomeOf = (args: {
 }
 
 const refusalOf = (args: { name: string; path: string; bytes: Uint8Array }): ToolOutcome => {
-  const label = typeLabelOf(args.path, null)
+  const label = typeLabelOf({ path: args.path, mediaType: null })
   const size = skillFileSizeOf(args.bytes.byteLength)
   return {
     ok: false,
@@ -174,7 +175,7 @@ export const skillFileOutcomeOf = (args: {
   offset?: number | undefined
   limit?: number | undefined
 }): ToolOutcome => {
-  if (args.file.kind === 'text')
+  if (args.file.kind === ESkillFileKind.Text)
     return textOutcomeOf({
       name: args.name,
       path: args.path,

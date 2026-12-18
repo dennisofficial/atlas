@@ -55,8 +55,11 @@ const fileOf = async (args: {
     .where((file) => file.path.ilike(likeLiteralOf(args.path)))
     .select('path', 'content', 'isText', 'revision', 'contentHash')
     .all()
+  const exact = files.find((file) => file.path === args.path)
+  if (exact !== undefined) return exact
   const wanted = args.path.toLowerCase()
-  return files.find((file) => file.path.toLowerCase() === wanted) ?? null
+  const matches = files.filter((file) => file.path.toLowerCase() === wanted)
+  return matches.length === 1 ? (matches[0] ?? null) : null
 }
 
 export const skillTextOf = async (args: {

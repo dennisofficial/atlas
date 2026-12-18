@@ -1,5 +1,3 @@
-import { basename } from 'node:path'
-
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { builtInSkillEntry } from '../catalogue'
@@ -24,8 +22,6 @@ import type {
 
 const SUGGESTION_LIMIT = 3
 
-const SKILL_ENTRY_NAME = 'skill.md'
-
 export const SKILLS_UNREADABLE_REASON = 'the skills could not be read in this session'
 
 export const isRepoSkill = (skill: CatalogueSkill): skill is RepoCatalogueSkill =>
@@ -40,7 +36,7 @@ export const isCloudSkill = (skill: CatalogueSkill): skill is CloudCatalogueSkil
   skill.origin === ESkillOrigin.CloudProject
 
 export const isFlatRepoSkill = (skill: CatalogueSkill): boolean =>
-  isRepoSkill(skill) && basename(skill.entryPath).toLowerCase() !== SKILL_ENTRY_NAME
+  isRepoSkill(skill) && skill.singleFile
 
 export const cloudEntryOf = (skill: CloudCatalogueSkill): CloudSkillEntry => ({
   name: skill.name,

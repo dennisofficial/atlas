@@ -31,7 +31,8 @@ export const skillFileSizeOf = (byteLength: number): string => {
   return `${(byteLength / KILOBYTE / KILOBYTE).toFixed(1)} MB`
 }
 
-const labelOf = (kind: ESkillFileKind, count: number): string => {
+const labelOf = (args: { kind: ESkillFileKind; count: number }): string => {
+  const { kind, count } = args
   if (kind === ESkillFileKind.Image) return count === 1 ? 'image' : 'images'
   if (kind === ESkillFileKind.Text) return count === 1 ? 'text file' : 'text files'
   return count === 1 ? 'binary file' : 'binary files'
@@ -76,7 +77,7 @@ const collapsedLineOf = (run: CollapsedRun): IndexLine => {
   const count = run.members.length
   const lastPath = run.last.path.slice(run.last.path.lastIndexOf('/') + 1)
   return {
-    text: `${first.path} … ${lastPath} (${count} ${labelOf(run.kind, count)}, ${skillFileSizeOf(run.sizeBytes)} total)`,
+    text: `${first.path} … ${lastPath} (${count} ${labelOf({ kind: run.kind, count })}, ${skillFileSizeOf(run.sizeBytes)} total)`,
     files: count,
   }
 }

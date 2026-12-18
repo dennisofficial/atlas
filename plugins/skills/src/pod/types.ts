@@ -12,6 +12,7 @@ export type RepoCatalogueSkill = {
   origin: ESkillOrigin.Repo
   directory: string
   entryPath: string
+  singleFile: boolean
   warnings: readonly SkillWarning[]
 }
 

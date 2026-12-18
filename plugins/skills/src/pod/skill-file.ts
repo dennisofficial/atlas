@@ -5,6 +5,7 @@ import { imageMediaType } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { builtInSkillEntry } from '../catalogue'
+import { ESkillFileKind } from '../core'
 import type { BuiltInFile } from './builtin-files'
 import { builtInSkillsRoot } from './builtin-skills-root'
 import { bytesOf } from './daemon'
@@ -13,8 +14,8 @@ import { cloudEntryOf, isBuiltInSkill, isCloudSkill, isRepoSkill } from './skill
 import type { CatalogueSkill } from './types'
 
 export type LoadedSkillFile =
-  | { kind: 'text'; text: string; revision: number; hash: string }
-  | { kind: 'binary'; bytes: Uint8Array; revision: number; hash: string }
+  | { kind: ESkillFileKind.Text; text: string; revision: number; hash: string }
+  | { kind: ESkillFileKind.Binary; bytes: Uint8Array; revision: number; hash: string }
 
 export type SkillFileRead = { ok: true; file: LoadedSkillFile } | { ok: false; reason: string }
 
@@ -29,7 +30,7 @@ const directoryOfBuiltIn = (name: string): string => builtInSkillEntry(name)?.na
 
 const textFileOf = (text: string): SkillFileRead => ({
   ok: true,
-  file: { kind: 'text', text, revision: 0, hash: '' },
+  file: { kind: ESkillFileKind.Text, text, revision: 0, hash: '' },
 })
 
 const builtInFileOf = async (args: {
@@ -49,7 +50,10 @@ const builtInFileOf = async (args: {
       ok: false,
       reason: `the ${args.skill.name} skill bundles "${found.path}", but its bytes could not be read in this session`,
     }
-  return { ok: true, file: { kind: 'binary', bytes: new Uint8Array(bytes), revision: 0, hash: '' } }
+  return {
+    ok: true,
+    file: { kind: ESkillFileKind.Binary, bytes: new Uint8Array(bytes), revision: 0, hash: '' },
+  }
 }
 
 const bundledFileOf = async (args: {
@@ -65,7 +69,7 @@ const bundledFileOf = async (args: {
       ? {
           ok: true,
           file: {
-            kind: 'text',
+            kind: ESkillFileKind.Text,
             text: utf8Decoder.decode(found.bytes),
             revision: found.revision,
             hash: found.hash,
@@ -73,7 +77,12 @@ const bundledFileOf = async (args: {
         }
       : {
           ok: true,
-          file: { kind: 'binary', bytes: found.bytes, revision: found.revision, hash: found.hash },
+          file: {
+            kind: ESkillFileKind.Binary,
+            bytes: found.bytes,
+            revision: found.revision,
+            hash: found.hash,
+          },
         }
   }
   if (isBuiltInSkill(args.skill)) {
@@ -98,7 +107,7 @@ const repoFileOf = async (args: {
   if (mediaType !== null || read.value.includes(NUL_BYTE))
     return {
       ok: true,
-      file: { kind: 'binary', bytes: read.value, revision: 0, hash: '' },
+      file: { kind: ESkillFileKind.Binary, bytes: read.value, revision: 0, hash: '' },
     }
   return textFileOf(utf8Decoder.decode(read.value))
 }

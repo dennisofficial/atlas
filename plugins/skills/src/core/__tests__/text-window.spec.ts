@@ -34,6 +34,16 @@ describe('skillTextWindowOf', () => {
     expect(window.nextLine).toBe(SKILL_TEXT_LINE_LIMIT + 1)
   })
 
+  it('clamps an explicit limit to the line ceiling', () => {
+    const window = skillTextWindowOf({
+      text: numbered(SKILL_TEXT_LINE_LIMIT + 5),
+      limit: SKILL_TEXT_LINE_LIMIT + 50,
+    })
+    expect(window.text.split('\n')).toHaveLength(SKILL_TEXT_LINE_LIMIT)
+    expect(window.truncated).toBe(true)
+    expect(window.nextLine).toBe(SKILL_TEXT_LINE_LIMIT + 1)
+  })
+
   it('stops at the byte limit and counts the lines it clipped', () => {
     const long = 'x'.repeat(SKILL_TEXT_LINE_CHARS + 10)
     const window = skillTextWindowOf({

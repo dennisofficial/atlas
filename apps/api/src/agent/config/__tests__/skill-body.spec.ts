@@ -169,6 +169,35 @@ describe('skillTextOf', () => {
     ).toBeNull()
   })
 
+  it('prefers an exact path match and refuses an ambiguous case-insensitive one', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'alpha', scope: 'user' })
+    const skill = await db.orm.public.Skill.first({ userId: 'user-1', name: 'alpha' })
+    if (skill === null || skill === undefined) throw new Error('the fixture seeded no skill')
+    await seedFile({ db, skillId: skill.id, path: 'refs/One.md', text: 'upper' })
+    await seedFile({ db, skillId: skill.id, path: 'refs/one.md', text: 'lower' })
+
+    expect(
+      await skillTextOf({
+        db,
+        owner: OWNER,
+        scope: 'user',
+        name: 'alpha',
+        path: 'refs/one.md',
+      }),
+    ).toMatchObject({ text: 'lower' })
+    expect(
+      await skillTextOf({
+        db,
+        owner: OWNER,
+        scope: 'user',
+        name: 'alpha',
+        path: 'refs/ONE.MD',
+      }),
+    ).toBeNull()
+  })
+
   it('answers null for an unknown skill, an unknown file, and the other scope', async () => {
     const { db } = testDb()
     await seedOwner(db)

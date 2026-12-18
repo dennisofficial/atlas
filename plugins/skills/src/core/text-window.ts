@@ -32,7 +32,7 @@ export const skillTextWindowOf = (args: {
   limit?: number | undefined
 }): SkillTextWindow => {
   const firstLine = Math.max(args.offset ?? 1, 1)
-  const limit = Math.max(args.limit ?? SKILL_TEXT_LINE_LIMIT, 1)
+  const limit = Math.min(Math.max(args.limit ?? SKILL_TEXT_LINE_LIMIT, 1), SKILL_TEXT_LINE_LIMIT)
   const lines = linesOf(args.text)
   const totalLines = lines.length
   const kept: string[] = []
