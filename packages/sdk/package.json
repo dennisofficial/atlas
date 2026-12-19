@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tools": "./src/prebuilt/index.ts"
+    "./tools": "./src/prebuilt/index.ts",
+    "./remote": "./src/remote/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

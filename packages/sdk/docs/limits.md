@@ -31,6 +31,16 @@ These are the known limits of the in-process SDK.
   [Conversations](./conversations.md#send-an-image-or-a-file).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
+- The UI message stream carries assistant messages only. A user message is client state; seed it
+  from `restoreChat` or from what the page already drew. See [Draw a run](./ui-stream.md).
+- `createEventHub` holds the buffered events in memory. A restart loses what no reader had taken;
+  keep a durable copy of the rows when a page must replay across a restart. See
+  [Remote transport](./remote.md).
+- The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
+  as well as the request.
+- Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
+  gets through. The redactor covers assistant text, reasoning, user text, tool input and tool output;
+  it does not rewrite a file the agent wrote itself. See [Redaction](./redaction.md).
 
 ## Durability and scheduling
 

@@ -8,6 +8,7 @@ Use the AI SDK in either direction. Pass an AI SDK **model** into `createAgent` 
 | Validated output, detailed spend, message lanes or files      | Native `agent.send()` and a [TurnResult](./conversations.md#turn-outcomes)  |
 | An AI SDK result or live stream                               | `adapter.generate()` or `adapter.stream()`                                  |
 | A React chat route                                            | `createAgentUIStreamResponse` and [the web chatbot cookbook](./web-chat.md) |
+| A stored thread, or a run in another process, as UI chunks    | [`toUIMessageStream`](./ui-stream.md) and [`remoteEvents`](./remote.md)     |
 
 ## Generate or stream
 
@@ -209,3 +210,5 @@ return createAgentUIStreamResponse({
 Pass `abortSignal` for cancellation or `timeout` for an AI SDK deadline. When the signal reaches the active adapter, it calls `agent.interrupt()`. For an intentional pause or cancellation, use the [Atlas lifecycle methods](./durable.md#pause-stop-or-check-a-thread) on the owning handle. Both can end the stream as `interrupted`; read the thread status to decide what to do next.
 
 Forwarding `request.signal` treats a network disconnect as cancellation. To finish the turn after the tab closes, use a separate server-side signal as in the [web chatbot](./web-chat.md). After a reconnect, call [`restoreChat({ agent })`](./conversations.md#restore-a-chat-after-a-refresh) on the server and initialize `useChat` with the same ID and the restored messages. This restores committed replies and pending decisions, not individual token deltas. Don't send the prompt again.
+
+When the agent is not in the same process, or you want the saved thread as a chunk stream rather than JSON, use [`toUIMessageStream`](./ui-stream.md). It composes with `createUIMessageStreamResponse`, keeps parity with `restoreChat`, and accepts [remote events](./remote.md).

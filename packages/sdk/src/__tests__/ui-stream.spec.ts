@@ -1,0 +1,200 @@
+import { describe, expect, test } from 'bun:test'
+
+import { readUIMessageStream, type UIMessageChunk } from 'ai'
+
+import { type ChatMessage } from '../vercel/chat-types'
+import { type Agent, EAgentStatus, restoreChat, type RestoreChatOptions } from '../index'
+import { toUIMessageStream, uiMessageStreamResponse } from '../vercel/ui-stream'
+import { askOnce, partFor, twoAsks, withChat, writeTool } from './chat-fixture'
+
+const collect = async (stream: ReadableStream<UIMessageChunk>): Promise<ChatMessage[]> => {
+  const latest = new Map<string, ChatMessage>()
+  for await (const update of readUIMessageStream<ChatMessage>({ stream }))
+    latest.set(update.id, update)
+  return [...latest.values()]
+}
+
+const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null)) as unknown
+
+const normalized = (messages: readonly ChatMessage[]): unknown[] =>
+  messages.map((message) => ({
+    ...message,
+    parts: (plain(message.parts) as { id?: string; type: string }[]).map((part) =>
+      part.type === 'reasoning' ? { ...part, id: undefined } : part,
+    ),
+  })) as unknown[]
+
+const untilTurnEnd = async function* (agent: Agent, turns = 1) {
+  let ended = 0
+  for await (const event of agent.events()) {
+    yield event
+    if (event.type !== 'turn-end') continue
+    ended += 1
+    if (ended >= turns) return
+  }
+}
+
+const restoreOptions = {
+  includeReasoning: true,
+  includeToolInputs: true,
+  includeToolResults: true,
+} satisfies RestoreChatOptions
+
+describe('streaming a stored thread into UI chunks', () => {
+  test('reproduces the messages restoreChat returns', async () => {
+    await withChat(async (chat) => {
+      const ran: string[] = []
+      const tools = writeTool(ran)
+      const agent = chat.agent({ steps: [...askOnce, { text: 'written' }], tools })
+      await agent.send('write a.txt')
+      await agent.respondToApproval({ callId: 'c1', approved: true })
+
+      const restored = await restoreChat({ agent, ...restoreOptions })
+      const rows = (await agent.snapshot?.())?.rows ?? []
+      const streamed = await collect(toUIMessageStream(rows, restoreOptions))
+
+      expect(normalized(streamed)).toEqual(
+        normalized(restored.messages.filter((message) => message.role === 'assistant')),
+      )
+      expect(partFor({ status: restored.status, messages: streamed }, 'c1')).toMatchObject({
+        state: 'output-available',
+        output: 'wrote a.txt',
+      })
+    })
+  })
+
+  test('replays a pending approval with its input and approval id', async () => {
+    await withChat(async (chat) => {
+      const tools = writeTool([])
+      const agent = chat.agent({ steps: askOnce, tools })
+      await agent.send('write a.txt')
+
+      const restored = await restoreChat({ agent, ...restoreOptions })
+      const rows = (await agent.snapshot?.())?.rows ?? []
+      const streamed = await collect(toUIMessageStream(rows, restoreOptions))
+
+      expect(normalized(streamed)).toEqual(normalized(restored.messages.slice(1)))
+      const part = partFor({ status: restored.status, messages: streamed }, 'c1')
+      expect(part?.state).toBe('approval-requested')
+      expect(part?.input).toEqual({ path: 'a.txt' })
+      expect(part?.approval?.id).toBe('c1')
+    })
+  })
+
+  test('keeps a withheld tool result withheld without the option', async () => {
+    await withChat(async (chat) => {
+      const tools = writeTool([])
+      const agent = chat.agent({ steps: [...askOnce, { text: 'written' }], tools })
+      await agent.send('write a.txt')
+      await agent.respondToApproval({ callId: 'c1', approved: true })
+
+      const rows = (await agent.snapshot?.())?.rows ?? []
+      const streamed = await collect(toUIMessageStream(rows))
+
+      expect(
+        partFor(
+          { status: { status: EAgentStatus.Completed, pendingInputs: 0 }, messages: streamed },
+          'c1',
+        ),
+      ).toMatchObject({ state: 'input-available' })
+      expect(
+        partFor(
+          { status: { status: EAgentStatus.Completed, pendingInputs: 0 }, messages: streamed },
+          'c1',
+        )?.input,
+      ).toBeUndefined()
+    })
+  })
+
+  test('separates a second pending approval from an answered first call', async () => {
+    await withChat(async (chat) => {
+      const tools = writeTool([])
+      const agent = chat.agent({ steps: twoAsks, tools })
+      await agent.send('write both')
+      await agent.respondToApproval({ callId: 'c1', approved: true })
+
+      const rows = (await agent.snapshot?.())?.rows ?? []
+      const streamed = await collect(toUIMessageStream(rows, restoreOptions))
+      const messages = {
+        status: { status: EAgentStatus.AwaitingApproval, pendingInputs: 0, callId: 'c2' },
+        messages: streamed,
+      }
+
+      expect(partFor(messages, 'c1')?.state).toBe('output-available')
+      expect(partFor(messages, 'c2')).toMatchObject({
+        state: 'approval-requested',
+        input: { path: 'b.txt' },
+      })
+    })
+  })
+})
+
+describe('streaming a live turn into UI chunks', () => {
+  test('shows the reply and the settled tool call', async () => {
+    await withChat(async (chat) => {
+      const tools = writeTool([])
+      const agent = chat.agent({ steps: [...askOnce, { text: 'written' }], tools })
+      const stream = toUIMessageStream(untilTurnEnd(agent, 2), restoreOptions)
+      const collected = collect(stream)
+      await agent.send('write a.txt')
+      await agent.respondToApproval({ callId: 'c1', approved: true })
+      const messages = await collected
+
+      const text = messages.flatMap((message) =>
+        message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+      )
+      expect(text.join('')).toContain('written')
+      expect(
+        partFor({ status: { status: EAgentStatus.Completed, pendingInputs: 0 }, messages }, 'c1'),
+      ).toMatchObject({ state: 'output-available', output: 'wrote a.txt' })
+    })
+  })
+
+  test('stops at the approval request and reports it', async () => {
+    await withChat(async (chat) => {
+      const tools = writeTool([])
+      const agent = chat.agent({ steps: askOnce, tools })
+      const stream = toUIMessageStream(untilTurnEnd(agent), restoreOptions)
+      const collected = collect(stream)
+      await agent.send('write a.txt')
+      const messages = await collected
+
+      const part = partFor(
+        { status: { status: EAgentStatus.AwaitingApproval, pendingInputs: 0 }, messages },
+        'c1',
+      )
+      expect(part?.state).toBe('approval-requested')
+      expect(part?.input).toEqual({ path: 'a.txt' })
+    })
+  })
+
+  test('does not print the reply twice when the stored row follows the deltas', async () => {
+    await withChat(async (chat) => {
+      const tools = writeTool([])
+      const agent = chat.agent({ steps: [{ text: 'Hello there.' }], tools })
+      const stream = toUIMessageStream(untilTurnEnd(agent), restoreOptions)
+      const collected = collect(stream)
+      await agent.send('hello')
+      const messages = await collected
+      const text = messages.flatMap((message) =>
+        message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+      )
+      expect(text.join('')).toBe('Hello there.')
+    })
+  })
+})
+
+describe('the response helper', () => {
+  test('sets the AI SDK UI message stream headers', async () => {
+    await withChat(async (chat) => {
+      const agent = chat.agent({ steps: [{ text: 'Hi.' }] })
+      await agent.send('Hello.')
+      const rows = (await agent.snapshot?.())?.rows ?? []
+      const response = uiMessageStreamResponse(rows)
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-vercel-ai-ui-message-stream')).toBe('v1')
+      expect(await response.text()).toContain('Hi.')
+    })
+  })
+})

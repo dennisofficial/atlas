@@ -10,6 +10,7 @@ import type { AgentRuntime } from './runtime'
 import type { AgentStatus } from './lifecycle'
 import type { AgentEvent, AgentEventOf } from './events'
 import type { AnalyticsOption } from './analytics'
+import type { Redact } from './redact'
 import type { SendLane } from './lanes'
 import type { TurnCost } from './spend-ledger'
 import type { EventStore } from './store'
@@ -68,6 +69,8 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
     | undefined
   /** The working directory for the agent. Defaults to `process.cwd()`. */
   cwd?: string | undefined
+  /** Rewrite text, tool input and tool output before it reaches the store, the UI or the wire. */
+  redact?: Redact | undefined
 }
 
 export type Agent<T = unknown> = {
@@ -90,4 +93,6 @@ export type Agent<T = unknown> = {
   history(): Promise<readonly RecordEvent[]>
   /** Read the text of the last assistant message, or `undefined`. */
   lastText(): Promise<string | undefined>
+  /** The redactor the agent was built with, if any. */
+  readonly redact?: Redact | undefined
 }

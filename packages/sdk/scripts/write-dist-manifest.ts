@@ -36,6 +36,8 @@ await packDocs({
 const hasTypes = existsSync(join(distDir, 'index.d.ts'))
 const hasTools = existsSync(join(distDir, 'tools.js'))
 const hasToolsTypes = existsSync(join(distDir, 'tools.d.ts'))
+const hasRemote = existsSync(join(distDir, 'remote.js'))
+const hasRemoteTypes = existsSync(join(distDir, 'remote.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -53,6 +55,8 @@ const manifest = {
     'index.d.ts',
     'tools.js',
     'tools.d.ts',
+    'remote.js',
+    'remote.d.ts',
     'README.md',
     'AGENTS.md',
     'docs',
@@ -75,6 +79,14 @@ const manifest = {
           './tools': {
             ...(hasToolsTypes ? { types: './tools.d.ts' } : {}),
             import: './tools.js',
+          },
+        }
+      : {}),
+    ...(hasRemote
+      ? {
+          './remote': {
+            ...(hasRemoteTypes ? { types: './remote.d.ts' } : {}),
+            import: './remote.js',
           },
         }
       : {}),

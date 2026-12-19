@@ -4,17 +4,13 @@ import type {
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
 import { ETurnStatus } from '@dltech/atlas-agent'
-import {
-  EFinishReason,
-  type CallId,
-  type Chunk,
-  type ModelUsage,
-  type RecordEvent,
-} from '@dltech/atlas-core'
+import { EFinishReason, type ModelUsage, type RecordEvent } from '@dltech/atlas-core'
 
 import { SdkUnsupportedError } from '../errors'
 import type { AgentEvent } from '../events'
+import { type Redact, noRedaction } from '../redact'
 import type { Agent } from '../types'
+import { callOfChunk, idOf, partOfChunk } from './chunk-parts'
 import type { ApprovalResponse, ApprovalResponses, VercelCallInput } from './input'
 import { toolDeniedOf, toolResultOf, TurnReadings, vercelUsageOf } from './turn-result'
 
@@ -36,8 +32,6 @@ export type TurnSettled<T = unknown> =
       usage: LanguageModelV4Usage
     }
 
-const idOf = (callId: CallId | string): string => String(callId)
-
 const unifiedOf = (reason: EFinishReason): LanguageModelV4FinishReason['unified'] => {
   if (reason === EFinishReason.Length) return 'length'
   if (reason === EFinishReason.ContentFilter) return 'content-filter'
@@ -46,38 +40,38 @@ const unifiedOf = (reason: EFinishReason): LanguageModelV4FinishReason['unified'
   return 'stop'
 }
 
-const partOfChunk = (chunk: Chunk): LanguageModelV4StreamPart | undefined => {
-  if (chunk.type === 'text-start') return { type: 'text-start', id: chunk.id }
-  if (chunk.type === 'text-delta') return { type: 'text-delta', id: chunk.id, delta: chunk.text }
-  if (chunk.type === 'text-end') return { type: 'text-end', id: chunk.id }
-  if (chunk.type === 'reasoning-start') return { type: 'reasoning-start', id: chunk.id }
-  if (chunk.type === 'reasoning-delta')
-    return { type: 'reasoning-delta', id: chunk.id, delta: chunk.text }
-  if (chunk.type === 'reasoning-end') return { type: 'reasoning-end', id: chunk.id }
-  if (chunk.type === 'tool-input-start')
-    return {
-      type: 'tool-input-start',
-      id: idOf(chunk.callId),
-      toolName: chunk.name,
-      providerExecuted: true,
-      dynamic: true,
-    }
-  if (chunk.type === 'tool-input-delta')
-    return { type: 'tool-input-delta', id: idOf(chunk.callId), delta: chunk.text }
-  if (chunk.type === 'tool-input-end') return { type: 'tool-input-end', id: idOf(chunk.callId) }
-  return undefined
+const textPart = (
+  part: LanguageModelV4StreamPart,
+  redact: Redact,
+  kind: 'text' | 'reasoning',
+): LanguageModelV4StreamPart => {
+  if (part.type !== 'text-delta' && part.type !== 'reasoning-delta') return part
+  const delta = redact(part.delta, { kind })
+  return typeof delta === 'string' ? { ...part, delta } : part
 }
 
-const callOfChunk = (chunk: Chunk): LanguageModelV4StreamPart | undefined => {
-  if (chunk.type !== 'tool-call') return undefined
-  return {
-    type: 'tool-call',
-    toolCallId: idOf(chunk.callId),
-    toolName: chunk.name,
-    input: JSON.stringify(chunk.input ?? {}),
-    providerExecuted: true,
-    dynamic: true,
+const toolPart = (part: LanguageModelV4StreamPart, redact: Redact): LanguageModelV4StreamPart => {
+  if (part.type === 'tool-call') {
+    const input = redact(JSON.parse(part.input), { kind: 'tool-input', toolName: part.toolName })
+    return { ...part, input: JSON.stringify(input ?? {}) }
   }
+  if (part.type === 'tool-result') {
+    const redacted = redact(part.result, { kind: 'tool-output', toolName: part.toolName })
+    return {
+      ...part,
+      result: JSON.parse(JSON.stringify(redacted ?? null)) as typeof part.result,
+    }
+  }
+  return part
+}
+
+const redactedPart = (
+  part: LanguageModelV4StreamPart,
+  redact: Redact,
+): LanguageModelV4StreamPart => {
+  if (part.type === 'text-delta') return textPart(part, redact, 'text')
+  if (part.type === 'reasoning-delta') return textPart(part, redact, 'reasoning')
+  return toolPart(part, redact)
 }
 
 type TurnParts = {
@@ -177,7 +171,10 @@ export const runAtlasTurn = async <T = unknown>(args: {
   call: VercelCallInput
   signal?: AbortSignal | undefined
   emit: TurnSink
+  redact?: Redact | undefined
 }): Promise<TurnSettled<T>> => {
+  const redact = args.redact ?? noRedaction
+  const emit = (part: LanguageModelV4StreamPart): void => args.emit(redactedPart(part, redact))
   let reason: EFinishReason = EFinishReason.Stop
   let chunkUsage: ModelUsage | undefined
   let failure: Error | undefined
@@ -187,14 +184,15 @@ export const runAtlasTurn = async <T = unknown>(args: {
     failure = error
     if (failed) return
     failed = true
-    args.emit({ type: 'error', error })
+    const text = redact(error.message, { kind: 'text' })
+    args.emit({ type: 'error', error: new Error(typeof text === 'string' ? text : error.message) })
   }
   args.emit({ type: 'stream-start', warnings: [] })
   const history = await historyOf(args.agent)
   args.signal?.throwIfAborted()
   const readings = new TurnReadings()
   const parts: TurnParts = {
-    emit: args.emit,
+    emit,
     known: knownOf(history),
     called: new Set(),
     asked: new Set(),
@@ -215,12 +213,7 @@ export const runAtlasTurn = async <T = unknown>(args: {
       if (event.chunk.type === 'text-delta') streamedText = true
       const call = callOfChunk(event.chunk)
       if (call !== undefined && call.type === 'tool-call') {
-        parts.called.add(call.toolCallId)
-        parts.known.set(call.toolCallId, {
-          name: call.toolName,
-          input: parts.known.get(call.toolCallId)?.input,
-        })
-        args.emit(call)
+        emit(call)
         return
       }
       if (event.chunk.type === 'tool-input-start') {
@@ -228,7 +221,7 @@ export const runAtlasTurn = async <T = unknown>(args: {
           name: event.chunk.name,
           input: parts.known.get(idOf(event.chunk.callId))?.input,
         })
-        args.emit({
+        emit({
           type: 'tool-input-start',
           id: idOf(event.chunk.callId),
           toolName: event.chunk.name,
@@ -238,7 +231,7 @@ export const runAtlasTurn = async <T = unknown>(args: {
         return
       }
       const part = partOfChunk(event.chunk)
-      if (part !== undefined) args.emit(part)
+      if (part !== undefined) emit(part)
     }),
     args.agent.on('event', (event) => {
       readings.record(event.event)
@@ -284,7 +277,7 @@ export const runAtlasTurn = async <T = unknown>(args: {
   if (!streamedText && typeof outcome.text === 'string' && outcome.text.length > 0) {
     const id = 'atlas-text'
     args.emit({ type: 'text-start', id })
-    args.emit({ type: 'text-delta', id, delta: outcome.text })
+    emit({ type: 'text-delta', id, delta: outcome.text })
     args.emit({ type: 'text-end', id })
   }
   return {
