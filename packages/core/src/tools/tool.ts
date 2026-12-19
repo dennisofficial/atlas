@@ -232,8 +232,16 @@ export abstract class SchemaTool<
     threadRequest,
     sandbox,
   }: ToolInvocation): Promise<ToolOutcome> {
+    const parsed = this.inputSchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        reason: `${this.name} was called with invalid input: ${z.prettifyError(parsed.error)}`,
+      }
+    }
+
     return await this.run({
-      input: input as z.output<TSchema>,
+      input: parsed.data,
       signal,
       idempotencyKey,
       projectDirectory,

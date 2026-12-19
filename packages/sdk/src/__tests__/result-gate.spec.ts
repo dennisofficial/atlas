@@ -213,4 +213,16 @@ describe('typed output through createAgent', () => {
 
     expect(result.output).toEqual({ answer: 'hi!' })
   })
+
+  test('a transforming output schema may change the type', async () => {
+    const transformed = z.object({ count: z.string().transform((value) => Number(value)) })
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { count: '5' } }] },
+    ])
+    const agent = createAgent({ model, output: transformed })
+
+    const result = await agent.send('go')
+
+    expect(result.output).toEqual({ count: 5 })
+  })
 })

@@ -2,13 +2,13 @@ import { z } from 'zod'
 
 import {
   EToolEffect,
-  SchemaTool,
   TAKES_NO_PATHS,
+  ToolDefinition,
   type CallId,
   type Event,
   type EventDraft,
+  type ToolInvocation,
   type ToolOutcome,
-  type ToolRun,
 } from '@dltech/atlas-core'
 
 import type { TurnEndingCall } from '@dltech/atlas-agent'
@@ -64,7 +64,7 @@ export const outputOfEvents = <T>(args: {
   }
   const checked = args.schema.safeParse(answer.output)
   if (!checked.success) return { ok: false, issues: issuesOf(checked.error) }
-  return { ok: true, output: answer.output as T }
+  return { ok: true, output: checked.data }
 }
 
 export const validateOutput = <T>(args: {
@@ -73,28 +73,44 @@ export const validateOutput = <T>(args: {
 }): OutputResult<T> => {
   const checked = args.schema.safeParse(args.value)
   if (!checked.success) return { ok: false, issues: issuesOf(checked.error) }
-  return { ok: true, output: args.value as T }
+  return { ok: true, output: checked.data }
 }
 
 export type OutputRejection = string | undefined
 
 export type OutputValidator<T> = (value: T) => OutputRejection | Promise<OutputRejection>
 
-class FinalAnswerTool<T> extends SchemaTool<z.ZodType<T>> {
+const inputShapeOf = (schema: z.ZodType): unknown => {
+  const { $schema, ...shape } = z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>
+  return shape
+}
+
+class FinalAnswerTool<T> extends ToolDefinition {
   readonly name = FINAL_ANSWER_TOOL_NAME
   readonly description = FINAL_ANSWER_DESCRIPTION
   readonly effect = EToolEffect.Read
   override readonly pathFields = TAKES_NO_PATHS
+  readonly inputSchema = z.unknown()
+  readonly jsonSchema: unknown
+  private readonly resultSchema: z.ZodType<T>
+  private readonly validate: OutputValidator<T> | undefined
 
-  constructor(
-    readonly inputSchema: z.ZodType<T>,
-    private readonly validate: OutputValidator<T> | undefined,
-  ) {
+  constructor(args: { resultSchema: z.ZodType<T>; validate: OutputValidator<T> | undefined }) {
     super()
+    this.resultSchema = args.resultSchema
+    this.validate = args.validate
+    this.jsonSchema = inputShapeOf(args.resultSchema)
   }
 
-  protected override async run(args: ToolRun<z.ZodType<T>>): Promise<ToolOutcome> {
-    const rejection = await this.validate?.(args.input)
+  override async invoke(args: ToolInvocation): Promise<ToolOutcome> {
+    const parsed = this.resultSchema.safeParse(args.input)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        reason: `${this.name} was called with invalid input: ${z.prettifyError(parsed.error)}`,
+      }
+    }
+    const rejection = await this.validate?.(parsed.data)
     if (rejection !== undefined) return { ok: false, reason: rejection }
     return { ok: true, output: args.input, modelText: 'Result received.' }
   }
@@ -114,7 +130,10 @@ export class ResultGate<T> {
   constructor(private readonly options: ResultGateOptions<T>) {}
 
   tool(): FinalAnswerTool<T> {
-    return new FinalAnswerTool(this.options.schema, this.options.validate)
+    return new FinalAnswerTool({
+      resultSchema: this.options.schema,
+      validate: this.options.validate,
+    })
   }
 
   prompt(prompt: string | undefined): string {
