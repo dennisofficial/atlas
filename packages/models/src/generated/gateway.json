@@ -527,7 +527,9 @@
     "imageTier": "standard",
     "inputModalities": [
       "text",
-      "image"
+      "audio",
+      "image",
+      "video"
     ],
     "maxOutputTokens": 131072,
     "cost": {
