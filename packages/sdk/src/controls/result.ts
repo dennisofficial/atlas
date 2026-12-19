@@ -37,6 +37,8 @@ export const issuesOf = (error: z.ZodError): readonly string[] =>
 
 export type OutputResult<T> = { ok: true; output: T } | { ok: false; issues: readonly string[] }
 
+const parsedKeyOf = (value: unknown): string => JSON.stringify(value) ?? 'undefined'
+
 const lastPromptIndex = (events: readonly Event[]): number =>
   events.findLastIndex((event) => event.type === 'user-said' || event.type === 'nudge')
 
@@ -94,11 +96,17 @@ class FinalAnswerTool<T> extends ToolDefinition {
   readonly jsonSchema: unknown
   private readonly resultSchema: z.ZodType<T>
   private readonly validate: OutputValidator<T> | undefined
+  private readonly remember: (args: { input: unknown; value: T }) => void
 
-  constructor(args: { resultSchema: z.ZodType<T>; validate: OutputValidator<T> | undefined }) {
+  constructor(args: {
+    resultSchema: z.ZodType<T>
+    validate: OutputValidator<T> | undefined
+    remember: (args: { input: unknown; value: T }) => void
+  }) {
     super()
     this.resultSchema = args.resultSchema
     this.validate = args.validate
+    this.remember = args.remember
     this.jsonSchema = inputShapeOf(args.resultSchema)
   }
 
@@ -112,6 +120,7 @@ class FinalAnswerTool<T> extends ToolDefinition {
     }
     const rejection = await this.validate?.(parsed.data)
     if (rejection !== undefined) return { ok: false, reason: rejection }
+    this.remember({ input: args.input, value: parsed.data })
     return { ok: true, output: args.input, modelText: 'Result received.' }
   }
 }
@@ -125,6 +134,7 @@ export type ResultGateOptions<T> = {
 /** Holds the finish tool, its prompt line and the re-prompts of a turn that ends without it. */
 export class ResultGate<T> {
   private readonly rejected = new Set<CallId>()
+  private parsed: { key: string; value: T } | undefined
   private nudges = 0
 
   constructor(private readonly options: ResultGateOptions<T>) {}
@@ -133,6 +143,9 @@ export class ResultGate<T> {
     return new FinalAnswerTool({
       resultSchema: this.options.schema,
       validate: this.options.validate,
+      remember: ({ input, value }) => {
+        this.parsed = { key: parsedKeyOf(input), value }
+      },
     })
   }
 
@@ -142,6 +155,7 @@ export class ResultGate<T> {
 
   reset(): void {
     this.rejected.clear()
+    this.parsed = undefined
     this.nudges = 0
   }
 
@@ -153,7 +167,15 @@ export class ResultGate<T> {
   }
 
   resultOf(events: readonly Event[]): OutputResult<T> {
-    return outputOfEvents({ events, schema: this.options.schema })
+    const answer = answerEventOf(events)
+    if (answer !== undefined && this.parsed?.key === parsedKeyOf(answer.output)) {
+      return { ok: true, output: this.parsed.value }
+    }
+    const result = outputOfEvents({ events, schema: this.options.schema })
+    if (result.ok && answer !== undefined) {
+      this.parsed = { key: parsedKeyOf(answer.output), value: result.output }
+    }
+    return result
   }
 
   output(events: readonly Event[]): T {

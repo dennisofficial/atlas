@@ -71,7 +71,7 @@ export class TurnControls {
     this.count(record)
     if (this.atBoundary({ stepsBefore, record })) this.decide()
     if (this.stopReason === undefined || this.pending.size > 0) return
-    if (!isToolSettled(record)) return
+    if (record.type !== 'history-compacted' && !isToolSettled(record)) return
     this.abortNow()
   }
 
@@ -103,7 +103,7 @@ export class TurnControls {
   }
 
   private atBoundary({ stepsBefore, record }: { stepsBefore: number; record: Event }): boolean {
-    if (this.meter.steps !== stepsBefore) return true
+    if (record.type === 'history-compacted' || this.meter.steps !== stepsBefore) return true
     return isToolSettled(record) && this.pending.size === 0
   }
 

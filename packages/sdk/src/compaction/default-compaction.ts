@@ -1,5 +1,6 @@
 import {
   addUsage,
+  type AssembledMessage,
   compactionDue,
   compactionWatermark,
   costOf,
@@ -114,17 +115,14 @@ const summaryOf = async (args: {
   let priced = false
   let billedUsd = 0
   let billed = false
+  const messages: AssembledMessage[] = []
   for (const chunk of chunksOf({ text: opening, limit: chunkCharsOf(args.window) })) {
+    messages.push({
+      message: { role: 'user', content: [{ type: 'text', text: chunk }] },
+      origin: { eventId: last.id, seq: last.seq },
+    })
     const result = await args.model.step({
-      assembled: {
-        system: [{ text: COMPACTION_PROMPT }],
-        messages: [
-          {
-            message: { role: 'user', content: [{ type: 'text', text: chunk }] },
-            origin: { eventId: last.id, seq: last.seq },
-          },
-        ],
-      },
+      assembled: { system: [{ text: COMPACTION_PROMPT }], messages },
       tools: [],
       signal: args.signal,
       call: { purpose: EModelPurpose.Summary, threadId: args.threadId },
@@ -133,6 +131,12 @@ const summaryOf = async (args: {
       .flatMap((part) => (part.type === 'text' ? [part.text] : []))
       .join('')
       .trim()
+    if (running !== '') {
+      messages.push({
+        message: { role: 'assistant', content: [{ type: 'text', text: running }] },
+        origin: { eventId: last.id, seq: last.seq },
+      })
+    }
     if (result.usage === undefined) continue
     usage = addUsage({ billed: usage, step: result.usage })
     const cost = costOf(args.model)

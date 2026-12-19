@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { tool } from 'ai'
 import { z } from 'zod'
 
+import type { AgentEvent } from '../events'
 import { collectAgentEvents, defineEval, expectEval, runEval, scriptedModel } from '../testing'
 
 const weatherTool = tool({
@@ -294,6 +295,25 @@ describe('collectAgentEvents', () => {
     collector.stop()
 
     expect(detached).toBe(1)
+  })
+
+  test('stop drops an event that arrives while the reader is parked', async () => {
+    let resume: ((result: IteratorResult<AgentEvent>) => void) | undefined
+    const idle = {
+      events: () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: () => new Promise<IteratorResult<AgentEvent>>((resolve) => (resume = resolve)),
+          return: async () => ({ done: true, value: undefined }),
+        }),
+      }),
+    } as unknown as Parameters<typeof collectAgentEvents>[0]
+
+    const collector = collectAgentEvents(idle)
+    collector.stop()
+    resume?.({ done: false, value: { type: 'turn-end', outcome: {} } as AgentEvent })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+
+    expect(collector.events).toHaveLength(0)
   })
 
   test('stop freezes the list the collector already read', async () => {

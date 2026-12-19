@@ -234,13 +234,9 @@ describe('turn controls: cost limits', () => {
         usage: { inputTokens: 100, outputTokens: 10, costUsd: 0.02 },
       }),
     )
-    expect(turn.stopped).toBe(false)
-    turn.observe(wrapped(toolSaid({ seq: 2, runId: run, costUsd: 0 })))
-    turn.observe(wrapped(called(3, run, 'c1')))
-    turn.observe(wrapped(settled(4, run, 'c1')))
+    expect(turn.stopped).toBe(true)
     expect(controller.signal.aborted).toBe(true)
-    const finished = await turn.finish(interrupted(run))
-    expect(finished.stopReason).toBe('max-cost')
+    expect((await turn.finish(interrupted(run))).stopReason).toBe('max-cost')
   })
 
   test('maxCostUsd adds the spend the steps report', async () => {

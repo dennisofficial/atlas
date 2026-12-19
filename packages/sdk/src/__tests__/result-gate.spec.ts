@@ -203,7 +203,13 @@ describe('typed output through createAgent', () => {
   })
 
   test('a transforming output schema runs once, at the tool boundary', async () => {
-    const transformed = z.object({ answer: z.string().transform((value) => `${value}!`) })
+    const runs: string[] = []
+    const transformed = z.object({
+      answer: z.string().transform((value) => {
+        runs.push(value)
+        return `${value}!`
+      }),
+    })
     const model = new ScriptedModel([
       { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 'hi' } }] },
     ])
@@ -212,6 +218,7 @@ describe('typed output through createAgent', () => {
     const result = await agent.send('go')
 
     expect(result.output).toEqual({ answer: 'hi!' })
+    expect(runs).toEqual(['hi'])
   })
 
   test('a transforming output schema may change the type', async () => {

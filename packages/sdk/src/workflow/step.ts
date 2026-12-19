@@ -1,6 +1,9 @@
 import { ETurnStatus } from '@dltech/atlas-agent'
+import { EFinishReason, type RecordEvent } from '@dltech/atlas-core'
 
+import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { EAgentStatus } from '../lifecycle'
+import { lastAssistantText } from '../last-text'
 import type { Agent } from '../types'
 import type { TurnResult } from '../types'
 import type { AgentTurnJob, WorkflowTurn } from './types'
@@ -65,11 +68,57 @@ const settledTurnOf = async (agent: Agent<unknown>): Promise<WorkflowTurn | unde
 
 const recoveredTurn = async (args: {
   agent: Agent<unknown>
+  job: AgentTurnJob
   fromSeq: number
 }): Promise<WorkflowTurn | undefined> => {
-  const committed = await committedSeq(args.agent)
-  if (committed <= args.fromSeq) return undefined
-  return settledTurnOf(args.agent)
+  const rows = await args.agent.history().catch(() => [])
+  const after = rows.filter((row) => row.seq > args.fromSeq)
+  const start = startOfJob({ rows: after, job: args.job })
+  if (start === undefined) {
+    if (args.job.input !== undefined || args.job.answer !== undefined) return undefined
+    return (await committedSeq(args.agent)) <= args.fromSeq ? undefined : settledTurnOf(args.agent)
+  }
+  const from = after.findIndex((row) => row.seq === start.seq)
+  const next = after.findIndex(
+    (row, at) => at > from && (row.type === 'user-said' || row.type === 'approval-answered'),
+  )
+  if (next < 0) return settledTurnOf(args.agent)
+  return rebuiltTurnOf(after.slice(from, next))
+}
+
+const startOfJob = (args: {
+  rows: readonly RecordEvent[]
+  job: AgentTurnJob
+}): RecordEvent | undefined => {
+  if (args.job.answer !== undefined) {
+    const callId = args.job.answer.callId
+    return args.rows.findLast((row) => row.type === 'approval-answered' && row.callId === callId)
+  }
+  if (args.job.jobId === undefined) return undefined
+  const jobId = args.job.jobId
+  return args.rows.findLast((row) => row.type === 'user-said' && row.requestId === jobId)
+}
+
+const rebuiltTurnOf = (rows: readonly RecordEvent[]): WorkflowTurn | undefined => {
+  const last = rows.at(-1)
+  if (last === undefined) return undefined
+  const text = lastAssistantText(rows)
+  const withText: WorkflowTurn = {
+    status: ETurnStatus.Completed,
+    ...(text === undefined ? {} : { text }),
+  }
+  if (last.type === 'assistant-said') {
+    if (last.interrupted === true || last.stopped === true)
+      return { status: ETurnStatus.Interrupted }
+    return last.finish === EFinishReason.ToolCalls ? undefined : withText
+  }
+  if (last.type === 'tool-result') {
+    if (last.interrupted === true) return { status: ETurnStatus.Interrupted }
+    return last.name === FINAL_ANSWER_TOOL_NAME && last.error === undefined ? withText : undefined
+  }
+  if (last.type === 'approval-requested') return { status: ETurnStatus.Paused, callId: last.callId }
+  if (last.type === 'tool-parked') return { status: ETurnStatus.Paused }
+  return undefined
 }
 
 const runTurn = async (args: {
@@ -80,7 +129,13 @@ const runTurn = async (args: {
   if (job.answer !== undefined) return turnOf(await agent.respondToApproval(job.answer))
   if (job.input !== undefined) {
     const key = job.idempotencyKey ?? job.jobId
-    await agent.enqueue(job.input, key === undefined ? undefined : { idempotencyKey: key })
+    const input =
+      job.jobId === undefined
+        ? job.input
+        : typeof job.input === 'string'
+          ? { text: job.input, requestId: job.jobId }
+          : { ...job.input, requestId: job.jobId }
+    await agent.enqueue(input, key === undefined ? undefined : { idempotencyKey: key })
   }
   return turnOf(await agent.resume())
 }
@@ -104,7 +159,8 @@ export async function runAgentTurnStep(job: AgentTurnJob): Promise<WorkflowTurn>
   if (record.result !== undefined) return record.result as WorkflowTurn
 
   const turn =
-    (await recoveredTurn({ agent, fromSeq: record.fromSeq })) ?? (await runTurn({ agent, job }))
+    (await recoveredTurn({ agent, job, fromSeq: record.fromSeq })) ??
+    (await runTurn({ agent, job }))
   await ledger.settle({ jobId: job.jobId, result: turn })
   return turn
 }
