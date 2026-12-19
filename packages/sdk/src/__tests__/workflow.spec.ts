@@ -10,6 +10,7 @@ import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 
 import { createAgent, sqliteRuntime } from '../index'
+import type { AgentRuntime } from '../runtime'
 import { driveAgentWorkflow } from '../workflow/drive'
 import { runAgentTurnStep } from '../workflow/step'
 import { agentApprovalToken, agentInputToken } from '../workflow/tokens'
@@ -17,6 +18,7 @@ import type {
   AgentTurnJob,
   AgentWorkflowPorts,
   AgentWorkflowResult,
+  WorkflowInput,
   WorkflowTurn,
 } from '../workflow/types'
 import { approvalOf } from '../workflow/workflow'
@@ -46,10 +48,11 @@ const agentOf = (args: {
   script: readonly ScriptedModelStep[]
   ran?: () => void
   tools?: ToolSet
+  runtime?: AgentRuntime
 }) =>
   createAgent({
     model: new ScriptedModel(args.script),
-    runtime: sqliteRuntime(args.db),
+    runtime: args.runtime ?? sqliteRuntime(args.db),
     analytics: false,
     ...(args.tools === undefined ? {} : { tools: args.tools }),
   })
@@ -68,7 +71,7 @@ const paused = (callId: string): WorkflowTurn => ({
 
 const portsOf = (args: {
   turns: readonly WorkflowTurn[]
-  inputs?: readonly { input: string; idempotencyKey?: string }[]
+  wakes?: number
   approvals?: readonly { approved: boolean }[]
 }): AgentWorkflowPorts & {
   jobs: AgentTurnJob[]
@@ -79,7 +82,7 @@ const portsOf = (args: {
   const approvalTokens: string[] = []
   const inputTokens: string[] = []
   const turns = [...args.turns]
-  const inputs = [...(args.inputs ?? [])]
+  const wakes = Array.from({ length: args.wakes ?? 0 }, () => true)
   const approvals = [...(args.approvals ?? [])]
   return {
     jobs,
@@ -95,21 +98,21 @@ const portsOf = (args: {
       approvalTokens.push(token)
       return approvals.shift() ?? { approved: false }
     },
-    waitForInput: async ({ token }) => {
+    waitForInput: async ({ token }): Promise<WorkflowInput> => {
       inputTokens.push(token)
-      const next = inputs.shift()
-      if (next === undefined) throw new Error('no scripted input left')
-      return next
+      if (wakes.pop() === undefined) throw new Error('no scripted input left')
+      return { threadId: 'thread-1' }
     },
   }
 }
 
 const drive = (args: {
   threadId?: string
+  runId?: string
   waitForInput?: boolean
   maxTurns?: number
   turns: readonly WorkflowTurn[]
-  inputs?: readonly { input: string; idempotencyKey?: string }[]
+  wakes?: number
   approvals?: readonly { approved: boolean }[]
 }): { result: Promise<AgentWorkflowResult>; ports: ReturnType<typeof portsOf> } => {
   const ports = portsOf(args)
@@ -123,6 +126,7 @@ const drive = (args: {
       ...(args.maxTurns === undefined ? {} : { maxTurns: args.maxTurns }),
     },
     ports,
+    runId: args.runId ?? 'run-1',
   })
   return { result, ports }
 }
@@ -193,6 +197,94 @@ describe('runAgentTurnStep', () => {
   })
 })
 
+describe('runAgentTurnStep job identity', () => {
+  test('a retried step returns the recorded result without running the turn again', async () => {
+    const db = await database()
+    const runtime = sqliteRuntime(db)
+    const job: AgentTurnJob = {
+      createAgent: () => agentOf({ db, runtime, script: [{ text: 'answered' }] }),
+      threadId: 'wf-retry',
+      jobId: 'run-1:0',
+      input: 'hello',
+    }
+
+    const first = await runAgentTurnStep(job)
+    expect(first.status).toBe(ETurnStatus.Completed)
+    expect(first.text).toBe('answered')
+    const record = await runtime.jobs?.read('run-1:0')
+    expect(record?.result).toEqual(first)
+
+    const committed = await runtime.load('main')
+    const again = await runAgentTurnStep({
+      ...job,
+      createAgent: () => agentOf({ db, runtime, script: [] }),
+    })
+    expect(again).toEqual(first)
+    expect(await runtime.load('main')).toHaveLength(committed.length)
+  })
+
+  test('a retry after the commit lost its result rebuilds the turn from the thread', async () => {
+    const db = await database()
+    const runtime = sqliteRuntime(db)
+    const dying = {
+      ...runtime,
+      jobs: {
+        begin: (args: Parameters<NonNullable<AgentRuntime['jobs']>['begin']>[0]) =>
+          runtime.jobs!.begin(args),
+        read: (jobId: string) => runtime.jobs!.read(jobId),
+        settle: async () => {
+          throw new Error('the process died before it recorded the result')
+        },
+      },
+    }
+
+    await expect(
+      runAgentTurnStep({
+        createAgent: () => agentOf({ db, runtime: dying, script: [{ text: 'answered' }] }),
+        threadId: 'wf-commit',
+        jobId: 'run-2:0',
+        input: 'hello',
+      }),
+    ).rejects.toThrow('the process died')
+
+    const retried = await runAgentTurnStep({
+      createAgent: () => agentOf({ db, runtime, script: [] }),
+      threadId: 'wf-commit',
+      jobId: 'run-2:0',
+      input: 'hello',
+    })
+    expect(retried.status).toBe(ETurnStatus.Completed)
+    expect(retried.text).toBe('answered')
+    expect((await runtime.jobs?.read('run-2:0'))?.result).toEqual(retried)
+  })
+
+  test('rejects a job id that is reused for different work', async () => {
+    const db = await database()
+    const job: AgentTurnJob = {
+      createAgent: () => agentOf({ db, script: [{ text: 'one' }] }),
+      threadId: 'wf-conflict',
+      jobId: 'run-3:0',
+      input: 'one',
+    }
+
+    await runAgentTurnStep(job)
+    await expect(
+      runAgentTurnStep({ ...job, createAgent: () => agentOf({ db, script: [] }), input: 'two' }),
+    ).rejects.toThrow('already recorded with different work')
+  })
+
+  test('a step without a job id runs the turn as before', async () => {
+    const db = await database()
+    const turn = await runAgentTurnStep({
+      createAgent: () => agentOf({ db, script: [{ text: 'plain' }] }),
+      threadId: 'wf-plain',
+      input: 'hello',
+    })
+
+    expect(turn.text).toBe('plain')
+  })
+})
+
 describe('driveAgentWorkflow', () => {
   test('parks on the approval hook and runs the answered turn', async () => {
     const { result, ports } = drive({
@@ -227,15 +319,25 @@ describe('driveAgentWorkflow', () => {
     const { result, ports } = drive({
       waitForInput: true,
       turns: [completed('first'), { status: ETurnStatus.Idle }],
-      inputs: [{ input: 'more', idempotencyKey: 'k1' }],
+      wakes: 1,
     })
 
     const driven = await result
     expect(driven.status).toBe(ETurnStatus.Idle)
     expect(driven.turns).toHaveLength(2)
     expect(ports.inputTokens).toEqual([agentInputToken('thread-1')])
-    expect(ports.jobs[1]?.input).toBe('more')
-    expect(ports.jobs[1]?.idempotencyKey).toBe('k1')
+    expect(ports.jobs[1]?.input).toBeUndefined()
+  })
+
+  test('names every turn step from the run id and its index', async () => {
+    const { result, ports } = drive({
+      runId: 'run-9',
+      turns: [paused('c1'), completed('done')],
+      approvals: [{ approved: true }],
+    })
+
+    await result
+    expect(ports.jobs.map((job) => job.jobId)).toEqual(['run-9:0', 'run-9:1'])
   })
 
   test('returns a failed turn without waiting for a hook', async () => {

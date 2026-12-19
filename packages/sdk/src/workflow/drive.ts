@@ -22,8 +22,9 @@ const resultOf = (args: {
 export const driveAgentWorkflow = async (args: {
   options: AgentWorkflowOptions
   ports: AgentWorkflowPorts
+  runId: string
 }): Promise<AgentWorkflowResult> => {
-  const { options, ports } = args
+  const { options, ports, runId } = args
   const maxTurns = options.maxTurns ?? DEFAULT_MAX_TURNS
   const turns: WorkflowTurn[] = []
   let input = options.input
@@ -38,6 +39,7 @@ export const driveAgentWorkflow = async (args: {
     const turn = await ports.runTurn({
       createAgent: options.createAgent,
       threadId: options.threadId,
+      jobId: `${runId}:${turns.length}`,
       ...(input === undefined ? {} : { input }),
       ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
       ...(answer === undefined ? {} : { answer }),
@@ -58,9 +60,7 @@ export const driveAgentWorkflow = async (args: {
     }
 
     if (turn.status === 'completed' && options.waitForInput === true) {
-      const next = await ports.waitForInput({ token: agentInputToken(options.threadId) })
-      input = next.input
-      idempotencyKey = next.idempotencyKey
+      await ports.waitForInput({ token: agentInputToken(options.threadId) })
       continue
     }
 

@@ -16,8 +16,9 @@ export const sendAgentApproval = async (args: {
 }
 
 /**
- * Writes an input to the runtime and wakes a run that waits on its input hook. A run that is still
- * working ignores the wake; its next step reads the input from the inbox.
+ * Writes an input to the runtime and wakes a run that waits on its input hook. The hook payload is
+ * only a wake: the run reads the message from the inbox. A run that is still working ignores the
+ * wake; its next step reads the inbox too.
  */
 export const sendAgentInput = async (args: {
   runtime: AgentRuntime
@@ -31,10 +32,7 @@ export const sendAgentInput = async (args: {
     ...(args.idempotencyKey === undefined ? {} : { idempotencyKey: args.idempotencyKey }),
   })
   try {
-    await resumeHook(agentInputToken(args.threadId), {
-      input: args.input,
-      ...(args.idempotencyKey === undefined ? {} : { idempotencyKey: args.idempotencyKey }),
-    })
+    await resumeHook(agentInputToken(args.threadId), { threadId: args.threadId })
   } catch (error) {
     if (!HookNotFoundError.is(error)) throw error
   }

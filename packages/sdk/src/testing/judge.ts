@@ -44,27 +44,35 @@ const promptOf = (request: JudgeRequest): string =>
 const unfenced = (text: string): string => text.replace(/^```[a-z]*\s*|\s*```$/g, '').trim()
 
 const scoreOf = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : undefined
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : undefined
+
+const bareNumber = /^-?\d+(?:\.\d+)?$/
+
+const objectScore = (body: string): { score: number; reason: string } | undefined => {
+  const start = body.indexOf('{')
+  const end = body.lastIndexOf('}')
+  if (start < 0 || end <= start) return undefined
+  try {
+    const parsed: unknown = JSON.parse(body.slice(start, end + 1))
+    if (typeof parsed !== 'object' || parsed === null || !('score' in parsed)) return undefined
+    const score = scoreOf(parsed.score)
+    if (score === undefined) return undefined
+    const reason = 'reason' in parsed && typeof parsed.reason === 'string' ? parsed.reason : ''
+    return { score, reason }
+  } catch {
+    return undefined
+  }
+}
 
 export const scoreFromText = (text: string): { score: number; reason: string } | undefined => {
   const body = unfenced(text)
-  const start = body.indexOf('{')
-  const end = body.lastIndexOf('}')
-  if (start >= 0 && end > start) {
-    try {
-      const parsed: unknown = JSON.parse(body.slice(start, end + 1))
-      if (typeof parsed === 'object' && parsed !== null && 'score' in parsed) {
-        const score = scoreOf(parsed.score)
-        const reason = 'reason' in parsed && typeof parsed.reason === 'string' ? parsed.reason : ''
-        if (score !== undefined) return { score, reason }
-      }
-    } catch {
-      return undefined
-    }
-  }
-  const bare = body.match(/-?\d+(?:\.\d+)?/)
-  const score = bare === null ? undefined : scoreOf(Number(bare[0]))
-  return score === undefined ? undefined : { score, reason: body }
+  const scored = objectScore(body)
+  if (scored !== undefined) return scored
+  if (!bareNumber.test(body)) return undefined
+  const score = scoreOf(Number(body))
+  return score === undefined ? undefined : { score, reason: '' }
 }
 
 /** Ask a judge model to grade one answer against a rubric. It makes one model call. */

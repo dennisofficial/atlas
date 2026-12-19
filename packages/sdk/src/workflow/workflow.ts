@@ -1,4 +1,4 @@
-import { createHook } from 'workflow'
+import { createHook, getWorkflowMetadata } from 'workflow'
 
 import { driveAgentWorkflow } from './drive'
 import { runAgentTurnStep } from './step'
@@ -26,6 +26,14 @@ export const approvalOf = (args: {
   return { approved: args.payload.approved }
 }
 
+const workflowRunId = (): string => {
+  try {
+    return getWorkflowMetadata().workflowRunId
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
 /**
  * Runs an agent on the Workflow SDK. Every turn is one durable step; a paused approval parks the
  * run on a hook until its token is resumed.
@@ -41,6 +49,7 @@ export async function agentWorkflow(options: AgentWorkflowOptions): Promise<Agen
 
   return driveAgentWorkflow({
     options,
+    runId: workflowRunId(),
     ports: {
       runTurn: (job) => runAgentTurnStep(job),
       waitForApproval: async ({ token, callId }) => {

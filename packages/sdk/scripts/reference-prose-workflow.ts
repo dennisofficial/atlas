@@ -9,7 +9,7 @@ export const workflowGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'agentWorkflow',
         summary:
-          'The `"use workflow"` function `startAgentWorkflow` starts. It runs turns until the thread settles, parks on a hook for each approval and, with `waitForInput`, on the input hook.',
+          'The `"use workflow"` function `startAgentWorkflow` starts. It runs turns until the thread settles, parks on a hook for each approval and, with `waitForInput`, on the input hook. Each turn step has a job id from the run id and its index, so a retried step returns the result the runtime recorded.',
         members: {
           options: 'The thread, the agent factory and the loop limits. See `AgentWorkflowOptions`.',
         },
@@ -47,7 +47,7 @@ export const workflowGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'sendAgentInput',
         summary:
-          'Writes a message to the runtime inbox and wakes a run that waits on the input hook. A run that is still working reads it at its next step boundary.',
+          'Writes a message to the runtime inbox and wakes a run that waits on the input hook with a bare `WorkflowInput`. The woken step reads the inbox, so the message is written once. A run that is still working reads it at its next step boundary.',
         members: {
           args: 'The runtime, the thread and the message. The runtime needs `features.idempotencyKey` for a keyed send.',
         },
@@ -104,10 +104,10 @@ export const workflowGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'WorkflowInput',
-        summary: 'The payload that wakes a run created with `waitForInput`.',
+        summary:
+          'The payload that wakes a run created with `waitForInput`. It names the thread; the message itself is already in the runtime inbox.',
         members: {
-          input: 'The message, as `send` or `enqueue` takes it.',
-          idempotencyKey: 'Makes a repeated message a no-op.',
+          threadId: 'The thread that received the message.',
         },
       },
     ],

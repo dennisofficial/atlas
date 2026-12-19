@@ -55,5 +55,6 @@ export const agentOf = <T>(args: {
     history,
     lastText: async () => lastAssistantText(await history()),
     ...(options.redact === undefined ? {} : { redact: options.redact }),
+    ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
   }
 }
