@@ -4,57 +4,34 @@ export const eveGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'eve sandbox',
     intro:
-      '`fromEveSandbox` wraps a provider made with eve’s `defineSandboxProvider` so the SDK runs it on its own filesystem and process ports. eve stays an optional peer dependency.',
+      '`fromEveSandbox` runs an eve sandbox provider under the SDK, through eve’s own `prepare`, `start`, `resume`, `onSessionIdle` and `onSessionEnd` lifecycle. Pass the value `provider.environment(options)` returns. eve stays an optional peer dependency.',
     entries: [
       {
         name: 'fromEveSandbox',
         summary:
-          'Wrap an eve `defineSandboxProvider` provider so the SDK runs it on its own ports.',
+          'Wrap the eve sandbox environment `provider.environment(options)` returns so the SDK runs it on its own ports.',
         members: {
-          provider: 'The eve provider to wrap.',
+          environment: 'The eve sandbox environment to wrap.',
+          options: 'The artifact, the open options and the fallback workspace root.',
         },
       },
       {
-        name: 'EveSandboxProvider',
-        summary: 'The shape `defineSandboxProvider` returns in eve.',
+        name: 'EveSandboxEnvironment',
+        summary:
+          'The eve value to wrap: the environment from a provider made with `defineSandboxProvider`.',
         members: {
-          name: 'The provider name.',
-          stateProtocolVersion: 'The state protocol version, when eve sets one.',
-          environment: 'Returns an environment that opens a session.',
+          provider: 'The provider name.',
+          open: 'Opens the session inside eve. The SDK does not call it.',
         },
       },
       {
-        name: 'EveEnvironment',
-        summary: 'An eve environment that opens one session.',
+        name: 'EveSandboxOptions',
+        summary: 'What `fromEveSandbox` accepts besides the environment.',
         members: {
-          open: 'Opens and returns a session.',
-        },
-      },
-      {
-        name: 'EveSession',
-        summary: 'The eve session calls the SDK maps onto its filesystem and process ports.',
-        members: {
-          run: 'Runs a command and resolves with its output and exit code.',
-          spawn: 'Starts a command and returns a process handle.',
-          readFile: 'Reads a file as a stream, or `null` when it does not exist.',
-          readBinaryFile: 'Reads a file as bytes, or `null` when it does not exist.',
-          writeFiles: 'Writes bytes to files.',
-          readTextFile: 'Reads a file as text, or `null` when it does not exist.',
-          writeTextFile: 'Writes text to a file.',
-          removePath: 'Removes a file or directory.',
-          resolvePath: 'Resolves a path inside the session.',
-          stop: 'Stops the session.',
-          delete: 'Deletes the session, when the provider supports it.',
-        },
-      },
-      {
-        name: 'EveProcess',
-        summary: 'A process started by an eve session.',
-        members: {
-          stdout: 'The process standard output.',
-          stderr: 'The process standard error.',
-          wait: 'Resolves with the exit code.',
-          kill: 'Kills the process.',
+          artifact:
+            'The artifact your eve build produced. The SDK runs the provider’s `prepare` on first start when omitted.',
+          openOptions: 'The options eve passes to `start`, such as the provider’s `cwd`.',
+          workspaceRoot: 'The workspace root when the connection does not report one.',
         },
       },
     ],

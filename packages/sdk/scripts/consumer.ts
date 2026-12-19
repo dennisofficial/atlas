@@ -28,7 +28,7 @@ import {
   unprivileged,
 } from '@byatlas/agent-sdk/sandbox'
 import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
-import { fromEveSandbox, type EveSandboxProvider } from '@byatlas/agent-sdk/sandbox/eve'
+import { fromEveSandbox, type EveSandboxEnvironment } from '@byatlas/agent-sdk/sandbox/eve'
 import {
   collectAgentEvents,
   defineEval,
@@ -76,7 +76,7 @@ export class CustomSandbox extends SandboxProvider {
 export const sandboxSession = () =>
   createSandboxSession({ provider: new CustomSandbox(), sessionId: 'main' })
 
-export const eveSandbox = (provider: EveSandboxProvider) => fromEveSandbox(provider)
+export const eveSandbox = (environment: EveSandboxEnvironment) => fromEveSandbox(environment, {})
 
 export const start = (options: CreateAgentOptions): Agent => createAgent(options)
 

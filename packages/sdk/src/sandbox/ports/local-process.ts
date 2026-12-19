@@ -29,6 +29,13 @@ const stringEnv = (
     Object.entries(env ?? {}).filter((entry): entry is [string, string] => entry[1] !== undefined),
   )
 
+const processEnv = (): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  )
+
 export type CommandPrefix = (cmd: readonly string[]) => {
   readonly file: string
   readonly argv: readonly string[]
@@ -80,7 +87,7 @@ export class LocalProcessPort extends ProcessPort {
         : this.options.prefix([head, ...rest])
     const child = spawn(command.file, [...command.argv], {
       cwd: args.cwd,
-      env: { ...(this.options.baseEnv ?? {}), ...stringEnv(args.env) },
+      env: { ...(this.options.baseEnv ?? processEnv()), ...stringEnv(args.env) },
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })

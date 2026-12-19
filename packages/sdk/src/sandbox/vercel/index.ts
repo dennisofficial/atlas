@@ -69,12 +69,9 @@ class VercelSandbox extends AgentSandboxProvider {
   ): Promise<SandboxRuntime> {
     const saved = stateOf(args.state)
     if (saved.name === undefined) throw new SandboxGoneError('The Vercel sandbox has no name')
-    try {
-      const sandbox = await (await this.client()).get({ name: saved.name, resume: true })
-      return this.runtimeOf(sandbox, args)
-    } catch {
-      throw new SandboxGoneError(`The sandbox ${saved.name} no longer exists`)
-    }
+    const sandbox = await (await this.client()).get({ name: saved.name, resume: true })
+    if (sandbox === null) throw new SandboxGoneError(`The sandbox ${saved.name} no longer exists`)
+    return this.runtimeOf(sandbox, args)
   }
 
   private async stopOf(args: SandboxStopOptions): Promise<void> {

@@ -31,7 +31,7 @@ const adapt = (sandbox: VercelSandbox): VercelSandboxInstance => ({
 
 /** The real `@vercel/sandbox` client, imported only when the provider first needs it. */
 export const defaultClient = async (): Promise<VercelSandboxClient> => {
-  const { Sandbox } = await import('@vercel/sandbox')
+  const { APIError, Sandbox } = await import('@vercel/sandbox')
   return {
     create: async (options: VercelSandboxCreateOptions) =>
       adapt(
@@ -43,8 +43,15 @@ export const defaultClient = async (): Promise<VercelSandboxClient> => {
           ...(options.ports === undefined ? {} : { ports: [...options.ports] }),
           ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
           ...(options.persistent === undefined ? {} : { persistent: options.persistent }),
-        } as Parameters<typeof Sandbox.create>[0]),
+        }),
       ),
-    get: async (options) => adapt(await Sandbox.get(options)),
+    get: async (options) => {
+      try {
+        return adapt(await Sandbox.get(options))
+      } catch (error) {
+        if (error instanceof APIError && error.response.status === 404) return null
+        throw error
+      }
+    },
   }
 }

@@ -3,6 +3,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { FileSystemPort, type FileStat, type FileSystemEntry } from '@dltech/atlas-core'
 import {
   AgentSandboxProvider,
   SandboxGoneError,
@@ -19,12 +20,14 @@ import { createSandboxSession, memorySandboxStateStore } from '../sandbox/handle
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 
-const runtimeOf = (root: string): SandboxRuntime => ({
+const runtimeOf = (root: string, files?: FileSystemPort): SandboxRuntime => ({
   sessionId: 'fake',
   workspaceRoot: root,
-  files: new LocalFileSystemPort(),
+  files: files ?? new LocalFileSystemPort(),
   processes: new LocalProcessPort(),
 })
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 type Fake = {
   readonly provider: AgentSandboxProvider
@@ -37,7 +40,12 @@ type Fake = {
   }
 }
 
-const fakeProvider = (args: { readonly root: string; readonly gone?: boolean }): Fake => {
+const fakeProvider = (args: {
+  readonly root: string
+  readonly gone?: boolean
+  readonly startDelayMs?: number
+  readonly files?: FileSystemPort
+}): Fake => {
   const counts = {
     start: 0,
     resume: 0,
@@ -53,7 +61,8 @@ const fakeProvider = (args: { readonly root: string; readonly gone?: boolean }):
       readonly state: SandboxState
     }> {
       counts.start += 1
-      return { runtime: runtimeOf(args.root), state: { root: args.root } }
+      if (args.startDelayMs !== undefined) await sleep(args.startDelayMs)
+      return { runtime: runtimeOf(args.root, args.files), state: { root: args.root } }
     }
 
     async resume(
@@ -61,7 +70,7 @@ const fakeProvider = (args: { readonly root: string; readonly gone?: boolean }):
     ): Promise<SandboxRuntime> {
       counts.resume += 1
       if (args.gone === true) throw new SandboxGoneError()
-      return runtimeOf(String(open.state.root ?? args.root))
+      return runtimeOf(String(open.state.root ?? args.root), args.files)
     }
 
     async stop(): Promise<void> {
@@ -74,6 +83,18 @@ const fakeProvider = (args: { readonly root: string; readonly gone?: boolean }):
     }
   }
   return { provider: new FakeSandbox(), counts }
+}
+
+class SlowFiles extends LocalFileSystemPort {
+  override async stat(args: { path: string }): Promise<FileStat> {
+    await sleep(120)
+    return super.stat(args)
+  }
+
+  override async readDirectory(args: { path: string }): Promise<readonly FileSystemEntry[]> {
+    await sleep(120)
+    return super.readDirectory(args)
+  }
 }
 
 describe('sandbox session', () => {
@@ -151,6 +172,70 @@ describe('sandbox session', () => {
     expect(fake.counts.idle).toBe(1)
 
     await sandbox.runtime()
+    expect(fake.counts.resume).toBe(1)
+  })
+
+  test('does not idle a sandbox while a command runs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'atlas-sdk-sandbox-'))
+    const fake = fakeProvider({ root })
+    const sandbox = createSandboxSession({
+      provider: fake.provider,
+      sessionId: 's1',
+      idleTimeoutMs: 20,
+    })
+
+    const handle = (await sandbox.processes()).spawn({
+      cmd: ['bash', '-lc', 'sleep 0.15'],
+      cwd: root,
+    })
+    await handle.exited
+
+    expect(fake.counts.idle).toBe(0)
+    await sleep(60)
+    expect(fake.counts.idle).toBe(1)
+  })
+
+  test('does not idle a sandbox while a file call runs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'atlas-sdk-sandbox-'))
+    const fake = fakeProvider({ root, files: new SlowFiles({ root }) })
+    const sandbox = createSandboxSession({
+      provider: fake.provider,
+      sessionId: 's1',
+      idleTimeoutMs: 20,
+    })
+
+    await (await sandbox.files()).stat({ path: root })
+
+    expect(fake.counts.idle).toBe(0)
+    await sleep(60)
+    expect(fake.counts.idle).toBe(1)
+  })
+
+  test('close waits for a start in flight and stops what it opened', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'atlas-sdk-sandbox-'))
+    const fake = fakeProvider({ root, startDelayMs: 20 })
+    const sandbox = createSandboxSession({ provider: fake.provider, sessionId: 's1' })
+
+    const opening = sandbox.runtime()
+    const closing = sandbox.close()
+    await opening
+    await closing
+
+    expect(fake.counts.start).toBe(1)
+    expect(fake.counts.stop).toBe(1)
+    await expect(sandbox.runtime()).rejects.toThrow('closed')
+  })
+
+  test('end keeps the session usable and resumes the sandbox', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'atlas-sdk-sandbox-'))
+    const fake = fakeProvider({ root })
+    const sandbox = createSandboxSession({ provider: fake.provider, sessionId: 's1' })
+
+    await sandbox.runtime()
+    await sandbox.end('completed')
+    await sandbox.runtime()
+
+    expect(fake.counts.stop).toBe(1)
     expect(fake.counts.resume).toBe(1)
   })
 

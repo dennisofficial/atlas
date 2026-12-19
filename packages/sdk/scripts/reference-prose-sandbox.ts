@@ -83,9 +83,10 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
           files: 'The filesystem port, after the sandbox is open.',
           processes: 'The process port, after the sandbox is open.',
           root: 'The absolute workspace root. Relative tool paths resolve from it.',
-          touch: 'Marks the sandbox in use, which restarts the idle timer.',
+          touch:
+            'Marks the sandbox in use. The idle timer restarts once every running operation ends.',
           end: 'Ends the session and calls the provider’s `stop`.',
-          close: 'Ends the session and releases the local connection.',
+          close: 'Ends the session for good and releases the local connection.',
         },
       },
       {
@@ -134,7 +135,7 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
         summary:
           'A sandbox that runs every command as a separate uid with `setpriv`, and passes no parent environment.',
         members: {
-          options: 'The uid, gid, workspace and shell to use.',
+          options: 'The uid, gid, workspace and environment to use.',
         },
       },
       {
@@ -145,9 +146,9 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
           gid: 'The group id every command runs as.',
           workspaceRoot: 'The directory the workspace root resolves from.',
           env: 'Exactly the environment every command sees, on top of `PATH` and `HOME`.',
-          shell: 'The shell every command runs in. Defaults to `bash`.',
           setpriv: 'The privilege-dropping binary. Defaults to `setpriv`.',
-          isolate: 'Drops privileges when this process runs as root. Defaults to true.',
+          isolate:
+            'Runs every command through `setpriv`. Defaults to true, and throws when the process is not root.',
         },
       },
       {

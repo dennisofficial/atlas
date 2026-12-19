@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { SandboxGoneError } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+import type { NetworkPolicy } from '@vercel/sandbox'
 
 import { createSandboxSession, memorySandboxStateStore } from '../sandbox/handle'
 import {
@@ -10,11 +10,15 @@ import {
   type VercelSandboxInstance,
 } from '../sandbox/vercel'
 
-const commandOf = (output: string): VercelCommand => ({
+const commandOf = (
+  output: string,
+  result: { readonly exitCode: number; readonly error?: string } = { exitCode: 0 },
+): VercelCommand => ({
   logs: async function* () {
-    yield { stream: 'stdout' as const, data: output }
+    if (output !== '') yield { stream: 'stdout' as const, data: output }
+    if (result.error !== undefined) yield { stream: 'stderr' as const, data: result.error }
   },
-  wait: async () => ({ exitCode: 0 }),
+  wait: async () => ({ exitCode: result.exitCode }),
   kill: async () => undefined,
   writeStdin: async () => undefined,
   closeStdin: async () => undefined,
@@ -42,12 +46,16 @@ type Fake = {
   }
 }
 
-const fakeClient = (): Fake => {
+const fakeClient = (args: { readonly exitCode?: number; readonly error?: string } = {}): Fake => {
   const calls = { create: 0, get: [] as string[], stop: [] as string[], written: [] as string[] }
   let created = 0
   const instance = (name: string): VercelSandboxInstance => ({
     name,
-    runCommand: async (params) => commandOf(`ran ${params.args?.join(' ') ?? params.cmd}\n`),
+    runCommand: async (params) =>
+      commandOf(`ran ${params.args?.join(' ') ?? params.cmd}\n`, {
+        exitCode: args.exitCode ?? 0,
+        ...(args.error === undefined ? {} : { error: args.error }),
+      }),
     readFileToBuffer: async () => new TextEncoder().encode('file-bytes'),
     writeFiles: async (files) => {
       calls.written.push(...files.map((file) => file.path))
@@ -66,7 +74,7 @@ const fakeClient = (): Fake => {
       },
       get: async (options) => {
         calls.get.push(options.name)
-        if (created === 0) throw new Error('missing')
+        if (created === 0) return null
         return instance(options.name)
       },
     },
@@ -74,6 +82,12 @@ const fakeClient = (): Fake => {
 }
 
 describe('vercel sandbox', () => {
+  test('takes the @vercel/sandbox network policy type', () => {
+    const networkPolicy: NetworkPolicy = { allow: ['api.example.com'] }
+
+    expect(vercelSandbox({ networkPolicy }).name).toBe('vercel')
+  })
+
   test('starts a sandbox and runs a command through the process port', async () => {
     const fake = fakeClient()
     const sandbox = createSandboxSession({
@@ -125,12 +139,7 @@ describe('vercel sandbox', () => {
   test('starts a new sandbox when resume finds nothing', async () => {
     const fake = fakeClient()
     const provider = vercelSandbox({
-      client: {
-        create: fake.client.create,
-        get: async () => {
-          throw new SandboxGoneError()
-        },
-      },
+      client: { create: fake.client.create, get: async () => null },
     })
     const store = memorySandboxStateStore()
     const first = createSandboxSession({ provider, sessionId: 'v1', stateStore: store })
@@ -140,5 +149,45 @@ describe('vercel sandbox', () => {
     await second.runtime()
 
     expect(fake.calls.create).toBe(2)
+  })
+
+  test('rethrows a get failure that is not a missing sandbox', async () => {
+    const fake = fakeClient()
+    const store = memorySandboxStateStore()
+    const first = createSandboxSession({
+      provider: vercelSandbox({ client: fake.client }),
+      sessionId: 'v1',
+      stateStore: store,
+    })
+    await first.runtime()
+    await first.end('completed')
+
+    const second = createSandboxSession({
+      provider: vercelSandbox({
+        client: {
+          create: fake.client.create,
+          get: async () => {
+            throw new Error('the gateway timed out')
+          },
+        },
+      }),
+      sessionId: 'v1',
+      stateStore: store,
+    })
+
+    await expect(second.runtime()).rejects.toThrow('the gateway timed out')
+    expect(fake.calls.create).toBe(1)
+  })
+
+  test('a failed file mutation throws with the sandbox stderr', async () => {
+    const fake = fakeClient({ exitCode: 1, error: 'permission denied' })
+    const sandbox = createSandboxSession({
+      provider: vercelSandbox({ client: fake.client }),
+      sessionId: 'v1',
+    })
+
+    await expect((await sandbox.files()).mkdir({ path: '/vercel/sandbox/locked' })).rejects.toThrow(
+      'permission denied',
+    )
   })
 })
