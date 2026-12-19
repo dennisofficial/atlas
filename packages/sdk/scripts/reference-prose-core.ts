@@ -21,7 +21,8 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
         summary:
           'Everything `createAgent` accepts. It extends the limits and output options in `ControlOptions`.',
         members: {
-          model: 'The model, or a function the SDK calls before every model step.',
+          model:
+            'The model, a gateway model id, or a function the SDK calls before every model step.',
           systemPrompt: 'Text placed before the thread.',
           tools: 'AI SDK tools or `ToolDefinition` instances.',
           plugins: 'Plugins that add tools, hooks, prompts and events.',
@@ -35,6 +36,11 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
             'Anonymous analytics, sent by default. `false` opts out, and so do `DO_NOT_TRACK=1` and `ATLAS_TELEMETRY_DISABLED=1`.',
           threadId: 'The thread inside the store. Defaults to `main`.',
           cwd: 'The working directory. Defaults to `process.cwd()`.',
+          providerOptions:
+            'Provider options on every model call, such as gateway `user` and `tags`. A per-request cache key still wins.',
+          telemetry:
+            'AI SDK telemetry settings, passed to every model call. Pair it with `registerTelemetry` from the AI SDK.',
+          otel: 'GenAI spans for each turn, model call and tool call. On by default when `@opentelemetry/api` is installed; `false` turns it off, and `agentName` names the agent.',
           contextRelief:
             'Supplies compaction when the thread nears the context window. The SDK compacts nothing on its own.',
           output:

@@ -4,7 +4,8 @@ import type { ModelPort } from '@dltech/atlas-core'
 
 import type { ModelAnswer } from './types'
 
-export const isModelPort = (answer: ModelAnswer): answer is ModelPort => 'step' in answer
+export const isModelPort = (answer: ModelAnswer | string): answer is ModelPort =>
+  typeof answer !== 'string' && 'step' in answer
 
-export const isAiSdkModel = (answer: ModelAnswer): answer is LanguageModelV4 =>
-  'specificationVersion' in answer
+export const isAiSdkModel = (answer: ModelAnswer | string): answer is LanguageModelV4 =>
+  typeof answer !== 'string' && 'specificationVersion' in answer

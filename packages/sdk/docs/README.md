@@ -56,7 +56,8 @@ The SDK does not restore your workspace or guarantee that an external action hap
 
 ## Extend the agent
 
-- [Models](./models.md): set generation options, switch providers or implement a model port.
+- [Models](./models.md): set generation options, switch providers, use the AI Gateway or implement a model port.
+- [Telemetry](./telemetry.md): emit OpenTelemetry GenAI spans and pass AI SDK telemetry settings.
 - [Conversations](./conversations.md): steer an active turn, send files and handle outcomes.
 - [Vercel AI SDK](./ai-sdk.md): generate a reply, stream one or answer a tool request from React.
 - [Advanced](./advanced.md): supply context compaction or change loop dependencies.

@@ -37,7 +37,7 @@ them to `@byatlas/agent-sdk`.
 
 ### Models
 
-`model` is a Vercel AI SDK model (`LanguageModelV4`), a core `ModelPort`, or a function the SDK
+`model` is a Vercel AI SDK model (`LanguageModelV4`), a core `ModelPort`, a Vercel AI Gateway model id, or a function the SDK
 calls before every model step. A changed answer takes effect on the next step: swap mid-turn or
 between turns by changing your own state.
 
@@ -48,6 +48,10 @@ import { createAgent } from '@byatlas/agent-sdk'
 const agent = createAgent({ model: anthropic('claude-opus-4-5') })
 const result = await agent.send('What is the capital of France?')
 ```
+
+Pass a model id string to skip the provider package: `createAgent({ model: 'anthropic/claude-opus-4.5' })`
+runs through the Vercel AI Gateway. [Gateway options](./docs/models.md#gateway-reporting-and-routing) such as
+`user` and `tags` go in `providerOptions`.
 
 The provider reads its own credentials. Use [model middleware](docs/models.md#keys-and-settings) for generation settings such as temperature and output-token limits. The SDK reads the provider and model id for analytics, and reuses
 the built port while the model object is unchanged. `ModelPort` and the types its `step` needs are
@@ -131,6 +135,11 @@ The SDK keeps its defaults for the other dependencies.
 `subAgentsPlugin({ model, tools?, toolApproval?, systemPrompt?, maxSteps?, timeoutMs? })` adds `agent_spawn`. Each brief runs on a fresh in-memory thread. The child gets no tools, plugins or permissions from the parent. Grant its tools explicitly. [Coding agent example](examples/coding-agent.ts).
 
 For persistent children, [build a custom tool](examples/sub-agent.ts). Reuse the child’s `threadId` and store to resume it.
+
+### Telemetry
+
+With `@opentelemetry/api` installed, each turn, model call and tool call is a GenAI span. No adapter
+is needed. The AI SDK `telemetry` option also passes through. See [`docs/telemetry.md`](docs/telemetry.md).
 
 ### Analytics
 
