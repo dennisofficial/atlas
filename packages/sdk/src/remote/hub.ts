@@ -2,19 +2,23 @@ import type { RemoteBatch, RemoteEvent } from './types'
 
 export type AcceptResult = 'stored' | 'duplicate'
 
+type Reader = { index: number; lagged: boolean }
+
 type Stream = {
   events: RemoteEvent[]
   base: number
   epochs: Map<string, number>
   touched: number
-  readers: number
+  readers: Set<Reader>
 }
 
 type Waiter = { wake: () => void }
 
 export type RemoteEventHubOptions = {
-  /** How many events one stream keeps before it drops the oldest. Defaults to 1000. */
+  /** How many events one stream keeps once every reader has read them. Defaults to 1000. */
   maxEventsPerStream?: number | undefined
+  /** The most events one stream keeps for a reader that has stopped reading. Defaults to 4x. */
+  maxRetainedEvents?: number | undefined
   /** How many streams the hub keeps before it drops the least recently used. Defaults to 100. */
   maxStreams?: number | undefined
 }
@@ -40,11 +44,20 @@ export type RemoteEventHub = {
 
 const DEFAULT_MAX_EVENTS = 1000
 
+const RETAINED_FACTOR = 4
+
 const DEFAULT_MAX_STREAMS = 100
+
+const laggedEventOf = (args: { dropped: number }): RemoteEvent => ({
+  type: 'stream-error',
+  message: 'The reader fell too far behind and missed events.',
+  dropped: args.dropped,
+})
 
 /** An in-memory meeting point between a remote event sink and its readers. */
 export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEventHub => {
   const maxEvents = options.maxEventsPerStream ?? DEFAULT_MAX_EVENTS
+  const maxRetained = Math.max(maxEvents, options.maxRetainedEvents ?? maxEvents * RETAINED_FACTOR)
   const maxStreams = options.maxStreams ?? DEFAULT_MAX_STREAMS
   const streams = new Map<string, Stream>()
   const waiters = new Set<Waiter>()
@@ -59,23 +72,41 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
     const existing = streams.get(streamId)
     if (existing !== undefined) return existing
     if (streams.size >= maxStreams) evictOne(streamId)
-    const stream: Stream = { events: [], base: 0, epochs: new Map(), touched: clock, readers: 0 }
+    const stream: Stream = {
+      events: [],
+      base: 0,
+      epochs: new Map(),
+      touched: clock,
+      readers: new Set(),
+    }
     streams.set(streamId, stream)
     return stream
   }
 
   const evictOne = (keep: string): void => {
     const candidate = [...streams.entries()]
-      .filter(([streamId, stream]) => streamId !== keep && stream.readers === 0)
+      .filter(([streamId, stream]) => streamId !== keep && stream.readers.size === 0)
       .sort((left, right) => left[1].touched - right[1].touched)[0]
     if (candidate !== undefined) streams.delete(candidate[0])
   }
 
+  const slowestReader = (stream: Stream): number => {
+    let slowest = Number.POSITIVE_INFINITY
+    for (const reader of stream.readers) slowest = Math.min(slowest, reader.index)
+    return slowest
+  }
+
   const trim = (stream: Stream): void => {
-    const extra = stream.events.length - maxEvents
-    if (extra <= 0) return
-    stream.events.splice(0, extra)
-    stream.base += extra
+    const total = stream.base + stream.events.length
+    const normalFloor = Math.max(0, total - maxEvents)
+    const hardFloor = Math.max(0, total - maxRetained)
+    const keepFrom = Math.max(hardFloor, Math.min(normalFloor, slowestReader(stream)))
+    const drop = keepFrom - stream.base
+    if (drop > 0) {
+      stream.events.splice(0, drop)
+      stream.base += drop
+    }
+    for (const reader of stream.readers) if (reader.index < stream.base) reader.lagged = true
   }
 
   return {
@@ -101,16 +132,21 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
         }
         return
       }
-      stream.readers += 1
+      const reader: Reader = { index: Math.max(options.after ?? 0, stream.base), lagged: false }
+      stream.readers.add(reader)
       stream.touched = clock += 1
-      let index = Math.max(options.after ?? 0, stream.base)
       try {
         for (;;) {
-          while (index < stream.base + stream.events.length) {
-            const event = stream.events[index - stream.base]
-            index += 1
+          if (reader.lagged) {
+            yield laggedEventOf({ dropped: stream.base - reader.index })
+            return
+          }
+          while (reader.index < stream.base + stream.events.length) {
+            const event = stream.events[reader.index - stream.base]
+            reader.index += 1
             if (event === undefined) continue
             yield event
+            if (reader.lagged) break
           }
           if (closed) return
           if (options.signal?.aborted === true) return
@@ -126,11 +162,11 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
             const waiter: Waiter = { wake: settle }
             waiters.add(waiter)
             options.signal?.addEventListener('abort', settle, { once: true })
-            if (closed || options.signal?.aborted === true) settle()
+            if (closed || reader.lagged || options.signal?.aborted === true) settle()
           })
         }
       } finally {
-        stream.readers -= 1
+        stream.readers.delete(reader)
         stream.touched = clock += 1
       }
     },
@@ -140,7 +176,7 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
     },
     release(streamId) {
       const stream = streams.get(streamId)
-      if (stream === undefined || stream.readers > 0) return
+      if (stream === undefined || stream.readers.size > 0) return
       streams.delete(streamId)
     },
     close() {

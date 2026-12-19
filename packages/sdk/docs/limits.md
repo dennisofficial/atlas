@@ -53,16 +53,17 @@ These are the known limits of the in-process SDK.
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - The UI message stream carries assistant messages only. A user message is client state; seed it
   from `restoreChat` or from what the page already drew. See [Draw a run](./ui-stream.md).
-- `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events and the hub keeps 100 streams; the oldest events and the least recently used stream are dropped, and `cursor()` keeps counting. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
+- `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
   gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
-  approval text; it does not rewrite a file the agent wrote itself. The one deliberate exception is
-  the tool call input: the operational record keeps it raw so the loop can run and resume the call,
-  and every read rewrites it. A public listener, `history()`, `snapshot()`, the UI stream, the
-  adapter, the remote sink and the chat bridge therefore see the redacted value, while the store
-  holds the original. See [Redaction](./redaction.md).
+  approval text; it does not rewrite a file the agent wrote itself. Each stored field is redacted
+  once, when it is written. The one deliberate exception is the tool call input: the operational
+  record keeps it raw so the loop can run and resume the call, and every read rewrites it. A public
+  listener, `history()`, `snapshot()`, the UI stream, the adapter, the remote sink and the chat
+  bridge therefore see the redacted value, while the store holds the original. A failed turn's raw
+  cause is dropped from what leaves the process. See [Redaction](./redaction.md).
 - Spans carry metadata, not content. With `redact` set, a failed call's exception message, stack
   trace and span status message pass through the redactor before export. The AI SDK `telemetry`
   option exports raw prompts and replies, so its `recordInputs` and `recordOutputs` default to

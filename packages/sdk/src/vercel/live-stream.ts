@@ -104,6 +104,7 @@ const handleChunk = (args: {
   if (chunk.type === 'text-end' || chunk.type === 'reasoning-end') {
     const id = state.block?.id ?? chunk.id
     const held = stream.flush(`${kind}:${id}`)
+    appendBlock(state, kind, held)
     const delta: UIMessageChunk[] =
       held === ''
         ? []
@@ -141,6 +142,7 @@ const handle = (args: {
   if (item.type === 'turn-end') {
     const block = args.state.block
     const held = block === undefined ? '' : args.stream.flush(`${block.kind}:${block.id}`)
+    if (block !== undefined) appendBlock(args.state, block.kind, held)
     const delta: UIMessageChunk[] =
       held === '' || block === undefined
         ? []

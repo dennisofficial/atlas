@@ -31,12 +31,40 @@ const redactedChunkOf = (chunk: Chunk, redact: Redact): Chunk => {
   return chunk
 }
 
+const messageOfCause = (cause: unknown): string => {
+  if (cause instanceof Error) return cause.message
+  return typeof cause === 'string' ? cause : ''
+}
+
 const redactedOutcomeOf = (outcome: TurnOutcome, redact: Redact): TurnOutcome => {
   if (outcome.status === ETurnStatus.Paused)
     return { ...outcome, reason: textOf(redact, outcome.reason, 'text') }
-  if (outcome.status === ETurnStatus.Failed)
-    return { ...outcome, message: textOf(redact, outcome.message, 'text') }
-  return outcome
+  if (outcome.status !== ETurnStatus.Failed) return outcome
+  const message = textOf(redact, outcome.message, 'text')
+  return {
+    ...outcome,
+    message,
+    cause:
+      outcome.cause === undefined
+        ? undefined
+        : new Error(textOf(redact, messageOfCause(outcome.cause), 'text')),
+    ...(outcome.failure === undefined
+      ? {}
+      : {
+          failure: {
+            ...outcome.failure,
+            message: textOf(redact, outcome.failure.message, 'text'),
+            ...(outcome.failure.agent === undefined
+              ? {}
+              : {
+                  agent: {
+                    ...outcome.failure.agent,
+                    intent: textOf(redact, outcome.failure.agent.intent, 'text'),
+                  },
+                }),
+          },
+        }),
+  }
 }
 
 const deltaEventOf = (args: { held: Held; text: string }): AgentEvent | undefined => {
@@ -65,7 +93,11 @@ const deltaEventOf = (args: { held: Held; text: string }): AgentEvent | undefine
 }
 
 /** One outward transform for a live agent event. It returns what a public listener may see. */
-export type AgentEventEgress = (event: AgentEvent) => readonly AgentEvent[]
+export type AgentEventEgress = {
+  (event: AgentEvent): readonly AgentEvent[]
+  /** Release the text still held back, when the stream ends without a block or turn end. */
+  flush(): readonly AgentEvent[]
+}
 
 const egressOf = (redact: Redact): AgentEventEgress => {
   const stream = redactStreamOf(redact)
@@ -146,7 +178,7 @@ const egressOf = (redact: Redact): AgentEventEgress => {
     return [{ ...event, chunk: redactedChunkOf(chunk, redact) }]
   }
 
-  return (event) => {
+  const transform = (event: AgentEvent): AgentEvent[] => {
     if (event.type === 'event')
       return [
         {
@@ -174,8 +206,10 @@ const egressOf = (redact: Redact): AgentEventEgress => {
       const released = releaseAll()
       return [...released, { ...event, outcome: redactedOutcomeOf(event.outcome, redact) }]
     }
+    if (event.type === 'step-end') return [...releaseAll(), event]
     return [event]
   }
+  return Object.assign(transform, { flush: releaseAll })
 }
 
 /**
@@ -184,27 +218,7 @@ const egressOf = (redact: Redact): AgentEventEgress => {
  */
 export const agentEventEgressOf = (redact: Redact | undefined): AgentEventEgress => {
   const policy = redact ?? noRedaction
-  return policy === noRedaction ? (event) => [event] : egressOf(policy)
+  if (policy === noRedaction)
+    return Object.assign((event: AgentEvent) => [event], { flush: () => [] })
+  return egressOf(policy)
 }
-
-/** Redact one event that is about to cross a process boundary. */
-export const redactedWireEvent = (event: { type: string }, redact: Redact): { type: string } => {
-  const record = event as { type: string; event?: unknown; chunk?: unknown; seq?: unknown }
-  if (record.type === 'event' && typeof record.event === 'object' && record.event !== null)
-    return {
-      ...record,
-      event: redactedBody({ body: record.event as RecordEvent, redact }),
-    } as unknown as { type: string }
-  if (record.chunk !== undefined && isChunk(record.chunk))
-    return { ...record, chunk: redactedChunkOf(record.chunk, redact) } as unknown as {
-      type: string
-    }
-  if (typeof record.seq === 'number')
-    return redactedBody({ body: record as RecordEvent, redact }) as unknown as { type: string }
-  return event
-}
-
-const isChunk = (value: unknown): value is Chunk =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof (value as { type?: unknown }).type === 'string'

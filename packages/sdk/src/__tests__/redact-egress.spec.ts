@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
+import { ETurnStatus } from '@dltech/atlas-agent'
+import {
+  EFinishReason,
+  ERunFailureKind,
+  ModelPort,
+  type ChunkFilter,
+  type ModelStepResult,
+} from '@dltech/atlas-core'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 
@@ -18,13 +26,35 @@ const pieces = [SECRET.slice(0, 11), SECRET.slice(11, 24), SECRET.slice(24)]
 
 const redact = redactSecrets({ values: [SECRET] })
 
+const dividedModelOf = (args: {
+  pieces: readonly string[]
+  onLast?: (() => void) | undefined
+}): ModelPort =>
+  new (class extends ModelPort {
+    readonly identity = { id: 'divided', modelId: 'divided-1' }
+    async step(step: { onChunk?: ChunkFilter | undefined }): Promise<ModelStepResult> {
+      step.onChunk?.({ type: 'text-start', id: 't1' })
+      for (const [index, piece] of args.pieces.entries()) {
+        step.onChunk?.({ type: 'text-delta', id: 't1', text: piece })
+        if (index === args.pieces.length - 1) args.onLast?.()
+      }
+      return {
+        parts: [{ type: 'text', text: args.pieces.join('') }],
+        toolCalls: [],
+        finishReason: EFinishReason.Stop,
+      }
+    }
+  })()
+
 const agentOf = (args: {
   steps?: readonly ScriptedModelStep[]
   tools?: ToolSet
   store?: ReturnType<typeof inMemoryStore>
+  model?: ModelPort
 }): Agent =>
   createAgent({
-    model: new ScriptedModel([...(args.steps ?? [{ text: `The key is ${SECRET}.` }])]),
+    model:
+      args.model ?? new ScriptedModel([...(args.steps ?? [{ text: `The key is ${SECRET}.` }])]),
     analytics: false,
     ...(args.tools === undefined ? {} : { tools: args.tools }),
     ...(args.store === undefined ? {} : { store: args.store }),
@@ -32,6 +62,17 @@ const agentOf = (args: {
   })
 
 const step = { runId: 'run-1', step: 1, attempt: 0 }
+
+const inputDeltasOf = (bodies: readonly string[]): string => {
+  const texts: string[] = []
+  for (const body of bodies) {
+    const batch = JSON.parse(body) as { events: { chunk?: { type: string; text?: string } }[] }
+    for (const event of batch.events)
+      if (event.chunk?.type === 'tool-input-delta' && event.chunk.text !== undefined)
+        texts.push(event.chunk.text)
+  }
+  return texts.join('')
+}
 
 const textDelta = (id: string, text: string): AgentEvent => ({
   type: 'chunk',
@@ -193,6 +234,100 @@ describe('the redaction egress boundary', () => {
     )
     expect(texts.join('')).not.toContain(SECRET)
     expect(texts.join('')).toBe('[redacted]')
+  })
+
+  test('holds a secret split across tool-input deltas on the remote sink', async () => {
+    const bodies: string[] = []
+    const fakeFetch = Object.assign(
+      async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+        bodies.push(String(init?.body))
+        return new Response(null, { status: 204 })
+      },
+      { preconnect: (_url: string | URL): void => undefined },
+    )
+    const sink = httpEventSink({
+      url: 'http://127.0.0.1:1/events',
+      streamId: 'thread-1',
+      retries: 0,
+      intervalMs: 1,
+      redact,
+      fetch: fakeFetch,
+    })
+    sink.push({
+      type: 'chunk',
+      key: step,
+      chunk: { type: 'tool-input-start', callId: 'c1', name: 'leak' },
+    } as unknown as { type: string })
+    for (const piece of pieces)
+      sink.push({
+        type: 'chunk',
+        key: step,
+        chunk: { type: 'tool-input-delta', callId: 'c1', text: piece },
+      } as unknown as { type: string })
+    sink.push({
+      type: 'chunk',
+      key: step,
+      chunk: { type: 'tool-input-end', callId: 'c1' },
+    } as unknown as { type: string })
+    await sink.close()
+
+    expect(bodies.join('')).not.toContain(SECRET)
+    expect(inputDeltasOf(bodies)).toBe('[redacted]')
+  })
+
+  test('drops a raw failure cause from the outward turn-end', () => {
+    const hub = new EventHub(undefined, redact)
+    const seen: string[] = []
+    hub.on('turn-end', (event) => {
+      if (event.outcome.status !== ETurnStatus.Failed) return
+      const cause: unknown = event.outcome.cause
+      seen.push(event.outcome.message)
+      seen.push(cause instanceof Error ? cause.message : String(cause))
+    })
+    hub.emit({
+      type: 'turn-end',
+      outcome: {
+        status: ETurnStatus.Failed,
+        runId: 'run-1',
+        message: `failed with ${SECRET}`,
+        cause: new Error(`cause ${SECRET}`),
+        failure: { kind: ERunFailureKind.Other, message: `detail ${SECRET}` },
+      },
+    } as AgentEvent)
+
+    expect(seen.join(' ')).not.toContain(SECRET)
+    expect(seen.join(' ')).toContain('[redacted]')
+  })
+
+  test('redacts a stored field once, not on every read', async () => {
+    const shouting: Redact = (value) =>
+      typeof value === 'string' ? value.replaceAll('hello', 'hello!') : value
+    const agent = createAgent({
+      model: new ScriptedModel([{ text: 'hello' }]),
+      analytics: false,
+      redact: shouting,
+    })
+    await agent.send('go')
+
+    expect(await agent.lastText()).toBe('hello!')
+    expect(JSON.stringify(await agent.history())).not.toContain('hello!!')
+  })
+
+  test('flushes held text when the adapter turn is interrupted', async () => {
+    let agent: Agent | undefined
+    const model = dividedModelOf({
+      pieces: ['correct-hor', 'se-battery-st', 'aple-42 opens the va', 'ult'],
+      onLast: () => agent?.interrupt(),
+    })
+    agent = agentOf({ model })
+    const adapter = asAiSdkAgent(agent)
+    const streamed = await adapter.stream({ prompt: 'go' })
+    const text: string[] = []
+    for await (const part of streamed.fullStream) {
+      if (part.type === 'text-delta') text.push(part.text)
+    }
+
+    expect(text.join('')).toBe('[redacted] opens the vault')
   })
 
   test('accepts the documented string redactor on the UI stream', async () => {

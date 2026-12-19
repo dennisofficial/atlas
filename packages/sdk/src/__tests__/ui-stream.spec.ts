@@ -4,6 +4,7 @@ import { readUIMessageStream, type UIMessageChunk } from 'ai'
 
 import { type ChatMessage } from '../vercel/chat-types'
 import { type Agent, EAgentStatus, restoreChat, type RestoreChatOptions } from '../index'
+import type { Redact } from '../redact'
 import { toUIMessageStream, uiMessageStreamResponse } from '../vercel/ui-stream'
 import { askOnce, partFor, twoAsks, withChat, writeTool } from './chat-fixture'
 
@@ -215,6 +216,40 @@ describe('streaming a live turn into UI chunks', () => {
       expect(part?.state).toBe('approval-requested')
       expect(part?.input).toEqual({ path: 'a.txt' })
     })
+  })
+
+  test('does not print a flushed tail twice when the stored row follows', async () => {
+    const redact: Redact = (value) => value
+    const live = async function* (): AsyncGenerator<{
+      type: string
+      [key: string]: unknown
+    }> {
+      yield liveChunk({ type: 'text-start', id: 't1' })
+      yield liveChunk({ type: 'text-delta', id: 't1', text: 'Hello ' })
+      yield liveChunk({ type: 'text-delta', id: 't1', text: 'th' })
+      yield liveChunk({ type: 'text-end', id: 't1' })
+      yield {
+        type: 'event',
+        event: {
+          type: 'assistant-said',
+          parts: [{ type: 'text', text: 'Hello th' }],
+          id: 'e1',
+          seq: 1,
+          threadId: 'thread-1',
+          runId: 'run-1',
+          depth: 0,
+          at: '2026-12-19T00:00:00.000Z',
+        },
+      }
+      yield { type: 'turn-end', outcome: { status: 'completed', runId: 'run-1' } }
+    }
+
+    const messages = await collect(toUIMessageStream(live(), { redact }))
+    const text = messages.flatMap((message) =>
+      message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+    )
+
+    expect(text.join('')).toBe('Hello th')
   })
 
   test('does not print the reply twice when the stored row follows the deltas', async () => {

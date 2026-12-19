@@ -1,5 +1,11 @@
 /** One agent event on the wire. Only `type` is read, so a copy from another entry point fits. */
-export type RemoteEvent = { type: string }
+export type RemoteEvent = {
+  type: string
+  /** Set on a `stream-error`: why a reader stopped. */
+  message?: string | undefined
+  /** Set on a `stream-error`: how many events the reader missed. */
+  dropped?: number | undefined
+}
 
 export type RemoteBatch = {
   /** One live stream: a thread id or a run id. The receiver keeps a cursor per stream. */

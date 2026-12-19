@@ -5,7 +5,7 @@ import { EventHub } from './events'
 import { SdkIntake } from './intake'
 import { laneDraftOf } from './lanes'
 import { lastAssistantText } from './last-text'
-import { redactedRows } from './redact-drafts'
+import { redactedStoredRows } from './redact-drafts'
 import { recordLogOf } from './record-log'
 import type { SdkRecord } from './store-record'
 import type { SandboxSession } from './sandbox/types'
@@ -27,7 +27,7 @@ export const agentOf = <T>(args: {
     const events = options.runtime
       ? await options.runtime.load(threadId)
       : await record.rows(threadId)
-    return redactedRows({
+    return redactedStoredRows({
       rows: recordLogOf({ schema: recordSchema, events }),
       redact: options.redact,
     })
@@ -38,7 +38,7 @@ export const agentOf = <T>(args: {
       const { events, status } = await driver.snapshot()
       return {
         status,
-        rows: redactedRows({
+        rows: redactedStoredRows({
           rows: recordLogOf({ schema: recordSchema, events }),
           redact: options.redact,
         }),
