@@ -3,18 +3,21 @@ import type {
   SandboxOpenOptions,
   SandboxRuntime,
   SandboxState,
+  SandboxStopOptions,
 } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
 
-import { LocalFileSystemPort } from './ports/local-files'
 import { LocalProcessPort, type CommandPrefix } from './ports/local-process'
+import { UidFileSystemPort } from './ports/uid-files'
 
 export type UnprivilegedSandboxOptions = {
-  /** The user id every command runs as. */
+  /** The user id every command and file call runs as. */
   readonly uid: number
-  /** The group id every command runs as. */
+  /** The group id every command and file call runs as. */
   readonly gid: number
   /** The directory the workspace root resolves from. Defaults to the session's workspace. */
   readonly workspaceRoot?: string | undefined
+  /** Extra roots the agent may read, never write. Each keeps the symlink escape check. */
+  readonly readRoots?: readonly string[] | undefined
   /** Exactly the environment every command sees, on top of `PATH` and `HOME`. */
   readonly env?: Readonly<Record<string, string>> | undefined
   /** The privilege-dropping binary. Defaults to `setpriv`. */
@@ -54,10 +57,24 @@ const prefixOf = (options: UnprivilegedSandboxOptions): CommandPrefix | undefine
 class UnprivilegedSandbox extends AgentSandboxProvider {
   readonly name = 'unprivileged'
   private readonly prefix: CommandPrefix | undefined
+  private readonly files = new Map<string, UidFileSystemPort>()
 
   constructor(private readonly options: UnprivilegedSandboxOptions) {
     super()
     this.prefix = prefixOf(options)
+  }
+
+  private filesOf(args: { root: string; sessionId: string }): UidFileSystemPort {
+    const previous = this.files.get(args.sessionId)
+    if (previous !== undefined) return previous
+    const files = new UidFileSystemPort({
+      root: args.root,
+      ...(this.options.readRoots === undefined ? {} : { readRoots: this.options.readRoots }),
+      ...(this.prefix === undefined ? {} : { prefix: this.prefix }),
+      env: { HOME: args.root, ...this.options.env },
+    })
+    this.files.set(args.sessionId, files)
+    return files
   }
 
   private runtimeOf(args: SandboxOpenOptions & { state?: UnprivilegedState }): SandboxRuntime {
@@ -65,10 +82,7 @@ class UnprivilegedSandbox extends AgentSandboxProvider {
     return {
       sessionId: args.sessionId,
       workspaceRoot: root,
-      files: new LocalFileSystemPort({
-        root,
-        chown: { uid: this.options.uid, gid: this.options.gid },
-      }),
+      files: this.filesOf({ root, sessionId: args.sessionId }),
       processes: new LocalProcessPort({
         baseEnv: { PATH: DEFAULT_PATH, HOME: root, ...this.options.env },
         ...(this.prefix === undefined ? {} : { prefix: this.prefix }),
@@ -90,12 +104,15 @@ class UnprivilegedSandbox extends AgentSandboxProvider {
     return this.runtimeOf({ ...args, state: args.state as UnprivilegedState })
   }
 
-  async stop(): Promise<void> {}
+  async stop(args: SandboxStopOptions): Promise<void> {
+    this.files.get(args.sessionId)?.dispose()
+    this.files.delete(args.sessionId)
+  }
 }
 
 /**
- * A sandbox that runs every command as a separate uid with `setpriv`, and passes no parent
- * environment. The controller keeps its own credentials.
+ * A sandbox that runs every command and every file call as a separate uid with `setpriv`, and
+ * passes no parent environment. The controller keeps its own credentials.
  */
 export const unprivileged = (options: UnprivilegedSandboxOptions): AgentSandboxProvider =>
   new UnprivilegedSandbox(options)

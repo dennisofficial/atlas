@@ -11,7 +11,9 @@ import {
   type LiveState,
 } from './live-state'
 import {
+  inputForPolicy,
   redactOf,
+  streamsRawToolInput,
   redactedText,
   rowOf,
   toolChunks,
@@ -49,6 +51,7 @@ const handleChunk = (args: {
       name: chunk.name,
       input: state.known.get(String(chunk.callId))?.input,
     })
+    if (!streamsRawToolInput(options.includeToolInputs)) return []
     return [
       {
         type: 'tool-input-start',
@@ -59,6 +62,7 @@ const handleChunk = (args: {
     ]
   }
   if (chunk.type === 'tool-input-delta') {
+    if (!streamsRawToolInput(options.includeToolInputs)) return []
     const text = stream.push({
       key: `input:${String(chunk.callId)}`,
       kind: 'tool-input',
@@ -70,6 +74,7 @@ const handleChunk = (args: {
       : [{ type: 'tool-input-delta', toolCallId: String(chunk.callId), inputTextDelta: text }]
   }
   if (chunk.type === 'tool-input-end') {
+    if (!streamsRawToolInput(options.includeToolInputs)) return []
     const held = stream.flush(`input:${String(chunk.callId)}`)
     return held === ''
       ? []
@@ -88,7 +93,12 @@ const handleChunk = (args: {
     return toolChunks({
       callId,
       toolName: chunk.name,
-      input: options.includeToolInputs === true ? chunk.input : undefined,
+      input: inputForPolicy({
+        policy: options.includeToolInputs,
+        callId,
+        toolName: chunk.name,
+        input: chunk.input,
+      }),
       state: 'input-available',
       redact,
     })
@@ -153,7 +163,7 @@ const handle = (args: {
               delta: held,
             },
           ]
-    return [...delta, ...closeMessage(args.state)]
+    return [...delta, ...closeMessage(args.state), ...args.state.pending.splice(0)]
   }
   if (item.type !== 'chunk') return []
   const runId = runIdOf(item)

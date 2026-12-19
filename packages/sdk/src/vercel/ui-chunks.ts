@@ -11,6 +11,7 @@ import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
 import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredToolResult } from './chat-types'
+import type { StreamedUserMessage, UserMessagePart } from './user-messages'
 
 /** A live agent event, or one stored thread row. A remote event is the same object after JSON. */
 export type UiEvent = AgentEvent | RecordEvent
@@ -26,6 +27,11 @@ export type UiStreamOptions = RestoreChatOptions & {
   redact?: Redact | undefined
   /** The thread status when replaying stored rows. Without it an outstanding approval is found in the rows. */
   status?: AgentStatus | undefined
+  /** Carry every delivered user message as a data part in event order: `true`, or a function that returns the part to emit. Default `false`. */
+  includeUserMessages?:
+    | boolean
+    | ((message: StreamedUserMessage) => UserMessagePart | undefined)
+    | undefined
 }
 
 export const FAILED_TOOL_TEXT = 'The tool call failed.'
@@ -56,8 +62,21 @@ export const redactedText = (args: {
   return typeof redacted === 'string' ? redacted : args.text
 }
 
-const shownInputOf = (args: { redact: Redact; toolName: string; input: unknown }): unknown =>
-  args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
+/** A raw tool input reaches the UI only when every input is shown. */
+export const streamsRawToolInput = (policy: RestoreChatOptions['includeToolInputs']): boolean =>
+  policy === true
+
+export const inputForPolicy = (args: {
+  policy: RestoreChatOptions['includeToolInputs']
+  callId: string
+  toolName: string
+  input: unknown
+}): unknown => {
+  const policy = args.policy
+  if (policy === undefined || policy === false) return undefined
+  if (policy === true) return args.input
+  return policy({ callId: args.callId, toolName: args.toolName, input: args.input })
+}
 
 export const shownOutputOf = (args: {
   policy: RestoreChatOptions['includeToolResults']
@@ -113,7 +132,7 @@ export const toolChunks = (args: {
   errorText?: string
   approval?: { id: string; requestReason?: string | undefined }
 }): UIMessageChunk[] => {
-  const input = shownInputOf({ redact: args.redact, toolName: args.toolName, input: args.input })
+  const input = args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
   const chunks: UIMessageChunk[] = [
     {
       type: 'tool-input-available',
@@ -201,9 +220,14 @@ const partChunks = (args: { part: ChatPart; index: number; redact: Redact }): UI
   })
 }
 
-export const messageChunks = (args: { message: ChatMessage; redact: Redact }): UIMessageChunk[] => {
+export const messageChunks = (args: {
+  message: ChatMessage
+  redact: Redact
+  leading?: readonly UIMessageChunk[] | undefined
+}): UIMessageChunk[] => {
   if (args.message.role !== 'assistant') return []
   const chunks: UIMessageChunk[] = [{ type: 'start', messageId: args.message.id }]
+  chunks.push(...(args.leading ?? []))
   for (const [index, part] of args.message.parts.entries())
     chunks.push(...partChunks({ part, index, redact: args.redact }))
   if (args.message.metadata !== undefined)

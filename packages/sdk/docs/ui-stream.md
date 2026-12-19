@@ -25,9 +25,50 @@ for await (const message of readUIMessageStream({ stream: toUIMessageStream(rows
 }
 ```
 
-Every `RestoreChatOptions` field is accepted, so the replayed assistant messages equal what `restoreChat` returns with the same options: the same message ids, text parts, dynamic tool parts, withheld results, `approval-requested` parts with their approval id, and `interrupted`, `stopped` or `handedOff` metadata. The stream carries assistant messages only. A user message is client state; seed it from `restoreChat` or from what the page already drew. `includeOtherLanes` and `includeAttachments` are accepted so one options object fits both calls, but they change nothing here.
+Every `RestoreChatOptions` field is accepted, so the replayed assistant messages equal what `restoreChat` returns with the same options: the same message ids, text parts, dynamic tool parts, withheld results, `approval-requested` parts with their approval id, and `interrupted`, `stopped` or `handedOff` metadata. The stream carries assistant messages only. A user message is client state; seed it from `restoreChat` or from what the page already drew, or carry it with `includeUserMessages` below. `includeAttachments` is accepted so one options object fits both calls, but it changes nothing here.
 
 Without `status`, an outstanding approval is found in the rows. Pass `status` when the caller already has the thread status and wants the exact same decision `restoreChat` makes.
+
+## Show only the tool input you choose
+
+A tool input can hold a file path, a command or a payload you would not put on a page. `includeToolInputs: true` shows all of them; the default shows only the input a pending approval needs, because a person cannot approve what they cannot see. When `true` is too much, pass a function. It gets the call and returns the value to show, or `undefined` to withhold it:
+
+```ts
+const response = uiMessageStreamResponse(rows, {
+  includeToolInputs: (call) => {
+    const input = call.input as { path?: string }
+    return input.path === undefined ? undefined : { path: input.path }
+  },
+})
+```
+
+The function receives the call as stored: `callId`, `toolName` and `input`. What it returns is redacted and then sent as the part's input. The same option works on a live turn, on rows that arrived over JSON and in `restoreChat`, so a reload and a live stream show the same summary. A call that waits for a person always shows its whole input, whatever the function returns.
+
+## Carry the user messages
+
+A page that streams a thread into `useChat` also needs the staff messages in it, in the order the agent saw them. The stream cannot start a user message: the AI SDK builds assistant messages from a chunk stream. It can carry a data part at the position the message arrived.
+
+Pass `includeUserMessages: true` and each delivered user message becomes one `data-user-message` part with the message id as its part id. `restoreChat` returns the same messages, so the client reconciles a live marker with a restored message by id:
+
+```ts
+const response = uiMessageStreamResponse(agent.events(), { includeUserMessages: true })
+```
+
+The part data is a `StreamedUserMessage`: `id`, `lane`, `text`, `from` and `receivedAt`. Text and sender pass through the redactor you pass as `redact`. A message from a lane other than the operator's is left out unless `includeOtherLanes` is set, the same rule `restoreChat` uses. A marker lands at the first part of the assistant message that follows it, so the client reads it between the two messages; a message with no reply yet lands at the end.
+
+Name the part yourself when the page already listens for one:
+
+```ts
+const response = uiMessageStreamResponse(rows, {
+  includeUserMessages: (message) => ({
+    type: 'data-lotus-message',
+    id: message.id,
+    data: { messageId: message.id },
+  }),
+})
+```
+
+The function returns a `UserMessagePart`: a `data-` type, an id and the data. Return `undefined` to skip a message. The option is off by default, so a consumer that seeds user messages from `restoreChat` sees no change.
 
 ## Follow a live run
 
@@ -71,6 +112,7 @@ The chunks are plain `UIMessageChunk` objects, so a queue, a proxy or a test can
 - A tool call as `tool-input-available`, then `tool-output-available`, `tool-output-error` or `tool-output-denied`.
 - A call that waits for a person as `tool-approval-request` with the call id as its approval id, plus the tool name and input.
 - The message metadata flags, as `message-metadata` chunks.
+- A user message as one `data-user-message` part when `includeUserMessages` is on.
 - An error as one `error` chunk.
 
 A text or reasoning block that a live delta already streamed is not repeated when the committed `assistant-said` row arrives later. Each block is compared with the one that streamed, so a reply with two text blocks appears once, in order.

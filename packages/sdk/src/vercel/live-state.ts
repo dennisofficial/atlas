@@ -7,6 +7,7 @@ export type LiveState = {
   streamed: Map<'text' | 'reasoning', string[]>
   calls: Set<string>
   known: Map<string, { name: string; input: unknown }>
+  pending: UIMessageChunk[]
 }
 
 export const emptyState = (): LiveState => ({
@@ -16,6 +17,7 @@ export const emptyState = (): LiveState => ({
   streamed: new Map(),
   calls: new Set(),
   known: new Map(),
+  pending: [],
 })
 
 export const startBlock = (state: LiveState, kind: 'text' | 'reasoning'): string[] => {
@@ -63,11 +65,12 @@ export const closeMessage = (state: LiveState): UIMessageChunk[] => {
 }
 
 export const startMessage = (state: LiveState, messageId: string): UIMessageChunk[] => {
-  if (state.messageId === messageId) return []
+  const pending = state.pending.splice(0)
+  if (state.messageId === messageId) return pending
   const chunks = closeBlock(state)
   state.messageId = messageId
   state.streamed = new Map()
-  return [...chunks, { type: 'start', messageId }]
+  return [...chunks, { type: 'start', messageId }, ...pending]
 }
 
 export const openBlock = (state: LiveState, kind: 'text' | 'reasoning'): UIMessageChunk[] => {

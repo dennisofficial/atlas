@@ -12,6 +12,7 @@ import { WriteTool } from '@dltech/atlas-tools/write'
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
+import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
 
@@ -31,8 +32,9 @@ const portsOf = async (options: {
   if (options.sandbox !== undefined) {
     const sandbox = options.sandbox
     sandbox.touch()
+    const files = await sandbox.files()
     return {
-      files: new AgentFileSystemAdapter(await sandbox.files(), await sandbox.root()),
+      files: new AgentFileSystemAdapter(files, await sandbox.root(), readRootsOf(files)),
       processes: await sandbox.processes(),
       root: await sandbox.root(),
     }
@@ -55,7 +57,8 @@ const writeOf = (ports: Ports) => new WriteTool(guard, ports.files)
 const editOf = (ports: Ports) => new EditTool(guard, ports.files)
 const multiEditOf = (ports: Ports) => new MultiEditTool(guard, ports.files)
 const globOf = (ports: Ports) => new GlobTool(ports.files)
-const grepOf = (ports: Ports) => new GrepTool(ports.processes, ports.files)
+const grepOf = (ports: Ports) =>
+  new GrepTool(ports.processes, ports.files, undefined, { followSymlinks: false })
 
 const toolOf = (args: {
   readonly options: Parameters<typeof portsOf>[0]

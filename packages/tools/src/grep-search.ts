@@ -11,6 +11,7 @@ export type SearchArguments = {
   glob: string | undefined
   caseInsensitive: boolean
   context: number | undefined
+  followSymlinks: boolean
 }
 
 export const messageOf = (error: unknown): string =>
@@ -23,7 +24,7 @@ export function ripgrepSearcher(args: SearchArguments & { binary: string }): Sea
       args.binary,
       '--with-filename',
       '--hidden',
-      '--follow',
+      ...(args.followSymlinks ? ['--follow'] : []),
       ...VERSION_CONTROL_DIRECTORIES.flatMap((directory) => ['--glob', `!${directory}`]),
       '--max-columns',
       String(MAXIMUM_LINE_LENGTH),

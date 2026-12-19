@@ -11,6 +11,8 @@ import {
   type Projection,
   type ToolCall,
 } from './chat-rows'
+import { inputForPolicy } from './ui-chunks'
+import { userMessageOf, type StreamedUserMessage } from './user-messages'
 
 const WITHHELD = Symbol('withheld')
 
@@ -54,8 +56,12 @@ const shownErrorOf = (args: {
 
 const inputOf = (args: { projection: Projection; call: ToolCall }): unknown => {
   if (args.call.callId === args.projection.awaitingCallId) return args.call.input
-  if (args.projection.options.includeToolInputs === true) return args.call.input
-  return undefined
+  return inputForPolicy({
+    policy: args.projection.options.includeToolInputs,
+    callId: args.call.callId,
+    toolName: nameOfCall(args.call),
+    input: args.call.input,
+  })
 }
 
 const partOfCall = (args: { projection: Projection; call: ToolCall }): ChatPart => {
@@ -131,16 +137,29 @@ const pendingApprovalOf = (projection: Projection): RestoredApproval | undefined
   }
 }
 
+export type ChatEntry =
+  | { kind: 'user'; message: StreamedUserMessage }
+  | { kind: 'assistant'; message: ChatMessage }
+
 export const projectChat = (args: {
   rows: readonly RecordEvent[]
   status: AgentStatus
   options: RestoreChatOptions
-}): { messages: ChatMessage[]; pendingApproval: RestoredApproval | undefined } => {
+}): {
+  messages: ChatMessage[]
+  entries: ChatEntry[]
+  pendingApproval: RestoredApproval | undefined
+} => {
   const projection = projectionOf({ rows: args.rows, status: args.status, options: args.options })
   const messages: ChatMessage[] = []
+  const entries: ChatEntry[] = []
   for (const draft of projection.drafts) {
     const message = messageOf({ projection, draft })
     if (message !== undefined) messages.push(message)
+    if (draft.role === 'user') {
+      if (draft.said !== undefined)
+        entries.push({ kind: 'user', message: userMessageOf({ row: draft.said }) })
+    } else if (message !== undefined) entries.push({ kind: 'assistant', message })
   }
-  return { messages, pendingApproval: pendingApprovalOf(projection) }
+  return { messages, entries, pendingApproval: pendingApprovalOf(projection) }
 }

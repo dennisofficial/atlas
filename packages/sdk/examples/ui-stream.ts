@@ -23,12 +23,18 @@ const agent = createAgent({
 export const handler = async (request: Request): Promise<Response> => {
   if (request.method === 'GET') {
     const rows = (await agent.snapshot?.())?.rows ?? []
-    return uiMessageStreamResponse(rows, { includeToolResults: true })
+    return uiMessageStreamResponse(rows, {
+      includeToolResults: true,
+      includeUserMessages: true,
+    })
   }
   const { text } = (await request.json()) as { text: string }
   const running = liveEvents(agent)
   void agent.send(text)
-  return uiMessageStreamResponse(running, { includeToolInputs: true })
+  return uiMessageStreamResponse(running, {
+    includeUserMessages: true,
+    includeToolInputs: true,
+  })
 }
 
 const running = liveEvents(agent)

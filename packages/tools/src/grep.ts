@@ -45,12 +45,15 @@ const inputSchema = z.strictObject({
   offset: z.number().int().min(0).optional(),
 })
 
-const description = [
-  'Search file contents by regular expression and return the matching lines, each prefixed with its absolute path and line number.',
-  'The search covers the project directory unless path names a narrower file or directory. A relative path resolves against the project directory. Use glob to narrow by file name.',
-  `At most ${DEFAULT_HEAD_LIMIT} lines come back unless headLimit says otherwise. When more lines match, the result says so; set offset to read the next page.`,
-  'Version control directories are never searched. Long lines are cut short. Symbolic links are followed.',
-].join(' ')
+const descriptionOf = (followSymlinks: boolean): string =>
+  [
+    'Search file contents by regular expression and return the matching lines, each prefixed with its absolute path and line number.',
+    'The search covers the project directory unless path names a narrower file or directory. A relative path resolves against the project directory. Use glob to narrow by file name.',
+    `At most ${DEFAULT_HEAD_LIMIT} lines come back unless headLimit says otherwise. When more lines match, the result says so; set offset to read the next page.`,
+    `Version control directories are never searched. Long lines are cut short. Symbolic links are ${followSymlinks ? 'followed' : 'not followed'}.`,
+  ].join(' ')
+
+export type GrepSearchOptions = { readonly followSymlinks?: boolean }
 
 export type GrepInput = z.output<typeof inputSchema>
 
@@ -69,7 +72,7 @@ const isGrepOutput = (output: unknown): output is GrepOutput =>
 
 export class GrepTool extends SchemaTool<typeof inputSchema> {
   readonly name = 'grep'
-  readonly description = description
+  readonly description: string
   readonly effect = EToolEffect.Read
   override readonly isConcurrencySafe = (): boolean => true
   override readonly revealsLinesOf = ({
@@ -90,8 +93,10 @@ export class GrepTool extends SchemaTool<typeof inputSchema> {
     private readonly processes: ProcessPort,
     private readonly files: AgentFileSystemPort,
     private readonly pathEnv: PathEnvironment | undefined = undefined,
+    private readonly search: GrepSearchOptions = {},
   ) {
     super()
+    this.description = descriptionOf(search.followSymlinks ?? true)
   }
 
   protected override async run({
@@ -135,6 +140,7 @@ export class GrepTool extends SchemaTool<typeof inputSchema> {
             caseInsensitive: caseInsensitive ?? false,
             context,
             binary,
+            followSymlinks: this.search.followSymlinks ?? true,
           })
 
     let ran: SearchRun

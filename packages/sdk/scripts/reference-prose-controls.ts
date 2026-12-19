@@ -122,6 +122,12 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
           maxCostUsd:
             'A dollar limit for the turn, at least 0. Priced steps are required, else `SdkCostUnknownError`; no cost limit when omitted.',
           timeoutMs: 'A whole number of milliseconds. No time limit when omitted.',
+          modelTimeoutMs:
+            'Aborts one model call after this many whole milliseconds. No per-call limit when omitted; the turn fails with `SdkModelTimeoutError`.',
+          toolTimeoutMs:
+            'Aborts one tool call’s signal after this many whole milliseconds. A tool that ignores its signal still finishes.',
+          toolTimeouts:
+            'Per-tool call timeouts, keyed by tool name. A named timeout wins over `toolTimeoutMs`.',
           stopWhen:
             'Checked at a step boundary, after the step’s tools settle. Never stops the turn when omitted.',
         },
@@ -143,6 +149,33 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
           MaxCost: '`maxCostUsd` was reached.',
           Timeout: '`timeoutMs` elapsed.',
           StopWhen: '`stopWhen` returned true at a step boundary.',
+        },
+      },
+      {
+        name: 'EActivityKind',
+        summary: 'The phase the agent reports through `onActivity`.',
+        members: {
+          Model: 'A model call is running.',
+          Tool: 'One tool call is running; `AgentActivity.tool` names it.',
+        },
+      },
+      {
+        name: 'AgentActivity',
+        summary: 'What `onActivity` receives when a model call or a tool call starts.',
+        members: {
+          kind: 'The phase, an `EActivityKind`.',
+          tool: 'The tool name, when the phase is a tool call.',
+        },
+      },
+      {
+        name: 'ActivityListener',
+        summary: 'The callback `onActivity` takes: one `AgentActivity` per phase that starts.',
+      },
+      {
+        name: 'SdkModelTimeoutError',
+        summary: 'One model call ran past `modelTimeoutMs` and was aborted.',
+        members: {
+          timeoutMs: 'The limit that the call exceeded.',
         },
       },
       {

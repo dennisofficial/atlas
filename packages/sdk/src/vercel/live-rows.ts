@@ -3,6 +3,7 @@ import type { UIMessageChunk } from 'ai'
 import { closeMessage, startMessage, takeStreamed, type LiveState } from './live-state'
 import {
   blockChunks,
+  inputForPolicy,
   redactOf,
   shownErrorOf,
   shownOutputOf,
@@ -10,6 +11,8 @@ import {
   type StoredRow,
   type UiStreamOptions,
 } from './ui-chunks'
+import { laneVisible } from './chat-rows'
+import { redactedUserMessageOf, userMessageChunkOf, userMessageOf } from './user-messages'
 
 const ensureCall = (args: {
   state: LiveState
@@ -23,10 +26,31 @@ const ensureCall = (args: {
   return toolChunks({
     callId: args.callId,
     toolName: args.name,
-    input: args.options.includeToolInputs === true ? args.input : undefined,
+    input: inputForPolicy({
+      policy: args.options.includeToolInputs,
+      callId: args.callId,
+      toolName: args.name,
+      input: args.input,
+    }),
     state: 'input-available',
     redact: redactOf(args.options.redact),
   })
+}
+
+const userChunks = (args: {
+  state: LiveState
+  row: Extract<StoredRow, { type: 'user-said' }>
+  options: UiStreamOptions
+}): UIMessageChunk[] => {
+  const closed = closeMessage(args.state)
+  if (!laneVisible({ lane: args.row.lane, options: args.options })) return closed
+  const message = redactedUserMessageOf({
+    message: userMessageOf({ row: args.row }),
+    redact: redactOf(args.options.redact),
+  })
+  const chunk = userMessageChunkOf({ policy: args.options.includeUserMessages, message })
+  if (chunk !== undefined) args.state.pending.push(chunk)
+  return closed
 }
 
 const partsOfRow = (args: {
@@ -59,7 +83,7 @@ export const handleRow = (args: {
 }): UIMessageChunk[] => {
   const { state, row, options } = args
   const redact = redactOf(options.redact)
-  if (row.type === 'user-said') return state.messageId === undefined ? [] : closeMessage(state)
+  if (row.type === 'user-said') return userChunks({ state, row, options })
   if (row.type === 'tool-called') {
     const callId = String(row.callId)
     state.known.set(callId, { name: row.name, input: row.input })

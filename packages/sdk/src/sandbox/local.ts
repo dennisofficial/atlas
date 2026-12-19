@@ -11,6 +11,8 @@ import { LocalProcessPort } from './ports/local-process'
 export type LocalSandboxOptions = {
   /** The directory the workspace root resolves from. Defaults to the session's workspace. */
   readonly workspaceRoot?: string | undefined
+  /** Extra roots the agent may read, never write. Each keeps the symlink escape check. */
+  readonly readRoots?: readonly string[] | undefined
   /** Extra environment variables every command sees, after the process environment. */
   readonly env?: Readonly<Record<string, string>> | undefined
 }
@@ -36,7 +38,10 @@ class LocalSandbox extends AgentSandboxProvider {
     return {
       sessionId: args.sessionId,
       workspaceRoot: root,
-      files: new LocalFileSystemPort({ root }),
+      files: new LocalFileSystemPort({
+        root,
+        ...(this.options.readRoots === undefined ? {} : { readRoots: this.options.readRoots }),
+      }),
       processes: new LocalProcessPort({ baseEnv: { ...processEnv(), ...this.options.env } }),
     }
   }

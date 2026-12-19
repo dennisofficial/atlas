@@ -84,6 +84,43 @@ Read **both** `status` and `stopReason` (the string values of `EStopReason`). Fo
 
 On a resume, the step and cost counters include work since the latest recorded user message. A fresh timer starts. Raising a limit requires a new agent over the same store or runtime and `threadId`. Call `resume()` to continue, not `send()` with the same prompt.
 
+## Bound one call
+
+A whole-turn timer is the wrong tool when one slow call should not eat the turn, or when one kind of tool needs a different limit. Set a per-call timeout instead.
+
+```ts
+const agent = createAgent({
+  model,
+  tools,
+  modelTimeoutMs: 60_000,
+  toolTimeoutMs: 15_000,
+  toolTimeouts: { bash: 120_000 },
+})
+```
+
+`modelTimeoutMs` aborts one model call and fails the turn with `SdkModelTimeoutError`, whose `timeoutMs` names the limit. The loop may retry the step when the provider reports a retryable failure.
+
+`toolTimeoutMs` is the default for every tool call. `toolTimeouts` overrides it by tool name. A tool timeout aborts the call's signal; a tool that honours its signal stops, and one that ignores it still finishes, exactly as with `timeoutMs`. Tool timeouts are what the shell and search tools already read.
+
+## Report what the agent is doing
+
+Streaming chunks are noisy for a progress label. `onActivity` reports the phase instead: one callback when a model call starts, and one when a tool starts, with the tool name.
+
+```ts
+import { EActivityKind, createAgent } from '@byatlas/agent-sdk'
+
+const agent = createAgent({
+  model,
+  tools,
+  onActivity: (activity) => {
+    if (activity.kind === EActivityKind.Model) showThinking()
+    else showTool(activity.tool)
+  },
+})
+```
+
+`AgentActivity` is `{ kind, tool? }`, and `kind` is an `EActivityKind`. The callback type is `ActivityListener`. It is a start signal, not a duration: pair it with your own spinner, and clear it when `send` resolves.
+
 ## Read spend
 
 `result.spend` is a `TurnCost` for this run, not a bill for the whole thread. It can be absent. Read
