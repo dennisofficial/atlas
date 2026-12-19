@@ -1,7 +1,7 @@
 import { createUIMessageStreamResponse } from 'ai'
 import type { UIMessageChunk } from 'ai'
 
-import { projectChat } from './chat-projection'
+import { projectChat, type ChatEntry } from './chat-projection'
 import { liveStream } from './live-stream'
 import {
   messageChunks,
@@ -10,8 +10,31 @@ import {
   type UiStreamOptions,
   type UiStreamSource,
 } from './ui-chunks'
+import { redactedUserMessageOf, userMessageChunkOf } from './user-messages'
+import type { Redact } from '../redact'
 
 export type { UiEvent, UiStreamOptions, UiStreamSource } from './ui-chunks'
+export type { StreamedUserMessage, UserMessagePart } from './user-messages'
+
+const chunksOfEntries = (args: {
+  entries: readonly ChatEntry[]
+  options: UiStreamOptions
+  redact: Redact
+}): UIMessageChunk[] => {
+  const chunks: UIMessageChunk[] = []
+  let held: UIMessageChunk[] = []
+  for (const entry of args.entries) {
+    if (entry.kind === 'assistant') {
+      chunks.push(...messageChunks({ message: entry.message, redact: args.redact, leading: held }))
+      held = []
+      continue
+    }
+    const message = redactedUserMessageOf({ message: entry.message, redact: args.redact })
+    const chunk = userMessageChunkOf({ policy: args.options.includeUserMessages, message })
+    if (chunk !== undefined) held.push(chunk)
+  }
+  return [...chunks, ...held]
+}
 
 /**
  * Turn live, stored or remote agent events into AI SDK UI message chunks. Pass stored thread rows as
@@ -24,8 +47,8 @@ export const toUIMessageStream = (
   if (!Array.isArray(events)) return liveStream(events, options)
   const redact = redactOf(options.redact)
   const status = options.status ?? statusOfRows(events)
-  const { messages } = projectChat({ rows: events, status, options })
-  const chunks = messages.flatMap((message) => messageChunks({ message, redact }))
+  const { entries } = projectChat({ rows: events, status, options })
+  const chunks = chunksOfEntries({ entries, options, redact })
   return new ReadableStream<UIMessageChunk>({
     start(controller) {
       for (const chunk of chunks) controller.enqueue(chunk)

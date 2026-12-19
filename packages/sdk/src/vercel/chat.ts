@@ -2,7 +2,7 @@ import type { Agent } from '../types'
 import { projectChat } from './chat-projection'
 import type { RestoreChatOptions, RestoredChat } from './chat-types'
 
-export type { RestoreChatOptions, RestoredChat } from './chat-types'
+export type { RestoreChatOptions, RestoredChat, RestoredToolInput } from './chat-types'
 
 export const restoreChat = async (
   args: { agent: Agent } & RestoreChatOptions,

@@ -12,7 +12,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Typed results, execution limits, tool approvals, default compaction and the `asAiSdkAgent` adapter.
-- UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the UI and the wire while the loop keeps its raw tool input, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
+- UI message chunks from live, stored or remote events (`toUIMessageStream`, including user-message markers and a chosen tool-input summary), secret redaction before the UI and the wire while the loop keeps its raw tool input, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
 - A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud. `unprivileged` runs commands and file calls as its uid, and `readRoots` lets the agent read grants it cannot write.

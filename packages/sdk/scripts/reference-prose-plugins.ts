@@ -272,9 +272,20 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
           includeAttachments:
             'Include the images and files a user message carried, as file parts. Left out by default.',
           includeToolInputs:
-            'Show all tool inputs. By default only the input awaiting a decision is visible.',
+            'Show all tool inputs, or only the ones a function chooses. By default only the input awaiting a decision is visible.',
           includeToolResults:
             'Use `true` for raw results and errors or a function to choose what to show. Defaults to hidden results and generic errors.',
+        },
+      },
+      {
+        name: 'RestoredToolInput',
+        summary:
+          'The tool call a function form of `includeToolInputs` inspects. Return the value to show, or `undefined` to withhold the input.',
+        members: {
+          callId: 'The tool call id, so one call is singled out.',
+          toolName: 'The tool name, so one tool is singled out.',
+          input:
+            'The input the model sent, as stored. The returned value is redacted before it reaches the UI.',
         },
       },
       {

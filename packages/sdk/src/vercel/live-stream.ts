@@ -11,6 +11,7 @@ import {
   type LiveState,
 } from './live-state'
 import {
+  inputForPolicy,
   redactOf,
   redactedText,
   rowOf,
@@ -88,7 +89,12 @@ const handleChunk = (args: {
     return toolChunks({
       callId,
       toolName: chunk.name,
-      input: options.includeToolInputs === true ? chunk.input : undefined,
+      input: inputForPolicy({
+        policy: options.includeToolInputs,
+        callId,
+        toolName: chunk.name,
+        input: chunk.input,
+      }),
       state: 'input-available',
       redact,
     })
@@ -153,7 +159,7 @@ const handle = (args: {
               delta: held,
             },
           ]
-    return [...delta, ...closeMessage(args.state)]
+    return [...delta, ...closeMessage(args.state), ...args.state.pending.splice(0)]
   }
   if (item.type !== 'chunk') return []
   const runId = runIdOf(item)

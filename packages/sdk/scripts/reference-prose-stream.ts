@@ -48,13 +48,37 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
             'The thread status when replaying stored rows; an outstanding approval is found in the rows without it.',
           includeReasoning: 'Include assistant reasoning parts.',
           includeOtherLanes:
-            'Accepted for parity with `restoreChat`; the stream carries assistant messages only, so it has no effect.',
+            'Include `user-said` rows from lanes other than the operator’s, as `restoreChat` does, and carry their markers too.',
           includeAttachments:
-            'Accepted for parity with `restoreChat`; the stream carries assistant messages only, so it has no effect.',
+            'Accepted for parity with `restoreChat`; a marker carries the message text, not its files.',
           includeToolInputs:
-            'Include tool call inputs other than the one a pending approval needs.',
+            'Show tool call inputs other than the one a pending approval needs: `true`, or a function that returns the value to show.',
           includeToolResults:
             'Include recorded tool results: `true`, or a function that returns the value to show.',
+          includeUserMessages:
+            'Carry every delivered user message as a data part in event order: `true`, or a function that names the part and its data.',
+        },
+      },
+      {
+        name: 'StreamedUserMessage',
+        summary:
+          'One delivered user message as the stream carries it. The default marker sends it as the data of a `data-user-message` part.',
+        members: {
+          id: 'The stored event id, which is also the marker part id, so a client reconciles it with `restoreChat`.',
+          lane: 'The lane the message arrived on, or `undefined` for the operator.',
+          text: 'The message text, after redaction.',
+          from: 'The sender a bridged message names, after redaction.',
+          receivedAt: 'The time the agent accepted the message, as an ISO string.',
+        },
+      },
+      {
+        name: 'UserMessagePart',
+        summary:
+          'The data part a user message becomes. Name it with a `data-` prefix so the AI SDK keeps it as a data part of the message it falls in.',
+        members: {
+          type: 'The part type, which must start with `data-`.',
+          id: 'The part id. Use the message id so a re-render updates the same part.',
+          data: 'What the part carries, such as the message text and its lane.',
         },
       },
       {

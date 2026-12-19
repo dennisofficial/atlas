@@ -217,13 +217,25 @@ kind of row.
 | Other lanes             | hidden                                            | `includeOtherLanes: true`                 |
 | Inline images and files | hidden                                            | `includeAttachments: true`                |
 | Assistant reasoning     | hidden                                            | `includeReasoning: true`                  |
-| Tool call inputs        | hidden, except the input a pending approval needs | `includeToolInputs: true`                 |
+| Tool call inputs        | hidden, except the input a pending approval needs | `includeToolInputs: true`, or a function  |
 | Tool results            | hidden, and a failure shows a generic message     | `includeToolResults: true`, or a function |
 
 A tool call whose result you withhold shows as `input-available`. Pass `includeToolResults: true` to
 show every result, or a function to choose per row. The function receives the call id, the tool name,
 the output and, when present, `modelText`. It returns the value to show; return `undefined` to
 withhold one result.
+
+A tool input stays hidden unless a page needs it. `includeToolInputs: true` shows every input, or a
+function that returns the value to show. It receives a `RestoredToolInput`: `callId`, `toolName`
+and `input`. Return `undefined` to withhold one input. The call a pending approval waits on always
+shows its whole input, whatever the function returns.
+
+```ts
+await restoreChat({
+  agent,
+  includeToolInputs: (call) => ({ path: (call.input as { path: string }).path }),
+})
+```
 
 ```ts
 await restoreChat({

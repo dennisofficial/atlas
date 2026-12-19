@@ -20,6 +20,12 @@ export type RestoredToolResult = {
   error?: string | undefined
 }
 
+export type RestoredToolInput = {
+  callId: string
+  toolName: string
+  input: unknown
+}
+
 export type RestoreChatOptions = {
   /** Include assistant reasoning parts. Default `false`. */
   includeReasoning?: boolean | undefined
@@ -27,8 +33,8 @@ export type RestoreChatOptions = {
   includeOtherLanes?: boolean | undefined
   /** Include inline user images and files as file parts. Default `false`. */
   includeAttachments?: boolean | undefined
-  /** Include tool call inputs other than the one a pending approval needs. Default `false`. */
-  includeToolInputs?: boolean | undefined
+  /** Include tool call inputs other than the one a pending approval needs, or a function that returns the value to show. Default `false`. */
+  includeToolInputs?: boolean | ((call: RestoredToolInput) => unknown | undefined) | undefined
   /** Include recorded tool results: `true`, or a function that returns the value to show. Default `false`. */
   includeToolResults?: boolean | ((row: RestoredToolResult) => unknown) | undefined
 }

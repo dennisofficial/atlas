@@ -40,6 +40,7 @@ export type Draft = {
   role: 'user' | 'assistant'
   metadata: ChatMetadata | undefined
   items: Item[]
+  said?: SaidRow | undefined
 }
 
 export type Projection = {
@@ -51,7 +52,7 @@ export type Projection = {
 
 const toolName = (name: string): string => (name === '' ? 'tool' : name)
 
-const operatorLaneVisible = (args: {
+export const laneVisible = (args: {
   lane: ELane | undefined
   options: RestoreChatOptions
 }): boolean =>
@@ -152,11 +153,11 @@ const metadataOf = (args: {
 
 const handleSaid = (args: { projection: Projection; row: SaidRow }): void => {
   const { projection, row } = args
-  if (!operatorLaneVisible({ lane: row.lane, options: projection.options })) return
+  if (!laneVisible({ lane: row.lane, options: projection.options })) return
   const items: Item[] = row.text.trim() === '' ? [] : [{ kind: 'text', text: row.text }]
   if (projection.options.includeAttachments === true)
     for (const part of attachmentPartsOf(row)) items.push({ kind: 'part', part })
-  projection.drafts.push({ id: row.id, role: 'user', metadata: undefined, items })
+  projection.drafts.push({ id: row.id, role: 'user', metadata: undefined, items, said: row })
 }
 
 const handleAssistant = (args: { projection: Projection; row: AssistantRow }): void => {
