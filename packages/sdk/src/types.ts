@@ -14,6 +14,7 @@ import type { Plugin } from '@dltech/atlas-plugin-sdk'
 import type { z } from 'zod'
 
 import type { ApprovalAnswer, ToolApproval } from './approvals'
+import type { ActivityListener } from './activity'
 import type { ControlOptions, StopReason } from './controls'
 import type { AgentRuntime } from './runtime'
 import type { AgentStatus } from './lifecycle'
@@ -108,6 +109,8 @@ export type CreateAgentOptions<T = unknown> = ControlOptions & {
   sandboxIdleTimeoutMs?: number | false | undefined
   /** Where the sandbox state lives. Defaults to the thread log. */
   sandboxStateStore?: SandboxStateStore | undefined
+  /** Called when a model call or a tool call starts, so a consumer can report what the agent is doing. */
+  onActivity?: ActivityListener | undefined
 }
 
 export type Agent<T = unknown> = {

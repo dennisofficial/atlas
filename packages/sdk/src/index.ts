@@ -42,6 +42,12 @@ export {
   type StopReason,
 } from './controls'
 export {
+  EActivityKind,
+  SdkModelTimeoutError,
+  type ActivityListener,
+  type AgentActivity,
+} from './activity'
+export {
   DefaultCompaction,
   type CompactionOptions,
 } from './compaction/default-compaction'

@@ -45,6 +45,8 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           sandboxIdleTimeoutMs:
             'Overrides the provider’s idle timeout. `false` never stops an idle sandbox.',
           sandboxStateStore: 'Where the sandbox state lives. Defaults to the thread log.',
+          onActivity:
+            'Called when a model call or a tool call starts, so a consumer can report the phase without reading the event stream.',
           contextRelief:
             'Compaction that runs when the projected thread nears the window. Passing one replaces the default.',
           compaction:

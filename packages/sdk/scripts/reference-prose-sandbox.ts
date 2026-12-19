@@ -127,13 +127,15 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
         summary: 'What `local` accepts.',
         members: {
           workspaceRoot: 'The directory the workspace root resolves from.',
+          readRoots:
+            'Extra roots the agent may read, never write. Each keeps the symlink escape check.',
           env: 'Extra environment variables every command sees.',
         },
       },
       {
         name: 'unprivileged',
         summary:
-          'A sandbox that runs every command as a separate uid with `setpriv`, and passes no parent environment.',
+          'A sandbox that runs every command and every file call as a separate uid with `setpriv`, and passes no parent environment.',
         members: {
           options: 'The uid, gid, workspace and environment to use.',
         },
@@ -142,13 +144,15 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
         name: 'UnprivilegedSandboxOptions',
         summary: 'What `unprivileged` accepts.',
         members: {
-          uid: 'The user id every command runs as.',
-          gid: 'The group id every command runs as.',
+          uid: 'The user id every command and file call runs as.',
+          gid: 'The group id every command and file call runs as.',
           workspaceRoot: 'The directory the workspace root resolves from.',
+          readRoots:
+            'Extra roots the agent may read, never write. Each keeps the symlink escape check.',
           env: 'Exactly the environment every command sees, on top of `PATH` and `HOME`.',
           setpriv: 'The privilege-dropping binary. Defaults to `setpriv`.',
           isolate:
-            'Runs every command through `setpriv`. Defaults to true, and throws when the process is not root.',
+            'Runs every command and file call through `setpriv`. Defaults to true, and throws when the process is not root.',
         },
       },
       {

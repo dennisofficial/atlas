@@ -15,7 +15,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the UI and the wire while the loop keeps its raw tool input, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
 - A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
-- Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud.
+- Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud. `unprivileged` runs commands and file calls as its uid, and `readRoots` lets the agent read grants it cannot write.
 - A test kit on `@byatlas/agent-sdk/testing`: a scripted model, `defineEval` with assertions and a judge, and an event collector, so tests and evals run without a model key.
 - The npm build of the published bundle.
 
@@ -136,6 +136,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 
 - `output` takes a Zod schema. The SDK adds a `final_answer` tool whose input is that schema, and a successful call ends the turn with a validated `result.output`. A turn that ends without one is asked again up to `outputRetries` times, then rejects with `SdkOutputError`.
 - `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit needs a price on every step it measures: a gateway model reports its own charge, and another provider needs a price card (`SdkCostUnknownError` otherwise).
+- `modelTimeoutMs`, `toolTimeoutMs` and `toolTimeouts` bound one call instead of the whole turn. A model call that runs past its limit fails with `SdkModelTimeoutError`; a tool timeout aborts the call's signal. `onActivity({ kind, tool? })` reports when a model call or a tool call starts (`EActivityKind`).
 - `toolApproval` and AI SDK `needsApproval` can pause a turn. Call `agent.respondToApproval({ callId, approved })` to continue, including from another worker. `SdkApprovalError` rejects stale answers.
 - `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Read `atlasResult.output` for validated output; await `atlasResult` on a stream. The AI SDK sees one outer step, with token totals for the Atlas run and the last recorded finish reason. An [approval continuation](docs/ai-sdk.md#approve-a-tool-call) streams the result or denial for the original tool call without replaying it.
 - `restoreChat({ agent })` restores AI SDK UI messages, thread status and pending approval from committed history. Use one authorized Atlas thread per conversation. [Web chat example](docs/web-chat.md).

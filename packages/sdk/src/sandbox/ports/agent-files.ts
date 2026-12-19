@@ -9,44 +9,48 @@ import { isAbsolute, normalize, sep } from 'node:path'
 
 import { PathOutsideRootError } from '../../prebuilt/paths'
 
-/** Presents a `FileSystemPort` as the thread-aware port the workspace tools take, confined to one root. */
+const insideOf = (root: string, target: string): boolean =>
+  target === root || target.startsWith(`${root}${sep}`)
+
+type Access = 'read' | 'write'
+
+/** Presents a `FileSystemPort` as the thread-aware port the workspace tools take, confined to its roots. */
 export class AgentFileSystemAdapter extends AgentFileSystemPort {
   constructor(
     private readonly files: FileSystemPort,
     private readonly root: string,
+    private readonly readRoots: readonly string[] = [],
   ) {
     super()
   }
 
-  private inside(path: string): string {
+  private inside(path: string, access: Access): string {
     if (isAbsolute(path)) {
       const target = normalize(path)
-      if (target !== this.root && !target.startsWith(`${this.root}${sep}`)) {
-        throw new PathOutsideRootError(path, this.root)
+      if (insideOf(this.root, target)) return target
+      if (access === 'read' && this.readRoots.some((root) => insideOf(normalize(root), target))) {
+        return target
       }
-      return target
+      throw new PathOutsideRootError(path, this.root)
     }
-    return path.startsWith('..') ? this.outside(path) : normalize(`${this.root}${sep}${path}`)
-  }
-
-  private outside(path: string): never {
-    throw new PathOutsideRootError(path, this.root)
+    if (path.startsWith('..')) throw new PathOutsideRootError(path, this.root)
+    return normalize(`${this.root}${sep}${path}`)
   }
 
   stat(args: { path: string; threadId?: ThreadId | undefined }): Promise<FileStat> {
-    return this.files.stat({ path: this.inside(args.path) })
+    return this.files.stat({ path: this.inside(args.path, 'read') })
   }
 
   readLink(args: { path: string; threadId?: ThreadId | undefined }): Promise<string | null> {
-    return this.files.readLink({ path: this.inside(args.path) })
+    return this.files.readLink({ path: this.inside(args.path, 'read') })
   }
 
   readFile(args: { path: string; threadId?: ThreadId | undefined }): Promise<string> {
-    return this.files.readFile({ path: this.inside(args.path) })
+    return this.files.readFile({ path: this.inside(args.path, 'read') })
   }
 
   readBytes(args: { path: string; threadId?: ThreadId | undefined }): Promise<Uint8Array> {
-    return this.files.readBytes({ path: this.inside(args.path) })
+    return this.files.readBytes({ path: this.inside(args.path, 'read') })
   }
 
   writeFile(args: {
@@ -56,29 +60,32 @@ export class AgentFileSystemAdapter extends AgentFileSystemPort {
     threadId?: ThreadId | undefined
   }): Promise<void> {
     return this.files.writeFile({
-      path: this.inside(args.path),
+      path: this.inside(args.path, 'write'),
       content: args.content,
       ...(args.mode === undefined ? {} : { mode: args.mode }),
     })
   }
 
   removeFile(args: { path: string; threadId?: ThreadId | undefined }): Promise<void> {
-    return this.files.removeFile({ path: this.inside(args.path) })
+    return this.files.removeFile({ path: this.inside(args.path, 'write') })
   }
 
   mkdir(args: { path: string; threadId?: ThreadId | undefined }): Promise<void> {
-    return this.files.mkdir({ path: this.inside(args.path) })
+    return this.files.mkdir({ path: this.inside(args.path, 'write') })
   }
 
   rename(args: { from: string; to: string; threadId?: ThreadId | undefined }): Promise<void> {
-    return this.files.rename({ from: this.inside(args.from), to: this.inside(args.to) })
+    return this.files.rename({
+      from: this.inside(args.from, 'write'),
+      to: this.inside(args.to, 'write'),
+    })
   }
 
   readDirectory(args: {
     path: string
     threadId?: ThreadId | undefined
   }): Promise<readonly FileSystemEntry[]> {
-    return this.files.readDirectory({ path: this.inside(args.path) })
+    return this.files.readDirectory({ path: this.inside(args.path, 'read') })
   }
 
   glob(args: {
@@ -90,7 +97,7 @@ export class AgentFileSystemAdapter extends AgentFileSystemPort {
   }): Promise<readonly string[]> {
     return this.files.glob({
       pattern: args.pattern,
-      cwd: this.inside(args.cwd),
+      cwd: this.inside(args.cwd, 'read'),
       ...(args.dot === undefined ? {} : { dot: args.dot }),
       ...(args.signal === undefined ? {} : { signal: args.signal }),
     })

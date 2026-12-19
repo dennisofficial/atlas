@@ -12,6 +12,7 @@ import { eventSchemaOf, mergeHooks } from '@dltech/atlas-plugin-sdk'
 
 import { approvalDispatcher } from './approvals'
 import { FINAL_ANSWER_TOOL_NAME, TurnControls } from './controls'
+import { observedDispatcher, observedModel } from './activity'
 import { createSdkAnalytics } from './analytics'
 import { toolDefinitionsOf } from './ai-tools'
 import { finalReply } from './last-text'
@@ -104,7 +105,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const deps: ConstructorParameters<typeof LoopTurnRunner>[0] = {
     record,
     modelContext: record,
-    model: tracedModel,
+    model: observedModel({
+      inner: tracedModel,
+      ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
+      ...(options.modelTimeoutMs === undefined ? {} : { modelTimeoutMs: options.modelTimeoutMs }),
+    }),
     ids,
     assembly: buildAssembly({
       systemPrompt: gate === undefined ? options.systemPrompt : gate.prompt(options.systemPrompt),
@@ -117,24 +122,29 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
         : { toolResultChars: compactionSettings.toolResultChars }),
     }),
     tools: tooling.declarations,
-    dispatch: approvalDispatcher({
-      dispatcher: new HookedToolDispatcher({
-        registry: tooling.registry,
-        hooks,
-        ...(trace === undefined ? {} : { trace }),
-        ...(sandbox === undefined
-          ? {}
-          : {
-              sandbox: {
-                files: () => sandbox.files(),
-                processes: () => sandbox.processes(),
-                workspaceRoot: () => sandbox.root(),
-              },
-            }),
+    dispatch: observedDispatcher({
+      inner: approvalDispatcher({
+        dispatcher: new HookedToolDispatcher({
+          registry: tooling.registry,
+          hooks,
+          ...(trace === undefined ? {} : { trace }),
+          ...(sandbox === undefined
+            ? {}
+            : {
+                sandbox: {
+                  files: () => sandbox.files(),
+                  processes: () => sandbox.processes(),
+                  workspaceRoot: () => sandbox.root(),
+                },
+              }),
+        }),
+        tools: options.tools,
+        toolApproval: options.toolApproval,
+        ...(gate === undefined ? {} : { bypass: [FINAL_ANSWER_TOOL_NAME] }),
       }),
-      tools: options.tools,
-      toolApproval: options.toolApproval,
-      ...(gate === undefined ? {} : { bypass: [FINAL_ANSWER_TOOL_NAME] }),
+      ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
+      ...(options.toolTimeoutMs === undefined ? {} : { toolTimeoutMs: options.toolTimeoutMs }),
+      ...(options.toolTimeouts === undefined ? {} : { toolTimeouts: options.toolTimeouts }),
     }),
     hooks,
     intake,

@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
+import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
 
@@ -49,6 +50,17 @@ const bashOf = (args: {
     ...(args.env === undefined ? {} : { shellEnv: async () => args.env ?? {} }),
   })
 
+const bashInputOf = (
+  input: { command: string; description?: string | undefined; timeoutMs?: number | undefined },
+  fallbackTimeoutMs: number | undefined,
+) => ({
+  ...input,
+  description: input.description ?? input.command.slice(0, 80),
+  ...(input.timeoutMs === undefined && fallbackTimeoutMs === undefined
+    ? {}
+    : { timeoutMs: input.timeoutMs ?? fallbackTimeoutMs }),
+})
+
 /**
  * Run shell commands with `bash -lc`, in `cwd` or through a sandbox session, honouring the AI SDK
  * abort signal. Background shells and live input are not available outside Atlas Cloud.
@@ -72,31 +84,29 @@ export const bashTool = (options: {
       const sandbox = options.sandbox
       sandbox?.touch()
       try {
-        const ports =
-          sandbox === undefined
-            ? {
-                files: new AgentFileSystemAdapter(
-                  new LocalFileSystemPort({ root: options.cwd ?? process.cwd() }),
-                  options.cwd ?? process.cwd(),
-                ),
-                processes: localProcesses,
-                root: options.cwd ?? process.cwd(),
-              }
-            : {
-                files: new AgentFileSystemAdapter(await sandbox.files(), await sandbox.root()),
-                processes: await sandbox.processes(),
-                root: await sandbox.root(),
-              }
+        if (sandbox === undefined) {
+          const root = options.cwd ?? process.cwd()
+          return await invokeTool({
+            definition: bashOf({
+              files: new AgentFileSystemAdapter(new LocalFileSystemPort({ root }), root),
+              processes: localProcesses,
+              env,
+            }),
+            input: bashInputOf(input, options.timeoutMs),
+            root,
+            signal: abortSignal,
+          })
+        }
+        const files = await sandbox.files()
+        const root = await sandbox.root()
         return await invokeTool({
-          definition: bashOf({ files: ports.files, processes: ports.processes, env }),
-          input: {
-            ...input,
-            description: input.description ?? input.command.slice(0, 80),
-            ...(input.timeoutMs === undefined && options.timeoutMs === undefined
-              ? {}
-              : { timeoutMs: input.timeoutMs ?? options.timeoutMs }),
-          },
-          root: ports.root,
+          definition: bashOf({
+            files: new AgentFileSystemAdapter(files, root, readRootsOf(files)),
+            processes: await sandbox.processes(),
+            env,
+          }),
+          input: bashInputOf(input, options.timeoutMs),
+          root,
           signal: abortSignal,
         })
       } finally {

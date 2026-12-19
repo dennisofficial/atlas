@@ -42,33 +42,41 @@ const nearestExisting = (target: string): string => {
   return probe
 }
 
-const resolveInside = async (root: string, path: string): Promise<string> => {
-  const absoluteRoot = resolve(root)
+const resolveUnder = async (roots: readonly string[], path: string): Promise<string> => {
   const target = resolve(path)
-  if (!insideOf(absoluteRoot, target)) throw new PathOutsideRootError(path, absoluteRoot)
-  const realRoot = await realpath(absoluteRoot)
   const realTarget = await realpath(nearestExisting(target))
-  if (!insideOf(realRoot, realTarget)) throw new PathOutsideRootError(path, absoluteRoot)
-  return target
+  for (const root of roots) {
+    const absoluteRoot = resolve(root)
+    if (!insideOf(absoluteRoot, target)) continue
+    const realRoot = await realpath(absoluteRoot)
+    if (insideOf(realRoot, realTarget)) return target
+    throw new PathOutsideRootError(path, absoluteRoot)
+  }
+  throw new PathOutsideRootError(path, resolve(roots[0] ?? '/'))
 }
 
 export type LocalFileSystemOptions = {
-  /** Refuse a path that leaves this root, including through a symlink. */
+  /** Refuse a path that leaves this root, including through a symlink. Writes stay inside it. */
   readonly root?: string | undefined
+  /** Extra roots the agent may read, never write. Each keeps the same symlink escape check. */
+  readonly readRoots?: readonly string[] | undefined
   /** Give every file written through this port to this user. Applies only when the process is root. */
   readonly chown?: { readonly uid: number; readonly gid: number } | undefined
 }
 
 /** A `FileSystemPort` over `node:fs`. This is the filesystem the SDK uses by default. */
 export class LocalFileSystemPort extends FileSystemPort {
+  readonly readRoots: readonly string[]
+
   constructor(private readonly options: LocalFileSystemOptions = {}) {
     super()
+    this.readRoots = options.readRoots ?? []
   }
 
-  private target(path: string): Promise<string> {
-    return this.options.root === undefined
-      ? Promise.resolve(path)
-      : resolveInside(this.options.root, path)
+  private target(path: string, access: 'read' | 'write' = 'read'): Promise<string> {
+    if (this.options.root === undefined) return Promise.resolve(path)
+    const roots = access === 'write' ? [this.options.root] : [this.options.root, ...this.readRoots]
+    return resolveUnder(roots, path)
   }
 
   async stat(args: { path: string }): Promise<FileStat> {
@@ -94,7 +102,7 @@ export class LocalFileSystemPort extends FileSystemPort {
     mode?: number
     atomic?: boolean
   }): Promise<void> {
-    const path = await this.target(args.path)
+    const path = await this.target(args.path, 'write')
     const target = args.atomic === true ? `${path}.tmp-${process.pid}` : path
     await writeFile(target, args.content, {
       ...(typeof args.content === 'string' ? { encoding: 'utf8' as const } : {}),
@@ -108,15 +116,15 @@ export class LocalFileSystemPort extends FileSystemPort {
   }
 
   async removeFile(args: { path: string }): Promise<void> {
-    await rm(await this.target(args.path), { force: true })
+    await rm(await this.target(args.path, 'write'), { force: true })
   }
 
   async mkdir(args: { path: string }): Promise<void> {
-    await mkdir(await this.target(args.path), { recursive: true })
+    await mkdir(await this.target(args.path, 'write'), { recursive: true })
   }
 
   async rename(args: { from: string; to: string }): Promise<void> {
-    await rename(await this.target(args.from), await this.target(args.to))
+    await rename(await this.target(args.from, 'write'), await this.target(args.to, 'write'))
   }
 
   async readDirectory(args: { path: string }): Promise<readonly FileSystemEntry[]> {

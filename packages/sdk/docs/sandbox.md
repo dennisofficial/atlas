@@ -49,9 +49,9 @@ const tools = sandboxTools({ sandbox })
 const agent = createAgent({ model, sandbox, tools, plugins: [instructionsPlugin({ sandbox })] })
 ```
 
-## Drop privileges for shell commands
+## Drop privileges for commands and file calls
 
-`unprivileged` runs every command as another uid with `setpriv`, and passes only the environment you name. Files written through the sandbox belong to that uid when your process is root.
+`unprivileged` runs every command and every file call as another uid with `setpriv`, and passes only the environment you name. Reads, writes, `stat`, directory listings and globs run in a uid-dropped worker process, so a root-owned `0400` file in the workspace is unreadable through `read`, `grep` and `glob`, and a root-owned file cannot be overwritten. A worker keeps the path confinement itself; the controller never resolves a path on its behalf.
 
 ```ts
 import { unprivileged } from '@byatlas/agent-sdk/sandbox'
@@ -67,6 +67,21 @@ const sandbox = unprivileged({
 The parent environment is not inherited. Every executable, not only `bash`, runs as the uid: the wrapper is applied to the whole command, so `ripgrep` and any tool you call run as the sandbox user.
 
 Switching the uid needs root. `unprivileged()` throws when your process is not root, because a silent fallback would run the agent as your own user. Pass `isolate: false` to run as the current user on a developer machine.
+
+### Let the agent read a place it cannot write
+
+A grant file often sits outside the workspace, in a root-owned directory the agent can traverse. Pass it in `readRoots`. The agent may read every path inside a read root, and every write stays in `workspaceRoot`.
+
+```ts
+const sandbox = unprivileged({
+  uid: 1000,
+  gid: 1000,
+  workspaceRoot: '/srv/agent/workspace',
+  readRoots: ['/var/lib/agent-access'],
+})
+```
+
+`read`, `grep`, `glob`, `sandboxFiles` and `instructionsPlugin` accept an absolute path in a read root. A read root keeps the same symlink check as the workspace: a link that leaves its root is refused. `local` takes `readRoots` too, so you can try the same layout without changing the uid.
 
 ## Vercel Sandbox
 

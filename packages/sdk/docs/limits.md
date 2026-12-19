@@ -36,12 +36,18 @@ These are the known limits of the in-process SDK.
 - `interrupt()` drops steers that it did not take in. Their `send` resolves with the interrupted
   outcome, and they do not replay on a later turn.
 - Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
-  your process; `unprivileged` runs every command as another uid, and the Vercel provider runs them
-  in a microVM. `unprivileged` needs root to switch the uid and otherwise throws; pass
-  `isolate: false` to run as the current user. An eve provider runs through its own `start` and
-  `resume`; the SDK calls the provider's `prepare` on first start unless you pass the artifact your
-  eve build produced. `effect` and `pathFields` describe a call: `effect` decides how a missing
-  result is recovered and whether calls may run together, and no permission gate reads either one.
+  your process; `unprivileged` runs every command and every file call as another uid through a
+  long-lived worker, and the Vercel provider runs them in a microVM. `unprivileged` needs root to
+  switch the uid and otherwise throws; pass `isolate: false` to run as the current user. A read root
+  is read only, and a symlink that leaves its root is refused. The uid worker refuses to overwrite,
+  rename or remove a file another user owns, even when the directory is writable. An eve provider
+  runs through its own `start` and `resume`; the SDK calls the provider's `prepare` on first start
+  unless you pass the artifact your eve build produced. `effect` and `pathFields` describe a call:
+  `effect` decides how a missing result is recovered and whether calls may run together, and no
+  permission gate reads either one.
+- `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`.
+  `toolTimeoutMs` and `toolTimeouts` abort one tool call's signal; a tool that ignores its signal
+  still finishes, so they are not a hard deadline. `timeoutMs` remains the whole-turn limit.
 - The [instructions](./instructions.md) and [skills](./skills.md)
   plugins use local files, your `WorkspaceFiles` adapter, or the sandbox you pass them. There is no
   managed skill catalogue or Cloud instruction store.
