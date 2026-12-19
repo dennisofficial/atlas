@@ -155,7 +155,12 @@ if (pool) {
 test('a rejected final result is failed, not completed', async () => {
   const runtime = sqliteRuntime(':memory:')
   const model = new ScriptedModel([{ text: 'not JSON' }])
-  const agent = createAgent({ model, runtime, output: z.object({ ok: z.boolean() }) })
+  const agent = createAgent({
+    model,
+    runtime,
+    output: z.object({ ok: z.boolean() }),
+    outputRetries: 0,
+  })
   try {
     await expect(agent.send('hi')).rejects.toBeInstanceOf(SdkOutputError)
     expect((await createAgent({ model, runtime }).status()).status).toBe(EAgentStatus.Failed)

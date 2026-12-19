@@ -231,6 +231,8 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
           waitState: 'Reports when the turn waits on a slow model, so the caller can show it.',
           detachTool:
             'Returns true for a call whose result arrives outside the turn, so the loop stops waiting for it.',
+          endsTurn:
+            'Returns true for a settled call the turn ends on, such as the tool that carries its result.',
           normalizeFailure:
             'Turns a provider error into the normalized failure the loop retries and reports.',
           failureDiagnostics: 'Adds fields to the diagnostics a failed step records.',

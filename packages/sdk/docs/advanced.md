@@ -49,9 +49,10 @@ loop dependency itself.
 
 ## contextRelief
 
-The SDK does no compaction on its own. Pass `contextRelief` to supply it. A `ContextRelief` has
-`decide` and `relieve`. `decide` reads the projected token count and the window and returns a choice:
-hold, nudge or rotate. `relieve` applies the choice and reports that it rotated, nudged or held.
+The SDK compacts on its own. See [Compaction](./compaction.md) for the default, which you tune with
+`compaction`. Pass `contextRelief` to replace it. A `ContextRelief` has `decide` and `relieve`.
+`decide` reads the projected token count and the window and returns a choice: hold, nudge or rotate.
+`relieve` applies the choice and reports that it rotated, nudged or held.
 
 ```ts
 const agent = createAgent({ model, contextRelief })

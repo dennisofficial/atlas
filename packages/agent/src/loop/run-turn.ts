@@ -39,7 +39,7 @@ import { traceTurn, tracedTurnDeps } from '../trace/traced-turn-deps'
 import type { FirstTokenClock } from '../trace/first-token'
 
 export type { PendingDrain }
-export type { TurnDeps } from './turn-deps'
+export type { TurnDeps, TurnEndingCall } from './turn-deps'
 
 export class LoopTurnRunner extends TurnRunner {
   private readonly record: AgentRecordPort

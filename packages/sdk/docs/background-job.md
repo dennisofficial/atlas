@@ -71,7 +71,7 @@ const printDigest = (digest: z.infer<typeof Digest>) => {
 }
 ```
 
-The database stores the thread, not your model, prompt or schema. Every process that opens this thread must rebuild the agent the same way, so keep one `openDigest()` and call it from each command. It takes a thread ID because the sweep in step 5 opens the weeks it finds. Declaring `output` makes the SDK put the JSON schema in the system prompt and reject a final reply that does not match it.
+The database stores the thread, not your model, prompt or schema. Every process that opens this thread must rebuild the agent the same way, so keep one `openDigest()` and call it from each command. It takes a thread ID because the sweep in step 5 opens the weeks it finds. Declaring `output` makes the SDK add a finish tool whose input is that schema, and reject a turn that ends without a valid call.
 
 ## 3. Queue the notes from the producer
 

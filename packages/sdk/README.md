@@ -11,7 +11,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - `createAgent`, the facade for the in-process agent.
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
-- Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
+- Typed results, execution limits, tool approvals, default compaction and the `asAiSdkAgent` adapter.
 - UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the store, the UI and the wire, and an HTTP event transport on `@byatlas/agent-sdk/remote`.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - The npm build of the published bundle.
@@ -64,7 +64,7 @@ re-exported, so you can subclass your own port.
 ### Run an agent
 
 - `createAgent(options)` returns an `Agent`. Only `model` is required in `CreateAgentOptions`.
-  The default `threadId` is `main`. The default `cwd` is `process.cwd()`. Supply `contextRelief` to enable context compaction.
+  The default `threadId` is `main`. The default `cwd` is `process.cwd()`. A long thread is compacted by default; set `compaction` to tune it, `compaction: false` to turn it off, or `contextRelief` to replace it.
 - `agent.send(input)` accepts text or a `SendInput` object with [optional attachments](docs/conversations.md#send-an-image-or-a-file). It runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
   when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
@@ -124,7 +124,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 
 ### Control a turn
 
-- `output` takes a Zod schema. A completed reply is parsed and validated as `result.output`. Invalid output rejects with `SdkOutputError`.
+- `output` takes a Zod schema. The SDK adds a `final_answer` tool whose input is that schema, and a successful call ends the turn with a validated `result.output`. A turn that ends without one is asked again up to `outputRetries` times, then rejects with `SdkOutputError`.
 - `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit needs a price on every step it measures: a gateway model reports its own charge, and another provider needs a price card (`SdkCostUnknownError` otherwise).
 - `toolApproval` and AI SDK `needsApproval` can pause a turn. Call `agent.respondToApproval({ callId, approved })` to continue, including from another worker. `SdkApprovalError` rejects stale answers.
 - `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Read `atlasResult.output` for validated output; await `atlasResult` on a stream. The AI SDK sees one outer step, with token totals for the Atlas run and the last recorded finish reason. An [approval continuation](docs/ai-sdk.md#approve-a-tool-call) streams the result or denial for the original tool call without replaying it.

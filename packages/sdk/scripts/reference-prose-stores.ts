@@ -8,7 +8,7 @@ const runtimeMembers = {
   status: 'Reads the thread’s status by thread id, without taking the lease.',
   discover: 'Lists threads with unfinished work and no live owner, in thread id order.',
   readOutput:
-    'Reads the output a settled, successful turn stored, and validates it against the schema. Without `runId` it reads the thread’s current completed run, and only when no input is queued and no worker holds the lease; with `runId` it reads that run. Resolves `undefined` when no such output is stored, and throws `SdkOutputError` when the stored reply fails the schema.',
+    'Reads the output a settled, successful turn stored, and validates it against the schema. Without `runId` it reads the thread’s current completed run, and only when no input is queued and no worker holds the lease; with `runId` it reads that run. Resolves `undefined` when no such output is stored, and throws `SdkOutputError` when the stored result fails the schema.',
   claim: 'Takes the thread’s lease, or throws `RuntimeBusyError`.',
   load: 'Reads the thread rows in order.',
   enqueue: 'Persists an input without running it. Resolves with its queue id.',

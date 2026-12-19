@@ -1,6 +1,6 @@
-import { toThreadId } from '@dltech/atlas-core'
-import { parseOutput } from '../controls'
-import { finalReply } from '../last-text'
+import { eventBodySchema, toThreadId, type Event } from '@dltech/atlas-core'
+import type { z } from 'zod'
+import { FINAL_ANSWER_TOOL_NAME, SdkOutputError, validateOutput } from '../controls'
 import { EAgentStatus, type LifecycleMark } from '../lifecycle'
 import type { ObservableRuntime } from '../runtime'
 import { coreEventsOf } from '../store-record'
@@ -24,16 +24,42 @@ export const indexOutput = async (args: {
   await tx.run(insert, [threadId, mark.reply.runId, mark.reply.seq])
 }
 
-const storedText = async (args: { driver: SqlRuntimeDriver; threadId: string; runId: string }) => {
+const answerOf = (row: string): { value: unknown } | undefined => {
+  const body = eventBodySchema.safeParse(JSON.parse(row))
+  if (!body.success || body.data.type !== 'tool-result') return undefined
+  if (body.data.name !== FINAL_ANSWER_TOOL_NAME || body.data.error !== undefined) return undefined
+  return { value: body.data.output }
+}
+
+const storedAnswer = async (args: {
+  driver: SqlRuntimeDriver
+  threadId: string
+  runId: string
+}): Promise<unknown> => {
   const { driver, threadId, runId } = args
   try {
     const row = await driver.get<{ body: string }>(byRun, [threadId, runId])
-    if (!row) return undefined
-    return finalReply({ events: coreEventsOf([JSON.parse(row.body)]), runId })?.text
+    return row === undefined ? undefined : answerOf(row.body)?.value
   } catch (error) {
     if (isMissingRelation(error)) return undefined
     throw error
   }
+}
+
+type AnswerEvent = Extract<Event, { type: 'tool-result' }>
+
+const answerEventOf = (events: readonly Event[]): AnswerEvent | undefined =>
+  events.findLast(
+    (event): event is AnswerEvent =>
+      event.type === 'tool-result' &&
+      event.name === FINAL_ANSWER_TOOL_NAME &&
+      event.error === undefined,
+  )
+
+const validated = <T>(args: { schema: z.ZodType<T>; value: unknown }): T => {
+  const checked = validateOutput({ schema: args.schema, value: args.value })
+  if (!checked.ok) throw new SdkOutputError({ issues: checked.issues })
+  return checked.output
 }
 
 export const outputReader =
@@ -45,8 +71,8 @@ export const outputReader =
     const { driver, inspect } = args
     if (runId !== undefined) {
       if (driver.exists && !(await driver.exists())) return undefined
-      const text = await storedText({ driver, threadId, runId })
-      if (text !== undefined) return parseOutput(output, text)
+      const value = await storedAnswer({ driver, threadId, runId })
+      if (value !== undefined) return validated({ schema: output, value })
     }
     const snapshot = await inspect(threadId)
     if (snapshot.live || snapshot.pendingInputs) return undefined
@@ -57,15 +83,16 @@ export const outputReader =
         !snapshot.mark.reply
       )
         return undefined
-      const text = await storedText({ driver, threadId, runId: snapshot.mark.reply.runId })
-      return text === undefined ? undefined : parseOutput(output, text)
+      const value = await storedAnswer({ driver, threadId, runId: snapshot.mark.reply.runId })
+      return value === undefined ? undefined : validated({ schema: output, value })
     }
-    const status = statusOf({ threadId: toThreadId(threadId), snapshot })
-    if (status.status !== EAgentStatus.Completed) return undefined
-    const events = coreEventsOf(snapshot.events)
-    const last = events.at(-1)
-    if (last?.type !== 'assistant-said' || (runId !== undefined && last.runId !== runId))
-      return undefined
-    const reply = finalReply({ events: [last], runId: last.runId })
-    return reply && parseOutput(output, reply.text)
+    const status = statusOf({ threadId: toThreadId(threadId), snapshot }).status
+    const readable =
+      status === EAgentStatus.Completed ||
+      status === EAgentStatus.Idle ||
+      status === EAgentStatus.Recoverable
+    if (!readable) return undefined
+    const answer = answerEventOf(coreEventsOf(snapshot.events))
+    if (answer === undefined || (runId !== undefined && answer.runId !== runId)) return undefined
+    return validated({ schema: output, value: answer.output })
   }

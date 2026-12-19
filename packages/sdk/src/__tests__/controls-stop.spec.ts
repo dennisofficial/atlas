@@ -17,7 +17,7 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { TurnControls, type ControlOptions, type ControlResult } from '../controls'
+import { SdkOutputError, TurnControls, type ControlOptions, type ControlResult } from '../controls'
 import { createAgent, type AgentEvent } from '../index'
 
 const emptySchema = z.object({}).strict()
@@ -82,8 +82,8 @@ const interrupted = (runId: string): ControlResult => ({
   text: undefined,
 })
 
-const control = <T>(options: ControlOptions<T>) => {
-  const turn = new TurnControls<T>(options)
+const control = (options: ControlOptions) => {
+  const turn = new TurnControls(options)
   const controller = new AbortController()
   turn.begin({ controller, events: [], resume: false })
   return { turn, controller }
@@ -164,10 +164,10 @@ class EchoTool extends SchemaTool<typeof emptySchema> {
 }
 
 describe('turn controls: through createAgent', () => {
-  test('a scripted reply through tools lands as typed output', async () => {
+  test('a scripted finish call lands as typed output', async () => {
     const model = new ScriptedModel([
       { calls: [{ callId: 'c1', name: 'echo', input: {} }] },
-      { text: '{"answer":"echoed twice"}' },
+      { calls: [{ callId: 'c2', name: 'final_answer', input: { answer: 'echoed twice' } }] },
     ])
     const agent = createAgent({
       model,
@@ -242,11 +242,17 @@ describe('turn controls: through createAgent', () => {
     expect(result.stopReason).toBe('stop-when')
   })
 
-  test('an unparseable final reply fails the turn', async () => {
-    const model = new ScriptedModel([{ text: 'not json at all' }])
+  test('a turn that never calls final_answer fails after its retries', async () => {
+    const model = new ScriptedModel([
+      { text: 'not json at all' },
+      { text: 'still nothing' },
+      { text: 'still nothing' },
+      { text: 'still nothing' },
+    ])
     const agent = createAgent({ model, output: z.object({ answer: z.string() }) })
 
-    await expect(agent.send('go')).rejects.toThrow()
+    await expect(agent.send('go')).rejects.toThrow(SdkOutputError)
+    expect(model.requests.length).toBe(4)
   })
 
   test('an invalid limit fails when the agent is built', () => {

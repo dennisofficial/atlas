@@ -1,11 +1,9 @@
 export class SdkOutputError extends Error {
-  readonly text: string
   readonly issues: readonly string[]
 
-  constructor({ text, issues }: { text: string; issues: readonly string[] }) {
-    super(`the final reply does not match the declared output shape: ${issues.join('; ')}`)
+  constructor({ issues }: { issues: readonly string[] }) {
+    super(`the turn ended without a valid result: ${issues.join('; ')}`)
     this.name = 'SdkOutputError'
-    this.text = text
     this.issues = issues
   }
 }

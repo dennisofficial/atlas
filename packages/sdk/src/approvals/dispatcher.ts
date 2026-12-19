@@ -10,6 +10,8 @@ export type ApprovalDispatcherArgs = {
   dispatcher: ToolDispatcher
   tools: CreateAgentOptions['tools']
   toolApproval: ToolApproval | undefined
+  /** Tool names that always run, whatever the approval policy says. */
+  bypass?: readonly string[] | undefined
 }
 
 const deniedDraft = (args: { callId: CallId; name: string; reason: string }): EventDraft => ({
@@ -34,6 +36,8 @@ class ApprovalToolDispatcher extends ToolDispatcher {
   }
 
   override async dispatch(call: DispatchArgs): Promise<readonly EventDraft[]> {
+    if (this.args.bypass?.includes(call.call.name) === true)
+      return this.args.dispatcher.dispatch(call)
     const callId = call.call.callId
     if (approvalAwaitingOf({ events: call.events, callId })) return []
     const settled = answeredApproval({ events: call.events, callId })

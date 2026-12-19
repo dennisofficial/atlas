@@ -1,10 +1,16 @@
 # Limits
 
 These are the known limits of the in-process SDK.
-- No built-in compaction. Pass `contextRelief` to supply one. See [Advanced](./advanced.md#contextrelief).
+- Compaction needs the model's context window. The SDK summarizes a long thread by default when the
+  model reports one, and never compacts a model whose traits leave it out. See [Compaction](./compaction.md).
+- The default compaction estimates tokens from the text it keeps. The estimate is close enough for
+  the threshold, not exact. Each compaction is one extra model call on the turn model, and its
+  spend is not part of `result.spend`.
+- A typed result costs a tool call. The model must call the finish tool, so a provider that forbids
+  tool use cannot return `result.output`.
 - A model id string always goes through the Vercel AI Gateway. Another provider needs its AI SDK
-  package. A gateway model the catalogue does not list runs without a context window; the gateway
-  still reports the dollars it charged.
+  package. A gateway model the catalogue does not list runs without a context window, so it is not
+  compacted; the gateway still reports the dollars it charged.
 - OpenTelemetry spans need an OTel SDK registered in your process. Without one the SDK's GenAI
   spans are no-ops. See [Telemetry](./telemetry.md).
 - A sub-agent runs in your process on an in-memory store, through `subAgentsPlugin` or a tool you

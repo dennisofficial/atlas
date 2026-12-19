@@ -8,7 +8,7 @@
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [turn on the coding plugins](./plugins.md#ready-made-plugins), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
 - **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react), [draw a saved or remote run](./ui-stream.md) and [read committed events](./events.md) after a reconnect.
-- **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [validate the final answer](./controls.md#validate-the-final-reply).
+- **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [get a typed result](./controls.md#get-a-typed-result).
 - **Automated workflow:** [Choose which tools can run](./controls.md#decide-which-tools-can-run), [set a budget](./controls.md#bound-a-turn) and [handle a failed turn](./troubleshooting.md).
 - **Workflow app:** [Run the agent on the Workflow SDK](./workflow.md), one durable step per turn, and answer approvals through a hook.
 - **CI worker:** [Queue a job and resume it](./durable.md), [check status from another process](./durable.md#check-from-a-different-process), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
@@ -68,5 +68,6 @@ The SDK does not restore your workspace or guarantee that an external action hap
 - [Telemetry](./telemetry.md): emit OpenTelemetry GenAI spans and pass AI SDK telemetry settings.
 - [Conversations](./conversations.md): steer an active turn, send files and handle outcomes.
 - [Vercel AI SDK](./ai-sdk.md): generate a reply, stream one or answer a tool request from React.
-- [Advanced](./advanced.md): supply context compaction or change loop dependencies.
+- [Compaction](./compaction.md): see how a long thread is summarized, tune it or turn it off.
+- [Advanced](./advanced.md): replace the default compaction or change loop dependencies.
 - [Analytics](./analytics.md): see what the SDK sends and how to opt out.

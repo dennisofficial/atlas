@@ -99,7 +99,7 @@ model call until the call is settled.
 | ------------ | ----------------------------------------------------------------------------------------- |
 | `text`       | The final assistant text when the status is `completed`; `undefined` otherwise.           |
 | `spend`      | The turn's `TurnCost`, or `undefined` when no step ran. A field is left out when unknown. |
-| `output`     | The final reply parsed with your `output` schema, when the status is `completed`.         |
+| `output`     | The validated result of the finish call, when the status is `completed`.                  |
 | `stopReason` | A control that stopped the turn: `max-steps`, `max-cost`, `timeout` or `stop-when`.       |
 
 `spend` carries `steps`, `durationMs`, and the tokens (`inputTokens`, `outputTokens`,

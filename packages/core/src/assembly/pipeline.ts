@@ -8,6 +8,7 @@ import { PINNED_SYSTEM_SLOTS, type PinnedContextSlot } from '../context/pinned'
 import type { AdditionalRepo } from '../workspace/additional-repos'
 import type { Annotator, Rule } from './rule'
 import { agentEndingsBlock } from './rules/agent-endings-block'
+import { clippedToolResults } from './rules/clipped-tool-results'
 import { compactedHistory } from './rules/compacted-history'
 import { corruptImagesDropped, imagesInContext } from './rules/images'
 import { messagesFromEvents } from './rules/messages-from-events'
@@ -67,10 +68,12 @@ export function plainRules({
   prompt,
   launchDirectory,
   pins = PINNED_SYSTEM_SLOTS,
+  toolResultChars,
 }: {
   prompt: PromptSource
   launchDirectory: string
   pins?: readonly PinnedContextSlot[] | undefined
+  toolResultChars?: number | undefined
 }): readonly Rule[] {
   return [
     systemPrompt({ prompt, launchDirectory }),
@@ -79,6 +82,7 @@ export function plainRules({
     rotatedHandoff(),
     noticeOrder(),
     compactedHistory(),
+    ...(toolResultChars === undefined ? [] : [clippedToolResults({ limit: toolResultChars })]),
     opensOnUserTurn(),
     corruptImagesDropped(),
     imagesInContext(),
@@ -89,13 +93,20 @@ export function plainPipeline({
   prompt,
   launchDirectory,
   pins,
+  toolResultChars,
 }: {
   prompt: PromptSource
   launchDirectory: string
   pins?: readonly PinnedContextSlot[] | undefined
+  toolResultChars?: number | undefined
 }): AssemblyPipeline {
   return {
-    rules: plainRules({ prompt, launchDirectory, pins }),
+    rules: plainRules({
+      prompt,
+      launchDirectory,
+      pins,
+      ...(toolResultChars === undefined ? {} : { toolResultChars }),
+    }),
     annotators: defaultAnnotators(),
   }
 }
