@@ -180,4 +180,22 @@ describe('the cost a draft states', () => {
   it('leaves the cost off when no model is known', () => {
     expect(usageOf(draftsFor(stepOf({ toolCalls: [call] })))).not.toHaveProperty('costUsd')
   })
+
+  it('states the gateway charge instead of a rate when the gateway billed the step', () => {
+    const drafts = draftsFor({
+      result: result({ toolCalls: [call], billedUsd: 0.0042 }),
+      model: { traits: () => ({ cost: SONNET }) },
+    })
+
+    expect(usageOf(drafts)?.costUsd).toBe(0.0042)
+  })
+
+  it('states the gateway charge even when the model publishes no rate', () => {
+    const drafts = draftsFor({
+      result: result({ toolCalls: [call], billedUsd: 0.0042 }),
+      model: { traits: () => ({}) },
+    })
+
+    expect(usageOf(drafts)?.costUsd).toBe(0.0042)
+  })
 })

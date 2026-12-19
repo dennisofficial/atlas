@@ -82,10 +82,11 @@ import { createAgent } from '@byatlas/agent-sdk'
 const agent = createAgent({ model: 'anthropic/claude-opus-4.5' })
 ```
 
-The SDK looks the model up in the gateway catalogue, so pricing, the context window and the image
-capabilities come from there. A turn reports `spend.costUsd`, and `contextRelief` sees a real context
-window. A model id the catalogue does not list still runs, but its cost and context window stay
-unknown.
+The SDK looks the model up in the gateway catalogue, so the context window and the image
+capabilities come from there. The gateway also reports what it charged for each step, so the turn's
+`spend.costUsd` is that charged amount, and `spend.source` is `ESpendSource.Gateway`. It is a bill,
+not an estimate. A model id the catalogue does not list still runs and still reports its charged
+cost; only its context window stays unknown.
 
 The same string works from a factory, so a turn can change model between steps.
 

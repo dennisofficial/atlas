@@ -24,6 +24,7 @@ export type RecordTurnSpendArgs = TurnLedgerDeps & {
   model: ProviderIdentity
   steps: number
   usage: BilledUsage
+  billedUsd?: number
   startedAt: string
   endedAt: string
 }
@@ -46,6 +47,7 @@ export async function recordTurnSpend(args: RecordTurnSpendArgs): Promise<void> 
     modelId: args.model.modelId,
     steps: args.steps,
     ...args.usage,
+    ...(args.billedUsd === undefined ? {} : { billedUsd: args.billedUsd }),
     startedAt,
     endedAt,
     durationMs: elapsedMs({ startedAt, endedAt }),
@@ -80,11 +82,19 @@ export function openTurnSpend(args: TurnLedgerDeps & { model: ProviderIdentity }
   const startedAt = nowOf()
   let usage: BilledUsage = NOTHING_BILLED
   let steps = 0
+  let billedUsd: number | undefined
+  let usageSteps = 0
+  let billedSteps = 0
 
   return {
-    countStep(reported) {
+    countStep(reported, billed) {
       steps += 1
+      if (reported === undefined) return
       usage = addUsage({ billed: usage, step: reported })
+      usageSteps += 1
+      if (billed === undefined) return
+      billedUsd = (billedUsd ?? 0) + billed
+      billedSteps += 1
     },
 
     settle: ({ threadId, runId, status, failureKind }) =>
@@ -96,6 +106,7 @@ export function openTurnSpend(args: TurnLedgerDeps & { model: ProviderIdentity }
         ...(failureKind === undefined ? {} : { failureKind }),
         steps,
         usage,
+        ...(billedUsd === undefined || billedSteps !== usageSteps ? {} : { billedUsd }),
         startedAt,
         endedAt: nowOf(),
       }),

@@ -68,7 +68,14 @@ On a resume, the step and cost counters include work since the latest recorded u
 
 ## Read spend
 
-`result.spend` is a `TurnCost` for this run, not a bill for the whole thread. It can be absent. Read `steps` and `durationMs`, and display missing token counts or dollars as unknown, not zero. A child agent has its own ledger.
+`result.spend` is a `TurnCost` for this run, not a bill for the whole thread. It can be absent. Read
+`steps` and `durationMs`, and display missing token counts or dollars as unknown, not zero. A child
+agent has its own ledger.
+
+`costUsd` is the dollars the AI Gateway charged when the model ran through the gateway, and
+`source` is `ESpendSource.Gateway`. For any other model, `costUsd` is the SDK's estimate from the
+model's price card, and `source` is `ESpendSource.Catalogue`. `source` holds an `ESpendSource`
+value; check it before you show the number as an invoice.
 
 ```ts
 const spend = result.spend
@@ -76,10 +83,14 @@ console.log('Steps:', spend?.steps ?? 'unknown')
 console.log('Input:', spend?.inputTokens ?? 'unknown')
 console.log('Cached input:', spend?.cacheReadTokens ?? 'unknown')
 console.log('Output:', spend?.outputTokens ?? 'unknown')
-console.log('USD:', spend?.costUsd ?? 'unknown')
+console.log('USD:', spend?.costUsd ?? 'unknown', spend?.source ?? '')
 ```
 
-A plain AI SDK model does not supply Atlas with a price card. [Implement a model port](./models.md#usage-cost-and-capabilities) to declare prices. `maxCostUsd` needs priced usage on the steps it measures. If it cannot enforce the limit, Atlas raises `SdkCostUnknownError`. Its `spentUsd` is the amount known so far, not the total. Use a step or time limit when pricing is unavailable.
+A plain AI SDK model does not supply Atlas with a price card. A gateway model needs no card: the
+gateway reports its own charge. [Implement a model port](./models.md#usage-cost-and-capabilities) to
+declare prices for another provider. `maxCostUsd` needs a price on the steps it measures. If it
+cannot enforce the limit, Atlas raises `SdkCostUnknownError`. Its `spentUsd` is the amount known so
+far, not the total. Use a step or time limit when pricing is unavailable.
 
 ## Decide which tools can run
 

@@ -37,11 +37,13 @@ export type StepDraftsArgs = {
 
 const costUsdOf = (args: {
   usage: NonNullable<ModelStepResult['usage']>
+  billedUsd: ModelStepResult['billedUsd']
   cost: ReturnType<typeof costOf>
 }): number | undefined =>
-  args.cost === undefined
+  args.billedUsd ??
+  (args.cost === undefined
     ? undefined
-    : estimateCostUsd({ spend: tokenSpendOf(args.usage), cost: args.cost })
+    : estimateCostUsd({ spend: tokenSpendOf(args.usage), cost: args.cost }))
 
 const readingOf = ({ result, model, sizes }: StepDraftsArgs): StepReading | undefined => {
   if (result.usage === undefined) return undefined
@@ -49,6 +51,7 @@ const readingOf = ({ result, model, sizes }: StepDraftsArgs): StepReading | unde
   const requestChars = sizes?.total ?? 0
   const costUsd = costUsdOf({
     usage: result.usage,
+    billedUsd: result.billedUsd,
     cost: model === undefined ? undefined : costOf(model),
   })
   const breakdown =

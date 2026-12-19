@@ -42,6 +42,6 @@ export async function takeTurnStep(args: {
     return first
 
   position.silentRetries += 1
-  args.spend.countStep(first.result.usage)
+  args.spend.countStep(first.result.usage, first.result.billedUsd)
   return attempt()
 }

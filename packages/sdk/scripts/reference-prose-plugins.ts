@@ -160,7 +160,19 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
             'Output tokens summed over the turn’s steps, present only when a step reported usage.',
           cacheReadTokens:
             'Cached input tokens the turn read, reported alongside the other token counts.',
-          costUsd: 'Dollars for the turn, present only when the model declares a price.',
+          costUsd:
+            'Dollars for the turn, present when the gateway reports a charge or the model declares a price.',
+          source:
+            'Where `costUsd` came from: `ESpendSource.Gateway` for the gateway’s own charge, `ESpendSource.Catalogue` for an estimate from the model price card.',
+        },
+      },
+      {
+        name: 'ESpendSource',
+        summary:
+          'Where a turn’s dollars came from. `Gateway` is the charge the AI Gateway reported; `Catalogue` is the SDK’s estimate from the model catalogue price.',
+        members: {
+          Gateway: 'The AI Gateway reported this charge for the model calls.',
+          Catalogue: 'The SDK estimated the charge from the model’s catalogue price.',
         },
       },
     ],

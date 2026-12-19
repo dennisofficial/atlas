@@ -35,6 +35,12 @@ export type TurnCost = {
   outputTokens?: number | undefined
   cacheReadTokens?: number | undefined
   costUsd?: number | undefined
+  source?: ESpendSource | undefined
+}
+
+export enum ESpendSource {
+  Gateway = 'gateway',
+  Catalogue = 'catalogue',
 }
 
 const PER_MILLION = 1_000_000
@@ -57,13 +63,25 @@ export const turnCostOf = ({
 }): TurnCost => {
   if (spend === undefined) return { steps: 0, durationMs: 0 }
   const usageKnown = spend.inputTokens > 0 || spend.outputTokens > 0
-  if (!usageKnown) return { steps: spend.steps, durationMs: spend.durationMs }
+  const costUsd =
+    spend.billedUsd ?? (usageKnown && cost !== undefined ? dollarsOf({ spend, cost }) : undefined)
+  if (!usageKnown && costUsd === undefined)
+    return { steps: spend.steps, durationMs: spend.durationMs }
   return {
     steps: spend.steps,
     durationMs: spend.durationMs,
-    inputTokens: spend.inputTokens,
-    outputTokens: spend.outputTokens,
-    cacheReadTokens: spend.cacheReadTokens,
-    ...(cost === undefined ? {} : { costUsd: dollarsOf({ spend, cost }) }),
+    ...(usageKnown
+      ? {
+          inputTokens: spend.inputTokens,
+          outputTokens: spend.outputTokens,
+          cacheReadTokens: spend.cacheReadTokens,
+        }
+      : {}),
+    ...(costUsd === undefined
+      ? {}
+      : {
+          costUsd,
+          source: spend.billedUsd === undefined ? ESpendSource.Catalogue : ESpendSource.Gateway,
+        }),
   }
 }

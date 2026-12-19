@@ -103,7 +103,9 @@ model call until the call is settled.
 | `stopReason` | A control that stopped the turn: `max-steps`, `max-cost`, `timeout` or `stop-when`.       |
 
 `spend` carries `steps`, `durationMs`, and the tokens (`inputTokens`, `outputTokens`,
-`cacheReadTokens`). It also carries `costUsd` when the model declares its price. A token field is
+`cacheReadTokens`). It also carries `costUsd` when the gateway reports its charge or the model
+declares its price, with `source` saying which: `ESpendSource.Gateway` or
+`ESpendSource.Catalogue`. A token field is
 absent when no step reported usage, and `costUsd` is absent when the price is unknown; either way
 the field is left out, never set to zero.
 

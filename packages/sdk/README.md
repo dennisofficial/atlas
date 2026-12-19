@@ -53,7 +53,8 @@ const result = await agent.send('What is the capital of France?')
 ```
 
 Pass a model id string to skip the provider package: `createAgent({ model: 'anthropic/claude-opus-4.5' })`
-runs through the Vercel AI Gateway. [Gateway options](./docs/models.md#gateway-reporting-and-routing) such as
+runs through the Vercel AI Gateway. A gateway turn prices itself from the charge the gateway reports,
+so `result.spend.source` is `ESpendSource.Gateway`. [Gateway options](./docs/models.md#gateway-reporting-and-routing) such as
 `user` and `tags` go in `providerOptions`.
 
 The provider reads its own credentials. Use [model middleware](docs/models.md#keys-and-settings) for generation settings such as temperature and output-token limits. The SDK reads the provider and model id for analytics, and reuses
@@ -124,7 +125,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 ### Control a turn
 
 - `output` takes a Zod schema. A completed reply is parsed and validated as `result.output`. Invalid output rejects with `SdkOutputError`.
-- `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit requires priced steps (`SdkCostUnknownError` otherwise).
+- `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit needs a price on every step it measures: a gateway model reports its own charge, and another provider needs a price card (`SdkCostUnknownError` otherwise).
 - `toolApproval` and AI SDK `needsApproval` can pause a turn. Call `agent.respondToApproval({ callId, approved })` to continue, including from another worker. `SdkApprovalError` rejects stale answers.
 - `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Read `atlasResult.output` for validated output; await `atlasResult` on a stream. The AI SDK sees one outer step, with token totals for the Atlas run and the last recorded finish reason. An [approval continuation](docs/ai-sdk.md#approve-a-tool-call) streams the result or denial for the original tool call without replaying it.
 - `restoreChat({ agent })` restores AI SDK UI messages, thread status and pending approval from committed history. Use one authorized Atlas thread per conversation. [Web chat example](docs/web-chat.md).

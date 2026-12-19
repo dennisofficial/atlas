@@ -39,6 +39,8 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
           finishReason: 'Why the model stopped.',
           usage:
             'Tokens used by the step. Leave it out when the provider reports none; the spend is then unknown, not zero.',
+          billedUsd:
+            'Dollars the AI Gateway charged for the step, when it ran through the gateway. Leave it out when the provider reported no charge.',
           ranFast:
             'Set when the provider served the step at its fast speed, for traces and analytics.',
         },

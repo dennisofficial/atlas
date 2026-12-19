@@ -31,6 +31,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import { createPartAccumulator } from './accumulator'
 import { toCoreChunk } from './chunk-conversion'
+import { gatewayCostOf } from './gateway-cost'
 import { startedUsageOf } from './started-usage'
 import { withDiscoveredTools } from './dynamic-tools'
 import { firstOutputDeadline } from './first-output'
@@ -128,6 +129,7 @@ export async function runModelStream(args: {
 
   const accumulator = createPartAccumulator()
   let ranFast = false
+  let billedUsd: number | undefined
 
   try {
     for await (const part of stream.stream) {
@@ -136,6 +138,10 @@ export async function runModelStream(args: {
       }
 
       if (part.type === 'finish-step' && reportsFastSpeed(part.providerMetadata)) ranFast = true
+      if ('providerMetadata' in part) {
+        const charged = gatewayCostOf(part.providerMetadata)
+        if (charged !== undefined) billedUsd = charged
+      }
 
       const started = startedUsageOf(part)
       if (started !== undefined) args.onUsage?.(started)
@@ -166,7 +172,11 @@ export async function runModelStream(args: {
   if (!args.signal.aborted) firstOutput?.signal.throwIfAborted()
 
   const result = accumulator.finish()
-  return ranFast ? { ...result, ranFast: true } : result
+  return {
+    ...result,
+    ...(ranFast ? { ranFast: true as const } : {}),
+    ...(billedUsd === undefined ? {} : { billedUsd }),
+  }
 }
 
 export type ModelCardSource = ModelCard | (() => ModelCard | undefined)
