@@ -11,6 +11,7 @@ export default defineConfig({
     tools: 'src/prebuilt/index.ts',
     workflow: 'src/workflow/index.ts',
     remote: 'src/remote/index.ts',
+    folder: 'src/folder/index.ts',
   },
   format: ['esm'],
   dts: false,

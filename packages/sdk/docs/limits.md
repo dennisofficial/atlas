@@ -55,6 +55,11 @@ These are the known limits of the in-process SDK.
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
   gets through. The redactor covers assistant text, reasoning, user text, tool input and tool output;
   it does not rewrite a file the agent wrote itself. See [Redaction](./redaction.md).
+- The [folder loader](./agent-folder.md) reads `instructions.md`, `agent.ts`, `tools/`, `skills/` and
+  `connections/`. It does not read eve's other paths: `channels/`, `schedules/`, `hooks/`,
+  `subagents/`, `lib/`, `memory.ts` and `sandbox/`. It imports tool modules at load time, so Bun
+  needs the files and Node needs `.js` or `.mjs`. It returns `connections/` servers and never
+  connects: you own the `mcpPlugin` and its `close()`.
 
 ## Durability and scheduling
 

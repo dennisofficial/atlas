@@ -50,6 +50,8 @@ const hasWorkflow = existsSync(join(distDir, 'workflow.js'))
 const hasWorkflowTypes = existsSync(join(distDir, 'workflow.d.ts'))
 const hasRemote = existsSync(join(distDir, 'remote.js'))
 const hasRemoteTypes = existsSync(join(distDir, 'remote.d.ts'))
+const hasFolder = existsSync(join(distDir, 'folder.js'))
+const hasFolderTypes = existsSync(join(distDir, 'folder.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -95,6 +97,14 @@ const manifest = {
           './remote': {
             ...(hasRemoteTypes ? { types: './remote.d.ts' } : {}),
             import: './remote.js',
+          },
+        }
+      : {}),
+    ...(hasFolder
+      ? {
+          './folder': {
+            ...(hasFolderTypes ? { types: './folder.d.ts' } : {}),
+            import: './folder.js',
           },
         }
       : {}),
