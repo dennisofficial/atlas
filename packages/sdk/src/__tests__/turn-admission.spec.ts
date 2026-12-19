@@ -3,8 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { ELane, type HookRegistrations, type ModelPort } from '@dltech/atlas-core'
 import { ETurnStatus } from '@dltech/atlas-agent'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
+import { tool } from 'ai'
 import { z } from 'zod'
 
+import { EToolApproval } from '../approvals'
 import { SdkOutputError, createAgent, defineSdkPlugin, sqliteRuntime } from '../index'
 import type { SdkPodContext } from '../plugins'
 import type { SendInput } from '../types'
@@ -184,6 +186,61 @@ describe('a durable runtime', () => {
     parentGate.release()
     await run
   })
+})
+
+describe('notices admitted while a paused turn settles', () => {
+  const offsets = Array.from({ length: 45 }, (_, index) => index)
+
+  for (const offset of offsets) {
+    test(`offset ${offset} reads both notices in arrival order and leaves nothing pending`, async () => {
+      const { plugin, ctx } = captureContext()
+      const model = new ScriptedModel([
+        { calls: [{ callId: 'ask', name: 'ask', input: {} }] },
+        { text: 'done' },
+      ])
+      const agent = createAgent({
+        model,
+        plugins: [plugin],
+        tools: {
+          ask: tool({ description: 'ask', inputSchema: z.object({}), execute: () => 'ok' }),
+        },
+        toolApproval: EToolApproval.UserApproval,
+        analytics: false,
+      })
+      let delivered = false
+      agent.on('turn-end', () => {
+        if (delivered) return
+        delivered = true
+        void ctx().deliver?.(noticeOf('notice-one'))
+        let deliverSecond: () => void = () => {
+          void ctx().deliver?.(noticeOf('notice-two'))
+        }
+        for (let index = 0; index < offset; index += 1) {
+          const next = deliverSecond
+          deliverSecond = () => {
+            queueMicrotask(next)
+          }
+        }
+        queueMicrotask(deliverSecond)
+      })
+
+      const paused = await agent.send('go')
+      expect(paused.status).toBe(ETurnStatus.Paused)
+      await new Promise((resolve) => setTimeout(resolve, 2))
+      expect((await agent.status()).pendingInputs).toBe(2)
+
+      const answered = await agent.respondToApproval({ callId: 'ask', approved: true })
+      expect(answered.status).toBe(ETurnStatus.Completed)
+
+      expect(model.requests).toHaveLength(2)
+      const assembled = JSON.stringify(model.requests[1]?.assembled)
+      const first = assembled.indexOf('notice-one')
+      const second = assembled.indexOf('notice-two')
+      expect(first).toBeGreaterThanOrEqual(0)
+      expect(second).toBeGreaterThan(first)
+      expect((await agent.status()).pendingInputs).toBe(0)
+    })
+  }
 })
 
 describe('discarded agents', () => {

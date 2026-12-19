@@ -52,6 +52,7 @@ export class TurnDriver<T> {
   private readonly inbox: TurnInbox<T>
   private readonly continuation: TurnContinuation<T>
   private readonly settler: TurnSettler<T>
+  private readonly fail = (error: unknown): void => this.settler.reportFailure(error)
 
   constructor(private readonly args: TurnDriverArgs<T>) {
     this.lifecycle = new ThreadLifecycle(args)
@@ -69,10 +70,8 @@ export class TurnDriver<T> {
       start: (inputs) => this.start({ inputs }),
       enqueue: (inputs) => this.args.intake.enqueue({ drafts: inputs.map(laneDraftOf) }),
       unread: () => this.args.intake.hasPending(),
-      clear: (running) => {
-        if (this.running === running) this.running = undefined
-      },
-      reportFailure: (error) => this.settler.reportFailure(error),
+      clear: (running) => this.release(running),
+      reportFailure: this.fail,
     })
     this.inbox = new TurnInbox({
       runtime: args.runtime,
@@ -80,7 +79,7 @@ export class TurnDriver<T> {
       controls: args.controls,
       running: () => this.running,
       start: (inputs) => this.start({ inputs }),
-      onError: (error) => this.settler.reportFailure(error),
+      onError: this.fail,
     })
   }
 
@@ -147,6 +146,13 @@ export class TurnDriver<T> {
   interrupt(): void {
     this.running?.controller.abort(OPERATOR_STOP_REASON)
   }
+  private release(running: RunningTurn<T>): void {
+    if (this.running !== running) return
+    this.running = undefined
+    const leftover = running.gate.takeDeferred()
+    if (leftover.length === 0) return
+    void this.args.intake.enqueue({ drafts: leftover.map(laneDraftOf) }).catch(this.fail)
+  }
   private start(request: Request): Promise<TurnResult<T>> {
     return this.launch(request).result
   }
@@ -156,9 +162,7 @@ export class TurnDriver<T> {
       inputs: request.inputs,
       lifecycle: this.lifecycle,
       enqueue: (input) => {
-        void this.args.intake
-          .enqueue({ drafts: [laneDraftOf(input)] })
-          .catch((error: unknown) => this.settler.reportFailure(error))
+        void this.args.intake.enqueue({ drafts: [laneDraftOf(input)] }).catch(this.fail)
       },
       run: (turn) =>
         withOwnership({

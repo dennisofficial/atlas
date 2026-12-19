@@ -103,7 +103,7 @@ the context and the checks.
 `agent_spawn` is a read tool that is safe to call beside another spawn, so every `agent_spawn` in one
 model step starts a child at once. The tool result is the receipt, not the answer:
 
-```ts
+```text
 { agentId: 'sub-agent-run_6f1c:s1', threadId: 'sub-agent-run_6f1c:s1' }
 ```
 
