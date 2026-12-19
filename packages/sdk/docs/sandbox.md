@@ -161,7 +161,7 @@ class MySandbox extends SandboxProvider {
 
 Throw `SandboxGoneError` from `resume` when the sandbox no longer exists; the session then calls `start`. Override `idle` and `delete` to stop and delete without starting the sandbox.
 
-The tool classes themselves live in `@dltech/atlas-tools`, the same package Atlas Cloud imports. A bug fixed there is fixed here.
+The tool classes themselves live in `@dltech/atlas-tools`, the same package Atlas Cloud imports. A bug fixed there is fixed here. A custom tool reads the box from its tool context: `run({ sandbox })` gives `files`, `processes` and `workspaceRoot`.
 
 ## What the SDK cannot do
 

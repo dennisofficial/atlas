@@ -63,6 +63,8 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
             'Streams a `stdout` or `stderr` chunk to `tool-output` listeners while the call runs.',
           threadRequest:
             'Asks the host for the assembled thread and its tools, for a tool that runs its own model call.',
+          sandbox:
+            'The sandbox session, when the agent runs one: its files, processes and workspace root.',
         },
       },
       {

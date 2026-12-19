@@ -136,7 +136,19 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     }),
     tools: tooling.declarations,
     dispatch: approvalDispatcher({
-      dispatcher: new HookedToolDispatcher({ registry: tooling.registry, hooks }),
+      dispatcher: new HookedToolDispatcher({
+        registry: tooling.registry,
+        hooks,
+        ...(sandbox === undefined
+          ? {}
+          : {
+              sandbox: {
+                files: () => sandbox.files(),
+                processes: () => sandbox.processes(),
+                workspaceRoot: () => sandbox.root(),
+              },
+            }),
+      }),
       tools: options.tools,
       toolApproval: options.toolApproval,
     }),
