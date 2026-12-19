@@ -110,8 +110,8 @@ These are the known limits of the in-process SDK.
 - A turn step is retried by its job id, `runId:turnIndex`, through the runtime's job ledger, which
   both SQL runtimes carry. The ledger returns a recorded result instead of running the turn again.
   A process that dies after the thread committed but before the ledger recorded the result leaves
-  the step to rebuild the turn from the thread: status and text survive, the typed `output` and the
-  `spend` of that turn do not. A custom runtime without `jobs` reruns the turn.
+  the step to rebuild its own turn from the thread: status and text survive, the typed `output` and
+  the `spend` of that turn do not. A custom runtime without `jobs` reruns the turn.
 - No backend promises exactly-once external effects. A write can land before a crash and a new
   model call can repeat it, so make the write idempotent in your application. A delivery key stops
   a duplicate inbox row; it does not undo an external write.

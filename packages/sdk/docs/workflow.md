@@ -105,7 +105,7 @@ Each `WorkflowTurn` in the `AgentWorkflowResult` names one step. The Workflow Wo
 
 The step also survives a retry between the Atlas commit and the Workflow step ending. Each turn step has a job id, `runId:turnIndex`, and the runtime records it in a job ledger: the plan of the job, the thread's committed sequence when it began, and the turn result. On a retry the step reads that record:
 - A recorded result is returned as is. The step does not run the turn again.
-- If the process died after the thread committed but before the result was recorded, the step reads the thread and rebuilds the turn: its status, its text, and the `callId` of a paused approval. The typed `output` and the `spend` of that turn are not rebuilt.
+- If the process died after the thread committed but before the result was recorded, the step reads the thread and rebuilds its own turn: its status, its text, and the `callId` of a paused approval. The input the step enqueued carries the job id as its `requestId`, so the rebuild finds that turn even when a later message has committed since. The typed `output` and the `spend` of that turn are not rebuilt.
 - If the thread did not move, the step runs the turn. The input it enqueued carries the job id as its idempotency key, so the retry does not add a second message.
 
 The ledger needs a runtime with `jobs`, which both SQL runtimes have. Without one, a retried step runs the turn again, as before.

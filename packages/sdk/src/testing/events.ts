@@ -12,8 +12,10 @@ export type AgentEventCollector = {
 export const collectAgentEvents = (agent: Agent<unknown>): AgentEventCollector => {
   const events: AgentEvent[] = []
   const iterator = agent.events()[Symbol.asyncIterator]()
+  let stopped = false
 
   const close = (): void => {
+    stopped = true
     Promise.resolve(iterator.return?.(undefined)).catch(() => undefined)
   }
 
@@ -21,7 +23,7 @@ export const collectAgentEvents = (agent: Agent<unknown>): AgentEventCollector =
     try {
       for (;;) {
         const next = await iterator.next()
-        if (next.done === true) return
+        if (stopped || next.done === true) return
         events.push(next.value)
       }
     } catch {

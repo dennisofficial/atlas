@@ -42,4 +42,26 @@ describe('event stream', () => {
     expect(await pending).toEqual({ done: true, value: undefined })
     expect(await iterator.next()).toEqual({ done: true, value: undefined })
   })
+
+  test('two pending reads each get an event, and return settles the rest', async () => {
+    const agent = createAgent({
+      model: new ScriptedModel([{ text: 'hello', streamMs: 5 }]),
+      analytics: false,
+    })
+    const iterator = agent.events()[Symbol.asyncIterator]()
+    const first = iterator.next()
+    const second = iterator.next()
+
+    const sending = agent.send('hi')
+
+    const one = await first
+    const two = await second
+    expect(one.done).toBe(false)
+    expect(two.done).toBe(false)
+
+    const third = iterator.next()
+    await iterator.return?.(undefined)
+    expect(await third).toEqual({ done: true, value: undefined })
+    await sending
+  })
 })

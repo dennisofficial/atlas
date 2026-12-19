@@ -258,6 +258,51 @@ describe('runAgentTurnStep job identity', () => {
     expect((await runtime.jobs?.read('run-2:0'))?.result).toEqual(retried)
   })
 
+  test('a retry after a newer turn returns the older turn the job ran', async () => {
+    const db = await database()
+    const runtime = sqliteRuntime(db)
+    const dying = {
+      ...runtime,
+      jobs: {
+        begin: (args: Parameters<NonNullable<AgentRuntime['jobs']>['begin']>[0]) =>
+          runtime.jobs!.begin(args),
+        read: (jobId: string) => runtime.jobs!.read(jobId),
+        settle: async () => {
+          throw new Error('the process died before it recorded the result')
+        },
+      },
+    }
+
+    await expect(
+      runAgentTurnStep({
+        createAgent: () => agentOf({ db, runtime: dying, script: [{ text: 'first answer' }] }),
+        threadId: 'wf-interleave',
+        jobId: 'run-4:0',
+        input: 'one',
+      }),
+    ).rejects.toThrow('the process died')
+
+    const second = await runAgentTurnStep({
+      createAgent: () => agentOf({ db, script: [{ text: 'second answer' }] }),
+      threadId: 'wf-interleave',
+      jobId: 'run-4:1',
+      input: 'two',
+    })
+    expect(second.text).toBe('second answer')
+
+    const retried = await runAgentTurnStep({
+      createAgent: () => agentOf({ db, runtime, script: [] }),
+      threadId: 'wf-interleave',
+      jobId: 'run-4:0',
+      input: 'one',
+    })
+
+    expect(retried).toEqual(completed('first answer'))
+    const reader = await agentOf({ db, runtime, script: [] })
+    const inputs = (await reader.history()).filter((row) => row.type === 'user-said')
+    expect(inputs).toHaveLength(2)
+  })
+
   test('rejects a job id that is reused for different work', async () => {
     const db = await database()
     const job: AgentTurnJob = {

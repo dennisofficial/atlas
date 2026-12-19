@@ -14,16 +14,17 @@ export type AgentEventOf<K extends AgentEvent['type']> = Extract<AgentEvent, { t
 
 type Handler = (event: AgentEvent) => void
 
+type Waiter = (event: AgentEvent | undefined) => void
+
 class EventStream {
   private readonly queue: AgentEvent[] = []
-  private waiter: ((event: AgentEvent | undefined) => void) | undefined
+  private readonly waiters: Waiter[] = []
   private closed = false
 
   push(event: AgentEvent): void {
     if (this.closed) return
-    if (this.waiter !== undefined) {
-      const resume = this.waiter
-      this.waiter = undefined
+    const resume = this.waiters.shift()
+    if (resume !== undefined) {
       resume(event)
       return
     }
@@ -33,9 +34,7 @@ class EventStream {
   close(): void {
     this.closed = true
     this.queue.length = 0
-    const resume = this.waiter
-    this.waiter = undefined
-    resume?.(undefined)
+    for (const resume of this.waiters.splice(0)) resume(undefined)
   }
 
   next(): Promise<AgentEvent | undefined> {
@@ -43,7 +42,7 @@ class EventStream {
     const buffered = this.queue.shift()
     if (buffered !== undefined) return Promise.resolve(buffered)
     return new Promise<AgentEvent | undefined>((resolve) => {
-      this.waiter = resolve
+      this.waiters.push(resolve)
     })
   }
 }
