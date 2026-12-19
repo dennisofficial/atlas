@@ -186,6 +186,7 @@ export async function runTrackedTurn(
       runId,
       signal: abortSignal,
       pause,
+      onSpend: (usage, billedUsd) => spend.countRelief(usage, billedUsd),
     })
     if (opened.kind === 'failed')
       return { status: ETurnStatus.Failed, runId, message: opened.message, cause: opened.cause }
@@ -257,6 +258,7 @@ export async function runTrackedTurn(
         model: deps.model,
         sizes: requestSizeOf({ assembled: stepped.assembled ?? assembled, tools }),
         cwd: directory,
+        ...(deps.preferBilledUsd === undefined ? {} : { preferBilledUsd: deps.preferBilledUsd }),
       }
       const drafts = dedupeCallIds({ drafts: draftsFor(step), taken: callIdsIn(events) })
       if (drafts.length > 0) await record.append({ threadId, runId, drafts })

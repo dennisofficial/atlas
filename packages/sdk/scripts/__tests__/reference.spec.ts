@@ -9,7 +9,7 @@ import { referenceGroups } from '../reference-prose'
 import type { ReferenceGroupProse } from '../reference-prose-types'
 
 const pages = generateReferencePages()
-const reference = pages.map((page) => page.markdown).join('\n\n')
+const reference = pages.map((page) => page.markdown.trimEnd()).join('\n\n')
 const bodies = pages.map((page) => page.markdown.replace(/^# [^\n]+\n\n/, ''))
 const cellsOf = (row: string): readonly string[] => row.split(/(?<!\\)\|/).slice(1, -1)
 

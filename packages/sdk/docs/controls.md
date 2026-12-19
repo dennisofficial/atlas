@@ -27,7 +27,7 @@ try {
 
 Expect `completed billing`. The value is validated before the turn ends, so `result.output` is either your type or absent. Streamed chunks and intermediate tool results have not passed this check.
 
-The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3.
+The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, or calls it with a value the schema or validator rejects, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3. Each rejected finish call spends one retry, and the turn fails with `SdkOutputError` when the budget is gone.
 
 ```ts
 const agent = createAgent({ model, output: schema, outputRetries: 1 })
@@ -76,7 +76,7 @@ The predicate receives a `ControlState` with `steps`, `costUsd` and `elapsedMs`.
 | `stopWhen`   | Your synchronous predicate returns `true`.                                      | `stop-when`  |
 | `timeoutMs`  | A timer signals cancellation. Use a nonnegative integer in milliseconds.        | `timeout`    |
 
-At a boundary, Atlas checks steps, then cost, then `stopWhen`. The first reason wins. The predicate can run before the first step, when a step is recorded and when the last tool settles. It can see the same step count more than once. Keep it free of side effects. `elapsedMs` is time since this execution started; `costUsd` becomes `undefined` if a step lacks a price.
+At a boundary, Atlas checks steps, then cost, then `stopWhen`. The first reason wins. The predicate can run before the first step, when a step is recorded and when the last tool settles. It can see the same step count more than once. Keep it free of side effects. `elapsedMs` is time since this execution started; `costUsd` becomes `undefined` if a step lacks a price. A compaction summary is a model call, so its cost counts toward `maxCostUsd` even though it does not count as a step for `maxSteps`.
 
 These are not transaction limits. A step can exceed a dollar target before Atlas sees its cost. A tool can still finish after the deadline if it ignores its abort signal. Use [approvals](#decide-which-tools-can-run) for actions that must not start without permission.
 

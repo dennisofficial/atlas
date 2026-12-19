@@ -46,6 +46,8 @@ call is an `execute_tool` span.
 
 The conversation id is the thread id. Agent id also defaults to the thread id. Pass `otel: false` to
 turn the spans off, and `otel: { agentName }` to name the agent on the `invoke_agent` span.
+`atlas.first_chunk_ms` keeps the first time the mark was set on a span, so a repeated mark never
+moves it.
 
 Check the result in your trace viewer: one trace per turn, with the model and tool spans inside it.
 

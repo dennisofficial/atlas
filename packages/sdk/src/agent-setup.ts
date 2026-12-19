@@ -1,4 +1,4 @@
-import { DEFAULT_COMPACTION, type ThreadId } from '@dltech/atlas-core'
+import { DEFAULT_COMPACTION, type ModelPort, type ThreadId } from '@dltech/atlas-core'
 import { TracedModel } from '@dltech/atlas-agent'
 import { otelTracer } from '@dltech/atlas-observability/node'
 
@@ -57,7 +57,7 @@ export const controlsOf = <T>(options: CreateAgentOptions<T>) => {
 export const reliefOf = <T>(args: {
   options: CreateAgentOptions<T>
   compactionSettings: ReturnType<typeof controlsOf<T>>['compactionSettings']
-  model: SwitchableModelPort
+  model: Pick<ModelPort, 'step' | 'identity' | 'traits'>
   record: SdkRecord
   ids: RandomIds
 }) =>

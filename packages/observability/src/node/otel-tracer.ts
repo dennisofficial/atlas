@@ -112,10 +112,14 @@ export class OtelTracer extends TracePort {
       parent,
     )
     const startedAt = performance.now()
+    const marked = new Set<ESpanMark>()
     const handle: SpanHandle = {
       set: (fields) => span.setAttributes(attributesOf({ name: request.name, fields })),
-      mark: (mark) =>
-        span.setAttribute(markAttributeOf(mark), Math.round(performance.now() - startedAt)),
+      mark: (mark) => {
+        if (marked.has(mark)) return
+        marked.add(mark)
+        span.setAttribute(markAttributeOf(mark), Math.round(performance.now() - startedAt))
+      },
     }
 
     const context = api.trace.setSpan(parent, span)

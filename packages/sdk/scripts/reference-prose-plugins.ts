@@ -241,6 +241,8 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
           trace:
             'The observability port the loop opens spans on. The SDK passes none, so spans are no-ops.',
           firstToken: 'Times the first streamed chunk of each step.',
+          preferBilledUsd:
+            'States the gateway charge a step reported instead of the catalogue price. The SDK sets it; Atlas Cloud leaves it off and keeps its catalogue pricing.',
         },
       },
     ],

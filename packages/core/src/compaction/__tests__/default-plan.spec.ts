@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   DEFAULT_COMPACTION,
+  ECompactionAnchor,
   compactionDue,
   transcriptOfRange,
   toCallId,
@@ -46,6 +47,16 @@ const settled = (seq: number, callId: string): Event => ({
   callId: toCallId(callId),
   name: 'read',
   output: 'ok',
+})
+
+const compacted = (seq: number, fromSeq: number, throughSeq: number): Event => ({
+  ...envelope(seq),
+  type: 'history-compacted',
+  anchor: ECompactionAnchor.Prefix,
+  fromSeq,
+  throughSeq,
+  summary: 'the old summary',
+  replaced: throughSeq - fromSeq + 1,
 })
 
 const thread = (): readonly Event[] => [
@@ -112,5 +123,25 @@ describe('default compaction', () => {
     const due = compactionDue({ events, projected: 950, window: 1_000 })
     expect(due?.throughSeq).toBeDefined()
     expect(due?.throughSeq).not.toBe(2)
+  })
+
+  test('it measures the prose it keeps in full, not clipped to the tool-result limit', () => {
+    const events = [said(1, 'a'), replied(2, 'b'.repeat(4_000)), said(3, 'c')]
+    const due = compactionDue({ events, projected: 1_700, window: 1_700 })
+    expect(due?.throughSeq).toBe(2)
+  })
+
+  test('a further compaction replaces the earlier range instead of stacking a second summary', () => {
+    const events = [
+      said(1, 'first request'),
+      replied(2, 'x'.repeat(400)),
+      compacted(3, 1, 2),
+      said(4, 'second request'),
+      replied(5, 'y'.repeat(400)),
+      said(6, 'third request'),
+    ]
+    const due = compactionDue({ events, projected: 950, window: 1_000 })
+    expect(due?.fromSeq).toBe(1)
+    expect(due?.replaced).toBe((due?.throughSeq ?? 0) - 1 + 1)
   })
 })

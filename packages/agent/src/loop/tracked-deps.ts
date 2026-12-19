@@ -58,5 +58,6 @@ export const trackedDepsOf = (deps: TurnDeps): TrackedTurnDeps => {
     waitState: deps.waitState,
     normalizeFailure: deps.normalizeFailure,
     trace: deps.trace,
+    ...(deps.preferBilledUsd === undefined ? {} : { preferBilledUsd: deps.preferBilledUsd }),
   }
 }

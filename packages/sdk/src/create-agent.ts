@@ -143,7 +143,8 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     normalizeFailure: normalizeProviderFailure,
     retry: sdkRetry,
     spend: { ledger: spendLedger },
-    contextRelief: reliefOf({ options, compactionSettings, model, record, ids }),
+    preferBilledUsd: true,
+    contextRelief: reliefOf({ options, compactionSettings, model: tracedModel, record, ids }),
     ...(gate === undefined ? {} : { endsTurn: (call) => gate.endsTurn(call) }),
     ...(trace === undefined ? {} : { trace }),
   }

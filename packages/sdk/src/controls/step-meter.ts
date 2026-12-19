@@ -43,7 +43,21 @@ export class StepMeter {
       this.start(event)
       return
     }
+    if (event.type === 'history-compacted') {
+      this.inStep = false
+      this.countSummary(event)
+      return
+    }
     this.inStep = false
+  }
+
+  private countSummary(event: Extract<Event, { type: 'history-compacted' }>): void {
+    if (event.usage === undefined) return
+    if (event.usage.costUsd === undefined) {
+      this.known = false
+      return
+    }
+    this.usd += event.usage.costUsd
   }
 
   private start(event: SpendEvent): void {

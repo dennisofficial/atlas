@@ -3,14 +3,12 @@ import {
   NOTHING_BILLED,
   type BilledUsage,
   type ThreadId,
-  type ClockPort,
   type ModelUsage,
   type ProviderIdentity,
   type RunId,
 } from '@dltech/atlas-core'
 
 import type { TurnLedgerDeps, TurnSpendTally } from './turn-spend'
-import type { TelemetryPort } from '@dltech/atlas-observability'
 
 export type { TurnLedgerDeps, TurnSpendTally }
 
@@ -86,15 +84,23 @@ export function openTurnSpend(args: TurnLedgerDeps & { model: ProviderIdentity }
   let usageSteps = 0
   let billedSteps = 0
 
+  const countSpend = (reported: ModelUsage | undefined, billed: number | undefined): void => {
+    if (reported === undefined) return
+    usage = addUsage({ billed: usage, step: reported })
+    usageSteps += 1
+    if (billed === undefined) return
+    billedUsd = (billedUsd ?? 0) + billed
+    billedSteps += 1
+  }
+
   return {
     countStep(reported, billed) {
       steps += 1
-      if (reported === undefined) return
-      usage = addUsage({ billed: usage, step: reported })
-      usageSteps += 1
-      if (billed === undefined) return
-      billedUsd = (billedUsd ?? 0) + billed
-      billedSteps += 1
+      countSpend(reported, billed)
+    },
+
+    countRelief(reported, billed) {
+      countSpend(reported, billed)
     },
 
     settle: ({ threadId, runId, status, failureKind }) =>
