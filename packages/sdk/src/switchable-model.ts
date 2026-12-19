@@ -1,4 +1,5 @@
 import type { LanguageModelV4 } from '@ai-sdk/provider'
+import { gateway } from 'ai'
 
 import {
   EFailover,
@@ -8,16 +9,24 @@ import {
   type ModelTraits,
 } from '@dltech/atlas-core'
 
-import { createAiSdkModelPort } from '@dltech/atlas-model-runtime/ai-sdk-model'
+import {
+  createAiSdkModelPort,
+  type AiSdkModelSettings,
+} from '@dltech/atlas-model-runtime/ai-sdk-model'
 
 import { isModelPort } from './model-answer'
 import type { ModelAnswer } from './types'
+
+export type ModelSourceAnswer = ModelAnswer | string
 
 export class SwitchableModelPort extends ModelPort {
   private readonly aiSdkCache = new WeakMap<LanguageModelV4, ModelPort>()
   private current: ModelPort | undefined
 
-  constructor(private readonly source: () => ModelAnswer | Promise<ModelAnswer>) {
+  constructor(
+    private readonly source: () => ModelSourceAnswer | Promise<ModelSourceAnswer>,
+    private readonly settings: AiSdkModelSettings = {},
+  ) {
     super()
   }
 
@@ -27,7 +36,8 @@ export class SwitchableModelPort extends ModelPort {
       this.current = answer
       return answer
     }
-    const port = this.aiSdkPort(answer)
+    const model = typeof answer === 'string' ? gateway(answer) : answer
+    const port = this.aiSdkPort(model)
     this.current = port
     return port
   }
@@ -35,7 +45,7 @@ export class SwitchableModelPort extends ModelPort {
   private aiSdkPort(model: LanguageModelV4): ModelPort {
     const cached = this.aiSdkCache.get(model)
     if (cached !== undefined) return cached
-    const port = createAiSdkModelPort(model)
+    const port = createAiSdkModelPort(model, this.settings)
     this.aiSdkCache.set(model, port)
     return port
   }

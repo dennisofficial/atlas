@@ -1,6 +1,12 @@
 import type { LanguageModelV4 } from '@ai-sdk/provider'
-import type { ToolSet } from 'ai'
-import { saidBody, type ModelPort, type RecordEvent, type ToolDefinition } from '@dltech/atlas-core'
+import type { TelemetryOptions, ToolSet } from 'ai'
+import {
+  saidBody,
+  type ModelPort,
+  type ProviderOptions,
+  type RecordEvent,
+  type ToolDefinition,
+} from '@dltech/atlas-core'
 import type { ContextRelief, TurnDeps, TurnOutcome } from '@dltech/atlas-agent'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
 
@@ -16,7 +22,11 @@ import type { EventStore } from './store'
 
 export type ModelAnswer = LanguageModelV4 | ModelPort
 
-export type ModelSource = ModelAnswer | (() => ModelAnswer | Promise<ModelAnswer>)
+/** A model, a gateway model id such as `anthropic/claude-opus-4.5`, or a function that returns one. */
+export type ModelSource =
+  | ModelAnswer
+  | string
+  | (() => ModelAnswer | string | Promise<ModelAnswer | string>)
 
 /** A `send` message: plain text, or an object that names its lane and the text. */
 export type SendInput =
@@ -34,7 +44,7 @@ export type TurnResult<T = unknown> = TurnOutcome & {
 export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
   runtime?: AgentRuntime | undefined
   toolApproval?: ToolApproval | undefined
-  /** The model, or a function that returns one before every step. */
+  /** The model, a gateway model id, or a function that returns one before every step. */
   model: ModelSource
   /** The system prompt placed before the thread. */
   systemPrompt?: string | undefined
@@ -68,6 +78,12 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
     | undefined
   /** The working directory for the agent. Defaults to `process.cwd()`. */
   cwd?: string | undefined
+  /** Provider options sent on every model call, for example gateway `user` and `tags`. */
+  providerOptions?: ProviderOptions | undefined
+  /** AI SDK telemetry settings, passed to every model call. */
+  telemetry?: TelemetryOptions | undefined
+  /** GenAI spans for each turn, model call and tool call. On by default when `@opentelemetry/api` is installed. */
+  otel?: false | { agentName?: string | undefined } | undefined
 }
 
 export type Agent<T = unknown> = {

@@ -63,6 +63,8 @@ execFileSync(
     '@ai-sdk/openai-compatible',
     '@modelcontextprotocol/sdk@1',
     '@ai-sdk/react@4',
+    '@opentelemetry/sdk-node',
+    '@opentelemetry/sdk-trace-base',
     'react@19',
     '@types/react@19',
   ],

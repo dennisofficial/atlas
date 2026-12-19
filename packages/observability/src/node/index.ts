@@ -1,3 +1,4 @@
+export * from './otel-tracer'
 export * from './posthog-config'
 export * from './posthog-error-reporter'
 export * from './posthog-product-analytics'

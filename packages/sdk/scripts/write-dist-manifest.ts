@@ -16,6 +16,7 @@ const source: {
   version: string
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
 } = JSON.parse(await readFile(packagePath, 'utf8'))
 
 const dependencies = Object.fromEntries(
@@ -24,6 +25,12 @@ const dependencies = Object.fromEntries(
 
 const peerDependencies = Object.fromEntries(
   Object.entries(source.peerDependencies ?? {}).filter(([name]) => !name.startsWith('@dltech/')),
+)
+
+const peerDependenciesMeta = Object.fromEntries(
+  Object.entries(source.peerDependenciesMeta ?? {}).filter(
+    ([name]) => !name.startsWith('@dltech/'),
+  ),
 )
 
 await packDocs({
@@ -82,6 +89,7 @@ const manifest = {
   engines: { node: '>=20' },
   dependencies,
   ...(Object.keys(peerDependencies).length === 0 ? {} : { peerDependencies }),
+  ...(Object.keys(peerDependenciesMeta).length === 0 ? {} : { peerDependenciesMeta }),
 }
 
 await writeFile(join(distDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')

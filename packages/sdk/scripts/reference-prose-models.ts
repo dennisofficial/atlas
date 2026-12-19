@@ -4,12 +4,12 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Models',
     intro:
-      'Pass an AI SDK model, or implement `ModelPort` to answer with your own transport. A function form is called before every model step, so a different answer takes effect on the next step.',
+      'Pass an AI SDK model, a gateway model id, or implement `ModelPort` to answer with your own transport. A function form is called before every model step, so a different answer takes effect on the next step.',
     entries: [
       {
         name: 'ModelSource',
         summary:
-          'A model, or a function the SDK calls before every model step. The function may return a promise, and the SDK awaits it before the step.',
+          'A model, a gateway model id such as `anthropic/claude-opus-4.5`, or a function the SDK calls before every model step. The function may return a promise, and the SDK awaits it before the step.',
       },
       {
         name: 'ModelAnswer',

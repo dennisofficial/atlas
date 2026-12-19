@@ -4,11 +4,13 @@ import {
   HookChain,
   HookedToolDispatcher,
   LoopTurnRunner,
+  TracedModel,
   committedSinceLastMessage,
   deferredListingHook,
 } from '@dltech/atlas-agent'
 import { normalizeProviderFailure } from '@dltech/atlas-model-runtime/failure'
 import { eventSchemaOf, mergeHooks } from '@dltech/atlas-plugin-sdk'
+import { otelTracer } from '@dltech/atlas-observability/node'
 
 import { approvalDispatcher } from './approvals'
 import { TurnControls } from './controls'
@@ -26,17 +28,25 @@ import { sdkRetry } from './retry'
 import { SdkRecord } from './store-record'
 import { inMemoryStore } from './store'
 import { SpendLedger, turnCostOf } from './spend-ledger'
-import { SwitchableModelPort } from './switchable-model'
+import { SwitchableModelPort, type ModelSourceAnswer } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
 import { TurnDriver } from './turn-driver'
 import { turnReporter } from './turn-report'
-import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
+import type { Agent, CreateAgentOptions, ModelSource } from './types'
 
-const isModelFunction = (source: ModelSource): source is () => ModelAnswer | Promise<ModelAnswer> =>
-  typeof source === 'function'
+const isModelFunction = (
+  source: ModelSource,
+): source is () => ModelSourceAnswer | Promise<ModelSourceAnswer> => typeof source === 'function'
 
-const sourceOf = (model: ModelSource): (() => ModelAnswer | Promise<ModelAnswer>) =>
+const sourceOf = (model: ModelSource): (() => ModelSourceAnswer | Promise<ModelSourceAnswer>) =>
   isModelFunction(model) ? model : () => model
+
+const traceOf = (otel: CreateAgentOptions['otel']) =>
+  otel === false
+    ? undefined
+    : otelTracer({
+        ...(otel?.agentName === undefined ? {} : { agentName: otel.agentName }),
+      })
 
 /** Build an agent from the options and load its thread from the store. */
 export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<T> => {
@@ -45,8 +55,13 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const controls = new TurnControls<T>(options)
   const ids = new RandomIds()
   const source = sourceOf(options.model)
-  const model = new SwitchableModelPort(source)
   const threadId = toThreadId(options.threadId ?? 'main')
+  const trace = options.overrides?.trace ?? traceOf(options.otel)
+  const model = new SwitchableModelPort(source, {
+    ...(options.providerOptions === undefined ? {} : { providerOptions: options.providerOptions }),
+    ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
+  })
+  const tracedModel = trace === undefined ? model : new TracedModel({ inner: model, trace })
   const cwd = options.cwd ?? process.cwd()
   const hub = new EventHub((event) => controls.observe(event))
   const plugins = options.plugins ?? []
@@ -99,7 +114,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const deps: ConstructorParameters<typeof LoopTurnRunner>[0] = {
     record,
     modelContext: record,
-    model,
+    model: tracedModel,
     ids,
     assembly: buildAssembly({
       systemPrompt: controls.systemPrompt(options.systemPrompt),
@@ -110,7 +125,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     }),
     tools: tooling.declarations,
     dispatch: approvalDispatcher({
-      dispatcher: new HookedToolDispatcher({ registry: tooling.registry, hooks }),
+      dispatcher: new HookedToolDispatcher({
+        registry: tooling.registry,
+        hooks,
+        ...(trace === undefined ? {} : { trace }),
+      }),
       tools: options.tools,
       toolApproval: options.toolApproval,
     }),
@@ -124,7 +143,9 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     retry: sdkRetry,
     spend: { ledger: spendLedger },
     contextRelief: options.contextRelief,
+    ...(trace === undefined ? {} : { trace }),
   }
+
   Object.assign(deps, options.overrides ?? {})
   const runner = new LoopTurnRunner(deps)
   analytics?.captureAgentCreated({

@@ -1,6 +1,12 @@
 import { ModelStreamError, StreamStallError } from '@dltech/atlas-agent'
 import { getErrorMessage } from '@ai-sdk/provider'
-import { InvalidResponseDataError, stepCountIs, streamText, type LanguageModel } from 'ai'
+import {
+  InvalidResponseDataError,
+  stepCountIs,
+  streamText,
+  type LanguageModel,
+  type TelemetryOptions,
+} from 'ai'
 
 import {
   carriesToolResultImages,
@@ -16,6 +22,7 @@ import {
   type ModelTraits,
   type ModelUsage,
   type ProviderIdentity,
+  type ProviderOptions,
   type ProviderPrompt,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
@@ -62,6 +69,18 @@ export const DEFAULT_STREAM_TIMEOUT: StreamTimeout = {
 const isTruncationReport = (error: unknown): boolean =>
   InvalidResponseDataError.isInstance(error) && error.data === undefined
 
+const mergeProviderOptions = (
+  base: ProviderOptions | undefined,
+  overlay: ProviderOptions | undefined,
+): ProviderOptions | undefined => {
+  if (base === undefined) return overlay
+  if (overlay === undefined) return base
+  const providers = new Set([...Object.keys(base), ...Object.keys(overlay)])
+  return Object.fromEntries(
+    [...providers].map((provider) => [provider, { ...base[provider], ...overlay[provider] }]),
+  )
+}
+
 export async function runModelStream(args: {
   model: LanguageModel
   prompt: ProviderPrompt
@@ -73,10 +92,13 @@ export async function runModelStream(args: {
   mediaUrls?: MediaUrls | undefined
   mediaBytes?: MediaBytes | undefined
   missingMedia?: MissingMedia | undefined
+  providerOptions?: ProviderOptions | undefined
+  telemetry?: TelemetryOptions | undefined
   onUsage?: ((usage: ModelUsage) => void) | undefined
 }): Promise<ModelStepResult> {
   const discovered = withDiscoveredTools({ prompt: args.prompt, tools: args.tools })
   const instructions = toInstructions(discovered.prompt.instructions)
+  const promptOptions = mergeProviderOptions(args.providerOptions, discovered.prompt.requestOptions)
 
   const timeout = args.streamTimeout ?? DEFAULT_STREAM_TIMEOUT
   const deadlineModel = isV4Model(args.model)
@@ -100,9 +122,8 @@ export async function runModelStream(args: {
     timeout: { firstChunkMs: timeout.firstChunkMs, chunkMs: timeout.chunkMs },
     onError: reportNothing,
     ...(args.toolChoice === undefined ? {} : { toolChoice: args.toolChoice }),
-    ...(discovered.prompt.requestOptions === undefined
-      ? {}
-      : { providerOptions: discovered.prompt.requestOptions }),
+    ...(promptOptions === undefined ? {} : { providerOptions: promptOptions }),
+    ...(args.telemetry === undefined ? {} : { telemetry: args.telemetry }),
   })
 
   const accumulator = createPartAccumulator()
@@ -160,6 +181,8 @@ export type AiSdkModelPortArgs = {
   mediaSource?: MediaSource | undefined
   log?: LogPort | undefined
   auth?: EAuthKind | undefined
+  providerOptions?: ProviderOptions | undefined
+  telemetry?: TelemetryOptions | undefined
 }
 
 export class AiSdkModelPort extends ModelPort {
@@ -169,6 +192,8 @@ export class AiSdkModelPort extends ModelPort {
   private readonly mediaSource: MediaSource | undefined
   private readonly log: LogPort | undefined
   private readonly auth: EAuthKind | undefined
+  private readonly providerOptions: ProviderOptions | undefined
+  private readonly telemetry: TelemetryOptions | undefined
   private readonly missingMedia = new Set<string>()
 
   constructor(args: AiSdkModelPortArgs) {
@@ -179,6 +204,8 @@ export class AiSdkModelPort extends ModelPort {
     this.mediaSource = args.mediaSource
     this.log = args.log
     this.auth = args.auth
+    this.providerOptions = args.providerOptions
+    this.telemetry = args.telemetry
   }
 
   get identity(): ProviderIdentity {
@@ -215,6 +242,8 @@ export class AiSdkModelPort extends ModelPort {
         missingMedia: this.missingMedia,
         tools,
         signal,
+        ...(this.providerOptions === undefined ? {} : { providerOptions: this.providerOptions }),
+        ...(this.telemetry === undefined ? {} : { telemetry: this.telemetry }),
         ...(onChunk === undefined ? {} : { onChunk }),
         ...(toolChoice === undefined ? {} : { toolChoice }),
         ...(onUsage === undefined ? {} : { onUsage }),
