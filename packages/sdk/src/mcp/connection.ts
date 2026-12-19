@@ -1,26 +1,18 @@
-import type { McpToolInfo } from '@dltech/atlas-plugin-mcp/pod'
+import type { ToolDefinition } from '@dltech/atlas-core'
 
 import { SDK_VERSION } from '../sdk-version'
-import type { McpSdk } from './sdk'
-import type { McpServer } from './types'
+import type { McpSdk } from './load'
+import { toolsOf, type McpToolEntry } from './tool'
+import type { McpClient, McpServer } from './types'
 
 export const CONNECT_TIMEOUT_MS = 30_000
 
 const CLOSE_TIMEOUT_MS = 5_000
 
-const MAX_TOOL_PAGES = 100
-
-type SdkTransport = InstanceType<
-  McpSdk['StdioClientTransport'] | McpSdk['StreamableHTTPClientTransport']
->
-
 export type Connection = {
-  server: McpServer
-  client: InstanceType<McpSdk['Client']>
-  tools: readonly McpToolInfo[]
+  server: string
+  entries: readonly McpToolEntry[]
   instructions: string | undefined
-  url: string | undefined
-  closed: boolean
   release(): Promise<void>
 }
 
@@ -30,10 +22,14 @@ export const messageOf = (error: unknown): string =>
 export const redactOf = (args: { text: string; url: string | undefined }): string =>
   args.url === undefined ? args.text : args.text.split(args.url).join('the server URL')
 
-const withCeiling = async <T>(args: { ms: number; run: () => Promise<T> }): Promise<T> => {
+const withCeiling = async <T>(args: {
+  ms: number
+  run: () => Promise<T>
+  reason: string
+}): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('the cleanup timed out')), args.ms)
+    timer = setTimeout(() => reject(new Error(args.reason)), args.ms)
   })
   try {
     return await Promise.race([args.run(), timeout])
@@ -42,103 +38,144 @@ const withCeiling = async <T>(args: { ms: number; run: () => Promise<T> }): Prom
   }
 }
 
-const releaseOf = async (args: {
-  sdk: McpSdk
-  client: InstanceType<McpSdk['Client']>
-  transport: SdkTransport
-}): Promise<void> => {
-  const transport = args.transport
-  if (transport instanceof args.sdk.StreamableHTTPClientTransport) {
-    await withCeiling({ ms: CLOSE_TIMEOUT_MS, run: () => transport.terminateSession() }).catch(
-      () => undefined,
-    )
-  }
-  await args.client.close().catch(() => undefined)
+const releaseOf = async (client: McpClient): Promise<void> => {
+  await withCeiling({
+    ms: CLOSE_TIMEOUT_MS,
+    reason: 'the cleanup timed out',
+    run: () => client.close(),
+  }).catch(() => undefined)
 }
 
-const transportOf = (args: { sdk: McpSdk; server: McpServer }): SdkTransport => {
+const entryOf = async (args: {
+  server: string
+  client: McpClient
+  callTimeoutMs: number
+  connectTimeoutMs: number
+  redact: (text: string) => string
+}): Promise<McpToolEntry> => ({
+  server: args.server,
+  tools: await withCeiling({
+    ms: args.connectTimeoutMs,
+    reason: 'listing its tools timed out',
+    run: () => args.client.tools(),
+  }),
+  callTimeoutMs: args.callTimeoutMs,
+  state: { closed: false },
+  redact: args.redact,
+})
+
+const transportOf = (args: { sdk: McpSdk; server: McpServer }) => {
   const transport = args.server.transport
-  if (transport.kind === 'stdio') {
-    return new args.sdk.StdioClientTransport({
+  if (transport.kind === 'stdio')
+    return new args.sdk.StdioMCPTransport({
       command: transport.command,
       ...(transport.args === undefined ? {} : { args: [...transport.args] }),
       env: { ...transport.env },
       ...(transport.cwd === undefined ? {} : { cwd: transport.cwd }),
     })
+  return {
+    type: 'http' as const,
+    url: transport.url,
+    ...(transport.headers === undefined ? {} : { headers: { ...transport.headers } }),
   }
-  return new args.sdk.StreamableHTTPClientTransport(new URL(transport.url), {
-    ...(transport.headers === undefined
-      ? {}
-      : { requestInit: { headers: { ...transport.headers } } }),
-  })
 }
 
-const listAllTools = async (args: {
-  client: InstanceType<McpSdk['Client']>
-  server: string
-  timeoutMs: number
-}): Promise<readonly McpToolInfo[]> => {
-  const options = { timeout: args.timeoutMs, maxTotalTimeout: args.timeoutMs }
-  const tools: McpToolInfo[] = []
-  const seen = new Set<string>()
-  let cursor: string | undefined
-  for (let page = 0; page < MAX_TOOL_PAGES; page += 1) {
-    const listed = await args.client.listTools(
-      cursor === undefined ? undefined : { cursor },
-      options,
-    )
-    tools.push(...listed.tools)
-    const next = listed.nextCursor
-    if (!next) return tools
-    if (seen.has(next)) throw new Error(`the '${args.server}' MCP server repeated a tools cursor`)
-    seen.add(next)
-    cursor = next
+export const adoptOf = async (args: {
+  name: string
+  client: McpClient
+  callTimeoutMs: number
+  connectTimeoutMs: number
+}): Promise<Connection> => {
+  try {
+    const entry = await entryOf({
+      server: args.name,
+      client: args.client,
+      callTimeoutMs: args.callTimeoutMs,
+      connectTimeoutMs: args.connectTimeoutMs,
+      redact: (text) => text,
+    })
+    return {
+      server: args.name,
+      entries: [entry],
+      instructions: args.client.instructions,
+      release: () => releaseOf(args.client),
+    }
+  } catch (error) {
+    await releaseOf(args.client)
+    throw new Error(`the '${args.name}' MCP client could not be used: ${messageOf(error)}`, {
+      cause: error,
+    })
   }
-  throw new Error(
-    `the '${args.server}' MCP server returned more than ${MAX_TOOL_PAGES} pages of tools`,
-  )
 }
 
 export const connectOf = async (args: {
   sdk: McpSdk
   server: McpServer
   connectTimeoutMs: number
+  callTimeoutMs: number
+  protocolVersionDiscovery: boolean
 }): Promise<Connection> => {
-  const transport = transportOf({ sdk: args.sdk, server: args.server })
   const url = args.server.transport.kind === 'http' ? args.server.transport.url : undefined
-  const client = new args.sdk.Client({ name: 'atlas-sdk', version: SDK_VERSION })
-  const options = { timeout: args.connectTimeoutMs, maxTotalTimeout: args.connectTimeoutMs }
-  const release = (): Promise<void> => releaseOf({ sdk: args.sdk, client, transport })
+  const redact = (text: string): string => redactOf({ text, url })
+  const holder: { client: McpClient | undefined } = { client: undefined }
   try {
-    await client.connect(transport, options)
-    const tools = await listAllTools({
-      client,
+    const created = await args.sdk.createMCPClient({
+      transport: transportOf({ sdk: args.sdk, server: args.server }),
+      clientName: 'atlas-sdk',
+      version: SDK_VERSION,
+      initializationOptions: { timeout: args.connectTimeoutMs },
+      protocolVersionDiscovery: args.protocolVersionDiscovery,
+    })
+    holder.client = created
+    const entry = await entryOf({
       server: args.server.name,
-      timeoutMs: args.connectTimeoutMs,
+      client: created,
+      callTimeoutMs: args.callTimeoutMs,
+      connectTimeoutMs: args.connectTimeoutMs,
+      redact,
     })
     return {
-      server: args.server,
-      client,
-      tools,
-      instructions: client.getInstructions(),
-      url,
-      closed: false,
-      release,
+      server: args.server.name,
+      entries: [entry],
+      instructions: created.instructions,
+      release: () => releaseOf(created),
     }
   } catch (error) {
-    const reason = redactOf({ text: messageOf(error), url })
-    await release()
-    throw new Error(`the '${args.server.name}' MCP server could not be started: ${reason}`, {
-      cause: error,
-    })
+    if (holder.client !== undefined) await releaseOf(holder.client)
+    throw new Error(
+      `the '${args.server.name}' MCP server could not be started: ${redact(messageOf(error))}`,
+      { cause: error },
+    )
   }
 }
+
+export const toolSetOf = (args: {
+  name: string
+  tools: Readonly<Record<string, unknown>>
+  callTimeoutMs: number
+}): Connection => ({
+  server: args.name,
+  entries: [
+    {
+      server: args.name,
+      tools: args.tools,
+      callTimeoutMs: args.callTimeoutMs,
+      state: { closed: false },
+      redact: (text) => text,
+    },
+  ],
+  instructions: undefined,
+  release: async () => undefined,
+})
 
 export const closeOf = async (connections: readonly Connection[]): Promise<void> => {
   await Promise.all(
     connections.map(async (connection) => {
-      connection.closed = true
+      for (const entry of connection.entries) entry.state.closed = true
       await connection.release()
     }),
   )
 }
+
+export const toolsOfConnections = (connections: readonly Connection[]): readonly ToolDefinition[] =>
+  toolsOf(connections.flatMap((connection) => connection.entries))

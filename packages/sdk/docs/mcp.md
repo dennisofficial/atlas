@@ -2,7 +2,8 @@
 
 `mcpPlugin` connects the MCP servers you name to an agent built with `createAgent`. Each server is
 one `McpServer` with a `McpTransport`. The SDK connects at creation, lists each server’s tools and
-adds them to the agent as deferred tools. You close the plugin when the agent is done.
+adds them to the agent as deferred tools. You can also hand it an MCP client you made with the AI
+SDK, or the tool set that client returns. You close the plugin when the agent is done.
 
 You need Bun and an OpenAI-compatible model that supports tool calls. The program below also serves
 its own MCP server, so you can watch the whole path before you point it at a real one. You do not
@@ -17,6 +18,7 @@ below, in order.
 npm i @byatlas/agent-sdk ai@7 @ai-sdk/provider@4 @ai-sdk/openai-compatible zod@4 @modelcontextprotocol/sdk@1
 ```
 
+`@byatlas/agent-sdk` installs `@ai-sdk/mcp` with it; you do not install that one yourself.
 `@modelcontextprotocol/sdk` is only for the demo server in step 2. Your application needs it only
 when it hosts a server.
 
@@ -25,6 +27,7 @@ supports tool calls. Set `MODEL_API_KEY` if your server requires one.
 
 ```ts
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import type { MCPClient } from '@ai-sdk/mcp'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { fileURLToPath } from 'node:url'
@@ -133,7 +136,7 @@ pass. The plugin does not add credentials to the prompt. Connect only to trusted
 and two timeouts. Every server is connected before it returns, and a server that cannot start
 throws, naming the server and the reason. The tool names follow `mcp__<server>__<tool>`, so this
 server’s tool is `mcp__orders__order_status`. A server name may use letters, digits, `_` and `-`, cannot
-contain `__`, and must be unique.
+contain `__`, and must be unique across the servers, clients and tool sets you pass.
 
 MCP tools can read files, spend money or change remote state, so make the policy explicit. The
 callback below approves `tool_search` and the one read-only tool, and denies everything else.
@@ -149,7 +152,34 @@ A tool without `readOnlyHint` is a write, and `destructiveHint` makes it destruc
 person instead, return `EToolApproval.UserApproval` and answer with `respondToApproval`; see
 [Decide which tools can run](./controls.md#decide-which-tools-can-run).
 
-## 5. Build the agent and ask
+## 5. Bring a client or a tool set
+
+`mcpPlugin` builds a client for each server. When you already have a client, for example one that
+signed in with OAuth, pass it under `clients`. Any `McpClient` fits, so the `createMCPClient` result
+from `@ai-sdk/mcp` works as it is. The record key is the name the tools use, and the plugin closes
+the client when the plugin closes, so close it in one place only.
+
+```ts
+const adopt = (client: MCPClient) => mcpPlugin({ clients: { orders: client } })
+```
+
+A tool set from `client.tools()` needs no client at all. Use it when you want to keep the client,
+for example in a server that shares one client between agents. The plugin adds the tools and closes
+nothing it did not create.
+
+```ts
+const adoptTools = async (client: MCPClient) =>
+  mcpPlugin({ tools: { orders: await client.tools() } })
+```
+
+Every source, whether server, client or tool set, follows the same naming rule, and names cannot be
+repeated.
+
+The plugin also takes `protocolVersionDiscovery`. It defaults to `false`, because the probe for the
+modern MCP protocol costs a second on stdio against a server that only speaks the legacy handshake.
+Set it to `true` when your server requires the modern handshake.
+
+## 6. Build the agent and ask
 
 Server tools are deferred: the model sees their names, but not their schemas, until it calls
 `tool_search`. That keeps a large server from spending context on every step. Give the model the
@@ -208,7 +238,7 @@ rather than followed.
 Finish the file with the two entry points. `bun mcp.ts` runs the agent; `bun mcp.ts --serve` runs
 the server alone, which is how the plugin starts it.
 
-## 6. Check it
+## 7. Check it
 
 ```sh
 export MODEL_BASE_URL=http://127.0.0.1:8080/v1
@@ -256,13 +286,13 @@ MCP_URL=https://mcp.example.com/mcp MCP_TOKEN="$MCP_TOKEN" bun mcp.ts "Where is 
 An HTTP server that needs a login takes the token in `headers`; a local one takes it in `env`. In
 both cases, pass it at connect time as in step 3.
 
-## 7. Close the plugin
+## 8. Close the plugin
 
-`await mcp.close()` closes the clients and requests termination of HTTP sessions. Cleanup is best effort,
-and a second close is safe. After close, the tools fail with
-`the 'orders' MCP server is not connected` instead of hanging. A stdio child keeps the process
-alive, so close the plugin in a `finally` block, and in a request-per-agent server close it before
-you return the response.
+`await mcp.close()` closes every connection, including a client you passed in, and requests
+termination of HTTP sessions. Cleanup is best effort, and a second close is safe. After close, the
+tools fail with `the 'orders' MCP server is not connected` instead of hanging. A stdio child keeps
+the process alive, so close the plugin in a `finally` block, and in a request-per-agent server close
+it before you return the response.
 
 ## See a working example
 
