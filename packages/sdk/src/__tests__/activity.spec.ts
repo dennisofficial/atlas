@@ -3,7 +3,14 @@ import { describe, expect, test } from 'bun:test'
 import { ToolDispatcher, type DispatchArgs } from '@dltech/atlas-agent'
 import { ETurnStatus } from '@dltech/atlas-agent'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
-import { ModelPort, toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
+import {
+  EFinishReason,
+  ModelPort,
+  toCallId,
+  toRunId,
+  toThreadId,
+  type ModelStepResult,
+} from '@dltech/atlas-core'
 import { tool } from 'ai'
 import { z } from 'zod'
 
@@ -113,5 +120,66 @@ describe('per-call timeouts', () => {
     })
 
     expect(delays.length).toBe(1)
+  })
+})
+
+describe('a throwing activity listener', () => {
+  const report = (): void => {
+    throw new Error('observer failed')
+  }
+
+  test('does not fail a model call', async () => {
+    const inner = new (class extends ModelPort {
+      readonly identity = { id: 'fake', modelId: 'fake' }
+      step(): Promise<ModelStepResult> {
+        return Promise.resolve({
+          parts: [{ type: 'text', text: 'model-success' }],
+          toolCalls: [],
+          finishReason: EFinishReason.Stop,
+        })
+      }
+    })()
+    const model = observedModel({ inner, onActivity: report })
+
+    const result = await model.step(stepArgs(new AbortController().signal))
+
+    expect(result.parts).toEqual([{ type: 'text', text: 'model-success' }])
+  })
+
+  test('does not fail a tool call', async () => {
+    const inner = new (class extends ToolDispatcher {
+      dispatch(): Promise<readonly never[]> {
+        return Promise.resolve([])
+      }
+    })()
+    const dispatch = observedDispatcher({ inner, onActivity: report })
+
+    await expect(
+      dispatch.dispatch({
+        call: {
+          callId: toCallId('c1'),
+          name: 'echo',
+          input: {},
+          runId: toRunId('run-1'),
+          threadId: toThreadId('t'),
+        },
+        signal: new AbortController().signal,
+        projectDirectory: process.cwd(),
+        events: [],
+      }),
+    ).resolves.toEqual([])
+  })
+
+  test('does not fail an agent turn', async () => {
+    const agent = createAgent({
+      model: new ScriptedModel([{ text: 'done' }]),
+      analytics: false,
+      onActivity: report,
+    })
+    try {
+      expect((await agent.send('go')).status).toBe(ETurnStatus.Completed)
+    } finally {
+      await agent.close?.()
+    }
   })
 })

@@ -15,6 +15,7 @@ import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
+import { noFollowProcesses } from './no-follow-process'
 
 type Ports = {
   readonly files: AgentFileSystemPort
@@ -57,7 +58,7 @@ const writeOf = (ports: Ports) => new WriteTool(guard, ports.files)
 const editOf = (ports: Ports) => new EditTool(guard, ports.files)
 const multiEditOf = (ports: Ports) => new MultiEditTool(guard, ports.files)
 const globOf = (ports: Ports) => new GlobTool(ports.files)
-const grepOf = (ports: Ports) => new GrepTool(ports.processes, ports.files)
+const grepOf = (ports: Ports) => new GrepTool(noFollowProcesses(ports.processes), ports.files)
 
 const toolOf = (args: {
   readonly options: Parameters<typeof portsOf>[0]

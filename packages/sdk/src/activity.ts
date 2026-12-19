@@ -34,6 +34,17 @@ export class SdkModelTimeoutError extends Error {
   }
 }
 
+const announce = (args: {
+  readonly listener: ActivityListener | undefined
+  readonly activity: AgentActivity
+}): void => {
+  try {
+    args.listener?.(args.activity)
+  } catch {
+    return
+  }
+}
+
 const callModel = async (args: {
   readonly inner: ModelPort
   readonly params: Parameters<ModelPort['step']>[0]
@@ -79,7 +90,10 @@ class ObservedModel extends ModelPort {
   }
 
   step(params: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
-    this.args.onActivity?.({ kind: EActivityKind.Model })
+    announce({
+      listener: this.args.onActivity,
+      activity: { kind: EActivityKind.Model },
+    })
     if (this.args.timeoutMs === undefined) return this.args.inner.step(params)
     return callModel({ inner: this.args.inner, params, timeoutMs: this.args.timeoutMs })
   }
@@ -112,7 +126,10 @@ class ObservedDispatcher extends ToolDispatcher {
 
   dispatch(params: DispatchArgs): Promise<readonly EventDraft[]> {
     const name = params.call.name
-    this.args.onActivity?.({ kind: EActivityKind.Tool, tool: name })
+    announce({
+      listener: this.args.onActivity,
+      activity: { kind: EActivityKind.Tool, tool: name },
+    })
     const timeoutMs = this.args.toolTimeouts?.[name] ?? this.args.toolTimeoutMs
     if (timeoutMs === undefined) return this.args.inner.dispatch(params)
     return this.args.inner.dispatch({

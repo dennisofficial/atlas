@@ -62,6 +62,10 @@ export const redactedText = (args: {
   return typeof redacted === 'string' ? redacted : args.text
 }
 
+/** A raw tool input reaches the UI only when every input is shown. */
+export const streamsRawToolInput = (policy: RestoreChatOptions['includeToolInputs']): boolean =>
+  policy === true
+
 export const inputForPolicy = (args: {
   policy: RestoreChatOptions['includeToolInputs']
   callId: string

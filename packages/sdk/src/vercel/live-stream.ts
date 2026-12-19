@@ -13,6 +13,7 @@ import {
 import {
   inputForPolicy,
   redactOf,
+  streamsRawToolInput,
   redactedText,
   rowOf,
   toolChunks,
@@ -50,6 +51,7 @@ const handleChunk = (args: {
       name: chunk.name,
       input: state.known.get(String(chunk.callId))?.input,
     })
+    if (!streamsRawToolInput(options.includeToolInputs)) return []
     return [
       {
         type: 'tool-input-start',
@@ -60,6 +62,7 @@ const handleChunk = (args: {
     ]
   }
   if (chunk.type === 'tool-input-delta') {
+    if (!streamsRawToolInput(options.includeToolInputs)) return []
     const text = stream.push({
       key: `input:${String(chunk.callId)}`,
       kind: 'tool-input',
@@ -71,6 +74,7 @@ const handleChunk = (args: {
       : [{ type: 'tool-input-delta', toolCallId: String(chunk.callId), inputTextDelta: text }]
   }
   if (chunk.type === 'tool-input-end') {
+    if (!streamsRawToolInput(options.includeToolInputs)) return []
     const held = stream.flush(`input:${String(chunk.callId)}`)
     return held === ''
       ? []

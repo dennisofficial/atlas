@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import {
   chmod,
   chown,
+  lstat,
   mkdir,
   readdir,
   readFile,
@@ -55,6 +57,29 @@ const resolveUnder = async (roots: readonly string[], path: string): Promise<str
   throw new PathOutsideRootError(path, resolve(roots[0] ?? '/'))
 }
 
+const symlinkChain = async (target: string): Promise<string> => {
+  let current = target
+  for (let depth = 0; depth < 40; depth += 1) {
+    const info = await lstat(current).catch(() => undefined)
+    if (info === undefined || !info.isSymbolicLink()) return current
+    current = resolve(dirname(current), await readlink(current))
+  }
+  return current
+}
+
+const resolveWriteUnder = async (root: string, path: string): Promise<string> => {
+  const target = resolve(path)
+  const absoluteRoot = resolve(root)
+  if (!insideOf(absoluteRoot, target)) throw new PathOutsideRootError(path, absoluteRoot)
+  if (target === absoluteRoot) return target
+  const realRoot = await realpath(absoluteRoot)
+  const realParent = await realpath(nearestExisting(dirname(target)))
+  if (!insideOf(realRoot, realParent)) throw new PathOutsideRootError(path, absoluteRoot)
+  const realTarget = await realpath(nearestExisting(await symlinkChain(target)))
+  if (!insideOf(realRoot, realTarget)) throw new PathOutsideRootError(path, absoluteRoot)
+  return target
+}
+
 export type LocalFileSystemOptions = {
   /** Refuse a path that leaves this root, including through a symlink. Writes stay inside it. */
   readonly root?: string | undefined
@@ -75,8 +100,8 @@ export class LocalFileSystemPort extends FileSystemPort {
 
   private target(path: string, access: 'read' | 'write' = 'read'): Promise<string> {
     if (this.options.root === undefined) return Promise.resolve(path)
-    const roots = access === 'write' ? [this.options.root] : [this.options.root, ...this.readRoots]
-    return resolveUnder(roots, path)
+    if (access === 'write') return resolveWriteUnder(this.options.root, path)
+    return resolveUnder([this.options.root, ...this.readRoots], path)
   }
 
   async stat(args: { path: string }): Promise<FileStat> {
@@ -103,12 +128,17 @@ export class LocalFileSystemPort extends FileSystemPort {
     atomic?: boolean
   }): Promise<void> {
     const path = await this.target(args.path, 'write')
-    const target = args.atomic === true ? `${path}.tmp-${process.pid}` : path
-    await writeFile(target, args.content, {
+    const options = {
       ...(typeof args.content === 'string' ? { encoding: 'utf8' as const } : {}),
       ...(args.mode === undefined ? {} : { mode: args.mode }),
-    })
-    if (args.atomic === true) await rename(target, path)
+    }
+    if (args.atomic === true) {
+      const temporary = `${path}.tmp-${randomBytes(8).toString('hex')}`
+      await writeFile(temporary, args.content, { ...options, flag: 'wx' })
+      await rename(temporary, path)
+    } else {
+      await writeFile(path, args.content, options)
+    }
     if (args.mode !== undefined) await chmod(path, args.mode)
     if (this.options.chown !== undefined && process.getuid?.() === 0) {
       await chown(path, this.options.chown.uid, this.options.chown.gid)

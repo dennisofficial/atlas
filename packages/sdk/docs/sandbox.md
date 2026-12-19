@@ -81,7 +81,7 @@ const sandbox = unprivileged({
 })
 ```
 
-`read`, `grep`, `glob`, `sandboxFiles` and `instructionsPlugin` accept an absolute path in a read root. A read root keeps the same symlink check as the workspace: a link that leaves its root is refused. `local` takes `readRoots` too, so you can try the same layout without changing the uid.
+`read`, `grep`, `glob`, `sandboxFiles` and `instructionsPlugin` accept an absolute path in a read root. A read root keeps the same symlink check as the workspace: a link that leaves its root is refused. A write resolves the last link too, so a dangling link inside the workspace cannot create a file outside it. `grep` follows no link, even one that stays inside the root. `local` takes `readRoots` too, so you can try the same layout without changing the uid.
 
 ## Vercel Sandbox
 

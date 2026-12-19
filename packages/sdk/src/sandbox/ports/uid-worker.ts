@@ -9,6 +9,7 @@ export const UID_WORKER_ENV = 'ATLAS_SDK_FS_WORKER'
 export const UID_WORKER_SCRIPT = `
 const fs = require('node:fs')
 const fsp = require('node:fs/promises')
+const crypto = require('node:crypto')
 const path = require('node:path')
 const readline = require('node:readline')
 
@@ -27,6 +28,21 @@ const insideOf = function (base, target) {
   return target === base || target.indexOf(base + path.sep) === 0
 }
 
+const symlinkChain = async function (target) {
+  let current = target
+  for (let depth = 0; depth < 40; depth += 1) {
+    let info
+    try {
+      info = await fsp.lstat(current)
+    } catch (error) {
+      return current
+    }
+    if (!info.isSymbolicLink()) return current
+    current = path.resolve(path.dirname(current), await fsp.readlink(current))
+  }
+  return current
+}
+
 const nearestExisting = function (target) {
   let probe = target
   for (;;) {
@@ -43,7 +59,20 @@ const nearestExisting = function (target) {
 
 const confine = async function (target, write) {
   const absolute = path.resolve(String(target))
-  const bases = write ? [root] : [root].concat(readRoots)
+  if (write) {
+    if (!insideOf(root, absolute)) {
+      throw new CallError('path "' + target + '" resolves outside the root "' + root + '"', 'EACCES')
+    }
+    if (absolute === root) return absolute
+    const realRoot = await fsp.realpath(root)
+    const realParent = await fsp.realpath(nearestExisting(path.dirname(absolute)))
+    const realTarget = await fsp.realpath(nearestExisting(await symlinkChain(absolute)))
+    if (!insideOf(realRoot, realParent) || !insideOf(realRoot, realTarget)) {
+      throw new CallError('path "' + target + '" resolves outside the root "' + root + '"', 'EACCES')
+    }
+    return absolute
+  }
+  const bases = [root].concat(readRoots)
   const realTarget = await fsp.realpath(nearestExisting(absolute))
   for (const base of bases) {
     if (!insideOf(base, absolute)) continue
@@ -124,9 +153,14 @@ const handlers = {
     const file = await confine(args.path, true)
     await guardOwnership(file)
     const content = args.base64 ? Buffer.from(args.content, 'base64') : args.content
-    const destination = args.atomic ? file + '.tmp-' + process.pid : file
-    await fsp.writeFile(destination, content, args.mode === undefined ? {} : { mode: args.mode })
-    if (args.atomic) await fsp.rename(destination, file)
+    const options = args.mode === undefined ? {} : { mode: args.mode }
+    if (args.atomic) {
+      const destination = file + '.tmp-' + crypto.randomBytes(8).toString('hex')
+      await fsp.writeFile(destination, content, { flag: 'wx', ...options })
+      await fsp.rename(destination, file)
+    } else {
+      await fsp.writeFile(file, content, options)
+    }
     if (args.mode !== undefined) await fsp.chmod(file, args.mode)
   },
   removeFile: async function (args) {

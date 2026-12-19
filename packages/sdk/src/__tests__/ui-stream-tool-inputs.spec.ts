@@ -161,3 +161,62 @@ describe('includeToolInputs as a function', () => {
     })
   })
 })
+
+const chunksOf = async (args: {
+  events: readonly { type: string }[]
+  options: UiStreamOptions
+}): Promise<UIMessageChunk[]> => {
+  const chunks: UIMessageChunk[] = []
+  for await (const chunk of toUIMessageStream(
+    (async function* () {
+      for (const event of args.events) yield event
+    })(),
+    args.options,
+  ))
+    chunks.push(chunk)
+  return chunks
+}
+
+const streamedWrite = [
+  {
+    type: 'chunk',
+    key: { runId: 'r' },
+    chunk: { type: 'tool-input-start', callId: 'c', name: 'write' },
+  },
+  {
+    type: 'chunk',
+    key: { runId: 'r' },
+    chunk: { type: 'tool-input-delta', callId: 'c', text: '{"content":"RAW_SECRET"}' },
+  },
+  { type: 'chunk', key: { runId: 'r' }, chunk: { type: 'tool-input-end', callId: 'c' } },
+  {
+    type: 'chunk',
+    key: { runId: 'r' },
+    chunk: { type: 'tool-call', callId: 'c', name: 'write', input: { content: 'RAW_SECRET' } },
+  },
+  { type: 'turn-end' },
+] as const
+
+describe('raw tool-input streaming', () => {
+  test('withholds the raw deltas when the function returns a summary', async () => {
+    const chunks = await chunksOf({
+      events: streamedWrite,
+      options: { includeToolInputs: () => ({ summary: 'small' }) },
+    })
+
+    expect(JSON.stringify(chunks)).not.toContain('RAW_SECRET')
+    expect(JSON.stringify(chunks)).toContain('small')
+  })
+
+  test('withholds the raw deltas when inputs are off', async () => {
+    const chunks = await chunksOf({ events: streamedWrite, options: { includeToolInputs: false } })
+
+    expect(JSON.stringify(chunks)).not.toContain('RAW_SECRET')
+  })
+
+  test('shows the raw deltas when includeToolInputs is true', async () => {
+    const chunks = await chunksOf({ events: streamedWrite, options: { includeToolInputs: true } })
+
+    expect(JSON.stringify(chunks)).toContain('RAW_SECRET')
+  })
+})
