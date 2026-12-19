@@ -25,7 +25,7 @@ For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/
 - [Repository instructions](./instructions.md): load `AGENTS.md` at startup and when the agent touches a directory.
 - [Skills](./skills.md): offer procedures and bundled references on demand.
 - [Sub-agents](./sub-agents.md): delegate with separate tools and permissions.
-- [MCP clients](./mcp.md): connect tools over stdio or Streamable HTTP.
+- [MCP clients](./mcp.md): connect tools over stdio or Streamable HTTP, or bring your own client.
 - [Web search and fetch](./web.md): read a URL or search with a Jina key.
 - [Subscriptions](./subscriptions.md): receive notices from the event sources you provide.
 

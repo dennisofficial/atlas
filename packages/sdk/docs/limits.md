@@ -25,8 +25,11 @@ These are the known limits of the in-process SDK.
   plugins use local files or your `WorkspaceFiles` adapter. There is no managed skill catalogue or Cloud
   instruction store.
 - [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
-- [MCP](./mcp.md) servers connect from your process. A stdio server is a child that
-  stays alive until you close the plugin.
+- [MCP](./mcp.md) servers connect from your process through `@ai-sdk/mcp`. A stdio server is a
+  child that stays alive until you close the plugin. The plugin starts with the legacy handshake
+  unless you set `protocolVersionDiscovery`, so a server that requires the modern protocol needs
+  that option. A tool result over 30000 characters is cut, and a call that answers with a
+  long-running task is refused rather than followed.
 - Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
   [Conversations](./conversations.md#send-an-image-or-a-file).
 - A child agent shares no spend and no stream with its parent. See
