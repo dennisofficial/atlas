@@ -35,6 +35,9 @@ chatAgent({
   redact: redactSecrets({
     values: [process.env.SLACK_BOT_TOKEN ?? '', process.env.MODEL_API_KEY ?? ''],
   }),
+  authorizeApproval: ({ user, approval }) =>
+    user.userId === process.env.ONCALL_OWNER_ID || approval.toolName !== 'rollback',
+  maxAgents: 200,
   agent: ({ threadId }) =>
     createAgent({
       model,

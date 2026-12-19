@@ -91,9 +91,11 @@ chatAgent({
 
 `chatAgent` registers three handlers on the bot. A new mention starts an Atlas turn and subscribes the thread. Each later message in that thread becomes another turn. An Approve or Deny button answers the tool approval.
 
-The factory receives the Atlas `threadId`. It is `chat:` plus the Chat SDK thread id, for example `chat:slack:C0123:1712.0001`. The same Slack thread always maps to the same Atlas thread, so a restart or a second process reads the same conversation. The bridge builds one agent per thread on first use and reuses it.
+The factory receives the Atlas `threadId`. It is `chat:` plus the Chat SDK thread id, for example `chat:slack:C0123:1712.0001`. The same Slack thread always maps to the same Atlas thread, so a restart or a second process reads the same conversation. The bridge builds one agent per thread on first use and reuses it. It keeps at most `maxAgents` (default 100) and closes the least recently used agent past that, so a busy workspace does not leak one agent per thread.
 
-`redact` runs on every streamed chunk and on the final reply before either reaches the channel. Pass the agent's own `redact` here when you want one rule for the store and the channel. The bridge defaults to the agent's redactor when you omit the option.
+`redact` runs on every streamed chunk and on the final reply before either reaches the channel. The chunk is held back at a partial token, so a secret split across deltas never appears in an intermediate render either. Pass the agent's own `redact` here when you want one rule for the store and the channel. The bridge defaults to the agent's redactor when you omit the option.
+
+An approval can only be answered by the person whose message started the paused turn. The bridge records that person when the turn pauses and refuses anyone else with a short notice. Pass `authorizeApproval({ user, thread, approval })` to decide yourself, for example to allow a channel owner; it may be async and its `approval` text is already redacted. With the default, a turn that paused in an earlier process has no recorded starter, so nobody can answer it until the next turn starts.
 
 ## 4. Serve the Slack webhook
 
@@ -125,9 +127,10 @@ Four things to try:
 ## Limits of this integration
 
 - The bridge sends text. A file or an image in the incoming message is not forwarded to the model. See [Conversations](./conversations.md#send-an-image-or-a-file) for attachments.
-- Streaming redaction works on each chunk. A secret split across two chunks can still pass in a streamed intermediate render; the final edit redacts the whole stored reply, so the settled message is clean.
-- One agent per thread lives in the process for its lifetime. Use a durable `store` and `runtime` so a restart, or a second process, continues the thread.
-- Approvals need a platform that renders card buttons. Without one, the agent pauses and the card may render as plain text.
+- Streaming redaction holds a partial token until the block ends, so a secret split across chunks does not pass in an intermediate render. The final edit redacts the whole stored reply as well.
+- One agent per thread lives in the process until the bridge closes the least recently used one past `maxAgents`. Use a durable `store` and `runtime` so a restart, or a second process, continues the thread.
+- An approval needs a platform that renders card buttons. With `approvals: false`, the bridge posts a plain notice that the tool will not run instead of unreachable buttons.
+- Only the person whose message started the paused turn may answer its approval, unless you pass `authorizeApproval`. A thread that paused in an earlier process has no recorded starter, so its approval waits for the next turn.
 - The thread is subscribed after the first mention. Unsubscribing is a Chat SDK call the application makes; the bridge does not decide it.
 
 ## See a working example

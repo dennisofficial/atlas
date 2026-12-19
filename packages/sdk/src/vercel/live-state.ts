@@ -4,7 +4,7 @@ export type LiveState = {
   messageId: string | undefined
   block: { id: string; kind: 'text' | 'reasoning' } | undefined
   count: number
-  streamed: Map<'text' | 'reasoning', string>
+  streamed: Map<'text' | 'reasoning', string[]>
   calls: Set<string>
   known: Map<string, { name: string; input: unknown }>
 }
@@ -17,6 +17,32 @@ export const emptyState = (): LiveState => ({
   calls: new Set(),
   known: new Map(),
 })
+
+export const startBlock = (state: LiveState, kind: 'text' | 'reasoning'): string[] => {
+  const blocks = state.streamed.get(kind) ?? []
+  blocks.push('')
+  state.streamed.set(kind, blocks)
+  return blocks
+}
+
+export const appendBlock = (state: LiveState, kind: 'text' | 'reasoning', text: string): void => {
+  const blocks = state.streamed.get(kind) ?? []
+  if (blocks.length === 0) blocks.push('')
+  const last = blocks.length - 1
+  blocks[last] = (blocks[last] ?? '') + text
+}
+
+/** Take one stored block off the streamed list when it is the one the live deltas already drew. */
+export const takeStreamed = (
+  state: LiveState,
+  kind: 'text' | 'reasoning',
+  text: string,
+): boolean => {
+  const blocks = state.streamed.get(kind) ?? []
+  if (blocks[0] !== text) return false
+  blocks.shift()
+  return true
+}
 
 export const closeBlock = (state: LiveState): UIMessageChunk[] => {
   const block = state.block
@@ -50,5 +76,6 @@ export const openBlock = (state: LiveState, kind: 'text' | 'reasoning'): UIMessa
   state.count += 1
   const id = `live-${state.count}`
   state.block = { id, kind }
+  startBlock(state, kind)
   return [...chunks, kind === 'text' ? { type: 'text-start', id } : { type: 'reasoning-start', id }]
 }

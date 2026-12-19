@@ -2,6 +2,7 @@ import type { UIMessageChunk } from 'ai'
 
 import { handleRow } from './live-rows'
 import {
+  appendBlock,
   closeBlock,
   closeMessage,
   emptyState,
@@ -17,6 +18,7 @@ import {
   type UiEvent,
   type UiStreamOptions,
 } from './ui-chunks'
+import { textStreamOf } from '../redact-stream'
 
 const asItem = (item: { type: string }): UiEvent => item as unknown as UiEvent
 
@@ -32,8 +34,9 @@ const handleChunk = (args: {
   state: LiveState
   item: Extract<UiEvent, { type: 'chunk' }>
   options: UiStreamOptions
+  stream: ReturnType<typeof textStreamOf>
 }): UIMessageChunk[] => {
-  const { state, options } = args
+  const { state, options, stream } = args
   const chunk = args.item.chunk
   const redact = redactOf(options.redact)
   if (chunk.type === 'finish') return []
@@ -55,7 +58,29 @@ const handleChunk = (args: {
       },
     ]
   }
-  if (chunk.type === 'tool-input-delta' || chunk.type === 'tool-input-end') return []
+  if (chunk.type === 'tool-input-delta') {
+    const text = stream.push({
+      key: `input:${String(chunk.callId)}`,
+      kind: 'tool-input',
+      text: chunk.text,
+      toolName: state.known.get(String(chunk.callId))?.name,
+    })
+    return text === ''
+      ? []
+      : [{ type: 'tool-input-delta', toolCallId: String(chunk.callId), inputTextDelta: text }]
+  }
+  if (chunk.type === 'tool-input-end') {
+    const held = stream.flush(`input:${String(chunk.callId)}`)
+    return held === ''
+      ? []
+      : [
+          {
+            type: 'tool-input-delta',
+            toolCallId: String(chunk.callId),
+            inputTextDelta: held,
+          },
+        ]
+  }
   if (chunk.type === 'tool-call') {
     const callId = String(chunk.callId)
     state.calls.add(callId)
@@ -76,28 +101,65 @@ const handleChunk = (args: {
     if (options.includeReasoning !== true) return []
   }
   const kind = chunk.type.startsWith('reasoning') ? 'reasoning' : 'text'
-  if (chunk.type === 'text-end' || chunk.type === 'reasoning-end') return closeBlock(state)
-  if (chunk.type === 'text-start' || chunk.type === 'reasoning-start') return openBlock(state, kind)
+  if (chunk.type === 'text-end' || chunk.type === 'reasoning-end') {
+    const id = state.block?.id ?? chunk.id
+    const held = stream.flush(`${kind}:${id}`)
+    const delta: UIMessageChunk[] =
+      held === ''
+        ? []
+        : [
+            {
+              type: kind === 'text' ? 'text-delta' : 'reasoning-delta',
+              id,
+              delta: held,
+            },
+          ]
+    return [...delta, ...closeBlock(state)]
+  }
+  if (chunk.type === 'text-start' || chunk.type === 'reasoning-start') {
+    const chunks = openBlock(state, kind)
+    return chunks
+  }
   const chunks = openBlock(state, kind)
   const id = state.block?.id ?? ''
-  const text = redactedText({ redact, kind, text: chunk.text })
-  state.streamed.set(kind, (state.streamed.get(kind) ?? '') + text)
-  return [...chunks, { type: kind === 'text' ? 'text-delta' : 'reasoning-delta', id, delta: text }]
+  const text = stream.push({ key: `${kind}:${id}`, kind, text: chunk.text })
+  appendBlock(state, kind, text)
+  return text === ''
+    ? chunks
+    : [...chunks, { type: kind === 'text' ? 'text-delta' : 'reasoning-delta', id, delta: text }]
 }
 
 const handle = (args: {
   state: LiveState
   item: { type: string }
   options: UiStreamOptions
+  stream: ReturnType<typeof textStreamOf>
 }): UIMessageChunk[] => {
   const item = asItem(args.item)
   const row = rowOf(item)
   if (row !== undefined) return handleRow({ state: args.state, row, options: args.options })
-  if (item.type === 'turn-end') return closeMessage(args.state)
+  if (item.type === 'turn-end') {
+    const block = args.state.block
+    const held = block === undefined ? '' : args.stream.flush(`${block.kind}:${block.id}`)
+    const delta: UIMessageChunk[] =
+      held === '' || block === undefined
+        ? []
+        : [
+            {
+              type: block.kind === 'text' ? 'text-delta' : 'reasoning-delta',
+              id: block.id,
+              delta: held,
+            },
+          ]
+    return [...delta, ...closeMessage(args.state)]
+  }
   if (item.type !== 'chunk') return []
   const runId = runIdOf(item)
   const started = runId === undefined ? [] : startMessage(args.state, runId)
-  return [...started, ...handleChunk({ state: args.state, item, options: args.options })]
+  return [
+    ...started,
+    ...handleChunk({ state: args.state, item, options: args.options, stream: args.stream }),
+  ]
 }
 
 const iteratorOf = (
@@ -118,6 +180,7 @@ export const liveStream = (
   options: UiStreamOptions,
 ): ReadableStream<UIMessageChunk> => {
   const state = emptyState()
+  const stream = textStreamOf(options.redact)
   const iterator = iteratorOf(events)
   let cancelled = false
   return new ReadableStream<UIMessageChunk>({
@@ -129,9 +192,9 @@ export const liveStream = (
         while (!cancelled) {
           const next = await iterator.next()
           if (next.done === true) break
-          emit(handle({ state, item: next.value, options }))
+          emit(handle({ state, item: next.value, options, stream }))
         }
-        emit(closeMessage(state))
+        emit(handle({ state, item: { type: 'turn-end' }, options, stream }))
         controller.close()
       } catch (error) {
         controller.error(error)

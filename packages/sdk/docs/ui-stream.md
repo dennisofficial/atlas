@@ -73,7 +73,21 @@ The chunks are plain `UIMessageChunk` objects, so a queue, a proxy or a test can
 - The message metadata flags, as `message-metadata` chunks.
 - An error as one `error` chunk.
 
-A text or reasoning block that a live delta already streamed is not repeated when the committed `assistant-said` row arrives later. One reply appears once.
+A text or reasoning block that a live delta already streamed is not repeated when the committed `assistant-said` row arrives later. Each block is compared with the one that streamed, so a reply with two text blocks appears once, in order.
+
+## Redact a stream
+
+Pass `redact` to rewrite text, reasoning, tool input, tool output, error text and an approval reason before a chunk leaves the process. The redactor holds the trailing partial token back, so a secret split across deltas still matches; the held text is released as one more delta at the block end.
+
+```ts
+const stream = toUIMessageStream(agent.events(), {
+  includeToolInputs: true,
+  includeToolResults: true,
+  redact: redactSecrets({ values: [process.env.GITHUB_TOKEN ?? ''] }),
+})
+```
+
+`agent.events()` and `agent.on()` are already redacted when the agent was built with `redact`. The option here is the last gate for a source you do not control, such as rows from another process.
 
 ## Check it yourself
 

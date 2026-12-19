@@ -1,4 +1,6 @@
-import type { EventSink, RemoteBatch, RemoteAuth, RemoteEvent, SinkStats } from './types'
+import { type Redact } from '../redact'
+import { redactedWireEvent } from '../redact-event'
+import type { EventSink, RemoteAuth, RemoteBatch, RemoteEvent, SinkStats } from './types'
 
 export const FLUSH_BYTES = 32 * 1024
 
@@ -15,6 +17,8 @@ export type HttpEventSinkOptions = RemoteAuth & {
   url: string
   /** One live stream: a thread id or a run id. */
   streamId: string
+  /** Rewrite each event before it is queued. Pass the agent's own redactor when the events are raw. */
+  redact?: Redact | undefined
   fetch?: typeof fetch | undefined
   flushBytes?: number | undefined
   maxBufferBytes?: number | undefined
@@ -48,6 +52,7 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
   let queue: RemoteEvent[] = []
   let queueBytes = 0
   let seq = 0
+  const epoch = crypto.randomUUID()
   let timer: unknown = null
   let inflight: Promise<void> | null = null
   let closed = false
@@ -91,6 +96,7 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
       queueBytes = 0
       const batch: RemoteBatch = {
         streamId: options.streamId,
+        epoch,
         seq: seq,
         events,
         ...(counters.dropped === 0 ? {} : { dropped: counters.dropped }),
@@ -123,14 +129,18 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
   return {
     push(event) {
       if (closed) return
-      const bytes = bytesOf(event)
+      const safe =
+        options.redact === undefined
+          ? event
+          : (redactedWireEvent(event, options.redact) as RemoteEvent)
+      const bytes = bytesOf(safe)
       if (queueBytes + bytes > maxBufferBytes) {
         counters.dropped += 1
         return
       }
-      queue.push(event)
+      queue.push(safe)
       queueBytes += bytes
-      if (queueBytes >= flushBytes || event.type === 'turn-end') void flush()
+      if (queueBytes >= flushBytes || safe.type === 'turn-end') void flush()
       else schedule()
     },
     async close() {

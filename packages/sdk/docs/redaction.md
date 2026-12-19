@@ -6,7 +6,9 @@ Redaction rewrites the value on the way in. One redactor serves three places: th
 
 ## Turn it on
 
-`createAgent({ redact })` applies the redactor to every assistant text part, reasoning part, tool input, tool output, and the user's text before the row is written. The stored thread, `restoreChat`, `history`, the live events and the adapter stream all see the rewritten value.
+`createAgent({ redact })` applies the redactor before a value is written and before it leaves the process. That covers assistant text, reasoning, user text, tool output, error messages, denial and approval reasons.
+
+There is one deliberate exception. The loop keeps the **tool call input raw** in the operational record, because the tool runs from that input and a restart or an approval replays it. Every read rewrites it: `history()`, `lastText()`, `snapshot()`, `agent.events()` and `agent.on()`, `restoreChat`, `toUIMessageStream`, the in-process adapter stream, the remote sink, the chat bridge and a chat approval card. See [limits](./limits.md) for why the record keeps it.
 
 ```ts
 import { createAgent, redactSecrets } from '@byatlas/agent-sdk'
@@ -18,6 +20,16 @@ const agent = createAgent({
 ```
 
 `redactSecrets` removes the exact values you name and the common credential shapes: GitHub tokens, AWS access keys, JWTs, bearer headers, `sk-` keys, Google API keys, a password inside a URL and a private key block. A value of eight characters or more is replaced wherever it appears; a shorter value only as a whole token. A long number is replaced; a short number, such as a project id, is left alone.
+
+A streamed delta is held back until the trailing token can no longer grow into a secret. `ghp_` in one delta and the rest of the token in the next still match, and the held text is released at the end of the block. Every stream does this: the exported event stream, the UI stream, the adapter stream, the chat reply and the remote sink. A consumer never sees a partial secret while it streams.
+
+```ts
+for await (const event of agent.events()) {
+  console.log(JSON.stringify(event))
+}
+```
+
+The loop above prints the redacted stream, not the raw one. Internal consumers keep the operational values; a public listener does not.
 
 The helper `redactValues` is the short form: give it the list of values. `SECRET_PATTERNS` lists the built-in shapes, which you can extend with `patterns`. The options object is `RedactSecretsOptions`, and each entry in `patterns` is a `SecretPattern`.
 
@@ -61,6 +73,8 @@ const stream = toUIMessageStream(rows, {
 
 The same option works on a live stream. It is the last gate before the wire, so a stored value that predates the policy still never reaches the page. Redacting a stored thread does not rewrite the rows; a new turn with `createAgent({ redact })` keeps them clean from then on.
 
+The redactor you pass here receives a plain string for text, the same contract as everywhere else. A redactor written as `(value) => typeof value === 'string' ? … : value` works unchanged.
+
 ## Check it yourself
 
 Run the example with a token in the environment. It sends one turn whose tool input and output both carry the token:
@@ -71,7 +85,7 @@ cp node_modules/@byatlas/agent-sdk/examples/redaction.ts .
 GITHUB_TOKEN=ghp_example bun redaction.ts
 ```
 
-The printed chunks contain `[secret removed]` and no part of the token. Then call `agent.history()` in your own script and search the JSON: the row holds the placeholder, not the secret.
+The printed chunks contain `[secret removed]` and no part of the token. Then call `agent.history()` in your own script and search the JSON: the row holds the placeholder, not the secret. Search the raw store rows as well: the `tool-called` row keeps the token for the loop, and another `history()` call rewrites it again.
 
 The rule is a pattern, not a proof. A secret with no recognisable shape and no named value gets through. Name every secret you know, and treat the store as sensitive anyway.
 

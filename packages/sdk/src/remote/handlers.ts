@@ -26,10 +26,19 @@ export type RemoteHandlerOptions = HandlerAuth & {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
+const equalConstantTime = (left: string, right: string): boolean => {
+  const a = new TextEncoder().encode(left)
+  const b = new TextEncoder().encode(right)
+  let difference = a.length ^ b.length
+  const length = Math.max(a.length, b.length)
+  for (let index = 0; index < length; index += 1) difference |= (a[index] ?? 0) ^ (b[index] ?? 0)
+  return difference === 0
+}
+
 const authorized = async (options: HandlerAuth, request: Request): Promise<boolean> => {
   if (options.authorize !== undefined) return options.authorize(request)
   if (options.token === undefined) return true
-  return request.headers.get('authorization') === `Bearer ${options.token}`
+  return equalConstantTime(request.headers.get('authorization') ?? '', `Bearer ${options.token}`)
 }
 
 const bodyOf = async (request: Request): Promise<unknown> => {
@@ -46,7 +55,7 @@ const bodyOf = async (request: Request): Promise<unknown> => {
 
 const batchOf = (value: unknown): RemoteBatch | undefined => {
   if (!isRecord(value)) return undefined
-  const { streamId, seq, events, dropped } = value
+  const { streamId, seq, events, dropped, epoch } = value
   if (typeof streamId !== 'string' || streamId === '') return undefined
   if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0) return undefined
   if (!Array.isArray(events)) return undefined
@@ -54,6 +63,7 @@ const batchOf = (value: unknown): RemoteBatch | undefined => {
     streamId,
     seq,
     events: events as RemoteEvent[],
+    ...(typeof epoch === 'string' ? { epoch } : {}),
     ...(typeof dropped === 'number' ? { dropped } : {}),
   }
 }
@@ -71,25 +81,34 @@ const sseStream = (args: {
   heartbeatMs: number
 }): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder()
+  let iterator: AsyncIterator<RemoteEvent> | undefined
+  let timer: ReturnType<typeof setInterval> | undefined
+  const stop = (): void => {
+    if (timer !== undefined) clearInterval(timer)
+    timer = undefined
+    void iterator?.return?.()
+    args.hub.release(args.streamId)
+  }
   return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const timer = setInterval(() => {
-        controller.enqueue(encoder.encode(': ping\n\n'))
+    start(controller) {
+      iterator = args.hub
+        .subscribe({ streamId: args.streamId, after: args.after, signal: args.signal })
+        [Symbol.asyncIterator]()
+      timer = setInterval(() => {
+        if ((controller.desiredSize ?? 1) > 0) controller.enqueue(encoder.encode(': ping\n\n'))
       }, args.heartbeatMs)
-      try {
-        for await (const event of args.hub.subscribe({
-          streamId: args.streamId,
-          after: args.after,
-          signal: args.signal,
-        })) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
-        }
+    },
+    async pull(controller) {
+      const next = await iterator?.next()
+      if (next === undefined || next.done === true) {
+        stop()
         controller.close()
-      } catch {
-        controller.close()
-      } finally {
-        clearInterval(timer)
+        return
       }
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`))
+    },
+    cancel() {
+      stop()
     },
   })
 }

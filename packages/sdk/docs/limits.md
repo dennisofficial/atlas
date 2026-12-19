@@ -40,7 +40,7 @@ These are the known limits of the in-process SDK.
   plugins use local files, your `WorkspaceFiles` adapter, or the sandbox you pass them. There is no
   managed skill catalogue or Cloud instruction store.
 - [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
-- [Chat SDK threads](./chat.md) map one chat thread to one Atlas thread (`chat:<thread id>`). The bridge keeps one agent per thread for the life of the process, so a restart needs a durable `store` or `runtime`. It sends text only: an incoming file is not forwarded to the model. Streaming redaction works on each chunk, and a secret split across chunks can pass in an intermediate render; the final edit redacts the whole reply. Approvals need a platform that renders card buttons, and the bridge claims the action ids `atlas-approve` and `atlas-deny`.
+- [Chat SDK threads](./chat.md) map one chat thread to one Atlas thread (`chat:<thread id>`). The bridge keeps one agent per thread and closes the least recently used past `maxAgents` (default 100), so a restart needs a durable `store` or `runtime`. It sends text only: an incoming file is not forwarded to the model. A streamed secret is held back at a partial token, so a value split across deltas does not appear in an intermediate render. An approval is answered only by the person whose message started the paused turn, unless you pass `authorizeApproval`; with `approvals: false` the bridge posts a plain notice instead of buttons. The bridge claims the action ids `atlas-approve` and `atlas-deny`.
 - [MCP](./mcp.md) servers connect from your process through `@ai-sdk/mcp`. A stdio server is a
   child that stays alive until you close the plugin. The plugin starts with the legacy handshake
   unless you set `protocolVersionDiscovery`, so a server that requires the modern protocol needs
@@ -52,14 +52,16 @@ These are the known limits of the in-process SDK.
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - The UI message stream carries assistant messages only. A user message is client state; seed it
   from `restoreChat` or from what the page already drew. See [Draw a run](./ui-stream.md).
-- `createEventHub` holds the buffered events in memory. A restart loses what no reader had taken;
-  keep a durable copy of the rows when a page must replay across a restart. See
-  [Remote transport](./remote.md).
+- `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events and the hub keeps 100 streams; the oldest events and the least recently used stream are dropped, and `cursor()` keeps counting. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
-  gets through. The redactor covers assistant text, reasoning, user text, tool input and tool output;
-  it does not rewrite a file the agent wrote itself. See [Redaction](./redaction.md).
+  gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
+  approval text; it does not rewrite a file the agent wrote itself. The one deliberate exception is
+  the tool call input: the operational record keeps it raw so the loop can run and resume the call,
+  and every read rewrites it. A public listener, `history()`, `snapshot()`, the UI stream, the
+  adapter, the remote sink and the chat bridge therefore see the redacted value, while the store
+  holds the original. See [Redaction](./redaction.md).
 - The [folder loader](./agent-folder.md) reads `instructions.md`, `agent.ts`, `tools/`, `skills/` and
   `connections/`. It does not read eve's other paths: `channels/`, `schedules/`, `hooks/`,
   `subagents/`, `lib/`, `memory.ts` and `sandbox/`. It imports tool modules at load time, so Bun

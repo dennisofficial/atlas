@@ -21,6 +21,11 @@ export const approvalCardOf = (args: { callId: string; reason: string }) =>
     ],
   })
 
+export const approvalTextOf = (args: { reason: string }): string =>
+  args.reason === ''
+    ? 'The agent paused for tool approval. Approvals are off in this bridge, so the tool will not run.'
+    : `The agent paused for tool approval: ${args.reason} Approvals are off in this bridge, so the tool will not run.`
+
 const redactedText = (args: { value: string; redact: Redact }): string => {
   const redacted = args.redact(args.value, { kind: 'text' })
   return typeof redacted === 'string' ? redacted : args.value
@@ -33,6 +38,7 @@ export const settleTurn = async (args: {
   result: TurnResult
   redact: Redact
   streamed: boolean
+  interactive: boolean
 }): Promise<void> => {
   const outcome: TurnOutcome = args.result
   if (outcome.status === ETurnStatus.Failed) {
@@ -45,5 +51,11 @@ export const settleTurn = async (args: {
     await args.sent.edit(redactedText({ value: text, redact: args.redact }))
   else if (!args.streamed) await args.sent.delete()
   if (outcome.status !== ETurnStatus.Paused) return
-  await args.thread.post(approvalCardOf({ callId: String(outcome.callId), reason: outcome.reason }))
+  const callId = String(outcome.callId)
+  const reason = redactedText({ value: outcome.reason, redact: args.redact })
+  if (!args.interactive) {
+    await args.thread.post(approvalTextOf({ reason }))
+    return
+  }
+  await args.thread.post(approvalCardOf({ callId, reason }))
 }
