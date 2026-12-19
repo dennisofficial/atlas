@@ -67,6 +67,9 @@ execFileSync(
     '@opentelemetry/sdk-trace-base',
     'react@19',
     '@types/react@19',
+    'chat@4',
+    '@chat-adapter/slack@4',
+    '@chat-adapter/state-memory@4',
   ],
   {
     cwd: workdir,

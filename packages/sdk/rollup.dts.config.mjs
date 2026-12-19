@@ -35,6 +35,7 @@ const external = [
   /^ai$/,
   /^ai\//,
   /^@ai-sdk\//,
+  /^chat$/,
   /^zod$/,
   /^pg$/,
   /^@prisma\//,
@@ -69,4 +70,5 @@ export default defineConfig([
   bundle('packages/sdk/src/workflow/index', 'workflow.d.ts'),
   bundle('packages/sdk/src/remote/index', 'remote.d.ts'),
   bundle('packages/sdk/src/folder/index', 'folder.d.ts'),
+  bundle('packages/sdk/src/chat/index', 'chat.d.ts'),
 ])

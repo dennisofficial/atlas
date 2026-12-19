@@ -12,6 +12,7 @@ export default defineConfig({
     workflow: 'src/workflow/index.ts',
     remote: 'src/remote/index.ts',
     folder: 'src/folder/index.ts',
+    chat: 'src/chat/index.ts',
   },
   format: ['esm'],
   dts: false,

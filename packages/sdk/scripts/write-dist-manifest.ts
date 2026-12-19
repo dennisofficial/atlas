@@ -52,6 +52,8 @@ const hasRemote = existsSync(join(distDir, 'remote.js'))
 const hasRemoteTypes = existsSync(join(distDir, 'remote.d.ts'))
 const hasFolder = existsSync(join(distDir, 'folder.js'))
 const hasFolderTypes = existsSync(join(distDir, 'folder.d.ts'))
+const hasChat = existsSync(join(distDir, 'chat.js'))
+const hasChatTypes = existsSync(join(distDir, 'chat.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -105,6 +107,14 @@ const manifest = {
           './folder': {
             ...(hasFolderTypes ? { types: './folder.d.ts' } : {}),
             import: './folder.js',
+          },
+        }
+      : {}),
+    ...(hasChat
+      ? {
+          './chat': {
+            ...(hasChatTypes ? { types: './chat.d.ts' } : {}),
+            import: './chat.js',
           },
         }
       : {}),
