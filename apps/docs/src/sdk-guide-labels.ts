@@ -63,6 +63,14 @@ export const sdkGuideLabels: Record<string, string[]> = {
     'tools directory',
     'MCP connections',
   ],
+  testing: [
+    'Test the behaviour you care about without a model key, a network call or a sandbox bill.',
+    'Test your agent',
+    'scriptedModel',
+    'defineEval',
+    'runEval',
+    'judge',
+  ],
   telemetry: [
     'Emit OpenTelemetry GenAI spans and pass AI SDK telemetry settings to every model call.',
     'Trace an agent turn',

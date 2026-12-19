@@ -70,6 +70,25 @@ describe('packDocs', () => {
     }
   })
 
+  test('ends a generated reference file with a newline', async () => {
+    const root = setup()
+    try {
+      const paths = pathsOf(root)
+      await packDocs({
+        ...paths,
+        references: () => [
+          { slug: 'reference', title: 'SDK reference', markdown: '# SDK reference' },
+        ],
+      })
+
+      expect(readFileSync(join(root, 'dist', 'docs', 'reference.md'), 'utf8')).toBe(
+        '# SDK reference\n',
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   test('ships only the examples the docs link to', async () => {
     const root = setup()
     try {

@@ -188,6 +188,7 @@ export const renderSymbol = (args: {
   name: string
   prose: ReferenceEntryProse
   api: Api
+  documented: ReadonlySet<string>
 }): string => {
   const { checker } = args.api
   const symbol = args.api.exports.get(args.name)
@@ -218,7 +219,7 @@ export const renderSymbol = (args: {
               node,
               declaration,
               prose: args.prose,
-              documented: new Set(args.api.exports.keys()),
+              documented: args.documented,
               checker,
             })
 

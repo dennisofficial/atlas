@@ -238,6 +238,10 @@ const sdk: Section[] = [
         ],
       },
       {
+        topic: 'Testing',
+        pages: [{ slug: 'testing', label: 'Test your agent' }],
+      },
+      {
         topic: 'API reference',
         pages: [
           { slug: 'reference', label: 'Core' },

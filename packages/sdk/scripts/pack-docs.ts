@@ -29,6 +29,9 @@ export const referencedExamples = (docs: readonly string[]): readonly string[] =
     ),
   ].sort()
 
+export const referenceFileOf = (page: GeneratedReferencePage): string =>
+  `${page.markdown.replace(/\n+$/, '')}\n`
+
 export const packDocs = async (paths: {
   docs: string
   examples: string
@@ -46,7 +49,9 @@ export const packDocs = async (paths: {
   )
   const references = paths.references()
   await Promise.all(
-    references.map((page) => writeFile(join(distDocs, `${page.slug}.md`), page.markdown, 'utf8')),
+    references.map((page) =>
+      writeFile(join(distDocs, `${page.slug}.md`), referenceFileOf(page), 'utf8'),
+    ),
   )
   const examples = referencedExamples(bodies)
   const missing = examples.filter((name) => !existsSync(join(paths.examples, name)))

@@ -143,6 +143,12 @@ describe('generateReference', () => {
     expect(sectionOf('ToolDefinition')).toContain('| `invoke` |')
   })
 
+  test('names a type documented on another page instead of expanding it again', () => {
+    const collect = sectionOf('collectAgentEvents')
+    expect(collect).toContain('| `agent` | `Agent<unknown>` | yes | The agent to read. |')
+    expect(collect).not.toContain('| `status` |')
+  })
+
   test('escapes pipes inside table cells and keeps every table rectangular', () => {
     for (const block of tables(reference)) {
       const widths = new Set(block.split('\n').map((row) => cellsOf(row).length))
@@ -153,6 +159,10 @@ describe('generateReference', () => {
         }
       }
     }
+  })
+
+  test('ends each page at its last line of content', () => {
+    for (const page of pages) expect(page.markdown).not.toMatch(/\n$/)
   })
 
   test('keeps every page a readable size and regenerates deterministically', () => {
