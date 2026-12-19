@@ -148,13 +148,11 @@ export class UidFileSystemPort extends FileSystemPort {
     })
   }
 
-  /** Ends the worker. A later call starts a new one. */
+  /** Ends the worker. Every later call fails. */
   dispose(): void {
     this.disposed = true
-    this.fail(new Error('the file system worker is closed'))
     const child = this.child
-    this.child = undefined
-    this.ready = undefined
+    this.fail(new Error('the file system worker is closed'))
     child?.stdin?.end()
     child?.kill('SIGKILL')
   }
@@ -184,8 +182,11 @@ export class UidFileSystemPort extends FileSystemPort {
     child.stdout?.setEncoding('utf8')
     child.stdout?.on('data', (chunk: string) => this.receive(chunk))
     child.stdin?.on('error', () => undefined)
-    child.on('error', (error: Error) => this.fail(error))
-    child.on('exit', (code) => this.fail(new Error(`the file system worker exited ${code ?? 1}`)))
+    const handleEnd = (error: Error) => {
+      if (this.child === child) this.fail(error)
+    }
+    child.on('error', handleEnd)
+    child.on('exit', (code) => handleEnd(new Error(`the file system worker exited ${code ?? 1}`)))
     this.ready = new Promise<ChildProcess>((resolve, reject) => {
       const timer = setTimeout(() => {
         const error = new Error('the file system worker did not start')
