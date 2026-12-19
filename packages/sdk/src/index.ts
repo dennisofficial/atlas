@@ -10,12 +10,18 @@ export {
 } from './approvals'
 export {
   EStopReason,
+  FINAL_ANSWER_TOOL_NAME,
   SdkOutputError,
   SdkCostUnknownError,
   type ControlOptions,
   type ControlState,
   type StopReason,
 } from './controls'
+export {
+  DefaultCompaction,
+  type CompactionOptions,
+} from './compaction/default-compaction'
+export { DEFAULT_COMPACTION, type CompactionSettings } from '@dltech/atlas-core'
 export { sqliteRuntime, postgresRuntime, type PostgresPool } from './runtime/backends'
 export * from './runtime'
 

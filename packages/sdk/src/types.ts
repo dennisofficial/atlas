@@ -2,7 +2,9 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ToolSet } from 'ai'
 import { saidBody, type ModelPort, type RecordEvent, type ToolDefinition } from '@dltech/atlas-core'
 import type { ContextRelief, TurnDeps, TurnOutcome } from '@dltech/atlas-agent'
+import type { CompactionOptions } from './compaction/default-compaction'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
+import type { z } from 'zod'
 
 import type { ApprovalAnswer, ToolApproval } from './approvals'
 import type { ControlOptions, StopReason } from './controls'
@@ -31,7 +33,11 @@ export type TurnResult<T = unknown> = TurnOutcome & {
   stopReason?: StopReason | undefined
 }
 
-export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
+export type CreateAgentOptions<T = unknown> = ControlOptions & {
+  /** The shape of the turn's result. The model ends the turn by calling the finish tool. */
+  output?: z.ZodType<T> | undefined
+  /** How many times the turn asks again when the model ends it without a valid result. */
+  outputRetries?: number | undefined
   runtime?: AgentRuntime | undefined
   toolApproval?: ToolApproval | undefined
   /** The model, or a function that returns one before every step. */
@@ -48,8 +54,10 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
   analytics?: AnalyticsOption | undefined
   /** The thread id inside the store. Defaults to `main`. */
   threadId?: string | undefined
-  /** Supplies compaction when the thread nears the context window. */
+  /** Supplies compaction when the thread nears the context window. Replaces the default. */
   contextRelief?: ContextRelief | undefined
+  /** Default compaction: `false` turns it off, or the settings tune it. */
+  compaction?: false | CompactionOptions | undefined
   /** Replace individual loop dependencies. Each value wins over the default. */
   overrides?:
     | Partial<

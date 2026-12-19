@@ -9,7 +9,6 @@ import {
   toThreadId,
   type Event,
 } from '@dltech/atlas-core'
-import { z } from 'zod'
 
 import {
   SdkCostUnknownError,
@@ -99,21 +98,17 @@ const interrupted = (runId: string): ControlResult => ({
   text: undefined,
 })
 
-const control = <T>(options: ControlOptions<T>) => {
-  const turn = new TurnControls<T>(options)
+const control = (options: ControlOptions) => {
+  const turn = new TurnControls(options)
   const controller = new AbortController()
   return { turn, controller }
 }
 
-const start = (turn: TurnControls<unknown>, controller: AbortController) => {
+const start = (turn: TurnControls, controller: AbortController) => {
   turn.begin({ controller, events: [], resume: false })
 }
 
-const resume = (
-  turn: TurnControls<unknown>,
-  controller: AbortController,
-  events: readonly Event[],
-) => {
+const resume = (turn: TurnControls, controller: AbortController, events: readonly Event[]) => {
   turn.begin({ controller, events, resume: true })
 }
 
@@ -143,13 +138,12 @@ describe('turn controls: step limits', () => {
   })
 
   test('a stop at a final reply keeps the reply and never aborts', async () => {
-    const { turn, controller } = control({ maxSteps: 1, output: z.object({ answer: z.string() }) })
+    const { turn, controller } = control({ maxSteps: 1 })
     start(turn, controller)
-    turn.observe(wrapped(said({ seq: 1, runId: 'run_b', text: '{"answer":"42"}' })))
+    turn.observe(wrapped(said({ seq: 1, runId: 'run_b', text: 'done' })))
     expect(controller.signal.aborted).toBe(false)
-    const finished = await turn.finish(completed('{"answer":"42"}'))
+    const finished = await turn.finish(completed('done'))
     expect(finished.stopReason).toBe('max-steps')
-    expect(finished.output).toEqual({ answer: '42' })
   })
 
   test('maxSteps counts the steps a resumed turn already spent', () => {

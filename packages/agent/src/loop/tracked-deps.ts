@@ -46,6 +46,7 @@ export const trackedDepsOf = (deps: TurnDeps): TrackedTurnDeps => {
                 : (output) => deps.output?.emit({ type: 'tool-output', output }),
           }),
     onceLedger: deps.onceLedger,
+    endsTurn: deps.endsTurn,
     applyLoopCut: deps.applyLoopCut,
     onLoopCut: deps.onLoopCut,
     watchLoop: deps.watchLoop,

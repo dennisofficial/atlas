@@ -5,12 +5,14 @@ import {
   EModelPurpose,
   openParkedCallOfState,
   projectDirectoryOfState,
+  settleablePendingOf,
   reliefSince,
   requestSizeOf,
   type ThreadId,
   type RunId,
 } from '@dltech/atlas-core'
 
+import { endedByTool } from './ended-by-tool'
 import { guardRepeatLoop } from './loop-guard'
 import { openTrackedTurn } from './open-turn'
 import type { PauseSignal } from './pause-signal'
@@ -89,6 +91,12 @@ export async function runTrackedTurn(
     const changed = intake.drained || intake.wakesTurn
     const events = changed ? await record.composedEvents({ threadId }) : beforeDrain
     const state = changed ? await record.loopState({ threadId }) : before
+    if (
+      settleablePendingOf(state).length === 0 &&
+      endedByTool({ events, endsTurn: deps.endsTurn })
+    ) {
+      return { status: ETurnStatus.Completed, runId }
+    }
     const directory = projectDirectoryOfState({
       state,
       launchDirectory: deps.launchDirectory,

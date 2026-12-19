@@ -1,5 +1,4 @@
 import type { TurnOutcome } from '@dltech/atlas-agent'
-import type { z } from 'zod'
 
 export enum EStopReason {
   MaxSteps = 'max-steps',
@@ -17,9 +16,7 @@ export type ControlState = {
   elapsedMs: number
 }
 
-export type ControlOptions<T> = {
-  /** The shape of the turn's final reply. The reply is parsed and validated, never trusted raw. */
-  output?: z.ZodType<T> | undefined
+export type ControlOptions = {
   /** Stop after this many model steps in the turn. */
   maxSteps?: number | undefined
   /** Stop once the turn's reported spend reaches this many dollars. */
@@ -54,7 +51,7 @@ const milliseconds = ({ name, value }: { name: string; value: number }): void =>
   }
 }
 
-export const checkedOptions = <T>(options: ControlOptions<T>): ControlOptions<T> => {
+export const checkedOptions = (options: ControlOptions): ControlOptions => {
   const { maxSteps, maxCostUsd, timeoutMs } = options
   if (maxSteps !== undefined) wholeAtLeastOne({ name: 'maxSteps', value: maxSteps })
   if (maxCostUsd !== undefined) dollars({ name: 'maxCostUsd', value: maxCostUsd })

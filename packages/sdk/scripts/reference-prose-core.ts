@@ -36,9 +36,13 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           threadId: 'The thread inside the store. Defaults to `main`.',
           cwd: 'The working directory. Defaults to `process.cwd()`.',
           contextRelief:
-            'Supplies compaction when the thread nears the context window. The SDK compacts nothing on its own.',
+            'Compaction that runs when the projected thread nears the window. Passing one replaces the default.',
+          compaction:
+            'The default compaction: `false` turns it off, and an object tunes its threshold, kept tokens and tool-result length.',
           output:
-            'Validates the turn’s final reply and resolves it as `result.output`. No validation when omitted.',
+            'The shape of the turn’s result. The SDK adds a finish tool whose input is this schema and resolves its answer as `result.output`.',
+          outputRetries:
+            'How many times a turn that ends without a valid result is asked again. Three by default.',
           maxSteps: 'Stops after this many model steps in a turn. No step limit when omitted.',
           maxCostUsd:
             'Stops once the turn’s reported spend reaches this many dollars. No cost limit when omitted.',
@@ -199,10 +203,8 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
     entries: [
       {
         name: 'ControlOptions',
-        summary: 'The limits and output schema that `CreateAgentOptions` extends.',
+        summary: 'The limits that `CreateAgentOptions` extends.',
         members: {
-          output:
-            'Parses and validates the final reply. Invalid output rejects with `SdkOutputError`; no validation when omitted.',
           maxSteps: 'A whole number of model steps, at least 1. No step limit when omitted.',
           maxCostUsd:
             'A dollar limit for the turn, at least 0. Priced steps are required, else `SdkCostUnknownError`; no cost limit when omitted.',
@@ -270,11 +272,51 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'SdkOutputError',
-        summary: 'The final reply did not match the `output` schema.',
+        summary:
+          'The turn ended without a result that matches the `output` schema, after its retries.',
         members: {
-          text: 'The final reply text that failed the schema.',
-          issues: 'One message per schema violation.',
+          issues: 'One message per schema violation, or the missing finish call.',
         },
+      },
+      {
+        name: 'FINAL_ANSWER_TOOL_NAME',
+        summary:
+          'The name of the finish tool the SDK adds when `output` is set: `final_answer`. The turn ends when a successful call settles.',
+      },
+      {
+        name: 'DefaultCompaction',
+        summary:
+          'The compaction the SDK runs when the model’s context window is known. It summarizes the older turns at the threshold, keeps the recent ones and shortens their tool results.',
+        members: {
+          decide:
+            'Reports a rotate when the projected request passes the threshold and a prefix can be replaced, and a hold otherwise.',
+          relieve:
+            'Writes the summary, then reports that the thread rotated so the next step rebuilds its prompt.',
+        },
+      },
+      {
+        name: 'CompactionOptions',
+        summary: 'The parts of `CompactionSettings` a caller may tune.',
+        members: {
+          threshold: 'The fraction of the window at which compaction starts. 0.9 by default.',
+          keepRecentTokens:
+            'Tokens of recent turns kept word for word beside the summary. 20000 by default.',
+          toolResultChars:
+            'Characters a kept tool result may spend before it is shortened. 2000 by default.',
+        },
+      },
+      {
+        name: 'CompactionSettings',
+        summary: 'The resolved compaction settings.',
+        members: {
+          threshold: 'The fraction of the window at which compaction starts.',
+          keepRecentTokens: 'Tokens of recent turns kept beside the summary.',
+          toolResultChars: 'Characters a kept tool result may spend.',
+        },
+      },
+      {
+        name: 'DEFAULT_COMPACTION',
+        summary: 'The default settings: a 0.9 threshold, 20000 kept tokens and 2000 characters.',
       },
       {
         name: 'SdkCostUnknownError',

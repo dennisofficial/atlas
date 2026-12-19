@@ -1,4 +1,4 @@
-import { createEventBodySchema, toThreadId } from '@dltech/atlas-core'
+import { createEventBodySchema, DEFAULT_COMPACTION, toThreadId } from '@dltech/atlas-core'
 import {
   ETurnStatus,
   HookChain,
@@ -11,7 +11,8 @@ import { normalizeProviderFailure } from '@dltech/atlas-model-runtime/failure'
 import { eventSchemaOf, mergeHooks } from '@dltech/atlas-plugin-sdk'
 
 import { approvalDispatcher } from './approvals'
-import { TurnControls } from './controls'
+import { DefaultCompaction } from './compaction/default-compaction'
+import { FINAL_ANSWER_TOOL_NAME, ResultGate, TurnControls } from './controls'
 import { createSdkAnalytics } from './analytics'
 import { toolDefinitionsOf } from './ai-tools'
 import { EventHub } from './events'
@@ -42,7 +43,15 @@ const sourceOf = (model: ModelSource): (() => ModelAnswer | Promise<ModelAnswer>
 export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<T> => {
   const { runtime } = options
   if (runtime && options.store) throw new Error('Pass either runtime or store, not both')
-  const controls = new TurnControls<T>(options)
+  const controls = new TurnControls(options)
+  const compactionSettings =
+    options.contextRelief !== undefined || options.compaction === false
+      ? undefined
+      : { ...DEFAULT_COMPACTION, ...(options.compaction ?? {}) }
+  const gate =
+    options.output === undefined
+      ? undefined
+      : new ResultGate<T>({ schema: options.output, retries: options.outputRetries ?? 3 })
   const ids = new RandomIds()
   const source = sourceOf(options.model)
   const model = new SwitchableModelPort(source)
@@ -83,7 +92,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     deliver: (input) => driver.deliver(input),
   })
   const tooling = buildTooling({
-    definitions: [...toolDefinitionsOf(options.tools), ...plugin.tools],
+    definitions: [
+      ...toolDefinitionsOf(options.tools),
+      ...plugin.tools,
+      ...(gate === undefined ? [] : [gate.tool()]),
+    ],
     selected: () => selectedToolNames(record.eventsOf(threadId)),
   })
   const hooks = new HookChain(
@@ -102,17 +115,21 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     model,
     ids,
     assembly: buildAssembly({
-      systemPrompt: controls.systemPrompt(options.systemPrompt),
+      systemPrompt: gate === undefined ? options.systemPrompt : gate.prompt(options.systemPrompt),
       prompts: plugin.prompts,
       tools: tooling.declarations,
       provider: () => model.identity,
       launchDirectory: cwd,
+      ...(compactionSettings === undefined
+        ? {}
+        : { toolResultChars: compactionSettings.toolResultChars }),
     }),
     tools: tooling.declarations,
     dispatch: approvalDispatcher({
       dispatcher: new HookedToolDispatcher({ registry: tooling.registry, hooks }),
       tools: options.tools,
       toolApproval: options.toolApproval,
+      ...(gate === undefined ? {} : { bypass: [FINAL_ANSWER_TOOL_NAME] }),
     }),
     hooks,
     intake,
@@ -123,10 +140,16 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     normalizeFailure: normalizeProviderFailure,
     retry: sdkRetry,
     spend: { ledger: spendLedger },
-    contextRelief: options.contextRelief,
+    contextRelief:
+      options.contextRelief ??
+      (compactionSettings === undefined
+        ? undefined
+        : new DefaultCompaction({ model, record, ids, settings: compactionSettings })),
+    ...(gate === undefined ? {} : { endsTurn: (call) => gate.endsTurn(call) }),
   }
   Object.assign(deps, options.overrides ?? {})
   const runner = new LoopTurnRunner(deps)
+
   analytics?.captureAgentCreated({
     toolCount: tooling.registry.declarations().length,
     pluginNames: plugins
@@ -153,6 +176,10 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     tooling,
     result: async (outcome) => {
       const row = spendLedger.lastForRun(outcome.runId)
+      const output =
+        gate !== undefined && outcome.status === ETurnStatus.Completed
+          ? gate.output(record.eventsOf(threadId))
+          : undefined
       return {
         ...outcome,
         text:
@@ -161,8 +188,21 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
             : undefined,
         spend:
           row === undefined ? undefined : turnCostOf({ spend: row, cost: model.traits().cost }),
+        ...(output === undefined ? {} : { output }),
       }
     },
+    resetResult: () => gate?.reset(),
+    settledResult: () => {
+      if (gate === undefined) return false
+      const events = record.eventsOf(threadId)
+      const last = events.at(-1)
+      if (last?.type !== 'tool-result' || last.name !== FINAL_ANSWER_TOOL_NAME) return false
+      return gate.resultOf(events).ok
+    },
+    continueTurn: async (outcome) =>
+      gate === undefined || outcome.status !== ETurnStatus.Completed
+        ? undefined
+        : gate.followUp(record.eventsOf(threadId)),
     runner,
     intake,
     hub,

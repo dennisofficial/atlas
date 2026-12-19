@@ -58,7 +58,7 @@ const TRIAGE_RULES = [
 ].join('\n')
 ```
 
-Pass `ticketSchema` as `output`. The SDK adds the JSON Schema to the system prompt, parses the final reply, and validates it. A reply that is prose, JSON with a bad enum, or JSON with a missing field does not become a result: `send()` rejects with `SdkOutputError`. `createAgent()` itself does not call the model.
+Pass `ticketSchema` as `output`. The SDK adds a `final_answer` tool whose input is that schema. The model calls it when the ticket is classified, and the validated object arrives as `result.output`. A prose reply, a bad enum or a missing field does not become a result: the SDK asks the model again, and after its retries `send()` rejects with `SdkOutputError`. `createAgent()` itself does not call the model.
 
 A network or auth failure is not thrown here. The turn ends with `status: 'failed'` and a `message`, which is why the code below checks the status as well as the output.
 
@@ -137,7 +137,7 @@ const triageTicket = async (body: string): Promise<Decision> => {
 }
 ```
 
-`SdkOutputError.issues` describes the invalid field or includes a sample of the unparseable reply. Keep that detail for the reviewer, not the customer.
+`SdkOutputError.issues` describes the invalid field, or says the model never finished with a result. Keep that detail for the reviewer, not the customer.
 
 ## 5. Send a ticket and read the decision
 
@@ -163,7 +163,7 @@ bun triage.ts
 
 The wording varies. The sample is a duplicate charge with a refund request, which the rules call `billing` at `normal` priority. Expect `queue` to be `billing-team`, `escalate` false, and a `triage` with a summary and a reply. `escalate` is true only when the model also calls the ticket urgent. The category comes from the model; the queue name comes from `QUEUES`.
 
-Then give it something vague: `bun triage.ts "Your app is weird, can you look into it?"`. A helpful model often answers with a low confidence because the ticket fits no category. That lands in `needs-review` and the process exits `2`. To see the other fallback, point `MODEL_BASE_URL` at a server that returns prose: `send()` rejects with `SdkOutputError`, the decision quotes the parse error, and the queue is still `needs-review`. The unusable reply never reaches `QUEUES`.
+Then give it something vague: `bun triage.ts "Your app is weird, can you look into it?"`. A helpful model often answers with a low confidence because the ticket fits no category. That lands in `needs-review` and the process exits `2`. To see the other fallback, point `MODEL_BASE_URL` at a server that returns prose: the model never calls `final_answer`, `send()` rejects with `SdkOutputError`, the decision quotes the reason, and the queue is still `needs-review`. The unusable reply never reaches `QUEUES`.
 
 Try a small change: add a `sales` category to the enum. TypeScript now fails on `QUEUES` until you add its queue, which is the check you want on every new destination. Drop the `confidence` clause in `routeTicket` and vague tickets route by category instead of waiting for a person.
 

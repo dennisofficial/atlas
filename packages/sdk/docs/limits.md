@@ -1,7 +1,13 @@
 # Limits
 
 These are the known limits of the in-process SDK.
-- No built-in compaction. Pass `contextRelief` to supply one. See [Advanced](./advanced.md#contextrelief).
+- Compaction needs the model's context window. The SDK summarizes a long thread by default when the
+  model reports one, and never compacts a model whose traits leave it out. See [Compaction](./compaction.md).
+- The default compaction estimates tokens from the text it keeps. The estimate is close enough for
+  the threshold, not exact. Each compaction is one extra model call on the turn model, and its
+  spend is not part of `result.spend`.
+- A typed result costs a tool call. The model must call the finish tool, so a provider that forbids
+  tool use cannot return `result.output`.
 - A sub-agent runs in your process on an in-memory store, through `subAgentsPlugin` or a tool you
   write. Its history is gone when the call returns, it cannot ask the parent a question, and it
   does not inherit the parent's tools or prompt. See [Sub-agents](./sub-agents.md).

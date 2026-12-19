@@ -9,7 +9,9 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 import { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
-import { finalReply } from './last-text'
+import type { Event } from '@dltech/atlas-core'
+
+import { FINAL_ANSWER_TOOL_NAME } from './controls'
 import type { SdkIntake } from './intake'
 import {
   EAgentStatus,
@@ -93,12 +95,13 @@ export class ThreadLifecycle {
     this.local = args.mark
   }
 
-  async restore(lease: RuntimeLease | undefined): Promise<void> {
+  async restore(lease: RuntimeLease | undefined): Promise<LifecycleMark | undefined> {
     const { runtime, threadId } = this.thread
     const mark = lease?.readMark
       ? await lease.readMark()
       : ((await runtime?.inspect?.(threadId))?.mark ?? this.local)
     if (mark?.status === EAgentStatus.Stopping) await this.cancel({ lease, through: mark.through })
+    return mark
   }
 
   async intent(lease: RuntimeLease | undefined): Promise<number> {
@@ -158,9 +161,9 @@ export class ThreadLifecycle {
         ? ((await lease?.pending())?.length ?? this.thread.intake.queued)
         : undefined
     const { runId } = result
-    const reply =
+    const answer =
       lease && status === EAgentStatus.Completed && result.output !== undefined
-        ? finalReply({ events: this.thread.record.eventsOf(this.thread.threadId), runId })
+        ? answerEventOf(this.thread.record.eventsOf(this.thread.threadId))
         : undefined
     await this.save({
       lease,
@@ -168,11 +171,19 @@ export class ThreadLifecycle {
         status,
         stopReason: result.stopReason,
         pendingAtPause,
-        ...(reply && { reply: { runId, seq: reply.seq } }),
+        ...(answer && { reply: { runId, seq: answer.seq } }),
       },
     })
   }
 }
+
+const answerEventOf = (events: readonly Event[]): { seq: number } | undefined =>
+  events.findLast(
+    (event) =>
+      event.type === 'tool-result' &&
+      event.name === FINAL_ANSWER_TOOL_NAME &&
+      event.error === undefined,
+  )
 
 const settledStatus = (outcome: TurnOutcome): LifecycleMark['status'] => {
   if (outcome.status === ETurnStatus.Failed) return EAgentStatus.Failed

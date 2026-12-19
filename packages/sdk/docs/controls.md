@@ -2,9 +2,9 @@
 
 An agent that classifies one ticket should return a category your application can read. An agent that edits a file might need several steps and permission to write. Set these rules on `createAgent` before the first `send`. They work with an in-memory agent too.
 
-## Validate the final reply
+## Get a typed result
 
-Use `output` when the application will act on the answer. Give it a Zod 4 schema. The SDK adds the corresponding JSON Schema to the system prompt, then parses and validates the final reply locally. It does not require a provider’s structured output mode.
+A triage agent should hand your application a category, not a paragraph you parse. Set `output` to a Zod 4 schema and the turn ends with a typed `result.output`. The SDK adds a `final_answer` tool whose input is your schema, and the model calls it when the work is done.
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
@@ -18,20 +18,26 @@ const agent = createAgent({
 
 try {
   const result = await agent.send('Classify this ticket: I was charged twice.')
-  if (result.status === 'completed' && result.output) {
-    console.log(result.output.category)
-  }
+  console.log(result.status, result.output?.category)
 } catch (error) {
   if (!(error instanceof SdkOutputError)) throw error
   console.error('Needs review:', error.issues)
 }
 ```
 
-Expect `billing`. `result.text` holds the original answer; `result.output` holds the parsed value. Streamed chunks and intermediate tool results have not passed this check. Never route on a partial JSON string.
+Expect `completed billing`. The value is validated before the turn ends, so `result.output` is either your type or absent. Streamed chunks and intermediate tool results have not passed this check.
 
-Use a schema that Zod can represent as JSON Schema and validate synchronously. A transform that cannot be represented can fail at agent creation. The parser tries the whole reply, then the first plain or JSON code fence it recognizes. A mismatch rejects the call without asking the model to repair it. Treat `error.text` and `error.issues` as private: both can include reply content.
+The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3.
 
-See [Triage support tickets](./ticket-triage.md) for a complete routing decision and a fallback for invalid output.
+```ts
+const agent = createAgent({ model, output: schema, outputRetries: 1 })
+```
+
+The finish call is a tool call in the record. It survives a restart: a worker that recovers the thread reads the stored answer instead of calling the model again. It also never waits for approval, whatever `toolApproval` says.
+
+A tool that ends the turn stops the loop at the next step boundary. Other calls the model made in the same step still settle first.
+
+See [Triage support tickets](./ticket-triage.md) for a complete routing decision and a fallback for an unusable result.
 
 ## Bound a turn
 

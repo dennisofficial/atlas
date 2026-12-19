@@ -7,5 +7,13 @@ export {
   type StopReason,
 } from './options'
 export { SdkCostUnknownError, SdkOutputError } from './errors'
-export { parseOutput, withOutputInstructions } from './output-schema'
+export {
+  FINAL_ANSWER_DESCRIPTION,
+  FINAL_ANSWER_TOOL_NAME,
+  outputOfEvents,
+  ResultGate,
+  validateOutput,
+  type OutputResult,
+  type ResultGateOptions,
+} from './result'
 export { resumeSeedOf, type ResumeSeed } from './resume-seed'

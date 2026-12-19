@@ -1,6 +1,7 @@
 import {
   isResumableOf,
   outstandingApprovalOf,
+  type EventDraft,
   type IdPort,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -34,11 +35,14 @@ export type TurnDriverArgs<T> = {
   ids: IdPort
   tooling: Tooling
   runtime: AgentRuntime | undefined
-  controls: TurnControls<T>
+  controls: TurnControls
   reportTurn: (outcome: TurnOutcome) => void
   result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
   resolveModel: () => Promise<unknown>
   interruptedOutcome: () => TurnOutcome
+  resetResult?: (() => void) | undefined
+  settledResult?: (() => boolean) | undefined
+  continueTurn?: ((outcome: TurnOutcome) => Promise<readonly EventDraft[] | undefined>) | undefined
 }
 
 type Request = { input?: SendInput; answer?: ApprovalAnswer; cancel?: boolean }
@@ -156,14 +160,19 @@ export class TurnDriver<T> {
     intake.bind(lease)
     let started = false
     try {
-      await this.lifecycle.restore(lease)
+      const mark = await this.lifecycle.restore(lease)
       const drafts = running.opening?.map(laneDraftOf) ?? []
       running.opening = undefined
       if (drafts.length) await intake.enqueue({ drafts })
       await recoverThread({ record, ids, threadId, tooling })
       if (request.answer) await answerApproval({ answer: request.answer, threadId, record, ids })
       const state = await record.loopState({ threadId })
-      const resume = isResumableOf(state)
+      const closed =
+        (mark?.status === EAgentStatus.Completed &&
+          mark.reply !== undefined &&
+          mark.reply.seq === state.lastSeq) ||
+        this.args.settledResult?.() === true
+      const resume = isResumableOf(state) && !closed
       const callId = outstandingApprovalOf(state)
       if (
         !resume &&
@@ -198,6 +207,7 @@ export class TurnDriver<T> {
       running.bind(lease)
       started = true
       if (running.cancelled) return await this.cancel({ running })
+      this.args.resetResult?.()
       controls.begin({
         controller,
         events: record.eventsOf(threadId),
@@ -262,13 +272,22 @@ export class TurnDriver<T> {
     for (;;) {
       const outcome = await this.step({ running, resume })
       const revision = running.revision
-      if (
-        this.args.controls.stopped ||
-        running.cancelled ||
-        outcome.status !== ETurnStatus.Completed ||
-        (!(await intake.hasPending()) && running.revision === revision)
-      )
-        return outcome
+      const stopped = this.args.controls.stopped || running.cancelled
+      if (!stopped && outcome.status === ETurnStatus.Completed) {
+        const more = await this.args.continueTurn?.(outcome)
+        if (more !== undefined && more.length > 0) {
+          this.report(outcome)
+          await this.args.record.append({
+            threadId: this.args.threadId,
+            runId: this.args.ids.nextRunId(),
+            drafts: more,
+          })
+          resume = false
+          continue
+        }
+      }
+      if (stopped || outcome.status !== ETurnStatus.Completed) return outcome
+      if (!(await intake.hasPending()) && running.revision === revision) return outcome
       this.report(outcome)
       resume = false
     }

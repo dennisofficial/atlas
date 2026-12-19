@@ -266,9 +266,9 @@ Here `readWorker` is any runtime over the same database, such as the SQL runtime
 
 It returns `undefined` when the turn is pending, still running, failed validation or has no stored output. It never falls back to an older run. Pass the `runId` to read a previous success.
 
-If a worker dies after it saves the final reply but before it records completion, `readOutput` can still validate that reply once the lease expires. This recovery works only while the reply is the last event and no new input is waiting. It does not rebuild the index for older runs.
+If a worker dies after it saves the finish call but before it records completion, `readOutput` can still validate that result once the lease expires. This recovery works only while the finish call is the last event and no new input is waiting. It does not rebuild the index for older runs.
 
-The schema is checked again on read. A stored reply that no longer matches `output` throws `SdkOutputError` with the reply text and the failing fields, so an edited schema fails loudly instead of returning a different shape. The read takes no lease, consumes no input and does not create tables, and it is not an authorization check: decide in your application whether this thread's result belongs to the caller.
+The schema is checked again on read. A stored result that no longer matches `output` throws `SdkOutputError` with the failing fields, so an edited schema fails loudly instead of returning a different shape. The read takes no lease, consumes no input and does not create tables, and it is not an authorization check: decide in your application whether this thread's result belongs to the caller.
 
 ## Write a custom runtime
 
@@ -359,7 +359,7 @@ were waiting at the cancellation cutoff.
 
 ## Stop conditions and output
 
-`output` describes the final reply, not intermediate tool results. The SDK includes the JSON schema in the prompt and validates the reply with Zod. Invalid JSON or a schema mismatch rejects with `SdkOutputError`. No repair model call is made.
+`output` describes the turn's result, not intermediate tool results. The SDK adds a finish tool whose input is that schema; the turn ends when a successful call settles. A turn that ends without one is asked again, up to `outputRetries` times, and then rejects with `SdkOutputError`.
 
 `maxSteps`, `maxCostUsd` and `stopWhen({ steps, costUsd, elapsedMs })` check progress at boundaries. A step can incur cost and run tools before a limit takes effect. Use `maxCostUsd` only with models that report priced usage; missing prices raise `SdkCostUnknownError`. `timeoutMs` signals cancellation of the current execution; tools must honor the abort signal. A resume starts a new timer and reads step and cost history since the latest user prompt. A new prompt starts a new budget. To continue the same work after a budget stop, reopen the thread with a higher limit and call `resume()`. Inspect `result.status` and `result.stopReason` before using the output.
 

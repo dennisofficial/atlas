@@ -148,8 +148,17 @@ async function triage(path: string) {
     summary: 'Duplicate charge',
     reply: 'We will check the payment.',
   }
-  assert.match(await run({ responses: [text(JSON.stringify(answer))] }), /billing-team/)
-  assert.match(await run({ responses: [text('Not JSON')], exit: 2 }), /needs-review/)
+  assert.match(
+    await run({ responses: [call({ name: 'final_answer', input: answer })] }),
+    /billing-team/,
+  )
+  assert.match(
+    await run({
+      responses: [text('Not JSON'), text('Still not JSON'), text('No'), text('Never')],
+      exit: 2,
+    }),
+    /needs-review/,
+  )
 }
 
 async function lookup(path: string) {
@@ -181,11 +190,11 @@ async function digest(path: string) {
   assert.match(first, /Inbox ID: 1[\s\S]*Inbox ID: 2/)
   assert.equal(await run({ args: ['queue', '2026-W51'] }), first)
   assert.match(await run({ args: ['status', '2026-W51'] }), /recoverable 2/)
-  const fenced = ['```json', JSON.stringify(answer), '```'].join('\n')
-  await run({ args: ['digest', '2026-W51'], responses: [text(fenced)] })
+  const finished = call({ name: 'final_answer', input: answer })
+  await run({ args: ['digest', '2026-W51'], responses: [finished] })
   assert.match(await run({ args: ['show', '2026-W51'] }), /New offline cache/)
   await run({ args: ['queue', '2026-W52', 'acme-3.5.0'] })
-  const swept = await run({ args: ['sweep'], responses: [text(fenced)] })
+  const swept = await run({ args: ['sweep'], responses: [finished] })
   assert.match(swept, /release-2026-W52 New offline cache/)
 }
 
