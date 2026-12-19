@@ -13,6 +13,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
+- Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox) that `bashTool`, `fileTools` and the workspace plugins run through.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -25,10 +26,12 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 
 ## Entry points
 
-| Import                     | Use it for                                            |
-| -------------------------- | ----------------------------------------------------- |
-| `@byatlas/agent-sdk`       | `createAgent`, stores, events, plugins and the types. |
-| `@byatlas/agent-sdk/tools` | `fileTools`, `bashTool` and `PathOutsideRootError`.   |
+| Import                              | Use it for                                                  |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.       |
+| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.         |
+| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`. |
+| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.     |
 
 The workspace names are `@dltech/atlas-sdk` and `@dltech/atlas-sdk/tools`; the npm package renames
 them to `@byatlas/agent-sdk`.

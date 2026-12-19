@@ -35,6 +35,7 @@ const external = [
   /^ai$/,
   /^ai\//,
   /^@ai-sdk\//,
+  /^@vercel\/sandbox$/,
   /^zod$/,
   /^pg$/,
   /^@prisma\//,
@@ -66,4 +67,6 @@ const bundle = (entry, file) => ({
 export default defineConfig([
   bundle('packages/sdk/src/index', 'index.d.ts'),
   bundle('packages/sdk/src/prebuilt/index', 'tools.d.ts'),
+  bundle('packages/sdk/src/sandbox/index', 'sandbox.d.ts'),
+  bundle('packages/sdk/src/sandbox/vercel/index', 'sandbox-vercel.d.ts'),
 ])

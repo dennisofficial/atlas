@@ -13,6 +13,7 @@ import type { AnalyticsOption } from './analytics'
 import type { SendLane } from './lanes'
 import type { TurnCost } from './spend-ledger'
 import type { EventStore } from './store'
+import type { SandboxHandle, SandboxProvider, SandboxStateStore } from './sandbox/types'
 
 export type ModelAnswer = LanguageModelV4 | ModelPort
 
@@ -68,6 +69,15 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
     | undefined
   /** The working directory for the agent. Defaults to `process.cwd()`. */
   cwd?: string | undefined
+  /**
+   * Runs bash and file tools and workspace reads through a sandbox. A provider is started lazily
+   * and its state is stored in the thread log; a handle is used as given.
+   */
+  sandbox?: SandboxProvider | SandboxHandle | undefined
+  /** Overrides the provider's idle timeout. `false` never stops an idle sandbox. */
+  sandboxIdleTimeoutMs?: number | false | undefined
+  /** Where the sandbox state lives. Defaults to the thread log. */
+  sandboxStateStore?: SandboxStateStore | undefined
 }
 
 export type Agent<T = unknown> = {
@@ -75,6 +85,8 @@ export type Agent<T = unknown> = {
   snapshot?(): Promise<{ status: AgentStatus; rows: readonly RecordEvent[] }>
   pause(): Promise<AgentStatus>
   stop(): Promise<AgentStatus>
+  /** Stop the agent and end its sandbox session, calling the provider's `onSessionEnd`. */
+  close?(): Promise<AgentStatus>
   resume(): Promise<TurnResult<T>>
   enqueue(input: SendInput, options?: { idempotencyKey?: string | undefined }): Promise<number>
   respondToApproval(answer: ApprovalAnswer): Promise<TurnResult<T>>

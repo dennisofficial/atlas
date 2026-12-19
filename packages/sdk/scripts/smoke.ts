@@ -62,6 +62,7 @@ execFileSync(
     '@ai-sdk/openai',
     '@ai-sdk/openai-compatible',
     '@modelcontextprotocol/sdk@1',
+    '@vercel/sandbox@5',
     '@ai-sdk/react@4',
     'react@19',
     '@types/react@19',

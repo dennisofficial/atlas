@@ -18,12 +18,13 @@ These are the known limits of the in-process SDK.
 - Rewound `tool_search` results are not excluded from tool selection.
 - `interrupt()` drops steers that it did not take in. Their `send` resolves with the interrupted
   outcome, and they do not replay on a later turn.
-- Tools run in your process. `effect` and `pathFields` describe a call: `effect` decides how a
-  missing result is recovered and whether calls may run together, and no permission gate reads
-  either one.
+- Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
+  your process; `unprivileged` runs commands as another uid, and the Vercel provider runs them in a
+  microVM. `effect` and `pathFields` describe a call: `effect` decides how a missing result is
+  recovered and whether calls may run together, and no permission gate reads either one.
 - The [instructions](./instructions.md) and [skills](./skills.md)
-  plugins use local files or your `WorkspaceFiles` adapter. There is no managed skill catalogue or Cloud
-  instruction store.
+  plugins use local files, your `WorkspaceFiles` adapter, or the sandbox you pass them. There is no
+  managed skill catalogue or Cloud instruction store.
 - [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
 - [MCP](./mcp.md) servers connect from your process. A stdio server is a child that
   stays alive until you close the plugin.
@@ -31,6 +32,10 @@ These are the known limits of the in-process SDK.
   [Conversations](./conversations.md#send-an-image-or-a-file).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
+- Sandbox state is a row in the thread log. A new process on the same store resumes the sandbox only
+  when the provider can reconnect. A provider that cannot throws `SandboxSessionGoneError` and the
+  agent starts a new sandbox. The SDK never copies your workspace into a provider: the provider
+  owns the workspace, and its `prepare` hook decides what a new sandbox starts from.
 
 ## Durability and scheduling
 

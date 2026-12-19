@@ -28,6 +28,10 @@ import { inMemoryStore } from './store'
 import { SpendLedger, turnCostOf } from './spend-ledger'
 import { SwitchableModelPort } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
+import { createSandbox } from './sandbox/handle'
+import { recordSandboxStateStore, sandboxStatePlugin } from './sandbox/state'
+import { sandboxTools } from './sandbox/tools'
+import type { SandboxHandle } from './sandbox/types'
 import { TurnDriver } from './turn-driver'
 import { turnReporter } from './turn-report'
 import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
@@ -49,7 +53,9 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const threadId = toThreadId(options.threadId ?? 'main')
   const cwd = options.cwd ?? process.cwd()
   const hub = new EventHub((event) => controls.observe(event))
-  const plugins = options.plugins ?? []
+  const userPlugins = options.plugins ?? []
+  const plugins =
+    options.sandbox === undefined ? userPlugins : [...userPlugins, sandboxStatePlugin()]
   const store = runtime
     ? {
         kind: 'custom' as const,
@@ -72,6 +78,24 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       for (const event of events) hub.emit({ type: 'event', event })
     },
   })
+  const sandbox: SandboxHandle | undefined =
+    options.sandbox === undefined
+      ? undefined
+      : 'connection' in options.sandbox
+        ? options.sandbox
+        : createSandbox({
+            provider: options.sandbox,
+            threadId,
+            workspaceDirectory: cwd,
+            stateStore:
+              options.sandboxStateStore ??
+              recordSandboxStateStore({
+                record,
+                threadId,
+                newRunId: () => ids.nextRunId(),
+              }),
+            idleTimeoutMs: options.sandboxIdleTimeoutMs,
+          })
   const plugin = buildPlugins({
     plugins,
     sessionId: threadId,
@@ -82,8 +106,10 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     newRunId: () => ids.nextRunId(),
     deliver: (input) => driver.deliver(input),
   })
+  const tools =
+    options.tools === undefined && sandbox !== undefined ? sandboxTools({ sandbox }) : options.tools
   const tooling = buildTooling({
-    definitions: [...toolDefinitionsOf(options.tools), ...plugin.tools],
+    definitions: [...toolDefinitionsOf(tools), ...plugin.tools],
     selected: () => selectedToolNames(record.eventsOf(threadId)),
   })
   const hooks = new HookChain(
@@ -129,10 +155,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const runner = new LoopTurnRunner(deps)
   analytics?.captureAgentCreated({
     toolCount: tooling.registry.declarations().length,
-    pluginNames: plugins
+    pluginNames: userPlugins
       .filter((plugin) => BUILTIN_PLUGIN_NAMES.has(plugin.name))
       .map((plugin) => plugin.name),
-    customPluginCount: plugins.filter((plugin) => !BUILTIN_PLUGIN_NAMES.has(plugin.name)).length,
+    customPluginCount: userPlugins.filter((plugin) => !BUILTIN_PLUGIN_NAMES.has(plugin.name))
+      .length,
     storeKind,
   })
   const reportTurn = turnReporter({
@@ -185,7 +212,16 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       return { status, rows: recordLogOf({ schema: recordSchema, events }) }
     },
     pause: () => driver.pause(),
-    stop: () => driver.stop(),
+    stop: async () => {
+      const status = await driver.stop()
+      await sandbox?.end('completed')
+      return status
+    },
+    close: async () => {
+      const status = await driver.stop()
+      await sandbox?.close()
+      return status
+    },
     send: (input) => driver.send(input),
     enqueue: (input, options) => intake.post(laneDraftOf(input), options),
     resume: () => driver.resume(),

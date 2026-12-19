@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tools": "./src/prebuilt/index.ts"
+    "./tools": "./src/prebuilt/index.ts",
+    "./sandbox": "./src/sandbox/index.ts",
+    "./sandbox/vercel": "./src/sandbox/vercel/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -34,7 +36,8 @@
   },
   "peerDependencies": {
     "@ai-sdk/provider": "^4.0.0",
-    "ai": "^7.0.0"
+    "ai": "^7.0.0",
+    "@vercel/sandbox": "^5"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^4.0.87",
@@ -45,12 +48,18 @@
     "@rollup/plugin-alias": "^6.1.0",
     "@types/bun": "latest",
     "@types/pg": "8.20.4",
-    "pg": "8.22.0",
     "@types/turndown": "^5.0.6",
+    "@vercel/sandbox": "^5",
     "ai": "^7.0.180",
+    "pg": "8.22.0",
     "rollup": "^4.70.2",
     "rollup-plugin-dts": "^6.5.1",
     "tsdown": "^0.23.10",
     "unrun": "^0.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/sandbox": {
+      "optional": true
+    }
   }
 }

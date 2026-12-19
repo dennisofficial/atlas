@@ -34,6 +34,7 @@ export const codingPlugins: ReferenceGroupProse = {
       members: {
         root: 'Root directory, relative to cwd or absolute. Defaults to the nearest Git root, otherwise cwd.',
         files: 'Read from this adapter instead of the local filesystem.',
+        sandbox: 'Read instructions through this sandbox instead of the host filesystem.',
       },
     },
     {
@@ -48,6 +49,7 @@ export const codingPlugins: ReferenceGroupProse = {
       members: {
         directories: 'Replaces the default `.agents/skills`. Relative directories start at cwd.',
         files: 'Read from this adapter instead of the local filesystem.',
+        sandbox: 'Read skills through this sandbox instead of the host filesystem.',
       },
     },
     {

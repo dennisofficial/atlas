@@ -3,8 +3,10 @@ import { dirname, join } from 'node:path'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 
+import { sandboxFileTools } from './sandbox-file-tools'
 import { matchesGlob } from './glob'
 import { displayPath, resolveInside } from './paths'
+import type { SandboxHandle } from '../sandbox/types'
 
 const DEFAULT_READ_LIMIT = 2000
 const DEFAULT_GREP_LIMIT = 100
@@ -65,8 +67,17 @@ const grepFiles = async (args: {
   return found
 }
 
-/** Read, search and change files under one root. Every path is resolved inside `root`. */
-export const fileTools = ({ root }: { root: string }): ToolSet => {
+/**
+ * Read, search and change files under one root, on the host or through a sandbox connection. Every
+ * path is resolved inside the root.
+ */
+export const fileTools = (options: {
+  root?: string | undefined
+  sandbox?: SandboxHandle | undefined
+}): ToolSet => {
+  if (options.sandbox !== undefined) return sandboxFileTools({ sandbox: options.sandbox })
+  if (options.root === undefined) throw new Error('fileTools needs a root or a sandbox')
+  const root = options.root
   const read = tool({
     description: 'Read a text file with line numbers. Use offset and limit to page through it.',
     inputSchema: z.object({

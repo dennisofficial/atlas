@@ -35,6 +35,11 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
             'Anonymous analytics, sent by default. `false` opts out, and so do `DO_NOT_TRACK=1` and `ATLAS_TELEMETRY_DISABLED=1`.',
           threadId: 'The thread inside the store. Defaults to `main`.',
           cwd: 'The working directory. Defaults to `process.cwd()`.',
+          sandbox:
+            'Runs bash and file tools through a sandbox provider or handle. A provider is started lazily and its state is stored in the thread log.',
+          sandboxIdleTimeoutMs:
+            'Overrides the provider’s idle timeout. `false` never stops an idle sandbox.',
+          sandboxStateStore: 'Where the sandbox state lives. Defaults to the thread log.',
           contextRelief:
             'Supplies compaction when the thread nears the context window. The SDK compacts nothing on its own.',
           output:
@@ -58,6 +63,7 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           status: 'Reads the thread’s status, including queued inputs and the paused call.',
           pause: 'Pauses an active turn so it can resume later. An executing tool finishes first.',
           stop: 'Cancels the running turn, or marks an idle thread cancelled.',
+          close: 'Stops the agent and ends its sandbox session.',
           resume:
             'Continues outstanding work and drains queued inputs. Resolves `idle` when there is nothing to do.',
           enqueue:

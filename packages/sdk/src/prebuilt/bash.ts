@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 
+import { runInConnection } from '../sandbox/run-command'
+import type { SandboxHandle } from '../sandbox/types'
+
 const DEFAULT_TIMEOUT_MS = 120_000
 const OUTPUT_CAP_BYTES = 30_000
 
@@ -69,35 +72,79 @@ const runBash = (args: {
     })
   })
 
-/** Run shell commands with `bash -lc` in one directory, honouring the AI SDK abort signal. */
-export const bashTool = ({
-  cwd,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-  env = {},
-}: {
-  cwd: string
+/**
+ * Run shell commands with `bash -lc`, in `cwd` or through a sandbox connection, honouring the AI
+ * SDK abort signal.
+ */
+export const bashTool = (options: {
+  cwd?: string | undefined
   timeoutMs?: number | undefined
   env?: Record<string, string | undefined> | undefined
+  sandbox?: SandboxHandle | undefined
 }): ToolSet => {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const env: Record<string, string> = Object.fromEntries(
+    Object.entries(options.env ?? {}).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  )
+  const executeInSandbox = async (
+    command: string,
+    signal: AbortSignal | undefined,
+  ): Promise<string> => {
+    if (options.sandbox === undefined) throw new Error('no sandbox')
+    const connection = await options.sandbox.connection()
+    options.sandbox.touch()
+    try {
+      const root = await options.sandbox.root()
+      return modelTextOf(
+        await runInConnection({
+          connection,
+          command,
+          workingDirectory: root,
+          timeoutMs,
+          env,
+          signal,
+        }),
+        timeoutMs,
+      )
+    } finally {
+      options.sandbox.touch()
+    }
+  }
   const bash = tool({
     description: 'Run a command with bash and return its exit code and output.',
     inputSchema: z.object({ command: z.string().describe('The command line to run.') }),
     execute: async ({ command }, { abortSignal }) => {
-      const result = await runBash({
-        command,
-        cwd,
+      if (options.sandbox !== undefined) return executeInSandbox(command, abortSignal)
+      if (options.cwd === undefined) throw new Error('bashTool needs a cwd or a sandbox')
+      return modelTextOf(
+        await runBash({
+          command,
+          cwd: options.cwd,
+          timeoutMs,
+          env,
+          signal: abortSignal,
+        }),
         timeoutMs,
-        env,
-        signal: abortSignal,
-      })
-      if (result.aborted) throw new Error('command aborted')
-      if (result.timedOut) throw new Error(`command timed out after ${timeoutMs}ms`)
-      const modelText =
-        result.output === ''
-          ? `exit code ${result.exitCode ?? 'none'}`
-          : `exit code ${result.exitCode ?? 'none'}\n${result.output}`
-      return modelText
+      )
     },
   })
   return { bash }
+}
+
+const modelTextOf = (
+  result: {
+    readonly exitCode: number | null
+    readonly output: string
+    readonly timedOut: boolean
+    readonly aborted: boolean
+  },
+  timeoutMs: number,
+): string => {
+  if (result.aborted) throw new Error('command aborted')
+  if (result.timedOut) throw new Error(`command timed out after ${timeoutMs}ms`)
+  return result.output === ''
+    ? `exit code ${result.exitCode ?? 'none'}`
+    : `exit code ${result.exitCode ?? 'none'}\n${result.output}`
 }

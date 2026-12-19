@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { copyFileSync, existsSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,6 +16,7 @@ const source: {
   version: string
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
 } = JSON.parse(await readFile(packagePath, 'utf8'))
 
 const dependencies = Object.fromEntries(
@@ -33,9 +34,16 @@ await packDocs({
   reference: generateReference,
 })
 
+const jsFiles = readdirSync(distDir)
+  .filter((file) => file.endsWith('.js'))
+  .sort()
 const hasTypes = existsSync(join(distDir, 'index.d.ts'))
 const hasTools = existsSync(join(distDir, 'tools.js'))
 const hasToolsTypes = existsSync(join(distDir, 'tools.d.ts'))
+const hasSandbox = existsSync(join(distDir, 'sandbox.js'))
+const hasSandboxTypes = existsSync(join(distDir, 'sandbox.d.ts'))
+const hasSandboxVercel = existsSync(join(distDir, 'sandbox-vercel.js'))
+const hasSandboxVercelTypes = existsSync(join(distDir, 'sandbox-vercel.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -49,10 +57,11 @@ const manifest = {
   main: './index.js',
   module: './index.js',
   files: [
-    'index.js',
+    ...jsFiles,
     'index.d.ts',
-    'tools.js',
-    'tools.d.ts',
+    ...(hasToolsTypes ? ['tools.d.ts'] : []),
+    ...(hasSandboxTypes ? ['sandbox.d.ts'] : []),
+    ...(hasSandboxVercelTypes ? ['sandbox-vercel.d.ts'] : []),
     'README.md',
     'AGENTS.md',
     'docs',
@@ -78,10 +87,29 @@ const manifest = {
           },
         }
       : {}),
+    ...(hasSandbox
+      ? {
+          './sandbox': {
+            ...(hasSandboxTypes ? { types: './sandbox.d.ts' } : {}),
+            import: './sandbox.js',
+          },
+        }
+      : {}),
+    ...(hasSandboxVercel
+      ? {
+          './sandbox/vercel': {
+            ...(hasSandboxVercelTypes ? { types: './sandbox-vercel.d.ts' } : {}),
+            import: './sandbox-vercel.js',
+          },
+        }
+      : {}),
   },
   engines: { node: '>=20' },
   dependencies,
   ...(Object.keys(peerDependencies).length === 0 ? {} : { peerDependencies }),
+  ...(source.peerDependenciesMeta === undefined
+    ? {}
+    : { peerDependenciesMeta: source.peerDependenciesMeta }),
 }
 
 await writeFile(join(distDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
