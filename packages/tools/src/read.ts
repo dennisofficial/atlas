@@ -19,7 +19,7 @@ import { filePathSchema, resolveToolPath } from './file-text'
 import { missingPathReason } from './missing-path'
 import { readFile } from './read-file'
 import { readImage } from './read-image'
-import type { PathEnvironment } from '../runtime/session-paths'
+import type { PathEnvironment } from './paths'
 
 const MAX_READ_BYTES = 262_144
 

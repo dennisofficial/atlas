@@ -104,23 +104,24 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'bashTool',
-        summary: 'An AI SDK tool that runs shell commands with `bash -lc` in one directory.',
+        summary:
+          'An AI SDK tool that runs shell commands with `bash -lc` in one directory or sandbox session. Background shells and live stdin need Atlas Cloud.',
         members: {
           options: 'The directory to run in, or the sandbox to run through.',
           cwd: 'The directory the command runs in. Required without `sandbox`.',
           timeoutMs: 'Kill the command group after this long. Defaults to 120000.',
           env: 'Extra environment variables for the command.',
-          sandbox: 'Run through this sandbox handle instead of the host.',
+          sandbox: 'Run through this sandbox session instead of the host.',
         },
       },
       {
         name: 'fileTools',
         summary:
-          'AI SDK tools `read`, `grep`, `glob`, `write` and `edit`, with every path resolved inside `root`. A path that escapes it throws `PathOutsideRootError`.',
+          'AI SDK tools `read`, `grep`, `glob`, `write`, `edit` and `multi_edit`, with every path resolved inside `root`. A path that escapes it throws `PathOutsideRootError`.',
         members: {
-          options: 'The root the tools may touch, or the sandbox to run through.',
+          options: 'The root the tools may touch, or the session to run through.',
           root: 'The directory the tools may touch. Required without `sandbox`.',
-          sandbox: 'Run through this sandbox handle instead of the host.',
+          sandbox: 'Run through this sandbox session instead of the host.',
         },
       },
       {

@@ -15,7 +15,7 @@ import { writeFileAtomically } from './atomic-write'
 import { probeFileEntry } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { filePathSchema, resolveToolPath } from './file-text'
-import type { PathEnvironment } from '../runtime/session-paths'
+import type { PathEnvironment } from './paths'
 
 const inputSchema = z.strictObject({
   path: filePathSchema,

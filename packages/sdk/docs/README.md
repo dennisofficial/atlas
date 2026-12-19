@@ -14,7 +14,7 @@
 
 ## Choose an entry point
 
-Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, and the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`.
+Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`, and the eve adapter from `@byatlas/agent-sdk/sandbox/eve`.
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 

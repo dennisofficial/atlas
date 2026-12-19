@@ -46,6 +46,18 @@ const plugins = [
   alias({
     entries: [
       {
+        find: /^@dltech\/atlas-tools$/,
+        replacement: types('packages/tools/src/index'),
+      },
+      {
+        find: /^@dltech\/atlas-tools\/(.+)$/,
+        replacement: `${root}packages/sdk/dist/types/packages/tools/src/$1`,
+      },
+      {
+        find: /^@dltech\/atlas-pods\/(.+)$/,
+        replacement: `${root}packages/sdk/dist/types/packages/pods/src/$1`,
+      },
+      {
         find: /^\.\/prisma\/schema\/contract$/,
         replacement: `${root}packages/db/src/prisma/schema/contract.d.ts`,
       },
@@ -69,4 +81,5 @@ export default defineConfig([
   bundle('packages/sdk/src/prebuilt/index', 'tools.d.ts'),
   bundle('packages/sdk/src/sandbox/index', 'sandbox.d.ts'),
   bundle('packages/sdk/src/sandbox/vercel/index', 'sandbox-vercel.d.ts'),
+  bundle('packages/sdk/src/sandbox/eve/index', 'sandbox-eve.d.ts'),
 ])

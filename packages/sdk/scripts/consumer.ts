@@ -21,14 +21,14 @@ import {
 } from '@byatlas/agent-sdk'
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
 import {
-  createSandbox,
-  defineSandboxProvider,
+  createSandboxSession,
   local,
   sandboxTools,
+  SandboxProvider,
   unprivileged,
-  type SandboxProvider,
 } from '@byatlas/agent-sdk/sandbox'
 import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
+import { fromEveSandbox, type EveSandboxProvider } from '@byatlas/agent-sdk/sandbox/eve'
 import { z } from 'zod'
 
 const inputSchema = z.object({ query: z.string() }).strict()
@@ -51,22 +51,24 @@ export const sandboxProvider = (): SandboxProvider =>
 export const sandboxedTools = () =>
   sandboxTools({ sandbox: unprivileged({ uid: 1000, gid: 1000 }) })
 
-export const customSandbox = () =>
-  defineSandboxProvider({
-    name: 'custom',
-    environment: () => ({
-      prepare: async () => ({}),
-      start: async () => {
-        throw new Error('only a type check')
-      },
-      resume: async () => {
-        throw new Error('only a type check')
-      },
-      onSessionEnd: async () => undefined,
-    }),
-  })
+export class CustomSandbox extends SandboxProvider {
+  readonly name = 'custom'
 
-export const sandboxSession = () => createSandbox({ provider: customSandbox(), sessionId: 'main' })
+  async start(): Promise<never> {
+    throw new Error('only a type check')
+  }
+
+  async resume(): Promise<never> {
+    throw new Error('only a type check')
+  }
+
+  async stop(): Promise<void> {}
+}
+
+export const sandboxSession = () =>
+  createSandboxSession({ provider: new CustomSandbox(), sessionId: 'main' })
+
+export const eveSandbox = (provider: EveSandboxProvider) => fromEveSandbox(provider)
 
 export const start = (options: CreateAgentOptions): Agent => createAgent(options)
 

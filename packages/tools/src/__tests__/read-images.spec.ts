@@ -1,6 +1,5 @@
 import { decodeBase64, MAX_API_EDGE, MAX_INLINE_BYTES, toThreadId } from '@dltech/atlas-core'
-import { createHash } from 'node:crypto'
-import { mkdtemp, readdir, readFile as readFileFromDisk, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'bun:test'

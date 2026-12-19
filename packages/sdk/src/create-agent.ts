@@ -28,10 +28,10 @@ import { inMemoryStore } from './store'
 import { SpendLedger, turnCostOf } from './spend-ledger'
 import { SwitchableModelPort } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
-import { createSandbox } from './sandbox/handle'
+import { createSandboxSession } from './sandbox/handle'
 import { recordSandboxStateStore, sandboxStatePlugin } from './sandbox/state'
 import { sandboxTools } from './sandbox/tools'
-import type { SandboxHandle } from './sandbox/types'
+import type { SandboxSession } from './sandbox/types'
 import { TurnDriver } from './turn-driver'
 import { turnReporter } from './turn-report'
 import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from './types'
@@ -78,12 +78,12 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       for (const event of events) hub.emit({ type: 'event', event })
     },
   })
-  const sandbox: SandboxHandle | undefined =
+  const sandbox: SandboxSession | undefined =
     options.sandbox === undefined
       ? undefined
-      : 'connection' in options.sandbox
+      : 'runtime' in options.sandbox
         ? options.sandbox
-        : createSandbox({
+        : createSandboxSession({
             provider: options.sandbox,
             threadId,
             workspaceDirectory: cwd,

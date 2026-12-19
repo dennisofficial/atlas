@@ -17,15 +17,15 @@ import {
   type WorkspaceGate,
 } from '@dltech/atlas-host'
 
-import { BashTool } from '../agent-tools/bash'
-import { EditTool } from '../agent-tools/edit'
-import { GlobTool } from '../agent-tools/glob'
-import { GrepTool } from '../agent-tools/grep'
-import { MultiEditTool } from '../agent-tools/multi-edit'
-import { ReadTool } from '../agent-tools/read'
-import { SerializedWrites } from '../agent-tools/write-guard'
-import { WriteTool } from '../agent-tools/write'
-import type { ShellLauncher } from '../agent-tools/shell-launcher'
+import { BashTool } from '@dltech/atlas-tools/bash'
+import { EditTool } from '@dltech/atlas-tools/edit'
+import { GlobTool } from '@dltech/atlas-tools/glob'
+import { GrepTool } from '@dltech/atlas-tools/grep'
+import { MultiEditTool } from '@dltech/atlas-tools/multi-edit'
+import { ReadTool } from '@dltech/atlas-tools/read'
+import { SerializedWrites } from '@dltech/atlas-tools/write-guard'
+import { WriteTool } from '@dltech/atlas-tools/write'
+import type { ShellLauncher } from '@dltech/atlas-tools/shell-launcher'
 import type { PathEnvironment } from './session-paths'
 
 export class SetupGatedTool extends ToolDefinition {

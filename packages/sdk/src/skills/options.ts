@@ -1,6 +1,6 @@
 import { localFiles, type WorkspaceFiles } from '../workspace-files'
 import { sandboxFiles } from '../sandbox/files-adapter'
-import type { SandboxHandle, SandboxProvider } from '../sandbox/types'
+import type { SandboxProvider, SandboxSession } from '../sandbox/types'
 
 export type SkillsPluginOptions = {
   /** Skill directories, resolved against the agent cwd. An explicit list replaces the default. */
@@ -8,7 +8,7 @@ export type SkillsPluginOptions = {
   /** The workspace the plugin reads. Defaults to the local filesystem. */
   files?: WorkspaceFiles | undefined
   /** Read skills through a sandbox instead of the host filesystem. */
-  sandbox?: SandboxProvider | SandboxHandle | undefined
+  sandbox?: SandboxProvider | SandboxSession | undefined
 }
 
 export const filesOf = (options: SkillsPluginOptions): WorkspaceFiles =>

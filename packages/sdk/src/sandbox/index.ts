@@ -1,36 +1,18 @@
-export type { LocalSandboxOptions, LocalSandboxState } from './local'
+export type { LocalSandboxOptions } from './local'
 export type { UnprivilegedSandboxOptions } from './unprivileged'
-export type { CreateSandboxOptions } from './handle'
+export type { CreateSandboxSessionOptions } from './types'
 export type {
-  SandboxConnection,
-  SandboxEnvironment,
-  SandboxExtensions,
-  SandboxFiles,
-  SandboxHandle,
-  SandboxIdentity,
-  SandboxJson,
-  SandboxPrepareContext,
-  SandboxProcess,
-  SandboxProvider,
-  SandboxProviderDefinition,
-  SandboxProviderFiles,
-  SandboxProviderImplementation,
-  SandboxReadFileOptions,
-  SandboxRemovePathOptions,
-  SandboxSessionContext,
-  SandboxSessionEndOptions,
+  SandboxOpenOptions,
+  SandboxRuntime,
+  SandboxSession,
   SandboxSessionEndReason,
-  SandboxSessionIdleOptions,
-  SandboxSpawnOptions,
-  SandboxStateRecord,
+  SandboxSessionState,
+  SandboxState,
   SandboxStateStore,
-  SandboxWriteFilesOptions,
 } from './types'
-export type { SandboxDefinitionOptions } from './define'
-export { defineSandboxProvider } from './define'
+export { SandboxGoneError, SandboxProvider } from './types'
 export { local } from './local'
 export { unprivileged } from './unprivileged'
-export { createSandbox, memorySandboxStateStore } from './handle'
+export { createSandboxSession, memorySandboxStateStore } from './handle'
 export { sandboxTools } from './tools'
 export { sandboxFiles } from './files-adapter'
-export { SandboxSessionGoneError } from './errors'

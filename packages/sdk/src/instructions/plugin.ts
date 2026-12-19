@@ -4,7 +4,7 @@ import type { Plugin } from '@dltech/atlas-plugin-sdk'
 import { defineSdkPlugin } from '../define-plugin'
 import { localFiles, type WorkspaceFiles } from '../workspace-files'
 import { sandboxFiles } from '../sandbox/files-adapter'
-import type { SandboxHandle, SandboxProvider } from '../sandbox/types'
+import type { SandboxProvider, SandboxSession } from '../sandbox/types'
 import { InstructionsDrafts } from './drafts'
 
 export type InstructionsPluginOptions = {
@@ -13,7 +13,7 @@ export type InstructionsPluginOptions = {
   /** The workspace the plugin reads from; a virtual one replaces local filesystem reads. */
   files?: WorkspaceFiles | undefined
   /** Read instructions through a sandbox instead of the host filesystem. */
-  sandbox?: SandboxProvider | SandboxHandle | undefined
+  sandbox?: SandboxProvider | SandboxSession | undefined
 }
 
 const ORDER = { stage: EStage.Observe, nudge: 0 } as const

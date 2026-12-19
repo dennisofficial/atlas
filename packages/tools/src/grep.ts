@@ -18,7 +18,7 @@ import {
 
 import { nullIfMissing } from './interrupted'
 import { filePathSchema, resolveToolPath } from './file-text'
-import type { PathEnvironment } from '../runtime/session-paths'
+import type { PathEnvironment } from './paths'
 import { grepBudgetOf } from './grep-budget'
 import { runPosixGrep } from './grep-fallback'
 import { windowOf } from './grep-lines'

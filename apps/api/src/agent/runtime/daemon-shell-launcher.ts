@@ -5,7 +5,7 @@ import {
   ShellLauncher,
   type ShellLaunchArgs,
   type ShellLaunchOutcome,
-} from '../agent-tools/shell-launcher'
+} from '@dltech/atlas-tools/shell-launcher'
 
 const WRONG_ANSWER = 'the daemon answered a different operation than the one asked'
 

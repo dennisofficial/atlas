@@ -44,6 +44,8 @@ const hasSandbox = existsSync(join(distDir, 'sandbox.js'))
 const hasSandboxTypes = existsSync(join(distDir, 'sandbox.d.ts'))
 const hasSandboxVercel = existsSync(join(distDir, 'sandbox-vercel.js'))
 const hasSandboxVercelTypes = existsSync(join(distDir, 'sandbox-vercel.d.ts'))
+const hasSandboxEve = existsSync(join(distDir, 'sandbox-eve.js'))
+const hasSandboxEveTypes = existsSync(join(distDir, 'sandbox-eve.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -62,6 +64,7 @@ const manifest = {
     ...(hasToolsTypes ? ['tools.d.ts'] : []),
     ...(hasSandboxTypes ? ['sandbox.d.ts'] : []),
     ...(hasSandboxVercelTypes ? ['sandbox-vercel.d.ts'] : []),
+    ...(hasSandboxEveTypes ? ['sandbox-eve.d.ts'] : []),
     'README.md',
     'AGENTS.md',
     'docs',
@@ -100,6 +103,14 @@ const manifest = {
           './sandbox/vercel': {
             ...(hasSandboxVercelTypes ? { types: './sandbox-vercel.d.ts' } : {}),
             import: './sandbox-vercel.js',
+          },
+        }
+      : {}),
+    ...(hasSandboxEve
+      ? {
+          './sandbox/eve': {
+            ...(hasSandboxEveTypes ? { types: './sandbox-eve.d.ts' } : {}),
+            import: './sandbox-eve.js',
           },
         }
       : {}),

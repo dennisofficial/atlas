@@ -1,18 +1,23 @@
 import { posix, relative, sep } from 'node:path'
 
+import type { FileSystemPort } from '@dltech/atlas-core'
+
 import type { WorkspaceFiles } from '../workspace-files'
-import { createSandbox } from './handle'
-import type { SandboxHandle, SandboxProvider } from './types'
+import { createSandboxSession } from './handle'
+import type { SandboxProvider, SandboxSession } from './types'
 
-const handles = new WeakMap<object, SandboxHandle>()
+const sessions = new WeakMap<object, SandboxSession>()
 
-/** The handle shared by everything that names the same provider object. */
-export const handleOf = (sandbox: SandboxProvider | SandboxHandle): SandboxHandle => {
-  if ('connection' in sandbox) return sandbox
-  const existing = handles.get(sandbox)
+const isSession = (value: SandboxProvider | SandboxSession): value is SandboxSession =>
+  'runtime' in value
+
+/** The session shared by everything that names the same provider object. */
+export const sessionOf = (sandbox: SandboxProvider | SandboxSession): SandboxSession => {
+  if (isSession(sandbox)) return sandbox
+  const existing = sessions.get(sandbox)
   if (existing !== undefined) return existing
-  const created = createSandbox({ provider: sandbox })
-  handles.set(sandbox, created)
+  const created = createSandboxSession({ provider: sandbox })
+  sessions.set(sandbox, created)
   return created
 }
 
@@ -31,16 +36,37 @@ const translated = (args: {
 
 /** A `WorkspaceFiles` view that reads through a sandbox and maps the host project directory to its root. */
 export const sandboxFiles = (args: {
-  readonly sandbox: SandboxProvider | SandboxHandle
+  readonly sandbox: SandboxProvider | SandboxSession
   readonly projectDirectory?: string | undefined
 }): WorkspaceFiles => {
-  const handle = handleOf(args.sandbox)
+  const session = sessionOf(args.sandbox)
   const projectDirectory = args.projectDirectory ?? process.cwd()
-  const target = async (path: string): Promise<string> =>
-    translated({ path, projectDirectory, root: await handle.root() })
+  const view = async (): Promise<{ files: FileSystemPort; root: string }> => ({
+    files: await session.files(),
+    root: await session.root(),
+  })
+  const target = async (path: string): Promise<string> => {
+    const { root } = await view()
+    return translated({ path, projectDirectory, root })
+  }
   return {
-    stat: async (path) => (await handle.files()).stat(await target(path)),
-    list: async (path) => (await handle.files()).list(await target(path)),
-    readText: async (path) => (await handle.files()).readText(await target(path)),
+    stat: async (path) => {
+      const { files } = await view()
+      const info = await files.stat({ path: await target(path) }).catch(() => undefined)
+      if (info === undefined) return undefined
+      return {
+        kind: info.isDirectory() ? 'directory' : 'file',
+        size: info.size,
+      }
+    },
+    list: async (path) => {
+      const { files } = await view()
+      const entries = await files.readDirectory({ path: await target(path) })
+      return entries.map((entry) => entry.name)
+    },
+    readText: async (path) => {
+      const { files } = await view()
+      return files.readFile({ path: await target(path) })
+    },
   }
 }

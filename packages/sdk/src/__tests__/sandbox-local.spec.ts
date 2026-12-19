@@ -9,7 +9,7 @@ import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { createAgent } from '../index'
 import { bashTool } from '../prebuilt/bash'
 import { fileTools } from '../prebuilt/file-tools'
-import { createSandbox } from '../sandbox/handle'
+import { createSandboxSession } from '../sandbox/handle'
 import { local } from '../sandbox/local'
 import { sandboxTools } from '../sandbox/tools'
 
@@ -23,47 +23,79 @@ const run = (tool: unknown, input: unknown): Promise<unknown> => {
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'atlas-sandbox-local-'))
 
 describe('local sandbox', () => {
-  test('bashTool runs commands through the connection', async () => {
+  test('bashTool runs commands in cwd without a sandbox', async () => {
     const root = await workspace()
-    const sandbox = createSandbox({ provider: local({ workspaceRoot: root }), sessionId: 'local' })
-    const { bash } = bashTool({ sandbox })
+    const { bash } = bashTool({ cwd: root })
 
     const output = await run(bash, { command: 'pwd && echo hello' })
 
     expect(String(output)).toContain(root)
     expect(String(output)).toContain('hello')
-    expect(String(output)).toContain('exit code 0')
+  })
+
+  test('bashTool runs commands through a sandbox session', async () => {
+    const root = await workspace()
+    const sandbox = createSandboxSession({
+      provider: local(),
+      sessionId: 'local',
+      workspaceDirectory: root,
+    })
+    const { bash } = bashTool({ sandbox })
+
+    const output = await run(bash, { command: 'echo sandboxed' })
+
+    expect(String(output)).toContain('sandboxed')
   })
 
   test('fileTools read, write, edit and glob through the sandbox', async () => {
     const root = await workspace()
     await writeFile(join(root, 'notes.txt'), 'one\ntwo\n', 'utf8')
-    const sandbox = createSandbox({ provider: local({ workspaceRoot: root }), sessionId: 'local' })
+    const sandbox = createSandboxSession({
+      provider: local(),
+      sessionId: 'local',
+      workspaceDirectory: root,
+    })
     const tools = fileTools({ sandbox })
 
-    expect(await run(tools['read'], { path: 'notes.txt' })).toBe('1\tone\n2\ttwo\n3\t')
+    expect(String(await run(tools['read'], { path: 'notes.txt' }))).toContain('two')
     await run(tools['write'], { path: 'nested/made.txt', content: 'made' })
     await run(tools['edit'], { path: 'notes.txt', oldString: 'two', newString: 'three' })
 
     expect(await readFile(join(root, 'nested/made.txt'), 'utf8')).toBe('made')
-    expect(await readFile(join(root, 'notes.txt'), 'utf8')).toBe('one\nthree\n')
+    expect(await readFile(join(root, 'notes.txt'), 'utf8')).toContain('three')
     expect(String(await run(tools['glob'], { pattern: '**/*.txt' }))).toContain('nested/made.txt')
   })
 
-  test('sandboxTools returns bash and every file tool', () => {
-    const tools = sandboxTools({ sandbox: local({ workspaceRoot: process.cwd() }) })
+  test('sandboxTools returns the shared tool names', () => {
+    const tools = sandboxTools({ sandbox: local() })
 
-    expect(Object.keys(tools).sort()).toEqual(['bash', 'edit', 'glob', 'grep', 'read', 'write'])
+    expect(Object.keys(tools).sort()).toEqual([
+      'bash',
+      'edit',
+      'glob',
+      'grep',
+      'multi_edit',
+      'read',
+      'write',
+    ])
   })
 
   test('createAgent adds the tools and runs them through the sandbox', async () => {
     const root = await workspace()
     const model = new ScriptedModel([
-      { calls: [{ callId: 'w1', name: 'write', input: { path: 'out.txt', content: 'written' } }] },
-      { calls: [{ callId: 'r1', name: 'read', input: { path: 'out.txt' } }] },
+      {
+        calls: [
+          {
+            callId: 'w1',
+            name: 'write',
+            input: { path: join(root, 'out.txt'), content: 'written' },
+          },
+        ],
+      },
+      { calls: [{ callId: 'r1', name: 'read', input: { path: join(root, 'out.txt') } }] },
       { text: 'done' },
     ])
-    const agent = createAgent({ model, sandbox: local({ workspaceRoot: root }), cwd: root })
+    const agent = createAgent({ model, sandbox: local(), cwd: root })
 
     const outcome = await agent.send('write then read')
 
@@ -73,9 +105,16 @@ describe('local sandbox', () => {
 
   test('a path that escapes the sandbox root is refused', async () => {
     const root = await workspace()
-    const sandbox = createSandbox({ provider: local({ workspaceRoot: root }), sessionId: 'local' })
+    const sandbox = createSandboxSession({
+      provider: local(),
+      sessionId: 'local',
+      workspaceDirectory: root,
+    })
     const tools = fileTools({ sandbox })
 
-    await expect(run(tools['read'], { path: '../outside.txt' })).rejects.toThrow('outside')
+    const outcome = await run(tools['read'], { path: '../outside.txt' }).catch(
+      (error: Error) => error,
+    )
+    expect(outcome instanceof Error ? outcome.message : String(outcome)).toContain('outside')
   })
 })

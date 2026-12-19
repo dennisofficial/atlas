@@ -1,4 +1,11 @@
-import type { SandboxConnection } from './types'
+import type { ProcessPort } from '@dltech/atlas-core'
+
+export type CommandResult = {
+  readonly exitCode: number | null
+  readonly output: string
+  readonly timedOut: boolean
+  readonly aborted: boolean
+}
 
 const OUTPUT_CAP_BYTES = 30_000
 
@@ -20,27 +27,20 @@ const collect = async (
   if (rest !== '') onText(rest)
 }
 
-export type CommandResult = {
-  readonly exitCode: number | null
-  readonly output: string
-  readonly timedOut: boolean
-  readonly aborted: boolean
-}
-
-/** Run one command over a connection, with the same timeout and abort behaviour as `bashTool`. */
-export const runInConnection = async (args: {
-  readonly connection: SandboxConnection
+/** Run one shell command over a process port, with the timeout and abort behaviour of `bashTool`. */
+export const runOnPort = async (args: {
+  readonly processes: ProcessPort
   readonly command: string
-  readonly workingDirectory: string
+  readonly cwd: string
   readonly timeoutMs: number
   readonly env: Readonly<Record<string, string>> | undefined
   readonly signal?: AbortSignal | undefined
 }): Promise<CommandResult> => {
-  const process = await args.connection.spawn({
-    command: args.command,
-    workingDirectory: args.workingDirectory,
-    env: args.env ?? {},
-    signal: args.signal,
+  const handle = args.processes.spawn({
+    cmd: ['bash', '-lc', args.command],
+    cwd: args.cwd,
+    ...(args.env === undefined ? {} : { env: args.env }),
+    timeoutMs: args.timeoutMs,
   })
   let stdout = ''
   let stderr = ''
@@ -48,25 +48,25 @@ export const runInConnection = async (args: {
   let aborted = false
   const timer = setTimeout(() => {
     timedOut = true
-    void process.kill()
+    handle.terminate()
   }, args.timeoutMs)
   const onAbort = (): void => {
     aborted = true
-    void process.kill()
+    handle.terminate()
   }
   args.signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    const [, , done] = await Promise.all([
-      collect(process.stdout, (text) => {
+    const [, , exitCode] = await Promise.all([
+      collect(handle.stdout, (text) => {
         stdout = tail(stdout + text)
       }),
-      collect(process.stderr, (text) => {
+      collect(handle.stderr, (text) => {
         stderr = tail(stderr + text)
       }),
-      process.wait(),
+      handle.exited,
     ])
     const output = [stdout, stderr].filter((part) => part !== '').join('\n')
-    return { exitCode: done.exitCode, output: tail(output), timedOut, aborted }
+    return { exitCode, output: tail(output), timedOut, aborted }
   } finally {
     clearTimeout(timer)
     args.signal?.removeEventListener('abort', onAbort)

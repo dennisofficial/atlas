@@ -3,13 +3,12 @@ import { z } from 'zod'
 
 import { defineSdkPlugin } from '../define-plugin'
 import type { SdkRecord } from '../store-record'
-import type { SandboxStateRecord, SandboxStateStore } from './types'
+import type { SandboxSessionState, SandboxStateStore } from './types'
 
 export const sandboxStateBody = z.object({
   type: z.literal('sandbox-state'),
   provider: z.string(),
   protocol: z.number(),
-  artifact: z.unknown(),
   state: z.unknown(),
 })
 
@@ -17,15 +16,14 @@ export const sandboxStateBody = z.object({
 export const sandboxStatePlugin = () =>
   defineSdkPlugin({ name: 'sandbox-state', events: [sandboxStateBody] })
 
-const latestOf = (rows: readonly unknown[]): SandboxStateRecord | undefined => {
+const latestOf = (rows: readonly unknown[]): SandboxSessionState | undefined => {
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     const parsed = sandboxStateBody.safeParse(rows[index])
     if (!parsed.success) continue
     return {
       provider: parsed.data.provider,
       protocol: parsed.data.protocol,
-      artifact: parsed.data.artifact as SandboxStateRecord['artifact'],
-      state: parsed.data.state as SandboxStateRecord['state'],
+      state: parsed.data.state as SandboxSessionState['state'],
     }
   }
   return undefined

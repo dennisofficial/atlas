@@ -33,9 +33,10 @@ These are the known limits of the in-process SDK.
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - Sandbox state is a row in the thread log. A new process on the same store resumes the sandbox only
-  when the provider can reconnect. A provider that cannot throws `SandboxSessionGoneError` and the
-  agent starts a new sandbox. The SDK never copies your workspace into a provider: the provider
-  owns the workspace, and its `prepare` hook decides what a new sandbox starts from.
+  when the provider can reconnect. A provider that cannot throws `SandboxGoneError` and the agent
+  starts a new sandbox. The provider owns the workspace; the SDK never copies it in.
+- Background shells and live stdin need Atlas Cloud. The SDK's `bash` tool refuses them with a
+  reason and runs commands in the foreground.
 
 ## Durability and scheduling
 

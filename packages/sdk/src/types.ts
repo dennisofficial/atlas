@@ -13,7 +13,7 @@ import type { AnalyticsOption } from './analytics'
 import type { SendLane } from './lanes'
 import type { TurnCost } from './spend-ledger'
 import type { EventStore } from './store'
-import type { SandboxHandle, SandboxProvider, SandboxStateStore } from './sandbox/types'
+import type { SandboxProvider, SandboxSession, SandboxStateStore } from './sandbox/types'
 
 export type ModelAnswer = LanguageModelV4 | ModelPort
 
@@ -73,7 +73,7 @@ export type CreateAgentOptions<T = unknown> = ControlOptions<T> & {
    * Runs bash and file tools and workspace reads through a sandbox. A provider is started lazily
    * and its state is stored in the thread log; a handle is used as given.
    */
-  sandbox?: SandboxProvider | SandboxHandle | undefined
+  sandbox?: SandboxProvider | SandboxSession | undefined
   /** Overrides the provider's idle timeout. `false` never stops an idle sandbox. */
   sandboxIdleTimeoutMs?: number | false | undefined
   /** Where the sandbox state lives. Defaults to the thread log. */

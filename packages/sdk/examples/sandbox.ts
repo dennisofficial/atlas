@@ -1,6 +1,6 @@
 import { anthropic } from '@ai-sdk/anthropic'
 import { createAgent, instructionsPlugin, skillsPlugin } from '@byatlas/agent-sdk'
-import { createSandbox, local, sandboxTools, unprivileged } from '@byatlas/agent-sdk/sandbox'
+import { createSandboxSession, local, sandboxTools, unprivileged } from '@byatlas/agent-sdk/sandbox'
 import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
 
 const workspace = process.env.SANDBOX_WORKSPACE ?? process.cwd()
@@ -21,7 +21,7 @@ const provider =
         })
       : local({ workspaceRoot: workspace })
 
-const sandbox = createSandbox({ provider, sessionId: 'main' })
+const sandbox = createSandboxSession({ provider, sessionId: 'main', workspaceDirectory: workspace })
 const tools = sandboxTools({ sandbox, timeoutMs: 120_000 })
 
 const agent = createAgent({

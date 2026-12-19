@@ -1,86 +1,63 @@
-import { resolve } from 'node:path'
+import { AgentSandboxProvider } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+import type {
+  SandboxOpenOptions,
+  SandboxRuntime,
+  SandboxState,
+} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
 
-import { defineSandboxProvider } from './define'
-import { hostFiles, hostProcess, readHostBytes, removeHostPath, writeHostFiles } from './host'
-import type { SandboxConnection, SandboxFiles } from './types'
+import { LocalFileSystemPort } from './ports/local-files'
+import { LocalProcessPort } from './ports/local-process'
 
 export type LocalSandboxOptions = {
-  /** The directory the workspace root resolves from. Defaults to the project directory. */
+  /** The directory the workspace root resolves from. Defaults to the session's workspace. */
   readonly workspaceRoot?: string | undefined
   /** Extra environment variables every command sees, after the process environment. */
   readonly env?: Readonly<Record<string, string>> | undefined
-  /** The shell every command runs in. Defaults to `bash`. */
-  readonly shell?: string | undefined
-  /** A filesystem for listings and reads. Defaults to `node:fs`. */
-  readonly files?: SandboxFiles | undefined
 }
 
-export type LocalSandboxState = { readonly workspaceRoot: string }
+type LocalState = { readonly workspaceRoot?: string }
 
-const envOf = (extra: Readonly<Record<string, string>>): Record<string, string> => {
-  const base = Object.fromEntries(
+const processEnv = (): Record<string, string> =>
+  Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   )
-  return { ...base, ...extra }
+
+class LocalSandbox extends AgentSandboxProvider {
+  readonly name = 'local'
+
+  constructor(private readonly options: LocalSandboxOptions) {
+    super()
+  }
+
+  private runtimeOf(args: SandboxOpenOptions & { state?: LocalState }): SandboxRuntime {
+    const root = args.state?.workspaceRoot ?? this.options.workspaceRoot ?? args.workspaceRoot
+    return {
+      sessionId: args.sessionId,
+      workspaceRoot: root,
+      files: new LocalFileSystemPort({ root }),
+      processes: new LocalProcessPort({ baseEnv: { ...processEnv(), ...this.options.env } }),
+    }
+  }
+
+  async start(args: SandboxOpenOptions): Promise<{
+    readonly runtime: SandboxRuntime
+    readonly state: SandboxState
+  }> {
+    const runtime = this.runtimeOf(args)
+    return { runtime, state: { workspaceRoot: runtime.workspaceRoot } }
+  }
+
+  async resume(
+    args: SandboxOpenOptions & { readonly state: SandboxState },
+  ): Promise<SandboxRuntime> {
+    return this.runtimeOf({ ...args, state: args.state as LocalState })
+  }
+
+  async stop(): Promise<void> {}
 }
 
-export const localConnection = (args: {
-  readonly root: string
-  readonly env: Readonly<Record<string, string>>
-  readonly shell: string
-  readonly files: SandboxFiles
-}): SandboxConnection => ({
-  workspaceRoot: args.root,
-  spawn: async (options) =>
-    hostProcess({
-      file: args.shell,
-      argv: ['-lc', options.command],
-      cwd: options.workingDirectory,
-      env: { ...envOf(args.env), ...options.env },
-      detached: true,
-      signal: options.signal,
-      stdin: options.stdin,
-    }),
-  readFile: (options) => readHostBytes(options.path),
-  writeFiles: (options) => writeHostFiles(options.files),
-  removePath: (options) =>
-    removeHostPath({ path: options.path, force: options.force, recursive: options.recursive }),
-  stop: async () => undefined,
-  close: async () => undefined,
-  extensions: { files: args.files },
-})
-
-/** A sandbox that runs in the current process and filesystem. This is the default behaviour. */
-export const local = (options: LocalSandboxOptions = {}) =>
-  defineSandboxProvider<LocalSandboxOptions>({
-    name: 'local',
-    environment: (environmentOptions) => {
-      const merged = { ...options, ...environmentOptions }
-      const connectionOf = (root: string) =>
-        localConnection({
-          root,
-          env: merged.env ?? {},
-          shell: merged.shell ?? 'bash',
-          files: merged.files ?? hostFiles(),
-        })
-      const rootOf = (ctx: { resolveProjectPath(path: string): string }): string =>
-        merged.workspaceRoot === undefined
-          ? resolve(ctx.resolveProjectPath('.'))
-          : resolve(merged.workspaceRoot)
-      return {
-        prepare: async (ctx) => ({ workspaceRoot: rootOf(ctx) }),
-        start: async (ctx, _options, artifact) => {
-          const artifactRoot = (artifact as { workspaceRoot?: string }).workspaceRoot ?? ''
-          const root = artifactRoot === '' ? rootOf(ctx) : artifactRoot
-          return { connection: connectionOf(root), state: { workspaceRoot: root } }
-        },
-        resume: async (ctx, _artifact, state) => {
-          const stateRoot = (state as { workspaceRoot?: string }).workspaceRoot ?? ''
-          return connectionOf(stateRoot === '' ? rootOf(ctx) : stateRoot)
-        },
-        onSessionEnd: async () => undefined,
-      }
-    },
-  })
+/** A sandbox that runs in the SDK's process and filesystem. This is the default. */
+export const local = (options: LocalSandboxOptions = {}): AgentSandboxProvider =>
+  new LocalSandbox(options)

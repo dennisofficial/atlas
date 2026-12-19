@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./tools": "./src/prebuilt/index.ts",
     "./sandbox": "./src/sandbox/index.ts",
-    "./sandbox/vercel": "./src/sandbox/vercel/index.ts"
+    "./sandbox/vercel": "./src/sandbox/vercel/index.ts",
+    "./sandbox/eve": "./src/sandbox/eve/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -32,12 +33,15 @@
     "pdfjs-dist": "^6.5.438",
     "posthog-node": "^5.54.1",
     "turndown": "^7.2.4",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@dltech/atlas-pods": "workspace:*",
+    "@dltech/atlas-tools": "workspace:*"
   },
   "peerDependencies": {
     "@ai-sdk/provider": "^4.0.0",
     "ai": "^7.0.0",
-    "@vercel/sandbox": "^5"
+    "@vercel/sandbox": "^5",
+    "eve": "*"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^4.0.87",
@@ -59,6 +63,9 @@
   },
   "peerDependenciesMeta": {
     "@vercel/sandbox": {
+      "optional": true
+    },
+    "eve": {
       "optional": true
     }
   }

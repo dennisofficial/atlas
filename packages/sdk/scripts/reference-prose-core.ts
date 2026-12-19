@@ -36,7 +36,7 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           threadId: 'The thread inside the store. Defaults to `main`.',
           cwd: 'The working directory. Defaults to `process.cwd()`.',
           sandbox:
-            'Runs bash and file tools through a sandbox provider or handle. A provider is started lazily and its state is stored in the thread log.',
+            'Runs bash and file tools through a sandbox provider or session. A provider is started lazily and its state is stored in the thread log.',
           sandboxIdleTimeoutMs:
             'Overrides the provider’s idle timeout. `false` never stops an idle sandbox.',
           sandboxStateStore: 'Where the sandbox state lives. Defaults to the thread log.',

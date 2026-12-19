@@ -1,6 +1,6 @@
 import { readIdling } from '@dltech/atlas-core'
 
-import { ATLAS_SESSION_DIR_ENV } from '../runtime/session-paths'
+import { ATLAS_SESSION_DIR_ENV } from './paths'
 
 export function bashDescription({
   defaultTimeoutMs,

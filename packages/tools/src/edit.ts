@@ -16,7 +16,7 @@ import { writeFileAtomically } from './atomic-write'
 import { probeFileContent, requireFileContent, type ContentProbe } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { filePathSchema, resolveToolPath, toLf } from './file-text'
-import type { PathEnvironment } from '../runtime/session-paths'
+import type { PathEnvironment } from './paths'
 import { replaceInContent } from './replace-text'
 import { renderUnifiedDiff } from './unified-diff'
 

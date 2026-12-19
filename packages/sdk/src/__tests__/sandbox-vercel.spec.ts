@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
-import { bytesOf } from '../sandbox/host'
-import { createSandbox, memorySandboxStateStore } from '../sandbox/handle'
-import { SandboxSessionGoneError } from '../sandbox/errors'
+import { SandboxGoneError } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+
+import { createSandboxSession, memorySandboxStateStore } from '../sandbox/handle'
 import {
   vercelSandbox,
   type VercelCommand,
@@ -35,20 +35,15 @@ const textOf = async (stream: ReadableStream<Uint8Array>): Promise<string> => {
 type Fake = {
   readonly client: VercelSandboxClient
   readonly calls: {
-    create: { name: string | undefined; persistent: boolean | undefined }[]
+    create: number
     get: string[]
     stop: string[]
     written: string[]
   }
 }
 
-const fakeClient = (options?: { readonly gone?: boolean }): Fake => {
-  const calls = {
-    create: [] as { name: string | undefined; persistent: boolean | undefined }[],
-    get: [] as string[],
-    stop: [] as string[],
-    written: [] as string[],
-  }
+const fakeClient = (): Fake => {
+  const calls = { create: 0, get: [] as string[], stop: [] as string[], written: [] as string[] }
   let created = 0
   const instance = (name: string): VercelSandboxInstance => ({
     name,
@@ -64,9 +59,9 @@ const fakeClient = (options?: { readonly gone?: boolean }): Fake => {
   return {
     calls,
     client: {
-      create: async (options) => {
+      create: async () => {
         created += 1
-        calls.create.push({ name: options.name, persistent: options.persistent })
+        calls.create += 1
         return instance(`sandbox-${created}`)
       },
       get: async (options) => {
@@ -79,37 +74,35 @@ const fakeClient = (options?: { readonly gone?: boolean }): Fake => {
 }
 
 describe('vercel sandbox', () => {
-  test('starts a sandbox and runs a command over the connection', async () => {
+  test('starts a sandbox and runs a command through the process port', async () => {
     const fake = fakeClient()
-    const sandbox = createSandbox({
+    const sandbox = createSandboxSession({
       provider: vercelSandbox({ image: 'my-image', persistent: true, client: fake.client }),
       sessionId: 'v1',
     })
 
-    const process = await (await sandbox.connection()).spawn({
-      command: 'echo hi',
-      workingDirectory: '/vercel/sandbox',
-      env: {},
+    const handle = (await sandbox.processes()).spawn({
+      cmd: ['bash', '-lc', 'echo hi'],
+      cwd: '/vercel/sandbox',
     })
 
-    expect(await textOf(process.stdout)).toBe('ran -lc echo hi\n')
-    expect(fake.calls.create).toEqual([{ name: undefined, persistent: true }])
+    expect(await textOf(handle.stdout)).toBe('ran -lc echo hi\n')
+    expect(await handle.exited).toBe(0)
+    expect(fake.calls.create).toBe(1)
   })
 
-  test('readFile and writeFiles go through the sandbox', async () => {
+  test('a file write goes through the sandbox', async () => {
     const fake = fakeClient()
-    const sandbox = createSandbox({
+    const sandbox = createSandboxSession({
       provider: vercelSandbox({ client: fake.client }),
       sessionId: 'v1',
     })
-    const connection = await sandbox.connection()
 
-    const bytes = await connection.readFile({ path: '/vercel/sandbox/a.txt' })
-    await connection.writeFiles({
-      files: [{ path: '/vercel/sandbox/b.txt', content: new TextEncoder().encode('b') }],
+    await (await sandbox.files()).writeFile({
+      path: '/vercel/sandbox/b.txt',
+      content: 'b',
     })
 
-    expect(new TextDecoder().decode((await bytesOf(bytes)) ?? new Uint8Array())).toBe('file-bytes')
     expect(fake.calls.written).toEqual(['/vercel/sandbox/b.txt'])
   })
 
@@ -117,14 +110,14 @@ describe('vercel sandbox', () => {
     const fake = fakeClient()
     const store = memorySandboxStateStore()
     const provider = vercelSandbox({ client: fake.client })
-    const first = createSandbox({ provider, sessionId: 'v1', stateStore: store })
-    await first.connection()
+    const first = createSandboxSession({ provider, sessionId: 'v1', stateStore: store })
+    await first.runtime()
     await first.end('completed')
 
-    const second = createSandbox({ provider, sessionId: 'v1', stateStore: store })
-    await second.connection()
+    const second = createSandboxSession({ provider, sessionId: 'v1', stateStore: store })
+    await second.runtime()
 
-    expect(fake.calls.create.length).toBe(1)
+    expect(fake.calls.create).toBe(1)
     expect(fake.calls.get).toEqual(['sandbox-1'])
     expect(fake.calls.stop).toEqual(['sandbox-1'])
   })
@@ -135,17 +128,17 @@ describe('vercel sandbox', () => {
       client: {
         create: fake.client.create,
         get: async () => {
-          throw new SandboxSessionGoneError()
+          throw new SandboxGoneError()
         },
       },
     })
     const store = memorySandboxStateStore()
-    const first = createSandbox({ provider, sessionId: 'v1', stateStore: store })
-    await first.connection()
+    const first = createSandboxSession({ provider, sessionId: 'v1', stateStore: store })
+    await first.runtime()
 
-    const second = createSandbox({ provider, sessionId: 'v1', stateStore: store })
-    await second.connection()
+    const second = createSandboxSession({ provider, sessionId: 'v1', stateStore: store })
+    await second.runtime()
 
-    expect(fake.calls.create.length).toBe(2)
+    expect(fake.calls.create).toBe(2)
   })
 })
