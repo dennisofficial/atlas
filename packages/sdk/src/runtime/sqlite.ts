@@ -30,9 +30,12 @@ const SQLITE_QUEUES = new Map<string, Promise<unknown>>()
 const databasePath = (path: string): string =>
   path === ':memory:' || path.startsWith('file:') ? path : resolve(path)
 
+// The Workflow and Vercel bundlers resolve every literal `import()`, so the specifier stays computed.
+const sqliteSpecifier = (): string =>
+  typeof Bun === 'undefined' ? ['node', 'sqlite'].join(':') : ['bun', 'sqlite'].join(':')
+
 const sqliteModule = async (): Promise<SqliteModule> => {
-  const specifier: string = typeof Bun === 'undefined' ? 'node:sqlite' : 'bun:sqlite'
-  const module: SqliteModule = await import(specifier)
+  const module: SqliteModule = await import(sqliteSpecifier())
   return module
 }
 

@@ -53,6 +53,12 @@ These are the known limits of the in-process SDK.
 - `runtime.discover` is a bounded scan, not a full directory. Each call inspects at most `limit`
   threads with no live lease; a page can hold fewer than `limit` recoverable threads, so page
   through every `next`. It cannot return a thread another worker is still running.
+- The [Workflow SDK adapter](./workflow.md) makes one Atlas turn one Workflow step, not one model
+  call. The Atlas record still checkpoints every model step inside that turn, and a re-run turn
+  replays the committed ones. The workflow function runs without the Node.js runtime, so the model,
+  the tools and the runtime stay inside the `'use step'` factory. An approval hook token names the
+  thread and the call; it is not an authorization check. A run that ends does not schedule the next
+  one.
 - No backend promises exactly-once external effects. A write can land before a crash and a new
   model call can repeat it, so make the write idempotent in your application. A delivery key stops
   a duplicate inbox row; it does not undo an external write.

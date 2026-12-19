@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { copyFileSync, existsSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,9 +40,14 @@ await packDocs({
   reference: generateReference,
 })
 
+const bundles = readdirSync(distDir)
+  .filter((name) => name.endsWith('.js') || name.endsWith('.d.ts'))
+  .sort()
 const hasTypes = existsSync(join(distDir, 'index.d.ts'))
 const hasTools = existsSync(join(distDir, 'tools.js'))
 const hasToolsTypes = existsSync(join(distDir, 'tools.d.ts'))
+const hasWorkflow = existsSync(join(distDir, 'workflow.js'))
+const hasWorkflowTypes = existsSync(join(distDir, 'workflow.d.ts'))
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -55,17 +60,7 @@ const manifest = {
   type: 'module',
   main: './index.js',
   module: './index.js',
-  files: [
-    'index.js',
-    'index.d.ts',
-    'tools.js',
-    'tools.d.ts',
-    'README.md',
-    'AGENTS.md',
-    'docs',
-    'examples',
-    'LICENSE',
-  ],
+  files: [...bundles, 'README.md', 'AGENTS.md', 'docs', 'examples', 'LICENSE'],
   repository: {
     type: 'git',
     url: 'git+https://github.com/dennisofficial/atlas.git',
@@ -82,6 +77,14 @@ const manifest = {
           './tools': {
             ...(hasToolsTypes ? { types: './tools.d.ts' } : {}),
             import: './tools.js',
+          },
+        }
+      : {}),
+    ...(hasWorkflow
+      ? {
+          './workflow': {
+            ...(hasWorkflowTypes ? { types: './workflow.d.ts' } : {}),
+            import: './workflow.js',
           },
         }
       : {}),

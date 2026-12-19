@@ -6,7 +6,11 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 const version = process.env.SDK_VERSION ?? pkg.version
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', tools: 'src/prebuilt/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    tools: 'src/prebuilt/index.ts',
+    workflow: 'src/workflow/index.ts',
+  },
   format: ['esm'],
   dts: false,
   clean: true,
