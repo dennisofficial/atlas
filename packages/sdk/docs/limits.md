@@ -56,8 +56,10 @@ These are the known limits of the in-process SDK.
   [Conversations](./conversations.md#send-an-image-or-a-file).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
-- The UI message stream carries assistant messages only. A user message is client state; seed it
-  from `restoreChat` or from what the page already drew. See [Draw a run](./ui-stream.md).
+- The UI message stream carries assistant messages. Pass `includeUserMessages` to carry each
+  delivered user message too, as a `data-user-message` part with the message id, so a page can place
+  it and reconcile it with `restoreChat`. Without the option a user message stays client state. See
+  [Draw a run](./ui-stream.md).
 - `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
