@@ -8,6 +8,8 @@ The SDK ships the three pieces this needs. The agent side is one sink, the serve
 
 `httpEventSink` batches the agent's events to one URL. It sends at most one batch at a time, so the order is kept. It retries a failed batch with backoff and keeps the batch number, so a repeat is a duplicate the receiver drops. The buffer is bounded; a stream that outruns the network drops counts, never memory.
 
+Each sink instance carries a random **epoch** in every batch. A restarted worker starts again at batch `0`; the receiver keeps the new events instead of treating them as a duplicate of the old run.
+
 ```ts
 import { createAgent, liveEvents } from '@byatlas/agent-sdk'
 import { httpEventSink } from '@byatlas/agent-sdk/remote'
@@ -17,6 +19,7 @@ const sink = httpEventSink({
   url: 'https://app.example.com/api/agent/events',
   streamId: 'trip',
   token: process.env.AGENT_TOKEN,
+  redact: agent.redact,
 })
 
 for await (const event of agent.events()) sink.push(event)
@@ -24,6 +27,8 @@ for await (const event of agent.events()) sink.push(event)
 await agent.send('Plan three days in Rome.')
 await sink.close()
 ```
+
+`agent.events()` is already redacted when the agent has a redactor. Pass `redact` when you push events from anywhere else; the sink rewrites a record row, a chunk and an event envelope before it queues them.
 
 A `turn-end` event flushes at once. Otherwise the sink flushes when the buffer reaches `flushBytes` or after `intervalMs`. `stats()` reports `batches`, `events`, `failed` and `dropped`.
 
@@ -46,7 +51,9 @@ export const handler = remoteHandler({
 
 Mount it anywhere a fetch handler fits. With Next.js, export it from `app/api/agent/[[...path]]/route.ts`; with `Bun.serve`, pass it as `fetch`.
 
-A `seq` at or below the last stored one is a duplicate, so a retried batch stores nothing. `GET` accepts `?after=<n>` to skip what the page already has, and sends a comment heartbeat every 15 seconds so a proxy keeps the connection open.
+A `seq` at or below the last stored one under the same epoch is a duplicate, so a retried batch stores nothing; a new epoch accepts its batch `0` again. `GET` accepts `?after=<n>` to skip what the page already has, and sends a comment heartbeat every 15 seconds so a proxy keeps the connection open. The stream sends a heartbeat only while the reader has room, so a stalled client cannot grow the queue.
+
+The hub bounds what it keeps: one stream holds `maxEventsPerStream` events (default 1000) and the hub holds `maxStreams` streams (default 100). The oldest events and the least recently used stream are dropped; `cursor()` keeps counting from the start, so a reconnect with a stale `after` continues at the oldest event the hub still has. When a reader goes away, the handler releases the stream and the hub frees it.
 
 `agentFor` returns the agent that owns a stream, or `undefined`. `enqueueHandler` answers `404` when no live run owns the stream, so the caller learns that the run ended instead of waiting.
 

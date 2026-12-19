@@ -1,6 +1,6 @@
 import type { UIMessageChunk } from 'ai'
 
-import { closeMessage, startMessage, type LiveState } from './live-state'
+import { closeMessage, startMessage, takeStreamed, type LiveState } from './live-state'
 import {
   blockChunks,
   redactOf,
@@ -39,10 +39,7 @@ const partsOfRow = (args: {
   for (const [index, part] of args.row.parts.entries()) {
     if (part.type !== 'text' && part.type !== 'reasoning') continue
     if (part.type === 'reasoning' && !args.includeReasoning) continue
-    if (args.state.streamed.get(part.type) === part.text) {
-      args.state.streamed.delete(part.type)
-      continue
-    }
+    if (takeStreamed(args.state, part.type, part.text)) continue
     chunks.push(
       ...blockChunks({
         id: `row-${String(args.row.seq)}-${index}`,

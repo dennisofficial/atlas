@@ -9,6 +9,7 @@ import { EFinishReason, type ModelUsage, type RecordEvent } from '@dltech/atlas-
 import { SdkUnsupportedError } from '../errors'
 import type { AgentEvent } from '../events'
 import { type Redact, noRedaction } from '../redact'
+import { redactStreamOf } from '../redact-stream'
 import type { Agent } from '../types'
 import { callOfChunk, idOf, partOfChunk } from './chunk-parts'
 import type { ApprovalResponse, ApprovalResponses, VercelCallInput } from './input'
@@ -40,38 +41,100 @@ const unifiedOf = (reason: EFinishReason): LanguageModelV4FinishReason['unified'
   return 'stop'
 }
 
-const textPart = (
-  part: LanguageModelV4StreamPart,
-  redact: Redact,
-  kind: 'text' | 'reasoning',
-): LanguageModelV4StreamPart => {
-  if (part.type !== 'text-delta' && part.type !== 'reasoning-delta') return part
-  const delta = redact(part.delta, { kind })
-  return typeof delta === 'string' ? { ...part, delta } : part
+const parsedInput = (input: string): unknown => {
+  try {
+    return JSON.parse(input) as unknown
+  } catch {
+    return input
+  }
 }
 
-const toolPart = (part: LanguageModelV4StreamPart, redact: Redact): LanguageModelV4StreamPart => {
-  if (part.type === 'tool-call') {
-    const input = redact(JSON.parse(part.input), { kind: 'tool-input', toolName: part.toolName })
-    return { ...part, input: JSON.stringify(input ?? {}) }
+const redactedPartOf = (args: {
+  part: LanguageModelV4StreamPart
+  redact: Redact
+  stream: ReturnType<typeof redactStreamOf>
+  names: Map<string, string>
+}): LanguageModelV4StreamPart[] => {
+  const part = args.part
+  const redact = args.redact
+  if (part.type === 'text-delta' || part.type === 'reasoning-delta') {
+    const kind = part.type === 'text-delta' ? 'text' : 'reasoning'
+    const text = args.stream.push({ key: `${kind}:${part.id}`, kind, text: part.delta })
+    return text === '' ? [] : [{ ...part, delta: text }]
   }
+  if (part.type === 'text-end' || part.type === 'reasoning-end') {
+    const kind = part.type === 'text-end' ? 'text' : 'reasoning'
+    const held = args.stream.flush(`${kind}:${part.id}`)
+    const delta: LanguageModelV4StreamPart[] =
+      held === ''
+        ? []
+        : [
+            {
+              type: part.type === 'text-end' ? 'text-delta' : 'reasoning-delta',
+              id: part.id,
+              delta: held,
+            },
+          ]
+    return [...delta, part]
+  }
+  if (part.type === 'tool-input-start') {
+    args.names.set(part.id, part.toolName)
+    return [part]
+  }
+  if (part.type === 'tool-input-delta') {
+    const text = args.stream.push({
+      key: `input:${part.id}`,
+      kind: 'tool-input',
+      text: part.delta,
+      toolName: args.names.get(part.id),
+    })
+    return text === '' ? [] : [{ ...part, delta: text }]
+  }
+  if (part.type === 'tool-input-end') {
+    const held = args.stream.flush(`input:${part.id}`)
+    const delta: LanguageModelV4StreamPart[] =
+      held === '' ? [] : [{ type: 'tool-input-delta', id: part.id, delta: held }]
+    return [...delta, part]
+  }
+  if (part.type === 'tool-call')
+    return [
+      {
+        ...part,
+        input: JSON.stringify(
+          redact(parsedInput(part.input), { kind: 'tool-input', toolName: part.toolName }) ?? {},
+        ),
+      },
+    ]
   if (part.type === 'tool-result') {
     const redacted = redact(part.result, { kind: 'tool-output', toolName: part.toolName })
-    return {
-      ...part,
-      result: JSON.parse(JSON.stringify(redacted ?? null)) as typeof part.result,
-    }
+    return [{ ...part, result: JSON.parse(JSON.stringify(redacted ?? null)) as typeof part.result }]
   }
-  return part
+  if (part.type === 'error')
+    return [
+      {
+        ...part,
+        error: new Error(
+          String(
+            redact(part.error instanceof Error ? part.error.message : String(part.error), {
+              kind: 'text',
+            }),
+          ),
+        ),
+      },
+    ]
+  return [part]
 }
 
-const redactedPart = (
-  part: LanguageModelV4StreamPart,
-  redact: Redact,
-): LanguageModelV4StreamPart => {
-  if (part.type === 'text-delta') return textPart(part, redact, 'text')
-  if (part.type === 'reasoning-delta') return textPart(part, redact, 'reasoning')
-  return toolPart(part, redact)
+const redactingEmit = (args: {
+  emit: TurnSink
+  redact: Redact
+}): ((part: LanguageModelV4StreamPart) => void) => {
+  if (args.redact === noRedaction) return (part) => args.emit(part)
+  const stream = redactStreamOf(args.redact)
+  const names = new Map<string, string>()
+  return (part) => {
+    for (const next of redactedPartOf({ part, redact: args.redact, stream, names })) args.emit(next)
+  }
 }
 
 type TurnParts = {
@@ -174,7 +237,7 @@ export const runAtlasTurn = async <T = unknown>(args: {
   redact?: Redact | undefined
 }): Promise<TurnSettled<T>> => {
   const redact = args.redact ?? noRedaction
-  const emit = (part: LanguageModelV4StreamPart): void => args.emit(redactedPart(part, redact))
+  const emit = redactingEmit({ emit: args.emit, redact })
   let reason: EFinishReason = EFinishReason.Stop
   let chunkUsage: ModelUsage | undefined
   let failure: Error | undefined
@@ -276,8 +339,13 @@ export const runAtlasTurn = async <T = unknown>(args: {
     }
   if (!streamedText && typeof outcome.text === 'string' && outcome.text.length > 0) {
     const id = 'atlas-text'
+    const text = redact(outcome.text, { kind: 'text' })
     args.emit({ type: 'text-start', id })
-    emit({ type: 'text-delta', id, delta: outcome.text })
+    args.emit({
+      type: 'text-delta',
+      id,
+      delta: typeof text === 'string' ? text : outcome.text,
+    })
     args.emit({ type: 'text-end', id })
   }
   return {

@@ -130,6 +130,55 @@ describe('streaming a stored thread into UI chunks', () => {
 })
 
 describe('streaming a live turn into UI chunks', () => {
+  const liveStep = { runId: 'run-1', step: 1, attempt: 0 }
+
+  const liveChunk = (chunk: {
+    type: string
+    [key: string]: unknown
+  }): { type: string; [key: string]: unknown } => ({
+    type: 'chunk',
+    key: liveStep,
+    chunk,
+  })
+
+  test('draws two streamed text blocks and the stored row once each', async () => {
+    const live = async function* (): AsyncGenerator<{
+      type: string
+      [key: string]: unknown
+    }> {
+      yield liveChunk({ type: 'text-start', id: 't1' })
+      yield liveChunk({ type: 'text-delta', id: 't1', text: 'first' })
+      yield liveChunk({ type: 'text-end', id: 't1' })
+      yield liveChunk({ type: 'text-start', id: 't2' })
+      yield liveChunk({ type: 'text-delta', id: 't2', text: 'second' })
+      yield liveChunk({ type: 'text-end', id: 't2' })
+      yield {
+        type: 'event',
+        event: {
+          type: 'assistant-said',
+          parts: [
+            { type: 'text', text: 'first' },
+            { type: 'text', text: 'second' },
+          ],
+          id: 'e1',
+          seq: 1,
+          threadId: 'thread-1',
+          runId: 'run-1',
+          depth: 0,
+          at: '2026-12-19T00:00:00.000Z',
+        },
+      }
+      yield { type: 'turn-end', outcome: { status: 'completed', runId: 'run-1' } }
+    }
+
+    const messages = await collect(toUIMessageStream(live()))
+    const text = messages.flatMap((message) =>
+      message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+    )
+
+    expect(text.join('')).toBe('firstsecond')
+  })
+
   test('shows the reply and the settled tool call', async () => {
     await withChat(async (chat) => {
       const tools = writeTool([])

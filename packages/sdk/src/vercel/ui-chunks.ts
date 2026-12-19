@@ -30,9 +30,6 @@ export type UiStreamOptions = RestoreChatOptions & {
 
 export const FAILED_TOOL_TEXT = 'The tool call failed.'
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
 export const redactOf = (redact: Redact | undefined): Redact => redact ?? noRedaction
 
 export type StoredRow = Event | RecordEvent
@@ -55,8 +52,8 @@ export const redactedText = (args: {
   kind: 'text' | 'reasoning'
   text: string
 }): string => {
-  const redacted = args.redact({ text: args.text }, { kind: args.kind })
-  return isRecord(redacted) && typeof redacted.text === 'string' ? redacted.text : args.text
+  const redacted = args.redact(args.text, { kind: args.kind })
+  return typeof redacted === 'string' ? redacted : args.text
 }
 
 const shownInputOf = (args: { redact: Redact; toolName: string; input: unknown }): unknown =>
@@ -132,7 +129,10 @@ export const toolChunks = (args: {
       {
         type: 'tool-output-error',
         toolCallId: args.callId,
-        errorText: args.errorText ?? FAILED_TOOL_TEXT,
+        errorText:
+          args.errorText === undefined
+            ? FAILED_TOOL_TEXT
+            : redactedText({ redact: args.redact, kind: 'text', text: args.errorText }),
       },
     ]
   if (args.state === 'output-denied')
@@ -143,13 +143,18 @@ export const toolChunks = (args: {
   }
   if (args.state === 'approval-requested' && args.approval !== undefined) {
     const reason = args.approval.requestReason
+    if (reason === undefined || reason === '')
+      return [
+        ...chunks,
+        { type: 'tool-approval-request', approvalId: args.approval.id, toolCallId: args.callId },
+      ]
     return [
       ...chunks,
       {
         type: 'tool-approval-request',
         approvalId: args.approval.id,
         toolCallId: args.callId,
-        ...(reason === undefined || reason === '' ? {} : { reason }),
+        reason: redactedText({ redact: args.redact, kind: 'text', text: reason }),
       },
     ]
   }

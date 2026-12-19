@@ -7,7 +7,7 @@ import { Chat } from 'chat'
 import { z } from 'zod'
 
 import { createAgent, type Agent, type Redact } from '../../index'
-import { chatAgent } from '../index'
+import { chatAgent, type ChatAgentOptions } from '../index'
 import { chatThreadIdOf } from '../thread-id'
 import { fakeAdapter, messageOf } from './fake-adapter'
 
@@ -32,6 +32,10 @@ type BridgeArgs = {
   steps: readonly ScriptedModelStep[]
   redact?: Redact | undefined
   onError?: ((error: unknown) => void) | undefined
+  authorizeApproval?: ChatAgentOptions['authorizeApproval']
+  approvals?: boolean | undefined
+  maxAgents?: number | undefined
+  onAgent?: ((agent: Agent, threadId: string) => void) | undefined
 }
 
 const openBridge = async (args: BridgeArgs) => {
@@ -42,11 +46,16 @@ const openBridge = async (args: BridgeArgs) => {
     bot: opened.bot,
     ...(args.redact === undefined ? {} : { redact: args.redact }),
     ...(args.onError === undefined ? {} : { onError: args.onError }),
+    ...(args.approvals === undefined ? {} : { approvals: args.approvals }),
+    ...(args.maxAgents === undefined ? {} : { maxAgents: args.maxAgents }),
+    ...(args.authorizeApproval === undefined ? {} : { authorizeApproval: args.authorizeApproval }),
     agent: ({ threadId: id }) => {
       threads.push(id)
       const model = new ScriptedModel([...args.steps])
       models.push(model)
-      return createAgent({ model, threadId: id, analytics: false })
+      const agent = createAgent({ model, threadId: id, analytics: false })
+      args.onAgent?.(agent, id)
+      return agent
     },
   })
   return { ...opened, models, threads }
@@ -140,6 +149,26 @@ describe('answering a Chat SDK thread with an Atlas agent', () => {
     expect(texts).toContain('[secret]')
   })
 
+  test('keeps a secret split across deltas out of every streamed render', async () => {
+    const secret = 'sk-live-123'
+    const redact: Redact = (value) =>
+      typeof value === 'string' ? value.replaceAll(secret, '[secret]') : value
+    const bridge = await openBridge({
+      steps: [{ text: `The key is ${secret}.`, streamMs: 4 }],
+      redact,
+    })
+
+    await bridge.bot.processMessage(
+      bridge.fake.adapter,
+      threadId,
+      messageOf({ id: 'm1', threadId, text: 'Show the key', isMention: true }),
+    )
+
+    const leaked = bridge.fake.recorded.filter((row) => row.text.includes(secret))
+    expect(leaked).toEqual([])
+    expect(postedText(bridge.fake.recorded)).toContain('[secret]')
+  })
+
   test('reports a handler failure instead of failing the webhook', async () => {
     const failures: unknown[] = []
     const opened = await openBot()
@@ -160,10 +189,37 @@ describe('answering a Chat SDK thread with an Atlas agent', () => {
     expect(failures).toHaveLength(1)
     expect(failures[0]).toBeInstanceOf(Error)
   })
+
+  test('closes the least recently used agent when the cache passes its bound', async () => {
+    const closed: string[] = []
+    const bridge = await openBridge({
+      steps: [{ text: 'first' }, { text: 'second' }],
+      maxAgents: 1,
+      onAgent: (agent, id) => {
+        agent.close = async () => {
+          closed.push(id)
+          return agent.status()
+        }
+      },
+    })
+
+    await bridge.bot.processMessage(
+      bridge.fake.adapter,
+      threadId,
+      messageOf({ id: 'm1', threadId, text: 'One', isMention: true }),
+    )
+    await bridge.bot.processMessage(
+      bridge.fake.adapter,
+      'fake:C1:t2',
+      messageOf({ id: 'm2', threadId: 'fake:C1:t2', text: 'Two', isMention: true }),
+    )
+
+    expect(closed).toContain(`chat:${threadId}`)
+  })
 })
 
 describe('answering a tool approval from the channel', () => {
-  test('posts a card and runs the approved tool on the next turn', async () => {
+  const openApproval = async (args: { approvals?: boolean | undefined } = {}) => {
     const opened = await openBot()
     const ran: string[] = []
     const model = new ScriptedModel([
@@ -173,6 +229,7 @@ describe('answering a tool approval from the channel', () => {
     let created: Agent | undefined
     chatAgent({
       bot: opened.bot,
+      ...(args.approvals === undefined ? {} : { approvals: args.approvals }),
       agent: ({ threadId: id }) => {
         created = createAgent({
           model,
@@ -193,6 +250,31 @@ describe('answering a tool approval from the channel', () => {
         return created
       },
     })
+    return { ...opened, ran, created: () => created }
+  }
+
+  const press = async (args: {
+    opened: Awaited<ReturnType<typeof openApproval>>
+    callId: string
+    user: typeof user
+    actionId?: string
+  }) => {
+    await args.opened.bot.processAction(
+      {
+        actionId: args.actionId ?? 'atlas-approve',
+        adapter: args.opened.fake.adapter,
+        messageId: 'card-1',
+        raw: {},
+        threadId,
+        value: args.callId,
+        user: args.user,
+      },
+      undefined,
+    )
+  }
+
+  test('posts a card and runs the approved tool on the next turn', async () => {
+    const opened = await openApproval()
 
     await opened.bot.processMessage(
       opened.fake.adapter,
@@ -201,24 +283,48 @@ describe('answering a tool approval from the channel', () => {
     )
 
     expect(opened.fake.recorded.some((row) => row.text === '[card]')).toBe(true)
-    expect(ran).toEqual([])
-    const callId = (await created?.status())?.callId
+    expect(opened.ran).toEqual([])
+    const callId = (await opened.created()?.status())?.callId
     if (callId === undefined) throw new Error('The turn did not pause for an approval')
 
-    await opened.bot.processAction(
-      {
-        actionId: 'atlas-approve',
-        adapter: opened.fake.adapter,
-        messageId: 'card-1',
-        raw: {},
-        threadId,
-        value: callId,
-        user,
-      },
-      undefined,
+    await press({ opened, callId, user })
+
+    expect(opened.ran).toEqual(['charged 5'])
+    expect(postedText(opened.fake.recorded)).toContain('Charged 5.')
+  })
+
+  test('refuses an approval from someone other than the starter', async () => {
+    const opened = await openApproval()
+
+    await opened.bot.processMessage(
+      opened.fake.adapter,
+      threadId,
+      messageOf({ id: 'm1', threadId, text: 'Charge 5', isMention: true }),
+    )
+    const callId = (await opened.created()?.status())?.callId
+    if (callId === undefined) throw new Error('The turn did not pause for an approval')
+
+    await press({
+      opened,
+      callId,
+      user: { ...user, userId: 'U2', userName: 'someone-else' },
+    })
+
+    expect(opened.ran).toEqual([])
+    expect(postedText(opened.fake.recorded)).toContain('Only the person who started')
+  })
+
+  test('offers a plain text notice when approvals are turned off', async () => {
+    const opened = await openApproval({ approvals: false })
+
+    await opened.bot.processMessage(
+      opened.fake.adapter,
+      threadId,
+      messageOf({ id: 'm1', threadId, text: 'Charge 5', isMention: true }),
     )
 
-    expect(ran).toEqual(['charged 5'])
-    expect(postedText(opened.fake.recorded)).toContain('Charged 5.')
+    expect(opened.fake.recorded.some((row) => row.text === '[card]')).toBe(false)
+    expect(postedText(opened.fake.recorded)).toContain('Approvals are off')
+    expect(opened.ran).toEqual([])
   })
 })

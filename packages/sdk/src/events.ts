@@ -2,6 +2,9 @@ import type { Event } from '@dltech/atlas-core'
 
 import type { AgentOutputEvent, TurnOutcome } from '@dltech/atlas-agent'
 
+import type { Redact } from './redact'
+import { agentEventEgressOf } from './redact-event'
+
 export type AgentEvent =
   | AgentOutputEvent
   | { type: 'event'; event: Event }
@@ -37,6 +40,14 @@ class EventStream {
 export class EventHub {
   private readonly listeners = new Set<Handler>()
   private readonly streams = new Set<EventStream>()
+  private readonly egress: ReturnType<typeof agentEventEgressOf>
+
+  constructor(
+    private readonly observe?: (event: AgentEvent) => void,
+    redact?: Redact | undefined,
+  ) {
+    this.egress = agentEventEgressOf(redact)
+  }
 
   on<K extends AgentEvent['type']>(
     kind: K,
@@ -52,10 +63,12 @@ export class EventHub {
     }
   }
 
-  constructor(private readonly observe?: (event: AgentEvent) => void) {}
-
   emit(event: AgentEvent): void {
     this.observe?.(event)
+    for (const outward of this.egress(event)) this.deliver(outward)
+  }
+
+  private deliver(event: AgentEvent): void {
     for (const stream of this.streams) stream.push(event)
     for (const handler of this.listeners) handler(event)
   }

@@ -43,7 +43,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const { model, tracedModel, trace } = modelOf(options)
   const threadId = toThreadId(options.threadId ?? 'main')
   const cwd = options.cwd ?? process.cwd()
-  const hub = new EventHub((event) => controls.observe(event))
+  const hub = new EventHub((event) => controls.observe(event), options.redact)
   const userPlugins = options.plugins ?? []
   const plugins =
     options.sandbox === undefined ? userPlugins : [...userPlugins, sandboxStatePlugin()]

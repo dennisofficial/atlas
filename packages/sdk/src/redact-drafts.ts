@@ -1,11 +1,24 @@
-import type { EventDraft } from '@dltech/atlas-core'
+import type { EventDraft, RecordEvent } from '@dltech/atlas-core'
 
 import { noRedaction, type Redact } from './redact'
+
+type Body = EventDraft | RecordEvent
+
+type RedactBodyOptions = {
+  /** Leave the operational tool call input raw, because the loop replays it after a restart. */
+  keepToolInput?: boolean | undefined
+}
 
 const textOf = (value: unknown, redact: Redact, kind: 'text' | 'reasoning'): string => {
   const redacted = redact(value, { kind })
   return typeof redacted === 'string' ? redacted : String(value)
 }
+
+const toolInputOf = (args: { input: unknown; toolName: string; redact: Redact }): unknown =>
+  args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
+
+const toolOutputOf = (args: { output: unknown; toolName: string; redact: Redact }): unknown =>
+  args.redact(args.output, { kind: 'tool-output', toolName: args.toolName })
 
 const redactParts = (
   parts: readonly { type: string }[],
@@ -21,35 +34,76 @@ const redactParts = (
     return part
   })
 
-const redactDraft = (draft: EventDraft, redact: Redact): EventDraft => {
-  if (redact === noRedaction) return draft
-  if (draft.type === 'user-said') {
-    return { ...draft, text: textOf(draft.text, redact, 'text') }
-  }
-  if (draft.type === 'assistant-said') {
-    return { ...draft, parts: redactParts(draft.parts, redact) as typeof draft.parts }
-  }
-  if (draft.type === 'tool-called') {
-    return { ...draft, input: redact(draft.input, { kind: 'tool-input', toolName: draft.name }) }
-  }
-  if (draft.type === 'tool-result') {
+const redactedBodyOf = (args: { body: Body; redact: Redact; options: RedactBodyOptions }): Body => {
+  const { body, redact } = args
+  if (body.type === 'user-said') return { ...body, text: textOf(body.text, redact, 'text') }
+  if (body.type === 'assistant-said')
+    return { ...body, parts: redactParts(body.parts, redact) as typeof body.parts }
+  if (body.type === 'tool-called')
+    return args.options.keepToolInput === true
+      ? body
+      : { ...body, input: toolInputOf({ input: body.input, toolName: body.name, redact }) }
+  if (body.type === 'tool-result')
     return {
-      ...draft,
-      output: redact(draft.output, { kind: 'tool-output', toolName: draft.name }),
-      ...(draft.modelText === undefined
+      ...body,
+      output: toolOutputOf({ output: body.output, toolName: body.name, redact }),
+      ...(body.modelText === undefined
         ? {}
-        : { modelText: textOf(draft.modelText, redact, 'text') }),
+        : { modelText: textOf(body.modelText, redact, 'text') }),
+      ...(body.error === undefined
+        ? {}
+        : { error: { message: textOf(body.error.message, redact, 'text') } }),
     }
-  }
-  return draft
+  if (body.type === 'tool-denied') return { ...body, reason: textOf(body.reason, redact, 'text') }
+  if (body.type === 'approval-requested')
+    return { ...body, reason: textOf(body.reason, redact, 'text') }
+  if (body.type === 'tool-parked')
+    return body.request === undefined
+      ? body
+      : {
+          ...body,
+          request: redact(body.request, {
+            kind: 'tool-input',
+            toolName: body.name,
+          }) as typeof body.request,
+        }
+  return body
+}
+
+/** Redact one event body before it is persisted or leaves the process. */
+export const redactedBody = <T extends Body>(args: {
+  body: T
+  redact: Redact | undefined
+  keepToolInput?: boolean | undefined
+}): T => {
+  const redact = args.redact ?? noRedaction
+  if (redact === noRedaction) return args.body
+  return redactedBodyOf({
+    body: args.body,
+    redact,
+    options: { keepToolInput: args.keepToolInput },
+  }) as T
 }
 
 /** Apply a redactor to every stored field that can hold a secret. */
 export const redactedDrafts = (args: {
   drafts: readonly EventDraft[]
   redact: Redact | undefined
+  keepToolInput?: boolean | undefined
 }): readonly EventDraft[] => {
   const redact = args.redact ?? noRedaction
   if (redact === noRedaction) return args.drafts
-  return args.drafts.map((draft) => redactDraft(draft, redact))
+  return args.drafts.map((body) =>
+    redactedBodyOf({ body, redact, options: { keepToolInput: args.keepToolInput } }),
+  ) as readonly EventDraft[]
+}
+
+/** Apply a redactor to stored rows on their way out, tool inputs included. */
+export const redactedRows = (args: {
+  rows: readonly RecordEvent[]
+  redact: Redact | undefined
+}): readonly RecordEvent[] => {
+  const redact = args.redact ?? noRedaction
+  if (redact === noRedaction) return args.rows
+  return args.rows.map((row) => redactedBodyOf({ body: row, redact, options: {} }) as RecordEvent)
 }

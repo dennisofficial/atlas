@@ -24,9 +24,30 @@ export const chatGroups: readonly ReferenceGroupProse[] = [
             'Rewrite text before it reaches the channel. Defaults to the agent’s own redactor.',
           subscribe: 'Follow a thread after the first mention. Defaults to true.',
           approvals:
-            'Offer Approve and Deny buttons when a tool call needs a person. Defaults to true.',
+            'Offer Approve and Deny buttons when a tool call needs a person. Defaults to true. When false, the bridge posts a plain notice instead of buttons.',
+          authorizeApproval:
+            'Decide who may answer an approval. Defaults to the person whose message started the paused turn; with no recorded starter, the default denies.',
+          maxAgents:
+            'How many thread agents the bridge keeps before it closes the least recently used. Defaults to 100.',
           inbox: 'Write each message to the durable inbox, keyed by the platform message id.',
           onError: 'Receives a handler failure. Defaults to `console.error`.',
+        },
+      },
+      {
+        name: 'ChatUser',
+        summary: 'The person who sent a message or pressed a button.',
+        members: {
+          userId: 'The platform user id.',
+          userName: 'The platform handle.',
+        },
+      },
+      {
+        name: 'ChatApprovalRequest',
+        summary: 'The call a person is asked to approve. Its text fields are already redacted.',
+        members: {
+          callId: 'The tool call the answer applies to.',
+          toolName: 'The tool the call names, when the thread records it.',
+          reason: 'The reason the model gave, when the thread records it.',
         },
       },
       {
@@ -124,6 +145,8 @@ export const chatGroups: readonly ReferenceGroupProse[] = [
           result: 'The turn result.',
           redact: 'Rewrites the reply before it reaches the channel.',
           streamed: 'Whether text already reached the channel.',
+          interactive:
+            'Post Approve and Deny buttons. When false, post a plain notice that the tool will not run.',
         },
       },
     ],

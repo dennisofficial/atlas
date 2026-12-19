@@ -1,4 +1,5 @@
 import type { Redact } from '../redact'
+import { textStreamOf } from '../redact-stream'
 import type { Agent } from '../types'
 
 export type LiveText = {
@@ -57,26 +58,39 @@ const textQueue = (): TextQueue => {
 /** The agent's text as it streams, one step separated from the next by a paragraph break. */
 export const liveText = (args: { agent: Pick<Agent, 'on'>; redact: Redact }): LiveText => {
   const queue = textQueue()
+  const stream = textStreamOf(args.redact)
   let wroteText = false
   let streamed = false
   let stepBreak = false
-  const render = (text: string): string => {
-    const redacted = args.redact(text, { kind: 'text' })
-    return typeof redacted === 'string' ? redacted : text
-  }
-  const offChunk = args.agent.on('chunk', (event) => {
-    if (event.chunk.type !== 'text-delta') return
-    const text = render(event.chunk.text)
+  let blockId = 'text'
+  const pushText = (text: string): void => {
+    if (text === '') return
     if (stepBreak) queue.push('\n\n')
     stepBreak = false
     wroteText = true
-    if (text !== '') streamed = true
+    streamed = true
     queue.push(text)
+  }
+  const offChunk = args.agent.on('chunk', (event) => {
+    const chunk = event.chunk
+    if (chunk.type === 'text-start') {
+      blockId = chunk.id
+      return
+    }
+    if (chunk.type === 'text-delta') {
+      pushText(stream.push({ key: blockId, kind: 'text', text: chunk.text }))
+      return
+    }
+    if (chunk.type === 'text-end') pushText(stream.flush(blockId))
   })
   const offStep = args.agent.on('step-end', () => {
+    pushText(stream.flush(blockId))
     stepBreak = wroteText
   })
-  const offTurn = args.agent.on('turn-end', () => queue.end())
+  const offTurn = args.agent.on('turn-end', () => {
+    pushText(stream.flush(blockId))
+    queue.end()
+  })
   const stop = (): void => {
     offChunk()
     offStep()

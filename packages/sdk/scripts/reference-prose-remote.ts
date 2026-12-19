@@ -24,7 +24,9 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         summary: 'One ordered batch of events for one live stream.',
         members: {
           streamId: 'One live stream: a thread id or a run id.',
-          seq: 'A batch number. A retried batch keeps its number, so the receiver can drop a duplicate.',
+          epoch:
+            'One producer run. A restarted producer gets a new epoch, so its batch numbers start again.',
+          seq: 'A batch number within the epoch. A retried batch keeps its number, so the receiver can drop a duplicate.',
           events: 'The events in the batch.',
           dropped: 'Events the sender dropped to bound its buffer, before this batch.',
         },
@@ -60,6 +62,8 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           ...authMembers,
           url: 'The absolute URL that receives the batches.',
           streamId: 'One live stream: a thread id or a run id.',
+          redact:
+            'Rewrite each event before it is queued. Pass the agent’s own redactor for raw events.',
           fetch: 'A fetch implementation. Defaults to the global `fetch`.',
           flushBytes: 'Send once this many bytes are queued. Defaults to 32 KiB.',
           maxBufferBytes: 'Drop new events past this many buffered bytes. Defaults to 256 KiB.',
@@ -98,15 +102,19 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         name: 'RemoteEventHub',
         summary: 'The in-memory meeting point between an event sink and its readers.',
         members: {
-          accept: 'Stores one batch. A batch whose number is not newer is a duplicate.',
+          accept:
+            'Stores one batch. A batch whose number is not newer under its epoch is a duplicate.',
           subscribe: 'Reads the events of one stream, starting after `after` events.',
-          cursor: 'Counts the events the hub holds for one stream.',
+          cursor:
+            'Counts the events stored for one stream, including the oldest that were dropped.',
+          release: 'Forgets one stream once its last reader has gone.',
           close: 'Wakes every reader and ends its stream.',
         },
       },
       {
         name: 'createEventHub',
-        summary: 'An in-memory meeting point between a remote event sink and its readers.',
+        summary:
+          'An in-memory meeting point between a remote event sink and its readers. It bounds each stream and closes the least recently used one; the old events it drops move the cursor forward.',
       },
       {
         name: 'HandlerAuth',

@@ -23,6 +23,7 @@ const localFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Respo
 const sink = httpEventSink({
   url: 'https://app.example.com/api/agent/events',
   streamId: 'trip',
+  redact: agent.redact,
   fetch: localFetch,
 })
 

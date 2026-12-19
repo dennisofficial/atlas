@@ -197,7 +197,11 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   }): Promise<Event[]> {
     await this.ensureHydrated(args.threadId)
     args.signal?.throwIfAborted()
-    const drafts = redactedDrafts({ drafts: args.drafts, redact: this.args.redact })
+    const drafts = redactedDrafts({
+      drafts: args.drafts,
+      redact: this.args.redact,
+      keepToolInput: true,
+    })
     const envelopes = this.envelopesFor({ ...args, count: drafts.length })
     const stamped: Event[] = []
     for (let index = 0; index < drafts.length; index += 1) {
@@ -235,7 +239,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       if (!parsed.success) throw new SdkEventNotDeclaredError(typeOf(draft))
       const core = eventBodySchema.safeParse(parsed.data)
       if (!core.success || redact === noRedaction) return parsed.data
-      return redactedDrafts({ drafts: [core.data], redact })[0] ?? parsed.data
+      return redactedDrafts({ drafts: [core.data], redact, keepToolInput: true })[0] ?? parsed.data
     })
     const envelopes = this.envelopesFor({
       threadId: args.threadId,

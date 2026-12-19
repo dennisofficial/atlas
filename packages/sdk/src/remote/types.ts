@@ -4,7 +4,9 @@ export type RemoteEvent = { type: string }
 export type RemoteBatch = {
   /** One live stream: a thread id or a run id. The receiver keeps a cursor per stream. */
   streamId: string
-  /** A batch number. A retried batch keeps its number, so the receiver can drop a duplicate. */
+  /** One producer run. A restarted producer gets a new epoch, so its batch numbers start again. */
+  epoch?: string | undefined
+  /** A batch number within the epoch. A retried batch keeps its number, so the receiver drops it. */
   seq: number
   events: readonly RemoteEvent[]
   /** Events the sender dropped to bound its buffer, before this batch. */
@@ -25,9 +27,16 @@ export type EventSink = {
   stats(): SinkStats
 }
 
+import type { Redact } from '../redact'
+
 export type RemoteAuth = {
   /** A bearer token, sent as `Authorization: Bearer <token>`. */
   token?: string | undefined
   /** Extra headers to send, evaluated per request. */
   headers?: (() => Record<string, string> | Promise<Record<string, string>>) | undefined
+}
+
+export type RemoteEgress = {
+  /** Rewrite an event before it leaves the process. */
+  redact?: Redact | undefined
 }
