@@ -37,5 +37,6 @@ export type RuntimeSnapshot = {
   live: boolean
   pendingInputs: number
   mark?: LifecycleMark | undefined
+  /** The highest unconsumed inbox id, when the thread has pending inputs. */
   lastPendingId?: number | undefined
 }

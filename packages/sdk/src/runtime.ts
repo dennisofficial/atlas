@@ -55,6 +55,11 @@ export type JobRecord = {
   plan: string
   /** The thread's committed event sequence when the job first began. */
   fromSeq: number
+  /**
+   * The highest inbox id the job's own turn consumed. Recorded when the job supplies no input, so
+   * a retry recovers that turn and not a later one.
+   */
+  inboxThrough?: number | undefined
   /** The terminal result, once the job finished. */
   result?: unknown
 }
@@ -62,7 +67,12 @@ export type JobRecord = {
 /** The durable record that lets a repeated job return its first result. */
 export type JobLedger = {
   /** Record the plan, or return the record an earlier attempt already wrote. */
-  begin(args: { jobId: string; plan: string; fromSeq: number }): Promise<JobRecord>
+  begin(args: {
+    jobId: string
+    plan: string
+    fromSeq: number
+    inboxThrough?: number | undefined
+  }): Promise<JobRecord>
   settle(args: { jobId: string; result: unknown }): Promise<void>
   read(jobId: string): Promise<JobRecord | undefined>
 }

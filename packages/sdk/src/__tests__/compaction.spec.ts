@@ -179,6 +179,38 @@ describe('default compaction', () => {
     expect(JSON.stringify(lastTurn.at(-1)?.assembled)).toContain('summary three')
   })
 
+  test('each chunked summary request keeps only the running summary and the next chunk', async () => {
+    const model = smallWindow([
+      { calls: [{ callId: 'c1', name: 'read', input: {} }], usage: withUsage(big) },
+      { text: 'summary one' },
+      { text: 'summary two' },
+      { text: 'summary three' },
+      { text: 'after compaction' },
+    ])
+    const agent = createAgent({ model, tools: readTool() })
+
+    await agent.send('x'.repeat(18_000))
+
+    const summaries = model.requests.filter(
+      (request) => request.call?.purpose === EModelPurpose.Summary,
+    )
+    expect(summaries).toHaveLength(3)
+    const sizes = summaries.map((request) =>
+      request.assembled.messages.reduce(
+        (total, entry) =>
+          total +
+          entry.message.content.reduce(
+            (sum, part) => sum + (part.type === 'text' ? part.text.length : 0),
+            0,
+          ),
+        0,
+      ),
+    )
+    for (const size of sizes) expect(size).toBeLessThan(8_500)
+    expect(JSON.stringify(summaries[1]?.assembled)).toContain('summary one')
+    expect(JSON.stringify(summaries[2]?.assembled)).toContain('summary two')
+  })
+
   test('the summary reads long prose in full instead of truncating it', async () => {
     const tail = 'zzzz the end of the operator message'
     const long = `${'p'.repeat(5_000)} ${tail}`

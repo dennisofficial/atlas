@@ -115,6 +115,49 @@ describe('runAgentTurnStep job identity', () => {
     expect(inputs).toHaveLength(2)
   })
 
+  test('a retry of a job with no input returns the turn it ran, not a newer one', async () => {
+    const db = await database()
+    const runtime = sqliteRuntime(db)
+    const dying = {
+      ...runtime,
+      jobs: {
+        begin: (args: Parameters<NonNullable<AgentRuntime['jobs']>['begin']>[0]) =>
+          runtime.jobs!.begin(args),
+        read: (jobId: string) => runtime.jobs!.read(jobId),
+        settle: async () => {
+          throw new Error('the process died before it recorded the result')
+        },
+      },
+    }
+    const opener = await agentOf({ db, script: [] })
+    await opener.enqueue('one')
+
+    await expect(
+      runAgentTurnStep({
+        createAgent: () => agentOf({ db, runtime: dying, script: [{ text: 'first answer' }] }),
+        threadId: 'wf-no-input',
+        jobId: 'run-5:0',
+      }),
+    ).rejects.toThrow('the process died')
+
+    const secondOpener = await agentOf({ db, script: [] })
+    await secondOpener.enqueue('two')
+    const second = await runAgentTurnStep({
+      createAgent: () => agentOf({ db, script: [{ text: 'second answer' }] }),
+      threadId: 'wf-no-input',
+      jobId: 'run-5:1',
+    })
+    expect(second.text).toBe('second answer')
+
+    const retried = await runAgentTurnStep({
+      createAgent: () => agentOf({ db, runtime, script: [] }),
+      threadId: 'wf-no-input',
+      jobId: 'run-5:0',
+    })
+
+    expect(retried).toEqual(completed('first answer'))
+  })
+
   test('rejects a job id that is reused for different work', async () => {
     const db = await database()
     const job: AgentTurnJob = {

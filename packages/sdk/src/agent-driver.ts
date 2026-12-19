@@ -33,6 +33,7 @@ export const agentOf = <T>(args: {
     })
   }
   return {
+    threadId,
     status: () => driver.status(),
     snapshot: async () => {
       const { events, status } = await driver.snapshot()

@@ -7,6 +7,9 @@ type Entry = { drafts: EventDraft[]; wakesTurn: boolean }
 
 export type PostOptions = { idempotencyKey?: string | undefined }
 
+const stampedDraft = (row: { id: number; draft: EventDraft }): EventDraft =>
+  row.draft.type === 'user-said' ? { ...row.draft, inboxId: row.id } : row.draft
+
 export class SdkIntake implements AgentIntake {
   private queue: Entry[] = []
   private readonly listeners = new Set<() => void>()
@@ -77,7 +80,7 @@ export class SdkIntake implements AgentIntake {
     if (this.lease) {
       await this.writes
       const rows = await this.lease.pending()
-      const drafts = rows.map((row) => row.draft)
+      const drafts = rows.map((row) => stampedDraft(row))
       const ids = rows.map((row) => row.id)
       return {
         consumedInboxIds: ids,

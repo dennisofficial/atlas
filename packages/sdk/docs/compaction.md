@@ -11,7 +11,7 @@ The SDK runs the turn's conversation as a thread. Before a model step, it measur
 - The recent turns stay beside the summary: up to 20,000 tokens, or half the threshold when that is smaller.
 - Tool results in the kept turns are shortened to 2,000 characters. User and assistant prose is never shortened, and the summary reads it in full.
 
-The model writes the summary with the same model the turn uses, as a separate call. The summary is a stored event, so a conversation that continues after a restart still reads it. A later compaction reads the earlier summary and the turns since, then writes one newer summary that replaces the older one in the request. A thread that compacts repeatedly never carries two summaries at once. The summary's tokens and cost are part of `result.spend`.
+The model writes the summary with the same model the turn uses, as a separate call. The summary is a stored event, so a conversation that continues after a restart still reads it. A transcript longer than one call is summarized in chunks: each call sees the summary so far and the next chunk only, so the request does not grow with the transcript. A later compaction reads the earlier summary and the turns since, then writes one newer summary that replaces the older one in the request. A thread that compacts repeatedly never carries two summaries at once. The summary's tokens and cost are part of `result.spend`.
 
 ## Tune or turn it off
 

@@ -142,4 +142,29 @@ describe('the redaction egress boundary', () => {
     expect(bodies.join('')).not.toContain(SECRET)
     expect(bodies.join('')).toContain('[redacted]')
   })
+
+  test('redacts a record row the sink is handed directly', async () => {
+    const bodies: string[] = []
+    const sink = httpEventSink({
+      url: 'http://127.0.0.1:1/events',
+      streamId: 'thread-1',
+      retries: 0,
+      intervalMs: 1,
+      redact,
+      fetch: fetchRecorder(bodies),
+    })
+    sink.push({
+      type: 'assistant-said',
+      parts: [{ type: 'text', text: `The key is ${SECRET}.` }],
+      id: 'evt-1',
+      seq: 1,
+      threadId: 'thread-1',
+      runId: 'run-1',
+      depth: 0,
+      at: '2026-12-19T00:00:00.000Z',
+    } as unknown as { type: string })
+    await sink.close()
+    expect(bodies.join('')).not.toContain(SECRET)
+    expect(bodies.join('')).toContain('[redacted]')
+  })
 })

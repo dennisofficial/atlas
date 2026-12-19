@@ -99,6 +99,12 @@ export type AgentEventEgress = {
   flush(): readonly AgentEvent[]
 }
 
+const recordRowOf = (event: AgentEvent): RecordEvent | undefined => {
+  const value = event as { seq?: unknown; threadId?: unknown }
+  if (typeof value.seq !== 'number' || typeof value.threadId !== 'string') return undefined
+  return event as unknown as RecordEvent
+}
+
 const egressOf = (redact: Redact): AgentEventEgress => {
   const stream = redactStreamOf(redact)
   const held = new Map<string, Held>()
@@ -179,6 +185,8 @@ const egressOf = (redact: Redact): AgentEventEgress => {
   }
 
   const transform = (event: AgentEvent): AgentEvent[] => {
+    const row = recordRowOf(event)
+    if (row !== undefined) return [redactedBody({ body: row, redact }) as unknown as AgentEvent]
     if (event.type === 'event')
       return [
         {

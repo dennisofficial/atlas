@@ -199,7 +199,7 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
           'The durable record of the jobs a runtime ran. `begin` returns the record an earlier attempt wrote, `settle` stores a result, and `read` returns one record.',
         members: {
           begin:
-            'Records the job’s plan and the thread sequence it started from, or returns the record a previous attempt wrote.',
+            'Records the job’s plan, the thread sequence it started from and the inbox id a turn with no input consumed, or returns the record a previous attempt wrote.',
           settle: 'Stores the job’s terminal result.',
           read: 'Reads one job record, or `undefined` when it was never begun.',
         },
@@ -211,6 +211,8 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
           jobId: 'The id its producer derived.',
           plan: 'A serialized description of the work, so a repeat with other work is refused.',
           fromSeq: 'The thread’s committed event sequence when the job first began.',
+          inboxThrough:
+            'The highest inbox id the job’s own turn consumed, when it supplied no input.',
           result: 'The terminal result, once the job finished.',
         },
       },

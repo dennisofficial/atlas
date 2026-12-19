@@ -105,12 +105,12 @@ Each `WorkflowTurn` in the `AgentWorkflowResult` names one step. The Workflow Wo
 
 The step also survives a retry between the Atlas commit and the Workflow step ending. Each turn step has a job id, `runId:turnIndex`, and the runtime records it in a job ledger: the plan of the job, the thread's committed sequence when it began, and the turn result. On a retry the step reads that record:
 - A recorded result is returned as is. The step does not run the turn again.
-- If the process died after the thread committed but before the result was recorded, the step reads the thread and rebuilds its own turn: its status, its text, and the `callId` of a paused approval. The input the step enqueued carries the job id as its `requestId`, so the rebuild finds that turn even when a later message has committed since. The typed `output` and the `spend` of that turn are not rebuilt.
+- If the process died after the thread committed but before the result was recorded, the step reads the thread and rebuilds its own turn: its status, its text, and the `callId` of a paused approval. The input the step enqueued carries the job id as its `requestId`, so the rebuild finds that turn even when a later message has committed since. A turn with no input of its own records the highest inbox id it consumed at `begin`, so its rebuild also stops at its own turn. The typed `output` and the `spend` of that turn are not rebuilt.
 - If the thread did not move, the step runs the turn. The input it enqueued carries the job id as its idempotency key, so the retry does not add a second message.
 
 The ledger needs a runtime with `jobs`, which both SQL runtimes have. Without one, a retried step runs the turn again, as before.
 
-`runtime.jobs` is a `JobLedger`. `begin` writes a `JobRecord` — the plan, `fromSeq` and, once it finishes, `result` — and returns the record an earlier attempt wrote. `settle` records the result. A job id that arrives with different work throws `JobConflictError`, so one id never stands for two turns.
+`runtime.jobs` is a `JobLedger`. `begin` writes a `JobRecord` — the plan, `fromSeq`, the inbox id through which a turn with no input ran, and, once it finishes, `result` — and returns the record an earlier attempt wrote. `settle` records the result. A job id that arrives with different work throws `JobConflictError`, so one id never stands for two turns.
 
 One `AgentWorkflowResult` holds `status`, the final `text`, and every `WorkflowTurn` with its `callId`, `reason`, `message` and `spend`. `status` is the last turn's status: `completed`, `idle`, `paused`, `failed` or `cancelled`. Compare it with `ETurnStatus`.
 

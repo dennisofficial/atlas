@@ -49,7 +49,12 @@ const lifecycleSuite = (backend: Backend): void => {
       try {
         const first = await runtime.enqueue({ threadId: thread, draft: draft('one') })
         const second = await runtime.enqueue({ threadId: thread, draft: draft('two') })
-        expect(await runtime.inspect(thread)).toEqual({ events: [], live: false, pendingInputs: 2 })
+        expect(await runtime.inspect(thread)).toEqual({
+          events: [],
+          live: false,
+          pendingInputs: 2,
+          lastPendingId: second,
+        })
 
         const lease = await runtime.claim(thread)
         await lease.append({

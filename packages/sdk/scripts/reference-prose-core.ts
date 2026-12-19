@@ -71,6 +71,7 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
         summary:
           'The handle `createAgent` returns. `send`, `resume` and `respondToApproval` settle to a `TurnResult`; the other methods read or change the thread’s lifecycle.',
         members: {
+          threadId: 'The thread this agent drives, when it was built by `createAgent`.',
           status: 'Reads the thread’s status, including queued inputs and the paused call.',
           pause: 'Pauses an active turn so it can resume later. An executing tool finishes first.',
           stop: 'Cancels the running turn, or marks an idle thread cancelled.',

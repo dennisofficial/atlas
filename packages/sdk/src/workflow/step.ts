@@ -6,6 +6,7 @@ import { EAgentStatus } from '../lifecycle'
 import { lastAssistantText } from '../last-text'
 import type { Agent } from '../types'
 import type { TurnResult } from '../types'
+import type { JobRecord } from '../runtime'
 import type { AgentTurnJob, WorkflowTurn } from './types'
 
 const callIdOf = (result: TurnResult): string | undefined =>
@@ -69,31 +70,44 @@ const settledTurnOf = async (agent: Agent<unknown>): Promise<WorkflowTurn | unde
 const recoveredTurn = async (args: {
   agent: Agent<unknown>
   job: AgentTurnJob
-  fromSeq: number
+  record: JobRecord
 }): Promise<WorkflowTurn | undefined> => {
   const rows = await args.agent.history().catch(() => [])
-  const after = rows.filter((row) => row.seq > args.fromSeq)
-  const start = startOfJob({ rows: after, job: args.job })
-  if (start === undefined) {
-    if (args.job.input !== undefined || args.job.answer !== undefined) return undefined
-    return (await committedSeq(args.agent)) <= args.fromSeq ? undefined : settledTurnOf(args.agent)
-  }
-  const from = after.findIndex((row) => row.seq === start.seq)
-  const next = after.findIndex(
+  const after = rows.filter((row) => row.seq > args.record.fromSeq)
+  const found = startOfJob({ rows: after, job: args.job, record: args.record })
+  if (found !== undefined) return rebuiltSpan({ rows: after, agent: args.agent, start: found.seq })
+  if (args.job.input !== undefined || args.job.answer !== undefined) return undefined
+  if (args.record.inboxThrough !== undefined) return undefined
+  const first = after[0]
+  if (first === undefined) return undefined
+  return rebuiltSpan({ rows: after, agent: args.agent, start: first.seq })
+}
+
+const rebuiltSpan = async (args: {
+  rows: readonly RecordEvent[]
+  agent: Agent<unknown>
+  start: number
+}): Promise<WorkflowTurn | undefined> => {
+  const from = args.rows.findIndex((row) => row.seq === args.start)
+  const next = args.rows.findIndex(
     (row, at) => at > from && (row.type === 'user-said' || row.type === 'approval-answered'),
   )
   if (next < 0) return settledTurnOf(args.agent)
-  return rebuiltTurnOf(after.slice(from, next))
+  return rebuiltTurnOf(args.rows.slice(from, next))
 }
 
 const startOfJob = (args: {
   rows: readonly RecordEvent[]
   job: AgentTurnJob
+  record: JobRecord
 }): RecordEvent | undefined => {
   if (args.job.answer !== undefined) {
     const callId = args.job.answer.callId
     return args.rows.findLast((row) => row.type === 'approval-answered' && row.callId === callId)
   }
+  const inboxThrough = args.record.inboxThrough
+  if (inboxThrough !== undefined)
+    return args.rows.findLast((row) => 'inboxId' in row && row.inboxId === inboxThrough)
   if (args.job.jobId === undefined) return undefined
   const jobId = args.job.jobId
   return args.rows.findLast((row) => row.type === 'user-said' && row.requestId === jobId)
@@ -119,6 +133,18 @@ const rebuiltTurnOf = (rows: readonly RecordEvent[]): WorkflowTurn | undefined =
   if (last.type === 'approval-requested') return { status: ETurnStatus.Paused, callId: last.callId }
   if (last.type === 'tool-parked') return { status: ETurnStatus.Paused }
   return undefined
+}
+
+const pendingThroughOf = async (args: {
+  agent: Agent<unknown>
+  job: AgentTurnJob
+}): Promise<number | undefined> => {
+  if (args.job.input !== undefined || args.job.answer !== undefined) return undefined
+  const runtime = args.agent.runtime
+  if (runtime?.inspect === undefined) return undefined
+  const threadId = args.agent.threadId ?? args.job.threadId
+  const snapshot = await runtime.inspect(threadId).catch(() => undefined)
+  return snapshot?.lastPendingId
 }
 
 const runTurn = async (args: {
@@ -151,16 +177,16 @@ export async function runAgentTurnStep(job: AgentTurnJob): Promise<WorkflowTurn>
   const ledger = agent.runtime?.jobs
   if (job.jobId === undefined || ledger === undefined) return await runTurn({ agent, job })
 
+  const inboxThrough = await pendingThroughOf({ agent, job })
   const record = await ledger.begin({
     jobId: job.jobId,
     plan: planOf(job),
     fromSeq: await committedSeq(agent),
+    ...(inboxThrough === undefined ? {} : { inboxThrough }),
   })
   if (record.result !== undefined) return record.result as WorkflowTurn
 
-  const turn =
-    (await recoveredTurn({ agent, job, fromSeq: record.fromSeq })) ??
-    (await runTurn({ agent, job }))
+  const turn = (await recoveredTurn({ agent, job, record })) ?? (await runTurn({ agent, job }))
   await ledger.settle({ jobId: job.jobId, result: turn })
   return turn
 }

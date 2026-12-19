@@ -111,6 +111,8 @@ export type CreateAgentOptions<T = unknown> = ControlOptions & {
 }
 
 export type Agent<T = unknown> = {
+  /** The thread this agent drives, when it was built by `createAgent`. */
+  readonly threadId?: string | undefined
   status(): Promise<AgentStatus>
   snapshot?(): Promise<{ status: AgentStatus; rows: readonly RecordEvent[] }>
   pause(): Promise<AgentStatus>

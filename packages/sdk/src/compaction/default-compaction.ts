@@ -16,6 +16,7 @@ import {
   tokenSpendOf,
   transcriptOfRange,
   type Event,
+  type EventRef,
   type IdPort,
   type ModelPort,
   type ModelUsage,
@@ -87,6 +88,28 @@ const coveredTranscript = (args: {
   })
 }
 
+const chunkMessagesOf = (args: {
+  running: string
+  chunk: string
+  origin: EventRef
+}): AssembledMessage[] => [
+  ...(args.running === ''
+    ? []
+    : [
+        {
+          message: {
+            role: 'assistant' as const,
+            content: [{ type: 'text' as const, text: args.running }],
+          },
+          origin: args.origin,
+        },
+      ]),
+  {
+    message: { role: 'user' as const, content: [{ type: 'text' as const, text: args.chunk }] },
+    origin: args.origin,
+  },
+]
+
 const summaryOf = async (args: {
   model: DefaultCompactionArgs['model']
   events: readonly Event[]
@@ -115,12 +138,9 @@ const summaryOf = async (args: {
   let priced = false
   let billedUsd = 0
   let billed = false
-  const messages: AssembledMessage[] = []
+  const origin = { eventId: last.id, seq: last.seq }
   for (const chunk of chunksOf({ text: opening, limit: chunkCharsOf(args.window) })) {
-    messages.push({
-      message: { role: 'user', content: [{ type: 'text', text: chunk }] },
-      origin: { eventId: last.id, seq: last.seq },
-    })
+    const messages = chunkMessagesOf({ running, chunk, origin })
     const result = await args.model.step({
       assembled: { system: [{ text: COMPACTION_PROMPT }], messages },
       tools: [],
@@ -131,12 +151,6 @@ const summaryOf = async (args: {
       .flatMap((part) => (part.type === 'text' ? [part.text] : []))
       .join('')
       .trim()
-    if (running !== '') {
-      messages.push({
-        message: { role: 'assistant', content: [{ type: 'text', text: running }] },
-        origin: { eventId: last.id, seq: last.seq },
-      })
-    }
     if (result.usage === undefined) continue
     usage = addUsage({ billed: usage, step: result.usage })
     const cost = costOf(args.model)
