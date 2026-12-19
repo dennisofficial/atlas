@@ -43,7 +43,13 @@ const pathsOf = (root: string) => ({
   docs: join(root, 'docs'),
   examples: join(root, 'examples'),
   dist: join(root, 'dist'),
-  reference: () => '## createAgent\n\n```ts\nfunction createAgent(): Agent\n```',
+  references: () => [
+    {
+      slug: 'reference',
+      title: 'SDK reference',
+      markdown: '# SDK reference\n\n## createAgent\n\n```ts\nfunction createAgent(): Agent\n```\n',
+    },
+  ],
 })
 
 describe('packDocs', () => {
@@ -58,6 +64,25 @@ describe('packDocs', () => {
       )
       expect(readFileSync(join(root, 'dist', 'docs', 'reference.md'), 'utf8')).toBe(
         '# SDK reference\n\n## createAgent\n\n```ts\nfunction createAgent(): Agent\n```\n',
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('ends a generated reference file with a newline', async () => {
+    const root = setup()
+    try {
+      const paths = pathsOf(root)
+      await packDocs({
+        ...paths,
+        references: () => [
+          { slug: 'reference', title: 'SDK reference', markdown: '# SDK reference' },
+        ],
+      })
+
+      expect(readFileSync(join(root, 'dist', 'docs', 'reference.md'), 'utf8')).toBe(
+        '# SDK reference\n',
       )
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -137,6 +162,7 @@ describe('packDocs', () => {
 
       expect(readFileSync(join(root, 'dist', 'AGENTS.md'), 'utf8')).toBe(agentsInstructions)
       expect(agentsInstructions).toContain('docs/reference.md')
+      expect(agentsInstructions).toContain('docs/reference-tools.md')
       expect(agentsInstructions).toContain('docs/README.md')
     } finally {
       rmSync(root, { recursive: true, force: true })

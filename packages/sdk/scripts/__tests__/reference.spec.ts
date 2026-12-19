@@ -1,40 +1,30 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { describe, expect, test } from 'bun:test'
 
-import { afterAll, describe, expect, test } from 'bun:test'
-
-import { generateReference, generateReferenceFrom, sdkEntryFiles } from '../reference'
+import { generateReferencePages } from '../reference'
 import { referenceGroups } from '../reference-prose'
-import type { ReferenceGroupProse } from '../reference-prose-types'
 
-const reference = generateReference()
-
-const cellsOf = (row: string): readonly string[] => row.split(/(?<!\\)\|/).slice(1, -1)
-
-const tables = (markdown: string): readonly string[] =>
-  markdown.split('\n\n').filter((block) => block.startsWith('|'))
-
-const headings = (markdown: string): readonly string[] =>
-  markdown.split('\n').filter((line) => line.startsWith('### '))
-
-const sectionOf = (name: string): string => {
-  const start = reference.indexOf(`### ${name}\n`)
-  if (start < 0) throw new Error(`No section for \`${name}\`.`)
-  const end = reference.indexOf('\n### ', start + 1)
-  return reference.slice(start, end < 0 ? undefined : end)
-}
+import {
+  bodies,
+  cellsOf,
+  headings,
+  pages,
+  reference,
+  sectionOf,
+  tables,
+} from './reference-fixtures'
 
 describe('generateReference', () => {
-  test('starts at the first section heading and never uses an H1', () => {
-    expect(reference.startsWith('## ')).toBe(true)
-    expect(reference).not.toMatch(/^# /m)
+  test('starts at the first section heading and never uses an H1 in the body', () => {
+    for (const body of bodies) {
+      expect(body.startsWith('## ')).toBe(true)
+      expect(body).not.toMatch(/^# /m)
+    }
   })
 
   test('documents every SDK export exactly once', () => {
     const documented = referenceGroups.flatMap((group) => group.entries.map((entry) => entry.name))
     expect(new Set(documented).size).toBe(documented.length)
-    const subjects = headings(reference).map((heading) => heading.slice(4))
+    const subjects = bodies.flatMap((body) => headings(body)).map((heading) => heading.slice(4))
     expect(subjects).toEqual(documented)
   })
 
@@ -141,6 +131,12 @@ describe('generateReference', () => {
     expect(sectionOf('ToolDefinition')).toContain('| `invoke` |')
   })
 
+  test('names a type documented on another page instead of expanding it again', () => {
+    const collect = sectionOf('collectAgentEvents')
+    expect(collect).toContain('| `agent` | `Agent<unknown>` | yes | The agent to read. |')
+    expect(collect).not.toContain('| `status` |')
+  })
+
   test('escapes pipes inside table cells and keeps every table rectangular', () => {
     for (const block of tables(reference)) {
       const widths = new Set(block.split('\n').map((row) => cellsOf(row).length))
@@ -153,144 +149,13 @@ describe('generateReference', () => {
     }
   })
 
-  test('keeps the page a readable size and regenerates deterministically', () => {
-    const again = generateReference()
-    expect(again).toBe(reference)
-    expect(reference.length).toBeLessThan(90_000)
+  test('ends each page at its last line of content', () => {
+    for (const page of pages) expect(page.markdown).not.toMatch(/\n$/)
+  })
+
+  test('keeps every page a readable size and regenerates deterministically', () => {
+    const again = generateReferencePages()
+    expect(again).toEqual(pages)
+    for (const page of pages) expect(page.markdown.length).toBeLessThan(90_000)
   }, 30_000)
-})
-
-describe('generateReferenceFrom', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'sdk-reference-'))
-  const fixture = join(directory, 'index.ts')
-  const groups: readonly ReferenceGroupProse[] = [
-    {
-      title: 'Fixture',
-      intro: 'A stand-in collection.',
-      entries: [
-        { name: 'greet', summary: 'Greets one person.' },
-        { name: 'Greeting', summary: 'A greeting.' },
-      ],
-    },
-  ]
-
-  const generate = (): string => generateReferenceFrom({ sources: [fixture], groups })
-
-  afterAll(() => {
-    rmSync(directory, { recursive: true, force: true })
-  })
-
-  test('follows the source it is given', () => {
-    writeFileSync(
-      fixture,
-      [
-        '/** Greets one person. */',
-        'export function greet(options: { name: string; times?: number }): string {',
-        '  return options.name',
-        '}',
-        '/** A greeting. */',
-        'export type Greeting = { text: string; loud?: boolean }',
-      ].join('\n'),
-    )
-    const output = generate()
-    expect(output).toContain('function greet(options: { name: string; times?: number; }): string')
-    expect(output).toContain('| `options` | `{ name: string; times?: number; }` | yes |')
-    expect(output).toContain('| `text` | `string` | yes |')
-    expect(output).toContain('A greeting.')
-  })
-
-  test('picks up a change in the SDK source, with no edits to the generator', () => {
-    writeFileSync(
-      fixture,
-      [
-        'export function greet(options: { name: string; times?: bigint }): string {',
-        '  return options.name',
-        '}',
-        'export type Greeting = { text: string; loud?: boolean }',
-      ].join('\n'),
-    )
-    const output = generate()
-    expect(output).toContain('| `options` | `{ name: string; times?: bigint; }` | yes |')
-    expect(output).not.toContain('times?: number')
-    expect(output).toContain('Greets one person.')
-  })
-
-  test('refuses a symbol the source does not export', () => {
-    expect(() =>
-      generateReferenceFrom({
-        sources: [fixture],
-        groups: [
-          {
-            title: 'Fixture',
-            intro: 'A stand-in collection.',
-            entries: [{ name: 'retiredSymbol', summary: 'Retired.' }],
-          },
-        ],
-      }),
-    ).toThrow(/retiredSymbol/)
-  })
-
-  test('refuses the same symbol in two groups', () => {
-    expect(() =>
-      generateReferenceFrom({
-        sources: [fixture],
-        groups: [
-          { title: 'One', intro: 'First.', entries: [{ name: 'greet', summary: 'Greets.' }] },
-          { title: 'Two', intro: 'Second.', entries: [{ name: 'greet', summary: 'Greets.' }] },
-        ],
-      }),
-    ).toThrow(/documented twice/)
-  })
-
-  test('fails the SDK build when a real export is not documented', () => {
-    expect(() =>
-      generateReferenceFrom({
-        sources: sdkEntryFiles(),
-        groups: [
-          {
-            title: 'Partial',
-            intro: 'A collection that misses most of the SDK.',
-            entries: [{ name: 'createAgent', summary: 'Creates an agent.' }],
-          },
-        ],
-      }),
-    ).toThrow(/not in the reference/)
-  })
-
-  test('reads the SDK entry points', () => {
-    const files = sdkEntryFiles()
-    expect(files.length).toBe(2)
-    expect(files[0]?.endsWith('packages/sdk/src/index.ts')).toBe(true)
-  })
-
-  test('documents inherited abstract requirements and the protected abstract member', () => {
-    writeFileSync(
-      fixture,
-      [
-        'export abstract class Base {',
-        '  abstract readonly name: string',
-        '  private secret = 1',
-        '  protected helper(): void {}',
-        '}',
-        '/** A child tool. */',
-        'export abstract class Child extends Base {',
-        '  protected abstract run(args: { input: string }): Promise<string>',
-        '}',
-      ].join('\n'),
-    )
-    const output = generateReferenceFrom({
-      sources: [fixture],
-      groups: [
-        {
-          title: 'Fixture',
-          intro: 'A stand-in collection.',
-          entries: [{ name: 'Child', summary: 'A child tool.' }],
-        },
-      ],
-    })
-    expect(output).toContain('| `name` |')
-    expect(output).toContain('| `run` | `(args: { input: string; }) => Promise<string>` | yes |')
-    expect(output).not.toContain('secret')
-    expect(output).not.toContain('helper')
-  })
 })

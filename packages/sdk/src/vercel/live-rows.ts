@@ -1,0 +1,133 @@
+import type { UIMessageChunk } from 'ai'
+
+import { closeMessage, startMessage, takeStreamed, type LiveState } from './live-state'
+import {
+  blockChunks,
+  redactOf,
+  shownErrorOf,
+  shownOutputOf,
+  toolChunks,
+  type StoredRow,
+  type UiStreamOptions,
+} from './ui-chunks'
+
+const ensureCall = (args: {
+  state: LiveState
+  callId: string
+  name: string
+  input: unknown
+  options: UiStreamOptions
+}): UIMessageChunk[] => {
+  if (args.state.calls.has(args.callId)) return []
+  args.state.calls.add(args.callId)
+  return toolChunks({
+    callId: args.callId,
+    toolName: args.name,
+    input: args.options.includeToolInputs === true ? args.input : undefined,
+    state: 'input-available',
+    redact: redactOf(args.options.redact),
+  })
+}
+
+const partsOfRow = (args: {
+  state: LiveState
+  row: Extract<StoredRow, { type: 'assistant-said' }>
+  redact: ReturnType<typeof redactOf>
+  includeReasoning: boolean
+}): UIMessageChunk[] => {
+  const chunks: UIMessageChunk[] = []
+  for (const [index, part] of args.row.parts.entries()) {
+    if (part.type !== 'text' && part.type !== 'reasoning') continue
+    if (part.type === 'reasoning' && !args.includeReasoning) continue
+    if (takeStreamed(args.state, part.type, part.text)) continue
+    chunks.push(
+      ...blockChunks({
+        id: `row-${String(args.row.seq)}-${index}`,
+        kind: part.type,
+        text: part.text,
+        redact: args.redact,
+      }),
+    )
+  }
+  return chunks
+}
+
+export const handleRow = (args: {
+  state: LiveState
+  row: StoredRow
+  options: UiStreamOptions
+}): UIMessageChunk[] => {
+  const { state, row, options } = args
+  const redact = redactOf(options.redact)
+  if (row.type === 'user-said') return state.messageId === undefined ? [] : closeMessage(state)
+  if (row.type === 'tool-called') {
+    const callId = String(row.callId)
+    state.known.set(callId, { name: row.name, input: row.input })
+    return ensureCall({ state, callId, name: row.name, input: row.input, options })
+  }
+  if (row.type === 'approval-requested') {
+    const callId = String(row.callId)
+    const known = state.known.get(callId)
+    state.calls.add(callId)
+    return toolChunks({
+      callId,
+      toolName: known?.name ?? 'tool',
+      input: known?.input,
+      state: 'approval-requested',
+      redact,
+      approval: { id: callId, requestReason: row.reason },
+    })
+  }
+  if (row.type === 'tool-denied') {
+    const callId = String(row.callId)
+    const known = state.known.get(callId)
+    const call = ensureCall({ state, callId, name: row.name, input: known?.input, options })
+    return [...call, { type: 'tool-output-denied', toolCallId: callId }]
+  }
+  if (row.type === 'tool-result') {
+    const callId = String(row.callId)
+    const known = state.known.get(callId)
+    const call = ensureCall({ state, callId, name: row.name, input: known?.input, options })
+    if (row.error !== undefined) {
+      const errorText = shownErrorOf({
+        policy: options.includeToolResults,
+        callId,
+        toolName: row.name,
+        error: row.error.message,
+        redact,
+      })
+      return [...call, { type: 'tool-output-error', toolCallId: callId, errorText }]
+    }
+    const shown = shownOutputOf({
+      policy: options.includeToolResults,
+      callId,
+      toolName: row.name,
+      output: row.output,
+      modelText: row.modelText,
+      redact,
+    })
+    if (!shown.shown) return call
+    return [...call, { type: 'tool-output-available', toolCallId: callId, output: shown.output }]
+  }
+  if (row.type !== 'assistant-said' || row.placeholder !== undefined) return []
+  const chunks = startMessage(state, runIdOfRow(row))
+  chunks.push(
+    ...partsOfRow({
+      state,
+      row,
+      redact,
+      includeReasoning: options.includeReasoning === true,
+    }),
+  )
+  const metadata = {
+    ...(row.interrupted === true ? { interrupted: true as const } : {}),
+    ...(row.stopped === true ? { stopped: true as const } : {}),
+    ...(row.aborted === 'handoff' ? { handedOff: true as const } : {}),
+  }
+  if (Object.keys(metadata).length > 0)
+    chunks.push({ type: 'message-metadata', messageMetadata: metadata })
+  return chunks
+}
+
+const runIdOfRow = (row: StoredRow): string =>
+  'runId' in row && typeof row.runId === 'string' ? row.runId : 'atlas'

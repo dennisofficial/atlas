@@ -101,7 +101,10 @@ describe('how an Atlas turn is summarised for the AI SDK', () => {
   test('the thread history is read once, before the turn runs', async () => {
     const model = new ScriptedModel([
       { calls: [{ callId: 'c1', name: 'lookup', input: { city: 'Paris' } }], usage: usage(20, 4) },
-      { text: '{"answer":18}', usage: usage(30, 6) },
+      {
+        calls: [{ callId: 'c2', name: 'final_answer', input: { answer: 18 } }],
+        usage: usage(30, 6),
+      },
     ])
     const agent = createAgent({ model, tools: lookupTool(), output: answer, analytics: false })
     const readable = agent.history.bind(agent)

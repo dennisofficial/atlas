@@ -160,7 +160,19 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
             'Output tokens summed over the turn’s steps, present only when a step reported usage.',
           cacheReadTokens:
             'Cached input tokens the turn read, reported alongside the other token counts.',
-          costUsd: 'Dollars for the turn, present only when the model declares a price.',
+          costUsd:
+            'Dollars for the turn, present when the gateway reports a charge or the model declares a price.',
+          source:
+            'Where `costUsd` came from: `ESpendSource.Gateway` for the gateway’s own charge, `ESpendSource.Catalogue` for an estimate from the model price card.',
+        },
+      },
+      {
+        name: 'ESpendSource',
+        summary:
+          'Where a turn’s dollars came from. `Gateway` is the charge the AI Gateway reported; `Catalogue` is the SDK’s estimate from the model catalogue price.',
+        members: {
+          Gateway: 'The AI Gateway reported this charge for the model calls.',
+          Catalogue: 'The SDK estimated the charge from the model’s catalogue price.',
         },
       },
     ],
@@ -219,6 +231,8 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
           waitState: 'Reports when the turn waits on a slow model, so the caller can show it.',
           detachTool:
             'Returns true for a call whose result arrives outside the turn, so the loop stops waiting for it.',
+          endsTurn:
+            'Returns true for a settled call the turn ends on, such as the tool that carries its result.',
           normalizeFailure:
             'Turns a provider error into the normalized failure the loop retries and reports.',
           failureDiagnostics: 'Adds fields to the diagnostics a failed step records.',
@@ -227,6 +241,8 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
           trace:
             'The observability port the loop opens spans on. The SDK passes none, so spans are no-ops.',
           firstToken: 'Times the first streamed chunk of each step.',
+          preferBilledUsd:
+            'States the gateway charge a step reported instead of the catalogue price. The SDK sets it; Atlas Cloud leaves it off and keeps its catalogue pricing.',
         },
       },
     ],

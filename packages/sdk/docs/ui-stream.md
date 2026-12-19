@@ -1,0 +1,114 @@
+# Guide: draw a run with the AI SDK UI
+
+`useChat` reads `UIMessageChunk` objects, not Atlas events. Until now the only bridge was `asAiSdkAgent`, which needs the agent in the same process. A saved thread, a worker in another container or a page that reconnects had no mapping at all.
+
+`toUIMessageStream` is that one mapping. Give it stored thread rows, `agent.events()` or events that arrived over HTTP: each item is a `UiEvent`; the accepted input is `UiStreamSource`. The second argument is `UiStreamOptions`. It returns chunks the AI SDK already understands, so `readUIMessageStream`, `useChat` and `createUIMessageStreamResponse` work unchanged. `uiMessageStreamResponse` wraps it in a ready `Response`.
+
+## Replay a saved thread
+
+A stored thread holds `assistant-said`, `tool-called`, `tool-result` and approval rows. `restoreChat` turns them into UI messages today. `toUIMessageStream` turns the same rows into the same assistant messages as a chunk stream, so a page can paint a reload from a stream instead of a JSON body.
+
+```ts
+import { createAgent, toUIMessageStream, uiMessageStreamResponse } from '@byatlas/agent-sdk'
+import { readUIMessageStream } from 'ai'
+
+const agent = createAgent({ model, threadId: 'trip' })
+const rows = (await agent.snapshot?.())?.rows ?? []
+
+const response = uiMessageStreamResponse(rows, {
+  includeToolInputs: true,
+  includeToolResults: true,
+})
+
+for await (const message of readUIMessageStream({ stream: toUIMessageStream(rows) })) {
+  console.log(message.id, message.parts.length)
+}
+```
+
+Every `RestoreChatOptions` field is accepted, so the replayed assistant messages equal what `restoreChat` returns with the same options: the same message ids, text parts, dynamic tool parts, withheld results, `approval-requested` parts with their approval id, and `interrupted`, `stopped` or `handedOff` metadata. The stream carries assistant messages only. A user message is client state; seed it from `restoreChat` or from what the page already drew. `includeOtherLanes` and `includeAttachments` are accepted so one options object fits both calls, but they change nothing here.
+
+Without `status`, an outstanding approval is found in the rows. Pass `status` when the caller already has the thread status and wants the exact same decision `restoreChat` makes.
+
+## Follow a live run
+
+`agent.events()` never ends on its own. `liveEvents` reads it until the current turn ends, which is the shape one HTTP request needs.
+
+```ts
+import { createAgent, liveEvents, uiMessageStreamResponse } from '@byatlas/agent-sdk'
+
+const agent = createAgent({ model, threadId: 'trip' })
+
+export const POST = async (request: Request) => {
+  const { text } = (await request.json()) as { text: string }
+  const running = liveEvents(agent)
+  void agent.send(text)
+  return uiMessageStreamResponse(running, { includeToolInputs: true })
+}
+```
+
+Create the stream before `agent.send`. The stream subscribes to the hub during construction, so the first delta is never missed. Do not `await agent.send` in a route: it resolves when the whole turn is over, and the response has already been sent.
+
+`liveEvents(agent, { turns: 2 })` follows two turns, for a caller that answers an approval through the same stream. Its options are `LiveEventsOptions`.
+
+## One Response, or the chunks
+
+`uiMessageStreamResponse(events, options)` is `createUIMessageStreamResponse({ stream: toUIMessageStream(events, options) })`. It sets `x-vercel-ai-ui-message-stream: v1` and the SSE headers. Use `toUIMessageStream` directly when you want the chunks:
+
+```ts
+import { createUIMessageStream } from 'ai'
+import { liveEvents, toUIMessageStream } from '@byatlas/agent-sdk'
+
+const stream = createUIMessageStream({
+  execute: ({ writer }) => writer.merge(toUIMessageStream(liveEvents(agent))),
+})
+```
+
+The chunks are plain `UIMessageChunk` objects, so a queue, a proxy or a test can inspect them.
+
+## What the stream carries
+
+- Assistant text and reasoning as `text-*` and `reasoning-*` chunks. Reasoning is off unless `includeReasoning` is true.
+- A tool call as `tool-input-available`, then `tool-output-available`, `tool-output-error` or `tool-output-denied`.
+- A call that waits for a person as `tool-approval-request` with the call id as its approval id, plus the tool name and input.
+- The message metadata flags, as `message-metadata` chunks.
+- An error as one `error` chunk.
+
+A text or reasoning block that a live delta already streamed is not repeated when the committed `assistant-said` row arrives later. Each block is compared with the one that streamed, so a reply with two text blocks appears once, in order.
+
+## Redact a stream
+
+Pass `redact` to rewrite text, reasoning, tool input, tool output, error text and an approval reason before a chunk leaves the process. The redactor holds the trailing partial token back, so a secret split across deltas still matches; the held text is released as one more delta at the block end.
+
+```ts
+const stream = toUIMessageStream(agent.events(), {
+  includeToolInputs: true,
+  includeToolResults: true,
+  redact: redactSecrets({ values: [process.env.GITHUB_TOKEN ?? ''] }),
+})
+```
+
+`agent.events()` and `agent.on()` are already redacted when the agent was built with `redact`. The option here is the last gate for a source you do not control, such as rows from another process.
+
+## Check it yourself
+
+Run the example against a model that supports tool calls. Compare its output with `restoreChat` on the same thread:
+
+```sh
+bun add @byatlas/agent-sdk ai@7 @ai-sdk/openai-compatible zod@4
+cp node_modules/@byatlas/agent-sdk/examples/ui-stream.ts .
+bun ui-stream.ts
+```
+
+The response header reads `v1`, the printed text is the saved reply, and a second run replays it with no model call.
+
+## Across a process boundary
+
+When the agent runs in a worker and the page runs elsewhere, put the events on the wire first. [Run the agent in one process](./remote.md) covers the sink, the handler and the client, and ends with `toUIMessageStream(remoteEvents(...))`.
+
+For a secret that must not reach the store or the UI, add [redaction](./redaction.md).
+
+A chat id is not proof of ownership. Authenticate the caller, authorize the thread and the approval before you stream either one.
+
+## See a working example
+
+[Open the complete UI stream](../examples/ui-stream.ts). It defines a route handler, replays a saved thread and follows a live turn.

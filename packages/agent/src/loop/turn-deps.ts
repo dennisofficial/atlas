@@ -1,5 +1,6 @@
 import type {
   AssemblyPipeline,
+  CallId,
   ChunkFilter,
   IdPort,
   LoopCut,
@@ -25,6 +26,9 @@ import type { ModelWaitObserver, SleepPrevention } from './loop-ports'
 import type { OnceLedger } from './once-ledger.port'
 import type { RetryDeps } from './retrying-step'
 import type { FirstTokenClock } from '../trace/first-token'
+
+/** A settled call the turn may end on, such as one that carries the final answer. */
+export type TurnEndingCall = { name: string; callId: CallId; ok: boolean }
 
 export type TurnDeps = {
   record: AgentRecordPort
@@ -55,9 +59,11 @@ export type TurnDeps = {
   sleepPrevention?: SleepPrevention | undefined
   waitState?: ModelWaitObserver | undefined
   detachTool?: ((call: DispatchableCall) => boolean) | undefined
+  endsTurn?: ((call: TurnEndingCall) => boolean) | undefined
   normalizeFailure: NormalizeFailure
   failureDiagnostics?: FailureDiagnostics | undefined
   onceLedger?: OnceLedger | undefined
   trace?: TracePort | undefined
   firstToken?: FirstTokenClock | undefined
+  preferBilledUsd?: boolean | undefined
 }

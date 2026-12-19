@@ -12,6 +12,7 @@ export { skillsPlugin, type SkillsPluginOptions } from './skills'
 export { subAgentsPlugin, type SubAgentsPlugin, type SubAgentsPluginOptions } from './sub-agents'
 export {
   mcpPlugin,
+  type McpClient,
   type McpPlugin,
   type McpPluginOptions,
   type McpServer,

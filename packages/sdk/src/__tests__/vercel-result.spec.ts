@@ -76,7 +76,10 @@ describe('an Atlas turn reported through the AI SDK result', () => {
   test('a two-step turn sums the usage of both steps', async () => {
     const model = new ScriptedModel([
       { calls: [{ callId: 'c1', name: 'lookup', input: { city: 'Paris' } }], usage: usage(20, 4) },
-      { text: '{"answer":18}', usage: usage(30, 6) },
+      {
+        calls: [{ callId: 'c2', name: 'final_answer', input: { answer: 18 } }],
+        usage: usage(30, 6),
+      },
     ])
     const sdk = asAiSdkAgent(
       createAgent({ model, tools: lookupTool(), output: answer, analytics: false }),
@@ -92,7 +95,10 @@ describe('an Atlas turn reported through the AI SDK result', () => {
   test('a two-step stream still reports one outer step and the summed usage', async () => {
     const model = new ScriptedModel([
       { calls: [{ callId: 'c1', name: 'lookup', input: { city: 'Paris' } }], usage: usage(20, 4) },
-      { text: '{"answer":18}', usage: usage(30, 6) },
+      {
+        calls: [{ callId: 'c2', name: 'final_answer', input: { answer: 18 } }],
+        usage: usage(30, 6),
+      },
     ])
     const sdk = asAiSdkAgent(
       createAgent({ model, tools: lookupTool(), output: answer, analytics: false }),
@@ -117,21 +123,23 @@ describe('an Atlas turn reported through the AI SDK result', () => {
   })
 
   test('a validated answer is exposed without another model call', async () => {
-    const model = new ScriptedModel([{ text: '```json\n{"answer":18}\n```' }])
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 18 } }] },
+    ])
     const sdk = asAiSdkAgent(createAgent({ model, output: answer, analytics: false }))
 
     const generated = await sdk.generate({ prompt: 'hi' })
-    const raw: string = generated.output
     const typed: { answer: number } = generated.atlasResult.output ?? { answer: 0 }
 
     expect(generated.atlasResult.output).toEqual({ answer: 18 })
     expect(typed.answer).toBe(18)
-    expect(raw).toBe('```json\n{"answer":18}\n```')
     expect(model.requests).toHaveLength(1)
   })
 
   test('a streamed turn settles its validated answer once the stream ends', async () => {
-    const model = new ScriptedModel([{ text: '{"answer":18}' }])
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 18 } }] },
+    ])
     const sdk = asAiSdkAgent(createAgent({ model, output: answer, analytics: false }))
 
     const streamed = await sdk.stream({ prompt: 'hi' })
@@ -145,8 +153,13 @@ describe('an Atlas turn reported through the AI SDK result', () => {
   })
 
   test('an answer that fails its schema rejects both the stream and its result', async () => {
-    const model = new ScriptedModel([{ text: 'not JSON at all' }])
-    const sdk = asAiSdkAgent(createAgent({ model, output: answer, analytics: false }))
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 'not a number' } }] },
+      { text: 'I could not answer' },
+    ])
+    const sdk = asAiSdkAgent(
+      createAgent({ model, output: answer, outputRetries: 0, analytics: false }),
+    )
 
     const streamed = await sdk.stream({ prompt: 'hi' })
     const parts = []
@@ -203,7 +216,9 @@ describe('an Atlas turn reported through the AI SDK result', () => {
   })
 
   test('the tools generic stays first for callers that name it', async () => {
-    const model = new ScriptedModel([{ text: '{"answer":18}' }])
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 18 } }] },
+    ])
     const sdk = asAiSdkAgent<ToolSet>(createAgent({ model, output: answer, analytics: false }), {
       tools: lookupTool(),
     })

@@ -1,10 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { copyFileSync, existsSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { packDocs } from './pack-docs'
-import { generateReference } from './reference'
+import { generateReferencePages } from './reference'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packagePath = join(here, '..', 'package.json')
@@ -16,6 +16,7 @@ const source: {
   version: string
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
 } = JSON.parse(await readFile(packagePath, 'utf8'))
 
 const dependencies = Object.fromEntries(
@@ -26,16 +27,45 @@ const peerDependencies = Object.fromEntries(
   Object.entries(source.peerDependencies ?? {}).filter(([name]) => !name.startsWith('@dltech/')),
 )
 
+const peerDependenciesMeta = Object.fromEntries(
+  Object.entries(source.peerDependenciesMeta ?? {}).filter(
+    ([name]) => !name.startsWith('@dltech/'),
+  ),
+)
+
 await packDocs({
   docs: join(here, '..', 'docs'),
   examples: join(here, '..', 'examples'),
   dist: distDir,
-  reference: generateReference,
+  references: generateReferencePages,
 })
 
+const bundles = readdirSync(distDir)
+  .filter((name) => name.endsWith('.js') || name.endsWith('.d.ts'))
+  .sort()
 const hasTypes = existsSync(join(distDir, 'index.d.ts'))
-const hasTools = existsSync(join(distDir, 'tools.js'))
-const hasToolsTypes = existsSync(join(distDir, 'tools.d.ts'))
+
+const SUBPATHS: readonly (readonly [subpath: string, file: string])[] = [
+  ['./tools', 'tools'],
+  ['./workflow', 'workflow'],
+  ['./remote', 'remote'],
+  ['./folder', 'folder'],
+  ['./chat', 'chat'],
+  ['./sandbox', 'sandbox'],
+  ['./sandbox/vercel', 'sandbox-vercel'],
+  ['./sandbox/eve', 'sandbox-eve'],
+  ['./testing', 'testing'],
+]
+
+const subpathExports = Object.fromEntries(
+  SUBPATHS.filter(([, file]) => existsSync(join(distDir, `${file}.js`))).map(([subpath, file]) => [
+    subpath,
+    {
+      ...(existsSync(join(distDir, `${file}.d.ts`)) ? { types: `./${file}.d.ts` } : {}),
+      import: `./${file}.js`,
+    },
+  ]),
+)
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -48,17 +78,7 @@ const manifest = {
   type: 'module',
   main: './index.js',
   module: './index.js',
-  files: [
-    'index.js',
-    'index.d.ts',
-    'tools.js',
-    'tools.d.ts',
-    'README.md',
-    'AGENTS.md',
-    'docs',
-    'examples',
-    'LICENSE',
-  ],
+  files: [...bundles, 'README.md', 'AGENTS.md', 'docs', 'examples', 'LICENSE'],
   repository: {
     type: 'git',
     url: 'git+https://github.com/dennisofficial/atlas.git',
@@ -70,18 +90,12 @@ const manifest = {
       ...(hasTypes ? { types: './index.d.ts' } : {}),
       import: './index.js',
     },
-    ...(hasTools
-      ? {
-          './tools': {
-            ...(hasToolsTypes ? { types: './tools.d.ts' } : {}),
-            import: './tools.js',
-          },
-        }
-      : {}),
+    ...subpathExports,
   },
   engines: { node: '>=20' },
   dependencies,
   ...(Object.keys(peerDependencies).length === 0 ? {} : { peerDependencies }),
+  ...(Object.keys(peerDependenciesMeta).length === 0 ? {} : { peerDependenciesMeta }),
 }
 
 await writeFile(join(distDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')

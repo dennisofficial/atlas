@@ -79,14 +79,15 @@ const snapshotOf = (rows: readonly SnapshotRow[]): RuntimeSnapshot => {
       : [JSON.parse(row.event_body) as unknown],
   )
   const mark = markOf(first, lastSeq)
+  const lastPendingId = first.last_pending_id
   return {
     events,
     live: liveOf(first.live),
     pendingInputs: Number(first.pending_inputs ?? 0),
     ...(mark === undefined ? {} : { mark }),
-    ...(mark?.status === EAgentStatus.Stopping && first.last_pending_id != null
-      ? { lastPendingId: Number(first.last_pending_id) }
-      : {}),
+    ...(lastPendingId === undefined || lastPendingId === null
+      ? {}
+      : { lastPendingId: Number(lastPendingId) }),
   }
 }
 

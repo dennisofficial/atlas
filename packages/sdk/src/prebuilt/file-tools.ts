@@ -1,149 +1,102 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import { tool, type ToolSet } from 'ai'
-import { z } from 'zod'
 
-import { matchesGlob } from './glob'
-import { displayPath, resolveInside } from './paths'
+import type { AgentFileSystemPort, ProcessPort, ToolDefinition } from '@dltech/atlas-core'
+import { EditTool } from '@dltech/atlas-tools/edit'
+import { GlobTool } from '@dltech/atlas-tools/glob'
+import { GrepTool } from '@dltech/atlas-tools/grep'
+import { MultiEditTool } from '@dltech/atlas-tools/multi-edit'
+import { ReadTool } from '@dltech/atlas-tools/read'
+import { SerializedWrites, type FileWriteGuardPort } from '@dltech/atlas-tools/write-guard'
+import { WriteTool } from '@dltech/atlas-tools/write'
 
-const DEFAULT_READ_LIMIT = 2000
-const DEFAULT_GREP_LIMIT = 100
+import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
+import { LocalFileSystemPort } from '../sandbox/ports/local-files'
+import { LocalProcessPort } from '../sandbox/ports/local-process'
+import type { SandboxSession } from '../sandbox/types'
+import { invokeTool } from './invoke'
 
-const direntParent = (dirent: { parentPath?: string }, fallback: string): string =>
-  dirent.parentPath ?? fallback
-
-const filesUnder = async (root: string): Promise<readonly string[]> => {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true })
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(direntParent(entry, root), entry.name))
+type Ports = {
+  readonly files: AgentFileSystemPort
+  readonly processes: ProcessPort
+  readonly root: string
 }
 
-const numbered = (lines: readonly string[], offset: number, limit: number): string =>
-  lines
-    .slice(offset, offset + limit)
-    .map((line, index) => `${offset + index + 1}\t${line}`)
-    .join('\n')
+const localProcesses = new LocalProcessPort()
+const guard: FileWriteGuardPort = new SerializedWrites()
 
-const readRange = async (args: {
-  root: string
-  path: string
-  offset: number
-  limit: number
-}): Promise<string> => {
-  const target = await resolveInside({ root: args.root, path: args.path })
-  const content = await readFile(target, 'utf8')
-  const lines = content.split('\n')
-  return numbered(lines, args.offset, args.limit)
-}
-
-const grepFiles = async (args: {
-  root: string
-  pattern: string
-  glob: string
-  maxResults: number
-}): Promise<readonly string[]> => {
-  const matcher = new RegExp(args.pattern)
-  const found: string[] = []
-  for (const file of await filesUnder(args.root)) {
-    const relative = displayPath({ root: args.root, path: file })
-    if (!matchesGlob({ glob: args.glob, path: relative })) continue
-    let content: string
-    try {
-      content = await readFile(file, 'utf8')
-    } catch {
-      continue
-    }
-    const lines = content.split('\n')
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index] ?? ''
-      if (!matcher.test(line)) continue
-      found.push(`${relative}:${index + 1}:${line}`)
-      if (found.length >= args.maxResults) return found
+const portsOf = async (options: {
+  readonly root?: string | undefined
+  readonly sandbox?: SandboxSession | undefined
+}): Promise<Ports> => {
+  if (options.sandbox !== undefined) {
+    const sandbox = options.sandbox
+    sandbox.touch()
+    return {
+      files: new AgentFileSystemAdapter(await sandbox.files(), await sandbox.root()),
+      processes: await sandbox.processes(),
+      root: await sandbox.root(),
     }
   }
-  return found
+  if (options.root === undefined) throw new Error('fileTools needs a root or a sandbox')
+  return {
+    files: new AgentFileSystemAdapter(
+      new LocalFileSystemPort({ root: options.root }),
+      options.root,
+    ),
+    processes: localProcesses,
+    root: options.root,
+  }
 }
 
-/** Read, search and change files under one root. Every path is resolved inside `root`. */
-export const fileTools = ({ root }: { root: string }): ToolSet => {
-  const read = tool({
-    description: 'Read a text file with line numbers. Use offset and limit to page through it.',
-    inputSchema: z.object({
-      path: z.string().describe('Path relative to the root.'),
-      offset: z.number().int().min(0).optional().describe('Zero-based first line.'),
-      limit: z.number().int().min(1).optional().describe('Maximum lines to read.'),
-    }),
-    execute: async ({ path, offset, limit }) =>
-      readRange({
-        root,
-        path,
-        offset: offset ?? 0,
-        limit: limit ?? DEFAULT_READ_LIMIT,
-      }),
-  })
+type DefinitionFactory = (ports: Ports) => ToolDefinition
 
-  const grep = tool({
-    description: 'Search file contents by regular expression, optionally narrowed by a file glob.',
-    inputSchema: z.object({
-      pattern: z.string().describe('A JavaScript regular expression.'),
-      glob: z.string().optional().describe('Only search files matching this glob.'),
-      maxResults: z.number().int().min(1).optional().describe('Stop after this many matches.'),
-    }),
-    execute: async ({ pattern, glob, maxResults }) =>
-      (
-        await grepFiles({
-          root,
-          pattern,
-          glob: glob ?? '**/*',
-          maxResults: maxResults ?? DEFAULT_GREP_LIMIT,
+const readOf = (ports: Ports) => new ReadTool({ files: ports.files })
+const writeOf = (ports: Ports) => new WriteTool(guard, ports.files)
+const editOf = (ports: Ports) => new EditTool(guard, ports.files)
+const multiEditOf = (ports: Ports) => new MultiEditTool(guard, ports.files)
+const globOf = (ports: Ports) => new GlobTool(ports.files)
+const grepOf = (ports: Ports) => new GrepTool(ports.processes, ports.files)
+
+const toolOf = (args: {
+  readonly options: Parameters<typeof portsOf>[0]
+  readonly factory: DefinitionFactory
+}) => {
+  const example = args.factory({
+    files: new AgentFileSystemAdapter(new LocalFileSystemPort(), '/'),
+    processes: localProcesses,
+    root: '/',
+  })
+  return tool({
+    description: example.description,
+    inputSchema: example.inputSchema,
+    execute: async (input, { abortSignal }) => {
+      const ports = await portsOf(args.options)
+      try {
+        return await invokeTool({
+          definition: args.factory(ports),
+          input,
+          root: ports.root,
+          signal: abortSignal,
         })
-      ).join('\n'),
-  })
-
-  const glob = tool({
-    description: 'List files under the root that match a glob.',
-    inputSchema: z.object({ pattern: z.string().describe('A glob such as **/*.ts.') }),
-    execute: async ({ pattern }) =>
-      (await filesUnder(root))
-        .map((file) => displayPath({ root, path: file }))
-        .filter((path) => matchesGlob({ glob: pattern, path }))
-        .join('\n'),
-  })
-
-  const write = tool({
-    description: 'Write a file, creating the directories above it.',
-    inputSchema: z.object({
-      path: z.string().describe('Path relative to the root.'),
-      content: z.string().describe('The whole file content.'),
-    }),
-    execute: async ({ path, content }) => {
-      const target = await resolveInside({ root, path })
-      await mkdir(dirname(target), { recursive: true })
-      await writeFile(target, content, 'utf8')
-      return `wrote ${displayPath({ root, path: target })}`
-    },
-  })
-
-  const edit = tool({
-    description: 'Replace one exact, unique string in a file.',
-    inputSchema: z.object({
-      path: z.string().describe('Path relative to the root.'),
-      oldString: z.string().describe('The exact text to replace. It must occur once.'),
-      newString: z.string().describe('The replacement text.'),
-    }),
-    execute: async ({ path, oldString, newString }) => {
-      const target = await resolveInside({ root, path })
-      const content = await readFile(target, 'utf8')
-      const first = content.indexOf(oldString)
-      if (first === -1) throw new Error(`oldString not found in ${path}`)
-      if (content.indexOf(oldString, first + oldString.length) !== -1) {
-        throw new Error(`oldString is not unique in ${path}`)
+      } finally {
+        args.options.sandbox?.touch()
       }
-      await writeFile(target, content.replace(oldString, newString), 'utf8')
-      return `edited ${displayPath({ root, path: target })}`
     },
   })
-
-  return { read, grep, glob, write, edit }
 }
+
+/**
+ * Read, search and change files under one root, on the host filesystem or through a sandbox
+ * session. Every path is resolved inside the root.
+ */
+export const fileTools = (options: {
+  root?: string | undefined
+  sandbox?: SandboxSession | undefined
+}): ToolSet => ({
+  read: toolOf({ options, factory: readOf }),
+  grep: toolOf({ options, factory: grepOf }),
+  glob: toolOf({ options, factory: globOf }),
+  write: toolOf({ options, factory: writeOf }),
+  edit: toolOf({ options, factory: editOf }),
+  multi_edit: toolOf({ options, factory: multiEditOf }),
+})

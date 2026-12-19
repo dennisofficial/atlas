@@ -7,11 +7,11 @@ import { describe, expect, it } from 'bun:test'
 import { toThreadId, type ProcessPort, type SpawnCommand } from '@dltech/atlas-core'
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
 
-import { BashTool } from '../../agent-tools/bash'
-import { bashDescription } from '../../agent-tools/bash-prose'
-import { expandPathEnvironment, pathEnvironmentNote } from '../../agent-tools/file-text'
-import { ReadTool } from '../../agent-tools/read'
-import { files, launcher, processes } from '../../agent-tools/__tests__/support'
+import { BashTool } from '@dltech/atlas-tools/bash'
+import { bashDescription } from '@dltech/atlas-tools/bash-prose'
+import { expandPathEnvironment, pathEnvironmentNote } from '@dltech/atlas-tools/file-text'
+import { ReadTool } from '@dltech/atlas-tools/read'
+import { files, launcher, processes } from '@dltech/atlas-tools/__tests__/support'
 import {
   ATLAS_CONTEXT_DIR_ENV,
   ATLAS_SESSION_DIR_ENV,

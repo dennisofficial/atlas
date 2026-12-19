@@ -1,152 +1,33 @@
-import { ModelStreamError, StreamStallError } from '@dltech/atlas-agent'
-import { getErrorMessage } from '@ai-sdk/provider'
-import { InvalidResponseDataError, stepCountIs, streamText, type LanguageModel } from 'ai'
+import { type LanguageModel, type TelemetryOptions } from 'ai'
 
 import {
   carriesToolResultImages,
   DEFAULT_IMAGE_TIER,
-  EToolChoice,
   hoistToolResultFiles,
   ModelPort,
   type Assembled,
-  type ChunkFilter,
   type EAuthKind,
   type ModelCard,
   type ModelStepResult,
   type ModelTraits,
-  type ModelUsage,
   type ProviderIdentity,
+  type ProviderOptions,
   type ProviderPrompt,
-  type ToolDeclaration,
 } from '@dltech/atlas-core'
 
 import type { LogPort } from '@dltech/atlas-observability'
 
-import { createPartAccumulator } from './accumulator'
-import { toCoreChunk } from './chunk-conversion'
-import { startedUsageOf } from './started-usage'
-import { withDiscoveredTools } from './dynamic-tools'
-import { firstOutputDeadline } from './first-output'
-import { reportsFastSpeed } from './fast-speed'
-import { StreamEndedWithoutFinish } from './stream-ended-without-finish'
-import { isV4Model, withResponseDeadline } from './response-deadline'
-import { toInstructions } from './instructions'
 import { providerIdentityOf } from './provider-identity'
 import { mediaHashesOf, type MediaSource } from './media-source'
-import {
-  toModelMessages,
-  type MediaBytes,
-  type MediaUrls,
-  type MissingMedia,
-} from './message-conversion'
+import type { MediaBytes, MediaUrls } from './message-conversion'
 import { isMediaUnavailable } from './media-unavailable'
 import { isRejectedThinking, rerunWithoutLatestThinking } from './rejected-thinking'
 import { logProviderRefusal } from './refusal-log'
 import { toProviderPrompt } from './provider-prompt'
-import { toToolSet } from './tool-set'
+import { runModelStream } from './run-stream'
 
-export type { ChunkFilter }
-
-const reportNothing = () => {}
-
-const RETRIES_BELONG_TO_THE_POLICY = 0
-
-export type StreamTimeout = { ttfbMs: number; firstChunkMs: number; chunkMs: number }
-
-export const DEFAULT_STREAM_TIMEOUT: StreamTimeout = {
-  ttfbMs: 30_000,
-  firstChunkMs: 180_000,
-  chunkMs: 120_000,
-}
-
-const isTruncationReport = (error: unknown): boolean =>
-  InvalidResponseDataError.isInstance(error) && error.data === undefined
-
-export async function runModelStream(args: {
-  model: LanguageModel
-  prompt: ProviderPrompt
-  tools: readonly ToolDeclaration[]
-  signal: AbortSignal
-  onChunk?: ChunkFilter
-  toolChoice?: EToolChoice | undefined
-  streamTimeout?: StreamTimeout | undefined
-  mediaUrls?: MediaUrls | undefined
-  mediaBytes?: MediaBytes | undefined
-  missingMedia?: MissingMedia | undefined
-  onUsage?: ((usage: ModelUsage) => void) | undefined
-}): Promise<ModelStepResult> {
-  const discovered = withDiscoveredTools({ prompt: args.prompt, tools: args.tools })
-  const instructions = toInstructions(discovered.prompt.instructions)
-
-  const timeout = args.streamTimeout ?? DEFAULT_STREAM_TIMEOUT
-  const deadlineModel = isV4Model(args.model)
-    ? withResponseDeadline({ model: args.model, ttfbMs: timeout.ttfbMs })
-    : args.model
-  const firstOutput = firstOutputDeadline(args.prompt.provider)
-
-  const stream = streamText({
-    model: deadlineModel,
-    ...(instructions.length > 0 ? { instructions } : {}),
-    messages: toModelMessages(discovered.prompt.messages, {
-      ...(args.mediaUrls === undefined ? {} : { mediaUrls: args.mediaUrls }),
-      ...(args.mediaBytes === undefined ? {} : { mediaBytes: args.mediaBytes }),
-      ...(args.missingMedia === undefined ? {} : { missingMedia: args.missingMedia }),
-    }),
-    tools: toToolSet({ declarations: args.tools, omittedTools: discovered.omittedTools }),
-    stopWhen: stepCountIs(1),
-    abortSignal:
-      firstOutput === undefined ? args.signal : AbortSignal.any([args.signal, firstOutput.signal]),
-    maxRetries: RETRIES_BELONG_TO_THE_POLICY,
-    timeout: { firstChunkMs: timeout.firstChunkMs, chunkMs: timeout.chunkMs },
-    onError: reportNothing,
-    ...(args.toolChoice === undefined ? {} : { toolChoice: args.toolChoice }),
-    ...(discovered.prompt.requestOptions === undefined
-      ? {}
-      : { providerOptions: discovered.prompt.requestOptions }),
-  })
-
-  const accumulator = createPartAccumulator()
-  let ranFast = false
-
-  try {
-    for await (const part of stream.stream) {
-      if (part.type === 'abort' && !args.signal.aborted) {
-        throw new StreamStallError('the model stream went silent past its timeout')
-      }
-
-      if (part.type === 'finish-step' && reportsFastSpeed(part.providerMetadata)) ranFast = true
-
-      const started = startedUsageOf(part)
-      if (started !== undefined) args.onUsage?.(started)
-
-      const chunk = toCoreChunk(part)
-      if (chunk === null) continue
-      firstOutput?.handleChunk(chunk)
-      if (chunk.type === 'finish' && chunk.usage !== undefined) args.onUsage?.(chunk.usage)
-
-      const kept = args.onChunk === undefined ? chunk : await args.onChunk(chunk)
-      if (kept !== null) accumulator.handle(kept)
-
-      if (part.type === 'error') {
-        if (part.error instanceof StreamStallError) throw part.error
-        if (part.error instanceof StreamEndedWithoutFinish) throw part.error
-        if (isTruncationReport(part.error)) throw new StreamEndedWithoutFinish()
-        throw new ModelStreamError({ message: getErrorMessage(part.error), cause: part.error })
-      }
-    }
-  } catch (error) {
-    if (!args.signal.aborted) {
-      firstOutput?.signal.throwIfAborted()
-      throw error
-    }
-  } finally {
-    firstOutput?.clear()
-  }
-  if (!args.signal.aborted) firstOutput?.signal.throwIfAborted()
-
-  const result = accumulator.finish()
-  return ranFast ? { ...result, ranFast: true } : result
-}
+export type { ChunkFilter } from '@dltech/atlas-core'
+export { DEFAULT_STREAM_TIMEOUT, runModelStream, type StreamTimeout } from './run-stream'
 
 export type ModelCardSource = ModelCard | (() => ModelCard | undefined)
 
@@ -160,6 +41,8 @@ export type AiSdkModelPortArgs = {
   mediaSource?: MediaSource | undefined
   log?: LogPort | undefined
   auth?: EAuthKind | undefined
+  providerOptions?: ProviderOptions | undefined
+  telemetry?: TelemetryOptions | undefined
 }
 
 export class AiSdkModelPort extends ModelPort {
@@ -169,6 +52,8 @@ export class AiSdkModelPort extends ModelPort {
   private readonly mediaSource: MediaSource | undefined
   private readonly log: LogPort | undefined
   private readonly auth: EAuthKind | undefined
+  private readonly providerOptions: ProviderOptions | undefined
+  private readonly telemetry: TelemetryOptions | undefined
   private readonly missingMedia = new Set<string>()
 
   constructor(args: AiSdkModelPortArgs) {
@@ -179,6 +64,8 @@ export class AiSdkModelPort extends ModelPort {
     this.mediaSource = args.mediaSource
     this.log = args.log
     this.auth = args.auth
+    this.providerOptions = args.providerOptions
+    this.telemetry = args.telemetry
   }
 
   get identity(): ProviderIdentity {
@@ -215,6 +102,8 @@ export class AiSdkModelPort extends ModelPort {
         missingMedia: this.missingMedia,
         tools,
         signal,
+        ...(this.providerOptions === undefined ? {} : { providerOptions: this.providerOptions }),
+        ...(this.telemetry === undefined ? {} : { telemetry: this.telemetry }),
         ...(onChunk === undefined ? {} : { onChunk }),
         ...(toolChoice === undefined ? {} : { toolChoice }),
         ...(onUsage === undefined ? {} : { onUsage }),
@@ -256,11 +145,6 @@ export class AiSdkModelPort extends ModelPort {
     return { prompt, ...(await this.mediaFor(wanted)) }
   }
 
-  /**
-   * The channel the model's provider takes, not both: a url keeps the pixels out of every later
-   * request, and bytes are the only way an inline-only provider ever sees the picture at all. A
-   * model that takes neither is handed no picture, and assembly has already named each one.
-   */
   private async mediaFor(
     hashes: readonly string[],
   ): Promise<{ mediaUrls: MediaUrls; mediaBytes: MediaBytes }> {

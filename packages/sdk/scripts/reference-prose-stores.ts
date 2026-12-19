@@ -8,7 +8,7 @@ const runtimeMembers = {
   status: 'Reads the thread’s status by thread id, without taking the lease.',
   discover: 'Lists threads with unfinished work and no live owner, in thread id order.',
   readOutput:
-    'Reads the output a settled, successful turn stored, and validates it against the schema. Without `runId` it reads the thread’s current completed run, and only when no input is queued and no worker holds the lease; with `runId` it reads that run. Resolves `undefined` when no such output is stored, and throws `SdkOutputError` when the stored reply fails the schema.',
+    'Reads the output a settled, successful turn stored, and validates it against the schema. Without `runId` it reads the thread’s current completed run, and only when no input is queued and no worker holds the lease; with `runId` it reads that run. Resolves `undefined` when no such output is stored, and throws `SdkOutputError` when the stored result fails the schema.',
   claim: 'Takes the thread’s lease, or throws `RuntimeBusyError`.',
   load: 'Reads the thread rows in order.',
   enqueue: 'Persists an input without running it. Resolves with its queue id.',
@@ -64,6 +64,7 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
           claim: 'Takes the thread’s lease, or throws `RuntimeBusyError`.',
           load: 'Reads the thread rows in order.',
           enqueue: 'Persists an input without running it. Resolves with its queue id.',
+          jobs: 'Optional. Records one durable result per job id, so a retried step returns the first result. Both SQL runtimes carry one.',
           close: 'Releases the runtime’s connections.',
         },
       },
@@ -190,6 +191,37 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
           'The runtime does not keep the guarantee the call needs, such as an idempotency key on a store.',
         members: {
           capability: 'The guarantee the call needed, as the message names it.',
+        },
+      },
+      {
+        name: 'JobLedger',
+        summary:
+          'The durable record of the jobs a runtime ran. `begin` returns the record an earlier attempt wrote, `settle` stores a result, and `read` returns one record.',
+        members: {
+          begin:
+            'Records the job’s plan, the thread sequence it started from and the inbox id a turn with no input consumed, or returns the record a previous attempt wrote.',
+          settle: 'Stores the job’s terminal result.',
+          read: 'Reads one job record, or `undefined` when it was never begun.',
+        },
+      },
+      {
+        name: 'JobRecord',
+        summary: 'One job a runtime recorded.',
+        members: {
+          jobId: 'The id its producer derived.',
+          plan: 'A serialized description of the work, so a repeat with other work is refused.',
+          fromSeq: 'The thread’s committed event sequence when the job first began.',
+          inboxThrough:
+            'The highest inbox id the job’s own turn consumed, when it supplied no input.',
+          result: 'The terminal result, once the job finished.',
+        },
+      },
+      {
+        name: 'JobConflictError',
+        summary:
+          'A job id arrived with work that differs from the plan its first attempt recorded.',
+        members: {
+          jobId: 'The id that was reused for other work.',
         },
       },
     ],

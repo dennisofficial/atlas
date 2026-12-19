@@ -14,7 +14,7 @@ export class TurnSettler<T> {
       hub: EventHub
       threadId: ThreadId
       ids: IdPort
-      controls: TurnControls<T>
+      controls: TurnControls
       reportTurn: (outcome: TurnOutcome) => void
       result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
       interruptedOutcome: () => TurnOutcome

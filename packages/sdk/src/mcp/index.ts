@@ -1,5 +1,6 @@
 export { mcpPlugin } from './plugin'
 export type {
+  McpClient,
   McpHttpTransport,
   McpPlugin,
   McpPluginOptions,

@@ -71,6 +71,49 @@ The SDK reads the provider id and the model id from the model object for analyti
 It does not read pricing or a context window from an AI SDK model, so those stay unknown unless you
 supply a `ModelPort` (see [Usage, cost and capabilities](#usage-cost-and-capabilities)).
 
+## Vercel AI Gateway
+
+Pass a model id string to send it through the Vercel AI Gateway. You need no provider package and no
+adapter. The AI SDK reads `AI_GATEWAY_API_KEY`, or the OIDC token on Vercel.
+
+```ts
+import { createAgent } from '@byatlas/agent-sdk'
+
+const agent = createAgent({ model: 'anthropic/claude-opus-4.5' })
+```
+
+The SDK looks the model up in the gateway catalogue, so the context window and the image
+capabilities come from there. The gateway also reports what it charged for each step, so the turn's
+`spend.costUsd` is that charged amount, and `spend.source` is `ESpendSource.Gateway`. It is a bill,
+not an estimate. A model id the catalogue does not list still runs and still reports its charged
+cost; only its context window stays unknown.
+
+The same string works from a factory, so a turn can change model between steps.
+
+### Gateway reporting and routing
+
+Send gateway options with `providerOptions`. The gateway reads `user` for spend attribution and `tags`
+for reporting and filtering.
+
+```ts
+import { createAgent } from '@byatlas/agent-sdk'
+
+const agent = createAgent({
+  model: 'anthropic/claude-opus-4.5',
+  providerOptions: {
+    gateway: { user: 'user-42', tags: ['support', 'triage'] },
+  },
+})
+```
+
+The SDK also sets `gateway.sessionId` to the thread id so the gateway keeps one conversation on one
+cache-affine upstream. Your own options merge with it, and the thread id wins. Check the result in
+the gateway dashboard: the request carries your tags and the thread's session id.
+
+Other providers take their own keys under `providerOptions`, in the same shape.
+
+See a working example: [`examples/gateway.ts`](../examples/gateway.ts).
+
 ## A custom provider
 
 Build a model with any AI SDK provider package, including an OpenAI-compatible endpoint.

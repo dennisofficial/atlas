@@ -245,7 +245,7 @@ describe('mcpPlugin startup failures', () => {
     }
 
     await expect(mcpPlugin({ servers: [server, server] })).rejects.toThrow(
-      "two MCP servers are named 'twice'",
+      "two MCP sources are named 'twice'",
     )
   })
 

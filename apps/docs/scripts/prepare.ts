@@ -1,7 +1,7 @@
 import { readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { packDocs } from '../../../packages/sdk/scripts/pack-docs'
-import { generateReference } from '../../../packages/sdk/scripts/reference'
+import { generateReferencePages } from '../../../packages/sdk/scripts/reference'
 import { navigation, pagesOf } from '../src/navigation'
 import { markdownUrl } from '../src/markdown-url'
 import { sdkLabels } from '../src/sdk-labels'
@@ -16,7 +16,7 @@ const packed = await packDocs({
   docs: join(sdk, 'docs'),
   examples: join(sdk, 'examples'),
   dist,
-  reference: generateReference,
+  references: generateReferencePages,
 })
 const index = ['# Atlas documentation', '> Atlas Cloud and the public Atlas Agent SDK.']
 const full: string[] = []

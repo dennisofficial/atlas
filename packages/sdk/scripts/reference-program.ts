@@ -1,21 +1,8 @@
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import ts from 'typescript'
 
-const repositoryRoot = resolve(import.meta.dir, '../../..')
-
-export const sdkEntryFiles = (root: string = repositoryRoot): readonly string[] => [
-  join(root, 'packages/sdk/src/index.ts'),
-  join(root, 'packages/sdk/src/prebuilt/index.ts'),
-]
-
-export const isSdkEntryFiles = (files: readonly string[]): boolean => {
-  const entryFiles = sdkEntryFiles()
-  return (
-    files.length === entryFiles.length &&
-    files.every((file, index) => resolve(file) === resolve(entryFiles[index] ?? ''))
-  )
-}
+export { isSdkEntryFiles, sdkEntryFiles, sdkEntryFilesOf } from './reference-entries'
 
 const compilerOptions: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2023,
@@ -37,7 +24,7 @@ export const loadApi = (files: readonly string[]): Api => {
   const checker = program.getTypeChecker()
   const exports = new Map<string, ts.Symbol>()
   for (const file of files) {
-    const source = program.getSourceFile(file)
+    const source = program.getSourceFile(resolve(file))
     if (source === undefined) continue
     const moduleSymbol = checker.getSymbolAtLocation(source)
     if (moduleSymbol === undefined) continue

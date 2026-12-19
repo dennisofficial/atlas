@@ -1,48 +1,20 @@
-import {
-  isResumableOf,
-  outstandingApprovalOf,
-  type IdPort,
-  type ThreadId,
-} from '@dltech/atlas-core'
-import {
-  ETurnStatus,
-  OPERATOR_STOP_REASON,
-  type LoopTurnRunner,
-  type TurnOutcome,
-} from '@dltech/atlas-agent'
+import { isResumableOf, outstandingApprovalOf } from '@dltech/atlas-core'
+import { ETurnStatus, OPERATOR_STOP_REASON, type TurnOutcome } from '@dltech/atlas-agent'
 import { answerApproval, type ApprovalAnswer } from './approvals'
-import type { TurnControls } from './controls'
-import type { EventHub } from './events'
-import type { SdkIntake } from './intake'
 import { laneDraftOf } from './lanes'
 import { EAgentStatus, type AgentStatus } from './lifecycle'
 import { withOwnership } from './ownership'
 import { recoverThread } from './recovery'
 import { RunningTurn } from './running-turn'
-import { RuntimeBusyError, type AgentRuntime, type RuntimeLease } from './runtime'
-import type { SdkRecord } from './store-record'
+import { RuntimeBusyError, type RuntimeLease } from './runtime'
 import { ThreadLifecycle } from './thread-lifecycle'
-import type { Tooling } from './tools'
 import { TurnContinuation } from './turn-continuation'
 import { TurnInbox } from './turn-inbox'
 import { TurnSettler } from './turn-settler'
 import type { SendInput, TurnResult } from './types'
+import type { TurnDriverArgs } from './turn-driver-types'
 
-export type TurnDriverArgs<T> = {
-  runner: LoopTurnRunner
-  intake: SdkIntake
-  hub: EventHub
-  threadId: ThreadId
-  record: SdkRecord
-  ids: IdPort
-  tooling: Tooling
-  runtime: AgentRuntime | undefined
-  controls: TurnControls<T>
-  reportTurn: (outcome: TurnOutcome) => void
-  result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
-  resolveModel: () => Promise<unknown>
-  interruptedOutcome: () => TurnOutcome
-}
+export type { TurnDriverArgs } from './turn-driver-types'
 
 type Request = { inputs: readonly SendInput[]; answer?: ApprovalAnswer; cancel?: boolean }
 
@@ -203,14 +175,19 @@ export class TurnDriver<T> {
     intake.bind(lease)
     let started = false
     try {
-      await this.lifecycle.restore(lease)
+      const mark = await this.lifecycle.restore(lease)
       const drafts = running.opening?.map(laneDraftOf) ?? []
       running.opening = undefined
       if (drafts.length) await intake.enqueue({ drafts })
       await recoverThread({ record, ids, threadId, tooling: this.args.tooling })
       if (request.answer) await answerApproval({ answer: request.answer, threadId, record, ids })
       const state = await record.loopState({ threadId })
-      const resume = isResumableOf(state)
+      const closed =
+        (mark?.status === EAgentStatus.Completed &&
+          mark.reply !== undefined &&
+          mark.reply.seq === state.lastSeq) ||
+        this.args.settledResult?.() === true
+      const resume = isResumableOf(state) && !closed
       const callId = outstandingApprovalOf(state)
       if (
         !resume &&
@@ -245,6 +222,7 @@ export class TurnDriver<T> {
       running.bind(lease)
       started = true
       if (running.cancelled) return await this.settler.cancel({ running })
+      this.args.resetResult?.()
       controls.begin({
         controller,
         events: record.eventsOf(threadId),
@@ -278,11 +256,21 @@ export class TurnDriver<T> {
     let resume = args.resume
     for (;;) {
       const outcome = await this.settler.step({ running, resume })
-      if (
-        this.args.controls.stopped ||
-        running.cancelled ||
-        outcome.status !== ETurnStatus.Completed
-      ) {
+      const stopped = this.args.controls.stopped || running.cancelled
+      if (!stopped && outcome.status === ETurnStatus.Completed) {
+        const more = await this.args.continueTurn?.(outcome)
+        if (more !== undefined && more.length > 0) {
+          this.settler.report(outcome)
+          await this.args.record.append({
+            threadId: this.args.threadId,
+            runId: this.args.ids.nextRunId(),
+            drafts: more,
+          })
+          resume = false
+          continue
+        }
+      }
+      if (stopped || outcome.status !== ETurnStatus.Completed) {
         running.gate.close()
         return outcome
       }

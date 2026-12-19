@@ -11,8 +11,12 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - `createAgent`, the facade for the in-process agent.
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
-- Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
+- Typed results, execution limits, tool approvals, default compaction and the `asAiSdkAgent` adapter.
+- UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the UI and the wire while the loop keeps its raw tool input, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
+- A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
+- Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud.
+- A test kit on `@byatlas/agent-sdk/testing`: a scripted model, `defineEval` with assertions and a judge, and an event collector, so tests and evals run without a model key.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -20,24 +24,32 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The loop itself, its retries, dispatch and outcomes: `@dltech/atlas-agent`.
 - The model adapters: `@dltech/atlas-model-runtime`.
 - The plugin contract and slot composition: `@dltech/atlas-plugin-sdk`.
-- The daemon-backed standard tools the pod uses: they live in `apps/api`. The SDK ships its own
-  lightweight `@byatlas/agent-sdk/tools` over Node built-ins instead.
+- The pod's daemon-backed implementations of the tool ports: they stay in Atlas Cloud. The SDK runs
+  the same tools from `@dltech/atlas-tools` over its own sandbox providers.
 
 ## Entry points
 
-| Import                     | Use it for                                            |
-| -------------------------- | ----------------------------------------------------- |
-| `@byatlas/agent-sdk`       | `createAgent`, stores, events, plugins and the types. |
-| `@byatlas/agent-sdk/tools` | `fileTools`, `bashTool` and `PathOutsideRootError`.   |
+| Import                              | Use it for                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.                     |
+| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.                       |
+| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.               |
+| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.                   |
+| `@byatlas/agent-sdk/sandbox/eve`    | `fromEveSandbox`, with eve as an optional peer.                           |
+| `@byatlas/agent-sdk/workflow`       | Run a thread on the Workflow SDK, one turn per step.                      |
+| `@byatlas/agent-sdk/remote`         | The HTTP event sink, its handler and the client that reads it.            |
+| `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
+| `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                  |
+| `@byatlas/agent-sdk/testing`        | A scripted model, evals and an event collector.                           |
 
-The workspace names are `@dltech/atlas-sdk` and `@dltech/atlas-sdk/tools`; the npm package renames
-them to `@byatlas/agent-sdk`.
+The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/folder`, `@dltech/atlas-sdk/chat` and `@dltech/atlas-sdk/testing`.
+The npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities
 
 ### Models
 
-`model` is a Vercel AI SDK model (`LanguageModelV4`), a core `ModelPort`, or a function the SDK
+`model` is a Vercel AI SDK model (`LanguageModelV4`), a core `ModelPort`, a Vercel AI Gateway model id, or a function the SDK
 calls before every model step. A changed answer takes effect on the next step: swap mid-turn or
 between turns by changing your own state.
 
@@ -49,6 +61,11 @@ const agent = createAgent({ model: anthropic('claude-opus-4-5') })
 const result = await agent.send('What is the capital of France?')
 ```
 
+Pass a model id string to skip the provider package: `createAgent({ model: 'anthropic/claude-opus-4.5' })`
+runs through the Vercel AI Gateway. A gateway turn prices itself from the charge the gateway reports,
+so `result.spend.source` is `ESpendSource.Gateway`. [Gateway options](./docs/models.md#gateway-reporting-and-routing) such as
+`user` and `tags` go in `providerOptions`.
+
 The provider reads its own credentials. Use [model middleware](docs/models.md#keys-and-settings) for generation settings such as temperature and output-token limits. The SDK reads the provider and model id for analytics, and reuses
 the built port while the model object is unchanged. `ModelPort` and the types its `step` needs are
 re-exported, so you can subclass your own port.
@@ -56,7 +73,7 @@ re-exported, so you can subclass your own port.
 ### Run an agent
 
 - `createAgent(options)` returns an `Agent`. Only `model` is required in `CreateAgentOptions`.
-  The default `threadId` is `main`. The default `cwd` is `process.cwd()`. Supply `contextRelief` to enable context compaction.
+  The default `threadId` is `main`. The default `cwd` is `process.cwd()`. A long thread is compacted by default; set `compaction` to tune it, `compaction: false` to turn it off, or `contextRelief` to replace it.
 - `agent.send(input)` accepts text or a `SendInput` object with [optional attachments](docs/conversations.md#send-an-image-or-a-file). It runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
   when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
@@ -92,7 +109,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
   fragments. A plugin tool that reaches for the daemon or control plane (`ctx.call`, `ctx.view`)
   fails with `SdkUnsupportedError` as a tool error result.
 - [Compose a coding agent](docs/plugins.md#ready-made-plugins) with `codingAgentPlugin()` for Atlas coding guidance, `instructionsPlugin({ root })` for `AGENTS.md` and `skillsPlugin({ directories })` for `SKILL.md` and bundled files. Supply a read-only [`WorkspaceFiles` adapter](docs/workspace-files.md) as `files` to use a different filesystem.
-- [`await mcpPlugin({ servers })`](docs/mcp.md) connects to Streamable HTTP and stdio servers. [`subscriptionsPlugin({ adapters })`](docs/subscriptions.md) exposes your [event sources](docs/subscription-adapter.md) through the same `subscription` tool as Atlas Cloud. Call `close()` on the `mcpPlugin` and `subscriptionsPlugin` results in `finally`. You own credentials and access checks.
+- [`await mcpPlugin({ servers })`](docs/mcp.md) connects to Streamable HTTP and stdio servers, and takes an [`McpClient`](docs/mcp.md#5-bring-a-client-or-a-tool-set) or a `client.tools()` result you already made. [`subscriptionsPlugin({ adapters })`](docs/subscriptions.md) exposes your [event sources](docs/subscription-adapter.md) through the same `subscription` tool as Atlas Cloud. Call `close()` on the `mcpPlugin` and `subscriptionsPlugin` results in `finally`. You own credentials and access checks.
 - `webPlugin(options?)` is a ready plugin with the `web_search` and `web_fetch` tools. Pass
   `{ jinaKey: () => process.env.JINA_API_KEY }` to use a Jina key.
 - `defineSdkPlugin({ name, tools?(ctx), hooks?(ctx), prompts?, events? })` builds a full `Plugin`
@@ -111,12 +128,14 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - `agent.enqueue(input)` rejects without a runtime. With a runtime it persists an input and answers its id, without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
 - `agent.enqueue(input, { idempotencyKey })` protects a durable producer against repeated delivery. The original receipt survives consumption. A different payload for the same thread and key throws `IdempotencyConflictError`. Without a key every delivery is new.
 - Both SQL runtimes support `discover({ after, limit })` for recovery workers and `readOutput({ threadId, output, runId? })` to read a validated reply without another model call. Follow the cursor even when a page is empty. See the [background worker](docs/background-job.md).
+- `@byatlas/agent-sdk/workflow` runs the same agent on the Workflow SDK. `agentWorkflow` and `startAgentWorkflow` drive one durable step per turn, and `sendAgentApproval` answers a parked approval. It needs the optional `workflow@5` peer and the Workflow build step. See [Workflow SDK](docs/workflow.md).
+- `@byatlas/agent-sdk/chat` connects a [Chat SDK](https://chat-sdk.dev/docs) bot to an Atlas agent. `chatAgent({ bot, agent })` maps each chat thread to a stable Atlas `threadId`, streams the reply with `thread.post`, and answers a pending approval from card buttons. Only the person who started the paused turn may answer it, unless you pass `authorizeApproval`. It needs the optional `chat@4` peer and a platform adapter. See [Answer Slack mentions](docs/chat.md).
 - Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
 
 ### Control a turn
 
-- `output` takes a Zod schema. A completed reply is parsed and validated as `result.output`. Invalid output rejects with `SdkOutputError`.
-- `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit requires priced steps (`SdkCostUnknownError` otherwise).
+- `output` takes a Zod schema. The SDK adds a `final_answer` tool whose input is that schema, and a successful call ends the turn with a validated `result.output`. A turn that ends without one is asked again up to `outputRetries` times, then rejects with `SdkOutputError`.
+- `maxSteps`, `maxCostUsd`, `timeoutMs` and `stopWhen` bound execution. Read `result.stopReason` for the limit reached. A cost limit needs a price on every step it measures: a gateway model reports its own charge, and another provider needs a price card (`SdkCostUnknownError` otherwise).
 - `toolApproval` and AI SDK `needsApproval` can pause a turn. Call `agent.respondToApproval({ callId, approved })` to continue, including from another worker. `SdkApprovalError` rejects stale answers.
 - `asAiSdkAgent(agent)` provides AI SDK 7 `generate` and `stream`, including `createAgentUIStreamResponse` support. Read `atlasResult.output` for validated output; await `atlasResult` on a stream. The AI SDK sees one outer step, with token totals for the Atlas run and the last recorded finish reason. An [approval continuation](docs/ai-sdk.md#approve-a-tool-call) streams the result or denial for the original tool call without replaying it.
 - `restoreChat({ agent })` restores AI SDK UI messages, thread status and pending approval from committed history. Use one authorized Atlas thread per conversation. [Web chat example](docs/web-chat.md).
@@ -131,6 +150,11 @@ The SDK keeps its defaults for the other dependencies.
 `subAgentsPlugin({ model, tools?, toolApproval?, systemPrompt?, maxSteps?, timeoutMs? })` adds `agent_spawn`. Each brief starts a fresh in-memory child thread in the background and returns a receipt. Children spawned in one step run together and wake the parent once, as a notice that carries their endings. The child gets no tools, plugins or permissions from the parent. Grant its tools explicitly. `close()` interrupts running children, refuses later spawns and delivers nothing after it. One plugin instance can serve several agents; each agent keeps its own children. [Coding agent example](examples/coding-agent.ts).
 
 For persistent children, [build a custom tool](examples/sub-agent.ts). Reuse the child’s `threadId` and store to resume it.
+
+### Telemetry
+
+With `@opentelemetry/api` installed, each turn, model call and tool call is a GenAI span. No adapter
+is needed. The AI SDK `telemetry` option also passes through. See [`docs/telemetry.md`](docs/telemetry.md).
 
 ### Analytics
 
@@ -157,7 +181,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 - [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 
-The packed package ships these guides, a generated `docs/reference.md` and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
+The packed package ships these guides, a generated `docs/reference.md` for the root entry point and one `docs/reference-*.md` page per subpath, and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
 
 ## Release
 

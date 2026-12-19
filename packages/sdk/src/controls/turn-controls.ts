@@ -1,5 +1,4 @@
-import { EFinishReason, type Event } from '@dltech/atlas-core'
-import { ETurnStatus } from '@dltech/atlas-agent'
+import type { Event } from '@dltech/atlas-core'
 
 import type { AgentEvent } from '../events'
 import { SdkCostUnknownError } from './errors'
@@ -11,7 +10,6 @@ import {
   type ControlState,
   type StopReason,
 } from './options'
-import { parseOutput, withOutputInstructions } from './output-schema'
 import { resumeSeedOf } from './resume-seed'
 import { StepMeter } from './step-meter'
 
@@ -25,19 +23,13 @@ type UnrefTimer = ReturnType<typeof setTimeout> & { unref?: () => void }
 
 const CONTROL_STOP = 'atlas-sdk-control-stop'
 
-const textOfParts = (event: Event): string | undefined => {
-  if (event.type !== 'assistant-said') return undefined
-  const text = event.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
-  return text.trim() === '' ? undefined : text
-}
-
 const isToolSettled = (event: Event): boolean =>
   event.type === 'tool-result' || event.type === 'tool-denied'
 
 const isNewWork = (event: Event): boolean => event.type === 'user-said' || event.type === 'nudge'
 
-export class TurnControls<T = unknown> {
-  private readonly options: ControlOptions<T>
+export class TurnControls {
+  private readonly options: ControlOptions
   private controller: AbortController | undefined
   private timer: UnrefTimer | undefined
   private startedAt = 0
@@ -45,19 +37,13 @@ export class TurnControls<T = unknown> {
   private readonly pending = new Set<string>()
   private stopReason: StopReason | undefined
   private costUnknown = false
-  private replyText: string | undefined
 
-  constructor(options: ControlOptions<T> = {}) {
+  constructor(options: ControlOptions = {}) {
     this.options = checkedOptions(options)
   }
 
   get stopped(): boolean {
     return this.stopReason !== undefined
-  }
-
-  systemPrompt(prompt?: string): string | undefined {
-    if (this.options.output === undefined) return prompt
-    return withOutputInstructions(prompt, this.options.output)
   }
 
   begin({ controller, events, resume }: TurnControlsBegin): void {
@@ -68,7 +54,6 @@ export class TurnControls<T = unknown> {
     this.pending.clear()
     this.stopReason = undefined
     this.costUnknown = false
-    this.replyText = undefined
     if (resume) this.seed(events)
     this.armTimeout()
     this.decide()
@@ -84,10 +69,9 @@ export class TurnControls<T = unknown> {
     }
     const stepsBefore = this.meter.steps
     this.count(record)
-    this.rememberReply(record)
     if (this.atBoundary({ stepsBefore, record })) this.decide()
     if (this.stopReason === undefined || this.pending.size > 0) return
-    if (!isToolSettled(record)) return
+    if (record.type !== 'history-compacted' && !isToolSettled(record)) return
     this.abortNow()
   }
 
@@ -98,22 +82,10 @@ export class TurnControls<T = unknown> {
 
   async finish<R extends ControlResult>(
     result: R,
-  ): Promise<R & { output?: T | undefined; stopReason?: StopReason | undefined }> {
+  ): Promise<R & { stopReason?: StopReason | undefined }> {
     this.clearTimer()
     if (this.costUnknown) throw new SdkCostUnknownError({ spentUsd: this.meter.costUsd })
-    const stamped =
-      this.stopReason === undefined ? result : { ...result, stopReason: this.stopReason }
-    const output = this.outputOf(result)
-    if (output === undefined) return stamped as R & { output?: T | undefined }
-    return { ...stamped, output } as R & { output?: T | undefined }
-  }
-
-  private outputOf(result: ControlResult<unknown>): T | undefined {
-    const schema = this.options.output
-    if (schema === undefined) return undefined
-    const text = this.finalTextOf(result)
-    if (text === undefined) return undefined
-    return parseOutput(schema, text)
+    return this.stopReason === undefined ? result : { ...result, stopReason: this.stopReason }
   }
 
   private seed(events: readonly Event[]): void {
@@ -131,13 +103,8 @@ export class TurnControls<T = unknown> {
   }
 
   private atBoundary({ stepsBefore, record }: { stepsBefore: number; record: Event }): boolean {
-    if (this.meter.steps !== stepsBefore) return true
+    if (record.type === 'history-compacted' || this.meter.steps !== stepsBefore) return true
     return isToolSettled(record) && this.pending.size === 0
-  }
-
-  private rememberReply(record: Event): void {
-    if (record.type !== 'assistant-said') return
-    this.replyText = record.finish === EFinishReason.ToolCalls ? undefined : textOfParts(record)
   }
 
   private state(): ControlState {
@@ -188,10 +155,5 @@ export class TurnControls<T = unknown> {
     if (this.timer === undefined) return
     clearTimeout(this.timer)
     this.timer = undefined
-  }
-
-  private finalTextOf(result: ControlResult<unknown>): string | undefined {
-    if (result.status !== ETurnStatus.Completed) return undefined
-    return result.text ?? this.replyText
   }
 }

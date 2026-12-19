@@ -5,36 +5,68 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tools": "./src/prebuilt/index.ts"
+    "./tools": "./src/prebuilt/index.ts",
+    "./workflow": "./src/workflow/index.ts",
+    "./remote": "./src/remote/index.ts",
+    "./folder": "./src/folder/index.ts",
+    "./chat": "./src/chat/index.ts",
+    "./sandbox": "./src/sandbox/index.ts",
+    "./sandbox/vercel": "./src/sandbox/vercel/index.ts",
+    "./sandbox/eve": "./src/sandbox/eve/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "build": "tsdown && bun scripts/build-types.ts && bun scripts/write-dist-manifest.ts",
     "smoke": "bun scripts/smoke.ts",
+    "smoke:workflow": "bun scripts/workflow-smoke.ts",
     "exit-time": "node scripts/exit-time.mjs"
   },
   "dependencies": {
+    "@ai-sdk/mcp": "^2.0.119",
     "@dltech/atlas-agent": "workspace:*",
     "@dltech/atlas-core": "workspace:*",
     "@dltech/atlas-model-runtime": "workspace:*",
     "@dltech/atlas-observability": "workspace:*",
     "@dltech/atlas-plugin-instructions": "workspace:*",
-    "@dltech/atlas-plugin-mcp": "workspace:*",
     "@dltech/atlas-plugin-sdk": "workspace:*",
     "@dltech/atlas-plugin-skills": "workspace:*",
     "@dltech/atlas-plugin-web": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/json-schema": "7.0.15",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "^6.5.438",
     "posthog-node": "^5.54.1",
     "turndown": "^7.2.4",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@dltech/atlas-pods": "workspace:*",
+    "@dltech/atlas-tools": "workspace:*"
   },
   "peerDependencies": {
     "@ai-sdk/provider": "^4.0.0",
-    "ai": "^7.0.0"
+    "@opentelemetry/api": "^1.10.0",
+    "@vercel/sandbox": "^5",
+    "ai": "^7.0.0",
+    "chat": "^4.49.0",
+    "eve": "^1.21.0",
+    "workflow": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    },
+    "@vercel/sandbox": {
+      "optional": true
+    },
+    "chat": {
+      "optional": true
+    },
+    "eve": {
+      "optional": true
+    },
+    "workflow": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^4.0.87",
@@ -42,15 +74,24 @@
     "@ai-sdk/openai": "^4.0.122",
     "@ai-sdk/openai-compatible": "^3.0.77",
     "@ai-sdk/provider": "^4.0.39",
+    "@chat-adapter/state-memory": "^4.49.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/sdk-trace-base": "^2.12.0",
     "@rollup/plugin-alias": "^6.1.0",
     "@types/bun": "latest",
     "@types/pg": "8.20.4",
-    "pg": "8.22.0",
     "@types/turndown": "^5.0.6",
+    "@vercel/sandbox": "^5",
     "ai": "^7.0.180",
+    "chat": "^4.49.0",
+    "eve": "1.21.0",
+    "pg": "8.22.0",
     "rollup": "^4.70.2",
     "rollup-plugin-dts": "^6.5.1",
     "tsdown": "^0.23.10",
-    "unrun": "^0.3.1"
+    "unrun": "^0.3.1",
+    "workflow": "^5.13.1"
   }
 }

@@ -3,7 +3,7 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { generateReference } from './reference'
+import { generateReferencePages, type GeneratedReferencePage } from './reference'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packageDir = join(here, '..')
@@ -12,9 +12,9 @@ const exampleLink = /\.\.\/examples\/((?:[\w-]+\/)*[\w.-]+\.(?:ts|tsx|json|txt))
 
 export const agentsInstructions = `# @byatlas/agent-sdk
 
-The guides in \`docs/\` and \`docs/reference.md\` document the version of this package installed here.
+The guides in \`docs/\` and the generated \`docs/reference*.md\` pages document the version of this package installed here.
 
-- Read \`docs/README.md\` for the guides index and \`docs/reference.md\` for every export, its signature and its options.
+- Read \`docs/README.md\` for the guides index and \`docs/reference.md\` for every core export, its signature and its options. The other entry points have their own page: \`docs/reference-tools.md\`, \`docs/reference-sandbox.md\`, \`docs/reference-sandbox-vercel.md\`, \`docs/reference-sandbox-eve.md\`, \`docs/reference-workflow.md\`, \`docs/reference-remote.md\`, \`docs/reference-folder.md\` and \`docs/reference-chat.md\`.
 - Prefer these installed files over the website or the source repository when the installed version is what you code against.
 - Choose a cookbook from \`docs/README.md#cookbooks\`. Append the blocks in order to the files named in the steps.
 - For a runnable starting point, follow “See a working example” at the end. Copy the linked file from \`examples/\`, or the full directory for a multi-file example.
@@ -29,11 +29,14 @@ export const referencedExamples = (docs: readonly string[]): readonly string[] =
     ),
   ].sort()
 
+export const referenceFileOf = (page: GeneratedReferencePage): string =>
+  `${page.markdown.replace(/\n+$/, '')}\n`
+
 export const packDocs = async (paths: {
   docs: string
   examples: string
   dist: string
-  reference: () => string
+  references: () => readonly GeneratedReferencePage[]
 }): Promise<{ docs: readonly string[]; examples: readonly string[] }> => {
   const docNames = (await readdir(paths.docs)).filter((name) => name.endsWith('.md')).sort()
   const bodies = await Promise.all(docNames.map((name) => readFile(join(paths.docs, name), 'utf8')))
@@ -44,10 +47,11 @@ export const packDocs = async (paths: {
   await Promise.all(
     docNames.map((name, index) => writeFile(join(distDocs, name), bodies[index] ?? '', 'utf8')),
   )
-  await writeFile(
-    join(distDocs, 'reference.md'),
-    `# SDK reference\n\n${paths.reference()}\n`,
-    'utf8',
+  const references = paths.references()
+  await Promise.all(
+    references.map((page) =>
+      writeFile(join(distDocs, `${page.slug}.md`), referenceFileOf(page), 'utf8'),
+    ),
   )
   const examples = referencedExamples(bodies)
   const missing = examples.filter((name) => !existsSync(join(paths.examples, name)))
@@ -62,7 +66,7 @@ export const packDocs = async (paths: {
     }),
   )
   await writeFile(join(paths.dist, 'AGENTS.md'), agentsInstructions, 'utf8')
-  return { docs: [...docNames, 'reference.md'], examples }
+  return { docs: [...docNames, ...references.map((page) => `${page.slug}.md`)], examples }
 }
 
 if (import.meta.main) {
@@ -70,7 +74,7 @@ if (import.meta.main) {
     docs: join(packageDir, 'docs'),
     examples: join(packageDir, 'examples'),
     dist: join(packageDir, 'dist'),
-    reference: generateReference,
+    references: generateReferencePages,
   })
   process.stdout.write(
     `Packed ${packed.docs.length} docs and ${packed.examples.length} examples into dist.\n`,

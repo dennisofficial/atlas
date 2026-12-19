@@ -15,7 +15,9 @@ for (const backend of [sqliteBackend, ...(pool ? [postgresBackend(pool)] : [])])
     test('losing the worker after the final record does not lose a validated reply', async () => {
       const threadId = threadOf('lost-worker')
       const runtime = backend.make()
-      const model = new ScriptedModel([{ text: '{"answer":7}' }])
+      const model = new ScriptedModel([
+        { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 7 } }] },
+      ])
       const agent = createAgent({
         threadId,
         model,
@@ -43,15 +45,39 @@ for (const backend of [sqliteBackend, ...(pool ? [postgresBackend(pool)] : [])])
       }
     })
 
+    test('a fresh agent resumes the recorded answer without calling the model', async () => {
+      const threadId = threadOf('resume-answer')
+      const runtime = backend.make()
+      const first = createAgent({
+        threadId,
+        runtime,
+        output,
+        model: new ScriptedModel([
+          { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 5 } }] },
+        ]),
+      })
+      try {
+        expect((await first.send('question')).output).toEqual({ answer: 5 })
+        const model = new ScriptedModel([])
+        const second = createAgent({ threadId, runtime, output, model })
+        const resumed = await second.resume()
+        expect(resumed.status).toBe(ETurnStatus.Idle)
+        expect(model.requests).toHaveLength(0)
+        expect(await runtime.readOutput({ threadId, output })).toEqual({ answer: 5 })
+      } finally {
+        await runtime.close()
+      }
+    })
+
     test('retries reuse a receipt and a later invalid reply cannot expose an older success', async () => {
       const threadId = threadOf('delivery')
       const runtime = backend.make()
       const model = new ScriptedModel([
-        { text: '{"answer":42}' },
+        { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 42 } }] },
         { text: 'oops' },
-        { text: '{"answer":12}' },
+        { calls: [{ callId: 'c3', name: 'final_answer', input: { answer: 12 } }] },
       ])
-      const agent = createAgent({ threadId, runtime, model, output })
+      const agent = createAgent({ threadId, runtime, model, output, outputRetries: 0 })
       const key = { idempotencyKey: 'webhook-1' }
       const current = () => runtime.readOutput({ threadId, output })
       try {
@@ -76,7 +102,9 @@ for (const backend of [sqliteBackend, ...(pool ? [postgresBackend(pool)] : [])])
     test('a reader without a model can validate a completed reply by run ID after a restart', async () => {
       const threadId = threadOf('reader')
       const runtime = backend.make()
-      const model = new ScriptedModel([{ text: '```json\n{"answer":42}\n```' }])
+      const model = new ScriptedModel([
+        { calls: [{ callId: 'c1', name: 'final_answer', input: { answer: 42 } }] },
+      ])
       const agent = createAgent({ threadId, runtime, model, output })
       const { runId } = await agent.send('first')
       await runtime.close()

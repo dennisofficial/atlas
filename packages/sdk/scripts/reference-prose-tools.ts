@@ -21,11 +21,11 @@ const claimMembers = {
     'The Cloud settings a successful call changed, so the host reloads what depends on them.',
 }
 
-export const toolGroups: readonly ReferenceGroupProse[] = [
+export const coreToolGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Tools',
     intro:
-      'The prebuilt tools `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Import other symbols from `@byatlas/agent-sdk`. Pass AI SDK tools or `ToolDefinition` instances in `tools`. Every tool call the model makes is dispatched through the loop, so limits, approvals and the event stream see it.',
+      'The prebuilt tools `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools` and are documented on the tools reference page. Import other symbols from `@byatlas/agent-sdk`. Pass AI SDK tools or `ToolDefinition` instances in `tools`. Every tool call the model makes is dispatched through the loop, so limits, approvals and the event stream see it.',
     entries: [
       {
         name: 'ToolDefinition',
@@ -63,6 +63,8 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
             'Streams a `stdout` or `stderr` chunk to `tool-output` listeners while the call runs.',
           threadRequest:
             'Asks the host for the assembled thread and its tools, for a tool that runs its own model call.',
+          sandbox:
+            'The sandbox session, when the agent runs one: its files, processes and workspace root.',
         },
       },
       {
@@ -102,27 +104,6 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
         name: 'TOOL_SEARCH_NAME',
         summary: 'The name of the built-in tool the model calls to discover a deferred tool.',
       },
-      {
-        name: 'bashTool',
-        summary: 'An AI SDK tool that runs shell commands with `bash -lc` in one directory.',
-        members: {
-          cwd: 'The directory the command runs in.',
-          timeoutMs: 'Kill the command group after this long. Defaults to 120000.',
-          env: 'Extra environment variables for the command.',
-        },
-      },
-      {
-        name: 'fileTools',
-        summary:
-          'AI SDK tools `read`, `grep`, `glob`, `write` and `edit`, with every path resolved inside `root`. A path that escapes it throws `PathOutsideRootError`.',
-        members: {
-          root: 'The directory the tools may touch.',
-        },
-      },
-      {
-        name: 'PathOutsideRootError',
-        summary: 'A `fileTools` path resolved outside its root.',
-      },
     ],
   },
   {
@@ -138,6 +119,42 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'AgentEventOf',
         summary: 'The member of `AgentEvent` for one kind, which is what a listener receives.',
+      },
+    ],
+  },
+]
+
+export const toolsPageGroups: readonly ReferenceGroupProse[] = [
+  {
+    title: 'Prebuilt tools',
+    intro:
+      'Import these from `@byatlas/agent-sdk/tools`. Each one resolves every path inside a root or a sandbox session, and each runs through the same dispatcher as your own tools.',
+    entries: [
+      {
+        name: 'bashTool',
+        summary:
+          'An AI SDK tool that runs shell commands with `bash -lc` in one directory or sandbox session. Background shells and live stdin need Atlas Cloud.',
+        members: {
+          options: 'The directory to run in, or the sandbox to run through.',
+          cwd: 'The directory the command runs in. Required without `sandbox`.',
+          timeoutMs: 'Kill the command group after this long. Defaults to 120000.',
+          env: 'Extra environment variables for the command.',
+          sandbox: 'Run through this sandbox session instead of the host.',
+        },
+      },
+      {
+        name: 'fileTools',
+        summary:
+          'AI SDK tools `read`, `grep`, `glob`, `write`, `edit` and `multi_edit`, with every path resolved inside `root`. A path that escapes it throws `PathOutsideRootError`.',
+        members: {
+          options: 'The root the tools may touch, or the session to run through.',
+          root: 'The directory the tools may touch. Required without `sandbox`.',
+          sandbox: 'Run through this sandbox session instead of the host.',
+        },
+      },
+      {
+        name: 'PathOutsideRootError',
+        summary: 'A `fileTools` path resolved outside its root.',
       },
     ],
   },

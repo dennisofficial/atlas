@@ -129,9 +129,9 @@ export const turnWatcherOf = (agent: Agent) => {
 
 export const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20))
 
-export const until = async (predicate: () => boolean): Promise<void> => {
+export const until = async (predicate: () => boolean | Promise<boolean>): Promise<void> => {
   for (let attempt = 0; attempt < 200; attempt += 1) {
-    if (predicate()) return
+    if (await predicate()) return
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
   throw new Error('the condition was never met')

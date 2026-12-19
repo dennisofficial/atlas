@@ -1,6 +1,6 @@
 import { CODING_GUIDANCE, PromptFragment } from '@dltech/atlas-core'
 
-import { pathEnvironmentNote } from '../../agent-tools/file-text'
+import { pathEnvironmentNote } from '@dltech/atlas-tools/file-text'
 
 export class PreferDedicatedToolsFragment extends PromptFragment {
   readonly id = 'tools.prefer-dedicated'

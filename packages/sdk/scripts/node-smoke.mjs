@@ -28,7 +28,17 @@ const markdown = (dir) =>
     .filter((name) => name.endsWith('.md'))
     .sort()
 const canonical = markdown(canonicalDocsDir)
-assert.deepEqual(markdown(join(installedDir, 'docs')), [...canonical, 'reference.md'].sort())
+const installed = markdown(join(installedDir, 'docs'))
+const referencePages = installed.filter(
+  (name) => name.startsWith('reference') && name.endsWith('.md'),
+)
+assert.ok(referencePages.includes('reference.md'), 'docs/reference.md is missing')
+assert.ok(referencePages.length >= 9, 'the SDK reference pages are missing')
+assert.deepEqual(
+  installed.filter((name) => !name.startsWith('reference')),
+  canonical,
+  'the installed guides are not the canonical files',
+)
 for (const name of canonical) {
   assert.equal(
     readFileSync(join(installedDir, 'docs', name), 'utf8'),
@@ -37,8 +47,12 @@ for (const name of canonical) {
   )
 }
 
+for (const name of referencePages) {
+  const page = readFileSync(join(installedDir, 'docs', name), 'utf8')
+  assert.ok(page.startsWith('# SDK reference'), `docs/${name} is not generated`)
+  assert.ok(page.length > 1_000, `docs/${name} is too short to be a reference page`)
+}
 const reference = readFileSync(join(installedDir, 'docs', 'reference.md'), 'utf8')
-assert.ok(reference.startsWith('# SDK reference\n\n## '), 'docs/reference.md is not generated')
 assert.ok(reference.length > 10_000, 'docs/reference.md is too short to be the reference')
 assert.ok(
   readFileSync(join(installedDir, 'AGENTS.md'), 'utf8').includes('docs/reference.md'),

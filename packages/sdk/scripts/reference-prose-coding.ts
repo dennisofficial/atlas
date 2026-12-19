@@ -34,6 +34,7 @@ export const codingPlugins: ReferenceGroupProse = {
       members: {
         root: 'Root directory, relative to cwd or absolute. Defaults to the nearest Git root, otherwise cwd.',
         files: 'Read from this adapter instead of the local filesystem.',
+        sandbox: 'Read instructions through this sandbox instead of the host filesystem.',
       },
     },
     {
@@ -48,6 +49,7 @@ export const codingPlugins: ReferenceGroupProse = {
       members: {
         directories: 'Replaces the default `.agents/skills`. Relative directories start at cwd.',
         files: 'Read from this adapter instead of the local filesystem.',
+        sandbox: 'Read skills through this sandbox instead of the host filesystem.',
       },
     },
     {
@@ -100,15 +102,21 @@ export const codingPlugins: ReferenceGroupProse = {
       name: 'mcpPlugin',
       summary:
         'Connects to your MCP servers, lists their tools and returns a plugin. Close it when finished.',
-      members: { options: 'Servers and request timeouts.' },
+      members: { options: 'The servers, clients, tool sets and request timeouts.' },
     },
     {
       name: 'McpPluginOptions',
-      summary: 'Controls MCP startup and tool execution.',
+      summary: 'Controls MCP sources, startup and tool execution.',
       members: {
         servers: 'The servers to connect to and the credentials to send.',
+        clients:
+          'MCP clients you created with `createMCPClient`, keyed by the name to add their tools under. The plugin closes them.',
+        tools:
+          'Tool sets from `client.tools()`, keyed by the name to add them under. The plugin does not own their client.',
         callTimeoutMs: 'Timeout per tool call in milliseconds. Defaults to 30000.',
         connectTimeoutMs: 'Timeout per startup request in milliseconds. Defaults to 30000.',
+        protocolVersionDiscovery:
+          'Probe the modern protocol before the legacy handshake. Defaults to `false`.',
       },
     },
     {
@@ -120,6 +128,15 @@ export const codingPlugins: ReferenceGroupProse = {
       },
     },
     { name: 'McpTransport', summary: 'A Streamable HTTP endpoint or a local stdio command.' },
+    {
+      name: 'McpClient',
+      summary: 'A client you connected yourself. `createMCPClient` from `@ai-sdk/mcp` returns one.',
+      members: {
+        instructions: 'What the server sent at connect time, added to the prompt.',
+        tools: 'List the tools to add.',
+        close: 'End the connection. The plugin calls it when the plugin closes.',
+      },
+    },
     {
       name: 'McpHttpTransport',
       summary: 'A remote server that understands MCP Streamable HTTP.',
@@ -145,7 +162,7 @@ export const codingPlugins: ReferenceGroupProse = {
       summary: 'A connected plugin. Discover deferred tools with `tool_search`.',
       members: {
         ...slots,
-        close: 'Close every connection and stop local servers. Safe to call again.',
+        close: 'Close every source and stop local servers. Safe to call again.',
       },
     },
     {

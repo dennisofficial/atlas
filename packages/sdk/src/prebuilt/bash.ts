@@ -1,102 +1,107 @@
-import { spawn } from 'node:child_process'
+import { BashTool } from '@dltech/atlas-tools/bash'
+import {
+  ShellLauncher,
+  type ShellLaunchArgs,
+  type ShellLaunchOutcome,
+} from '@dltech/atlas-tools/shell-launcher'
+import type { AgentFileSystemPort, ProcessPort } from '@dltech/atlas-core'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 
-const DEFAULT_TIMEOUT_MS = 120_000
-const OUTPUT_CAP_BYTES = 30_000
+import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
+import { LocalFileSystemPort } from '../sandbox/ports/local-files'
+import { LocalProcessPort } from '../sandbox/ports/local-process'
+import type { SandboxSession } from '../sandbox/types'
+import { invokeTool } from './invoke'
 
-const tail = (text: string): string =>
-  text.length <= OUTPUT_CAP_BYTES ? text : text.slice(text.length - OUTPUT_CAP_BYTES)
+const localProcesses = new LocalProcessPort()
 
-const killGroup = (pid: number | undefined): void => {
-  if (pid === undefined) return
-  try {
-    process.kill(-pid, 'SIGKILL')
-  } catch {}
+const inputSchema = z.object({
+  command: z.string().min(1).describe('The command line to run.'),
+  description: z.string().min(1).optional().describe('What the command does, in a few words.'),
+  workdir: z.string().min(1).optional().describe('The directory to run in. Defaults to the root.'),
+  timeoutMs: z.number().int().positive().optional().describe('Kill the command after this long.'),
+  background: z.boolean().optional().describe('Needs Atlas Cloud. The SDK runs foreground only.'),
+  input: z.boolean().optional().describe('Needs Atlas Cloud. The SDK runs foreground only.'),
+})
+
+class ForegroundOnlyLauncher extends ShellLauncher {
+  launch(_args: ShellLaunchArgs): Promise<ShellLaunchOutcome> {
+    return Promise.resolve({
+      ok: false,
+      reason:
+        'background shells and live input need Atlas Cloud. Run the command in the foreground instead.',
+    })
+  }
 }
 
-type RunResult = { exitCode: number | null; output: string; timedOut: boolean; aborted: boolean }
+const launcher = new ForegroundOnlyLauncher()
 
-const runBash = (args: {
-  command: string
-  cwd: string
-  timeoutMs: number
-  env: Record<string, string | undefined>
-  signal?: AbortSignal | undefined
-}): Promise<RunResult> =>
-  new Promise<RunResult>((resolvePromise, reject) => {
-    const child = spawn('bash', ['-lc', args.command], {
-      cwd: args.cwd,
-      env: { ...process.env, ...args.env },
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-
-    let stdout = ''
-    let stderr = ''
-    let timedOut = false
-    let aborted = false
-
-    child.stdout?.on('data', (chunk: Buffer) => {
-      stdout = tail(stdout + chunk.toString())
-    })
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderr = tail(stderr + chunk.toString())
-    })
-
-    const stop = (): void => killGroup(child.pid)
-    const timer = setTimeout(() => {
-      timedOut = true
-      stop()
-    }, args.timeoutMs)
-    const onAbort = (): void => {
-      aborted = true
-      stop()
-    }
-    args.signal?.addEventListener('abort', onAbort, { once: true })
-
-    child.on('error', (error) => {
-      clearTimeout(timer)
-      args.signal?.removeEventListener('abort', onAbort)
-      reject(error)
-    })
-
-    child.on('close', (exitCode) => {
-      clearTimeout(timer)
-      args.signal?.removeEventListener('abort', onAbort)
-      const output = [stdout, stderr].filter((part) => part !== '').join('\n')
-      resolvePromise({ exitCode, output: tail(output), timedOut, aborted })
-    })
+const bashOf = (args: {
+  readonly files: AgentFileSystemPort
+  readonly processes: ProcessPort
+  readonly env?: Record<string, string> | undefined
+}) =>
+  new BashTool({
+    launcher,
+    files: args.files,
+    processes: args.processes,
+    ...(args.env === undefined ? {} : { shellEnv: async () => args.env ?? {} }),
   })
 
-/** Run shell commands with `bash -lc` in one directory, honouring the AI SDK abort signal. */
-export const bashTool = ({
-  cwd,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-  env = {},
-}: {
-  cwd: string
+/**
+ * Run shell commands with `bash -lc`, in `cwd` or through a sandbox session, honouring the AI SDK
+ * abort signal. Background shells and live input are not available outside Atlas Cloud.
+ */
+export const bashTool = (options: {
+  cwd?: string | undefined
   timeoutMs?: number | undefined
   env?: Record<string, string | undefined> | undefined
+  sandbox?: SandboxSession | undefined
 }): ToolSet => {
+  const env = Object.fromEntries(
+    Object.entries(options.env ?? {}).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  )
   const bash = tool({
-    description: 'Run a command with bash and return its exit code and output.',
-    inputSchema: z.object({ command: z.string().describe('The command line to run.') }),
-    execute: async ({ command }, { abortSignal }) => {
-      const result = await runBash({
-        command,
-        cwd,
-        timeoutMs,
-        env,
-        signal: abortSignal,
-      })
-      if (result.aborted) throw new Error('command aborted')
-      if (result.timedOut) throw new Error(`command timed out after ${timeoutMs}ms`)
-      const modelText =
-        result.output === ''
-          ? `exit code ${result.exitCode ?? 'none'}`
-          : `exit code ${result.exitCode ?? 'none'}\n${result.output}`
-      return modelText
+    description:
+      'Run a shell command and return its exit code and output. The sandbox shell is bash.',
+    inputSchema,
+    execute: async (input, { abortSignal }) => {
+      const sandbox = options.sandbox
+      sandbox?.touch()
+      try {
+        const ports =
+          sandbox === undefined
+            ? {
+                files: new AgentFileSystemAdapter(
+                  new LocalFileSystemPort({ root: options.cwd ?? process.cwd() }),
+                  options.cwd ?? process.cwd(),
+                ),
+                processes: localProcesses,
+                root: options.cwd ?? process.cwd(),
+              }
+            : {
+                files: new AgentFileSystemAdapter(await sandbox.files(), await sandbox.root()),
+                processes: await sandbox.processes(),
+                root: await sandbox.root(),
+              }
+        return await invokeTool({
+          definition: bashOf({ files: ports.files, processes: ports.processes, env }),
+          input: {
+            ...input,
+            description: input.description ?? input.command.slice(0, 80),
+            ...(input.timeoutMs === undefined && options.timeoutMs === undefined
+              ? {}
+              : { timeoutMs: input.timeoutMs ?? options.timeoutMs }),
+          },
+          root: ports.root,
+          signal: abortSignal,
+        })
+      } finally {
+        sandbox?.touch()
+      }
     },
   })
   return { bash }

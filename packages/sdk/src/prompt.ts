@@ -25,6 +25,7 @@ export const buildAssembly = (args: {
   tools: () => readonly ToolDeclaration[]
   provider: () => ProviderIdentity
   launchDirectory: string
+  toolResultChars?: number | undefined
 }): AssemblyPipeline => {
   const text = args.systemPrompt?.trim() ?? ''
 
@@ -51,5 +52,9 @@ export const buildAssembly = (args: {
     }
     return { blocks, parts: [], skipped }
   }
-  return plainPipeline({ prompt, launchDirectory: args.launchDirectory })
+  return plainPipeline({
+    prompt,
+    launchDirectory: args.launchDirectory,
+    ...(args.toolResultChars === undefined ? {} : { toolResultChars: args.toolResultChars }),
+  })
 }

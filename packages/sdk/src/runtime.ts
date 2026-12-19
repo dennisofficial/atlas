@@ -48,11 +48,42 @@ export type DiscoveryPage = {
   next?: string | undefined
 }
 
+/** One durable unit of work, named by an id its producer derives. */
+export type JobRecord = {
+  jobId: string
+  /** A serialized description of the work. A repeat of the id must carry the same plan. */
+  plan: string
+  /** The thread's committed event sequence when the job first began. */
+  fromSeq: number
+  /**
+   * The highest inbox id the job's own turn consumed. Recorded when the job supplies no input, so
+   * a retry recovers that turn and not a later one.
+   */
+  inboxThrough?: number | undefined
+  /** The terminal result, once the job finished. */
+  result?: unknown
+}
+
+/** The durable record that lets a repeated job return its first result. */
+export type JobLedger = {
+  /** Record the plan, or return the record an earlier attempt already wrote. */
+  begin(args: {
+    jobId: string
+    plan: string
+    fromSeq: number
+    inboxThrough?: number | undefined
+  }): Promise<JobRecord>
+  settle(args: { jobId: string; result: unknown }): Promise<void>
+  read(jobId: string): Promise<JobRecord | undefined>
+}
+
 export type AgentRuntime = {
   readonly kind: string
   readonly leaseMs: number
   /** What this runtime promises beyond the base contract. */
   readonly features?: RuntimeFeatures | undefined
+  /** Durable job records. A runtime without them cannot make a step retry safe. */
+  readonly jobs?: JobLedger | undefined
   inspect?(threadId: string): Promise<RuntimeSnapshot>
   /** List threads with unfinished work and no live owner in thread ID order. */
   discover?(query?: DiscoveryQuery): Promise<DiscoveryPage>
@@ -98,6 +129,16 @@ export class IdempotencyConflictError extends Error {
     this.name = 'IdempotencyConflictError'
     this.threadId = threadId
     this.idempotencyKey = idempotencyKey
+  }
+}
+
+export class JobConflictError extends Error {
+  readonly jobId: string
+
+  constructor(jobId: string) {
+    super(`Job "${jobId}" was already recorded with different work`)
+    this.name = 'JobConflictError'
+    this.jobId = jobId
   }
 }
 

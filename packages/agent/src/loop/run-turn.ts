@@ -39,7 +39,7 @@ import { traceTurn, tracedTurnDeps } from '../trace/traced-turn-deps'
 import type { FirstTokenClock } from '../trace/first-token'
 
 export type { PendingDrain }
-export type { TurnDeps } from './turn-deps'
+export type { TurnDeps, TurnEndingCall } from './turn-deps'
 
 export class LoopTurnRunner extends TurnRunner {
   private readonly record: AgentRecordPort
@@ -219,8 +219,6 @@ export class LoopTurnRunner extends TurnRunner {
     const spend = openTurnSpend({ ...(this.spend ?? {}), model: this.model.identity })
     let status: string = TURN_CRASHED
     let failureKind: string | undefined
-    // A turn that parks for a human does so by returning Paused, which drops this lease — the
-    // assertion rides again on resume() rather than surviving a wait nobody is driving.
     const releaseSleepAssertion = this.sleepPrevention?.acquire()
 
     try {

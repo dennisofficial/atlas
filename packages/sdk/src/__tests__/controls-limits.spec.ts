@@ -1,121 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 
-import { ETurnStatus } from '@dltech/atlas-agent'
-import {
-  EFinishReason,
-  toCallId,
-  toEventId,
-  toRunId,
-  toThreadId,
-  type Event,
-} from '@dltech/atlas-core'
-import { z } from 'zod'
+import { TurnControls } from '../controls'
 
 import {
-  SdkCostUnknownError,
-  TurnControls,
-  type ControlOptions,
-  type ControlResult,
-} from '../controls'
-import type { AgentEvent } from '../index'
-
-const threadId = toThreadId('thd_test')
-const at = '2026-01-01T00:00:00.000Z'
-
-const envelope = (seq: number, runId: string) => ({
-  id: toEventId(`evt_${seq}`),
-  seq,
-  threadId,
-  runId: toRunId(runId),
-  depth: 0,
-  at,
-})
-
-const usage = (costUsd?: number) => ({
-  inputTokens: 10,
-  outputTokens: 5,
-  ...(costUsd === undefined ? {} : { costUsd }),
-})
-
-const said = (args: {
-  seq: number
-  runId: string
-  text?: string
-  finish?: EFinishReason
-  costUsd?: number
-  priced?: boolean
-}): Event => ({
-  ...envelope(args.seq, args.runId),
-  type: 'assistant-said',
-  parts: args.text === undefined ? [] : [{ type: 'text', text: args.text }],
-  ...(args.finish === undefined ? {} : { finish: args.finish }),
-  ...(args.priced === true ? {} : { usage: usage(args.costUsd) }),
-})
-
-const toolSaid = (args: { seq: number; runId: string; costUsd?: number }): Event =>
-  said({ ...args, finish: EFinishReason.ToolCalls })
-
-const called = (
-  seq: number,
-  runId: string,
-  callId: string,
-  args: { ordinal?: number; costUsd?: number } = {},
-): Event => ({
-  ...envelope(seq, runId),
-  type: 'tool-called',
-  callId: toCallId(callId),
-  name: 'echo',
-  input: {},
-  ordinal: args.ordinal ?? 0,
-  ...(args.costUsd === undefined ? {} : { usage: usage(args.costUsd) }),
-})
-
-const userSaid = (seq: number, runId: string, text = 'go'): Event => ({
-  ...envelope(seq, runId),
-  type: 'user-said',
-  text,
-})
-
-const settled = (seq: number, runId: string, callId: string): Event => ({
-  ...envelope(seq, runId),
-  type: 'tool-result',
-  callId: toCallId(callId),
-  name: 'echo',
-  output: 'ok',
-})
-
-const wrapped = (event: Event): AgentEvent => ({ type: 'event', event })
-
-const completed = (text?: string): ControlResult => ({
-  status: ETurnStatus.Completed,
-  runId: toRunId('run_1'),
-  text,
-})
-
-const interrupted = (runId: string): ControlResult => ({
-  status: ETurnStatus.Interrupted,
-  runId: toRunId(runId),
-  committed: true,
-  text: undefined,
-})
-
-const control = <T>(options: ControlOptions<T>) => {
-  const turn = new TurnControls<T>(options)
-  const controller = new AbortController()
-  return { turn, controller }
-}
-
-const start = (turn: TurnControls<unknown>, controller: AbortController) => {
-  turn.begin({ controller, events: [], resume: false })
-}
-
-const resume = (
-  turn: TurnControls<unknown>,
-  controller: AbortController,
-  events: readonly Event[],
-) => {
-  turn.begin({ controller, events, resume: true })
-}
+  called,
+  completed,
+  control,
+  resume,
+  said,
+  settled,
+  start,
+  toolSaid,
+  userSaid,
+  wrapped,
+} from './controls-limits-fixture'
 
 describe('turn controls: options', () => {
   test('a limit that cannot be enforced is rejected at construction', () => {
@@ -143,13 +41,12 @@ describe('turn controls: step limits', () => {
   })
 
   test('a stop at a final reply keeps the reply and never aborts', async () => {
-    const { turn, controller } = control({ maxSteps: 1, output: z.object({ answer: z.string() }) })
+    const { turn, controller } = control({ maxSteps: 1 })
     start(turn, controller)
-    turn.observe(wrapped(said({ seq: 1, runId: 'run_b', text: '{"answer":"42"}' })))
+    turn.observe(wrapped(said({ seq: 1, runId: 'run_b', text: 'done' })))
     expect(controller.signal.aborted).toBe(false)
-    const finished = await turn.finish(completed('{"answer":"42"}'))
+    const finished = await turn.finish(completed('done'))
     expect(finished.stopReason).toBe('max-steps')
-    expect(finished.output).toEqual({ answer: '42' })
   })
 
   test('maxSteps counts the steps a resumed turn already spent', () => {
@@ -219,67 +116,5 @@ describe('turn controls: step limits', () => {
     const { turn, controller } = control({ maxSteps: 1 })
     resume(turn, controller, events)
     expect(controller.signal.aborted).toBe(true)
-  })
-})
-
-describe('turn controls: cost limits', () => {
-  test('maxCostUsd adds the spend the steps report', async () => {
-    const { turn, controller } = control({ maxCostUsd: 0.5 })
-    start(turn, controller)
-    const run = 'run_e'
-    turn.observe(wrapped(toolSaid({ seq: 1, runId: run, costUsd: 0.1 })))
-    turn.observe(wrapped(called(2, run, 'c1')))
-    turn.observe(wrapped(settled(3, run, 'c1')))
-    expect(controller.signal.aborted).toBe(false)
-    turn.observe(wrapped(toolSaid({ seq: 4, runId: run, costUsd: 0.45 })))
-    expect(controller.signal.aborted).toBe(false)
-    turn.observe(wrapped(called(5, run, 'c2')))
-    turn.observe(wrapped(settled(6, run, 'c2')))
-    expect(controller.signal.aborted).toBe(true)
-    expect((await turn.finish(interrupted(run))).stopReason).toBe('max-cost')
-  })
-
-  test('a step with no price fails loudly instead of inventing one', async () => {
-    const { turn, controller } = control({ maxCostUsd: 1 })
-    start(turn, controller)
-    const run = 'run_f'
-    turn.observe(wrapped(toolSaid({ seq: 1, runId: run })))
-    turn.observe(wrapped(called(2, run, 'c1')))
-    turn.observe(wrapped(settled(3, run, 'c1')))
-    await expect(turn.finish(completed('x'))).rejects.toThrow(SdkCostUnknownError)
-  })
-
-  test('a step with no usage at all is an unknown price too', async () => {
-    const { turn, controller } = control({ maxCostUsd: 1 })
-    start(turn, controller)
-    turn.observe(wrapped(said({ seq: 1, runId: 'run_g', text: 'hi', priced: true })))
-    await expect(turn.finish(completed('hi'))).rejects.toThrow(SdkCostUnknownError)
-  })
-
-  test('a tool-only step that reports no price leaves the spend unknown', async () => {
-    const { turn, controller } = control({ maxCostUsd: 1 })
-    start(turn, controller)
-    turn.observe(wrapped(called(1, 'run_k', 'c1')))
-    turn.observe(wrapped(settled(2, 'run_k', 'c1')))
-    expect(controller.signal.aborted).toBe(true)
-    await expect(turn.finish(completed('x'))).rejects.toThrow(SdkCostUnknownError)
-  })
-
-  test('a resumed tool-only step that reports no price leaves the spend unknown', async () => {
-    const run = 'run_s'
-    const events = [userSaid(1, run), called(2, run, 'c1'), settled(3, run, 'c1')]
-    const { turn, controller } = control({ maxCostUsd: 1 })
-    resume(turn, controller, events)
-    expect(controller.signal.aborted).toBe(true)
-    await expect(turn.finish(completed('x'))).rejects.toThrow(SdkCostUnknownError)
-  })
-
-  test('the same counter measures a resumed tool-only step that reported a price', async () => {
-    const run = 'run_m'
-    const events = [userSaid(1, run), called(2, run, 'c1', { costUsd: 0.6 }), settled(3, run, 'c1')]
-    const { turn, controller } = control({ maxCostUsd: 0.5 })
-    resume(turn, controller, events)
-    expect(controller.signal.aborted).toBe(true)
-    expect((await turn.finish(interrupted(run))).stopReason).toBe('max-cost')
   })
 })

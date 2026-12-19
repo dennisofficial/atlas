@@ -180,4 +180,33 @@ describe('the cost a draft states', () => {
   it('leaves the cost off when no model is known', () => {
     expect(usageOf(draftsFor(stepOf({ toolCalls: [call] })))).not.toHaveProperty('costUsd')
   })
+
+  it('keeps the catalogue price when the gateway billed the step, as Atlas Cloud does', () => {
+    const drafts = draftsFor({
+      result: result({ toolCalls: [call], billedUsd: 0.0042 }),
+      model: { traits: () => ({ cost: SONNET }) },
+    })
+
+    expect(usageOf(drafts)?.costUsd).toBeCloseTo(0.12 + 0.018)
+  })
+
+  it('states the gateway charge instead of a rate when the caller prefers billed cost', () => {
+    const drafts = draftsFor({
+      result: result({ toolCalls: [call], billedUsd: 0.0042 }),
+      model: { traits: () => ({ cost: SONNET }) },
+      preferBilledUsd: true,
+    })
+
+    expect(usageOf(drafts)?.costUsd).toBe(0.0042)
+  })
+
+  it('states the gateway charge even when the model publishes no rate and billed cost is preferred', () => {
+    const drafts = draftsFor({
+      result: result({ toolCalls: [call], billedUsd: 0.0042 }),
+      model: { traits: () => ({}) },
+      preferBilledUsd: true,
+    })
+
+    expect(usageOf(drafts)?.costUsd).toBe(0.0042)
+  })
 })

@@ -20,6 +20,8 @@ import type { z } from 'zod'
 import { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 
 import { SdkEventNotDeclaredError } from './errors'
+import { noRedaction, type Redact } from './redact'
+import { redactedDrafts } from './redact-drafts'
 import type { RuntimeLease } from './runtime'
 import type { EventStore, StoredEvent } from './store'
 
@@ -58,6 +60,7 @@ export type SdkRecordArgs = {
   store: EventStore
   bodySchema: z.ZodType<EventBody | PluginEventBody>
   onEvents?: ((events: readonly Event[]) => void) | undefined
+  redact?: Redact | undefined
 }
 
 export class SdkRecord extends AgentRecordPort implements ModelContextPort {
@@ -194,10 +197,15 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   }): Promise<Event[]> {
     await this.ensureHydrated(args.threadId)
     args.signal?.throwIfAborted()
-    const envelopes = this.envelopesFor({ ...args, count: args.drafts.length })
+    const drafts = redactedDrafts({
+      drafts: args.drafts,
+      redact: this.args.redact,
+      keepToolInput: true,
+    })
+    const envelopes = this.envelopesFor({ ...args, count: drafts.length })
     const stamped: Event[] = []
-    for (let index = 0; index < args.drafts.length; index += 1) {
-      const draft = args.drafts[index]
+    for (let index = 0; index < drafts.length; index += 1) {
+      const draft = drafts[index]
       const envelope = envelopes[index]
       if (draft === undefined || envelope === undefined) continue
       stamped.push(stampEvent({ draft, envelope }))
@@ -225,10 +233,13 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     drafts: readonly unknown[]
   }): Promise<void> {
     await this.ensureHydrated(args.threadId)
+    const redact = this.args.redact ?? noRedaction
     const bodies: (EventBody | PluginEventBody)[] = args.drafts.map((draft) => {
       const parsed = this.args.bodySchema.safeParse(draft)
       if (!parsed.success) throw new SdkEventNotDeclaredError(typeOf(draft))
-      return parsed.data
+      const core = eventBodySchema.safeParse(parsed.data)
+      if (!core.success || redact === noRedaction) return parsed.data
+      return redactedDrafts({ drafts: [core.data], redact, keepToolInput: true })[0] ?? parsed.data
     })
     const envelopes = this.envelopesFor({
       threadId: args.threadId,

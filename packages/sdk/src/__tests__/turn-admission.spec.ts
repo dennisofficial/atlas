@@ -7,7 +7,13 @@ import { tool } from 'ai'
 import { z } from 'zod'
 
 import { EToolApproval } from '../approvals'
-import { SdkOutputError, createAgent, defineSdkPlugin, sqliteRuntime } from '../index'
+import {
+  SdkOutputError,
+  FINAL_ANSWER_TOOL_NAME,
+  createAgent,
+  defineSdkPlugin,
+  sqliteRuntime,
+} from '../index'
 import type { SdkPodContext } from '../plugins'
 import type { SendInput } from '../types'
 import { subAgentsPlugin } from '../sub-agents'
@@ -86,8 +92,11 @@ describe('a notice admitted during a turn that throws', () => {
 describe('an operator send after a rejected sealed turn', () => {
   test('starts the next turn instead of being lost', async () => {
     const output = z.object({ ok: z.boolean() })
-    const model = new ScriptedModel([{ text: 'not json' }, { text: '{"ok":true}' }])
-    const agent = createAgent({ model, output, analytics: false })
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { ok: 'not a boolean' } }] },
+      { calls: [{ callId: 'c2', name: FINAL_ANSWER_TOOL_NAME, input: { ok: true } }] },
+    ])
+    const agent = createAgent({ model, output, outputRetries: 0, analytics: false })
 
     await expect(agent.send('go')).rejects.toThrow(SdkOutputError)
     const next = await agent.send('next')

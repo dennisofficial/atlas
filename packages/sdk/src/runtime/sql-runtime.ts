@@ -8,6 +8,7 @@ import { discoveryReader } from './sql-discovery'
 import { IdempotencyConflictError, RuntimeBusyError, RuntimeLeaseLostError } from '../runtime'
 import { RUNTIME_SCHEMA, RUNTIME_TABLE } from './schema'
 import { inspectSnapshot, lifecycleSql } from './sql-lifecycle'
+import { jobLedger } from './sql-jobs'
 import { indexOutput, outputReader } from './sql-output'
 
 export type SqlValue = string | number | null
@@ -231,6 +232,7 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
     kind: driver.kind,
     leaseMs,
     features: { idempotencyKey: true, discovery: true },
+    jobs: jobLedger({ driver, boot }),
     claim: async (threadId) => {
       await boot()
       const token = crypto.randomUUID()

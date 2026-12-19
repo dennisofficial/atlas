@@ -34,10 +34,10 @@ test('one coding plugin reflects each agent’s active tools independently', asy
   const files = fileTools({ root })
   const { text } = await requestOf({ plugins, tools: { ...files, ...bashTool({ cwd: root }) } })
   expect(text).toContain('read, grep and glob')
-  expect(text).toContain('write and edit')
+  expect(text).toContain('write, edit and multi_edit')
   expect(text).toContain('Use bash')
   expect(text).toContain('Prefer a recoverable action')
-  expect(text).not.toMatch(/multi_edit|open a draft|agent_spawn/)
+  expect(text).not.toMatch(/open a draft|agent_spawn/)
   const read = files['read']
   if (!read) throw new Error('Expected a read tool')
   const readOnly = await requestOf({ plugins, tools: { read } })

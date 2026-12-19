@@ -33,23 +33,37 @@ export type StepDraftsArgs = {
   model?: { identity?: ProviderIdentity; traits?: () => ModelTraits } | undefined
   sizes?: Readonly<Record<string, number>> | undefined
   cwd?: string | undefined
+  preferBilledUsd?: boolean | undefined
 }
 
 const costUsdOf = (args: {
   usage: NonNullable<ModelStepResult['usage']>
+  billedUsd: ModelStepResult['billedUsd']
   cost: ReturnType<typeof costOf>
-}): number | undefined =>
-  args.cost === undefined
-    ? undefined
-    : estimateCostUsd({ spend: tokenSpendOf(args.usage), cost: args.cost })
+  preferBilledUsd: boolean | undefined
+}): number | undefined => {
+  const estimated =
+    args.cost === undefined
+      ? undefined
+      : estimateCostUsd({ spend: tokenSpendOf(args.usage), cost: args.cost })
+  if (args.preferBilledUsd === true) return args.billedUsd ?? estimated
+  return estimated
+}
 
-const readingOf = ({ result, model, sizes }: StepDraftsArgs): StepReading | undefined => {
+const readingOf = ({
+  result,
+  model,
+  sizes,
+  preferBilledUsd,
+}: StepDraftsArgs): StepReading | undefined => {
   if (result.usage === undefined) return undefined
   const contextWindow = model === undefined ? 0 : (model.traits?.().contextWindow ?? 0)
   const requestChars = sizes?.total ?? 0
   const costUsd = costUsdOf({
     usage: result.usage,
+    billedUsd: result.billedUsd,
     cost: model === undefined ? undefined : costOf(model),
+    preferBilledUsd,
   })
   const breakdown =
     sizes === undefined

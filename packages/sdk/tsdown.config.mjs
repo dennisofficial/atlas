@@ -6,12 +6,23 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 const version = process.env.SDK_VERSION ?? pkg.version
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', tools: 'src/prebuilt/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    tools: 'src/prebuilt/index.ts',
+    workflow: 'src/workflow/index.ts',
+    remote: 'src/remote/index.ts',
+    folder: 'src/folder/index.ts',
+    chat: 'src/chat/index.ts',
+    sandbox: 'src/sandbox/index.ts',
+    'sandbox-vercel': 'src/sandbox/vercel/index.ts',
+    'sandbox-eve': 'src/sandbox/eve/index.ts',
+    testing: 'src/testing/index.ts',
+  },
   format: ['esm'],
   dts: false,
   clean: true,
   outExtensions: () => ({ js: '.js' }),
   define: { __SDK_VERSION__: JSON.stringify(version) },
-  deps: { alwaysBundle: [/^@dltech\//], neverBundle: ['bun:sqlite'] },
+  deps: { alwaysBundle: [/^@dltech\//], neverBundle: ['bun:sqlite', '@vercel/sandbox'] },
   outputOptions: { comments: false },
 })

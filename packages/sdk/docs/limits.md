@@ -1,7 +1,19 @@
 # Limits
 
 These are the known limits of the in-process SDK.
-- No built-in compaction. Pass `contextRelief` to supply one. See [Advanced](./advanced.md#contextrelief).
+- Compaction needs the model's context window. The SDK summarizes a long thread by default when the
+  model reports one, and never compacts a model whose traits leave it out. See [Compaction](./compaction.md).
+- The default compaction estimates tokens from the text it keeps. The estimate is close enough for
+  the threshold, not exact. It measures prose in full and shortens only tool results. Each
+  compaction is one or more extra model calls on the turn model; their tokens and cost are part of
+  `result.spend` and count toward `maxCostUsd`.
+- A typed result costs a tool call. The model must call the finish tool, so a provider that forbids
+  tool use cannot return `result.output`.
+- A model id string always goes through the Vercel AI Gateway. Another provider needs its AI SDK
+  package. A gateway model the catalogue does not list runs without a context window, so it is not
+  compacted; the gateway still reports the dollars it charged.
+- OpenTelemetry spans need an OTel SDK registered in your process. Without one the SDK's GenAI
+  spans are no-ops. See [Telemetry](./telemetry.md).
 - A sub-agent runs in your process on an in-memory store, through `subAgentsPlugin` or a tool you
   write. It cannot ask the parent a question, and it does not inherit the parent's tools or prompt.
   A `subAgentsPlugin` child keeps running after its spawn call returns and after the parent turn
@@ -23,19 +35,63 @@ These are the known limits of the in-process SDK.
 - Rewound `tool_search` results are not excluded from tool selection.
 - `interrupt()` drops steers that it did not take in. Their `send` resolves with the interrupted
   outcome, and they do not replay on a later turn.
-- Tools run in your process. `effect` and `pathFields` describe a call: `effect` decides how a
-  missing result is recovered and whether calls may run together, and no permission gate reads
-  either one.
+- Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
+  your process; `unprivileged` runs every command as another uid, and the Vercel provider runs them
+  in a microVM. `unprivileged` needs root to switch the uid and otherwise throws; pass
+  `isolate: false` to run as the current user. An eve provider runs through its own `start` and
+  `resume`; the SDK calls the provider's `prepare` on first start unless you pass the artifact your
+  eve build produced. `effect` and `pathFields` describe a call: `effect` decides how a missing
+  result is recovered and whether calls may run together, and no permission gate reads either one.
 - The [instructions](./instructions.md) and [skills](./skills.md)
-  plugins use local files or your `WorkspaceFiles` adapter. There is no managed skill catalogue or Cloud
-  instruction store.
+  plugins use local files, your `WorkspaceFiles` adapter, or the sandbox you pass them. There is no
+  managed skill catalogue or Cloud instruction store.
 - [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
-- [MCP](./mcp.md) servers connect from your process. A stdio server is a child that
-  stays alive until you close the plugin.
+- [Chat SDK threads](./chat.md) map one chat thread to one Atlas thread (`chat:<thread id>`). The bridge keeps one agent per thread and closes the least recently used past `maxAgents` (default 100), so a restart needs a durable `store` or `runtime`. It sends text only: an incoming file is not forwarded to the model. A streamed secret is held back at a partial token, so a value split across deltas does not appear in an intermediate render. An approval is answered only by the person whose message started the paused turn, unless you pass `authorizeApproval`; with `approvals: false` the bridge posts a plain notice instead of buttons. The bridge claims the action ids `atlas-approve` and `atlas-deny`.
+- [MCP](./mcp.md) servers connect from your process through `@ai-sdk/mcp`. A stdio server is a
+  child that stays alive until you close the plugin. The plugin starts with the legacy handshake
+  unless you set `protocolVersionDiscovery`, so a server that requires the modern protocol needs
+  that option. A tool result over 30000 characters is cut, and a call that answers with a
+  long-running task is refused rather than followed.
 - Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
   [Conversations](./conversations.md#send-an-image-or-a-file).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
+- The UI message stream carries assistant messages only. A user message is client state; seed it
+  from `restoreChat` or from what the page already drew. See [Draw a run](./ui-stream.md).
+- `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
+- The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
+  as well as the request.
+- Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
+  gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
+  approval text; it does not rewrite a file the agent wrote itself. Each stored field is redacted
+  once, when it is written. The one deliberate exception is the tool call input: the operational
+  record keeps it raw so the loop can run and resume the call, and every read rewrites it. A public
+  listener, `history()`, `snapshot()`, the UI stream, the adapter, the remote sink and the chat
+  bridge therefore see the redacted value, while the store holds the original. A failed turn's raw
+  cause is dropped from what leaves the process. See [Redaction](./redaction.md).
+- Spans carry metadata, not content. With `redact` set, a failed call's exception message, stack
+  trace and span status message pass through the redactor before export. The AI SDK `telemetry`
+  option exports raw prompts and replies, so its `recordInputs` and `recordOutputs` default to
+  `false` under `redact`. See [Telemetry](./telemetry.md).
+- The [folder loader](./agent-folder.md) reads `instructions.md`, `agent.ts`, `tools/`, `skills/` and
+  `connections/`. It does not read eve's other paths: `channels/`, `schedules/`, `hooks/`,
+  `subagents/`, `lib/`, `memory.ts` and `sandbox/`. It imports tool modules at load time, so Bun
+  needs the files and Node needs `.js` or `.mjs`. It returns `connections/` servers and never
+  connects: you own the `mcpPlugin` and its `close()`.
+- Sandbox state is a row in the thread log. A new process on the same store resumes the sandbox only
+  when the provider can reconnect. A provider that cannot throws `SandboxGoneError` and the agent
+  starts a new sandbox. A Vercel sandbox is gone only when `Sandbox.get` reports it missing; any
+  other failure is raised and the recorded sandbox is kept. The provider owns the workspace; the SDK
+  never copies it in.
+- The idle timer counts running operations. A command or file call holds the timer, so a long tool
+  cannot have its sandbox stopped underneath it. `close()` is final: a closed session refuses to
+  open, and a start that is still in flight is awaited and then stopped.
+- Background shells and live stdin need Atlas Cloud. The SDK's `bash` tool refuses them with a
+  reason and runs commands in the foreground.
+- The test kit replays fixed steps. `t.costUnder` needs a model that reports dollars, so a scripted
+  model fails it; assert `t.stepsUnder` or the token counts instead. `t.judge` spends one model call
+  per call unless you pass a scripted judge. `runEval` runs one agent in your process and adds no
+  discovery, CLI or reporter; your test runner is the reporter. See [Test your agent](./testing.md).
 
 ## Durability and scheduling
 
@@ -51,6 +107,18 @@ These are the known limits of the in-process SDK.
 - `runtime.discover` is a bounded scan, not a full directory. Each call inspects at most `limit`
   threads with no live lease; a page can hold fewer than `limit` recoverable threads, so page
   through every `next`. It cannot return a thread another worker is still running.
+- The [Workflow SDK adapter](./workflow.md) makes one Atlas turn one Workflow step, not one model
+  call. The Atlas record still checkpoints every model step inside that turn, and a re-run turn
+  replays the committed ones. The workflow function runs without the Node.js runtime, so the model,
+  the tools and the runtime stay inside the `'use step'` factory. An approval hook token names the
+  thread and the call; it is not an authorization check. A run that ends does not schedule the next
+  one.
+- A turn step is retried by its job id, `runId:turnIndex`, through the runtime's job ledger, which
+  both SQL runtimes carry. The ledger returns a recorded result instead of running the turn again.
+  A process that dies after the thread committed but before the ledger recorded the result leaves
+  the step to rebuild its own turn from the thread: status and text survive, the typed `output` and
+  the `spend` of that turn do not. A turn with no input of its own records the inbox id it consumed,
+  so a retry rebuilds that turn and not a later one. A custom runtime without `jobs` reruns the turn.
 - No backend promises exactly-once external effects. A write can land before a crash and a new
   model call can repeat it, so make the write idempotent in your application. A delivery key stops
   a duplicate inbox row; it does not undo an external write.

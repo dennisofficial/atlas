@@ -11,7 +11,7 @@ export class TurnInbox<T> {
     private readonly args: {
       runtime: AgentRuntime | undefined
       intake: SdkIntake
-      controls: TurnControls<T>
+      controls: TurnControls
       running: () => RunningTurn<T> | undefined
       start: (inputs: readonly SendInput[]) => Promise<TurnResult<T>>
       onError: (error: unknown) => void

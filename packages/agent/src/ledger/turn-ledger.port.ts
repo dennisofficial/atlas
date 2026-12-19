@@ -1,7 +1,5 @@
 import type { ThreadId, RunId } from '@dltech/atlas-core'
 
-// Cache reads and cache writes bill at different rates from ordinary input tokens, and both are
-// counted inside `inputTokens` rather than on top of it.
 export type TurnSpend = {
   runId: RunId
   threadId: ThreadId
@@ -16,6 +14,7 @@ export type TurnSpend = {
   startedAt: string
   endedAt: string
   durationMs: number
+  billedUsd?: number
 }
 
 export type ThreadTreeSpend = {

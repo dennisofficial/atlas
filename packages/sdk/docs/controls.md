@@ -2,9 +2,9 @@
 
 An agent that classifies one ticket should return a category your application can read. An agent that edits a file might need several steps and permission to write. Set these rules on `createAgent` before the first `send`. They work with an in-memory agent too.
 
-## Validate the final reply
+## Get a typed result
 
-Use `output` when the application will act on the answer. Give it a Zod 4 schema. The SDK adds the corresponding JSON Schema to the system prompt, then parses and validates the final reply locally. It does not require a provider’s structured output mode.
+A triage agent should hand your application a category, not a paragraph you parse. Set `output` to a Zod 4 schema and the turn ends with a typed `result.output`. The SDK adds a `final_answer` tool whose input is your schema, and the model calls it when the work is done.
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
@@ -18,20 +18,38 @@ const agent = createAgent({
 
 try {
   const result = await agent.send('Classify this ticket: I was charged twice.')
-  if (result.status === 'completed' && result.output) {
-    console.log(result.output.category)
-  }
+  console.log(result.status, result.output?.category)
 } catch (error) {
   if (!(error instanceof SdkOutputError)) throw error
   console.error('Needs review:', error.issues)
 }
 ```
 
-Expect `billing`. `result.text` holds the original answer; `result.output` holds the parsed value. Streamed chunks and intermediate tool results have not passed this check. Never route on a partial JSON string.
+Expect `completed billing`. The value is validated before the turn ends, so `result.output` is either your type or absent. Streamed chunks and intermediate tool results have not passed this check.
 
-Use a schema that Zod can represent as JSON Schema and validate synchronously. A transform that cannot be represented can fail at agent creation. The parser tries the whole reply, then the first plain or JSON code fence it recognizes. A mismatch rejects the call without asking the model to repair it. Treat `error.text` and `error.issues` as private: both can include reply content.
+The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, or calls it with a value the schema or validator rejects, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3. Each rejected finish call spends one retry, and the turn fails with `SdkOutputError` when the budget is gone.
 
-See [Triage support tickets](./ticket-triage.md) for a complete routing decision and a fallback for invalid output.
+```ts
+const agent = createAgent({ model, output: schema, outputRetries: 1 })
+```
+
+`outputValidate` checks a result that passed the schema against your own rules. Return a reason to send it back to the model, or nothing to accept it.
+
+```ts
+const agent = createAgent({
+  model,
+  output: invoiceSchema,
+  outputValidate: (invoice) => (invoice.total === 0 ? 'a total of 0 is not a bill' : undefined),
+})
+```
+
+The return type is `OutputRejection`: a reason, or `undefined`. The check may be async, and it is an `OutputValidator`.
+
+The finish call is a tool call in the record. It survives a restart: a worker that recovers the thread reads the stored answer instead of calling the model again. It also never waits for approval, whatever `toolApproval` says.
+
+A tool that ends the turn stops the loop at the next step boundary. Other calls the model made in the same step still settle first.
+
+See [Triage support tickets](./ticket-triage.md) for a complete routing decision and a fallback for an unusable result.
 
 ## Bound a turn
 
@@ -58,7 +76,7 @@ The predicate receives a `ControlState` with `steps`, `costUsd` and `elapsedMs`.
 | `stopWhen`   | Your synchronous predicate returns `true`.                                      | `stop-when`  |
 | `timeoutMs`  | A timer signals cancellation. Use a nonnegative integer in milliseconds.        | `timeout`    |
 
-At a boundary, Atlas checks steps, then cost, then `stopWhen`. The first reason wins. The predicate can run before the first step, when a step is recorded and when the last tool settles. It can see the same step count more than once. Keep it free of side effects. `elapsedMs` is time since this execution started; `costUsd` becomes `undefined` if a step lacks a price.
+At a boundary, Atlas checks steps, then cost, then `stopWhen`. The first reason wins. The predicate can run before the first step, when a step is recorded and when the last tool settles. It can see the same step count more than once. Keep it free of side effects. `elapsedMs` is time since this execution started; `costUsd` becomes `undefined` if a step lacks a price. A compaction summary is a model call, so its cost counts toward `maxCostUsd` even though it does not count as a step for `maxSteps`.
 
 These are not transaction limits. A step can exceed a dollar target before Atlas sees its cost. A tool can still finish after the deadline if it ignores its abort signal. Use [approvals](#decide-which-tools-can-run) for actions that must not start without permission.
 
@@ -68,7 +86,14 @@ On a resume, the step and cost counters include work since the latest recorded u
 
 ## Read spend
 
-`result.spend` is a `TurnCost` for this run, not a bill for the whole thread. It can be absent. Read `steps` and `durationMs`, and display missing token counts or dollars as unknown, not zero. A child agent has its own ledger.
+`result.spend` is a `TurnCost` for this run, not a bill for the whole thread. It can be absent. Read
+`steps` and `durationMs`, and display missing token counts or dollars as unknown, not zero. A child
+agent has its own ledger.
+
+`costUsd` is the dollars the AI Gateway charged when the model ran through the gateway, and
+`source` is `ESpendSource.Gateway`. For any other model, `costUsd` is the SDK's estimate from the
+model's price card, and `source` is `ESpendSource.Catalogue`. `source` holds an `ESpendSource`
+value; check it before you show the number as an invoice.
 
 ```ts
 const spend = result.spend
@@ -76,10 +101,14 @@ console.log('Steps:', spend?.steps ?? 'unknown')
 console.log('Input:', spend?.inputTokens ?? 'unknown')
 console.log('Cached input:', spend?.cacheReadTokens ?? 'unknown')
 console.log('Output:', spend?.outputTokens ?? 'unknown')
-console.log('USD:', spend?.costUsd ?? 'unknown')
+console.log('USD:', spend?.costUsd ?? 'unknown', spend?.source ?? '')
 ```
 
-A plain AI SDK model does not supply Atlas with a price card. [Implement a model port](./models.md#usage-cost-and-capabilities) to declare prices. `maxCostUsd` needs priced usage on the steps it measures. If it cannot enforce the limit, Atlas raises `SdkCostUnknownError`. Its `spentUsd` is the amount known so far, not the total. Use a step or time limit when pricing is unavailable.
+A plain AI SDK model does not supply Atlas with a price card. A gateway model needs no card: the
+gateway reports its own charge. [Implement a model port](./models.md#usage-cost-and-capabilities) to
+declare prices for another provider. `maxCostUsd` needs a price on the steps it measures. If it
+cannot enforce the limit, Atlas raises `SdkCostUnknownError`. Its `spentUsd` is the amount known so
+far, not the total. Use a step or time limit when pricing is unavailable.
 
 ## Decide which tools can run
 

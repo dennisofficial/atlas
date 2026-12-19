@@ -5,12 +5,14 @@ import {
   EModelPurpose,
   openParkedCallOfState,
   projectDirectoryOfState,
+  settleablePendingOf,
   reliefSince,
   requestSizeOf,
   type ThreadId,
   type RunId,
 } from '@dltech/atlas-core'
 
+import { endedByTool } from './ended-by-tool'
 import { guardRepeatLoop } from './loop-guard'
 import { openTrackedTurn } from './open-turn'
 import type { PauseSignal } from './pause-signal'
@@ -89,6 +91,12 @@ export async function runTrackedTurn(
     const changed = intake.drained || intake.wakesTurn
     const events = changed ? await record.composedEvents({ threadId }) : beforeDrain
     const state = changed ? await record.loopState({ threadId }) : before
+    if (
+      settleablePendingOf(state).length === 0 &&
+      endedByTool({ events, endsTurn: deps.endsTurn })
+    ) {
+      return { status: ETurnStatus.Completed, runId }
+    }
     const directory = projectDirectoryOfState({
       state,
       launchDirectory: deps.launchDirectory,
@@ -178,6 +186,7 @@ export async function runTrackedTurn(
       runId,
       signal: abortSignal,
       pause,
+      onSpend: (usage, billedUsd) => spend.countRelief(usage, billedUsd),
     })
     if (opened.kind === 'failed')
       return { status: ETurnStatus.Failed, runId, message: opened.message, cause: opened.cause }
@@ -220,7 +229,10 @@ export async function runTrackedTurn(
         position.seenThrough = preparedThrough
       }
 
-      spend.countStep(stepped.ok ? stepped.result.usage : undefined)
+      spend.countStep(
+        stepped.ok ? stepped.result.usage : undefined,
+        stepped.ok ? stepped.result.billedUsd : undefined,
+      )
 
       if (!stepped.ok) {
         return { status: ETurnStatus.Failed, runId, message: stepped.message, cause: stepped.cause }
@@ -246,6 +258,7 @@ export async function runTrackedTurn(
         model: deps.model,
         sizes: requestSizeOf({ assembled: stepped.assembled ?? assembled, tools }),
         cwd: directory,
+        ...(deps.preferBilledUsd === undefined ? {} : { preferBilledUsd: deps.preferBilledUsd }),
       }
       const drafts = dedupeCallIds({ drafts: draftsFor(step), taken: callIdsIn(events) })
       if (drafts.length > 0) await record.append({ threadId, runId, drafts })

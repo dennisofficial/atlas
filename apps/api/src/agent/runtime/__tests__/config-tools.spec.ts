@@ -4,7 +4,7 @@ import {
   fakeCloudConfig,
   fakePersonalConfig,
 } from '../../agent-tools/__tests__/support-cloud-config'
-import { files } from '../../agent-tools/__tests__/support'
+import { files } from '@dltech/atlas-tools/__tests__/support'
 import type { CloudConfigStore } from '../../config/cloud-config-store'
 import { configToolsOf } from '../config-tools'
 

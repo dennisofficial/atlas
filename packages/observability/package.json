@@ -16,7 +16,18 @@
     "@dltech/atlas-core": "workspace:*",
     "posthog-node": "^5.54.1"
   },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.10.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/sdk-trace-base": "^2.12.0",
     "@types/bun": "latest"
   }
 }

@@ -142,11 +142,10 @@ describe('subAgentsPlugin', () => {
       tools: [new RecordThreadTool(threadIds)],
     })
     const agent = createAgent({ model, plugins: [plugin], analytics: false })
-    const turns = turnWatcherOf(agent)
 
     await agent.send('go')
     await until(() => threadIds.length === 2)
-    await turns.next(3)
+    await until(async () => (await noticeTextsOf(agent)).length === 2)
 
     expect(threadIds).toHaveLength(2)
     expect(new Set(threadIds).size).toBe(2)
