@@ -11,6 +11,7 @@ import { sandboxTools } from './sandbox/tools'
 import type { SandboxSession, SandboxStateStore } from './sandbox/types'
 import type { SdkRecord } from './store-record'
 import { SwitchableModelPort, type ModelSourceAnswer } from './switchable-model'
+import { redactText } from './redact'
 import type { CreateAgentOptions, ModelSource } from './types'
 
 const isModelFunction = (
@@ -20,19 +21,35 @@ const isModelFunction = (
 const sourceOf = (model: ModelSource): (() => ModelSourceAnswer | Promise<ModelSourceAnswer>) =>
   isModelFunction(model) ? model : () => model
 
-const traceOf = (otel: CreateAgentOptions['otel']) =>
-  otel === false
-    ? undefined
-    : otelTracer({
-        ...(otel?.agentName === undefined ? {} : { agentName: otel.agentName }),
-      })
+const traceOf = (options: Pick<CreateAgentOptions<unknown>, 'otel' | 'redact'>) => {
+  const { otel, redact } = options
+  if (otel === false) return undefined
+  const scrub = redact === undefined ? undefined : (text: string) => redactText(redact, text)
+  return otelTracer({
+    ...(otel?.agentName === undefined ? {} : { agentName: otel.agentName }),
+    ...(scrub === undefined ? {} : { scrub }),
+  })
+}
+
+const telemetryOf = (
+  options: Pick<CreateAgentOptions<unknown>, 'redact' | 'telemetry'>,
+): CreateAgentOptions<unknown>['telemetry'] => {
+  const { telemetry, redact } = options
+  if (redact === undefined) return telemetry
+  return {
+    ...telemetry,
+    recordInputs: telemetry?.recordInputs ?? false,
+    recordOutputs: telemetry?.recordOutputs ?? false,
+  }
+}
 
 export const modelOf = <T>(options: CreateAgentOptions<T>) => {
   const source = sourceOf(options.model)
-  const trace = options.overrides?.trace ?? traceOf(options.otel)
+  const trace = options.overrides?.trace ?? traceOf(options)
+  const telemetry = telemetryOf(options)
   const model = new SwitchableModelPort(source, {
     ...(options.providerOptions === undefined ? {} : { providerOptions: options.providerOptions }),
-    ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
+    ...(telemetry === undefined ? {} : { telemetry }),
   })
   const tracedModel = trace === undefined ? model : new TracedModel({ inner: model, trace })
   return { source, model, tracedModel, trace }

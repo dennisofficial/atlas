@@ -75,6 +75,22 @@ The same option works on a live stream. It is the last gate before the wire, so 
 
 The redactor you pass here receives a plain string for text, the same contract as everywhere else. A redactor written as `(value) => typeof value === 'string' ? … : value` works unchanged.
 
+## Spans and telemetry
+
+The SDK's OpenTelemetry spans carry metadata, not content: a provider, a model, a tool name, token counts. A failed model call also records its message, so with `redact` set the exception message, its stack trace and the span status message pass through the redactor before the span is exported.
+
+The AI SDK `telemetry` option is a second exporter and it carries the raw prompt and reply. When you pass `redact`, the SDK sets `recordInputs` and `recordOutputs` to `false` on that option, so the integration sees the call and its usage but no content. It does this whether you pass the option or register the integration globally with `registerTelemetry`. Set either one back to `true` only when your exporter may hold the raw content.
+
+```ts
+const agent = createAgent({
+  model,
+  redact: redactSecrets({ values: [process.env.GITHUB_TOKEN ?? ''] }),
+  telemetry: { isEnabled: true },
+})
+```
+
+The AI SDK spans still arrive. They carry no secret. See [Telemetry](./telemetry.md).
+
 ## Check it yourself
 
 Run the example with a token in the environment. It sends one turn whose tool input and output both carry the token:

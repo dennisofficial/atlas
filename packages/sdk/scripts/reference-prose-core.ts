@@ -38,8 +38,8 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           providerOptions:
             'Provider options on every model call, such as gateway `user` and `tags`. A per-request cache key still wins.',
           telemetry:
-            'AI SDK telemetry settings, passed to every model call. Pair it with `registerTelemetry` from the AI SDK.',
-          otel: 'GenAI spans for each turn, model call and tool call. On by default when `@opentelemetry/api` is installed; `false` turns it off, and `agentName` names the agent.',
+            'AI SDK telemetry settings, passed to every model call. Pair it with `registerTelemetry` from the AI SDK. With `redact` set, `recordInputs` and `recordOutputs` default to `false`.',
+          otel: 'GenAI spans for each turn, model call and tool call. On by default when `@opentelemetry/api` is installed; `false` turns it off, and `agentName` names the agent. With `redact` set, the free text on a span passes through the redactor.',
           sandbox:
             'Runs bash and file tools through a sandbox provider or session. A provider is started lazily and its state is stored in the thread log.',
           sandboxIdleTimeoutMs:

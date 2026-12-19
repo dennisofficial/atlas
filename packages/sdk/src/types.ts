@@ -93,7 +93,7 @@ export type CreateAgentOptions<T = unknown> = ControlOptions & {
   cwd?: string | undefined
   /** Provider options sent on every model call, for example gateway `user` and `tags`. */
   providerOptions?: ProviderOptions | undefined
-  /** AI SDK telemetry settings, passed to every model call. */
+  /** AI SDK telemetry settings, passed to every model call. With `redact`, inputs and outputs are not recorded. */
   telemetry?: TelemetryOptions | undefined
   /** GenAI spans for each turn, model call and tool call. On by default when `@opentelemetry/api` is installed. */
   otel?: false | { agentName?: string | undefined } | undefined
