@@ -54,7 +54,7 @@ const run = async () => {
       runtime,
       threadId: THREAD,
       input: argument,
-      idempotencyKey: `${THREAD}:${argument.length}`,
+      idempotencyKey: crypto.randomUUID(),
     })
     return
   }

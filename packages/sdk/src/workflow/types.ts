@@ -8,6 +8,8 @@ export type WorkflowAgentFactory = () => Agent | Promise<Agent>
 export type AgentTurnJob = {
   createAgent: WorkflowAgentFactory
   threadId: string
+  /** The stable name of this turn's step. A repeat of it returns the first result. */
+  jobId?: string | undefined
   input?: SendInput | undefined
   idempotencyKey?: string | undefined
   answer?: ApprovalAnswer | undefined
@@ -30,8 +32,8 @@ export type WorkflowApproval = {
 }
 
 export type WorkflowInput = {
-  input: SendInput
-  idempotencyKey?: string | undefined
+  /** The thread that received the message. The message itself is in the runtime inbox. */
+  threadId: string
 }
 
 export type AgentWorkflowOptions = {

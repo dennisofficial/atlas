@@ -97,11 +97,20 @@ import { sendAgentInput } from '@byatlas/agent-sdk/workflow'
 await sendAgentInput({ runtime, threadId: THREAD, input: 'Now check the tests.' })
 ```
 
-A long-lived run sets `maxTurns`; the default ends a run after 1000 turns. `sendAgentInput` writes the message to the runtime inbox and then wakes the run. A run that is still working ignores the wake and reads the message at its next step boundary. Pass an `idempotencyKey` so a repeated delivery is a no-op; the runtime must declare `features.idempotencyKey`.
+A long-lived run sets `maxTurns`; the default ends a run after 1000 turns. `sendAgentInput` writes the message to the runtime inbox and then wakes the run with a bare `WorkflowInput`. The woken step reads the inbox; it does not carry the message, so a message is enqueued once. A run that is still working ignores the wake and reads the message at its next step boundary. Pass an `idempotencyKey` so a repeated delivery is a no-op; the runtime must declare `features.idempotencyKey`. Use the id your own producer gives the message: a webhook delivery id, an email id, or a fresh UUID for a command.
 
 ## 6. Know what survives a crash
 
 Each `WorkflowTurn` in the `AgentWorkflowResult` names one step. The Workflow World keeps the result of every finished step, so a worker that dies mid-turn re-runs only the unfinished turn. Inside that turn the Atlas runtime commits at every model step, and `resume()` skips the model calls and tool results already in the record.
+
+The step also survives a retry between the Atlas commit and the Workflow step ending. Each turn step has a job id, `runId:turnIndex`, and the runtime records it in a job ledger: the plan of the job, the thread's committed sequence when it began, and the turn result. On a retry the step reads that record:
+- A recorded result is returned as is. The step does not run the turn again.
+- If the process died after the thread committed but before the result was recorded, the step reads the thread and rebuilds the turn: its status, its text, and the `callId` of a paused approval. The typed `output` and the `spend` of that turn are not rebuilt.
+- If the thread did not move, the step runs the turn. The input it enqueued carries the job id as its idempotency key, so the retry does not add a second message.
+
+The ledger needs a runtime with `jobs`, which both SQL runtimes have. Without one, a retried step runs the turn again, as before.
+
+`runtime.jobs` is a `JobLedger`. `begin` writes a `JobRecord` — the plan, `fromSeq` and, once it finishes, `result` — and returns the record an earlier attempt wrote. `settle` records the result. A job id that arrives with different work throws `JobConflictError`, so one id never stands for two turns.
 
 One `AgentWorkflowResult` holds `status`, the final `text`, and every `WorkflowTurn` with its `callId`, `reason`, `message` and `spend`. `status` is the last turn's status: `completed`, `idle`, `paused`, `failed` or `cancelled`. Compare it with `ETurnStatus`.
 
@@ -115,7 +124,8 @@ A `parked` turn ends the run too: a tool result is arriving from outside the tur
 2. Run `workflow inspect` and open the run. You should see one step per turn and a pending hook on the approval.
 3. Answer the approval with `sendAgentApproval`.
 4. Stop the process while the approval waits. Restart it and answer again: the run continues from the same step.
-5. Read `await getRun(runId).returnValue`. It is the `AgentWorkflowResult`.
+5. Stop the worker during a turn, then start it again. The step returns the result the ledger recorded, or rebuilds the turn from the thread. The thread holds one message, not two.
+6. Read `await getRun(runId).returnValue`. It is the `AgentWorkflowResult`.
 
 The SDK's own check compiles a fixture with the Workflow builder and asserts that `runAgentTurnStep` is registered as a step and `agentWorkflow` as a workflow. Run it after a build; it is off by default because it needs the Workflow toolchain:
 

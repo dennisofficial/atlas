@@ -13,9 +13,11 @@ type Handler = (event: AgentEvent) => void
 
 class EventStream {
   private readonly queue: AgentEvent[] = []
-  private waiter: ((event: AgentEvent) => void) | undefined
+  private waiter: ((event: AgentEvent | undefined) => void) | undefined
+  private closed = false
 
   push(event: AgentEvent): void {
+    if (this.closed) return
     if (this.waiter !== undefined) {
       const resume = this.waiter
       this.waiter = undefined
@@ -25,10 +27,19 @@ class EventStream {
     this.queue.push(event)
   }
 
-  next(): Promise<AgentEvent> {
+  close(): void {
+    this.closed = true
+    this.queue.length = 0
+    const resume = this.waiter
+    this.waiter = undefined
+    resume?.(undefined)
+  }
+
+  next(): Promise<AgentEvent | undefined> {
+    if (this.closed) return Promise.resolve(undefined)
     const buffered = this.queue.shift()
     if (buffered !== undefined) return Promise.resolve(buffered)
-    return new Promise<AgentEvent>((resolve) => {
+    return new Promise<AgentEvent | undefined>((resolve) => {
       this.waiter = resolve
     })
   }
@@ -60,13 +71,26 @@ export class EventHub {
     for (const handler of this.listeners) handler(event)
   }
 
-  async *events(): AsyncIterable<AgentEvent> {
+  events(): AsyncIterable<AgentEvent> {
     const stream = new EventStream()
     this.streams.add(stream)
-    try {
-      for (;;) yield await stream.next()
-    } finally {
+    const close = (): void => {
       this.streams.delete(stream)
+      stream.close()
+    }
+    return {
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          const event = await stream.next()
+          return event === undefined
+            ? { done: true, value: undefined }
+            : { done: false, value: event }
+        },
+        return: async () => {
+          close()
+          return { done: true, value: undefined }
+        },
+      }),
     }
   }
 }

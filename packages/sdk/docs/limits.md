@@ -92,6 +92,11 @@ These are the known limits of the in-process SDK.
   the tools and the runtime stay inside the `'use step'` factory. An approval hook token names the
   thread and the call; it is not an authorization check. A run that ends does not schedule the next
   one.
+- A turn step is retried by its job id, `runId:turnIndex`, through the runtime's job ledger, which
+  both SQL runtimes carry. The ledger returns a recorded result instead of running the turn again.
+  A process that dies after the thread committed but before the ledger recorded the result leaves
+  the step to rebuild the turn from the thread: status and text survive, the typed `output` and the
+  `spend` of that turn do not. A custom runtime without `jobs` reruns the turn.
 - No backend promises exactly-once external effects. A write can land before a crash and a new
   model call can repeat it, so make the write idempotent in your application. A delivery key stops
   a duplicate inbox row; it does not undo an external write.

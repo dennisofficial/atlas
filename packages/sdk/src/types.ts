@@ -134,4 +134,6 @@ export type Agent<T = unknown> = {
   lastText(): Promise<string | undefined>
   /** The redactor the agent was built with, if any. */
   readonly redact?: Redact | undefined
+  /** The runtime the agent was built with, if any. */
+  readonly runtime?: AgentRuntime | undefined
 }

@@ -210,6 +210,26 @@ describe('t.judge', () => {
     expect(result.error?.message).toContain('did not answer with a score')
   })
 
+  test('does not read an incidental number as the score', async () => {
+    const result = await runEval(judged('The answer has 2 flaws, so I cannot grade it.'))
+
+    expect(result.passed).toBe(false)
+    expect(result.error?.message).toContain('did not answer with a score')
+  })
+
+  test('reads a reply that is only a number', async () => {
+    const result = await runEval(judged('0.9'))
+
+    expect(result.passed).toBe(true)
+  })
+
+  test('refuses a score outside zero to one', async () => {
+    const result = await runEval(judged('{"score": 1.5, "reason": "great"}'))
+
+    expect(result.passed).toBe(false)
+    expect(result.error?.message).toContain('did not answer with a score')
+  })
+
   test('refuses to judge without a judge model', async () => {
     const result = await runEval(
       defineEval({
@@ -254,5 +274,47 @@ describe('collectAgentEvents', () => {
 
     expect(result.passed).toBe(true)
     expect(result.assertions).toHaveLength(2)
+  })
+
+  test('stop ends the iteration and runs the reader cleanup', async () => {
+    let detached = 0
+    const idle = {
+      events: () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: () => new Promise<IteratorResult<never>>(() => undefined),
+          return: async () => {
+            detached += 1
+            return { done: true, value: undefined }
+          },
+        }),
+      }),
+    } as unknown as Parameters<typeof collectAgentEvents>[0]
+
+    const collector = collectAgentEvents(idle)
+    collector.stop()
+
+    expect(detached).toBe(1)
+  })
+
+  test('stop freezes the list the collector already read', async () => {
+    const result = await runEval(
+      defineEval({
+        name: 'collector stop',
+        model: scriptedModel(['hi']),
+        createAgent: { analytics: false },
+        run: async (t) => {
+          const collector = collectAgentEvents(t.agent)
+          await t.send('hello')
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          collector.stop()
+          const seen = collector.events.length
+          await t.send('again')
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          t.check('the list stopped growing', collector.events.length === seen, String(seen))
+        },
+      }),
+    )
+
+    expect(result.passed).toBe(true)
   })
 })

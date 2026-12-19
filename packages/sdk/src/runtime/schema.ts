@@ -6,6 +6,7 @@ export const RUNTIME_TABLE = {
   lease: 'atlas_sdk_runtime_lease',
   output: 'atlas_sdk_runtime_output',
   lifecycle: 'atlas_sdk_runtime_lifecycle',
+  job: 'atlas_sdk_runtime_job',
 } as const
 
 export const RUNTIME_SCHEMA: readonly string[] = [
@@ -48,5 +49,11 @@ export const RUNTIME_SCHEMA: readonly string[] = [
     thread_id TEXT PRIMARY KEY,
     seq INTEGER NOT NULL DEFAULT 0,
     mark TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.job} (
+    job_id TEXT PRIMARY KEY,
+    plan TEXT NOT NULL,
+    from_seq BIGINT NOT NULL,
+    result TEXT
   )`,
 ]

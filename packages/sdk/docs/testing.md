@@ -32,7 +32,7 @@ Set `analytics: false` in tests. The npm build sends product analytics by defaul
 
 A `TurnResult` already carries what most tests need: `status`, `text`, `output` and `spend`. Read `result.spend?.steps` and `result.spend?.costUsd` to bound a turn. Read the thread with `agent.history()` to see tool calls, approvals and denials.
 
-For events that are not rows in the thread, use `collectAgentEvents`. It reads `agent.events()` into an `AgentEventCollector` while the agent runs; call `stop()` when you have what you need, or let the test end.
+For events that are not rows in the thread, use `collectAgentEvents`. It reads `agent.events()` into an `AgentEventCollector` while the agent runs; call `stop()` when you have what you need, or let the test end. `stop()` ends the subscription at once: the agent drops the reader, and `collector.events` stops growing. The agent keeps running.
 
 ```ts
 import { collectAgentEvents } from '@byatlas/agent-sdk/testing'
@@ -129,7 +129,7 @@ const evalWithJudge = defineEval({
 })
 ```
 
-The judge makes one model call and returns a `JudgeResult`: `score` from 0 to 1, `pass` against the threshold, and a `reason`. `t.judge` records it as an assertion unless you pass `record: false`. `judgeAnswer` is the same call without an eval around it, when you want to grade a saved answer in a script.
+The judge makes one model call and returns a `JudgeResult`: `score` from 0 to 1, `pass` against the threshold, and a `reason`. It reads the score from a JSON object with a `score` field, or from a reply that is only a number. It does not pick a number out of prose, so a judge that explains instead of scoring fails the eval with "did not answer with a score". A score outside 0 to 1 is refused the same way. `t.judge` records it as an assertion unless you pass `record: false`. `judgeAnswer` is the same call without an eval around it, when you want to grade a saved answer in a script.
 
 To keep a judge test offline, pass `scriptedModel([...])` as the judge with a step that answers `{"score": 0.9, "reason": "..."}`. The judge under test is then a fixture like any other model.
 
