@@ -4,11 +4,12 @@ import { ETurnStatus } from '@dltech/atlas-agent'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
 import { createAgent } from '../index'
+import { scriptedModel } from '../testing'
 
 describe('outcome.text', () => {
   test('a completed turn carries the final assistant text', async () => {
     const agent = createAgent({
-      model: new ScriptedModel([{ text: 'the answer' }]),
+      model: scriptedModel(['the answer']),
       analytics: false,
     })
 

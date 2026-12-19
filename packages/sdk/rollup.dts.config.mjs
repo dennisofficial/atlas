@@ -87,4 +87,5 @@ export default defineConfig([
   bundle('packages/sdk/src/sandbox/index', 'sandbox.d.ts'),
   bundle('packages/sdk/src/sandbox/vercel/index', 'sandbox-vercel.d.ts'),
   bundle('packages/sdk/src/sandbox/eve/index', 'sandbox-eve.d.ts'),
+  bundle('packages/sdk/src/testing/index', 'testing.d.ts'),
 ])

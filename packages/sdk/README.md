@@ -16,6 +16,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud.
+- A test kit on `@byatlas/agent-sdk/testing`: a scripted model, `defineEval` with assertions and a judge, and an event collector, so tests and evals run without a model key.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -39,8 +40,9 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 | `@byatlas/agent-sdk/remote`         | The HTTP event sink, its handler and the client that reads it.            |
 | `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
 | `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                  |
+| `@byatlas/agent-sdk/testing`        | A scripted model, evals and an event collector.                           |
 
-The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/sandbox`, `/sandbox/vercel`, `/sandbox/eve`, `/workflow`, `/remote`, `/folder`, `/chat`);
+The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/sandbox`, `/sandbox/vercel`, `/sandbox/eve`, `/workflow`, `/remote`, `/folder`, `/chat`, `/testing`);
 the npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities
