@@ -147,7 +147,7 @@ The SDK keeps its defaults for the other dependencies.
 
 ### Sub-agents
 
-`subAgentsPlugin({ model, tools?, toolApproval?, systemPrompt?, maxSteps?, timeoutMs? })` adds `agent_spawn`. Each brief runs on a fresh in-memory thread. The child gets no tools, plugins or permissions from the parent. Grant its tools explicitly. [Coding agent example](examples/coding-agent.ts).
+`subAgentsPlugin({ model, tools?, toolApproval?, systemPrompt?, maxSteps?, timeoutMs? })` adds `agent_spawn`. Each brief starts a fresh in-memory child thread in the background and returns a receipt. Children spawned in one step run together and wake the parent once, as a notice that carries their endings. The child gets no tools, plugins or permissions from the parent. Grant its tools explicitly. `close()` interrupts running children, refuses later spawns and delivers nothing after it. One plugin instance can serve several agents; each agent keeps its own children. [Coding agent example](examples/coding-agent.ts).
 
 For persistent children, [build a custom tool](examples/sub-agent.ts). Reuse the child’s `threadId` and store to resume it.
 

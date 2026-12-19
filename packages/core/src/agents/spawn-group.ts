@@ -1,4 +1,4 @@
-import type { RecordEvent } from '@dltech/atlas-core'
+import type { RecordEvent } from '../record/event'
 
 type ToolCalled = Extract<RecordEvent, { type: 'tool-called' }>
 

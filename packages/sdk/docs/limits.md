@@ -15,8 +15,13 @@ These are the known limits of the in-process SDK.
 - OpenTelemetry spans need an OTel SDK registered in your process. Without one the SDK's GenAI
   spans are no-ops. See [Telemetry](./telemetry.md).
 - A sub-agent runs in your process on an in-memory store, through `subAgentsPlugin` or a tool you
-  write. Its history is gone when the call returns, it cannot ask the parent a question, and it
-  does not inherit the parent's tools or prompt. See [Sub-agents](./sub-agents.md).
+  write. It cannot ask the parent a question, and it does not inherit the parent's tools or prompt.
+  A `subAgentsPlugin` child keeps running after its spawn call returns and after the parent turn
+  ends; it reports its answer as a notice that starts or joins a turn. A mid-turn join is
+  in-memory only: with a durable runtime, an ending waits for its group and enters the runtime
+  inbox instead. Its history is gone once it reports. A process restart loses every running child
+  and its ending, and nothing reports them afterwards: close the plugin, or let the children
+  finish, before the process exits. See [Sub-agents](./sub-agents.md).
 - No daemon and no control plane. A plugin runs only its pod slot: its tools, hooks, prompts and
   events all work. A member that needs the daemon throws `SdkUnsupportedError`, which names the
   member: `call`, `control.exposePort`, `control.settingsVersions`, `control.memory`, `view` and

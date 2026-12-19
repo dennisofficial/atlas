@@ -9,7 +9,7 @@ export type { WorkspaceEntry, WorkspaceFiles } from './workspace-files'
 export { codingAgentPlugin } from './coding-agent'
 export { instructionsPlugin, type InstructionsPluginOptions } from './instructions'
 export { skillsPlugin, type SkillsPluginOptions } from './skills'
-export { subAgentsPlugin, type SubAgentsPluginOptions } from './sub-agents'
+export { subAgentsPlugin, type SubAgentsPlugin, type SubAgentsPluginOptions } from './sub-agents'
 export {
   mcpPlugin,
   type McpClient,
