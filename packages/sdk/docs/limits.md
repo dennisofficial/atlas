@@ -3,7 +3,8 @@
 These are the known limits of the in-process SDK.
 - No built-in compaction. Pass `contextRelief` to supply one. See [Advanced](./advanced.md#contextrelief).
 - A model id string always goes through the Vercel AI Gateway. Another provider needs its AI SDK
-  package. A gateway model the catalogue does not list runs without cost or a context window.
+  package. A gateway model the catalogue does not list runs without a context window; the gateway
+  still reports the dollars it charged.
 - OpenTelemetry spans need an OTel SDK registered in your process. Without one the SDK's GenAI
   spans are no-ops. See [Telemetry](./telemetry.md).
 - A sub-agent runs in your process on an in-memory store, through `subAgentsPlugin` or a tool you

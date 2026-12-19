@@ -16,6 +16,7 @@ import { EToolEffect, SchemaTool, TAKES_NO_PATHS, type ToolOutcome } from '@dlte
 import { ETurnStatus } from '@dltech/atlas-agent'
 
 import { createAgent } from '../index'
+import { ESpendSource } from '../spend-ledger'
 import { SwitchableModelPort } from '../switchable-model'
 
 const emptySchema = z.object({}).strict()
@@ -132,6 +133,7 @@ describe('a gateway model id', () => {
             type: 'finish',
             finishReason: { unified: 'stop', raw: 'stop' },
             usage: { inputTokens: { total: 4 }, outputTokens: { total: 3 } },
+            providerMetadata: { gateway: { generationId: 'gen_1', cost: 0.0009 } },
           },
         ]
           .map((part) => `data: ${JSON.stringify(part)}\n\n`)
@@ -146,7 +148,7 @@ describe('a gateway model id', () => {
 
       expect(outcome.status).toBe(ETurnStatus.Completed)
       expect(outcome.text).toBe('hello from gateway')
-      expect(outcome.spend?.costUsd).toBeGreaterThan(0)
+      expect(outcome.spend).toMatchObject({ costUsd: 0.0009, source: ESpendSource.Gateway })
       expect(requests[0]).toContain('ai-gateway.vercel.sh')
     } finally {
       globalThis.fetch = original

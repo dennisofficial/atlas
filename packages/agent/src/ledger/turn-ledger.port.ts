@@ -16,6 +16,7 @@ export type TurnSpend = {
   startedAt: string
   endedAt: string
   durationMs: number
+  billedUsd?: number
 }
 
 export type ThreadTreeSpend = {

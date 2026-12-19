@@ -220,7 +220,10 @@ export async function runTrackedTurn(
         position.seenThrough = preparedThrough
       }
 
-      spend.countStep(stepped.ok ? stepped.result.usage : undefined)
+      spend.countStep(
+        stepped.ok ? stepped.result.usage : undefined,
+        stepped.ok ? stepped.result.billedUsd : undefined,
+      )
 
       if (!stepped.ok) {
         return { status: ETurnStatus.Failed, runId, message: stepped.message, cause: stepped.cause }

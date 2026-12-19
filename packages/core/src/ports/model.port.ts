@@ -28,6 +28,7 @@ export type ModelStepResult = {
   toolCalls: readonly ModelToolCall[]
   finishReason: EFinishReason
   usage?: ModelUsage
+  billedUsd?: number
   ranFast?: true
 }
 

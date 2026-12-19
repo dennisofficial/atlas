@@ -12,7 +12,7 @@ import {
 import { ProductAnalytics, type ProductAnalyticsProperties } from '@dltech/atlas-observability'
 
 import { createAgent } from '../index'
-import { SpendLedger, turnCostOf } from '../spend-ledger'
+import { ESpendSource, SpendLedger, turnCostOf } from '../spend-ledger'
 
 type Captured = { userId: string; event: string; properties?: ProductAnalyticsProperties }
 
@@ -58,6 +58,7 @@ describe('turnCostOf', () => {
       outputTokens: 4,
       cacheReadTokens: 0,
       costUsd: (10 / 1_000_000) * 2 + (4 / 1_000_000) * 8,
+      source: ESpendSource.Catalogue,
     })
   })
 
@@ -96,6 +97,46 @@ describe('turnCostOf', () => {
 
   test('a missing spend row reports no cost', () => {
     expect(turnCostOf({ spend: undefined, cost: undefined })).toEqual({ steps: 0, durationMs: 0 })
+  })
+
+  test('a billed row reports the gateway charge as its own source', () => {
+    const cost = turnCostOf({
+      spend: {
+        ...RUN,
+        steps: 1,
+        inputTokens: 10,
+        outputTokens: 4,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        billedUsd: 0.0042,
+      },
+      cost: { inputPerMillion: 2, outputPerMillion: 8 },
+    })
+
+    expect(cost.costUsd).toBe(0.0042)
+    expect(cost.source).toBe(ESpendSource.Gateway)
+  })
+
+  test('a billed row reports dollars even when it reported no usage', () => {
+    const cost = turnCostOf({
+      spend: {
+        ...RUN,
+        steps: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        billedUsd: 0.0042,
+      },
+      cost: undefined,
+    })
+
+    expect(cost).toEqual({
+      steps: 1,
+      durationMs: 1000,
+      costUsd: 0.0042,
+      source: ESpendSource.Gateway,
+    })
   })
 })
 
@@ -162,6 +203,20 @@ class PricedModel extends ModelPort {
   }
 }
 
+class GatewayBilledModel extends ModelPort {
+  readonly identity = { id: 'gateway', modelId: 'anthropic/claude-opus-4.5' }
+
+  override async step(): Promise<ModelStepResult> {
+    return {
+      parts: [{ type: 'text', text: 'ok' }],
+      toolCalls: [],
+      finishReason: EFinishReason.Stop,
+      usage: { inputTokens: 12, outputTokens: 3 },
+      billedUsd: 0.0042,
+    }
+  }
+}
+
 describe('outcome.spend', () => {
   test('a ModelPort prices its tokens from traits().cost', async () => {
     const agent = createAgent({ model: new PricedModel(), analytics: false })
@@ -172,6 +227,20 @@ describe('outcome.spend', () => {
       inputTokens: 1_000_000,
       outputTokens: 500_000,
       costUsd: (1_000_000 / 1_000_000) * 2 + (500_000 / 1_000_000) * 8,
+      source: ESpendSource.Catalogue,
+    })
+  })
+
+  test('a gateway charge is the turn cost, even with no catalogue price', async () => {
+    const agent = createAgent({ model: new GatewayBilledModel(), analytics: false })
+
+    const outcome = await agent.send('go')
+
+    expect(outcome.spend).toMatchObject({
+      inputTokens: 12,
+      outputTokens: 3,
+      costUsd: 0.0042,
+      source: ESpendSource.Gateway,
     })
   })
 
