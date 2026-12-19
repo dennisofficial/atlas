@@ -16,6 +16,7 @@ export default defineConfig({
     sandbox: 'src/sandbox/index.ts',
     'sandbox-vercel': 'src/sandbox/vercel/index.ts',
     'sandbox-eve': 'src/sandbox/eve/index.ts',
+    testing: 'src/testing/index.ts',
   },
   format: ['esm'],
   dts: false,

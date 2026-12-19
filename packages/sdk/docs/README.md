@@ -16,7 +16,7 @@
 
 ## Choose an entry point
 
-Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`, and the eve adapter from `@byatlas/agent-sdk/sandbox/eve`.
+Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`, and the eve adapter from `@byatlas/agent-sdk/sandbox/eve`. Test helpers come from `@byatlas/agent-sdk/testing`.
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. It documents the root entry point, and one page per subpath covers the rest: `reference-tools.md`, `reference-sandbox.md`, `reference-sandbox-vercel.md`, `reference-sandbox-eve.md`, `reference-workflow.md`, `reference-remote.md`, `reference-folder.md` and `reference-chat.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 
@@ -75,4 +75,5 @@ The SDK does not restore your workspace or guarantee that an external action hap
 - [Vercel AI SDK](./ai-sdk.md): generate a reply, stream one or answer a tool request from React.
 - [Compaction](./compaction.md): see how a long thread is summarized, tune it or turn it off.
 - [Advanced](./advanced.md): replace the default compaction or change loop dependencies.
+- [Test your agent](./testing.md): script the model, assert on tool calls and write an eval with a judge.
 - [Analytics](./analytics.md): see what the SDK sends and how to opt out.

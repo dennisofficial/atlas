@@ -63,4 +63,11 @@ export const sdkReferenceLabels: Record<string, string[]> = {
     'chat',
     'Slack',
   ],
+  'reference-testing': [
+    'The scripted model, evals, assertions, the judge and the event collector.',
+    'Look up a testing export',
+    'API reference',
+    'testing',
+    'evals',
+  ],
 }

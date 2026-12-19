@@ -13,6 +13,7 @@ import { storeGroups } from './reference-prose-stores'
 import { streamGroups } from './reference-prose-stream'
 import { coreToolGroups, toolsPageGroups } from './reference-prose-tools'
 import type { ReferenceGroupProse } from './reference-prose-types'
+import { testingGroups } from './reference-prose-testing'
 import { vercelGroups } from './reference-prose-vercel'
 import { workflowGroups } from './reference-prose-workflow'
 
@@ -85,6 +86,12 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     title: 'Chat',
     source: 'packages/sdk/src/chat/index.ts',
     groups: chatGroups,
+  },
+  {
+    slug: 'reference-testing',
+    title: 'Testing',
+    source: 'packages/sdk/src/testing/index.ts',
+    groups: testingGroups,
   },
 ]
 

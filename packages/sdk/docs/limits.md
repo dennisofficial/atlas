@@ -67,6 +67,10 @@ These are the known limits of the in-process SDK.
   starts a new sandbox. The provider owns the workspace; the SDK never copies it in.
 - Background shells and live stdin need Atlas Cloud. The SDK's `bash` tool refuses them with a
   reason and runs commands in the foreground.
+- The test kit replays fixed steps. `t.costUnder` needs a model that reports dollars, so a scripted
+  model fails it; assert `t.stepsUnder` or the token counts instead. `t.judge` spends one model call
+  per call unless you pass a scripted judge. `runEval` runs one agent in your process and adds no
+  discovery, CLI or reporter; your test runner is the reporter. See [Test your agent](./testing.md).
 
 ## Durability and scheduling
 

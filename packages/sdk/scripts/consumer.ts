@@ -29,6 +29,14 @@ import {
 } from '@byatlas/agent-sdk/sandbox'
 import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
 import { fromEveSandbox, type EveSandboxProvider } from '@byatlas/agent-sdk/sandbox/eve'
+import {
+  collectAgentEvents,
+  defineEval,
+  runEval,
+  scriptedModel,
+  type AgentEventCollector,
+  type EvalResult,
+} from '@byatlas/agent-sdk/testing'
 import { z } from 'zod'
 
 const inputSchema = z.object({ query: z.string() }).strict()
@@ -129,7 +137,6 @@ export const review = async (): Promise<string | undefined> => {
 }
 
 export const customModel = (): Agent => createAgent({ model: compatible.chatModel('my-model') })
-
 export const buildAgent = (): Agent =>
   createAgent({ model: compatible.chatModel('other-model'), tools: [new EchoTool()] })
 
@@ -138,3 +145,18 @@ export const withPrebuiltTools = (): Agent =>
     model: compatible.chatModel('tool-model'),
     tools: { ...fileTools({ root: process.cwd() }), ...bashTool({ cwd: process.cwd() }) },
   })
+
+export const weatherEval = () =>
+  defineEval({
+    name: 'smoke',
+    model: scriptedModel(['sunny']),
+    createAgent: { analytics: false },
+    run: async (t) => {
+      await t.send('weather?')
+      t.textContains('sunny')
+    },
+  })
+
+export const runSmokeEval = (): Promise<EvalResult> => runEval(weatherEval())
+
+export const eventsOf = (agent: Agent): AgentEventCollector => collectAgentEvents(agent)

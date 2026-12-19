@@ -250,6 +250,7 @@ const sdk: Section[] = [
           { slug: 'reference-remote', label: 'Remote' },
           { slug: 'reference-folder', label: 'Agent folder' },
           { slug: 'reference-chat', label: 'Chat' },
+          { slug: 'reference-testing', label: 'Testing' },
         ],
       },
     ],
