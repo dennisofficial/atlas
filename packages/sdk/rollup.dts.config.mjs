@@ -68,4 +68,5 @@ export default defineConfig([
   bundle('packages/sdk/src/prebuilt/index', 'tools.d.ts'),
   bundle('packages/sdk/src/workflow/index', 'workflow.d.ts'),
   bundle('packages/sdk/src/remote/index', 'remote.d.ts'),
+  bundle('packages/sdk/src/folder/index', 'folder.d.ts'),
 ])

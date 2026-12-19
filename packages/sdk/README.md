@@ -13,6 +13,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
 - UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the store, the UI and the wire, and an HTTP event transport on `@byatlas/agent-sdk/remote`.
+- A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - The npm build of the published bundle.
 
@@ -26,14 +27,15 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 
 ## Entry points
 
-| Import                        | Use it for                                                     |
-| ----------------------------- | -------------------------------------------------------------- |
-| `@byatlas/agent-sdk`          | `createAgent`, stores, events, plugins and the types.          |
-| `@byatlas/agent-sdk/tools`    | `fileTools`, `bashTool` and `PathOutsideRootError`.            |
-| `@byatlas/agent-sdk/workflow` | Run a thread on the Workflow SDK, one turn per step.           |
-| `@byatlas/agent-sdk/remote`   | The HTTP event sink, its handler and the client that reads it. |
+| Import                        | Use it for                                                                |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `@byatlas/agent-sdk`          | `createAgent`, stores, events, plugins and the types.                     |
+| `@byatlas/agent-sdk/tools`    | `fileTools`, `bashTool` and `PathOutsideRootError`.                       |
+| `@byatlas/agent-sdk/workflow` | Run a thread on the Workflow SDK, one turn per step.                      |
+| `@byatlas/agent-sdk/remote`   | The HTTP event sink, its handler and the client that reads it.            |
+| `@byatlas/agent-sdk/folder`   | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
 
-The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/workflow`, `/remote`);
+The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/workflow`, `/remote`, `/folder`);
 the npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities

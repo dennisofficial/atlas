@@ -19,6 +19,8 @@ Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 
+To keep the prompt, the model and the tools in files, [put the agent in a folder](./agent-folder.md) and build it with `createAgentFromFolder`.
+
 ## Stream, transport and secrets
 
 - [Draw a run with the AI SDK UI](./ui-stream.md): replay a stored thread or follow a live turn as UI chunks.
