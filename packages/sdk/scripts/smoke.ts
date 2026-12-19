@@ -74,6 +74,7 @@ execFileSync(
     '@chat-adapter/state-memory@4',
     'eve@1',
     '@types/async-retry',
+    '@types/retry@^0.12.5',
   ],
   {
     cwd: workdir,
