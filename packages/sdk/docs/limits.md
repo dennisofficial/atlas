@@ -63,6 +63,10 @@ These are the known limits of the in-process SDK.
   and every read rewrites it. A public listener, `history()`, `snapshot()`, the UI stream, the
   adapter, the remote sink and the chat bridge therefore see the redacted value, while the store
   holds the original. See [Redaction](./redaction.md).
+- Spans carry metadata, not content. With `redact` set, a failed call's exception message, stack
+  trace and span status message pass through the redactor before export. The AI SDK `telemetry`
+  option exports raw prompts and replies, so its `recordInputs` and `recordOutputs` default to
+  `false` under `redact`. See [Telemetry](./telemetry.md).
 - The [folder loader](./agent-folder.md) reads `instructions.md`, `agent.ts`, `tools/`, `skills/` and
   `connections/`. It does not read eve's other paths: `channels/`, `schedules/`, `hooks/`,
   `subagents/`, `lib/`, `memory.ts` and `sandbox/`. It imports tool modules at load time, so Bun

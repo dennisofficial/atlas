@@ -155,6 +155,46 @@ describe('OtelTracer', () => {
     expect(turn?.spanContext().traceId).not.toBe(outer?.spanContext().traceId)
   })
 
+  test('scrubs the exception message, the stack trace and the status message', async () => {
+    const failure = new Error('token sk-abcdefghijklmnopqrstuvwxyz012345 leaked')
+    const scrubbing = new OtelTracer({
+      api: otel,
+      scrub: (text) => text.replace(/sk-[A-Za-z0-9]+/g, '[redacted]'),
+    })
+
+    await expect(
+      scrubbing.span({
+        name: ESpan.Turn,
+        root: true,
+        run: async () => {
+          throw failure
+        },
+      }),
+    ).rejects.toThrow('leaked')
+
+    const turn = exporter.getFinishedSpans().find((span) => span.name === 'invoke_agent')
+    const exception = turn?.events.find((event) => event.name === 'exception')
+    expect(JSON.stringify(turn?.events)).not.toContain('sk-abcdefghijklmnopqrstuvwxyz012345')
+    expect(exception?.attributes?.['exception.message']).toBe('token [redacted] leaked')
+    expect(turn?.status.message).toBe('token [redacted] leaked')
+  })
+
+  test('scrubs a string attribute', async () => {
+    const scrubbing = new OtelTracer({
+      api: otel,
+      agentName: 'sk-abcdefghijklmnopqrstuvwxyz012345',
+      scrub: (text) => text.replace(/sk-[A-Za-z0-9]+/g, '[redacted]'),
+    })
+
+    await scrubbing.span({
+      name: ESpan.Turn,
+      root: true,
+      run: async () => {},
+    })
+
+    expect(attributesOf('invoke_agent')['gen_ai.agent.name']).toBe('[redacted]')
+  })
+
   test('records an error and marks the span as failed', async () => {
     const failure = new Error('model refused')
     await expect(

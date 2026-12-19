@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module'
 
+import type { Exception } from '@opentelemetry/api'
+
 import {
   ESpan,
   NULL_SPAN_HANDLE,
@@ -79,17 +81,60 @@ const attributesOf = (args: {
 
 const markAttributeOf = (mark: ESpanMark): string => `atlas.${mark}_ms`
 
+/** Rewrites one free-text value before a span attribute or event leaves the process. */
+export type SpanScrubber = (text: string) => string
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
+
+const scrubbedOf = (
+  attributes: Record<string, AttributeValue>,
+  scrub: SpanScrubber | undefined,
+): Record<string, AttributeValue> => {
+  if (scrub === undefined) return attributes
+  const out: Record<string, AttributeValue> = {}
+  for (const [key, value] of Object.entries(attributes)) {
+    out[key] = typeof value === 'string' ? scrub(value) : value
+  }
+  return out
+}
+
+const exceptionOf = (args: { error: unknown; scrub: SpanScrubber | undefined }): Exception => {
+  const { error, scrub } = args
+  if (scrub === undefined) return error instanceof Error ? error : messageOf(error)
+  const stack = error instanceof Error ? error.stack : undefined
+  return {
+    name: error instanceof Error ? error.name : 'Error',
+    message: scrub(messageOf(error)),
+    ...(stack === undefined ? {} : { stack: scrub(stack) }),
+  }
+}
 
 export class OtelTracer extends TracePort {
   private readonly api: OtelApi
   private readonly agentName: string
+  private readonly scrub: SpanScrubber | undefined
 
-  constructor(args: { api: OtelApi; agentName?: string | undefined }) {
+  constructor(args: {
+    api: OtelApi
+    agentName?: string | undefined
+    scrub?: SpanScrubber | undefined
+  }) {
     super()
     this.api = args.api
     this.agentName = args.agentName ?? TRACER_NAME
+    this.scrub = args.scrub
+  }
+
+  private attributesFor(args: {
+    name: ESpan
+    fields: SpanFields | undefined
+    extra?: Record<string, AttributeValue> | undefined
+  }): Record<string, AttributeValue> {
+    return scrubbedOf(
+      { ...attributesOf({ name: args.name, fields: args.fields }), ...(args.extra ?? {}) },
+      this.scrub,
+    )
   }
 
   span<T>(request: SpanRequest<T>): Promise<T> {
@@ -101,20 +146,23 @@ export class OtelTracer extends TracePort {
     const span = api.trace.getTracer(TRACER_NAME).startSpan(
       name,
       {
-        attributes: {
-          ...attributesOf({ name: request.name, fields: request.fields }),
-          ...(request.name === ESpan.Turn ? { 'gen_ai.agent.name': this.agentName } : {}),
-          ...(request.name === ESpan.Turn && request.fields?.threadId !== undefined
-            ? { 'gen_ai.agent.id': request.fields.threadId }
-            : {}),
-        },
+        attributes: this.attributesFor({
+          name: request.name,
+          fields: request.fields,
+          extra: {
+            ...(request.name === ESpan.Turn ? { 'gen_ai.agent.name': this.agentName } : {}),
+            ...(request.name === ESpan.Turn && request.fields?.threadId !== undefined
+              ? { 'gen_ai.agent.id': request.fields.threadId }
+              : {}),
+          },
+        }),
       },
       parent,
     )
     const startedAt = performance.now()
     const marked = new Set<ESpanMark>()
     const handle: SpanHandle = {
-      set: (fields) => span.setAttributes(attributesOf({ name: request.name, fields })),
+      set: (fields) => span.setAttributes(this.attributesFor({ name: request.name, fields })),
       mark: (mark) => {
         if (marked.has(mark)) return
         marked.add(mark)
@@ -127,8 +175,11 @@ export class OtelTracer extends TracePort {
       try {
         return await request.run(handle)
       } catch (error) {
-        span.recordException(error instanceof Error ? error : messageOf(error))
-        span.setStatus({ code: api.SpanStatusCode.ERROR, message: messageOf(error) })
+        span.recordException(exceptionOf({ error, scrub: this.scrub }))
+        span.setStatus({
+          code: api.SpanStatusCode.ERROR,
+          message: this.scrub?.(messageOf(error)) ?? messageOf(error),
+        })
         throw error
       } finally {
         span.end()
@@ -138,7 +189,11 @@ export class OtelTracer extends TracePort {
 }
 
 export const otelTracer = (
-  args: { agentName?: string | undefined; api?: OtelApi | undefined } = {},
+  args: {
+    agentName?: string | undefined
+    api?: OtelApi | undefined
+    scrub?: SpanScrubber | undefined
+  } = {},
 ): TracePort | undefined => {
   const api = args.api ?? loadOtelApi()
   return api === undefined
@@ -146,5 +201,6 @@ export const otelTracer = (
     : new OtelTracer({
         api,
         ...(args.agentName === undefined ? {} : { agentName: args.agentName }),
+        ...(args.scrub === undefined ? {} : { scrub: args.scrub }),
       })
 }

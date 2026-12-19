@@ -71,6 +71,29 @@ const agent = createAgent({
 An integration you register sees the AI SDK lifecycle events. Your OTel setup receives the SDK's
 GenAI spans at the same time, so you can keep both or use only one.
 
+## Redaction and telemetry
+
+The SDK's own spans carry metadata, not content. When `createAgent` has a `redact`, a failed model
+call puts its exception message, its stack trace and the span status message through the redactor
+before the span leaves the process. A tool that throws does not put its message on a span at all.
+See [Redaction](./redaction.md#spans-and-telemetry).
+
+The AI SDK `telemetry` option is different: it exports the raw prompt and the raw reply. So with
+`redact` set, the SDK passes `recordInputs: false` and `recordOutputs: false` to it, whether you pass
+the option here or register the integration globally with `registerTelemetry`. An integration still
+sees the call, its model and its usage, and no content.
+
+```ts
+const agent = createAgent({
+  model: 'anthropic/claude-opus-4.5',
+  redact: redactSecrets({ values: [process.env.GITHUB_TOKEN ?? ''] }),
+  telemetry: { functionId: 'ticket-triage' },
+})
+```
+
+Pass `recordInputs: true` or `recordOutputs: true` yourself only when your exporter may hold the
+raw content.
+
 ## See a working example
 
 [`examples/telemetry.ts`](../examples/telemetry.ts)

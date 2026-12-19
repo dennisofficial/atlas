@@ -11,6 +11,12 @@ export type Redact = (value: unknown, context: RedactContext) => unknown
 
 export const noRedaction: Redact = (value) => value
 
+/** Run one string through a redactor as `text`, keeping it when the redactor returns a non-string. */
+export const redactText = (redact: Redact, text: string): string => {
+  const redacted = redact(text, { kind: 'text' })
+  return typeof redacted === 'string' ? redacted : text
+}
+
 export type SecretPattern = { pattern: RegExp; replacement: string }
 
 /** Credential shapes that appear in commands and tool output, whether or not you know the value. */
