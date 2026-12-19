@@ -1,84 +1,47 @@
-import { createEventBodySchema, DEFAULT_COMPACTION, toThreadId } from '@dltech/atlas-core'
+import { createEventBodySchema, toThreadId } from '@dltech/atlas-core'
 import {
   ETurnStatus,
   HookChain,
   HookedToolDispatcher,
   LoopTurnRunner,
-  TracedModel,
   committedSinceLastMessage,
   deferredListingHook,
 } from '@dltech/atlas-agent'
 import { normalizeProviderFailure } from '@dltech/atlas-model-runtime/failure'
 import { eventSchemaOf, mergeHooks } from '@dltech/atlas-plugin-sdk'
-import { otelTracer } from '@dltech/atlas-observability/node'
 
 import { approvalDispatcher } from './approvals'
-import { DefaultCompaction } from './compaction/default-compaction'
-import { FINAL_ANSWER_TOOL_NAME, ResultGate, TurnControls } from './controls'
+import { FINAL_ANSWER_TOOL_NAME, TurnControls } from './controls'
 import { createSdkAnalytics } from './analytics'
 import { toolDefinitionsOf } from './ai-tools'
+import { finalReply } from './last-text'
+import { turnCostOf } from './spend-ledger'
+import { TurnDriver } from './turn-driver'
+import { agentOf } from './agent-driver'
+import { controlsOf, modelOf, reliefOf, sandboxOf, toolsOf } from './agent-setup'
 import { EventHub } from './events'
 import { RandomIds } from './ids'
 import { SdkIntake } from './intake'
-import { laneDraftOf } from './lanes'
-import { finalReply, lastAssistantText } from './last-text'
 import { buildPlugins, BUILTIN_PLUGIN_NAMES } from './plugins'
 import { buildAssembly } from './prompt'
-import { recordLogOf } from './record-log'
 import { sdkRetry } from './retry'
 import { SdkRecord } from './store-record'
 import { inMemoryStore } from './store'
-import { SpendLedger, turnCostOf } from './spend-ledger'
-import { SwitchableModelPort, type ModelSourceAnswer } from './switchable-model'
+import { SpendLedger } from './spend-ledger'
 import { buildTooling, selectedToolNames } from './tools'
-import { createSandboxSession } from './sandbox/handle'
-import { recordSandboxStateStore, sandboxStatePlugin } from './sandbox/state'
-import { sandboxTools } from './sandbox/tools'
-import type { SandboxSession } from './sandbox/types'
-import { TurnDriver } from './turn-driver'
+import { sandboxStatePlugin } from './sandbox/state'
 import { turnReporter } from './turn-report'
-import type { Agent, CreateAgentOptions, ModelSource } from './types'
-
-const isModelFunction = (
-  source: ModelSource,
-): source is () => ModelSourceAnswer | Promise<ModelSourceAnswer> => typeof source === 'function'
-
-const sourceOf = (model: ModelSource): (() => ModelSourceAnswer | Promise<ModelSourceAnswer>) =>
-  isModelFunction(model) ? model : () => model
-
-const traceOf = (otel: CreateAgentOptions['otel']) =>
-  otel === false
-    ? undefined
-    : otelTracer({
-        ...(otel?.agentName === undefined ? {} : { agentName: otel.agentName }),
-      })
+import type { Agent, CreateAgentOptions } from './types'
 
 /** Build an agent from the options and load its thread from the store. */
 export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<T> => {
   const { runtime } = options
   if (runtime && options.store) throw new Error('Pass either runtime or store, not both')
   const controls = new TurnControls(options)
-  const compactionSettings =
-    options.contextRelief !== undefined || options.compaction === false
-      ? undefined
-      : { ...DEFAULT_COMPACTION, ...(options.compaction ?? {}) }
-  const gate =
-    options.output === undefined
-      ? undefined
-      : new ResultGate<T>({
-          schema: options.output,
-          retries: options.outputRetries ?? 3,
-          ...(options.outputValidate === undefined ? {} : { validate: options.outputValidate }),
-        })
+  const { compactionSettings, gate } = controlsOf(options)
   const ids = new RandomIds()
-  const source = sourceOf(options.model)
+  const { model, tracedModel, trace } = modelOf(options)
   const threadId = toThreadId(options.threadId ?? 'main')
-  const trace = options.overrides?.trace ?? traceOf(options.otel)
-  const model = new SwitchableModelPort(source, {
-    ...(options.providerOptions === undefined ? {} : { providerOptions: options.providerOptions }),
-    ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
-  })
-  const tracedModel = trace === undefined ? model : new TracedModel({ inner: model, trace })
   const cwd = options.cwd ?? process.cwd()
   const hub = new EventHub((event) => controls.observe(event))
   const userPlugins = options.plugins ?? []
@@ -107,24 +70,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       for (const event of events) hub.emit({ type: 'event', event })
     },
   })
-  const sandbox: SandboxSession | undefined =
-    options.sandbox === undefined
-      ? undefined
-      : 'runtime' in options.sandbox
-        ? options.sandbox
-        : createSandboxSession({
-            provider: options.sandbox,
-            threadId,
-            workspaceDirectory: cwd,
-            stateStore:
-              options.sandboxStateStore ??
-              recordSandboxStateStore({
-                record,
-                threadId,
-                newRunId: () => ids.nextRunId(),
-              }),
-            idleTimeoutMs: options.sandboxIdleTimeoutMs,
-          })
+  const sandbox = sandboxOf({ options, record, ids, threadId, cwd })
   const plugin = buildPlugins({
     plugins,
     sessionId: threadId,
@@ -135,11 +81,9 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     newRunId: () => ids.nextRunId(),
     deliver: (input) => driver.deliver(input),
   })
-  const tools =
-    options.tools === undefined && sandbox !== undefined ? sandboxTools({ sandbox }) : options.tools
   const tooling = buildTooling({
     definitions: [
-      ...toolDefinitionsOf(tools),
+      ...toolDefinitionsOf(toolsOf(options, sandbox)),
       ...plugin.tools,
       ...(gate === undefined ? [] : [gate.tool()]),
     ],
@@ -199,11 +143,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     normalizeFailure: normalizeProviderFailure,
     retry: sdkRetry,
     spend: { ledger: spendLedger },
-    contextRelief:
-      options.contextRelief ??
-      (compactionSettings === undefined
-        ? undefined
-        : new DefaultCompaction({ model, record, ids, settings: compactionSettings })),
+    contextRelief: reliefOf({ options, compactionSettings, model, record, ids }),
     ...(gate === undefined ? {} : { endsTurn: (call) => gate.endsTurn(call) }),
     ...(trace === undefined ? {} : { trace }),
   }
@@ -226,10 +166,6 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     model,
     events: () => record.eventsOf(threadId),
   })
-  const history = async () => {
-    const events = runtime ? await runtime.load(threadId) : await record.rows(threadId)
-    return recordLogOf({ schema: recordSchema, events })
-  }
   const driver = new TurnDriver<T>({
     runtime,
     controls,
@@ -280,32 +216,14 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       }
     },
   })
-  return {
-    status: () => driver.status(),
-    snapshot: async () => {
-      const { events, status } = await driver.snapshot()
-      return { status, rows: recordLogOf({ schema: recordSchema, events }) }
-    },
-    pause: () => driver.pause(),
-    stop: async () => {
-      const status = await driver.stop()
-      await sandbox?.end('completed')
-      return status
-    },
-    close: async () => {
-      const status = await driver.stop()
-      await sandbox?.close()
-      return status
-    },
-    send: (input) => driver.send(input),
-    enqueue: (input, options) => intake.post(laneDraftOf(input), options),
-    resume: () => driver.resume(),
-    respondToApproval: (answer) => driver.respondToApproval(answer),
-    interrupt: () => driver.interrupt(),
-    on: (kind, listener) => hub.on(kind, listener),
-    events: () => hub.events(),
-    history,
-    lastText: async () => lastAssistantText(await history()),
-    ...(options.redact === undefined ? {} : { redact: options.redact }),
-  }
+  return agentOf<T>({
+    options,
+    record,
+    recordSchema,
+    threadId,
+    driver,
+    intake,
+    hub,
+    sandbox,
+  })
 }

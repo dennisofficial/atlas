@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { packDocs } from './pack-docs'
-import { generateReference } from './reference'
+import { generateReferencePages } from './reference'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packagePath = join(here, '..', 'package.json')
@@ -37,7 +37,7 @@ await packDocs({
   docs: join(here, '..', 'docs'),
   examples: join(here, '..', 'examples'),
   dist: distDir,
-  reference: generateReference,
+  references: generateReferencePages,
 })
 
 const bundles = readdirSync(distDir)

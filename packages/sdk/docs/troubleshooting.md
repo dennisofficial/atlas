@@ -78,4 +78,4 @@ Read `tool-called`, `approval-requested`, `approval-answered`, `tool-denied` and
 
 ## Check the installed version
 
-Read `node_modules/@byatlas/agent-sdk/docs/reference.md` for the signatures your application actually installed. Both entry points are ESM. Import the prebuilt tools from `@byatlas/agent-sdk/tools`, not from the root. Run SQLite on Bun or Node.js 22.13 or later. If you bundle a server application, keep the native SQLite driver available to the runtime, as in the [Next.js example](./web-chat.md#1-set-up-the-app-router).
+Read `node_modules/@byatlas/agent-sdk/docs/reference.md` for the root signatures your application actually installed, and the matching `reference-*.md` page for a subpath. Both entry points are ESM. Import the prebuilt tools from `@byatlas/agent-sdk/tools`, not from the root. Run SQLite on Bun or Node.js 22.13 or later. If you bundle a server application, keep the native SQLite driver available to the runtime, as in the [Next.js example](./web-chat.md#1-set-up-the-app-router).

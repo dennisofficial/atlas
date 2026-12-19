@@ -4,17 +4,17 @@ import { join } from 'node:path'
 
 import { afterAll, describe, expect, test } from 'bun:test'
 
-import { generateReference, generateReferenceFrom, sdkEntryFiles } from '../reference'
+import { generateReferenceFrom, generateReferencePages, sdkEntryFiles } from '../reference'
 import { referenceGroups } from '../reference-prose'
 import type { ReferenceGroupProse } from '../reference-prose-types'
 
-const reference = generateReference()
-
+const pages = generateReferencePages()
+const reference = pages.map((page) => page.markdown).join('\n\n')
+const bodies = pages.map((page) => page.markdown.replace(/^# [^\n]+\n\n/, ''))
 const cellsOf = (row: string): readonly string[] => row.split(/(?<!\\)\|/).slice(1, -1)
 
 const tables = (markdown: string): readonly string[] =>
   markdown.split('\n\n').filter((block) => block.startsWith('|'))
-
 const headings = (markdown: string): readonly string[] =>
   markdown.split('\n').filter((line) => line.startsWith('### '))
 
@@ -26,15 +26,17 @@ const sectionOf = (name: string): string => {
 }
 
 describe('generateReference', () => {
-  test('starts at the first section heading and never uses an H1', () => {
-    expect(reference.startsWith('## ')).toBe(true)
-    expect(reference).not.toMatch(/^# /m)
+  test('starts at the first section heading and never uses an H1 in the body', () => {
+    for (const body of bodies) {
+      expect(body.startsWith('## ')).toBe(true)
+      expect(body).not.toMatch(/^# /m)
+    }
   })
 
   test('documents every SDK export exactly once', () => {
     const documented = referenceGroups.flatMap((group) => group.entries.map((entry) => entry.name))
     expect(new Set(documented).size).toBe(documented.length)
-    const subjects = headings(reference).map((heading) => heading.slice(4))
+    const subjects = bodies.flatMap((body) => headings(body)).map((heading) => heading.slice(4))
     expect(subjects).toEqual(documented)
   })
 
@@ -153,10 +155,10 @@ describe('generateReference', () => {
     }
   })
 
-  test('keeps the page a readable size and regenerates deterministically', () => {
-    const again = generateReference()
-    expect(again).toBe(reference)
-    expect(reference.length).toBeLessThan(110_000)
+  test('keeps every page a readable size and regenerates deterministically', () => {
+    const again = generateReferencePages()
+    expect(again).toEqual(pages)
+    for (const page of pages) expect(page.markdown.length).toBeLessThan(90_000)
   }, 30_000)
 })
 
@@ -259,8 +261,10 @@ describe('generateReferenceFrom', () => {
 
   test('reads the SDK entry points', () => {
     const files = sdkEntryFiles()
-    expect(files.length).toBe(3)
+    expect(files.length).toBe(10)
     expect(files[0]?.endsWith('packages/sdk/src/index.ts')).toBe(true)
+    expect(files.some((file) => file.endsWith('packages/sdk/src/workflow/index.ts'))).toBe(true)
+    expect(files.some((file) => file.endsWith('packages/sdk/src/sandbox/index.ts'))).toBe(true)
   })
 
   test('documents inherited abstract requirements and the protected abstract member', () => {

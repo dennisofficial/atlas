@@ -160,13 +160,28 @@ const sdk: Section[] = [
           { slug: 'events' },
           { slug: 'controls' },
           { slug: 'ai-sdk' },
+          { slug: 'sandbox' },
         ],
       },
       {
         topic: 'Memory and state',
-        pages: [{ slug: 'storage' }, { slug: 'durable', label: 'Durable agents' }],
+        pages: [
+          { slug: 'storage' },
+          { slug: 'durable', label: 'Durable agents' },
+          { slug: 'compaction' },
+        ],
       },
-      { pages: [{ slug: 'advanced', label: 'Advanced settings' }] },
+      {
+        topic: 'Transport and secrets',
+        pages: [
+          { slug: 'ui-stream', label: 'Draw a live run' },
+          { slug: 'remote', label: 'Run across processes' },
+          { slug: 'redaction', label: 'Redact secrets' },
+        ],
+      },
+      {
+        pages: [{ slug: 'advanced', label: 'Advanced settings' }, { slug: 'telemetry' }],
+      },
     ],
   },
   {
@@ -195,6 +210,18 @@ const sdk: Section[] = [
     ],
   },
   {
+    title: 'Workflow and chat',
+    groups: [
+      {
+        pages: [
+          { slug: 'workflow', label: 'Workflow SDK' },
+          { slug: 'chat', label: 'Chat SDK' },
+          { slug: 'agent-folder', label: 'Agent folder' },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Learn',
     groups: [
       {
@@ -210,7 +237,21 @@ const sdk: Section[] = [
           { slug: 'ci-investigator', label: 'Investigate a CI failure' },
         ],
       },
-      { pages: [{ slug: 'reference', label: 'API reference' }] },
+      {
+        topic: 'API reference',
+        pages: [
+          { slug: 'reference', label: 'Core' },
+          { slug: 'reference-plugins', label: 'Plugins, adapters and UI' },
+          { slug: 'reference-tools', label: 'Tools' },
+          { slug: 'reference-sandbox', label: 'Sandbox' },
+          { slug: 'reference-sandbox-vercel', label: 'Vercel sandbox' },
+          { slug: 'reference-sandbox-eve', label: 'eve sandbox' },
+          { slug: 'reference-workflow', label: 'Workflow' },
+          { slug: 'reference-remote', label: 'Remote' },
+          { slug: 'reference-folder', label: 'Agent folder' },
+          { slug: 'reference-chat', label: 'Chat' },
+        ],
+      },
     ],
   },
   {
