@@ -15,7 +15,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { filePathSchema, resolveToolPath } from './file-text'
-import type { PathEnvironment } from '../runtime/session-paths'
+import type { PathEnvironment } from './paths'
 
 const RESULT_LIMIT = 100
 

@@ -94,6 +94,12 @@ export async function runForeground(args: {
   onOutput?: ((chunk: ToolOutputChunk) => void) | undefined
 }): Promise<ToolOutcome> {
   const startedAt = performance.now()
+  if (args.signal.aborted) {
+    return {
+      ok: false,
+      reason: 'the operator interrupted the turn before the command started',
+    }
+  }
   const detailOf = (exec: {
     outcome: EBashExecOutcome
     exitCode?: number | undefined

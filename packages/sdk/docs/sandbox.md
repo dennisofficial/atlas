@@ -1,0 +1,173 @@
+# Run tools in a sandbox
+
+`bashTool` and `fileTools` run in your process by default. That is fine for a trusted repository on your own machine. It is not fine for a hosted agent that must not read your API keys or run as your user.
+
+A sandbox moves the workspace behind two ports: `FileSystemPort` for files and `ProcessPort` for commands. The tools are the same tools Atlas Cloud runs. Your process keeps the credentials; the sandbox never sees them.
+
+## Start with the default
+
+Import the default provider from `@byatlas/agent-sdk/sandbox`.
+
+```ts
+import { local } from '@byatlas/agent-sdk/sandbox'
+
+const sandbox = local({ workspaceRoot: process.cwd() })
+```
+
+`local` runs in the SDK's process: `node:fs` for files and a child process for commands. It is exactly what you had before, on the same ports. Use it to move an agent onto the ports before you change where it runs.
+
+## Pass the sandbox to the agent
+
+`createAgent` adds `bash`, `read`, `write`, `edit`, `multi_edit`, `glob` and `grep` when you pass a sandbox and no `tools`, and runs them through it.
+
+```ts
+import { anthropic } from '@ai-sdk/anthropic'
+import { createAgent } from '@byatlas/agent-sdk'
+
+const agent = createAgent({
+  model: anthropic('claude-opus-4-5'),
+  sandbox,
+  cwd: process.cwd(),
+})
+```
+
+Pass `sandbox` instead of `cwd` or `root` to build the tools yourself. `sandboxTools({ sandbox })` returns every tool over one session.
+
+```ts
+const tools = sandboxTools({ sandbox })
+const inspect = { read: tools['read'], grep: tools['grep'], glob: tools['glob'] }
+const agent = createAgent({ model, sandbox, tools: inspect })
+```
+
+The instructions and skills plugins read through the sandbox when you give them the same session. Create one session and pass it to each place that needs it; a provider passed twice creates two independent sessions.
+
+```ts
+import { createSandboxSession, sandboxTools } from '@byatlas/agent-sdk/sandbox'
+
+const sandbox = createSandboxSession({ provider, sessionId: 'main' })
+const tools = sandboxTools({ sandbox })
+const agent = createAgent({ model, sandbox, tools, plugins: [instructionsPlugin({ sandbox })] })
+```
+
+## Drop privileges for shell commands
+
+`unprivileged` runs every command as another uid with `setpriv`, and passes only the environment you name. Files written through the sandbox belong to that uid when your process is root.
+
+```ts
+import { unprivileged } from '@byatlas/agent-sdk/sandbox'
+
+const sandbox = unprivileged({
+  uid: 1000,
+  gid: 1000,
+  workspaceRoot: '/srv/agent/workspace',
+  env: { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: '/srv/agent/workspace' },
+})
+```
+
+The parent environment is not inherited. When your process is not root, commands still run, without the uid switch.
+
+## Vercel Sandbox
+
+`@vercel/sandbox` v5 runs the workspace in a Vercel microVM. Install the optional peer dependency, then use the second entry point.
+
+```ts
+import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
+
+const sandbox = vercelSandbox({
+  image: 'vercel/sandbox/universal',
+  networkPolicy: { allow: [{ host: 'api.example.com' }] },
+  env: { NODE_ENV: 'production' },
+  persistent: true,
+})
+```
+
+The provider creates a sandbox on first use, reconnects with `Sandbox.get({ name, resume: true })` after a restart, and stops compute when the agent ends. `persistent: true` keeps the files between sessions.
+
+## Run an eve provider
+
+If you already define a sandbox for eve, wrap it. eve stays an optional peer dependency of this adapter only.
+
+```ts
+import { fromEveSandbox } from '@byatlas/agent-sdk/sandbox/eve'
+import { mySandbox } from './my-sandbox'
+
+const sandbox = fromEveSandbox(mySandbox)
+```
+
+## Check the result
+
+Run a turn and read the tool result. A sandboxed command reports the exit code from the sandbox, not from your process.
+
+```ts
+const result = await agent.send('Print the working directory and the current user.')
+console.log(result.status)
+for (const event of await agent.history()) {
+  if (event.type === 'tool-result') {
+    console.log(event.name, event.error === undefined ? 'ok' : event.error.message)
+  }
+}
+```
+
+## What survives a restart
+
+The session starts the sandbox on the first tool call and writes the provider's state into the thread log. A new process on the same store resumes that sandbox instead of creating another. With `fileStore` or a SQL runtime, the state survives a restart.
+
+`agent.stop()` and `agent.close()` call the provider's `stop`. An idle sandbox calls `idle` after five minutes, then the next tool call resumes it. Pass `sandboxIdleTimeoutMs: false` to keep it running.
+
+The state event is a plugin row. A new agent over the same thread sees it in `history()` as `sandbox-state`.
+
+## Write a provider
+
+A provider implements three methods and returns the two ports. It is the SDK-sized part of the sandbox provider Atlas Cloud uses.
+
+```ts
+import { SandboxProvider } from '@byatlas/agent-sdk/sandbox'
+import type { SandboxRuntime, SandboxState } from '@byatlas/agent-sdk/sandbox'
+
+class MySandbox extends SandboxProvider {
+  readonly name = 'my-sandbox'
+
+  async start(args: { sessionId: string; workspaceRoot: string }): Promise<{
+    runtime: SandboxRuntime
+    state: SandboxState
+  }> {
+    const box = await createMyBox(args.sessionId)
+    return {
+      runtime: {
+        sessionId: args.sessionId,
+        workspaceRoot: box.root,
+        files: box.files,
+        processes: box.processes,
+      },
+      state: { name: box.name },
+    }
+  }
+
+  async resume(args: { sessionId: string; workspaceRoot: string; state: SandboxState }) {
+    const box = await connectMyBox(String(args.state.name))
+    return {
+      sessionId: args.sessionId,
+      workspaceRoot: box.root,
+      files: box.files,
+      processes: box.processes,
+    }
+  }
+
+  async stop(args: { sessionId: string }): Promise<void> {
+    await stopMyBox(args.sessionId)
+  }
+}
+```
+
+Throw `SandboxGoneError` from `resume` when the sandbox no longer exists; the session then calls `start`. Override `idle` and `delete` to stop and delete without starting the sandbox.
+
+The tool classes themselves live in `@dltech/atlas-tools`, the same package Atlas Cloud imports. A bug fixed there is fixed here. A custom tool reads the box from its tool context: `run({ sandbox })` gives `files`, `processes` and `workspaceRoot`.
+
+## What the SDK cannot do
+
+- Background shells and live stdin need Atlas Cloud. The SDK refuses them with a reason and runs commands in the foreground.
+- `bash` and `fileTools` share their model-facing tools with Atlas Cloud, so `read` uses a one-based `offset` and tools take absolute paths. A relative path still resolves against the workspace root.
+
+## See a working example
+
+[`examples/sandbox.ts`](../examples/sandbox.ts) builds all three providers and runs the same agent.

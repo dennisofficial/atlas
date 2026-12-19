@@ -13,6 +13,7 @@ import {
   type RunId,
   type ThreadId,
   type ToolCall,
+  type ToolSandboxPort,
   type ThreadRequestPort,
   type OnToolOutput,
   type WorkspacePort,
@@ -89,6 +90,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
   private readonly onMishap: OnHookMishap | undefined
   private readonly logPort: LogPort | undefined
   private readonly trace: TracePort | undefined
+  private readonly sandbox: ToolSandboxPort | undefined
 
   constructor(args: {
     registry: ToolRegistry
@@ -97,6 +99,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
     onMishap?: OnHookMishap | undefined
     logPort?: LogPort | undefined
     trace?: TracePort | undefined
+    sandbox?: ToolSandboxPort | undefined
   }) {
     super()
     this.registry = args.registry
@@ -105,6 +108,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
     this.onMishap = args.onMishap ?? args.hooks.bounds.onMishap
     this.logPort = args.logPort
     this.trace = args.trace
+    this.sandbox = args.sandbox
   }
 
   dispatch(args: DispatchArgs): Promise<readonly EventDraft[]> {
@@ -248,6 +252,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
           threadId: call.threadId,
           onOutput,
           threadRequest,
+          ...(this.sandbox === undefined ? {} : { sandbox: this.sandbox }),
         }),
     })
 

@@ -63,6 +63,8 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
             'Streams a `stdout` or `stderr` chunk to `tool-output` listeners while the call runs.',
           threadRequest:
             'Asks the host for the assembled thread and its tools, for a tool that runs its own model call.',
+          sandbox:
+            'The sandbox session, when the agent runs one: its files, processes and workspace root.',
         },
       },
       {
@@ -104,19 +106,24 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'bashTool',
-        summary: 'An AI SDK tool that runs shell commands with `bash -lc` in one directory.',
+        summary:
+          'An AI SDK tool that runs shell commands with `bash -lc` in one directory or sandbox session. Background shells and live stdin need Atlas Cloud.',
         members: {
-          cwd: 'The directory the command runs in.',
+          options: 'The directory to run in, or the sandbox to run through.',
+          cwd: 'The directory the command runs in. Required without `sandbox`.',
           timeoutMs: 'Kill the command group after this long. Defaults to 120000.',
           env: 'Extra environment variables for the command.',
+          sandbox: 'Run through this sandbox session instead of the host.',
         },
       },
       {
         name: 'fileTools',
         summary:
-          'AI SDK tools `read`, `grep`, `glob`, `write` and `edit`, with every path resolved inside `root`. A path that escapes it throws `PathOutsideRootError`.',
+          'AI SDK tools `read`, `grep`, `glob`, `write`, `edit` and `multi_edit`, with every path resolved inside `root`. A path that escapes it throws `PathOutsideRootError`.',
         members: {
-          root: 'The directory the tools may touch.',
+          options: 'The root the tools may touch, or the session to run through.',
+          root: 'The directory the tools may touch. Required without `sandbox`.',
+          sandbox: 'Run through this sandbox session instead of the host.',
         },
       },
       {

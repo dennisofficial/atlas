@@ -41,6 +41,11 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           telemetry:
             'AI SDK telemetry settings, passed to every model call. Pair it with `registerTelemetry` from the AI SDK.',
           otel: 'GenAI spans for each turn, model call and tool call. On by default when `@opentelemetry/api` is installed; `false` turns it off, and `agentName` names the agent.',
+          sandbox:
+            'Runs bash and file tools through a sandbox provider or session. A provider is started lazily and its state is stored in the thread log.',
+          sandboxIdleTimeoutMs:
+            'Overrides the provider’s idle timeout. `false` never stops an idle sandbox.',
+          sandboxStateStore: 'Where the sandbox state lives. Defaults to the thread log.',
           contextRelief:
             'Compaction that runs when the projected thread nears the window. Passing one replaces the default.',
           compaction:
@@ -70,6 +75,7 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
           status: 'Reads the thread’s status, including queued inputs and the paused call.',
           pause: 'Pauses an active turn so it can resume later. An executing tool finishes first.',
           stop: 'Cancels the running turn, or marks an idle thread cancelled.',
+          close: 'Stops the agent and ends its sandbox session.',
           resume:
             'Continues outstanding work and drains queued inputs. Resolves `idle` when there is nothing to do.',
           enqueue:

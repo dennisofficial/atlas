@@ -120,6 +120,18 @@ const tools = {
 
 `cwd` is a starting directory, not a sandbox. A shell command runs with your process permissions; the `fileTools` root does not restrict it. Only expose the tools your application needs.
 
+Both functions accept a `sandbox` session instead of `cwd` and `root`. The tools then run through the sandbox's `FileSystemPort` and `ProcessPort`. See [Run tools in a sandbox](./sandbox.md).
+
+```ts
+import { createSandboxSession, unprivileged } from '@byatlas/agent-sdk/sandbox'
+
+const sandbox = createSandboxSession({
+  provider: unprivileged({ uid: 1000, gid: 1000, workspaceRoot: '/srv/workspace' }),
+  sessionId: 'main',
+})
+const tools = { ...fileTools({ sandbox }), ...bashTool({ sandbox }) }
+```
+
 Both factories return AI SDK tools, so the loop treats every call as `Destructive` with unnamed paths, including `read`. Recovery will not replay a `read` whose result is missing. Wrap the same work in a `SchemaTool` when you need a `Read` effect.
 
 ## Full control with `SchemaTool`

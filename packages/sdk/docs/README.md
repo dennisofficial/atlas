@@ -6,7 +6,7 @@
 
 ## What are you building?
 
-- **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [turn on the coding plugins](./plugins.md#ready-made-plugins), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
+- **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [run them in a sandbox](./sandbox.md), [turn on the coding plugins](./plugins.md#ready-made-plugins), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
 - **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react), [draw a saved or remote run](./ui-stream.md) and [read committed events](./events.md) after a reconnect.
 - **Team chat bot:** [Answer Slack mentions with your agent](./chat.md) through the Chat SDK, with streamed replies and an Approve button.
 - **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [get a typed result](./controls.md#get-a-typed-result).
@@ -16,7 +16,7 @@
 
 ## Choose an entry point
 
-Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`.
+Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`, and the eve adapter from `@byatlas/agent-sdk/sandbox/eve`.
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 
@@ -45,6 +45,7 @@ Each tutorial builds one program. Add the blocks in order to the files named in 
 - [Connect an event source](./subscription-adapter.md). Start a watch, wake an idle agent and release the listener.
 - [Answer Slack mentions](./chat.md). Map a Chat SDK thread to an Atlas thread, stream the reply and approve a tool from a card.
 - [Read a virtual workspace](./workspace-files.md). Use one file adapter for instructions and skills.
+- [Run tools in a sandbox](./sandbox.md). Run bash and file tools as another user or in a Vercel microVM, and resume the same sandbox after a restart.
 - [Stream a conversation](./streaming-chat.md). Print each part of a reply once and keep the context for a follow-up.
 - [Build a web chatbot](./web-chat.md). Stream to AI SDK UI and restore a chat or a pending approval from SQLite after a reload.
 - [Triage support tickets](./ticket-triage.md). Validate the model’s output with Zod and route uncertain cases to a person.

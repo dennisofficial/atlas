@@ -29,6 +29,8 @@
       "@dltech/atlas-plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
       "@dltech/atlas-plugin-web/core": ["../../plugins/web/src/core/index.ts"],
       "@dltech/atlas-plugin-web/pod": ["../../plugins/web/src/pod/index.ts"],
+      "@dltech/atlas-pods/*": ["../../packages/pods/src/*"],
+      "@dltech/atlas-tools/*": ["../../packages/tools/src/*"],
       "@dltech/atlas-protocol": ["../../packages/protocol/src/index.ts"],
       "@dltech/atlas-protocol/mac-link": ["../../packages/protocol/src/mac-link.ts"],
       "@dltech/atlas-schedule": ["../../packages/schedule/src/index.ts"],

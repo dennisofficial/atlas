@@ -44,16 +44,27 @@ const bundles = readdirSync(distDir)
   .filter((name) => name.endsWith('.js') || name.endsWith('.d.ts'))
   .sort()
 const hasTypes = existsSync(join(distDir, 'index.d.ts'))
-const hasTools = existsSync(join(distDir, 'tools.js'))
-const hasToolsTypes = existsSync(join(distDir, 'tools.d.ts'))
-const hasWorkflow = existsSync(join(distDir, 'workflow.js'))
-const hasWorkflowTypes = existsSync(join(distDir, 'workflow.d.ts'))
-const hasRemote = existsSync(join(distDir, 'remote.js'))
-const hasRemoteTypes = existsSync(join(distDir, 'remote.d.ts'))
-const hasFolder = existsSync(join(distDir, 'folder.js'))
-const hasFolderTypes = existsSync(join(distDir, 'folder.d.ts'))
-const hasChat = existsSync(join(distDir, 'chat.js'))
-const hasChatTypes = existsSync(join(distDir, 'chat.d.ts'))
+
+const SUBPATHS: readonly (readonly [subpath: string, file: string])[] = [
+  ['./tools', 'tools'],
+  ['./workflow', 'workflow'],
+  ['./remote', 'remote'],
+  ['./folder', 'folder'],
+  ['./chat', 'chat'],
+  ['./sandbox', 'sandbox'],
+  ['./sandbox/vercel', 'sandbox-vercel'],
+  ['./sandbox/eve', 'sandbox-eve'],
+]
+
+const subpathExports = Object.fromEntries(
+  SUBPATHS.filter(([, file]) => existsSync(join(distDir, `${file}.js`))).map(([subpath, file]) => [
+    subpath,
+    {
+      ...(existsSync(join(distDir, `${file}.d.ts`)) ? { types: `./${file}.d.ts` } : {}),
+      import: `./${file}.js`,
+    },
+  ]),
+)
 
 const manifest = {
   name: '@byatlas/agent-sdk',
@@ -78,46 +89,7 @@ const manifest = {
       ...(hasTypes ? { types: './index.d.ts' } : {}),
       import: './index.js',
     },
-    ...(hasTools
-      ? {
-          './tools': {
-            ...(hasToolsTypes ? { types: './tools.d.ts' } : {}),
-            import: './tools.js',
-          },
-        }
-      : {}),
-    ...(hasWorkflow
-      ? {
-          './workflow': {
-            ...(hasWorkflowTypes ? { types: './workflow.d.ts' } : {}),
-            import: './workflow.js',
-          },
-        }
-      : {}),
-    ...(hasRemote
-      ? {
-          './remote': {
-            ...(hasRemoteTypes ? { types: './remote.d.ts' } : {}),
-            import: './remote.js',
-          },
-        }
-      : {}),
-    ...(hasFolder
-      ? {
-          './folder': {
-            ...(hasFolderTypes ? { types: './folder.d.ts' } : {}),
-            import: './folder.js',
-          },
-        }
-      : {}),
-    ...(hasChat
-      ? {
-          './chat': {
-            ...(hasChatTypes ? { types: './chat.d.ts' } : {}),
-            import: './chat.js',
-          },
-        }
-      : {}),
+    ...subpathExports,
   },
   engines: { node: '>=20' },
   dependencies,

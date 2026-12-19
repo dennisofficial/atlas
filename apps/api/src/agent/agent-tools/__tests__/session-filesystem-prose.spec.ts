@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { pathEnvironmentNote } from '../file-text'
+import { pathEnvironmentNote } from '@dltech/atlas-tools/file-text'
 import { ContextFolderFragment } from '../../runtime/prompt-fragments/context-folder'
 
 describe('session filesystem guidance', () => {

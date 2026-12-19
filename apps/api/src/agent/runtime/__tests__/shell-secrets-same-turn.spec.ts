@@ -6,8 +6,8 @@ import { join } from 'node:path'
 
 import { toThreadId, type ProcessPort, type SpawnCommand } from '@dltech/atlas-core'
 
-import { BashTool } from '../../agent-tools/bash'
-import { files, launcher, processes, useTempAtlasHome } from '../../agent-tools/__tests__/support'
+import { BashTool } from '@dltech/atlas-tools/bash'
+import { files, launcher, processes, useTempAtlasHome } from '@dltech/atlas-tools/__tests__/support'
 import { exportEnvSecretsOf } from '../env-secrets'
 import { envSecretsRefresher } from '../env-secrets-refresh'
 import { ShellEnvCell } from '../shell-env'

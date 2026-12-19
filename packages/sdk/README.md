@@ -15,6 +15,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the store, the UI and the wire, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
 - A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
+- Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud.
 - The npm build of the published bundle.
 
 ## Does not own
@@ -22,21 +23,24 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The loop itself, its retries, dispatch and outcomes: `@dltech/atlas-agent`.
 - The model adapters: `@dltech/atlas-model-runtime`.
 - The plugin contract and slot composition: `@dltech/atlas-plugin-sdk`.
-- The daemon-backed standard tools the pod uses: they live in `apps/api`. The SDK ships its own
-  lightweight `@byatlas/agent-sdk/tools` over Node built-ins instead.
+- The pod's daemon-backed implementations of the tool ports: they stay in Atlas Cloud. The SDK runs
+  the same tools from `@dltech/atlas-tools` over its own sandbox providers.
 
 ## Entry points
 
-| Import                        | Use it for                                                                |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| `@byatlas/agent-sdk`          | `createAgent`, stores, events, plugins and the types.                     |
-| `@byatlas/agent-sdk/tools`    | `fileTools`, `bashTool` and `PathOutsideRootError`.                       |
-| `@byatlas/agent-sdk/workflow` | Run a thread on the Workflow SDK, one turn per step.                      |
-| `@byatlas/agent-sdk/remote`   | The HTTP event sink, its handler and the client that reads it.            |
-| `@byatlas/agent-sdk/folder`   | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
-| `@byatlas/agent-sdk/chat`     | Answer Slack, Teams, Discord and other Chat SDK threads.                  |
+| Import                              | Use it for                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.                     |
+| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.                       |
+| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.               |
+| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.                   |
+| `@byatlas/agent-sdk/sandbox/eve`    | `fromEveSandbox`, with eve as an optional peer.                           |
+| `@byatlas/agent-sdk/workflow`       | Run a thread on the Workflow SDK, one turn per step.                      |
+| `@byatlas/agent-sdk/remote`         | The HTTP event sink, its handler and the client that reads it.            |
+| `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
+| `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                  |
 
-The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/workflow`, `/remote`, `/folder`, `/chat`);
+The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/sandbox`, `/sandbox/vercel`, `/sandbox/eve`, `/workflow`, `/remote`, `/folder`, `/chat`);
 the npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities

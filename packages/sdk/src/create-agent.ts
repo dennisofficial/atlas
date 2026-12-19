@@ -31,6 +31,10 @@ import { inMemoryStore } from './store'
 import { SpendLedger, turnCostOf } from './spend-ledger'
 import { SwitchableModelPort, type ModelSourceAnswer } from './switchable-model'
 import { buildTooling, selectedToolNames } from './tools'
+import { createSandboxSession } from './sandbox/handle'
+import { recordSandboxStateStore, sandboxStatePlugin } from './sandbox/state'
+import { sandboxTools } from './sandbox/tools'
+import type { SandboxSession } from './sandbox/types'
 import { TurnDriver } from './turn-driver'
 import { turnReporter } from './turn-report'
 import type { Agent, CreateAgentOptions, ModelSource } from './types'
@@ -77,7 +81,9 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const tracedModel = trace === undefined ? model : new TracedModel({ inner: model, trace })
   const cwd = options.cwd ?? process.cwd()
   const hub = new EventHub((event) => controls.observe(event))
-  const plugins = options.plugins ?? []
+  const userPlugins = options.plugins ?? []
+  const plugins =
+    options.sandbox === undefined ? userPlugins : [...userPlugins, sandboxStatePlugin()]
   const store = runtime
     ? {
         kind: 'custom' as const,
@@ -101,6 +107,24 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       for (const event of events) hub.emit({ type: 'event', event })
     },
   })
+  const sandbox: SandboxSession | undefined =
+    options.sandbox === undefined
+      ? undefined
+      : 'runtime' in options.sandbox
+        ? options.sandbox
+        : createSandboxSession({
+            provider: options.sandbox,
+            threadId,
+            workspaceDirectory: cwd,
+            stateStore:
+              options.sandboxStateStore ??
+              recordSandboxStateStore({
+                record,
+                threadId,
+                newRunId: () => ids.nextRunId(),
+              }),
+            idleTimeoutMs: options.sandboxIdleTimeoutMs,
+          })
   const plugin = buildPlugins({
     plugins,
     sessionId: threadId,
@@ -111,9 +135,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     newRunId: () => ids.nextRunId(),
     deliver: (input) => driver.deliver(input),
   })
+  const tools =
+    options.tools === undefined && sandbox !== undefined ? sandboxTools({ sandbox }) : options.tools
   const tooling = buildTooling({
     definitions: [
-      ...toolDefinitionsOf(options.tools),
+      ...toolDefinitionsOf(tools),
       ...plugin.tools,
       ...(gate === undefined ? [] : [gate.tool()]),
     ],
@@ -150,6 +176,15 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
         registry: tooling.registry,
         hooks,
         ...(trace === undefined ? {} : { trace }),
+        ...(sandbox === undefined
+          ? {}
+          : {
+              sandbox: {
+                files: () => sandbox.files(),
+                processes: () => sandbox.processes(),
+                workspaceRoot: () => sandbox.root(),
+              },
+            }),
       }),
       tools: options.tools,
       toolApproval: options.toolApproval,
@@ -178,10 +213,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
 
   analytics?.captureAgentCreated({
     toolCount: tooling.registry.declarations().length,
-    pluginNames: plugins
+    pluginNames: userPlugins
       .filter((plugin) => BUILTIN_PLUGIN_NAMES.has(plugin.name))
       .map((plugin) => plugin.name),
-    customPluginCount: plugins.filter((plugin) => !BUILTIN_PLUGIN_NAMES.has(plugin.name)).length,
+    customPluginCount: userPlugins.filter((plugin) => !BUILTIN_PLUGIN_NAMES.has(plugin.name))
+      .length,
     storeKind,
   })
   const reportTurn = turnReporter({
@@ -251,7 +287,16 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
       return { status, rows: recordLogOf({ schema: recordSchema, events }) }
     },
     pause: () => driver.pause(),
-    stop: () => driver.stop(),
+    stop: async () => {
+      const status = await driver.stop()
+      await sandbox?.end('completed')
+      return status
+    },
+    close: async () => {
+      const status = await driver.stop()
+      await sandbox?.close()
+      return status
+    },
     send: (input) => driver.send(input),
     enqueue: (input, options) => intake.post(laneDraftOf(input), options),
     resume: () => driver.resume(),

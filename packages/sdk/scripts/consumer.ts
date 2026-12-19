@@ -20,6 +20,15 @@ import {
   type ToolOutcome,
 } from '@byatlas/agent-sdk'
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
+import {
+  createSandboxSession,
+  local,
+  sandboxTools,
+  SandboxProvider,
+  unprivileged,
+} from '@byatlas/agent-sdk/sandbox'
+import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
+import { fromEveSandbox, type EveSandboxProvider } from '@byatlas/agent-sdk/sandbox/eve'
 import { z } from 'zod'
 
 const inputSchema = z.object({ query: z.string() }).strict()
@@ -35,6 +44,31 @@ export class EchoTool extends SchemaTool<typeof inputSchema> {
     return { ok: true, output: args.input.query, modelText: args.input.query }
   }
 }
+
+export const sandboxProvider = (): SandboxProvider =>
+  process.env.VERCEL === '1' ? vercelSandbox({ persistent: true }) : local()
+
+export const sandboxedTools = () =>
+  sandboxTools({ sandbox: unprivileged({ uid: 1000, gid: 1000 }) })
+
+export class CustomSandbox extends SandboxProvider {
+  readonly name = 'custom'
+
+  async start(): Promise<never> {
+    throw new Error('only a type check')
+  }
+
+  async resume(): Promise<never> {
+    throw new Error('only a type check')
+  }
+
+  async stop(): Promise<void> {}
+}
+
+export const sandboxSession = () =>
+  createSandboxSession({ provider: new CustomSandbox(), sessionId: 'main' })
+
+export const eveSandbox = (provider: EveSandboxProvider) => fromEveSandbox(provider)
 
 export const start = (options: CreateAgentOptions): Agent => createAgent(options)
 

@@ -9,7 +9,10 @@
     "./workflow": "./src/workflow/index.ts",
     "./remote": "./src/remote/index.ts",
     "./folder": "./src/folder/index.ts",
-    "./chat": "./src/chat/index.ts"
+    "./chat": "./src/chat/index.ts",
+    "./sandbox": "./src/sandbox/index.ts",
+    "./sandbox/vercel": "./src/sandbox/vercel/index.ts",
+    "./sandbox/eve": "./src/sandbox/eve/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -34,20 +37,30 @@
     "pdfjs-dist": "^6.5.438",
     "posthog-node": "^5.54.1",
     "turndown": "^7.2.4",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@dltech/atlas-pods": "workspace:*",
+    "@dltech/atlas-tools": "workspace:*"
   },
   "peerDependencies": {
     "@ai-sdk/provider": "^4.0.0",
     "@opentelemetry/api": "^1.10.0",
+    "@vercel/sandbox": "^5",
     "ai": "^7.0.0",
     "chat": "^4.49.0",
+    "eve": "*",
     "workflow": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@opentelemetry/api": {
       "optional": true
     },
+    "@vercel/sandbox": {
+      "optional": true
+    },
     "chat": {
+      "optional": true
+    },
+    "eve": {
       "optional": true
     },
     "workflow": {
@@ -69,6 +82,7 @@
     "@types/bun": "latest",
     "@types/pg": "8.20.4",
     "@types/turndown": "^5.0.6",
+    "@vercel/sandbox": "^5",
     "ai": "^7.0.180",
     "chat": "^4.49.0",
     "pg": "8.22.0",

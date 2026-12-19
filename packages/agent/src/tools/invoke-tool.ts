@@ -9,6 +9,7 @@ import {
   type ToolCall,
   type ToolDefinition,
   type ToolOutcome,
+  type ToolSandboxPort,
 } from '@dltech/atlas-core'
 import { errorClassOf, logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
@@ -25,6 +26,7 @@ export async function invokeTool(args: {
   threadId: ThreadId
   onOutput: OnToolOutput | undefined
   threadRequest?: ThreadRequestPort | undefined
+  sandbox?: ToolSandboxPort | undefined
   logPort: LogPort | undefined
 }): Promise<ToolOutcome> {
   try {
@@ -38,6 +40,7 @@ export async function invokeTool(args: {
       threadId: args.threadId,
       onOutput: args.onOutput,
       ...(args.threadRequest === undefined ? {} : { threadRequest: args.threadRequest }),
+      ...(args.sandbox === undefined ? {} : { sandbox: args.sandbox }),
     })
   } catch (error) {
     if (error instanceof CallInterruptedError) throw error

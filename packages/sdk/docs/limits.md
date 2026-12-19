@@ -29,12 +29,13 @@ These are the known limits of the in-process SDK.
 - Rewound `tool_search` results are not excluded from tool selection.
 - `interrupt()` drops steers that it did not take in. Their `send` resolves with the interrupted
   outcome, and they do not replay on a later turn.
-- Tools run in your process. `effect` and `pathFields` describe a call: `effect` decides how a
-  missing result is recovered and whether calls may run together, and no permission gate reads
-  either one.
+- Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
+  your process; `unprivileged` runs commands as another uid, and the Vercel provider runs them in a
+  microVM. `effect` and `pathFields` describe a call: `effect` decides how a missing result is
+  recovered and whether calls may run together, and no permission gate reads either one.
 - The [instructions](./instructions.md) and [skills](./skills.md)
-  plugins use local files or your `WorkspaceFiles` adapter. There is no managed skill catalogue or Cloud
-  instruction store.
+  plugins use local files, your `WorkspaceFiles` adapter, or the sandbox you pass them. There is no
+  managed skill catalogue or Cloud instruction store.
 - [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
 - [Chat SDK threads](./chat.md) map one chat thread to one Atlas thread (`chat:<thread id>`). The bridge keeps one agent per thread for the life of the process, so a restart needs a durable `store` or `runtime`. It sends text only: an incoming file is not forwarded to the model. Streaming redaction works on each chunk, and a secret split across chunks can pass in an intermediate render; the final edit redacts the whole reply. Approvals need a platform that renders card buttons, and the bridge claims the action ids `atlas-approve` and `atlas-deny`.
 - [MCP](./mcp.md) servers connect from your process through `@ai-sdk/mcp`. A stdio server is a
@@ -61,6 +62,11 @@ These are the known limits of the in-process SDK.
   `subagents/`, `lib/`, `memory.ts` and `sandbox/`. It imports tool modules at load time, so Bun
   needs the files and Node needs `.js` or `.mjs`. It returns `connections/` servers and never
   connects: you own the `mcpPlugin` and its `close()`.
+- Sandbox state is a row in the thread log. A new process on the same store resumes the sandbox only
+  when the provider can reconnect. A provider that cannot throws `SandboxGoneError` and the agent
+  starts a new sandbox. The provider owns the workspace; the SDK never copies it in.
+- Background shells and live stdin need Atlas Cloud. The SDK's `bash` tool refuses them with a
+  reason and runs commands in the foreground.
 
 ## Durability and scheduling
 

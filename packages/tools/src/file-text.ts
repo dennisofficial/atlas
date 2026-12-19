@@ -10,7 +10,7 @@ import {
   ATLAS_SESSION_DIR_ENV,
   ATLAS_THREAD_DIR_ENV,
   type PathEnvironment,
-} from '../runtime/session-paths'
+} from './paths'
 
 export const filePathSchema = z.string().min(1)
 

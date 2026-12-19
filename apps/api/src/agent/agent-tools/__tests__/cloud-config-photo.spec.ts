@@ -9,7 +9,7 @@ import type { ProjectPhotoPort, ProjectPhotoView } from '../../project-photos/pr
 import { CloudConfigTool } from '../cloud-config'
 import { PHOTO_SCOPE_REASON } from '../cloud-config-photo'
 import { fakeCloudConfig, fakePersonalConfig } from './support-cloud-config'
-import { files } from './support'
+import { files } from '@dltech/atlas-tools/__tests__/support'
 
 const OWNER = 'user-1'
 const PROJECT = 'prj_1'
