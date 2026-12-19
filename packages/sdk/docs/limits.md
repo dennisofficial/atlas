@@ -29,6 +29,7 @@ These are the known limits of the in-process SDK.
   plugins use local files or your `WorkspaceFiles` adapter. There is no managed skill catalogue or Cloud
   instruction store.
 - [Subscriptions](./subscriptions.md) watch from your process. A restart loses the watches. Notices already written to a durable inbox remain available to the worker.
+- [Chat SDK threads](./chat.md) map one chat thread to one Atlas thread (`chat:<thread id>`). The bridge keeps one agent per thread for the life of the process, so a restart needs a durable `store` or `runtime`. It sends text only: an incoming file is not forwarded to the model. Streaming redaction works on each chunk, and a secret split across chunks can pass in an intermediate render; the final edit redacts the whole reply. Approvals need a platform that renders card buttons, and the bridge claims the action ids `atlas-approve` and `atlas-deny`.
 - [MCP](./mcp.md) servers connect from your process through `@ai-sdk/mcp`. A stdio server is a
   child that stays alive until you close the plugin. The plugin starts with the legacy handshake
   unless you set `protocolVersionDiscovery`, so a server that requires the modern protocol needs

@@ -12,7 +12,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Structured output, execution limits, tool approvals and the `asAiSdkAgent` adapter.
-- UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the store, the UI and the wire, and an HTTP event transport on `@byatlas/agent-sdk/remote`.
+- UI message chunks from live, stored or remote events (`toUIMessageStream`), secret redaction before the store, the UI and the wire, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - The npm build of the published bundle.
 
@@ -32,8 +32,9 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 | `@byatlas/agent-sdk/tools`    | `fileTools`, `bashTool` and `PathOutsideRootError`.            |
 | `@byatlas/agent-sdk/workflow` | Run a thread on the Workflow SDK, one turn per step.           |
 | `@byatlas/agent-sdk/remote`   | The HTTP event sink, its handler and the client that reads it. |
+| `@byatlas/agent-sdk/chat`     | Answer Slack, Teams, Discord and other Chat SDK threads.       |
 
-The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/workflow`, `/remote`);
+The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/workflow`, `/remote`, `/chat`);
 the npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities
@@ -119,6 +120,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - `agent.enqueue(input, { idempotencyKey })` protects a durable producer against repeated delivery. The original receipt survives consumption. A different payload for the same thread and key throws `IdempotencyConflictError`. Without a key every delivery is new.
 - Both SQL runtimes support `discover({ after, limit })` for recovery workers and `readOutput({ threadId, output, runId? })` to read a validated reply without another model call. Follow the cursor even when a page is empty. See the [background worker](docs/background-job.md).
 - `@byatlas/agent-sdk/workflow` runs the same agent on the Workflow SDK. `agentWorkflow` and `startAgentWorkflow` drive one durable step per turn, and `sendAgentApproval` answers a parked approval. It needs the optional `workflow@5` peer and the Workflow build step. See [Workflow SDK](docs/workflow.md).
+- `@byatlas/agent-sdk/chat` connects a [Chat SDK](https://chat-sdk.dev/docs) bot to an Atlas agent. `chatAgent({ bot, agent })` maps each chat thread to a stable Atlas `threadId`, streams the reply with `thread.post`, and answers a pending approval from card buttons. It needs the optional `chat@4` peer and a platform adapter. See [Answer Slack mentions](docs/chat.md).
 - Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
 
 ### Control a turn

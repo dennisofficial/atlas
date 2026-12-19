@@ -8,6 +8,7 @@
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [turn on the coding plugins](./plugins.md#ready-made-plugins), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
 - **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react), [draw a saved or remote run](./ui-stream.md) and [read committed events](./events.md) after a reconnect.
+- **Team chat bot:** [Answer Slack mentions with your agent](./chat.md) through the Chat SDK, with streamed replies and an Approve button.
 - **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [validate the final answer](./controls.md#validate-the-final-reply).
 - **Automated workflow:** [Choose which tools can run](./controls.md#decide-which-tools-can-run), [set a budget](./controls.md#bound-a-turn) and [handle a failed turn](./troubleshooting.md).
 - **Workflow app:** [Run the agent on the Workflow SDK](./workflow.md), one durable step per turn, and answer approvals through a hook.
@@ -40,6 +41,7 @@ For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/
 
 Each tutorial builds one program. Add the blocks in order to the files named in the steps. Compare your result with the working example at the end.
 - [Connect an event source](./subscription-adapter.md). Start a watch, wake an idle agent and release the listener.
+- [Answer Slack mentions](./chat.md). Map a Chat SDK thread to an Atlas thread, stream the reply and approve a tool from a card.
 - [Read a virtual workspace](./workspace-files.md). Use one file adapter for instructions and skills.
 - [Stream a conversation](./streaming-chat.md). Print each part of a reply once and keep the context for a follow-up.
 - [Build a web chatbot](./web-chat.md). Stream to AI SDK UI and restore a chat or a pending approval from SQLite after a reload.

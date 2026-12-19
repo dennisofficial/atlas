@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./tools": "./src/prebuilt/index.ts",
     "./workflow": "./src/workflow/index.ts",
-    "./remote": "./src/remote/index.ts"
+    "./remote": "./src/remote/index.ts",
+    "./chat": "./src/chat/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -38,10 +39,14 @@
     "@ai-sdk/provider": "^4.0.0",
     "@opentelemetry/api": "^1.10.0",
     "ai": "^7.0.0",
+    "chat": "^4.49.0",
     "workflow": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@opentelemetry/api": {
+      "optional": true
+    },
+    "chat": {
       "optional": true
     },
     "workflow": {
@@ -54,6 +59,7 @@
     "@ai-sdk/openai": "^4.0.122",
     "@ai-sdk/openai-compatible": "^3.0.77",
     "@ai-sdk/provider": "^4.0.39",
+    "@chat-adapter/state-memory": "^4.49.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.2.0",
@@ -63,6 +69,7 @@
     "@types/pg": "8.20.4",
     "@types/turndown": "^5.0.6",
     "ai": "^7.0.180",
+    "chat": "^4.49.0",
     "pg": "8.22.0",
     "rollup": "^4.70.2",
     "rollup-plugin-dts": "^6.5.1",
