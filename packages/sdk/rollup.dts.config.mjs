@@ -66,4 +66,5 @@ const bundle = (entry, file) => ({
 export default defineConfig([
   bundle('packages/sdk/src/index', 'index.d.ts'),
   bundle('packages/sdk/src/prebuilt/index', 'tools.d.ts'),
+  bundle('packages/sdk/src/workflow/index', 'workflow.d.ts'),
 ])

@@ -10,6 +10,7 @@
 - **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react) and [read committed events](./events.md) after a reconnect.
 - **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [validate the final answer](./controls.md#validate-the-final-reply).
 - **Automated workflow:** [Choose which tools can run](./controls.md#decide-which-tools-can-run), [set a budget](./controls.md#bound-a-turn) and [handle a failed turn](./troubleshooting.md).
+- **Workflow app:** [Run the agent on the Workflow SDK](./workflow.md), one durable step per turn, and answer approvals through a hook.
 - **CI worker:** [Queue a job and resume it](./durable.md), [check status from another process](./durable.md#check-from-a-different-process), [choose a database](./durable.md#pick-a-backend) and [handle an interrupted write](./durable.md#what-happens-to-unfinished-tools). Your application starts the worker.
 
 ## Choose an entry point
@@ -51,6 +52,7 @@ Each tutorial builds one program. Add the blocks in order to the files named in 
 | [`fileStore`](./storage.md#filestore) | Conversation history on disk              | One writer, no durable queue              |
 | [`sqliteRuntime`](./durable.md)       | History, pending inputs and worker leases | Persistent local disk, Bun or Node 22.13+ |
 | [`postgresRuntime`](./durable.md)     | The same records in a shared database     | Workers on different machines             |
+| [Workflow SDK](./workflow.md)         | Run and step state in a Workflow World    | The World runs and retries the steps      |
 
 The SDK does not restore your workspace or guarantee that an external action happens exactly once. See [Limits](./limits.md).
 

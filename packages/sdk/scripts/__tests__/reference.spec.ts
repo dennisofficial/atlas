@@ -156,7 +156,7 @@ describe('generateReference', () => {
   test('keeps the page a readable size and regenerates deterministically', () => {
     const again = generateReference()
     expect(again).toBe(reference)
-    expect(reference.length).toBeLessThan(90_000)
+    expect(reference.length).toBeLessThan(100_000)
   }, 30_000)
 })
 
@@ -259,7 +259,7 @@ describe('generateReferenceFrom', () => {
 
   test('reads the SDK entry points', () => {
     const files = sdkEntryFiles()
-    expect(files.length).toBe(2)
+    expect(files.length).toBe(3)
     expect(files[0]?.endsWith('packages/sdk/src/index.ts')).toBe(true)
   })
 

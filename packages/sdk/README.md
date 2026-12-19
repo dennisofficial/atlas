@@ -25,10 +25,11 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 
 ## Entry points
 
-| Import                     | Use it for                                            |
-| -------------------------- | ----------------------------------------------------- |
-| `@byatlas/agent-sdk`       | `createAgent`, stores, events, plugins and the types. |
-| `@byatlas/agent-sdk/tools` | `fileTools`, `bashTool` and `PathOutsideRootError`.   |
+| Import                        | Use it for                                            |
+| ----------------------------- | ----------------------------------------------------- |
+| `@byatlas/agent-sdk`          | `createAgent`, stores, events, plugins and the types. |
+| `@byatlas/agent-sdk/tools`    | `fileTools`, `bashTool` and `PathOutsideRootError`.   |
+| `@byatlas/agent-sdk/workflow` | Run a thread on the Workflow SDK, one turn per step.  |
 
 The workspace names are `@dltech/atlas-sdk` and `@dltech/atlas-sdk/tools`; the npm package renames
 them to `@byatlas/agent-sdk`.
@@ -111,6 +112,7 @@ The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`
 - `agent.enqueue(input)` rejects without a runtime. With a runtime it persists an input and answers its id, without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
 - `agent.enqueue(input, { idempotencyKey })` protects a durable producer against repeated delivery. The original receipt survives consumption. A different payload for the same thread and key throws `IdempotencyConflictError`. Without a key every delivery is new.
 - Both SQL runtimes support `discover({ after, limit })` for recovery workers and `readOutput({ threadId, output, runId? })` to read a validated reply without another model call. Follow the cursor even when a page is empty. See the [background worker](docs/background-job.md).
+- `@byatlas/agent-sdk/workflow` runs the same agent on the Workflow SDK. `agentWorkflow` and `startAgentWorkflow` drive one durable step per turn, and `sendAgentApproval` answers a parked approval. It needs the optional `workflow@5` peer and the Workflow build step. See [Workflow SDK](docs/workflow.md).
 - Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
 
 ### Control a turn

@@ -7,6 +7,7 @@ const repositoryRoot = resolve(import.meta.dir, '../../..')
 export const sdkEntryFiles = (root: string = repositoryRoot): readonly string[] => [
   join(root, 'packages/sdk/src/index.ts'),
   join(root, 'packages/sdk/src/prebuilt/index.ts'),
+  join(root, 'packages/sdk/src/workflow/index.ts'),
 ]
 
 export const isSdkEntryFiles = (files: readonly string[]): boolean => {
