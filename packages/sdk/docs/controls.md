@@ -33,6 +33,18 @@ The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutpu
 const agent = createAgent({ model, output: schema, outputRetries: 1 })
 ```
 
+`outputValidate` checks a result that passed the schema against your own rules. Return a reason to send it back to the model, or nothing to accept it.
+
+```ts
+const agent = createAgent({
+  model,
+  output: invoiceSchema,
+  outputValidate: (invoice) => (invoice.total === 0 ? 'a total of 0 is not a bill' : undefined),
+})
+```
+
+The return type is `OutputRejection`: a reason, or `undefined`. The check may be async, and it is an `OutputValidator`.
+
 The finish call is a tool call in the record. It survives a restart: a worker that recovers the thread reads the stored answer instead of calling the model again. It also never waits for approval, whatever `toolApproval` says.
 
 A tool that ends the turn stops the loop at the next step boundary. Other calls the model made in the same step still settle first.

@@ -74,17 +74,26 @@ export const validateOutput = <T>(args: {
   return { ok: true, output: checked.data }
 }
 
+export type OutputRejection = string | undefined
+
+export type OutputValidator<T> = (value: T) => OutputRejection | Promise<OutputRejection>
+
 class FinalAnswerTool<T> extends SchemaTool<z.ZodType<T>> {
   readonly name = FINAL_ANSWER_TOOL_NAME
   readonly description = FINAL_ANSWER_DESCRIPTION
   readonly effect = EToolEffect.Read
   override readonly pathFields = TAKES_NO_PATHS
 
-  constructor(readonly inputSchema: z.ZodType<T>) {
+  constructor(
+    readonly inputSchema: z.ZodType<T>,
+    private readonly validate: OutputValidator<T> | undefined,
+  ) {
     super()
   }
 
   protected override async run(args: ToolRun<z.ZodType<T>>): Promise<ToolOutcome> {
+    const rejection = await this.validate?.(args.input)
+    if (rejection !== undefined) return { ok: false, reason: rejection }
     return { ok: true, output: args.input, modelText: 'Result received.' }
   }
 }
@@ -92,6 +101,7 @@ class FinalAnswerTool<T> extends SchemaTool<z.ZodType<T>> {
 export type ResultGateOptions<T> = {
   schema: z.ZodType<T>
   retries: number
+  validate?: OutputValidator<T> | undefined
 }
 
 /** Holds the finish tool, its prompt line and the re-prompts of a turn that ends without it. */
@@ -101,7 +111,7 @@ export class ResultGate<T> {
   constructor(private readonly options: ResultGateOptions<T>) {}
 
   tool(): FinalAnswerTool<T> {
-    return new FinalAnswerTool(this.options.schema)
+    return new FinalAnswerTool(this.options.schema, this.options.validate)
   }
 
   prompt(prompt: string | undefined): string {

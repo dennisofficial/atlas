@@ -15,6 +15,8 @@ export {
   SdkCostUnknownError,
   type ControlOptions,
   type ControlState,
+  type OutputRejection,
+  type OutputValidator,
   type StopReason,
 } from './controls'
 export {

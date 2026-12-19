@@ -51,7 +51,11 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const gate =
     options.output === undefined
       ? undefined
-      : new ResultGate<T>({ schema: options.output, retries: options.outputRetries ?? 3 })
+      : new ResultGate<T>({
+          schema: options.output,
+          retries: options.outputRetries ?? 3,
+          ...(options.outputValidate === undefined ? {} : { validate: options.outputValidate }),
+        })
   const ids = new RandomIds()
   const source = sourceOf(options.model)
   const model = new SwitchableModelPort(source)

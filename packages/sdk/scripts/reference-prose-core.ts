@@ -43,6 +43,8 @@ export const creatingGroups: readonly ReferenceGroupProse[] = [
             'The shape of the turn’s result. The SDK adds a finish tool whose input is this schema and resolves its answer as `result.output`.',
           outputRetries:
             'How many times a turn that ends without a valid result is asked again. Three by default.',
+          outputValidate:
+            'Checks a result that passed the schema. Return a reason to send it back to the model, or nothing to accept it.',
           maxSteps: 'Stops after this many model steps in a turn. No step limit when omitted.',
           maxCostUsd:
             'Stops once the turn’s reported spend reaches this many dollars. No cost limit when omitted.',
@@ -277,6 +279,15 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
         members: {
           issues: 'One message per schema violation, or the missing finish call.',
         },
+      },
+      {
+        name: 'OutputValidator',
+        summary:
+          'Your own check of a validated result. It may return a promise, and a returned reason becomes the tool error the model reads.',
+      },
+      {
+        name: 'OutputRejection',
+        summary: 'A reason to reject a result, or nothing to accept it.',
       },
       {
         name: 'FINAL_ANSWER_TOOL_NAME',

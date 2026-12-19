@@ -143,6 +143,24 @@ describe('typed output through createAgent', () => {
     expect(finished.output).toEqual({ answer: 3 })
   })
 
+  test('a validator rejection reaches the model and the next call may pass', async () => {
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 1 } }] },
+      { calls: [{ callId: 'c2', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 2 } }] },
+    ])
+    const agent = createAgent({
+      model,
+      output: answerTool(),
+      outputValidate: (value) => (value.answer < 2 ? 'answer must be at least 2' : undefined),
+    })
+
+    const result = await agent.send('go')
+
+    expect(result.output).toEqual({ answer: 2 })
+    const frames = JSON.stringify(model.requests[1]?.assembled)
+    expect(frames).toContain('answer must be at least 2')
+  })
+
   test('no output option adds no tool', async () => {
     const model = new ScriptedModel([{ text: 'plain' }])
     const agent = createAgent({ model })

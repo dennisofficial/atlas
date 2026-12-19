@@ -13,7 +13,9 @@ export {
   outputOfEvents,
   ResultGate,
   validateOutput,
+  type OutputRejection,
   type OutputResult,
+  type OutputValidator,
   type ResultGateOptions,
 } from './result'
 export { resumeSeedOf, type ResumeSeed } from './resume-seed'

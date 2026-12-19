@@ -2,6 +2,7 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ToolSet } from 'ai'
 import { saidBody, type ModelPort, type RecordEvent, type ToolDefinition } from '@dltech/atlas-core'
 import type { ContextRelief, TurnDeps, TurnOutcome } from '@dltech/atlas-agent'
+import type { OutputValidator } from './controls'
 import type { CompactionOptions } from './compaction/default-compaction'
 import type { Plugin } from '@dltech/atlas-plugin-sdk'
 import type { z } from 'zod'
@@ -38,6 +39,8 @@ export type CreateAgentOptions<T = unknown> = ControlOptions & {
   output?: z.ZodType<T> | undefined
   /** How many times the turn asks again when the model ends it without a valid result. */
   outputRetries?: number | undefined
+  /** Rejects a result that passes the schema but not your own rules. Return a reason to try again. */
+  outputValidate?: OutputValidator<T> | undefined
   runtime?: AgentRuntime | undefined
   toolApproval?: ToolApproval | undefined
   /** The model, or a function that returns one before every step. */
