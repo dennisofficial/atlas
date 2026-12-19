@@ -4,12 +4,14 @@ import {
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
+  type CallId,
   type Event,
   type EventDraft,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
 
+import type { TurnEndingCall } from '@dltech/atlas-agent'
 import { SdkOutputError } from './errors'
 
 export const FINAL_ANSWER_TOOL_NAME = 'final_answer'
@@ -62,7 +64,7 @@ export const outputOfEvents = <T>(args: {
   }
   const checked = args.schema.safeParse(answer.output)
   if (!checked.success) return { ok: false, issues: issuesOf(checked.error) }
-  return { ok: true, output: checked.data }
+  return { ok: true, output: answer.output as T }
 }
 
 export const validateOutput = <T>(args: {
@@ -71,7 +73,7 @@ export const validateOutput = <T>(args: {
 }): OutputResult<T> => {
   const checked = args.schema.safeParse(args.value)
   if (!checked.success) return { ok: false, issues: issuesOf(checked.error) }
-  return { ok: true, output: checked.data }
+  return { ok: true, output: args.value as T }
 }
 
 export type OutputRejection = string | undefined
@@ -106,7 +108,8 @@ export type ResultGateOptions<T> = {
 
 /** Holds the finish tool, its prompt line and the re-prompts of a turn that ends without it. */
 export class ResultGate<T> {
-  private attempts = 0
+  private readonly rejected = new Set<CallId>()
+  private nudges = 0
 
   constructor(private readonly options: ResultGateOptions<T>) {}
 
@@ -119,11 +122,15 @@ export class ResultGate<T> {
   }
 
   reset(): void {
-    this.attempts = 0
+    this.rejected.clear()
+    this.nudges = 0
   }
 
-  endsTurn(call: { name: string }): boolean {
-    return call.name === FINAL_ANSWER_TOOL_NAME
+  endsTurn(call: TurnEndingCall): boolean {
+    if (call.name !== FINAL_ANSWER_TOOL_NAME) return false
+    if (call.ok) return true
+    this.rejected.add(call.callId)
+    return this.rejected.size + this.nudges > this.options.retries
   }
 
   resultOf(events: readonly Event[]): OutputResult<T> {
@@ -140,8 +147,8 @@ export class ResultGate<T> {
   followUp(events: readonly Event[]): readonly EventDraft[] | undefined {
     const result = this.resultOf(events)
     if (result.ok) return undefined
-    if (this.attempts >= this.options.retries) return undefined
-    this.attempts += 1
+    if (this.rejected.size + this.nudges >= this.options.retries) return undefined
+    this.nudges += 1
     return [
       { type: 'nudge', lifetimeSteps: 1, text: `${PROMPT_NUDGE} ${result.issues.join('; ')}` },
     ]

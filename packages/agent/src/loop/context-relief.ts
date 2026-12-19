@@ -1,4 +1,4 @@
-import type { Event, ReliefChoice, ThreadId } from '@dltech/atlas-core'
+import type { Event, ModelUsage, ReliefChoice, ThreadId } from '@dltech/atlas-core'
 
 export enum EReliefOutcome {
   Rotated = 'rotated',
@@ -15,5 +15,8 @@ export type ContextRelief = {
     window: number
     sizes: Readonly<Record<string, number>>
     signal: AbortSignal
+    countSpend?:
+      | ((usage: ModelUsage | undefined, billedUsd?: number | undefined) => void)
+      | undefined
   }): Promise<EReliefOutcome>
 }

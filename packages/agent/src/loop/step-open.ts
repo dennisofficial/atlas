@@ -5,6 +5,7 @@ import {
   requestSizeOf,
   type Assembled,
   type Event,
+  type ModelUsage,
   type RunId,
   type ThreadId,
   type ToolDeclaration,
@@ -38,6 +39,7 @@ const reliefOutcomeOf = async (args: {
   threadId: ThreadId
   signal: AbortSignal
   pause: PauseSignal | undefined
+  countSpend: ((usage: ModelUsage | undefined, billedUsd?: number | undefined) => void) | undefined
 }): Promise<Relief> => {
   const relief = args.deps.contextRelief
   if (relief === undefined) return 'ready'
@@ -57,6 +59,7 @@ const reliefOutcomeOf = async (args: {
       window,
       sizes: args.sizes,
       signal: args.signal,
+      ...(args.countSpend === undefined ? {} : { countSpend: args.countSpend }),
     })
     if (args.pause?.paused === true) return 'handoff-paused'
     return RELIEF_OF_OUTCOME[outcome]
@@ -76,6 +79,7 @@ export async function openStep(args: {
   runId: RunId
   signal: AbortSignal
   pause: PauseSignal | undefined
+  onSpend: ((usage: ModelUsage | undefined, billedUsd?: number | undefined) => void) | undefined
 }): Promise<OpenedStep> {
   const prepared = await prepareStepAssembly(args.preparedAssembly, {
     threadId: args.threadId,
@@ -96,6 +100,7 @@ export async function openStep(args: {
     threadId: args.threadId,
     signal: args.signal,
     pause: args.pause,
+    countSpend: args.onSpend,
   })
   if (relief !== 'ready') return { kind: relief }
   return { kind: 'ready', assembled, tools }

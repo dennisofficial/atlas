@@ -1,6 +1,7 @@
 import { settleablePendingOf, type RunId, type ThreadId } from '@dltech/atlas-core'
 
 import type { AgentRecordPort } from '../record/agent-record.port'
+import { endedByTool } from './ended-by-tool'
 import type { PauseSignal } from './pause-signal'
 import { settlePendingCall } from './turn-position'
 import type { TurnPosition } from './turn-position-state'
@@ -52,7 +53,13 @@ export async function settleBeforeStep(args: {
       message: settled.message,
       cause: settled.cause,
     })
-  if (settled.kind === 'interrupted') return outcome(await args.interrupted())
+  if (settled.kind === 'interrupted') {
+    const events = await deps.record.composedEvents({ threadId })
+    const state = await deps.record.loopState({ threadId })
+    if (settleablePendingOf(state).length === 0 && endedByTool({ events, endsTurn: deps.endsTurn }))
+      return outcome({ status: ETurnStatus.Completed, runId })
+    return outcome(await args.interrupted())
+  }
   if (settled.kind === 'parked')
     return outcome({ status: ETurnStatus.Parked, runId, callId: settled.callId })
   if (settled.kind === 'settled') {

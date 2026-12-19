@@ -46,7 +46,13 @@ export async function recordAbandonedStep({
 }): Promise<void> {
   const { record } = deps
   const abandoned = dedupeCallIds({
-    drafts: interruptedDrafts({ result, model: deps.model, stopped, cwd }),
+    drafts: interruptedDrafts({
+      result,
+      model: deps.model,
+      stopped,
+      cwd,
+      ...(deps.preferBilledUsd === undefined ? {} : { preferBilledUsd: deps.preferBilledUsd }),
+    }),
     taken: callIdsIn(events),
   })
   if (abandoned.length > 0) await record.append({ threadId, runId, drafts: abandoned })
@@ -64,7 +70,11 @@ export async function recordHandoffAborted({
   runId: RunId
   result: ModelStepResult
 }): Promise<void> {
-  const drafts = handoffAbortedDrafts({ result, model: deps.model })
+  const drafts = handoffAbortedDrafts({
+    result,
+    model: deps.model,
+    ...(deps.preferBilledUsd === undefined ? {} : { preferBilledUsd: deps.preferBilledUsd }),
+  })
   if (drafts.length > 0) await deps.record.append({ threadId, runId, drafts })
 }
 

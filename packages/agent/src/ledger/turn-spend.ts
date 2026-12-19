@@ -12,6 +12,7 @@ export type TurnLedgerDeps = {
 
 export type TurnSpendTally = {
   countStep(usage: ModelUsage | undefined, billedUsd?: number | undefined): void
+  countRelief(usage: ModelUsage | undefined, billedUsd?: number | undefined): void
   settle(args: {
     threadId: ThreadId
     runId: RunId

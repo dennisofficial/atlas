@@ -99,6 +99,25 @@ describe('OtelTracer', () => {
     expect(chat?.spanContext().traceId).toBe(turn?.spanContext().traceId)
   })
 
+  test('keeps the first time a mark was set', async () => {
+    await tracer().span({
+      name: ESpan.ModelCall,
+      fields: {
+        runId: 'run-1' as SpanFields['runId'],
+        provider: 'gateway',
+        model: 'a/b',
+      },
+      run: async (span) => {
+        span.mark(ESpanMark.FirstChunk)
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        span.mark(ESpanMark.FirstChunk)
+      },
+    })
+
+    const chat = exporter.getFinishedSpans().find((span) => span.name === 'chat')
+    expect(chat?.attributes['atlas.first_chunk_ms']).toBeLessThan(20)
+  })
+
   test('maps a tool call to an execute_tool span with its name and call id', async () => {
     await tracer().span({
       name: ESpan.Tool,

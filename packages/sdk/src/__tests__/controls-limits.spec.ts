@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { ETurnStatus } from '@dltech/atlas-agent'
 import {
+  ECompactionAnchor,
   EFinishReason,
   toCallId,
   toEventId,
@@ -217,6 +218,31 @@ describe('turn controls: step limits', () => {
 })
 
 describe('turn controls: cost limits', () => {
+  test('a compaction summary costs against maxCostUsd without counting as a step', async () => {
+    const { turn, controller } = control({ maxCostUsd: 0.01 })
+    start(turn, controller)
+    const run = 'run_summary'
+    turn.observe(
+      wrapped({
+        ...envelope(1, run),
+        type: 'history-compacted',
+        anchor: ECompactionAnchor.Prefix,
+        fromSeq: 1,
+        throughSeq: 2,
+        summary: 'the summary',
+        replaced: 2,
+        usage: { inputTokens: 100, outputTokens: 10, costUsd: 0.02 },
+      }),
+    )
+    expect(turn.stopped).toBe(false)
+    turn.observe(wrapped(toolSaid({ seq: 2, runId: run, costUsd: 0 })))
+    turn.observe(wrapped(called(3, run, 'c1')))
+    turn.observe(wrapped(settled(4, run, 'c1')))
+    expect(controller.signal.aborted).toBe(true)
+    const finished = await turn.finish(interrupted(run))
+    expect(finished.stopReason).toBe('max-cost')
+  })
+
   test('maxCostUsd adds the spend the steps report', async () => {
     const { turn, controller } = control({ maxCostUsd: 0.5 })
     start(turn, controller)

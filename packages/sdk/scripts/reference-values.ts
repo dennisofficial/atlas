@@ -23,12 +23,15 @@ export const code = (text: string): string =>
 export const table = (args: {
   head: readonly string[]
   rows: readonly (readonly string[])[]
-}): string =>
-  [
+}): string => {
+  const rows = args.rows.filter((row) => row.some((cell) => cell.trim() !== ''))
+  if (rows.length === 0) return ''
+  return [
     `| ${args.head.join(' | ')} |`,
     `| ${args.head.map(() => '---').join(' | ')} |`,
-    ...args.rows.map((row) => `| ${row.join(' | ')} |`),
+    ...rows.map((row) => `| ${row.join(' | ')} |`),
   ].join('\n')
+}
 
 export const documentationOf = (symbol: ts.Symbol, checker: ts.TypeChecker): string =>
   printable(ts.displayPartsToString(symbol.getDocumentationComment(checker))).replace(/\s+/g, ' ')
@@ -175,6 +178,22 @@ const isOptionalParameter = (parameter: ts.Symbol): boolean =>
     ts.isParameter(parameter.valueDeclaration) &&
     parameter.valueDeclaration.questionToken !== undefined)
 
+const isHandleMembers = (members: readonly ts.Symbol[]): boolean =>
+  members.length > 0 &&
+  members.every((member) =>
+    (member.declarations ?? []).every(
+      (declaration) =>
+        ts.isMethodSignature(declaration) ||
+        ts.isMethodDeclaration(declaration) ||
+        ts.isPropertySignature(declaration),
+    ),
+  ) &&
+  members.some((member) =>
+    (member.declarations ?? []).some(
+      (declaration) => ts.isMethodSignature(declaration) || ts.isMethodDeclaration(declaration),
+    ),
+  )
+
 export const parameterRows = (args: {
   signature: ts.Signature
   node: ts.Node
@@ -198,7 +217,7 @@ export const parameterRows = (args: {
       documented: args.documented ?? new Set<string>(),
       checker: args.checker,
     })
-    if (shape.length > 0) {
+    if (shape.length > 0 && !isHandleMembers(shape)) {
       return memberRows({
         members: shape,
         override: args.override ?? {},

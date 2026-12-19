@@ -140,9 +140,10 @@ function render<TType extends LineType>(args: {
   return LINES[args.type]({ event: args.event, limit: args.limit })
 }
 
-function lineOf(event: Event, payloadLimit: number): string | undefined {
+function lineOf(event: Event, payloadLimit: number, fullProse: boolean): string | undefined {
   if (!reachesModel(event) || !isLined(event)) return undefined
-  return render({ type: event.type, event, limit: payloadLimit })
+  const limit = fullProse && event.type !== 'tool-result' ? Number.POSITIVE_INFINITY : payloadLimit
+  return render({ type: event.type, event, limit })
 }
 
 function saidLine(event: EventOfType<'user-said'>, limit: number): string {
@@ -157,7 +158,7 @@ const isProse = (event: Event): boolean =>
 
 export function proseLinesOf(events: readonly Event[]): string[] {
   return events.filter(isProse).flatMap((event) => {
-    const line = lineOf(event, PAYLOAD_CHARACTER_LIMIT)
+    const line = lineOf(event, PAYLOAD_CHARACTER_LIMIT, false)
     return line === undefined ? [] : [line]
   })
 }
@@ -168,18 +169,20 @@ export function transcriptOfRange({
   throughSeq,
   proseOnly = false,
   payloadLimit = PAYLOAD_CHARACTER_LIMIT,
+  fullProse = false,
 }: {
   events: readonly Event[]
   fromSeq?: number | undefined
   throughSeq: number
   proseOnly?: boolean | undefined
   payloadLimit?: number | undefined
+  fullProse?: boolean | undefined
 }): string {
   return events
     .filter((event) => event.seq >= fromSeq && event.seq <= throughSeq)
     .filter((event) => !proseOnly || isProse(event))
     .flatMap((event) => {
-      const line = lineOf(event, payloadLimit)
+      const line = lineOf(event, payloadLimit, fullProse)
       return line === undefined ? [] : [line]
     })
     .join('\n')

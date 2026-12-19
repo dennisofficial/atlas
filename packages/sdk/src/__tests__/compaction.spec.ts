@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test'
 import { ETurnStatus } from '@dltech/atlas-agent'
 import { EModelPurpose, type ModelUsage } from '@dltech/atlas-core'
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
+import { ESpan } from '@dltech/atlas-observability'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
 import { tool } from 'ai'
 import { z } from 'zod'
 
@@ -36,25 +38,6 @@ describe('default compaction', () => {
     const third = JSON.stringify(model.requests[2]?.assembled)
     expect(third).toContain('compacted to save context')
     expect(third).toContain('the summary')
-  })
-
-  test('a later turn still reads the stored summary', async () => {
-    const model = smallWindow([
-      { calls: [{ callId: 'c1', name: 'read', input: {} }], usage: withUsage(big) },
-      { text: 'the summary' },
-      { text: 'after compaction' },
-      { text: 'a later turn' },
-      { text: 'a second summary' },
-      { text: 'and on' },
-    ])
-    const agent = createAgent({ model, tools: readTool() })
-    await agent.send('go')
-    await agent.send('again')
-
-    const lastTurn = model.requests
-      .filter((request) => request.call?.purpose === EModelPurpose.Turn)
-      .at(-1)
-    expect(JSON.stringify(lastTurn?.assembled)).toContain('the summary')
   })
 
   test('a threshold of one never compacts', async () => {
@@ -144,5 +127,80 @@ describe('default compaction', () => {
     const last = JSON.stringify(model.requests.at(-1)?.assembled)
     expect(last).not.toContain('z'.repeat(3_000))
     expect(last).toContain('z'.repeat(1_900))
+  })
+
+  test('a second compaction carries the first summary forward and shows only the new one', async () => {
+    const model = smallWindow([
+      { calls: [{ callId: 'c1', name: 'read', input: {} }], usage: withUsage(big) },
+      { text: 'the first summary' },
+      { text: 'after the first compaction', usage: withUsage(big) },
+      { text: 'the second summary' },
+      { text: 'and on' },
+    ])
+    const agent = createAgent({ model, tools: readTool() })
+    await agent.send('go')
+    await agent.send('again')
+
+    const summaryRequest = model.requests
+      .filter((request) => request.call?.purpose === EModelPurpose.Summary)
+      .at(-1)
+    expect(JSON.stringify(summaryRequest?.assembled)).toContain('the first summary')
+
+    const lastTurn = model.requests
+      .filter((request) => request.call?.purpose === EModelPurpose.Turn)
+      .at(-1)
+    const assembled = JSON.stringify(lastTurn?.assembled)
+    expect(assembled).toContain('the second summary')
+    expect(assembled).not.toContain('the first summary')
+  })
+
+  test('the summary reads long prose in full instead of truncating it', async () => {
+    const tail = 'zzzz the end of the operator message'
+    const long = `${'p'.repeat(5_000)} ${tail}`
+    const model = smallWindow([
+      { calls: [{ callId: 'c1', name: 'read', input: {} }], usage: withUsage(big) },
+      { text: 'the summary' },
+      { text: 'after compaction' },
+    ])
+    const agent = createAgent({ model, tools: readTool() })
+
+    await agent.send(long)
+
+    const summaryRequest = model.requests.find(
+      (request) => request.call?.purpose === EModelPurpose.Summary,
+    )
+    expect(JSON.stringify(summaryRequest?.assembled)).toContain(tail)
+  })
+
+  test('the summary tokens and cost land in the turn spend', async () => {
+    const model = smallWindow([
+      {
+        calls: [{ callId: 'c1', name: 'read', input: {} }],
+        usage: { inputTokens: 950, outputTokens: 50 },
+      },
+      { text: 'the summary', usage: { inputTokens: 300, outputTokens: 20 } },
+      { text: 'after compaction', usage: { inputTokens: 100, outputTokens: 10 } },
+    ])
+    const agent = createAgent({ model, tools: readTool() })
+
+    const result = await agent.send('go')
+
+    expect(result.spend?.inputTokens).toBe(950 + 300 + 100)
+    expect(result.spend?.outputTokens).toBe(50 + 20 + 10)
+  })
+
+  test('the summary call runs through the traced model', async () => {
+    const trace = new RecordingTracer()
+    const model = smallWindow([
+      { calls: [{ callId: 'c1', name: 'read', input: {} }], usage: withUsage(big) },
+      { text: 'the summary' },
+      { text: 'after compaction' },
+    ])
+    const agent = createAgent({ model, tools: readTool(), overrides: { trace } })
+
+    await agent.send('go')
+
+    const purposes = trace.named(ESpan.ModelCall).map((span) => span.fields.purpose)
+    expect(purposes).toContain(EModelPurpose.Summary)
   })
 })

@@ -65,4 +65,5 @@ export type TurnDeps = {
   onceLedger?: OnceLedger | undefined
   trace?: TracePort | undefined
   firstToken?: FirstTokenClock | undefined
+  preferBilledUsd?: boolean | undefined
 }

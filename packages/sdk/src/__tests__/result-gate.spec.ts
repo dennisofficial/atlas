@@ -161,6 +161,37 @@ describe('typed output through createAgent', () => {
     expect(frames).toContain('answer must be at least 2')
   })
 
+  test('a rejected finish call spends the retry budget and then fails', async () => {
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 1 } }] },
+      { calls: [{ callId: 'c2', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 2 } }] },
+      { calls: [{ callId: 'c3', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 3 } }] },
+    ])
+    const agent = createAgent({
+      model,
+      output: answerTool(),
+      outputRetries: 1,
+      outputValidate: (value) => (value.answer < 3 ? 'answer must be at least 3' : undefined),
+    })
+
+    await expect(agent.send('go')).rejects.toBeInstanceOf(SdkOutputError)
+    expect(model.requests).toHaveLength(2)
+  })
+
+  test('a valid finish call on the last allowed step still returns its output', async () => {
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 9 } }] },
+      { text: 'a step the limit must prevent' },
+    ])
+    const agent = createAgent({ model, output: answerTool(), maxSteps: 1 })
+
+    const result = await agent.send('go')
+
+    expect(model.requests).toHaveLength(1)
+    expect(result.status).toBe(ETurnStatus.Completed)
+    expect(result.output).toEqual({ answer: 9 })
+  })
+
   test('no output option adds no tool', async () => {
     const model = new ScriptedModel([{ text: 'plain' }])
     const agent = createAgent({ model })
@@ -169,5 +200,17 @@ describe('typed output through createAgent', () => {
 
     const declared = model.requests[0]?.tools.map((entry) => entry.name) ?? []
     expect(declared).not.toContain(FINAL_ANSWER_TOOL_NAME)
+  })
+
+  test('a transforming output schema runs once, at the tool boundary', async () => {
+    const transformed = z.object({ answer: z.string().transform((value) => `${value}!`) })
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 'hi' } }] },
+    ])
+    const agent = createAgent({ model, output: transformed })
+
+    const result = await agent.send('go')
+
+    expect(result.output).toEqual({ answer: 'hi!' })
   })
 })

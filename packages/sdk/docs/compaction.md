@@ -9,9 +9,9 @@ Atlas compacts by default. When the next request would use 90% of the model's co
 The SDK runs the turn's conversation as a thread. Before a model step, it measures the request against the model's context window. Over the threshold, it asks the model to summarize the thread up to that point, writes the summary into the record, and rebuilds the request from it.
 - The summary separates completed work and decisions from what remains, and keeps the identifiers, paths, constraints and preferences needed to continue.
 - The recent turns stay beside the summary: up to 20,000 tokens, or half the threshold when that is smaller.
-- Tool results in the kept turns are shortened to 2,000 characters.
+- Tool results in the kept turns are shortened to 2,000 characters. User and assistant prose is never shortened, and the summary reads it in full.
 
-The model writes the summary with the same model the turn uses, as a separate call. The summary is a stored event, so a conversation that continues after a restart still reads it.
+The model writes the summary with the same model the turn uses, as a separate call. The summary is a stored event, so a conversation that continues after a restart still reads it. A later compaction reads the earlier summary and the turns since, then writes one newer summary that replaces the older one in the request. A thread that compacts repeatedly never carries two summaries at once. The summary's tokens and cost are part of `result.spend`.
 
 ## Tune or turn it off
 

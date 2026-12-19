@@ -2,7 +2,7 @@ import type { Event } from '../events/envelope'
 import { contextPressure } from '../models/pressure'
 import { compactionTarget } from './compaction-target'
 import { transcriptOfRange } from './render-range'
-import { compactedThrough } from './watermark'
+import { compactedThrough, compactionWatermark } from './watermark'
 
 export type CompactionSettings = {
   /** The fraction of the context window at which compaction starts. */
@@ -47,6 +47,7 @@ const keptCharsOf = (args: {
     fromSeq: args.throughSeq + 1,
     throughSeq: args.events.at(-1)?.seq ?? args.throughSeq,
     payloadLimit: args.toolResultChars,
+    fullProse: true,
   }).length
 
 const keepBudgetOf = (args: { settings: CompactionSettings; window: number }): number =>
@@ -76,7 +77,8 @@ export function compactionDue(args: {
         keptCharsOf({ events, throughSeq, toolResultChars: settings.toolResultChars }) <= budget,
     ) ?? usable.at(-1)
   if (chosen === undefined || chosen <= compactedThrough(events)) return undefined
-  const fromSeq = compactedThrough(events) + 1
+  const prior = compactionWatermark(events)
+  const fromSeq = prior?.fromSeq ?? events[0]?.seq ?? 1
   const replaced = events.filter((event) => event.seq >= fromSeq && event.seq <= chosen).length
-  return { throughSeq: chosen, fromSeq: fromSeq === 1 ? (events[0]?.seq ?? 1) : fromSeq, replaced }
+  return { throughSeq: chosen, fromSeq, replaced }
 }

@@ -4,8 +4,9 @@ These are the known limits of the in-process SDK.
 - Compaction needs the model's context window. The SDK summarizes a long thread by default when the
   model reports one, and never compacts a model whose traits leave it out. See [Compaction](./compaction.md).
 - The default compaction estimates tokens from the text it keeps. The estimate is close enough for
-  the threshold, not exact. Each compaction is one extra model call on the turn model, and its
-  spend is not part of `result.spend`.
+  the threshold, not exact. It measures prose in full and shortens only tool results. Each
+  compaction is one or more extra model calls on the turn model; their tokens and cost are part of
+  `result.spend` and count toward `maxCostUsd`.
 - A typed result costs a tool call. The model must call the finish tool, so a provider that forbids
   tool use cannot return `result.output`.
 - A model id string always goes through the Vercel AI Gateway. Another provider needs its AI SDK
