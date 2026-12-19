@@ -880,10 +880,10 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16000,
+    "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.2574,
-      "outputPerMillion": 1.0287
+      "inputPerMillion": 0.32,
+      "outputPerMillion": 0.89
     }
   },
   {
@@ -1215,8 +1215,8 @@
     "maxOutputTokens": 384000,
     "cost": {
       "inputPerMillion": 0.034,
-      "outputPerMillion": 0.55,
-      "cacheReadPerMillion": 0.0135
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.0165
     },
     "effort": {
       "off": "none",
@@ -1238,11 +1238,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 384000,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.6,
-      "outputPerMillion": 1.45,
-      "cacheReadPerMillion": 0.01
+      "inputPerMillion": 0.55,
+      "outputPerMillion": 1.4,
+      "cacheReadPerMillion": 0.077
     },
     "effort": {
       "off": "none",
@@ -1776,10 +1776,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0.08,
-      "outputPerMillion": 0.16
+      "outputPerMillion": 0.45,
+      "cacheReadPerMillion": 0.04
     }
   },
   {
@@ -1798,9 +1799,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.032878,
-      "outputPerMillion": 0.120553,
-      "cacheReadPerMillion": 0.009225
+      "inputPerMillion": 0.05625,
+      "outputPerMillion": 0.16875,
+      "cacheReadPerMillion": 0.028125
     }
   },
   {
@@ -1837,11 +1838,11 @@
       "text",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.04,
-      "outputPerMillion": 0.146,
-      "cacheReadPerMillion": 0.0108
+      "inputPerMillion": 0.032,
+      "outputPerMillion": 0.117,
+      "cacheReadPerMillion": 0.00864
     }
   },
   {
@@ -1891,18 +1892,18 @@
     },
     "label": "Gemma 4 31B (TEE)",
     "api": "openai-completions",
-    "contextWindow": 131072,
+    "contextWindow": 262144,
     "imageTier": "standard",
     "inputModalities": [
       "image",
       "text",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.12,
-      "outputPerMillion": 0.37,
-      "cacheReadPerMillion": 0.0708
+      "inputPerMillion": 0.096,
+      "outputPerMillion": 0.296,
+      "cacheReadPerMillion": 0.05664
     }
   },
   {
@@ -2885,11 +2886,38 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 770000,
+    "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.207,
-      "outputPerMillion": 8.1,
-      "cacheReadPerMillion": 0.155
+      "inputPerMillion": 1.35,
+      "outputPerMillion": 6.75,
+      "cacheReadPerMillion": 0.135
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "moonshotai/kimi-k3:tee"
+    },
+    "label": "Kimi K3 (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 65535,
+    "cost": {
+      "inputPerMillion": 1.85,
+      "outputPerMillion": 9.5,
+      "cacheReadPerMillion": 0.140045
     },
     "effort": {
       "off": "none",
@@ -5006,9 +5034,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.12,
-      "outputPerMillion": 0.9,
-      "cacheReadPerMillion": 0.108
+      "inputPerMillion": 0.117,
+      "outputPerMillion": 0.878,
+      "cacheReadPerMillion": 0.105
     }
   },
   {
@@ -5159,11 +5187,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.04,
-      "outputPerMillion": 1.35,
-      "cacheReadPerMillion": 0.018
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 1.96,
+      "cacheReadPerMillion": 0.059
     },
     "effort": {
       "off": "none",
@@ -5326,9 +5354,8 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 0.36,
-      "cacheReadPerMillion": 0.003
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.15
     },
     "effort": {
       "off": "none",
@@ -5351,11 +5378,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.036,
-      "outputPerMillion": 0.22,
-      "cacheReadPerMillion": 0.0018
+      "inputPerMillion": 0.029,
+      "outputPerMillion": 0.175,
+      "cacheReadPerMillion": 0.00145
     },
     "effort": {
       "off": "none",
@@ -6681,8 +6708,8 @@
     "maxOutputTokens": 943718,
     "cost": {
       "inputPerMillion": 0.034,
-      "outputPerMillion": 0.55,
-      "cacheReadPerMillion": 0.0135
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.0165
     },
     "effort": {
       "off": "none",
@@ -6704,11 +6731,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.6,
-      "outputPerMillion": 1.45,
-      "cacheReadPerMillion": 0.01
+      "inputPerMillion": 0.55,
+      "outputPerMillion": 1.4,
+      "cacheReadPerMillion": 0.077
     },
     "effort": {
       "off": "none",
@@ -6858,36 +6885,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "~google/gemini-hydrogen-latest"
-    },
-    "label": "Gemini Hydrogen Latest",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "audio",
-      "pdf",
-      "image",
-      "text",
-      "video"
-    ],
-    "maxOutputTokens": 65536,
-    "cost": {
-      "inputPerMillion": 1.5,
-      "outputPerMillion": 7.5,
-      "cacheReadPerMillion": 0.075
-    },
-    "effort": {
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "~google/gemini-neon-latest"
     },
     "label": "Gemini Neon Latest",
@@ -6972,6 +6969,33 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "~moonshotai/kimi-latest:tee"
+    },
+    "label": "Kimi Latest (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 65535,
+    "cost": {
+      "inputPerMillion": 1.85,
+      "outputPerMillion": 9.5,
+      "cacheReadPerMillion": 0.140045
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "~moonshotai/kimi-pro-latest"
     },
     "label": "Kimi Pro Latest",
@@ -6983,11 +7007,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 693000,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.207,
-      "outputPerMillion": 8.1,
-      "cacheReadPerMillion": 0.155
+      "inputPerMillion": 1.35,
+      "outputPerMillion": 6.75,
+      "cacheReadPerMillion": 0.135
     },
     "effort": {
       "off": "none",
