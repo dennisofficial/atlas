@@ -48,7 +48,7 @@
     "@vercel/sandbox": "^5",
     "ai": "^7.0.0",
     "chat": "^4.49.0",
-    "eve": "*",
+    "eve": "^1.21.0",
     "workflow": "^5.0.0"
   },
   "peerDependenciesMeta": {
@@ -86,6 +86,7 @@
     "@vercel/sandbox": "^5",
     "ai": "^7.0.180",
     "chat": "^4.49.0",
+    "eve": "1.21.0",
     "pg": "8.22.0",
     "rollup": "^4.70.2",
     "rollup-plugin-dts": "^6.5.1",

@@ -9,6 +9,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { matchesGlob } from '../../prebuilt/glob'
+import { missingPathError } from '../ports/missing'
 import type { VercelCommand, VercelSandboxInstance } from './types'
 
 type LogLine = { readonly stream: 'stdout' | 'stderr'; readonly data: string }
@@ -130,6 +131,13 @@ class VercelFileSystemPort extends FileSystemPort {
     return collectCommand(started)
   }
 
+  private async mutate(what: string, command: string): Promise<void> {
+    const result = await this.run(command)
+    if (result.code === 0) return
+    const reason = result.err.trim() === '' ? `exit code ${result.code}` : result.err.trim()
+    throw new Error(`${what} failed in the sandbox: ${reason}`)
+  }
+
   private async infoOf(path: string): Promise<VercelInfo | undefined> {
     const result = await this.run(`stat -c '%F|%s|%f|%Y' -- ${quote(path)} 2>/dev/null`)
     if (result.code !== 0) return undefined
@@ -145,7 +153,7 @@ class VercelFileSystemPort extends FileSystemPort {
 
   async stat(args: { path: string }): Promise<FileStat> {
     const info = await this.infoOf(args.path)
-    if (info === undefined) throw new Error(`no such file: ${args.path}`)
+    if (info === undefined) throw missingPathError(args.path)
     return {
       size: info.size,
       mode: info.mode,
@@ -166,7 +174,7 @@ class VercelFileSystemPort extends FileSystemPort {
 
   async readBytes(args: { path: string }): Promise<Uint8Array> {
     const bytes = await this.sandbox.readFileToBuffer({ path: args.path })
-    if (bytes === null) throw new Error(`no such file: ${args.path}`)
+    if (bytes === null) throw missingPathError(args.path)
     return new Uint8Array(bytes)
   }
 
@@ -180,19 +188,22 @@ class VercelFileSystemPort extends FileSystemPort {
       typeof args.content === 'string' ? new TextEncoder().encode(args.content) : args.content
     await this.sandbox.writeFiles([{ path: args.path, content: Buffer.from(content) }])
     if (args.mode !== undefined)
-      await this.run(`chmod ${args.mode.toString(8)} -- ${quote(args.path)}`)
+      await this.mutate(
+        `chmod ${args.path}`,
+        `chmod ${args.mode.toString(8)} -- ${quote(args.path)}`,
+      )
   }
 
   async removeFile(args: { path: string }): Promise<void> {
-    await this.run(`rm -f -- ${quote(args.path)}`)
+    await this.mutate(`remove ${args.path}`, `rm -f -- ${quote(args.path)}`)
   }
 
   async mkdir(args: { path: string }): Promise<void> {
-    await this.run(`mkdir -p -- ${quote(args.path)}`)
+    await this.mutate(`mkdir ${args.path}`, `mkdir -p -- ${quote(args.path)}`)
   }
 
   async rename(args: { from: string; to: string }): Promise<void> {
-    await this.run(`mv -- ${quote(args.from)} ${quote(args.to)}`)
+    await this.mutate(`rename ${args.from}`, `mv -- ${quote(args.from)} ${quote(args.to)}`)
   }
 
   async readDirectory(args: { path: string }): Promise<readonly FileSystemEntry[]> {

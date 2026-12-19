@@ -1,5 +1,7 @@
+import type { NetworkPolicy } from '@vercel/sandbox'
+
 /** The egress policy passed to `Sandbox.create` unchanged. */
-export type VercelNetworkPolicy = Readonly<Record<string, unknown>>
+export type VercelNetworkPolicy = NetworkPolicy
 
 export type VercelSandboxCreateOptions = {
   readonly name?: string
@@ -42,7 +44,11 @@ export type VercelSandboxInstance = {
 
 export type VercelSandboxClient = {
   create(options: VercelSandboxCreateOptions): Promise<VercelSandboxInstance>
-  get(options: { readonly name: string; readonly resume: boolean }): Promise<VercelSandboxInstance>
+  /** Resolves to `null` only when no sandbox has that name. */
+  get(options: {
+    readonly name: string
+    readonly resume: boolean
+  }): Promise<VercelSandboxInstance | null>
 }
 
 export type VercelSandboxOptions = {

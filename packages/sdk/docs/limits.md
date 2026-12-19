@@ -30,9 +30,12 @@ These are the known limits of the in-process SDK.
 - `interrupt()` drops steers that it did not take in. Their `send` resolves with the interrupted
   outcome, and they do not replay on a later turn.
 - Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
-  your process; `unprivileged` runs commands as another uid, and the Vercel provider runs them in a
-  microVM. `effect` and `pathFields` describe a call: `effect` decides how a missing result is
-  recovered and whether calls may run together, and no permission gate reads either one.
+  your process; `unprivileged` runs every command as another uid, and the Vercel provider runs them
+  in a microVM. `unprivileged` needs root to switch the uid and otherwise throws; pass
+  `isolate: false` to run as the current user. An eve provider runs through its own `start` and
+  `resume`; the SDK calls the provider's `prepare` on first start unless you pass the artifact your
+  eve build produced. `effect` and `pathFields` describe a call: `effect` decides how a missing
+  result is recovered and whether calls may run together, and no permission gate reads either one.
 - The [instructions](./instructions.md) and [skills](./skills.md)
   plugins use local files, your `WorkspaceFiles` adapter, or the sandbox you pass them. There is no
   managed skill catalogue or Cloud instruction store.
@@ -64,7 +67,12 @@ These are the known limits of the in-process SDK.
   connects: you own the `mcpPlugin` and its `close()`.
 - Sandbox state is a row in the thread log. A new process on the same store resumes the sandbox only
   when the provider can reconnect. A provider that cannot throws `SandboxGoneError` and the agent
-  starts a new sandbox. The provider owns the workspace; the SDK never copies it in.
+  starts a new sandbox. A Vercel sandbox is gone only when `Sandbox.get` reports it missing; any
+  other failure is raised and the recorded sandbox is kept. The provider owns the workspace; the SDK
+  never copies it in.
+- The idle timer counts running operations. A command or file call holds the timer, so a long tool
+  cannot have its sandbox stopped underneath it. `close()` is final: a closed session refuses to
+  open, and a start that is still in flight is awaited and then stopped.
 - Background shells and live stdin need Atlas Cloud. The SDK's `bash` tool refuses them with a
   reason and runs commands in the foreground.
 - The test kit replays fixed steps. `t.costUnder` needs a model that reports dollars, so a scripted

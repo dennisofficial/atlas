@@ -1,51 +1,25 @@
 import { FileSystemPort, type FileStat, type FileSystemEntry } from '@dltech/atlas-core'
 
 import { matchesGlob } from '../../prebuilt/glob'
-import type { EveSession } from './index'
-
-export const quote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`
-
-export const bytesOf = async (
-  value: Uint8Array | ReadableStream<Uint8Array> | null,
-): Promise<Uint8Array | null> => {
-  if (value === null || value instanceof Uint8Array) return value
-  const chunks: Uint8Array[] = []
-  let total = 0
-  const reader = value.getReader()
-  for (;;) {
-    const next = await reader.read()
-    if (next.done) break
-    chunks.push(next.value)
-    total += next.value.length
-  }
-  const joined = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    joined.set(chunk, offset)
-    offset += chunk.length
-  }
-  return joined
-}
+import { missingPathError } from '../ports/missing'
+import { bytesOf, quote, runChecked, runCommand } from './connection'
+import type { EveSandboxConnection } from './types'
 
 export class EveFileSystemPort extends FileSystemPort {
   constructor(
-    private readonly session: EveSession,
+    private readonly connection: EveSandboxConnection,
     private readonly root: string,
   ) {
     super()
   }
 
-  private run(command: string): PromiseLike<{
-    readonly exitCode: number
-    readonly stdout: string
-    readonly stderr: string
-  }> {
-    return this.session.run({ command, workingDirectory: this.root })
+  private run(command: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+    return runCommand({ connection: this.connection, command, workingDirectory: this.root })
   }
 
   async stat(args: { path: string }): Promise<FileStat> {
     const result = await this.run(`stat -c '%F|%s|%f|%Y' -- ${quote(args.path)} 2>/dev/null`)
-    if (result.exitCode !== 0) throw new Error(`no such file: ${args.path}`)
+    if (result.exitCode !== 0) throw missingPathError(args.path)
     const [kind, size, mode, mtime] = result.stdout.trim().split('|')
     const file = kind === 'regular file'
     return {
@@ -63,14 +37,12 @@ export class EveFileSystemPort extends FileSystemPort {
   }
 
   async readFile(args: { path: string }): Promise<string> {
-    const text = await this.session.readTextFile({ path: args.path })
-    if (text === null) throw new Error(`no such file: ${args.path}`)
-    return text
+    return new TextDecoder().decode(await this.readBytes(args))
   }
 
   async readBytes(args: { path: string }): Promise<Uint8Array> {
-    const bytes = await bytesOf(await this.session.readBinaryFile({ path: args.path }))
-    if (bytes === null) throw new Error(`no such file: ${args.path}`)
+    const bytes = await bytesOf(await this.connection.readFile({ path: args.path }))
+    if (bytes === null) throw missingPathError(args.path)
     return bytes
   }
 
@@ -82,22 +54,27 @@ export class EveFileSystemPort extends FileSystemPort {
   }): Promise<void> {
     const content =
       typeof args.content === 'string' ? new TextEncoder().encode(args.content) : args.content
-    await this.session.writeFiles({ files: [{ path: args.path, content }] })
+    await this.connection.writeFiles({ files: [{ path: args.path, content }] })
     if (args.mode !== undefined) {
-      await this.run(`chmod ${args.mode.toString(8)} -- ${quote(args.path)}`)
+      await runChecked({
+        connection: this.connection,
+        what: `chmod ${args.path}`,
+        command: `chmod ${args.mode.toString(8)} -- ${quote(args.path)}`,
+        workingDirectory: this.root,
+      })
     }
   }
 
   async removeFile(args: { path: string }): Promise<void> {
-    await this.session.removePath({ path: args.path, force: true })
+    await this.connection.removePath({ path: args.path, force: true })
   }
 
   async mkdir(args: { path: string }): Promise<void> {
-    await this.run(`mkdir -p -- ${quote(args.path)}`)
+    await this.mutate(`mkdir ${args.path}`, `mkdir -p -- ${quote(args.path)}`)
   }
 
   async rename(args: { from: string; to: string }): Promise<void> {
-    await this.run(`mv -- ${quote(args.from)} ${quote(args.to)}`)
+    await this.mutate(`rename ${args.from}`, `mv -- ${quote(args.from)} ${quote(args.to)}`)
   }
 
   async readDirectory(args: { path: string }): Promise<readonly FileSystemEntry[]> {
@@ -124,6 +101,7 @@ export class EveFileSystemPort extends FileSystemPort {
     dot?: boolean
     signal?: AbortSignal
   }): Promise<readonly string[]> {
+    args.signal?.throwIfAborted()
     const result = await this.run(`find ${quote(args.cwd)} -type f`)
     if (result.exitCode !== 0) return []
     return result.stdout
@@ -136,5 +114,14 @@ export class EveFileSystemPort extends FileSystemPort {
         }
         return matchesGlob({ glob: args.pattern, path: relative })
       })
+  }
+
+  private async mutate(what: string, command: string): Promise<void> {
+    await runChecked({
+      connection: this.connection,
+      what,
+      command,
+      workingDirectory: this.root,
+    })
   }
 }

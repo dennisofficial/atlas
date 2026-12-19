@@ -23,7 +23,13 @@ const workspace = async (): Promise<string> => {
 
 const sessionOf = async (root: string, env?: Record<string, string>) =>
   createSandboxSession({
-    provider: unprivileged({ uid: 65534, gid: 65534, workspaceRoot: root, env }),
+    provider: unprivileged({
+      uid: 65534,
+      gid: 65534,
+      workspaceRoot: root,
+      env,
+      ...(process.getuid?.() === 0 ? {} : { isolate: false }),
+    }),
     sessionId: 'unpriv',
     workspaceDirectory: root,
   })
@@ -62,6 +68,20 @@ describe('unprivileged sandbox', () => {
     const output = String(await run(bashTool({ sandbox }).bash, { command: 'id -u' }))
 
     expect(output).toContain('65534')
+  })
+
+  test.skipIf(process.getuid?.() !== 0)('every executable runs as the configured uid', async () => {
+    const root = await workspace()
+    const sandbox = await sessionOf(root)
+
+    const handle = (await sandbox.processes()).spawn({ cmd: ['id', '-u'], cwd: root })
+    const output = await new Response(handle.stdout).text()
+
+    expect(output.trim()).toBe('65534')
+  })
+
+  test.skipIf(process.getuid?.() === 0)('refuses to run when it cannot switch the uid', () => {
+    expect(() => unprivileged({ uid: 65534, gid: 65534 })).toThrow('root')
   })
 
   test.skipIf(process.getuid?.() !== 0)('a written file belongs to the sandbox uid', async () => {

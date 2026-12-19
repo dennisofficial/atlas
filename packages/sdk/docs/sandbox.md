@@ -64,7 +64,9 @@ const sandbox = unprivileged({
 })
 ```
 
-The parent environment is not inherited. When your process is not root, commands still run, without the uid switch.
+The parent environment is not inherited. Every executable, not only `bash`, runs as the uid: the wrapper is applied to the whole command, so `ripgrep` and any tool you call run as the sandbox user.
+
+Switching the uid needs root. `unprivileged()` throws when your process is not root, because a silent fallback would run the agent as your own user. Pass `isolate: false` to run as the current user on a developer machine.
 
 ## Vercel Sandbox
 
@@ -75,24 +77,36 @@ import { vercelSandbox } from '@byatlas/agent-sdk/sandbox/vercel'
 
 const sandbox = vercelSandbox({
   image: 'vercel/sandbox/universal',
-  networkPolicy: { allow: [{ host: 'api.example.com' }] },
+  networkPolicy: { allow: ['api.example.com'] },
   env: { NODE_ENV: 'production' },
   persistent: true,
 })
 ```
 
-The provider creates a sandbox on first use, reconnects with `Sandbox.get({ name, resume: true })` after a restart, and stops compute when the agent ends. `persistent: true` keeps the files between sessions.
+The provider creates a sandbox on first use, reconnects with `Sandbox.get({ name, resume: true })` after a restart, and stops compute when the agent ends. `persistent: true` keeps the files between sessions. `networkPolicy` is the `NetworkPolicy` type from `@vercel/sandbox`, so the compiler checks the allow list.
+
+A sandbox that no longer exists is the only reason to start a new one. Any other `Sandbox.get` failure, such as a rate limit or a network error, is raised to the caller and the saved sandbox stays in the thread log. A file change that exits non-zero adds the sandbox stderr to the error.
 
 ## Run an eve provider
 
 If you already define a sandbox for eve, wrap it. eve stays an optional peer dependency of this adapter only.
 
-```ts
-import { fromEveSandbox } from '@byatlas/agent-sdk/sandbox/eve'
-import { mySandbox } from './my-sandbox'
+Pass the value `provider.environment(options)` returns, not the provider itself. The SDK reads eve's provider runtime from that environment and drives eve's own lifecycle: `prepare`, `start`, `resume`, `onSessionIdle` and `onSessionEnd`. It never calls `open()`, which eve only allows inside `defineSandbox()`.
 
-const sandbox = fromEveSandbox(mySandbox)
+```ts
+import { HostSandbox } from 'eve/sandbox/host'
+import { fromEveSandbox } from '@byatlas/agent-sdk/sandbox/eve'
+
+const sandbox = fromEveSandbox(HostSandbox.environment({ cwd: process.cwd() }))
 ```
+
+The SDK calls `prepare` on the first start and keeps the artifact in the thread log with eve's session state, so a later process resumes the same sandbox. Pass the artifact your eve build produced as `artifact` when your provider needs authored files or a template image.
+
+```ts
+const sandbox = fromEveSandbox(VercelSandbox.environment({}), { artifact: built.artifact })
+```
+
+Some providers take their own open options. Pass them as `openOptions`, for example the directory the provider runs in.
 
 ## Check the result
 
@@ -112,7 +126,9 @@ for (const event of await agent.history()) {
 
 The session starts the sandbox on the first tool call and writes the provider's state into the thread log. A new process on the same store resumes that sandbox instead of creating another. With `fileStore` or a SQL runtime, the state survives a restart.
 
-`agent.stop()` and `agent.close()` call the provider's `stop`. An idle sandbox calls `idle` after five minutes, then the next tool call resumes it. Pass `sandboxIdleTimeoutMs: false` to keep it running.
+`agent.stop()` and `agent.close()` call the provider's `stop`. A running command holds the idle timer: the five minutes start when the command or file call ends, so the sandbox cannot stop mid-tool. Pass `sandboxIdleTimeoutMs: false` to keep it running. `close()` is final; a session that was closed refuses to open again.
+
+A sandbox that is still starting when you close waits for the start, then stops what it opened. No sandbox is left running after `close()` resolves.
 
 The state event is a plugin row. A new agent over the same thread sees it in `history()` as `sandbox-state`.
 
@@ -170,4 +186,4 @@ The tool classes themselves live in `@dltech/atlas-tools`, the same package Atla
 
 ## See a working example
 
-[`examples/sandbox.ts`](../examples/sandbox.ts) builds all three providers and runs the same agent.
+[`examples/sandbox.ts`](../examples/sandbox.ts) builds the `local`, `unprivileged`, Vercel and eve providers and runs the same agent.

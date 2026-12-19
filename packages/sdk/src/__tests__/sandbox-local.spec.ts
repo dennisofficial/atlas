@@ -59,6 +59,17 @@ describe('local sandbox', () => {
     expect(String(output)).toContain('hello')
   })
 
+  test('bashTool without a sandbox inherits the process environment', async () => {
+    const root = await workspace()
+    process.env.ATLAS_SDK_LOCAL_MARKER = 'visible'
+    const { bash } = bashTool({ cwd: root })
+
+    const output = await run(bash, { command: 'printenv ATLAS_SDK_LOCAL_MARKER' })
+
+    expect(String(output)).toContain('visible')
+    delete process.env.ATLAS_SDK_LOCAL_MARKER
+  })
+
   test('bashTool runs commands through a sandbox session', async () => {
     const root = await workspace()
     const sandbox = createSandboxSession({

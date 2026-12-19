@@ -44,14 +44,15 @@ export const vercelGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'VercelNetworkPolicy',
-        summary: 'The egress policy passed to `Sandbox.create` unchanged.',
+        summary:
+          'The `NetworkPolicy` from `@vercel/sandbox`, passed to `Sandbox.create` unchanged.',
       },
       {
         name: 'VercelSandboxClient',
         summary: 'The two calls the provider makes on `@vercel/sandbox`. Tests inject a fake.',
         members: {
           create: 'Creates a sandbox and returns its instance.',
-          get: 'Reads an instance by name, optionally resuming it.',
+          get: 'Reads an instance by name, or `null` when no sandbox has that name.',
         },
       },
       {

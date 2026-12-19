@@ -53,10 +53,10 @@ export type SandboxSession = {
   processes(): Promise<ProcessPort>
   /** The absolute workspace root the tool paths resolve from. */
   root(): Promise<string>
-  /** Marks the sandbox in use, which restarts the idle timer. */
+  /** Marks the sandbox in use. The idle timer restarts once every running operation ends. */
   touch(): void
   /** Ends the sandbox session and calls the provider's `stop`. */
   end(reason?: SandboxSessionEndReason): Promise<void>
-  /** Ends the session and releases the local connection. */
+  /** Ends the session for good and releases the local connection. */
   close(): Promise<void>
 }

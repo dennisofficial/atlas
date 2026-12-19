@@ -1,9 +1,3 @@
-import {
-  ProcessPort,
-  type ProcessHandle,
-  type SpawnCommand,
-  type ThreadId,
-} from '@dltech/atlas-core'
 import { AgentSandboxProvider } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
 import type {
   SandboxOpenOptions,
@@ -12,144 +6,66 @@ import type {
   SandboxStopOptions,
 } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
 
-import { EveFileSystemPort, quote } from './files'
+import { SandboxGoneError } from '../types'
+import { EveFileSystemPort } from './files'
+import { EveProcessPort } from './processes'
+import { prepareContextOf, runtimeOf, sessionContextOf } from './runtime'
+import type {
+  EveProviderRuntime,
+  EveSandboxConnection,
+  EveSandboxEnvironment,
+  EveSandboxJson,
+  EveSandboxOptions,
+} from './types'
 
-export type EveProcess = {
-  readonly stdout: ReadableStream<Uint8Array>
-  readonly stderr: ReadableStream<Uint8Array>
-  wait(): PromiseLike<{ readonly exitCode: number }>
-  kill(): PromiseLike<void>
+export type { EveSandboxEnvironment, EveSandboxOptions } from './types'
+
+type EveState = {
+  readonly artifact: EveSandboxJson
+  readonly session: EveSandboxJson
+  readonly eveProtocol: number
+  readonly storagePath: string
+  readonly projectRoot: string
 }
 
-export type EveSession = {
-  run(options: {
-    readonly command: string
-    readonly workingDirectory?: string | undefined
-    readonly env?: Record<string, string> | undefined
-    readonly signal?: AbortSignal | undefined
-  }): PromiseLike<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>
-  spawn(options: {
-    readonly command: string
-    readonly workingDirectory?: string | undefined
-    readonly env?: Record<string, string> | undefined
-    readonly signal?: AbortSignal | undefined
-  }): PromiseLike<EveProcess>
-  readFile(options: {
-    readonly path: string
-    readonly signal?: AbortSignal | undefined
-  }): PromiseLike<ReadableStream<Uint8Array> | null>
-  readBinaryFile(options: {
-    readonly path: string
-    readonly signal?: AbortSignal | undefined
-  }): PromiseLike<Uint8Array | null>
-  writeFiles(options: {
-    readonly files: readonly { readonly path: string; readonly content: Uint8Array }[]
-  }): PromiseLike<void>
-  readTextFile(options: { readonly path: string }): PromiseLike<string | null>
-  writeTextFile(options: { readonly path: string; readonly content: string }): PromiseLike<void>
-  removePath(options: {
-    readonly path: string
-    readonly force?: boolean | undefined
-    readonly recursive?: boolean | undefined
-  }): PromiseLike<void>
-  resolvePath(path: string): string
-  stop(): PromiseLike<void>
-  delete?(): PromiseLike<void>
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  value !== null && typeof value === 'object'
+
+const stateOf = (value: SandboxState | undefined): EveState | undefined => {
+  if (!isRecord(value)) return undefined
+  if (typeof value['eveProtocol'] !== 'number') return undefined
+  if (typeof value['storagePath'] !== 'string') return undefined
+  if (typeof value['projectRoot'] !== 'string') return undefined
+  return value as EveState
 }
 
-export type EveEnvironment = {
-  open(...args: never[]): PromiseLike<EveSession>
-}
-
-/** The shape `defineSandboxProvider` returns in eve. */
-export type EveSandboxProvider = {
-  readonly name: string
-  readonly stateProtocolVersion?: number | undefined
-  environment(options?: never): EveEnvironment
-}
-
-class EveProcessPort extends ProcessPort {
-  constructor(private readonly session: EveSession) {
-    super()
-  }
-
-  spawn(args: SpawnCommand): ProcessHandle {
-    const [head, ...rest] = args.cmd
-    const command = [head ?? 'bash', ...rest].map(quote).join(' ')
-    let process: EveProcess | undefined
-    const started = Promise.resolve(
-      this.session.spawn({
-        command,
-        workingDirectory: args.cwd,
-        ...(args.env === undefined
-          ? {}
-          : {
-              env: Object.fromEntries(
-                Object.entries(args.env).filter(
-                  (entry): entry is [string, string] => entry[1] !== undefined,
-                ),
-              ),
-            }),
-      }),
-    )
-    const stdout = new ReadableStream<Uint8Array>({
-      start(controller) {
-        void started
-          .then((value) => {
-            process = value
-            return value.stdout.pipeTo(
-              new WritableStream({ write: (chunk) => controller.enqueue(chunk) }),
-            )
-          })
-          .then(() => controller.close())
-          .catch((error: unknown) => controller.error(error))
-      },
-    })
-    const stderr = new ReadableStream<Uint8Array>({
-      start(controller) {
-        void started
-          .then((value) =>
-            value.stderr.pipeTo(
-              new WritableStream({ write: (chunk) => controller.enqueue(chunk) }),
-            ),
-          )
-          .then(() => controller.close())
-          .catch((error: unknown) => controller.error(error))
-      },
-    })
-    return {
-      stdout,
-      stderr,
-      exited: started.then((value) => value.wait()).then((result) => result.exitCode),
-      terminate: () => {
-        void process?.kill()
-      },
-    }
-  }
-
-  which(args: { command: string; threadId?: ThreadId | undefined }): string | null {
-    return args.command
-  }
-}
+/** eve matches this class by name too, for a provider that bundles its own copy; see eve's SandboxSessionGoneError.is. */
+const isGone = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'SandboxSessionGoneError'
 
 class EveSandbox extends AgentSandboxProvider {
   readonly name: string
-  private readonly live = new Map<string, EveSession>()
+  override readonly stateProtocolVersion = 1
+  private readonly runtime: EveProviderRuntime
+  private readonly live = new Map<string, EveSandboxConnection>()
 
-  constructor(private readonly provider: EveSandboxProvider) {
+  constructor(
+    environment: EveSandboxEnvironment,
+    private readonly options: EveSandboxOptions,
+  ) {
     super()
-    this.name = provider.name
+    this.runtime = runtimeOf(environment)
+    this.name = this.runtime.providerName
   }
 
-  private async open(args: SandboxOpenOptions): Promise<SandboxRuntime> {
-    const session = await this.provider.environment().open()
-    this.live.set(args.sessionId, session)
-    const root = session.resolvePath('.')
+  private runtimeOf(connection: EveSandboxConnection, args: SandboxOpenOptions): SandboxRuntime {
+    const root = connection.workspaceRoot ?? this.options.workspaceRoot ?? args.workspaceRoot
+    this.live.set(args.sessionId, connection)
     return {
       sessionId: args.sessionId,
       workspaceRoot: root,
-      files: new EveFileSystemPort(session, root),
-      processes: new EveProcessPort(session),
+      files: new EveFileSystemPort(connection, root),
+      processes: new EveProcessPort(connection),
     }
   }
 
@@ -157,31 +73,102 @@ class EveSandbox extends AgentSandboxProvider {
     readonly runtime: SandboxRuntime
     readonly state: SandboxState
   }> {
-    return { runtime: await this.open(args), state: { sessionId: args.sessionId } }
+    const context = sessionContextOf({
+      sessionId: args.sessionId,
+      storagePath: args.storagePath,
+      projectRoot: args.workspaceRoot,
+    })
+    const artifact =
+      this.options.artifact ??
+      (await this.runtime.implementation.prepare(
+        prepareContextOf({ storagePath: args.storagePath, projectRoot: args.workspaceRoot }),
+      ))
+    const started = await this.runtime.implementation.start(
+      context,
+      this.options.openOptions,
+      artifact,
+    )
+    const state: EveState = {
+      artifact,
+      session: started.state,
+      eveProtocol: this.runtime.stateProtocolVersion,
+      storagePath: args.storagePath,
+      projectRoot: args.workspaceRoot,
+    }
+    return { runtime: this.runtimeOf(started.connection, args), state }
   }
 
   async resume(
     args: SandboxOpenOptions & { readonly state: SandboxState },
   ): Promise<SandboxRuntime> {
-    return this.open(args)
+    const saved = stateOf(args.state)
+    if (saved === undefined || saved.eveProtocol !== this.runtime.stateProtocolVersion) {
+      throw new SandboxGoneError('The eve sandbox state was recorded by another provider version')
+    }
+    const context = sessionContextOf({
+      sessionId: args.sessionId,
+      storagePath: saved.storagePath,
+      projectRoot: saved.projectRoot,
+    })
+    try {
+      const connection = await this.runtime.implementation.resume(
+        context,
+        saved.artifact,
+        saved.session,
+      )
+      return this.runtimeOf(connection, args)
+    } catch (error) {
+      if (isGone(error)) throw new SandboxGoneError(error instanceof Error ? error.message : '')
+      throw error
+    }
+  }
+
+  private async release(args: SandboxStopOptions, reason: 'idle' | 'deleted'): Promise<void> {
+    const connection = this.live.get(args.sessionId)
+    this.live.delete(args.sessionId)
+    const saved = stateOf(args.state)
+    if (saved === undefined) {
+      await connection?.close?.()
+      return
+    }
+    const context = sessionContextOf({
+      sessionId: args.sessionId,
+      storagePath: saved.storagePath,
+      projectRoot: saved.projectRoot,
+    })
+    try {
+      if (reason === 'deleted') {
+        await this.runtime.implementation.onSessionEnd(context, saved.session, {
+          reason: 'deleted',
+        })
+      } else if (this.runtime.implementation.onSessionIdle !== undefined) {
+        await this.runtime.implementation.onSessionIdle(context, saved.session, {})
+      } else {
+        await connection?.stop()
+      }
+    } finally {
+      await connection?.close?.()
+    }
   }
 
   override async stop(args: SandboxStopOptions): Promise<void> {
-    const session = this.live.get(args.sessionId)
-    if (session === undefined) return
-    this.live.delete(args.sessionId)
-    await session.stop()
+    await this.release(args, 'idle')
+  }
+
+  override async idle(args: SandboxStopOptions): Promise<void> {
+    await this.release(args, 'idle')
   }
 
   override async delete(args: SandboxStopOptions): Promise<void> {
-    const session = this.live.get(args.sessionId)
-    if (session === undefined) return
-    this.live.delete(args.sessionId)
-    if (session.delete !== undefined) await session.delete()
-    else await session.stop()
+    await this.release(args, 'deleted')
   }
 }
 
-/** Wrap an eve `defineSandboxProvider` provider so the SDK runs it on its own ports. */
-export const fromEveSandbox = (provider: EveSandboxProvider): AgentSandboxProvider =>
-  new EveSandbox(provider)
+/**
+ * Run an eve sandbox provider under the SDK, through eve's own `prepare`, `start`, `resume` and
+ * `onSessionEnd` lifecycle. Pass the value `provider.environment(options)` returns.
+ */
+export const fromEveSandbox = (
+  environment: EveSandboxEnvironment,
+  options: EveSandboxOptions = {},
+): AgentSandboxProvider => new EveSandbox(environment, options)
