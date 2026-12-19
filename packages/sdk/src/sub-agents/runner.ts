@@ -26,6 +26,8 @@ export type SpawnReceipt = {
   modelText: string
 }
 
+export type SpawnResult = { ok: true; receipt: SpawnReceipt } | { ok: false; reason: string }
+
 export type SpawnArgs = {
   idempotencyKey: string
   brief: string
@@ -37,17 +39,24 @@ export class SubAgentRuns {
   private readonly children = new Map<string, Agent>()
   private readonly groups = new SpawnGroups()
   private readonly runs = new Set<Promise<void>>()
-  private closed = false
+  private tail: Promise<void> = Promise.resolve()
+  private closed: boolean
 
   constructor(
     private readonly args: {
       options: SubAgentsPluginOptions
       deliver: (input: SendInput) => Promise<unknown>
-      parentBusy: () => boolean
+      deliverIntoRunning: (input: SendInput) => Promise<boolean>
+      closed?: boolean
     },
-  ) {}
+  ) {
+    this.closed = args.closed ?? false
+  }
 
-  spawn(args: SpawnArgs): SpawnReceipt {
+  spawn(args: SpawnArgs): SpawnResult {
+    if (this.closed) {
+      return { ok: false, reason: 'This agent is closed, so no sub-agent was started.' }
+    }
     const agentId = `sub-agent-${args.idempotencyKey}`
     const child = this.childOf({ agentId, projectDirectory: args.projectDirectory })
     const groupSize = spawnsInStepOf(args.events)
@@ -56,14 +65,18 @@ export class SubAgentRuns {
     this.groups.open({ key: groupKey, agentId })
     this.start({ child, agentId, brief: args.brief })
     return {
-      agentId,
-      threadId: agentId,
-      groupSize,
-      modelText: receiptTextOf({ agentId, threadId: agentId, groupSize }),
+      ok: true,
+      receipt: {
+        agentId,
+        threadId: agentId,
+        groupSize,
+        modelText: receiptTextOf({ agentId, threadId: agentId, groupSize }),
+      },
     }
   }
 
   takeHeldDrafts(): readonly EventDraft[] {
+    if (this.closed) return []
     const endings = this.groups.takeHeld()
     if (endings.length === 0) return []
     return [laneDraftOf(this.noticeOf(endingsTextOf(endings)))]
@@ -76,6 +89,7 @@ export class SubAgentRuns {
   async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
+    this.groups.clear()
     for (const child of this.children.values()) child.interrupt()
     await Promise.allSettled([...this.runs])
   }
@@ -107,9 +121,23 @@ export class SubAgentRuns {
     const ending = await this.endingOf(args)
     this.children.delete(args.agentId)
     if (this.closed) return
-    const endings = this.groups.settle({ ending, parentBusy: this.args.parentBusy() })
-    if (endings === undefined) return
+    await this.serialize(() => this.settleAndDeliver(ending))
+  }
+
+  private async settleAndDeliver(ending: SubAgentEnding): Promise<void> {
+    if (this.closed) return
+    const endings = await this.groups.settle({
+      ending,
+      join: async (joined) => this.args.deliverIntoRunning(this.noticeOf(endingsTextOf(joined))),
+    })
+    if (this.closed || endings === undefined) return
     await this.args.deliver(this.noticeOf(endingsTextOf(endings)))
+  }
+
+  private serialize(task: () => Promise<void>): Promise<void> {
+    const next = this.tail.then(task)
+    this.tail = next.catch(() => undefined)
+    return next
   }
 
   private noticeOf(text: string): SendInput {

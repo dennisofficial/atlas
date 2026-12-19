@@ -30,15 +30,16 @@ const noticeFeed = (agent: Agent) => {
     for (const wake of waiters.splice(0)) wake()
   })
   const next = (): Promise<void> =>
-    Promise.race([
-      new Promise<void>((resolve) => waiters.push(resolve)),
-      new Promise<void>((_resolve, reject) =>
-        setTimeout(
-          () => reject(new Error(`No sub-agent answer within ${NOTICE_TIMEOUT_MS} ms`)),
-          NOTICE_TIMEOUT_MS,
-        ),
-      ),
-    ])
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`No sub-agent answer within ${NOTICE_TIMEOUT_MS} ms`)),
+        NOTICE_TIMEOUT_MS,
+      )
+      waiters.push(() => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
   return { texts, next }
 }
 
@@ -113,7 +114,10 @@ model step instead of waiting. A child that pauses for approval, fails or stops 
 ending instead of text, and that ending arrives at once.
 
 `subAgentsPlugin` returns a `SubAgentsPlugin`: the usual `Plugin` plus `close()`. Call it at
-shutdown, in a `finally`.
+shutdown, in a `finally`. `close()` is terminal: it interrupts running children, refuses later
+`agent_spawn` calls with an `ok: false` result, and delivers nothing after it. One plugin instance
+can serve several agents; each agent keeps its own children and endings, and `close()` closes them
+all.
 
 ## Grouped endings
 
@@ -122,6 +126,19 @@ the group still runs. When the last sibling ends, one notice carries every endin
 the parent gets one wake for a fan-out instead of one wake per child. A failure, a pause or an
 interrupt is never held; it wakes the parent at once, and the group's clean endings follow in the
 next notice. Spawns from different steps are different groups and wake independently.
+
+The notice for a group of three reads:
+
+```text
+3 sub-agents finished.
+sub-agent-run_21d4:call_k3BX finished: BRAVO
+sub-agent-run_21d4:call_cm7j finished: CHARLIE
+sub-agent-run_21d4:call_HHap finished: DELTA
+```
+
+Two groups can run at once. If one turn spawns two slow children and the next turn spawns two fast
+ones, the fast group wakes the parent first with only its own endings, and the slow group wakes it
+again when its last child ends.
 
 The parent is never kept in the dark: a group whose siblings still run shows its finished children
 in any turn the parent already runs, and the next turn you start carries them as a notice.
@@ -211,8 +228,8 @@ listener in `finally` so a finished child does not leak a handler.
 `subAgentsPlugin` does not forward the parent's turn signal, because its tool call returns before
 the child ends. Its children keep running when the parent turn is interrupted or stopped, and they
 report their endings as usual. Call `await subAgents.close()` at shutdown: it interrupts every
-running child and delivers nothing after that. A child that is still running when the process exits
-is lost with the process; keep the parent's work until then.
+running child, refuses later spawns and delivers nothing after that. A child that is still running
+when the process exits is lost with the process; keep the parent's work until then.
 
 A child can have its own model, tools, plugins, system prompt, `maxSteps` and `timeoutMs`. It is a
 normal `createAgent` call. A narrower model and a low `maxSteps` keep a delegated subtask cheap.

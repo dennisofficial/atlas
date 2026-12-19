@@ -34,20 +34,24 @@ class AgentSpawnTool extends SchemaTool<typeof spawnSchema> {
   override readonly pathFields = TOUCHES_PATHS_IT_CANNOT_NAME
 
   constructor(
-    private readonly runs: SubAgentRuns,
-    private readonly events: () => readonly RecordEvent[],
+    private readonly args: {
+      runs: SubAgentRuns
+      events: () => readonly RecordEvent[]
+    },
   ) {
     super()
   }
 
   protected override async run(args: ToolRun<typeof spawnSchema>): Promise<ToolOutcome> {
     if (args.signal.aborted) return { ok: false, reason: 'the spawn was interrupted' }
-    const receipt = this.runs.spawn({
+    const result = this.args.runs.spawn({
       idempotencyKey: args.idempotencyKey,
       brief: args.input.brief,
       projectDirectory: args.projectDirectory,
-      events: this.events(),
+      events: this.args.events(),
     })
+    if (!result.ok) return { ok: false, reason: result.reason }
+    const { receipt } = result
     return {
       ok: true,
       output: { agentId: receipt.agentId, threadId: receipt.threadId },
@@ -59,4 +63,4 @@ class AgentSpawnTool extends SchemaTool<typeof spawnSchema> {
 export const agentSpawnTool = (args: {
   runs: SubAgentRuns
   events: () => readonly RecordEvent[]
-}): SchemaTool<typeof spawnSchema> => new AgentSpawnTool(args.runs, args.events)
+}): SchemaTool<typeof spawnSchema> => new AgentSpawnTool(args)

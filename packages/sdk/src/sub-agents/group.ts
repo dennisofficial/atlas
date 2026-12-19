@@ -10,11 +10,11 @@ type Group = {
   held: SubAgentEnding[]
 }
 
-const groupOf = (groups: Map<string, Group>, key: string): Group => {
-  const existing = groups.get(key)
+const groupOf = (args: { groups: Map<string, Group>; key: string }): Group => {
+  const existing = args.groups.get(args.key)
   if (existing !== undefined) return existing
-  const group: Group = { key, running: new Set(), held: [] }
-  groups.set(key, group)
+  const group: Group = { key: args.key, running: new Set(), held: [] }
+  args.groups.set(args.key, group)
   return group
 }
 
@@ -23,21 +23,22 @@ export class SpawnGroups {
   private readonly byAgent = new Map<string, Group>()
 
   open(args: { key: string; agentId: string }): void {
-    const group = groupOf(this.groups, args.key)
+    const group = groupOf({ groups: this.groups, key: args.key })
     group.running.add(args.agentId)
     this.byAgent.set(args.agentId, group)
   }
 
-  settle(args: {
+  async settle(args: {
     ending: SubAgentEnding
-    parentBusy: boolean
-  }): readonly SubAgentEnding[] | undefined {
+    join: (endings: readonly SubAgentEnding[]) => Promise<boolean>
+  }): Promise<readonly SubAgentEnding[] | undefined> {
     const { ending } = args
     const group = this.byAgent.get(ending.agentId)
     if (group === undefined) return [ending]
     this.byAgent.delete(ending.agentId)
     group.running.delete(ending.agentId)
-    if (ending.clean && group.running.size > 0 && !args.parentBusy) {
+    if (ending.clean && group.running.size > 0) {
+      if (await args.join([ending])) return undefined
       group.held.push(ending)
       return undefined
     }
@@ -59,6 +60,11 @@ export class SpawnGroups {
 
   runningAgentIds(): readonly string[] {
     return [...this.byAgent.keys()]
+  }
+
+  clear(): void {
+    this.groups.clear()
+    this.byAgent.clear()
   }
 
   private forgetIfDone(group: Group): void {

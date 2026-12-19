@@ -13,15 +13,16 @@ const noticeFeed = (agent: Agent) => {
     for (const wake of waiters.splice(0)) wake()
   })
   const next = (): Promise<void> =>
-    Promise.race([
-      new Promise<void>((resolve) => waiters.push(resolve)),
-      new Promise<void>((_resolve, reject) =>
-        setTimeout(
-          () => reject(new Error(`No sub-agent answer within ${NOTICE_TIMEOUT_MS} ms`)),
-          NOTICE_TIMEOUT_MS,
-        ),
-      ),
-    ])
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`No sub-agent answer within ${NOTICE_TIMEOUT_MS} ms`)),
+        NOTICE_TIMEOUT_MS,
+      )
+      waiters.push(() => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
   return { texts, next }
 }
 

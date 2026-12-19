@@ -201,6 +201,26 @@ export const agentWith = (args: {
   return { agent, model }
 }
 
+export const stepHookModel = (args: {
+  steps: readonly ScriptedModelStep[]
+  onBeforeStep: (index: number) => Promise<void> | void
+}) => {
+  const inner = new ScriptedModel(args.steps)
+  const model: ModelPort = {
+    identity: inner.identity,
+    traits: () => inner.traits(),
+    step: async (stepArgs) => {
+      await args.onBeforeStep(inner.requests.length)
+      return inner.step(stepArgs)
+    },
+  }
+  return { model, inner }
+}
+
+export const yieldTicks = async (count: number): Promise<void> => {
+  for (let tick = 0; tick < count; tick += 1) await Promise.resolve()
+}
+
 export const gatedAgents = (args: {
   parentSteps: readonly ScriptedModelStep[]
   gate: Gate

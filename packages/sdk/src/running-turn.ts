@@ -6,6 +6,7 @@ import type { SendInput, TurnResult } from './types'
 export class RunningTurn<T> {
   readonly controller = new AbortController()
   readonly pause = new PauseSignal()
+  sealed = false
   finishing = false
   stopping = false
   revision = 0
@@ -52,6 +53,11 @@ export class RunningTurn<T> {
 
   get cancelled(): boolean {
     return this.stopping || this.controller.signal.reason === OPERATOR_STOP_REASON
+  }
+
+  acceptsInput(): boolean {
+    if (this.sealed || this.finishing || this.stopping) return false
+    return !this.controller.signal.aborted
   }
 
   async settleCancellation(): Promise<void> {

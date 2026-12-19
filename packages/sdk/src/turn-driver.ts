@@ -23,6 +23,7 @@ import { RuntimeBusyError, type AgentRuntime, type RuntimeLease } from './runtim
 import type { SdkRecord } from './store-record'
 import { ThreadLifecycle } from './thread-lifecycle'
 import type { Tooling } from './tools'
+import { TurnInbox } from './turn-inbox'
 import type { SendInput, TurnResult } from './types'
 
 export type TurnDriverArgs<T> = {
@@ -46,38 +47,33 @@ type Request = { input?: SendInput; answer?: ApprovalAnswer; cancel?: boolean }
 export class TurnDriver<T> {
   private running: RunningTurn<T> | undefined
   private readonly lifecycle: ThreadLifecycle
+  private readonly inbox: TurnInbox<T>
 
   constructor(private readonly args: TurnDriverArgs<T>) {
     this.lifecycle = new ThreadLifecycle(args)
+    this.inbox = new TurnInbox({
+      runtime: args.runtime,
+      controls: args.controls,
+      intake: args.intake,
+      running: () => this.running,
+      start: (input) => this.start({ input }),
+    })
   }
 
-  async deliver(input: SendInput): Promise<unknown> {
-    if (this.args.runtime) return this.args.intake.post(laneDraftOf(input))
-    if (this.running?.controller.signal.aborted) await this.running.result
-    return this.send(input)
+  deliver(input: SendInput): Promise<unknown> {
+    return this.inbox.deliver(input)
+  }
+
+  deliverIntoRunning(input: SendInput): Promise<boolean> {
+    return this.inbox.deliverIntoRunning(input)
   }
 
   busy(): boolean {
-    return this.running !== undefined
+    return this.inbox.busy()
   }
 
-  async send(input: SendInput): Promise<TurnResult<T>> {
-    const running = this.running
-    if (!running) return this.start({ input })
-    if (
-      running.finishing ||
-      running.stopping ||
-      (running.controller.signal.aborted && this.args.controls.stopped)
-    ) {
-      await running.result
-      return this.send(input)
-    }
-    if (!running.cancelled && !running.controller.signal.aborted) {
-      running.revision++
-      if (running.opening) running.opening.push(input)
-      else await this.args.intake.enqueue({ drafts: [laneDraftOf(input)] })
-    }
-    return running.result
+  send(input: SendInput): Promise<TurnResult<T>> {
+    return this.inbox.send(input)
   }
 
   resume(): Promise<TurnResult<T>> {
@@ -265,14 +261,19 @@ export class TurnDriver<T> {
     let resume = args.resume
     for (;;) {
       const outcome = await this.step({ running, resume })
-      const revision = running.revision
       if (
         this.args.controls.stopped ||
         running.cancelled ||
-        outcome.status !== ETurnStatus.Completed ||
-        (!(await intake.hasPending()) && running.revision === revision)
-      )
+        outcome.status !== ETurnStatus.Completed
+      ) {
+        running.sealed = true
         return outcome
+      }
+      const revision = running.revision
+      if (!(await intake.hasPending()) && running.revision === revision) {
+        running.sealed = true
+        return outcome
+      }
       this.report(outcome)
       resume = false
     }
