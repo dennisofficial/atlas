@@ -81,18 +81,29 @@ const sseStream = (args: {
   heartbeatMs: number
 }): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder()
+  const lifetime = new AbortController()
+  const abort = (): void => lifetime.abort()
+  args.signal.addEventListener('abort', abort, { once: true })
+  if (args.signal.aborted) lifetime.abort()
   let iterator: AsyncIterator<RemoteEvent> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
-  const stop = (): void => {
+  let stopped = false
+  const stop = async (): Promise<void> => {
+    if (stopped) return
+    stopped = true
     if (timer !== undefined) clearInterval(timer)
     timer = undefined
-    void iterator?.return?.()
+    args.signal.removeEventListener('abort', abort)
+    lifetime.abort()
+    try {
+      await iterator?.return?.()
+    } catch {}
     args.hub.release(args.streamId)
   }
   return new ReadableStream<Uint8Array>({
     start(controller) {
       iterator = args.hub
-        .subscribe({ streamId: args.streamId, after: args.after, signal: args.signal })
+        .subscribe({ streamId: args.streamId, after: args.after, signal: lifetime.signal })
         [Symbol.asyncIterator]()
       timer = setInterval(() => {
         if ((controller.desiredSize ?? 1) > 0) controller.enqueue(encoder.encode(': ping\n\n'))
@@ -100,15 +111,16 @@ const sseStream = (args: {
     },
     async pull(controller) {
       const next = await iterator?.next()
+      if (stopped) return
       if (next === undefined || next.done === true) {
-        stop()
+        await stop()
         controller.close()
         return
       }
       controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`))
     },
-    cancel() {
-      stop()
+    async cancel() {
+      await stop()
     },
   })
 }

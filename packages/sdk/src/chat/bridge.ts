@@ -41,7 +41,7 @@ const runTurn = async (args: {
   startedBy: ChatUser | undefined
   start: Start
   onPaused: (user: ChatUser | undefined) => void
-  onSettled: () => void
+  onSettled: (paused: boolean) => void
 }): Promise<void> => {
   const live = liveText({ agent: args.agent, redact: args.redact })
   const settled = args.start().then(
@@ -51,11 +51,13 @@ const runTurn = async (args: {
       return { ok: false as const, error }
     },
   )
+  let paused = false
   try {
     const sent = await args.thread.post(live.stream)
     const outcome = await settled
     if (!outcome.ok) throw outcome.error
-    if (outcome.result.status === ETurnStatus.Paused) args.onPaused(args.startedBy)
+    paused = outcome.result.status === ETurnStatus.Paused
+    if (paused) args.onPaused(args.startedBy)
     await settleTurn({
       thread: args.thread,
       sent,
@@ -66,7 +68,7 @@ const runTurn = async (args: {
     })
   } finally {
     live.stop()
-    args.onSettled()
+    args.onSettled(paused)
   }
 }
 
@@ -94,10 +96,10 @@ export const chatAgent = (options: ChatAgentOptions): ChatAgentHandle => {
     agent.then((value) => value.close?.()).catch(() => undefined)
   }
 
-  const enforceBound = (): void => {
+  const enforceBound = (keep: string): void => {
     for (const [threadId, agent] of agents) {
       if (agents.size <= maxAgents) return
-      if (busy.has(threadId)) continue
+      if (threadId === keep || busy.has(threadId)) continue
       forget(threadId, agent)
     }
   }
@@ -105,7 +107,7 @@ export const chatAgent = (options: ChatAgentOptions): ChatAgentHandle => {
   const remember = (threadId: string, agent: Promise<Agent>): Promise<Agent> => {
     agents.delete(threadId)
     agents.set(threadId, agent)
-    enforceBound()
+    enforceBound(threadId)
     return agent
   }
 
@@ -188,10 +190,12 @@ export const chatAgent = (options: ChatAgentOptions): ChatAgentHandle => {
         start: () =>
           agent.respondToApproval({ callId, approved: event.actionId === APPROVE_ACTION }),
         onPaused: (startedBy) => {
-          if (startedBy === undefined) claims.delete(threadId)
-          else claims.set(threadId, startedBy.userId)
+          if (startedBy === undefined) return
+          claims.set(threadId, startedBy.userId)
         },
-        onSettled: () => claims.delete(threadId),
+        onSettled: (paused) => {
+          if (!paused) claims.delete(threadId)
+        },
       })
     })
   }

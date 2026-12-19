@@ -190,6 +190,42 @@ describe('answering a Chat SDK thread with an Atlas agent', () => {
     expect(failures[0]).toBeInstanceOf(Error)
   })
 
+  test('keeps the agent a thread is building while the bound is reached', async () => {
+    const closed: string[] = []
+    let markStarted: (() => void) | undefined
+    const firstChunk = new Promise<void>((resolve) => {
+      markStarted = resolve
+    })
+    const bridge = await openBridge({
+      steps: [{ text: 'a slow reply', streamMs: 80 }],
+      maxAgents: 1,
+      onAgent: (agent, id) => {
+        agent.close = async () => {
+          closed.push(id)
+          return agent.status()
+        }
+        agent.on('chunk', (event) => {
+          if (event.chunk.type === 'text-delta') markStarted?.()
+        })
+      },
+    })
+
+    const one = bridge.bot.processMessage(
+      bridge.fake.adapter,
+      threadId,
+      messageOf({ id: 'm1', threadId, text: 'One', isMention: true }),
+    )
+    await firstChunk
+    const two = bridge.bot.processMessage(
+      bridge.fake.adapter,
+      'fake:C1:t2',
+      messageOf({ id: 'm2', threadId: 'fake:C1:t2', text: 'Two', isMention: true }),
+    )
+    await Promise.all([one, two])
+
+    expect(closed).not.toContain('chat:fake:C1:t2')
+  })
+
   test('closes the least recently used agent when the cache passes its bound', async () => {
     const closed: string[] = []
     const bridge = await openBridge({
@@ -312,6 +348,68 @@ describe('answering a tool approval from the channel', () => {
 
     expect(opened.ran).toEqual([])
     expect(postedText(opened.fake.recorded)).toContain('Only the person who started')
+  })
+
+  test('lets the starter answer a second approval in the same thread', async () => {
+    const opened = await openBot()
+    const ran: string[] = []
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: 'charge', input: { amount: 5 } }] },
+      { calls: [{ callId: 'c2', name: 'charge', input: { amount: 6 } }] },
+      { text: 'Both charged.' },
+    ])
+    let created: Agent | undefined
+    chatAgent({
+      bot: opened.bot,
+      agent: ({ threadId: id }) => {
+        created = createAgent({
+          model,
+          threadId: id,
+          analytics: false,
+          tools: {
+            charge: tool({
+              description: 'Charge a card.',
+              inputSchema: z.object({ amount: z.number() }),
+              execute: async ({ amount }) => {
+                ran.push(`charged ${amount}`)
+                return 'ok'
+              },
+            }),
+          },
+          toolApproval: { charge: 'user-approval' },
+        })
+        return created
+      },
+    })
+    const press = async (callId: string): Promise<void> => {
+      await opened.bot.processAction(
+        {
+          actionId: 'atlas-approve',
+          adapter: opened.fake.adapter,
+          messageId: 'card-1',
+          raw: {},
+          threadId,
+          value: callId,
+          user,
+        },
+        undefined,
+      )
+    }
+
+    await opened.bot.processMessage(
+      opened.fake.adapter,
+      threadId,
+      messageOf({ id: 'm1', threadId, text: 'Charge twice', isMention: true }),
+    )
+    const first = (await created?.status())?.callId
+    if (first === undefined) throw new Error('The turn did not pause for the first approval')
+    await press(first)
+    const second = (await created?.status())?.callId
+    if (second === undefined) throw new Error('The turn did not pause for the second approval')
+    await press(second)
+
+    expect(ran).toEqual(['charged 5', 'charged 6'])
+    expect(postedText(opened.fake.recorded)).toContain('Both charged.')
   })
 
   test('offers a plain text notice when approvals are turned off', async () => {

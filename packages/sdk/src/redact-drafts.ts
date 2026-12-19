@@ -98,12 +98,16 @@ export const redactedDrafts = (args: {
   ) as readonly EventDraft[]
 }
 
-/** Apply a redactor to stored rows on their way out, tool inputs included. */
-export const redactedRows = (args: {
+/** Redact the one field a stored row keeps raw: a tool call's input, which the loop replays. */
+export const redactedStoredRows = (args: {
   rows: readonly RecordEvent[]
   redact: Redact | undefined
 }): readonly RecordEvent[] => {
   const redact = args.redact ?? noRedaction
   if (redact === noRedaction) return args.rows
-  return args.rows.map((row) => redactedBodyOf({ body: row, redact, options: {} }) as RecordEvent)
+  return args.rows.map((row) =>
+    row.type === 'tool-called'
+      ? { ...row, input: toolInputOf({ input: row.input, toolName: row.name, redact }) }
+      : row,
+  )
 }

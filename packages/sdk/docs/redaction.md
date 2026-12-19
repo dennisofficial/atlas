@@ -8,7 +8,7 @@ Redaction rewrites the value on the way in. One redactor serves three places: th
 
 `createAgent({ redact })` applies the redactor before a value is written and before it leaves the process. That covers assistant text, reasoning, user text, tool output, error messages, denial and approval reasons.
 
-There is one deliberate exception. The loop keeps the **tool call input raw** in the operational record, because the tool runs from that input and a restart or an approval replays it. Every read rewrites it: `history()`, `lastText()`, `snapshot()`, `agent.events()` and `agent.on()`, `restoreChat`, `toUIMessageStream`, the in-process adapter stream, the remote sink, the chat bridge and a chat approval card. See [limits](./limits.md) for why the record keeps it.
+There is one deliberate exception. The loop keeps the **tool call input raw** in the operational record, because the tool runs from that input and a restart or an approval replays it. Every read rewrites it: `history()`, `lastText()`, `snapshot()`, `agent.events()` and `agent.on()`, `restoreChat`, `toUIMessageStream`, the in-process adapter stream, the remote sink, the chat bridge and a chat approval card. The record keeps it raw; everything else is redacted once, when it is written, and a read never redacts a stored field a second time. See [limits](./limits.md) for why the record keeps it.
 
 ```ts
 import { createAgent, redactSecrets } from '@byatlas/agent-sdk'
@@ -21,7 +21,7 @@ const agent = createAgent({
 
 `redactSecrets` removes the exact values you name and the common credential shapes: GitHub tokens, AWS access keys, JWTs, bearer headers, `sk-` keys, Google API keys, a password inside a URL and a private key block. A value of eight characters or more is replaced wherever it appears; a shorter value only as a whole token. A long number is replaced; a short number, such as a project id, is left alone.
 
-A streamed delta is held back until the trailing token can no longer grow into a secret. `ghp_` in one delta and the rest of the token in the next still match, and the held text is released at the end of the block. Every stream does this: the exported event stream, the UI stream, the adapter stream, the chat reply and the remote sink. A consumer never sees a partial secret while it streams.
+A streamed delta is held back until the trailing token can no longer grow into a secret. `ghp_` in one delta and the rest of the token in the next still match, and the held text is released at the end of the block, the step or the turn. An interrupted, aborted or failed turn releases it too, so the tail is never lost. Every stream does this: the exported event stream, the UI stream, the adapter stream, the chat reply and the remote sink. A consumer never sees a partial secret while it streams.
 
 ```ts
 for await (const event of agent.events()) {
@@ -101,7 +101,7 @@ cp node_modules/@byatlas/agent-sdk/examples/redaction.ts .
 GITHUB_TOKEN=ghp_example bun redaction.ts
 ```
 
-The printed chunks contain `[secret removed]` and no part of the token. Then call `agent.history()` in your own script and search the JSON: the row holds the placeholder, not the secret. Search the raw store rows as well: the `tool-called` row keeps the token for the loop, and another `history()` call rewrites it again.
+The printed chunks contain `[secret removed]` and no part of the token. Then call `agent.history()` in your own script and search the JSON: the row holds the placeholder, not the secret. Search the raw store rows as well: the `tool-called` row keeps the token for the loop, and a `history()` call rewrites it on the way out.
 
 The rule is a pattern, not a proof. A secret with no recognisable shape and no named value gets through. Name every secret you know, and treat the store as sensitive anyway.
 

@@ -1,5 +1,6 @@
 import { type Redact } from '../redact'
-import { redactedWireEvent } from '../redact-event'
+import { agentEventEgressOf } from '../redact-event'
+import type { AgentEvent } from '../events'
 import type { EventSink, RemoteAuth, RemoteBatch, RemoteEvent, SinkStats } from './types'
 
 export const FLUSH_BYTES = 32 * 1024
@@ -53,6 +54,7 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
   let queueBytes = 0
   let seq = 0
   const epoch = crypto.randomUUID()
+  const egress = agentEventEgressOf(options.redact)
   let timer: unknown = null
   let inflight: Promise<void> | null = null
   let closed = false
@@ -110,6 +112,18 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
     }
   }
 
+  const enqueue = (event: RemoteEvent): void => {
+    const bytes = bytesOf(event)
+    if (queueBytes + bytes > maxBufferBytes) {
+      counters.dropped += 1
+      return
+    }
+    queue.push(event)
+    queueBytes += bytes
+    if (queueBytes >= flushBytes || event.type === 'turn-end') void flush()
+    else schedule()
+  }
+
   const flush = (): Promise<void> => {
     if (inflight !== null) return inflight
     inflight = drain().finally(() => {
@@ -129,21 +143,10 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
   return {
     push(event) {
       if (closed) return
-      const safe =
-        options.redact === undefined
-          ? event
-          : (redactedWireEvent(event, options.redact) as RemoteEvent)
-      const bytes = bytesOf(safe)
-      if (queueBytes + bytes > maxBufferBytes) {
-        counters.dropped += 1
-        return
-      }
-      queue.push(safe)
-      queueBytes += bytes
-      if (queueBytes >= flushBytes || safe.type === 'turn-end') void flush()
-      else schedule()
+      for (const outward of egress(event as AgentEvent)) enqueue(outward as RemoteEvent)
     },
     async close() {
+      for (const outward of egress.flush()) enqueue(outward as RemoteEvent)
       closed = true
       clearScheduled()
       while (inflight !== null || queue.length > 0) {
