@@ -1,5 +1,5 @@
 import { BrowserActionError } from './browser-action-page.js'
-import { CHANGE_CAP, changeOf, formatSnapshot, interactiveOf } from './browser-snapshot.js'
+import { CHANGE_CAP, changeOf, formatSnapshot, comparableOf } from './browser-snapshot.js'
 import { runInWorld } from './browser-action-world.js'
 import { snapshotWalker } from './browser-snapshot-walker.js'
 
@@ -163,7 +163,7 @@ export const newDocumentOf = async ({ webContents, signal }) => {
 export const baselineOf = async ({ webContents, signal }) => {
   try {
     const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
-    return interactiveOf(data)
+    return comparableOf(data)
   } catch {
     return undefined
   }
@@ -187,7 +187,7 @@ export const messageAfterAction = async ({ webContents, signal, head, before, wa
   if (before === undefined) return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   let after
   try {
-    after = interactiveOf(
+    after = comparableOf(
       await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal }),
     )
   } catch {

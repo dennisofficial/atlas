@@ -110,8 +110,8 @@ export const formatSnapshot = ({ data, full = false, cap = SNAPSHOT_CAP, header 
   return lines.join('\n')
 }
 
-export const interactiveOf = (data) => {
-  const items = visibleItemsOf({ items: itemsOf(data), full: false })
+export const comparableOf = (data) => {
+  const items = visibleItemsOf({ items: itemsOf(data), full: true })
   return {
     items,
     lines: items.map((item) => item.line),

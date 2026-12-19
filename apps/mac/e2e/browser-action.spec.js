@@ -164,6 +164,38 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
           `Captured ${result.zoom.screenshot.size.width}x${result.zoom.screenshot.size.height} viewport`,
         )
 
+        expect(result.form.snapshot).toContain(
+          `combobox "Business Type" @${result.form.business} value="-Select One-"`,
+        )
+        expect(result.form.snapshot).toContain('  - option "-Select One-" selected')
+        expect(result.form.snapshot).toContain('  - option "Babysitting in Own Home"')
+        expect(result.form.snapshot).toContain('  - option "Other Income"')
+        expect(result.form.snapshot).toContain('option "Country 30"')
+        expect(result.form.snapshot).not.toContain('option "Country 31"')
+        expect(result.form.snapshot).toContain(
+          `(15 more options: snapshot ref ${result.form.country} to list them all)`,
+        )
+        expect(result.form.scoped).toContain('option "Country 45"')
+        expect(result.form.snapshot).toMatch(/textbox "Start date" @e\d+ value="12\/13\/2020"/)
+        expect(result.form.snapshot).toMatch(/checkbox @e\d+ checked disabled/)
+        expect(result.form.snapshot).toMatch(/clickable "Yes, I do" @e\d+/)
+        expect(result.form.snapshot).not.toMatch(/clickable @e/)
+        expect(result.form.snapshot).not.toContain('clickable @e')
+        expect(result.form.guessed.ok).toBe(false)
+        expect(result.form.guessed.message).toContain(
+          `Ref ${result.form.business} has no option "self-employed". Pick one by its label: "-Select One-", "Babysitting in Home of Another"`,
+        )
+        expect(result.form.ambiguous.ok).toBe(false)
+        expect(result.form.ambiguous.message).toBe(
+          `"babysitting" matches several options in ${result.form.business}. Pick one by its label: "Babysitting in Home of Another", "Babysitting in Own Home".`,
+        )
+        expect(result.form.partial.ok).toBe(true)
+        expect(result.form.partial.message).toContain(
+          `Selected "Farming or Fishing" in ${result.form.business}.`,
+        )
+        expect(result.form.businessValue).toBe('v3')
+        expect(result.form.clicked.message).toContain('- text: End date must be after 01/01/2019.')
+
         expect(result.nextPage.ok).toBe(true)
         expect(result.nextPage.message).toContain(
           `Clicked ${result.refs.next} (link "Second page").`,
@@ -178,7 +210,7 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         expect(result.hidden.click.after).toBe(result.hidden.click.before + 1)
         expect(result.hidden.fill).toEqual({ ok: true, value: 'hidden@example.com' })
         expect(result.hidden.press.ok).toBe(true)
-        expect(result.hidden.press.submits).toBe(2)
+        expect(result.hidden.press.submits).toBe(1)
         expect(result.hidden.screenshot.ok).toBe(true)
         expect(result.hidden.screenshot.signature).toBe('ffd8')
         expect(result.hidden.screenshot.bytes).toBeGreaterThan(1000)
