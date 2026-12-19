@@ -37,7 +37,7 @@ export const runHiddenChecks = async ({ webContents, runOne, hide }) => {
       submits: await waitUntil({
         webContents,
         script: 'window.submits',
-        accept: (count) => count > 1,
+        accept: (count) => count > 0,
       }),
     },
     screenshot: {

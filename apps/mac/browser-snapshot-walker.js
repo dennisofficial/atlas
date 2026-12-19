@@ -54,7 +54,11 @@ export const snapshotWalker = (scopeRef) => {
   ])
   const CONTROL_SELECTOR =
     'a[href],button,input,select,textarea,summary,[role],[tabindex],[contenteditable="true"]'
+  const FIELD_SELECTOR =
+    'a[href],button,input:not([type="hidden"]),select,textarea,[contenteditable="true"],[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="textbox"],[role="combobox"],[role="option"],[role="tab"],[role="menuitem"]'
   const ITEM_LIMIT = 5000
+  const OPTION_LIMIT = 30
+  const SCOPED_OPTION_LIMIT = 1000
   const NODE_LIMIT = 20000
   const TEXT_LIMIT = 300
   const items = []
@@ -102,6 +106,30 @@ export const snapshotWalker = (scopeRef) => {
     return states.length === 0 ? `${head} @${ref}` : `${head} @${ref} ${states.join(' ')}`
   }
 
+  const optionLine = (option) => {
+    const label = globalThis.atlasPageCap(
+      globalThis.atlasPageSquash(option.label || option.textContent),
+      80,
+    )
+    const states = []
+    if (option.selected) states.push('selected')
+    if (option.disabled) states.push('disabled')
+    return states.length === 0 ? `option "${label}"` : `option "${label}" ${states.join(' ')}`
+  }
+
+  const pushOptions = (select, depth) => {
+    const options = Array.from(select.options).filter((option) => !option.hidden)
+    const limit = select === scoped ? SCOPED_OPTION_LIMIT : OPTION_LIMIT
+    for (const option of options.slice(0, limit)) push(depth, 'control', optionLine(option))
+    const rest = options.length - limit
+    if (rest > 0)
+      push(
+        depth,
+        'control',
+        `(${rest} more options: snapshot ref ${globalThis.atlasPageRef(select)} to list them all)`,
+      )
+  }
+
   const walk = (node, depth) => {
     if (exhausted()) return
     if (node.nodeType === 3) {
@@ -129,9 +157,14 @@ export const snapshotWalker = (scopeRef) => {
     if (blockOf(el)) flush()
     if (CONTROL_ROLES.has(role)) {
       push(depth, 'control', controlLine(el, role))
+      if (tag === 'SELECT') pushOptions(el, depth + 1)
       return
     }
-    if (role === undefined && globalThis.atlasPageClickable(el)) {
+    if (
+      role === undefined &&
+      globalThis.atlasPageClickable(el) &&
+      !Array.from(el.querySelectorAll(FIELD_SELECTOR)).some(visible)
+    ) {
       push(depth, 'control', controlLine(el, 'clickable'))
       return
     }

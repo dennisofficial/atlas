@@ -73,19 +73,34 @@ export const readField = ({ ref, limit }) => {
 export const chooseOption = ({ ref, text }) => {
   const el = globalThis.atlasPageLookup(ref)
   if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  if (el.tagName !== 'SELECT') return { error: `Ref ${ref} is not a select` }
+  if (el.tagName !== 'SELECT')
+    return {
+      error: `Ref ${ref} is not a native select. Click it to open its list, then snapshot to find the option.`,
+    }
+  const labelOf = (option) => globalThis.atlasPageSquash(option.label || option.textContent)
   const wanted = globalThis.atlasPageSquash(text).toLowerCase()
-  const options = Array.from(el.options)
+  const options = Array.from(el.options).filter((option) => !option.disabled)
+  const containing =
+    wanted === '' ? [] : options.filter((option) => labelOf(option).toLowerCase().includes(wanted))
   const chosen =
     options.find((option) => option.value === text) ??
-    options.find(
-      (option) => globalThis.atlasPageSquash(option.textContent).toLowerCase() === wanted,
-    )
-  if (chosen === undefined) return { error: `Ref ${ref} has no option matching that text` }
+    options.find((option) => labelOf(option).toLowerCase() === wanted) ??
+    (containing.length === 1 ? containing[0] : undefined)
+  if (chosen === undefined) {
+    const listed = (containing.length > 1 ? containing : options).slice(0, 60)
+    const names = listed.map((option) => `"${labelOf(option)}"`).join(', ')
+    const rest = (containing.length > 1 ? containing : options).length - listed.length
+    const more = rest > 0 ? ` and ${rest} more` : ''
+    const head =
+      containing.length > 1
+        ? `"${text}" matches several options in ${ref}`
+        : `Ref ${ref} has no option "${text}"`
+    return { error: `${head}. Pick one by its label: ${names}${more}.` }
+  }
   chosen.selected = true
   el.dispatchEvent(new Event('input', { bubbles: true }))
   el.dispatchEvent(new Event('change', { bubbles: true }))
-  return { ok: true, label: globalThis.atlasPageSquash(chosen.textContent) }
+  return { ok: true, label: labelOf(chosen) }
 }
 
 export const scrollToRef = (ref) => {

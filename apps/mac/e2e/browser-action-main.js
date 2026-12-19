@@ -3,6 +3,8 @@ import { createServer } from 'node:http'
 import { app } from 'electron'
 
 import { runBackgroundChecks, runHiddenChecks } from './browser-action-background.js'
+import { FORM_PAGE } from './browser-action-form-page.js'
+import { runFormChecks } from './browser-action-forms.js'
 import { openBrowserFixture } from './browser-action-pane.js'
 import { NEXT_PAGE, PAGE } from './browser-action-pages.js'
 import { refOf, sleep, valueOf, waitUntil } from './browser-action-support.js'
@@ -12,7 +14,8 @@ const serve = () =>
   new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-      response.end(request.url === '/next' ? NEXT_PAGE : PAGE)
+      const pages = { '/next': NEXT_PAGE, '/form': FORM_PAGE }
+      response.end(pages[request.url] ?? PAGE)
     })
     server.once('error', reject)
     server.listen(0, '127.0.0.1', () => resolve(server))
@@ -228,6 +231,12 @@ const run = async () => {
       clicksBefore: clicksBeforeZoom,
       screenshot: { ok: zoomedShot.ok, message: zoomedShot.message, size: zoomedSize },
     }
+
+    webContents.setZoomFactor(1)
+    await sleep(120)
+    report.form = await runFormChecks({ url: `http://127.0.0.1:${port}/form`, webContents, runOne })
+    await runOne({ action: 'navigate', url })
+    await sleep(120)
 
     report.hidden = await runHiddenChecks({ webContents, runOne, hide })
     report.background = await runBackgroundChecks({ url, openBackground })

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { changeOf, formatSnapshot, interactiveOf, visibleItemsOf } from '../browser-snapshot.js'
+import { changeOf, formatSnapshot, comparableOf, visibleItemsOf } from '../browser-snapshot.js'
 
 const data = (items, extra = {}) => ({
   items,
@@ -78,14 +78,16 @@ describe('formatting a snapshot', () => {
     expect(text.split('\n')[1]).toBe(`URL: https://example.org/${'u'.repeat(280)}`)
   })
 
-  test('reads the interactive lines a diff compares', () => {
-    const interactive = interactiveOf(data(landing))
-    expect(interactive.lines).toEqual([
+  test('compares controls and page text in a diff', () => {
+    const comparable = comparableOf(data(landing))
+    expect(comparable.lines).toEqual([
       'heading "MCP servers" [h1]',
       'main @e1',
+      'text: Atlas loads MCP servers from …',
       'button "Add" @e2',
+      'form @e3',
     ])
-    expect(interactive.url).toBe('https://example.org/mcp')
+    expect(comparable.url).toBe('https://example.org/mcp')
     expect(visibleItemsOf({ items: landing, full: false })).toHaveLength(3)
   })
 })
