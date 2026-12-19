@@ -10,7 +10,7 @@ Run a coding agent inside a Node.js or Bun application with the Vercel AI SDK. N
 
 Prefer the documentation shipped with the installed version:
 - `node_modules/@byatlas/agent-sdk/docs/README.md` lists the guides.
-- `node_modules/@byatlas/agent-sdk/docs/reference.md` lists public signatures, options and return types.
+- `node_modules/@byatlas/agent-sdk/docs/reference.md` lists the root signatures, options and return types. One `docs/reference-<entry>.md` page covers each subpath.
 - `node_modules/@byatlas/agent-sdk/examples/` contains complete, typechecked examples.
 
 When your client doesn't discover package instructions automatically, add this line to your project's `AGENTS.md`:

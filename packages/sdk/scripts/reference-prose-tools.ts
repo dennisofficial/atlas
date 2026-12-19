@@ -21,11 +21,11 @@ const claimMembers = {
     'The Cloud settings a successful call changed, so the host reloads what depends on them.',
 }
 
-export const toolGroups: readonly ReferenceGroupProse[] = [
+export const coreToolGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Tools',
     intro:
-      'The prebuilt tools `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Import other symbols from `@byatlas/agent-sdk`. Pass AI SDK tools or `ToolDefinition` instances in `tools`. Every tool call the model makes is dispatched through the loop, so limits, approvals and the event stream see it.',
+      'The prebuilt tools `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools` and are documented on the tools reference page. Import other symbols from `@byatlas/agent-sdk`. Pass AI SDK tools or `ToolDefinition` instances in `tools`. Every tool call the model makes is dispatched through the loop, so limits, approvals and the event stream see it.',
     entries: [
       {
         name: 'ToolDefinition',
@@ -104,6 +104,32 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
         name: 'TOOL_SEARCH_NAME',
         summary: 'The name of the built-in tool the model calls to discover a deferred tool.',
       },
+    ],
+  },
+  {
+    title: 'Events',
+    intro:
+      'Subscribe with `agent.on(kind, listener)` or read the stream with `agent.events()`. Every kind carries the narrow member for that name.',
+    entries: [
+      {
+        name: 'AgentEvent',
+        summary:
+          'The event union: live step events, appended core events and the turn outcome. Read custom plugin rows from `history()`.',
+      },
+      {
+        name: 'AgentEventOf',
+        summary: 'The member of `AgentEvent` for one kind, which is what a listener receives.',
+      },
+    ],
+  },
+]
+
+export const toolsPageGroups: readonly ReferenceGroupProse[] = [
+  {
+    title: 'Prebuilt tools',
+    intro:
+      'Import these from `@byatlas/agent-sdk/tools`. Each one resolves every path inside a root or a sandbox session, and each runs through the same dispatcher as your own tools.',
+    entries: [
       {
         name: 'bashTool',
         summary:
@@ -129,22 +155,6 @@ export const toolGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'PathOutsideRootError',
         summary: 'A `fileTools` path resolved outside its root.',
-      },
-    ],
-  },
-  {
-    title: 'Events',
-    intro:
-      'Subscribe with `agent.on(kind, listener)` or read the stream with `agent.events()`. Every kind carries the narrow member for that name.',
-    entries: [
-      {
-        name: 'AgentEvent',
-        summary:
-          'The event union: live step events, appended core events and the turn outcome. Read custom plugin rows from `history()`.',
-      },
-      {
-        name: 'AgentEventOf',
-        summary: 'The member of `AgentEvent` for one kind, which is what a listener receives.',
       },
     ],
   },

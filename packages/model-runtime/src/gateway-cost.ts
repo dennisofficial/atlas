@@ -6,10 +6,7 @@ const numberOf = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined
 }
 
-/**
- * The dollars the AI Gateway reports for a call: the charged `cost`, or its `marketCost` when the
- * gateway sends only that.
- */
+/** The dollars the AI Gateway reports: the charged `cost`, else its `marketCost`. */
 export const gatewayCostOf = (
   metadata: SharedV4ProviderMetadata | undefined,
 ): number | undefined => {

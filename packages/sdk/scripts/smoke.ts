@@ -64,6 +64,7 @@ execFileSync(
     '@modelcontextprotocol/sdk@1',
     '@vercel/sandbox@5',
     '@ai-sdk/react@4',
+    '@opentelemetry/api@^1.10.0',
     '@opentelemetry/sdk-node',
     '@opentelemetry/sdk-trace-base',
     'react@19',

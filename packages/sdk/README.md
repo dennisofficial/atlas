@@ -40,8 +40,8 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 | `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
 | `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                  |
 
-The workspace names start with `@dltech/atlas-sdk` (`@dltech/atlas-sdk/tools`, `/sandbox`, `/sandbox/vercel`, `/sandbox/eve`, `/workflow`, `/remote`, `/folder`, `/chat`);
-the npm package renames them to `@byatlas/agent-sdk`.
+The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/folder` and `@dltech/atlas-sdk/chat`.
+The npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities
 
@@ -179,7 +179,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 - [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 
-The packed package ships these guides, a generated `docs/reference.md` and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
+The packed package ships these guides, a generated `docs/reference.md` for the root entry point and one `docs/reference-*.md` page per subpath, and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
 
 ## Release
 

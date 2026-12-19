@@ -1,3 +1,6 @@
+import { sdkGuideLabels } from './sdk-guide-labels'
+import { sdkReferenceLabels } from './sdk-reference-labels'
+
 export const sdkLabels: Record<string, string[]> = {
   index: [
     'Use the Atlas agent loop in your own application. No Atlas Cloud account is required.',
@@ -224,9 +227,6 @@ export const sdkLabels: Record<string, string[]> = {
     'privacy',
   ],
   limits: ['Check what the SDK leaves to your application.', 'Understand SDK limits'],
-  reference: [
-    'Signatures, options and return types from the public TypeScript exports.',
-    'Look up an SDK function',
-    'API reference',
-  ],
+  ...sdkGuideLabels,
+  ...sdkReferenceLabels,
 }

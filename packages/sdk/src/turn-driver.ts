@@ -1,49 +1,17 @@
-import {
-  isResumableOf,
-  outstandingApprovalOf,
-  type EventDraft,
-  type IdPort,
-  type ThreadId,
-} from '@dltech/atlas-core'
-import {
-  ETurnStatus,
-  OPERATOR_STOP_REASON,
-  type LoopTurnRunner,
-  type TurnOutcome,
-} from '@dltech/atlas-agent'
+import { isResumableOf, outstandingApprovalOf } from '@dltech/atlas-core'
+import { ETurnStatus, OPERATOR_STOP_REASON, type TurnOutcome } from '@dltech/atlas-agent'
 import { answerApproval, type ApprovalAnswer } from './approvals'
-import type { TurnControls } from './controls'
-import type { EventHub } from './events'
-import type { SdkIntake } from './intake'
 import { laneDraftOf } from './lanes'
 import { EAgentStatus, type AgentStatus } from './lifecycle'
 import { withOwnership } from './ownership'
 import { driveThread, recoverThread } from './recovery'
 import { RunningTurn } from './running-turn'
-import { RuntimeBusyError, type AgentRuntime, type RuntimeLease } from './runtime'
-import type { SdkRecord } from './store-record'
+import { RuntimeBusyError, type RuntimeLease } from './runtime'
 import { ThreadLifecycle } from './thread-lifecycle'
-import type { Tooling } from './tools'
 import type { SendInput, TurnResult } from './types'
+import type { TurnDriverArgs } from './turn-driver-types'
 
-export type TurnDriverArgs<T> = {
-  runner: LoopTurnRunner
-  intake: SdkIntake
-  hub: EventHub
-  threadId: ThreadId
-  record: SdkRecord
-  ids: IdPort
-  tooling: Tooling
-  runtime: AgentRuntime | undefined
-  controls: TurnControls
-  reportTurn: (outcome: TurnOutcome) => void
-  result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
-  resolveModel: () => Promise<unknown>
-  interruptedOutcome: () => TurnOutcome
-  resetResult?: (() => void) | undefined
-  settledResult?: (() => boolean) | undefined
-  continueTurn?: ((outcome: TurnOutcome) => Promise<readonly EventDraft[] | undefined>) | undefined
-}
+export type { TurnDriverArgs } from './turn-driver-types'
 
 type Request = { input?: SendInput; answer?: ApprovalAnswer; cancel?: boolean }
 

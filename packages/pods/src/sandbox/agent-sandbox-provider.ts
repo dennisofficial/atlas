@@ -25,10 +25,7 @@ export type SandboxStopOptions = {
   readonly state?: SandboxState | undefined
 }
 
-/**
- * The lifecycle the SDK needs from a sandbox, cut down from the pod `SandboxProvider`. A provider
- * starts a runtime on first use and resumes it from the state the thread log kept.
- */
+/** The lifecycle the SDK needs from a sandbox: start on first use and resume from stored state. */
 export abstract class AgentSandboxProvider {
   abstract readonly name: string
   /** Bump when the state shape changes incompatibly; recorded state from another version starts fresh. */
