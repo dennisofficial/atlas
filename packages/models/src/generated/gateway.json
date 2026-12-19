@@ -2648,6 +2648,34 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "meta/muse-glimmer-1.5"
+    },
+    "label": "Muse Glimmer 1.5",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf",
+      "video"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1.2,
+      "cacheReadPerMillion": 0.04
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "meta/muse-glimmer-30b"
     },
     "label": "Muse Glimmer 30B",
@@ -2848,30 +2876,6 @@
     "cost": {
       "inputPerMillion": 0.3,
       "outputPerMillion": 1.2
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "minimax/minimax-m2.7"
-    },
-    "label": "MiniMax M2.7",
-    "api": "ai-gateway",
-    "contextWindow": 204800,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 131072,
-    "cost": {
-      "inputPerMillion": 0.3,
-      "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.06
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
     }
   },
   {
@@ -3212,24 +3216,6 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "moonshotai/kimi-k2"
-    },
-    "label": "Kimi K2 Instruct",
-    "api": "ai-gateway",
-    "contextWindow": 131072,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 131072,
-    "cost": {
-      "inputPerMillion": 0.57,
-      "outputPerMillion": 2.3
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
       "modelId": "moonshotai/kimi-k2.5"
     },
     "label": "Kimi K2.5",
@@ -3244,12 +3230,6 @@
     "cost": {
       "inputPerMillion": 0.6,
       "outputPerMillion": 3
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
     }
   },
   {
@@ -5176,32 +5156,6 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "openai/o1"
-    },
-    "label": "o1",
-    "api": "ai-gateway",
-    "contextWindow": 200000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 100000,
-    "cost": {
-      "inputPerMillion": 15,
-      "outputPerMillion": 60,
-      "cacheReadPerMillion": 7.5
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
       "modelId": "openai/o3-mini"
     },
     "label": "o3-mini",
@@ -5216,32 +5170,6 @@
       "inputPerMillion": 1.1,
       "outputPerMillion": 4.4,
       "cacheReadPerMillion": 0.55
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "openai/o4-mini"
-    },
-    "label": "o4-mini",
-    "api": "ai-gateway",
-    "contextWindow": 200000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 100000,
-    "cost": {
-      "inputPerMillion": 1.1,
-      "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.275
     },
     "effort": {
       "low": "low",
@@ -6065,36 +5993,6 @@
     "effort": {
       "off": "none",
       "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "thinkingmachines/inkling"
-    },
-    "label": "Inkling",
-    "api": "ai-gateway",
-    "contextWindow": 256000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 256000,
-    "cost": {
-      "inputPerMillion": 1,
-      "outputPerMillion": 4.05,
-      "cacheReadPerMillion": 0.17
-    },
-    "effort": {
-      "off": "none",
-      "minimal": "minimal",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh",
-      "max": "max"
     }
   },
   {
