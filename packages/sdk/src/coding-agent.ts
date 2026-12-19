@@ -28,7 +28,7 @@ class CodingPrompt extends PromptFragment {
     if (active.has('skill')) lines.push('Load a relevant skill before planning the work.')
     if (active.has('agent_spawn')) {
       lines.push(
-        'Pass a self-contained brief to agent_spawn. It waits for the reply.',
+        'Pass a self-contained brief to agent_spawn. It runs in the background and its answer arrives as a notice.',
         guidance.delegate,
       )
     }

@@ -2,6 +2,8 @@ import {
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
+  spawnStepKeyOf,
+  spawnsInStepOf,
   type ActiveWorktree,
   type ToolOutcome,
   type ToolRun,
@@ -19,7 +21,6 @@ import {
 import { crewRefusal } from './outcome'
 import { discoverRepoAgentTypes, type RepoAgentTypes } from './repo-agent-types'
 import { repoAgentTypesOf } from './resource'
-import { spawnsInStepOf, spawnStepKeyOf } from './spawn-group'
 import { planTarget, provenanceIn } from './worktree-plan'
 
 const sharedWorktreeOf = (args: {

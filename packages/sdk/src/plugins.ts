@@ -46,6 +46,7 @@ export const BUILTIN_PLUGIN_NAMES: ReadonlySet<string> = new Set([
 
 export type SdkPodContext = PluginPodContext & {
   deliver?: (input: SendInput) => Promise<unknown>
+  busy?: () => boolean
 }
 
 const unsupported =
@@ -90,6 +91,7 @@ export const buildPlugins = (args: {
   threadId: ThreadId
   newRunId: () => RunId
   deliver: (input: SendInput) => Promise<unknown>
+  busy: () => boolean
 }): PluginComposition => {
   const composed = composePod(args.plugins.map((plugin) => plugin.pod))
   const { record, intake, threadId } = args
@@ -97,6 +99,7 @@ export const buildPlugins = (args: {
   const context = {
     sessionId: args.sessionId,
     deliver: args.deliver,
+    busy: args.busy,
     workspaceDirectory: args.workspaceDirectory,
     control,
     crew: EMPTY_CREW,

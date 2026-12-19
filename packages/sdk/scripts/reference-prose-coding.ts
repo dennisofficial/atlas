@@ -71,10 +71,17 @@ export const codingPlugins: ReferenceGroupProse = {
     {
       name: 'subAgentsPlugin',
       summary:
-        'Adds `agent_spawn`. Each call waits for a new child thread and returns its answer or failure.',
+        'Adds `agent_spawn`. Each call starts a new child thread in the background and returns a receipt; the child’s answer or failure arrives as a notice that starts or joins a turn.',
       members: {
         options: 'Explicit child capabilities. Nothing is inherited from the parent’s tool set.',
+        close: 'Interrupt every running child and deliver no further endings.',
       },
+    },
+    {
+      name: 'SubAgentsPlugin',
+      summary:
+        'A plugin that runs every child in this process. It does not restore a running child after a restart.',
+      members: { ...slots, close: 'Interrupt every running child and deliver no further endings.' },
     },
     {
       name: 'SubAgentsPluginOptions',

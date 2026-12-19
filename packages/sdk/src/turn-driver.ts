@@ -57,6 +57,10 @@ export class TurnDriver<T> {
     return this.send(input)
   }
 
+  busy(): boolean {
+    return this.running !== undefined
+  }
+
   async send(input: SendInput): Promise<TurnResult<T>> {
     const running = this.running
     if (!running) return this.start({ input })
