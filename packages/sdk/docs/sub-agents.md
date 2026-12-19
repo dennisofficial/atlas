@@ -108,10 +108,12 @@ model step starts a child at once. The tool result is the receipt, not the answe
 ```
 
 Endings arrive through the plugin's `deliver` seam as a notice (`lane: 'system-notice'`, from
-`sub-agent`). A notice that arrives while the parent is idle starts a turn. A notice that arrives
-during a turn joins that turn, so a parent that is already working sees a finished child in its next
-model step instead of waiting. A child that pauses for approval, fails or stops reports that in its
-ending instead of text, and that ending arrives at once.
+`sub-agent`). A notice that arrives while the parent is idle starts a turn. With an in-memory store,
+a notice that arrives during a turn joins that turn, so a parent that is already working sees a
+finished child in its next model step instead of waiting. With a durable runtime, a mid-turn join
+is never claimed: the ending waits with its group and goes into the runtime inbox when the group
+ends, so the worker picks it up with the next `resume()`. A child that pauses for approval, fails or
+stops reports that in its ending instead of text, and that ending arrives at once.
 
 `subAgentsPlugin` returns a `SubAgentsPlugin`: the usual `Plugin` plus `close()`. Call it at
 shutdown, in a `finally`. `close()` is terminal: it interrupts running children, refuses later
@@ -140,8 +142,9 @@ Two groups can run at once. If one turn spawns two slow children and the next tu
 ones, the fast group wakes the parent first with only its own endings, and the slow group wakes it
 again when its last child ends.
 
-The parent is never kept in the dark: a group whose siblings still run shows its finished children
-in any turn the parent already runs, and the next turn you start carries them as a notice.
+The parent is never kept in the dark: in memory, a group whose siblings still run shows its finished
+children in any turn the parent already runs, and the next turn you start carries them as a notice.
+A durable runtime shows the group only when it ends.
 
 ## The delegate recipe
 

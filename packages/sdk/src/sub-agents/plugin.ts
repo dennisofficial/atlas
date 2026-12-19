@@ -11,7 +11,7 @@ export type SubAgentsPlugin = Plugin & { close(): Promise<void> }
 
 export const subAgentsPlugin = (options: SubAgentsPluginOptions): SubAgentsPlugin => {
   const runsByContext = new WeakMap<SdkPodContext, SubAgentRuns>()
-  const allRuns = new Set<SubAgentRuns>()
+  const activeRuns = new Set<SubAgentRuns>()
   let closed = false
 
   const runsOf = (ctx: SdkPodContext): SubAgentRuns => {
@@ -21,14 +21,16 @@ export const subAgentsPlugin = (options: SubAgentsPluginOptions): SubAgentsPlugi
     if (ctx.deliverIntoRunning === undefined) throw new Error('Sub-agents require an SDK agent')
     const deliver = ctx.deliver
     const deliverIntoRunning = ctx.deliverIntoRunning
-    const runs = new SubAgentRuns({
+    let runs: SubAgentRuns
+    runs = new SubAgentRuns({
       options,
       deliver,
       deliverIntoRunning,
-      closed,
+      closed: () => closed,
+      activate: () => activeRuns.add(runs),
+      deactivate: () => activeRuns.delete(runs),
     })
     runsByContext.set(ctx, runs)
-    allRuns.add(runs)
     return runs
   }
 
@@ -51,7 +53,7 @@ export const subAgentsPlugin = (options: SubAgentsPluginOptions): SubAgentsPlugi
     ...plugin,
     close: async () => {
       closed = true
-      await Promise.all([...allRuns].map((runs) => runs.close()))
+      await Promise.all([...activeRuns].map((runs) => runs.close()))
     },
   }
 }

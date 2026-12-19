@@ -1,16 +1,19 @@
 import { OPERATOR_STOP_REASON, PauseSignal } from '@dltech/atlas-agent'
 import type { RuntimeLease } from './runtime'
 import type { ThreadLifecycle } from './thread-lifecycle'
+import { TurnGate } from './turn-gate'
 import type { SendInput, TurnResult } from './types'
 
 export class RunningTurn<T> {
   readonly controller = new AbortController()
   readonly pause = new PauseSignal()
-  sealed = false
+  readonly gate: TurnGate
   finishing = false
   stopping = false
-  revision = 0
+  modelSteps = 0
   opening: SendInput[] | undefined
+  settledResult: TurnResult<T> | undefined
+  settling: Promise<void> = Promise.resolve()
   private ready = false
   private lease: RuntimeLease | undefined
   private intent: Promise<number> | undefined
@@ -18,12 +21,20 @@ export class RunningTurn<T> {
   readonly result: Promise<TurnResult<T>>
 
   constructor(args: {
-    input: SendInput | undefined
+    inputs: readonly SendInput[]
     lifecycle: ThreadLifecycle
+    enqueue: (input: SendInput) => void
     run: (turn: RunningTurn<T>) => Promise<TurnResult<T>>
   }) {
-    this.opening = args.input === undefined ? [] : [args.input]
+    this.opening = [...args.inputs]
     this.lifecycle = args.lifecycle
+    this.gate = new TurnGate((input) => {
+      if (this.opening) {
+        this.opening.push(input)
+        return
+      }
+      args.enqueue(input)
+    })
     this.result = Promise.resolve().then(() => args.run(this))
   }
 
@@ -55,9 +66,8 @@ export class RunningTurn<T> {
     return this.stopping || this.controller.signal.reason === OPERATOR_STOP_REASON
   }
 
-  acceptsInput(): boolean {
-    if (this.sealed || this.finishing || this.stopping) return false
-    return !this.controller.signal.aborted
+  get accepting(): boolean {
+    return this.gate.accepting && !this.finishing && !this.stopping && !this.cancelled
   }
 
   async settleCancellation(): Promise<void> {

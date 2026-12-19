@@ -40,21 +40,21 @@ export class SubAgentRuns {
   private readonly groups = new SpawnGroups()
   private readonly runs = new Set<Promise<void>>()
   private tail: Promise<void> = Promise.resolve()
-  private closed: boolean
+  private closed = false
 
   constructor(
     private readonly args: {
       options: SubAgentsPluginOptions
       deliver: (input: SendInput) => Promise<unknown>
       deliverIntoRunning: (input: SendInput) => Promise<boolean>
-      closed?: boolean
+      closed: () => boolean
+      activate: () => void
+      deactivate: () => void
     },
-  ) {
-    this.closed = args.closed ?? false
-  }
+  ) {}
 
   spawn(args: SpawnArgs): SpawnResult {
-    if (this.closed) {
+    if (this.args.closed()) {
       return { ok: false, reason: 'This agent is closed, so no sub-agent was started.' }
     }
     const agentId = `sub-agent-${args.idempotencyKey}`
@@ -62,6 +62,7 @@ export class SubAgentRuns {
     const groupSize = spawnsInStepOf(args.events)
     const groupKey = spawnStepKeyOf(args.events) ?? agentId
     this.children.set(agentId, child)
+    if (this.children.size === 1) this.args.activate()
     this.groups.open({ key: groupKey, agentId })
     this.start({ child, agentId, brief: args.brief })
     return {
@@ -76,7 +77,7 @@ export class SubAgentRuns {
   }
 
   takeHeldDrafts(): readonly EventDraft[] {
-    if (this.closed) return []
+    if (this.args.closed()) return []
     const endings = this.groups.takeHeld()
     if (endings.length === 0) return []
     return [laneDraftOf(this.noticeOf(endingsTextOf(endings)))]
@@ -120,12 +121,13 @@ export class SubAgentRuns {
   private async run(args: { child: Agent; agentId: string; brief: string }): Promise<void> {
     const ending = await this.endingOf(args)
     this.children.delete(args.agentId)
-    if (this.closed) return
+    if (this.children.size === 0) this.args.deactivate()
+    if (this.args.closed()) return
     await this.serialize(() => this.settleAndDeliver(ending))
   }
 
   private async settleAndDeliver(ending: SubAgentEnding): Promise<void> {
-    if (this.closed) return
+    if (this.args.closed()) return
     const endings = await this.groups.settle({
       ending,
       join: async (joined) => this.args.deliverIntoRunning(this.noticeOf(endingsTextOf(joined))),
