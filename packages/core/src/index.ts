@@ -172,6 +172,7 @@ export * from './agents/superseded-endings'
 export * from './agents/resume'
 export * from './agents/crew-standing'
 export * from './agents/crew-fold'
+export * from './agents/spawn-group'
 
 export * from './lifecycle/lifecycle'
 export * from './pod/agent37-sizes'

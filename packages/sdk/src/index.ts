@@ -160,6 +160,8 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     threadId,
     newRunId: () => ids.nextRunId(),
     deliver: (input) => driver.deliver(input),
+    deliverIntoRunning: (input) => driver.deliverIntoRunning(input),
+    busy: () => driver.busy(),
   })
   const tooling = buildTooling({
     definitions: [...toolDefinitionsOf(options.tools), ...plugin.tools],
