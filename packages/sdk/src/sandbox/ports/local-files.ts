@@ -22,13 +22,17 @@ import { matchesGlob } from '../../prebuilt/glob'
 import { PathOutsideRootError } from '../../prebuilt/paths'
 
 const filesUnder = async (root: string, signal?: AbortSignal): Promise<readonly string[]> => {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true })
   const files: string[] = []
-  for (const entry of entries) {
+  const pending = [root]
+  for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
     signal?.throwIfAborted()
-    if (entry.isFile()) files.push(join(entry.parentPath ?? root, entry.name))
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      if (entry.isFile()) files.push(path)
+      else if (entry.isDirectory()) pending.push(path)
+    }
   }
-  return files
+  return files.sort()
 }
 
 const insideOf = (root: string, target: string): boolean =>

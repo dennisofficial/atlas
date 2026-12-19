@@ -109,6 +109,21 @@ describe('local sandbox confinement', () => {
       await sandbox.close()
     }
   })
+
+  test('the file listing does not walk an in-root symlink outside the root', async () => {
+    const root = await directory()
+    const outsideDirectory = await directory()
+    await writeFile(join(outsideDirectory, 'outside.txt'), 'OUTSIDE_CONTENT')
+    await symlink(outsideDirectory, join(root, 'escape'))
+    await writeFile(join(root, 'inside.txt'), 'INSIDE_CONTENT')
+    const sandbox = localOf(root)
+    try {
+      const files = await sandbox.files()
+      expect(await files.glob({ pattern: '**/*', cwd: root })).toEqual([join(root, 'inside.txt')])
+    } finally {
+      await sandbox.close()
+    }
+  })
 })
 
 describe.skipIf(process.getuid?.() !== 0)('unprivileged sandbox confinement', () => {
