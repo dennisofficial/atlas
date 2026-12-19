@@ -156,7 +156,7 @@ describe('generateReference', () => {
   test('keeps the page a readable size and regenerates deterministically', () => {
     const again = generateReference()
     expect(again).toBe(reference)
-    expect(reference.length).toBeLessThan(100_000)
+    expect(reference.length).toBeLessThan(110_000)
   }, 30_000)
 })
 

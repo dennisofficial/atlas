@@ -1,0 +1,207 @@
+import type { UIMessageChunk } from 'ai'
+import {
+  loopStateOf,
+  outstandingApprovalOf,
+  type Event,
+  type RecordEvent,
+} from '@dltech/atlas-core'
+
+import type { AgentEvent } from '../events'
+import { EAgentStatus, type AgentStatus } from '../lifecycle'
+import { noRedaction, type Redact } from '../redact'
+import { coreEventsOf } from '../store-record'
+import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredToolResult } from './chat-types'
+
+/** A live agent event, or one stored thread row. A remote event is the same object after JSON. */
+export type UiEvent = AgentEvent | RecordEvent
+
+/** What `toUIMessageStream` accepts. Only `type` is read, so an event parsed from JSON fits. */
+export type UiStreamSource =
+  | readonly RecordEvent[]
+  | AsyncIterable<{ type: string }>
+  | Iterable<{ type: string }>
+
+export type UiStreamOptions = RestoreChatOptions & {
+  /** Rewrite text, tool input and tool output before it reaches the UI. */
+  redact?: Redact | undefined
+  /** The thread status when replaying stored rows. Without it an outstanding approval is found in the rows. */
+  status?: AgentStatus | undefined
+}
+
+export const FAILED_TOOL_TEXT = 'The tool call failed.'
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+export const redactOf = (redact: Redact | undefined): Redact => redact ?? noRedaction
+
+export type StoredRow = Event | RecordEvent
+
+export const rowOf = (item: UiEvent): StoredRow | undefined => {
+  if (item.type === 'event') return item.event
+  return 'seq' in item && typeof item.seq === 'number' ? item : undefined
+}
+
+export const statusOfRows = (rows: readonly unknown[]): AgentStatus => {
+  const state = loopStateOf({ events: coreEventsOf(rows) })
+  const callId = outstandingApprovalOf(state)
+  return callId === undefined
+    ? { status: EAgentStatus.Completed, pendingInputs: 0 }
+    : { status: EAgentStatus.AwaitingApproval, callId, pendingInputs: 0 }
+}
+
+export const redactedText = (args: {
+  redact: Redact
+  kind: 'text' | 'reasoning'
+  text: string
+}): string => {
+  const redacted = args.redact({ text: args.text }, { kind: args.kind })
+  return isRecord(redacted) && typeof redacted.text === 'string' ? redacted.text : args.text
+}
+
+const shownInputOf = (args: { redact: Redact; toolName: string; input: unknown }): unknown =>
+  args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
+
+export const shownOutputOf = (args: {
+  policy: RestoreChatOptions['includeToolResults']
+  callId: string
+  toolName: string
+  output: unknown
+  modelText?: string | undefined
+  redact: Redact
+}): { shown: false } | { shown: true; output: unknown } => {
+  const policy = args.policy
+  if (policy === undefined || policy === false) return { shown: false }
+  const row: RestoredToolResult = {
+    callId: args.callId,
+    toolName: args.toolName,
+    output: args.output,
+    ...(args.modelText === undefined ? {} : { modelText: args.modelText }),
+  }
+  const value = policy === true ? (args.output ?? args.modelText ?? null) : policy(row)
+  if (value === undefined) return { shown: false }
+  return {
+    shown: true,
+    output: args.redact(value, { kind: 'tool-output', toolName: args.toolName }),
+  }
+}
+
+export const shownErrorOf = (args: {
+  policy: RestoreChatOptions['includeToolResults']
+  callId: string
+  toolName: string
+  error: string
+  redact: Redact
+}): string => {
+  const policy = args.policy
+  if (policy === undefined || policy === false) return FAILED_TOOL_TEXT
+  const shown =
+    policy === true
+      ? args.error
+      : policy({ callId: args.callId, toolName: args.toolName, output: undefined })
+  return typeof shown === 'string'
+    ? redactedText({ redact: args.redact, kind: 'text', text: shown })
+    : FAILED_TOOL_TEXT
+}
+
+type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
+
+export const toolChunks = (args: {
+  callId: string
+  toolName: string
+  input: unknown
+  state: ToolPart['state']
+  redact: Redact
+  output?: unknown
+  errorText?: string
+  approval?: { id: string; requestReason?: string | undefined }
+}): UIMessageChunk[] => {
+  const input = shownInputOf({ redact: args.redact, toolName: args.toolName, input: args.input })
+  const chunks: UIMessageChunk[] = [
+    {
+      type: 'tool-input-available',
+      toolCallId: args.callId,
+      toolName: args.toolName,
+      input,
+      dynamic: true,
+    },
+  ]
+  if (args.state === 'output-error')
+    return [
+      ...chunks,
+      {
+        type: 'tool-output-error',
+        toolCallId: args.callId,
+        errorText: args.errorText ?? FAILED_TOOL_TEXT,
+      },
+    ]
+  if (args.state === 'output-denied')
+    return [...chunks, { type: 'tool-output-denied', toolCallId: args.callId }]
+  if (args.state === 'output-available') {
+    const output = args.redact(args.output, { kind: 'tool-output', toolName: args.toolName })
+    return [...chunks, { type: 'tool-output-available', toolCallId: args.callId, output }]
+  }
+  if (args.state === 'approval-requested' && args.approval !== undefined) {
+    const reason = args.approval.requestReason
+    return [
+      ...chunks,
+      {
+        type: 'tool-approval-request',
+        approvalId: args.approval.id,
+        toolCallId: args.callId,
+        ...(reason === undefined || reason === '' ? {} : { reason }),
+      },
+    ]
+  }
+  return chunks
+}
+
+export const blockChunks = (args: {
+  id: string
+  kind: 'text' | 'reasoning'
+  text: string
+  redact: Redact
+}): UIMessageChunk[] => {
+  const text = redactedText({ redact: args.redact, kind: args.kind, text: args.text })
+  if (args.kind === 'text')
+    return [
+      { type: 'text-start', id: args.id },
+      { type: 'text-delta', id: args.id, delta: text },
+      { type: 'text-end', id: args.id },
+    ]
+  return [
+    { type: 'reasoning-start', id: args.id },
+    { type: 'reasoning-delta', id: args.id, delta: text },
+    { type: 'reasoning-end', id: args.id },
+  ]
+}
+
+const partChunks = (args: { part: ChatPart; index: number; redact: Redact }): UIMessageChunk[] => {
+  const part = args.part
+  const id = `p${args.index}`
+  if (part.type === 'text')
+    return blockChunks({ id, kind: 'text', text: part.text, redact: args.redact })
+  if (part.type === 'reasoning')
+    return blockChunks({ id, kind: 'reasoning', text: part.text, redact: args.redact })
+  if (part.type !== 'dynamic-tool') return []
+  return toolChunks({
+    callId: part.toolCallId,
+    toolName: part.toolName,
+    input: part.input,
+    state: part.state,
+    redact: args.redact,
+    ...(part.state === 'output-available' ? { output: part.output } : {}),
+    ...(part.state === 'output-error' ? { errorText: part.errorText } : {}),
+    ...(part.state === 'approval-requested' ? { approval: part.approval } : {}),
+  })
+}
+
+export const messageChunks = (args: { message: ChatMessage; redact: Redact }): UIMessageChunk[] => {
+  if (args.message.role !== 'assistant') return []
+  const chunks: UIMessageChunk[] = [{ type: 'start', messageId: args.message.id }]
+  for (const [index, part] of args.message.parts.entries())
+    chunks.push(...partChunks({ part, index, redact: args.redact }))
+  if (args.message.metadata !== undefined)
+    chunks.push({ type: 'message-metadata', messageMetadata: args.message.metadata })
+  return chunks
+}

@@ -17,7 +17,7 @@ import {
   type RestoredChat,
 } from '../index'
 
-type ChatTools = Pick<CreateAgentOptions, 'tools' | 'toolApproval'>
+type ChatTools = Pick<CreateAgentOptions, 'tools' | 'toolApproval' | 'redact'>
 
 export type Chat = {
   agent: (args: { steps: readonly ScriptedModelStep[] } & ChatTools) => Agent

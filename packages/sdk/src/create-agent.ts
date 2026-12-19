@@ -82,6 +82,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
   const record = new SdkRecord({
     ids,
     store,
+    redact: options.redact,
     bodySchema: createEventBodySchema({ pluginBodies: plugins.flatMap((plugin) => plugin.events) }),
     onEvents: (events) => {
       for (const event of events) hub.emit({ type: 'event', event })
@@ -216,5 +217,6 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     events: () => hub.events(),
     history,
     lastText: async () => lastAssistantText(await history()),
+    ...(options.redact === undefined ? {} : { redact: options.redact }),
   }
 }

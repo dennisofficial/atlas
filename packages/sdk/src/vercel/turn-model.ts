@@ -128,6 +128,7 @@ export class AtlasTurnModel<T = unknown> implements LanguageModelV4 {
         call: this.call,
         signal: options.abortSignal,
         emit: (part) => parts.push(part),
+        redact: this.agent.redact,
       })
       this.settle(turn)
       return {
@@ -155,6 +156,7 @@ export class AtlasTurnModel<T = unknown> implements LanguageModelV4 {
             call,
             signal: options.abortSignal,
             emit,
+            redact: agent.redact,
           })
           this.settle(turn)
           controller.enqueue({

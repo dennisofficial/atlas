@@ -1,5 +1,27 @@
 export { asAiSdkAgent, type AtlasAiSdkAgent } from './vercel'
 export { restoreChat, type RestoredChat, type RestoreChatOptions } from './vercel/chat'
+/** Turn live, stored or remote agent events into AI SDK UI message chunks, or one Response. */
+export {
+  liveEvents,
+  toUIMessageStream,
+  uiMessageStreamResponse,
+  type LiveEventsOptions,
+  type UiEvent,
+  type UiStreamOptions,
+  type UiStreamSource,
+} from './vercel/ui-stream'
+/** Rewrite secrets before they reach the store, the UI or the wire. */
+export {
+  noRedaction,
+  redactSecrets,
+  redactValues,
+  SECRET_PATTERNS,
+  type Redact,
+  type RedactContext,
+  type RedactKind,
+  type RedactSecretsOptions,
+  type SecretPattern,
+} from './redact'
 export * from './lifecycle'
 export {
   EToolApproval,

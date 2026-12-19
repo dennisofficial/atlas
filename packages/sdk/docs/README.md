@@ -7,7 +7,7 @@
 ## What are you building?
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [turn on the coding plugins](./plugins.md#ready-made-plugins), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
-- **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react) and [read committed events](./events.md) after a reconnect.
+- **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react), [draw a saved or remote run](./ui-stream.md) and [read committed events](./events.md) after a reconnect.
 - **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [validate the final answer](./controls.md#validate-the-final-reply).
 - **Automated workflow:** [Choose which tools can run](./controls.md#decide-which-tools-can-run), [set a budget](./controls.md#bound-a-turn) and [handle a failed turn](./troubleshooting.md).
 - **Workflow app:** [Run the agent on the Workflow SDK](./workflow.md), one durable step per turn, and answer approvals through a hook.
@@ -18,6 +18,12 @@
 Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`.
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
+
+## Stream, transport and secrets
+
+- [Draw a run with the AI SDK UI](./ui-stream.md): replay a stored thread or follow a live turn as UI chunks.
+- [Run the agent in one process and draw it in another](./remote.md): post the events, receive them and enqueue a message.
+- [Keep secrets out of the store and the screen](./redaction.md): redact text, tool input and tool output before the store, the UI and the wire.
 
 ## Plugins
 
