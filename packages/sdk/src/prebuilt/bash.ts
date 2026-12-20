@@ -8,8 +8,6 @@ import type { AgentFileSystemPort, ProcessPort } from '@dltech/atlas-core'
 import type { BashOutput } from '@dltech/atlas-tools/bash-tool-output'
 import { tool, type ToolSet } from 'ai'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { z } from 'zod'
-
 import { sessionOf } from '../sandbox/files-adapter'
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
