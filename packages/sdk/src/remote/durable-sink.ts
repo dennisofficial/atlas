@@ -4,6 +4,8 @@ import { agentEventEgressOf, type AgentEventEgress } from '../redact-event'
 import { bytesOf, liveBatchesOf, planRowsOf } from './durable-batches'
 import type { DurableEventSinkOptions } from './durable-options'
 import { FLUSH_BYTES, MAX_BUFFER_BYTES } from './sink'
+import { acceptedOf, headersOf } from './post'
+import { sleepOf, unrefedTimer } from './timers'
 import type {
   DurableEventSink,
   DurableLogRow,
@@ -27,9 +29,8 @@ const isEndEvent = (event: { type: string }): boolean =>
   event.type === 'turn-end' || event.type === 'step-end'
 
 /**
- * Post the agent's durable log to one URL. Every row is read from `agent.history()` by `seq` and
- * resent after a crash or an outage until the server accepts it; the server drops a row it already
- * has. Live chunks ride along as a best-effort tail and never carry or reorder a log row.
+ * Post the agent's durable log to one URL. Every row is read from `agent.history()` and resent
+ * until the server accepts it. Live chunks ride along as a best-effort tail.
  */
 export const durableEventSink = (options: DurableEventSinkOptions): DurableEventSink => {
   const doFetch = options.fetch ?? fetch
@@ -39,8 +40,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS
   const maxRetryDelayMs = options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS
   const closeTimeoutMs = options.closeTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS
-  const setTimer =
-    options.setTimer ?? ((callback: () => void, ms: number) => setTimeout(callback, ms))
+  const setTimer = options.setTimer ?? unrefedTimer
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as Timer))
   const egress: AgentEventEgress = agentEventEgressOf(options.redact)
   const policy = options.policy === undefined ? undefined : eventPolicyEgressOf(options.policy)
@@ -60,6 +60,12 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const stopped = new Promise<void>((resolve) => {
     release = resolve
   })
+  const sleep = sleepOf({
+    setTimer,
+    clearTimer,
+    stopped,
+    wait: options.wait,
+  })
   const counters = { batches: 0, events: 0, failed: 0, dropped: 0 }
 
   const clearScheduled = (): void => {
@@ -68,36 +74,19 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     timer = null
   }
 
-  const pause = async (ms: number): Promise<void> => {
-    const sleep =
-      options.wait === undefined
-        ? new Promise<void>((resolve) => setTimeout(resolve, ms))
-        : options.wait(ms)
-    await Promise.race([sleep, stopped])
-  }
-
-  const headersOf = async (): Promise<Record<string, string>> => {
-    const extra = options.headers === undefined ? {} : await options.headers()
-    return {
-      'content-type': 'application/json',
-      ...(options.token === undefined ? {} : { authorization: `Bearer ${options.token}` }),
-      ...extra,
-    }
-  }
-
   const post = async (batch: RemoteBatch): Promise<boolean> => {
     for (let attempt = 0; ; attempt += 1) {
       if (closed) return false
       try {
         const response = await doFetch(options.url, {
           method: 'POST',
-          headers: await headersOf(),
+          headers: await headersOf(options),
           body: JSON.stringify(batch),
         })
-        if (response.ok) return true
+        if (await acceptedOf(response)) return true
       } catch {}
       counters.failed += 1
-      await pause(Math.min(retryDelayMs * 2 ** attempt, maxRetryDelayMs))
+      await sleep.wait(Math.min(retryDelayMs * 2 ** attempt, maxRetryDelayMs))
     }
   }
 
@@ -106,7 +95,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     try {
       const response = await doFetch(options.url, {
         method: 'POST',
-        headers: await headersOf(),
+        headers: await headersOf(options),
         body: JSON.stringify(batch),
       })
       return response.ok
@@ -174,11 +163,15 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     }
   }
 
-  const sendDurable = async (): Promise<'sent' | 'empty' | 'failed'> => {
+  const sendDurable = async (): Promise<'sent' | 'empty' | 'failed' | 'blocked'> => {
     const rows = await rowsAfter()
     if (rows.length === 0) {
       pending = 0
       return 'empty'
+    }
+    if (liveWaiting() || egress.holding()) {
+      pending = rows.length
+      return 'blocked'
     }
     const plan = planRowsOf({
       rows,
@@ -203,6 +196,11 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     return 'sent'
   }
 
+  const liveWaiting = (): boolean => queue.some((event) => !isEndEvent(event))
+
+  const waitsForLive = (outcome: 'sent' | 'empty' | 'failed' | 'blocked'): boolean =>
+    outcome !== 'sent' && !(outcome === 'blocked' && liveWaiting())
+
   const drain = async (): Promise<void> => {
     const pendingPush = (): boolean => {
       if (!dirty) return false
@@ -221,7 +219,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
             continue
           }
           const outcome = await sendDurable()
-          if (outcome !== 'sent' && !pendingPush()) return
+          if (waitsForLive(outcome) && !pendingPush()) return
           continue
         }
         if (end > 0) {
@@ -231,7 +229,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
         const rows = await rowsAfter()
         if (rows.length > 0) {
           const outcome = await sendDurable()
-          if (outcome === 'failed' && !pendingPush()) return
+          if (waitsForLive(outcome) && !pendingPush()) return
           continue
         }
         await postLive(takeQueued())
@@ -276,6 +274,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       stopping = true
       clearScheduled()
       for (const outward of egress.flush()) enqueue(outward as RemoteEvent)
+      sleep.cancel()
       const timeoutMs = args.timeoutMs ?? closeTimeoutMs
       if (timeoutMs > 0) {
         let handle: ReturnType<typeof setTimeout> | undefined

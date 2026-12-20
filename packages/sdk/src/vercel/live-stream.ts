@@ -20,6 +20,7 @@ import {
   type UiEvent,
   type UiStreamOptions,
 } from './ui-chunks'
+import { noticeChunkOf } from './stream-notice'
 import { eventPolicyMarkOf } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
@@ -184,6 +185,8 @@ const handle = (args: {
   stream: ReturnType<typeof textStreamOf>
 }): UIMessageChunk[] => {
   const item = asItem(args.item)
+  const notice = noticeChunkOf({ item, redact: redactOf(args.options.redact) })
+  if (notice.length > 0) return notice
   const row = rowOf(item)
   if (row?.type === 'run-failed') args.state.failure = row.failure.message
   if (row !== undefined) {

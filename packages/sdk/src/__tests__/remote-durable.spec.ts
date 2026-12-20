@@ -31,7 +31,7 @@ describe('the durable handlers', () => {
     const again = await handler(post('http://app.test/events', batch))
 
     expect(await first.json()).toEqual({ stored: true })
-    expect(await again.json()).toEqual({ stored: false })
+    expect(await again.json()).toEqual({ stored: false, duplicate: true })
     expect(seen).toEqual([batch])
   })
 

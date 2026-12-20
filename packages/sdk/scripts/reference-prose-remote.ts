@@ -34,7 +34,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'AppendResult',
         summary:
-          'What an append callback stored: `stored` for a new batch, `duplicate` for one it already has, or an object that also names the cursor of the last stored event.',
+          'What an append callback stored: `stored` for a new batch, `duplicate` for one it already has, `declined` for a batch it deliberately did not store, or an object with `stored`, an optional `duplicate` and the cursor of the last stored event. Only `stored` and `duplicate` let a sink advance its cursor.',
       },
       {
         name: 'EventBatchHandlerOptions',
@@ -42,13 +42,13 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         members: {
           ...authMembers,
           append:
-            'Write one batch. Key the rows on `(streamId, row id)` from `batchRowsOf`, so a resent row is a duplicate instead of a second row. Return the cursor the store assigned when a reader needs to resume.',
+            'Write one batch. Key the rows on `(streamId, row id)` from `batchRowsOf`, so a resent row is a duplicate instead of a second row. Return `duplicate` for a row the store already has, which lets the sink advance; a `{ stored: false }` decline keeps the sink retrying.',
         },
       },
       {
         name: 'eventBatchHandler',
         summary:
-          'A fetch handler that stores event batches in your database, for a sandbox that owns the loop. It validates and size-limits a batch like `eventsHandler`, and answers `{ stored }`: `true` for a new batch, `false` for a duplicate, with the cursor when `append` returns one.',
+          'A fetch handler that stores event batches in your database, for a sandbox that owns the loop. It validates and size-limits a batch like `eventsHandler`, and answers `{ stored }`: `true` for a new batch, `{ stored: false, duplicate: true }` for a verified duplicate, `{ stored: false, duplicate: false }` for a declined batch, with the cursor when `append` returns one.',
         members: {
           options: 'The auth and the append callback.',
         },
@@ -197,7 +197,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         summary: 'The in-memory meeting point between an event sink and its readers.',
         members: {
           accept:
-            'Stores one batch. A batch whose number is not newer under its epoch is a duplicate, and so is a row whose id the stream already holds.',
+            'Stores one batch. A batch whose number is not newer under its epoch is a duplicate, and so is a row whose id the stream already holds or whose log `seq` is not above the highest stored.',
           subscribe: 'Reads the events of one stream, starting after `after` events.',
           cursor:
             'Counts the events stored for one stream, including the oldest that were dropped.',

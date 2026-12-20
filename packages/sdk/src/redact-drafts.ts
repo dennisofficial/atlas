@@ -42,10 +42,16 @@ const redactedBodyOf = (args: { body: Body; redact: Redact; options: RedactBodyO
   if (body.type === 'tool-called')
     return args.options.keepToolInput === true
       ? body
-      : { ...body, input: toolInputOf({ input: body.input, toolName: body.name, redact }) }
+      : {
+          ...body,
+          name: textOf(body.name, redact, 'text'),
+          input: toolInputOf({ input: body.input, toolName: body.name, redact }),
+        }
+  if (body.type === 'tool-dispatched') return { ...body, name: textOf(body.name, redact, 'text') }
   if (body.type === 'tool-result')
     return {
       ...body,
+      name: textOf(body.name, redact, 'text'),
       output: toolOutputOf({ output: body.output, toolName: body.name, redact }),
       ...(body.modelText === undefined
         ? {}
@@ -54,19 +60,27 @@ const redactedBodyOf = (args: { body: Body; redact: Redact; options: RedactBodyO
         ? {}
         : { error: { message: textOf(body.error.message, redact, 'text') } }),
     }
-  if (body.type === 'tool-denied') return { ...body, reason: textOf(body.reason, redact, 'text') }
+  if (body.type === 'tool-denied')
+    return {
+      ...body,
+      name: textOf(body.name, redact, 'text'),
+      reason: textOf(body.reason, redact, 'text'),
+    }
   if (body.type === 'approval-requested')
     return { ...body, reason: textOf(body.reason, redact, 'text') }
   if (body.type === 'tool-parked')
-    return body.request === undefined
-      ? body
-      : {
-          ...body,
-          request: redact(body.request, {
-            kind: 'tool-input',
-            toolName: body.name,
-          }) as typeof body.request,
-        }
+    return {
+      ...body,
+      name: textOf(body.name, redact, 'text'),
+      ...(body.request === undefined
+        ? {}
+        : {
+            request: redact(body.request, {
+              kind: 'tool-input',
+              toolName: body.name,
+            }) as typeof body.request,
+          }),
+    }
   return body
 }
 

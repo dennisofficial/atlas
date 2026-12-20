@@ -16,8 +16,9 @@ export const envelopeBytesOf = (args: { streamId: string; epoch: string; seq: nu
     events: [],
   })
 
-const markerOf = (): RemoteEvent => ({
+const markerOf = (row: DurableLogRow): RemoteEvent => ({
   type: 'stream-error',
+  id: `oversized:${row.id ?? String(row.seq)}`,
   message: TOO_LARGE_TEXT,
   dropped: 1,
 })
@@ -75,7 +76,7 @@ export const planRowsOf = (args: {
     const rowBytes = rowEvents.reduce((sum, event) => sum + bytesOf(event) + 1, 0)
     if (bytes + rowBytes > MAX_BATCH_BYTES) {
       if (events.length > 0) break
-      const marker = markerOf()
+      const marker = markerOf(row)
       events.push(marker)
       bytes += bytesOf(marker) + 1
       lastSeq = row.seq

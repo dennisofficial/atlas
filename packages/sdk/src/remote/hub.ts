@@ -1,6 +1,5 @@
 import { rowIdOf } from './server'
 import type { RemoteBatch, RemoteEvent } from './types'
-
 export type AcceptResult = 'stored' | 'duplicate'
 
 type Reader = { index: number; lagged: boolean }
@@ -10,6 +9,7 @@ type Stream = {
   base: number
   ids: Set<string>
   idOrder: string[]
+  lastRowSeq: number | undefined
   epochs: Map<string, number>
   touched: number
   readers: Set<Reader>
@@ -51,6 +51,14 @@ const RETAINED_FACTOR = 4
 
 const DEFAULT_MAX_STREAMS = 100
 
+const rowSeqOf = (event: RemoteEvent): number | undefined => {
+  const seq = (event as { seq?: unknown }).seq
+  if (typeof seq === 'number') return seq
+  if (event.type !== 'event') return undefined
+  const inner = (event as { event?: { seq?: unknown } }).event
+  return typeof inner?.seq === 'number' ? inner.seq : undefined
+}
+
 const laggedEventOf = (args: { dropped: number }): RemoteEvent => ({
   type: 'stream-error',
   message: 'The reader fell too far behind and missed events.',
@@ -81,6 +89,7 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
       base: 0,
       ids: new Set(),
       idOrder: [],
+      lastRowSeq: undefined,
       epochs: new Map(),
       touched: clock,
       readers: new Set(),
@@ -126,6 +135,10 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
       const fresh: RemoteEvent[] = []
       for (const event of batch.events) {
         const id = rowIdOf(event)
+        const seq = rowSeqOf(event)
+        if (seq !== undefined && stream.lastRowSeq !== undefined && seq <= stream.lastRowSeq)
+          continue
+        if (seq !== undefined) stream.lastRowSeq = seq
         if (id === undefined) fresh.push(event)
         else if (!stream.ids.has(id)) {
           stream.ids.add(id)

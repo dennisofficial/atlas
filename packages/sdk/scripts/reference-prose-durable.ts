@@ -38,7 +38,8 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
             'The agent whose durable log is the record. Its `history()` rows are what the server keeps.',
           policy:
             'Withhold, summarise or keep each sensitive field. It applies to a resent row too.',
-          redact: 'Rewrite each row before it is queued.',
+          redact:
+            'Rewrite each row before it is queued. It also covers a retained tool name on the durable and the live path.',
           fetch: 'A fetch implementation. Defaults to the global `fetch`.',
           batchSize:
             'Rows per POST. Defaults to 200. A batch is also split by bytes so the receiver accepts it.',
@@ -57,7 +58,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'durableEventSink',
         summary:
-          'Post the agent’s durable log to one URL. It starts reading the log on creation and polls it while open, so a restarted VM sends its backlog without a new event. A row is resent after a crash or an outage until the server accepts it, and the reason it can be resent is the row id: the server drops a row it already has. Live chunks ride along as a best-effort tail; the log is the record.',
+          'Post the agent’s durable log to one URL. It starts reading the log on creation and polls it while open, so a restarted VM sends its backlog without a new event. A row is resent after a crash or an outage until the server answers `stored` or `duplicate`, and the reason it can be resent is the row id: the server drops a row it already has. A durable row waits until its run’s live text has been sent, and an oversized row becomes one stable notice. Live chunks ride along as a best-effort tail; the log is the record.',
         members: {
           options: 'The URL, the stream, the agent and the retry limits.',
         },
@@ -79,7 +80,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           events: 'Events the receiver accepted.',
           failed: 'Attempts that failed and are being retried.',
           dropped:
-            'Live events dropped because the buffer was full, or a stored event too large for one body.',
+            'Live events dropped because the buffer was full, or a stored event too large for one body. An oversized row leaves one `stream-error` marker with a stable id.',
           cursor: 'The `seq` of the last durable row the server accepted.',
           pending: 'Durable rows the log holds after the cursor, which the sink has not sent yet.',
         },
