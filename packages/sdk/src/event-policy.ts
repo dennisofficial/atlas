@@ -41,6 +41,7 @@ const streamErrorOf = (args: { event: RemoteEvent; policy: EventPolicy }): Remot
           args.policy.includeErrorText === false ? WITHHELD_ERROR_TEXT : String(args.event.message),
       }),
   ...(args.event.dropped === undefined ? {} : { dropped: args.event.dropped }),
+  ...(typeof args.event.seq === 'number' ? { seq: args.event.seq } : {}),
 })
 
 export type EventPolicyEgress = ((item: { type: string }) => readonly RemoteEvent[]) & {

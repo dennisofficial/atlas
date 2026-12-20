@@ -48,6 +48,8 @@ export const isRecordRow = (row: StoredRow | undefined): row is RecordEvent =>
 
 export const rowOf = (item: UiEvent): StoredRow | undefined => {
   if (item.type === 'event') return item.event
+  const type: string = item.type
+  if (type === 'stream-error') return undefined
   return 'seq' in item && typeof item.seq === 'number' ? item : undefined
 }
 

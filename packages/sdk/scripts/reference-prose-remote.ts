@@ -17,6 +17,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         members: {
           id: 'The durable row id, when the event comes from the agent’s log. A resend keeps it.',
           type: 'The event kind.',
+          seq: 'Set on a `stream-error` that stands in for a withheld log row: that row’s log `seq`, which a whole-log resend dedups on.',
         },
       },
       {
@@ -49,9 +50,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         name: 'eventBatchHandler',
         summary:
           'A fetch handler that stores event batches in your database, for a sandbox that owns the loop. It validates and size-limits a batch like `eventsHandler`, and answers `{ stored }`: `true` for a new batch, `{ stored: false, duplicate: true }` for a verified duplicate, `{ stored: false, duplicate: false }` for a declined batch, with the cursor when `append` returns one.',
-        members: {
-          options: 'The auth and the append callback.',
-        },
+        members: { options: 'The auth and the append callback.' },
       },
       {
         name: 'InboxMessage',

@@ -196,7 +196,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     return 'sent'
   }
 
-  const liveWaiting = (): boolean => queue.some((event) => !isEndEvent(event))
+  const liveWaiting = (): boolean => queue.length > 0 && queue.findIndex(isEndEvent) !== 0
 
   const waitsForLive = (outcome: 'sent' | 'empty' | 'failed' | 'blocked'): boolean =>
     outcome !== 'sent' && !(outcome === 'blocked' && liveWaiting())

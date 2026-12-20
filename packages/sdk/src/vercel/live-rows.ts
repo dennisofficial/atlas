@@ -1,6 +1,6 @@
 import type { UIMessageChunk } from 'ai'
 
-import { closeMessage, startMessage, takeStreamed, appendBlock, type LiveState } from './live-state'
+import { closeMessage, startMessage, takeStreamed, type LiveState } from './live-state'
 import {
   blockChunks,
   inputForPolicy,
@@ -78,7 +78,6 @@ const drawnSuffixOf = (args: {
   const text = redactedText({ redact: args.redact, kind: args.kind, text: suffix })
   const block = args.state.block
   if (block !== undefined && block.kind === args.kind) {
-    appendBlock(args.state, args.kind, text)
     return [
       {
         type: args.kind === 'text' ? 'text-delta' : 'reasoning-delta',

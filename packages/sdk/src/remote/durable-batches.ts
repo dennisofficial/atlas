@@ -21,6 +21,7 @@ const markerOf = (row: DurableLogRow): RemoteEvent => ({
   id: `oversized:${row.id ?? String(row.seq)}`,
   message: TOO_LARGE_TEXT,
   dropped: 1,
+  seq: row.seq,
 })
 
 /** Split live events into bodies the receiver accepts, by serialized bytes. */

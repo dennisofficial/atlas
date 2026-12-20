@@ -7,6 +7,8 @@ export type RemoteEvent = {
   message?: string | undefined
   /** Set on a `stream-error`: how many events the reader missed. */
   dropped?: number | undefined
+  /** Set on a `stream-error` that stands in for a withheld log row: that row's log seq. */
+  seq?: number | undefined
 }
 
 /** One event with the position the consumer's store gave it, so a reader can resume there. */
