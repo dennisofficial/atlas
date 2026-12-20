@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { axTree, fakeContents, signInAx, signInContents } from './browser-action-fixture.js'
+import {
+  axTree,
+  fakeContents,
+  methodCallsOf,
+  signInAx,
+  signInContents,
+} from './browser-action-fixture.js'
 
 const afterButton = () =>
   axTree([
@@ -114,5 +120,45 @@ describe('what changed', () => {
       input: { action: 'click', x: 10, y: 10 },
     })
     expect(result.message).toBe('Clicked 10, 10.\nNothing on the page changed.')
+  })
+})
+
+describe('the baseline cache', () => {
+  test('a snapshot is the baseline of the next action when the page has not mutated', async () => {
+    const fake = signInContents()
+    await runBrowserAction({ webContents: fake.contents, input: { action: 'snapshot' } })
+    const before = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length
+    await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+    })
+    const during = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length - before
+    expect(during).toBe(1)
+  })
+
+  test('reads the page again once a mutation lands between actions', async () => {
+    const fake = signInContents()
+    await runBrowserAction({ webContents: fake.contents, input: { action: 'snapshot' } })
+    fake.state.stamp = { url: fake.state.url, mutations: 3, nodes: 10 }
+    const before = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length
+    await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+    })
+    const during = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length - before
+    expect(during).toBe(2)
+  })
+
+  test('reads the page again when the URL changed', async () => {
+    const fake = signInContents()
+    await runBrowserAction({ webContents: fake.contents, input: { action: 'snapshot' } })
+    fake.state.stamp = { url: 'https://example.org/elsewhere', mutations: 0, nodes: 10 }
+    const before = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length
+    await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+    })
+    const during = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length - before
+    expect(during).toBe(2)
   })
 })

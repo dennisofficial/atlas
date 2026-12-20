@@ -13,12 +13,12 @@ import {
   selectRefOption,
 } from './browser-action-refs.js'
 import {
-  baselineOf,
   messageAfterAction,
   navigationWatch,
   newDocumentOf,
   withObserved,
 } from './browser-action-settle.js'
+import { baselineOf } from './browser-snapshot.js'
 import { uploadAction } from './browser-action-upload.js'
 import { waitAction } from './browser-action-wait.js'
 

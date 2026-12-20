@@ -12,7 +12,7 @@ const CHOOSER_MS = 5000
 
 const KEEP_MS = 60_000
 
-const nameOf = (file, index) => {
+const nameOf = ({ file, index }) => {
   const name = typeof file?.name === 'string' ? file.name.replace(/[^\w.-]/g, '_') : ''
   return name === '' || name === '.' || name === '..' ? `file-${index + 1}` : name
 }
@@ -21,7 +21,7 @@ const writeFilesOf = async ({ files }) => {
   const dir = await mkdtemp(join(tmpdir(), 'atlas-upload-'))
   const written = []
   for (const [index, file] of files.entries()) {
-    const name = nameOf(file, index)
+    const name = nameOf({ file, index })
     const path = join(dir, name)
     await writeFile(path, Buffer.from(String(file?.base64 ?? ''), 'base64'))
     written.push({ name, path })

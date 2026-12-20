@@ -1,5 +1,6 @@
 import { downloadsOf } from './browser-downloads.js'
 import { EEventKind, eventLogOf } from './browser-cdp-events.js'
+import { oneLine } from './browser-line.js'
 
 export const OBSERVE_LINES = 10
 
@@ -16,7 +17,7 @@ const cappedOf = (text) => {
 }
 
 const whereOf = (entry) =>
-  entry.url === '' ? '' : ` (${entry.url}${entry.line > 0 ? `:${entry.line + 1}` : ''})`
+  entry.url === '' ? '' : ` (${oneLine(entry.url)}${entry.line > 0 ? `:${entry.line + 1}` : ''})`
 
 export const consoleLineOf = (entry) =>
   `- [${entry.level}] ${cappedOf(entry.text)}${whereOf(entry)}`

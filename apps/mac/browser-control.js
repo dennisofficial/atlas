@@ -43,7 +43,7 @@ export function createBrowserControl({
 
   const callOnPane = (paneId) => {
     for (const call of activeOf.values()) {
-      if (call.id === paneId) return call
+      if (call.activeId === paneId || call.id === paneId) return call
     }
     return undefined
   }
@@ -205,6 +205,8 @@ export function createBrowserControl({
     } finally {
       if (activeOf.get(sessionId) === call) activeOf.delete(sessionId)
       if (call.id !== undefined) emit({ id: call.id, kind: 'end', human: false, callId })
+      if (call.activeId !== undefined && call.activeId !== call.id)
+        emit({ id: call.activeId, kind: 'end', human: false, callId })
     }
     return withPopupNote(result, call.popups)
   }

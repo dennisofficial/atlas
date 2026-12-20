@@ -4,6 +4,7 @@ import { FORM_PAGE } from './browser-action-form-page.js'
 import {
   FRAME_PAGE,
   FRAME_TOOLS_PAGE,
+  LARGE_PAGE,
   NEXT_PAGE,
   PAGE,
   TOOLS_PAGE,
@@ -30,6 +31,7 @@ const serve = (crossOrigin) =>
         '/next': NEXT_PAGE,
         '/form': FORM_PAGE,
         '/tools': TOOLS_PAGE,
+        '/large': LARGE_PAGE,
         '/frame-same': FRAME_PAGE('Same'),
         '/frame-cross': FRAME_PAGE('Cross'),
       }

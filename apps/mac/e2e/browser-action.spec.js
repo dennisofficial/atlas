@@ -204,6 +204,12 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
 
         expectToolReport(result.tools)
 
+        expect(result.large.navigateOk).toBe(true)
+        expect(result.large.ref).toMatch(/^e\d+$/)
+        expect(result.large.clickOk).toBe(true)
+        expect(result.large.opened).toBe(1)
+        expect(result.large.clickMs).toBeLessThan(8000)
+
         expect(result.nextPage.ok).toBe(true)
         expect(result.nextPage.message).toContain('(link "Second page").')
         expect(result.nextPage.message).toContain('\nNow on Second page — ')

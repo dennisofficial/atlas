@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
+import { createBatchRun } from '../browser-control-batch.js'
 import { TAB_ONE, TAB_TWO, call, click, harness } from './browser-fixture.js'
 
 const batch = ({ steps, tabId = 'tab-1' } = {}) => ({
@@ -191,5 +192,91 @@ describe('batch', () => {
     const result = await h.execute(batch({ steps: [{ action: 'snapshot' }] }))
     expect(result.message).toBe('1. snapshot done\nNew on the page:\n- button "Next" @e4')
     expect(seen[0].action).toBe('snapshot')
+  })
+
+  test('keeps each step observe lines under its own numbered line', async () => {
+    const h = harness({
+      run: async ({ input }) => {
+        if (input.action === 'click')
+          return {
+            ok: true,
+            message: 'Clicked e5.\nNothing on the page changed.',
+            observeLines: ['Console errors:', '- [error] boom'],
+          }
+        return { ok: true, message: 'Filled e7.\nNew on the page:\n- text: Saved' }
+      },
+    })
+    const result = await h.execute(
+      batch({
+        steps: [
+          { action: 'click', ref: 'e5' },
+          { action: 'fill', ref: 'e7', text: 'x' },
+        ],
+      }),
+    )
+    expect(result.message).toBe(
+      [
+        '1. Clicked e5.',
+        'Console errors:',
+        '- [error] boom',
+        '2. Filled e7.',
+        'New on the page:',
+        '- text: Saved',
+      ].join('\n'),
+    )
+  })
+
+  test('stops at its budget and names the step that did not run', async () => {
+    const budgets = []
+    const run = createBatchRun({
+      budgetMs: 40,
+      runStep: async ({ budgetMs }) => {
+        budgets.push(budgetMs)
+        await new Promise((resolve) => setTimeout(resolve, 80))
+        return { ok: true, message: 'click done\n- button "Next" @e4' }
+      },
+    })
+    const call = { signal: new AbortController().signal, controller: new AbortController() }
+    const result = await run({
+      request: {},
+      input: { tabId: 'tab-1', steps: [{ action: 'click' }, { action: 'click' }] },
+      call,
+    })
+    expect(result).toEqual({
+      ok: false,
+      message: ['1. click done', 'Step 2 not run: the batch ran out of time.'].join('\n'),
+    })
+    expect(budgets[0]).toBeGreaterThan(0)
+    expect(budgets[0]).toBeLessThanOrEqual(40)
+  })
+
+  test('Escape on the tab a batch step moved to cancels the batch', async () => {
+    const seen = []
+    const h = harness({
+      run: ({ input, signal }) => {
+        seen.push(input.tabId)
+        if (seen.length === 1) return Promise.resolve({ ok: true, message: 'one done' })
+        return new Promise((resolve) => {
+          signal.addEventListener('abort', () => resolve({ ok: false, message: 'Cancelled' }))
+        })
+      },
+    })
+    const running = h.execute(
+      batch({
+        steps: [
+          { action: 'click', x: 1, y: 2 },
+          { action: 'click', x: 3, y: 4, tabId: 'tab-2' },
+        ],
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(seen).toEqual(['tab-1', 'tab-2'])
+    expect(h.control.key({ input: { type: 'keyDown', key: 'Escape' }, paneId: TAB_TWO })).toBe(true)
+    const result = await running
+    expect(result.ok).toBe(false)
+    expect(result.message).toBe(
+      ['1. one done', 'Step 2 failed: Browser control was taken over'].join('\n'),
+    )
+    expect(h.events).toContainEqual({ id: TAB_TWO, kind: 'end', human: false, callId: 'c1' })
   })
 })

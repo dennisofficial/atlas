@@ -2,6 +2,10 @@ export const CONSOLE_LIMIT = 200
 
 export const NETWORK_LIMIT = 300
 
+export const ALERT_LIMIT = 10
+
+const ALERT_CAP = 240
+
 export const EEventKind = Object.freeze({
   Console: 'console',
   Exception: 'exception',
@@ -21,7 +25,7 @@ const argTextOf = (arg) => {
 
 const textOfArgs = (args) => (Array.isArray(args) ? args.map(argTextOf).join(' ') : '')
 
-const capOf = (text, limit) => (text.length > limit ? text.slice(0, limit) : text)
+const capOf = ({ text, limit }) => (text.length > limit ? text.slice(0, limit) : text)
 
 const entryOf = ({ log, kind, level, text, url, lineNumber, sessionId }) => {
   log.seq += 1
@@ -30,7 +34,7 @@ const entryOf = ({ log, kind, level, text, url, lineNumber, sessionId }) => {
     at: Date.now(),
     kind,
     level,
-    text: capOf(String(text ?? ''), 2000),
+    text: capOf({ text: String(text ?? ''), limit: 2000 }),
     url: typeof url === 'string' ? url : '',
     line: Number.isFinite(Number(lineNumber)) ? Number(lineNumber) : 0,
     sessionId,
@@ -156,14 +160,22 @@ const noteMessage = ({ log, method, params, sessionId }) => {
   if (method === 'Network.loadingFailed') return noteFailed({ log, params })
 }
 
-const noteDialog = ({ log, method, params }) => {
+const noteDialog = ({ log, method, params, sessionId }) => {
   if (method === 'Page.javascriptDialogOpening') {
+    const type = typeof params?.type === 'string' ? params.type : 'alert'
+    const message = typeof params?.message === 'string' ? params.message : ''
+    if (type === 'alert') {
+      log.alerts.push(message.length > ALERT_CAP ? `${message.slice(0, ALERT_CAP)}…` : message)
+      while (log.alerts.length > ALERT_LIMIT) log.alerts.shift()
+      return
+    }
     log.dialog = {
       open: true,
-      type: typeof params?.type === 'string' ? params.type : 'alert',
-      message: typeof params?.message === 'string' ? params.message : '',
+      type,
+      message,
       defaultPrompt: typeof params?.defaultPrompt === 'string' ? params.defaultPrompt : '',
       at: Date.now(),
+      sessionId,
     }
     return
   }
@@ -179,6 +191,7 @@ const logOf = (webContents) => {
     network: [],
     requests: new Map(),
     dialog: null,
+    alerts: [],
     subscribers: new Set(),
   }
   logs.set(webContents, log)
@@ -189,7 +202,7 @@ export const noteCdpEvent = ({ webContents, method, params, sessionId }) => {
   if (webContents === undefined || webContents === null) return
   const log = logOf(webContents)
   noteMessage({ log, method, params, sessionId })
-  noteDialog({ log, method, params })
+  noteDialog({ log, method, params, sessionId })
   for (const handler of log.subscribers) {
     try {
       handler({ method, params, sessionId })
@@ -204,6 +217,12 @@ export const eventLogOf = ({ webContents }) => {
     consoleSince: (marker = 0) => log.console.filter((entry) => entry.seq > marker),
     networkSince: (marker = 0) => log.network.filter((entry) => entry.seq > marker),
     dialog: () => (log.dialog === null ? null : { ...log.dialog }),
+    alerts: () => [...log.alerts],
+    takeAlerts: () => {
+      const taken = [...log.alerts]
+      log.alerts.length = 0
+      return taken
+    },
     clearDialog: () => {
       log.dialog = null
     },

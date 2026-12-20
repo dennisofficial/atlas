@@ -88,6 +88,7 @@ export function atlasScan() {
   }
   const visit = (root) => {
     for (const el of root.querySelectorAll('*')) {
+      if (candidates.length >= 2000) return
       if (consider(el)) continue
       if (el.shadowRoot !== null) visit(el.shadowRoot)
     }

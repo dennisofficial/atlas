@@ -104,7 +104,12 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
     case EBrowserAction.Wait:
       if (input.ref !== undefined && input.gone !== true)
         fail('A wait on a ref waits for it to leave, so set gone to true.')
-      if (input.gone === true && input.ref === undefined) fail('gone applies to a wait on a ref.')
+      if (input.gone === true && input.urlIncludes !== undefined)
+        fail('gone waits for text or a ref to leave, not for a URL.')
+      if (input.gone === true && input.text === undefined && input.ref === undefined)
+        fail('gone waits for text or a ref to leave.')
+      if (input.gone === true && input.text === '' && input.ref === undefined)
+        fail('Supply the text to wait to leave.')
       if (
         (input.text !== undefined ? 1 : 0) +
           (input.ref !== undefined ? 1 : 0) +

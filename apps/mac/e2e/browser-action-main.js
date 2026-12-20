@@ -3,6 +3,7 @@ import { app } from 'electron'
 import { runBackgroundChecks, runHiddenChecks } from './browser-action-background.js'
 import { runExitChecks } from './browser-action-exit.js'
 import { runFrameChecks } from './browser-action-frames.js'
+import { runLargePageChecks } from './browser-action-large.js'
 import { runFormChecks } from './browser-action-forms.js'
 import { runScrollDuringClick } from './browser-action-scroll.js'
 import { openBrowserFixture } from './browser-action-pane.js'
@@ -251,6 +252,12 @@ const run = async () => {
     })
     await sleep(120)
     report.nextLocation = await valueOf(webContents, 'location.pathname')
+
+    report.large = await runLargePageChecks({
+      webContents,
+      runCall: execute,
+      base: `http://127.0.0.1:${port}`,
+    })
 
     report.tools = await runToolChecks({
       webContents,

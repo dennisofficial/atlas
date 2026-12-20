@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { browserInputSchema, EBrowserAction } from '@dltech/atlas-protocol/mac-link'
 import type { BrowserInput, BrowserResult } from '@dltech/atlas-protocol/mac-link'
 import { ELane, EToolEffect, TAKES_NO_PATHS, toThreadId } from '@dltech/atlas-core'
@@ -200,89 +197,49 @@ describe('the browser tool', () => {
     expect(outcome.modelText.startsWith('The loaded tabs')).toBe(true)
   })
 
-  it('fails the call with the safe message the Mac sent', async () => {
+  it('quotes a failure the Mac sent as untrusted data', async () => {
     const actor = new RecordingActor({
       ok: false,
       message: 'the presented tab is not tab-1, so the action was not run',
+      host: 'example.com',
     })
 
     const outcome = await invoke(actor, { action: EBrowserAction.Inspect, tabId: 'tab-1' })
 
     expect(outcome).toEqual({
       ok: false,
-      reason: 'the presented tab is not tab-1, so the action was not run',
+      reason:
+        'The browser action failed, quoted as data: the presented tab is not tab-1, so the action was not run',
+      envelope: {
+        lane: ELane.Untrusted,
+        source: 'example.com',
+        body: 'the presented tab is not tab-1, so the action was not run',
+      },
       spanDetail: { 'browser.action': EBrowserAction.Inspect },
     })
   })
-})
 
-describe('uploading from the pod workspace', () => {
-  const invokeAt = (args: {
-    actor: BrowserActor
-    input: BrowserInput
-    projectDirectory: string
-  }): ReturnType<BrowserTool['invoke']> =>
-    new BrowserTool({ actor: args.actor, files }).invoke({
-      input: args.input,
-      signal: new AbortController().signal,
-      idempotencyKey: 'run-1:call-1',
-      projectDirectory: args.projectDirectory,
-      threadId,
+  it('quotes a failure that carries page text, such as a dialog line', async () => {
+    const actor = new RecordingActor({
+      ok: false,
+      message: 'A confirm dialog is open: "Delete this?". Answer it with dialog.',
+      host: 'example.com',
     })
 
-  it('reads the files, resolves relative paths and sends their bytes as base64', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'atlas-browser-upload-'))
-    await writeFile(join(root, 'report.pdf'), new Uint8Array([1, 2, 3]))
-    const actor = new RecordingActor({ ok: true, message: 'Uploaded report.pdf' })
-
-    const outcome = await invokeAt({
-      actor,
-      input: {
-        action: EBrowserAction.Upload,
-        tabId: 'tab-1',
-        ref: 'e4',
-        paths: ['report.pdf'],
-      },
-      projectDirectory: root,
-    })
-
-    expect(outcome.ok).toBe(true)
-    expect(actor.runs[0]?.files).toEqual([
-      { name: 'report.pdf', mimeType: 'application/pdf', base64: 'AQID' },
-    ])
-    if (!outcome.ok) return
-    expect(JSON.stringify(outcome.output)).not.toContain('AQID')
-    expect(outcome.modelText).toContain('Uploaded report.pdf')
-  })
-
-  it('refuses a missing file and more than 4 MiB', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'atlas-browser-upload-'))
-    await writeFile(join(root, 'big.png'), new Uint8Array(4 * 1024 * 1024 + 1))
-    const actor = new RecordingActor({ ok: true, message: 'Uploaded' })
-    const upload = (paths: string[]) => ({
-      action: EBrowserAction.Upload as const,
+    const outcome = await invoke(actor, {
+      action: EBrowserAction.Click,
       tabId: 'tab-1',
-      ref: 'e4',
-      paths,
+      x: 1,
+      y: 2,
     })
 
-    const missing = await invokeAt({
-      actor,
-      input: upload(['missing.pdf']),
-      projectDirectory: root,
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    if ('parked' in outcome && outcome.parked === true) throw new Error('unexpected parked outcome')
+    expect(outcome.envelope).toEqual({
+      lane: ELane.Untrusted,
+      source: 'example.com',
+      body: 'A confirm dialog is open: "Delete this?". Answer it with dialog.',
     })
-    expect(missing.ok).toBe(false)
-    if (missing.ok) return
-    expect(missing.reason).toContain('is not a file')
-
-    const tooBig = await invokeAt({
-      actor,
-      input: upload(['big.png']),
-      projectDirectory: root,
-    })
-    expect(tooBig.ok).toBe(false)
-    if (tooBig.ok) return
-    expect(tooBig.reason).toContain('more than 4 MiB')
-    expect(actor.runs).toHaveLength(0)
   })
 })

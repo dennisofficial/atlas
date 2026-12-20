@@ -20,12 +20,13 @@ export const createRuns = ({
   humanIdOf,
   takenOverMessage,
 }) => {
-  const runOnTarget = async ({ request, input, call }) => {
+  const runOnTarget = async ({ request, input, call, budgetMs }) => {
     const target = targetOf(request, input)
     if (target.entry === undefined) return failureOf(target.message)
     const { webContents } = target.entry.pane.view
     const id = target.entry.id
     if (humanIdOf() === id) return failureOf(takenOverMessage)
+    call.activeId = id
     const host = hostOf(webContents)
     let outcome
     try {
@@ -37,6 +38,7 @@ export const createRuns = ({
         onPointer: target.presented ? pointerOf({ id, call, webContents }) : undefined,
         files: call.files,
         closeTab: closeTabOf({ call, id, panes }),
+        budgetMs,
       })
     } catch {
       outcome = undefined

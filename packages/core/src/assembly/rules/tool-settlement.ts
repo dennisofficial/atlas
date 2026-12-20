@@ -25,6 +25,13 @@ function wrapEnvelope(args: { text: string; envelope: Envelope }): string {
   )
 }
 
+function wrapFailure(args: { text: string; envelope: Envelope }): string {
+  const wrapped = wrapEnvelope(args)
+  if (wrapped !== args.text) return wrapped
+  const rendered = envelopeOf(args.envelope)
+  return args.text === '' ? rendered : `${args.text}\n${rendered}`
+}
+
 function envelopeOfEvent(event: Settlement): Envelope | undefined {
   if (event.type !== 'tool-result') return undefined
   if (event.envelopeLane === undefined || event.envelopeBody === undefined) return undefined
@@ -59,7 +66,16 @@ export function unsettledResult(call: ToolCallPart): ToolResultPart {
 
 function settlementOutput(event: Settlement): ToolResultPart['output'] {
   if (event.type === 'tool-denied') return { type: 'error-text', value: event.reason }
-  if (event.error !== undefined) return { type: 'error-text', value: event.error.message }
+  if (event.error !== undefined) {
+    const envelope = envelopeOfEvent(event)
+    return {
+      type: 'error-text',
+      value:
+        envelope === undefined
+          ? event.error.message
+          : wrapFailure({ text: event.error.message, envelope }),
+    }
+  }
   if (event.modelParts !== undefined && event.modelParts.length > 0) {
     return { type: 'content', value: event.modelParts }
   }

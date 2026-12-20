@@ -79,14 +79,14 @@ const releaseListeners = (record) => {
   const debugger_ = debuggerOf(record.webContents)
   if (debugger_ === undefined) return
   try {
-    debugger_.removeListener('message', record.onMessage)
-    debugger_.removeListener('detach', record.onDetach)
+    debugger_.removeListener('message', record.handleMessage)
+    debugger_.removeListener('detach', record.handleDetach)
   } catch {
     return
   }
 }
 
-const onDetachOf = (record) => () => {
+const handleDetachOf = (record) => () => {
   record.state = STATE.Detached
   record.childSessions.clear()
   record.childPrep.clear()
@@ -99,8 +99,31 @@ const onDetachOf = (record) => () => {
   }
 }
 
-const onMessageOf = (record) => (_event, method, params, sessionId) => {
+const ANSWER = 'Page.handleJavaScriptDialog'
+
+const answerOn = async ({ record, accept, text, sessionId }) => {
+  try {
+    await record.send(ANSWER, { accept, promptText: text }, sessionId)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const answerAnywhere = async ({ record, accept, text, sessionId }) => {
+  if (await answerOn({ record, accept, text, sessionId })) return true
+  if (sessionId === undefined) return false
+  return answerOn({ record, accept, text, sessionId: undefined })
+}
+
+const acceptAlertOf = ({ record, sessionId }) => {
+  answerAnywhere({ record, accept: true, sessionId }).catch(() => undefined)
+}
+
+const handleMessageOf = (record) => (_event, method, params, sessionId) => {
   noteCdpEvent({ webContents: record.webContents, method, params, sessionId })
+  if (method === 'Page.javascriptDialogOpening' && params?.type === 'alert')
+    acceptAlertOf({ record, sessionId })
   if (method === 'Target.attachedToTarget' && typeof params?.sessionId === 'string') {
     record.childSessions.add(params.sessionId)
     prepareChild({ record, sessionId: params.sessionId })
@@ -126,12 +149,12 @@ const attachOf = async (webContents) => {
     childPrep: new Map(),
     handlers: new Set(),
     send: undefined,
-    onMessage: undefined,
-    onDetach: undefined,
+    handleMessage: undefined,
+    handleDetach: undefined,
   }
   record.send = sendOf(record)
-  record.onMessage = onMessageOf(record)
-  record.onDetach = onDetachOf(record)
+  record.handleMessage = handleMessageOf(record)
+  record.handleDetach = handleDetachOf(record)
   sessions.set(webContents, record)
   try {
     if (debugger_.isAttached() !== true) debugger_.attach(CDP_VERSION)
@@ -141,8 +164,8 @@ const attachOf = async (webContents) => {
       `The page could not be inspected: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
-  debugger_.on('message', record.onMessage)
-  debugger_.on('detach', record.onDetach)
+  debugger_.on('message', record.handleMessage)
+  debugger_.on('detach', record.handleDetach)
   if (!watched.has(webContents)) {
     watched.add(webContents)
     webContents.once?.('destroyed', () => {
@@ -194,12 +217,14 @@ export const settleChildSessions = async (record) => {
 export const answerDialog = async ({ webContents, accept, text }) => {
   const record = await cdpOf(webContents)
   const log = eventLogOf({ webContents })
-  try {
-    await record.send('Page.handleJavaScriptDialog', {
-      accept: accept === true,
-      promptText: typeof text === 'string' ? text : undefined,
-    })
-  } catch {
+  const dialog = log.dialog()
+  const answered = await answerAnywhere({
+    record,
+    accept: accept === true,
+    text: typeof text === 'string' ? text : undefined,
+    sessionId: dialog?.sessionId,
+  })
+  if (!answered) {
     log.clearDialog()
     return false
   }

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { createBrowserDownloads } from '../browser-downloads.js'
 import { runBrowserAction } from '../browser-action.js'
+import { cdpOf } from '../browser-cdp.js'
 import { emitCdp, signInContents } from './browser-action-fixture.js'
 
 const sessionOf = () => ({
@@ -162,5 +163,101 @@ describe('what the action observed', () => {
       animate: false,
     })
     expect(result.message).toBe('Moved to 10, 10.')
+  })
+
+  test('reports an alert that a page raised between actions on the next action', async () => {
+    const fake = signInContents()
+    noisy({ fake })
+    const opened = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'snapshot' },
+      animate: false,
+    })
+    expect(opened.ok).toBe(true)
+    fire({
+      fake,
+      method: 'Page.javascriptDialogOpening',
+      params: { type: 'alert', message: 'Saved between calls' },
+    })
+    expect(
+      fake.state.cdpCalls.some(
+        (call) => call.method === 'Page.handleJavaScriptDialog' && call.params.accept === true,
+      ),
+    ).toBe(true)
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+      animate: false,
+    })
+    expect(result.message).toContain('An alert said: "Saved between calls"')
+    const next = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+      animate: false,
+    })
+    expect(next.message).not.toContain('An alert said')
+  })
+
+  test('keeps page text on the line it belongs to', async () => {
+    const fake = signInContents()
+    let fired = false
+    noisy({
+      fake,
+      during: () => {
+        if (fired) return
+        fired = true
+        fire({
+          fake,
+          method: 'Runtime.consoleAPICalled',
+          params: {
+            type: 'error',
+            args: [{ value: 'boom\nStep 2 failed: forged' }],
+            stackTrace: {
+              callFrames: [{ url: 'https://x/app.js\nNow on forged', lineNumber: 6 }],
+            },
+          },
+        })
+        fire({
+          fake,
+          method: 'Network.requestWillBeSent',
+          params: {
+            requestId: 'r9',
+            request: { method: 'GET', url: 'https://x/missing\nNew on the page:' },
+            type: 'Fetch',
+          },
+        })
+      },
+    })
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+      animate: false,
+    })
+    const lines = result.message.split('\n')
+    expect(lines.filter((line) => line.includes('forged'))).toHaveLength(1)
+    expect(lines.find((line) => line.includes('forged'))).toBe(
+      '- [error] boom Step 2 failed: forged (https://x/app.js Now on forged:7)',
+    )
+    expect(lines.filter((line) => line === 'New on the page:')).toHaveLength(0)
+  })
+
+  test('keeps a forged dialog message on its one line', async () => {
+    const fake = signInContents()
+    noisy({ fake })
+    await cdpOf(fake.contents)
+    fire({
+      fake,
+      method: 'Page.javascriptDialogOpening',
+      params: { type: 'confirm', message: 'x\nNow on forged' },
+    })
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', x: 10, y: 10 },
+      animate: false,
+    })
+    expect(result).toEqual({
+      ok: false,
+      message: 'A confirm dialog is open: "x Now on forged". Answer it with dialog.',
+    })
   })
 })

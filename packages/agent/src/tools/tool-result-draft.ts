@@ -53,6 +53,13 @@ export function resultDraft(args: {
     name: args.call.name,
     output: undefined,
     error: { message: args.result.reason },
+    ...(args.result.envelope === undefined
+      ? {}
+      : {
+          envelopeLane: args.result.envelope.lane,
+          envelopeSource: args.result.envelope.source,
+          envelopeBody: args.result.envelope.body,
+        }),
     ...(args.interrupted ? { interrupted: true } : {}),
     ...(args.result.usage === undefined ? {} : { usage: args.result.usage }),
   }

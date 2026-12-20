@@ -1,6 +1,7 @@
 import { BrowserActionError, delay, throwIfCancelled } from './browser-action-page.js'
-import { refTargetOf } from './browser-cdp-refs.js'
+import { refTargetOf, resolveObjectOf, callOnRef } from './browser-cdp-refs.js'
 import { frameStateOf } from './browser-cdp-frames.js'
+import { oneLine } from './browser-line.js'
 
 export const WAIT_DEFAULT_MS = 10_000
 
@@ -34,9 +35,11 @@ const timeoutOf = (input) => {
 }
 
 const wantedOf = (input) => {
-  if (typeof input?.text === 'string') return `text "${input.text}"`
+  if (typeof input?.text === 'string')
+    return `text "${oneLine(input.text)}"${input.gone === true ? ' to leave' : ''}`
   if (typeof input?.ref === 'string') return `${input.ref} to leave`
-  if (typeof input?.urlIncludes === 'string') return `a URL containing "${input.urlIncludes}"`
+  if (typeof input?.urlIncludes === 'string')
+    return `a URL containing "${oneLine(input.urlIncludes)}"`
   return 'the page'
 }
 
@@ -85,15 +88,30 @@ const textPresentInPage = async ({ webContents, text }) => {
   return false
 }
 
+const connectedOnRef = function () {
+  return this !== null && this !== undefined && this.isConnected === true
+}
+
 const refGoneOf = async ({ webContents, ref }) => {
+  let target
   try {
-    const target = await refTargetOf({ webContents, ref })
-    await target.frameState.cdp.send(
-      'DOM.describeNode',
-      { backendNodeId: target.record.backendNodeId, depth: 0 },
-      target.sessionId,
-    )
-    return false
+    target = await refTargetOf({ webContents, ref })
+  } catch {
+    return true
+  }
+  try {
+    const objectId = await resolveObjectOf({
+      frameState: target.frameState,
+      record: target.record,
+      sessionId: target.sessionId,
+    })
+    const connected = await callOnRef({
+      frameState: target.frameState,
+      objectId,
+      declaration: connectedOnRef,
+      sessionId: target.sessionId,
+    })
+    return connected !== true
   } catch {
     return true
   }

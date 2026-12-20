@@ -72,6 +72,20 @@ export const expectToolReport = (tools) => {
   expect(tools.dialogs.prompt.message).toContain('prompt() is not supported')
   expect(tools.dialogs.promptDialog).toEqual({ ok: false, message: 'No dialog is open.' })
 
+  expect(tools.frameDialogs.alert.ok).toBe(true)
+  expect(tools.frameDialogs.alert.message).toContain('An alert said: "Frame alert said"')
+  expect(tools.frameDialogs.alert.elapsedMs).toBeLessThan(5000)
+  expect(tools.frameDialogs.confirm).toEqual({
+    ok: false,
+    message: 'A confirm dialog is open: "Frame confirm?". Answer it with dialog.',
+  })
+  expect(tools.frameDialogs.blocked).toEqual({
+    ok: false,
+    message: 'A confirm dialog is open: "Frame confirm?". Answer it with dialog.',
+  })
+  expect(tools.frameDialogs.answered.message).toBe('Dismissed the confirm dialog.')
+  expect(tools.frameDialogs.outcome).toBe(false)
+
   expect(tools.upload.message.startsWith(`Uploaded a.txt to ${tools.refs.file}.`)).toBe(true)
   expect(tools.upload.files).toEqual(['a.txt:5'])
   expect(tools.upload.frame.ok).toBe(true)
@@ -98,7 +112,7 @@ export const expectToolReport = (tools) => {
   expect(tools.download.message).toMatch(/- Download(ed| started:) report\.csv/)
 
   expect(tools.history.back.ok).toBe(true)
-  expect(tools.history.back.message.startsWith('Now on Second page — ')).toBe(true)
+  expect(tools.history.back.message.startsWith('Now on Large page — ')).toBe(true)
   expect(tools.history.forward.ok).toBe(true)
   expect(tools.history.forward.message.startsWith('Now on Tool fixture — ')).toBe(true)
   expect(tools.history.reload.ok).toBe(true)

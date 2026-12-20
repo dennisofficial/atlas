@@ -86,6 +86,30 @@ export const FRAME_PAGE = (label) => `<!doctype html>
 </body>
 </html>`
 
+const rowsOf = (count) => {
+  const rows = []
+  for (let index = 1; index <= count; index += 1)
+    rows.push(
+      `<tr><td>Row ${index}</td><td>Value ${index}</td><td><button>Open ${index}</button></td></tr>`,
+    )
+  return rows.join('')
+}
+
+export const LARGE_PAGE = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Large page</title></head>
+<body style="margin:0;font-family:sans-serif">
+<h1>Large page</h1>
+<table>${rowsOf(5000)}</table>
+<script>
+  window.opened = 0
+  document.addEventListener('click', (event) => {
+    if (event.target.tagName === 'BUTTON') window.opened += 1
+  })
+</script>
+</body>
+</html>`
+
 export const TOOLS_PAGE = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Tool fixture</title></head>
@@ -188,6 +212,11 @@ export const TOOLS_PAGE = `<!doctype html>
     window.frameUploads.push(event.data.atlasFrameUpload)
     out.textContent = 'frame ' + event.data.atlasFrameUpload.join(',')
   })
+  window.addEventListener('message', (event) => {
+    if (event.data?.atlasFrameDialog === undefined) return
+    window.frameDialog = event.data.atlasFrameDialog
+    out.textContent = 'frame dialog ' + event.data.atlasFrameDialog
+  })
 </script>
 </body>
 </html>`
@@ -198,10 +227,18 @@ export const FRAME_TOOLS_PAGE = `<!doctype html>
 <body style="margin:0;font-family:sans-serif">
 <button id="frame-button" style="display:block;width:200px;height:32px">Frame action</button>
 <input id="frame-file" aria-label="Frame file" type="file" style="display:block;width:200px" />
+<button id="frame-alert" style="display:block;width:200px;height:28px">Frame alert</button>
+<button id="frame-confirm" style="display:block;width:200px;height:28px">Frame confirm</button>
 <script>
   document.getElementById('frame-file').addEventListener('change', (event) => {
     const names = [...event.target.files].map((file) => file.name + ':' + file.size)
     parent.postMessage({ atlasFrameUpload: names }, '*')
+  })
+  document.getElementById('frame-alert').addEventListener('click', () => {
+    alert('Frame alert said')
+  })
+  document.getElementById('frame-confirm').addEventListener('click', () => {
+    parent.postMessage({ atlasFrameDialog: confirm('Frame confirm?') }, '*')
   })
 </script>
 </body>

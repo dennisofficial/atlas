@@ -118,7 +118,15 @@ const UNKNOWN: Wording = {
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
-const namesOf = (input: Record<string, unknown>, key: string, fallback: string): string => {
+const namesOf = ({
+  input,
+  key,
+  fallback,
+}: {
+  input: Record<string, unknown>
+  key: string
+  fallback: string
+}): string => {
   const names = strings(input[key]).map(nameOf)
   if (names.length === 0) return fallback
   if (names.length <= 2) return names.join(', ')
@@ -142,7 +150,7 @@ const waitWording = (input: Record<string, unknown>): Wording => {
 }
 
 const uploadWording = (input: Record<string, unknown>): Wording => {
-  const what = namesOf(input, 'paths', 'a file')
+  const what = namesOf({ input, key: 'paths', fallback: 'a file' })
   return {
     done: `Uploaded ${what}`,
     under: `Uploading ${what}`,

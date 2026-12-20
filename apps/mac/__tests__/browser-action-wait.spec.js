@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
 import { WAIT_CAP_MS, WAIT_DEFAULT_MS } from '../browser-action-wait.js'
-import { axTree, fakeContents, signInContents } from './browser-action-fixture.js'
+import { axTree, fakeContents, methodCallsOf, signInContents } from './browser-action-fixture.js'
 
 const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
 
@@ -20,6 +20,23 @@ describe('the wait budget', () => {
   test('defaults to ten seconds and caps at thirty', () => {
     expect(WAIT_DEFAULT_MS).toBe(10_000)
     expect(WAIT_CAP_MS).toBe(30_000)
+  })
+
+  test('clamps a wait to the budget the batch has left', async () => {
+    const fake = fakeContents()
+    withTextCountdown({ fake, polls: 1000 })
+    const startedAt = Date.now()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'wait', text: 'Never', timeoutMs: 5000 },
+      budgetMs: 60,
+      animate: false,
+    })
+    expect(result).toEqual({
+      ok: false,
+      message: 'Timed out after 60 ms waiting for text "Never".',
+    })
+    expect(Date.now() - startedAt).toBeLessThan(2000)
   })
 })
 
@@ -69,7 +86,7 @@ describe('wait', () => {
         : undefined
     const result = await run(fake, { action: 'wait', text: 'Loading', gone: true })
     expect(result.ok).toBe(true)
-    expect(result.message.split('\n')[0]).toMatch(/^Waited \d+ ms for text "Loading"\.$/)
+    expect(result.message.split('\n')[0]).toMatch(/^Waited \d+ ms for text "Loading" to leave\.$/)
   })
 
   test('waits for a ref to leave the page', async () => {
@@ -78,21 +95,44 @@ describe('wait', () => {
     const ref = refFor({
       webContents: fake.contents,
       frameId: 'F1',
-      loaderId: 'L9',
+      loaderId: 'L1',
       backendNodeId: 40,
     })
-    const result = await run(fake, { action: 'wait', ref, gone: true })
+    fake.state.connected = false
+    const startedAt = Date.now()
+    const result = await run(fake, { action: 'wait', ref, gone: true, timeoutMs: 5000 })
     expect(result.ok).toBe(true)
     expect(result.message.split('\n')[0]).toMatch(
       new RegExp(`^Waited \\d+ ms for ${ref} to leave\\.$`),
     )
+    expect(Date.now() - startedAt).toBeLessThan(2000)
+  })
+
+  test('a ref the DOM still describes is gone only once the document dropped it', async () => {
+    const fake = signInContents()
+    const { refFor } = await import('../browser-cdp-refs.js')
+    const ref = refFor({
+      webContents: fake.contents,
+      frameId: 'F1',
+      loaderId: 'L1',
+      backendNodeId: 40,
+    })
+    fake.state.connected = true
+    const result = await run(fake, { action: 'wait', ref, gone: true, timeoutMs: 80 })
+    expect(result).toEqual({
+      ok: false,
+      message: `Timed out after 80 ms waiting for ${ref} to leave.`,
+    })
+    expect(methodCallsOf(fake.state, 'Runtime.callFunctionOn').length).toBeGreaterThan(0)
   })
 
   test('waits for a URL substring', async () => {
     const fake = fakeContents({ url: 'https://example.com/saved' })
     const result = await run(fake, { action: 'wait', urlIncludes: '/saved' })
     expect(result.ok).toBe(true)
-    expect(result.message.split('\n')[0]).toBe('Waited 0 ms for a URL containing "/saved".')
+    expect(result.message.split('\n')[0]).toMatch(
+      /^Waited \d+ ms for a URL containing "\/saved"\.$/,
+    )
   })
 
   test('pauses when it is given no condition', async () => {

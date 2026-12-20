@@ -1,4 +1,5 @@
 import { sleep, valueOf, waitUntil } from './browser-action-support.js'
+import { runFrameDialogChecks } from './browser-action-frame-dialogs.js'
 
 const maybe = (message, name) => new RegExp(`"${name}" @(e\\d+)`).exec(message)?.[1]
 
@@ -46,6 +47,8 @@ const snapshotRefs = (message) => ({
   counter: maybe(message, 'Counter'),
   file: maybe(message, 'Doc file'),
   frameFile: maybe(message, 'Frame file'),
+  frameAlert: maybe(message, 'Frame alert'),
+  frameConfirm: maybe(message, 'Frame confirm'),
   download: maybe(message, 'Download'),
 })
 
@@ -210,6 +213,9 @@ export const runToolChecks = async ({ webContents, runOne, runCall, base }) => {
     prompt: { ok: prompt.ok, message: prompt.message },
     promptDialog: { ok: promptDialog.ok, message: promptDialog.message },
   }
+
+  const frameDialogs = await runFrameDialogChecks({ webContents, call, clickRun, refs })
+  report.frameDialogs = frameDialogs
 
   const upload = await call(
     { action: 'upload', ref: refs.file },

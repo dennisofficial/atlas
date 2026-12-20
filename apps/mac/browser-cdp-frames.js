@@ -1,6 +1,6 @@
 import { cdpOf, settleChildSessions } from './browser-cdp.js'
 
-const collectOf = (frameTree, sessionId, frames) => {
+const collectOf = ({ frameTree, sessionId, frames }) => {
   if (frameTree === undefined || frameTree === null) return
   const frame = frameTree.frame
   if (frame !== undefined && typeof frame.id === 'string') {
@@ -12,7 +12,8 @@ const collectOf = (frameTree, sessionId, frames) => {
       url: typeof frame.url === 'string' ? frame.url : '',
     })
   }
-  for (const child of frameTree.childFrames ?? []) collectOf(child, sessionId, frames)
+  for (const child of frameTree.childFrames ?? [])
+    collectOf({ frameTree: child, sessionId, frames })
 }
 
 export const frameStateOf = async ({ webContents }) => {
@@ -22,7 +23,7 @@ export const frameStateOf = async ({ webContents }) => {
   for (const sessionId of [undefined, ...cdp.childSessions]) {
     try {
       const tree = await cdp.send('Page.getFrameTree', {}, sessionId)
-      collectOf(tree?.frameTree, sessionId, frames)
+      collectOf({ frameTree: tree?.frameTree, sessionId, frames })
     } catch {}
   }
   const mainFrameId = [...frames.values()].find((frame) => frame.parentId === undefined)?.frameId

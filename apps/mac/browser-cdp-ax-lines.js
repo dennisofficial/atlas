@@ -1,5 +1,7 @@
 export const MAX_FRAME_DEPTH = 4
 
+export const ITEM_CAP = 5000
+
 export const OPTION_LIMIT = 30
 
 export const SCOPED_OPTION_LIMIT = 1000
@@ -52,7 +54,29 @@ export const squash = (text) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-export const cap = (text, limit) => (text.length > limit ? text.slice(0, limit) : text)
+export const cap = ({ text, limit }) => (text.length > limit ? text.slice(0, limit) : text)
+
+export const subtreeHasControl = ({ node, childrenOf }) => {
+  for (const child of childrenOf(node)) {
+    const role = roleOf(child)
+    if (CONTROL_ROLES.has(role) || LANDMARK_ROLES.has(role) || role === 'heading') return true
+    if (subtreeHasControl({ node: child, childrenOf })) return true
+  }
+  return false
+}
+
+export const cellNameOf = ({ cell, childrenOf }) => {
+  const parts = []
+  const gather = (node) => {
+    for (const child of childrenOf(node)) {
+      const text = textOfNode(child)
+      if (text !== '') parts.push(text)
+      gather(child)
+    }
+  }
+  gather(cell)
+  return parts.join(' ')
+}
 
 export const propsOf = (node) => {
   const map = new Map()
@@ -73,7 +97,7 @@ export const statesOf = ({ node, role, password }) => {
   const parts = []
   const value = squash(node.value?.value)
   if (FIELD_ROLES.has(role) && password !== true) {
-    const shown = cap(value, 40)
+    const shown = cap({ text: value, limit: 40 })
     if (shown !== '') parts.push(`value="${shown}"`)
   }
   if (CHECKABLE_ROLES.has(role)) {

@@ -1,8 +1,15 @@
 import { BrowserActionError } from './browser-action-page.js'
-import { CHANGE_CAP, changeOf, formatSnapshot, comparableOf } from './browser-snapshot.js'
+import {
+  CHANGE_CAP,
+  changeOf,
+  comparableOf,
+  formatSnapshot,
+  rememberSnapshot,
+} from './browser-snapshot.js'
 import { observeReportOf } from './browser-action-observe.js'
 import { snapshotDataOf } from './browser-cdp-snapshot.js'
 import { runInWorld } from './browser-action-world.js'
+import { oneLine } from './browser-line.js'
 
 export const NAVIGATION_WINDOW_MS = 300
 
@@ -152,22 +159,15 @@ const urlOf = (webContents) => {
 
 export const newDocumentOf = async ({ webContents, signal }) => {
   const data = await snapshotDataOf({ webContents })
-  const title =
+  await rememberSnapshot({ webContents, data, signal })
+  const title = oneLine(
     data !== null && typeof data.title === 'string' && data.title !== ''
       ? data.title
-      : urlOf(webContents)
+      : urlOf(webContents),
+  )
   const url =
     data !== null && typeof data.url === 'string' && data.url !== '' ? data.url : urlOf(webContents)
-  return `Now on ${title} — ${url}\n${formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false })}`
-}
-
-export const baselineOf = async ({ webContents, signal }) => {
-  try {
-    const data = await snapshotDataOf({ webContents })
-    return comparableOf(data)
-  } catch {
-    return undefined
-  }
+  return `Now on ${title} — ${oneLine(url)}\n${formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false })}`
 }
 
 const routeLineOf = ({ before, after }) => {
@@ -188,7 +188,9 @@ const settledMessageOf = async ({ webContents, signal, head, before, watch }) =>
   if (before === undefined) return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   let after
   try {
-    after = comparableOf(await snapshotDataOf({ webContents }))
+    const data = await snapshotDataOf({ webContents })
+    after = comparableOf(data)
+    await rememberSnapshot({ webContents, data, signal })
   } catch {
     return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   }
@@ -206,10 +208,11 @@ const settledMessageOf = async ({ webContents, signal, head, before, watch }) =>
   return parts.join('\n')
 }
 
-export const withObserved = ({ webContents, observe, dialogLines = [], message }) => {
-  const lines = observeReportOf({ webContents, observe, dialogLines })
-  return lines.length === 0 ? message : `${message}\n${lines.join('\n')}`
-}
+export const withLines = ({ message, lines }) =>
+  lines.length === 0 ? message : `${message}\n${lines.join('\n')}`
+
+export const withObserved = ({ webContents, observe, dialogLines = [], message }) =>
+  withLines({ message, lines: observeReportOf({ webContents, observe, dialogLines }) })
 
 export const messageAfterAction = async ({
   webContents,

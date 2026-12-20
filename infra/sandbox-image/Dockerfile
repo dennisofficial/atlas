@@ -174,10 +174,10 @@ ARG AGENT_BROWSER_VERSION=0.45.1
 # per-platform optional dependency (@agent-browser/cli-linux-<arch>-gnu); --ignore-scripts skips
 # only the postinstall, and npm still installs the optional dependency that matches the build
 # platform. The binary reads its bundled skill-data from the agent-browser package root, so it is
-# copied into that package's bin/ (which is also what the postinstall does), never run in place
-# inside the platform package: there `skills get core` fails. The symlink targets that copy, so no
-# node wrapper runs per call. It detects the baked chromium under PLAYWRIGHT_BROWSERS_PATH, so no
-# `agent-browser install` Chrome download is needed.
+# copied into that package's bin/, never run in place inside the platform package: there
+# `skills get core` fails. The symlink targets that copy, so no node wrapper runs per call
+# (https://github.com/vercel-labs/agent-browser/blob/v0.45.1/scripts/link-native.js, postinstall.js
+# beside it). It detects the baked chromium under PLAYWRIGHT_BROWSERS_PATH, so no install is needed.
 RUN arch="$(uname -m)" \
   && case "$arch" in x86_64) aarch=x64;; aarch64) aarch=arm64;; esac \
   && mkdir -p /opt/agent-browser \
@@ -194,8 +194,8 @@ RUN arch="$(uname -m)" \
   && if [ "$TARGETPLATFORM" = "$BUILDPLATFORM" ]; then agent-browser open 'data:text/html,<h1>atlas</h1>' && agent-browser get text h1 | grep -qx atlas && agent-browser close; fi \
   && rm -rf /root/.agent-browser
 
-# Headless Chrome's window frame takes 143 px, so a 1223 px window leaves a 1920x1080 viewport
-# (agent-browser 0.45.1, as in 0.41.1).
+# Measured with agent-browser 0.45.1: headless Chrome's window frame takes 143 px, so a 1223 px
+# window leaves a 1920x1080 viewport.
 ENV AGENT_BROWSER_ARGS=--window-size=1920,1223
 
 RUN curl -fsSL https://mise.jdx.dev/gpg-key.pub -o /tmp/mise-key.pub \

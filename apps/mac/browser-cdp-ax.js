@@ -4,6 +4,7 @@ import { scanIntoItems } from './browser-cdp-scan.js'
 
 import {
   CONTROL_ROLES,
+  ITEM_CAP,
   LANDMARK_ROLES,
   MAX_FRAME_DEPTH,
   NAME_LIMIT,
@@ -21,6 +22,8 @@ import {
   statesOf,
   textOfNode,
   frameNodeOf,
+  cellNameOf,
+  subtreeHasControl,
 } from './browser-cdp-ax-lines.js'
 
 const frameOwnerOfNode = async ({ frameState, node, sessionId }) => {
@@ -81,7 +84,8 @@ export const axFrameOf = async ({
     return entry
   }
 
-  const push = (depth, kind, line, backendNodeId) => {
+  const push = ({ depth, kind, line, backendNodeId }) => {
+    if (items.length >= ITEM_CAP) return undefined
     items.push({ depth, kind, line, backendNodeId })
     return items.at(-1)
   }
@@ -98,27 +102,29 @@ export const axFrameOf = async ({
       describe,
     })
 
-  const walk = async (node, depth) => {
+  const walk = async ({ node, depth }) => {
     if (node === undefined) return
+    if (items.length >= ITEM_CAP) return
     if (consumed.has(node.nodeId)) return
     if (node.ignored === true) {
       const entry = place({ node, childDepth: depth })
-      for (const child of childrenOf(node)) await walk(child, depth)
+      for (const child of childrenOf(node)) await walk({ node: child, depth })
       entry.endIndex = items.length
       return
     }
     const role = roleOf(node)
-    const name = cap(textOfNode(node), NAME_LIMIT)
+    const name = cap({ text: textOfNode(node), limit: NAME_LIMIT })
     if (role === 'rootwebarea' || role === 'webarea') {
       const entry = place({ node: null, childDepth: depth })
-      for (const child of childrenOf(node)) await walk(child, depth)
+      for (const child of childrenOf(node)) await walk({ node: child, depth })
       entry.endIndex = items.length
       return
     }
     if (role === 'statictext') {
       const text = squash(node.name?.value).slice(0, TEXT_LIMIT)
       const entry = place({ node, childDepth: depth })
-      if (text !== '') push(depth, 'text', `text: ${text}`, node.backendDOMNodeId)
+      if (text !== '')
+        push({ depth, kind: 'text', line: `text: ${text}`, backendNodeId: node.backendDOMNodeId })
       entry.endIndex = items.length
       return
     }
@@ -127,21 +133,25 @@ export const axFrameOf = async ({
       const shown =
         name !== ''
           ? name
-          : cap(
-              childrenOf(node)
+          : cap({
+              text: childrenOf(node)
                 .map((child) => textOfNode(child))
                 .join(' '),
-              NAME_LIMIT,
-            )
+              limit: NAME_LIMIT,
+            })
       const entry = place({ node, childDepth: depth })
-      push(depth, 'heading', `heading "${shown}" [h${Number.isFinite(level) ? level : 2}]`)
+      push({
+        depth,
+        kind: 'heading',
+        line: `heading "${shown}" [h${Number.isFinite(level) ? level : 2}]`,
+      })
       if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
       entry.endIndex = items.length
       return
     }
     if (role === 'image' || role === 'img') {
       const entry = place({ node, childDepth: depth })
-      push(depth, 'text', `img "${name}"`, node.backendDOMNodeId)
+      push({ depth, kind: 'text', line: `img "${name}"`, backendNodeId: node.backendDOMNodeId })
       entry.endIndex = items.length
       return
     }
@@ -155,7 +165,11 @@ export const axFrameOf = async ({
         frameDepth + 1 < MAX_FRAME_DEPTH &&
         frameState.frames.has(childFrameId)
       const states = readable ? [] : ['(not readable: use screenshot and x/y)']
-      push(depth, readable ? 'landmark' : 'control', lineOf({ role: 'iframe', name, ref, states }))
+      push({
+        depth,
+        kind: readable ? 'landmark' : 'control',
+        line: lineOf({ role: 'iframe', name, ref, states }),
+      })
       if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
       if (readable) {
         const child = await axFrameOf({
@@ -185,24 +199,32 @@ export const axFrameOf = async ({
       const describe = describeOf({ role, name })
       const ref = role === 'option' ? undefined : refOfNode({ node, describe })
       const entry = place({ node, childDepth: depth + 1 })
-      push(depth, 'control', lineOf({ role, name, ref, states }), node.backendDOMNodeId)
+      push({
+        depth,
+        kind: 'control',
+        line: lineOf({ role, name, ref, states }),
+        backendNodeId: node.backendDOMNodeId,
+      })
       if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
       if (role === 'combobox' || role === 'listbox') {
         const options = collectOptions({ node, limit: optionsLimitOf(node), childrenOf })
         for (const option of options.options) {
           consumed.add(option.nodeId)
-          push(
-            depth + 1,
-            'control',
-            optionLineOf({ node: option, name: cap(textOfNode(option), NAME_LIMIT) }),
-          )
+          push({
+            depth: depth + 1,
+            kind: 'control',
+            line: optionLineOf({
+              node: option,
+              name: cap({ text: textOfNode(option), limit: NAME_LIMIT }),
+            }),
+          })
         }
         if (options.rest > 0 && ref !== undefined)
-          push(
-            depth + 1,
-            'control',
-            `(${options.rest} more options: snapshot ref ${ref} to list them all)`,
-          )
+          push({
+            depth: depth + 1,
+            kind: 'control',
+            line: `(${options.rest} more options: snapshot ref ${ref} to list them all)`,
+          })
       }
       entry.endIndex = items.length
       return
@@ -220,15 +242,20 @@ export const axFrameOf = async ({
             cellRole === 'columnheader' ||
             cellRole === 'rowheader'
           ) {
-            cells.push(cap(textOfNode(cell) || cellNameOf({ cell, childrenOf, textOfNode }), 120))
+            cells.push(
+              cap({
+                text: textOfNode(cell) || cellNameOf({ cell, childrenOf, textOfNode }),
+                limit: 120,
+              }),
+            )
             return
           }
           for (const child of childrenOf(cell)) gather(child)
         }
         for (const child of childrenOf(node)) gather(child)
-        if (cells.length > 0) push(depth, 'text', `row: ${cells.join(' | ')}`)
+        if (cells.length > 0) push({ depth, kind: 'text', line: `row: ${cells.join(' | ')}` })
       } else {
-        for (const child of childrenOf(node)) await walk(child, depth)
+        for (const child of childrenOf(node)) await walk({ node: child, depth })
       }
       entry.endIndex = items.length
       return
@@ -237,19 +264,19 @@ export const axFrameOf = async ({
       const describe = describeOf({ role, name })
       const ref = refOfNode({ node, describe })
       const entry = place({ node, childDepth: depth + 1 })
-      push(
+      push({
         depth,
-        'landmark',
-        lineOf({ role, name, ref, states: statesOf({ node, role }) }),
-        node.backendDOMNodeId,
-      )
+        kind: 'landmark',
+        line: lineOf({ role, name, ref, states: statesOf({ node, role }) }),
+        backendNodeId: node.backendDOMNodeId,
+      })
       if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
-      for (const child of childrenOf(node)) await walk(child, depth + 1)
+      for (const child of childrenOf(node)) await walk({ node: child, depth: depth + 1 })
       entry.endIndex = items.length
       return
     }
     const entry = place({ node, childDepth: depth })
-    for (const child of childrenOf(node)) await walk(child, depth)
+    for (const child of childrenOf(node)) await walk({ node: child, depth })
     entry.endIndex = items.length
   }
 
@@ -259,31 +286,9 @@ export const axFrameOf = async ({
       )
     : undefined
   if (scopedBackendNodeId !== undefined && scoped === undefined) return { missing: true }
-  if (scoped === undefined) await walk(root, 0)
-  else await walk(scoped, 0)
+  if (scoped === undefined) await walk({ node: root, depth: 0 })
+  else await walk({ node: scoped, depth: 0 })
   if (scoped === undefined && includeScan !== false)
     await scanIntoItems({ frameState, frameId, items, placements, emitted })
   return { items, placements, emitted, missing: false }
-}
-
-const cellNameOf = ({ cell, childrenOf, textOfNode }) => {
-  const parts = []
-  const gather = (node) => {
-    for (const child of childrenOf(node)) {
-      const text = textOfNode(child)
-      if (text !== '') parts.push(text)
-      gather(child)
-    }
-  }
-  gather(cell)
-  return parts.join(' ')
-}
-
-const subtreeHasControl = ({ node, childrenOf }) => {
-  for (const child of childrenOf(node)) {
-    const role = roleOf(child)
-    if (CONTROL_ROLES.has(role) || LANDMARK_ROLES.has(role) || role === 'heading') return true
-    if (subtreeHasControl({ node: child, childrenOf })) return true
-  }
-  return false
 }

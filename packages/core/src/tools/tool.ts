@@ -107,6 +107,7 @@ export type ToolOutcome =
   | {
       ok: false
       reason: string
+      envelope?: Envelope | undefined
       parked?: false | undefined
       spanDetail?: ToolSpanDetail | undefined
       usage?: StepReading | undefined

@@ -8,11 +8,20 @@ import {
 } from './browser-action-dialog.js'
 import { evalAction } from './browser-action-eval.js'
 import { consoleAction, networkAction } from './browser-action-log.js'
-import { observeStartOf } from './browser-action-observe.js'
+import { observeReportOf, observeStartOf } from './browser-action-observe.js'
 import { openAction } from './browser-action-open.js'
-import { BrowserActionError, destroyedOf, hostOf, throwIfCancelled } from './browser-action-page.js'
+import {
+  BrowserActionError,
+  destroyedOf,
+  hostOf,
+  raceAbort,
+  throwIfCancelled,
+} from './browser-action-page.js'
 import { screenshotOf } from './browser-action-shot.js'
-import { withObserved } from './browser-action-settle.js'
+import { withLines } from './browser-action-settle.js'
+import { eventLogOf } from './browser-cdp-events.js'
+import { oneLine } from './browser-line.js'
+import { WAIT_DEFAULT_MS } from './browser-action-wait.js'
 import {
   clickAction,
   closeAction,
@@ -86,9 +95,17 @@ const successOf = ({ webContents, message, jpeg }) => {
 
 const alertLinesOf = (messages) =>
   messages.map((message) => {
-    const text = message.length > ALERT_CAP ? `${message.slice(0, ALERT_CAP)}…` : message
+    const text = oneLine(message.length > ALERT_CAP ? `${message.slice(0, ALERT_CAP)}…` : message)
     return `An alert said: "${text}"`
   })
+
+const clampedInputOf = ({ input, budgetMs }) => {
+  if (input?.action !== EBrowserAction.Wait) return input
+  if (!Number.isFinite(budgetMs)) return input
+  const asked = Number(input.timeoutMs)
+  const timeout = Math.min(Number.isFinite(asked) && asked > 0 ? asked : WAIT_DEFAULT_MS, budgetMs)
+  return { ...input, timeoutMs: Math.max(1, Math.floor(timeout)) }
+}
 
 const performOf = async (args) => {
   const { webContents, input, signal, files, closeTab } = args
@@ -131,7 +148,7 @@ const performOf = async (args) => {
     case EBrowserAction.Wait:
       return waitStep(args)
     case EBrowserAction.Eval:
-      return evalAction({ webContents, input })
+      return evalAction({ webContents, input, signal })
     case EBrowserAction.Console:
       return consoleAction({ webContents, input })
     case EBrowserAction.Network:
@@ -156,34 +173,47 @@ export const runBrowserAction = async ({
   animate,
   files,
   closeTab,
+  budgetMs,
 } = {}) => {
   if (destroyedOf(webContents)) {
     return { ok: false, message: 'The browser tab is not available' }
   }
   if (signal?.aborted === true) return { ok: false, message: 'Cancelled' }
   const action = input?.action
+  const log = eventLogOf({ webContents })
   const guard = await dialogGuardOf({ webContents })
   const controller = new AbortController()
+  const combined = combinedOf({ signal, controller })
   try {
+    throwIfCancelled(combined)
     const open = openDialogOf({ webContents })
     if (open !== undefined && !DIALOG_EXEMPT.has(action)) {
       return { ok: false, message: dialogLineOf(open) }
     }
     const observe = OBSERVED.has(action) ? observeStartOf({ webContents }) : undefined
+    const beforeAlertLines = alertLinesOf(log.takeAlerts())
     let outcome
     try {
-      throwIfCancelled(signal)
-      outcome = await guard.race(
-        performOf({
-          webContents,
-          input,
-          signal: combinedOf({ signal, controller }),
-          onPointer,
-          animate,
-          files,
-          closeTab,
-        }),
-      )
+      const raced = await raceAbort({
+        promise: guard.race(
+          performOf({
+            webContents,
+            input: clampedInputOf({ input, budgetMs }),
+            signal: combined,
+            onPointer,
+            animate,
+            files,
+            closeTab,
+            budgetMs,
+          }),
+        ),
+        signal: combined,
+      })
+      if (raced.cancelled === true) {
+        controller.abort()
+        return { ok: false, message: 'Cancelled' }
+      }
+      outcome = raced.value
     } catch (error) {
       if (error instanceof DialogOpenError) {
         controller.abort()
@@ -191,14 +221,15 @@ export const runBrowserAction = async ({
       }
       throw error
     }
+    throwIfCancelled(combined)
     const payload = typeof outcome === 'string' ? { message: outcome } : outcome
-    const message = withObserved({
-      webContents,
-      observe,
-      dialogLines: alertLinesOf(guard.alerts()),
-      message: payload.message,
-    })
-    return successOf({ webContents, ...payload, message })
+    const alertLines = [...beforeAlertLines, ...alertLinesOf(log.takeAlerts())]
+    const observeLines = observeReportOf({ webContents, observe, dialogLines: alertLines })
+    const message = withLines({ message: payload.message, lines: observeLines })
+    return {
+      ...successOf({ webContents, ...payload, message }),
+      ...(observeLines.length > 0 ? { observeLines } : {}),
+    }
   } catch (error) {
     if (error instanceof BrowserActionError) return { ok: false, message: error.message }
     return { ok: false, message: 'The browser action failed' }

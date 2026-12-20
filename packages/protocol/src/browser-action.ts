@@ -70,7 +70,7 @@ export const browserInputSchema = z
 export const browserFileSchema = z.strictObject({
   name: z.string().min(1),
   mimeType: z.string().min(1),
-  base64: z.string().min(1),
+  base64: z.string(),
 })
 
 export const browserRequestSchema = z.strictObject({
