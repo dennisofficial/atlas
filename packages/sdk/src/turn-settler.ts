@@ -1,10 +1,12 @@
 import { ETurnStatus, type LoopTurnRunner, type TurnOutcome } from '@dltech/atlas-agent'
-import type { IdPort, ThreadId } from '@dltech/atlas-core'
+import type { IdPort, RunId, ThreadId } from '@dltech/atlas-core'
 
 import type { TurnControls } from './controls'
 import type { EventHub } from './events'
 import { driveThread } from './recovery'
 import type { RunningTurn } from './running-turn'
+import type { TurnCost } from './spend-ledger'
+import { withSpend } from './turn-error'
 import type { TurnResult } from './types'
 
 export class TurnSettler<T> {
@@ -16,7 +18,8 @@ export class TurnSettler<T> {
       ids: IdPort
       controls: TurnControls
       reportTurn: (outcome: TurnOutcome) => void
-      result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
+      result: (outcome: TurnOutcome, spendMark: number) => Promise<TurnResult<T>>
+      turnSpend: (mark: number) => TurnCost | undefined
       interruptedOutcome: () => TurnOutcome
     },
   ) {}
@@ -26,12 +29,17 @@ export class TurnSettler<T> {
     this.args.hub.emit({ type: 'turn-end', outcome })
   }
 
-  reportFailure(error: unknown): void {
+  reportFailure(args: {
+    error: unknown
+    running?: RunningTurn<T> | undefined
+    runId?: RunId | undefined
+  }): void {
+    if (args.running !== undefined) args.running.settled = true
     this.report({
       status: ETurnStatus.Failed,
-      runId: this.args.ids.nextRunId(),
-      message: error instanceof Error ? error.message : String(error),
-      cause: error,
+      runId: args.runId ?? this.args.ids.nextRunId(),
+      message: args.error instanceof Error ? args.error.message : String(args.error),
+      cause: args.error,
     })
   }
 
@@ -59,14 +67,21 @@ export class TurnSettler<T> {
     outcome: TurnOutcome
     inactive?: boolean
   }): Promise<TurnResult<T>> {
-    args.running.gate.close()
-    args.running.finishing = true
-    const result = await this.args.result(args.outcome)
+    const { running, outcome } = args
+    running.gate.close()
+    running.finishing = true
+    let settled: TurnResult<T>
     try {
-      return args.inactive ? result : await this.args.controls.finish(result)
-    } finally {
-      this.report(args.outcome)
+      const result = await this.args.result(outcome, running.spendMark)
+      settled = args.inactive ? result : await this.args.controls.finish(result)
+    } catch (error) {
+      withSpend({ error, spend: this.args.turnSpend(running.spendMark) })
+      this.reportFailure({ error, runId: outcome.runId, running })
+      throw error
     }
+    running.settled = true
+    this.report(outcome)
+    return settled
   }
 
   async cancel(args: { running: RunningTurn<T>; outcome?: TurnOutcome }): Promise<TurnResult<T>> {

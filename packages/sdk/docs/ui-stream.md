@@ -29,6 +29,20 @@ Every `RestoreChatOptions` field is accepted, so the replayed assistant messages
 
 Without `status`, an outstanding approval is found in the rows. Pass `status` when the caller already has the thread status and wants the exact same decision `restoreChat` makes.
 
+## Replay stored remote events
+
+A run that happened in a sandbox is stored as raw events, not rows. `eventSource` wraps them for the same projection: it yields the stored events in order, then an optional live tail. Each stored entry carries the cursor the store assigned, so the live tail resumes where the replay ended and an overlapping event is dropped. The whole log is projected, so several turns keep every message.
+
+```ts
+import { uiMessagesOf } from '@byatlas/agent-sdk'
+import { eventSource } from '@byatlas/agent-sdk/remote'
+
+const stored = rows.map((row) => ({ cursor: row.cursor, event: row.event }))
+const messages = await uiMessagesOf(eventSource({ stored }))
+```
+
+`uiMessagesOf` reads the chunks to the end and returns the final `ChatMessage[]`, for a server render or a transcript restore. For a stream, pass the same `eventSource` to `toUIMessageStream`. Do not pass a bare array of remote events: an array means stored thread rows.
+
 ## Show only the tool input you choose
 
 A tool input can hold a file path, a command or a payload you would not put on a page. `includeToolInputs: true` shows all of them; the default shows only the input a pending approval needs, because a person cannot approve what they cannot see. When `true` is too much, pass a function. It gets the call and returns the value to show, or `undefined` to withhold it:
@@ -88,6 +102,8 @@ export const POST = async (request: Request) => {
 ```
 
 Create the stream before `agent.send`. The stream subscribes to the hub during construction, so the first delta is never missed. Do not `await agent.send` in a route: it resolves when the whole turn is over, and the response has already been sent.
+
+Every turn ends with exactly one `turn-end`, whatever the outcome: completed, failed, interrupted, stopped or a thrown error. So `liveEvents` ends on a failed turn too, and the reader reaches `done` without a timeout or a `reader.cancel()`. A failed turn ends with `finish` like a completed one; read the outcome from the `turn-end` event or from `send`'s promise.
 
 `liveEvents(agent, { turns: 2 })` follows two turns, for a caller that answers an approval through the same stream. Its options are `LiveEventsOptions`.
 

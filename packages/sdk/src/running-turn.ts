@@ -11,6 +11,8 @@ export class RunningTurn<T> {
   finishing = false
   stopping = false
   modelSteps = 0
+  spendMark = 0
+  settled = false
   opening: SendInput[] | undefined
   settledResult: TurnResult<T> | undefined
   settling: Promise<void> = Promise.resolve()

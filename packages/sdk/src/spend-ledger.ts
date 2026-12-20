@@ -4,10 +4,27 @@ import { TurnLedgerPort, type ThreadTreeSpend, type TurnSpend } from '@dltech/at
 
 export class SpendLedger extends TurnLedgerPort {
   private readonly byRun = new Map<RunId, TurnSpend>()
+  private readonly rows: TurnSpend[] = []
 
   record(spend: TurnSpend): Promise<void> {
+    if (!this.byRun.has(spend.runId)) this.rows.push(spend)
     this.byRun.set(spend.runId, spend)
     return Promise.resolve()
+  }
+
+  /** A row count a turn can hold, so its spend reads every run recorded after it. */
+  mark(): number {
+    return this.rows.length
+  }
+
+  costSince(args: {
+    threadId: ThreadId
+    mark: number
+    cost: ModelCost | undefined
+  }): TurnCost | undefined {
+    const rows = this.rows.slice(args.mark).filter((row) => row.threadId === args.threadId)
+    if (rows.length === 0) return undefined
+    return turnCostOf({ spend: mergedSpend(rows), cost: args.cost })
   }
 
   forThread(args: { threadId: ThreadId }): Promise<TurnSpend[]> {
@@ -44,6 +61,39 @@ export enum ESpendSource {
 }
 
 const PER_MILLION = 1_000_000
+
+type SpendNumber =
+  | 'steps'
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'cacheReadTokens'
+  | 'cacheWriteTokens'
+  | 'durationMs'
+  | 'billedUsd'
+
+const sumOf = (rows: readonly TurnSpend[], field: SpendNumber): number =>
+  rows.reduce((total, row) => total + (row[field] ?? 0), 0)
+
+const mergedSpend = (rows: readonly TurnSpend[]): TurnSpend => {
+  const first = rows[0] as TurnSpend
+  const billed = rows.every((row) => row.billedUsd !== undefined)
+  return {
+    runId: first.runId,
+    threadId: first.threadId,
+    status: first.status,
+    providerId: first.providerId,
+    modelId: first.modelId,
+    steps: sumOf(rows, 'steps'),
+    inputTokens: sumOf(rows, 'inputTokens'),
+    outputTokens: sumOf(rows, 'outputTokens'),
+    cacheReadTokens: sumOf(rows, 'cacheReadTokens'),
+    cacheWriteTokens: sumOf(rows, 'cacheWriteTokens'),
+    startedAt: first.startedAt,
+    endedAt: (rows.at(-1) as TurnSpend).endedAt,
+    durationMs: sumOf(rows, 'durationMs'),
+    ...(billed ? { billedUsd: sumOf(rows, 'billedUsd') } : {}),
+  }
+}
 
 const dollarsOf = ({ spend, cost }: { spend: TurnSpend; cost: ModelCost }): number => {
   const input = (spend.inputTokens / PER_MILLION) * cost.inputPerMillion

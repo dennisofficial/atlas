@@ -14,7 +14,6 @@ export class TurnInbox<T> {
       controls: TurnControls
       running: () => RunningTurn<T> | undefined
       start: (inputs: readonly SendInput[]) => Promise<TurnResult<T>>
-      onError: (error: unknown) => void
     },
   ) {}
 
@@ -22,7 +21,7 @@ export class TurnInbox<T> {
     if (this.args.runtime) return this.args.intake.post(laneDraftOf(input))
     const running = this.args.running()
     if (running === undefined) {
-      void this.args.start([input]).catch(this.args.onError)
+      void this.args.start([input]).catch(() => undefined)
       return
     }
     running.gate.admit(input, { joinable: !this.refuses(running) })

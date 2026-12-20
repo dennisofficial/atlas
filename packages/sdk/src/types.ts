@@ -39,7 +39,7 @@ export type SendInput =
   | string
   | (Parameters<typeof saidBody>[0] & { lane?: SendLane | undefined; from?: string | undefined })
 
-/** The turn outcome plus the final assistant text and the turn's spend, when known. */
+/** The turn outcome plus the final assistant text and the spend of the whole turn, absent only when no model call happened. */
 export type TurnResult<T = unknown> = TurnOutcome & {
   text: string | undefined
   spend: TurnCost | undefined

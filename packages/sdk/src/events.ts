@@ -80,7 +80,11 @@ export class EventHub {
 
   private deliver(event: AgentEvent): void {
     for (const stream of this.streams) stream.push(event)
-    for (const handler of this.listeners) handler(event)
+    for (const handler of this.listeners) {
+      try {
+        handler(event)
+      } catch {}
+    }
   }
 
   events(): AsyncIterable<AgentEvent> {

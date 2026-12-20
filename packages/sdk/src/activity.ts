@@ -9,6 +9,8 @@ import {
 } from '@dltech/atlas-core'
 import { ToolDispatcher, type DispatchArgs } from '@dltech/atlas-agent'
 
+import type { TurnCost } from './spend-ledger'
+
 export enum EActivityKind {
   Model = 'model',
   Tool = 'tool',
@@ -26,6 +28,7 @@ export type ActivityListener = (activity: AgentActivity) => void
 /** One model call ran past `modelTimeoutMs` and was aborted. */
 export class SdkModelTimeoutError extends Error {
   readonly timeoutMs: number
+  spend: TurnCost | undefined = undefined
 
   constructor(timeoutMs: number) {
     super(`the model call timed out after ${timeoutMs} ms`)

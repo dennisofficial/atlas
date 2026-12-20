@@ -45,7 +45,8 @@ These are the known limits of the in-process SDK.
   unless you pass the artifact your eve build produced. `effect` and `pathFields` describe a call:
   `effect` decides how a missing result is recovered and whether calls may run together, and no
   permission gate reads either one.
-- `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`.
+- `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`, whose
+  `spend` covers the model calls before it.
   `toolTimeoutMs` and `toolTimeouts` abort one tool call's signal; a tool that ignores its signal
   still finishes, so they are not a hard deadline. `timeoutMs` remains the whole-turn limit.
 - The [instructions](./instructions.md) and [skills](./skills.md)
@@ -60,6 +61,12 @@ These are the known limits of the in-process SDK.
   long-running task is refused rather than followed.
 - Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
   [Conversations](./conversations.md#send-an-image-or-a-file).
+- A turn emits one `turn-end` on every outcome, before `send` settles. A turn that asks again for a
+  typed result or takes a joined message still emits one. A `RuntimeBusyError` is admission
+  rejection: the turn never started, so it emits no `turn-end`. Any other failure to take the
+  thread's lease emits one failed `turn-end`. A listener that throws does not add a second one.
+  `result.spend` sums every run of the turn and is absent only when no model call happened. A turn
+  error carries the same cost as `error.spend`. See [Turn controls](./controls.md).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - The UI message stream carries assistant messages. Pass `includeUserMessages` to carry each
@@ -69,6 +76,12 @@ These are the known limits of the in-process SDK.
 - `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
+- A sandboxed loop stores its events through your `append` callback and its inbox through your
+  `pending` and `ack` callbacks. The SDK ships no database and starts no timer: you decide when the
+  server writes a batch and when the sandbox pulls its inbox. `pullInbox` needs a runtime, because
+  the idempotency key that dedups a repeated message lives in the durable inbox. A failed ack leaves
+  the message waiting for the next pull, which enqueues the same id again. See
+  [Remote transport](./remote.md#loop-in-a-sandbox).
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
   gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
   approval text; it does not rewrite a file the agent wrote itself. Each stored field is redacted

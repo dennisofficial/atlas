@@ -12,7 +12,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Typed results, execution limits, tool approvals, default compaction and the `asAiSdkAgent` adapter.
-- UI message chunks from live, stored or remote events (`toUIMessageStream`, including user-message markers and a chosen tool-input summary), secret redaction before the UI and the wire while the loop keeps its raw tool input, an HTTP event transport on `@byatlas/agent-sdk/remote`, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
+- UI message chunks from live, stored or remote events (`toUIMessageStream`, including user-message markers and a chosen tool-input summary), secret redaction before the UI and the wire while the loop keeps its raw tool input, an HTTP event transport on `@byatlas/agent-sdk/remote`, including durable storage and inbox handlers for a loop that runs in a sandbox, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
 - A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud. `unprivileged` runs commands and file calls as its uid, and `readRoots` lets the agent read grants it cannot write.
@@ -29,18 +29,18 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 
 ## Entry points
 
-| Import                              | Use it for                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------- |
-| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.                     |
-| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.                       |
-| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.               |
-| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.                   |
-| `@byatlas/agent-sdk/sandbox/eve`    | `fromEveSandbox`, with eve as an optional peer.                           |
-| `@byatlas/agent-sdk/workflow`       | Run a thread on the Workflow SDK, one turn per step.                      |
-| `@byatlas/agent-sdk/remote`         | The HTTP event sink, its handler and the client that reads it.            |
-| `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`. |
-| `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                  |
-| `@byatlas/agent-sdk/testing`        | A scripted model, evals and an event collector.                           |
+| Import                              | Use it for                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.                                  |
+| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.                                    |
+| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.                            |
+| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.                                |
+| `@byatlas/agent-sdk/sandbox/eve`    | `fromEveSandbox`, with eve as an optional peer.                                        |
+| `@byatlas/agent-sdk/workflow`       | Run a thread on the Workflow SDK, one turn per step.                                   |
+| `@byatlas/agent-sdk/remote`         | The HTTP event sink, its handlers, and the clients that read events and pull an inbox. |
+| `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`.              |
+| `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                               |
+| `@byatlas/agent-sdk/testing`        | A scripted model, evals and an event collector.                                        |
 
 The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/folder`, `@dltech/atlas-sdk/chat` and `@dltech/atlas-sdk/testing`.
 The npm package renames them to `@byatlas/agent-sdk`.
@@ -76,7 +76,8 @@ re-exported, so you can subclass your own port.
   The default `threadId` is `main`. The default `cwd` is `process.cwd()`. A long thread is compacted by default; set `compaction` to tune it, `compaction: false` to turn it off, or `contextRelief` to replace it.
 - `agent.send(input)` accepts text or a `SendInput` object with [optional attachments](docs/conversations.md#send-an-image-or-a-file). It runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
-  when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
+  when the turn completed, and `spend`, the usage when known. `spend` sums every run and model call
+  of the turn, and is absent only when no model call happened. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
 - `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `agent.interrupt()` only sends the abort signal.
 - `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId` or `stopReason` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. `agent.snapshot()` returns the status and the rows of the thread in one call, and writes nothing. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
 - Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
@@ -88,7 +89,10 @@ re-exported, so you can subclass your own port.
 
 The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`, `step-end`,
 `tool-output`, `retrying`), plus `{ type: 'event', event }` (one core `Event` as it is appended) and
-`{ type: 'turn-end', outcome }` (the `TurnOutcome`). `agent.on(kind, listener)` is typed by
+`{ type: 'turn-end', outcome }` (the `TurnOutcome`). Every turn emits exactly one `turn-end`, whatever
+its outcome, before `send` settles. A `RuntimeBusyError` is admission rejection, so a turn that never
+took the thread's lease emits none; any other lease failure emits one failed `turn-end`.
+`agent.on(kind, listener)` is typed by
 `AgentEvent['type']`, so the listener receives the narrow member for its kind.
 
 ### Stores

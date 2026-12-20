@@ -11,6 +11,7 @@ import { ThreadLifecycle } from './thread-lifecycle'
 import { TurnContinuation } from './turn-continuation'
 import { TurnInbox } from './turn-inbox'
 import { TurnSettler } from './turn-settler'
+import { withSpend } from './turn-error'
 import type { SendInput, TurnResult } from './types'
 import type { TurnDriverArgs } from './turn-driver-types'
 
@@ -24,7 +25,7 @@ export class TurnDriver<T> {
   private readonly inbox: TurnInbox<T>
   private readonly continuation: TurnContinuation<T>
   private readonly settler: TurnSettler<T>
-  private readonly fail = (error: unknown): void => this.settler.reportFailure(error)
+  private readonly fail = (error: unknown): void => this.settler.reportFailure({ error })
 
   constructor(private readonly args: TurnDriverArgs<T>) {
     this.lifecycle = new ThreadLifecycle(args)
@@ -36,6 +37,7 @@ export class TurnDriver<T> {
       controls: args.controls,
       reportTurn: args.reportTurn,
       result: args.result,
+      turnSpend: args.turnSpend,
       interruptedOutcome: args.interruptedOutcome,
     })
     this.continuation = new TurnContinuation<T>({
@@ -51,7 +53,6 @@ export class TurnDriver<T> {
       controls: args.controls,
       running: () => this.running,
       start: (inputs) => this.start({ inputs }),
-      onError: this.fail,
     })
   }
 
@@ -129,7 +130,7 @@ export class TurnDriver<T> {
     return this.launch(request).result
   }
   private launch(request: Request): RunningTurn<T> {
-    const { runtime, hub, threadId } = this.args
+    const { hub } = this.args
     const running = new RunningTurn<T>({
       inputs: request.inputs,
       lifecycle: this.lifecycle,
@@ -137,12 +138,7 @@ export class TurnDriver<T> {
         void this.args.intake.enqueue({ drafts: [laneDraftOf(input)] }).catch(this.fail)
       },
       run: (turn) =>
-        withOwnership({
-          runtime,
-          threadId,
-          controller: turn.controller,
-          run: (lease) => this.run({ request, running: turn, lease }),
-        }).then((result) => {
+        this.own({ request, running: turn }).then((result) => {
           turn.settledResult = result
           return result
         }),
@@ -163,6 +159,21 @@ export class TurnDriver<T> {
     return running
   }
 
+  private async own(args: { request: Request; running: RunningTurn<T> }): Promise<TurnResult<T>> {
+    try {
+      return await withOwnership({
+        runtime: this.args.runtime,
+        threadId: this.args.threadId,
+        controller: args.running.controller,
+        run: (lease) => this.run({ request: args.request, running: args.running, lease }),
+      })
+    } catch (error) {
+      if (error instanceof RuntimeBusyError) throw error
+      if (!args.running.settled) this.settler.reportFailure({ error, running: args.running })
+      throw error
+    }
+  }
+
   private async run(args: {
     request: Request
     running: RunningTurn<T>
@@ -173,6 +184,7 @@ export class TurnDriver<T> {
     const { controller } = running
     if (lease) record.bind({ threadId, lease })
     intake.bind(lease)
+    running.spendMark = this.args.beginSpend()
     let started = false
     try {
       const mark = await this.lifecycle.restore(lease)
@@ -238,6 +250,10 @@ export class TurnDriver<T> {
       return result
     } catch (error) {
       running.gate.close()
+      if (!running.settled) {
+        withSpend({ error, spend: this.args.turnSpend(running.spendMark) })
+        this.settler.reportFailure({ error, running })
+      }
       if (started && !running.cancelled) {
         await this.lifecycle.save({ lease, mark: { status: EAgentStatus.Failed } })
       }
@@ -260,7 +276,6 @@ export class TurnDriver<T> {
       if (!stopped && outcome.status === ETurnStatus.Completed) {
         const more = await this.args.continueTurn?.(outcome)
         if (more !== undefined && more.length > 0) {
-          this.settler.report(outcome)
           await this.args.record.append({
             threadId: this.args.threadId,
             runId: this.args.ids.nextRunId(),
@@ -279,7 +294,6 @@ export class TurnDriver<T> {
         running.gate.close()
         return outcome
       }
-      this.settler.report(outcome)
       resume = false
     }
   }
