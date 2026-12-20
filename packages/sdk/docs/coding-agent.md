@@ -4,7 +4,7 @@ Build a reviewer that can explain the project but cannot edit it. `codingAgentPl
 
 ## Choose a model and a workspace
 
-Follow the [quickstart](./getting-started.md#install) to install the SDK and Anthropic provider. Set `ANTHROPIC_API_KEY` in your environment. Create `review.ts` in a project with a `README.md` and add the TypeScript blocks in order.
+Follow the [quickstart](./getting-started.md#install) to install the SDK and Anthropic provider. Set `ANTHROPIC_API_KEY` in your environment. Create `review.ts` in a project with a `README.md` and add the TypeScript blocks in order. With no key, run the same program on a scripted model instead: see [Testing](./testing.md).
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
@@ -17,7 +17,7 @@ const model = anthropic('claude-opus-4-5')
 
 ## Grant only inspection tools
 
-`fileTools` includes `write` and `edit`. Select the tools you need instead of asking the model not to use the rest. Run this example only where it is appropriate to send file contents to your provider.
+`fileTools` includes `write`, `edit` and `multi_edit`. Select the tools you need instead of asking the model not to use the rest. Run this example only where it is appropriate to send file contents to your provider.
 
 ```ts
 const inspect = new Set(['read', 'grep', 'glob'])

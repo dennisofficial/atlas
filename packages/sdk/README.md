@@ -123,8 +123,8 @@ took the thread's lease emits none; any other lease failure emits one failed `tu
 - `EStage`, `PromptFragment` and `PromptContext` are re-exported, so a plugin's `hooks` and
   `prompts` name no `@dltech/*` package.
 - `@byatlas/agent-sdk/tools` ships plain AI SDK tools: `fileTools({ root })` (read, grep, glob,
-  write, edit, every path kept inside `root`) and `bashTool({ cwd, timeoutMs?, env? })`. Pass them in
-  `tools` like any other AI SDK tool.
+  write, edit, multi_edit, every path kept inside `root`) and `bashTool({ cwd, timeoutMs?, env? })`.
+  Pass them in `tools` like any other AI SDK tool.
 
 ### Recover a thread
 

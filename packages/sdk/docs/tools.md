@@ -94,20 +94,28 @@ another write. See [Durable agents](./durable.md#what-happens-to-unfinished-tool
 
 `@byatlas/agent-sdk/tools` ships plain AI SDK tools you can pass as is. They use Node built-ins and
 run in your process; there is no daemon.
-- `fileTools({ root })` returns `read`, `grep`, `glob`, `write` and `edit`. Every path is resolved
-  inside `root`; an absolute path, a `..` escape or a symlink that leaves the root throws
-  `PathOutsideRootError`.
-  - `read({ path, offset?, limit? })` numbers the lines. `offset` is zero-based and `limit`
-    defaults to 2000 lines.
-  - `grep({ pattern, glob?, maxResults? })` searches with a JavaScript regular expression, keeps
-    `path:line:text`, and defaults to `**/*` and 100 matches. Set `maxResults` to change the match limit.
-  - `glob({ pattern })` lists files under the root that match, such as `**/*.ts`.
+- `fileTools({ root })` returns `read`, `grep`, `glob`, `write`, `edit` and `multi_edit`. Every path is
+  resolved inside `root`; an absolute path, a `..` escape or a symlink that leaves the root throws
+  `PathOutsideRootError`. `glob` is the exception: a pattern that points outside the root matches
+  no files and does not throw.
+  - `read({ path, offset?, limit? })` numbers the lines. `offset` is one-based, so line 1 is the
+    first line. Omit it to start at line 1, and `limit` defaults to 2000 lines. When the file has
+    more lines than the page, the result appends a note naming the next `offset`.
+  - `grep({ pattern, path?, glob?, caseInsensitive?, context?, headLimit?, offset? })` searches with a
+    JavaScript regular expression, keeps `path:line:text`, and defaults to `**/*` and 100 matches.
+    Set `headLimit` to change the match limit and page with `offset`; when more matches remain, the
+    result says so and names the next `offset`.
+  - `glob({ pattern, path? })` lists files under the root that match, such as `**/*.ts`.
   - `write({ path, content })` writes the whole file and creates the directories above it.
-  - `edit({ path, oldString, newString })` replaces one exact, unique string and fails when it is
-    missing or appears more than once.
-- `bashTool({ cwd, timeoutMs?, env? })` returns `bash`. It runs `bash -lc` in `cwd`, returns the
-  exit code and the last 30,000 characters of output, and kills the process group on abort or after
-  `timeoutMs` (120000 by default). An aborted or timed-out command throws, so the model reads why.
+  - `edit({ path, oldString, newString, replaceAll? })` replaces one exact, unique string and fails
+    when it is missing or appears more than once. `replaceAll: true` replaces every occurrence.
+  - `multi_edit({ path, edits })` applies several `{ oldString, newString, replaceAll? }` edits to one
+    file in order and writes once. If any edit fails, nothing is written.
+- `bashTool({ cwd, timeoutMs?, env? })` returns a `ToolSet` with one entry, `bash`. It runs
+  `bash -lc` in `cwd`, returns the exit code and the last 30,000 characters of output, and kills the
+  process group on abort or after `timeoutMs` (120000 by default, 600000 at most). A timed-out
+  command says it was killed and names `timeoutMs`. Background shells and live stdin are not
+  available; the schema has no `background` or `input` field.
 
 ```ts
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
@@ -132,7 +140,9 @@ const sandbox = createSandboxSession({
 const tools = { ...fileTools({ sandbox }), ...bashTool({ sandbox }) }
 ```
 
-Both factories return AI SDK tools, so the loop treats every call as `Destructive` with unnamed paths, including `read`. Recovery will not replay a `read` whose result is missing. Wrap the same work in a `SchemaTool` when you need a `Read` effect.
+Both factories return a `ToolSet` of AI SDK tools, so the loop treats every call as `Destructive`
+with unnamed paths, including `read`. Recovery will not replay a `read` whose result is missing.
+Wrap the same work in a `SchemaTool` when you need a `Read` effect.
 
 ## Full control with `SchemaTool`
 

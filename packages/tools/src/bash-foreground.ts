@@ -92,6 +92,7 @@ export async function runForeground(args: {
   threadId: ThreadId
   signal: AbortSignal
   onOutput?: ((chunk: ToolOutputChunk) => void) | undefined
+  foregroundOnly?: boolean | undefined
 }): Promise<ToolOutcome> {
   const startedAt = performance.now()
   if (args.signal.aborted) {
@@ -203,6 +204,7 @@ export async function runForeground(args: {
     memory,
     timeoutMs: args.timeoutMs,
     maximumTimeoutMs: args.maximumTimeoutMs,
+    ...(args.foregroundOnly === true ? { foregroundOnly: true } : {}),
   })
 
   return {

@@ -127,13 +127,27 @@ export const coreToolGroups: readonly ReferenceGroupProse[] = [
 export const toolsPageGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Prebuilt tools',
-    intro:
+    intro: [
       'Import these from `@byatlas/agent-sdk/tools`. Each one resolves every path inside a root or a sandbox session, and each runs through the same dispatcher as your own tools.',
+      '`fileTools` returns a `ToolSet` of `read`, `grep`, `glob`, `write`, `edit` and `multi_edit`. `bashTool` returns a `ToolSet` with one `bash` tool. Background shells and live stdin need Atlas Cloud; the SDK schema has no `background` or `input` field.',
+      '',
+      '**Tool parameters**',
+      '',
+      '| Tool | Input | Notes |',
+      '| ---- | ----- | ----- |',
+      '| `read` | `{ path, offset?, limit? }` | `offset` is one-based and counts lines. `limit` defaults to 2000. |',
+      '| `grep` | `{ pattern, path?, glob?, caseInsensitive?, context?, headLimit?, offset? }` | `headLimit` defaults to 100 matches; `offset` pages the matches. |',
+      '| `glob` | `{ pattern, path? }` | Returns absolute paths, newest first. A pattern that leaves the root matches nothing. |',
+      '| `write` | `{ path, content }` | Creates the directories above the file. |',
+      '| `edit` | `{ path, oldString, newString, replaceAll? }` | `oldString` must match exactly and be unique unless `replaceAll` is true. |',
+      '| `multi_edit` | `{ path, edits: [{ oldString, newString, replaceAll? }] }` | Applies in order and writes once. |',
+      '| `bash` | `{ command, description?, workdir?, timeoutMs? }` | Runs `bash -lc`; `timeoutMs` defaults to 120000 and caps at 600000. |',
+    ].join('\n'),
     entries: [
       {
         name: 'bashTool',
         summary:
-          'An AI SDK tool that runs shell commands with `bash -lc` in one directory or sandbox session. Background shells and live stdin need Atlas Cloud.',
+          'A `ToolSet` with one `bash` tool that runs shell commands with `bash -lc` in one directory or sandbox session. Background shells and live stdin need Atlas Cloud.',
         members: {
           options: 'The directory to run in, or the sandbox to run through.',
           cwd: 'The directory the command runs in. Required without `sandbox`.',

@@ -12,7 +12,7 @@ and gets a receipt at once: the child's agent id, its thread id and what happens
 runs on its own thread while the parent's turn carries on or ends. Use `SubAgentsPluginOptions` to
 decide which tools the child can use. For example, give the parent a reviewer that can read files but cannot change them.
 
-Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and save the following as `reviewer.ts` in a trusted project with a README.
+Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and save the following as `reviewer.ts` in a trusted project with a README. With no key, run the same program on a scripted model: see [Testing](./testing.md).
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'
@@ -101,11 +101,14 @@ from the brief. It has no memory of the conversation, so the brief must name the
 the context and the checks.
 
 `agent_spawn` is a read tool that is safe to call beside another spawn, so every `agent_spawn` in one
-model step starts a child at once. The tool result is the receipt, not the answer:
+model step starts a child at once. The tool result is the receipt, not the answer. Its `output` holds
+the ids:
 
 ```text
 { agentId: 'sub-agent-run_6f1c:s1', threadId: 'sub-agent-run_6f1c:s1' }
 ```
+
+The model reads `modelText` instead, which names the child and says it runs in the background.
 
 Endings arrive through the plugin's `deliver` seam as a notice (`lane: 'system-notice'`, from
 `sub-agent`). A notice that arrives while the parent is idle starts a turn. With an in-memory store,

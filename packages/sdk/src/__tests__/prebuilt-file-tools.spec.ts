@@ -5,6 +5,8 @@ import { join } from 'node:path'
 
 import { fileTools } from '../prebuilt/file-tools'
 import { PathOutsideRootError } from '../prebuilt/paths'
+import { createSandboxSession } from '../sandbox/handle'
+import { local } from '../sandbox/local'
 
 const run = (tool: unknown, input: unknown): Promise<unknown> => {
   const execute = (tool as { execute?: (input: unknown, options: unknown) => Promise<unknown> })
@@ -112,5 +114,58 @@ describe('fileTools', () => {
     await expect(run(tools['read'], { path: 'link.txt' })).rejects.toBeInstanceOf(
       PathOutsideRootError,
     )
+  })
+
+  test('a refused write path leaves no unhandled rejection', async () => {
+    const root = await workspace()
+    const tools = fileTools({ root })
+    const rejections: unknown[] = []
+    const record = (reason: unknown): void => {
+      rejections.push(reason)
+    }
+    process.on('unhandledRejection', record)
+    try {
+      await expect(run(tools['write'], { path: '../e1.txt', content: 'x' })).rejects.toThrow()
+      await expect(
+        run(tools['edit'], { path: '../e1.txt', oldString: 'x', newString: 'y' }),
+      ).rejects.toThrow()
+      await expect(
+        run(tools['multi_edit'], {
+          path: '../e1.txt',
+          edits: [{ oldString: 'x', newString: 'y' }],
+        }),
+      ).rejects.toThrow()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    } finally {
+      process.off('unhandledRejection', record)
+    }
+
+    expect(rejections).toHaveLength(0)
+  })
+
+  test('a write into a read root names the requested path', async () => {
+    const root = await workspace()
+    const grants = await workspace()
+    await writeFile(join(grants, 'grant.txt'), 'granted', 'utf8')
+    const sandbox = createSandboxSession({
+      provider: local({ workspaceRoot: root, readRoots: [grants] }),
+      sessionId: 'read-root',
+      workspaceDirectory: root,
+    })
+    const tools = fileTools({ sandbox })
+
+    try {
+      const failure = run(tools['write'], {
+        path: join(grants, 'grant.txt'),
+        content: 'nope',
+      }).catch((error: Error) => error)
+
+      const error = await failure
+      expect(error).toBeInstanceOf(PathOutsideRootError)
+      expect((error as Error).message).toContain(join(grants, 'grant.txt'))
+      expect((error as Error).message).not.toContain('atlas-partial')
+    } finally {
+      await sandbox.close()
+    }
   })
 })
