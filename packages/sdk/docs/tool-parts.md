@@ -6,18 +6,19 @@ The SDK exports one reader for both. Each check narrows the part or the row to t
 
 ## Narrow a part to its tool
 
-`isToolPart` takes the value and the tool name. It is a type guard: after it, the value is a `ToolPartOf<'bash'>`, and `input` and `output` have the types the tool schema declares. `ToolPartOf` keeps the AI SDK state union, so the `output-error` state still narrows its `errorText`, and a streaming part narrows a partial input.
+`isToolPart` takes the value and the tool name. It is a type guard: after it, the value is a `ToolPartOf<'bash'>`, and `input` and `output` have the types the tool schema declares. Pass a third argument to name the state you want. The guard then narrows to that one state too, so a completed call reads a complete input and an output with no check of its own.
 
 ```ts
 import { isToolPart } from '@byatlas/agent-sdk'
 
 for (const part of message.parts) {
-  if (isToolPart(part, 'bash')) {
-    console.log(part.input.command)
-    if (part.state === 'output-available') console.log(part.output.exitCode)
+  if (isToolPart(part, 'bash', { state: 'output-available' })) {
+    console.log(part.input.command, part.output.exitCode)
   }
 }
 ```
+
+Without the state, `ToolPartOf` keeps the AI SDK state union: `input` may still be streaming, and an `output-error` part carries `errorText` instead of an output.
 
 It checks the shape, not only the name: the call id must be a string, the state must be one the AI SDK uses, the input must parse with the bash schema and the output with its output shape. A part named `bash` with a `path` input is not a bash part, so a bug shows as no render instead of a crash deep in the card.
 
@@ -49,7 +50,7 @@ if (row?.type === 'tool-result' && row.error === undefined) console.log(row.outp
 
 The input types come from the schemas the tools themselves validate with, so they cannot drift: `BashInput`, `ReadInput`, `WriteInput`, `EditInput`, `MultiEditInput`, `GrepInput`, `GlobInput`, `WebSearchInput`, `WebFetchInput` and `AgentSpawnInput`. The finish call takes your own output schema, so `FinalAnswerInput` stays `unknown`. The approval fields of a part are `ToolApprovalPart`.
 
-An output is a runtime object the tool returns, so its type is declared next to the tool: `ToolOutputOf<'read'>` is the text, image or document shape, and `ToolOutputOf<'bash'>` is the foreground, background or still-running shape. Use the map instead of copying a field list into your page.
+An output is a runtime object the tool returns, so its type is declared next to the tool: `ToolOutputOf<'read'>` is the text, image or document shape, and `ToolOutputOf<'bash'>` is the foreground shape, with `exitCode`, `stdout`, `stderr` and `truncated`. The prebuilt bash runs in the foreground only, so the background and still-running arms of Atlas Cloud's shell have no part here. Use the map instead of copying a field list into your page.
 
 The prebuilt bash and file tools return that structured output from `execute`, and the model still reads the same prose it read before. The output carries that prose in a plain `modelText` field, so a JSON round trip of an AI SDK UI message keeps it, and `convertToModelMessages` sends the model the same text. `ToolOutputOf` therefore includes `modelText?: string`; it is optional because a stored row the Atlas loop wrote keeps the prose in the row's own `modelText` field instead. Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
 

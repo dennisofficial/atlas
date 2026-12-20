@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const bashForegroundOutput = z.object({
+export const bashOutputSchema = z.object({
   command: z.string(),
   description: z.string(),
   exitCode: z.number(),
@@ -10,33 +10,6 @@ const bashForegroundOutput = z.object({
   timedOut: z.boolean(),
   oomKilled: z.literal(true).optional(),
 })
-
-const bashStillRunningOutput = z.object({
-  command: z.string(),
-  description: z.string(),
-  shellId: z.string(),
-  backgrounded: z.literal(true),
-  timedOut: z.boolean(),
-  stdout: z.string(),
-  stderr: z.string(),
-  truncated: z.boolean(),
-})
-
-const bashBackgroundOutput = z.object({
-  command: z.string(),
-  description: z.string(),
-  shellId: z.string(),
-  backgrounded: z.literal(true),
-  pid: z.number(),
-  timeoutMs: z.number().optional(),
-  input: z.literal(true).optional(),
-})
-
-export const bashOutputSchema = z.union([
-  bashForegroundOutput,
-  bashStillRunningOutput,
-  bashBackgroundOutput,
-])
 
 const readTextOutput = z.object({
   path: z.string(),
