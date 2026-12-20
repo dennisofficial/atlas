@@ -1,13 +1,6 @@
 import type { UIMessageChunk } from 'ai'
 
-import {
-  closeMessage,
-  openBlock,
-  startMessage,
-  takeStreamed,
-  appendBlock,
-  type LiveState,
-} from './live-state'
+import { closeMessage, openBlock, startMessage, takeStreamed, type LiveState } from './live-state'
 import {
   inputForPolicy,
   policyUserMessageChunkOf,
@@ -85,7 +78,6 @@ const drawnSuffixOf = (args: {
   const chunks = args.state.block?.kind === args.kind ? [] : openBlock(args.state, args.kind)
   const block = args.state.block
   if (block === undefined) return chunks
-  appendBlock(args.state, args.kind, text)
   return [
     ...chunks,
     { type: args.kind === 'text' ? 'text-delta' : 'reasoning-delta', id: block.id, delta: text },
@@ -119,7 +111,6 @@ const partsOfRow = (args: {
       chunks.push(...opened)
       continue
     }
-    appendBlock(args.state, part.type, text)
     chunks.push(...opened, {
       type: part.type === 'text' ? 'text-delta' : 'reasoning-delta',
       id: block.id,
