@@ -118,9 +118,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.78,
-      "outputPerMillion": 2.34,
-      "cacheReadPerMillion": 0.02574
+      "inputPerMillion": 1,
+      "outputPerMillion": 3,
+      "cacheReadPerMillion": 0.03
     }
   },
   {
@@ -2835,10 +2835,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.6,
-      "outputPerMillion": 3
+      "inputPerMillion": 0.5,
+      "outputPerMillion": 2.5,
+      "cacheReadPerMillion": 0.15
     }
   },
   {
