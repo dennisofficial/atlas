@@ -84,8 +84,6 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
             'The events already stored for a stream, oldest first, each with the store’s ingestion cursor.',
           after: 'The cursor the reader has; the tail starts there when `stored` is empty.',
           live: 'A function from the last stored cursor to events that arrive after it, such as `(after) => remoteEvents({ url, streamId, after })`. An entry at or below the cursor is dropped.',
-          onCursor:
-            'Called with each event’s store cursor before it is yielded. Keep it and pass it as `sseId` to `uiMessageStreamResponse`, so the SSE carries a resumable `id:`.',
         },
       },
       {

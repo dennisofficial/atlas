@@ -39,12 +39,6 @@ export type UiStreamOptions = RestoreChatOptions & {
     | boolean
     | ((message: StreamedUserMessage) => UserMessagePart | undefined)
     | undefined
-  /**
-   * Reports the store cursor of the row being produced. Set it from `eventSource({ onCursor })`;
-   * each SSE frame then carries the cursor at the start of its message, and a browser resumes with
-   * `Last-Event-ID`. Defaults to no id.
-   */
-  sseId?: (() => number | undefined) | undefined
 }
 
 export const redactOf = (redact: Redact | undefined): Redact => redact ?? noRedaction

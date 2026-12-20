@@ -349,41 +349,7 @@ export const GET = async (request: Request) => {
 
 Pass `after` so a page that reconnects with a cursor replays nothing: `eventSource` hands that cursor to the tail when `stored` is empty. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
 
-### Resume an SSE stream with the store cursor
-
-A browser that reconnects an event stream sends the last `id:` line it saw as `Last-Event-ID`. Have the stream carry your store cursor, and pass that header back as `after`. `eventSource({ onCursor })` reports each cursor just before it yields the event; give `uiMessageStreamResponse` a reader for the latest one as `sseId`.
-
-The id is a message boundary, not a row. One assistant UI message spans many rows, so the id on every frame of a message is the cursor of the last row before that message: the point where the message starts. While no message is open, the id is the cursor of the last row fully delivered. A user-message marker, or any other part that arrives on its own, counts as its own message, so it is acknowledged only after it has been delivered. A message whose marker is held back until the next message starts is acknowledged with that next message, at its own start.
-
-A reconnect with that id replays the message from its start. Drop the in-flight message in the page, if it has one, before the replay appends: the last message whose start is the id. The replay then rebuilds that whole message. There is no gap, and the only duplicate is the message you dropped. A row that completed inside the message is replayed with it, so never drop a single row of an assistant message: drop the message.
-
-```ts
-import { eventSource, storedTail } from '@byatlas/agent-sdk/remote'
-import { uiMessageStreamResponse } from '@byatlas/agent-sdk'
-
-export const GET = async (request: Request) => {
-  const header = request.headers.get('last-event-id')
-  const query = new URL(request.url).searchParams.get('after')
-  const after = Number(header ?? query ?? '0')
-  let cursor = after
-  return uiMessageStreamResponse(
-    eventSource({
-      after,
-      stored: await rowsAfter(streamId, after),
-      live: storedTail({
-        read: (value) => rowsAfter(streamId, value),
-        signal: request.signal,
-      }),
-      onCursor: (value) => {
-        cursor = value
-      },
-    }),
-    { includeToolInputs: true, sseId: () => cursor },
-  )
-}
-```
-
-The first request still needs `after`, because no `Last-Event-ID` exists yet; the page's `useChat` transport sets the same cursor on its first send. A frame written before the first event carries the cursor the reader started from, which is `0` on a first request; every later frame carries the cursor at the start of its message. `sseId` is optional: without it `uiMessageStreamResponse` is the plain AI SDK stream. Read `eventSource`'s `EventSourceOptions.onCursor` for the callback's contract.
+The stream does not carry that cursor: `eventSource` yields events, not their store cursor. Give the page a small route that returns the newest cursor from the same store, keep it client-side, and send it as `after` on reconnect. An SSE `id:` line carrying the cursor would remove that route; the SDK does not emit one yet.
 
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 
@@ -436,7 +402,7 @@ Authorize the stream id, not only the request. A stream id is not proof of owner
 
 ## Upgrading from 0.27
 
-0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. The markers never replace a protocol field: `type`, the ids, `callId`, `runId`, `threadId` and the tool name survive at every envelope level, including a nested `{ type: 'event', event }` row and a live `{ type: 'chunk', chunk }`; a tool input shrinks as a payload and keeps its marker. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. That text is a plain `modelText` field on the output, so a serialized AI SDK UI history keeps it and `convertToModelMessages` sends the same bytes. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope. An `output-error` part now requires a complete input, the same promise the AI SDK's own state makes. `eventSource` accepts `onCursor` and `uiMessageStreamResponse` accepts `sseId`, so a store-backed SSE stream can carry a resumable `id:`; both are optional, and the defaults are unchanged. The `id:` on a frame is the cursor at the start of its message, so a reconnect replays the message in flight and nothing earlier, as [Resume an SSE stream](#resume-an-sse-stream-with-the-store-cursor) explains.
+0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. The markers never replace a protocol field: `type`, the ids, `callId`, `runId`, `threadId` and the tool name survive at every envelope level, including a nested `{ type: 'event', event }` row and a live `{ type: 'chunk', chunk }`; a tool input shrinks as a payload and keeps its marker. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. That text is a plain `modelText` field on the output, so a serialized AI SDK UI history keeps it and `convertToModelMessages` sends the same bytes. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope. An `output-error` part now requires a complete input, the same promise the AI SDK's own state makes.
 
 ## Upgrading from 0.26
 

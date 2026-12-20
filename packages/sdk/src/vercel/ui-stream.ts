@@ -3,7 +3,6 @@ import type { UIMessageChunk } from 'ai'
 
 import { projectChat, type ChatEntry } from './chat-projection'
 import { liveStream } from './live-stream'
-import { sseResponseOf } from './sse'
 import {
   messageChunks,
   policyUserMessageChunkOf,
@@ -69,12 +68,7 @@ export const toUIMessageStream = (
 export const uiMessageStreamResponse = (
   events: UiStreamSource,
   options: UiStreamOptions = {},
-): Response => {
-  const stream = toUIMessageStream(events, options)
-  const id = options.sseId
-  if (id === undefined) return createUIMessageStreamResponse({ stream })
-  return sseResponseOf({ stream, id })
-}
+): Response => createUIMessageStreamResponse({ stream: toUIMessageStream(events, options) })
 
 export type LiveEventsOptions = {
   /** How many turns to follow. Defaults to one, which suits one HTTP request. */

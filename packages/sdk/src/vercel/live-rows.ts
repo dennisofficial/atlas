@@ -100,7 +100,7 @@ const partsOfRow = (args: {
   for (const [index, part] of args.row.parts.entries()) {
     if (part.type !== 'text' && part.type !== 'reasoning') continue
     if (part.type === 'reasoning' && !args.includeReasoning) continue
-    const id = `row-${String(args.row.seq)}-${String(index)}`
+    const id = `row-${String(args.row.seq)}-${index}`
     const drawn = drawnSuffixOf({
       state: args.state,
       id,

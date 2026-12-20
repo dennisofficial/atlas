@@ -55,8 +55,6 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
           redact: 'Rewrite text, tool input and tool output before it reaches the UI.',
           status:
             'The thread status when replaying stored rows; an outstanding approval is found in the rows without it.',
-          sseId:
-            'The store cursor an SSE `id:` line carries. Set it from `eventSource({ onCursor })`, so a browser resumes with `Last-Event-ID`.',
           includeReasoning: 'Include assistant reasoning parts.',
           includeOtherLanes:
             'Include `user-said` rows from lanes other than the operator’s, as `restoreChat` does, and carry their markers too.',
