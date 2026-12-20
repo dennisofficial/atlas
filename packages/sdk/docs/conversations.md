@@ -18,9 +18,6 @@ const outcome = await agent.send('Hello.')
 console.log(outcome.status)
 ```
 
-Every snippet here takes a `model`. `scriptedModel` from `@byatlas/agent-sdk/testing` replays fixed
-steps in its place, so a test or a first run needs no provider key; see
-[Test your agent](./testing.md).
 - `createAgent` builds the agent without reading the store. The
   thread loads on the first `send`, `resume`, `history` or `lastText`.
 - `send` runs a turn when the agent is idle.
@@ -193,6 +190,7 @@ the same detail from the `run-failed` row of `history()`.
 `pendingApproval` holds the `callId`, the tool name, the stored input and the reason the call waits.
 It is present only while a call waits for an answer, and its `callId` is the `callId` of the
 `awaiting-approval` status.
+
 ```ts
 const { status, pendingApproval } = await restoreChat({ agent })
 const waiting = status.status === 'awaiting-approval' ? pendingApproval : undefined

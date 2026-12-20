@@ -2,6 +2,8 @@
 export { httpEventSink, FLUSH_BYTES, MAX_BUFFER_BYTES, type HttpEventSinkOptions } from './sink'
 /** Post the agent's durable log, so a crash or an outage loses no row. */
 export { durableEventSink, type DurableEventSinkOptions } from './durable-sink'
+/** Recognise and measure a value a sink cut to fit its receiver. */
+export { isTruncated, truncationOf, type EventTruncationOptions } from '../truncate'
 /** The in-memory meeting point between the sink and its readers. */
 export { createEventHub, type AcceptResult, type RemoteEventHub } from './hub'
 /** Fetch-style handlers for Next.js, Hono and `Bun.serve`. */

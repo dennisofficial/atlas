@@ -2,6 +2,7 @@ import { eventPolicyEgressOf } from '../event-policy'
 import type { AgentEvent } from '../events'
 import { agentEventEgressOf, type AgentEventEgress } from '../redact-event'
 import { bytesOf, liveBatchesOf, planRowsOf } from './durable-batches'
+import { truncatedEventOf } from '../truncate'
 import type { DurableEventSinkOptions } from './durable-options'
 import { FLUSH_BYTES, MAX_BUFFER_BYTES } from './sink'
 import { acceptedOf, headersOf } from './post'
@@ -137,13 +138,13 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   }
 
   const enqueue = (event: RemoteEvent): void => {
-    const bytes = bytesOf(event)
-    if (queueBytes + bytes > maxBufferBytes) {
+    const cut = truncatedEventOf(event, options)
+    if (queueBytes + bytesOf(cut) > maxBufferBytes) {
       counters.dropped += 1
       return
     }
-    queue.push(event)
-    queueBytes += bytes
+    queue.push(cut)
+    queueBytes += bytesOf(cut)
   }
 
   const batchesOf = (events: readonly RemoteEvent[]): RemoteEvent[][] =>
@@ -179,7 +180,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       streamId: options.streamId,
       epoch,
       seq,
-      convert: outwardOfRows,
+      convert: (rows) => outwardOfRows(rows).map((event) => truncatedEventOf(event, options)),
     })
     const events = plan.events
     if (events.length === 0) {

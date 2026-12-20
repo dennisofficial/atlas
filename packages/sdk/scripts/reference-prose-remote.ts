@@ -1,9 +1,6 @@
 import type { ReferenceGroupProse } from './reference-prose-types'
 
-const authMembers = {
-  token: 'A bearer token, sent as `Authorization: Bearer <token>`.',
-  headers: 'Extra headers to send, evaluated per request.',
-}
+import { authMembers } from './reference-prose-auth'
 export const remoteGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Remote events',
@@ -163,6 +160,8 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           intervalMs: 'Send the queue after this long. Defaults to 500 ms.',
           retries: 'Retries per batch. Defaults to 3.',
           retryDelayMs: 'The first retry delay; it doubles each attempt. Defaults to 250 ms.',
+          maxStringBytes: 'Cut a string past this many escaped JSON bytes. Defaults to 64 KiB.',
+          maxEventBytes: 'Cut an event past this many serialized bytes. Defaults to 256 KiB.',
           setTimer: 'A timer implementation, for tests.',
           clearTimer: 'The matching clear function, for tests.',
         },

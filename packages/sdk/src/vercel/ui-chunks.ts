@@ -9,11 +9,13 @@ import {
 import type { AgentEvent } from '../events'
 import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
 import { SdkInputError } from '../errors'
-import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, redactValue, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
 import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredToolResult } from './chat-types'
+import { redactedMetadataOf, redactedText } from './redacted-text'
+
+export { redactedMetadataOf, redactedText } from './redacted-text'
 import type { StreamedUserMessage, UserMessagePart } from './user-messages'
 
 /** A live agent event, or one stored thread row. A remote event is the same object after JSON. */
@@ -73,33 +75,6 @@ export const statusOfRows = (rows: readonly unknown[]): AgentStatus => {
   return callId === undefined
     ? { status: EAgentStatus.Completed, pendingInputs: 0 }
     : { status: EAgentStatus.AwaitingApproval, callId, pendingInputs: 0 }
-}
-
-export const redactedText = (args: {
-  redact: Redact
-  kind: 'text' | 'reasoning'
-  text: string
-}): string => {
-  const redacted = args.redact(args.text, { kind: args.kind })
-  return typeof redacted === 'string' ? redacted : args.text
-}
-
-/** Redact the structured result a message carries, as the `final_answer` tool output it is. */
-export const redactedMetadataOf = (args: {
-  metadata: ChatMessage['metadata']
-  redact: Redact
-}): ChatMessage['metadata'] => {
-  const metadata = args.metadata
-  if (metadata === undefined || metadata.output === undefined) return metadata
-  return {
-    ...metadata,
-    output: redactValue({
-      redact: args.redact,
-      value: metadata.output,
-      kind: 'tool-output',
-      toolName: FINAL_ANSWER_TOOL_NAME,
-    }),
-  }
 }
 
 /** The chunk a policy-approved user-message replacement becomes, or nothing when none remains. */
