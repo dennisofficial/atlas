@@ -88,7 +88,7 @@ const handleChunk = (args: {
       {
         type: 'tool-input-start',
         toolCallId: callId,
-        toolName: chunk.name,
+        toolName: redactedText({ redact, kind: 'text', text: chunk.name }),
         dynamic: true,
       },
     ]

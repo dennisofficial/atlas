@@ -1,6 +1,6 @@
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 
-import { type Redact, noRedaction } from '../redact'
+import { type Redact, noRedaction, redactText } from '../redact'
 import { redactStreamOf } from '../redact-stream'
 import type { TurnSink } from './turn'
 
@@ -50,7 +50,7 @@ const redactedPartOf = (args: {
   }
   if (part.type === 'tool-input-start') {
     args.names.set(part.id, part.toolName)
-    return [part]
+    return [{ ...part, toolName: redactText(redact, part.toolName) }]
   }
   if (part.type === 'tool-input-delta') {
     const text = args.stream.push({
@@ -71,6 +71,7 @@ const redactedPartOf = (args: {
     return [
       {
         ...part,
+        toolName: redactText(redact, part.toolName),
         input: JSON.stringify(
           redact(parsedInput(part.input), { kind: 'tool-input', toolName: part.toolName }) ?? {},
         ),
