@@ -44,14 +44,16 @@ export type WebFetchInput = z.output<typeof webFetchInputSchema>
 export type AgentSpawnInput = z.output<typeof spawnSchema>
 export type FinalAnswerInput = unknown
 
+export type ModelTextOutput<T> = T & { modelText?: string | undefined }
+
 export type ToolTypes = {
-  bash: { input: BashInput; output: BashOutput }
-  read: { input: ReadInput; output: ReadToolOutput }
-  write: { input: WriteInput; output: WriteOutput }
-  edit: { input: EditInput; output: EditOutput }
-  multi_edit: { input: MultiEditInput; output: MultiEditOutput }
-  grep: { input: GrepInput; output: GrepOutput }
-  glob: { input: GlobInput; output: GlobOutput }
+  bash: { input: BashInput; output: ModelTextOutput<BashOutput> }
+  read: { input: ReadInput; output: ModelTextOutput<ReadToolOutput> }
+  write: { input: WriteInput; output: ModelTextOutput<WriteOutput> }
+  edit: { input: EditInput; output: ModelTextOutput<EditOutput> }
+  multi_edit: { input: MultiEditInput; output: ModelTextOutput<MultiEditOutput> }
+  grep: { input: GrepInput; output: ModelTextOutput<GrepOutput> }
+  glob: { input: GlobInput; output: ModelTextOutput<GlobOutput> }
   web_search: { input: WebSearchInput; output: WebSearchFindings }
   web_fetch: { input: WebFetchInput; output: WebFetchOutput }
   agent_spawn: { input: AgentSpawnInput; output: AgentSpawnOutput }

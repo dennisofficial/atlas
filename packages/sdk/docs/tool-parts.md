@@ -51,7 +51,9 @@ The input types come from the schemas the tools themselves validate with, so the
 
 An output is a runtime object the tool returns, so its type is declared next to the tool: `ToolOutputOf<'read'>` is the text, image or document shape, and `ToolOutputOf<'bash'>` is the foreground, background or still-running shape. Use the map instead of copying a field list into your page.
 
-The prebuilt bash and file tools return that structured output from `execute`, and the model still reads the same prose it read before. The model text travels beside the output, not inside it, so `ToolOutputOf` describes exactly what the stored result and the UI part carry. Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
+The prebuilt bash and file tools return that structured output from `execute`, and the model still reads the same prose it read before. The output carries that prose in a plain `modelText` field, so a JSON round trip of an AI SDK UI message keeps it, and `convertToModelMessages` sends the model the same text. `ToolOutputOf` therefore includes `modelText?: string`; it is optional because a stored row the Atlas loop wrote keeps the prose in the row's own `modelText` field instead. Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
+
+`output-error` is the AI SDK's state for a tool that ran and failed: its `input` is a complete input or nothing. `isToolPart` validates a present input with the tool schema, so after the guard `part.input.path` is a string, not half an input.
 
 ## Title a call in one line
 

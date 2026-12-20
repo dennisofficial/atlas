@@ -2,8 +2,6 @@ import { isParkedOutcome, toThreadId, type ToolDefinition } from '@dltech/atlas-
 
 const NEVER_ABORTED = new AbortController().signal
 
-const MODEL_TEXT = Symbol.for('@dltech/atlas-sdk/model-text')
-
 /**
  * A signal that is already aborted when the caller's is, or aborts when it does. The tools add
  * their abort listener after a small amount of work, so an abort that lands in that window would
@@ -17,19 +15,17 @@ export const linkedSignal = (signal?: AbortSignal | undefined): AbortSignal => {
   return controller.signal
 }
 
-const tagged = <T>(output: T, modelText: string): T => {
-  if (typeof output !== 'object' || output === null) return output
-  try {
-    Object.defineProperty(output, MODEL_TEXT, { value: modelText, enumerable: false })
-  } catch {
-    return output
-  }
-  return output
+const isCarrier = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const carried = <T>(output: T, modelText: string): T => {
+  if (!isCarrier(output)) return output
+  return { ...output, modelText }
 }
 
 const modelTextOf = (output: unknown): string | undefined => {
-  if (typeof output !== 'object' || output === null) return undefined
-  const value: unknown = (output as Record<PropertyKey, unknown>)[MODEL_TEXT]
+  if (!isCarrier(output)) return undefined
+  const value = output['modelText']
   return typeof value === 'string' ? value : undefined
 }
 
@@ -44,7 +40,10 @@ export const modelOutputOf = (output: unknown): { type: 'text'; value: string } 
   }
 }
 
-/** Run one workspace tool and return its structured output, tagged with the text the model sees. */
+/**
+ * Run one workspace tool and return its structured output, carrying the text the model sees as a
+ * plain `modelText` field, so a JSON round trip keeps it.
+ */
 export const invokeTool = async <T>(args: {
   readonly definition: ToolDefinition
   readonly input: unknown
@@ -60,7 +59,7 @@ export const invokeTool = async <T>(args: {
     projectDirectory: args.root,
     threadId: toThreadId('sdk'),
   })
-  if (outcome.ok) return tagged(outcome.output as T, outcome.modelText)
+  if (outcome.ok) return carried(outcome.output as T, outcome.modelText)
   if (isParkedOutcome(outcome)) throw new Error(outcome.reason)
   throw new Error(outcome.reason)
 }
