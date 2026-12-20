@@ -19,6 +19,17 @@ export {
 } from './vercel/ui-stream'
 /** Read stored or live events into the final UI messages, for a server render. */
 export { uiMessagesOf } from './vercel/messages'
+/** Withhold, summarise or keep sensitive fields before events leave the process. */
+export {
+  applyEventPolicy,
+  applyEventPolicyToEvents,
+  applyEventPolicyToRows,
+  eventPolicyMarkOf,
+  WITHHELD_ERROR_TEXT,
+  type EventPolicy,
+  type EventPolicyField,
+  type EventPolicyMark,
+} from './event-policy'
 /** Rewrite secrets before they reach the store, the UI or the wire. */
 export {
   noRedaction,

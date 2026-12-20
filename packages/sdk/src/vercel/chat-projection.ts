@@ -31,7 +31,10 @@ const shownOutputOf = (args: {
 }) => {
   const result = args.call.result
   const policy = args.policy
-  if (result === undefined || policy === undefined || policy === false) return WITHHELD
+  if (result === undefined) return WITHHELD
+  if (args.call.resultMark === 'withheld') return WITHHELD
+  if (args.call.resultMark === 'summary') return result.output
+  if (policy === undefined || policy === false) return WITHHELD
   if (policy === true) return result.output ?? result.modelText ?? null
   const shown = policy({
     callId: args.call.callId,
@@ -47,6 +50,7 @@ const shownErrorOf = (args: {
   call: ToolCall
   error: string
 }): string => {
+  if (args.call.resultMark !== undefined) return args.error
   const policy = args.policy
   if (policy === undefined || policy === false) return FAILED_TOOL_TEXT
   if (policy === true) return args.error
@@ -55,6 +59,8 @@ const shownErrorOf = (args: {
 }
 
 const inputOf = (args: { projection: Projection; call: ToolCall }): unknown => {
+  if (args.call.inputMark === 'withheld') return undefined
+  if (args.call.inputMark === 'summary') return args.call.input
   if (args.call.callId === args.projection.awaitingCallId) return args.call.input
   return inputForPolicy({
     policy: args.projection.options.includeToolInputs,

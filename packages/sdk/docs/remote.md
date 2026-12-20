@@ -101,7 +101,7 @@ The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox 
 
 ## Loop in a sandbox
 
-Sometimes the agent loop runs in a VM that can sleep, and the web app is serverless. The page cannot reach the VM, the VM may restart, and a turn can take minutes. Keep the events on the server: the VM posts raw, redacted events, the server stores them, and every reader projects them when it reads. One projection path means one include/redact policy, and you can change it later without rewriting stored rows.
+Sometimes the agent loop runs in a VM that can sleep, and the web app is serverless. The page cannot reach the VM, the VM may restart, and a turn can take minutes. Keep the events on the server: the VM posts redacted events after an event policy, the server stores them, and every reader projects them when it reads. One projection path means one include/redact policy, and you can change it later without rewriting stored rows.
 
 Build the agent in the VM with a durable runtime. `pullInbox` enqueues each message with its id as the idempotency key, and only a durable runtime keeps that key:
 
@@ -154,6 +154,34 @@ export const POST = eventBatchHandler({
 ```
 
 Mount it at `app/api/agent/events/route.ts`. The VM sends to it with the sink from the first section; nothing changes on that side.
+
+### Decide what leaves the VM
+
+The server stores what the VM sends. A healthcare or command-running agent must not send raw commands, tool inputs, tool outputs or error text at all: the store and every reader would hold them. Pass an `EventPolicy` to the same sink. The policy runs first, then the redactor, then the batch leaves the process.
+
+```ts
+import { httpEventSink } from '@byatlas/agent-sdk/remote'
+import type { EventPolicy } from '@byatlas/agent-sdk'
+
+const policy: EventPolicy = {
+  includeToolInputs: ({ toolName }) => ({ summary: `${toolName} was called` }),
+  includeToolResults: ({ toolName }) => ({ summary: `${toolName} returned` }),
+  includeErrorText: false,
+}
+
+const sink = httpEventSink({
+  url: 'https://app.example.com/api/agent/events',
+  streamId,
+  redact: agent.redact,
+  policy,
+})
+```
+
+An unset field takes the reader default: no tool input, no tool result, no reasoning, no user message. `includeErrorText` defaults to `true`; with `false`, a tool error, an `error` chunk and a failed turn message become `WITHHELD_ERROR_TEXT`, so the failure still renders without its text. A function returns the safe value to show, or `undefined` to withhold it. `includeToolInputs: true` is the only setting that lets raw tool-input deltas leave the VM.
+
+A transformed event carries an `EventPolicyMark`: `policy: { input: 'summary' }` on a tool call, or `policy: { result: 'withheld' }` on a tool result. Each marked value is an `EventPolicyField`: `summary` when the event still carries a safe replacement, `withheld` when the field was removed. `eventPolicyMarkOf` reads the mark. Write the same policy over `agent.history()` with `applyEventPolicyToRows` when you post a stored replay yourself, or over an array of recorded events with `applyEventPolicyToEvents`. `applyEventPolicy` is the live egress form.
+
+The loop keeps its own stored tool input. The policy applies at egress only, so the agent still replays the tool from the raw input; the store and the readers never see it.
 
 ### Project the stored events
 

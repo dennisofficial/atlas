@@ -8,6 +8,7 @@ import { eveGroups } from './reference-prose-eve'
 import { folderGroups } from './reference-prose-folder'
 import { pluginGroups } from './reference-prose-plugins'
 import { remoteGroups } from './reference-prose-remote'
+import { eventPolicyGroups } from './reference-prose-remote'
 import { sandboxGroups } from './reference-prose-sandbox'
 import { storeGroups } from './reference-prose-stores'
 import { streamGroups } from './reference-prose-stream'
@@ -31,7 +32,13 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     slug: 'reference',
     title: 'Core',
     source: 'packages/sdk/src/index.ts',
-    groups: [...creatingGroups, ...controlGroups, ...coreToolGroups, ...storeGroups],
+    groups: [
+      ...creatingGroups,
+      ...controlGroups,
+      ...coreToolGroups,
+      ...storeGroups,
+      ...eventPolicyGroups,
+    ],
   },
   {
     slug: 'reference-plugins',

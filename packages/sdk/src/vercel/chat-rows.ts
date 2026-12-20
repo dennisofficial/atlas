@@ -1,5 +1,6 @@
 import { ELane, type RecordEvent } from '@dltech/atlas-core'
 
+import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import type { ChatMetadata, ChatPart, RestoreChatOptions } from './chat-types'
 
@@ -27,6 +28,8 @@ export type ToolCall = {
   deniedReason: string | undefined
   result: ToolResult | undefined
   placed: boolean
+  inputMark?: EventPolicyField | undefined
+  resultMark?: EventPolicyField | undefined
 }
 
 export type Item =
@@ -185,6 +188,7 @@ const handleCalled = (args: { projection: Projection; row: CalledRow }): void =>
   })
   call.toolName = args.row.name
   call.input = args.row.input
+  call.inputMark = eventPolicyMarkOf(args.row)?.input
   placeCall({ projection: args.projection, call, id: args.row.id })
 }
 
@@ -241,6 +245,7 @@ const handleResult = (args: { projection: Projection; row: ResultRow }): void =>
   })
   call.toolName = args.row.name
   call.result = resultOf(args.row)
+  call.resultMark = eventPolicyMarkOf(args.row)?.result
   placeCall({ projection: args.projection, call, id: args.row.id })
 }
 

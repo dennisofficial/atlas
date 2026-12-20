@@ -58,6 +58,8 @@ const response = uiMessageStreamResponse(rows, {
 
 The function receives the call as stored: `callId`, `toolName` and `input`. What it returns is redacted and then sent as the part's input. The same option works on a live turn, on rows that arrived over JSON and in `restoreChat`, so a reload and a live stream show the same summary. A call that waits for a person always shows its whole input, whatever the function returns.
 
+A producer can summarise before the event leaves its process. See [the event policy](./remote.md#decide-what-leaves-the-vm). A transformed event carries an `EventPolicyMark`, and every reader draws it unchanged: a `summary` input or result is shown as the part's value even when the reader's own option is off, and a `withheld` one is shown as absent. The reader does not call its function on a marked value, so a summary is never summarised twice.
+
 ## Carry the user messages
 
 A page that streams a thread into `useChat` also needs the staff messages in it, in the order the agent saw them. The stream cannot start a user message: the AI SDK builds assistant messages from a chunk stream. It can carry a data part at the position the message arrived.
