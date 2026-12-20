@@ -7,6 +7,7 @@ type Reader = { index: number; lagged: boolean }
 type Stream = {
   events: RemoteEvent[]
   base: number
+  ids: Set<string>
   epochs: Map<string, number>
   touched: number
   readers: Set<Reader>
@@ -24,7 +25,7 @@ export type RemoteEventHubOptions = {
 }
 
 export type RemoteEventHub = {
-  /** Store one batch. A batch whose number is not newer under its epoch is a duplicate. */
+  /** Store one batch. A batch whose number is not newer under its epoch is a duplicate, and so is a row whose id the stream already holds. */
   accept(batch: RemoteBatch): AcceptResult
   /** Read the events of one stream, starting after `after` events. It ends when the signal aborts. */
   subscribe(options: {
@@ -75,6 +76,7 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
     const stream: Stream = {
       events: [],
       base: 0,
+      ids: new Set(),
       epochs: new Map(),
       touched: clock,
       readers: new Set(),
@@ -103,6 +105,8 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
     const keepFrom = Math.max(hardFloor, Math.min(normalFloor, slowestReader(stream)))
     const drop = keepFrom - stream.base
     if (drop > 0) {
+      for (const event of stream.events.slice(0, drop))
+        if (event.id !== undefined) stream.ids.delete(event.id)
       stream.events.splice(0, drop)
       stream.base += drop
     }
@@ -117,10 +121,14 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
       if (batch.seq <= last) return 'duplicate'
       stream.epochs.set(epoch, batch.seq)
       stream.touched = clock += 1
-      stream.events.push(...batch.events)
+      const fresh = batch.events.filter(
+        (event) => event.id === undefined || !stream.ids.has(event.id),
+      )
+      for (const event of fresh) if (event.id !== undefined) stream.ids.add(event.id)
+      stream.events.push(...fresh)
       trim(stream)
       wakeAll()
-      return 'stored'
+      return fresh.length === 0 ? 'duplicate' : 'stored'
     },
     async *subscribe(options) {
       const stream = streamOf(options.streamId)

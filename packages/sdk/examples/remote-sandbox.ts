@@ -1,9 +1,10 @@
 import { anthropic } from '@ai-sdk/anthropic'
 import { createAgent, sqliteRuntime, uiMessagesOf, type EventPolicy } from '@byatlas/agent-sdk'
 import {
+  batchRowsOf,
+  durableEventSink,
   eventBatchHandler,
   eventSource,
-  httpEventSink,
   inboxHandler,
   pullInbox,
   type RemoteBatch,
@@ -20,15 +21,17 @@ const agent = createAgent({
 })
 const streamId = 'trip'
 const stored: RemoteStoredEvent[] = []
-const keys = new Set<string>()
+const seen = new Set<string>()
 let cursor = 0
 
 const store = eventBatchHandler({
   append: (batch: RemoteBatch) => {
-    const key = `${batch.streamId}:${batch.epoch ?? ''}:${String(batch.seq)}`
-    if (keys.has(key)) return 'duplicate'
-    keys.add(key)
-    for (const event of batch.events) stored.push({ cursor: (cursor += 1), event })
+    const fresh = batchRowsOf(batch).filter((row) => !seen.has(row.id))
+    if (fresh.length === 0) return 'duplicate'
+    for (const row of fresh) {
+      seen.add(row.id)
+      stored.push({ cursor: (cursor += 1), event: row.event })
+    }
     return { stored: true, cursor }
   },
 })
@@ -38,9 +41,10 @@ const localFetch =
   (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
     handler(input instanceof Request ? input : new Request(input, init))
 
-const sink = httpEventSink({
+const sink = durableEventSink({
   url: 'https://app.example.com/api/agent/events',
   streamId,
+  agent,
   redact: agent.redact,
   policy: {
     includeToolInputs: ({ toolName }) => ({ summary: `${toolName} was called` }),

@@ -4,6 +4,7 @@ import { chatGroups } from './reference-prose-chat'
 import { codingPlugins } from './reference-prose-coding'
 import { controlGroups } from './reference-prose-controls'
 import { creatingGroups } from './reference-prose-core'
+import { durableSinkGroups } from './reference-prose-durable'
 import { eveGroups } from './reference-prose-eve'
 import { folderGroups } from './reference-prose-folder'
 import { pluginGroups } from './reference-prose-plugins'
@@ -80,7 +81,7 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     slug: 'reference-remote',
     title: 'Remote',
     source: 'packages/sdk/src/remote/index.ts',
-    groups: remoteGroups,
+    groups: [...remoteGroups, ...durableSinkGroups],
   },
   {
     slug: 'reference-folder',
