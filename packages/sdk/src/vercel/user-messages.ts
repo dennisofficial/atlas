@@ -1,12 +1,12 @@
 import type { UIMessageChunk } from 'ai'
-import type { ELane, EventBody } from '@dltech/atlas-core'
+import { ELane, type EventBody } from '@dltech/atlas-core'
 
 import { redactText, type Redact } from '../redact'
 
 /** One user message as the UI stream carries it, in the thread order the agent saw it. */
 export type StreamedUserMessage = {
   id: string
-  lane: ELane | undefined
+  lane: ELane
   text: string
   from: string | undefined
   receivedAt: string | undefined
@@ -32,7 +32,7 @@ type SaidRow = Extract<EventBody, { type: 'user-said' }> & { id: string; at: str
 
 export const userMessageOf = (args: { row: SaidRow }): StreamedUserMessage => ({
   id: args.row.id,
-  lane: args.row.lane,
+  lane: args.row.lane ?? ELane.Operator,
   text: args.row.text,
   from: args.row.sender?.session,
   receivedAt: args.row.at,

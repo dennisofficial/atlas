@@ -55,6 +55,17 @@ const answerEventOf = (events: readonly Event[]): AnswerEvent | undefined => {
   return undefined
 }
 
+const rejectionOf = (events: readonly Event[]): string | undefined => {
+  const from = lastPromptIndex(events)
+  for (let index = events.length - 1; index > from; index -= 1) {
+    const event = events[index]
+    if (event === undefined || event.type !== 'tool-result') continue
+    if (event.name !== FINAL_ANSWER_TOOL_NAME) continue
+    return event.error?.message
+  }
+  return undefined
+}
+
 /** The turn's validated result, read from the finish call it recorded. */
 export const outputOfEvents = <T>(args: {
   events: readonly Event[]
@@ -62,7 +73,15 @@ export const outputOfEvents = <T>(args: {
 }): OutputResult<T> => {
   const answer = answerEventOf(args.events)
   if (answer === undefined) {
-    return { ok: false, issues: [`the turn ended without calling ${FINAL_ANSWER_TOOL_NAME}`] }
+    const reason = rejectionOf(args.events)
+    return {
+      ok: false,
+      issues: [
+        reason === undefined
+          ? `the turn ended without calling ${FINAL_ANSWER_TOOL_NAME}`
+          : `${FINAL_ANSWER_TOOL_NAME} was called and rejected: ${reason}`,
+      ],
+    }
   }
   const checked = args.schema.safeParse(answer.output)
   if (!checked.success) return { ok: false, issues: issuesOf(checked.error) }

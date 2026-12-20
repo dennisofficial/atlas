@@ -51,6 +51,11 @@ export const restoreGroups: readonly ReferenceGroupProse[] = [
           pendingApproval: 'The tool call that still waits for an answer, when one does.',
         },
       },
+      {
+        name: 'SdkInputError',
+        summary:
+          'An argument the SDK cannot read, such as a `send` payload with no text or an array that is not a stored thread. Its message names what was wrong, so a route can answer 400.',
+      },
     ],
   },
 ]

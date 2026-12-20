@@ -19,7 +19,7 @@ const agent = createAgent({
 })
 ```
 
-`redactSecrets` removes the exact values you name and the common credential shapes: GitHub tokens, AWS access keys, JWTs, bearer headers, `sk-` keys, Google API keys, a password inside a URL and a private key block. A value of eight characters or more is replaced wherever it appears; a shorter value only as a whole token. A long number is replaced; a short number, such as a project id, is left alone.
+`redactSecrets` removes the exact values you name and the common credential shapes: GitHub tokens, AWS access keys, JWTs, bearer headers, `sk-` keys, Google API keys, a password inside a URL and a private key block. A value of eight characters or more is replaced wherever it appears; a shorter value only as a whole token. A long number is replaced; a short number, such as a project id, is left alone. The placeholder is `[redacted]`; pass `placeholder` to print something else.
 
 A streamed delta is held back until the trailing token can no longer grow into a secret. `ghp_` in one delta and the rest of the token in the next still match, and the held text is released at the end of the block, the step or the turn. An interrupted, aborted or failed turn releases it too, so the tail is never lost. Every stream does this: the exported event stream, the UI stream, the adapter stream, the chat reply and the remote sink. A consumer never sees a partial secret while it streams.
 
@@ -101,7 +101,7 @@ cp node_modules/@byatlas/agent-sdk/examples/redaction.ts .
 GITHUB_TOKEN=ghp_example bun redaction.ts
 ```
 
-The printed chunks contain `[secret removed]` and no part of the token. Then call `agent.history()` in your own script and search the JSON: the row holds the placeholder, not the secret. Search the raw store rows as well: the `tool-called` row keeps the token for the loop, and a `history()` call rewrites it on the way out.
+The printed chunks contain `[secret removed]` and no part of the token, because the example passes `placeholder: '[secret removed]'` for the stream; a redactor with no placeholder prints `[redacted]`. Then call `agent.history()` in your own script and search the JSON: the row holds the placeholder, not the secret. Search the raw store rows as well: the `tool-called` row keeps the token for the loop, and a `history()` call rewrites it on the way out.
 
 The rule is a pattern, not a proof. A secret with no recognisable shape and no named value gets through. Name every secret you know, and treat the store as sensitive anyway.
 

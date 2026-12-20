@@ -31,6 +31,8 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
           pendingInputs: 'Inputs queued and not yet run.',
           callId: 'The paused tool call, when the thread waits for an approval.',
           stopReason: 'The limit that stopped the turn, when it stopped at one.',
+          failure:
+            'Why the last turn failed, when the status is `failed`: the kind and the message the model call or tool produced.',
         },
       },
       {

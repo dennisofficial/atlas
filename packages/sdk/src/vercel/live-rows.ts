@@ -13,6 +13,7 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy-types'
+import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { laneVisible } from './chat-rows'
 import { redactedUserMessageOf, userMessageChunkOf, userMessageOf } from './user-messages'
 
@@ -96,6 +97,10 @@ export const handleRow = (args: {
   if (row.type === 'user-said') return userChunks({ state, row, options })
   if (row.type === 'tool-called') {
     const callId = String(row.callId)
+    if (row.name === FINAL_ANSWER_TOOL_NAME) {
+      state.finish.add(callId)
+      return []
+    }
     state.known.set(callId, { name: row.name, input: row.input })
     return ensureCall({
       state,
@@ -105,6 +110,10 @@ export const handleRow = (args: {
       options,
       mark: eventPolicyMarkOf(row)?.input,
     })
+  }
+  if (state.finish.has(String('callId' in row ? row.callId : ''))) {
+    if (row.type !== 'tool-result' || row.error !== undefined) return []
+    return [{ type: 'message-metadata', messageMetadata: { output: row.output } }]
   }
   if (row.type === 'approval-requested') {
     const callId = String(row.callId)
@@ -172,5 +181,5 @@ export const handleRow = (args: {
   return chunks
 }
 
-const runIdOfRow = (row: StoredRow): string =>
+export const runIdOfRow = (row: StoredRow): string =>
   'runId' in row && typeof row.runId === 'string' ? row.runId : 'atlas'

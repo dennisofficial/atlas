@@ -8,6 +8,13 @@ export class SdkUnsupportedError extends Error {
   }
 }
 
+export class SdkInputError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SdkInputError'
+  }
+}
+
 export class SdkEventNotDeclaredError extends Error {
   readonly type: string
 

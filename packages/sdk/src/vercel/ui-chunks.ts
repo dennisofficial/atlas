@@ -8,6 +8,7 @@ import {
 
 import type { AgentEvent } from '../events'
 import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
+import { SdkInputError } from '../errors'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
@@ -41,9 +42,26 @@ export const redactOf = (redact: Redact | undefined): Redact => redact ?? noReda
 
 export type StoredRow = Event | RecordEvent
 
+export const isRecordRow = (row: StoredRow | undefined): row is RecordEvent =>
+  row !== undefined && 'seq' in row && typeof row.seq === 'number' && 'id' in row
+
 export const rowOf = (item: UiEvent): StoredRow | undefined => {
   if (item.type === 'event') return item.event
   return 'seq' in item && typeof item.seq === 'number' ? item : undefined
+}
+
+/** Read an array as a stored thread, unwrapping events and refusing anything that is not a row. */
+export const rowsOf = (items: readonly { type?: string }[]): RecordEvent[] => {
+  const rows: RecordEvent[] = []
+  for (const item of items) {
+    const row = rowOf(item as UiEvent)
+    if (!isRecordRow(row))
+      throw new SdkInputError(
+        `an array is a stored thread, and one of its items is a "${String(item.type)}" with no seq: pass stored rows, or an iterable for a live stream`,
+      )
+    rows.push(row)
+  }
+  return rows
 }
 
 export const statusOfRows = (rows: readonly unknown[]): AgentStatus => {

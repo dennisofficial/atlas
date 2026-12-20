@@ -7,6 +7,7 @@ import {
   messageChunks,
   policyUserMessageChunkOf,
   redactOf,
+  rowsOf,
   statusOfRows,
   type UiStreamOptions,
   type UiStreamSource,
@@ -49,9 +50,10 @@ export const toUIMessageStream = (
   options: UiStreamOptions = {},
 ): ReadableStream<UIMessageChunk> => {
   if (!Array.isArray(events)) return liveStream(events, options)
+  const rows = rowsOf(events)
   const redact = redactOf(options.redact)
-  const status = options.status ?? statusOfRows(events)
-  const { entries } = projectChat({ rows: events, status, options })
+  const status = options.status ?? statusOfRows(rows)
+  const { entries } = projectChat({ rows, status, options })
   const chunks = chunksOfEntries({ entries, options, redact })
   return new ReadableStream<UIMessageChunk>({
     start(controller) {
