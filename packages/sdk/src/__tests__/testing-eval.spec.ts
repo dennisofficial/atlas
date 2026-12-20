@@ -69,6 +69,28 @@ describe('runEval', () => {
   })
 })
 
+describe('one definition run more than once', () => {
+  test('builds a fresh model and judge for each run', async () => {
+    const definition = defineEval({
+      name: 'reusable',
+      model: () => scriptedModel(['It is sunny in Brooklyn.']),
+      judge: () => scriptedModel(['{"score": 0.9, "reason": "names the weather"}']),
+      createAgent: { analytics: false },
+      run: async (t) => {
+        await t.send('What is the weather?')
+        t.textContains('sunny')
+        await t.judge('the answer reports the weather')
+      },
+    })
+
+    const first = await runEval(definition)
+    const second = await expectEval(definition)
+
+    expect(first.passed).toBe(true)
+    expect(second.passed).toBe(true)
+  })
+})
+
 describe('defineEval', () => {
   test('reports a missing model when the run starts', async () => {
     const result = await runEval(

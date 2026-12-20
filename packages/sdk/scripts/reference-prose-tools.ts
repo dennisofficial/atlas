@@ -136,7 +136,7 @@ export const toolsPageGroups: readonly ReferenceGroupProse[] = [
       '| Tool | Input | Notes |',
       '| ---- | ----- | ----- |',
       '| `read` | `{ path, offset?, limit? }` | `offset` is one-based and counts lines. `limit` defaults to 2000. |',
-      '| `grep` | `{ pattern, path?, glob?, caseInsensitive?, context?, headLimit?, offset? }` | `headLimit` defaults to 100 matches; `offset` pages the matches. |',
+      '| `grep` | `{ pattern, path?, glob?, caseInsensitive?, context?, headLimit?, offset? }` | `headLimit` defaults to 250 matches; `offset` is 0-based and skips that many matches. |',
       '| `glob` | `{ pattern, path? }` | Returns absolute paths, newest first. A pattern that leaves the root matches nothing. |',
       '| `write` | `{ path, content }` | Creates the directories above the file. |',
       '| `edit` | `{ path, oldString, newString, replaceAll? }` | `oldString` must match exactly and be unique unless `replaceAll` is true. |',

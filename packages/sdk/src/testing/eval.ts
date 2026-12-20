@@ -1,17 +1,19 @@
 import { createAgent as createAgentOf } from '../create-agent'
-import type { Agent, CreateAgentOptions, ModelSource } from '../types'
+import type { Agent, CreateAgentOptions, ModelAnswer, ModelSource } from '../types'
 import { EvalContext, type EvalAssertion } from './eval-context'
 import type { JudgeModel } from './judge'
+
+export type JudgeModelSource = JudgeModel | (() => JudgeModel | Promise<JudgeModel>)
 
 export type EvalDefinition<T = unknown> = {
   /** The name the runner reports, and the test title when you use it directly. */
   name: string
   /** One line that says what the eval checks. */
   description?: string | undefined
-  /** The default model for `createAgent`, and for the eval's agent. */
+  /** The model for the built agent, or a factory that builds a fresh one for each run. */
   model?: ModelSource | undefined
-  /** The judge model `t.judge` uses. */
-  judge?: JudgeModel | undefined
+  /** The judge model `t.judge` uses, or a factory that builds a fresh one for each run. */
+  judge?: JudgeModelSource | undefined
   /** The score `t.judge` must reach when a call sets no threshold. Defaults to `0.5`. */
   judgeThreshold?: number | undefined
   /** An agent to run, or a factory that builds one for this run. */
@@ -76,6 +78,12 @@ const timeoutOf = (ms: number): { promise: Promise<never>; clear: () => void } =
   }
 }
 
+const modelOf = async (source: ModelSource): Promise<ModelAnswer | string> =>
+  typeof source === 'function' ? await source() : source
+
+const judgeOf = async (source: JudgeModelSource): Promise<JudgeModel> =>
+  typeof source === 'function' ? await source() : source
+
 const agentOf = async <T>(definition: EvalDefinition<T>): Promise<Agent<T>> => {
   if (definition.agent !== undefined) {
     return typeof definition.agent === 'function' ? await definition.agent() : definition.agent
@@ -83,13 +91,13 @@ const agentOf = async <T>(definition: EvalDefinition<T>): Promise<Agent<T>> => {
   const options = definition.createAgent
   if (options === undefined)
     throw new Error('defineEval needs an `agent` or `createAgent` options.')
-  const model = options.model ?? definition.model
-  if (model === undefined) {
+  const source = options.model ?? definition.model
+  if (source === undefined) {
     throw new Error(
       'defineEval needs a `model` on the eval or on `createAgent` to build the agent.',
     )
   }
-  return createAgentOf<T>({ ...options, model })
+  return createAgentOf<T>({ ...options, model: await modelOf(source) })
 }
 
 const validate = <T>(definition: EvalDefinition<T>): void => {
@@ -121,10 +129,11 @@ export const runEval = async <T>(definition: EvalDefinition<T>): Promise<EvalRes
   try {
     const work = async (): Promise<void> => {
       agent = await agentOf(definition)
+      const judge = definition.judge === undefined ? undefined : await judgeOf(definition.judge)
       const t = new EvalContext<T>({
         agent,
         assertions,
-        ...(definition.judge === undefined ? {} : { judge: definition.judge }),
+        ...(judge === undefined ? {} : { judge }),
         ...(definition.judgeThreshold === undefined
           ? {}
           : { judgeThreshold: definition.judgeThreshold }),

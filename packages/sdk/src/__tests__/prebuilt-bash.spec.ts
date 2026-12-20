@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -55,6 +55,41 @@ describe('bashTool', () => {
     const output = String(await run(bash, { command: 'true' }))
 
     expect(output).not.toContain('does nothing')
+  })
+
+  test('a relative workdir resolves against the tool cwd', async () => {
+    const cwd = await workspace()
+    const inside = join(cwd, 'inside')
+    await mkdir(inside, { recursive: true })
+    const { bash } = bashTool({ cwd })
+
+    const output = String(await run(bash, { command: 'pwd', workdir: 'inside' }))
+
+    expect(output).toContain(inside)
+  })
+
+  test('a missing workdir is named, not a silent exit', async () => {
+    const cwd = await workspace()
+    const { bash } = bashTool({ cwd })
+
+    const failure: unknown = await run(bash, { command: 'pwd', workdir: 'nope' }).catch(
+      (error: unknown) => error,
+    )
+
+    expect((failure as Error).message).toContain('nope')
+    expect((failure as Error).message).toContain('does not exist')
+  })
+
+  test('a workdir outside the tool cwd is named', async () => {
+    const cwd = await workspace()
+    const { bash } = bashTool({ cwd })
+
+    const failure: unknown = await run(bash, { command: 'pwd', workdir: '/tmp' }).catch(
+      (error: unknown) => error,
+    )
+
+    expect((failure as Error).message).toContain('/tmp')
+    expect((failure as Error).message).toContain('outside')
   })
 
   test('the model-facing schema has no background or input field', async () => {

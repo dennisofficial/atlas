@@ -5,6 +5,7 @@ export {
   EvalFailure,
   type EvalDefinition,
   type EvalResult,
+  type JudgeModelSource,
 } from './eval'
 export {
   EvalContext,

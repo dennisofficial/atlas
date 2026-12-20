@@ -64,6 +64,23 @@ describe('local sandbox', () => {
     delete process.env.ATLAS_SDK_LOCAL_MARKER
   })
 
+  test('fileTools accept a sandbox provider, not only a session', async () => {
+    const root = await workspace()
+    await writeFile(join(root, 'provider.txt'), 'from provider', 'utf8')
+    const tools = fileTools({ sandbox: local({ workspaceRoot: root }) })
+
+    expect(String(await run(tools['read'], { path: 'provider.txt' }))).toContain('from provider')
+  })
+
+  test('bashTool accepts a sandbox provider, not only a session', async () => {
+    const root = await workspace()
+    const { bash } = bashTool({ sandbox: local({ workspaceRoot: root }) })
+
+    const output = String(await run(bash, { command: 'pwd' }))
+
+    expect(output).toContain(root)
+  })
+
   test('bashTool runs commands through a sandbox session', async () => {
     const root = await workspace()
     const sandbox = createSandboxSession({

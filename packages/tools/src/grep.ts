@@ -49,7 +49,7 @@ const descriptionOf = (followSymlinks: boolean): string =>
   [
     'Search file contents by regular expression and return the matching lines, each prefixed with its absolute path and line number.',
     'The search covers the project directory unless path names a narrower file or directory. A relative path resolves against the project directory. Use glob to narrow by file name.',
-    `At most ${DEFAULT_HEAD_LIMIT} lines come back unless headLimit says otherwise. When more lines match, the result says so; set offset to read the next page.`,
+    `At most ${DEFAULT_HEAD_LIMIT} lines come back unless headLimit says otherwise. offset skips that many matches, so it is 0-based: offset ${DEFAULT_HEAD_LIMIT} starts at the next page. When more lines match, the result says so.`,
     `Version control directories are never searched. Long lines are cut short. Symbolic links are ${followSymlinks ? 'followed' : 'not followed'}.`,
   ].join(' ')
 

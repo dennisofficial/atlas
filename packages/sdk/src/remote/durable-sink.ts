@@ -119,10 +119,9 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
 
   const rowsAfter = async (): Promise<readonly DurableLogRow[]> => {
     const rows = await options.agent.history()
-    return rows
-      .filter((row) => row.seq > cursor)
-      .sort((left, right) => left.seq - right.seq)
-      .slice(0, batchSize)
+    const remaining = rows.filter((row) => row.seq > cursor)
+    pending = remaining.length
+    return remaining.sort((left, right) => left.seq - right.seq).slice(0, batchSize)
   }
 
   const tailPending = async (): Promise<void> => {
