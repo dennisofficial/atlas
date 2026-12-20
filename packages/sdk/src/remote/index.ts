@@ -21,6 +21,7 @@ export {
   eventBatchHandler,
   inboxHandler,
   batchRowsOf,
+  storedRowsOf,
   type AppendResult,
   type BatchRow,
   type EventBatchHandlerOptions,

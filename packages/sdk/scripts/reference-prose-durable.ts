@@ -28,6 +28,14 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
         },
       },
       {
+        name: 'storedRowsOf',
+        summary:
+          'The stored rows of a batch, which is what a page draws. A `{ type: "event", event }` envelope is unwrapped, and a live chunk, step marker, tool output, turn end or stream error is dropped, so each row\'s payload is at the top level.',
+        members: {
+          batch: 'The batch the handler received.',
+        },
+      },
+      {
         name: 'DurableEventSinkOptions',
         summary: 'What `durableEventSink` accepts.',
         members: {

@@ -12,6 +12,19 @@ Its queue is memory, so a crash or a long outage loses what it held. When the ag
 
 Each sink instance carries a random **epoch** in every batch. A restarted worker starts again at batch `0`; the receiver keeps the new events instead of treating them as a duplicate of the old run.
 
+A batch holds `events`, and each entry is one of four shapes on the wire. A live agent event keeps its own envelope:
+
+| Shape                                                | What it carries                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `{ type: 'event', event }`                           | one agent row, such as `tool-called` or `assistant-said`, one level down in `event` |
+| `{ type: 'chunk', key, chunk }`                      | one streamed chunk and the `{ runId, step, attempt }` step it belongs to            |
+| `{ type: 'step-start' \| 'step-end', key, reason? }` | a step boundary, so a page can order the next step's chunks                         |
+| `{ type: 'turn-end', outcome }`                      | how the turn ended, last in the run                                                 |
+
+`httpEventSink` sends the live shapes, because it forwards `agent.events()`. `durableEventSink` sends each row from `agent.history()` flat, with `id`, `seq` and `type` at the top level, because the log already holds the final shape. A batch may hold both if you push rows and chunks yourself. `stream-error` is a fifth, sender-made marker: it stands in for an event the sink dropped or could not fit.
+
+Read a batch with `storedRowsOf(batch)`: it unwraps the `event` envelope and drops the live chunks, the step markers, the turn end and a stream error, so the result is the rows a page draws. A row's payload is then at the top level, `row.output` rather than `row.event.output`.
+
 ```ts
 import { createAgent } from '@byatlas/agent-sdk'
 import { httpEventSink } from '@byatlas/agent-sdk/remote'
@@ -134,6 +147,8 @@ const agent = createAgent({ model, threadId: streamId, runtime })
 `eventBatchHandler` is the receive side. It accepts the same batches the sinks send, with the same size limit, and calls your `append`. Key each row on the `(streamId, row id)` pair from `batchRowsOf`, so a resent row answers `duplicate` instead of storing twice. A batch holds many events under one batch number, so the row id is what makes the key unique; a key on `(streamId, epoch, seq)` alone would keep one row of a whole batch. Return `stored` for a new batch, `duplicate` for a verified duplicate, and `declined` (or `{ stored: false }`) when you did not store a batch that is not a duplicate; the handler answers `{ stored: true }`, `{ stored: false, duplicate: true }` or `{ stored: false, duplicate: false }` and `400`, `401` or `405` the way the other handlers do. A sink advances its cursor only on `stored` and `duplicate`, so a declined batch is retried until your store takes it.
 
 Give every row a **cursor**: a number that only grows in the order the server ingested the events. A global autoincrement id works, because the reader and the writer read the same store; a per-stream counter in the same transaction as the insert works too. Order reads by the cursor. The epoch is a random id from one producer run, so its lexical order says nothing about chronology. A reader that follows the in-memory hub instead needs a per-stream counter, because the hub counts each stream from zero; the store tail below does not care which one you choose.
+
+`storedRowsOf(batch)` gives the rows themselves; the rest of this section keys them for storage.
 
 ```ts
 import { batchRowsOf, eventBatchHandler } from '@byatlas/agent-sdk/remote'

@@ -52,6 +52,37 @@ export const batchRowsOf = (batch: RemoteBatch): BatchRow[] =>
     event,
   }))
 
+const LIVE_ONLY: ReadonlySet<string> = new Set([
+  'chunk',
+  'step-start',
+  'step-end',
+  'tool-output',
+  'turn-end',
+  'stream-error',
+])
+
+const rowOf = (event: RemoteEvent): RemoteEvent | undefined => {
+  if (event.type !== 'event') return LIVE_ONLY.has(event.type) ? undefined : event
+  const inner = (event as { event?: unknown }).event
+  if (typeof inner !== 'object' || inner === null) return undefined
+  const nested = inner as RemoteEvent
+  return typeof nested.type === 'string' ? nested : undefined
+}
+
+/**
+ * The stored rows of a batch: a `{ type: 'event', event }` envelope is unwrapped and a live chunk,
+ * step marker, turn end or stream error is dropped. `batchRowsOf` keys every posted event; this
+ * answers what a page draws.
+ */
+export const storedRowsOf = (batch: RemoteBatch): RemoteEvent[] => {
+  const rows: RemoteEvent[] = []
+  for (const event of batch.events) {
+    const row = rowOf(event)
+    if (row !== undefined) rows.push(row)
+  }
+  return rows
+}
+
 const outcomeOf = (result: AppendResult): AppendOutcome => {
   if (result === 'stored') return { stored: true }
   if (result === 'duplicate') return { stored: false, duplicate: true }
