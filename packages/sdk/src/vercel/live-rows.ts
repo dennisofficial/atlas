@@ -1,8 +1,14 @@
 import type { UIMessageChunk } from 'ai'
 
-import { closeMessage, startMessage, takeStreamed, type LiveState } from './live-state'
 import {
-  blockChunks,
+  closeMessage,
+  openBlock,
+  startMessage,
+  takeStreamed,
+  appendBlock,
+  type LiveState,
+} from './live-state'
+import {
   inputForPolicy,
   policyUserMessageChunkOf,
   redactedText,
@@ -68,7 +74,6 @@ const userChunks = (args: {
 
 const drawnSuffixOf = (args: {
   state: LiveState
-  id: string
   kind: 'text' | 'reasoning'
   text: string
   redact: ReturnType<typeof redactOf>
@@ -77,17 +82,14 @@ const drawnSuffixOf = (args: {
   if (suffix === undefined) return undefined
   if (suffix === '') return []
   const text = redactedText({ redact: args.redact, kind: args.kind, text: suffix })
+  const chunks = args.state.block?.kind === args.kind ? [] : openBlock(args.state, args.kind)
   const block = args.state.block
-  if (block !== undefined && block.kind === args.kind) {
-    return [
-      {
-        type: args.kind === 'text' ? 'text-delta' : 'reasoning-delta',
-        id: block.id,
-        delta: text,
-      },
-    ]
-  }
-  return blockChunks({ id: args.id, kind: args.kind, text, redact: args.redact })
+  if (block === undefined) return chunks
+  appendBlock(args.state, args.kind, text)
+  return [
+    ...chunks,
+    { type: args.kind === 'text' ? 'text-delta' : 'reasoning-delta', id: block.id, delta: text },
+  ]
 }
 
 const partsOfRow = (args: {
@@ -97,13 +99,11 @@ const partsOfRow = (args: {
   includeReasoning: boolean
 }): UIMessageChunk[] => {
   const chunks: UIMessageChunk[] = []
-  for (const [index, part] of args.row.parts.entries()) {
+  for (const part of args.row.parts) {
     if (part.type !== 'text' && part.type !== 'reasoning') continue
     if (part.type === 'reasoning' && !args.includeReasoning) continue
-    const id = `row-${String(args.row.seq)}-${index}`
     const drawn = drawnSuffixOf({
       state: args.state,
-      id,
       kind: part.type,
       text: part.text,
       redact: args.redact,
@@ -112,14 +112,19 @@ const partsOfRow = (args: {
       chunks.push(...drawn)
       continue
     }
-    chunks.push(
-      ...blockChunks({
-        id,
-        kind: part.type,
-        text: part.text,
-        redact: args.redact,
-      }),
-    )
+    const opened = args.state.block?.kind === part.type ? [] : openBlock(args.state, part.type)
+    const block = args.state.block
+    const text = redactedText({ redact: args.redact, kind: part.type, text: part.text })
+    if (block === undefined) {
+      chunks.push(...opened)
+      continue
+    }
+    appendBlock(args.state, part.type, text)
+    chunks.push(...opened, {
+      type: part.type === 'text' ? 'text-delta' : 'reasoning-delta',
+      id: block.id,
+      delta: text,
+    })
   }
   return chunks
 }

@@ -21,6 +21,7 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { noticeChunkOf } from './stream-notice'
+import { withSseCursor } from './sse'
 import { eventPolicyMarkOf } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
@@ -270,16 +271,22 @@ export const liveStream = (
   let cancelled = false
   return new ReadableStream<UIMessageChunk>({
     async start(controller) {
-      const emit = (chunks: readonly UIMessageChunk[]): void => {
-        for (const chunk of chunks) controller.enqueue(chunk)
+      let acknowledged = options.sseId?.()
+      const emit = (chunks: readonly UIMessageChunk[], cursor: number | undefined): void => {
+        const last = chunks.length - 1
+        const baseline = acknowledged ?? (cursor === undefined ? undefined : 0)
+        for (const [index, chunk] of chunks.entries())
+          controller.enqueue(withSseCursor(chunk, index === last ? (cursor ?? baseline) : baseline))
+        if (cursor !== undefined && chunks.length > 0) acknowledged = cursor
       }
       try {
         while (!cancelled) {
           const next = await iterator.next()
           if (next.done === true) break
-          emit(handle({ state, item: next.value, options, stream }))
+          const cursor = options.sseId?.()
+          emit(handle({ state, item: next.value, options, stream }), cursor)
         }
-        emit(handle({ state, item: { type: 'turn-end' }, options, stream }))
+        emit(handle({ state, item: { type: 'turn-end' }, options, stream }), options.sseId?.())
         controller.close()
       } catch (error) {
         controller.error(error)
