@@ -96,6 +96,27 @@ const partialInputFits = (schema: z.ZodType | undefined, input: unknown): boolea
 const outputFits = (schema: z.ZodType | undefined, output: unknown): boolean =>
   schema === undefined || schema.safeParse(output).success
 
+const MODEL_TEXT_TOOLS: ReadonlySet<ToolName> = new Set([
+  'bash',
+  'read',
+  'write',
+  'edit',
+  'multi_edit',
+  'grep',
+  'glob',
+])
+
+const carriesModelText = (name: ToolName): boolean => MODEL_TEXT_TOOLS.has(name)
+
+const modelTextFits = (name: ToolName, output: unknown): boolean => {
+  if (!carriesModelText(name) || !isRecord(output)) return true
+  const modelText = output['modelText']
+  return modelText === undefined || typeof modelText === 'string'
+}
+
+const outputFitsFor = (name: ToolName, output: unknown): boolean =>
+  outputFits(OUTPUT_SCHEMAS[name], output) && modelTextFits(name, output)
+
 const approvalFits = (part: Record<string, unknown>): boolean => {
   const approval = part['approval']
   return isRecord(approval) && typeof approval['id'] === 'string'
@@ -125,7 +146,7 @@ export const isToolPart = <K extends ToolName>(part: unknown, name: K): part is 
   if (part['input'] === undefined || !inputFits(inputSchema, part['input'])) return false
   if (state !== 'output-available') return true
   if (part['output'] === undefined) return false
-  return outputFits(OUTPUT_SCHEMAS[name], part['output'])
+  return outputFitsFor(name, part['output'])
 }
 
 const rowOf = (value: unknown): Record<string, unknown> | undefined => {
@@ -149,7 +170,7 @@ export const isToolEvent = <K extends ToolName>(
   if (event['type'] === 'tool-called') return inputFits(INPUT_SCHEMAS[name], event['input'])
   if (event['type'] !== 'tool-result') return false
   if (event['error'] !== undefined) return false
-  return outputFits(OUTPUT_SCHEMAS[name], event['output'])
+  return outputFitsFor(name, event['output'])
 }
 
 export const isToolFailure = <K extends ToolName>(
