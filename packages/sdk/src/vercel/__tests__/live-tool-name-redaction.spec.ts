@@ -74,4 +74,25 @@ describe('a tool name on a live stream is redacted before the UI sees it', () =>
     })
     expect(JSON.stringify(seen)).not.toContain(SECRET)
   })
+
+  test('the agent-v1 turn sink redacts the name a tool result carries', () => {
+    const seen: LanguageModelV4StreamPart[] = []
+    const emit = redactingEmitOf({ emit: (part) => seen.push(part), redact })
+    emit.emit({
+      type: 'tool-call',
+      toolCallId: 'c1',
+      toolName: `mcp__${SECRET}__read`,
+      input: '{}',
+      providerExecuted: true,
+      dynamic: true,
+    })
+    emit.emit({
+      type: 'tool-result',
+      toolCallId: 'c1',
+      toolName: `mcp__${SECRET}__read`,
+      result: 'ok',
+    })
+    expect(JSON.stringify(seen)).not.toContain(SECRET)
+    expect(JSON.stringify(seen)).toContain('mcp__[redacted]__read')
+  })
 })

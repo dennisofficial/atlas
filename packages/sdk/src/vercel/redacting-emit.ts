@@ -79,7 +79,13 @@ const redactedPartOf = (args: {
     ]
   if (part.type === 'tool-result') {
     const redacted = redact(part.result, { kind: 'tool-output', toolName: part.toolName })
-    return [{ ...part, result: JSON.parse(JSON.stringify(redacted ?? null)) as typeof part.result }]
+    return [
+      {
+        ...part,
+        toolName: redactText(redact, part.toolName),
+        result: JSON.parse(JSON.stringify(redacted ?? null)) as typeof part.result,
+      },
+    ]
   }
   if (part.type === 'error')
     return [
