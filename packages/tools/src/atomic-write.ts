@@ -10,6 +10,12 @@ const PERMISSION_BITS = 0o777
 const temporaryBeside = (path: string): string =>
   join(dirname(path), `.${basename(path)}.${randomUUID()}.atlas-partial`)
 
+const namedTarget = (args: { error: unknown; temporary: string; path: string }): unknown => {
+  if (!(args.error instanceof Error)) return args.error
+  const message = args.error.message.split(args.temporary).join(args.path)
+  return message === args.error.message ? args.error : new Error(message)
+}
+
 const MAX_LINK_HOPS = 40
 
 async function resolveLinkChain(args: {
@@ -60,7 +66,7 @@ export async function writeFileAtomically(args: {
     await files.rename({ from: temporary, to: path, threadId: args.threadId })
   } catch (error) {
     await files.removeFile({ path: temporary, threadId: args.threadId }).catch(() => undefined)
-    throw error
+    throw namedTarget({ error, temporary, path })
   }
 
   return Buffer.byteLength(args.content, 'utf8')

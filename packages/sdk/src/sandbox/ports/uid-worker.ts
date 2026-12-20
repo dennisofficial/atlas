@@ -92,31 +92,34 @@ const confine = async function (target, write) {
   throw new PathOutsideRootError(target, root)
 }
 
-const ownedByOther = async function (target) {
+const ownerOf = async function (target) {
   try {
     const info = await fsp.lstat(target)
-    return info.uid !== process.getuid() ? info.uid : null
+    if (info.uid === process.getuid()) return null
+    if ((info.mode & 0o002) !== 0) return null
+    return info.uid
   } catch (error) {
     return null
   }
 }
 
+const ownershipMessage = function (target, owner) {
+  return (
+    'path "' +
+    target +
+    '" belongs to uid ' +
+    owner +
+    ', not the sandbox uid ' +
+    process.getuid() +
+    '. Give the workspace and every directory the agent writes to to uid ' +
+    process.getuid() +
+    ', or make them world-writable.'
+  )
+}
+
 const guardOwnership = async function (target) {
-  const owner = await ownedByOther(target)
-  if (owner !== null) {
-    throw new CallError(
-      'path "' +
-        target +
-        '" belongs to uid ' +
-        owner +
-        ', not the sandbox uid ' +
-        process.getuid() +
-        '. Give the workspace and every directory the agent writes to to uid ' +
-        process.getuid() +
-        ', or make them world-writable.',
-      'EACCES',
-    )
-  }
+  const owner = (await ownerOf(target)) ?? (await ownerOf(path.dirname(target)))
+  if (owner !== null) throw new CallError(ownershipMessage(target, owner), 'EACCES')
 }
 
 const readable = async function (target) {

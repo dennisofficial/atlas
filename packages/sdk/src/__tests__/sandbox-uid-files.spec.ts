@@ -137,6 +137,22 @@ describe.skipIf(process.getuid?.() !== 0)('unprivileged file operations', () => 
     await sandbox.close()
   })
 
+  test('a new file in a root-owned workspace names the target and the owning uid', async () => {
+    const root = await directory(0o755)
+    const target = join(root, 'made.txt')
+    const sandbox = await unprivilegedOf({ workspaceRoot: root })
+    const tools = fileTools({ sandbox })
+
+    const failure: unknown = await run(tools['write'], { path: target, content: 'x' }).catch(
+      (error: unknown) => error,
+    )
+
+    expect((failure as Error).message).toContain(target)
+    expect((failure as Error).message).toContain('uid 0')
+    expect((failure as Error).message).not.toContain('atlas-partial')
+    await sandbox.close()
+  })
+
   test('a root-owned file cannot be overwritten', async () => {
     const root = await directory(0o777)
     const secret = join(root, 'root-secret.txt')
