@@ -25,6 +25,7 @@ To keep the prompt, the model and the tools in files, [put the agent in a folder
 ## Stream, transport and secrets
 
 - [Draw a run with the AI SDK UI](./ui-stream.md): replay a stored thread or follow a live turn as UI chunks.
+- [Draw tool calls](./tool-parts.md): narrow a live part or a stored row to its tool, title a group and read an edit diff.
 - [Run the agent in one process and draw it in another](./remote.md): post the events, receive them, and run the loop in a sandbox with stored events and a pushed inbox.
 - [Keep secrets out of the store and the screen](./redaction.md): redact text, tool input and tool output before the store, the UI and the wire.
 

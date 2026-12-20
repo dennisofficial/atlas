@@ -14,6 +14,7 @@ import {
   renderBackgroundedText,
   renderModelText,
 } from './bash-output'
+import type { BashForegroundOutput, BashStillRunningOutput } from './bash-tool-output'
 import { bashExecOutcomeOf, bashSpanDetailOf, EBashExecOutcome } from './bash-span-detail'
 import {
   messageOf,
@@ -162,7 +163,7 @@ export async function runForeground(args: {
         stdout: render(read.stdout),
         stderr: render(read.stderr),
         truncated: merged.truncated,
-      },
+      } satisfies BashStillRunningOutput,
       modelText: rendered.text,
       ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
       spanDetail: detailOf({ outcome: EBashExecOutcome.Timeout }),
@@ -218,7 +219,7 @@ export async function runForeground(args: {
       truncated: merged.truncated,
       timedOut,
       ...(oomKilled ? { oomKilled: true } : {}),
-    },
+    } satisfies BashForegroundOutput,
     modelText: rendered.text,
     ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
     spanDetail: detailOf({

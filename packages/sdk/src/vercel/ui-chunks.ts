@@ -10,7 +10,7 @@ import type { AgentEvent } from '../events'
 import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
 import { SdkInputError } from '../errors'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
-import { noRedaction, type Redact } from '../redact'
+import { noRedaction, redactValue, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
 import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredToolResult } from './chat-types'
 import type { StreamedUserMessage, UserMessagePart } from './user-messages'
@@ -135,7 +135,12 @@ export const shownOutputOf = (args: {
   if (value === undefined) return { shown: false }
   return {
     shown: true,
-    output: args.redact(value, { kind: 'tool-output', toolName: args.toolName }),
+    output: redactValue({
+      redact: args.redact,
+      value,
+      kind: 'tool-output',
+      toolName: args.toolName,
+    }),
   }
 }
 
@@ -171,7 +176,12 @@ export const toolChunks = (args: {
   errorText?: string
   approval?: { id: string; requestReason?: string | undefined }
 }): UIMessageChunk[] => {
-  const input = args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
+  const input = redactValue({
+    redact: args.redact,
+    value: args.input,
+    kind: 'tool-input',
+    toolName: args.toolName,
+  })
   const chunks: UIMessageChunk[] = [
     {
       type: 'tool-input-available',
@@ -196,7 +206,12 @@ export const toolChunks = (args: {
   if (args.state === 'output-denied')
     return [...chunks, { type: 'tool-output-denied', toolCallId: args.callId }]
   if (args.state === 'output-available') {
-    const output = args.redact(args.output, { kind: 'tool-output', toolName: args.toolName })
+    const output = redactValue({
+      redact: args.redact,
+      value: args.output,
+      kind: 'tool-output',
+      toolName: args.toolName,
+    })
     return [...chunks, { type: 'tool-output-available', toolCallId: args.callId, output }]
   }
   if (args.state === 'approval-requested' && args.approval !== undefined) {

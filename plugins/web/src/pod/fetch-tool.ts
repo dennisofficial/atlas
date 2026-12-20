@@ -32,7 +32,14 @@ export type WebFetchDeps = {
   reader?: ReaderPort | undefined
 }
 
-const inputSchema = z.strictObject({
+export type WebFetchOutput = FetchedPage & {
+  format: EPageFormat
+  cached: boolean
+  pattern?: string | undefined
+  matched?: number | undefined
+}
+
+export const webFetchInputSchema = z.strictObject({
   url: z.string().min(1),
   format: z.enum(EPageFormat).default(EPageFormat.Markdown),
   pattern: z.string().min(1).optional(),
@@ -114,12 +121,12 @@ const asksForJinaOnly = (input: {
   input.render === true ||
   input.page !== undefined
 
-export class WebFetchTool extends SchemaTool<typeof inputSchema> {
+export class WebFetchTool extends SchemaTool<typeof webFetchInputSchema> {
   readonly name = 'web_fetch'
   readonly description = description
   readonly effect = EToolEffect.Read
   override readonly isConcurrencySafe = (): boolean => true
-  readonly inputSchema = inputSchema
+  readonly inputSchema = webFetchInputSchema
   override readonly pathFields = TAKES_NO_PATHS
 
   private readonly cache: PageCache
@@ -206,7 +213,7 @@ export class WebFetchTool extends SchemaTool<typeof inputSchema> {
   protected override async run({
     input,
     signal,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof webFetchInputSchema>): Promise<ToolOutcome> {
     const { url, format, pattern } = input
     const variant = variantOf(input)
 

@@ -17,6 +17,8 @@ import { streamGroups } from './reference-prose-stream'
 import { coreToolGroups, toolsPageGroups } from './reference-prose-tools'
 import type { ReferenceGroupProse } from './reference-prose-types'
 import { testingGroups } from './reference-prose-testing'
+import { toolPartGroups } from './reference-prose-tool-parts'
+import { toolShapeGroups } from './reference-prose-tool-shapes'
 import { vercelGroups } from './reference-prose-vercel'
 import { workflowGroups } from './reference-prose-workflow'
 
@@ -46,7 +48,13 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     slug: 'reference-plugins',
     title: 'Plugins, adapters and UI',
     source: 'packages/sdk/src/index.ts',
-    groups: [codingPlugins, ...pluginGroups, ...streamGroups],
+    groups: [
+      codingPlugins,
+      ...pluginGroups,
+      ...streamGroups,
+      ...toolShapeGroups,
+      ...toolPartGroups,
+    ],
   },
   {
     slug: 'reference-tools',

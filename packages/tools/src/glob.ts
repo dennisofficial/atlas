@@ -19,10 +19,12 @@ import type { PathEnvironment } from './paths'
 
 const RESULT_LIMIT = 100
 
-const inputSchema = z.strictObject({
+export const globInputSchema = z.strictObject({
   pattern: z.string().min(1),
   path: filePathSchema.optional(),
 })
+
+export type GlobOutput = { pattern: string; paths: readonly string[]; truncated: boolean }
 
 const description = [
   'Find files by glob pattern and return their absolute paths, most recently modified first.',
@@ -62,12 +64,12 @@ function renderModelText(args: { paths: readonly string[]; total: number }): str
   ].join('\n\n')
 }
 
-export class GlobTool extends SchemaTool<typeof inputSchema> {
+export class GlobTool extends SchemaTool<typeof globInputSchema> {
   readonly name = 'glob'
   readonly description = description
   readonly effect = EToolEffect.Read
   override readonly isConcurrencySafe = (): boolean => true
-  readonly inputSchema = inputSchema
+  readonly inputSchema = globInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'path',
@@ -95,7 +97,7 @@ export class GlobTool extends SchemaTool<typeof inputSchema> {
     signal,
     projectDirectory,
     threadId,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof globInputSchema>): Promise<ToolOutcome> {
     const { pattern, path } = input
     let from = projectDirectory
     if (path !== undefined) {
@@ -129,7 +131,7 @@ export class GlobTool extends SchemaTool<typeof inputSchema> {
 
     return {
       ok: true,
-      output: { pattern, paths, truncated: paths.length < found.length },
+      output: { pattern, paths, truncated: paths.length < found.length } satisfies GlobOutput,
       modelText: renderModelText({ paths, total: found.length }),
     }
   }

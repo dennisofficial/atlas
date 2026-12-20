@@ -18,7 +18,8 @@ import { nullIfMissing } from './interrupted'
 import { filePathSchema, resolveToolPath } from './file-text'
 import { missingPathReason } from './missing-path'
 import { readFile } from './read-file'
-import { readImage } from './read-image'
+import { readImage, type ImageReadOutput } from './read-image'
+import type { FileReadOutput } from './read-file'
 import type { PathEnvironment } from './paths'
 
 const MAX_READ_BYTES = 262_144
@@ -31,7 +32,7 @@ const BINARY_SNIFF_LENGTH = 4096
 
 const NUL_BYTE = 0
 
-const inputSchema = z.strictObject({
+export const readInputSchema = z.strictObject({
   path: filePathSchema,
   offset: z.number().int().min(1).optional(),
   limit: z.number().int().min(1).optional(),
@@ -48,6 +49,8 @@ const description = [
 ].join(' ')
 
 export type ReadOutput = { path: string; lines: number; truncated: boolean }
+
+export type ReadToolOutput = ReadOutput | ImageReadOutput | FileReadOutput
 
 const isReadOutput = (output: unknown): output is ReadOutput =>
   typeof output === 'object' &&
@@ -151,7 +154,7 @@ export type ReadToolArgs = {
   pathEnv?: PathEnvironment | undefined
 }
 
-export class ReadTool extends SchemaTool<typeof inputSchema> {
+export class ReadTool extends SchemaTool<typeof readInputSchema> {
   readonly name = 'read'
   readonly description = description
   readonly effect = EToolEffect.Read
@@ -159,12 +162,12 @@ export class ReadTool extends SchemaTool<typeof inputSchema> {
   override readonly revealsWholeFile = ({
     input,
     output,
-  }: WholeFileClaim<z.output<typeof inputSchema>>): boolean =>
+  }: WholeFileClaim<z.output<typeof readInputSchema>>): boolean =>
     input.offset === undefined &&
     input.limit === undefined &&
     isReadOutput(output) &&
     !output.truncated
-  readonly inputSchema = inputSchema
+  readonly inputSchema = readInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'path',
@@ -187,7 +190,7 @@ export class ReadTool extends SchemaTool<typeof inputSchema> {
     input,
     projectDirectory,
     threadId,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof readInputSchema>): Promise<ToolOutcome> {
     const rawPath = input.path
     const resolved = resolveToolPath({ projectDirectory, path: rawPath, env: this.pathEnv })
     if (!resolved.ok) return { ok: false, reason: resolved.reason }

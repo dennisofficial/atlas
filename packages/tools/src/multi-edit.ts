@@ -19,7 +19,7 @@ import type { PathEnvironment } from './paths'
 import { replaceInContent } from './replace-text'
 import { renderUnifiedDiff } from './unified-diff'
 
-const inputSchema = z.strictObject({
+export const multiEditInputSchema = z.strictObject({
   path: filePathSchema,
   edits: z
     .array(
@@ -32,6 +32,8 @@ const inputSchema = z.strictObject({
     .min(1),
 })
 
+export type MultiEditOutput = { path: string; diff: string }
+
 const description = [
   'Apply several edits to one file in a single call.',
   'A relative path resolves against the project directory.',
@@ -40,11 +42,11 @@ const description = [
   'Prefer it over consecutive edit calls when you change several places in one file. To create a file, use write.',
 ].join(' ')
 
-export class MultiEditTool extends SchemaTool<typeof inputSchema> {
+export class MultiEditTool extends SchemaTool<typeof multiEditInputSchema> {
   readonly name = 'multi_edit'
   readonly description = description
   readonly effect = EToolEffect.Write
-  readonly inputSchema = inputSchema
+  readonly inputSchema = multiEditInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'path',
@@ -66,7 +68,7 @@ export class MultiEditTool extends SchemaTool<typeof inputSchema> {
     input,
     threadId,
     projectDirectory,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof multiEditInputSchema>): Promise<ToolOutcome> {
     const resolved = resolveToolPath({ projectDirectory, path: input.path, env: this.pathEnv })
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
@@ -122,7 +124,7 @@ export class MultiEditTool extends SchemaTool<typeof inputSchema> {
           output: {
             path,
             diff: renderUnifiedDiff({ path, oldContent: toLf(raw), newContent: toLf(content) }),
-          },
+          } satisfies MultiEditOutput,
           modelText: `The file ${path} has been updated successfully.`,
         }
       },

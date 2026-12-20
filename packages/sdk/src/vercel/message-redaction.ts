@@ -1,5 +1,5 @@
 import type { ChatMessage, ChatPart } from './chat-types'
-import type { Redact } from '../redact'
+import { redactValue, type Redact } from '../redact'
 import { redactedText } from './ui-chunks'
 
 type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
@@ -7,12 +7,22 @@ type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
 const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
   const part = args.part
   const toolName = part.toolName
-  const input = args.redact(part.input, { kind: 'tool-input', toolName })
+  const input = redactValue({
+    redact: args.redact,
+    value: part.input,
+    kind: 'tool-input',
+    toolName,
+  })
   if (part.state === 'output-available')
     return {
       ...part,
       input,
-      output: args.redact(part.output, { kind: 'tool-output', toolName }),
+      output: redactValue({
+        redact: args.redact,
+        value: part.output,
+        kind: 'tool-output',
+        toolName,
+      }),
     }
   if (part.state === 'output-error')
     return {
@@ -46,10 +56,14 @@ const redactPart = (args: { part: ChatPart; redact: Redact }): ChatPart => {
       text: redactedText({ redact: args.redact, kind: 'reasoning', text: part.text }),
     }
   if (part.type === 'dynamic-tool') return redactToolPart({ part, redact: args.redact })
-  return part
+  return redactValue({
+    redact: args.redact,
+    value: part,
+    kind: 'text',
+  }) as ChatPart
 }
 
-/** Redact every text, reasoning, tool input and tool output of a projected message. */
+/** Redact every string of a projected message: its text, tool input, output, paths and urls. */
 export const redactMessages = (args: {
   messages: readonly ChatMessage[]
   redact: Redact

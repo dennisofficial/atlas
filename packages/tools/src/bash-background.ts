@@ -2,6 +2,7 @@ import type { ToolOutcome, ToolSpanDetail } from '@dltech/atlas-core'
 
 import { newShellId } from './bash-foreground'
 import { renderStartedText } from './bash-output'
+import type { BashBackgroundOutput } from './bash-tool-output'
 import { bashSpanDetailOf, EBashExecOutcome } from './bash-span-detail'
 import type { ShellLauncher } from './shell-launcher'
 
@@ -45,7 +46,7 @@ export async function startBackgroundShell(args: {
       pid: launched.pid,
       ...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
       ...(args.input ? { input: true } : {}),
-    },
+    } satisfies BashBackgroundOutput,
     modelText: renderStartedText({
       shellId,
       timeoutMs: args.timeoutMs,

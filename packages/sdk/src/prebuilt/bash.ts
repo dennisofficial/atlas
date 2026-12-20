@@ -17,7 +17,7 @@ import { invokeTool } from './invoke'
 
 const localProcesses = new LocalProcessPort()
 
-const inputSchema = z.object({
+export const bashInputSchema = z.object({
   command: z.string().min(1).describe('The command line to run.'),
   description: z.string().min(1).optional().describe('What the command does, in a few words.'),
   workdir: z.string().min(1).optional().describe('The directory to run in. Defaults to the root.'),
@@ -78,7 +78,7 @@ export const bashTool = (options: {
   const bash = tool({
     description:
       'Run a shell command and return its exit code and output. The sandbox shell is bash.',
-    inputSchema,
+    inputSchema: bashInputSchema,
     execute: async (input, { abortSignal }) => {
       const sandbox = options.sandbox
       sandbox?.touch()

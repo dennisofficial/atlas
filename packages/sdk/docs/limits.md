@@ -95,13 +95,15 @@ These are the known limits of the in-process SDK.
   the message waiting for the next pull, which enqueues the same id again. See
   [Remote transport](./remote.md#loop-in-a-sandbox).
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
-  gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
-  approval text; it does not rewrite a file the agent wrote itself. Each stored field is redacted
-  once, when it is written. The one deliberate exception is the tool call input: the operational
-  record keeps it raw so the loop can run and resume the call, and every read rewrites it. A public
-  listener, `history()`, `snapshot()`, the UI stream, the adapter, the remote sink and the chat
-  bridge therefore see the redacted value, while the store holds the original. A failed turn's raw
-  cause is dropped from what leaves the process. See [Redaction](./redaction.md).
+  gets through. The redactor covers every string field of every event kind at any depth: assistant
+  text, reasoning, user text, tool input and output, error and approval text, file paths, branch
+  names, remote and preview urls and labels. Fields a plugin adds to an unknown kind are covered
+  too. It does not rewrite a file the agent wrote itself. Each stored field is redacted once, when
+  it is written. The one deliberate exception is the tool call input: the operational record keeps
+  it raw so the loop can run and resume the call, and every read rewrites it. A public listener,
+  `history()`, `snapshot()`, the UI stream, the adapter, the remote sink and the chat bridge
+  therefore see the redacted value, while the store holds the original. A failed turn's raw cause is
+  dropped from what leaves the process. See [Redaction](./redaction.md).
 - Spans carry metadata, not content. With `redact` set, a failed call's exception message, stack
   trace and span status message pass through the redactor before export. The AI SDK `telemetry`
   option exports raw prompts and replies, so its `recordInputs` and `recordOutputs` default to

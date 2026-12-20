@@ -17,6 +17,35 @@ export const redactText = (redact: Redact, text: string): string => {
   return typeof redacted === 'string' ? redacted : text
 }
 
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/** Run every string inside a value through a redactor, keeping its shape and its other values. */
+export const redactValue = (args: {
+  redact: Redact
+  value: unknown
+  kind: RedactKind
+  toolName?: string | undefined
+}): unknown => {
+  const walk = (value: unknown, depth: number): unknown => {
+    if (typeof value === 'string') {
+      const redacted = args.redact(value, { kind: args.kind, toolName: args.toolName })
+      return typeof redacted === 'string' ? redacted : value
+    }
+    if (value === null || typeof value !== 'object') return value
+    if (depth >= 32) return value
+    if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
+    if (!isPlainRecord(value)) return value
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, walk(item, depth + 1)]),
+    )
+  }
+  return walk(args.value, 0)
+}
+
 export type SecretPattern = { pattern: RegExp; replacement: string }
 
 /** Credential shapes that appear in commands and tool output, whether or not you know the value. */
@@ -97,12 +126,6 @@ export const redactSecrets = (options: RedactSecretsOptions = {}): Redact => {
   }
 
   return (input) => value(input)
-}
-
-const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
 }
 
 /** A convenience for the common case: a redactor for a list of secrets. */
