@@ -1,3 +1,4 @@
+import { headersOf } from './http'
 import type { RemoteAuth, RemoteEvent } from './types'
 
 export type RemoteClientOptions = RemoteAuth & {
@@ -7,18 +8,6 @@ export type RemoteClientOptions = RemoteAuth & {
   signal?: AbortSignal | undefined
   /** Start after this many events, so a reconnect does not repeat what the page already has. */
   after?: number | undefined
-}
-
-const headersOf = async (
-  options: RemoteClientOptions,
-  base: Record<string, string>,
-): Promise<Record<string, string>> => {
-  const extra = options.headers === undefined ? {} : await options.headers()
-  return {
-    ...base,
-    ...(options.token === undefined ? {} : { authorization: `Bearer ${options.token}` }),
-    ...extra,
-  }
 }
 
 const eventOf = (data: string): RemoteEvent | undefined => {

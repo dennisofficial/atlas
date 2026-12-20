@@ -91,6 +91,100 @@ await enqueueRemote({
 
 The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox row. The reply reports `{ accepted: true, pending }`.
 
+## Loop in a sandbox
+
+Sometimes the agent loop runs in a VM that can sleep, and the web app is serverless. The page cannot reach the VM, the VM may restart, and a turn can take minutes. Keep the events on the server: the VM posts raw, redacted events, the server stores them, and every reader projects them when it reads. One projection path means one include/redact policy, and you can change it later without rewriting stored rows.
+
+### Store the events on the server
+
+`eventBatchHandler` is the receive side. It accepts the same batches `httpEventSink` sends, with the same size limit, and calls your `append`. Key each row on `(streamId, epoch, seq)` so a retried batch answers `duplicate` instead of storing twice. The handler answers `{ stored: true }` for a new batch and `{ stored: false }` for a duplicate, and `400`, `401` or `405` the way the other handlers do.
+
+```ts
+import { eventBatchHandler } from '@byatlas/agent-sdk/remote'
+
+export const POST = eventBatchHandler({
+  token: process.env.AGENT_TOKEN,
+  append: async (batch) => {
+    const inserted = await db.agentEvent.createMany({
+      data: batch.events.map((event, index) => ({
+        streamId: batch.streamId,
+        epoch: batch.epoch ?? '',
+        seq: batch.seq,
+        index,
+        event,
+      })),
+      skipDuplicates: true,
+    })
+    return inserted.count === 0 ? 'duplicate' : 'stored'
+  },
+})
+```
+
+Mount it at `app/api/agent/events/route.ts`. The VM sends to it with the sink from the first section; nothing changes on that side.
+
+### Project the stored events
+
+`eventSource({ stored, live })` yields the stored events in order, then an optional live tail. Give it to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
+
+```ts
+import { uiMessageStreamResponse, uiMessagesOf } from '@byatlas/agent-sdk'
+import { eventSource, remoteEvents } from '@byatlas/agent-sdk/remote'
+
+const rows = await db.agentEvent.findMany({
+  where: { streamId },
+  orderBy: [{ epoch: 'asc' }, { seq: 'asc' }, { index: 'asc' }],
+})
+const stored = rows.map((row) => row.event)
+
+const messages = await uiMessagesOf(eventSource({ stored }))
+
+export const GET = async () =>
+  uiMessageStreamResponse(eventSource({ stored, live: remoteEvents({ url: liveUrl, streamId }) }), {
+    includeToolInputs: true,
+  })
+```
+
+The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
+
+### Deliver messages into the sandbox
+
+A staff reply or a GitHub comment has to reach the VM, and the VM may not be awake. The server keeps the inbox; the VM pulls it when it boots or when the server execs it. `inboxHandler` serves the list and the ack.
+
+```ts
+import { inboxHandler } from '@byatlas/agent-sdk/remote'
+
+export const handler = inboxHandler({
+  token: process.env.AGENT_TOKEN,
+  pending: (streamId) => db.message.findMany({ where: { streamId, ackedAt: null } }),
+  ack: async ({ streamId, ids }) => {
+    const { count } = await db.message.updateMany({
+      where: { streamId, id: { in: ids } },
+      data: { ackedAt: new Date() },
+    })
+    return count
+  },
+})
+```
+
+`GET ?stream=<id>` answers `{ messages }` of `InboxMessage`: `id`, `text`, and optional `lane` and `from`. `POST { streamId, ids }` answers `{ acked }`.
+
+Inside the VM, `pullInbox` reads the list, enqueues each message with its id as the idempotency key, then acks them:
+
+```ts
+import { pullInbox } from '@byatlas/agent-sdk/remote'
+
+const { enqueued } = await pullInbox({
+  url: 'https://app.example.com/api/agent/inbox',
+  streamId: 'trip',
+  token: process.env.AGENT_TOKEN,
+  agent,
+})
+```
+
+The enqueue is durable, so a message that is delivered twice is one inbox row. A failed ack is not an error: the next pull returns the same message and the idempotency key dedups it again. The SDK starts no timer; pull when the VM boots, when the server execs it, or from a webhook.
+
+`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits.
+
 ## Authenticate the caller
 
 There is no auth scheme of our own. Pass `token` and both handlers require `Authorization: Bearer <token>`. Pass `authorize(request)` when you already have a session or a signature to check: it wins over `token`, returns `true` or `false`, and may be async. The clients send `token`, and `headers()` adds anything else your gateway needs.
@@ -120,3 +214,5 @@ Check four things:
 ## See a working example
 
 [Open the complete remote transport](../examples/remote.ts). It runs a real agent, a local server and a page reader in one file.
+
+[Open the loop-in-a-sandbox wiring](../examples/remote-sandbox.ts). It stores batches through `eventBatchHandler`, projects them with `eventSource` and `uiMessagesOf`, and pulls an inbox with `pullInbox`.

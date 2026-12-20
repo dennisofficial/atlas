@@ -9,7 +9,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Remote events',
     intro:
-      'Run the agent in one process and draw it in another. `httpEventSink` posts the agent’s events to a URL; `remoteHandler` receives them and serves them back as Server-Sent Events; `remoteEvents` follows that stream in the browser and `enqueueRemote` posts a message into the run’s inbox.',
+      'Run the agent in one process and draw it in another. `httpEventSink` posts the agent’s events to a URL; `remoteHandler` receives them and serves them back as Server-Sent Events; `remoteEvents` follows that stream in the browser and `enqueueRemote` posts a message into the run’s inbox. When the loop runs in a sandbox, `eventBatchHandler` and `inboxHandler` store the events and the inbox in your database, `eventSource` projects them, and `pullInbox` delivers the waiting messages into the agent.',
     entries: [
       {
         name: 'RemoteEvent',
@@ -29,6 +29,97 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           seq: 'A batch number within the epoch. A retried batch keeps its number, so the receiver can drop a duplicate.',
           events: 'The events in the batch.',
           dropped: 'Events the sender dropped to bound its buffer, before this batch.',
+        },
+      },
+      {
+        name: 'AppendResult',
+        summary:
+          'What an append callback stored: `stored` for a new batch, `duplicate` for one it already has.',
+      },
+      {
+        name: 'EventBatchHandlerOptions',
+        summary: 'What `eventBatchHandler` needs: the auth and the append callback.',
+        members: {
+          ...authMembers,
+          append:
+            'Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`.',
+        },
+      },
+      {
+        name: 'eventBatchHandler',
+        summary:
+          'A fetch handler that stores event batches in your database, for a sandbox that owns the loop. It validates and size-limits a batch like `eventsHandler`, and answers `{ stored }`: `true` for a new batch, `false` for a duplicate.',
+        members: {
+          options: 'The auth and the append callback.',
+        },
+      },
+      {
+        name: 'InboxMessage',
+        summary: 'One message that waits for a sandboxed agent, in the lane it arrived on.',
+        members: {
+          id: 'The stored message id, which is also the idempotency key the pull enqueues with.',
+          text: 'The message text.',
+          lane: 'The lane to deliver the message on. Defaults to the operator lane.',
+          from: 'The sender a bridged message names, such as a Slack user or a GitHub login.',
+        },
+      },
+      {
+        name: 'InboxHandlerOptions',
+        summary: 'What `inboxHandler` needs: the auth, the waiting list and the ack.',
+        members: {
+          ...authMembers,
+          pending: 'Every message for a stream that no pull has acked yet, oldest first.',
+          ack: 'Mark messages as delivered. Return how many the store removed.',
+        },
+      },
+      {
+        name: 'inboxHandler',
+        summary:
+          'A fetch handler for a server that keeps a sandboxed agent’s inbox: `GET ?stream=<id>` answers what waits, and `POST { streamId, ids }` acks what the sandbox accepted.',
+        members: {
+          options: 'The auth, the waiting list and the ack.',
+        },
+      },
+      {
+        name: 'EventSourceOptions',
+        summary: 'What `eventSource` reads: the stored events and an optional live tail.',
+        members: {
+          stored: 'The events already stored for a stream, oldest first.',
+          live: 'Events that arrive after the stored ones, such as `remoteEvents(...)`.',
+        },
+      },
+      {
+        name: 'eventSource',
+        summary:
+          'Project stored events, then an optional live tail. Pass it to `toUIMessageStream` or `uiMessagesOf` to draw a sandboxed run that has several turns in its log.',
+        members: {
+          options: 'The stored events and the live tail.',
+        },
+      },
+      {
+        name: 'PullInboxOptions',
+        summary: 'What `pullInbox` needs: the inbox URL, the stream and the agent to enqueue into.',
+        members: {
+          ...authMembers,
+          url: 'The absolute URL of `inboxHandler`.',
+          streamId: 'The stream whose inbox to read.',
+          fetch: 'A fetch implementation. Defaults to the global `fetch`.',
+          agent: 'The agent that receives each message in its durable inbox.',
+        },
+      },
+      {
+        name: 'PullInboxResult',
+        summary: 'What one pull enqueued.',
+        members: {
+          enqueued: 'How many messages the pull read and enqueued.',
+        },
+      },
+      {
+        name: 'pullInbox',
+        summary:
+          'Read a sandboxed agent’s waiting messages, enqueue each into its durable inbox, then ack them. A message id is the idempotency key, so a repeated pull keeps one inbox row, and a failed ack is not an error: the next pull delivers the same messages and dedups them again.',
+        members: {
+          options: 'The inbox URL, the stream and the agent.',
         },
       },
       {

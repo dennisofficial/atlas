@@ -17,6 +17,8 @@ export {
   type UiStreamSource,
   type UserMessagePart,
 } from './vercel/ui-stream'
+/** Read stored or live events into the final UI messages, for a server render. */
+export { uiMessagesOf } from './vercel/messages'
 /** Rewrite secrets before they reach the store, the UI or the wire. */
 export {
   noRedaction,
