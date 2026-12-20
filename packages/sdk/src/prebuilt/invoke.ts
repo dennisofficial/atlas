@@ -19,7 +19,11 @@ export const linkedSignal = (signal?: AbortSignal | undefined): AbortSignal => {
 
 const tagged = <T>(output: T, modelText: string): T => {
   if (typeof output !== 'object' || output === null) return output
-  Object.defineProperty(output, MODEL_TEXT, { value: modelText, enumerable: false })
+  try {
+    Object.defineProperty(output, MODEL_TEXT, { value: modelText, enumerable: false })
+  } catch {
+    return output
+  }
   return output
 }
 
