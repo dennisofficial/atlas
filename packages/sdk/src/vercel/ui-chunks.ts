@@ -9,6 +9,7 @@ import {
 import type { AgentEvent } from '../events'
 import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
 import { SdkInputError } from '../errors'
+import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
@@ -79,6 +80,22 @@ export const redactedText = (args: {
 }): string => {
   const redacted = args.redact(args.text, { kind: args.kind })
   return typeof redacted === 'string' ? redacted : args.text
+}
+
+/** Redact the structured result a message carries, as the `final_answer` tool output it is. */
+export const redactedMetadataOf = (args: {
+  metadata: ChatMessage['metadata']
+  redact: Redact
+}): ChatMessage['metadata'] => {
+  const metadata = args.metadata
+  if (metadata === undefined || metadata.output === undefined) return metadata
+  return {
+    ...metadata,
+    output: args.redact(metadata.output, {
+      kind: 'tool-output',
+      toolName: FINAL_ANSWER_TOOL_NAME,
+    }),
+  }
 }
 
 /** The chunk a policy-approved user-message replacement becomes, or nothing when none remains. */
@@ -270,6 +287,12 @@ export const messageChunks = (args: {
   for (const [index, part] of args.message.parts.entries())
     chunks.push(...partChunks({ part, index, redact: args.redact }))
   if (args.message.metadata !== undefined)
-    chunks.push({ type: 'message-metadata', messageMetadata: args.message.metadata })
+    chunks.push({
+      type: 'message-metadata',
+      messageMetadata: redactedMetadataOf({
+        metadata: args.message.metadata,
+        redact: args.redact,
+      }),
+    })
   return chunks
 }

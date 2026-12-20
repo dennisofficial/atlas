@@ -226,7 +226,8 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           authorize: 'Checks every request yourself, for example against a session or a signature.',
           token: 'Accepts only `Authorization: Bearer <token>`.',
           hub: 'The hub that stores and replays the events.',
-          agentFor: 'The live agent for a stream, or `undefined` when no run owns it.',
+          agentFor:
+            'The live agent for a stream, or `undefined` when no run owns it. It also needs `status()`, so the enqueue reply reports how many messages wait.',
           heartbeatMs: 'How often to send a keep-alive comment. Defaults to 15 seconds.',
         },
       },

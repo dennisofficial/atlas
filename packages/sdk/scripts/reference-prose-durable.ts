@@ -22,7 +22,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'batchRowsOf',
         summary:
-          'Expand a batch into rows with a stable id. Key each stored row on `(streamId, id)`: a sink that sends its durable log again after a restart carries the same ids, so nothing is stored twice.',
+          'Expand a batch into rows with a stable id, also through an older `{ type: "event", event: row }` envelope. Key each stored row on `(streamId, id)`: a sink that sends its durable log again after a restart carries the same ids, so nothing is stored twice.',
         members: {
           batch: 'The batch the handler received.',
         },
@@ -40,7 +40,8 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
             'Withhold, summarise or keep each sensitive field. It applies to a resent row too.',
           redact: 'Rewrite each row before it is queued.',
           fetch: 'A fetch implementation. Defaults to the global `fetch`.',
-          batchSize: 'Rows per POST. Defaults to 200.',
+          batchSize:
+            'Rows per POST. Defaults to 200. A batch is also split by bytes so the receiver accepts it.',
           maxBufferBytes:
             'How many bytes of live tail to hold before dropping it. Defaults to 256 KiB.',
           intervalMs:
@@ -56,7 +57,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'durableEventSink',
         summary:
-          'Post the agent’s durable log to one URL. A row is resent after a crash or an outage until the server accepts it, and the reason it can be resent is the row id: the server drops a row it already has. Live chunks ride along as a best-effort tail; the log is the record.',
+          'Post the agent’s durable log to one URL. It starts reading the log on creation and polls it while open, so a restarted VM sends its backlog without a new event. A row is resent after a crash or an outage until the server accepts it, and the reason it can be resent is the row id: the server drops a row it already has. Live chunks ride along as a best-effort tail; the log is the record.',
         members: {
           options: 'The URL, the stream, the agent and the retry limits.',
         },
@@ -77,7 +78,8 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           batches: 'Batches the receiver accepted.',
           events: 'Events the receiver accepted.',
           failed: 'Attempts that failed and are being retried.',
-          dropped: 'Live events dropped because the buffer was full.',
+          dropped:
+            'Live events dropped because the buffer was full, or a stored event too large for one body.',
           cursor: 'The `seq` of the last durable row the server accepted.',
           pending: 'Durable rows the log holds after the cursor, which the sink has not sent yet.',
         },
@@ -87,7 +89,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
         summary:
           'A sink that sends the agent’s durable log: it resends every row after a crash or an outage, and the server dedups on the row id.',
         members: {
-          push: 'Hand it an agent event. The durable rows come from the log; the rest is a best-effort tail.',
+          push: 'Hand it an agent event. A stamped log row only wakes the pump, because the log sends that row. The rest is a best-effort tail.',
           flush: 'Sends the log and the queued tail now.',
           close:
             'Sends the tail, then stops retrying after `timeoutMs`. What is still unsent is in `stats()`.',

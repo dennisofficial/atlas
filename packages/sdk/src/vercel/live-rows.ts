@@ -113,7 +113,14 @@ export const handleRow = (args: {
   }
   if (state.finish.has(String('callId' in row ? row.callId : ''))) {
     if (row.type !== 'tool-result' || row.error !== undefined) return []
-    return [{ type: 'message-metadata', messageMetadata: { output: row.output } }]
+    return [
+      {
+        type: 'message-metadata',
+        messageMetadata: {
+          output: redact(row.output, { kind: 'tool-output', toolName: FINAL_ANSWER_TOOL_NAME }),
+        },
+      },
+    ]
   }
   if (row.type === 'approval-requested') {
     const callId = String(row.callId)

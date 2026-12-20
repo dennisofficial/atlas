@@ -26,13 +26,21 @@ export type BatchRow = {
   event: RemoteEvent
 }
 
+/** The row id a batch row keys on, also through an older `{ type: 'event', event: row }` envelope. */
+export const rowIdOf = (event: RemoteEvent): string | undefined => {
+  if (typeof event.id === 'string') return event.id
+  if (event.type !== 'event') return undefined
+  const inner = (event as { event?: { id?: unknown } }).event
+  return typeof inner?.id === 'string' ? inner.id : undefined
+}
+
 /**
  * Expand a batch into rows with a stable id. Key each stored row on `(streamId, id)`: a sink that
  * sends its durable log again after a restart carries the same ids, so nothing is stored twice.
  */
 export const batchRowsOf = (batch: RemoteBatch): BatchRow[] =>
   batch.events.map((event, index) => ({
-    id: event.id ?? `${batch.epoch ?? ''}:${String(batch.seq)}:${String(index)}`,
+    id: rowIdOf(event) ?? `${batch.epoch ?? ''}:${String(batch.seq)}:${String(index)}`,
     event,
   }))
 

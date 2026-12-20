@@ -64,11 +64,11 @@ Mount it anywhere a fetch handler fits. `basePath` defaults to `''`, which serve
 
 The hub is a meeting point **in one process**. After a server restart, and on every request of a serverless deployment, it starts empty, so its `?after=<n>` counts from zero and does not match a cursor your store kept. Use the hub for a run whose worker and reader share a live process, and a [store-backed tail](#follow-the-store-instead-of-the-hub) when the server may restart.
 
-A `seq` at or below the last stored one under the same epoch is a duplicate, so a retried batch stores nothing; a new epoch accepts its batch `0` again. A row whose id the stream already holds is dropped too, so a sink that resends its durable log does not draw it twice. `GET` accepts `?after=<n>` to skip what the page already has, and sends a comment heartbeat every 15 seconds so a proxy keeps the connection open. The stream sends a heartbeat only while the reader has room, so a stalled client cannot grow the queue.
+A `seq` at or below the last stored one under the same epoch is a duplicate, so a retried batch stores nothing; a new epoch accepts its batch `0` again. A row whose id the stream already holds is dropped too, so a sink that resends its durable log does not draw it twice; the id is read through an older `{ type: 'event', event: row }` envelope as well. The hub remembers row ids for a bounded window independent of the retained payload, and it dedups within one batch, so a row trimmed from the payload and sent again is still a duplicate. `GET` accepts `?after=<n>` to skip what the page already has, and sends a comment heartbeat every 15 seconds so a proxy keeps the connection open. The stream sends a heartbeat only while the reader has room, so a stalled client cannot grow the queue.
 
 The hub bounds what it keeps: one stream holds `maxEventsPerStream` events (default 1000) and the hub holds `maxStreams` streams (default 100). Retention never trims past a live reader's cursor, so a slow reader receives every event it has not read yet. A reader that stalls longer than `maxRetainedEvents` (four times `maxEventsPerStream` by default) receives one `{ type: 'stream-error' }` event and its stream ends, rather than the hub holding an unbounded buffer. The least recently used idle stream is dropped; `cursor()` keeps counting from the start, so a reconnect with a stale `after` continues at the oldest event the hub still has. When a reader goes away, the handler aborts the subscription and releases the stream, so a cancelled tab frees it.
 
-`agentFor` returns the agent that owns a stream, or `undefined`. `enqueueHandler` answers `404` when no live run owns the stream, so the caller learns that the run ended instead of waiting.
+`agentFor` returns the agent that owns a stream, or `undefined`. It must also answer `status()` with `pendingInputs`, because the enqueue reply reports how many messages wait. `enqueueHandler` answers `404` when no live run owns the stream, so the caller learns that the run ended instead of waiting.
 
 ## Draw it on the page
 
@@ -111,7 +111,7 @@ export const post = async (text: string) => {
 }
 ```
 
-The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox row. The agent behind `agentFor` needs a durable runtime for the key to survive a restart. The reply reports `{ accepted: true, pending }`, where `pending` is how many messages wait in the inbox now.
+The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox row. The agent behind `agentFor` needs a durable runtime for the key to survive a restart, and its `status()` gives the reply's `pending`. The reply reports `{ accepted: true, pending }`, where `pending` is how many messages wait in the inbox now.
 
 A 404 means no live run owns the stream. `RemoteStreamEndedError` carries that meaning and its `status` is `404`; a 404 also comes from a wrong URL, so branch on it only when the URL is right. Any other unusable answer throws `RemoteHttpError` with its `status` and `url`.
 
@@ -240,16 +240,18 @@ await pump
 await sink.close()
 ```
 
-The cursor is the row's `seq`, held in the sink. It starts at `0` on every start, so a new VM on the same runtime sends the whole log again; that is safe because every row carries its own id and your `append` keys on it. **The log is the queue**: there is no cursor file and no extra table to manage. A row is retried with a capped backoff until the server accepts it or the sink closes. `close({ timeoutMs })` waits for the tail for that long, then stops, and `stats().pending` says how many rows the server still does not have.
+The cursor is the row's `seq`, held in the sink. It starts at `0` on every start, so a new VM on the same runtime sends the whole log again; that is safe because every row carries its own id and your `append` keys on it. **The log is the queue**: there is no cursor file and no extra table to manage. The sink starts reading the log when you create it and polls it every `intervalMs` while it is open, so a restarted VM sends its backlog before any new turn. A row is retried with a capped backoff until a `2xx` accepts it or the sink closes; any other status, `409` included, keeps the cursor. `close({ timeoutMs })` waits for the tail for that long, then stops, and `stats().pending` says how many rows the server still does not have.
 
-`push` takes a stamped row or an `event` envelope in the order the stream emits it, so the row reaches the store before the `turn-end` that closes it, and a page that draws both does not repeat the text. Chunks, tool output and `turn-end` are the best-effort tail: they ride along in the same batches and keep their order, and the buffer bounds what a dead network can hold. A row the memory queue loses is still in the log, so it is sent again from there. `stats()` reports the accepted `batches` and `events`, the `failed` attempts, the `dropped` tail events, the `cursor`, and the `pending` rows.
+Every batch fits the receiver: rows are split by serialized bytes under the same `MAX_BATCH_BYTES` limit `eventBatchHandler` enforces, whichever of `batchSize` and the byte limit is reached first. A single row larger than one body is withheld and posted as one `{ type: 'stream-error' }` event, and `stats().dropped` counts it; it is never retried forever.
 
-| What             | Lives in                     | VM crashes                                       | Server down                  |
-| ---------------- | ---------------------------- | ------------------------------------------------ | ---------------------------- |
-| The agent log    | the agent's runtime          | kept                                             | kept                         |
-| The server store | your `append` store          | every row arrives once after the restart         | retried until it lands       |
-| The inbox        | your store, pulled by the VM | a repeated pull keeps one row per message id     | the next pull sends it again |
-| Live chunks      | the batch in flight          | lost; the row that follows carries the same text | retried while the sink lives |
+`push` a stamped row or an `event` envelope only to wake the sink: the log is what sends that row, so a pushed row is not forwarded twice. Chunks, tool output and `turn-end` are the best-effort tail, filtered through the same event policy and redactor as `httpEventSink`. They keep their order, a queued chunk reaches the store before its durable row, and a `turn-end` waits for the log rows of its turn. The buffer bounds what a dead network can hold; a failed live batch is counted in `dropped` because the durable row still carries the text. `stats()` reports the accepted `batches` and `events`, the `failed` attempts, the `dropped` tail events, the `cursor`, and the `pending` rows.
+
+| What             | Lives in                     | VM crashes                                       | Server down                      |
+| ---------------- | ---------------------------- | ------------------------------------------------ | -------------------------------- |
+| The agent log    | the agent's runtime          | kept                                             | kept                             |
+| The server store | your `append` store          | every row arrives once after the restart         | retried until it lands           |
+| The inbox        | your store, pulled by the VM | a repeated pull keeps one row per message id     | the next pull sends it again     |
+| Live chunks      | the batch in flight          | lost; the row that follows carries the same text | best effort while the sink lives |
 
 `httpEventSink` is still right when the events are only for the page: it keeps a bounded queue and never blocks a turn. Use `durableEventSink` whenever a stored replay must be complete.
 
@@ -363,6 +365,18 @@ A restarted VM must take the thread's lease before it resumes. The previous proc
 There is no auth scheme of our own. Pass `token` and both handlers require `Authorization: Bearer <token>`. Pass `authorize(request)` when you already have a session or a signature to check: it wins over `token`, returns `true` or `false`, and may be async. The clients send `token`, and `headers()` adds anything else your gateway needs.
 
 Authorize the stream id, not only the request. A stream id is not proof of ownership.
+
+## Upgrading from 0.26
+
+0.27 changes a few contracts. Make these changes when you upgrade a remote consumer.
+1. **`agentFor` needs `status()`.** It returns an object with `enqueue()` and `status(): Promise<{ pendingInputs: number }>`, or `undefined`. An `Agent` already has both; an enqueue-only adapter must add `status()` so the reply's `pending` is a count rather than an inbox receipt id.
+2. **Re-key the event store on the row id.** `batchRowsOf` gives each row its own `id`, also inside an older `{ type: 'event', event: row }` envelope. Key on `(streamId, id)`; a batch stores many rows, so `(streamId, epoch, seq)` cannot dedup them. Before the first whole-log resend, backfill the key of rows stored under the old recipe, or leave the durable sink off for that stream: the first replay has no matching row ids and would store the log twice.
+3. **Reload now returns the user's messages.** `uiMessagesOf` over stored events returns `role: 'user'` messages with the record id and `metadata.requestId`, the same messages `restoreChat` returns. Remove any code that merged them by hand or keyed messages on assistant run ids. `includeUserMessages` now only affects the live markers.
+4. **A live iterable projects settled rows.** If the iterable ends after text deltas but before `assistant-said`, `uiMessagesOf` no longer returns the stream-derived partial message. Read the stored rows for the finished messages.
+5. **A bare array of live events throws `SdkInputError`.** An array is a stored thread; pass an iterable for a live stream or real stored rows.
+6. **A structured result lives in `metadata.output`.** The `final_answer` call is hidden, so read the validated result from `metadata.output` on the message. `redact` now applies to it, live and restored.
+7. **Bash is foreground only.** The SDK bash schema drops `background` and `input`, and an unsupported call now runs as a foreground call. Cloud keeps its old schema.
+8. **Errors and inbox results are typed.** `remoteEvents` and `pullInbox` throw `RemoteHttpError` or `RemoteStreamEndedError`; `pullInbox` also returns `pending`, while `enqueued` still counts messages read.
 
 ## Why not Workflow World streams
 

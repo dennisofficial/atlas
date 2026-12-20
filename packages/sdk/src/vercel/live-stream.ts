@@ -224,13 +224,16 @@ const handle = (args: {
               }),
             },
           ]
-    return [
+    const chunks = [
       ...delta,
       ...started,
       ...error,
       ...closeMessage(args.state),
       ...args.state.pending.splice(0),
     ]
+    args.state.errored = false
+    args.state.failure = undefined
+    return chunks
   }
   if (item.type !== 'chunk') return []
   const runId = runIdOf(item)

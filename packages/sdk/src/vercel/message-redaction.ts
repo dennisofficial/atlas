@@ -1,6 +1,6 @@
 import type { ChatMessage, ChatPart } from './chat-types'
 import type { Redact } from '../redact'
-import { redactedText } from './ui-chunks'
+import { redactedMetadataOf, redactedText } from './ui-chunks'
 
 type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
 
@@ -54,7 +54,11 @@ export const redactMessages = (args: {
   messages: readonly ChatMessage[]
   redact: Redact
 }): ChatMessage[] =>
-  args.messages.map((message) => ({
-    ...message,
-    parts: message.parts.map((part) => redactPart({ part, redact: args.redact })),
-  }))
+  args.messages.map((message) => {
+    const metadata = redactedMetadataOf({ metadata: message.metadata, redact: args.redact })
+    return {
+      ...message,
+      parts: message.parts.map((part) => redactPart({ part, redact: args.redact })),
+      ...(metadata === undefined ? {} : { metadata }),
+    }
+  })
