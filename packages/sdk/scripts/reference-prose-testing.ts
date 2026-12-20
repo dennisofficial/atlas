@@ -71,8 +71,9 @@ export const testingGroups: readonly ReferenceGroupProse[] = [
           name: 'The name the runner reports, and the title a test uses.',
           description: 'One line that says what the eval checks.',
           model:
-            'The model for the built agent, and the default the eval shares with `createAgent`.',
-          judge: 'The judge model `t.judge` uses. It takes a gateway id or an AI SDK model.',
+            'The model for the built agent, or a factory that builds a fresh one for each run.',
+          judge:
+            'The judge model `t.judge` uses, or a factory that builds a fresh one for each run. It takes a gateway id or an AI SDK model.',
           judgeThreshold: 'The score `t.judge` must reach when a call sets no threshold.',
           agent: 'An agent to run, or a factory that builds one for this run.',
           createAgent:
@@ -80,6 +81,11 @@ export const testingGroups: readonly ReferenceGroupProse[] = [
           run: 'Send messages and record assertions. It receives the eval context `t`.',
           timeoutMs: 'Fail the eval after this many milliseconds.',
         },
+      },
+      {
+        name: 'JudgeModelSource',
+        summary:
+          'A judge model, or a factory that builds a fresh one for each eval run, so one definition can run more than once.',
       },
       {
         name: 'runEval',

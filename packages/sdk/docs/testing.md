@@ -55,10 +55,11 @@ import { defineEval, runEval, scriptedModel } from '@byatlas/agent-sdk/testing'
 
 const weatherEval = defineEval({
   name: 'answers with the weather tool',
-  model: scriptedModel([
-    { toolCalls: [{ name: 'weather', input: { city: 'Brooklyn' } }] },
-    { text: 'It is sunny in Brooklyn.' },
-  ]),
+  model: () =>
+    scriptedModel([
+      { toolCalls: [{ name: 'weather', input: { city: 'Brooklyn' } }] },
+      { text: 'It is sunny in Brooklyn.' },
+    ]),
   createAgent: { tools: { weather }, analytics: false },
   run: async (t) => {
     await t.send('What is the weather in Brooklyn?')
@@ -97,6 +98,8 @@ A `ToolMatcher` is either a predicate or a value. `matchesValue` compares an obj
 ## Run an eval inside a test
 
 `runEval` returns an `EvalResult`: `name`, `passed`, every `assertions` entry, the `failures` and the `error` that stopped the run. It does not throw on a failed assertion, so a test can print the whole result.
+
+A model or judge written as a function is called once per run, so one definition can run more than once. A model passed as a value is consumed by the first run.
 
 `expectEval` is the one-line form. It runs the eval and throws `EvalFailure` when it does not pass. The message names the eval and every failed assertion, so a red test tells you what broke.
 

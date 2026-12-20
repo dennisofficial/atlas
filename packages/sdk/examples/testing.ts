@@ -18,11 +18,12 @@ const weather = tool({
 const weatherEval = defineEval({
   name: 'answers with the weather tool',
   description: 'The agent calls the weather tool and answers from its output.',
-  model: scriptedModel([
-    { toolCalls: [{ name: 'weather', input: { city: 'Brooklyn' } }] },
-    { text: 'It is sunny and 21 C in Brooklyn.' },
-  ]),
-  judge: scriptedModel(['{"score": 0.9, "reason": "Names the city and the weather."}']),
+  model: () =>
+    scriptedModel([
+      { toolCalls: [{ name: 'weather', input: { city: 'Brooklyn' } }] },
+      { text: 'It is sunny and 21 C in Brooklyn.' },
+    ]),
+  judge: () => scriptedModel(['{"score": 0.9, "reason": "Names the city and the weather."}']),
   createAgent: { tools: { weather }, analytics: false },
   run: async (t) => {
     const turn = await t.send('What is the weather in Brooklyn?')
