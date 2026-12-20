@@ -31,7 +31,7 @@ export type ToolCall = {
   requested: boolean
   reason: string
   answered: boolean
-  deniedReason: string | undefined
+  denied: boolean
   result: ToolResult | undefined
   placed: boolean
   inputMark?: EventPolicyField | undefined
@@ -94,7 +94,7 @@ const callOf = (args: { projection: Projection; callId: string; toolName: string
     requested: false,
     reason: '',
     answered: false,
-    deniedReason: undefined,
+    denied: false,
     result: undefined,
     placed: false,
   }
@@ -200,7 +200,7 @@ const handleDenied = (args: { projection: Projection; row: DeniedRow }): void =>
     toolName: args.row.name,
   })
   call.toolName = args.row.name
-  call.deniedReason = args.row.reason
+  call.denied = true
   placeCall({ projection: args.projection, call, id: args.row.id })
 }
 
@@ -271,4 +271,4 @@ export const projectionOf = (args: {
 export const nameOfCall = (call: ToolCall): string => toolName(call.toolName)
 
 export const isPendingCall = (call: ToolCall): boolean =>
-  call.requested && !call.answered && call.deniedReason === undefined && call.result === undefined
+  call.requested && !call.answered && !call.denied && call.result === undefined

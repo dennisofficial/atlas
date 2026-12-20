@@ -1,8 +1,9 @@
 import { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
-import type { Chunk } from '@dltech/atlas-core'
+import type { Chunk, ModelUsage, WaitingForModel } from '@dltech/atlas-core'
 
 import type { AgentEvent } from './events'
 import { EVENT_ENVELOPE_FIELDS } from './event-policy-fields'
+import { usageOf, waitingOf } from './event-policy-nested-shapes'
 import { failureOf, policyBodyOf, stampOf } from './event-policy-row'
 import { WITHHELD_ERROR_TEXT, type EventPolicy, type EventPolicyMark } from './event-policy-types'
 
@@ -68,7 +69,7 @@ const chunkOf = (args: { chunk: Chunk; policy: EventPolicy }): Marked | undefine
         chunk: {
           type: 'finish',
           reason: chunk.reason,
-          ...(chunk.usage === undefined ? {} : { usage: chunk.usage }),
+          ...(chunk.usage === undefined ? {} : { usage: usageOf(chunk.usage) as ModelUsage }),
         },
       }
     case 'error':
@@ -105,7 +106,11 @@ const outcomeOf = (args: { outcome: TurnOutcome; policy: EventPolicy }): TurnOut
   if (outcome.status === ETurnStatus.Interrupted)
     return { status: ETurnStatus.Interrupted, runId: outcome.runId, committed: outcome.committed }
   if (outcome.status === ETurnStatus.WaitingForModel)
-    return { status: ETurnStatus.WaitingForModel, runId: outcome.runId, waiting: outcome.waiting }
+    return {
+      status: ETurnStatus.WaitingForModel,
+      runId: outcome.runId,
+      waiting: waitingOf(outcome.waiting) as WaitingForModel,
+    }
   if (outcome.status === ETurnStatus.Parked)
     return { status: ETurnStatus.Parked, runId: outcome.runId, callId: outcome.callId }
   return { status: outcome.status, runId: outcome.runId }

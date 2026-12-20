@@ -1,14 +1,12 @@
 import type { AssistantPart, EventBody, RecordEvent, RunFailure } from '@dltech/atlas-core'
+import { EContextSlot, EPinnedSlot } from '@dltech/atlas-core'
 
 import { allowedFieldsOf, ENVELOPE_FIELDS, USER_CONTENT_FIELDS } from './event-policy-fields'
-import { projectorOf } from './event-policy-nested'
-import type { NestedContext } from './event-policy-nested-values'
+import { contextOf, keptOf, markedOf, withoutKey, type Out } from './event-policy-copy'
 import { WITHHELD_ERROR_TEXT, type EventPolicy, type EventPolicyMark } from './event-policy-types'
 import { userMessageOf } from './vercel/user-messages'
 
 type Body = { type: string }
-
-type Out = Record<string, unknown>
 
 type CalledRow = Extract<EventBody, { type: 'tool-called' }>
 type ResultRow = Extract<EventBody, { type: 'tool-result' }>
@@ -20,10 +18,20 @@ type EndedRow = Extract<EventBody, { type: 'agent-ended' }>
 type AnsweredRow = Extract<EventBody, { type: 'approval-answered' }>
 type ParkedRow = Extract<EventBody, { type: 'tool-parked' }>
 type PostedRow = Extract<RecordEvent, { type: 'input-posted' }>
+type ContextLoadedRow = Extract<EventBody, { type: 'context-loaded' }>
 
 type InputChoice = { kind: 'keep' } | { kind: 'withheld' } | { kind: 'summary'; value: unknown }
 
 const TEXT_WITHHELD: EventPolicyMark = { text: 'withheld' }
+
+/** Slots whose key is a file path, not an opaque label. */
+const PATH_SLOTS: ReadonlySet<string> = new Set([
+  EPinnedSlot.Instructions,
+  EContextSlot.UserInstructions,
+  EContextSlot.ProjectInstructions,
+  EContextSlot.NestedInstructions,
+  EContextSlot.File,
+])
 
 const PROSE_TYPES: ReadonlySet<string> = new Set([
   'agent-ended',
@@ -35,37 +43,6 @@ const PROSE_TYPES: ReadonlySet<string> = new Set([
   'parked',
   'tool-denied',
 ])
-
-/** The flags every nested projection and prose field reads. */
-export const contextOf = (policy: EventPolicy): NestedContext => ({
-  keepErrorText: policy.includeErrorText !== false,
-  keepAssistantText: policy.includeAssistantText !== false,
-  keepPaths: policy.includePaths !== false,
-})
-
-const keptOf = (args: {
-  source: object
-  type: string
-  keys: readonly string[]
-  context: NestedContext
-}): Out => {
-  const record = args.source as Record<string, unknown>
-  const kept: Out = {}
-  for (const key of args.keys) {
-    const value = record[key]
-    if (value === undefined) continue
-    const projector = projectorOf(args.type, key)
-    const projected = projector === undefined ? value : projector(value, args.context)
-    if (projected !== undefined) kept[key] = projected
-  }
-  return kept
-}
-
-const markedOf = (args: { row: Out; mark: EventPolicyMark; add?: Out }): Out => ({
-  ...args.row,
-  ...args.add,
-  policy: args.mark,
-})
 
 const inputChoiceOf = (args: {
   include: EventPolicy['includeToolInputs']
@@ -157,7 +134,7 @@ const partsOf = (args: { row: AssistantRow; policy: EventPolicy }): Out[] => {
   return args.row.parts.flatMap((part) => {
     if (part.type === 'text') return [partOf({ part, keepText })]
     if (part.type !== 'reasoning' || args.policy.includeReasoning !== true) return []
-    return [partOf({ part, keepText })]
+    return [partOf({ part, keepText: true })]
   })
 }
 
@@ -228,6 +205,11 @@ const postedOf = (args: { row: PostedRow; kept: Out; policy: EventPolicy }): Out
   return nested === undefined ? args.kept : { ...args.kept, event: nested }
 }
 
+const contextLoadedOf = (args: { row: ContextLoadedRow; kept: Out; policy: EventPolicy }): Out =>
+  args.policy.includePaths === false && PATH_SLOTS.has(args.row.slot)
+    ? withoutKey(args.kept)
+    : args.kept
+
 const proseMarkedOf = (args: { body: Out; policy: EventPolicy }): Out =>
   args.policy.includeAssistantText === false && PROSE_TYPES.has(args.body.type as string)
     ? markedOf({ row: args.body, mark: TEXT_WITHHELD })
@@ -266,6 +248,8 @@ export const policyBodyOf = (args: { body: Body; policy: EventPolicy }): Out | u
       return parkedOf({ row: body as ParkedRow, kept, policy })
     case 'input-posted':
       return postedOf({ row: body as PostedRow, kept, policy })
+    case 'context-loaded':
+      return contextLoadedOf({ row: body as ContextLoadedRow, kept, policy })
     default:
       return proseMarkedOf({ body: kept, policy })
   }

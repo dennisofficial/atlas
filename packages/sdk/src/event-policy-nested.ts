@@ -1,3 +1,5 @@
+import type { EventBody, RecordBody } from '@dltech/atlas-core'
+
 import type { BODY, RECORD, RecordOnlyType } from './event-policy-fields'
 import {
   assistantTextOf,
@@ -5,7 +7,6 @@ import {
   pathOf,
   stringsOf,
   type NestedContext,
-  type Projector,
 } from './event-policy-nested-values'
 import {
   autoOf,
@@ -39,9 +40,40 @@ type NestedKey =
   | { [K in keyof typeof BODY]: `${K & string}.${BodyKeys<K> & string}` }[keyof typeof BODY]
   | { [K in RecordOnlyType]: `${K & string}.${RecordKeys<K> & string}` }[RecordOnlyType]
 
+type FieldOf<T extends string, F extends string> = T extends keyof typeof BODY
+  ? F extends BodyKeys<T>
+    ? Extract<EventBody, { type: T }>[F & keyof Extract<EventBody, { type: T }>]
+    : never
+  : T extends RecordOnlyType
+    ? F extends RecordKeys<T>
+      ? Extract<RecordBody, { type: T }>[F & keyof Extract<RecordBody, { type: T }>]
+      : never
+    : never
+
+type FieldValue<K extends NestedKey> = K extends `${infer T}.${infer F}`
+  ? NonNullable<FieldOf<T, F>>
+  : never
+
+type IsObject<V> = V extends string | number | boolean | bigint | symbol | null | undefined
+  ? false
+  : V extends object
+    ? true
+    : false
+
+type NestedObjectKey = {
+  [K in NestedKey]: IsObject<FieldValue<K>> extends true ? K : never
+}[NestedKey]
+
+type ProjectorFor<K extends NestedKey> = (value: FieldValue<K>, context: NestedContext) => unknown
+
+type ProjectorTable = { [K in NestedObjectKey]: ProjectorFor<K> } & {
+  [K in Exclude<NestedKey, NestedObjectKey>]?: ProjectorFor<K>
+}
+
 /**
  * Every nested field the allowlist copies has its own projection here, so an upstream field added
- * to a nested shape cannot leave. A key that is not in a table fails to compile.
+ * to a nested shape cannot leave. A key that is not in a table, or an object or array field with no
+ * projector, fails to compile.
  */
 const NESTED_PROJECTORS = {
   'agent-ended.filesChanged': filesChangedOf,
@@ -69,13 +101,16 @@ const NESTED_PROJECTORS = {
   'branches-observed.base': pathOf,
   'branches-observed.checkouts': checkoutsOf,
   'branches-observed.defaultBranch': pathOf,
+  'branches-observed.head': pathOf,
   'branches-observed.remotes': remotesOf,
+  'branches-observed.repo': pathOf,
   'branches-observed.worktrees': worktreesOf,
   'checkout-observed.branch': pathOf,
   'checkout-observed.path': pathOf,
   'classifier-judged.dimensions': stringsOf,
   'context-changed.paths': pathsOf,
   'directory-changed.path': pathOf,
+  'directory-changed.repo': pathOf,
   'history-compacted.usage': usageOf,
   'history-rewound.code': codeOf,
   'input-refused.reason': errorTextOf,
@@ -101,6 +136,7 @@ const NESTED_PROJECTORS = {
   'pull-request-linked.worktreePath': pathOf,
   'resume-marked.callIds': stringsOf,
   'resume-marked.discards': discardsOf,
+  'resource-loaded.fingerprint': pathOf,
   'rotated.auto': autoOf,
   'rotation-pending.auto': autoOf,
   'run-event.failedJobs': stringsOf,
@@ -118,7 +154,6 @@ const NESTED_PROJECTORS = {
   'service-started.url': pathOf,
   'session-start-failed.reason': errorTextOf,
   'subscription-created.events': stringsOf,
-  'tool-called.cwd': pathOf,
   'tool-called.usage': usageOf,
   'tool-denied.reason': assistantTextOf,
   'tool-result.discoveredTools': stringsOf,
@@ -134,7 +169,7 @@ const NESTED_PROJECTORS = {
   'workspace-prepared.warnings': warningsOf,
   'workspace-step.reason': errorTextOf,
   'workspace-step.repos': reposOf,
-} satisfies Partial<Record<NestedKey, Projector>>
+} satisfies ProjectorTable
 
 /** The projection for one allowlisted field, or `undefined` when the field is a plain scalar. */
 export const projectorOf = (
@@ -143,7 +178,7 @@ export const projectorOf = (
 ): ((value: unknown, context: NestedContext) => unknown) | undefined => {
   const key = `${type}.${field}`
   if (!Object.hasOwn(NESTED_PROJECTORS, key)) return undefined
-  const projectors = NESTED_PROJECTORS as Partial<Record<NestedKey, Projector>>
+  const projectors = NESTED_PROJECTORS as ProjectorTable
   return projectors[key as NestedKey] as
     | ((value: unknown, context: NestedContext) => unknown)
     | undefined

@@ -79,7 +79,7 @@ const partOfCall = (args: { projection: Projection; call: ToolCall }): ChatPart 
     toolName: nameOfCall(call),
     input: inputOf({ projection: args.projection, call }),
   }
-  if (call.deniedReason !== undefined)
+  if (call.denied)
     return { ...base, state: 'output-denied', approval: { id: call.callId, approved: false } }
   if (call.result?.error !== undefined)
     return {

@@ -26,7 +26,7 @@ export const USER_CONTENT_FIELDS: readonly string[] = [
   'attachments',
 ]
 
-export const BODY: { [K in EventType]: FieldKeys<Extract<EventBody, { type: K }>> } = {
+export const BODY = {
   'agent-ended': [
     'agentId',
     'agentType',
@@ -239,11 +239,11 @@ export const BODY: { [K in EventType]: FieldKeys<Extract<EventBody, { type: K }>
   'user-said': ['lane', 'via', 'requestId', 'inboxId', 'clientId', 'sender'],
   'worktree-entered': ['path', 'branch', 'base', 'adopted'],
   'worktree-exited': ['path', 'action', 'returnTo'],
-}
+} as const satisfies { [K in EventType]: FieldKeys<Extract<EventBody, { type: K }>> }
 
 export type RecordOnlyType = Exclude<RecordBody['type'], EventType>
 
-export const RECORD: { [K in RecordOnlyType]: FieldKeys<Extract<RecordBody, { type: K }>> } = {
+export const RECORD = {
   'history-rewound': ['toSeq', 'inboxId', 'cause', 'code'],
   'history-summarised': ['fromSeq', 'throughSeq', 'anchor', 'inboxId'],
   'input-consumed': ['inboxId', 'consumed'],
@@ -285,7 +285,7 @@ export const RECORD: { [K in RecordOnlyType]: FieldKeys<Extract<RecordBody, { ty
   'session-start-retried': ['inboxId'],
   'turn-started': ['turnId', 'cause'],
   'turn-ended': ['turnId', 'outcome', 'by', 'notify'],
-}
+} as const satisfies { [K in RecordOnlyType]: FieldKeys<Extract<RecordBody, { type: K }>> }
 
 const ALLOWED: Readonly<Record<string, readonly string[]>> = { ...BODY, ...RECORD }
 

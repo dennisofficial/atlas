@@ -129,6 +129,10 @@ const nestedOf = (type: string, field: string): unknown => {
 const valueOf = (type: string, field: string): unknown => {
   const nested = nestedOf(type, field)
   if (nested !== undefined) return nested
+  if (type === 'context-loaded' && field === 'key') return SENTINEL
+  if (type === 'branches-observed' && (field === 'head' || field === 'repo')) return SENTINEL
+  if (type === 'directory-changed' && field === 'repo') return SENTINEL
+  if (type === 'resource-loaded' && field === 'fingerprint') return SENTINEL
   if (field === 'url') return LINK_URL.has(type) ? 'https://example.test/link' : SENTINEL
   if (field === 'reason') return ENUM_REASON.has(type) ? 'retry' : SENTINEL
   if (CONTENT.has(field)) return SENTINEL
@@ -184,6 +188,7 @@ const bodyOf = (type: string): Record<string, unknown> => {
   const body: Record<string, unknown> = {}
   for (const field of allowedFieldsOf(type)) body[field] = valueOf(type, field)
   body.type = type
+  if (type === 'context-loaded') body.slot = 'nested-instructions'
   if (type === 'assistant-said')
     body.parts = [
       { type: 'text', id: 'p1', state: 'done', text: SENTINEL, providerOptions: { a: SENTINEL } },

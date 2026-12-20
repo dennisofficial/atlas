@@ -15,15 +15,16 @@ export const eventPolicyGroups: readonly ReferenceGroupProse[] = [
             'Keep every tool input, or return the value to show for one call. Default `false`, so the input is removed and marked withheld.',
           includeToolResults:
             'Keep every result and error, or return the value to show for one result. Default `false`, so the output is removed and the error is neutralised.',
-          includeReasoning: 'Keep the assistant’s reasoning parts and deltas. Default `false`.',
+          includeReasoning:
+            'Keep the assistant’s reasoning parts and deltas. Default `false`. When `true`, reasoning is kept even if `includeAssistantText` is `false`, in both the live and stored projections.',
           includeUserMessages:
             'Keep `user-said` rows. A function returns the part that stands in for the message, and drops it when it returns `undefined`. Default `false`.',
           includeErrorText:
             'Keep error and failure messages: a run or turn failure, a tool error, an `error` chunk, a `stream-error`, and a workspace or wake reason. Default `true`. When `false`, each becomes a fixed neutral string so the failure status still renders.',
           includeAssistantText:
-            'Keep assistant text, text deltas, sub-agent `intent` and `prose`, an approval or denial reason, a paused turn’s reason and an operator-input prompt. Default `true`. When `false`, a text part keeps its id and state with empty text, the prose fields are removed, and the event is marked `text: withheld`.',
+            'Keep assistant text, text deltas, sub-agent `intent` and `prose`, an approval or denial reason, a paused turn’s reason and an operator-input prompt. Default `true`. When `false`, a text part keeps its id and state with empty text, the prose fields are removed, and the event is marked `text: withheld`. A denied tool keeps its denied state, so a replay still renders it as denied rather than pending.',
           includePaths:
-            'Keep file paths, cwd, roots, log and output paths, branch and remote names, worktree descriptors, and service and operator-input URLs. Default `true`. A `pr-event` keeps its PR URL and repository in every mode.',
+            'Keep file paths, cwd, roots, log and output paths, branch names and a branch’s head or base, remote names, worktree descriptors, an instruction file’s slot key, a resource fingerprint that embeds its directory, and service and operator-input URLs. Default `true`. A `pr-event` keeps its PR URL and repository in every mode.',
         },
       },
       {
