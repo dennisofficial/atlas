@@ -26,6 +26,23 @@ describe('VIEWPORT_PRESETS', () => {
     }
     expect(sizeOf('4K')).toBe('3840x2160')
     expect(sizeOf('1440p')).toBe('2560x1440')
+    expect(sizeOf('1080p')).toBe('1920x1080')
+  })
+})
+
+describe('VIEWPORT_PRESETS order', () => {
+  it('lists presets from the largest display down', () => {
+    expect(VIEWPORT_PRESETS.map((preset) => preset.label)).toEqual([
+      '4K',
+      '1440p',
+      '1080p',
+      'Laptop L',
+      'Laptop',
+      'Tablet',
+      'Mobile L',
+      'Mobile M',
+      'Mobile S',
+    ])
   })
 })
 
