@@ -119,7 +119,7 @@ export const isToolPart = <K extends ToolName>(part: unknown, name: K): part is 
   if (state === 'input-streaming') return partialInputFits(inputSchema, part['input'])
   if (state === 'output-error') {
     if (typeof part['errorText'] !== 'string') return false
-    return partialInputFits(inputSchema, part['input'])
+    return part['input'] === undefined || inputFits(inputSchema, part['input'])
   }
   if (APPROVAL_STATES.has(state) && !approvalFits(part)) return false
   if (part['input'] === undefined || !inputFits(inputSchema, part['input'])) return false
