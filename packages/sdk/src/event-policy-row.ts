@@ -1,6 +1,8 @@
-import type { EventBody, RecordEvent, RunFailure } from '@dltech/atlas-core'
+import type { AssistantPart, EventBody, RecordEvent, RunFailure } from '@dltech/atlas-core'
 
 import { allowedFieldsOf, ENVELOPE_FIELDS, USER_CONTENT_FIELDS } from './event-policy-fields'
+import { projectorOf } from './event-policy-nested'
+import type { NestedContext } from './event-policy-nested-values'
 import { WITHHELD_ERROR_TEXT, type EventPolicy, type EventPolicyMark } from './event-policy-types'
 import { userMessageOf } from './vercel/user-messages'
 
@@ -21,12 +23,40 @@ type PostedRow = Extract<RecordEvent, { type: 'input-posted' }>
 
 type InputChoice = { kind: 'keep' } | { kind: 'withheld' } | { kind: 'summary'; value: unknown }
 
-const keptOf = (source: object, keys: readonly string[]): Out => {
-  const record = source as Record<string, unknown>
+const TEXT_WITHHELD: EventPolicyMark = { text: 'withheld' }
+
+const PROSE_TYPES: ReadonlySet<string> = new Set([
+  'agent-ended',
+  'agent-reported',
+  'agent-restarted',
+  'agent-spawned',
+  'approval-requested',
+  'operator-input-requested',
+  'parked',
+  'tool-denied',
+])
+
+/** The flags every nested projection and prose field reads. */
+export const contextOf = (policy: EventPolicy): NestedContext => ({
+  keepErrorText: policy.includeErrorText !== false,
+  keepAssistantText: policy.includeAssistantText !== false,
+  keepPaths: policy.includePaths !== false,
+})
+
+const keptOf = (args: {
+  source: object
+  type: string
+  keys: readonly string[]
+  context: NestedContext
+}): Out => {
+  const record = args.source as Record<string, unknown>
   const kept: Out = {}
-  for (const key of keys) {
+  for (const key of args.keys) {
     const value = record[key]
-    if (value !== undefined) kept[key] = value
+    if (value === undefined) continue
+    const projector = projectorOf(args.type, key)
+    const projected = projector === undefined ? value : projector(value, args.context)
+    if (projected !== undefined) kept[key] = projected
   }
   return kept
 }
@@ -112,21 +142,44 @@ const resultOf = (args: { row: ResultRow; kept: Out; policy: EventPolicy }): Out
   return markedOf({ row: args.kept, mark: { result: 'summary' }, add: { output: shown } })
 }
 
-const partsOf = (args: { row: AssistantRow; policy: EventPolicy }): Out => ({
-  parts: args.row.parts.filter(
-    (part) =>
-      part.type === 'text' || (part.type === 'reasoning' && args.policy.includeReasoning === true),
-  ),
-})
+const partOf = (args: { part: AssistantPart; keepText: boolean }): Out => {
+  const record = args.part as unknown as Record<string, unknown>
+  return {
+    type: args.part.type,
+    text: args.keepText ? args.part.text : '',
+    ...(typeof record.id === 'string' ? { id: record.id } : {}),
+    ...(typeof record.state === 'string' ? { state: record.state } : {}),
+  }
+}
 
-const assistantOf = (args: { row: AssistantRow; kept: Out; policy: EventPolicy }): Out => ({
-  ...args.kept,
-  ...partsOf({ row: args.row, policy: args.policy }),
-})
+const partsOf = (args: { row: AssistantRow; policy: EventPolicy }): Out[] => {
+  const keepText = args.policy.includeAssistantText !== false
+  return args.row.parts.flatMap((part) => {
+    if (part.type === 'text') return [partOf({ part, keepText })]
+    if (part.type !== 'reasoning' || args.policy.includeReasoning !== true) return []
+    return [partOf({ part, keepText })]
+  })
+}
+
+const assistantOf = (args: { row: AssistantRow; kept: Out; policy: EventPolicy }): Out => {
+  const body = { ...args.kept, parts: partsOf({ row: args.row, policy: args.policy }) }
+  return args.policy.includeAssistantText === false
+    ? markedOf({ row: body, mark: TEXT_WITHHELD })
+    : body
+}
 
 const userSaidOf = (args: { row: SaidRow; kept: Out; policy: EventPolicy }): Out | undefined => {
   const include = args.policy.includeUserMessages
-  if (include === true) return { ...args.kept, ...keptOf(args.row, USER_CONTENT_FIELDS) }
+  if (include === true)
+    return {
+      ...args.kept,
+      ...keptOf({
+        source: args.row,
+        type: 'user-said',
+        keys: USER_CONTENT_FIELDS,
+        context: contextOf(args.policy),
+      }),
+    }
   if (include === undefined || include === false) return undefined
   const part = include(userMessageOf({ row: args.row as SaidRow & { id: string; at: string } }))
   if (part === undefined) return undefined
@@ -175,10 +228,23 @@ const postedOf = (args: { row: PostedRow; kept: Out; policy: EventPolicy }): Out
   return nested === undefined ? args.kept : { ...args.kept, event: nested }
 }
 
+const proseMarkedOf = (args: { body: Out; policy: EventPolicy }): Out =>
+  args.policy.includeAssistantText === false && PROSE_TYPES.has(args.body.type as string)
+    ? markedOf({ row: args.body, mark: TEXT_WITHHELD })
+    : args.body
+
 /** Rebuild one event body from its allowlisted fields, then from the policy's approved values. */
 export const policyBodyOf = (args: { body: Body; policy: EventPolicy }): Out | undefined => {
   const { body, policy } = args
-  const kept = { type: body.type, ...keptOf(body, allowedFieldsOf(body.type)) }
+  const kept = {
+    type: body.type,
+    ...keptOf({
+      source: body,
+      type: body.type,
+      keys: allowedFieldsOf(body.type),
+      context: contextOf(policy),
+    }),
+  }
   switch (body.type) {
     case 'tool-called':
       return calledOf({ row: body as CalledRow, kept, policy })
@@ -193,7 +259,7 @@ export const policyBodyOf = (args: { body: Body; policy: EventPolicy }): Out | u
     case 'run-failed':
       return runFailedOf({ row: body as RunFailedRow, kept, policy })
     case 'agent-ended':
-      return endedOf({ row: body as EndedRow, kept, policy })
+      return proseMarkedOf({ body: endedOf({ row: body as EndedRow, kept, policy }), policy })
     case 'approval-answered':
       return answeredOf({ row: body as AnsweredRow, kept, policy })
     case 'tool-parked':
@@ -201,9 +267,22 @@ export const policyBodyOf = (args: { body: Body; policy: EventPolicy }): Out | u
     case 'input-posted':
       return postedOf({ row: body as PostedRow, kept, policy })
     default:
-      return kept
+      return proseMarkedOf({ body: kept, policy })
   }
 }
+
+/** Copy only the named stamp fields from an event or a stored row. */
+export const stampOf = (args: {
+  item: object
+  keys: readonly string[]
+  policy: EventPolicy
+}): Out =>
+  keptOf({
+    source: args.item,
+    type: '',
+    keys: args.keys,
+    context: contextOf(args.policy),
+  })
 
 /** Rebuild one stored row: the stamp it was written with, then the policy-approved body. */
 export const policyRowOf = (args: {
@@ -212,5 +291,6 @@ export const policyRowOf = (args: {
 }): RecordEvent | undefined => {
   const body = policyBodyOf({ body: args.row, policy: args.policy })
   if (body === undefined) return undefined
-  return { ...keptOf(args.row, ENVELOPE_FIELDS), ...body } as unknown as RecordEvent
+  const stamp = stampOf({ item: args.row, keys: ENVELOPE_FIELDS, policy: args.policy })
+  return { ...stamp, ...body } as unknown as RecordEvent
 }

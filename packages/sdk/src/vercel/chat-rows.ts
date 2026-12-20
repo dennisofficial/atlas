@@ -8,6 +8,7 @@ import {
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import type { ChatMetadata, ChatPart, RestoreChatOptions } from './chat-types'
 import { attachmentPartsOf } from './chat-attachments'
+import type { UserMessagePart } from './user-messages'
 
 type SaidRow = Extract<RecordEvent, { type: 'user-said' }>
 type AssistantRow = Extract<RecordEvent, { type: 'assistant-said' }>
@@ -60,6 +61,14 @@ export type Projection = {
 }
 
 const toolName = (name: string): string => (name === '' ? 'tool' : name)
+
+/** The approved user-message part as a chat part, with its optional id normalised. */
+export const chatPartOf = (part: UserMessagePart): ChatPart =>
+  ({
+    type: part.type,
+    data: part.data,
+    ...(part.id === undefined ? {} : { id: part.id }),
+  }) as ChatPart
 
 export const laneVisible = (args: {
   lane: ELane | undefined
@@ -119,13 +128,16 @@ const handleSaid = (args: { projection: Projection; row: SaidRow }): void => {
   const { projection, row } = args
   if (!laneVisible({ lane: row.lane, options: projection.options })) return
   const mark = eventPolicyMarkOf(row)
-  const items: Item[] = row.text.trim() === '' ? [] : [{ kind: 'text', text: row.text }]
+  const items: Item[] = []
+  if (mark?.userMessage === 'summary' && mark.part !== undefined)
+    items.push({ kind: 'part', part: chatPartOf(mark.part) })
+  else if (row.text.trim() !== '') items.push({ kind: 'text', text: row.text })
   if (mark?.userMessage === undefined && projection.options.includeAttachments === true)
     for (const part of attachmentPartsOf(row)) items.push({ kind: 'part', part })
   projection.drafts.push({
     id: row.id,
     role: 'user',
-    metadata: undefined,
+    metadata: row.requestId === undefined ? undefined : { requestId: row.requestId },
     items,
     said: row,
     ...(mark === undefined ? {} : { mark }),

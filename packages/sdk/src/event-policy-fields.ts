@@ -2,8 +2,8 @@ import type { EventBody, EventType, RecordBody } from '@dltech/atlas-core'
 
 type FieldKeys<TBody> = readonly [keyof TBody & string, ...(keyof TBody & string)[]]
 
-/** The stamp every stored row carries. It names the row and orders the log; no payload rides in it. */
-export const ENVELOPE_FIELDS: readonly string[] = [
+/** The stamp an in-flight `Event` carries. A stored row adds the log's ordering fields below. */
+export const EVENT_ENVELOPE_FIELDS: readonly string[] = [
   'id',
   'seq',
   'threadId',
@@ -11,9 +11,10 @@ export const ENVELOPE_FIELDS: readonly string[] = [
   'parentRunId',
   'depth',
   'at',
-  'epoch',
-  'prevHash',
 ]
+
+/** The stamp every stored row carries. It names the row and orders the log; no payload rides in it. */
+export const ENVELOPE_FIELDS: readonly string[] = [...EVENT_ENVELOPE_FIELDS, 'epoch', 'prevHash']
 
 /** The `user-said` fields that carry what the person wrote. Kept only when user messages are included. */
 export const USER_CONTENT_FIELDS: readonly string[] = [
@@ -25,7 +26,7 @@ export const USER_CONTENT_FIELDS: readonly string[] = [
   'attachments',
 ]
 
-const BODY: { [K in EventType]: FieldKeys<Extract<EventBody, { type: K }>> } = {
+export const BODY: { [K in EventType]: FieldKeys<Extract<EventBody, { type: K }>> } = {
   'agent-ended': [
     'agentId',
     'agentType',
@@ -240,9 +241,9 @@ const BODY: { [K in EventType]: FieldKeys<Extract<EventBody, { type: K }>> } = {
   'worktree-exited': ['path', 'action', 'returnTo'],
 }
 
-type RecordOnlyType = Exclude<RecordBody['type'], EventType>
+export type RecordOnlyType = Exclude<RecordBody['type'], EventType>
 
-const RECORD: { [K in RecordOnlyType]: FieldKeys<Extract<RecordBody, { type: K }>> } = {
+export const RECORD: { [K in RecordOnlyType]: FieldKeys<Extract<RecordBody, { type: K }>> } = {
   'history-rewound': ['toSeq', 'inboxId', 'cause', 'code'],
   'history-summarised': ['fromSeq', 'throughSeq', 'anchor', 'inboxId'],
   'input-consumed': ['inboxId', 'consumed'],
@@ -289,7 +290,8 @@ const RECORD: { [K in RecordOnlyType]: FieldKeys<Extract<RecordBody, { type: K }
 const ALLOWED: Readonly<Record<string, readonly string[]>> = { ...BODY, ...RECORD }
 
 /** Every field a policy may copy from one event or row kind. An unknown kind has none but `type`. */
-export const allowedFieldsOf = (type: string): readonly string[] => ALLOWED[type] ?? []
+export const allowedFieldsOf = (type: string): readonly string[] =>
+  Object.hasOwn(ALLOWED, type) ? (ALLOWED[type] ?? []) : []
 
 /**
  * Every kind the table above covers, for the spec that fails when a new one appears without an

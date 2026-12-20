@@ -69,6 +69,9 @@ describe('a summarised user message leaves only its approved part', () => {
     )
     const restored = await restoreChat({ agent: agentOfRows(rows), ...options })
     expect(JSON.stringify(restored)).not.toContain(PHI)
+    expect(dataPartsOf(restored.messages).map((part) => part.data)).toEqual([
+      { summary: 'safe user summary' },
+    ])
     for (const messages of [stored, live]) {
       expect(JSON.stringify(messages)).not.toContain(PHI)
       expect(dataPartsOf(messages).map((part) => part.data)).toEqual([
@@ -87,6 +90,11 @@ describe('a summarised user message leaves only its approved part', () => {
 })
 
 describe('an included user message carries its request id', () => {
+  test('restoreChat exposes the sender id beside the record id', async () => {
+    const restored = await restoreChat({ agent: agentOfRows([saidRow()]) })
+    expect(restored.messages[0]).toMatchObject({ id: 'e1', metadata: { requestId: 'm-1' } })
+  })
+
   test('the row keeps its text, its attachments and the id the sender gave it', () => {
     const [outward] = applyEventPolicyToRows({
       rows: [saidRow()],

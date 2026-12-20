@@ -58,7 +58,7 @@ const response = uiMessageStreamResponse(rows, {
 
 The function receives the call as stored: `callId`, `toolName` and `input`. What it returns is redacted and then sent as the part's input. The same option works on a live turn, on rows that arrived over JSON and in `restoreChat`, so a reload and a live stream show the same summary. A call that waits for a person always shows its whole input, whatever the function returns.
 
-A producer can summarise before the event leaves its process. See [the event policy](./remote.md#decide-what-leaves-the-vm). A transformed event carries an `EventPolicyMark`, and every reader draws it unchanged: a `summary` input or result is shown as the part's value even when the reader's own option is off, and a `withheld` one is shown as absent. A summarised user message is drawn as the part the producer approved, whatever `includeUserMessages` says. The reader does not call its function on a marked value, so a summary is never summarised twice.
+A producer can summarise before the event leaves its process. See [the event policy](./remote.md#decide-what-leaves-the-vm). A transformed event carries an `EventPolicyMark`, and every reader draws it unchanged: a `summary` input or result is shown as the part's value even when the reader's own option is off, and a `withheld` one is shown as absent. A summarised user message is drawn as the part the producer approved, whatever `includeUserMessages` says. A `text: withheld` mark means the producer removed assistant text or prose: a text part keeps its id and state with empty text. The reader does not call its function on a marked value, so a summary is never summarised twice.
 
 ## Carry the user messages
 
@@ -70,7 +70,7 @@ Pass `includeUserMessages: true` and each delivered user message becomes one `da
 const response = uiMessageStreamResponse(agent.events(), { includeUserMessages: true })
 ```
 
-The part data is a `StreamedUserMessage`: `id`, `lane`, `text`, `from`, `receivedAt` and `requestId`. Text and sender pass through the redactor you pass as `redact`. A message from a lane other than the operator's is left out unless `includeOtherLanes` is set, the same rule `restoreChat` uses. A marker lands at the first part of the assistant message that follows it, so the client reads it between the two messages; a message with no reply yet lands at the end.
+The part data is a `StreamedUserMessage`: `id`, `lane`, `text`, `from`, `receivedAt` and `requestId`. Text and sender pass through the redactor you pass as `redact`. A message from a lane other than the operator's is left out unless `includeOtherLanes` is set, the same rule `restoreChat` uses. A marker lands at the first part of the assistant message that follows it, so the client reads it between the two messages; a message with no reply yet lands at the end. A marked user message keeps its record `id` and `receivedAt`, and its approved part is drawn instead of its text, in a live stream and in `restoreChat` alike. `restoreChat` also puts the sender's `requestId` in the user message's `metadata`, so a restored message reconciles with its original request without replacing the record id.
 
 Name the part yourself when the page already listens for one:
 

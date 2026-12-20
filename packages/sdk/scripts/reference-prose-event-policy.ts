@@ -19,7 +19,11 @@ export const eventPolicyGroups: readonly ReferenceGroupProse[] = [
           includeUserMessages:
             'Keep `user-said` rows. A function returns the part that stands in for the message, and drops it when it returns `undefined`. Default `false`.',
           includeErrorText:
-            'Keep error and failure messages: a run or turn failure, a tool error, an `error` chunk and a `stream-error`. Default `true`. When `false`, each becomes a fixed neutral string so the failure status still renders.',
+            'Keep error and failure messages: a run or turn failure, a tool error, an `error` chunk, a `stream-error`, and a workspace or wake reason. Default `true`. When `false`, each becomes a fixed neutral string so the failure status still renders.',
+          includeAssistantText:
+            'Keep assistant text, text deltas, sub-agent `intent` and `prose`, an approval or denial reason, a paused turn’s reason and an operator-input prompt. Default `true`. When `false`, a text part keeps its id and state with empty text, the prose fields are removed, and the event is marked `text: withheld`.',
+          includePaths:
+            'Keep file paths, cwd, roots, log and output paths, branch and remote names, worktree descriptors, and service and operator-input URLs. Default `true`. A `pr-event` keeps its PR URL and repository in every mode.',
         },
       },
       {
@@ -35,6 +39,7 @@ export const eventPolicyGroups: readonly ReferenceGroupProse[] = [
           input: 'How the tool input was left, when it was touched.',
           result: 'How the tool result and error text were left, when it was touched.',
           userMessage: 'How the user message was left, when it was touched.',
+          text: 'Set to `withheld` when assistant text or a prose field was removed.',
           part: 'The approved part that stands in for a summarised user message.',
         },
       },

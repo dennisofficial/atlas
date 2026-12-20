@@ -6,6 +6,8 @@ export type ChatMetadata = {
   interrupted?: true | undefined
   stopped?: true | undefined
   handedOff?: true | undefined
+  /** The id the sender gave the user message, kept apart from the record `id`. */
+  requestId?: string | undefined
 }
 
 export type ChatMessage = UIMessage<ChatMetadata>

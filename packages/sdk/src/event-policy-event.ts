@@ -2,7 +2,8 @@ import { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
 import type { Chunk } from '@dltech/atlas-core'
 
 import type { AgentEvent } from './events'
-import { failureOf, policyBodyOf } from './event-policy-row'
+import { EVENT_ENVELOPE_FIELDS } from './event-policy-fields'
+import { failureOf, policyBodyOf, stampOf } from './event-policy-row'
 import { WITHHELD_ERROR_TEXT, type EventPolicy, type EventPolicyMark } from './event-policy-types'
 
 type Marked = { chunk: Chunk; mark?: EventPolicyMark | undefined }
@@ -36,7 +37,9 @@ const chunkOf = (args: { chunk: Chunk; policy: EventPolicy }): Marked | undefine
     case 'text-end':
       return { chunk: { type: chunk.type, id: chunk.id } }
     case 'text-delta':
-      return { chunk: { type: 'text-delta', id: chunk.id, text: chunk.text } }
+      return args.policy.includeAssistantText === false
+        ? { chunk: { type: 'text-delta', id: chunk.id, text: '' }, mark: { text: 'withheld' } }
+        : { chunk: { type: 'text-delta', id: chunk.id, text: chunk.text } }
     case 'reasoning-start':
     case 'reasoning-end':
       return policy.includeReasoning === true
@@ -97,7 +100,7 @@ const outcomeOf = (args: { outcome: TurnOutcome; policy: EventPolicy }): TurnOut
       status: ETurnStatus.Paused,
       runId: outcome.runId,
       callId: outcome.callId,
-      reason: outcome.reason,
+      reason: policy.includeAssistantText === false ? '' : outcome.reason,
     }
   if (outcome.status === ETurnStatus.Interrupted)
     return { status: ETurnStatus.Interrupted, runId: outcome.runId, committed: outcome.committed }
@@ -124,16 +127,30 @@ export const policyEventOf = (args: { event: AgentEvent; policy: EventPolicy }):
   switch (event.type) {
     case 'event': {
       const body = policyBodyOf({ body: event.event, policy: args.policy })
-      return body === undefined ? [] : [{ ...event, event: body } as unknown as AgentEvent]
+      if (body === undefined) return []
+      const stamp = stampOf({
+        item: event.event,
+        keys: EVENT_ENVELOPE_FIELDS,
+        policy: args.policy,
+      })
+      return [{ type: 'event', event: { ...stamp, ...body } } as unknown as AgentEvent]
     }
     case 'chunk':
       return chunkEventOf({ event, policy: args.policy })
     case 'tool-output':
       return args.policy.includeToolResults === true ? [event] : []
-    case 'turn-end':
+    case 'turn-end': {
+      const paused = event.outcome.status === ETurnStatus.Paused
+      const rebuilt = {
+        type: 'turn-end' as const,
+        outcome: outcomeOf({ outcome: event.outcome, policy: args.policy }),
+      }
       return [
-        { type: 'turn-end', outcome: outcomeOf({ outcome: event.outcome, policy: args.policy }) },
+        paused && args.policy.includeAssistantText === false
+          ? markedOf(rebuilt, { text: 'withheld' })
+          : (rebuilt as AgentEvent),
       ]
+    }
     case 'step-start':
       return [{ type: 'step-start', key: event.key }]
     case 'step-end':
