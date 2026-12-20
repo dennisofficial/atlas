@@ -51,6 +51,8 @@ async function render(node: React.ReactNode) {
 }
 
 const counter = () => document.querySelector('[data-carousel-counter]')?.textContent ?? null
+const title = () => document.querySelector('[data-carousel-title]')?.textContent ?? null
+const shownPath = () => document.querySelector('[data-carousel-path]')?.textContent ?? null
 const button = (label: string) =>
   document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)
 const shownSrc = () => document.querySelector('[data-image-zoom-stage] img')?.getAttribute('src')
@@ -109,6 +111,20 @@ describe('ImageCarouselDialog', () => {
     expect(counter()).toBeNull()
     expect(button('Previous image')).toBeNull()
     expect(button('Next image')).toBeNull()
+  })
+
+  it('names each image and shows its path as it pages', async () => {
+    const variants: readonly CarouselImage[] = [
+      { id: 'a', alt: 'Variant A', path: '/work/mocks/a.png', src: 'https://img.test/a.png' },
+      { id: 'b', alt: 'b.png', path: 'b.png', src: 'https://img.test/b.png' },
+    ]
+    await render(<Harness images={variants} start={0} />)
+    expect(title()).toBe('Variant A')
+    expect(shownPath()).toBe('/work/mocks/a.png')
+
+    await act(async () => button('Next image')?.click())
+    expect(title()).toBe('b.png')
+    expect(shownPath()).toBeNull()
   })
 })
 

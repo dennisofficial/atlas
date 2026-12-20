@@ -4,6 +4,7 @@ import {
   canStep,
   counterLabelOf,
   keyDeltaOf,
+  shownPathOf,
   steppedIndex,
   swipeDeltaOf,
 } from '../image-carousel-model'
@@ -20,6 +21,20 @@ describe('image carousel model', () => {
   it('labels the position only when there is more than one image', () => {
     expect(counterLabelOf({ index: 2, count: 20 })).toBe('3 / 20')
     expect(counterLabelOf({ index: 0, count: 1 })).toBeNull()
+  })
+
+  it('splits a shown path so the file name stays whole', () => {
+    expect(shownPathOf({ alt: 'Variant A', path: '/work/mocks/a.png' })).toEqual({
+      folder: '/work/mocks/',
+      file: 'a.png',
+    })
+    expect(shownPathOf({ alt: 'Plot', path: 'plot.png' })).toEqual({ folder: '', file: 'plot.png' })
+  })
+
+  it('shows no path when there is none or it repeats the name', () => {
+    expect(shownPathOf({ alt: 'shot.png' })).toBeNull()
+    expect(shownPathOf({ alt: 'shot.png', path: ' ' })).toBeNull()
+    expect(shownPathOf({ alt: 'shot.png', path: 'shot.png' })).toBeNull()
   })
 
   it('maps the arrow keys to a step', () => {

@@ -11,8 +11,13 @@ const svgOf = (label: string, fill: string) =>
   )}`
 
 const IMAGES: readonly CarouselImage[] = [
-  { id: 'one', alt: 'one.png', src: svgOf('One', '#303030') },
-  { id: 'two', alt: 'two.png', src: svgOf('Two', '#3a3a3a') },
+  {
+    id: 'one',
+    alt: 'Variant A, doctor picker',
+    path: '/atlas/home/context/scratch/mocks/variant-a.png',
+    src: svgOf('One', '#303030'),
+  },
+  { id: 'two', alt: 'two.png', path: '/work/two.png', src: svgOf('Two', '#3a3a3a') },
   { id: 'three', alt: 'three.png' },
   { id: 'four', alt: 'four.png', failed: true },
 ]

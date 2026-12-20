@@ -152,6 +152,7 @@ describe('toolCallItemOf image', () => {
         media: { hash: 'a'.repeat(64), mediaType: 'image/png', size: 4, width: 8, height: 6 },
       },
       alt: 'shot.png',
+      path: '/repo/shot.png',
       width: 8,
       height: 6,
     })
