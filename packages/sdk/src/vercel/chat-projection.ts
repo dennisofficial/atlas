@@ -123,7 +123,7 @@ const messageOf = (args: { projection: Projection; draft: Draft }): ChatMessage 
     if (parts.some((part) => part.type === 'dynamic-tool')) parts.push({ type: 'step-start' })
     parts.push(approval)
   }
-  if (parts.length === 0) return undefined
+  if (parts.length === 0 && args.draft.metadata === undefined) return undefined
   return {
     id: args.draft.id,
     role: args.draft.role,

@@ -41,7 +41,7 @@ const stored = rows.map((row) => ({ cursor: row.cursor, event: row.event }))
 const messages = await uiMessagesOf(eventSource({ stored }))
 ```
 
-`uiMessagesOf` reads the events to the end and returns the final `ChatMessage[]`, for a server render or a transcript restore. It returns the same messages `restoreChat` returns for the same thread and options: real `role: 'user'` messages in thread order, with the record id, `metadata.requestId`, redacted text, the lane rule from `includeOtherLanes` and the attachments from `includeAttachments`, plus the assistant messages. `includeUserMessages` does not change a reload; it marks the live stream only. For a stream, pass the same `eventSource` to `toUIMessageStream`. Do not pass a bare array of remote events: an array means stored thread rows.
+`uiMessagesOf` reads the events to the end and returns the final `ChatMessage[]`, for a server render or a transcript restore. It returns the same messages `restoreChat` returns for the same thread and options: real `role: 'user'` messages in thread order, with the record id, `metadata.requestId`, redacted text, the lane rule from `includeOtherLanes` and the attachments from `includeAttachments`, plus the assistant messages. `includeUserMessages` does not change a reload; it marks the live stream only. For a stream, pass the same `eventSource` to `toUIMessageStream`. An array means stored thread rows: an array that holds a live event, a chunk or any other item with no `seq` throws `SdkInputError`, which names the item.
 
 ## Show only the tool input you choose
 
@@ -70,7 +70,9 @@ Pass `includeUserMessages: true` and each delivered user message becomes one `da
 const response = uiMessageStreamResponse(agent.events(), { includeUserMessages: true })
 ```
 
-The part data is a `StreamedUserMessage`: `id`, `lane`, `text`, `from`, `receivedAt` and `requestId`. Text and sender pass through the redactor you pass as `redact`. A message from a lane other than the operator's is left out unless `includeOtherLanes` is set, the same rule `restoreChat` uses. A marker lands at the first part of the assistant message that follows it, so the client reads it between the two messages; a message with no reply yet lands at the end. A marked user message keeps its record `id` and `receivedAt`, and its approved part is drawn instead of its text, in a live stream and in `restoreChat` alike. `restoreChat` also puts the sender's `requestId` in the user message's `metadata`, so a restored message reconciles with its original request without replacing the record id.
+The part data is a `StreamedUserMessage`: `id`, `lane`, `text`, `from`, `receivedAt` and `requestId`. `lane` is always set, and it is `ELane.Operator` for the person's own message, so a filter such as `(message) => message.lane === ELane.Operator` matches. `from` is set only for a lane that carries a sender. Text and sender pass through the redactor you pass as `redact`. A message from a lane other than the operator's is left out unless `includeOtherLanes` is set, the same rule `restoreChat` uses. A marker lands at the first part of the assistant message that follows it, so the client reads it between the two messages; a message with no reply yet lands at the end. A marked user message keeps its record `id` and `receivedAt`, and its approved part is drawn instead of its text, in a live stream and in `restoreChat` alike. `restoreChat` also puts the sender's `requestId` in the user message's `metadata`, so a restored message reconciles with its original request without replacing the record id.
+
+`restoreChat` takes no `includeUserMessages`; it returns user messages as messages whatever the option says.
 
 A page that reloads does not need the marker. `restoreChat` and `uiMessagesOf` return the user messages themselves, as `role: 'user'` messages in the order the agent saw them, with the record id in `id`, the sender's id in `metadata.requestId`, the redacted text, the lane rule and any attachments the options allow. `includeUserMessages` applies to the live stream only; a reload always carries real user messages, whatever the option says.
 
@@ -98,18 +100,44 @@ import { createAgent, liveEvents, uiMessageStreamResponse } from '@byatlas/agent
 const agent = createAgent({ model, threadId: 'trip' })
 
 export const POST = async (request: Request) => {
-  const { text } = (await request.json()) as { text: string }
+  const body = (await request.json()) as { text?: unknown }
+  if (typeof body.text !== 'string') return new Response('text is required', { status: 400 })
   const running = liveEvents(agent)
-  void agent.send(text)
-  return uiMessageStreamResponse(running, { includeToolInputs: true })
+  const sent = agent.send(body.text)
+  sent.catch(() => undefined)
+  return uiMessageStreamResponse(running, { includeToolInputs: true, includeToolResults: true })
 }
 ```
 
-Create the stream before `agent.send`. The stream subscribes to the hub during construction, so the first delta is never missed. Do not `await agent.send` in a route: it resolves when the whole turn is over, and the response has already been sent.
+Create the stream before `agent.send`. The stream subscribes to the hub during construction, so the first delta is never missed. Do not `await agent.send` in a route: it resolves when the whole turn is over, and the response has already been sent. The `.catch` matters: a rejected send would otherwise be an unhandled rejection while the response streams. A send with no text rejects with `SdkInputError`, which is why the body is checked first.
 
-Every turn ends with exactly one `turn-end`, whatever the outcome: completed, failed, interrupted, stopped or a thrown error. So `liveEvents` ends on a failed turn too, and the reader reaches `done` without a timeout or a `reader.cancel()`. A failed turn ends with `finish` like a completed one; read the outcome from the `turn-end` event or from `send`'s promise.
+Stock `useChat` does not post `{ text }`. Its `DefaultChatTransport` posts `{ id, messages, trigger, messageId }`, so read the last user message instead, or set `prepareSendMessagesRequest` to send `{ text }` yourself:
 
-`liveEvents(agent, { turns: 2 })` follows two turns, for a caller that answers an approval through the same stream. Its options are `LiveEventsOptions`.
+```ts
+const transport = new DefaultChatTransport({
+  api: '/api/chat',
+  prepareSendMessagesRequest: ({ messages }) => ({
+    body: { text: messages.at(-1)?.parts.find((part) => part.type === 'text')?.text ?? '' },
+  }),
+})
+```
+
+[Build a chat page](./web-chat.md) does this end to end, with the transport, the chat id and the routes.
+
+Every turn ends with exactly one `turn-end`, whatever the outcome: completed, failed, interrupted, stopped or a thrown error. So `liveEvents` ends on a failed turn too, and the reader reaches `done` without a timeout or a `reader.cancel()`.
+
+A failed turn ends the stream like a completed one: `start` if nothing else opened the message, one `error` chunk carrying the failure message, then `finish`. The message is redacted, like every other text; with `redact` it may be replaced in full. `liveEvents` ends after one `turn-end`, however many turns were already open, so the `turn-end` of a turn that has passed is never counted.
+
+`liveEvents(agent, { turns: 2 })` counts `turn-end` events from the moment the stream is created; its options are `LiveEventsOptions`. Use it only when one connection spans two turns, such as a page that opens the stream before it sends. It is not the approval recipe: a stream opened on a thread that already waits for an approval follows the continuation, so the default `liveEvents(agent)` ends on that continuation's own `turn-end`. Answer the approval on that stream:
+
+```ts
+export const POST = async (request: Request) => {
+  const { callId, approved } = (await request.json()) as { callId: string; approved: boolean }
+  const running = liveEvents(agent)
+  agent.respondToApproval({ callId, approved }).catch(() => undefined)
+  return uiMessageStreamResponse(running)
+}
+```
 
 ## One Response, or the chunks
 
@@ -129,13 +157,15 @@ The chunks are plain `UIMessageChunk` objects, so a queue, a proxy or a test can
 ## What the stream carries
 
 - Assistant text and reasoning as `text-*` and `reasoning-*` chunks. Reasoning is off unless `includeReasoning` is true.
-- A tool call as `tool-input-available`, then `tool-output-available`, `tool-output-error` or `tool-output-denied`.
-- A call that waits for a person as `tool-approval-request` with the call id as its approval id, plus the tool name and input.
+- A tool call as `tool-input-available`, then `tool-output-available`, `tool-output-error` or `tool-output-denied`. The result chunks need `includeToolResults: true`, or a function that returns the value to show. The default withholds the result, so a completed call stays `input-available` and a card that reads that state keeps spinning.
+- A call that waits for a person as `tool-approval-request` with the call id as its approval id. The tool name and input arrived just before it, in `tool-input-available`; the AI SDK's chunk carries no room for them.
 - The message metadata flags, as `message-metadata` chunks.
 - A user message as one `data-user-message` part when `includeUserMessages` is on.
-- An error as one `error` chunk.
+- One `error` chunk when the turn failed, after the text the turn wrote and before `finish`.
 
-A text or reasoning block that a live delta already streamed is not repeated when the committed `assistant-said` row arrives later. Each block is compared with the one that streamed, so a reply with two text blocks appears once, in order.
+A text or reasoning block that a live delta already streamed is not repeated when the committed `assistant-said` row arrives later. Each block is compared with the one that streamed, so a reply with two text blocks appears once, in order. The first chunk of a run is `start`, even when the run's first part is a tool call, so every part belongs to the message of its own turn.
+
+A turn with a typed result draws no tool part. The SDK's `final_answer` call is internal: its input becomes the assistant message's `metadata.output`, live and replayed alike, and the message then ends with `finish` like any other. Read `metadata.output` in a chat page, or `result.output` on the server; see [Turn controls](./controls.md#get-a-typed-result).
 
 ## Redact a stream
 
@@ -162,6 +192,32 @@ bun ui-stream.ts
 ```
 
 The response header reads `v1`, the printed text is the saved reply, and a second run replays it with no model call.
+
+## Test the route without a key
+
+Every route above runs on `scriptedModel` from `@byatlas/agent-sdk/testing`, so a test needs no provider key and no network. Build the agent with a scripted reply, open the stream, send, and read the chunks:
+
+```ts
+import { createAgent, liveEvents, toUIMessageStream } from '@byatlas/agent-sdk'
+import { scriptedModel } from '@byatlas/agent-sdk/testing'
+import type { UIMessageChunk } from 'ai'
+
+const agent = createAgent({
+  model: scriptedModel([{ text: 'Hello there.', streamMs: 20 }]),
+  analytics: false,
+})
+
+const running = liveEvents(agent)
+const sent = agent.send('Hello.').catch(() => undefined)
+const chunks: UIMessageChunk[] = []
+for await (const chunk of toUIMessageStream(running)) chunks.push(chunk)
+await sent
+
+const text = chunks.flatMap((chunk) => (chunk.type === 'text-delta' ? [chunk.delta] : [])).join('')
+if (text !== 'Hello there.') throw new Error(JSON.stringify(chunks))
+```
+
+Assert on the chunks, not on the whole body: a reply arrives as several `text-delta` chunks even without `streamMs`. `streamMs` spreads them over that many milliseconds, which is how a test sees the redactor hold back a partial token or `modelTimeoutMs` fire mid-reply. A step with `{ error: new Error('rate limited') }` fails the turn, so the same test checks the `error` chunk and the `finish` after it. When the test is about the HTTP response itself, call `await uiMessageStreamResponse(running).text()` and assert on the SSE lines. [Test your agent](./testing.md) lists the rest of the scripted model and the eval kit.
 
 ## Across a process boundary
 

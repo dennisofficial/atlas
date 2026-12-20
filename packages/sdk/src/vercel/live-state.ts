@@ -7,7 +7,10 @@ export type LiveState = {
   streamed: Map<'text' | 'reasoning', string[]>
   calls: Set<string>
   known: Map<string, { name: string; input: unknown }>
+  finish: Set<string>
   pending: UIMessageChunk[]
+  failure: string | undefined
+  errored: boolean
 }
 
 export const emptyState = (): LiveState => ({
@@ -17,7 +20,10 @@ export const emptyState = (): LiveState => ({
   streamed: new Map(),
   calls: new Set(),
   known: new Map(),
+  finish: new Set(),
   pending: [],
+  failure: undefined,
+  errored: false,
 })
 
 export const startBlock = (state: LiveState, kind: 'text' | 'reasoning'): string[] => {

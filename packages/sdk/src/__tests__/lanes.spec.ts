@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test'
 
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
-import { createAgent, ELane, laneDraftOf, type SendInput } from '../index'
+import {
+  createAgent,
+  EAgentStatus,
+  ELane,
+  laneDraftOf,
+  SdkInputError,
+  type SendInput,
+} from '../index'
 
 const userTexts = (model: ScriptedModel): readonly string[] =>
   (model.requests[0]?.assembled.messages ?? []).flatMap((entry) =>
@@ -71,5 +78,31 @@ describe('message lanes', () => {
         requestId: 'r-1',
       },
     )
+  })
+})
+
+describe('a send that is not a message', () => {
+  test('rejects with a typed error that names the argument', async () => {
+    const agent = createAgent({ model: new ScriptedModel([{ text: 'ok' }]), analytics: false })
+
+    const error = await agent.send(null as never).catch((failure: unknown) => failure)
+
+    expect(error).toBeInstanceOf(SdkInputError)
+    expect((error as Error).message).toContain('send takes a string')
+  })
+
+  test('starts no turn and records no failure', async () => {
+    const model = new ScriptedModel([{ text: 'ok' }])
+    const agent = createAgent({ model, analytics: false })
+
+    await agent.send({ lane: ELane.Operator } as never).catch(() => undefined)
+
+    expect(await agent.history()).toEqual([])
+    expect(model.requests).toHaveLength(0)
+    expect((await agent.status()).status).toBe(EAgentStatus.Idle)
+  })
+
+  test('laneDraftOf refuses it the same way', () => {
+    expect(() => laneDraftOf(undefined as never)).toThrow(SdkInputError)
   })
 })

@@ -178,6 +178,27 @@ describe('typed output through createAgent', () => {
     expect(model.requests).toHaveLength(2)
   })
 
+  test('the error names the last rejection, not a missing call', async () => {
+    const model = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 1 } }] },
+      { calls: [{ callId: 'c2', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 2 } }] },
+    ])
+    const agent = createAgent({
+      model,
+      output: answerTool(),
+      outputRetries: 1,
+      outputValidate: () => 'still zero',
+    })
+
+    const error = await agent.send('go').catch((failure: unknown) => failure)
+
+    expect(error).toBeInstanceOf(SdkOutputError)
+    const issues = (error as SdkOutputError).issues
+    expect(issues.join(' ')).toContain('still zero')
+    expect(issues.join(' ')).not.toContain('without calling')
+    expect((error as SdkOutputError).message).toContain('still zero')
+  })
+
   test('a valid finish call on the last allowed step still returns its output', async () => {
     const model = new ScriptedModel([
       { calls: [{ callId: 'c1', name: FINAL_ANSWER_TOOL_NAME, input: { answer: 9 } }] },

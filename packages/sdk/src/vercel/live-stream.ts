@@ -1,6 +1,6 @@
 import type { UIMessageChunk } from 'ai'
 
-import { handleRow } from './live-rows'
+import { handleRow, runIdOfRow } from './live-rows'
 import {
   appendBlock,
   closeBlock,
@@ -21,9 +21,32 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { eventPolicyMarkOf } from '../event-policy-types'
+import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
 
 const asItem = (item: { type: string }): UiEvent => item as unknown as UiEvent
+
+const FAILED_TURN_TEXT = 'The turn failed.'
+
+const ASSISTANT_ROWS = new Set([
+  'assistant-said',
+  'tool-called',
+  'tool-result',
+  'tool-denied',
+  'approval-requested',
+])
+
+type OutcomeRead = { status: string; runId?: string | undefined; message?: string | undefined }
+
+const outcomeOf = (item: { type: string }): OutcomeRead | undefined => {
+  const outcome = (item as { outcome?: Record<string, unknown> }).outcome
+  if (outcome === undefined || typeof outcome.status !== 'string') return undefined
+  return {
+    status: outcome.status,
+    ...(typeof outcome.runId === 'string' ? { runId: outcome.runId } : {}),
+    ...(typeof outcome.message === 'string' ? { message: outcome.message } : {}),
+  }
+}
 
 const runIdOf = (item: { type: string }): string | undefined => {
   const event = asItem(item)
@@ -43,25 +66,33 @@ const handleChunk = (args: {
   const chunk = args.item.chunk
   const redact = redactOf(options.redact)
   if (chunk.type === 'finish') return []
-  if (chunk.type === 'error')
+  if (chunk.type === 'error') {
+    state.errored = true
     return [
       { type: 'error', errorText: redactedText({ redact, kind: 'text', text: chunk.message }) },
     ]
+  }
   if (chunk.type === 'tool-input-start') {
-    state.known.set(String(chunk.callId), {
+    const callId = String(chunk.callId)
+    if (chunk.name === FINAL_ANSWER_TOOL_NAME) {
+      state.finish.add(callId)
+      return []
+    }
+    state.known.set(callId, {
       name: chunk.name,
-      input: state.known.get(String(chunk.callId))?.input,
+      input: state.known.get(callId)?.input,
     })
     if (!streamsRawToolInput(options.includeToolInputs)) return []
     return [
       {
         type: 'tool-input-start',
-        toolCallId: String(chunk.callId),
+        toolCallId: callId,
         toolName: chunk.name,
         dynamic: true,
       },
     ]
   }
+  if ('callId' in chunk && state.finish.has(String(chunk.callId))) return []
   if (chunk.type === 'tool-input-delta') {
     if (!streamsRawToolInput(options.includeToolInputs)) return []
     const text = stream.push({
@@ -89,6 +120,10 @@ const handleChunk = (args: {
   }
   if (chunk.type === 'tool-call') {
     const callId = String(chunk.callId)
+    if (chunk.name === FINAL_ANSWER_TOOL_NAME) {
+      state.finish.add(callId)
+      return []
+    }
     state.calls.add(callId)
     state.known.set(callId, { name: chunk.name, input: chunk.input })
     return toolChunks({
@@ -150,7 +185,15 @@ const handle = (args: {
 }): UIMessageChunk[] => {
   const item = asItem(args.item)
   const row = rowOf(item)
-  if (row !== undefined) return handleRow({ state: args.state, row, options: args.options })
+  if (row?.type === 'run-failed') args.state.failure = row.failure.message
+  if (row !== undefined) {
+    const started =
+      ASSISTANT_ROWS.has(row.type) &&
+      !(row.type === 'assistant-said' && row.placeholder !== undefined)
+        ? startMessage(args.state, runIdOfRow(row))
+        : []
+    return [...started, ...handleRow({ state: args.state, row, options: args.options })]
+  }
   if (item.type === 'turn-end') {
     const block = args.state.block
     const held = block === undefined ? '' : args.stream.flush(`${block.kind}:${block.id}`)
@@ -165,7 +208,29 @@ const handle = (args: {
               delta: held,
             },
           ]
-    return [...delta, ...closeMessage(args.state), ...args.state.pending.splice(0)]
+    const outcome = outcomeOf(args.item)
+    const failed = outcome?.status === 'failed'
+    const started = failed ? startMessage(args.state, outcome?.runId ?? 'atlas') : []
+    const error: UIMessageChunk[] =
+      !failed || args.state.errored
+        ? []
+        : [
+            {
+              type: 'error',
+              errorText: redactedText({
+                redact: redactOf(args.options.redact),
+                kind: 'text',
+                text: args.state.failure ?? outcome?.message ?? FAILED_TURN_TEXT,
+              }),
+            },
+          ]
+    return [
+      ...delta,
+      ...started,
+      ...error,
+      ...closeMessage(args.state),
+      ...args.state.pending.splice(0),
+    ]
   }
   if (item.type !== 'chunk') return []
   const runId = runIdOf(item)

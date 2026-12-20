@@ -15,6 +15,9 @@ const outcome = await agent.send('Hello.')
 console.log(outcome.status)
 ```
 
+Every snippet here takes a `model`. `scriptedModel` from `@byatlas/agent-sdk/testing` replays fixed
+steps in its place, so a test or a first run needs no provider key; see
+[Test your agent](./testing.md).
 - `createAgent` builds the agent without reading the store. The
   thread loads on the first `send`, `resume`, `history` or `lastText`.
 - `send` runs a turn when the agent is idle.
@@ -75,16 +78,16 @@ committed, so the turn resumes from a recorded result rather than a tool mid-fli
 
 `send` resolves with a `TurnResult`. Read `outcome.status`, an `ETurnStatus` value.
 
-| Status              | Meaning                                 | What to do                        |
-| ------------------- | --------------------------------------- | --------------------------------- |
-| `completed`         | The turn finished normally.             | Read `lastText()` or `history()`. |
-| `idle`              | The turn ended with nothing to do.      | Send a new message.               |
-| `interrupted`       | `interrupt()` or a control stopped it.  | Send again when ready.            |
-| `failed`            | A model or tool failure ended the turn. | Read `outcome.message` and retry. |
-| `paused`            | A tool call waits for an approval.      | Call `respondToApproval`.         |
-| `parked`            | A tool call finishes outside the turn.  | Record the result, then resume.   |
-| `waiting-for-model` | The turn waits for a model slot.        | Wait for the wake.                |
-| `relocation-paused` | The loop yielded at a pause boundary.   | Call `resume()` when ready.       |
+| Status              | Meaning                                 | What to do                         |
+| ------------------- | --------------------------------------- | ---------------------------------- |
+| `completed`         | The turn finished normally.             | Read `lastText()` or `history()`.  |
+| `idle`              | The turn ended with nothing to do.      | Send a new message.                |
+| `interrupted`       | `interrupt()` or a control stopped it.  | Send again when ready.             |
+| `failed`            | A model or tool failure ended the turn. | Read `outcome.message` and retry.  |
+| `paused`            | A tool call waits for an approval.      | Call `respondToApproval`.          |
+| `parked`            | A tool call finishes outside the turn.  | Record the result, then resume.    |
+| `waiting-for-model` | The turn waits for a model slot.        | Wait for the wake.                 |
+| `relocation-paused` | The loop yielded at a pause boundary.   | Call `resume()` when ready.        |
 
 A `failed` outcome also carries `cause` and, when known, `failure`.
 
@@ -180,11 +183,10 @@ id comes from the stored record, so each reload gives the same ids. A tool call 
 part, so a restore needs no tool declarations. Pass your tools once to `createAgent` and
 `asAiSdkAgent` for the next turn.
 
-`status` is the value `agent.status()` returns, such as `awaiting-approval` or `completed`.
+`status` is the value `agent.status()` returns, such as `awaiting-approval` or `completed`. When the last turn failed, `status.failure` says why: the failure `kind`, its `message` and, when the provider gave them, the status code and the model id. Show `status.failure.message`, or read the same detail from `history()`'s `run-failed` row.
 `pendingApproval` holds the `callId`, the tool name, the stored input and the reason the call waits.
 It is present only while a call waits for an answer, and its `callId` is the `callId` of the
 `awaiting-approval` status.
-
 ```ts
 const { status, pendingApproval } = await restoreChat({ agent })
 const waiting = status.status === 'awaiting-approval' ? pendingApproval : undefined
@@ -247,11 +249,14 @@ await restoreChat({
 A tool call that threw shows as `output-error` with a generic message, because the thrown message is
 internal by default. `includeToolResults` governs that message as well. With `true` the message is
 shown. A function receives it as `error` with `output` undefined, and the string it returns becomes
-the `errorText`; any other value keeps the generic message.
+the `errorText`; any other value keeps the generic message. A withheld result of a call that threw
+keeps `output-error` and the generic text: withholding a value does not turn a failure into a call
+that is still running.
 
 `RestoreChatOptions` carries the opt-ins, and `RestoredChat` is the result: `status`, `messages` and
 `pendingApproval`. Each message carries `metadata` with `interrupted`, `stopped` or `handedOff` when
-the reply ended that way.
+the reply ended that way. A turn with a typed result has no tool part for the internal
+`final_answer` call: its validated input is the assistant message's `metadata.output`.
 
 ### Tell a lost connection from Stop
 

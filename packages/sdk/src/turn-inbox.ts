@@ -1,6 +1,6 @@
 import type { TurnControls } from './controls'
 import type { SdkIntake } from './intake'
-import { laneDraftOf } from './lanes'
+import { laneDraftOf, assertSendInput } from './lanes'
 import type { RunningTurn } from './running-turn'
 import type { AgentRuntime } from './runtime'
 import { EAdmission } from './turn-gate'
@@ -18,6 +18,7 @@ export class TurnInbox<T> {
   ) {}
 
   async deliver(input: SendInput): Promise<unknown> {
+    assertSendInput(input)
     if (this.args.runtime) return this.args.intake.post(laneDraftOf(input))
     const running = this.args.running()
     if (running === undefined) {
@@ -39,6 +40,7 @@ export class TurnInbox<T> {
   }
 
   async send(input: SendInput): Promise<TurnResult<T>> {
+    assertSendInput(input)
     const running = this.args.running()
     if (running === undefined) return this.args.start([input])
     const aborted = running.controller.signal.aborted
