@@ -205,6 +205,45 @@ describe('the pane slot', () => {
     expect(host.innerHTML).toBe('')
   })
 
+  it('takes the focus the pane hands back when its page fails', async () => {
+    const id = 'pane:slot-fault-focus:tab-1'
+    const { alert, root } = await mountSlot({ id, url: URL_A })
+    const frame = () => alert()?.closest('[tabindex="-1"]') ?? null
+    const hasFocus = document.hasFocus
+    document.hasFocus = () => false
+    await act(async () => applyPaneState(stateEvent({ id, url: URL_A, error: 'refused' })))
+    await settle()
+    expect(frame()).not.toBeNull()
+    expect(document.activeElement).toBe(document.body)
+
+    document.hasFocus = hasFocus
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(document.activeElement).toBe(frame())
+
+    await act(async () => root.unmount())
+    removePaneState(id)
+  })
+
+  it('leaves the focus where it is when the host already holds it', async () => {
+    const id = 'pane:slot-fault-keep:tab-1'
+    const composer = document.createElement('textarea')
+    document.body.append(composer)
+    composer.focus()
+    const { alert, root } = await mountSlot({ id, url: URL_A })
+    const hasFocus = document.hasFocus
+    document.hasFocus = () => false
+    await act(async () => applyPaneState(stateEvent({ id, url: URL_A, error: 'refused' })))
+    await settle()
+    document.hasFocus = hasFocus
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(alert()).not.toBeNull()
+    expect(document.activeElement).toBe(composer)
+
+    await act(async () => root.unmount())
+    composer.remove()
+    removePaneState(id)
+  })
+
   it('releases the fault claim when a healthy pane takes the slot', async () => {
     const faulted = 'pane:slot-switch-a:tab-1'
     const healthy = 'pane:slot-switch-b:tab-1'

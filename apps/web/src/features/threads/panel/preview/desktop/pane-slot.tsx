@@ -13,6 +13,7 @@ import { claimPaneOverlay } from './pane-overlay'
 import { usePaneState } from './pane-state'
 import { createPaneSync, type PaneSync } from './pane-sync'
 import { paneTargetOf } from './pane-target'
+import { usePaneFaultFocus } from './use-pane-fault-focus'
 
 type PaneDestination = { kind: 'show' | 'navigate'; url: string }
 
@@ -60,6 +61,7 @@ function PaneFault(props: { message: string; onRetry: () => void }) {
 export function PaneSlot(props: { id: string; url: string; profileId?: string | undefined }) {
   const { id, url, profileId } = props
   const [element, setElement] = useState<HTMLDivElement | null>(null)
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const [failed, setFailed] = useState(false)
   const sync = useRef<PaneSync | undefined>(undefined)
   const retryCommand = useRef<PaneCommand | undefined>(undefined)
@@ -136,6 +138,7 @@ export function PaneSlot(props: { id: string; url: string; profileId?: string | 
   }, [failed, native, url])
 
   const faulted = native?.crashed === true || (native?.error ?? null) !== null || failed
+  usePaneFaultFocus({ slot: frame, faulted })
   useEffect(() => {
     void claimPaneOverlay({ id, source: 'fault', open: faulted })
     return () => {
@@ -159,7 +162,7 @@ export function PaneSlot(props: { id: string; url: string; profileId?: string | 
   const loading = !faulted && nativeEvents && (native === undefined || native.loading)
 
   return (
-    <div className="relative size-full">
+    <div ref={setFrame} tabIndex={-1} className="relative size-full outline-none">
       <div ref={setElement} className="size-full" data-native-browser-slot={id} />
       {loading ? <PaneLoading /> : null}
       {faulted ? (
