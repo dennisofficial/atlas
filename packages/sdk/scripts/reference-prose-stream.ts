@@ -23,7 +23,7 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
           options: 'What to include, the thread status for a replay, and the redactor.',
         },
         summary:
-          'Read stored rows, stored remote events or a live stream to the end, and return the final `ChatMessage[]` for a server render or a transcript restore.',
+          "Read stored rows, stored remote events or a live stream to the end, and return the final `ChatMessage[]` for a server render or a transcript restore. The messages match `restoreChat` for the same thread and options, real `role: 'user'` messages included.",
       },
       {
         name: 'liveEvents',
@@ -65,7 +65,7 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
           includeToolResults:
             'Include recorded tool results: `true`, or a function that returns the value to show.',
           includeUserMessages:
-            'Carry every delivered user message as a data part in event order: `true`, or a function that names the part and its data.',
+            'Carry every delivered user message on the live stream as a data part in event order: `true`, or a function that names the part and its data. It does not change `uiMessagesOf`, which always returns real user messages.',
         },
       },
       {

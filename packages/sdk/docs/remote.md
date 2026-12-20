@@ -212,7 +212,7 @@ The loop keeps its own stored tool input. The policy applies at egress only, so 
 
 ### Project the stored events
 
-`eventSource({ stored, live })` yields the stored events in order, then an optional live tail. Each stored entry is `{ cursor, event }`. `live` is a function that gets the last stored cursor, so the tail resumes where the replay ended; a live entry at or below that cursor is dropped instead of drawn twice. Give the result to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
+`eventSource({ stored, live })` yields the stored events in order, then an optional live tail. Each stored entry is `{ cursor, event }`. `live` is a function that gets the last stored cursor, so the tail resumes where the replay ended; a live entry at or below that cursor is dropped instead of drawn twice. Give the result to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. `uiMessagesOf` returns the same messages `restoreChat` returns for the same thread and options, real `role: 'user'` messages included, so a page that reloads keeps the user's turns without a marker. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
 
 ```ts
 import { uiMessageStreamResponse, uiMessagesOf } from '@byatlas/agent-sdk'

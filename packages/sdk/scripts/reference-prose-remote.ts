@@ -92,7 +92,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'eventSource',
         summary:
-          'Project stored events, then an optional live tail. Pass it to `toUIMessageStream` or `uiMessagesOf` to draw a sandboxed run that has several turns in its log.',
+          'Project stored events, then an optional live tail. Pass it to `toUIMessageStream` for a stream or to `uiMessagesOf` for the finished messages, real user messages included, of a sandboxed run that has several turns in its log.',
         members: {
           options: 'The stored events and the live tail.',
         },

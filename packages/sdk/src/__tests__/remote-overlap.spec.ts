@@ -55,7 +55,7 @@ describe('a stored replay with a live tail', () => {
         eventSource({ stored, live: () => asyncIterableOf(live) }),
       )
 
-      expect(textsOf(messages)).toEqual(['hello'])
+      expect(textsOf(messages)).toEqual(['go', 'hello'])
     })
   })
 
@@ -92,7 +92,7 @@ describe('a stored replay with a live tail', () => {
         .map(({ cursor, event }) => ({ cursor, event }))
       const messages = await uiMessagesOf(eventSource({ stored }))
 
-      expect(textsOf(messages)).toEqual(['the first answer', 'the second answer'])
+      expect(textsOf(messages)).toEqual(['go', 'the first answer', 'again', 'the second answer'])
     })
   })
 })

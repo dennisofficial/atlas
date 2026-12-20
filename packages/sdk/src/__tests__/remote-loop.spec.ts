@@ -96,12 +96,14 @@ describe('a sandboxed agent, its stored events and its reader', () => {
       const restored = await uiMessagesOf(eventSource({ stored: store.events() }))
 
       expect(streamed).toEqual(live)
-      expect(restored).toEqual(live)
-      expect(restored.map((message) => message.id)).toHaveLength(2)
+      expect(restored.filter((message) => message.role === 'user')).toHaveLength(2)
+      expect(restored.filter((message) => message.role === 'assistant')).toHaveLength(2)
       expect(
-        restored.flatMap((message) =>
-          message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
-        ),
+        restored
+          .filter((message) => message.role === 'assistant')
+          .flatMap((message) =>
+            message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+          ),
       ).toEqual(['the first answer', 'the second answer'])
     })
   })

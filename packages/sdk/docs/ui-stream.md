@@ -25,7 +25,7 @@ for await (const message of readUIMessageStream({ stream: toUIMessageStream(rows
 }
 ```
 
-Every `RestoreChatOptions` field is accepted, so the replayed assistant messages equal what `restoreChat` returns with the same options: the same message ids, text parts, dynamic tool parts, withheld results, `approval-requested` parts with their approval id, and `interrupted`, `stopped` or `handedOff` metadata. The stream carries assistant messages only. A user message is client state; seed it from `restoreChat` or from what the page already drew, or carry it with `includeUserMessages` below. `includeAttachments` is accepted so one options object fits both calls, but it changes nothing here.
+Every `RestoreChatOptions` field is accepted, so the replayed assistant messages equal what `restoreChat` returns with the same options: the same message ids, text parts, dynamic tool parts, withheld results, `approval-requested` parts with their approval id, and `interrupted`, `stopped` or `handedOff` metadata. The chunk stream carries assistant messages only: the AI SDK builds assistant messages from a chunk stream, so the stream cannot start a user message. A user message is client state; seed it from `restoreChat` or from what the page already drew, or carry it with `includeUserMessages` below. When you need the full list, user messages included, read the same rows with `uiMessagesOf` instead. `includeAttachments` is accepted so one options object fits both calls, but it changes nothing here.
 
 Without `status`, an outstanding approval is found in the rows. Pass `status` when the caller already has the thread status and wants the exact same decision `restoreChat` makes.
 
@@ -41,7 +41,7 @@ const stored = rows.map((row) => ({ cursor: row.cursor, event: row.event }))
 const messages = await uiMessagesOf(eventSource({ stored }))
 ```
 
-`uiMessagesOf` reads the chunks to the end and returns the final `ChatMessage[]`, for a server render or a transcript restore. For a stream, pass the same `eventSource` to `toUIMessageStream`. Do not pass a bare array of remote events: an array means stored thread rows.
+`uiMessagesOf` reads the events to the end and returns the final `ChatMessage[]`, for a server render or a transcript restore. It returns the same messages `restoreChat` returns for the same thread and options: real `role: 'user'` messages in thread order, with the record id, `metadata.requestId`, redacted text, the lane rule from `includeOtherLanes` and the attachments from `includeAttachments`, plus the assistant messages. `includeUserMessages` does not change a reload; it marks the live stream only. For a stream, pass the same `eventSource` to `toUIMessageStream`. Do not pass a bare array of remote events: an array means stored thread rows.
 
 ## Show only the tool input you choose
 
@@ -58,7 +58,7 @@ const response = uiMessageStreamResponse(rows, {
 
 The function receives the call as stored: `callId`, `toolName` and `input`. What it returns is redacted and then sent as the part's input. The same option works on a live turn, on rows that arrived over JSON and in `restoreChat`, so a reload and a live stream show the same summary. A call that waits for a person always shows its whole input, whatever the function returns.
 
-A producer can summarise before the event leaves its process. See [the event policy](./remote.md#decide-what-leaves-the-vm). A transformed event carries an `EventPolicyMark`, and every reader draws it unchanged: a `summary` input or result is shown as the part's value even when the reader's own option is off, and a `withheld` one is shown as absent. A summarised user message is drawn as the part the producer approved, whatever `includeUserMessages` says. A `text: withheld` mark means the producer removed assistant text or prose: a text part keeps its id and state with empty text. The reader does not call its function on a marked value, so a summary is never summarised twice.
+A producer can summarise before the event leaves its process. See [the event policy](./remote.md#decide-what-leaves-the-vm). A transformed event carries an `EventPolicyMark`, and every reader draws it unchanged: a `summary` input or result is shown as the part's value even when the reader's own option is off, and a `withheld` one is shown as absent. A summarised user message is drawn as the part the producer approved, whatever `includeUserMessages` says, and on a reload it keeps its place as a real `role: 'user'` message. A row the policy withholds is not stored, so a reload has no placeholder for it. A `text: withheld` mark means the producer removed assistant text or prose: a text part keeps its id and state with empty text. The reader does not call its function on a marked value, so a summary is never summarised twice.
 
 ## Carry the user messages
 
@@ -71,6 +71,8 @@ const response = uiMessageStreamResponse(agent.events(), { includeUserMessages: 
 ```
 
 The part data is a `StreamedUserMessage`: `id`, `lane`, `text`, `from`, `receivedAt` and `requestId`. Text and sender pass through the redactor you pass as `redact`. A message from a lane other than the operator's is left out unless `includeOtherLanes` is set, the same rule `restoreChat` uses. A marker lands at the first part of the assistant message that follows it, so the client reads it between the two messages; a message with no reply yet lands at the end. A marked user message keeps its record `id` and `receivedAt`, and its approved part is drawn instead of its text, in a live stream and in `restoreChat` alike. `restoreChat` also puts the sender's `requestId` in the user message's `metadata`, so a restored message reconciles with its original request without replacing the record id.
+
+A page that reloads does not need the marker. `restoreChat` and `uiMessagesOf` return the user messages themselves, as `role: 'user'` messages in the order the agent saw them, with the record id in `id`, the sender's id in `metadata.requestId`, the redacted text, the lane rule and any attachments the options allow. `includeUserMessages` applies to the live stream only; a reload always carries real user messages, whatever the option says.
 
 Name the part yourself when the page already listens for one:
 
