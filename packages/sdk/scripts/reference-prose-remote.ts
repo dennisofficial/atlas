@@ -1,9 +1,6 @@
 import type { ReferenceGroupProse } from './reference-prose-types'
 
-const authMembers = {
-  token: 'A bearer token, sent as `Authorization: Bearer <token>`.',
-  headers: 'Extra headers to send, evaluated per request.',
-}
+import { authMembers } from './reference-prose-auth'
 export const remoteGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Remote events',
@@ -85,13 +82,13 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         members: {
           stored:
             'The events already stored for a stream, oldest first, each with the store’s ingestion cursor.',
+          after: 'The cursor the reader has; the tail starts there when `stored` is empty.',
           live: 'A function from the last stored cursor to events that arrive after it, such as `(after) => remoteEvents({ url, streamId, after })`. An entry at or below the cursor is dropped.',
         },
       },
       {
         name: 'eventSource',
-        summary:
-          'Project stored events, then an optional live tail. Pass it to `toUIMessageStream` for a stream or to `uiMessagesOf` for the finished messages, real user messages included, of a sandboxed run that has several turns in its log.',
+        summary: 'Project stored events, then an optional live tail, for a multi-turn run.',
         members: {
           options: 'The stored events and the live tail.',
         },
@@ -163,6 +160,8 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           intervalMs: 'Send the queue after this long. Defaults to 500 ms.',
           retries: 'Retries per batch. Defaults to 3.',
           retryDelayMs: 'The first retry delay; it doubles each attempt. Defaults to 250 ms.',
+          maxStringBytes: 'Cut a string past this many escaped JSON bytes. Defaults to 64 KiB.',
+          maxEventBytes: 'Cut an event past this many serialized bytes. Defaults to 256 KiB.',
           setTimer: 'A timer implementation, for tests.',
           clearTimer: 'The matching clear function, for tests.',
         },

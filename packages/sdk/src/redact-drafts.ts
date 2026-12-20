@@ -1,6 +1,7 @@
 import type { EventDraft, RecordEvent } from '@dltech/atlas-core'
 
-import { noRedaction, type Redact } from './redact'
+import { allowedFieldsOf, ENVELOPE_FIELDS } from './event-policy-fields'
+import { noRedaction, redactText, redactValue, type Redact, type RedactKind } from './redact'
 
 type Body = EventDraft | RecordEvent
 
@@ -9,84 +10,72 @@ type RedactBodyOptions = {
   keepToolInput?: boolean | undefined
 }
 
-const textOf = (value: unknown, redact: Redact, kind: 'text' | 'reasoning'): string => {
-  const redacted = redact(value, { kind })
-  return typeof redacted === 'string' ? redacted : String(value)
+const NEVER_REDACTED: ReadonlySet<string> = new Set(['type', ...ENVELOPE_FIELDS])
+
+const recordOf = (value: unknown): Record<string, unknown> => value as Record<string, unknown>
+
+/** The fields the event-policy table names, plus every own payload field, so no kind can skip one. */
+const keysOf = (body: Record<string, unknown>): readonly string[] =>
+  [...new Set([...allowedFieldsOf(String(body['type'])), ...Object.keys(body)])].filter(
+    (key) => !NEVER_REDACTED.has(key),
+  )
+
+const kindOf = (args: { type: string; key: string }): RedactKind => {
+  if (args.type === 'tool-called' && args.key === 'input') return 'tool-input'
+  if (args.type === 'tool-result' && args.key === 'output') return 'tool-output'
+  if (args.type === 'tool-parked' && args.key === 'request') return 'tool-input'
+  return 'text'
 }
 
-const toolInputOf = (args: { input: unknown; toolName: string; redact: Redact }): unknown =>
-  args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
-
-const toolOutputOf = (args: { output: unknown; toolName: string; redact: Redact }): unknown =>
-  args.redact(args.output, { kind: 'tool-output', toolName: args.toolName })
-
-const redactParts = (
-  parts: readonly { type: string }[],
-  redact: Redact,
-): readonly { type: string }[] =>
-  parts.map((part) => {
-    if (part.type === 'text' && 'text' in part) {
-      return { ...part, text: textOf(part.text, redact, 'text') }
-    }
-    if (part.type === 'reasoning' && 'text' in part) {
-      return { ...part, text: textOf(part.text, redact, 'reasoning') }
-    }
-    return part
+const redactedPartsOf = (value: unknown, redact: Redact): unknown => {
+  if (!Array.isArray(value)) return value
+  return value.map((part) => {
+    if (typeof part !== 'object' || part === null) return part
+    const record = part as Record<string, unknown>
+    return redactValue({
+      redact,
+      value: record,
+      kind: record['type'] === 'reasoning' ? 'reasoning' : 'text',
+    })
   })
+}
+
+const redactedFieldOf = (args: {
+  body: Record<string, unknown>
+  key: string
+  value: unknown
+  redact: Redact
+  options: RedactBodyOptions
+}): unknown => {
+  const type = String(args.body['type'])
+  if (type === 'tool-called' && args.key === 'input' && args.options.keepToolInput === true)
+    return args.value
+  if (type === 'assistant-said' && args.key === 'parts')
+    return redactedPartsOf(args.value, args.redact)
+  return redactValue({
+    redact: args.redact,
+    value: args.value,
+    kind: kindOf({ type, key: args.key }),
+    ...(typeof args.body['name'] === 'string' ? { toolName: args.body['name'] } : {}),
+  })
+}
 
 const redactedBodyOf = (args: { body: Body; redact: Redact; options: RedactBodyOptions }): Body => {
-  const { body, redact } = args
-  if (body.type === 'user-said') return { ...body, text: textOf(body.text, redact, 'text') }
-  if (body.type === 'assistant-said')
-    return { ...body, parts: redactParts(body.parts, redact) as typeof body.parts }
-  if (body.type === 'tool-called')
-    return args.options.keepToolInput === true
-      ? body
-      : {
-          ...body,
-          name: textOf(body.name, redact, 'text'),
-          input: toolInputOf({ input: body.input, toolName: body.name, redact }),
-        }
-  if (body.type === 'tool-dispatched') return { ...body, name: textOf(body.name, redact, 'text') }
-  if (body.type === 'tool-result')
-    return {
-      ...body,
-      name: textOf(body.name, redact, 'text'),
-      output: toolOutputOf({ output: body.output, toolName: body.name, redact }),
-      ...(body.modelText === undefined
-        ? {}
-        : { modelText: textOf(body.modelText, redact, 'text') }),
-      ...(body.error === undefined
-        ? {}
-        : { error: { message: textOf(body.error.message, redact, 'text') } }),
-    }
-  if (body.type === 'tool-denied')
-    return {
-      ...body,
-      name: textOf(body.name, redact, 'text'),
-      reason: textOf(body.reason, redact, 'text'),
-    }
-  if (body.type === 'approval-requested')
-    return { ...body, reason: textOf(body.reason, redact, 'text') }
-  if (body.type === 'run-failed')
-    return {
-      ...body,
-      failure: { ...body.failure, message: textOf(body.failure.message, redact, 'text') },
-    }
-  if (body.type === 'tool-parked')
-    return {
-      ...body,
-      name: textOf(body.name, redact, 'text'),
-      ...(body.request === undefined
-        ? {}
-        : {
-            request: redact(body.request, {
-              kind: 'tool-input',
-              toolName: body.name,
-            }) as typeof body.request,
-          }),
-    }
-  return body
+  if (args.body.type === 'tool-called' && args.options.keepToolInput === true) return args.body
+  const source = recordOf(args.body)
+  const out: Record<string, unknown> = { ...source }
+  for (const key of keysOf(source)) {
+    const value = source[key]
+    if (value === undefined) continue
+    out[key] = redactedFieldOf({
+      body: source,
+      key,
+      value,
+      redact: args.redact,
+      options: args.options,
+    })
+  }
+  return out as unknown as Body
 }
 
 /** Redact one event body before it is persisted or leaves the process. */
@@ -126,7 +115,11 @@ export const redactedStoredRows = (args: {
   if (redact === noRedaction) return args.rows
   return args.rows.map((row) =>
     row.type === 'tool-called'
-      ? { ...row, input: toolInputOf({ input: row.input, toolName: row.name, redact }) }
+      ? {
+          ...row,
+          name: redactText(redact, row.name),
+          input: redactValue({ redact, value: row.input, kind: 'tool-input', toolName: row.name }),
+        }
       : row,
   )
 }

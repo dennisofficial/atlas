@@ -4,11 +4,17 @@ A coding agent reads a token from the environment, prints a URL with a password 
 
 Redaction rewrites the value on the way in. One redactor serves three places: the thread store, the UI stream and the in-process adapter. It is a plain function, so the rule is yours.
 
+Every string field of every event kind passes through it, at any depth: a command, a file path in a `context-loaded` key, the `cwd`, branch name and remote url of `location-changed`, a service or preview url, a label and an error message. The per-kind tables of the [event policy](./remote.md#decide-what-leaves-the-vm) say what a kind carries, so a kind added later is still covered. The redactor sees each string on its own, with the `RedactContext` kind and tool name, and the event keeps its shape.
+
+A structured tool input, a failure's own fields and an MCP tool name are walked the same way; none of them is passed to the redactor as a whole object. The operational copy still keeps the tool name and input for the loop, and every outward read, such as `history()`, `uiMessagesOf`, `toUIMessageStream` and a pending approval, rewrites the name and the input. A value nested deeper than 32 levels is replaced with `[truncated]`, so a redactor never sees it raw either.
+
 ## Turn it on
 
 `createAgent({ redact })` applies the redactor before a value is written and before it leaves the process. That covers assistant text, reasoning, user text, tool output, error messages, denial and approval reasons.
 
 There is one deliberate exception. The loop keeps the **tool call input raw** in the operational record, because the tool runs from that input and a restart or an approval replays it. Every read rewrites it: `history()`, `lastText()`, `snapshot()`, `agent.events()` and `agent.on()`, `restoreChat`, `toUIMessageStream`, the in-process adapter stream, the remote sink, the chat bridge and a chat approval card. The record keeps it raw; everything else is redacted once, when it is written, and a read never redacts a stored field a second time. See [limits](./limits.md) for why the record keeps it.
+
+`restoreChat` takes the same `redact` option as `toUIMessageStream` and `uiMessagesOf`, and rewrites the projected messages and the pending approval, so a page drawn from stored rows hides the same values as the live stream.
 
 ```ts
 import { createAgent, redactSecrets } from '@byatlas/agent-sdk'

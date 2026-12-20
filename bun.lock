@@ -909,6 +909,7 @@
         "@dltech/atlas-pods": "workspace:*",
         "@dltech/atlas-tools": "workspace:*",
         "@types/json-schema": "7.0.15",
+        "diff": "^9.0.0",
         "htmlparser2": "^12.0.0",
         "pdfjs-dist": "^6.5.438",
         "posthog-node": "^5.54.1",

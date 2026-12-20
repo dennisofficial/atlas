@@ -50,6 +50,8 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           retryDelayMs: 'The first retry delay; it doubles each attempt. Defaults to 250 ms.',
           maxRetryDelayMs: 'The longest retry delay. Defaults to 15 seconds.',
           closeTimeoutMs: 'How long `close()` keeps retrying by default. Defaults to 5 seconds.',
+          maxStringBytes: 'Cut a string past this many escaped JSON bytes. Defaults to 64 KiB.',
+          maxEventBytes: 'Cut an event past this many serialized bytes. Defaults to 256 KiB.',
           setTimer: 'A timer implementation, for tests.',
           clearTimer: 'The matching clear function, for tests.',
           wait: 'Replace the backoff sleep, so a test runs without waiting.',

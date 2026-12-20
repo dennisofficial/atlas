@@ -214,6 +214,37 @@ A transformed event carries an `EventPolicyMark`: `policy: { input: 'summary' }`
 
 The loop keeps its own stored tool input. The policy applies at egress only, so the agent still replays the tool from the raw input; the store and the readers never see it.
 
+### Cut an event that is too large
+
+A long command, a pasted file or a wide tool result can make one event larger than the receiver accepts. `eventBatchHandler` refuses a body past 512 KiB, and a consumer's own receiver may take less. A sink cuts the event before it posts, after the policy and the redactor, so a cut never brings a withheld field back and the redactor never rewrites the marker.
+
+Two limits control the cut. `maxStringBytes` caps one string by its escaped JSON bytes, and `maxEventBytes` caps the serialized event. Both sinks accept them:
+
+```ts
+const sink = durableEventSink({
+  url: 'https://app.example.com/api/agent/events',
+  streamId,
+  agent,
+  maxStringBytes: 16 * 1024,
+  maxEventBytes: 128 * 1024,
+})
+```
+
+A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels becomes one marker. `isTruncated` says whether a field was cut, and `truncationOf` returns its original JSON size in bytes. Both also recognise a whole cut array or object field, not only a marker item inside it:
+
+```ts
+import { isTruncated, truncationOf } from '@byatlas/agent-sdk/remote'
+
+const output = event.output
+if (isTruncated(output)) console.log(`lost ${String(truncationOf(output))} bytes`)
+```
+
+Truncation cuts payload fields only. The event's `type`, its ids (`id`, `seq`, `callId`, `runId`), its thread and its tool name are kept, so a reader can still dedup the row and draw it. A resend of the same row cuts to the same bytes.
+
+The defaults are 64 KiB per string and 256 KiB per event, which keeps one event under the receiver limit. A row that still does not fit becomes one durable `stream-error` marker, as described below. Raise a limit to keep more, and keep `maxEventBytes` under your receiver's body limit. A `maxEventBytes` smaller than one string also cuts that string further, so an event always fits when its own structure allows it.
+
+Check it with a long tool result: post one event, read the batch, and confirm the cut field answers `isTruncated` with the size you expect.
+
 ### Post the durable log from the VM
 
 The VM can crash between two batches, and the server can be down for longer than a retry. Neither may lose a row. `durableEventSink` sends the agent's own log, not its memory queue: it reads `agent.history()` after a cursor, posts the rows in batches, and moves the cursor only when the server answers `2xx`.
@@ -368,6 +399,10 @@ A restarted VM must take the thread's lease before it resumes. The previous proc
 There is no auth scheme of our own. Pass `token` and both handlers require `Authorization: Bearer <token>`. Pass `authorize(request)` when you already have a session or a signature to check: it wins over `token`, returns `true` or `false`, and may be async. The clients send `token`, and `headers()` adds anything else your gateway needs.
 
 Authorize the stream id, not only the request. A stream id is not proof of ownership.
+
+## Upgrading from 0.27
+
+0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. The markers never replace a protocol field: `type`, the ids, `callId`, `runId`, `threadId` and the tool name survive at every envelope level, including a nested `{ type: 'event', event }` row and a live `{ type: 'chunk', chunk }`; a tool input shrinks as a payload and keeps its marker. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. That text is a plain `modelText` field on the output, so a serialized AI SDK UI history keeps it and `convertToModelMessages` sends the same bytes. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope. An `output-error` part now requires a complete input, the same promise the AI SDK's own state makes.
 
 ## Upgrading from 0.26
 

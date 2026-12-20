@@ -33,14 +33,15 @@
     "@dltech/atlas-plugin-sdk": "workspace:*",
     "@dltech/atlas-plugin-skills": "workspace:*",
     "@dltech/atlas-plugin-web": "workspace:*",
+    "@dltech/atlas-pods": "workspace:*",
+    "@dltech/atlas-tools": "workspace:*",
     "@types/json-schema": "7.0.15",
+    "diff": "^9.0.0",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "^6.5.438",
     "posthog-node": "^5.54.1",
     "turndown": "^7.2.4",
-    "zod": "^4.4.3",
-    "@dltech/atlas-pods": "workspace:*",
-    "@dltech/atlas-tools": "workspace:*"
+    "zod": "^4.4.3"
   },
   "peerDependencies": {
     "@ai-sdk/provider": "^4.0.0",

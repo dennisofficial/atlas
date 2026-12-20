@@ -9,7 +9,7 @@ import { WebSearchTool } from './search-tool'
 export { BrowserFragment } from './browser-fragment'
 export { CACHE_TTL_MS, PageCache } from './cache'
 export { htmlToMarkdown, htmlToText, titleOf } from './extract'
-export { WebFetchTool } from './fetch-tool'
+export { WebFetchTool, webFetchInputSchema, type WebFetchOutput } from './fetch-tool'
 export {
   DEFAULT_TIMEOUT_SECONDS,
   EPageFormat,
@@ -22,7 +22,7 @@ export type { ReadArgs, ReadOutcome, ReaderPort } from './read'
 export { jinaReaderOf, readerPortOf } from './read'
 export type { SearchOutcome, SearchPort, SearchRequest } from './search'
 export { EFreshness, jinaSearchOf, searchPortOf } from './search'
-export { WebSearchTool } from './search-tool'
+export { WebSearchTool, webSearchInputSchema } from './search-tool'
 
 export const WEB_TOOLS = ['web_search', 'web_fetch'] as const
 

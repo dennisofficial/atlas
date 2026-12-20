@@ -85,6 +85,7 @@ These are the known limits of the in-process SDK.
   and restored alike. An array passed to `toUIMessageStream` or `uiMessagesOf` means a stored
   thread; an item that is not a row throws `SdkInputError`. See [Draw a run](./ui-stream.md).
 - `createEventHub` holds the buffered events in memory, so its cursor is per process and starts at zero on every start. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken, and a `?after=<n>` from a store cursor does not match the hub after a restart: follow the store with `storedTail` when the server may restart or runs serverless. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. A row the stream already holds under its id, or whose log `seq` is not above the highest it stored, is dropped, so a sink that resends its log in order does not draw it twice even after an old id leaves the bounded window. See [Remote transport](./remote.md).
+- Both sinks cut an event at egress, after the policy and the redactor: a string past `maxStringBytes` (64 KiB by default), an array or object past 1000 items or keys, a value deeper than 32 levels, and an event past `maxEventBytes` (256 KiB by default). Payload fields are cut; the event's type, ids, `callId`, `runId`, `threadId` and tool name are kept at every envelope level, including a nested `{ type: 'event', event }` row and a live chunk, and a resend cuts to the same bytes. A cut string ends with a `… [truncated: N bytes]` marker, a cut container gains one marker item or key, and `isTruncated`/`truncationOf` read a cut field or its marker. The defaults keep one event under `MAX_BATCH_BYTES`. A durable row that still does not fit becomes one `stream-error` marker. See [Remote transport](./remote.md#cut-an-event-that-is-too-large).
 - `httpEventSink({ policy })` and `durableEventSink({ policy })` apply an `EventPolicy` before the redactor, so raw tool input, tool result, reasoning, user messages and error text never enter a POST body. Every event and stored row is rebuilt from an allowlist of fields that cannot carry tool data or user text, every nested shape has its own projection, so a new payload field or a new nested field stays in the VM rather than leaking by default; an unknown kind is reduced to its `type` and its stamp. `includeAssistantText: false` withholds assistant text, sub-agent prose, an approval reason and an operator-input prompt; `includePaths: false` withholds paths, branch names, instruction-file keys and observed branch heads and repos. With every flag false only names, ids, counts, status, timings and PR links leave. A summary or a withheld field is marked on the event, and every reader draws it as it is. The `redact` function still runs last and covers a retained tool name on both the durable and the live path, besides inputs, outputs, reasons and text. The loop's own stored input is untouched, so the tool still replays. See [Decide what leaves the VM](./remote.md#decide-what-leaves-the-vm).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
@@ -95,13 +96,15 @@ These are the known limits of the in-process SDK.
   the message waiting for the next pull, which enqueues the same id again. See
   [Remote transport](./remote.md#loop-in-a-sandbox).
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
-  gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
-  approval text; it does not rewrite a file the agent wrote itself. Each stored field is redacted
-  once, when it is written. The one deliberate exception is the tool call input: the operational
-  record keeps it raw so the loop can run and resume the call, and every read rewrites it. A public
-  listener, `history()`, `snapshot()`, the UI stream, the adapter, the remote sink and the chat
-  bridge therefore see the redacted value, while the store holds the original. A failed turn's raw
-  cause is dropped from what leaves the process. See [Redaction](./redaction.md).
+  gets through. The redactor covers every string field of every event kind at any depth: assistant
+  text, reasoning, user text, tool input and output, error and approval text, file paths, branch
+  names, remote and preview urls and labels. Fields a plugin adds to an unknown kind are covered
+  too. It does not rewrite a file the agent wrote itself. Each stored field is redacted once, when
+  it is written. The one deliberate exception is the tool call input: the operational record keeps
+  it raw so the loop can run and resume the call, and every read rewrites it. A public listener,
+  `history()`, `snapshot()`, the UI stream, the adapter, the remote sink and the chat bridge
+  therefore see the redacted value, while the store holds the original. A failed turn's raw cause is
+  dropped from what leaves the process. See [Redaction](./redaction.md).
 - Spans carry metadata, not content. With `redact` set, a failed call's exception message, stack
   trace and span status message pass through the redactor before export. The AI SDK `telemetry`
   option exports raw prompts and replies, so its `recordInputs` and `recordOutputs` default to

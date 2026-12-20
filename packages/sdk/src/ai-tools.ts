@@ -39,6 +39,30 @@ const resultOf = (value: unknown): { modelText: string; output: unknown } => {
   }
 }
 
+const modelTextOf = async (args: {
+  tool: Tool
+  value: unknown
+  input: unknown
+  toolCallId: string
+}): Promise<string> => {
+  const toModelOutput = args.tool.toModelOutput
+  if (toModelOutput === undefined) return resultOf(args.value).modelText
+  const converted = await toModelOutput({
+    toolCallId: args.toolCallId,
+    input: args.input,
+    output: args.value,
+  })
+  if (converted.type === 'text' || converted.type === 'error-text') return converted.value
+  if (converted.type === 'json' || converted.type === 'error-json')
+    return resultOf(converted.value).modelText
+  if (converted.type === 'content')
+    return converted.value
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text)
+      .join('')
+  return ''
+}
+
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
@@ -73,7 +97,13 @@ class AiSdkToolDefinition extends ToolDefinition {
         messages: [],
         context: undefined,
       })
-      return { ok: true, ...resultOf(value) }
+      const modelText = await modelTextOf({
+        tool: this.tool,
+        value,
+        input: args.input,
+        toolCallId: args.idempotencyKey,
+      })
+      return { ok: true, output: value, modelText }
     } catch (error) {
       return { ok: false, reason: reasonOf(error) }
     }

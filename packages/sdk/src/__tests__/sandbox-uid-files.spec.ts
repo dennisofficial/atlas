@@ -8,13 +8,7 @@ import { sandboxFiles } from '../sandbox/files-adapter'
 import { createSandboxSession } from '../sandbox/handle'
 import { local } from '../sandbox/local'
 import { unprivileged } from '../sandbox/unprivileged'
-
-const run = (tool: unknown, input: unknown): Promise<unknown> => {
-  const execute = (tool as { execute?: (input: unknown, options: unknown) => Promise<unknown> })
-    .execute
-  if (execute === undefined) throw new Error('tool has no execute')
-  return execute(input, { toolCallId: 't', messages: [], context: undefined })
-}
+import { run } from './run-tool'
 
 const directory = async (mode: number): Promise<string> => {
   const path = await mkdtemp(join(tmpdir(), 'atlas-read-root-'))

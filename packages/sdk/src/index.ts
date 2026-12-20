@@ -135,5 +135,43 @@ export {
 export { webPlugin } from './define-plugin'
 export * from './coding-plugins'
 
+/** Typed tool parts, one-line titles, group summaries and parsed diffs for a tool-call UI. */
+export {
+  EUnifiedDiffLine,
+  isToolEvent,
+  isToolFailure,
+  isToolPart,
+  parseUnifiedDiff,
+  toolEventOf,
+  toolGroupSummaryOf,
+  toolTitleOf,
+  type AgentSpawnInput,
+  type AnyToolEventOf,
+  type BashInput,
+  type EditInput,
+  type FinalAnswerInput,
+  type GlobInput,
+  type GrepInput,
+  type MultiEditInput,
+  type ReadInput,
+  type ToolApprovalPart,
+  type ToolCalledOf,
+  type ToolEventOf,
+  type ToolFailureOf,
+  type ToolInputOf,
+  type ToolName,
+  type ToolOutputOf,
+  type ToolPartOf,
+  type ToolResultOf,
+  type ToolTypes,
+  type UnifiedDiffHunk,
+  type UnifiedDiffLine,
+  type UnifiedDiffLineKind,
+  type WebFetchInput,
+  type WebSearchInput,
+  type WrappedToolEventOf,
+  type WriteInput,
+} from './tool-parts'
+
 /** Build an agent from the options and load its thread from the store. */
 export { createAgent } from './create-agent'

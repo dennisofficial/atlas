@@ -20,12 +20,14 @@ import type { PathEnvironment } from './paths'
 import { replaceInContent } from './replace-text'
 import { renderUnifiedDiff } from './unified-diff'
 
-const inputSchema = z.strictObject({
+export const editInputSchema = z.strictObject({
   path: filePathSchema,
   oldString: z.string(),
   newString: z.string(),
   replaceAll: z.boolean().optional(),
 })
+
+export type EditOutput = { path: string; diff: string }
 
 const description = [
   'Replace an exact string in a text file. A relative path resolves against the project directory.',
@@ -77,7 +79,7 @@ async function createFile(args: {
         oldContent: existing,
         newContent: args.newString,
       }),
-    },
+    } satisfies EditOutput,
     modelText: existing === null ? created(args.path) : updated(args.path),
   }
 }
@@ -120,16 +122,16 @@ async function replaceInFile(args: {
         oldContent: toLf(args.raw),
         newContent: toLf(replaced.content),
       }),
-    },
+    } satisfies EditOutput,
     modelText: updated(args.path),
   }
 }
 
-export class EditTool extends SchemaTool<typeof inputSchema> {
+export class EditTool extends SchemaTool<typeof editInputSchema> {
   readonly name = 'edit'
   readonly description = description
   readonly effect = EToolEffect.Write
-  readonly inputSchema = inputSchema
+  readonly inputSchema = editInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'path',
@@ -151,7 +153,7 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
     input,
     threadId,
     projectDirectory,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof editInputSchema>): Promise<ToolOutcome> {
     const resolved = resolveToolPath({ projectDirectory, path: input.path, env: this.pathEnv })
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path

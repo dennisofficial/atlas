@@ -1,5 +1,5 @@
 import type { ChatMessage, ChatPart } from './chat-types'
-import type { Redact } from '../redact'
+import { redactValue, type Redact } from '../redact'
 import { redactedMetadataOf, redactedText } from './ui-chunks'
 
 type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
@@ -7,22 +7,36 @@ type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
 const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
   const part = args.part
   const toolName = part.toolName
-  const input = args.redact(part.input, { kind: 'tool-input', toolName })
+  const shownName = redactedText({ redact: args.redact, kind: 'text', text: toolName })
+  const input = redactValue({
+    redact: args.redact,
+    value: part.input,
+    kind: 'tool-input',
+    toolName,
+  })
   if (part.state === 'output-available')
     return {
       ...part,
+      toolName: shownName,
       input,
-      output: args.redact(part.output, { kind: 'tool-output', toolName }),
+      output: redactValue({
+        redact: args.redact,
+        value: part.output,
+        kind: 'tool-output',
+        toolName,
+      }),
     }
   if (part.state === 'output-error')
     return {
       ...part,
+      toolName: shownName,
       input,
       errorText: redactedText({ redact: args.redact, kind: 'text', text: part.errorText }),
     }
   if (part.state === 'approval-requested' && part.approval.requestReason !== undefined)
     return {
       ...part,
+      toolName: shownName,
       input,
       approval: {
         ...part.approval,
@@ -33,7 +47,7 @@ const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
         }),
       },
     }
-  return { ...part, input }
+  return { ...part, toolName: shownName, input }
 }
 
 const redactPart = (args: { part: ChatPart; redact: Redact }): ChatPart => {
@@ -46,7 +60,7 @@ const redactPart = (args: { part: ChatPart; redact: Redact }): ChatPart => {
       text: redactedText({ redact: args.redact, kind: 'reasoning', text: part.text }),
     }
   if (part.type === 'dynamic-tool') return redactToolPart({ part, redact: args.redact })
-  return part
+  return redactValue({ redact: args.redact, value: part, kind: 'text' }) as ChatPart
 }
 
 /** Redact every text, reasoning, tool input and tool output of a projected message. */

@@ -12,6 +12,8 @@ import type { SubAgentRuns } from './runner'
 
 export const SPAWN_TOOL_NAME = 'agent_spawn'
 
+export type AgentSpawnOutput = { agentId: string; threadId: string }
+
 export const spawnSchema = z
   .object({
     brief: z
@@ -54,7 +56,7 @@ class AgentSpawnTool extends SchemaTool<typeof spawnSchema> {
     const { receipt } = result
     return {
       ok: true,
-      output: { agentId: receipt.agentId, threadId: receipt.threadId },
+      output: { agentId: receipt.agentId, threadId: receipt.threadId } satisfies AgentSpawnOutput,
       modelText: receipt.modelText,
     }
   }

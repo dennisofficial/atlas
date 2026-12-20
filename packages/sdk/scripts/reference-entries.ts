@@ -10,6 +10,7 @@ import { folderGroups } from './reference-prose-folder'
 import { pluginGroups } from './reference-prose-plugins'
 import { remoteGroups } from './reference-prose-remote'
 import { remoteTailGroups } from './reference-prose-remote-tail'
+import { truncateGroups } from './reference-prose-truncate'
 import { eventPolicyGroups } from './reference-prose-event-policy'
 import { sandboxGroups } from './reference-prose-sandbox'
 import { storeGroups } from './reference-prose-stores'
@@ -17,6 +18,8 @@ import { streamGroups } from './reference-prose-stream'
 import { coreToolGroups, toolsPageGroups } from './reference-prose-tools'
 import type { ReferenceGroupProse } from './reference-prose-types'
 import { testingGroups } from './reference-prose-testing'
+import { toolPartGroups } from './reference-prose-tool-parts'
+import { toolShapeGroups } from './reference-prose-tool-shapes'
 import { vercelGroups } from './reference-prose-vercel'
 import { workflowGroups } from './reference-prose-workflow'
 
@@ -46,7 +49,13 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     slug: 'reference-plugins',
     title: 'Plugins, adapters and UI',
     source: 'packages/sdk/src/index.ts',
-    groups: [codingPlugins, ...pluginGroups, ...streamGroups],
+    groups: [
+      codingPlugins,
+      ...pluginGroups,
+      ...streamGroups,
+      ...toolShapeGroups,
+      ...toolPartGroups,
+    ],
   },
   {
     slug: 'reference-tools',
@@ -82,7 +91,7 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     slug: 'reference-remote',
     title: 'Remote',
     source: 'packages/sdk/src/remote/index.ts',
-    groups: [...remoteGroups, ...remoteTailGroups, ...durableSinkGroups],
+    groups: [...remoteGroups, ...remoteTailGroups, ...durableSinkGroups, ...truncateGroups],
   },
   {
     slug: 'reference-folder',

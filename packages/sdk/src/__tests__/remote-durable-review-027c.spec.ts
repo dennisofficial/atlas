@@ -89,6 +89,8 @@ test('an oversized marker carries the withheld row sequence', async () => {
     streamId: 't1',
     intervalMs: 0,
     batchSize: 1,
+    maxStringBytes: MAX_BATCH_BYTES * 2,
+    maxEventBytes: MAX_BATCH_BYTES * 2,
     fetch: async (_url, init) => {
       bodies.push(JSON.parse(String(init?.body)) as RemoteBatch)
       return Response.json({ stored: true })

@@ -1,6 +1,7 @@
 import type { UIMessage } from 'ai'
 
 import type { AgentStatus } from '../lifecycle'
+import type { Redact } from '../redact'
 
 export type ChatMetadata = {
   interrupted?: true | undefined
@@ -41,6 +42,8 @@ export type RestoreChatOptions = {
   includeToolInputs?: boolean | ((call: RestoredToolInput) => unknown | undefined) | undefined
   /** Include recorded tool results: `true`, or a function that returns the value to show. Default `false`. */
   includeToolResults?: boolean | ((row: RestoredToolResult) => unknown) | undefined
+  /** Rewrite every string of the projected messages and the pending approval. Default none. */
+  redact?: Redact | undefined
 }
 
 export type RestoredApproval = {

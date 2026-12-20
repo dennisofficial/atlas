@@ -175,6 +175,7 @@ const sdk: Section[] = [
         topic: 'Transport and secrets',
         pages: [
           { slug: 'ui-stream', label: 'Draw a live run' },
+          { slug: 'tool-parts', label: 'Draw tool calls' },
           { slug: 'remote', label: 'Run across processes' },
           { slug: 'redaction', label: 'Redact secrets' },
         ],

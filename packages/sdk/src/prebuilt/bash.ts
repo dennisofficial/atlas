@@ -5,6 +5,7 @@ import {
   type ShellLaunchOutcome,
 } from '@dltech/atlas-tools/shell-launcher'
 import type { AgentFileSystemPort, ProcessPort } from '@dltech/atlas-core'
+import type { BashOutput } from '@dltech/atlas-tools/bash-tool-output'
 import { tool, type ToolSet } from 'ai'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
@@ -15,11 +16,11 @@ import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxProvider, SandboxSession } from '../sandbox/types'
-import { invokeTool } from './invoke'
+import { invokeTool, modelOutputOf } from './invoke'
 
 const localProcesses = new LocalProcessPort()
 
-const inputSchema = z.object({
+export const bashInputSchema = z.object({
   command: z.string().min(1).describe('The command line to run.'),
   description: z.string().min(1).optional().describe('What the command does, in a few words.'),
   workdir: z
@@ -81,15 +82,15 @@ const workdirOf = (args: { root: string; workdir?: string | undefined }): Workdi
   return { ok: true, workdir }
 }
 
-const invokeBash = async (args: {
+const invokeBash = async <T>(args: {
   definition: Parameters<typeof invokeTool>[0]['definition']
   input: ReturnType<typeof bashInputOf> & { workdir?: string | undefined }
   root: string
   signal?: AbortSignal | undefined
-}): Promise<string> => {
+}): Promise<T> => {
   const workdir = workdirOf({ root: args.root, workdir: args.input.workdir })
   if (!workdir.ok) throw new Error(workdir.reason)
-  return await invokeTool({
+  return await invokeTool<T>({
     definition: args.definition,
     input: {
       ...args.input,
@@ -118,14 +119,15 @@ export const bashTool = (options: {
   const bash = tool({
     description:
       'Run a shell command and return its exit code and output. The sandbox shell is bash.',
-    inputSchema,
-    execute: async (input, { abortSignal }) => {
+    inputSchema: bashInputSchema,
+    toModelOutput: ({ output }) => modelOutputOf(output),
+    execute: async (input, { abortSignal }): Promise<BashOutput> => {
       const sandbox = options.sandbox === undefined ? undefined : sessionOf(options.sandbox)
       sandbox?.touch()
       try {
         if (sandbox === undefined) {
           const root = options.cwd ?? process.cwd()
-          return await invokeBash({
+          return await invokeBash<BashOutput>({
             definition: bashOf({
               files: new AgentFileSystemAdapter(new LocalFileSystemPort({ root }), root),
               processes: localProcesses,
@@ -138,7 +140,7 @@ export const bashTool = (options: {
         }
         const files = await sandbox.files()
         const root = await sandbox.root()
-        return await invokeBash({
+        return await invokeBash<BashOutput>({
           definition: bashOf({
             files: new AgentFileSystemAdapter(files, root, readRootsOf(files)),
             processes: await sandbox.processes(),

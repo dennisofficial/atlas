@@ -39,6 +39,14 @@ export const sdkGuideLabels: Record<string, string[]> = {
     'secret patterns',
     'redactSecrets',
   ],
+  'tool-parts': [
+    'Narrow a live tool part or a stored row to its tool, title a group of calls and read an edit diff.',
+    'Draw tool calls',
+    'tool parts',
+    'isToolPart',
+    'toolTitleOf',
+    'parseUnifiedDiff',
+  ],
   workflow: [
     'Run one durable Workflow SDK step per turn and answer approvals through a hook.',
     'Run the agent on the Workflow SDK',

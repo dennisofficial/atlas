@@ -16,6 +16,7 @@ import {
 import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { laneVisible } from './chat-rows'
+import { redactValue } from '../redact'
 import { redactedUserMessageOf, userMessageChunkOf, userMessageOf } from './user-messages'
 
 const ensureCall = (args: {
@@ -153,7 +154,12 @@ export const handleRow = (args: {
       {
         type: 'message-metadata',
         messageMetadata: {
-          output: redact(row.output, { kind: 'tool-output', toolName: FINAL_ANSWER_TOOL_NAME }),
+          output: redactValue({
+            redact,
+            value: row.output,
+            kind: 'tool-output',
+            toolName: FINAL_ANSWER_TOOL_NAME,
+          }),
         },
       },
     ]

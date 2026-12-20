@@ -1,6 +1,7 @@
 import { type Redact } from '../redact'
 import { eventPolicyEgressOf, type EventPolicy } from '../event-policy'
 import { agentEventEgressOf } from '../redact-event'
+import { truncatedEventOf, type EventTruncationOptions } from '../truncate'
 import type { AgentEvent } from '../events'
 import type {
   EventSink,
@@ -21,24 +22,25 @@ const DEFAULT_RETRIES = 3
 
 const DEFAULT_RETRY_DELAY_MS = 250
 
-export type HttpEventSinkOptions = RemoteAuth & {
-  /** The absolute URL that receives the batches. */
-  url: string
-  /** One live stream: a thread id or a run id. */
-  streamId: string
-  /** Rewrite each event before it is queued. Pass the agent's own redactor when the events are raw. */
-  redact?: Redact | undefined
-  /** Withhold, summarise or keep each sensitive field before the redactor sees the event. */
-  policy?: EventPolicy | undefined
-  fetch?: RemoteFetch | undefined
-  flushBytes?: number | undefined
-  maxBufferBytes?: number | undefined
-  intervalMs?: number | undefined
-  retries?: number | undefined
-  retryDelayMs?: number | undefined
-  setTimer?: ((callback: () => void, ms: number) => unknown) | undefined
-  clearTimer?: ((handle: unknown) => void) | undefined
-}
+export type HttpEventSinkOptions = RemoteAuth &
+  EventTruncationOptions & {
+    /** The absolute URL that receives the batches. */
+    url: string
+    /** One live stream: a thread id or a run id. */
+    streamId: string
+    /** Rewrite each event before it is queued. Pass the agent's own redactor when the events are raw. */
+    redact?: Redact | undefined
+    /** Withhold, summarise or keep each sensitive field before the redactor sees the event. */
+    policy?: EventPolicy | undefined
+    fetch?: RemoteFetch | undefined
+    flushBytes?: number | undefined
+    maxBufferBytes?: number | undefined
+    intervalMs?: number | undefined
+    retries?: number | undefined
+    retryDelayMs?: number | undefined
+    setTimer?: ((callback: () => void, ms: number) => unknown) | undefined
+    clearTimer?: ((handle: unknown) => void) | undefined
+  }
 
 const bytesOf = (event: RemoteEvent): number =>
   new TextEncoder().encode(JSON.stringify(event)).byteLength
@@ -151,11 +153,14 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
     }, intervalMs)
   }
 
+  const truncatedOf = (event: RemoteEvent): RemoteEvent => truncatedEventOf(event, options)
+
   const outwardOf = (event: { type: string }): readonly RemoteEvent[] => {
-    if (policy === undefined) return egress(event as AgentEvent) as readonly RemoteEvent[]
-    return policy(event).flatMap(
-      (outward) => egress(outward as AgentEvent) as readonly RemoteEvent[],
-    )
+    if (policy === undefined)
+      return (egress(event as AgentEvent) as readonly RemoteEvent[]).map(truncatedOf)
+    return policy(event)
+      .flatMap((outward) => egress(outward as AgentEvent) as readonly RemoteEvent[])
+      .map(truncatedOf)
   }
 
   const push = (event: { type: string }): void => {
@@ -170,8 +175,8 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
     async close() {
       const tail = policy === undefined ? [] : policy.flush()
       for (const outward of tail.flatMap((event) => egress(event as AgentEvent)))
-        enqueue(outward as RemoteEvent)
-      for (const outward of egress.flush()) enqueue(outward as RemoteEvent)
+        enqueue(truncatedOf(outward as RemoteEvent))
+      for (const outward of egress.flush()) enqueue(truncatedOf(outward as RemoteEvent))
       closed = true
       clearScheduled()
       while (inflight !== null || queue.length > 0) {

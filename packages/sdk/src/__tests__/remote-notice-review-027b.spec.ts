@@ -13,6 +13,8 @@ test('oversized durable rows emit a visible notice without breaking the stored r
     url: 'http://app.test',
     streamId: 't1',
     intervalMs: 0,
+    maxStringBytes: MAX_BATCH_BYTES * 2,
+    maxEventBytes: MAX_BATCH_BYTES * 2,
     fetch: store.fetch,
   })
   await sink.close()

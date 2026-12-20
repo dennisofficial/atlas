@@ -32,7 +32,7 @@ import type { ShellLauncher } from './shell-launcher'
 const DEFAULT_TIMEOUT_MS = 120_000
 const MAXIMUM_TIMEOUT_MS = 600_000
 
-const inputSchema = withFallbackShellName(
+export const bashInputSchema = withFallbackShellName(
   z.strictObject({
     description: z.string().min(1),
     command: z.string().min(1),
@@ -48,11 +48,11 @@ const description = bashDescription({
   maximumTimeoutMs: MAXIMUM_TIMEOUT_MS,
 })
 
-export class BashTool extends SchemaTool<typeof inputSchema> {
+export class BashTool extends SchemaTool<typeof bashInputSchema> {
   readonly name = 'bash'
   readonly description = description
   readonly effect = EToolEffect.Destructive
-  readonly inputSchema = inputSchema
+  readonly inputSchema = bashInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'workdir',
@@ -84,7 +84,7 @@ export class BashTool extends SchemaTool<typeof inputSchema> {
     projectDirectory,
     threadId,
     onOutput,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof bashInputSchema>): Promise<ToolOutcome> {
     if (signal.aborted)
       return { ok: false, reason: 'the operator interrupted the turn before the command started' }
 

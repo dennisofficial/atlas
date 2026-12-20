@@ -15,13 +15,41 @@ export const linkedSignal = (signal?: AbortSignal | undefined): AbortSignal => {
   return controller.signal
 }
 
-/** Run one workspace tool and return the text the model sees, or throw its refusal. */
-export const invokeTool = async (args: {
+const isCarrier = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const carried = <T>(output: T, modelText: string): T => {
+  if (!isCarrier(output)) return output
+  return { ...output, modelText }
+}
+
+const modelTextOf = (output: unknown): string | undefined => {
+  if (!isCarrier(output)) return undefined
+  const value = output['modelText']
+  return typeof value === 'string' ? value : undefined
+}
+
+/** What the model reads for a tool result: the text its definition wrote, else the output as JSON. */
+export const modelOutputOf = (output: unknown): { type: 'text'; value: string } => {
+  const text = modelTextOf(output)
+  if (text !== undefined) return { type: 'text', value: text }
+  try {
+    return { type: 'text', value: JSON.stringify(output) ?? String(output) }
+  } catch {
+    return { type: 'text', value: String(output) }
+  }
+}
+
+/**
+ * Run one workspace tool and return its structured output, carrying the text the model sees as a
+ * plain `modelText` field, so a JSON round trip keeps it.
+ */
+export const invokeTool = async <T>(args: {
   readonly definition: ToolDefinition
   readonly input: unknown
   readonly root: string
   readonly signal?: AbortSignal | undefined
-}): Promise<string> => {
+}): Promise<T> => {
   const signal = args.signal ?? NEVER_ABORTED
   if (signal.aborted) throw new Error('the turn was interrupted before the tool ran')
   const outcome = await args.definition.invoke({
@@ -31,7 +59,7 @@ export const invokeTool = async (args: {
     projectDirectory: args.root,
     threadId: toThreadId('sdk'),
   })
-  if (outcome.ok) return outcome.modelText
+  if (outcome.ok) return carried(outcome.output as T, outcome.modelText)
   if (isParkedOutcome(outcome)) throw new Error(outcome.reason)
   throw new Error(outcome.reason)
 }

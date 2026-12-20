@@ -17,10 +17,12 @@ import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { filePathSchema, resolveToolPath } from './file-text'
 import type { PathEnvironment } from './paths'
 
-const inputSchema = z.strictObject({
+export const writeInputSchema = z.strictObject({
   path: filePathSchema,
   content: z.string(),
 })
+
+export type WriteOutput = { path: string; created: boolean; bytes: number }
 
 const description = [
   'Write a text file. If the file already exists, this replaces it entirely. A relative path resolves against the project directory, and missing parent directories are created.',
@@ -28,11 +30,11 @@ const description = [
   'Prefer the edit tool to change part of an existing file.',
 ].join(' ')
 
-export class WriteTool extends SchemaTool<typeof inputSchema> {
+export class WriteTool extends SchemaTool<typeof writeInputSchema> {
   readonly name = 'write'
   readonly description = description
   readonly effect = EToolEffect.Write
-  readonly inputSchema = inputSchema
+  readonly inputSchema = writeInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'path',
@@ -54,7 +56,7 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
     input,
     threadId,
     projectDirectory,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof writeInputSchema>): Promise<ToolOutcome> {
     const resolved = resolveToolPath({ projectDirectory, path: input.path, env: this.pathEnv })
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
@@ -83,7 +85,7 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
 
         return {
           ok: true,
-          output: { path, created, bytes },
+          output: { path, created, bytes } satisfies WriteOutput,
           modelText: created
             ? `File created successfully at: ${path}`
             : `The file ${path} has been updated successfully.`,

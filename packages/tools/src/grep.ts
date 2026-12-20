@@ -35,7 +35,7 @@ const complaintFrom = (stderr: string): string => oneLine(stderr).slice(0, MAXIM
 const VERSION_CONTROL_DIRECTORIES = ['.git', '.svn', '.hg', '.jj', '.sl'] as const
 const DIRECTORIES_RIPGREP_SKIPS_BY_GITIGNORE = ['node_modules'] as const
 
-const inputSchema = z.strictObject({
+export const grepInputSchema = z.strictObject({
   pattern: z.string().min(1),
   path: filePathSchema.optional(),
   glob: z.string().optional(),
@@ -55,7 +55,7 @@ const descriptionOf = (followSymlinks: boolean): string =>
 
 export type GrepSearchOptions = { readonly followSymlinks?: boolean }
 
-export type GrepInput = z.output<typeof inputSchema>
+export type GrepInput = z.output<typeof grepInputSchema>
 
 export type GrepOutput = {
   pattern: string
@@ -70,16 +70,16 @@ const isGrepOutput = (output: unknown): output is GrepOutput =>
   Array.isArray((output as GrepOutput).paths) &&
   (output as GrepOutput).paths.every((path) => typeof path === 'string')
 
-export class GrepTool extends SchemaTool<typeof inputSchema> {
+export class GrepTool extends SchemaTool<typeof grepInputSchema> {
   readonly name = 'grep'
   readonly description: string
   readonly effect = EToolEffect.Read
   override readonly isConcurrencySafe = (): boolean => true
   override readonly revealsLinesOf = ({
     output,
-  }: RevealedLines<z.output<typeof inputSchema>>): readonly string[] =>
+  }: RevealedLines<z.output<typeof grepInputSchema>>): readonly string[] =>
     isGrepOutput(output) ? output.paths : []
-  readonly inputSchema = inputSchema
+  readonly inputSchema = grepInputSchema
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'path',
@@ -104,7 +104,7 @@ export class GrepTool extends SchemaTool<typeof inputSchema> {
     signal,
     projectDirectory,
     threadId,
-  }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  }: ToolRun<typeof grepInputSchema>): Promise<ToolOutcome> {
     const { pattern, glob, caseInsensitive, context, headLimit, offset } = input
     const rawPath = input.path
     const resolved = resolveToolPath({

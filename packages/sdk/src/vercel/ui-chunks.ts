@@ -9,11 +9,15 @@ import {
 import type { AgentEvent } from '../events'
 import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
 import { SdkInputError } from '../errors'
-import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
-import { noRedaction, type Redact } from '../redact'
+import { noRedaction, redactValue, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
-import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredToolResult } from './chat-types'
+import type { ChatMessage, ChatPart, RestoreChatOptions } from './chat-types'
+import { redactedMetadataOf, redactedText } from './redacted-text'
+import { FAILED_TOOL_TEXT } from './shown-output'
+
+export { redactedMetadataOf, redactedText } from './redacted-text'
+export { FAILED_TOOL_TEXT, shownErrorOf, shownOutputOf } from './shown-output'
 import type { StreamedUserMessage, UserMessagePart } from './user-messages'
 
 /** A live agent event, or one stored thread row. A remote event is the same object after JSON. */
@@ -36,8 +40,6 @@ export type UiStreamOptions = RestoreChatOptions & {
     | ((message: StreamedUserMessage) => UserMessagePart | undefined)
     | undefined
 }
-
-export const FAILED_TOOL_TEXT = 'The tool call failed.'
 
 export const redactOf = (redact: Redact | undefined): Redact => redact ?? noRedaction
 
@@ -75,31 +77,6 @@ export const statusOfRows = (rows: readonly unknown[]): AgentStatus => {
     : { status: EAgentStatus.AwaitingApproval, callId, pendingInputs: 0 }
 }
 
-export const redactedText = (args: {
-  redact: Redact
-  kind: 'text' | 'reasoning'
-  text: string
-}): string => {
-  const redacted = args.redact(args.text, { kind: args.kind })
-  return typeof redacted === 'string' ? redacted : args.text
-}
-
-/** Redact the structured result a message carries, as the `final_answer` tool output it is. */
-export const redactedMetadataOf = (args: {
-  metadata: ChatMessage['metadata']
-  redact: Redact
-}): ChatMessage['metadata'] => {
-  const metadata = args.metadata
-  if (metadata === undefined || metadata.output === undefined) return metadata
-  return {
-    ...metadata,
-    output: args.redact(metadata.output, {
-      kind: 'tool-output',
-      toolName: FINAL_ANSWER_TOOL_NAME,
-    }),
-  }
-}
-
 /** The chunk a policy-approved user-message replacement becomes, or nothing when none remains. */
 export const policyUserMessageChunkOf = (
   mark: EventPolicyMark | undefined,
@@ -131,53 +108,6 @@ export const inputForPolicy = (args: {
   return policy({ callId: args.callId, toolName: args.toolName, input: args.input })
 }
 
-export const shownOutputOf = (args: {
-  policy: RestoreChatOptions['includeToolResults']
-  callId: string
-  toolName: string
-  output: unknown
-  modelText?: string | undefined
-  redact: Redact
-  mark?: EventPolicyField | undefined
-}): { shown: false } | { shown: true; output: unknown } => {
-  if (args.mark === 'withheld') return { shown: false }
-  if (args.mark === 'summary') return { shown: true, output: args.output }
-  const policy = args.policy
-  if (policy === undefined || policy === false) return { shown: false }
-  const row: RestoredToolResult = {
-    callId: args.callId,
-    toolName: args.toolName,
-    output: args.output,
-    ...(args.modelText === undefined ? {} : { modelText: args.modelText }),
-  }
-  const value = policy === true ? (args.output ?? args.modelText ?? null) : policy(row)
-  if (value === undefined) return { shown: false }
-  return {
-    shown: true,
-    output: args.redact(value, { kind: 'tool-output', toolName: args.toolName }),
-  }
-}
-
-export const shownErrorOf = (args: {
-  policy: RestoreChatOptions['includeToolResults']
-  callId: string
-  toolName: string
-  error: string
-  redact: Redact
-  mark?: EventPolicyField | undefined
-}): string => {
-  if (args.mark !== undefined) return args.error
-  const policy = args.policy
-  if (policy === undefined || policy === false) return FAILED_TOOL_TEXT
-  const shown =
-    policy === true
-      ? args.error
-      : policy({ callId: args.callId, toolName: args.toolName, output: undefined })
-  return typeof shown === 'string'
-    ? redactedText({ redact: args.redact, kind: 'text', text: shown })
-    : FAILED_TOOL_TEXT
-}
-
 type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
 
 export const toolChunks = (args: {
@@ -190,12 +120,18 @@ export const toolChunks = (args: {
   errorText?: string
   approval?: { id: string; requestReason?: string | undefined }
 }): UIMessageChunk[] => {
-  const input = args.redact(args.input, { kind: 'tool-input', toolName: args.toolName })
+  const input = redactValue({
+    redact: args.redact,
+    value: args.input,
+    kind: 'tool-input',
+    toolName: args.toolName,
+  })
+  const toolName = redactedText({ redact: args.redact, kind: 'text', text: args.toolName })
   const chunks: UIMessageChunk[] = [
     {
       type: 'tool-input-available',
       toolCallId: args.callId,
-      toolName: args.toolName,
+      toolName,
       input,
       dynamic: true,
     },
@@ -215,7 +151,12 @@ export const toolChunks = (args: {
   if (args.state === 'output-denied')
     return [...chunks, { type: 'tool-output-denied', toolCallId: args.callId }]
   if (args.state === 'output-available') {
-    const output = args.redact(args.output, { kind: 'tool-output', toolName: args.toolName })
+    const output = redactValue({
+      redact: args.redact,
+      value: args.output,
+      kind: 'tool-output',
+      toolName: args.toolName,
+    })
     return [...chunks, { type: 'tool-output-available', toolCallId: args.callId, output }]
   }
   if (args.state === 'approval-requested' && args.approval !== undefined) {
