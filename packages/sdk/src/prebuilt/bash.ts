@@ -9,11 +9,12 @@ import { tool, type ToolSet } from 'ai'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 
+import { sessionOf } from '../sandbox/files-adapter'
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
-import type { SandboxSession } from '../sandbox/types'
+import type { SandboxProvider, SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
 
 const localProcesses = new LocalProcessPort()
@@ -107,7 +108,7 @@ export const bashTool = (options: {
   cwd?: string | undefined
   timeoutMs?: number | undefined
   env?: Record<string, string | undefined> | undefined
-  sandbox?: SandboxSession | undefined
+  sandbox?: SandboxProvider | SandboxSession | undefined
 }): ToolSet => {
   const env = Object.fromEntries(
     Object.entries(options.env ?? {}).filter(
@@ -119,7 +120,7 @@ export const bashTool = (options: {
       'Run a shell command and return its exit code and output. The sandbox shell is bash.',
     inputSchema,
     execute: async (input, { abortSignal }) => {
-      const sandbox = options.sandbox
+      const sandbox = options.sandbox === undefined ? undefined : sessionOf(options.sandbox)
       sandbox?.touch()
       try {
         if (sandbox === undefined) {

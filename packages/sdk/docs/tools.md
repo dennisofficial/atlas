@@ -130,7 +130,7 @@ const tools = {
 
 `cwd` is a starting directory, not a sandbox. A shell command runs with your process permissions; the `fileTools` root does not restrict it. Only expose the tools your application needs.
 
-Both functions accept a `sandbox` session instead of `cwd` and `root`. The tools then run through the sandbox's `FileSystemPort` and `ProcessPort`. See [Run tools in a sandbox](./sandbox.md).
+Both functions accept a provider such as `local(...)`, or a session from `createSandboxSession`, as `sandbox`, instead of `cwd` and `root`. The tools then run through the sandbox's `FileSystemPort` and `ProcessPort`. See [Run tools in a sandbox](./sandbox.md).
 
 ```ts
 import { createSandboxSession, unprivileged } from '@byatlas/agent-sdk/sandbox'

@@ -14,7 +14,8 @@ import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
-import type { SandboxSession } from '../sandbox/types'
+import { sessionOf } from '../sandbox/files-adapter'
+import type { SandboxProvider, SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
 
 type Ports = {
@@ -28,10 +29,10 @@ const guard: FileWriteGuardPort = new SerializedWrites()
 
 const portsOf = async (options: {
   readonly root?: string | undefined
-  readonly sandbox?: SandboxSession | undefined
+  readonly sandbox?: SandboxProvider | SandboxSession | undefined
 }): Promise<Ports> => {
   if (options.sandbox !== undefined) {
-    const sandbox = options.sandbox
+    const sandbox = sessionOf(options.sandbox)
     sandbox.touch()
     const files = await sandbox.files()
     return {
@@ -87,7 +88,7 @@ const toolOf = (args: {
           signal: abortSignal,
         })
       } finally {
-        args.options.sandbox?.touch()
+        if (args.options.sandbox !== undefined) sessionOf(args.options.sandbox).touch()
       }
     },
   })
@@ -99,7 +100,7 @@ const toolOf = (args: {
  */
 export const fileTools = (options: {
   root?: string | undefined
-  sandbox?: SandboxSession | undefined
+  sandbox?: SandboxProvider | SandboxSession | undefined
 }): ToolSet => ({
   read: toolOf({ options, factory: readOf }),
   grep: toolOf({ options, factory: grepOf }),
