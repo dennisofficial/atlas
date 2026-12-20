@@ -7,6 +7,8 @@ export class OutputShapeFragment extends PromptFragment {
     return [
       'Choose the clearest format. Atlas renders Markdown, tables and fenced code.',
       'Use a ```mermaid fence for diagrams and charts. Write math as $$…$$. A single $ denotes a price.',
+      'An image written as ![alt](path) renders where you write it, so an image inside a sentence breaks that line. Put each image on its own line.',
+      'To compare images or variants, put them side by side in a table with one column for each.',
     ].join(' ')
   }
 }
