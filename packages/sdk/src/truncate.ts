@@ -86,6 +86,7 @@ const walk = (value: unknown, depth: number, limits: Limits): unknown => {
     return kept
   }
   if (!isPlainObject(value)) return value
+  if (typeof value['type'] === 'string') return walkEnvelope(value, depth, limits)
   const entries = Object.entries(value)
   const out: Record<string, unknown> = {}
   for (const [key, item] of entries.slice(0, limits.maxItems))
@@ -110,26 +111,49 @@ const limitsOf = (options: EventTruncationOptions): Limits => ({
   maxItems: DEFAULT_MAX_ITEMS,
 })
 
-const ROOT_PRESERVED: ReadonlySet<string> = new Set([
+const IDENTITY_KEYS: ReadonlySet<string> = new Set([
   'type',
   'id',
   'seq',
   'callId',
   'runId',
   'threadId',
+  'toolName',
+  'name',
   'depth',
   'epoch',
   'at',
   'prevHash',
-  'name',
 ])
 
-const walkEventOf = (event: RemoteEvent, limits: Limits): RemoteEvent => {
+const CONTAINER_KEYS: ReadonlySet<string> = new Set(['event', 'chunk', 'key', 'outcome'])
+
+const walkContainer = (value: unknown, depth: number, limits: Limits): unknown =>
+  isPlainObject(value) ? walkEnvelope(value, depth, limits) : walk(value, depth, limits)
+
+const walkEnvelope = (
+  envelope: Record<string, unknown>,
+  depth: number,
+  limits: Limits,
+): Record<string, unknown> => {
+  if (depth >= MAX_DEPTH)
+    return {
+      $truncated: markerTextOf({
+        originalBytes: jsonBytesOf(envelope),
+        detail: `, depth ${String(depth)}`,
+      }),
+    }
   const out: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(event))
-    out[key] = ROOT_PRESERVED.has(key) ? value : walk(value, 1, limits)
-  return out as RemoteEvent
+  for (const [key, value] of Object.entries(envelope)) {
+    if (IDENTITY_KEYS.has(key)) out[key] = value
+    else if (CONTAINER_KEYS.has(key)) out[key] = walkContainer(value, depth + 1, limits)
+    else out[key] = walk(value, depth + 1, limits)
+  }
+  return out
 }
+
+const walkEventOf = (event: RemoteEvent, limits: Limits): RemoteEvent =>
+  walkEnvelope(event as unknown as Record<string, unknown>, 0, limits) as unknown as RemoteEvent
 
 /** Cut one event to fit the receiver: long strings, long lists and deep values gain a marker. */
 export const truncatedEventOf = <T extends RemoteEvent>(
