@@ -1,14 +1,17 @@
+import { RemoteHttpError, RemoteStreamEndedError } from './errors'
 import { headersOf } from './http'
-import type { RemoteAuth, RemoteEvent } from './types'
+import type { RemoteAuth, RemoteEvent, RemoteFetch } from './types'
 
 export type RemoteClientOptions = RemoteAuth & {
   url: string
   streamId: string
-  fetch?: typeof fetch | undefined
+  fetch?: RemoteFetch | undefined
   signal?: AbortSignal | undefined
   /** Start after this many events, so a reconnect does not repeat what the page already has. */
   after?: number | undefined
 }
+
+const URL_HINT = 'Check the URL and the handler’s basePath.'
 
 const eventOf = (data: string): RemoteEvent | undefined => {
   try {
@@ -55,7 +58,12 @@ export const remoteEvents = async function* (
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   })
   if (!response.ok || response.body === null)
-    throw new Error(`The event stream answered ${String(response.status)}.`)
+    throw new RemoteHttpError({
+      what: 'event stream',
+      status: response.status,
+      url: url.toString(),
+      ...(response.status === 404 ? { hint: URL_HINT } : {}),
+    })
   for await (const line of linesOf(response.body)) {
     if (!line.startsWith('data:')) continue
     const event = eventOf(line.slice(5).trim())
@@ -65,7 +73,10 @@ export const remoteEvents = async function* (
 
 export type EnqueueResult = { accepted: boolean; pending: number }
 
-/** Post one message into a live run's inbox. A repeated key keeps one inbox row. */
+/**
+ * Post one message into a live run's inbox. A repeated key keeps one inbox row. It rejects with
+ * `RemoteStreamEndedError` when no live run owns the stream.
+ */
 export const enqueueRemote = async (
   options: RemoteClientOptions & { text: string; idempotencyKey?: string | undefined },
 ): Promise<EnqueueResult> => {
@@ -78,6 +89,8 @@ export const enqueueRemote = async (
       ...(options.idempotencyKey === undefined ? {} : { idempotencyKey: options.idempotencyKey }),
     }),
   })
-  if (!response.ok) throw new Error(`The enqueue answered ${String(response.status)}.`)
+  if (response.status === 404) throw new RemoteStreamEndedError({ url: options.url })
+  if (!response.ok)
+    throw new RemoteHttpError({ what: 'enqueue', status: response.status, url: options.url })
   return (await response.json()) as EnqueueResult
 }

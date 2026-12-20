@@ -10,6 +10,7 @@ import type {
   RemoteAuth,
   RemoteBatch,
   RemoteEvent,
+  RemoteFetch,
 } from './types'
 
 const DEFAULT_BATCH_SIZE = 200
@@ -33,7 +34,7 @@ export type DurableEventSinkOptions = RemoteAuth & {
   policy?: EventPolicy | undefined
   /** Rewrite each row before it is queued. */
   redact?: Redact | undefined
-  fetch?: typeof fetch | undefined
+  fetch?: RemoteFetch | undefined
   /** Rows per POST. Defaults to 200. */
   batchSize?: number | undefined
   /** How many bytes of live tail to hold before dropping it. Defaults to 256 KB. */
@@ -50,8 +51,20 @@ export type DurableEventSinkOptions = RemoteAuth & {
   wait?: ((ms: number) => Promise<void>) | undefined
 }
 
+type RowLike = { type: string; seq?: number | undefined; id?: string | undefined }
+
 const isLogRow = (event: { type: string }): boolean =>
   event.type === 'event' || ('seq' in event && typeof (event as { seq?: unknown }).seq === 'number')
+
+const innerRowOf = (event: RemoteEvent): RowLike => {
+  if (event.type !== 'event') return event
+  const inner = 'event' in event ? (event as { event?: unknown }).event : undefined
+  if (typeof inner !== 'object' || inner === null || !('type' in inner)) return event
+  return inner as RowLike
+}
+
+const seqOf = (row: { seq?: number | undefined }): number | undefined =>
+  typeof row.seq === 'number' ? row.seq : undefined
 
 const bytesOf = (event: RemoteEvent): number =>
   new TextEncoder().encode(JSON.stringify(event)).byteLength
@@ -76,6 +89,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const policy = options.policy === undefined ? undefined : eventPolicyEgressOf(options.policy)
 
   const queue: RemoteEvent[] = []
+  const queuedRowIds = new Set<string>()
   let queueBytes = 0
   let cursor = 0
   let pending = 0
@@ -138,7 +152,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     return taken
   }
 
-  const eventsOfRows = (rows: readonly DurableLogRow[]): RemoteEvent[] =>
+  const eventsOfRows = (rows: readonly RowLike[]): RemoteEvent[] =>
     rows.flatMap((row) =>
       (policy === undefined ? [row] : policy(row)).flatMap(
         (outward) => egress(outward as AgentEvent) as readonly RemoteEvent[],
@@ -147,8 +161,14 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
 
   const takeQueued = (): RemoteEvent[] => {
     const events = queue.splice(0)
+    queuedRowIds.clear()
     queueBytes = 0
     return events
+  }
+
+  const advanceTo = (seqs: readonly number[]): void => {
+    const sorted = [...seqs].sort((left, right) => left - right)
+    for (const seq of sorted) if (seq === cursor + 1) cursor = seq
   }
 
   const drain = async (): Promise<void> => {
@@ -156,26 +176,40 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       if (closed) return
       clearScheduled()
       const live = takeQueued()
-      const rows = await rowsAfter()
-      const last = rows.at(-1)
-      const events = [...live, ...eventsOfRows(rows)]
+      const queued = new Set(
+        live.flatMap((event) => {
+          const seq = seqOf(innerRowOf(event))
+          return seq === undefined ? [] : [seq]
+        }),
+      )
+      const rows = (await rowsAfter()).filter((row) => !queued.has(row.seq))
+      const events = [...eventsOfRows(rows), ...live]
       if (events.length === 0) {
-        if (last === undefined) return
-        cursor = last.seq
+        if (rows.length === 0) return
+        const before = cursor
+        advanceTo(rows.map((row) => row.seq))
+        if (cursor === before) cursor = rows.at(-1)?.seq ?? cursor
         continue
       }
       const batch: RemoteBatch = { streamId: options.streamId, epoch, seq, events }
       seq += 1
       if (!(await post(batch))) {
         if (!closed) {
-          counters.dropped += live.length
-          pending += rows.length
+          const forwarded = live.filter((event) => seqOf(innerRowOf(event)) !== undefined)
+          counters.dropped += live.length - forwarded.length
+          pending += rows.length + forwarded.length
         }
         return
       }
       counters.batches += 1
       counters.events += events.length
-      if (last !== undefined) cursor = last.seq
+      advanceTo([
+        ...rows.map((row) => row.seq),
+        ...events.flatMap((event) => {
+          const seq = seqOf(innerRowOf(event))
+          return seq === undefined ? [] : [seq]
+        }),
+      ])
     }
   }
 
@@ -214,6 +248,12 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     push(event) {
       if (stopping) return
       if (isLogRow(event)) {
+        const row = innerRowOf(event)
+        const forward = row.id === undefined || !queuedRowIds.has(row.id)
+        if (seqOf(row) !== undefined && forward) {
+          if (row.id !== undefined) queuedRowIds.add(row.id)
+          for (const outward of eventsOfRows([row])) enqueue(outward)
+        }
         schedule()
         return
       }
