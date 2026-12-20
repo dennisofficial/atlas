@@ -407,7 +407,7 @@ The enqueue is durable, so a message that is delivered twice is one inbox row. `
 
 A restarted VM must take the thread's lease before it resumes. The previous process holds it for the lease period (15 seconds by default), so `agent.resume()` throws `RuntimeBusyError` until then: retry it, or let `sqliteRuntime`/`postgresRuntime` retry for you. Read `runtime.status(threadId)` to know whether the thread is recoverable.
 
-`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
+`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. An id is a key and is never redacted, so never put a secret or user data in a `requestId`. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
 
 ## Authenticate the caller
 

@@ -330,13 +330,13 @@ describe('eventBodySchema', () => {
     expect(eventBodySchema.safeParse(body).success).toBe(false)
   })
 
-  it('rejects a PR event with a non-positive PR number or an empty url', () => {
+  it('rejects a PR event with a non-positive PR number and accepts an empty url a redactor wrote', () => {
     const base = { type: 'pr-event', repo: 'github.com/owner/repo', kind: EPrEventKind.Verdict }
 
     expect(eventBodySchema.safeParse({ ...base, prNumber: 0, url: 'https://x' }).success).toBe(
       false,
     )
-    expect(eventBodySchema.safeParse({ ...base, prNumber: 1, url: '' }).success).toBe(false)
+    expect(eventBodySchema.safeParse({ ...base, prNumber: 1, url: '' }).success).toBe(true)
   })
 
   it('rejects a PR event whose verdict is outside the enum', () => {
@@ -381,8 +381,8 @@ describe('eventBodySchema', () => {
     ).toThrow()
   })
 
-  it('rejects a rotation marker with an empty handoff', () => {
-    expect(() => eventBodySchema.parse({ type: 'rotated', handoff: '' })).toThrow()
+  it('accepts a rotation marker with an empty handoff a redactor wrote', () => {
+    expect(() => eventBodySchema.parse({ type: 'rotated', handoff: '' })).not.toThrow()
   })
 
   it('rejects a rotation marker whose auto percent is out of range', () => {
@@ -455,7 +455,7 @@ describe('eventBodySchema', () => {
     ).toThrow()
   })
 
-  it('rejects a grant with no subject to be scoped to', () => {
+  it('accepts an empty grant subject a redactor wrote', () => {
     expect(() =>
       eventBodySchema.parse({
         type: 'permission-granted',
@@ -465,10 +465,10 @@ describe('eventBodySchema', () => {
         subject: '',
         reason: 'because',
       }),
-    ).toThrow()
+    ).not.toThrow()
   })
 
-  it('rejects a watch match that names no pattern', () => {
+  it('accepts a watch match with an empty pattern a redactor wrote', () => {
     expect(() =>
       eventBodySchema.parse({
         type: 'background-shell-matched',
@@ -478,7 +478,7 @@ describe('eventBodySchema', () => {
         lines: '12 fail\n',
         matchCount: 1,
       }),
-    ).toThrow()
+    ).not.toThrow()
   })
 
   it('rejects a revocation that names no grant', () => {
@@ -603,9 +603,9 @@ describe('user-said uploads', () => {
     expect(eventBodySchema.parse(body)).toEqual(body)
   })
 
-  it('rejects an uploadId that is not a uuid', () => {
+  it('accepts an uploadId that is not a uuid, which a redactor can write', () => {
     const body = { type: 'user-said', text: 'hi', uploads: [{ ...upload, uploadId: '../x' }] }
-    expect(eventBodySchema.safeParse(body).success).toBe(false)
+    expect(eventBodySchema.safeParse(body).success).toBe(true)
   })
 
   it('accepts an upload larger than two gibibytes', () => {

@@ -28,8 +28,8 @@ describe('events that carry media', () => {
     expect(eventBodySchema.parse(JSON.parse(JSON.stringify(body)))).toEqual(body)
   })
 
-  it('rejects a media entry whose reference is malformed', () => {
+  it('accepts a media hash a redactor wrote', () => {
     const body = { type: 'user-said', text: 'x', media: [{ media: { ...ref, hash: 'nope' } }] }
-    expect(eventBodySchema.safeParse(body).success).toBe(false)
+    expect(eventBodySchema.safeParse(body).success).toBe(true)
   })
 })

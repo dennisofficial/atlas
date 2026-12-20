@@ -9,9 +9,12 @@ describe('mediaRefSchema', () => {
     expect(mediaRefSchema.parse(ref)).toEqual(ref)
   })
 
+  it('accepts any hash string, because a redactor may rewrite it', () => {
+    expect(mediaRefSchema.safeParse({ ...ref, hash: 'a'.repeat(63) }).success).toBe(true)
+    expect(mediaRefSchema.safeParse({ ...ref, hash: 'A'.repeat(64) }).success).toBe(true)
+  })
+
   it.each([
-    ['a short hash', { hash: 'a'.repeat(63) }],
-    ['an uppercase hash', { hash: 'A'.repeat(64) }],
     ['an unsupported media type', { mediaType: 'image/bmp' }],
     ['a zero size', { size: 0 }],
     ['a size past the inline ceiling', { size: MAX_INLINE_BYTES + 1 }],

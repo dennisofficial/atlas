@@ -4,7 +4,7 @@ A coding agent reads a token from the environment, prints a URL with a password 
 
 Redaction rewrites the value on the way in. One redactor serves three places: the thread store, the UI stream and the in-process adapter. It is a plain function, so the rule is yours.
 
-Every string field of every event kind passes through it, at any depth, except the identity fields named below: a command, a file path in a `context-loaded` key, the `cwd`, branch name and remote url of `location-changed`, a service or preview url, a label and an error message. The per-kind tables of the [event policy](./remote.md#decide-what-leaves-the-vm) say what a kind carries, so a kind added later is still covered. The redactor sees each string on its own, with the `RedactContext` kind and tool name, and the event keeps its shape.
+Every string field of every event kind passes through it, at any depth, except two groups named below: the ids the SDK or the caller owns and the fixed protocol values such as a finish reason. A command, a file path in a `context-loaded` key, the `cwd`, branch name and remote url of `location-changed`, a service or preview url, a label and an error message are all rewritten. The per-kind tables of the [event policy](./remote.md#decide-what-leaves-the-vm) say what a kind carries, so a kind added later is still covered. A user field that the event schema constrains is a plain string in the schema, so a rewrite always fits. The redactor sees each string on its own, with the `RedactContext` kind and tool name, and the event keeps its shape.
 
 A structured tool input, a failure's own fields and an MCP tool name are walked the same way; none of them is passed to the redactor as a whole object. The operational copy still keeps the tool name and input for the loop, and every outward read, such as `history()`, `uiMessagesOf`, `toUIMessageStream` and a pending approval, rewrites the name and the input. A value nested deeper than 32 levels is replaced with `[truncated]`, so a redactor never sees it raw either.
 
@@ -63,9 +63,11 @@ const redact: Redact = (value, { kind, toolName }) => {
 
 `RedactKind` is `text`, `reasoning`, `tool-input` or `tool-output`. `RedactContext` also carries the tool name, so a rule can apply to one tool. `noRedaction` returns every value unchanged and is what the agent uses when you pass nothing.
 
-The redactor never sees an identity field: `type`, `id`, `seq`, `callId`, `runId`, `threadId`, `requestId` and the other ids stay exactly as they were. A rule that rewrites every string therefore keeps the call id on `tool-called`, `tool-dispatched` and `tool-result`, so the call stays paired with its result and the turn still completes.
+The redactor never sees an id field: `id`, `seq`, `callId`, `runId`, `threadId`, `requestId` and the other ids stay exactly as they were. A rule that rewrites every string therefore keeps the call id on `tool-called`, `tool-dispatched` and `tool-result`, so the call stays paired with its result and the turn still completes.
 
-A field that holds a fixed protocol value, such as a finish reason or a row status, keeps its original value when the rewritten one no longer fits the event schema. A row whose schema rejects the rewrite would be dropped from the log, so the SDK keeps the value that the schema accepts. Everything else, including a tool name, is rewritten.
+An id is a key, never a place for content. The `threadId` you pass to `createAgent` and the `requestId` you send with a message stay unredacted, because a thread lookup and an inbox match depend on them. Put no secret and no user data in an id: the redactor will not remove it.
+
+A field whose schema fixes its value, such as a `type`, a finish reason or a row status, never reaches the redactor. The SDK derives that set from the event schemas, so a new kind and a new fixed field are covered without a list to edit. A field that holds user data is a plain string, and the redactor's value is kept even when it is empty. Nothing is ever put back.
 
 ## Redact what is already stored
 
