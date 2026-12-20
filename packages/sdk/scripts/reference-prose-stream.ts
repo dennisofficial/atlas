@@ -17,6 +17,15 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
         exampleFile: 'ui-stream',
       },
       {
+        name: 'uiMessagesOf',
+        members: {
+          events: 'Stored thread rows as an array, or a live or remote event iterable.',
+          options: 'What to include, the thread status for a replay, and the redactor.',
+        },
+        summary:
+          'Read stored rows, stored remote events or a live stream to the end, and return the final `ChatMessage[]` for a server render or a transcript restore.',
+      },
+      {
         name: 'liveEvents',
         members: {
           agent: 'The agent whose events to follow.',

@@ -69,6 +69,12 @@ These are the known limits of the in-process SDK.
 - `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
+- A sandboxed loop stores its events through your `append` callback and its inbox through your
+  `pending` and `ack` callbacks. The SDK ships no database and starts no timer: you decide when the
+  server writes a batch and when the sandbox pulls its inbox. `pullInbox` needs a runtime, because
+  the idempotency key that dedups a repeated message lives in the durable inbox. A failed ack leaves
+  the message waiting for the next pull, which enqueues the same id again. See
+  [Remote transport](./remote.md#loop-in-a-sandbox).
 - Redaction is a pattern rule, not a proof. A secret with no recognizable shape and no named value
   gets through. The redactor covers assistant text, reasoning, user text, tool output, error and
   approval text; it does not rewrite a file the agent wrote itself. Each stored field is redacted

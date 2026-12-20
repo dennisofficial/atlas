@@ -1,16 +1,11 @@
+import { authorized, batchOf, bodyOf, isRecord, type HandlerAuth } from './http'
 import type { RemoteEventHub } from './hub'
-import type { RemoteBatch, RemoteEvent } from './types'
-
-export const MAX_BATCH_BYTES = 512 * 1024
+import type { RemoteEvent } from './types'
 
 const HEARTBEAT_MS = 15_000
 
-export type HandlerAuth = {
-  /** Check every request yourself, for example against a session or a signature. */
-  authorize?: ((request: Request) => boolean | Promise<boolean>) | undefined
-  /** Accept only `Authorization: Bearer <token>`. */
-  token?: string | undefined
-}
+export type { HandlerAuth } from './http'
+export { MAX_BATCH_BYTES } from './http'
 
 export type RemoteHandlerOptions = HandlerAuth & {
   hub: RemoteEventHub
@@ -21,51 +16,6 @@ export type RemoteHandlerOptions = HandlerAuth & {
     | { enqueue(input: string, options?: { idempotencyKey?: string | undefined }): Promise<number> }
     | undefined
   heartbeatMs?: number | undefined
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const equalConstantTime = (left: string, right: string): boolean => {
-  const a = new TextEncoder().encode(left)
-  const b = new TextEncoder().encode(right)
-  let difference = a.length ^ b.length
-  const length = Math.max(a.length, b.length)
-  for (let index = 0; index < length; index += 1) difference |= (a[index] ?? 0) ^ (b[index] ?? 0)
-  return difference === 0
-}
-
-const authorized = async (options: HandlerAuth, request: Request): Promise<boolean> => {
-  if (options.authorize !== undefined) return options.authorize(request)
-  if (options.token === undefined) return true
-  return equalConstantTime(request.headers.get('authorization') ?? '', `Bearer ${options.token}`)
-}
-
-const bodyOf = async (request: Request): Promise<unknown> => {
-  const length = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(length) && length > MAX_BATCH_BYTES) return undefined
-  const text = await request.text()
-  if (text.length > MAX_BATCH_BYTES) return undefined
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
-const batchOf = (value: unknown): RemoteBatch | undefined => {
-  if (!isRecord(value)) return undefined
-  const { streamId, seq, events, dropped, epoch } = value
-  if (typeof streamId !== 'string' || streamId === '') return undefined
-  if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0) return undefined
-  if (!Array.isArray(events)) return undefined
-  return {
-    streamId,
-    seq,
-    events: events as RemoteEvent[],
-    ...(typeof epoch === 'string' ? { epoch } : {}),
-    ...(typeof dropped === 'number' ? { dropped } : {}),
-  }
 }
 
 export type RemoteHandlers = {

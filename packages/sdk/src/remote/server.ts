@@ -1,0 +1,72 @@
+import type { SendLane } from '../lanes'
+import { authorized, batchOf, bodyOf, isRecord, type HandlerAuth } from './http'
+import type { RemoteBatch } from './types'
+
+export type AppendResult = 'stored' | 'duplicate'
+
+export type EventBatchHandlerOptions = HandlerAuth & {
+  /**
+   * Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`
+   * instead of storing twice.
+   */
+  append: (batch: RemoteBatch) => AppendResult | Promise<AppendResult>
+}
+
+/** A fetch handler that stores event batches in your database, for a sandbox that owns the loop. */
+export const eventBatchHandler = (options: EventBatchHandlerOptions) => {
+  return async (request: Request): Promise<Response> => {
+    if (!(await authorized(options, request))) return new Response(null, { status: 401 })
+    if (request.method !== 'POST') return new Response(null, { status: 405 })
+    const batch = batchOf(await bodyOf(request))
+    if (batch === undefined) return new Response(null, { status: 400 })
+    const result = await options.append(batch)
+    return Response.json({ stored: result === 'stored' })
+  }
+}
+
+/** One message that waits for a sandboxed agent, in the lane it arrived on. */
+export type InboxMessage = {
+  /** The stored message id, which is also the idempotency key the pull enqueues with. */
+  id: string
+  text: string
+  lane?: SendLane | undefined
+  /** The sender a bridged message names, such as a Slack user or a GitHub login. */
+  from?: string | undefined
+}
+
+export type InboxHandlerOptions = HandlerAuth & {
+  /** Every message for a stream that no pull has acked yet, oldest first. */
+  pending: (streamId: string) => readonly InboxMessage[] | Promise<readonly InboxMessage[]>
+  /** Mark messages as delivered. Return how many the store removed. */
+  ack: (args: { streamId: string; ids: readonly string[] }) => number | Promise<number>
+}
+
+const idsOf = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const ids = value.filter((id): id is string => typeof id === 'string' && id !== '')
+  return ids.length === value.length ? ids : undefined
+}
+
+/**
+ * A fetch handler for a server that keeps the inbox of a sandboxed agent: `GET ?stream=<id>`
+ * answers what waits, and `POST { streamId, ids }` acks what the sandbox accepted.
+ */
+export const inboxHandler = (options: InboxHandlerOptions) => {
+  return async (request: Request): Promise<Response> => {
+    if (!(await authorized(options, request))) return new Response(null, { status: 401 })
+    if (request.method === 'GET') {
+      const streamId = new URL(request.url).searchParams.get('stream') ?? ''
+      if (streamId === '') return new Response('Expected a stream id.', { status: 400 })
+      return Response.json({ messages: await options.pending(streamId) })
+    }
+    if (request.method !== 'POST') return new Response(null, { status: 405 })
+    const value = await bodyOf(request)
+    if (!isRecord(value) || typeof value.streamId !== 'string' || value.streamId === '') {
+      return new Response('Expected a stream id and ids.', { status: 400 })
+    }
+    const ids = idsOf(value.ids)
+    if (ids === undefined) return new Response('Expected a stream id and ids.', { status: 400 })
+    const acked = await options.ack({ streamId: value.streamId, ids })
+    return Response.json({ acked })
+  }
+}
