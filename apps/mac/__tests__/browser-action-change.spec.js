@@ -1,15 +1,50 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { fakeContents, signInContents, signInItems } from './browser-action-fixture.js'
+import { axTree, fakeContents, signInAx, signInContents } from './browser-action-fixture.js'
+
+const afterButton = () =>
+  axTree([
+    {
+      role: 'RootWebArea',
+      name: 'Sign in',
+      backend: 1,
+      children: [
+        { role: 'heading', name: 'Welcome back', backend: 2, props: { level: 1 } },
+        {
+          role: 'navigation',
+          name: '',
+          backend: 3,
+          children: [
+            { role: 'link', name: 'Docs', backend: 4 },
+            { role: 'link', name: 'Pricing', backend: 5 },
+          ],
+        },
+        {
+          role: 'main',
+          name: '',
+          backend: 6,
+          children: [
+            { role: 'StaticText', name: 'Atlas loads MCP servers from …', backend: 7 },
+            {
+              role: 'textbox',
+              name: 'Email',
+              value: 'a@b.co',
+              backend: 8,
+              props: { required: 'true' },
+            },
+            { role: 'checkbox', name: 'Remember me', backend: 9, props: { checked: 'false' } },
+            { role: 'button', name: 'Continue', backend: 10 },
+          ],
+        },
+      ],
+    },
+  ])
 
 describe('what changed', () => {
   test('reports lines that arrived and left on the same document', async () => {
     const { contents, state } = signInContents()
-    state.afterItems = [
-      ...signInItems.slice(0, -1),
-      { depth: 1, kind: 'control', line: 'button "Continue" @e12' },
-    ]
+    state.afterAx = afterButton()
     const result = await runBrowserAction({
       webContents: contents,
       input: { action: 'click', x: 10, y: 10 },
@@ -18,15 +53,30 @@ describe('what changed', () => {
       [
         'Clicked 10, 10.',
         'New on the page:',
-        '- button "Continue" @e12',
+        '- button "Continue" @e7',
         '1 line left the page.',
       ].join('\n'),
     )
   })
 
+  test('keeps the ref of a node that stayed on the page', async () => {
+    const { contents, state } = signInContents()
+    state.afterAx = signInAx()
+    const first = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const second = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    expect(second.message).toBe(first.message)
+  })
+
   test('falls back to a fresh snapshot when most of the page changed', async () => {
     const { contents, state } = signInContents()
-    state.afterItems = [{ depth: 0, kind: 'heading', line: 'heading "Settings" [h1]' }]
+    state.afterAx = axTree([
+      {
+        role: 'RootWebArea',
+        name: 'Settings',
+        backend: 1,
+        children: [{ role: 'heading', name: 'Settings', backend: 2, props: { level: 1 } }],
+      },
+    ])
     const result = await runBrowserAction({
       webContents: contents,
       input: { action: 'click', x: 10, y: 10 },

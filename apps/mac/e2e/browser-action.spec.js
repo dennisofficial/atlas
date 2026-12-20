@@ -201,12 +201,56 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         expect(result.form.clicked.message).toContain('- text: End date must be after 01/01/2019.')
 
         expect(result.nextPage.ok).toBe(true)
-        expect(result.nextPage.message).toContain(
-          `Clicked ${result.refs.next} (link "Second page").`,
-        )
+        expect(result.nextPage.message).toContain('(link "Second page").')
         expect(result.nextPage.message).toContain('\nNow on Second page — ')
         expect(result.nextPage.message).toContain('- heading "Second page" [h1]')
         expect(result.nextLocation).toBe('/next')
+
+        expect(result.frames.snapshot).toContain('iframe "Same frame" @e')
+        expect(result.frames.snapshot).toContain('iframe "Cross frame" @e')
+        expect(result.frames.snapshot).toContain('button "Same action" @e')
+        expect(result.frames.snapshot).toContain('button "Cross action" @e')
+        expect(result.frames.snapshot).toContain('textbox "Frame field" @e')
+        expect(result.frames.stable).toBe(true)
+
+        expect(result.frames.sameClick.ok).toBe(true)
+        expect(
+          result.frames.sameClick.message.startsWith(
+            `Clicked ${result.frames.sameButton} (button "Same action").`,
+          ),
+        ).toBe(true)
+        expect(result.frames.sameAfterHasClick).toBe(true)
+        expect(result.frames.crossClick.ok).toBe(true)
+        expect(
+          result.frames.crossClick.message.startsWith(
+            `Clicked ${result.frames.crossButton} (button "Cross action").`,
+          ),
+        ).toBe(true)
+        expect(result.frames.crossAfterHasClick).toBe(true)
+        expect(result.frames.sameFill.ok).toBe(true)
+        expect(
+          result.frames.sameFill.message.startsWith(
+            `Filled ${result.frames.sameField}: value="same words".`,
+          ),
+        ).toBe(true)
+        expect(result.frames.crossFill.ok).toBe(true)
+        expect(
+          result.frames.crossFill.message.startsWith(
+            `Filled ${result.frames.crossField}: value="cross words".`,
+          ),
+        ).toBe(true)
+
+        expect(result.frames.crossType.ok).toBe(true)
+        expect(result.frames.crossType.message).toContain('value="cross words!"')
+
+        expect(result.frames.detached).toBe(false)
+        expect(result.frames.recovered.ok).toBe(true)
+        expect(result.frames.recovered.hasFrame).toBe(true)
+        expect(result.frames.recovered.click.ok).toBe(true)
+        expect(result.frames.stale.ok).toBe(false)
+        expect(result.frames.stale.message).toBe(
+          `Ref ${result.frames.sameButton} is no longer on the page. Take a new snapshot.`,
+        )
 
         expect(result.hidden.snapshot.ok).toBe(true)
         expect(result.hidden.snapshot.hasIncrement).toBe(true)

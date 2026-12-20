@@ -1,7 +1,7 @@
 import { BrowserActionError } from './browser-action-page.js'
 import { CHANGE_CAP, changeOf, formatSnapshot, comparableOf } from './browser-snapshot.js'
+import { snapshotDataOf } from './browser-cdp-snapshot.js'
 import { runInWorld } from './browser-action-world.js'
-import { snapshotWalker } from './browser-snapshot-walker.js'
 
 export const NAVIGATION_WINDOW_MS = 300
 
@@ -150,7 +150,7 @@ const urlOf = (webContents) => {
 }
 
 export const newDocumentOf = async ({ webContents, signal }) => {
-  const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
+  const data = await snapshotDataOf({ webContents })
   const title =
     data !== null && typeof data.title === 'string' && data.title !== ''
       ? data.title
@@ -162,7 +162,7 @@ export const newDocumentOf = async ({ webContents, signal }) => {
 
 export const baselineOf = async ({ webContents, signal }) => {
   try {
-    const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
+    const data = await snapshotDataOf({ webContents })
     return comparableOf(data)
   } catch {
     return undefined
@@ -187,9 +187,7 @@ export const messageAfterAction = async ({ webContents, signal, head, before, wa
   if (before === undefined) return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   let after
   try {
-    after = comparableOf(
-      await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal }),
-    )
+    after = comparableOf(await snapshotDataOf({ webContents }))
   } catch {
     return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   }
@@ -200,7 +198,7 @@ export const messageAfterAction = async ({ webContents, signal, head, before, wa
   if (change.kind !== 'fallback') {
     parts.push(change.text)
   } else {
-    const data = await runInWorld({ webContents, fn: snapshotWalker, args: [null], signal })
+    const data = await snapshotDataOf({ webContents })
     parts.push(change.text, formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false }))
   }
   if (settled.stillLoading) parts.push(STILL_LOADING)

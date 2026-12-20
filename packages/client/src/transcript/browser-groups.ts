@@ -1,9 +1,6 @@
-import {
-  EBrowserAction,
-  browserActivitySchema,
-  type BrowserActivity,
-} from '@dltech/atlas-protocol/mac-link'
+import { browserActivitySchema, type BrowserActivity } from '@dltech/atlas-protocol/mac-link'
 
+import { BROWSER_TITLE, STOPPED, WAITING, wordingOf, type Wording } from './browser-wording'
 import { ECallState, settled, type ToolCall } from './tool-runs'
 import { BROWSER_TOOL } from './tools/call-kind'
 import { bareHostOf, inputOf, outputOf, str } from './tools/reading'
@@ -32,75 +29,6 @@ export type BrowserSegment =
 export type BrowserGrouping = { active?: boolean | undefined }
 
 export const isBrowserCall = (call: ToolCall): boolean => call.name === BROWSER_TOOL
-
-type Wording = { done: string; under: string; failed: string }
-
-const WORDING: Record<EBrowserAction, Wording> = {
-  [EBrowserAction.Tabs]: {
-    done: 'Listed the open tabs',
-    under: 'Listing the open tabs',
-    failed: 'Could not list the tabs',
-  },
-  [EBrowserAction.Open]: {
-    done: 'Opened a tab',
-    under: 'Opening a tab',
-    failed: 'Could not open a tab',
-  },
-  [EBrowserAction.Snapshot]: {
-    done: 'Read the page',
-    under: 'Reading the page',
-    failed: 'Could not read the page',
-  },
-  [EBrowserAction.Inspect]: {
-    done: 'Read the page',
-    under: 'Reading the page',
-    failed: 'Could not read the page',
-  },
-  [EBrowserAction.Screenshot]: {
-    done: 'Took a screenshot',
-    under: 'Taking a screenshot',
-    failed: 'Could not take a screenshot',
-  },
-  [EBrowserAction.Navigate]: {
-    done: 'Opened the page',
-    under: 'Opening the page',
-    failed: 'Could not open the page',
-  },
-  [EBrowserAction.Click]: { done: 'Clicked', under: 'Clicking', failed: 'Could not click' },
-  [EBrowserAction.Hover]: { done: 'Hovered', under: 'Hovering', failed: 'Could not hover' },
-  [EBrowserAction.Fill]: {
-    done: 'Filled a field',
-    under: 'Filling a field',
-    failed: 'Could not fill the field',
-  },
-  [EBrowserAction.Type]: { done: 'Typed', under: 'Typing', failed: 'Could not type' },
-  [EBrowserAction.Select]: {
-    done: 'Chose an option',
-    under: 'Choosing an option',
-    failed: 'Could not choose the option',
-  },
-  [EBrowserAction.Press]: {
-    done: 'Pressed a key',
-    under: 'Pressing a key',
-    failed: 'Could not press the key',
-  },
-  [EBrowserAction.Scroll]: { done: 'Scrolled', under: 'Scrolling', failed: 'Could not scroll' },
-}
-
-const UNKNOWN: Wording = {
-  done: 'Used the browser',
-  under: 'Using the browser',
-  failed: 'The browser call failed',
-}
-
-const WAITING = 'Waiting for the browser'
-
-const STOPPED = 'Did not finish'
-
-const BROWSER_TITLE = 'Browser'
-
-const wordingOf = (action: string): Wording =>
-  (WORDING as Record<string, Wording>)[action] ?? UNKNOWN
 
 function parseJson(text: string): unknown {
   try {
@@ -153,7 +81,7 @@ function factOf(args: { call: ToolCall; active: boolean }): BrowserFact {
     call.state === ECallState.Failed ||
     call.state === ECallState.Denied ||
     (call.state === ECallState.Ok && output.ok === false)
-  const wording = wordingOf(str(input.action) ?? '')
+  const wording = wordingOf(input)
   const label = labelOf({ active: args.active, done: settled(call), running, failed, wording })
 
   return {

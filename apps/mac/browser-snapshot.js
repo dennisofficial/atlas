@@ -1,6 +1,6 @@
 import { BrowserActionError } from './browser-action-page.js'
-import { runInWorld } from './browser-action-world.js'
-import { snapshotWalker } from './browser-snapshot-walker.js'
+import { refTargetOf, staleRefMessage } from './browser-cdp-refs.js'
+import { snapshotDataOf } from './browser-cdp-snapshot.js'
 
 export const SNAPSHOT_CAP = 6000
 
@@ -149,10 +149,18 @@ export const changeOf = ({ before, after }) => {
 }
 
 export const snapshotOf = async ({ webContents, input, signal }) => {
+  if (signal?.aborted === true) throw new BrowserActionError('Cancelled')
   const raw = input?.ref
   const scope = typeof raw === 'string' ? raw.replace(/^@/, '') : null
-  const data = await runInWorld({ webContents, fn: snapshotWalker, args: [scope], signal })
+  const scoped =
+    scope === null
+      ? undefined
+      : await refTargetOf({ webContents, ref: scope }).then((target) => ({
+          frameId: target.record.frameId,
+          backendNodeId: target.record.backendNodeId,
+        }))
+  const data = await snapshotDataOf({ webContents, scoped })
   if (data !== null && typeof data === 'object' && data.missing === true)
-    throw new BrowserActionError(`Ref ${scope} is no longer on the page. Take a new snapshot.`)
+    throw new BrowserActionError(staleRefMessage(scope))
   return { message: formatSnapshot({ data, full: input?.full === true }) }
 }

@@ -1,7 +1,27 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { fakeContents, inputTypesOf, pointerOf } from './browser-action-fixture.js'
+import {
+  fakeContents,
+  inputTypesOf,
+  methodCallsOf,
+  pointerOf,
+  signInContents,
+} from './browser-action-fixture.js'
+
+const refOf = (message, pattern) => {
+  const match = new RegExp(pattern).exec(message)
+  return match?.[1]
+}
+
+const withRef = async (pattern) => {
+  const fake = signInContents()
+  const snapshot = await runBrowserAction({
+    webContents: fake.contents,
+    input: { action: 'snapshot' },
+  })
+  return { ...fake, ref: refOf(snapshot.message, pattern) }
+}
 
 describe('navigate', () => {
   test('loads an HTTP URL and reports the page it landed on', async () => {
@@ -64,36 +84,33 @@ describe('click and hover', () => {
   })
 
   test('clicks a ref at its resolved point', async () => {
-    const { contents, state } = fakeContents()
-    state.point = { x: 120, y: 240, describe: 'button "Sign in"' }
+    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    state.point = { x: 120, y: 240 }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'click', ref: '@e7' },
+      input: { action: 'click', ref: `@${ref}` },
       onPointer: pointerOf(),
     })
     expect(result.ok).toBe(true)
-    expect(result.message).toBe('Clicked e7 (button "Sign in").\nNothing on the page changed.')
+    expect(result.message).toBe(`Clicked ${ref} (button "Sign in").\nNothing on the page changed.`)
     expect(state.inputs.at(-1)).toMatchObject({ x: 120, y: 240 })
   })
 
-  test('aims again at the ref right before it presses, without scrolling the page back', async () => {
-    const { contents, state } = fakeContents()
-    const points = [
-      { x: 120, y: 240, describe: 'button "Sign in"' },
-      { x: 120, y: 90, describe: 'button "Sign in"' },
+  test('aims again at the ref right before it presses, without scrolling twice', async () => {
+    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    state.points = [
+      { x: 120, y: 240 },
+      { x: 120, y: 90 },
     ]
-    state.points = points
     const pointer = pointerOf()
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'click', ref: 'e7' },
+      input: { action: 'click', ref },
       onPointer: pointer,
     })
     expect(result.ok).toBe(true)
-    expect(state.worldCalls.filter((call) => call.name === 'resolvePoint')).toEqual([
-      { name: 'resolvePoint', args: [{ ref: 'e7', keepScroll: false }] },
-      { name: 'resolvePoint', args: [{ ref: 'e7', keepScroll: true }] },
-    ])
+    expect(methodCallsOf(state, 'DOM.scrollIntoViewIfNeeded').length).toBe(1)
+    expect(methodCallsOf(state, 'DOM.getContentQuads').length).toBe(2)
     expect(state.inputs).toEqual([
       { type: 'mouseMove', x: 120, y: 240 },
       { type: 'mouseMove', x: 120, y: 90 },
@@ -104,28 +121,29 @@ describe('click and hover', () => {
   })
 
   test('does not press when the ref is covered by the time it would', async () => {
-    const { contents, state } = fakeContents()
-    const points = [
-      { x: 120, y: 240, describe: 'button "Sign in"' },
-      { error: 'Ref e7 is covered by another element' },
+    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    state.points = [
+      { x: 120, y: 240 },
+      { x: 120, y: 90 },
     ]
-    state.points = points
+    state.hits = [{ target: true }, { backendNodeId: 777 }]
+    state.overlaps = false
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'click', ref: 'e7' },
+      input: { action: 'click', ref },
     })
-    expect(result).toEqual({ ok: false, message: 'Ref e7 is covered by another element' })
+    expect(result).toEqual({ ok: false, message: `Ref ${ref} is covered by another element` })
     expect(inputTypesOf(state)).toEqual(['mouseMove'])
   })
 
-  test('reports a ref that cannot be clicked', async () => {
-    const { contents, state } = fakeContents()
-    state.point = { error: 'Ref e7 is covered by another element' }
+  test('reports a ref with no visible area', async () => {
+    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    state.point = { error: 'no area' }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'click', ref: 'e7' },
+      input: { action: 'click', ref },
     })
-    expect(result).toEqual({ ok: false, message: 'Ref e7 is covered by another element' })
+    expect(result).toEqual({ ok: false, message: `Ref ${ref} has no visible area` })
     expect(state.inputs).toEqual([])
   })
 

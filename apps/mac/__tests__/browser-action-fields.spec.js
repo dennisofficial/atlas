@@ -1,56 +1,72 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { fakeContents } from './browser-action-fixture.js'
+import { fakeContents, methodCallsOf, signInContents } from './browser-action-fixture.js'
+
+const refOf = (message, pattern) => new RegExp(pattern).exec(message)?.[1]
+
+const withRef = async (pattern) => {
+  const fake = signInContents()
+  const snapshot = await runBrowserAction({
+    webContents: fake.contents,
+    input: { action: 'snapshot' },
+  })
+  return { ...fake, ref: refOf(snapshot.message, pattern) }
+}
+
+const callNames = (state) =>
+  methodCallsOf(state, 'Runtime.callFunctionOn').map(
+    (call) => /function (atlas\w+)/.exec(call.params.functionDeclaration)?.[1],
+  )
 
 describe('fill, type and select', () => {
   test('focuses the field, replaces its text and reads the value back', async () => {
-    const { contents, state } = fakeContents()
+    const { contents, state, ref } = await withRef('textbox "Email" @(e\\d+)')
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'fill', ref: 'e3', text: 'hello@example.com' },
+      input: { action: 'fill', ref, text: 'hello@example.com' },
     })
-    expect(result.message).toBe('Filled e3: value="hello".\nNothing on the page changed.')
+    expect(result.message).toBe(`Filled ${ref}: value="hello".\nNothing on the page changed.`)
     expect(state.focused).toBe(1)
-    expect(state.worldCalls).toContainEqual({
-      name: 'focusField',
-      args: [{ ref: 'e3', select: true }],
-    })
+    expect(callNames(state)).toContain('atlasFocus')
+    expect(callNames(state)).toContain('atlasRead')
     expect(state.typed).toEqual(['hello@example.com'])
   })
 
   test('clears a field with empty text through delete', async () => {
-    const { contents, state } = fakeContents()
-    state.focus = { ok: true, password: false }
+    const { contents, state, ref } = await withRef('textbox "Email" @(e\\d+)')
+    state.focus = { focused: true, password: false }
     state.field = { value: '', length: 0, password: false }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'fill', ref: 'e3', text: '' },
+      input: { action: 'fill', ref, text: '' },
     })
-    expect(result.message).toBe('Filled e3: value="".\nNothing on the page changed.')
+    expect(result.message).toBe(`Filled ${ref}: value="".\nNothing on the page changed.`)
     expect(state.deleted).toBe(1)
     expect(state.typed).toEqual([])
   })
 
   test('never reads a password value back', async () => {
-    const { contents, state } = fakeContents()
+    const { contents, state, ref } = await withRef('textbox "Email" @(e\\d+)')
     state.field = { value: '', length: 9, password: true }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'fill', ref: 'e4', text: 'hunter2!!' },
+      input: { action: 'fill', ref, text: 'hunter2!!' },
     })
-    expect(result.message).toBe('Filled e4 (password, 9 characters).\nNothing on the page changed.')
+    expect(result.message).toBe(
+      `Filled ${ref} (password, 9 characters).\nNothing on the page changed.`,
+    )
     expect(result.message).not.toContain('hunter2')
   })
 
   test('reports a field that cannot take focus', async () => {
-    const { contents, state } = fakeContents()
-    state.focus = { error: 'Ref e3 cannot take focus' }
+    const { contents, state, ref } = await withRef('textbox "Email" @(e\\d+)')
+    state.focus = { focused: false, password: false }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'fill', ref: 'e3', text: 'x' },
+      input: { action: 'fill', ref, text: 'x' },
     })
-    expect(result).toEqual({ ok: false, message: 'Ref e3 cannot take focus' })
+    expect(result).toEqual({ ok: false, message: `Ref ${ref} cannot take focus` })
     expect(state.typed).toEqual([])
   })
 
@@ -64,13 +80,13 @@ describe('fill, type and select', () => {
     expect(plain.state.focused).toBe(1)
     expect(plain.state.typed).toEqual(['hello world'])
 
-    const withRef = fakeContents()
+    const withAriaRef = fakeContents()
     await runBrowserAction({
-      webContents: withRef.contents,
+      webContents: withAriaRef.contents,
       input: { action: 'type', ref: 'e7', text: 'hi' },
     })
-    expect(withRef.state.worldCalls.some((call) => call.name === 'focusField')).toBe(false)
-    expect(withRef.state.typed).toEqual(['hi'])
+    expect(methodCallsOf(withAriaRef.state, 'Runtime.callFunctionOn')).toEqual([])
+    expect(withAriaRef.state.typed).toEqual(['hi'])
   })
 
   test('rejects empty text', async () => {
@@ -83,27 +99,38 @@ describe('fill, type and select', () => {
   })
 
   test('selects an option by value or label', async () => {
-    const { contents, state } = fakeContents()
-    state.option = { ok: true, label: 'Canada' }
+    const { contents, state, ref } = await withRef('checkbox "Remember me" @(e\\d+)')
+    state.option = { label: 'Canada' }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'select', ref: 'e9', text: 'ca' },
+      input: { action: 'select', ref, text: 'ca' },
     })
-    expect(result.message).toBe('Selected "Canada" in e9.\nNothing on the page changed.')
-    expect(state.worldCalls).toContainEqual({
-      name: 'chooseOption',
-      args: [{ ref: 'e9', text: 'ca' }],
-    })
+    expect(result.message).toBe(`Selected "Canada" in ${ref}.\nNothing on the page changed.`)
+    expect(callNames(state)).toContain('atlasChoose')
   })
 
   test('reports a select without that option', async () => {
-    const { contents, state } = fakeContents()
-    state.option = { error: 'Ref e9 has no option matching that text' }
+    const { contents, state, ref } = await withRef('checkbox "Remember me" @(e\\d+)')
+    state.option = { error: 'none', names: '"United States", "Canada"' }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'select', ref: 'e9', text: 'Mars' },
+      input: { action: 'select', ref, text: 'Mars' },
     })
-    expect(result).toEqual({ ok: false, message: 'Ref e9 has no option matching that text' })
+    expect(result).toEqual({
+      ok: false,
+      message: `Ref ${ref} has no option "Mars". Pick one by its label: "United States", "Canada".`,
+    })
+  })
+
+  test('reports a ref that is not a native select', async () => {
+    const { contents, state, ref } = await withRef('checkbox "Remember me" @(e\\d+)')
+    state.option = { notSelect: true }
+    const result = await runBrowserAction({
+      webContents: contents,
+      input: { action: 'select', ref, text: 'ca' },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('is not a native select')
   })
 })
 
@@ -128,7 +155,7 @@ describe('press and scroll', () => {
       webContents: contents,
       input: { action: 'press', ref: 'e5', key: 'Enter' },
     })
-    expect(state.worldCalls.some((call) => call.name === 'focusField')).toBe(false)
+    expect(methodCallsOf(state, 'Runtime.callFunctionOn')).toEqual([])
     expect(state.inputs[0]).toEqual({ type: 'keyDown', keyCode: 'Enter' })
   })
 
@@ -165,14 +192,15 @@ describe('press and scroll', () => {
   })
 
   test('scrolls a ref into view', async () => {
-    const { contents, state } = fakeContents()
+    const { contents, state, ref } = await withRef('textbox "Email" @(e\\d+)')
     state.scrollTo = { x: 0, y: 1240 }
     const result = await runBrowserAction({
       webContents: contents,
-      input: { action: 'scroll', ref: 'e11' },
+      input: { action: 'scroll', ref },
     })
-    expect(result).toEqual({ ok: true, message: 'Scrolled to 1240.', host: 'example.com' })
+    expect(result).toEqual({ ok: true, message: 'Scrolled to 1240.', host: 'example.org' })
     expect(state.inputs).toEqual([])
+    expect(callNames(state)).toContain('atlasScroll')
   })
 
   test('scrolls at an explicit point', async () => {

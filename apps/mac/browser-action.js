@@ -1,4 +1,12 @@
-import { clickAt, hoverAt, pressKey, scrollBy, typeText } from './browser-action-input.js'
+import {
+  clearText,
+  clickAt,
+  hoverAt,
+  insertText,
+  pressKey,
+  scrollBy,
+  typeText,
+} from './browser-action-input.js'
 import { navigateTo } from './browser-action-navigate.js'
 import { openAction } from './browser-action-open.js'
 import {
@@ -68,7 +76,7 @@ const pointOfRef = async ({ webContents, input, signal }) => {
 }
 
 const targetInputOf = ({ input, point }) =>
-  point === undefined ? input : { ...input, x: point.x, y: point.y }
+  point === undefined ? input : { ...input, x: point.x, y: point.y, input: point.input }
 
 const watched = async ({ webContents, run }) => {
   const watch = navigationWatch({ webContents })
@@ -128,14 +136,11 @@ const fillAction = ({ webContents, input, signal }) =>
     run: async (watch) => {
       const before = await baselineOf({ webContents, signal })
       const ref = refOf(input)
-      webContents.focus?.()
-      await focusRef({ webContents, ref, signal, select: true })
+      if (ref !== undefined) webContents.focus?.()
+      const focus = await focusRef({ webContents, ref, signal, select: true })
       const text = typeof input?.text === 'string' ? input.text : ''
-      if (text === '') {
-        if (typeof webContents.delete === 'function') webContents.delete()
-      } else {
-        await webContents.insertText(text)
-      }
+      if (text === '') await clearText({ webContents, input: focus.input })
+      else await insertText({ webContents, text, input: focus.input })
       let field = await refValueOf({ webContents, ref, signal, limit: 40 })
       for (let attempt = 0; attempt < 10 && field.length !== text.length; attempt += 1) {
         await delay(20, signal)

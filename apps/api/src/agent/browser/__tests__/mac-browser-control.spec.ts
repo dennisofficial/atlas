@@ -91,6 +91,33 @@ describe('the Mac browser control', () => {
     expect(channel.closed).toBe(true)
   })
 
+  it('sends uploaded file bytes with the request', async () => {
+    const channel = new FakeChannel((message) =>
+      channel.deliver({
+        jsonrpc: '2.0',
+        id: message.id,
+        result: { ok: true, message: 'Uploaded report.pdf' },
+      }),
+    )
+    const actor = macBrowserControlOf({ macLink: macLinkOf({ channel }) }).of({
+      sessionId: 'session-1',
+      userId: 'user-1',
+    })
+
+    await actor.run({
+      ...runArgs(),
+      input: { action: EBrowserAction.Upload, tabId: 'tab-1', ref: 'e4', paths: ['report.pdf'] },
+      files: [{ name: 'report.pdf', mimeType: 'application/pdf', base64: 'AQID' }],
+    })
+
+    expect(channel.sent[0]?.params).toEqual({
+      sessionId: 'session-1',
+      callId: 'call-1',
+      input: { action: EBrowserAction.Upload, tabId: 'tab-1', ref: 'e4', paths: ['report.pdf'] },
+      files: [{ name: 'report.pdf', mimeType: 'application/pdf', base64: 'AQID' }],
+    })
+  })
+
   it('reports the activity once the Mac executor starts', async () => {
     const activity: BrowserActivity = { tabId: 'tab-1', host: 'example.com' }
     const started: BrowserActivity[] = []

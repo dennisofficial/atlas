@@ -1,186 +1,231 @@
 import { BrowserActionError } from './browser-action-page.js'
-import { runInWorld } from './browser-action-world.js'
+import {
+  atlasChoose,
+  atlasFocus,
+  atlasOverlaps,
+  atlasRead,
+  atlasScroll,
+} from './browser-action-refs-fns.js'
+import { callOnRef, callOnRefWithNode, refTargetOf, resolveObjectOf } from './browser-cdp-refs.js'
+import {
+  frameOffsetOf,
+  frameOwnerBackendOf,
+  frameStateOf,
+  frameViewportOf,
+  mainScrollOf,
+  quadRectOf,
+} from './browser-cdp-frames.js'
+import { viewportOf } from './browser-action-world.js'
+import { inputSessionOf } from './browser-cdp-input.js'
 
 export const VALUE_LIMIT = 40
 
-const missing = (ref) => `Ref ${ref} is no longer on the page. Take a new snapshot.`
+const sendOf = (frameState) => (method, params, sessionId) =>
+  frameState.cdp.send(method, params, sessionId)
 
-export const resolvePoint = ({ ref, keepScroll }) => {
-  const el = globalThis.atlasPageLookup(ref)
-  if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  const shown = el.getBoundingClientRect()
-  const inView =
-    shown.width >= 1 &&
-    shown.height >= 1 &&
-    shown.top >= 0 &&
-    shown.left >= 0 &&
-    shown.bottom <= window.innerHeight &&
-    shown.right <= window.innerWidth
-  if (!(keepScroll === true && inView))
-    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-  const rect = el.getBoundingClientRect()
-  const left = Math.max(0, rect.left)
-  const top = Math.max(0, rect.top)
-  const right = Math.min(window.innerWidth, rect.right)
-  const bottom = Math.min(window.innerHeight, rect.bottom)
-  if (rect.width < 1 || rect.height < 1 || right - left < 1 || bottom - top < 1)
-    return { error: `Ref ${ref} has no visible area` }
-  const x = (left + right) / 2
-  const y = (top + bottom) / 2
-  let hit = document.elementFromPoint(x, y)
-  while (hit !== null && hit.shadowRoot !== null) {
-    const inner = hit.shadowRoot.elementFromPoint(x, y)
-    if (inner === null || inner === hit) break
-    hit = inner
+const insideOf = ({ rect, size }) =>
+  rect.x >= 0 &&
+  rect.y >= 0 &&
+  rect.x + rect.width <= size.width &&
+  rect.y + rect.height <= size.height
+
+const clipOf = ({ rect, size }) => {
+  const left = Math.max(0, rect.x)
+  const top = Math.max(0, rect.y)
+  const right = Math.min(size.width, rect.x + rect.width)
+  const bottom = Math.min(size.height, rect.y + rect.height)
+  if (right - left < 1 || bottom - top < 1) return undefined
+  return { x: (left + right) / 2, y: (top + bottom) / 2 }
+}
+
+const localCentreOf = async ({ frameState, record, sessionId, frameId, keepScroll, ref }) => {
+  const send = sendOf(frameState)
+  const measured = async () => {
+    const quads = await send(
+      'DOM.getContentQuads',
+      { backendNodeId: record.backendNodeId },
+      sessionId,
+    )
+    return quadRectOf(quads?.quads)
   }
-  const composedAncestorOf = (ancestor, node) => {
-    let current = node
-    while (current !== null && current !== undefined) {
-      if (current === ancestor) return true
-      current = current.assignedSlot ?? current.parentNode ?? current.host ?? null
+  let rect = keepScroll === true ? await measured() : undefined
+  const size = await frameViewportOf({ frameState, frameId })
+  if (rect === undefined || size === undefined || !insideOf({ rect, size })) {
+    try {
+      await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: record.backendNodeId }, sessionId)
+    } catch {
+      throw new BrowserActionError(`Ref ${ref} has no visible area`)
     }
-    return false
+    rect = await measured()
   }
-  const inside = hit !== null && (composedAncestorOf(el, hit) || composedAncestorOf(hit, el))
-  if (!inside) return { error: `Ref ${ref} is covered by another element` }
-  return { x: Math.round(x), y: Math.round(y), describe: globalThis.atlasPageDescribe(el) }
+  if (rect === undefined || rect.width < 1 || rect.height < 1)
+    throw new BrowserActionError(`Ref ${ref} has no visible area`)
+  const viewport = size ?? { width: rect.x + rect.width, height: rect.y + rect.height }
+  const centre = clipOf({ rect, size: viewport })
+  if (centre === undefined) throw new BrowserActionError(`Ref ${ref} has no visible area`)
+  return centre
 }
 
-export const focusField = ({ ref, select }) => {
-  const el = globalThis.atlasPageLookup(ref)
-  if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-  el.focus()
-  if (select === true) {
-    if (typeof el.select === 'function') el.select()
-    else if (el.isContentEditable === true) {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      const selection = window.getSelection()
-      if (selection !== null) {
-        selection.removeAllRanges()
-        selection.addRange(range)
-      }
-    }
+const ancestorOwnerBackendsOf = async ({ frameState, frameId }) => {
+  const owners = []
+  let current = frameState.frames.get(frameId)
+  for (
+    let step = 0;
+    step < 32 && current !== undefined && current.parentId !== undefined;
+    step += 1
+  ) {
+    const owner = await frameOwnerBackendOf({ frameState, frameId: current.frameId })
+    if (owner !== undefined) owners.push(owner)
+    current = frameState.frames.get(current.parentId)
   }
-  if (globalThis.atlasPageActive() !== el) return { error: `Ref ${ref} cannot take focus` }
-  const password = el.tagName === 'INPUT' && el.type === 'password'
-  return { ok: true, password }
+  return owners
 }
 
-export const readField = ({ ref, limit }) => {
-  const el = globalThis.atlasPageLookup(ref)
-  if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  const password = el.tagName === 'INPUT' && el.type === 'password'
-  const raw = typeof el.value === 'string' ? el.value : (el.textContent ?? '')
-  const value = password
-    ? ''
-    : globalThis.atlasPageCap(globalThis.atlasPageSquash(raw), Number(limit))
-  return { value, length: raw.length, password }
-}
+const coveredOf = ({ hitBackend, hitFrame, record }) =>
+  hitBackend !== record.backendNodeId && hitFrame !== undefined && hitFrame !== record.frameId
 
-export const chooseOption = ({ ref, text }) => {
-  const el = globalThis.atlasPageLookup(ref)
-  if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  if (el.tagName !== 'SELECT')
-    return {
-      error: `Ref ${ref} is not a native select. Click it to open its list, then snapshot to find the option.`,
-    }
-  const labelOf = (option) => globalThis.atlasPageSquash(option.label || option.textContent)
-  const wanted = globalThis.atlasPageSquash(text).toLowerCase()
-  const options = Array.from(el.options).filter((option) => !option.disabled)
-  const containing =
-    wanted === '' ? [] : options.filter((option) => labelOf(option).toLowerCase().includes(wanted))
-  const chosen =
-    options.find((option) => option.value === text) ??
-    options.find((option) => labelOf(option).toLowerCase() === wanted) ??
-    (containing.length === 1 ? containing[0] : undefined)
-  if (chosen === undefined) {
-    const listed = (containing.length > 1 ? containing : options).slice(0, 60)
-    const names = listed.map((option) => `"${labelOf(option)}"`).join(', ')
-    const rest = (containing.length > 1 ? containing : options).length - listed.length
-    const more = rest > 0 ? ` and ${rest} more` : ''
-    const head =
-      containing.length > 1
-        ? `"${text}" matches several options in ${ref}`
-        : `Ref ${ref} has no option "${text}"`
-    return { error: `${head}. Pick one by its label: ${names}${more}.` }
+const hitIsInsideOf = async ({ frameState, record, sessionId, hitBackend }) => {
+  try {
+    const targetObject = await resolveObjectOf({ frameState, record, sessionId })
+    const hit = await frameState.cdp.send(
+      'DOM.resolveNode',
+      { backendNodeId: hitBackend },
+      sessionId,
+    )
+    const hitObject = hit?.object?.objectId
+    if (typeof hitObject !== 'string') return hitBackend === record.backendNodeId
+    return (
+      (await callOnRefWithNode({
+        frameState,
+        objectId: targetObject,
+        otherObjectId: hitObject,
+        declaration: atlasOverlaps,
+        sessionId,
+      })) === true
+    )
+  } catch {
+    return hitBackend === record.backendNodeId
   }
-  chosen.selected = true
-  el.dispatchEvent(new Event('input', { bubbles: true }))
-  el.dispatchEvent(new Event('change', { bubbles: true }))
-  return { ok: true, label: labelOf(chosen) }
-}
-
-export const scrollToRef = (ref) => {
-  const el = globalThis.atlasPageLookup(ref)
-  if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-  return { x: Math.round(window.scrollX), y: Math.round(window.scrollY) }
-}
-
-const outcomeOf = ({ outcome, ref }) => {
-  if (outcome === null || typeof outcome !== 'object') throw new BrowserActionError(missing(ref))
-  if (typeof outcome.error === 'string') throw new BrowserActionError(outcome.error)
-  return outcome
 }
 
 export const refPointOf = async ({ webContents, ref, signal, keepScroll = false }) => {
-  const outcome = outcomeOf({
-    outcome: await runInWorld({
-      webContents,
-      fn: resolvePoint,
-      args: [{ ref, keepScroll }],
-      signal,
-    }),
+  const target = await refTargetOf({ webContents, ref })
+  const { record, frameState, sessionId } = target
+  const local = await localCentreOf({
+    frameState,
+    record,
+    sessionId,
+    frameId: record.frameId,
+    keepScroll,
     ref,
   })
-  if (!Number.isFinite(outcome.x) || !Number.isFinite(outcome.y))
+  const offset = await frameOffsetOf({ frameState, frameId: record.frameId })
+  const x = local.x + offset.x
+  const y = local.y + offset.y
+  const viewport =
+    (await frameViewportOf({ frameState, frameId: frameState.mainFrameId })) ??
+    (await viewportOf({ webContents, signal }))
+  if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height)
     throw new BrowserActionError(`Ref ${ref} has no visible area`)
+  const scroll = await mainScrollOf({ frameState })
+  const hit = await sendOf(frameState)(
+    'DOM.getNodeForLocation',
+    { x: Math.round(x + scroll.x), y: Math.round(y + scroll.y) },
+    undefined,
+  )
+  const hitBackend = Number(hit?.backendNodeId)
+  const hitFrame = typeof hit?.frameId === 'string' ? hit.frameId : undefined
+  let accepted = hitBackend === record.backendNodeId
+  if (!accepted && coveredOf({ hitBackend, hitFrame, record }) === false) {
+    accepted = await hitIsInsideOf({ frameState, record, sessionId, hitBackend })
+  }
+  if (!accepted) {
+    const owners = await ancestorOwnerBackendsOf({ frameState, frameId: record.frameId })
+    accepted = owners.includes(hitBackend)
+  }
+  if (!accepted) throw new BrowserActionError(`Ref ${ref} is covered by another element`)
+  const inputSession = inputSessionOf({ frameState, frameId: record.frameId })
   return {
-    x: Number(outcome.x),
-    y: Number(outcome.y),
-    describe: typeof outcome.describe === 'string' ? outcome.describe : 'element',
+    x: Math.round(x),
+    y: Math.round(y),
+    describe:
+      typeof record.describe === 'string' && record.describe !== '' ? record.describe : 'element',
+    input:
+      inputSession === undefined ? undefined : { sessionId: inputSession, x: local.x, y: local.y },
   }
 }
 
 export const focusRef = async ({ webContents, ref, signal, select }) => {
-  const outcome = outcomeOf({
-    outcome: await runInWorld({
-      webContents,
-      fn: focusField,
-      args: [{ ref, select: select === true }],
-      signal,
-    }),
-    ref,
+  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+  const objectId = await resolveObjectOf({ frameState, record, sessionId })
+  const outcome = await callOnRef({
+    frameState,
+    objectId,
+    declaration: atlasFocus,
+    args: [select === true],
+    sessionId,
   })
-  return { password: outcome.password === true, select: select === true }
+  if (outcome?.focused !== true) throw new BrowserActionError(`Ref ${ref} cannot take focus`)
+  const input = inputSessionOf({ frameState, frameId: record.frameId })
+  return {
+    password: outcome.password === true,
+    select: select === true,
+    input: input === undefined ? undefined : { sessionId: input },
+  }
 }
 
 export const refValueOf = async ({ webContents, ref, signal, limit = VALUE_LIMIT }) => {
-  const outcome = outcomeOf({
-    outcome: await runInWorld({ webContents, fn: readField, args: [{ ref, limit }], signal }),
-    ref,
+  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+  const objectId = await resolveObjectOf({ frameState, record, sessionId })
+  const outcome = await callOnRef({
+    frameState,
+    objectId,
+    declaration: atlasRead,
+    args: [limit],
+    sessionId,
   })
   return {
-    value: typeof outcome.value === 'string' ? outcome.value : '',
-    length: Number(outcome.length) || 0,
-    password: outcome.password === true,
+    value: typeof outcome?.value === 'string' ? outcome.value : '',
+    length: Number(outcome?.length) || 0,
+    password: outcome?.password === true,
   }
 }
 
 export const selectRefOption = async ({ webContents, ref, text, signal }) => {
-  const outcome = outcomeOf({
-    outcome: await runInWorld({ webContents, fn: chooseOption, args: [{ ref, text }], signal }),
-    ref,
+  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+  const objectId = await resolveObjectOf({ frameState, record, sessionId })
+  const outcome = await callOnRef({
+    frameState,
+    objectId,
+    declaration: atlasChoose,
+    args: [ref, typeof text === 'string' ? text : ''],
+    sessionId,
   })
-  return { label: typeof outcome.label === 'string' ? outcome.label : text }
+  if (outcome?.notSelect === true)
+    throw new BrowserActionError(
+      `Ref ${ref} is not a native select. Click it to open its list, then snapshot to find the option.`,
+    )
+  if (typeof outcome?.error === 'string') {
+    const head =
+      outcome.error === 'several'
+        ? `"${text}" matches several options in ${ref}`
+        : `Ref ${ref} has no option "${text}"`
+    throw new BrowserActionError(`${head}. Pick one by its label: ${outcome.names}.`)
+  }
+  return { label: typeof outcome?.label === 'string' ? outcome.label : text }
 }
 
 export const scrollRefIntoView = async ({ webContents, ref, signal }) => {
-  const outcome = outcomeOf({
-    outcome: await runInWorld({ webContents, fn: scrollToRef, args: [ref], signal }),
-    ref,
+  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+  const objectId = await resolveObjectOf({ frameState, record, sessionId })
+  const outcome = await callOnRef({
+    frameState,
+    objectId,
+    declaration: atlasScroll,
+    args: [],
+    sessionId,
   })
-  return { x: Number(outcome.x) || 0, y: Number(outcome.y) || 0 }
+  return { x: Number(outcome?.x) || 0, y: Number(outcome?.y) || 0 }
 }
+
+export const frameStateFor = (webContents) => frameStateOf({ webContents })

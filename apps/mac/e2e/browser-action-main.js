@@ -4,26 +4,44 @@ import { app } from 'electron'
 
 import { runBackgroundChecks, runHiddenChecks } from './browser-action-background.js'
 import { FORM_PAGE } from './browser-action-form-page.js'
+import { runFrameChecks } from './browser-action-frames.js'
 import { runFormChecks } from './browser-action-forms.js'
 import { runScrollDuringClick } from './browser-action-scroll.js'
 import { openBrowserFixture } from './browser-action-pane.js'
-import { NEXT_PAGE, PAGE } from './browser-action-pages.js'
+import { FRAME_PAGE, NEXT_PAGE, PAGE } from './browser-action-pages.js'
 import { refOf, sleep, valueOf, waitUntil } from './browser-action-support.js'
 import { runBrowserAction } from '../browser-action.js'
 
-const serve = () =>
+const serve = (crossOrigin) =>
   new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-      const pages = { '/next': NEXT_PAGE, '/form': FORM_PAGE }
-      response.end(pages[request.url] ?? PAGE)
+      const pages = {
+        '/next': NEXT_PAGE,
+        '/form': FORM_PAGE,
+        '/frame-same': FRAME_PAGE('Same'),
+        '/frame-cross': FRAME_PAGE('Cross'),
+      }
+      response.end((pages[request.url] ?? PAGE).replace('__CROSS__', crossOrigin))
+    })
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve(server))
+  })
+
+const serveCross = () =>
+  new Promise((resolve, reject) => {
+    const server = createServer((request, response) => {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      response.end(FRAME_PAGE('Cross'))
     })
     server.once('error', reject)
     server.listen(0, '127.0.0.1', () => resolve(server))
   })
 
 const run = async () => {
-  const server = await serve()
+  const cross = await serveCross()
+  const crossOrigin = `http://localhost:${cross.address().port}`
+  const server = await serve(crossOrigin)
   const { port } = server.address()
   const url = `http://127.0.0.1:${port}/app`
   const { win, webContents, checkControl, hide, openBackground, close } =
@@ -241,6 +259,14 @@ const run = async () => {
     await runOne({ action: 'navigate', url })
     await sleep(120)
 
+    report.frames = await runFrameChecks({
+      webContents,
+      runOne,
+      nextUrl: `http://127.0.0.1:${port}/next`,
+    })
+    await runOne({ action: 'navigate', url })
+    await sleep(120)
+
     report.hidden = await runHiddenChecks({ webContents, runOne, hide })
     report.background = await runBackgroundChecks({ url, openBackground })
 
@@ -281,6 +307,7 @@ const run = async () => {
   } finally {
     close()
     server.close()
+    cross.close()
   }
   return report
 }

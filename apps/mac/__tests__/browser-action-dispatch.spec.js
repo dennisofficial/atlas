@@ -36,7 +36,7 @@ describe('browser action dispatch', () => {
 
     expect(result.ok).toBe(true)
     expect(result.message.startsWith('Now on Sign in — https://example.org/login')).toBe(true)
-    expect(result.message).toContain('link "Docs" @e3')
+    expect(result.message).toContain('link "Docs" @e2')
     expect(result.host).toBe('example.org')
   })
 })

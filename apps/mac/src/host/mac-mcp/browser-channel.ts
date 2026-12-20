@@ -2,6 +2,7 @@ import {
   browserActivitySchema,
   browserRequestSchema,
   browserResultSchema,
+  type BrowserRequest,
   type JsonRpcMessage,
 } from '@dltech/atlas-protocol/mac-link'
 
@@ -47,7 +48,7 @@ export const openBrowserChannel = (
 
   const run = async (
     id: JsonRpcMessage['id'],
-    request: { sessionId: string; callId: string; input: unknown },
+    request: BrowserRequest,
     controller: AbortController,
   ): Promise<void> => {
     let response: Response

@@ -22,6 +22,8 @@ export const PAGE = `<!doctype html>
 <button id="far" style="position:absolute;left:40px;top:3000px;width:200px;height:40px">Far away</button>
 <div style="position:absolute;top:3100px">Off screen</div>
 <div id="shadow-host" style="position:absolute;left:400px;top:560px"></div>
+<iframe id="same-frame" title="Same frame" src="/frame-same" style="position:absolute;left:600px;top:100px;width:240px;height:100px;border:0"></iframe>
+<iframe id="cross-frame" title="Cross frame" src="__CROSS__" style="position:absolute;left:600px;top:230px;width:240px;height:100px;border:0"></iframe>
 <div hidden>Hidden text</div>
 <div aria-hidden="true">Quiet text</div>
 <button style="position:absolute;left:-100px;top:95px;width:106px;height:30px">Clipped</button>
@@ -66,4 +68,20 @@ export const NEXT_PAGE = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Second page</title></head>
 <body style="margin:0;font-family:sans-serif"><h1>Second page</h1><p>You arrived.</p></body>
+</html>`
+
+export const FRAME_PAGE = (label) => `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>${label} frame</title></head>
+<body style="margin:0;font-family:sans-serif">
+<button id="frame-button" style="display:block;width:200px;height:36px">${label} action</button>
+<input id="frame-field" aria-label="Frame field" style="display:block;width:200px;height:30px" />
+<script>
+  window.frameClicks = 0
+  document.getElementById('frame-button').addEventListener('click', () => {
+    window.frameClicks += 1
+    document.getElementById('frame-button').textContent = '${label} clicked ' + window.frameClicks
+  })
+</script>
+</body>
 </html>`

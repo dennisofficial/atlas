@@ -1,3 +1,63 @@
+export const axTree = (spec) => {
+  let seq = 100
+  const nodes = []
+  const visit = (node, parentId) => {
+    seq += 1
+    const id = String(seq)
+    const entry = { nodeId: id, ignored: node.ignored === true, properties: [] }
+    if (node.role !== undefined) entry.role = { type: 'role', value: node.role }
+    if (node.name !== undefined) entry.name = { type: 'computedString', value: node.name }
+    if (node.value !== undefined) entry.value = { type: 'computedString', value: node.value }
+    if (node.backend !== undefined) entry.backendDOMNodeId = node.backend
+    if (parentId !== undefined) entry.parentId = parentId
+    entry.childIds = (node.children ?? []).map((child) => visit(child, id))
+    for (const [name, value] of Object.entries(node.props ?? {}))
+      entry.properties.push({ name, value: { type: 'booleanOrUndefined', value } })
+    nodes.push(entry)
+    return id
+  }
+  for (const node of spec) visit(node, undefined)
+  return nodes
+}
+
+export const signInAx = () =>
+  axTree([
+    {
+      role: 'RootWebArea',
+      name: 'Sign in',
+      backend: 1,
+      children: [
+        { role: 'heading', name: 'Welcome back', backend: 2, props: { level: 1 } },
+        {
+          role: 'navigation',
+          name: '',
+          backend: 3,
+          children: [
+            { role: 'link', name: 'Docs', backend: 4 },
+            { role: 'link', name: 'Pricing', backend: 5 },
+          ],
+        },
+        {
+          role: 'main',
+          name: '',
+          backend: 6,
+          children: [
+            { role: 'StaticText', name: 'Atlas loads MCP servers from …', backend: 7 },
+            {
+              role: 'textbox',
+              name: 'Email',
+              value: 'a@b.co',
+              backend: 8,
+              props: { required: 'true' },
+            },
+            { role: 'checkbox', name: 'Remember me', backend: 9, props: { checked: 'false' } },
+            { role: 'button', name: 'Sign in', backend: 10, props: { disabled: 'true' } },
+          ],
+        },
+      ],
+    },
+  ])
+
 export const fakeImage = ({ width = 1600, height = 1200 } = {}) => {
   const state = { resized: undefined, quality: undefined }
   const image = {
@@ -15,43 +75,133 @@ export const fakeImage = ({ width = 1600, height = 1200 } = {}) => {
   return { image, state }
 }
 
-const itemsOf = (state) => {
-  state.snapshots += 1
-  if (state.snapshots === 1) return state.items ?? []
-  return state.afterItems ?? state.items ?? []
+const laterOf = (state) => state.snapshots > 1
+
+const frameOf = ({ state, frameId, loaderId, url, parentId, childFrames = [] }) => ({
+  frame: {
+    id: frameId,
+    loaderId,
+    url,
+    ...(parentId === undefined ? {} : { parentId }),
+  },
+  childFrames,
+})
+
+const frameTreeOf = (state, sessionId) => {
+  if (sessionId !== undefined) {
+    return state.sessionTrees?.[sessionId] ?? { frame: { id: sessionId, loaderId: 'L1', url: '' } }
+  }
+  return (
+    state.frameTree ??
+    frameOf({ state, frameId: 'F1', loaderId: state.loaderId ?? 'L1', url: state.url })
+  )
 }
 
-const worldDefault = (state, { name }) => {
-  if (name === 'snapshotWalker') {
-    const items = itemsOf(state)
-    const later = state.snapshots > 1
-    return {
-      items,
-      title:
-        later && state.afterTitle !== undefined ? state.afterTitle : (state.title ?? 'Fixture'),
-      url: later && state.afterUrl !== undefined ? state.afterUrl : state.url,
-      scrollY: 0,
-      scrollMax: state.scrollMax ?? 0,
-    }
-  }
-  if (name === 'quietWhenSettled') return { quiet: state.quiet ?? true }
-  if (name === 'readViewport') return state.size
-  if (name === 'resolvePoint')
-    return state.points?.shift() ?? state.point ?? { x: 10, y: 20, describe: 'button "Go"' }
-  if (name === 'focusField') return state.focus ?? { ok: true, password: false }
-  if (name === 'readField') return state.field ?? { value: 'hello', length: 5, password: false }
-  if (name === 'chooseOption') return state.option ?? { ok: true, label: 'Canada' }
-  if (name === 'scrollToRef') return state.scrollTo ?? { x: 0, y: 120 }
+const axOf = (state, params, sessionId) => {
+  if (params?.frameId !== undefined) return state.frameAx?.[params.frameId] ?? []
+  if (sessionId !== undefined) return state.sessionAx?.[sessionId] ?? []
+  state.snapshots += 1
+  const later = laterOf(state)
+  return (later ? (state.afterAx ?? state.ax) : state.ax) ?? []
+}
+
+const quadsOf = (state, params) => {
+  state.quadsBackend = params.backendNodeId
+  const next = state.points !== undefined ? state.points.shift() : state.point
+  if (next === undefined) return [[0, 0, 10, 0, 10, 10, 0, 10]]
+  if (next.error !== undefined) return []
+  return [
+    [
+      next.x - 5,
+      next.y - 5,
+      next.x + 5,
+      next.y - 5,
+      next.x + 5,
+      next.y + 5,
+      next.x - 5,
+      next.y + 5,
+    ],
+  ]
+}
+
+const callResultOf = (state, params) => {
+  const code = params.functionDeclaration ?? ''
+  if (code.includes('atlasFocus')) return state.focus ?? { focused: true, password: false }
+  if (code.includes('atlasRead'))
+    return state.field ?? { value: 'hello', length: 5, password: false }
+  if (code.includes('atlasChoose')) return state.option ?? { label: 'Canada' }
+  if (code.includes('atlasScroll')) return state.scrollTo ?? { x: 0, y: 120 }
+  if (code.includes('atlasOverlaps')) return state.overlaps ?? true
+  if (code.includes('atlasPageInfo')) return null
   return null
 }
 
-const callOf = (code) => {
-  const name = /atlasPageCall = "(.*?)"/.exec(code)?.[1] ?? ''
-  const mark = '.apply(null, '
-  const tail = code.slice(code.lastIndexOf(mark) + mark.length)
-  const args = JSON.parse(tail.slice(0, tail.lastIndexOf(')')))
-  return { name, args }
+const describedOf = (state, params) => {
+  if (params.nodeId !== undefined && state.nodes?.[params.nodeId] !== undefined)
+    return state.nodes[params.nodeId]
+  const attributes = state.attributes?.[params.backendNodeId] ?? []
+  return {
+    backendNodeId: params.backendNodeId,
+    attributes,
+    ...(state.frameIds?.[params.backendNodeId] === undefined
+      ? {}
+      : { frameId: state.frameIds[params.backendNodeId] }),
+    ...(state.contentDocuments?.[params.backendNodeId] === undefined
+      ? {}
+      : { contentDocument: { nodeId: state.contentDocuments[params.backendNodeId] } }),
+  }
 }
+
+const cdpDefault =
+  (state) =>
+  async ({ method, params, sessionId }) => {
+    if (method === 'Page.getFrameTree') return { frameTree: frameTreeOf(state, sessionId) }
+    if (method === 'Accessibility.getFullAXTree') return { nodes: axOf(state, params, sessionId) }
+    if (method === 'Page.createIsolatedWorld') return { executionContextId: 1 }
+    if (method === 'Runtime.evaluate') {
+      if (String(params.expression).includes('data-atlas-scan'))
+        return { result: { value: { candidates: state.candidates ?? [] } } }
+      if (String(params.expression).includes('innerWidth')) return { result: { value: state.size } }
+      if (String(params.expression).includes('atlasPageInfo')) {
+        state.snapshots += 0
+        return {
+          result: {
+            value: {
+              title:
+                laterOf(state) && state.afterTitle !== undefined
+                  ? state.afterTitle
+                  : (state.title ?? 'Fixture'),
+              url: laterOf(state) && state.afterUrl !== undefined ? state.afterUrl : state.url,
+              scrollY: 0,
+              scrollMax: state.scrollMax ?? 0,
+            },
+          },
+        }
+      }
+      return { result: { value: null } }
+    }
+    if (method === 'DOM.getDocument') return { root: { nodeId: 1, backendNodeId: 1 } }
+    if (method === 'DOM.querySelectorAll') return { nodeIds: [] }
+    if (method === 'DOM.querySelector') return { nodeId: 0 }
+    if (method === 'DOM.describeNode') return { node: describedOf(state, params) }
+    if (method === 'DOM.getContentQuads') return { quads: quadsOf(state, params) }
+    if (method === 'DOM.scrollIntoViewIfNeeded') return {}
+    if (method === 'DOM.resolveNode')
+      return { object: { objectId: `obj-${params.backendNodeId ?? params.nodeId}` } }
+    if (method === 'Runtime.callFunctionOn')
+      return { result: { value: callResultOf(state, params) } }
+    if (method === 'DOM.getNodeForLocation') {
+      const hit = state.hits !== undefined ? state.hits.shift() : state.hit
+      return {
+        backendNodeId:
+          hit?.target === true ? state.quadsBackend : (hit?.backendNodeId ?? state.quadsBackend),
+        frameId: hit?.frameId ?? state.hitFrame ?? state.frameId ?? 'F1',
+      }
+    }
+    if (method === 'DOM.getFrameOwner')
+      return { backendNodeId: state.frameOwners?.[params.frameId] ?? 0 }
+    return {}
+  }
 
 export const fakeContents = ({
   url = 'https://example.com/dashboard?secret=1',
@@ -73,8 +223,8 @@ export const fakeContents = ({
     worldCodes: [],
     worldCalls: [],
     snapshots: 0,
-    items: [],
-    afterItems: undefined,
+    ax: [],
+    afterAx: undefined,
     title: 'Fixture',
     quiet: true,
     navigateOn: 'subframe',
@@ -85,9 +235,64 @@ export const fakeContents = ({
     loadError: undefined,
     holdLoad: false,
     execute: undefined,
+    attached: false,
+    attachCalls: 0,
+    detachCalls: 0,
+    cdpCalls: [],
+    cdp: undefined,
+    loaderId: 'L1',
+    frameId: 'F1',
   }
   const listenersOf = (name) => (state.handlers[name] ??= [])
+  const debuggerListeners = {}
+  const debuggerOn = (name) => (debuggerListeners[name] ??= [])
+  const emitDebugger = (name, ...args) => {
+    for (const handler of [...debuggerOn(name)]) handler(...args)
+  }
+  const debugger_ = {
+    isAttached: () => state.attached,
+    attach: () => {
+      state.attachCalls += 1
+      if (state.attached) throw new Error('Debugger is already attached to the target')
+      state.attached = true
+      queueMicrotask(() => {
+        for (const sessionId of state.childSessions ?? [])
+          emitDebugger(
+            'message',
+            {},
+            'Target.attachedToTarget',
+            { sessionId, targetInfo: { type: 'iframe', targetId: sessionId } },
+            '',
+          )
+      })
+    },
+    detach: () => {
+      state.detachCalls += 1
+      state.attached = false
+      emitDebugger('detach', {}, 'target closed')
+    },
+    on: (name, handler) => {
+      debuggerOn(name).push(handler)
+    },
+    removeListener: (name, handler) => {
+      const list = debuggerOn(name)
+      const index = list.indexOf(handler)
+      if (index >= 0) list.splice(index, 1)
+    },
+    sendCommand: async (method, params = {}, sessionId) => {
+      if (!state.attached) throw new Error('Debugger is not attached to the target')
+      const call = { method, params, sessionId }
+      state.cdpCalls.push(call)
+      if (state.cdp !== undefined) {
+        const answer = state.cdp(call)
+        if (answer instanceof Error) throw answer
+        return answer
+      }
+      return cdpDefault(state)(call)
+    },
+  }
   const contents = {
+    debugger: debugger_,
     isDestroyed: () => state.destroyed,
     getURL: () => state.url,
     getZoomFactor: () => state.zoom,
@@ -96,6 +301,9 @@ export const fakeContents = ({
       listenersOf(name).push(handler)
       if (name !== 'did-start-navigation') return
       queueMicrotask(() => handler({ isMainFrame: false, isSameDocument: false }))
+    },
+    once: (name, handler) => {
+      listenersOf(name).push(handler)
     },
     removeListener: (name, handler) => {
       const list = listenersOf(name)
@@ -142,6 +350,20 @@ export const fakeContents = ({
   return { contents, state }
 }
 
+const worldDefault = (state, { name }) => {
+  if (name === 'quietWhenSettled') return { quiet: state.quiet ?? true }
+  if (name === 'readViewport') return state.size
+  return null
+}
+
+const callOf = (code) => {
+  const name = /atlasPageCall = "(.*?)"/.exec(code)?.[1] ?? ''
+  const mark = '.apply(null, '
+  const tail = code.slice(code.lastIndexOf(mark) + mark.length)
+  const args = JSON.parse(tail.slice(0, tail.lastIndexOf(')')))
+  return { name, args }
+}
+
 export const navigateNow = ({ state }) => {
   for (const handler of state.handlers['did-start-navigation'] ?? [])
     handler({ url: state.url, isSameDocument: false, isMainFrame: true })
@@ -156,21 +378,12 @@ export const pointerOf = () => {
   return pointer
 }
 
-export const signInItems = [
-  { depth: 0, kind: 'heading', line: 'heading "Welcome back" [h1]' },
-  { depth: 0, kind: 'landmark', line: 'navigation @e2' },
-  { depth: 1, kind: 'control', line: 'link "Docs" @e3' },
-  { depth: 1, kind: 'control', line: 'link "Pricing" @e4' },
-  { depth: 0, kind: 'landmark', line: 'main @e5' },
-  { depth: 1, kind: 'text', line: 'text: Atlas loads MCP servers from …' },
-  { depth: 1, kind: 'control', line: 'textbox "Email" @e8 value="a@b.co" required' },
-  { depth: 1, kind: 'control', line: 'checkbox "Remember me" @e9 unchecked' },
-  { depth: 1, kind: 'control', line: 'button "Sign in" @e10 disabled' },
-]
-
-export const signInContents = (items = signInItems) => {
+export const signInContents = () => {
   const fake = fakeContents({ url: 'https://example.org/login' })
-  fake.state.items = items
+  fake.state.ax = signInAx()
   fake.state.title = 'Sign in'
   return fake
 }
+
+export const methodCallsOf = (state, method) =>
+  state.cdpCalls.filter((call) => call.method === method)
