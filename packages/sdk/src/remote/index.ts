@@ -27,6 +27,10 @@ export {
 } from './server'
 /** The read side: stored events followed by an optional live tail. */
 export { eventSource, type EventSourceOptions } from './source'
+/** A live tail that reads your own store after a cursor, so a restart does not stop it. */
+export { storedTail, type StoredTailOptions } from './tail'
+/** What a client throws when a remote request answers with a status it cannot use. */
+export { RemoteHttpError, RemoteStreamEndedError } from './errors'
 /** Pull a sandboxed agent's waiting messages into its durable inbox. */
 export { pullInbox, type PullInboxOptions, type PullInboxResult } from './inbox'
 /** The browser side: follow a run's events, and post a message into its inbox. */
@@ -39,5 +43,7 @@ export type {
   RemoteAuth,
   RemoteBatch,
   RemoteEvent,
+  RemoteFetch,
+  RemoteStoredEvent,
   SinkStats,
 } from './types'

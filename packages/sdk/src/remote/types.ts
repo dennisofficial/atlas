@@ -9,6 +9,19 @@ export type RemoteEvent = {
   dropped?: number | undefined
 }
 
+/** One event with the position the consumer's store gave it, so a reader can resume there. */
+export type RemoteStoredEvent = {
+  /** A number that only grows in the order the store ingested the events. */
+  cursor: number
+  event: RemoteEvent
+}
+
+/** A `fetch` implementation. A runtime's own `fetch` fits, extra properties and all. */
+export type RemoteFetch = (
+  input: string | URL | Request,
+  init?: RequestInit | undefined,
+) => Promise<Response>
+
 export type RemoteBatch = {
   /** One live stream: a thread id or a run id. The receiver keeps a cursor per stream. */
   streamId: string

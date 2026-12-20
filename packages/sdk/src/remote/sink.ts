@@ -2,7 +2,14 @@ import { type Redact } from '../redact'
 import { eventPolicyEgressOf, type EventPolicy } from '../event-policy'
 import { agentEventEgressOf } from '../redact-event'
 import type { AgentEvent } from '../events'
-import type { EventSink, RemoteAuth, RemoteBatch, RemoteEvent, SinkStats } from './types'
+import type {
+  EventSink,
+  RemoteAuth,
+  RemoteBatch,
+  RemoteEvent,
+  RemoteFetch,
+  SinkStats,
+} from './types'
 
 export const FLUSH_BYTES = 32 * 1024
 
@@ -23,7 +30,7 @@ export type HttpEventSinkOptions = RemoteAuth & {
   redact?: Redact | undefined
   /** Withhold, summarise or keep each sensitive field before the redactor sees the event. */
   policy?: EventPolicy | undefined
-  fetch?: typeof fetch | undefined
+  fetch?: RemoteFetch | undefined
   flushBytes?: number | undefined
   maxBufferBytes?: number | undefined
   intervalMs?: number | undefined
