@@ -42,4 +42,32 @@ describe('bashTool', () => {
 
     await expect(pending).rejects.toThrow()
   })
+
+  test('a timed-out command points at timeoutMs, not a background shell', async () => {
+    const cwd = await workspace()
+    const { bash } = bashTool({ cwd })
+
+    const output = String(await run(bash, { command: 'sleep 5', timeoutMs: 50 }))
+
+    expect(output).toContain('timeout')
+    expect(output).toContain('timeoutMs')
+    expect(output).not.toContain('background')
+  })
+
+  test('a no-op command is not refused', async () => {
+    const cwd = await workspace()
+    const { bash } = bashTool({ cwd })
+
+    const output = String(await run(bash, { command: 'true' }))
+
+    expect(output).not.toContain('does nothing')
+  })
+
+  test('the model-facing schema has no background or input field', async () => {
+    const schema = (bashTool({ cwd: await workspace() })['bash'] as { inputSchema: unknown })
+      .inputSchema as { shape?: Record<string, unknown> }
+
+    expect(schema.shape?.['background']).toBeUndefined()
+    expect(schema.shape?.['input']).toBeUndefined()
+  })
 })

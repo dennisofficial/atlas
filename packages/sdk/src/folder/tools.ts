@@ -31,14 +31,22 @@ const definitionOf = (args: { name: string; value: unknown; path: string }): Too
 
 export const readTools = async (directory: string): Promise<readonly ToolDefinition[]> => {
   const files = await moduleFilesIn(join(directory, TOOLS_DIRECTORY))
-  const seen = new Set<string>()
+  const seen = new Map<string, string>()
   const definitions: ToolDefinition[] = []
   for (const file of files) {
-    if (seen.has(file.name)) throw new Error(`${TOOLS_DIRECTORY} defines ${file.name} twice`)
-    seen.add(file.name)
-    definitions.push(
-      definitionOf({ name: file.name, value: await importDefault(file.path), path: file.path }),
-    )
+    const definition = definitionOf({
+      name: file.name,
+      value: await importDefault(file.path),
+      path: file.path,
+    })
+    const previous = seen.get(definition.name)
+    if (previous !== undefined) {
+      throw new Error(
+        `${file.path} defines the tool name "${definition.name}", which ${previous} already defines`,
+      )
+    }
+    seen.set(definition.name, file.path)
+    definitions.push(definition)
   }
   return definitions
 }

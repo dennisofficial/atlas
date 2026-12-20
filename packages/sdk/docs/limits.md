@@ -38,13 +38,17 @@ These are the known limits of the in-process SDK.
 - Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
   your process; `unprivileged` runs every command and every file call as another uid through a
   long-lived worker, and the Vercel provider runs them in a microVM. `unprivileged` needs root to
-  switch the uid and otherwise throws; pass `isolate: false` to run as the current user. A read root
-  is read only, and a symlink that leaves its root is refused. The uid worker refuses to overwrite,
-  rename or remove a file another user owns, even when the directory is writable. An eve provider
-  runs through its own `start` and `resume`; the SDK calls the provider's `prepare` on first start
-  unless you pass the artifact your eve build produced. `effect` and `pathFields` describe a call:
-  `effect` decides how a missing result is recovered and whether calls may run together, and no
-  permission gate reads either one.
+  switch the uid and otherwise throws; pass `isolate: false` to run as the current user. The
+  workspace and every directory it writes to must be owned by the sandbox uid, or world-writable;
+  the provider does not change ownership. A read root is read only, and a symlink that leaves its
+  root is refused. `bash` is not confined to the workspace: it can write anything the uid can reach,
+  while the file tools stay inside the workspace and the read roots. `glob` does not throw on an
+  escaping pattern; it matches nothing there. The uid worker refuses to overwrite, rename or remove
+  a file another user owns, even when the directory is writable, and it does not keep the process
+  alive after its work ends. An eve provider runs through its own `start` and `resume`; the SDK
+  calls the provider's `prepare` on first start unless you pass the artifact your eve build
+  produced. `effect` and `pathFields` describe a call: `effect` decides how a missing result is
+  recovered and whether calls may run together, and no permission gate reads either one.
 - `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`, whose
   `spend` covers the model calls before it.
   `toolTimeoutMs` and `toolTimeouts` abort one tool call's signal; a tool that ignores its signal

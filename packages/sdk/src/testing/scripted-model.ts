@@ -176,12 +176,13 @@ class Script {
 /** A model that replays fixed steps, so a test or eval calls no provider. */
 export const scriptedModel = (
   steps: readonly ScriptedStep[],
-  options: ScriptedModelOptions = {},
+  options?: ScriptedModelOptions,
 ): LanguageModelV4 => {
+  const resolved = options ?? {}
   const script = new Script(steps.map(normalize))
   return new MockLanguageModelV4({
-    provider: options.provider ?? 'scripted',
-    modelId: options.modelId ?? 'scripted',
+    provider: resolved.provider ?? 'scripted',
+    modelId: resolved.modelId ?? 'scripted',
     doStream: async () => {
       const { step, at } = script.next()
       return {

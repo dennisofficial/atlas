@@ -68,6 +68,7 @@ export class BashTool extends SchemaTool<typeof inputSchema> {
       files: FileSystemPort
       processes: ProcessPort
       shellEnv?: (() => Promise<Record<string, string>>) | undefined
+      foregroundOnly?: boolean | undefined
     },
   ) {
     super()
@@ -124,7 +125,7 @@ export class BashTool extends SchemaTool<typeof inputSchema> {
 
     const timeout = Math.min(timeoutMs ?? DEFAULT_TIMEOUT_MS, MAXIMUM_TIMEOUT_MS)
 
-    if (doesNothing({ command })) {
+    if (this.deps.foregroundOnly !== true && doesNothing({ command })) {
       return { ok: false, reason: noOpRefusal() }
     }
 
@@ -147,6 +148,7 @@ export class BashTool extends SchemaTool<typeof inputSchema> {
       threadId,
       signal,
       onOutput,
+      ...(this.deps.foregroundOnly === true ? { foregroundOnly: true } : {}),
     })
   }
 }

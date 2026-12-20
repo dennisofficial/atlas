@@ -66,11 +66,13 @@ const sandbox = unprivileged({
 
 The parent environment is not inherited. Every executable, not only `bash`, runs as the uid: the wrapper is applied to the whole command, so `ripgrep` and any tool you call run as the sandbox user.
 
+The provider does not change ownership. The workspace and every directory the agent writes to must be owned by `uid:gid`, or world-writable. A workspace owned by another user makes the first `write` fail with an error that names the owning uid. Read a file the uid cannot read fails the same way. Fix ownership before the first tool call, for example with `chown -R 1000:1000 /srv/agent/workspace`.
+
 Switching the uid needs root. `unprivileged()` throws when your process is not root, because a silent fallback would run the agent as your own user. Pass `isolate: false` to run as the current user on a developer machine.
 
 ### Let the agent read a place it cannot write
 
-A grant file often sits outside the workspace, in a root-owned directory the agent can traverse. Pass it in `readRoots`. The agent may read every path inside a read root, and every write stays in `workspaceRoot`.
+A grant file often sits outside the workspace, in a root-owned directory the agent can traverse. Pass it in `readRoots`. The agent may read every path inside a read root. `read`, `grep`, `glob`, `write`, `edit` and `multi_edit` are confined to the workspace and the read roots, and only the workspace is writable. `bash` is different: it runs as the sandbox uid and can write anything that uid can reach, including `/tmp` and any world-writable directory.
 
 ```ts
 const sandbox = unprivileged({
@@ -82,6 +84,8 @@ const sandbox = unprivileged({
 ```
 
 `read`, `grep`, `glob`, `sandboxFiles` and `instructionsPlugin` accept an absolute path in a read root. A read root keeps the same symlink check as the workspace: a link that leaves its root is refused. A write resolves the last link too, so a dangling link inside the workspace cannot create a file outside it. `grep` follows no link, even one that stays inside the root. `local` takes `readRoots` too, so you can try the same layout without changing the uid.
+
+`sandboxFiles({ sandbox, projectDirectory })` maps host paths under `projectDirectory` to the workspace root. A path that is already inside the workspace root passes through unchanged, so the instructions and skills plugins work when the workspace is nested under `process.cwd()`. Set `projectDirectory` when the workspace is not under `process.cwd()`.
 
 ## Vercel Sandbox
 
@@ -105,6 +109,10 @@ A sandbox that no longer exists is the only reason to start a new one. Any other
 ## Run an eve provider
 
 If you already define a sandbox for eve, wrap it. eve stays an optional peer dependency of this adapter only.
+
+```sh
+bun add eve@^1.21.0
+```
 
 Pass the value `provider.environment(options)` returns, not the provider itself. The SDK reads eve's provider runtime from that environment and drives eve's own lifecycle: `prepare`, `start`, `resume`, `onSessionIdle` and `onSessionEnd`. It never calls `open()`, which eve only allows inside `defineSandbox()`.
 
@@ -141,7 +149,7 @@ for (const event of await agent.history()) {
 
 The session starts the sandbox on the first tool call and writes the provider's state into the thread log. A new process on the same store resumes that sandbox instead of creating another. With `fileStore` or a SQL runtime, the state survives a restart.
 
-`agent.stop()` and `agent.close()` call the provider's `stop`. A running command holds the idle timer: the five minutes start when the command or file call ends, so the sandbox cannot stop mid-tool. Pass `sandboxIdleTimeoutMs: false` to keep it running. `close()` is final; a session that was closed refuses to open again.
+`agent.stop()` and `agent.close()` call the provider's `stop`. A running command holds the idle timer: the five minutes start when the command or file call ends, so the sandbox cannot stop mid-tool. Pass `sandboxIdleTimeoutMs: false` to keep it running. `close()` is final; a session that was closed refuses to open again. `unprivileged` holds a uid-dropped worker for its file calls; the worker does not keep the process alive once its work ends, and `close()` also ends it.
 
 A sandbox that is still starting when you close waits for the start, then stops what it opened. No sandbox is left running after `close()` resolves.
 

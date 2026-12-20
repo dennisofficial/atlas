@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { chmod, mkdtemp, readdir, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -53,15 +53,33 @@ describe('read roots', () => {
     await sandbox.close()
   })
 
-  test('writing into a read root fails', async () => {
+  test('writing into a read root fails and names the requested path', async () => {
     const workspaceRoot = await directory(0o777)
     const readRoot = await directory(0o755)
     const sandbox = await sandboxOf({ workspaceRoot, readRoots: [readRoot] })
     const tools = fileTools({ sandbox })
+    const requested = join(readRoot, 'new.txt')
 
-    await expect(
-      run(tools['write'], { path: join(readRoot, 'new.txt'), content: 'x' }),
-    ).rejects.toThrow('outside')
+    const error = await run(tools['write'], { path: requested, content: 'x' }).catch(
+      (failure: Error) => failure,
+    )
+
+    expect((error as Error).message).toContain(requested)
+    expect((error as Error).message).not.toContain('atlas-partial')
+    await sandbox.close()
+  })
+
+  test('a workspace path passes through when the workspace is nested under the project directory', async () => {
+    const project = await directory(0o777)
+    const workspaceRoot = join(project, 'box', 'ws')
+    await mkdir(workspaceRoot, { recursive: true })
+    const instruction = join(workspaceRoot, 'AGENTS.md')
+    await writeFile(instruction, 'Use Bun', 'utf8')
+    const sandbox = await sandboxOf({ workspaceRoot, readRoots: [] })
+
+    const files = sandboxFiles({ sandbox, projectDirectory: project })
+
+    expect(await files.readText(instruction)).toBe('Use Bun')
     await sandbox.close()
   })
 

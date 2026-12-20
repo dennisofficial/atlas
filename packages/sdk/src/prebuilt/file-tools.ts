@@ -1,6 +1,7 @@
 import { tool, type ToolSet } from 'ai'
 
-import type { AgentFileSystemPort, ProcessPort, ToolDefinition } from '@dltech/atlas-core'
+import type { ProcessPort, ToolDefinition } from '@dltech/atlas-core'
+import { EToolEffect } from '@dltech/atlas-core'
 import { EditTool } from '@dltech/atlas-tools/edit'
 import { GlobTool } from '@dltech/atlas-tools/glob'
 import { GrepTool } from '@dltech/atlas-tools/grep'
@@ -17,7 +18,7 @@ import type { SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
 
 type Ports = {
-  readonly files: AgentFileSystemPort
+  readonly files: AgentFileSystemAdapter
   readonly processes: ProcessPort
   readonly root: string
 }
@@ -75,6 +76,10 @@ const toolOf = (args: {
     execute: async (input, { abortSignal }) => {
       const ports = await portsOf(args.options)
       try {
+        const request = input as { path?: unknown }
+        if (example.effect === EToolEffect.Write && typeof request.path === 'string') {
+          ports.files.assertInside(request.path, 'write')
+        }
         return await invokeTool({
           definition: args.factory(ports),
           input,

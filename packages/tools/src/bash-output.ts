@@ -118,12 +118,15 @@ export function renderModelText(args: {
   memory: OomMemory | undefined
   timeoutMs: number
   maximumTimeoutMs: number
+  foregroundOnly?: boolean | undefined
 }): LaneText {
   const sections: string[] = []
   if (args.merged.length > 0) sections.push(args.merged)
   if (args.timedOut) {
     sections.push(
-      `The command was killed after exceeding its ${args.timeoutMs} ms timeout. This sandbox could not keep it running in the background. If it needs longer than ${args.maximumTimeoutMs} ms, start it with \`background: true\`. Its ending is delivered to you whenever it lands.`,
+      args.foregroundOnly === true
+        ? `The command was killed after exceeding its ${args.timeoutMs} ms timeout. Raise timeoutMs to give it longer.`
+        : `The command was killed after exceeding its ${args.timeoutMs} ms timeout. This sandbox could not keep it running in the background. If it needs longer than ${args.maximumTimeoutMs} ms, start it with \`background: true\`. Its ending is delivered to you whenever it lands.`,
     )
   }
   if (args.oomKilled) {
