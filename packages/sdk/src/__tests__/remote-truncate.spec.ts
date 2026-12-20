@@ -145,6 +145,28 @@ describe('a sink cuts an event to fit the receiver', () => {
     expect(truncationOf(value)).toBeGreaterThan(0)
   })
 
+  test('a depth cut answers from the object that contains it', async () => {
+    const original = deepValueOf(40)
+    const [event] = await sentEventsOf([
+      rowOf({ type: 'tool-result', callId: 'c1', name: 'bash', output: original }),
+    ])
+    const output = (event as unknown as { output: unknown }).output
+
+    expect(isTruncated(output)).toBe(true)
+    expect(truncationOf(output)).toBeGreaterThan(0)
+  })
+
+  test('a nested cut adds to the object that holds two of them', async () => {
+    const output = { left: deepValueOf(40), right: deepValueOf(40) }
+    const [event] = await sentEventsOf([
+      rowOf({ type: 'tool-result', callId: 'c1', name: 'bash', output }),
+    ])
+    const sent = (event as unknown as { output: unknown }).output
+
+    expect(isTruncated(sent)).toBe(true)
+    expect(truncationOf(sent)).toBe((truncationOf((sent as { left: unknown }).left) ?? 0) * 2)
+  })
+
   test('cuts after the redactor, so a redaction cannot erase the marker', async () => {
     const text = 'a'.repeat(400)
     const [event] = await sentEventsOf([rowOf({ type: 'assistant-said', text })], {

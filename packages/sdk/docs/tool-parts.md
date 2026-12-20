@@ -64,6 +64,8 @@ const modelMessages = await convertToModelMessages(messages, { tools })
 
 Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
 
+A prebuilt tool caps its own output, and each cap is a field on the output rather than a cut in the transport: `bash` keeps the last 30,000 characters and sets `truncated: true`, `read` returns at most 2,000 lines, `grep` 250 matches. A remote sink's egress cut is separate and later: `isTruncated` and `truncationOf` from `@byatlas/agent-sdk/remote` answer for that one, so read `output.truncated` for the tool's cap and `isTruncated(output)` for a cut on the wire.
+
 `output-error` is the AI SDK's state for a tool that ran and failed: its `input` is a complete input or nothing. `isToolPart` validates a present input with the tool schema, so after the guard `part.input.path` is a string, not half an input.
 
 ## Title a call in one line

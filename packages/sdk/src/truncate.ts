@@ -27,16 +27,39 @@ const bytesInMarkerOf = (value: string): number | undefined => {
   return match === null ? undefined : Number(match[1])
 }
 
-/** The original JSON size in bytes of a value this package cut, or `undefined` for a whole value. */
-export const truncationOf = (value: unknown): number | undefined => {
-  if (typeof value === 'string') return bytesInMarkerOf(value)
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+const SCAN_DEPTH = 40
+
+const lostBytesOf = (value: unknown, depth: number): number => {
+  if (typeof value === 'string') return bytesInMarkerOf(value) ?? 0
+  if (depth >= SCAN_DEPTH) return 0
   if (Array.isArray(value)) {
     const last = value.at(-1)
-    return typeof last === 'string' ? bytesInMarkerOf(last) : undefined
+    const own = typeof last === 'string' ? bytesInMarkerOf(last) : undefined
+    if (own !== undefined) return own
+    return value.reduce((total, item) => total + lostBytesOf(item, depth + 1), 0)
   }
-  if (typeof value !== 'object' || value === null) return undefined
-  const marker = (value as Record<string, unknown>)['$truncated']
-  return typeof marker === 'string' ? bytesInMarkerOf(marker) : undefined
+  if (!isPlainObject(value)) return 0
+  const marker = value['$truncated']
+  if (typeof marker === 'string') return bytesInMarkerOf(marker) ?? 0
+  return Object.values(value).reduce<number>(
+    (total, item) => total + lostBytesOf(item, depth + 1),
+    0,
+  )
+}
+
+/**
+ * The original JSON size in bytes a value lost to this package, or `undefined` for a whole value.
+ * A cut deeper than the value itself counts too, because the marker sits inside it.
+ */
+export const truncationOf = (value: unknown): number | undefined => {
+  const lost = lostBytesOf(value, 0)
+  return lost === 0 ? undefined : lost
 }
 
 /** Whether this package cut the value it replaces, by string, array, object or depth. */
@@ -63,12 +86,6 @@ const cutString = (value: string, limit: number): string => {
 }
 
 type Limits = { maxStringBytes: number; maxItems: number }
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null) return false
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
 
 const walk = (value: unknown, depth: number, limits: Limits): unknown => {
   if (typeof value === 'string') return cutString(value, limits.maxStringBytes)

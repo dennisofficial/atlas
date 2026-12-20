@@ -245,7 +245,7 @@ const sink = durableEventSink({
 })
 ```
 
-A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels becomes one marker. `isTruncated` says whether a field was cut, and `truncationOf` returns its original JSON size in bytes. Both also recognise a whole cut array or object field, not only a marker item inside it:
+A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels is replaced by one marker string inside the object that held it, so the containing object is still mostly intact. `isTruncated` says whether a value was cut, and `truncationOf` returns how many JSON bytes it lost. Both look inside a field as well as at it, so an object whose nested value was cut answers `true`, and two cuts in one value add up. They also recognise a whole cut array or object field, not only a marker item inside it:
 
 ```ts
 import { isTruncated, truncationOf } from '@byatlas/agent-sdk/remote'
