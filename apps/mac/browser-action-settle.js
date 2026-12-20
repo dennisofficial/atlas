@@ -1,5 +1,6 @@
 import { BrowserActionError } from './browser-action-page.js'
 import { CHANGE_CAP, changeOf, formatSnapshot, comparableOf } from './browser-snapshot.js'
+import { observeReportOf } from './browser-action-observe.js'
 import { snapshotDataOf } from './browser-cdp-snapshot.js'
 import { runInWorld } from './browser-action-world.js'
 
@@ -175,7 +176,7 @@ const routeLineOf = ({ before, after }) => {
   return undefined
 }
 
-export const messageAfterAction = async ({ webContents, signal, head, before, watch }) => {
+const settledMessageOf = async ({ webContents, signal, head, before, watch }) => {
   let settled
   try {
     settled = await settleAfterAction({ webContents, signal, watch })
@@ -203,4 +204,28 @@ export const messageAfterAction = async ({ webContents, signal, head, before, wa
   }
   if (settled.stillLoading) parts.push(STILL_LOADING)
   return parts.join('\n')
+}
+
+export const withObserved = ({ webContents, observe, dialogLines = [], message }) => {
+  const lines = observeReportOf({ webContents, observe, dialogLines })
+  return lines.length === 0 ? message : `${message}\n${lines.join('\n')}`
+}
+
+export const messageAfterAction = async ({
+  webContents,
+  signal,
+  head,
+  before,
+  watch,
+  observe,
+  dialogLines,
+}) => {
+  let message
+  try {
+    message = await settledMessageOf({ webContents, signal, head, before, watch })
+  } catch (error) {
+    if (signal?.aborted === true) throw error
+    message = head
+  }
+  return withObserved({ webContents, observe, dialogLines, message })
 }

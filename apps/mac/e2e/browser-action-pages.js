@@ -85,3 +85,124 @@ export const FRAME_PAGE = (label) => `<!doctype html>
 </script>
 </body>
 </html>`
+
+export const TOOLS_PAGE = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Tool fixture</title></head>
+<body style="margin:0;font-family:sans-serif">
+<button id="before" style="position:absolute;left:20px;top:20px;width:120px;height:30px">Before</button>
+<input id="field" aria-label="Field" style="position:absolute;left:20px;top:60px;width:240px;height:30px" value="abcdef" />
+<button id="menu" style="position:absolute;left:20px;top:110px;width:200px;height:40px">Menu box</button>
+<button id="dbl" style="position:absolute;left:20px;top:170px;width:140px;height:32px">Double</button>
+<div id="slider" role="button" tabindex="0" aria-label="Slider" style="position:absolute;left:20px;top:220px;width:300px;height:30px;background:#ddd">slider</div>
+<div id="card" draggable="true" role="button" tabindex="0" aria-label="Card" style="position:absolute;left:20px;top:270px;width:120px;height:60px;background:#cde">card</div>
+<div id="drop" role="button" tabindex="0" aria-label="Drop zone" style="position:absolute;left:360px;top:270px;width:160px;height:60px;background:#dec">drop</div>
+<button id="late" style="position:absolute;left:20px;top:360px;width:140px;height:30px">Late</button>
+<button id="remove" style="position:absolute;left:20px;top:410px;width:140px;height:30px">Remove</button>
+<button id="removable" style="position:absolute;left:200px;top:410px;width:120px;height:30px">Remove me</button>
+<button id="logger" style="position:absolute;left:20px;top:460px;width:140px;height:30px">Log</button>
+<button id="fetch" style="position:absolute;left:20px;top:510px;width:140px;height:30px">Fetch</button>
+<button id="alert" style="position:absolute;left:20px;top:560px;width:140px;height:30px">Alert</button>
+<button id="confirm" style="position:absolute;left:20px;top:610px;width:140px;height:30px">Confirm</button>
+<button id="prompt" style="position:absolute;left:20px;top:660px;width:140px;height:30px">Prompt</button>
+<button id="counter" style="position:absolute;left:20px;top:710px;width:140px;height:30px">Counter</button>
+<input id="file" aria-label="Doc file" type="file" multiple style="position:absolute;left:20px;top:760px;width:240px" />
+<div id="out" style="position:absolute;left:20px;top:810px">ready</div>
+<button id="download" style="position:absolute;left:20px;top:860px;width:140px;height:30px">Download</button>
+<iframe id="tools-cross" title="Tools frame" src="__CROSS__/frame-tools" style="position:absolute;left:420px;top:20px;width:300px;height:140px;border:0"></iframe>
+<script>
+  window.clicks = 0
+  window.dblClicks = 0
+  window.menuAt = null
+  window.dragValue = 0
+  window.html5Dropped = false
+  window.uploaded = []
+  window.frameUploads = []
+  window.keys = []
+  const out = document.getElementById('out')
+  document.getElementById('before').addEventListener('click', () => { out.textContent = 'before clicked' })
+  document.getElementById('menu').addEventListener('contextmenu', (event) => {
+    event.preventDefault()
+    window.menuAt = { x: event.clientX, y: event.clientY, button: event.button }
+    out.textContent = 'menu opened'
+  })
+  document.getElementById('dbl').addEventListener('dblclick', () => {
+    window.dblClicks += 1
+    out.textContent = 'double ' + window.dblClicks
+  })
+  let dragging = false
+  const slider = document.getElementById('slider')
+  slider.addEventListener('mousedown', () => { dragging = true })
+  document.addEventListener('mousemove', (event) => {
+    if (!dragging) return
+    window.dragValue = Math.round(event.clientX)
+    out.textContent = 'drag ' + Math.round(event.clientX)
+  })
+  document.addEventListener('mouseup', () => { dragging = false })
+  const card = document.getElementById('card')
+  card.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', 'card') })
+  const drop = document.getElementById('drop')
+  drop.addEventListener('dragover', (event) => event.preventDefault())
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault()
+    window.html5Dropped = true
+    out.textContent = 'dropped ' + event.dataTransfer.getData('text/plain')
+  })
+  document.getElementById('late').addEventListener('click', () => {
+    setTimeout(() => {
+      if (document.getElementById('late-text') !== null) return
+      const line = document.createElement('p')
+      line.id = 'late-text'
+      line.textContent = 'Arrived later'
+      document.body.appendChild(line)
+    }, 250)
+  })
+  document.getElementById('remove').addEventListener('click', () => {
+    document.getElementById('removable')?.remove()
+  })
+  document.getElementById('logger').addEventListener('click', () => { console.error('boom from the page') })
+  document.getElementById('fetch').addEventListener('click', () => { fetch('/missing').catch(() => undefined) })
+  document.getElementById('alert').addEventListener('click', () => { alert('Hello alert') })
+  document.getElementById('confirm').addEventListener('click', () => {
+    out.textContent = confirm('Proceed?') ? 'confirmed' : 'dismissed'
+  })
+  document.getElementById('prompt').addEventListener('click', () => {
+    out.textContent = 'prompt ' + prompt('Your name?', '')
+  })
+  document.getElementById('counter').addEventListener('click', () => {
+    window.clicks += 1
+    out.textContent = 'count ' + window.clicks
+  })
+  document.getElementById('file').addEventListener('change', (event) => {
+    window.uploaded = [...event.target.files].map((file) => file.name + ':' + file.size)
+    out.textContent = 'uploaded ' + window.uploaded.join(',')
+  })
+  document.getElementById('download').addEventListener('click', () => {
+    window.location.href = '/download'
+  })
+  document.addEventListener('keydown', (event) => {
+    window.keys.push({ key: event.key, meta: event.metaKey, control: event.ctrlKey, shift: event.shiftKey })
+  })
+  window.addEventListener('message', (event) => {
+    if (event.data?.atlasFrameUpload === undefined) return
+    window.frameUploads.push(event.data.atlasFrameUpload)
+    out.textContent = 'frame ' + event.data.atlasFrameUpload.join(',')
+  })
+</script>
+</body>
+</html>`
+
+export const FRAME_TOOLS_PAGE = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Tools frame</title></head>
+<body style="margin:0;font-family:sans-serif">
+<button id="frame-button" style="display:block;width:200px;height:32px">Frame action</button>
+<input id="frame-file" aria-label="Frame file" type="file" style="display:block;width:200px" />
+<script>
+  document.getElementById('frame-file').addEventListener('change', (event) => {
+    const names = [...event.target.files].map((file) => file.name + ':' + file.size)
+    parent.postMessage({ atlasFrameUpload: names }, '*')
+  })
+</script>
+</body>
+</html>`

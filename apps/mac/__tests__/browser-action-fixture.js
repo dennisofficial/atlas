@@ -77,6 +77,12 @@ export const fakeImage = ({ width = 1600, height = 1200 } = {}) => {
 
 const laterOf = (state) => state.snapshots > 1
 
+const emitNavigation = (state) => {
+  for (const handler of state.handlers['did-start-navigation'] ?? [])
+    handler({ url: state.url, isMainFrame: true, isSameDocument: false })
+  for (const handler of state.handlers['did-stop-loading'] ?? []) handler()
+}
+
 const frameOf = ({ state, frameId, loaderId, url, parentId, childFrames = [] }) => ({
   frame: {
     id: frameId,
@@ -139,6 +145,8 @@ const callResultOf = (state, params) => {
 const describedOf = (state, params) => {
   if (params.nodeId !== undefined && state.nodes?.[params.nodeId] !== undefined)
     return state.nodes[params.nodeId]
+  if (params.backendNodeId !== undefined && state.nodeInfo?.[params.backendNodeId] !== undefined)
+    return { backendNodeId: params.backendNodeId, ...state.nodeInfo[params.backendNodeId] }
   const attributes = state.attributes?.[params.backendNodeId] ?? []
   return {
     backendNodeId: params.backendNodeId,
@@ -159,6 +167,10 @@ const cdpDefault =
     if (method === 'Accessibility.getFullAXTree') return { nodes: axOf(state, params, sessionId) }
     if (method === 'Page.createIsolatedWorld') return { executionContextId: 1 }
     if (method === 'Runtime.evaluate') {
+      if (typeof state.evaluate === 'function') {
+        const custom = state.evaluate({ params, sessionId })
+        if (custom !== undefined) return custom
+      }
       if (String(params.expression).includes('data-atlas-scan'))
         return { result: { value: { candidates: state.candidates ?? [] } } }
       if (String(params.expression).includes('innerWidth')) return { result: { value: state.size } }
@@ -242,10 +254,14 @@ export const fakeContents = ({
     cdp: undefined,
     loaderId: 'L1',
     frameId: 'F1',
+    history: [],
+    canGoBack: false,
+    canGoForward: false,
   }
   const listenersOf = (name) => (state.handlers[name] ??= [])
   const debuggerListeners = {}
   const debuggerOn = (name) => (debuggerListeners[name] ??= [])
+  state.debuggerListeners = debuggerOn
   const emitDebugger = (name, ...args) => {
     for (const handler of [...debuggerOn(name)]) handler(...args)
   }
@@ -293,10 +309,29 @@ export const fakeContents = ({
   }
   const contents = {
     debugger: debugger_,
+    get session() {
+      return state.session
+    },
     isDestroyed: () => state.destroyed,
     getURL: () => state.url,
     getZoomFactor: () => state.zoom,
     isLoading: () => state.holdLoad,
+    navigationHistory: {
+      canGoBack: () => state.canGoBack === true,
+      canGoForward: () => state.canGoForward === true,
+      goBack: () => {
+        state.history.push('back')
+        queueMicrotask(() => emitNavigation(state))
+      },
+      goForward: () => {
+        state.history.push('forward')
+        queueMicrotask(() => emitNavigation(state))
+      },
+    },
+    reload: () => {
+      state.history.push('reload')
+      queueMicrotask(() => emitNavigation(state))
+    },
     on: (name, handler) => {
       listenersOf(name).push(handler)
       if (name !== 'did-start-navigation') return
@@ -362,6 +397,11 @@ const callOf = (code) => {
   const tail = code.slice(code.lastIndexOf(mark) + mark.length)
   const args = JSON.parse(tail.slice(0, tail.lastIndexOf(')')))
   return { name, args }
+}
+
+export const emitCdp = ({ state, method, params = {}, sessionId }) => {
+  for (const handler of state.debuggerListeners?.('message') ?? [])
+    handler({}, method, params, sessionId)
 }
 
 export const navigateNow = ({ state }) => {

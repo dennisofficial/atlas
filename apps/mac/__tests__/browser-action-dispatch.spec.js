@@ -26,7 +26,7 @@ describe('browser action dispatch', () => {
 
   test('rejects an unsupported action', async () => {
     const { contents } = fakeContents()
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'eval' } })
+    const result = await runBrowserAction({ webContents: contents, input: { action: 'stop' } })
     expect(result).toEqual({ ok: false, message: 'That browser action is not supported' })
   })
 

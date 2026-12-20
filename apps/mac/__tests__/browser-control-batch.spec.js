@@ -1,0 +1,195 @@
+import { describe, expect, test } from 'bun:test'
+
+import { runBrowserAction } from '../browser-action.js'
+import { TAB_ONE, TAB_TWO, call, click, harness } from './browser-fixture.js'
+
+const batch = ({ steps, tabId = 'tab-1' } = {}) => ({
+  sessionId: 's1',
+  callId: 'c1',
+  input: { action: 'batch', tabId, steps },
+})
+
+const stepsOf = (seen) => seen.map((input) => ({ action: input.action, tabId: input.tabId }))
+
+describe('close', () => {
+  test('closes the session tab through the native close path and says so', async () => {
+    const h = harness({ run: runBrowserAction })
+    const result = await h.execute({
+      sessionId: 's1',
+      callId: 'c1',
+      input: { action: 'close', tabId: 'tab-1' },
+    })
+    expect(result).toEqual({
+      ok: true,
+      message: 'Closed the tab (a.example).',
+      tabId: 'tab-1',
+      host: 'a.example',
+    })
+    expect(h.registry.has(TAB_ONE)).toBe(false)
+    expect(h.registry.has(TAB_TWO)).toBe(true)
+    expect(h.events.map((event) => event.kind)).toEqual(['start', 'end'])
+  })
+
+  test('closes a page that is not on the web', async () => {
+    const h = harness({ run: runBrowserAction })
+    h.at(TAB_ONE).url = 'file:///tmp/notes.html'
+    const result = await h.execute({
+      sessionId: 's1',
+      callId: 'c1',
+      input: { action: 'close', tabId: 'tab-1' },
+    })
+    expect(result.ok).toBe(true)
+    expect(h.registry.has(TAB_ONE)).toBe(false)
+  })
+})
+
+describe('actions that need no web page', () => {
+  test('console, network, dialog and close reach a non-http tab', async () => {
+    const seen = []
+    const h = harness({
+      run: async ({ input }) => {
+        seen.push(input.action)
+        return { ok: true, message: `${input.action} done` }
+      },
+    })
+    h.at(TAB_ONE).url = 'about:blank'
+    for (const action of ['console', 'network', 'dialog', 'close']) {
+      const input = { action, tabId: 'tab-1' }
+      if (action === 'dialog') input.accept = true
+      expect((await h.execute({ sessionId: 's1', callId: action, input })).ok).toBe(true)
+    }
+    expect(seen).toEqual(['console', 'network', 'dialog', 'close'])
+  })
+
+  test('a click still needs an http page', async () => {
+    const h = harness()
+    h.at(TAB_ONE).url = 'about:blank'
+    expect((await h.execute(click())).message).toBe('Atlas only controls http and https pages')
+  })
+})
+
+describe('upload files', () => {
+  test('forwards the files the request carried', async () => {
+    const seen = []
+    const h = harness({
+      run: async (args) => {
+        seen.push(args)
+        return { ok: true, message: 'Uploaded' }
+      },
+    })
+    const files = [{ name: 'a.pdf', mimeType: 'application/pdf', base64: 'QQ==' }]
+    const result = await h.execute({
+      sessionId: 's1',
+      callId: 'c1',
+      input: { action: 'upload', tabId: 'tab-1', ref: 'e3', paths: ['a.pdf'] },
+      files,
+    })
+    expect(result.ok).toBe(true)
+    expect(seen[0].files).toEqual(files)
+  })
+})
+
+describe('batch', () => {
+  const runner = (seen, override = {}) => ({
+    run: async ({ input }) => {
+      seen.push(input)
+      const answer = override[input.action]
+      if (typeof answer === 'function') return answer(input)
+      return { ok: true, message: `${input.action} done\nNew on the page:\n- button "Next" @e4` }
+    },
+  })
+
+  test('runs each step in order and reports every head line', async () => {
+    const seen = []
+    const h = harness(runner(seen))
+    const result = await h.execute(
+      batch({
+        steps: [
+          { action: 'click', x: 1, y: 2 },
+          { action: 'fill', ref: 'e1', text: 'x' },
+        ],
+      }),
+    )
+    expect(result.ok).toBe(true)
+    expect(result.message).toBe(
+      ['1. click done', '2. fill done', 'New on the page:', '- button "Next" @e4'].join('\n'),
+    )
+    expect(stepsOf(seen)).toEqual([
+      { action: 'click', tabId: 'tab-1' },
+      { action: 'fill', tabId: 'tab-1' },
+    ])
+    expect(h.events.map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(h.started).toEqual([{ tabId: 'tab-1', host: 'a.example' }])
+  })
+
+  test('a step names its own tab', async () => {
+    const seen = []
+    const h = harness(runner(seen))
+    await h.execute(
+      batch({
+        steps: [
+          { action: 'click', x: 1, y: 2 },
+          { action: 'click', x: 3, y: 4, tabId: 'tab-2' },
+        ],
+      }),
+    )
+    expect(stepsOf(seen)).toEqual([
+      { action: 'click', tabId: 'tab-1' },
+      { action: 'click', tabId: 'tab-2' },
+    ])
+  })
+
+  test('stops at the first failure and names the step', async () => {
+    const seen = []
+    const h = harness(
+      runner(seen, {
+        fill: () => ({ ok: false, message: 'Ref e9 is covered by another element' }),
+      }),
+    )
+    const result = await h.execute(
+      batch({
+        steps: [
+          { action: 'click', x: 1, y: 2 },
+          { action: 'fill', ref: 'e9', text: 'x' },
+          { action: 'click', x: 5, y: 6 },
+        ],
+      }),
+    )
+    expect(result.ok).toBe(false)
+    expect(result.message).toBe(
+      ['1. click done', 'Step 2 failed: Ref e9 is covered by another element'].join('\n'),
+    )
+    expect(seen).toHaveLength(2)
+  })
+
+  test('holds the one-action lock for the whole batch', async () => {
+    const releases = []
+    const h = harness({
+      run: () =>
+        new Promise((resolve) => {
+          releases.push(() => resolve({ ok: true, message: 'click done' }))
+        }),
+    })
+    const running = h.execute(
+      batch({
+        steps: [
+          { action: 'click', x: 1, y: 2 },
+          { action: 'click', x: 3, y: 4 },
+        ],
+      }),
+    )
+    expect((await h.execute(call('c2'))).message).toBe('Another browser action is running')
+    releases[0]()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    releases[1]()
+    expect((await running).ok).toBe(true)
+  })
+
+  test('a step that hits leave reports their own names', async () => {
+    const seen = []
+    const h = harness(runner(seen))
+    const result = await h.execute(batch({ steps: [{ action: 'snapshot' }] }))
+    expect(result.message).toBe('1. snapshot done\nNew on the page:\n- button "Next" @e4')
+    expect(seen[0].action).toBe('snapshot')
+  })
+})

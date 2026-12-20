@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process'
 
 import { describe, expect, test } from 'bun:test'
 
+import { expectToolReport } from './browser-action-tools-expect.js'
+
 const HERE = import.meta.dirname
 const APP = `${HERE}/..`
 const MAIN = `${HERE}/browser-action-main.js`
@@ -199,6 +201,8 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         )
         expect(result.form.businessValue).toBe('v3')
         expect(result.form.clicked.message).toContain('- text: End date must be after 01/01/2019.')
+
+        expectToolReport(result.tools)
 
         expect(result.nextPage.ok).toBe(true)
         expect(result.nextPage.message).toContain('(link "Second page").')

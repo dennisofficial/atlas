@@ -11,6 +11,18 @@ const ACTIONS = new Set([
   'select',
   'press',
   'scroll',
+  'drag',
+  'back',
+  'forward',
+  'reload',
+  'close',
+  'wait',
+  'eval',
+  'console',
+  'network',
+  'dialog',
+  'upload',
+  'batch',
 ])
 
 export const httpUrlOf = (value) => {

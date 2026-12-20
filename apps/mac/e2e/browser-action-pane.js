@@ -1,8 +1,10 @@
 import { once } from 'node:events'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ipcMain, View } from 'electron'
 
 import { createAppWindow, windowOf } from '../app-window.js'
+import { createBrowserDownloads } from '../browser-downloads.js'
 import { createBrowserRuntime } from '../browser-runtime.js'
 import { createWindowLayers } from '../window-layers.js'
 
@@ -38,8 +40,17 @@ export async function openBrowserFixture(url) {
   )
   const { webContents } = runtime.panes.targetOf({ sessionId, tabId }).entry.pane.view
   if (webContents.isLoading()) await once(webContents, 'did-finish-load')
-  const execute = (input) =>
-    runtime.execute({ callId: crypto.randomUUID(), sessionId, input: { tabId, ...input } })
+  webContents.session.on('will-download', (_event, item) => {
+    item.setSavePath(join(tmpdir(), `atlas-e2e-${item.getFilename()}`))
+  })
+  createBrowserDownloads({ session: webContents.session })
+  const execute = (input, extra = {}) =>
+    runtime.execute({
+      callId: crypto.randomUUID(),
+      sessionId,
+      input: { tabId, ...input },
+      ...extra,
+    })
   const control = (human) =>
     host(`window.atlasDesktop.browserControl(${JSON.stringify({ id, human })})`)
   const checkControl = async () => {
@@ -70,6 +81,7 @@ export async function openBrowserFixture(url) {
   return {
     win,
     webContents,
+    execute,
     checkControl,
     openBackground,
     hide: () => runtime.panes.apply({ kind: 'hide', id }),

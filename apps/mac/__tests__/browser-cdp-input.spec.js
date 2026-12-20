@@ -82,6 +82,27 @@ describe('CDP input dispatch', () => {
     })
   })
 
+  test('carries the pressed button on a drag move', async () => {
+    const { contents, state } = fakeContents()
+    state.cdp = () => ({})
+    await dispatchMouseOf({
+      webContents: contents,
+      sessionId: 'S3',
+      type: 'mouseMove',
+      x: 30,
+      y: 40,
+      button: 'left',
+      buttons: 1,
+    })
+    expect(state.cdpCalls.at(-1).params).toEqual({
+      type: 'mouseMoved',
+      x: 30,
+      y: 40,
+      button: 'left',
+      buttons: 1,
+    })
+  })
+
   test('presses Enter with its text and releases the key', async () => {
     const { contents, state } = fakeContents()
     state.cdp = () => ({})

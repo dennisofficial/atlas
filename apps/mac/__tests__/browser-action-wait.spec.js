@@ -1,0 +1,128 @@
+import { describe, expect, test } from 'bun:test'
+
+import { runBrowserAction } from '../browser-action.js'
+import { WAIT_CAP_MS, WAIT_DEFAULT_MS } from '../browser-action-wait.js'
+import { axTree, fakeContents, signInContents } from './browser-action-fixture.js'
+
+const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+
+const withTextCountdown = ({ fake, polls }) => {
+  let seen = 0
+  fake.state.evaluate = ({ params }) => {
+    if (!String(params.expression).includes('textPresent')) return undefined
+    seen += 1
+    return { result: { value: seen >= polls } }
+  }
+  return () => seen
+}
+
+describe('the wait budget', () => {
+  test('defaults to ten seconds and caps at thirty', () => {
+    expect(WAIT_DEFAULT_MS).toBe(10_000)
+    expect(WAIT_CAP_MS).toBe(30_000)
+  })
+})
+
+describe('wait', () => {
+  test('waits for text to appear and reports what changed', async () => {
+    const fake = signInContents()
+    const polls = withTextCountdown({ fake, polls: 3 })
+    fake.state.afterAx = axTree([
+      {
+        role: 'RootWebArea',
+        name: 'Sign in',
+        backend: 1,
+        children: [{ role: 'heading', name: 'Welcome back', backend: 2 }],
+      },
+    ])
+    const result = await run(fake, { action: 'wait', text: 'Welcome back' })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toMatch(/^Waited \d+ ms for text "Welcome back"\.$/)
+    expect(polls()).toBeGreaterThanOrEqual(3)
+  })
+
+  test('reports the change the wait revealed', async () => {
+    const fake = signInContents()
+    withTextCountdown({ fake, polls: 2 })
+    fake.state.afterAx = axTree([
+      {
+        role: 'RootWebArea',
+        name: 'Sign in',
+        backend: 1,
+        children: [
+          { role: 'heading', name: 'Welcome back', backend: 2 },
+          { role: 'button', name: 'Continue', backend: 3 },
+        ],
+      },
+    ])
+    const result = await run(fake, { action: 'wait', text: 'Welcome back' })
+    expect(result.message).toContain('The page changed:')
+    expect(result.message).toContain('- button "Continue" @e')
+  })
+
+  test('waits for text to leave', async () => {
+    const fake = fakeContents()
+    let seen = 0
+    fake.state.evaluate = ({ params }) =>
+      String(params.expression).includes('textPresent')
+        ? { result: { value: (seen += 1) < 2 } }
+        : undefined
+    const result = await run(fake, { action: 'wait', text: 'Loading', gone: true })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toMatch(/^Waited \d+ ms for text "Loading"\.$/)
+  })
+
+  test('waits for a ref to leave the page', async () => {
+    const fake = signInContents()
+    const { refFor } = await import('../browser-cdp-refs.js')
+    const ref = refFor({
+      webContents: fake.contents,
+      frameId: 'F1',
+      loaderId: 'L9',
+      backendNodeId: 40,
+    })
+    const result = await run(fake, { action: 'wait', ref, gone: true })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toMatch(
+      new RegExp(`^Waited \\d+ ms for ${ref} to leave\\.$`),
+    )
+  })
+
+  test('waits for a URL substring', async () => {
+    const fake = fakeContents({ url: 'https://example.com/saved' })
+    const result = await run(fake, { action: 'wait', urlIncludes: '/saved' })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toBe('Waited 0 ms for a URL containing "/saved".')
+  })
+
+  test('pauses when it is given no condition', async () => {
+    const fake = fakeContents()
+    const result = await run(fake, { action: 'wait', timeoutMs: 40 })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toBe('Waited 40 ms for the page.')
+  })
+
+  test('fails a timeout with what it waited for', async () => {
+    const fake = fakeContents()
+    withTextCountdown({ fake, polls: 1000 })
+    const result = await run(fake, { action: 'wait', text: 'Never', timeoutMs: 100 })
+    expect(result).toEqual({
+      ok: false,
+      message: 'Timed out after 100 ms waiting for text "Never".',
+    })
+  })
+
+  test('stops on abort', async () => {
+    const fake = fakeContents()
+    withTextCountdown({ fake, polls: 1000 })
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(), 40)
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'wait', text: 'Never', timeoutMs: 5000 },
+      signal: controller.signal,
+      animate: false,
+    })
+    expect(result).toEqual({ ok: false, message: 'Cancelled' })
+  })
+})

@@ -30,12 +30,14 @@ export const dispatchMouseOf = async ({
   y,
   button,
   clickCount,
+  buttons,
   deltaX,
   deltaY,
 }) => {
   const params = { type: MOUSE_TYPE[type] ?? type, x, y }
   if (button === 'left' || button === 'right' || button === 'middle') params.button = button
   if (clickCount !== undefined) params.clickCount = clickCount
+  if (buttons !== undefined) params.buttons = buttons
   if (deltaX !== undefined) params.deltaX = deltaX
   if (deltaY !== undefined) params.deltaY = deltaY
   await sendCdp({ webContents, method: 'Input.dispatchMouseEvent', params, sessionId })

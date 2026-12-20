@@ -1,35 +1,34 @@
 import {
-  clearText,
-  clickAt,
-  hoverAt,
-  insertText,
-  pressKey,
-  scrollBy,
-  typeText,
-} from './browser-action-input.js'
-import { navigateTo } from './browser-action-navigate.js'
+  DIALOG_EXEMPT,
+  DialogOpenError,
+  answerDialogAction,
+  dialogGuardOf,
+  dialogLineOf,
+  openDialogOf,
+} from './browser-action-dialog.js'
+import { evalAction } from './browser-action-eval.js'
+import { consoleAction, networkAction } from './browser-action-log.js'
+import { observeStartOf } from './browser-action-observe.js'
 import { openAction } from './browser-action-open.js'
-import {
-  BrowserActionError,
-  delay,
-  destroyedOf,
-  hostOf,
-  throwIfCancelled,
-} from './browser-action-page.js'
-import {
-  focusRef,
-  refPointOf,
-  refValueOf,
-  scrollRefIntoView,
-  selectRefOption,
-} from './browser-action-refs.js'
+import { BrowserActionError, destroyedOf, hostOf, throwIfCancelled } from './browser-action-page.js'
 import { screenshotOf } from './browser-action-shot.js'
+import { withObserved } from './browser-action-settle.js'
 import {
-  baselineOf,
-  messageAfterAction,
-  navigationWatch,
-  newDocumentOf,
-} from './browser-action-settle.js'
+  clickAction,
+  closeAction,
+  dragAction,
+  fillAction,
+  historyStep,
+  hoverAction,
+  navigateAction,
+  pressAction,
+  safeUrlOf,
+  scrollAction,
+  selectAction,
+  typeAction,
+  uploadStep,
+  waitStep,
+} from './browser-action-steps.js'
 import { snapshotOf } from './browser-snapshot.js'
 
 export const EBrowserAction = Object.freeze({
@@ -46,15 +45,36 @@ export const EBrowserAction = Object.freeze({
   Select: 'select',
   Press: 'press',
   Scroll: 'scroll',
+  Back: 'back',
+  Forward: 'forward',
+  Reload: 'reload',
+  Close: 'close',
+  Wait: 'wait',
+  Eval: 'eval',
+  Console: 'console',
+  Network: 'network',
+  Dialog: 'dialog',
+  Upload: 'upload',
+  Drag: 'drag',
+  Batch: 'batch',
 })
 
-const safeUrlOf = (webContents) => {
-  try {
-    return webContents.getURL?.() ?? ''
-  } catch {
-    return ''
-  }
-}
+const OBSERVED = new Set([
+  EBrowserAction.Click,
+  EBrowserAction.Fill,
+  EBrowserAction.Type,
+  EBrowserAction.Select,
+  EBrowserAction.Press,
+  EBrowserAction.Drag,
+  EBrowserAction.Navigate,
+  EBrowserAction.Back,
+  EBrowserAction.Forward,
+  EBrowserAction.Reload,
+  EBrowserAction.Wait,
+  EBrowserAction.Upload,
+])
+
+const ALERT_CAP = 240
 
 const successOf = ({ webContents, message, jpeg }) => {
   const result = { ok: true, message }
@@ -64,203 +84,125 @@ const successOf = ({ webContents, message, jpeg }) => {
   return result
 }
 
-const refOf = (input) => {
-  const ref = input?.ref
-  if (typeof ref !== 'string' || ref.trim() === '') return undefined
-  return ref.trim().replace(/^@/, '')
-}
-
-const pointOfRef = async ({ webContents, input, signal }) => {
-  const ref = refOf(input)
-  return ref === undefined ? undefined : await refPointOf({ webContents, ref, signal })
-}
-
-const targetInputOf = ({ input, point }) =>
-  point === undefined ? input : { ...input, x: point.x, y: point.y, input: point.input }
-
-const watched = async ({ webContents, run }) => {
-  const watch = navigationWatch({ webContents })
-  try {
-    return await run(watch)
-  } finally {
-    watch.release()
-  }
-}
-
-const clickAction = ({ webContents, input, signal, onPointer, animate }) =>
-  watched({
-    webContents,
-    run: async (watch) => {
-      const before = await baselineOf({ webContents, signal })
-      const point = await pointOfRef({ webContents, input, signal })
-      const ref = refOf(input)
-      const aim =
-        ref === undefined
-          ? undefined
-          : () => refPointOf({ webContents, ref, signal, keepScroll: true })
-      const outcome = await clickAt({
-        webContents,
-        input: targetInputOf({ input, point }),
-        signal,
-        onPointer,
-        animate,
-        aim,
-      })
-      const head =
-        point === undefined
-          ? `Clicked ${Math.round(outcome.point.x)}, ${Math.round(outcome.point.y)}.`
-          : `Clicked ${refOf(input)} (${point.describe}).`
-      return { message: await messageAfterAction({ webContents, signal, head, before, watch }) }
-    },
+const alertLinesOf = (messages) =>
+  messages.map((message) => {
+    const text = message.length > ALERT_CAP ? `${message.slice(0, ALERT_CAP)}…` : message
+    return `An alert said: "${text}"`
   })
 
-const hoverAction = async ({ webContents, input, signal, onPointer, animate }) => {
-  const point = await pointOfRef({ webContents, input, signal })
-  const outcome = await hoverAt({
-    webContents,
-    input: targetInputOf({ input, point }),
-    signal,
-    onPointer,
-    animate,
-  })
-  const head =
-    point === undefined
-      ? `Moved to ${Math.round(outcome.point.x)}, ${Math.round(outcome.point.y)}.`
-      : `Hovered ${refOf(input)} (${point.describe}).`
-  return { message: head }
-}
-
-const fillAction = ({ webContents, input, signal }) =>
-  watched({
-    webContents,
-    run: async (watch) => {
-      const before = await baselineOf({ webContents, signal })
-      const ref = refOf(input)
-      if (ref !== undefined) webContents.focus?.()
-      const focus = await focusRef({ webContents, ref, signal, select: true })
-      const text = typeof input?.text === 'string' ? input.text : ''
-      if (text === '') await clearText({ webContents, input: focus.input })
-      else await insertText({ webContents, text, input: focus.input })
-      let field = await refValueOf({ webContents, ref, signal, limit: 40 })
-      for (let attempt = 0; attempt < 10 && field.length !== text.length; attempt += 1) {
-        await delay(20, signal)
-        field = await refValueOf({ webContents, ref, signal, limit: 40 })
-      }
-      const head = field.password
-        ? `Filled ${ref} (password, ${field.length} characters).`
-        : `Filled ${ref}: value="${field.value}".`
-      return { message: await messageAfterAction({ webContents, signal, head, before, watch }) }
-    },
-  })
-
-const typeAction = ({ webContents, input, signal }) =>
-  watched({
-    webContents,
-    run: async (watch) => {
-      const before = await baselineOf({ webContents, signal })
-      const head = await typeText({ webContents, input, signal })
-      return {
-        message: await messageAfterAction({
-          webContents,
-          signal,
-          head: `${head}.`,
-          before,
-          watch,
-        }),
-      }
-    },
-  })
-
-const selectAction = ({ webContents, input, signal }) =>
-  watched({
-    webContents,
-    run: async (watch) => {
-      const before = await baselineOf({ webContents, signal })
-      const text = typeof input?.text === 'string' ? input.text : ''
-      const ref = refOf(input)
-      const chosen = await selectRefOption({ webContents, ref, text, signal })
-      const head = `Selected "${chosen.label}" in ${ref}.`
-      return { message: await messageAfterAction({ webContents, signal, head, before, watch }) }
-    },
-  })
-
-const pressAction = ({ webContents, input, signal }) =>
-  watched({
-    webContents,
-    run: async (watch) => {
-      const before = await baselineOf({ webContents, signal })
-      const head = await pressKey({ webContents, input, signal })
-      return {
-        message: await messageAfterAction({
-          webContents,
-          signal,
-          head: `${head}.`,
-          before,
-          watch,
-        }),
-      }
-    },
-  })
-
-const scrollAction = async ({ webContents, input, signal, onPointer, animate }) => {
-  const ref = refOf(input)
-  if (ref !== undefined) {
-    const at = await scrollRefIntoView({ webContents, ref, signal })
-    return { message: `Scrolled to ${at.y}.` }
-  }
-  const outcome = await scrollBy({ webContents, input, signal, onPointer, animate })
-  return { message: outcome.message }
-}
-
-const navigateAction = async ({ webContents, input, signal }) => {
-  await navigateTo({ webContents, input, signal })
-  return { message: await newDocumentOf({ webContents, signal }) }
-}
-
-const performOf = async ({ webContents, input, signal, onPointer, animate }) => {
+const performOf = async (args) => {
+  const { webContents, input, signal, files, closeTab } = args
   switch (input?.action) {
     case EBrowserAction.Tabs:
       throw new BrowserActionError('Tabs is resolved by the bridge')
+    case EBrowserAction.Batch:
+      throw new BrowserActionError('Batch is resolved by the bridge')
     case EBrowserAction.Snapshot:
     case EBrowserAction.Inspect:
       return snapshotOf({ webContents, input, signal })
     case EBrowserAction.Screenshot:
       return screenshotOf({ webContents, signal })
     case EBrowserAction.Navigate:
-      return navigateAction({ webContents, input, signal })
+      return navigateAction(args)
     case EBrowserAction.Open:
       return openAction({ webContents, signal })
     case EBrowserAction.Click:
-      return clickAction({ webContents, input, signal, onPointer, animate })
+      return clickAction(args)
     case EBrowserAction.Hover:
-      return hoverAction({ webContents, input, signal, onPointer, animate })
+      return hoverAction(args)
     case EBrowserAction.Fill:
-      return fillAction({ webContents, input, signal })
+      return fillAction(args)
     case EBrowserAction.Type:
-      return typeAction({ webContents, input, signal })
+      return typeAction(args)
     case EBrowserAction.Select:
-      return selectAction({ webContents, input, signal })
+      return selectAction(args)
     case EBrowserAction.Press:
-      return pressAction({ webContents, input, signal })
+      return pressAction(args)
     case EBrowserAction.Scroll:
-      return scrollAction({ webContents, input, signal, onPointer, animate })
+      return scrollAction(args)
+    case EBrowserAction.Drag:
+      return dragAction(args)
+    case EBrowserAction.Back:
+    case EBrowserAction.Forward:
+    case EBrowserAction.Reload:
+      return historyStep(args)
+    case EBrowserAction.Close:
+      return closeAction({ webContents, closeTab })
+    case EBrowserAction.Wait:
+      return waitStep(args)
+    case EBrowserAction.Eval:
+      return evalAction({ webContents, input })
+    case EBrowserAction.Console:
+      return consoleAction({ webContents, input })
+    case EBrowserAction.Network:
+      return networkAction({ webContents, input })
+    case EBrowserAction.Dialog:
+      return { message: await answerDialogAction({ webContents, input }) }
+    case EBrowserAction.Upload:
+      return uploadStep({ ...args, files })
     default:
       throw new BrowserActionError('That browser action is not supported')
   }
 }
 
-export const runBrowserAction = async ({ webContents, input, signal, onPointer, animate } = {}) => {
+const combinedOf = ({ signal, controller }) =>
+  signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal])
+
+export const runBrowserAction = async ({
+  webContents,
+  input,
+  signal,
+  onPointer,
+  animate,
+  files,
+  closeTab,
+} = {}) => {
   if (destroyedOf(webContents)) {
     return { ok: false, message: 'The browser tab is not available' }
   }
   if (signal?.aborted === true) return { ok: false, message: 'Cancelled' }
+  const action = input?.action
+  const guard = await dialogGuardOf({ webContents })
+  const controller = new AbortController()
   try {
-    throwIfCancelled(signal)
-    const outcome = await performOf({ webContents, input, signal, onPointer, animate })
+    const open = openDialogOf({ webContents })
+    if (open !== undefined && !DIALOG_EXEMPT.has(action)) {
+      return { ok: false, message: dialogLineOf(open) }
+    }
+    const observe = OBSERVED.has(action) ? observeStartOf({ webContents }) : undefined
+    let outcome
+    try {
+      throwIfCancelled(signal)
+      outcome = await guard.race(
+        performOf({
+          webContents,
+          input,
+          signal: combinedOf({ signal, controller }),
+          onPointer,
+          animate,
+          files,
+          closeTab,
+        }),
+      )
+    } catch (error) {
+      if (error instanceof DialogOpenError) {
+        controller.abort()
+        return { ok: false, message: error.line }
+      }
+      throw error
+    }
     const payload = typeof outcome === 'string' ? { message: outcome } : outcome
-    return successOf({ webContents, ...payload })
+    const message = withObserved({
+      webContents,
+      observe,
+      dialogLines: alertLinesOf(guard.alerts()),
+      message: payload.message,
+    })
+    return successOf({ webContents, ...payload, message })
   } catch (error) {
     if (error instanceof BrowserActionError) return { ok: false, message: error.message }
     return { ok: false, message: 'The browser action failed' }
+  } finally {
+    guard.release()
   }
 }
