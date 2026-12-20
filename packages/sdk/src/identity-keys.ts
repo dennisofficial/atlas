@@ -32,9 +32,8 @@ export const IDENTITY_KEYS: ReadonlySet<string> = new Set([
   'eventId',
   'workflowRunId',
   'messageId',
-  'modelId',
-  'providerId',
   'clientId',
+  'accountId',
   'instanceId',
   'senderSessionId',
   'bySessionId',
@@ -46,3 +45,38 @@ export const IDENTITY_KEYS: ReadonlySet<string> = new Set([
 ])
 
 export const isIdentityKey = (key: string): boolean => IDENTITY_KEYS.has(key)
+
+/**
+ * Id keys an event body keeps at any depth. They name an SDK- or caller-owned row, so redacting one
+ * would break a lookup or a pairing. `id` is absent on purpose: an attachment carries a user id.
+ */
+export const NESTED_IDENTITY_KEYS: ReadonlySet<string> = new Set([
+  'callId',
+  'callIds',
+  'toolCallId',
+  'threadId',
+  'runId',
+  'parentRunId',
+  'requestId',
+  'requestInboxId',
+  'targetInboxId',
+  'inboxId',
+  'agentId',
+  'shellId',
+  'bootId',
+  'serviceId',
+  'subscriptionId',
+  'grantId',
+  'incidentId',
+  'turnId',
+  'wakeId',
+  'eventId',
+  'workflowRunId',
+  'messageId',
+  'clientId',
+  'accountId',
+  'instanceId',
+  'senderSessionId',
+  'bySessionId',
+  'affectedThreadIds',
+])

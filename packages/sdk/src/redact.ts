@@ -1,6 +1,5 @@
-import { isIdentityKey } from './identity-keys'
+import type { ProtocolConstants } from './redact-constants'
 
-/** What a redacted value is: assistant text, reasoning, or a tool call's input or output. */
 export type RedactKind = 'text' | 'reasoning' | 'tool-input' | 'tool-output'
 
 export type RedactContext = {
@@ -25,17 +24,25 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
   return prototype === Object.prototype || prototype === null
 }
 
-/**
- * Run every string inside a value through a redactor, keeping its shape and its other values. With
- * `keepIdentityKeys`, the keys of the top-level object are left alone, so an id never changes.
- */
-export const redactValue = (args: {
+export type RedactValueOptions = {
   redact: Redact
   value: unknown
   kind: RedactKind
   toolName?: string | undefined
-  keepIdentityKeys?: boolean | undefined
-}): unknown => {
+  /** Field names never handed to the redactor, such as an id the SDK owns. Kept at any depth. */
+  skipKeys?: ReadonlySet<string> | undefined
+  /** Fixed field values that are never handed to the redactor, matched by the value itself. */
+  constants?: ProtocolConstants | undefined
+}
+
+const keeps = (args: RedactValueOptions, key: string, value: unknown): boolean =>
+  args.skipKeys?.has(key) === true || args.constants?.get(key)?.has(value) === true
+
+/**
+ * Run every string inside a value through a redactor, keeping its shape and its other values. A
+ * skipped key and a matching fixed value keep theirs, so an id and a discriminator never change.
+ */
+export const redactValue = (args: RedactValueOptions): unknown => {
   const walk = (value: unknown, depth: number): unknown => {
     if (typeof value === 'string') {
       const redacted = args.redact(value, { kind: args.kind, toolName: args.toolName })
@@ -48,9 +55,7 @@ export const redactValue = (args: {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
-        depth === 0 && args.keepIdentityKeys === true && isIdentityKey(key)
-          ? item
-          : walk(item, depth + 1),
+        keeps(args, key, item) ? item : walk(item, depth + 1),
       ]),
     )
   }

@@ -5,12 +5,12 @@ import { noticeStampSchema } from './notice-stamp-schema'
 export const runEventSchemas = [
   z.object({
     type: z.literal('run-event'),
-    repo: z.string().min(1),
+    repo: z.string(),
     workflowRunId: z.number().int().positive(),
-    workflow: z.string().min(1),
+    workflow: z.string(),
     branch: z.string(),
-    url: z.string().min(1),
-    status: z.string().min(1),
+    url: z.string(),
+    status: z.string(),
     conclusion: z.string(),
     headSha: z.string().optional(),
     eventId: z.string().min(1).optional(),

@@ -13,9 +13,9 @@ export type DiagramRepairedBody = {
 export const diagramRepairedSchema = z.object({
   type: z.literal('diagram-repaired'),
   messageId: eventIdSchema,
-  original: z.string().min(1),
-  repaired: z.string().min(1),
-  modelId: z.string().min(1),
+  original: z.string(),
+  repaired: z.string(),
+  modelId: z.string(),
 })
 
 export const isDiagramRepaired = (event: { type: string }): event is DiagramRepairedBody =>

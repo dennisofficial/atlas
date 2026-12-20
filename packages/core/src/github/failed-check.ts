@@ -22,7 +22,7 @@ export type PrFailedCheckAnnotation = {
 export const prFailedCheckAnnotationSchema = z.object({
   path: z.string().optional(),
   line: z.number().optional(),
-  message: z.string().min(1),
+  message: z.string(),
   title: z.string().optional(),
 })
 
@@ -38,7 +38,7 @@ export type PrFailedCheck = {
 }
 
 export const prFailedCheckSchema = z.object({
-  name: z.string().min(1),
+  name: z.string(),
   app: z.string().optional(),
   url: z.string().optional(),
   checkRunId: z.string().optional(),

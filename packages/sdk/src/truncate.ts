@@ -46,7 +46,8 @@ const lostBytesOf = (value: unknown, depth: number): number => {
   }
   if (!isPlainObject(value)) return 0
   const marker = value['$truncated']
-  if (typeof marker === 'string') return bytesInMarkerOf(marker) ?? 0
+  const own = typeof marker === 'string' ? bytesInMarkerOf(marker) : undefined
+  if (own !== undefined) return own
   return Object.values(value).reduce<number>(
     (total, item) => total + lostBytesOf(item, depth + 1),
     0,

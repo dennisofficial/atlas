@@ -57,9 +57,9 @@ export const waitEpisodeRefSchema: z.ZodType<WaitEpisodeRef> = z.discriminatedUn
   }),
   z.strictObject({
     kind: z.literal(EWaitEpisodeKind.ControlPlane),
-    code: z.string().min(1),
-    providerId: z.string().min(1),
-    modelId: z.string().min(1).nullable(),
+    code: z.string(),
+    providerId: z.string(),
+    modelId: z.string().nullable(),
   }),
 ])
 
@@ -72,10 +72,10 @@ export const availabilityControlResultSchema: z.ZodType<EAvailabilityControlResu
 export const waitingForModelSchema: z.ZodType<WaitingForModel> = z.strictObject({
   episode: waitEpisodeRefSchema,
   cause: modelWaitCauseSchema,
-  providerId: z.string().min(1),
-  accountId: z.string().min(1).nullable(),
-  modelId: z.string().min(1).nullable(),
+  providerId: z.string(),
+  accountId: z.string().nullable(),
+  modelId: z.string().nullable(),
   reason: z.enum(EProviderFailureKind).nullable(),
-  resetAt: z.string().min(1).nullable(),
+  resetAt: z.string().nullable(),
   affectedThreadIds: z.array(threadIdSchema),
 })

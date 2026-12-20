@@ -8,6 +8,8 @@ import {
 import { ETurnStatus, type StepKey, type TurnOutcome } from '@dltech/atlas-agent'
 
 import type { AgentEvent } from './events'
+import { NESTED_IDENTITY_KEYS } from './identity-keys'
+import { FAILURE_CONSTANTS } from './redact-constants'
 import { noRedaction, redactValue, type Redact, type RedactKind } from './redact'
 import { redactedBody } from './redact-drafts'
 import { redactStreamOf } from './redact-stream'
@@ -52,7 +54,13 @@ const messageOfCause = (cause: unknown): string => {
 }
 
 const redactedFailureOf = (failure: RunFailure, redact: Redact): RunFailure =>
-  redactValue({ redact, value: failure, kind: 'text', keepIdentityKeys: true }) as RunFailure
+  redactValue({
+    redact,
+    value: failure,
+    kind: 'text',
+    skipKeys: NESTED_IDENTITY_KEYS,
+    constants: FAILURE_CONSTANTS,
+  }) as RunFailure
 
 const redactedOutcomeOf = (outcome: TurnOutcome, redact: Redact): TurnOutcome => {
   if (outcome.status === ETurnStatus.Paused)

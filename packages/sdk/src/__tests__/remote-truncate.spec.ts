@@ -3,6 +3,7 @@ import type { RecordEvent } from '@dltech/atlas-core'
 
 import { EAgentStatus } from '../lifecycle'
 import { MAX_BATCH_BYTES } from '../remote/http'
+import { truncatedEventOf } from '../truncate'
 import { isTruncated, truncationOf } from '../remote/index'
 import { durableEventSink } from '../remote/durable-sink'
 import { httpEventSink, type HttpEventSinkOptions } from '../remote/sink'
@@ -271,5 +272,22 @@ describe('readers render a truncated field without crashing', () => {
       chunks.push(JSON.stringify(next.value))
     }
     expect(chunks.join('\n')).toContain('\u2026 [truncated:')
+  })
+})
+
+describe('a user key that looks like a marker does not hide a real cut', () => {
+  test('an ordinary $truncated string keeps the nested marker visible', () => {
+    const row = truncatedEventOf(
+      rowOf({
+        type: 'tool-result',
+        callId: 'c1',
+        name: 'bash',
+        output: { $truncated: 'normal', data: 'x'.repeat(1000) },
+      }) as unknown as RemoteEvent,
+      { maxStringBytes: 100 },
+    )
+    const output = (row as unknown as { output: unknown }).output
+    expect(truncationOf(output)).toBeDefined()
+    expect(isTruncated(output)).toBe(true)
   })
 })
