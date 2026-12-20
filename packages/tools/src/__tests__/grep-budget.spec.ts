@@ -180,3 +180,13 @@ describe('grep budgets', () => {
     expect(processes.terminated).toBe(true)
   })
 })
+
+describe('grep tool description', () => {
+  it('names the real default limit and that offset is a 0-based skip', () => {
+    const tool = new GrepTool({} as ProcessPort, new LocalFileSystemPort())
+
+    expect(tool.description).toContain('250')
+    expect(tool.description).toContain('0-based')
+    expect(tool.description).not.toContain('100 lines')
+  })
+})

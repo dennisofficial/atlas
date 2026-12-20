@@ -102,9 +102,10 @@ run in your process; there is no daemon.
     first line. Omit it to start at line 1, and `limit` defaults to 2000 lines. When the file has
     more lines than the page, the result appends a note naming the next `offset`.
   - `grep({ pattern, path?, glob?, caseInsensitive?, context?, headLimit?, offset? })` searches with a
-    JavaScript regular expression, keeps `path:line:text`, and defaults to `**/*` and 100 matches.
-    Set `headLimit` to change the match limit and page with `offset`; when more matches remain, the
-    result says so and names the next `offset`.
+    JavaScript regular expression, keeps `path:line:text`, and defaults to `**/*` and 250 matches.
+    Set `headLimit` to change the match limit and page with `offset`, which skips that many matches
+    and is 0-based: `offset: 250` starts at match 251. When more matches remain, the result names
+    the next `offset`.
   - `glob({ pattern, path? })` lists files under the root that match, such as `**/*.ts`.
   - `write({ path, content })` writes the whole file and creates the directories above it.
   - `edit({ path, oldString, newString, replaceAll? })` replaces one exact, unique string and fails
