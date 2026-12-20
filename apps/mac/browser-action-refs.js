@@ -5,10 +5,19 @@ export const VALUE_LIMIT = 40
 
 const missing = (ref) => `Ref ${ref} is no longer on the page. Take a new snapshot.`
 
-export const resolvePoint = (ref) => {
+export const resolvePoint = ({ ref, keepScroll }) => {
   const el = globalThis.atlasPageLookup(ref)
   if (el === null) return { error: `Ref ${ref} is no longer on the page. Take a new snapshot.` }
-  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+  const shown = el.getBoundingClientRect()
+  const inView =
+    shown.width >= 1 &&
+    shown.height >= 1 &&
+    shown.top >= 0 &&
+    shown.left >= 0 &&
+    shown.bottom <= window.innerHeight &&
+    shown.right <= window.innerWidth
+  if (!(keepScroll === true && inView))
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
   const rect = el.getBoundingClientRect()
   const left = Math.max(0, rect.left)
   const top = Math.max(0, rect.top)
@@ -116,9 +125,14 @@ const outcomeOf = ({ outcome, ref }) => {
   return outcome
 }
 
-export const refPointOf = async ({ webContents, ref, signal }) => {
+export const refPointOf = async ({ webContents, ref, signal, keepScroll = false }) => {
   const outcome = outcomeOf({
-    outcome: await runInWorld({ webContents, fn: resolvePoint, args: [ref], signal }),
+    outcome: await runInWorld({
+      webContents,
+      fn: resolvePoint,
+      args: [{ ref, keepScroll }],
+      signal,
+    }),
     ref,
   })
   if (!Number.isFinite(outcome.x) || !Number.isFinite(outcome.y))

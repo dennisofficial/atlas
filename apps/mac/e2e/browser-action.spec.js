@@ -129,6 +129,10 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         expect(result.select.message).toContain(`Selected "Canada" in ${result.refs.country}.`)
         expect(result.country).toBe('ca')
 
+        expect(result.scrolledClick.scrollY).toBe(70)
+        expect(result.scrolledClick.ok).toBe(true)
+        expect(result.scrolledClick.after).toBe(result.scrolledClick.before + 1)
+
         expect(result.reveal.ok).toBe(true)
         expect(result.reveal.message).toContain('New on the page:')
         expect(result.reveal.message).toContain('button "Confirm" @e')

@@ -36,7 +36,8 @@ const worldDefault = (state, { name }) => {
   }
   if (name === 'quietWhenSettled') return { quiet: state.quiet ?? true }
   if (name === 'readViewport') return state.size
-  if (name === 'resolvePoint') return state.point ?? { x: 10, y: 20, describe: 'button "Go"' }
+  if (name === 'resolvePoint')
+    return state.points?.shift() ?? state.point ?? { x: 10, y: 20, describe: 'button "Go"' }
   if (name === 'focusField') return state.focus ?? { ok: true, password: false }
   if (name === 'readField') return state.field ?? { value: 'hello', length: 5, password: false }
   if (name === 'chooseOption') return state.option ?? { ok: true, label: 'Canada' }
