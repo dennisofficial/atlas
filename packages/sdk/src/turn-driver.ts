@@ -130,7 +130,7 @@ export class TurnDriver<T> {
     return this.launch(request).result
   }
   private launch(request: Request): RunningTurn<T> {
-    const { runtime, hub, threadId } = this.args
+    const { hub } = this.args
     const running = new RunningTurn<T>({
       inputs: request.inputs,
       lifecycle: this.lifecycle,
@@ -138,12 +138,7 @@ export class TurnDriver<T> {
         void this.args.intake.enqueue({ drafts: [laneDraftOf(input)] }).catch(this.fail)
       },
       run: (turn) =>
-        withOwnership({
-          runtime,
-          threadId,
-          controller: turn.controller,
-          run: (lease) => this.run({ request, running: turn, lease }),
-        }).then((result) => {
+        this.own({ request, running: turn }).then((result) => {
           turn.settledResult = result
           return result
         }),
@@ -162,6 +157,21 @@ export class TurnDriver<T> {
       () => settle(true),
     )
     return running
+  }
+
+  private async own(args: { request: Request; running: RunningTurn<T> }): Promise<TurnResult<T>> {
+    try {
+      return await withOwnership({
+        runtime: this.args.runtime,
+        threadId: this.args.threadId,
+        controller: args.running.controller,
+        run: (lease) => this.run({ request: args.request, running: args.running, lease }),
+      })
+    } catch (error) {
+      if (error instanceof RuntimeBusyError) throw error
+      if (!args.running.settled) this.settler.reportFailure({ error, running: args.running })
+      throw error
+    }
   }
 
   private async run(args: {
@@ -284,7 +294,6 @@ export class TurnDriver<T> {
         running.gate.close()
         return outcome
       }
-      this.settler.report(outcome)
       resume = false
     }
   }

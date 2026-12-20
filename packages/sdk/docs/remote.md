@@ -11,7 +11,7 @@ The SDK ships the three pieces this needs. The agent side is one sink, the serve
 Each sink instance carries a random **epoch** in every batch. A restarted worker starts again at batch `0`; the receiver keeps the new events instead of treating them as a duplicate of the old run.
 
 ```ts
-import { createAgent, liveEvents } from '@byatlas/agent-sdk'
+import { createAgent } from '@byatlas/agent-sdk'
 import { httpEventSink } from '@byatlas/agent-sdk/remote'
 
 const agent = createAgent({ model, threadId: 'trip' })
@@ -22,11 +22,19 @@ const sink = httpEventSink({
   redact: agent.redact,
 })
 
-for await (const event of agent.events()) sink.push(event)
+const pump = (async () => {
+  for await (const event of agent.events()) {
+    sink.push(event)
+    if (event.type === 'turn-end') return
+  }
+})()
 
 await agent.send('Plan three days in Rome.')
+await pump
 await sink.close()
 ```
+
+Subscribe before `send` and leave on `turn-end`. The iterator is unbounded: awaiting it before `send` would wait for events that never come.
 
 `agent.events()` is already redacted when the agent has a redactor. Pass `redact` when you push events from anywhere else; the sink rewrites a record row, a chunk and an event envelope before it queues them.
 
@@ -62,7 +70,7 @@ The hub bounds what it keeps: one stream holds `maxEventsPerStream` events (defa
 `remoteEvents` reads the SSE endpoint as an async iterable of agent events. Give it to `toUIMessageStream` and the page draws the run with the same chunks the in-process adapter produces.
 
 ```ts
-import { liveEvents, toUIMessageStream } from '@byatlas/agent-sdk'
+import { uiMessageStreamResponse } from '@byatlas/agent-sdk'
 import { remoteEvents } from '@byatlas/agent-sdk/remote'
 
 const events = remoteEvents({
@@ -71,7 +79,7 @@ const events = remoteEvents({
   after: 0,
 })
 
-return uiMessageStreamResponse(toUIMessageStream(events))
+return uiMessageStreamResponse(events)
 ```
 
 On the browser side, read the same endpoint with `useChat`'s transport, or pass `remoteEvents` to `readUIMessageStream`. A reconnect passes the count it already has as `after`, so the page resumes without a gap and without a repeat.
@@ -95,9 +103,20 @@ The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox 
 
 Sometimes the agent loop runs in a VM that can sleep, and the web app is serverless. The page cannot reach the VM, the VM may restart, and a turn can take minutes. Keep the events on the server: the VM posts raw, redacted events, the server stores them, and every reader projects them when it reads. One projection path means one include/redact policy, and you can change it later without rewriting stored rows.
 
+Build the agent in the VM with a durable runtime. `pullInbox` enqueues each message with its id as the idempotency key, and only a durable runtime keeps that key:
+
+```ts
+import { createAgent, sqliteRuntime } from '@byatlas/agent-sdk'
+
+const runtime = sqliteRuntime('/data/agent.sqlite')
+const agent = createAgent({ model, threadId: streamId, runtime })
+```
+
 ### Store the events on the server
 
 `eventBatchHandler` is the receive side. It accepts the same batches `httpEventSink` sends, with the same size limit, and calls your `append`. Key each row on `(streamId, epoch, seq)` so a retried batch answers `duplicate` instead of storing twice. The handler answers `{ stored: true }` for a new batch and `{ stored: false }` for a duplicate, and `400`, `401` or `405` the way the other handlers do.
+
+Give every row a **cursor**: a number that only grows in the order the server ingested the events. A per-stream counter in the same transaction as the insert works, and so does an autoincrement id. Order reads by the cursor. The epoch is a random id from one producer run, so its lexical order says nothing about chronology.
 
 ```ts
 import { eventBatchHandler } from '@byatlas/agent-sdk/remote'
@@ -105,17 +124,31 @@ import { eventBatchHandler } from '@byatlas/agent-sdk/remote'
 export const POST = eventBatchHandler({
   token: process.env.AGENT_TOKEN,
   append: async (batch) => {
-    const inserted = await db.agentEvent.createMany({
-      data: batch.events.map((event, index) => ({
-        streamId: batch.streamId,
-        epoch: batch.epoch ?? '',
-        seq: batch.seq,
-        index,
-        event,
-      })),
-      skipDuplicates: true,
+    return db.$transaction(async (tx) => {
+      const stream = await tx.stream.upsert({
+        where: { id: batch.streamId },
+        create: { id: batch.streamId, cursor: 0 },
+        update: {},
+      })
+      const inserted = await tx.agentEvent.createMany({
+        data: batch.events.map((event, index) => ({
+          streamId: batch.streamId,
+          epoch: batch.epoch ?? '',
+          seq: batch.seq,
+          index,
+          cursor: stream.cursor + index,
+          event,
+        })),
+        skipDuplicates: true,
+      })
+      if (inserted.count === 0) return 'duplicate'
+      const cursor = stream.cursor + batch.events.length - 1
+      await tx.stream.update({
+        where: { id: batch.streamId },
+        data: { cursor: cursor + 1 },
+      })
+      return { stored: true, cursor }
     })
-    return inserted.count === 0 ? 'duplicate' : 'stored'
   },
 })
 ```
@@ -124,7 +157,7 @@ Mount it at `app/api/agent/events/route.ts`. The VM sends to it with the sink fr
 
 ### Project the stored events
 
-`eventSource({ stored, live })` yields the stored events in order, then an optional live tail. Give it to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
+`eventSource({ stored, live })` yields the stored events in order, then an optional live tail. Each stored entry is `{ cursor, event }`. `live` is a function that gets the last stored cursor, so the tail resumes where the replay ended; a live entry at or below that cursor is dropped instead of drawn twice. Give the result to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
 
 ```ts
 import { uiMessageStreamResponse, uiMessagesOf } from '@byatlas/agent-sdk'
@@ -132,17 +165,23 @@ import { eventSource, remoteEvents } from '@byatlas/agent-sdk/remote'
 
 const rows = await db.agentEvent.findMany({
   where: { streamId },
-  orderBy: [{ epoch: 'asc' }, { seq: 'asc' }, { index: 'asc' }],
+  orderBy: { cursor: 'asc' },
 })
-const stored = rows.map((row) => row.event)
+const stored = rows.map((row) => ({ cursor: row.cursor, event: row.event }))
 
 const messages = await uiMessagesOf(eventSource({ stored }))
 
 export const GET = async () =>
-  uiMessageStreamResponse(eventSource({ stored, live: remoteEvents({ url: liveUrl, streamId }) }), {
-    includeToolInputs: true,
-  })
+  uiMessageStreamResponse(
+    eventSource({
+      stored,
+      live: (after) => remoteEvents({ url: liveUrl, streamId, after }),
+    }),
+    { includeToolInputs: true },
+  )
 ```
+
+The live endpoint must count in the same cursor space as your store, so its `?after=<n>` skips exactly what the replay already has.
 
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 

@@ -2,15 +2,30 @@ import type { SendLane } from '../lanes'
 import { authorized, batchOf, bodyOf, isRecord, type HandlerAuth } from './http'
 import type { RemoteBatch } from './types'
 
-export type AppendResult = 'stored' | 'duplicate'
+export type AppendResult =
+  | 'stored'
+  | 'duplicate'
+  | {
+      stored: boolean
+      /** The cursor the store assigned to the last event in the batch, for a reader to resume at. */
+      cursor?: number | undefined
+    }
 
 export type EventBatchHandlerOptions = HandlerAuth & {
   /**
    * Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`
-   * instead of storing twice.
+   * instead of storing twice. Return the cursor the store assigned when a reader needs to resume.
    */
   append: (batch: RemoteBatch) => AppendResult | Promise<AppendResult>
 }
+
+const outcomeOf = (result: AppendResult): { stored: boolean; cursor?: number | undefined } =>
+  typeof result === 'string'
+    ? { stored: result === 'stored' }
+    : {
+        stored: result.stored,
+        ...(result.cursor === undefined ? {} : { cursor: result.cursor }),
+      }
 
 /** A fetch handler that stores event batches in your database, for a sandbox that owns the loop. */
 export const eventBatchHandler = (options: EventBatchHandlerOptions) => {
@@ -19,8 +34,8 @@ export const eventBatchHandler = (options: EventBatchHandlerOptions) => {
     if (request.method !== 'POST') return new Response(null, { status: 405 })
     const batch = batchOf(await bodyOf(request))
     if (batch === undefined) return new Response(null, { status: 400 })
-    const result = await options.append(batch)
-    return Response.json({ stored: result === 'stored' })
+    const outcome = outcomeOf(await options.append(batch))
+    return Response.json(outcome)
   }
 }
 

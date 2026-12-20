@@ -12,6 +12,8 @@ import { toUIMessageStream, type UiStreamSource } from '../vercel/ui-stream'
 import { uiMessagesOf } from '../index'
 import { withChat } from './chat-fixture'
 
+type RemoteStoredEvent = { cursor: number; event: RemoteEvent }
+
 const servers: Array<{ url: string; stop: () => void }> = []
 
 afterEach(() => {
@@ -27,7 +29,8 @@ const serve = (handler: (request: Request) => Promise<Response>) => {
 
 const appendStore = () => {
   const keys = new Set<string>()
-  const events: RemoteEvent[] = []
+  const events: RemoteStoredEvent[] = []
+  let cursor = 0
   const append = (batch: {
     streamId: string
     epoch?: string | undefined
@@ -37,8 +40,8 @@ const appendStore = () => {
     const key = `${batch.streamId}:${batch.epoch ?? ''}:${String(batch.seq)}`
     if (keys.has(key)) return 'duplicate'
     keys.add(key)
-    events.push(...batch.events)
-    return 'stored'
+    for (const event of batch.events) events.push({ cursor: (cursor += 1), event })
+    return { stored: true, cursor }
   }
   return { append, events: () => events }
 }

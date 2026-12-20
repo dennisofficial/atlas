@@ -34,7 +34,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'AppendResult',
         summary:
-          'What an append callback stored: `stored` for a new batch, `duplicate` for one it already has.',
+          'What an append callback stored: `stored` for a new batch, `duplicate` for one it already has, or an object that also names the cursor of the last stored event.',
       },
       {
         name: 'EventBatchHandlerOptions',
@@ -42,13 +42,13 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         members: {
           ...authMembers,
           append:
-            'Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`.',
+            'Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`. Return the cursor the store assigned when a reader needs to resume.',
         },
       },
       {
         name: 'eventBatchHandler',
         summary:
-          'A fetch handler that stores event batches in your database, for a sandbox that owns the loop. It validates and size-limits a batch like `eventsHandler`, and answers `{ stored }`: `true` for a new batch, `false` for a duplicate.',
+          'A fetch handler that stores event batches in your database, for a sandbox that owns the loop. It validates and size-limits a batch like `eventsHandler`, and answers `{ stored }`: `true` for a new batch, `false` for a duplicate, with the cursor when `append` returns one.',
         members: {
           options: 'The auth and the append callback.',
         },
@@ -84,8 +84,9 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         name: 'EventSourceOptions',
         summary: 'What `eventSource` reads: the stored events and an optional live tail.',
         members: {
-          stored: 'The events already stored for a stream, oldest first.',
-          live: 'Events that arrive after the stored ones, such as `remoteEvents(...)`.',
+          stored:
+            'The events already stored for a stream, oldest first, each with the store’s ingestion cursor.',
+          live: 'A function from the last stored cursor to events that arrive after it, such as `(after) => remoteEvents({ url, streamId, after })`. An entry at or below the cursor is dropped.',
         },
       },
       {

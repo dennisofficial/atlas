@@ -1,25 +1,35 @@
 import { anthropic } from '@ai-sdk/anthropic'
-import { createAgent, uiMessagesOf } from '@byatlas/agent-sdk'
+import { createAgent, sqliteRuntime, uiMessagesOf } from '@byatlas/agent-sdk'
 import {
   eventBatchHandler,
   eventSource,
   httpEventSink,
   inboxHandler,
   pullInbox,
+  type RemoteBatch,
+  type RemoteEvent,
 } from '@byatlas/agent-sdk/remote'
 
-const agent = createAgent({ model: anthropic('claude-opus-4-5'), threadId: 'trip' })
+type RemoteStoredEvent = { cursor: number; event: RemoteEvent }
+
+const runtime = sqliteRuntime(':memory:')
+const agent = createAgent({
+  model: anthropic('claude-opus-4-5'),
+  threadId: 'trip',
+  runtime,
+})
 const streamId = 'trip'
-const stored: Array<{ type: string }> = []
+const stored: RemoteStoredEvent[] = []
 const keys = new Set<string>()
+let cursor = 0
 
 const store = eventBatchHandler({
-  append: (batch) => {
+  append: (batch: RemoteBatch) => {
     const key = `${batch.streamId}:${batch.epoch ?? ''}:${String(batch.seq)}`
     if (keys.has(key)) return 'duplicate'
     keys.add(key)
-    stored.push(...batch.events)
-    return 'stored'
+    for (const event of batch.events) stored.push({ cursor: (cursor += 1), event })
+    return { stored: true, cursor }
   },
 })
 
@@ -42,25 +52,29 @@ const pump = (async () => {
   }
 })()
 
-await agent.send('Plan three days in Rome.')
-await pump
-await sink.close()
+try {
+  await agent.send('Plan three days in Rome.')
+  await pump
+  await sink.close()
 
-const messages = await uiMessagesOf(eventSource({ stored }))
-for (const message of messages)
-  for (const part of message.parts) if (part.type === 'text') console.log(part.text)
+  const messages = await uiMessagesOf(eventSource({ stored }))
+  for (const message of messages)
+    for (const part of message.parts) if (part.type === 'text') console.log(part.text)
 
-const waiting = [{ id: 'message-1', text: 'Make the last day a day trip.' }]
-const inbox = inboxHandler({
-  pending: () => waiting,
-  ack: () => waiting.length,
-})
+  const waiting = [{ id: 'message-1', text: 'Make the last day a day trip.' }]
+  const inbox = inboxHandler({
+    pending: () => waiting,
+    ack: () => waiting.length,
+  })
 
-const pulled = await pullInbox({
-  url: 'https://app.example.com/api/agent/inbox',
-  streamId,
-  agent,
-  fetch: localFetch(inbox),
-})
+  const pulled = await pullInbox({
+    url: 'https://app.example.com/api/agent/inbox',
+    streamId,
+    agent,
+    fetch: localFetch(inbox),
+  })
 
-console.log(`\n${String(messages.length)} messages, ${String(pulled.enqueued)} pulled`)
+  console.log(`\n${String(messages.length)} messages, ${String(pulled.enqueued)} pulled`)
+} finally {
+  await runtime.close()
+}

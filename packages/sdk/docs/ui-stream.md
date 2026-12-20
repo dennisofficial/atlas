@@ -31,13 +31,13 @@ Without `status`, an outstanding approval is found in the rows. Pass `status` wh
 
 ## Replay stored remote events
 
-A run that happened in a sandbox is stored as raw events, not rows. `eventSource` wraps them for the same projection: it yields the stored events in order, then an optional live tail. The whole log is projected, so several turns keep every message.
+A run that happened in a sandbox is stored as raw events, not rows. `eventSource` wraps them for the same projection: it yields the stored events in order, then an optional live tail. Each stored entry carries the cursor the store assigned, so the live tail resumes where the replay ended and an overlapping event is dropped. The whole log is projected, so several turns keep every message.
 
 ```ts
 import { uiMessagesOf } from '@byatlas/agent-sdk'
 import { eventSource } from '@byatlas/agent-sdk/remote'
 
-const stored = rows.map((row) => row.event)
+const stored = rows.map((row) => ({ cursor: row.cursor, event: row.event }))
 const messages = await uiMessagesOf(eventSource({ stored }))
 ```
 

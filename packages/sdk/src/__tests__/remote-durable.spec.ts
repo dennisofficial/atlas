@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { ELane } from '@dltech/atlas-core'
+import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
+import { createAgent, sqliteRuntime } from '../index'
 import { eventBatchHandler, inboxHandler, type InboxMessage } from '../remote/server'
 import { pullInbox } from '../remote/inbox'
 import type { RemoteBatch } from '../remote/types'
@@ -157,5 +159,31 @@ describe('pullInbox', () => {
         key: 'm-9',
       },
     ])
+  })
+
+  test('pulls into the durable runtime the sandbox example builds', async () => {
+    const runtime = sqliteRuntime(':memory:')
+    const agent = createAgent({
+      model: new ScriptedModel([]),
+      runtime,
+      threadId: 'trip',
+      analytics: false,
+    })
+    const waiting: InboxMessage[] = [{ id: 'message-1', text: 'Make the last day a day trip.' }]
+    const server = serve(
+      inboxHandler({
+        pending: () => waiting,
+        ack: ({ ids }) => ids.length,
+      }),
+    )
+
+    try {
+      const pulled = await pullInbox({ url: server.url, streamId: 'trip', agent })
+
+      expect(pulled).toEqual({ enqueued: 1 })
+      expect((await agent.status()).pendingInputs).toBe(1)
+    } finally {
+      await runtime.close()
+    }
   })
 })

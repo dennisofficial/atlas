@@ -90,7 +90,9 @@ re-exported, so you can subclass your own port.
 The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`, `step-end`,
 `tool-output`, `retrying`), plus `{ type: 'event', event }` (one core `Event` as it is appended) and
 `{ type: 'turn-end', outcome }` (the `TurnOutcome`). Every turn emits exactly one `turn-end`, whatever
-its outcome, before `send` settles. `agent.on(kind, listener)` is typed by
+its outcome, before `send` settles. A `RuntimeBusyError` is admission rejection, so a turn that never
+took the thread's lease emits none; any other lease failure emits one failed `turn-end`.
+`agent.on(kind, listener)` is typed by
 `AgentEvent['type']`, so the listener receives the narrow member for its kind.
 
 ### Stores

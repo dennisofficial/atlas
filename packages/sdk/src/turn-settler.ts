@@ -70,17 +70,18 @@ export class TurnSettler<T> {
     const { running, outcome } = args
     running.gate.close()
     running.finishing = true
+    let settled: TurnResult<T>
     try {
       const result = await this.args.result(outcome, running.spendMark)
-      const settled = args.inactive ? result : await this.args.controls.finish(result)
-      running.settled = true
-      this.report(outcome)
-      return settled
+      settled = args.inactive ? result : await this.args.controls.finish(result)
     } catch (error) {
       withSpend({ error, spend: this.args.turnSpend(running.spendMark) })
       this.reportFailure({ error, runId: outcome.runId, running })
       throw error
     }
+    running.settled = true
+    this.report(outcome)
+    return settled
   }
 
   async cancel(args: { running: RunningTurn<T>; outcome?: TurnOutcome }): Promise<TurnResult<T>> {

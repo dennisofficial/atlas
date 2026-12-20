@@ -62,9 +62,11 @@ These are the known limits of the in-process SDK.
 - Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
   [Conversations](./conversations.md#send-an-image-or-a-file).
 - A turn emits one `turn-end` on every outcome, before `send` settles. A turn that asks again for a
-  typed result or takes a joined message still emits one. `result.spend` sums every run of the turn
-  and is absent only when no model call happened. A turn error carries the same cost as
-  `error.spend`. See [Turn controls](./controls.md).
+  typed result or takes a joined message still emits one. A `RuntimeBusyError` is admission
+  rejection: the turn never started, so it emits no `turn-end`. Any other failure to take the
+  thread's lease emits one failed `turn-end`. A listener that throws does not add a second one.
+  `result.spend` sums every run of the turn and is absent only when no model call happened. A turn
+  error carries the same cost as `error.spend`. See [Turn controls](./controls.md).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - The UI message stream carries assistant messages. Pass `includeUserMessages` to carry each
