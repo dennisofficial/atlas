@@ -348,6 +348,39 @@ export const GET = async (request: Request) => {
 
 Pass `after` so a page that reconnects with a cursor replays nothing: `eventSource` hands that cursor to the tail when `stored` is empty. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
 
+### Resume an SSE stream with the store cursor
+
+A browser that reconnects an event stream sends the last `id:` line it saw as `Last-Event-ID`. Have the stream carry your store cursor, and pass that header back as `after`. `eventSource({ onCursor })` reports each cursor just before it yields the event; give `uiMessageStreamResponse` a reader for the latest one as `sseId`, and every frame gets `id: <cursor>`.
+
+```ts
+import { eventSource, storedTail } from '@byatlas/agent-sdk/remote'
+import { uiMessageStreamResponse } from '@byatlas/agent-sdk'
+
+export const GET = async (request: Request) => {
+  const header = request.headers.get('last-event-id')
+  const query = new URL(request.url).searchParams.get('after')
+  const after = Number(header ?? query ?? '0')
+  let cursor = after
+  return uiMessageStreamResponse(
+    eventSource({
+      after,
+      stored: await rowsAfter(streamId, after),
+      live: storedTail({
+        read: (value) => rowsAfter(streamId, value),
+        signal: request.signal,
+      }),
+      onCursor: (value) => {
+        cursor = value
+      },
+    }),
+    { includeToolInputs: true, sseId: () => cursor },
+  )
+}
+```
+
+The first request still needs `after`, because no `Last-Event-ID` exists yet; the page's `useChat` transport sets the same cursor on its first send. A frame written before the first event, such as an opening `start` chunk, carries `0`; every later frame carries the cursor of the event it draws. `sseId` is optional: without it `uiMessageStreamResponse` is the plain AI SDK stream. Read `eventSource`'s `EventSourceOptions.onCursor` for the callback's contract.
+
+
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 
 ### Deliver messages into the sandbox
@@ -399,7 +432,7 @@ Authorize the stream id, not only the request. A stream id is not proof of owner
 
 ## Upgrading from 0.27
 
-0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope.
+0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope. `eventSource` accepts `onCursor` and `uiMessageStreamResponse` accepts `sseId`, so a store-backed SSE stream can carry a resumable `id:`; both are optional, and the defaults are unchanged.
 
 ## Upgrading from 0.26
 
