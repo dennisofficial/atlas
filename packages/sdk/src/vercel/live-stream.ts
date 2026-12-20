@@ -21,7 +21,8 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { noticeChunkOf } from './stream-notice'
-import { withSseCursor } from './sse'
+import { liveCursorsOf, taggedChunks } from './live-cursor'
+import { iteratorOf } from './event-iterator'
 import { eventPolicyMarkOf } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
@@ -248,18 +249,6 @@ const handle = (args: {
   ]
 }
 
-const iteratorOf = (
-  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
-): AsyncIterator<{ type: string }> => {
-  if (Symbol.asyncIterator in events)
-    return (events as AsyncIterable<{ type: string }>)[Symbol.asyncIterator]()
-  const iterator = (events as Iterable<{ type: string }>)[Symbol.iterator]()
-  return {
-    next: async () => iterator.next(),
-    return: async () => iterator.return?.() ?? { done: true, value: undefined },
-  }
-}
-
 /** Map a live event iterable to UI message chunks, ending when the iterable ends. */
 export const liveStream = (
   events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
@@ -271,22 +260,28 @@ export const liveStream = (
   let cancelled = false
   return new ReadableStream<UIMessageChunk>({
     async start(controller) {
-      let acknowledged = options.sseId?.()
-      const emit = (chunks: readonly UIMessageChunk[], cursor: number | undefined): void => {
-        const last = chunks.length - 1
-        const baseline = acknowledged ?? (cursor === undefined ? undefined : 0)
-        for (const [index, chunk] of chunks.entries())
-          controller.enqueue(withSseCursor(chunk, index === last ? (cursor ?? baseline) : baseline))
-        if (cursor !== undefined && chunks.length > 0) acknowledged = cursor
+      const cursors = liveCursorsOf(options.sseId?.())
+      const emit = (
+        chunks: readonly UIMessageChunk[],
+        cursor: number | undefined,
+        deferred: boolean,
+      ): void => {
+        for (const chunk of taggedChunks({ cursors, chunks, cursor, deferred }))
+          controller.enqueue(chunk)
+      }
+      const step = (item: { type: string }): void => {
+        const cursor = options.sseId?.()
+        const pending = state.pending.length
+        const chunks = handle({ state, item, options, stream })
+        emit(chunks, cursor, state.pending.length > pending)
       }
       try {
         while (!cancelled) {
           const next = await iterator.next()
           if (next.done === true) break
-          const cursor = options.sseId?.()
-          emit(handle({ state, item: next.value, options, stream }), cursor)
+          step(next.value)
         }
-        emit(handle({ state, item: { type: 'turn-end' }, options, stream }), options.sseId?.())
+        step({ type: 'turn-end' })
         controller.close()
       } catch (error) {
         controller.error(error)

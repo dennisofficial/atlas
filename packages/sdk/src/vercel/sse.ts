@@ -2,7 +2,7 @@ import { UI_MESSAGE_STREAM_HEADERS, type UIMessageChunk } from 'ai'
 
 const CURSOR = Symbol.for('@dltech/atlas-sdk/sse-cursor')
 
-/** Attach the store cursor a reconnect resumes after to the frame that completes that row. */
+/** Attach the store cursor a reconnect resumes after: the start of the message this frame draws. */
 export const withSseCursor = (
   chunk: UIMessageChunk,
   cursor: number | undefined,
@@ -18,9 +18,9 @@ export const sseCursorOf = (chunk: UIMessageChunk): number | undefined => {
 }
 
 /**
- * The AI SDK UI message stream as SSE, with the store cursor on each `id:` line. A browser sends the
- * last id back as `Last-Event-ID`, so pass that header as `after` on the next request. A frame that
- * carries its own cursor uses it; otherwise the cursor comes from `id`.
+ * The AI SDK UI message stream as SSE, with the store cursor to resume from on each `id:` line. A
+ * browser sends the last id back as `Last-Event-ID`, so pass that header as `after` on the next
+ * request. A frame that carries its own cursor uses it; otherwise the cursor comes from `id`.
  */
 export const sseStreamOf = (args: {
   stream: ReadableStream<UIMessageChunk>

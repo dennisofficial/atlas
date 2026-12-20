@@ -6,13 +6,13 @@ import { uiMessageStreamResponse } from '../ui-stream'
 
 type Frame = { id: number; data: Record<string, unknown> }
 
-const rowOf = (seq: number, parts: { type: 'text'; text: string }[]): RemoteEvent =>
+const rowOf = (seq: number, runId: string, parts: { type: 'text'; text: string }[]): RemoteEvent =>
   ({
     type: 'assistant-said',
     id: `e${seq}`,
     seq,
     threadId: 't1',
-    runId: `r${seq}`,
+    runId,
     depth: 0,
     at: '2026-12-20T00:00:00Z',
     epoch: 0,
@@ -20,10 +20,11 @@ const rowOf = (seq: number, parts: { type: 'text'; text: string }[]): RemoteEven
     parts,
   }) as RemoteEvent
 
-const stored = (cursor: number, parts: { type: 'text'; text: string }[]): RemoteStoredEvent => ({
-  cursor,
-  event: rowOf(cursor, parts),
-})
+const stored = (
+  cursor: number,
+  runId: string,
+  parts: { type: 'text'; text: string }[],
+): RemoteStoredEvent => ({ cursor, event: rowOf(cursor, runId, parts) })
 
 const framesOf = (body: string): Frame[] =>
   body
@@ -59,29 +60,26 @@ const bodyOf = async (args: {
   ).text()
 }
 
-const textOfRow = (row: RemoteStoredEvent): string =>
-  (row.event as unknown as { parts: { text: string }[] }).parts.map((part) => part.text).join('')
-
-describe('an SSE frame carries the cursor of the row it draws', () => {
-  test('each text frame gets its own row cursor, not the latest one', async () => {
+describe('an SSE frame carries the cursor to resume from, at a message boundary', () => {
+  test('each message tag is the cursor of the row before it', async () => {
     const rows = [
-      stored(7, [{ type: 'text', text: 'first' }]),
-      stored(8, [{ type: 'text', text: 'second' }]),
-      stored(9, [{ type: 'text', text: 'third' }]),
+      stored(7, 'r7', [{ type: 'text', text: 'first' }]),
+      stored(8, 'r8', [{ type: 'text', text: 'second' }]),
+      stored(9, 'r9', [{ type: 'text', text: 'third' }]),
     ]
     const frames = framesOf(await bodyOf({ rows }))
     const deltas = frames
       .filter((frame) => frame.data['type'] === 'text-delta')
       .map((frame) => [frame.data['delta'], frame.id])
     expect(deltas).toEqual([
-      ['first', 7],
-      ['second', 8],
-      ['third', 9],
+      ['first', 0],
+      ['second', 7],
+      ['third', 8],
     ])
   })
 
-  test('a row opening frame acknowledges only the rows before it', async () => {
-    const rows = [stored(7, [{ type: 'text', text: 'not delivered yet' }])]
+  test('a row opening frame does not acknowledge that row', async () => {
+    const rows = [stored(7, 'r7', [{ type: 'text', text: 'not delivered yet' }])]
     const first = framesOf(await bodyOf({ rows }))[0]
     if (first === undefined) throw new Error('no frame')
     expect(first.data['type']).toBe('start')
@@ -93,54 +91,37 @@ describe('an SSE frame carries the cursor of the row it draws', () => {
     expect(deltasOf(resumed)).toBe('not delivered yet')
   })
 
-  test('a reconnect after every frame gives no gap and no duplicate', async () => {
+  test('a reconnect after every frame replays the message in flight and no earlier row', async () => {
     const rows = [
-      stored(7, [{ type: 'text', text: 'first' }]),
-      stored(8, [{ type: 'text', text: 'second' }]),
-      stored(9, [{ type: 'text', text: 'third' }]),
+      stored(7, 'r7', [{ type: 'text', text: 'first' }]),
+      stored(8, 'r8', [{ type: 'text', text: 'second' }]),
+      stored(9, 'r9', [{ type: 'text', text: 'third' }]),
     ]
     const frames = framesOf(await bodyOf({ rows }))
     for (const [index, frame] of frames.entries()) {
-      const received = deltasIn(frames.slice(0, index + 1))
       const resumed = await bodyOf({
         rows: rows.filter((row) => row.cursor > frame.id),
         after: frame.id,
       })
-      expect([index, received + deltasOf(resumed)]).toEqual([index, 'firstsecondthird'])
+      const prefix = deltasIn(frames.filter((item) => item.id < frame.id))
+      expect([index, prefix + deltasOf(resumed)]).toEqual([index, 'firstsecondthird'])
     }
   })
 
-  test('a finished row is never replayed and a row in flight is not skipped', async () => {
+  test('a completed row of a multi-row message is replayed from the message start', async () => {
     const rows = [
-      stored(7, [
+      stored(7, 'r7', [
         { type: 'text', text: 'one' },
         { type: 'text', text: 'two' },
       ]),
-      stored(8, [{ type: 'text', text: 'three' }]),
+      stored(8, 'r8', [{ type: 'text', text: 'three' }]),
     ]
     const frames = framesOf(await bodyOf({ rows }))
-    const firstFrameOf = (cursor: number): number =>
-      frames.findIndex((frame) => frame.id === cursor)
-    for (const [index, frame] of frames.entries()) {
-      const received = deltasIn(frames.slice(0, index + 1))
-      const resumed = await bodyOf({
-        rows: rows.filter((row) => row.cursor > frame.id),
-        after: frame.id,
-      })
-      for (const row of rows) {
-        const delivered = firstFrameOf(row.cursor) <= index
-        if (delivered)
-          expect([row.cursor, deltasOf(resumed).includes(textOfRow(row))]).toEqual([
-            row.cursor,
-            false,
-          ])
-        else
-          expect([row.cursor, received + deltasOf(resumed)]).toEqual([
-            row.cursor,
-            expect.stringContaining(textOfRow(row)),
-          ])
-      }
-    }
+    const first = frames.find((frame) => frame.data['delta'] === 'one')
+    if (first === undefined) throw new Error('no frame for the first part')
+    expect(first.id).toBe(0)
+    const resumed = await bodyOf({ rows, after: first.id })
+    expect(deltasOf(resumed)).toBe('onetwothree')
   })
 
   test('a stream with no cursor reports no id', async () => {

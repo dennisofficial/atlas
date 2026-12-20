@@ -41,7 +41,7 @@ export type UiStreamOptions = RestoreChatOptions & {
     | undefined
   /**
    * Reports the store cursor of the row being produced. Set it from `eventSource({ onCursor })`;
-   * each SSE frame then carries the cursor of the row it completes, and a browser resumes with
+   * each SSE frame then carries the cursor at the start of its message, and a browser resumes with
    * `Last-Event-ID`. Defaults to no id.
    */
   sseId?: (() => number | undefined) | undefined

@@ -40,7 +40,7 @@ describe('resume a store-backed SSE stream', () => {
     expect(events).toHaveLength(2)
   })
 
-  test('the response writes the cursor as an SSE id on every frame', async () => {
+  test('the response writes the message start cursor as an SSE id on every frame', async () => {
     let cursor: number | undefined
     const rows = [stored(7, { type: 'assistant-said', parts: [{ type: 'text', text: 'hello' }] })]
     const response = uiMessageStreamResponse(
@@ -49,7 +49,12 @@ describe('resume a store-backed SSE stream', () => {
     )
     expect(response.headers.get('content-type')).toBe('text/event-stream')
     const body = await response.text()
-    expect(body).toContain('id: 7\ndata: ')
+    const ids = body
+      .split('\n\n')
+      .filter((frame) => frame.includes('data: ') && !frame.includes('[DONE]'))
+      .map((frame) => /^id: (.+)$/m.exec(frame)?.[1])
+    expect(ids).toEqual(ids.map(() => '0'))
+    expect(body).toContain('id: 0\ndata: ')
     expect(body).toContain('data: [DONE]')
   })
 
