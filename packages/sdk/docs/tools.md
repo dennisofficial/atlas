@@ -114,8 +114,9 @@ run in your process; there is no daemon.
 - `bashTool({ cwd, timeoutMs?, env? })` returns a `ToolSet` with one entry, `bash`. It runs
   `bash -lc` in `cwd`, returns the exit code and the last 30,000 characters of output, and kills the
   process group on abort or after `timeoutMs` (120000 by default, 600000 at most). A timed-out
-  command says it was killed and names `timeoutMs`. Background shells and live stdin are not
-  available; the schema has no `background` or `input` field.
+  command says it was killed and names `timeoutMs`. The model can pass `workdir`, which resolves
+  against `cwd`; a missing directory, or one outside `cwd`, is reported with a reason. Background
+  shells and live stdin are not available; the schema has no `background` or `input` field.
 
 ```ts
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
