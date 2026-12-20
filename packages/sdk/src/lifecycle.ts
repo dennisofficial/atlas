@@ -1,3 +1,5 @@
+import type { RunFailure } from '@dltech/atlas-core'
+
 import type { StopReason } from './controls'
 
 export enum EAgentStatus {
@@ -17,6 +19,8 @@ export type AgentStatus = {
   pendingInputs: number
   callId?: string | undefined
   stopReason?: StopReason | undefined
+  /** Why the last turn failed, when the thread is `failed`. */
+  failure?: RunFailure | undefined
 }
 
 export type LifecycleMark = {

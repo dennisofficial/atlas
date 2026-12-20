@@ -22,8 +22,6 @@ const inputSchema = z.object({
   description: z.string().min(1).optional().describe('What the command does, in a few words.'),
   workdir: z.string().min(1).optional().describe('The directory to run in. Defaults to the root.'),
   timeoutMs: z.number().int().positive().optional().describe('Kill the command after this long.'),
-  background: z.boolean().optional().describe('Needs Atlas Cloud. The SDK runs foreground only.'),
-  input: z.boolean().optional().describe('Needs Atlas Cloud. The SDK runs foreground only.'),
 })
 
 class ForegroundOnlyLauncher extends ShellLauncher {
@@ -31,7 +29,7 @@ class ForegroundOnlyLauncher extends ShellLauncher {
     return Promise.resolve({
       ok: false,
       reason:
-        'background shells and live input need Atlas Cloud. Run the command in the foreground instead.',
+        'this SDK runs commands in the foreground only. Run the command in the foreground instead.',
     })
   }
 }
@@ -47,6 +45,7 @@ const bashOf = (args: {
     launcher,
     files: args.files,
     processes: args.processes,
+    foregroundOnly: true,
     ...(args.env === undefined ? {} : { shellEnv: async () => args.env ?? {} }),
   })
 

@@ -158,7 +158,7 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'sandboxTools',
         summary:
-          'The prebuilt `bash`, `read`, `grep`, `glob`, `write` and `edit` tools, all through one sandbox.',
+          'The prebuilt `bash`, `read`, `grep`, `glob`, `write`, `edit` and `multi_edit` tools, all through one sandbox.',
         members: {
           options: 'The sandbox session and its command settings.',
           sandbox: 'A provider or an open session. A provider is opened lazily.',
@@ -174,7 +174,7 @@ export const sandboxGroups: readonly ReferenceGroupProse[] = [
           args: 'The sandbox and the host directory to translate.',
           sandbox: 'A provider or an open session.',
           projectDirectory:
-            'The host directory to map to the sandbox root. Defaults to `process.cwd()`.',
+            'The host directory to map to the sandbox root. Defaults to `process.cwd()`. A path already inside the sandbox root passes through unchanged.',
           stat: 'Reads one path as a file or directory, or `undefined` when it does not exist.',
           list: 'Lists the names in one directory.',
           readText: 'Reads one file as text.',

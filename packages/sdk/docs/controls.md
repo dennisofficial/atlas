@@ -29,6 +29,8 @@ Expect `completed billing`. The value is validated before the turn ends, so `res
 
 The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, or calls it with a value the schema or validator rejects, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3. Each rejected finish call spends one retry, and the turn fails with `SdkOutputError` when the budget is gone. A failed turn still emits its one `turn-end`, with status `failed` and the error's message, so a live stream ends. The error carries `error.spend`, the spend of the turn so far.
 
+`error.issues` names the last rejection, not just the missing call: when the model called `final_answer` and the schema or `outputValidate` refused it, the issue reads `final_answer was called and rejected: …` with the reason the validator returned. Show that text to the person who has to fix the reply.
+
 ```ts
 const agent = createAgent({ model, output: schema, outputRetries: 1 })
 ```
@@ -47,9 +49,11 @@ The return type is `OutputRejection`: a reason, or `undefined`. The check may be
 
 The finish call is a tool call in the record. It survives a restart: a worker that recovers the thread reads the stored answer instead of calling the model again. It also never waits for approval, whatever `toolApproval` says.
 
+The finish call is not a chat part. `restoreChat` and the [UI stream](./ui-stream.md) leave it out, so a page never draws a tool card called `final_answer`; the validated value is the assistant message's `metadata.output` instead. Streamed chunks and intermediate tool results have not passed this check, so read the result from `result.output` or from that metadata.
+
 A tool that ends the turn stops the loop at the next step boundary. Other calls the model made in the same step still settle first.
 
-See [Triage support tickets](./ticket-triage.md) for a complete routing decision and a fallback for an unusable result.
+See [Triage support tickets](./ticket-triage.md) for a complete routing decision and a fallback for an unusable result. [Test your agent](./testing.md) shows the same turn on `scriptedModel`, with no provider key.
 
 ## Bound a turn
 

@@ -124,7 +124,7 @@ describe('a wrapped record keeps its stamp', () => {
     })
   })
 
-  test('a live user message keeps its record id and received time', async () => {
+  test('a live user message keeps its record id and request id', async () => {
     const row = rowOf({ type: 'user-said', text: 'hello', requestId: 'm1' })
     const messages = await uiMessagesOf(
       (async function* () {
@@ -133,12 +133,8 @@ describe('a wrapped record keeps its stamp', () => {
       })(),
       { includeUserMessages: true },
     )
-    const data = messages
-      .flatMap((message) => message.parts)
-      .find((part) => part.type === 'data-user-message')
-    expect(data).toMatchObject({
-      data: { id: 'e1', requestId: 'm1', receivedAt: '2026-12-20T00:00:00Z' },
-    })
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toMatchObject({ id: 'e1', role: 'user', metadata: { requestId: 'm1' } })
   })
 })
 

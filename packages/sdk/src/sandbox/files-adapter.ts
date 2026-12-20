@@ -21,11 +21,15 @@ export const sessionOf = (sandbox: SandboxProvider | SandboxSession): SandboxSes
   return created
 }
 
+const insideOf = (root: string, target: string): boolean =>
+  target === root || target.startsWith(root.endsWith(sep) ? root : `${root}${sep}`)
+
 const translated = (args: {
   readonly path: string
   readonly projectDirectory: string
   readonly root: string
 }): string => {
+  if (insideOf(args.root, args.path)) return args.path
   if (args.path === args.projectDirectory) return args.root
   const prefix = args.projectDirectory.endsWith(sep)
     ? args.projectDirectory

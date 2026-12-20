@@ -37,18 +37,18 @@ const readAttempt = async (args: ProbeArgs): Promise<FileReadAttempt> => {
 const statOrNull = async (args: ProbeArgs): Promise<FileStat | null> =>
   await args.files.stat({ path: args.path, threadId: args.threadId }).catch(nullIfMissing)
 
+const linkOrNull = async (args: ProbeArgs): Promise<string | null> =>
+  await args.files.readLink({ path: args.path, threadId: args.threadId })
+
 export async function probeFileEntry(args: ProbeArgs): Promise<FileProbe> {
-  const [stats, linkTarget] = await Promise.all([
-    statOrNull(args),
-    args.files.readLink({ path: args.path, threadId: args.threadId }),
-  ])
+  const [stats, linkTarget] = await Promise.all([statOrNull(args), linkOrNull(args)])
   return { stats, linkTarget }
 }
 
 export async function probeFileContent(args: ProbeArgs): Promise<ContentProbe> {
   const [stats, linkTarget, read] = await Promise.all([
     statOrNull(args),
-    args.files.readLink({ path: args.path, threadId: args.threadId }),
+    linkOrNull(args),
     readAttempt(args),
   ])
   return { stats, linkTarget, read }

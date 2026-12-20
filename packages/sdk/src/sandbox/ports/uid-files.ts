@@ -4,8 +4,10 @@ import { relative } from 'node:path'
 import { FileSystemPort, type FileStat, type FileSystemEntry } from '@dltech/atlas-core'
 
 import { matchesGlob } from '../../prebuilt/glob'
+import { PathOutsideRootError } from '../../prebuilt/paths'
 import type { CommandPrefix } from './local-process'
 import { UID_WORKER_ENV, UID_WORKER_SCRIPT } from './uid-worker'
+import { unrefOf } from './unref'
 
 const DEFAULT_PATH = '/usr/local/bin:/usr/bin:/bin'
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -21,7 +23,12 @@ type WorkerStat = {
 
 type WorkerEntry = { readonly name: string; readonly file: boolean; readonly directory: boolean }
 
-type WorkerError = { readonly message: string; readonly code?: string }
+type WorkerError = {
+  readonly message: string
+  readonly code?: string
+  readonly path?: string
+  readonly root?: string
+}
 
 type WorkerReply =
   | { readonly ready: true }
@@ -47,10 +54,14 @@ export type UidFileSystemOptions = {
   readonly timeoutMs?: number | undefined
 }
 
-const errorOf = (error: WorkerError): Error =>
-  Object.assign(new Error(error.message), {
+const errorOf = (error: WorkerError): Error => {
+  if (error.code === 'EPATHOUTSIDE' && error.path !== undefined && error.root !== undefined) {
+    return new PathOutsideRootError(error.path, error.root)
+  }
+  return Object.assign(new Error(error.message), {
     code: error.code,
   })
+}
 
 const fileStatOf = (stat: WorkerStat): FileStat => ({
   size: stat.size,
@@ -67,10 +78,7 @@ const entriesOf = (entries: readonly WorkerEntry[]): readonly FileSystemEntry[] 
     isDirectory: () => entry.directory,
   }))
 
-/**
- * A `FileSystemPort` whose every call runs in a long-lived child process, through the sandbox's
- * privilege-drop prefix. The child confines each path to the writable root or a read root.
- */
+/** A `FileSystemPort` whose every call runs in a long-lived child process as the sandbox uid. */
 export class UidFileSystemPort extends FileSystemPort {
   readonly readRoots: readonly string[]
   private child: ChildProcess | undefined
@@ -195,6 +203,10 @@ export class UidFileSystemPort extends FileSystemPort {
       }, READY_TIMEOUT_MS)
       child.once('spawn', () => {
         clearTimeout(timer)
+        child.unref()
+        unrefOf(child.stdin)
+        unrefOf(child.stdout)
+        unrefOf(child.stderr)
         resolve(child)
       })
       child.once('error', (error: Error) => {

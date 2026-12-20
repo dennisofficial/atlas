@@ -2,7 +2,7 @@
 
 `instructionsPlugin` adds the repository's `AGENTS.md` files to the thread as project instructions. The model reads them as context, next to the files it works on. The plugin finds the boundary, walks to the agent's working directory and follows tools into nested directories.
 
-Try it in a trusted project with `AGENTS.md` in the root, `apps/web/AGENTS.md` and `apps/web/src/page.ts`. Give the two instruction files distinct rules. For example, put “Use Bun” in the root and “Use the design system” in the web folder. Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and create `instructions.ts` at the root.
+Try it in a trusted project with `AGENTS.md` in the root, `apps/web/AGENTS.md` and `apps/web/src/page.ts`. Give the two instruction files distinct rules. For example, put “Use Bun” in the root and “Use the design system” in the web folder. Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and create `instructions.ts` at the root. With no key, run the same program on a scripted model: see [Testing](./testing.md).
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'

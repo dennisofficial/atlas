@@ -22,7 +22,7 @@ class CodingPrompt extends PromptFragment {
     if (readers.length) lines.push(`Use ${list.format(readers)} to inspect project files.`)
     if (writers.length) lines.push(`Use ${list.format(writers)} to change files.`)
     if (active.has('bash')) {
-      lines.push('Use bash to run programs, such as tests, builds and git.', guidance.checks)
+      lines.push('Use bash to run programs, such as tests, builds and git.')
     }
     if (readers.length > 1) lines.push(guidance.batch)
     if (active.has('skill')) lines.push('Load a relevant skill before planning the work.')

@@ -10,10 +10,11 @@ export { MAX_BATCH_BYTES } from './http'
 export type RemoteHandlerOptions = HandlerAuth & {
   hub: RemoteEventHub
   /** The live agent for a stream, or `undefined` when no run owns it. */
-  agentFor: (
-    streamId: string,
-  ) =>
-    | { enqueue(input: string, options?: { idempotencyKey?: string | undefined }): Promise<number> }
+  agentFor: (streamId: string) =>
+    | {
+        enqueue(input: string, options?: { idempotencyKey?: string | undefined }): Promise<number>
+        status(): Promise<{ pendingInputs: number }>
+      }
     | undefined
   heartbeatMs?: number | undefined
 }
@@ -128,8 +129,9 @@ export const enqueueHandler = (options: RemoteHandlerOptions) => {
     if (agent === undefined) return new Response('No live run owns this stream.', { status: 404 })
     const idempotencyKey =
       typeof value.idempotencyKey === 'string' ? value.idempotencyKey : undefined
-    const pending = await agent.enqueue(value.text, { idempotencyKey })
-    return Response.json({ accepted: true, pending })
+    await agent.enqueue(value.text, { idempotencyKey })
+    const { pendingInputs } = await agent.status()
+    return Response.json({ accepted: true, pending: pendingInputs })
   }
 }
 

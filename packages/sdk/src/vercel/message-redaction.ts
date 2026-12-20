@@ -1,0 +1,64 @@
+import type { ChatMessage, ChatPart } from './chat-types'
+import type { Redact } from '../redact'
+import { redactedMetadataOf, redactedText } from './ui-chunks'
+
+type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
+
+const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
+  const part = args.part
+  const toolName = part.toolName
+  const input = args.redact(part.input, { kind: 'tool-input', toolName })
+  if (part.state === 'output-available')
+    return {
+      ...part,
+      input,
+      output: args.redact(part.output, { kind: 'tool-output', toolName }),
+    }
+  if (part.state === 'output-error')
+    return {
+      ...part,
+      input,
+      errorText: redactedText({ redact: args.redact, kind: 'text', text: part.errorText }),
+    }
+  if (part.state === 'approval-requested' && part.approval.requestReason !== undefined)
+    return {
+      ...part,
+      input,
+      approval: {
+        ...part.approval,
+        requestReason: redactedText({
+          redact: args.redact,
+          kind: 'text',
+          text: part.approval.requestReason,
+        }),
+      },
+    }
+  return { ...part, input }
+}
+
+const redactPart = (args: { part: ChatPart; redact: Redact }): ChatPart => {
+  const part = args.part
+  if (part.type === 'text')
+    return { ...part, text: redactedText({ redact: args.redact, kind: 'text', text: part.text }) }
+  if (part.type === 'reasoning')
+    return {
+      ...part,
+      text: redactedText({ redact: args.redact, kind: 'reasoning', text: part.text }),
+    }
+  if (part.type === 'dynamic-tool') return redactToolPart({ part, redact: args.redact })
+  return part
+}
+
+/** Redact every text, reasoning, tool input and tool output of a projected message. */
+export const redactMessages = (args: {
+  messages: readonly ChatMessage[]
+  redact: Redact
+}): ChatMessage[] =>
+  args.messages.map((message) => {
+    const metadata = redactedMetadataOf({ metadata: message.metadata, redact: args.redact })
+    return {
+      ...message,
+      parts: message.parts.map((part) => redactPart({ part, redact: args.redact })),
+      ...(metadata === undefined ? {} : { metadata }),
+    }
+  })

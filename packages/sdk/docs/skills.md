@@ -2,7 +2,7 @@
 
 A skill is a packaged procedure: a short description the model sees, and a body it loads only when the work calls for it. `skillsPlugin` finds skills in the workspace, lists them in the prompt and adds the `skill` tool.
 
-For example, give a release assistant a reusable checklist. Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and save this as `skills.ts` in a trusted checkout.
+For example, give a release assistant a reusable checklist. Install the [quickstart dependencies](./getting-started.md#install), set `ANTHROPIC_API_KEY` and save this as `skills.ts` in a trusted checkout. With no key, run the same program on a scripted model: see [Testing](./testing.md).
 
 ```ts
 import { anthropic } from '@ai-sdk/anthropic'

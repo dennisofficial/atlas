@@ -36,6 +36,8 @@ console.log(await reply.finishReason, await agent.status())
 
 `generate` rejects on a failed Atlas turn. With `stream`, consume `fullStream` to see errors, tool calls and approval requests, or use `textStream` when you only need text. `await reply.text` reads the combined text. Don’t append it to text you already rendered.
 
+Every snippet here takes a provider model. `scriptedModel` from `@byatlas/agent-sdk/testing` runs the same calls with a fixed reply and no key; see [Test your agent](./testing.md).
+
 Each adapter call wraps an Atlas turn, which can include several model steps. The AI SDK still sees one step, and the adapter reads the turn’s own committed records: a reply the model cut short reports `length`, and `usage` is the sum of every step in the turn. A step that reported no counts leaves the usage fields `undefined` rather than zero. Use [Atlas events](./events.md) for per-step progress and native [turn controls](./controls.md) for limits. The adapter disables the outer AI SDK retries. Atlas still applies its [model retry policy](./models.md#retry).
 
 ## Read the validated result

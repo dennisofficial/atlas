@@ -61,6 +61,14 @@ describe('loadAgentFolder', () => {
   test('rejects an agent config without a model', async () => {
     await expect(loadAgentFolder(fixture('broken-agent'))).rejects.toThrow('defineAgent')
   })
+
+  test('a duplicate tool name names the file that defines it', async () => {
+    const failure = await loadAgentFolder(fixture('duplicate-tools')).catch((error: Error) => error)
+
+    expect((failure as Error).message).toContain('two.ts')
+    expect((failure as Error).message).toContain('one.ts')
+    expect((failure as Error).message).toContain('clock')
+  })
 })
 
 describe('createAgentFromFolder', () => {

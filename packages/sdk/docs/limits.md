@@ -38,13 +38,17 @@ These are the known limits of the in-process SDK.
 - Tools run in your process unless you pass a `sandbox`. The built-in `local` provider also runs in
   your process; `unprivileged` runs every command and every file call as another uid through a
   long-lived worker, and the Vercel provider runs them in a microVM. `unprivileged` needs root to
-  switch the uid and otherwise throws; pass `isolate: false` to run as the current user. A read root
-  is read only, and a symlink that leaves its root is refused. The uid worker refuses to overwrite,
-  rename or remove a file another user owns, even when the directory is writable. An eve provider
-  runs through its own `start` and `resume`; the SDK calls the provider's `prepare` on first start
-  unless you pass the artifact your eve build produced. `effect` and `pathFields` describe a call:
-  `effect` decides how a missing result is recovered and whether calls may run together, and no
-  permission gate reads either one.
+  switch the uid and otherwise throws; pass `isolate: false` to run as the current user. The
+  workspace and every directory it writes to must be owned by the sandbox uid, or world-writable;
+  the provider does not change ownership. A read root is read only, and a symlink that leaves its
+  root is refused. `bash` is not confined to the workspace: it can write anything the uid can reach,
+  while the file tools stay inside the workspace and the read roots. `glob` does not throw on an
+  escaping pattern; it matches nothing there. The uid worker refuses to overwrite, rename or remove
+  a file another user owns, even when the directory is writable, and it does not keep the process
+  alive after its work ends. An eve provider runs through its own `start` and `resume`; the SDK
+  calls the provider's `prepare` on first start unless you pass the artifact your eve build
+  produced. `effect` and `pathFields` describe a call: `effect` decides how a missing result is
+  recovered and whether calls may run together, and no permission gate reads either one.
 - `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`, whose
   `spend` covers the model calls before it.
   `toolTimeoutMs` and `toolTimeouts` abort one tool call's signal; a tool that ignores its signal
@@ -70,11 +74,18 @@ These are the known limits of the in-process SDK.
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - The UI message stream carries assistant messages. Pass `includeUserMessages` to carry each
-  delivered user message too, as a `data-user-message` part with the message id, so a page can place
-  it and reconcile it with `restoreChat`. Without the option a user message stays client state. See
-  [Draw a run](./ui-stream.md).
-- `createEventHub` holds the buffered events in memory. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken; keep a durable copy of the rows when a page must replay across a restart. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. See [Remote transport](./remote.md).
-- `httpEventSink({ policy })` applies an `EventPolicy` before the redactor, so raw tool input, tool result, reasoning, user messages and error text never enter a POST body. Every event and stored row is rebuilt from an allowlist of fields that cannot carry tool data or user text, every nested shape has its own projection, so a new payload field or a new nested field stays in the VM rather than leaking by default; an unknown kind is reduced to its `type` and its stamp. `includeAssistantText: false` withholds assistant text, sub-agent prose, an approval reason and an operator-input prompt; `includePaths: false` withholds paths, branch names, instruction-file keys and observed branch heads and repos. With every flag false only names, ids, counts, status, timings and PR links leave. A summary or a withheld field is marked on the event, and every reader draws it as it is. The loop's own stored input is untouched, so the tool still replays. See [Decide what leaves the VM](./remote.md#decide-what-leaves-the-vm).
+  delivered user message on the live stream too, as a `data-user-message` part with the message id,
+  so a page can place it and reconcile it with `restoreChat`. `restoreChat` and `uiMessagesOf` always
+  return real user messages for stored rows, so a reload needs no marker. Without the option a user
+  message on the live stream stays client state. The part's `lane` is always set, and it is
+  `ELane.Operator` for the person's own message. See [Draw a run](./ui-stream.md).
+- A failed turn ends the UI stream with a `start`, one `error` chunk carrying the failure message
+  and a `finish`, so a reader paints the error rather than an empty reply. A typed result draws no
+  tool part: the finish call's validated input is the assistant message's `metadata.output`, live
+  and restored alike. An array passed to `toUIMessageStream` or `uiMessagesOf` means a stored
+  thread; an item that is not a row throws `SdkInputError`. See [Draw a run](./ui-stream.md).
+- `createEventHub` holds the buffered events in memory, so its cursor is per process and starts at zero on every start. Each stream keeps the last 1000 events once its readers have them, and the hub keeps 100 streams. Retention never trims past the slowest live reader's cursor, up to `maxRetainedEvents` (4x by default): a reader that falls further behind gets one `stream-error` event and the stream ends for it. A restart loses what no reader had taken, and a `?after=<n>` from a store cursor does not match the hub after a restart: follow the store with `storedTail` when the server may restart or runs serverless. Each sink instance sends a random epoch, so a restarted worker's batches are kept rather than dropped as duplicates. A row the stream already holds under its id, or whose log `seq` is not above the highest it stored, is dropped, so a sink that resends its log in order does not draw it twice even after an old id leaves the bounded window. See [Remote transport](./remote.md).
+- `httpEventSink({ policy })` and `durableEventSink({ policy })` apply an `EventPolicy` before the redactor, so raw tool input, tool result, reasoning, user messages and error text never enter a POST body. Every event and stored row is rebuilt from an allowlist of fields that cannot carry tool data or user text, every nested shape has its own projection, so a new payload field or a new nested field stays in the VM rather than leaking by default; an unknown kind is reduced to its `type` and its stamp. `includeAssistantText: false` withholds assistant text, sub-agent prose, an approval reason and an operator-input prompt; `includePaths: false` withholds paths, branch names, instruction-file keys and observed branch heads and repos. With every flag false only names, ids, counts, status, timings and PR links leave. A summary or a withheld field is marked on the event, and every reader draws it as it is. The `redact` function still runs last and covers a retained tool name on both the durable and the live path, besides inputs, outputs, reasons and text. The loop's own stored input is untouched, so the tool still replays. See [Decide what leaves the VM](./remote.md#decide-what-leaves-the-vm).
 - The remote transport adds no auth scheme. Pass `token` or `authorize`, and authorize the stream id
   as well as the request.
 - A sandboxed loop stores its events through your `append` callback and its inbox through your

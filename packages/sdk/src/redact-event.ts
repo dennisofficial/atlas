@@ -26,7 +26,11 @@ const chunkKeyOf = (step: StepKey, id: string): string =>
 
 const redactedChunkOf = (chunk: Chunk, redact: Redact): Chunk => {
   if (chunk.type === 'tool-call')
-    return { ...chunk, input: redact(chunk.input, { kind: 'tool-input', toolName: chunk.name }) }
+    return {
+      ...chunk,
+      name: textOf(redact, chunk.name, 'text'),
+      input: redact(chunk.input, { kind: 'tool-input', toolName: chunk.name }),
+    }
   if (chunk.type === 'error') return { ...chunk, message: textOf(redact, chunk.message, 'text') }
   return chunk
 }
@@ -97,6 +101,8 @@ export type AgentEventEgress = {
   (event: AgentEvent): readonly AgentEvent[]
   /** Release the text still held back, when the stream ends without a block or turn end. */
   flush(): readonly AgentEvent[]
+  /** Whether a live block still holds text or an open block, so a durable row must wait for it. */
+  holding(): boolean
 }
 
 const recordRowOf = (event: AgentEvent): RecordEvent | undefined => {
@@ -161,7 +167,7 @@ const egressOf = (redact: Redact): AgentEventEgress => {
     if (chunk.type === 'tool-input-start') {
       const key = chunkKeyOf(step, `input:${String(chunk.callId)}`)
       held.set(key, { step, kind: 'tool-input', id: String(chunk.callId), name: chunk.name })
-      return [event]
+      return [{ ...event, chunk: { ...chunk, name: textOf(redact, chunk.name, 'text') } }]
     }
     if (chunk.type === 'tool-input-delta') {
       const key = chunkKeyOf(step, `input:${String(chunk.callId)}`)
@@ -217,7 +223,7 @@ const egressOf = (redact: Redact): AgentEventEgress => {
     if (event.type === 'step-end') return [...releaseAll(), event]
     return [event]
   }
-  return Object.assign(transform, { flush: releaseAll })
+  return Object.assign(transform, { flush: releaseAll, holding: () => held.size > 0 })
 }
 
 /**
@@ -227,6 +233,6 @@ const egressOf = (redact: Redact): AgentEventEgress => {
 export const agentEventEgressOf = (redact: Redact | undefined): AgentEventEgress => {
   const policy = redact ?? noRedaction
   if (policy === noRedaction)
-    return Object.assign((event: AgentEvent) => [event], { flush: () => [] })
+    return Object.assign((event: AgentEvent) => [event], { flush: () => [], holding: () => false })
   return egressOf(policy)
 }

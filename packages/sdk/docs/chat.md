@@ -133,6 +133,46 @@ Four things to try:
 - Only the person whose message started the paused turn may answer its approval, unless you pass `authorizeApproval`. A thread that paused in an earlier process has no recorded starter, so its approval waits for the next turn.
 - The thread is subscribed after the first mention. Unsubscribing is a Chat SDK call the application makes; the bridge does not decide it.
 
+## Test it without Slack
+
+The bridge touches three methods on the bot and three on the thread. You do not need Slack to run the documented flow. `ChatBot` and `ChatThread` are narrowed types, so a small fake satisfies them and a scripted model answers:
+
+```text
+import { createAgent } from '@byatlas/agent-sdk'
+import { chatAgent } from '@byatlas/agent-sdk/chat'
+import { scriptedModel } from '@byatlas/agent-sdk/testing'
+
+const handlers: Record<string, Function> = {}
+const bot = {
+  onNewMention: (handler: Function) => (handlers['mention'] = handler),
+  onSubscribedMessage: (handler: Function) => (handlers['message'] = handler),
+  onAction: (_ids: string[], handler: Function) => (handlers['action'] = handler),
+}
+const posted: string[] = []
+const thread = {
+  id: 'T1',
+  post: async (sent: string | AsyncIterable<string>) => {
+    if (typeof sent === 'string') posted.push(sent)
+    return { edit: async (text: string) => void posted.push(text), delete: async () => {} }
+  },
+  subscribe: async () => {},
+}
+
+chatAgent({
+  bot,
+  agent: () => createAgent({ model: scriptedModel(['Hi there.']), analytics: false }),
+})
+await handlers['mention'](thread, {
+  id: 'm1',
+  text: 'hello',
+  author: { userId: 'U1', userName: 'dennis' },
+})
+await new Promise((resolve) => setTimeout(resolve, 100))
+console.log(posted)
+```
+
+`posted` holds `Hi there.`. Cast the fake to `ChatBot` and `ChatThread` from `@byatlas/agent-sdk/chat` when the compiler needs it. For an approval, put a step that calls a tool with `needsApproval: true`, then dispatch `handlers['action']({ actionId: APPROVE_ACTION, value: 'c1', thread, user })`.
+
 ## See a working example
 
 [Open the complete Slack bot](../examples/chat.ts). It is the file above, with a webhook handler.

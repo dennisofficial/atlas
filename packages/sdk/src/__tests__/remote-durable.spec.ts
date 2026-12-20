@@ -31,7 +31,7 @@ describe('the durable handlers', () => {
     const again = await handler(post('http://app.test/events', batch))
 
     expect(await first.json()).toEqual({ stored: true })
-    expect(await again.json()).toEqual({ stored: false })
+    expect(await again.json()).toEqual({ stored: false, duplicate: true })
     expect(seen).toEqual([batch])
   })
 
@@ -129,9 +129,9 @@ describe('pullInbox', () => {
       const second = await pullInbox({ url: server.url, streamId: 'thread-1', agent })
       const third = await pullInbox({ url: server.url, streamId: 'thread-1', agent })
 
-      expect(first).toEqual({ enqueued: 1 })
-      expect(second).toEqual({ enqueued: 1 })
-      expect(third).toEqual({ enqueued: 0 })
+      expect(first).toEqual({ enqueued: 1, pending: 1 })
+      expect(second).toEqual({ enqueued: 1, pending: 1 })
+      expect(third).toEqual({ enqueued: 0, pending: 1 })
       expect((await agent.status()).pendingInputs).toBe(1)
     })
   })
@@ -180,7 +180,7 @@ describe('pullInbox', () => {
     try {
       const pulled = await pullInbox({ url: server.url, streamId: 'trip', agent })
 
-      expect(pulled).toEqual({ enqueued: 1 })
+      expect(pulled).toEqual({ enqueued: 1, pending: 1 })
       expect((await agent.status()).pendingInputs).toBe(1)
     } finally {
       await runtime.close()

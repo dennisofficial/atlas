@@ -9,7 +9,7 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 import { ETurnStatus, type TurnOutcome } from '@dltech/atlas-agent'
-import type { Event } from '@dltech/atlas-core'
+import type { Event, RunFailure } from '@dltech/atlas-core'
 
 import { FINAL_ANSWER_TOOL_NAME } from './controls'
 import type { SdkIntake } from './intake'
@@ -54,7 +54,13 @@ export const statusOf = ({
     return { status: EAgentStatus.Paused, pendingInputs, stopReason: mark.stopReason }
   }
   if (pendingInputs) return { status: EAgentStatus.Recoverable, pendingInputs }
-  if (mark) return { status: mark.status, pendingInputs, stopReason: mark.stopReason }
+  if (mark)
+    return {
+      status: mark.status,
+      pendingInputs,
+      stopReason: mark.stopReason,
+      ...(mark.status === EAgentStatus.Failed ? withFailure(failureOf(events)) : {}),
+    }
   if (state.stoppedSincePrompt) return { status: EAgentStatus.Cancelled, pendingInputs }
   if (state.parked.size > 0) return { status: EAgentStatus.Paused, pendingInputs }
   if (isResumableOf(state)) return { status: EAgentStatus.Recoverable, pendingInputs }
@@ -176,6 +182,19 @@ export class ThreadLifecycle {
     })
   }
 }
+
+const failureOf = (events: readonly Event[]): RunFailure | undefined => {
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]
+    if (event === undefined) continue
+    if (event.type === 'run-failed') return event.failure
+    if (event.type === 'user-said') return undefined
+  }
+  return undefined
+}
+
+const withFailure = (failure: RunFailure | undefined): { failure?: RunFailure } =>
+  failure === undefined ? {} : { failure }
 
 const answerEventOf = (events: readonly Event[]): { seq: number } | undefined =>
   events.findLast(

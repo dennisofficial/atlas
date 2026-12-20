@@ -6,7 +6,7 @@ Test the behaviour you care about without a model key, a network call or a sandb
 
 A model call is the slow, paid, non-deterministic part of a test. Replace it with `scriptedModel` from `@byatlas/agent-sdk/testing`. It is a Vercel AI SDK `LanguageModelV4`, so it goes wherever a real model goes, and it replays the steps you write.
 
-`ScriptedStep` accepts a string for a text step, or an object with `text`, `toolCalls`, `usage` or `error`. A `ScriptedToolCall` names the tool (`name`), its `input` and an optional `id`. A `ScriptedUsage` sets the tokens the step reports, so spend assertions have a value. `ScriptedModelOptions` sets the `provider` and `modelId` the model reports; both default to `scripted`.
+`ScriptedStep` accepts a string for a text step, or an object with `text`, `toolCalls`, `usage`, `streamMs` or `error`. A `ScriptedToolCall` names the tool (`name`), its `input` and an optional `id`. A `ScriptedUsage` sets the tokens the step reports, so spend assertions have a value. `streamMs` splits a text step into deltas over that many milliseconds, which is how a test sees the redactor hold back a partial token or `modelTimeoutMs` fire mid-reply. `error` fails the step instead of answering, so a test can check a failed turn. `ScriptedModelOptions` sets the `provider` and `modelId` the model reports; both default to `scripted`.
 
 ```ts
 import { createAgent } from '@byatlas/agent-sdk'

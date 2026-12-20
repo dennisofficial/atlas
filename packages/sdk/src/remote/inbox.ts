@@ -3,7 +3,8 @@ import { ELane } from '@dltech/atlas-core'
 import type { SendInput } from '../types'
 import { headersOf, isRecord } from './http'
 import type { InboxMessage } from './server'
-import type { RemoteAuth } from './types'
+import { RemoteHttpError } from './errors'
+import type { RemoteAuth, RemoteFetch } from './types'
 
 const SEND_LANES: readonly InboxMessage['lane'][] = [
   ELane.Operator,
@@ -46,13 +47,25 @@ export type PullInboxOptions = RemoteAuth & {
   url: string
   /** The stream whose inbox to read. */
   streamId: string
-  fetch?: typeof fetch | undefined
+  fetch?: RemoteFetch | undefined
   agent: {
     enqueue(input: SendInput, options?: { idempotencyKey?: string | undefined }): Promise<number>
+    /** Reads how many messages wait in the inbox after the pull. */
+    status?(): Promise<{ pendingInputs: number }>
   }
 }
 
-export type PullInboxResult = { enqueued: number }
+export type PullInboxResult = {
+  /** How many messages the pull read and handed to the inbox, which a repeat pull reports again. */
+  enqueued: number
+  /** How many messages wait in the inbox after the pull, so a repeat does not grow it. */
+  pending: number
+}
+
+const pendingOf = async (agent: PullInboxOptions['agent']): Promise<number> => {
+  if (agent.status === undefined) return 0
+  return (await agent.status()).pendingInputs
+}
 
 /**
  * Read a sandboxed agent's waiting messages, enqueue each into its durable inbox, then ack them.
@@ -67,7 +80,12 @@ export const pullInbox = async (options: PullInboxOptions): Promise<PullInboxRes
     method: 'GET',
     headers: await headersOf(options, { accept: 'application/json' }),
   })
-  if (!response.ok) throw new Error(`The inbox answered ${String(response.status)}.`)
+  if (!response.ok)
+    throw new RemoteHttpError({
+      what: 'inbox',
+      status: response.status,
+      url: url.toString(),
+    })
   const messages = messagesOf(await response.json())
   if (messages === undefined) throw new Error('The inbox reply has no messages.')
   const ids: string[] = []
@@ -75,7 +93,7 @@ export const pullInbox = async (options: PullInboxOptions): Promise<PullInboxRes
     await options.agent.enqueue(inputOf(message), { idempotencyKey: message.id })
     ids.push(message.id)
   }
-  if (ids.length === 0) return { enqueued: 0 }
+  if (ids.length === 0) return { enqueued: 0, pending: await pendingOf(options.agent) }
   try {
     await client(options.url, {
       method: 'POST',
@@ -83,5 +101,5 @@ export const pullInbox = async (options: PullInboxOptions): Promise<PullInboxRes
       body: JSON.stringify({ streamId: options.streamId, ids }),
     })
   } catch {}
-  return { enqueued: ids.length }
+  return { enqueued: ids.length, pending: await pendingOf(options.agent) }
 }

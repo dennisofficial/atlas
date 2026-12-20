@@ -82,7 +82,7 @@ export type { EventStore, StoredEvent } from './store'
 /** Keep the thread in memory, or in one JSONL file per thread. */
 export { fileStore, inMemoryStore } from './store'
 /** A plugin appended an event type that no plugin declares, or a member needs the daemon. */
-export { SdkEventNotDeclaredError, SdkUnsupportedError } from './errors'
+export { SdkEventNotDeclaredError, SdkInputError, SdkUnsupportedError } from './errors'
 /** Build a plugin with the unused slots filled from `tools`, `hooks`, `prompts` and `events`. */
 export { defineSdkPlugin, type SdkPluginArgs } from './define-plugin'
 /** The agent handle, its options, and the model shapes it accepts. */

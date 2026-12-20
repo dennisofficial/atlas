@@ -5,6 +5,7 @@ import {
   blockChunks,
   inputForPolicy,
   policyUserMessageChunkOf,
+  redactedText,
   redactOf,
   shownErrorOf,
   shownOutputOf,
@@ -13,6 +14,7 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy-types'
+import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { laneVisible } from './chat-rows'
 import { redactedUserMessageOf, userMessageChunkOf, userMessageOf } from './user-messages'
 
@@ -63,6 +65,30 @@ const userChunks = (args: {
   return closed
 }
 
+const drawnSuffixOf = (args: {
+  state: LiveState
+  id: string
+  kind: 'text' | 'reasoning'
+  text: string
+  redact: ReturnType<typeof redactOf>
+}): UIMessageChunk[] | undefined => {
+  const suffix = takeStreamed(args.state, args.kind, args.text)
+  if (suffix === undefined) return undefined
+  if (suffix === '') return []
+  const text = redactedText({ redact: args.redact, kind: args.kind, text: suffix })
+  const block = args.state.block
+  if (block !== undefined && block.kind === args.kind) {
+    return [
+      {
+        type: args.kind === 'text' ? 'text-delta' : 'reasoning-delta',
+        id: block.id,
+        delta: text,
+      },
+    ]
+  }
+  return blockChunks({ id: args.id, kind: args.kind, text, redact: args.redact })
+}
+
 const partsOfRow = (args: {
   state: LiveState
   row: Extract<StoredRow, { type: 'assistant-said' }>
@@ -73,10 +99,21 @@ const partsOfRow = (args: {
   for (const [index, part] of args.row.parts.entries()) {
     if (part.type !== 'text' && part.type !== 'reasoning') continue
     if (part.type === 'reasoning' && !args.includeReasoning) continue
-    if (takeStreamed(args.state, part.type, part.text)) continue
+    const id = `row-${String(args.row.seq)}-${index}`
+    const drawn = drawnSuffixOf({
+      state: args.state,
+      id,
+      kind: part.type,
+      text: part.text,
+      redact: args.redact,
+    })
+    if (drawn !== undefined) {
+      chunks.push(...drawn)
+      continue
+    }
     chunks.push(
       ...blockChunks({
-        id: `row-${String(args.row.seq)}-${index}`,
+        id,
         kind: part.type,
         text: part.text,
         redact: args.redact,
@@ -96,6 +133,10 @@ export const handleRow = (args: {
   if (row.type === 'user-said') return userChunks({ state, row, options })
   if (row.type === 'tool-called') {
     const callId = String(row.callId)
+    if (row.name === FINAL_ANSWER_TOOL_NAME) {
+      state.finish.add(callId)
+      return []
+    }
     state.known.set(callId, { name: row.name, input: row.input })
     return ensureCall({
       state,
@@ -105,6 +146,17 @@ export const handleRow = (args: {
       options,
       mark: eventPolicyMarkOf(row)?.input,
     })
+  }
+  if (state.finish.has(String('callId' in row ? row.callId : ''))) {
+    if (row.type !== 'tool-result' || row.error !== undefined) return []
+    return [
+      {
+        type: 'message-metadata',
+        messageMetadata: {
+          output: redact(row.output, { kind: 'tool-output', toolName: FINAL_ANSWER_TOOL_NAME }),
+        },
+      },
+    ]
   }
   if (row.type === 'approval-requested') {
     const callId = String(row.callId)
@@ -172,5 +224,5 @@ export const handleRow = (args: {
   return chunks
 }
 
-const runIdOfRow = (row: StoredRow): string =>
+export const runIdOfRow = (row: StoredRow): string =>
   'runId' in row && typeof row.runId === 'string' ? row.runId : 'atlas'

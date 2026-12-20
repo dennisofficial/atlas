@@ -84,6 +84,7 @@ describe('the handlers', () => {
         calls.push({ text, key: options?.idempotencyKey })
         return 1
       },
+      status: async () => ({ pendingInputs: 1 }),
     }
     const server = servers.serve({
       hub,

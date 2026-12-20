@@ -8,6 +8,8 @@ export type ChatMetadata = {
   handedOff?: true | undefined
   /** The id the sender gave the user message, kept apart from the record `id`. */
   requestId?: string | undefined
+  /** The validated result of a structured-output turn, as the finish call carried it. */
+  output?: unknown
 }
 
 export type ChatMessage = UIMessage<ChatMetadata>

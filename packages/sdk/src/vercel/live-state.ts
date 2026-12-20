@@ -7,7 +7,10 @@ export type LiveState = {
   streamed: Map<'text' | 'reasoning', string[]>
   calls: Set<string>
   known: Map<string, { name: string; input: unknown }>
+  finish: Set<string>
   pending: UIMessageChunk[]
+  failure: string | undefined
+  errored: boolean
 }
 
 export const emptyState = (): LiveState => ({
@@ -17,7 +20,10 @@ export const emptyState = (): LiveState => ({
   streamed: new Map(),
   calls: new Set(),
   known: new Map(),
+  finish: new Set(),
   pending: [],
+  failure: undefined,
+  errored: false,
 })
 
 export const startBlock = (state: LiveState, kind: 'text' | 'reasoning'): string[] => {
@@ -34,16 +40,17 @@ export const appendBlock = (state: LiveState, kind: 'text' | 'reasoning', text: 
   blocks[last] = (blocks[last] ?? '') + text
 }
 
-/** Take one stored block off the streamed list when it is the one the live deltas already drew. */
+/** Take a stored block off the streamed list when the live deltas already drew all of it or a prefix. */
 export const takeStreamed = (
   state: LiveState,
   kind: 'text' | 'reasoning',
   text: string,
-): boolean => {
+): string | undefined => {
   const blocks = state.streamed.get(kind) ?? []
-  if (blocks[0] !== text) return false
+  const first = blocks[0]
+  if (first === undefined || !text.startsWith(first)) return undefined
   blocks.shift()
-  return true
+  return text.slice(first.length)
 }
 
 export const closeBlock = (state: LiveState): UIMessageChunk[] => {

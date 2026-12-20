@@ -3,6 +3,9 @@
 One agent serves one thread. Create the agent once, then send messages. A second agent over the
 same `store` or `runtime` and `threadId` resumes the thread.
 
+Every snippet here takes a `model`. A test or a first run can pass `scriptedModel` from the
+`testing` entry instead, which needs no provider key. See [Test your agent](./testing.md).
+
 ## Lifecycle
 
 ```ts
@@ -181,6 +184,9 @@ part, so a restore needs no tool declarations. Pass your tools once to `createAg
 `asAiSdkAgent` for the next turn.
 
 `status` is the value `agent.status()` returns, such as `awaiting-approval` or `completed`.
+When the last turn failed, `status.failure` says why: the failure `kind`, its `message` and, when
+the provider gave them, the status code and the model id. Show `status.failure.message`, or read
+the same detail from the `run-failed` row of `history()`.
 `pendingApproval` holds the `callId`, the tool name, the stored input and the reason the call waits.
 It is present only while a call waits for an answer, and its `callId` is the `callId` of the
 `awaiting-approval` status.
@@ -247,11 +253,14 @@ await restoreChat({
 A tool call that threw shows as `output-error` with a generic message, because the thrown message is
 internal by default. `includeToolResults` governs that message as well. With `true` the message is
 shown. A function receives it as `error` with `output` undefined, and the string it returns becomes
-the `errorText`; any other value keeps the generic message.
+the `errorText`; any other value keeps the generic message. A withheld result of a call that threw
+keeps `output-error` and the generic text: withholding a value does not turn a failure into a call
+that is still running.
 
 `RestoreChatOptions` carries the opt-ins, and `RestoredChat` is the result: `status`, `messages` and
 `pendingApproval`. Each message carries `metadata` with `interrupted`, `stopped` or `handedOff` when
-the reply ended that way.
+the reply ended that way. A turn with a typed result has no tool part for the internal
+`final_answer` call: its validated input is `metadata.output` on the assistant message.
 
 ### Tell a lost connection from Stop
 

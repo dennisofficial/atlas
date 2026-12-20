@@ -7,7 +7,7 @@ This guide runs one Atlas agent inside a Workflow run. Each turn is one durable 
 ## 1. Install the Workflow SDK
 
 ```sh
-bun add @byatlas/agent-sdk ai@7 workflow@5
+bun add @byatlas/agent-sdk ai@7 workflow@5 @ai-sdk/openai-compatible zod@4
 ```
 
 `workflow` is an optional peer of the SDK. The main entry point never loads it, so an app that does not use Workflow does not install it.
@@ -126,6 +126,24 @@ A `parked` turn ends the run too: a tool result is arriving from outside the tur
 4. Stop the process while the approval waits. Restart it and answer again: the run continues from the same step.
 5. Stop the worker during a turn, then start it again. The step returns the result the ledger recorded, or rebuilds the turn from the thread. The thread holds one message, not two.
 6. Read `await getRun(runId).returnValue`. It is the `AgentWorkflowResult`.
+
+### Run it without a model or a World
+
+You can run the agent half and the hook tokens before you wire a World. Use `scriptedModel` for the factory and read the two pure token builders:
+
+```ts
+import { createAgent } from '@byatlas/agent-sdk'
+import { scriptedModel } from '@byatlas/agent-sdk/testing'
+import { agentApprovalToken, agentInputToken } from '@byatlas/agent-sdk/workflow'
+
+const agent = createAgent({ model: scriptedModel(['Review posted.']), analytics: false })
+const result = await agent.send('Review this patch.')
+console.log(result.status, result.text)
+console.log(agentApprovalToken({ threadId: 'review-42', callId: 'call-1' }))
+console.log(agentInputToken('review-42'))
+```
+
+Run it with `bun agent-half.ts`. It prints `completed Review posted.`, `atlas-approval:review-42:call-1` and `atlas-input:review-42`. To run the whole workflow locally, use the Workflow SDK's `workflow dev` runner (or your framework's build step); the route handler and the World are then the only parts left to configure.
 
 The SDK's own check compiles a fixture with the Workflow builder and asserts that `runAgentTurnStep` is registered as a step and `agentWorkflow` as a workflow. Run it after a build; it is off by default because it needs the Workflow toolchain:
 

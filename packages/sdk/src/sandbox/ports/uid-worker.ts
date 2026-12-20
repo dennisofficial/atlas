@@ -24,6 +24,15 @@ class CallError extends Error {
   }
 }
 
+class PathOutsideRootError extends CallError {
+  constructor(path, root) {
+    super('path "' + path + '" resolves outside the root "' + root + '"', 'EPATHOUTSIDE')
+    this.name = 'PathOutsideRootError'
+    this.path = path
+    this.root = root
+  }
+}
+
 const insideOf = function (base, target) {
   return target === base || target.indexOf(base + path.sep) === 0
 }
@@ -61,14 +70,14 @@ const confine = async function (target, write) {
   const absolute = path.resolve(String(target))
   if (write) {
     if (!insideOf(root, absolute)) {
-      throw new CallError('path "' + target + '" resolves outside the root "' + root + '"', 'EACCES')
+      throw new PathOutsideRootError(target, root)
     }
     if (absolute === root) return absolute
     const realRoot = await fsp.realpath(root)
     const realParent = await fsp.realpath(nearestExisting(path.dirname(absolute)))
     const realTarget = await fsp.realpath(nearestExisting(await symlinkChain(absolute)))
     if (!insideOf(realRoot, realParent) || !insideOf(realRoot, realTarget)) {
-      throw new CallError('path "' + target + '" resolves outside the root "' + root + '"', 'EACCES')
+      throw new PathOutsideRootError(target, root)
     }
     return absolute
   }
@@ -78,23 +87,35 @@ const confine = async function (target, write) {
     if (!insideOf(base, absolute)) continue
     const realBase = await fsp.realpath(base)
     if (insideOf(realBase, realTarget)) return absolute
-    throw new CallError('path "' + target + '" resolves outside the root "' + base + '"', 'EACCES')
+    throw new PathOutsideRootError(target, base)
   }
-  throw new CallError('path "' + target + '" resolves outside the root "' + root + '"', 'EACCES')
+  throw new PathOutsideRootError(target, root)
 }
 
 const ownedByOther = async function (target) {
   try {
     const info = await fsp.lstat(target)
-    return info.uid !== process.getuid()
+    return info.uid !== process.getuid() ? info.uid : null
   } catch (error) {
-    return false
+    return null
   }
 }
 
 const guardOwnership = async function (target) {
-  if (await ownedByOther(target)) {
-    throw new CallError('path "' + target + '" belongs to another user', 'EACCES')
+  const owner = await ownedByOther(target)
+  if (owner !== null) {
+    throw new CallError(
+      'path "' +
+        target +
+        '" belongs to uid ' +
+        owner +
+        ', not the sandbox uid ' +
+        process.getuid() +
+        '. Give the workspace and every directory the agent writes to to uid ' +
+        process.getuid() +
+        ', or make them world-writable.',
+      'EACCES',
+    )
   }
 }
 
@@ -139,6 +160,7 @@ const handlers = {
       return await fsp.readlink(target)
     } catch (error) {
       if (error && error.code === 'EINVAL') return null
+      if (error && error.code === 'ENOENT') return null
       throw error
     }
   },
@@ -218,6 +240,8 @@ const handle = function (line) {
         error: {
           message: error && error.message ? error.message : String(error),
           code: error && error.code ? error.code : undefined,
+          path: error && error.path ? error.path : undefined,
+          root: error && error.root ? error.root : undefined,
         },
       })
     },

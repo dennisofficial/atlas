@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { ELane, type RecordEvent } from '@dltech/atlas-core'
 
 import type { AgentEvent } from '../events'
-import { applyEventPolicyToRows, type EventPolicy } from '../event-policy'
+import { applyEventPolicyToEvents, applyEventPolicyToRows, type EventPolicy } from '../event-policy'
 import { createAgent, sqliteRuntime } from '../index'
 import type { Agent } from '../types'
 import { restoreChat } from '../vercel/chat'
@@ -131,8 +131,12 @@ describe('an included user message carries its request id', () => {
 
       const streamed = await uiMessageStreamResponse(rows, { includeUserMessages: true }).text()
       expect(streamed).toContain('"requestId":"m-7"')
-      const messages = await uiMessagesOf(rows, { includeUserMessages: true })
-      expect(JSON.stringify(dataPartsOf(messages))).toContain('"requestId":"m-7"')
+      const messages = await uiMessagesOf(rows)
+      expect(
+        messages
+          .filter((message) => message.role === 'user')
+          .map((message) => message.metadata?.requestId),
+      ).toContain('m-7')
     } finally {
       await runtime.close()
     }
@@ -143,13 +147,18 @@ describe('a withheld user message is dropped', () => {
   test('no reader sees the row or calls its mapper', async () => {
     const rows = applyEventPolicyToRows({ rows: [saidRow()], policy: {} })
     expect(rows).toEqual([])
-    const event = wrapped(saidRow()) as AgentEvent
+    const events = applyEventPolicyToEvents({
+      events: [wrapped(saidRow()) as AgentEvent],
+      policy: {},
+    })
+    expect(events).toEqual([])
     const live = await uiMessagesOf(
       (async function* () {
-        yield event as { type: string }
+        for (const event of events) yield event as { type: string }
         yield { type: 'turn-end' }
       })(),
     )
+    expect(live).toEqual([])
     expect(JSON.stringify(live)).not.toContain(PHI)
   })
 })

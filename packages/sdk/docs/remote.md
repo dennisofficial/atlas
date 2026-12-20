@@ -8,6 +8,8 @@ The SDK ships the three pieces this needs. The agent side is one sink, the serve
 
 `httpEventSink` batches the agent's events to one URL. It sends at most one batch at a time, so the order is kept. It retries a failed batch with backoff and keeps the batch number, so a repeat is a duplicate the receiver drops. The buffer is bounded; a stream that outruns the network drops counts, never memory.
 
+Its queue is memory, so a crash or a long outage loses what it held. When the agent has a durable runtime, use [`durableEventSink`](#post-the-durable-log-from-the-vm) instead: it sends the agent's log and resends it until the server has every row.
+
 Each sink instance carries a random **epoch** in every batch. A restarted worker starts again at batch `0`; the receiver keeps the new events instead of treating them as a duplicate of the old run.
 
 ```ts
@@ -52,18 +54,21 @@ const live = new Map<string, Agent>()
 
 export const handler = remoteHandler({
   hub,
+  basePath: '/api/agent',
   token: process.env.AGENT_TOKEN,
   agentFor: (streamId) => live.get(streamId),
 })
 ```
 
-Mount it anywhere a fetch handler fits. With Next.js, export it from `app/api/agent/[[...path]]/route.ts`; with `Bun.serve`, pass it as `fetch`.
+Mount it anywhere a fetch handler fits. `basePath` defaults to `''`, which serves only `/events` and `/enqueue`; pass the prefix the app mounts it under, as above for `app/api/agent/[[...path]]/route.ts`. With `Bun.serve`, pass it as `fetch`.
 
-A `seq` at or below the last stored one under the same epoch is a duplicate, so a retried batch stores nothing; a new epoch accepts its batch `0` again. `GET` accepts `?after=<n>` to skip what the page already has, and sends a comment heartbeat every 15 seconds so a proxy keeps the connection open. The stream sends a heartbeat only while the reader has room, so a stalled client cannot grow the queue.
+The hub is a meeting point **in one process**. After a server restart, and on every request of a serverless deployment, it starts empty, so its `?after=<n>` counts from zero and does not match a cursor your store kept. Use the hub for a run whose worker and reader share a live process, and a [store-backed tail](#follow-the-store-instead-of-the-hub) when the server may restart.
+
+A `seq` at or below the last stored one under the same epoch is a duplicate, so a retried batch stores nothing; a new epoch accepts its batch `0` again. A row whose id the stream already holds, or whose log `seq` is not above the highest it has stored, is dropped too, so a sink that resends its durable log does not draw it twice even when an old id has left the remembered window; the id is read through an older `{ type: 'event', event: row }` envelope as well, and an oversized row's marker carries that row's log `seq` so it dedups the same way. The hub remembers row ids for a bounded window independent of the retained payload, and it dedups within one batch, so a row trimmed from the payload and sent again is still a duplicate. Rows dedup by sequence only when they arrive in order: a whole-log resend is safe, an old row appended after a newer one is dropped. `GET` accepts `?after=<n>` to skip what the page already has, and sends a comment heartbeat every 15 seconds so a proxy keeps the connection open. The stream sends a heartbeat only while the reader has room, so a stalled client cannot grow the queue.
 
 The hub bounds what it keeps: one stream holds `maxEventsPerStream` events (default 1000) and the hub holds `maxStreams` streams (default 100). Retention never trims past a live reader's cursor, so a slow reader receives every event it has not read yet. A reader that stalls longer than `maxRetainedEvents` (four times `maxEventsPerStream` by default) receives one `{ type: 'stream-error' }` event and its stream ends, rather than the hub holding an unbounded buffer. The least recently used idle stream is dropped; `cursor()` keeps counting from the start, so a reconnect with a stale `after` continues at the oldest event the hub still has. When a reader goes away, the handler aborts the subscription and releases the stream, so a cancelled tab frees it.
 
-`agentFor` returns the agent that owns a stream, or `undefined`. `enqueueHandler` answers `404` when no live run owns the stream, so the caller learns that the run ended instead of waiting.
+`agentFor` returns the agent that owns a stream, or `undefined`. It must also answer `status()` with `pendingInputs`, because the enqueue reply reports how many messages wait. `enqueueHandler` answers `404` when no live run owns the stream, so the caller learns that the run ended instead of waiting.
 
 ## Draw it on the page
 
@@ -84,20 +89,31 @@ return uiMessageStreamResponse(events)
 
 On the browser side, read the same endpoint with `useChat`'s transport, or pass `remoteEvents` to `readUIMessageStream`. A reconnect passes the count it already has as `after`, so the page resumes without a gap and without a repeat.
 
+`remoteEvents` follows the stream until it ends. A `turn-end` does not end it, so a reader that wants one reply ends it itself: abort the signal on `turn-end`, as the [remote example](../examples/remote.ts) does.
+
 `enqueueRemote` posts one message into the live run:
 
 ```ts
-import { enqueueRemote } from '@byatlas/agent-sdk/remote'
+import { RemoteStreamEndedError, enqueueRemote } from '@byatlas/agent-sdk/remote'
 
-await enqueueRemote({
-  url: '/api/agent/enqueue',
-  streamId: 'trip',
-  text: 'Hold the seat for day two.',
-  idempotencyKey: 'message-41',
-})
+export const post = async (text: string) => {
+  try {
+    return await enqueueRemote({
+      url: '/api/agent/enqueue',
+      streamId: 'trip',
+      text,
+      idempotencyKey: 'message-41',
+    })
+  } catch (error) {
+    if (error instanceof RemoteStreamEndedError) return { accepted: false, pending: 0 }
+    throw error
+  }
+}
 ```
 
-The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox row. The reply reports `{ accepted: true, pending }`.
+The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox row. The agent behind `agentFor` needs a durable runtime for the key to survive a restart, and its `status()` gives the reply's `pending`. The reply reports `{ accepted: true, pending }`, where `pending` is how many messages wait in the inbox now.
+
+A 404 means no live run owns the stream. `RemoteStreamEndedError` carries that meaning and its `status` is `404`; a 404 also comes from a wrong URL, so branch on it only when the URL is right. Any other unusable answer throws `RemoteHttpError` with its `status` and `url`.
 
 ## Loop in a sandbox
 
@@ -114,50 +130,36 @@ const agent = createAgent({ model, threadId: streamId, runtime })
 
 ### Store the events on the server
 
-`eventBatchHandler` is the receive side. It accepts the same batches `httpEventSink` sends, with the same size limit, and calls your `append`. Key each row on `(streamId, epoch, seq)` so a retried batch answers `duplicate` instead of storing twice. The handler answers `{ stored: true }` for a new batch and `{ stored: false }` for a duplicate, and `400`, `401` or `405` the way the other handlers do.
+`eventBatchHandler` is the receive side. It accepts the same batches the sinks send, with the same size limit, and calls your `append`. Key each row on the `(streamId, row id)` pair from `batchRowsOf`, so a resent row answers `duplicate` instead of storing twice. A batch holds many events under one batch number, so the row id is what makes the key unique; a key on `(streamId, epoch, seq)` alone would keep one row of a whole batch. Return `stored` for a new batch, `duplicate` for a verified duplicate, and `declined` (or `{ stored: false }`) when you did not store a batch that is not a duplicate; the handler answers `{ stored: true }`, `{ stored: false, duplicate: true }` or `{ stored: false, duplicate: false }` and `400`, `401` or `405` the way the other handlers do. A sink advances its cursor only on `stored` and `duplicate`, so a declined batch is retried until your store takes it.
 
-Give every row a **cursor**: a number that only grows in the order the server ingested the events. A per-stream counter in the same transaction as the insert works, and so does an autoincrement id. Order reads by the cursor. The epoch is a random id from one producer run, so its lexical order says nothing about chronology.
+Give every row a **cursor**: a number that only grows in the order the server ingested the events. A global autoincrement id works, because the reader and the writer read the same store; a per-stream counter in the same transaction as the insert works too. Order reads by the cursor. The epoch is a random id from one producer run, so its lexical order says nothing about chronology. A reader that follows the in-memory hub instead needs a per-stream counter, because the hub counts each stream from zero; the store tail below does not care which one you choose.
 
 ```ts
-import { eventBatchHandler } from '@byatlas/agent-sdk/remote'
+import { batchRowsOf, eventBatchHandler } from '@byatlas/agent-sdk/remote'
 
 export const POST = eventBatchHandler({
   token: process.env.AGENT_TOKEN,
   append: async (batch) => {
-    return db.$transaction(async (tx) => {
-      const stream = await tx.stream.upsert({
-        where: { id: batch.streamId },
-        create: { id: batch.streamId, cursor: 0 },
-        update: {},
-      })
-      const inserted = await tx.agentEvent.createMany({
-        data: batch.events.map((event, index) => ({
-          streamId: batch.streamId,
-          epoch: batch.epoch ?? '',
-          seq: batch.seq,
-          index,
-          cursor: stream.cursor + index,
-          event,
-        })),
-        skipDuplicates: true,
-      })
-      if (inserted.count === 0) return 'duplicate'
-      const cursor = stream.cursor + batch.events.length - 1
-      await tx.stream.update({
-        where: { id: batch.streamId },
-        data: { cursor: cursor + 1 },
-      })
-      return { stored: true, cursor }
+    const rows = batchRowsOf(batch)
+    const { count } = await db.agentEvent.createMany({
+      data: rows.map((row) => ({ streamId: batch.streamId, id: row.id, event: row.event })),
+      skipDuplicates: true,
     })
+    if (count === 0) return 'duplicate'
+    const last = await db.agentEvent.findFirst({
+      where: { streamId: batch.streamId },
+      orderBy: { cursor: 'desc' },
+    })
+    return { stored: true, cursor: last?.cursor }
   },
 })
 ```
 
-Mount it at `app/api/agent/events/route.ts`. The VM sends to it with the sink from the first section; nothing changes on that side.
+Give the table a unique index on `(streamId, id)` and an autoincrement `cursor`. `batchRowsOf` takes the id the payload carries, and a batch position when it carries none, so the unique index covers both shapes. Mount the handler at `app/api/agent/events/route.ts`.
 
 ### Decide what leaves the VM
 
-The server stores what the VM sends. A healthcare or command-running agent must not send raw commands, tool inputs, tool outputs, user text, reasoning or error text at all: the store and every reader would hold them. Pass an `EventPolicy` to the same sink. The policy runs first, then the redactor, then the batch leaves the process.
+The server stores what the VM sends. A healthcare or command-running agent must not send raw commands, tool inputs, tool outputs, user text, reasoning or error text at all: the store and every reader would hold them. Pass an `EventPolicy` to the sink. The policy runs first, then the redactor, then the batch leaves the process.
 
 Under a policy every event and every stored row is **rebuilt**, not filtered. Each kind of event has one explicit list of fields that cannot carry tool data or user text, and only those fields are copied. Every nested shape has its own typed projection too, so a field an upstream release adds to a usage record, a failed check or an observation stays behind as well.
 
@@ -183,7 +185,7 @@ What never leaves unless a flag says so:
 A kind the SDK does not know is reduced to its `type` and its stamp, including a kind whose name matches an inherited property such as `constructor`.
 
 ```ts
-import { httpEventSink } from '@byatlas/agent-sdk/remote'
+import { durableEventSink } from '@byatlas/agent-sdk/remote'
 import type { EventPolicy } from '@byatlas/agent-sdk'
 
 const policy: EventPolicy = {
@@ -194,9 +196,10 @@ const policy: EventPolicy = {
   includePaths: false,
 }
 
-const sink = httpEventSink({
+const sink = durableEventSink({
   url: 'https://app.example.com/api/agent/events',
   streamId,
+  agent,
   redact: agent.redact,
   policy,
 })
@@ -204,15 +207,57 @@ const sink = httpEventSink({
 
 An unset field takes the reader default: no tool input, no tool result, no reasoning, no user message. `includeErrorText`, `includeAssistantText` and `includePaths` default to `true`, which is today's behaviour without the two new modes. A function returns the safe value to show, or `undefined` to withhold it. `includeToolInputs: true` is the only setting that lets raw tool-input deltas leave the VM. The function form of `includeUserMessages` returns the part that stands in for the message, and that part is what leaves. `includeReasoning: true` keeps reasoning parts and deltas even when `includeAssistantText` is `false`; the two flags are independent and live and stored projections agree.
 
-With every flag `false` the policy is a names, ids, counts, status, timings and PR-links boundary. It is the mode a healthcare repo should run: a tool input, an output, a quoted log line, an assistant paragraph, a filename and a branch name all stay in the VM. A `redact` function still removes secrets from the names and labels that remain.
+With every flag `false` the policy is a names, ids, counts, status, timings and PR-links boundary. It is the mode a healthcare repo should run: a tool input, an output, a quoted log line, an assistant paragraph, a filename and a branch name all stay in the VM. A `redact` function still removes secrets from the names and labels that remain: it rewrites a tool name on a stored `tool-called` row, a `tool-dispatched`, `tool-result`, `tool-denied` or `tool-parked` row, and the name of a live `tool-call` or `tool-input-start` chunk, as well as the inputs, outputs, reasons and text it already covered. The row id and the call id do not change, so dedup still keys the same row.
 
 A transformed event carries an `EventPolicyMark`: `policy: { input: 'summary' }` on a tool call, `policy: { result: 'withheld' }` on a tool result, `policy: { userMessage: 'summary', part }` on a user message, or `policy: { text: 'withheld' }` on an assistant or prose event whose text was removed. Each marked value is an `EventPolicyField`: `summary` when the event still carries a safe replacement, `withheld` when the field was removed. `eventPolicyMarkOf` reads the mark. Withholding a denial's reason leaves the denied event itself in place, so a stored replay still renders the call as denied rather than pending. Write the same policy over `agent.history()` with `applyEventPolicyToRows` when you post a stored replay yourself, or over an array of recorded events with `applyEventPolicyToEvents`. `applyEventPolicy` is the live egress form. A stored row pushed straight into a sink is filtered like any live event.
 
 The loop keeps its own stored tool input. The policy applies at egress only, so the agent still replays the tool from the raw input; the store and the readers never see it.
 
+### Post the durable log from the VM
+
+The VM can crash between two batches, and the server can be down for longer than a retry. Neither may lose a row. `durableEventSink` sends the agent's own log, not its memory queue: it reads `agent.history()` after a cursor, posts the rows in batches, and moves the cursor only when the server answers `2xx`.
+
+```ts
+import { durableEventSink } from '@byatlas/agent-sdk/remote'
+
+const sink = durableEventSink({
+  url: 'https://app.example.com/api/agent/events',
+  streamId,
+  agent,
+  redact: agent.redact,
+  policy,
+})
+
+const pump = (async () => {
+  for await (const event of agent.events()) {
+    sink.push(event)
+    if (event.type === 'turn-end') return
+  }
+})()
+
+await agent.send('Plan three days in Rome.')
+await pump
+await sink.close()
+```
+
+The cursor is the row's `seq`, held in the sink. It starts at `0` on every start, so a new VM on the same runtime sends the whole log again; that is safe because every row carries its own id and your `append` keys on it. **The log is the queue**: there is no cursor file and no extra table to manage. The sink starts reading the log when you create it and polls it every `intervalMs` while it is open, so a restarted VM sends its backlog before any new turn. A row is retried with a capped backoff until the server answers `stored` or `duplicate`; any other status or a declined batch, `409` included, keeps the cursor. The poll and retry timers do not keep a finished process alive, and `close({ timeoutMs })` cancels a pending retry sleep as well as the poll, so a job that is done exits at once. `close` waits for the tail for that long, then stops, and `stats().pending` says how many rows the server still does not have.
+
+Every batch fits the receiver: rows are split by serialized bytes under the same `MAX_BATCH_BYTES` limit `eventBatchHandler` enforces, whichever of `batchSize` and the byte limit is reached first. A single row larger than one body is withheld and posted as one `{ type: 'stream-error' }` event with `dropped: 1`, a stable `id` derived from the withheld row and that row's log `seq`, so a VM restart resends one marker and the hub's high-water dedup drops it even after its id leaves the remembered window; `stats().dropped` counts it and it is never retried forever. The UI adapters draw the marker: `toUIMessageStream` emits an error chunk for it, and `uiMessagesOf` returns it as an assistant message whose text names the loss, so a stored replay is not silently complete. `restoreChat` reads thread rows, so a marker stored beside them is not part of that projection.
+
+`push` a stamped row or an `event` envelope only to wake the sink: the log is what sends that row, so a pushed row is not forwarded twice. Chunks, tool output and `turn-end` are the best-effort tail, filtered through the same event policy and redactor as `httpEventSink`. They keep their order: a durable row waits while its run's live block is open or its text is held back by the redactor, so a queued chunk or a held trailing token reaches the store before its durable row, and a `turn-end` waits for the log rows of its turn. A chunk queued after that `turn-end` belongs to a later run, so it does not hold the earlier rows back. A partially delivered live block is reconciled against its durable row, so the page draws an accepted prefix once and only the missing suffix from the row, and that suffix is not counted as live evidence for a later row. The buffer bounds what a dead network can hold; a failed live batch is counted in `dropped` because the durable row still carries the text. `stats()` reports the accepted `batches` and `events`, the `failed` attempts, the `dropped` tail events, the `cursor`, and the `pending` rows.
+
+| What             | Lives in                     | VM crashes                                       | Server down                      |
+| ---------------- | ---------------------------- | ------------------------------------------------ | -------------------------------- |
+| The agent log    | the agent's runtime          | kept                                             | kept                             |
+| The server store | your `append` store          | every row arrives once after the restart         | retried until it lands           |
+| The inbox        | your store, pulled by the VM | a repeated pull keeps one row per message id     | the next pull sends it again     |
+| Live chunks      | the batch in flight          | lost; the row that follows carries the same text | best effort while the sink lives |
+
+`httpEventSink` is still right when the events are only for the page: it keeps a bounded queue and never blocks a turn. Use `durableEventSink` whenever a stored replay must be complete.
+
 ### Project the stored events
 
-`eventSource({ stored, live })` yields the stored events in order, then an optional live tail. Each stored entry is `{ cursor, event }`. `live` is a function that gets the last stored cursor, so the tail resumes where the replay ended; a live entry at or below that cursor is dropped instead of drawn twice. Give the result to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
+`eventSource({ stored, live, after })` yields the stored events in order, then an optional live tail. Each stored entry is `{ cursor, event }`. `live` is a function that gets the cursor to resume at; a live entry at or below it is dropped instead of drawn twice. Give the result to `toUIMessageStream` for a stream, or to `uiMessagesOf` for the finished messages of every stored turn. `uiMessagesOf` returns the same messages `restoreChat` returns for the same thread and options, real `role: 'user'` messages included, so a page that reloads keeps the user's turns without a marker. Do not pass a bare array of `RemoteEvent`s to `toUIMessageStream`: an array means stored _thread rows_ from `agent.history()`, so it projects the wrong shape.
 
 ```ts
 import { uiMessageStreamResponse, uiMessagesOf } from '@byatlas/agent-sdk'
@@ -236,7 +281,41 @@ export const GET = async () =>
   )
 ```
 
-The live endpoint must count in the same cursor space as your store, so its `?after=<n>` skips exactly what the replay already has.
+The live endpoint must count in the same cursor space as your store, so its `?after=<n>` skips exactly what the replay already has. An in-process `remoteHandler` hub counts from zero on every start, so it only matches a store that never restarted. When the server may restart, or runs serverless, follow the store instead.
+
+### Follow the store instead of the hub
+
+The store is the only thing a restarted server and a serverless request share. Read the live tail from it too: `storedTail` polls your store after a cursor and yields the rows, so `eventSource` continues where the replay stopped no matter which process writes, and no matter how many times the server restarted.
+
+```ts
+import { eventSource, storedTail } from '@byatlas/agent-sdk/remote'
+import { uiMessageStreamResponse } from '@byatlas/agent-sdk'
+
+const rowsAfter = async (id: string, cursor: number) =>
+  (
+    await db.agentEvent.findMany({
+      where: { streamId: id, cursor: { gt: cursor } },
+      orderBy: { cursor: 'asc' },
+    })
+  ).map((row) => ({ cursor: row.cursor, event: row.event }))
+
+export const GET = async (request: Request) => {
+  const after = Number(new URL(request.url).searchParams.get('after') ?? '0')
+  return uiMessageStreamResponse(
+    eventSource({
+      after,
+      stored: await rowsAfter(streamId, after),
+      live: storedTail({
+        read: (cursor) => rowsAfter(streamId, cursor),
+        signal: request.signal,
+      }),
+    }),
+    { includeToolInputs: true },
+  )
+}
+```
+
+Pass `after` so a page that reconnects with a cursor replays nothing: `eventSource` hands that cursor to the tail when `stored` is empty. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
 
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 
@@ -267,7 +346,7 @@ Inside the VM, `pullInbox` reads the list, enqueues each message with its id as 
 ```ts
 import { pullInbox } from '@byatlas/agent-sdk/remote'
 
-const { enqueued } = await pullInbox({
+const { enqueued, pending } = await pullInbox({
   url: 'https://app.example.com/api/agent/inbox',
   streamId: 'trip',
   token: process.env.AGENT_TOKEN,
@@ -275,7 +354,9 @@ const { enqueued } = await pullInbox({
 })
 ```
 
-The enqueue is durable, so a message that is delivered twice is one inbox row. A failed ack is not an error: the next pull returns the same message and the idempotency key dedups it again. The SDK starts no timer; pull when the VM boots, when the server execs it, or from a webhook.
+The enqueue is durable, so a message that is delivered twice is one inbox row. `enqueued` counts the messages the pull read and handed to the inbox, so a repeat pull reports the same count while the idempotency key keeps one row; `pending` is how many messages wait in the inbox after the pull, so it does not grow on a repeat. A failed ack is not an error: the next pull returns the same message and the idempotency key dedups it again. The SDK starts no timer; pull when the VM boots, when the server execs it, or from a webhook.
+
+A restarted VM must take the thread's lease before it resumes. The previous process holds it for the lease period (15 seconds by default), so `agent.resume()` throws `RuntimeBusyError` until then: retry it, or let `sqliteRuntime`/`postgresRuntime` retry for you. Read `runtime.status(threadId)` to know whether the thread is recoverable.
 
 `pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
 
@@ -284,6 +365,19 @@ The enqueue is durable, so a message that is delivered twice is one inbox row. A
 There is no auth scheme of our own. Pass `token` and both handlers require `Authorization: Bearer <token>`. Pass `authorize(request)` when you already have a session or a signature to check: it wins over `token`, returns `true` or `false`, and may be async. The clients send `token`, and `headers()` adds anything else your gateway needs.
 
 Authorize the stream id, not only the request. A stream id is not proof of ownership.
+
+## Upgrading from 0.26
+
+0.27 changes a few contracts. Make these changes when you upgrade a remote consumer.
+1. **`agentFor` needs `status()`.** It returns an object with `enqueue()` and `status(): Promise<{ pendingInputs: number }>`, or `undefined`. An `Agent` already has both; an enqueue-only adapter must add `status()` so the reply's `pending` is a count rather than an inbox receipt id.
+2. **Re-key the event store on the row id.** `batchRowsOf` gives each row its own `id`, also inside an older `{ type: 'event', event: row }` envelope. Key on `(streamId, id)`; a batch stores many rows, so `(streamId, epoch, seq)` cannot dedup them. Before the first whole-log resend, backfill the key of rows stored under the old recipe, or leave the durable sink off for that stream: the first replay has no matching row ids and would store the log twice.
+3. **Reload now returns the user's messages.** `uiMessagesOf` over stored events returns `role: 'user'` messages with the record id and `metadata.requestId`, the same messages `restoreChat` returns. Remove any code that merged them by hand or keyed messages on assistant run ids. `includeUserMessages` now only affects the live markers.
+4. **A live iterable projects settled rows.** If the iterable ends after text deltas but before `assistant-said`, `uiMessagesOf` no longer returns the stream-derived partial message. Read the stored rows for the finished messages.
+5. **A bare array of live events throws `SdkInputError`.** An array is a stored thread; pass an iterable for a live stream or real stored rows.
+6. **A structured result lives in `metadata.output`.** The `final_answer` call is hidden, so read the validated result from `metadata.output` on the message. `redact` now applies to it, live and restored.
+7. **Bash is foreground only.** The SDK bash schema drops `background` and `input`, and an unsupported call now runs as a foreground call. Cloud keeps its old schema.
+8. **Errors and inbox results are typed.** `remoteEvents` and `pullInbox` throw `RemoteHttpError` or `RemoteStreamEndedError`; `pullInbox` also returns `pending`, while `enqueued` still counts messages read.
+9. **A duplicate answer is explicit.** `eventBatchHandler` answers `{ stored: false, duplicate: true }` for a verified duplicate and `{ stored: false, duplicate: false }` for a declined batch, and the durable sink advances only on `stored` or `duplicate`. Return `'duplicate'` (or `{ stored: false, duplicate: true }`) from `append` for a row you already have; a bare `{ stored: false }` now means the sink should retry.
 
 ## Why not Workflow World streams
 
@@ -294,19 +388,20 @@ Workflow World streams (`workflow` v5) would fit the shape, but they bring the W
 Run the example. It starts a local server, sends one turn through the sink and prints what the page received:
 
 ```sh
-bun add @byatlas/agent-sdk ai@7 @ai-sdk/openai-compatible zod@4
+bun add @byatlas/agent-sdk ai@7 @ai-sdk/anthropic zod@4
 cp node_modules/@byatlas/agent-sdk/examples/remote.ts .
 bun remote.ts
 ```
 
-Check four things:
+Check five things:
 1. The printed event count equals the number of events the agent emitted, in order.
-2. Kill the server before the turn and start it again. The sink retries, `stats().failed` stays at zero, and no event appears twice.
-3. Post the same enqueue twice with one idempotency key. `pending` does not grow.
-4. Point `remoteEvents` at `?after=2` and check that the first two events do not appear.
+2. Kill the server before the turn and start it again within a second or two. `durableEventSink` retries, `stats().pending` returns to zero and no event appears twice. A longer outage is safe too: the sink reads the agent's log again and resends every row the server does not have.
+3. Kill the VM in the middle of a turn, then start it again on the same runtime file. The server holds every row once, in order.
+4. Post the same enqueue twice with one idempotency key. `pending` does not grow.
+5. Point `remoteEvents` at `?after=2` and check that the first two events do not appear.
 
 ## See a working example
 
-[Open the complete remote transport](../examples/remote.ts). It runs a real agent, a local server and a page reader in one file.
+[Open the complete remote transport](../examples/remote.ts). It runs a real agent, a durable sink, a local server and a page reader in one file, with `basePath: '/api/agent'`.
 
-[Open the loop-in-a-sandbox wiring](../examples/remote-sandbox.ts). It stores batches through `eventBatchHandler`, projects them with `eventSource` and `uiMessagesOf`, and pulls an inbox with `pullInbox`.
+[Open the loop-in-a-sandbox wiring](../examples/remote-sandbox.ts). It stores batches through `eventBatchHandler`, follows the store with `storedTail`, projects it with `uiMessagesOf` and `toUIMessageStream`, and pulls an inbox with `pullInbox`.

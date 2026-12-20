@@ -6,6 +6,7 @@ import {
   type EventPolicyMark,
 } from '../event-policy-types'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
+import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import type { ChatMetadata, ChatPart, RestoreChatOptions } from './chat-types'
 import { attachmentPartsOf } from './chat-attachments'
 import type { UserMessagePart } from './user-messages'
@@ -56,6 +57,7 @@ export type Draft = {
 export type Projection = {
   drafts: Draft[]
   calls: Map<string, ToolCall>
+  finish: Set<string>
   awaitingCallId: string | undefined
   options: RestoreChatOptions
 }
@@ -162,9 +164,14 @@ const handleAssistant = (args: { projection: Projection; row: AssistantRow }): v
 }
 
 const handleCalled = (args: { projection: Projection; row: CalledRow }): void => {
+  const callId = String(args.row.callId)
+  if (args.row.name === FINAL_ANSWER_TOOL_NAME) {
+    args.projection.finish.add(callId)
+    return
+  }
   const call = callOf({
     projection: args.projection,
-    callId: String(args.row.callId),
+    callId,
     toolName: args.row.name,
   })
   call.toolName = args.row.name
@@ -174,9 +181,11 @@ const handleCalled = (args: { projection: Projection; row: CalledRow }): void =>
 }
 
 const handleRequested = (args: { projection: Projection; row: RequestedRow }): void => {
+  const callId = String(args.row.callId)
+  if (args.projection.finish.has(callId)) return
   const call = callOf({
     projection: args.projection,
-    callId: String(args.row.callId),
+    callId,
     toolName: '',
   })
   call.requested = true
@@ -194,9 +203,11 @@ const handleAnswered = (args: { projection: Projection; row: AnsweredRow }): voi
 }
 
 const handleDenied = (args: { projection: Projection; row: DeniedRow }): void => {
+  const callId = String(args.row.callId)
+  if (args.projection.finish.has(callId)) return
   const call = callOf({
     projection: args.projection,
-    callId: String(args.row.callId),
+    callId,
     toolName: args.row.name,
   })
   call.toolName = args.row.name
@@ -218,7 +229,18 @@ const resultOf = (row: ResultRow): ToolResult => {
   }
 }
 
+const withOutput = (args: { draft: Draft; output: unknown }): void => {
+  args.draft.metadata = { ...args.draft.metadata, output: args.output }
+}
+
 const handleResult = (args: { projection: Projection; row: ResultRow }): void => {
+  const callId = String(args.row.callId)
+  if (args.projection.finish.has(callId)) {
+    if (args.row.error !== undefined) return
+    const draft = assistantDraftOf({ projection: args.projection, id: args.row.id })
+    withOutput({ draft, output: args.row.output })
+    return
+  }
   const call = callOf({
     projection: args.projection,
     callId: String(args.row.callId),
@@ -260,6 +282,7 @@ export const projectionOf = (args: {
   const projection: Projection = {
     drafts: [],
     calls: new Map(),
+    finish: new Set(),
     awaitingCallId: undefined,
     options: args.options,
   }
