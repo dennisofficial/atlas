@@ -8,18 +8,12 @@ import { createSandboxSession } from '../sandbox/handle'
 import { local } from '../sandbox/local'
 import type { SandboxSession } from '../sandbox/types'
 import { unprivileged } from '../sandbox/unprivileged'
+import { run } from './run-tool'
 
 const directory = async (): Promise<string> => {
   const path = await mkdtemp(join(tmpdir(), 'atlas-escape-'))
   await chmod(path, 0o777)
   return path
-}
-
-const run = (tool: unknown, input: unknown): Promise<unknown> => {
-  const execute = (tool as { execute?: (input: unknown, options: unknown) => Promise<unknown> })
-    .execute
-  if (execute === undefined) throw new Error('tool has no execute')
-  return execute(input, { toolCallId: 't', messages: [], context: undefined })
 }
 
 const localOf = (root: string): SandboxSession =>

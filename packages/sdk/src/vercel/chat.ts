@@ -12,6 +12,11 @@ const redactedApprovalOf = (args: {
   redact: NonNullable<RestoreChatOptions['redact']>
 }): RestoredApproval => ({
   ...args.approval,
+  toolName: redactedText({
+    redact: args.redact,
+    kind: 'text',
+    text: args.approval.toolName,
+  }),
   input: redactValue({
     redact: args.redact,
     value: args.approval.input,

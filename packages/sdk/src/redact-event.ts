@@ -1,8 +1,14 @@
-import { toCallId, type Chunk, type Event, type RecordEvent } from '@dltech/atlas-core'
+import {
+  toCallId,
+  type Chunk,
+  type Event,
+  type RecordEvent,
+  type RunFailure,
+} from '@dltech/atlas-core'
 import { ETurnStatus, type StepKey, type TurnOutcome } from '@dltech/atlas-agent'
 
 import type { AgentEvent } from './events'
-import { noRedaction, type Redact, type RedactKind } from './redact'
+import { noRedaction, redactValue, type Redact, type RedactKind } from './redact'
 import { redactedBody } from './redact-drafts'
 import { redactStreamOf } from './redact-stream'
 
@@ -29,7 +35,12 @@ const redactedChunkOf = (chunk: Chunk, redact: Redact): Chunk => {
     return {
       ...chunk,
       name: textOf(redact, chunk.name, 'text'),
-      input: redact(chunk.input, { kind: 'tool-input', toolName: chunk.name }),
+      input: redactValue({
+        redact,
+        value: chunk.input,
+        kind: 'tool-input',
+        toolName: chunk.name,
+      }),
     }
   if (chunk.type === 'error') return { ...chunk, message: textOf(redact, chunk.message, 'text') }
   return chunk
@@ -39,6 +50,9 @@ const messageOfCause = (cause: unknown): string => {
   if (cause instanceof Error) return cause.message
   return typeof cause === 'string' ? cause : ''
 }
+
+const redactedFailureOf = (failure: RunFailure, redact: Redact): RunFailure =>
+  redactValue({ redact, value: failure, kind: 'text' }) as RunFailure
 
 const redactedOutcomeOf = (outcome: TurnOutcome, redact: Redact): TurnOutcome => {
   if (outcome.status === ETurnStatus.Paused)
@@ -54,20 +68,7 @@ const redactedOutcomeOf = (outcome: TurnOutcome, redact: Redact): TurnOutcome =>
         : new Error(textOf(redact, messageOfCause(outcome.cause), 'text')),
     ...(outcome.failure === undefined
       ? {}
-      : {
-          failure: {
-            ...outcome.failure,
-            message: textOf(redact, outcome.failure.message, 'text'),
-            ...(outcome.failure.agent === undefined
-              ? {}
-              : {
-                  agent: {
-                    ...outcome.failure.agent,
-                    intent: textOf(redact, outcome.failure.agent.intent, 'text'),
-                  },
-                }),
-          },
-        }),
+      : { failure: redactedFailureOf(outcome.failure, redact) }),
   }
 }
 

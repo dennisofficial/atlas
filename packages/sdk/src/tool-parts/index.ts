@@ -5,10 +5,11 @@ export {
   type UnifiedDiffLine,
   type UnifiedDiffLineKind,
 } from './diff'
-export { isToolEvent, isToolPart } from './guards'
+export { isToolEvent, isToolFailure, isToolPart, toolEventOf } from './guards'
 export { toolGroupSummaryOf, toolTitleOf } from './title'
 export type {
   AgentSpawnInput,
+  AnyToolEventOf,
   BashInput,
   EditInput,
   FinalAnswerInput,
@@ -19,6 +20,7 @@ export type {
   ToolApprovalPart,
   ToolCalledOf,
   ToolEventOf,
+  ToolFailureOf,
   ToolInputOf,
   ToolName,
   ToolOutputOf,
@@ -27,5 +29,6 @@ export type {
   ToolTypes,
   WebFetchInput,
   WebSearchInput,
+  WrappedToolEventOf,
   WriteInput,
 } from './types'

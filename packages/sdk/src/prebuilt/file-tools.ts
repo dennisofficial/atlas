@@ -15,7 +15,7 @@ import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxSession } from '../sandbox/types'
-import { invokeTool } from './invoke'
+import { invokeTool, modelOutputOf } from './invoke'
 
 type Ports = {
   readonly files: AgentFileSystemAdapter
@@ -73,6 +73,7 @@ const toolOf = (args: {
   return tool({
     description: example.description,
     inputSchema: example.inputSchema,
+    toModelOutput: ({ output }) => modelOutputOf(output),
     execute: async (input, { abortSignal }) => {
       const ports = await portsOf(args.options)
       try {

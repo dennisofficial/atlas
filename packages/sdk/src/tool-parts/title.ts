@@ -43,7 +43,17 @@ const LABELS: Readonly<Record<string, string>> = {
 
 const displayNameOf = (name: string): string => mcpTitleOf(name) ?? LABELS[name] ?? name
 
+const summaryOf = (value: unknown): string | undefined => {
+  if (typeof value === 'string') return textOf(value)
+  const record = recordOf(value)
+  return record === undefined ? undefined : textOf(record['summary'])
+}
+
 const titleOf = (tool: ToolItem): string | undefined => {
+  if (tool.mark?.input === 'summary') {
+    const summary = summaryOf(tool.input)
+    if (summary !== undefined) return clipped(oneLine(summary))
+  }
   const record = recordOf(tool.input)
   if (record === undefined) return undefined
   const command = textOf(record['command'])
@@ -131,15 +141,31 @@ const phraseOf = (action: EToolAction, count: number): string => {
   }
 }
 
+type Counting = { action: EToolAction; failed: boolean }
+
 export const toolGroupSummaryOf = (items: readonly unknown[]): string => {
-  const counts = new Map<EToolAction, number>()
-  let failed = 0
+  const calls = new Map<string, Counting>()
+  const standalone: Counting[] = []
   for (const item of items) {
     const tool = toolItemOf(item)
     if (tool === undefined || tool.name === 'final_answer') continue
     const action = ACTIONS[tool.name] ?? EToolAction.Tool
-    counts.set(action, (counts.get(action) ?? 0) + 1)
-    if (tool.failed) failed += 1
+    if (tool.callId === undefined) {
+      standalone.push({ action, failed: tool.failed })
+      continue
+    }
+    const key = `${tool.threadId ?? ''}:${tool.callId}`
+    const existing = calls.get(key)
+    calls.set(key, {
+      action: existing?.action ?? action,
+      failed: (existing?.failed ?? false) || tool.failed,
+    })
+  }
+  const counts = new Map<EToolAction, number>()
+  let failed = 0
+  for (const call of [...calls.values(), ...standalone]) {
+    counts.set(call.action, (counts.get(call.action) ?? 0) + 1)
+    if (call.failed) failed += 1
   }
   const parts = ORDER.flatMap((action) => {
     const count = counts.get(action)

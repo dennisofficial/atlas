@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { applyEventPolicyToRows } from '../../event-policy'
 import { toolGroupSummaryOf, toolTitleOf } from '../index'
 import { names, partOf, rowOf, samples } from './tool-parts-fixture'
 
@@ -122,5 +123,60 @@ describe('toolGroupSummaryOf', () => {
         partOf({ name: 'final_answer', input: samples.final_answer.input, output: {} }),
       ]),
     ).toBe('')
+  })
+
+  test('counts a stored call and its result once', () => {
+    expect(
+      toolGroupSummaryOf([
+        rowOf({ type: 'tool-called', callId: 'c1', name: 'read', input: { path: '/x' } }),
+        {
+          ...rowOf({
+            type: 'tool-result',
+            callId: 'c1',
+            name: 'read',
+            output: { path: '/x', lines: 1, truncated: false },
+          }),
+          id: 'e2',
+          seq: 2,
+        },
+      ]),
+    ).toBe('read 1 file')
+  })
+
+  test('scopes a call id to its thread', () => {
+    expect(
+      toolGroupSummaryOf([
+        {
+          ...rowOf({ type: 'tool-called', callId: 'c1', name: 'read', input: { path: '/a' } }),
+          threadId: 't1',
+        },
+        {
+          ...rowOf({ type: 'tool-called', callId: 'c1', name: 'read', input: { path: '/b' } }),
+          threadId: 't2',
+          id: 'e2',
+          seq: 2,
+        },
+      ]),
+    ).toBe('read 2 files')
+  })
+
+  test('titles a summarised policy input with its summary', () => {
+    const rows = applyEventPolicyToRows({
+      rows: [
+        rowOf({ type: 'tool-called', callId: 'c1', name: 'bash', input: { command: 'secret' } }),
+      ] as Parameters<typeof applyEventPolicyToRows>[0]['rows'],
+      policy: { includeToolInputs: () => ({ summary: 'ran the build' }) },
+    })
+    expect(toolTitleOf(rows[0])).toBe('ran the build')
+  })
+
+  test('titles a string policy replacement with that string', () => {
+    const rows = applyEventPolicyToRows({
+      rows: [
+        rowOf({ type: 'tool-called', callId: 'c1', name: 'bash', input: { command: 'secret' } }),
+      ] as Parameters<typeof applyEventPolicyToRows>[0]['rows'],
+      policy: { includeToolInputs: () => 'ran the build' },
+    })
+    expect(toolTitleOf(rows[0])).toBe('ran the build')
   })
 })

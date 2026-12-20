@@ -5,6 +5,7 @@ import {
   type ShellLaunchOutcome,
 } from '@dltech/atlas-tools/shell-launcher'
 import type { AgentFileSystemPort, ProcessPort } from '@dltech/atlas-core'
+import type { BashOutput } from '@dltech/atlas-tools/bash-tool-output'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 
@@ -13,7 +14,7 @@ import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxSession } from '../sandbox/types'
-import { invokeTool } from './invoke'
+import { invokeTool, modelOutputOf } from './invoke'
 
 const localProcesses = new LocalProcessPort()
 
@@ -79,13 +80,14 @@ export const bashTool = (options: {
     description:
       'Run a shell command and return its exit code and output. The sandbox shell is bash.',
     inputSchema: bashInputSchema,
-    execute: async (input, { abortSignal }) => {
+    toModelOutput: ({ output }) => modelOutputOf(output),
+    execute: async (input, { abortSignal }): Promise<BashOutput> => {
       const sandbox = options.sandbox
       sandbox?.touch()
       try {
         if (sandbox === undefined) {
           const root = options.cwd ?? process.cwd()
-          return await invokeTool({
+          return await invokeTool<BashOutput>({
             definition: bashOf({
               files: new AgentFileSystemAdapter(new LocalFileSystemPort({ root }), root),
               processes: localProcesses,
@@ -98,7 +100,7 @@ export const bashTool = (options: {
         }
         const files = await sandbox.files()
         const root = await sandbox.root()
-        return await invokeTool({
+        return await invokeTool<BashOutput>({
           definition: bashOf({
             files: new AgentFileSystemAdapter(files, root, readRootsOf(files)),
             processes: await sandbox.processes(),

@@ -98,6 +98,20 @@ export type ToolCalledOf<K extends ToolName> = StoredToolCalled & {
 export type ToolResultOf<K extends ToolName> = StoredToolResult & {
   name: K
   output: ToolOutputOf<K>
+  error?: undefined
+}
+
+export type ToolFailureOf<K extends ToolName> = StoredToolResult & {
+  name: K
+  error: { message: string }
+  output?: undefined
 }
 
 export type ToolEventOf<K extends ToolName> = ToolCalledOf<K> | ToolResultOf<K>
+
+export type AnyToolEventOf<K extends ToolName> = ToolEventOf<K> | ToolFailureOf<K>
+
+export type WrappedToolEventOf<K extends ToolName> = {
+  type: 'event'
+  event: AnyToolEventOf<K>
+}

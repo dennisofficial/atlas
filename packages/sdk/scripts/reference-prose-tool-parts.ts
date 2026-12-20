@@ -56,7 +56,8 @@ export const toolPartGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'ToolResultOf',
-        summary: 'A stored `tool-result` row narrowed to one tool, with its output.',
+        summary:
+          'A stored `tool-result` row that succeeded, narrowed to one tool, with its output.',
         members: {
           type: 'Always `tool-result`.',
           callId: 'The id of the call this answers.',
@@ -67,7 +68,36 @@ export const toolPartGroups: readonly ReferenceGroupProse[] = [
           envelopeSource: 'Where untrusted content came from.',
           envelopeBody: 'The untrusted content itself.',
           modelParts: 'File parts the model saw with the result.',
-          error: 'Why the call failed, when it did.',
+          error: 'Always absent on a successful result; a failed row is `ToolFailureOf`.',
+          interrupted: 'Set when the turn was interrupted during the call.',
+          discoveredTools: 'Tools the call made available to later steps.',
+          usage: 'The tokens the step had used.',
+          id: 'The row id.',
+          seq: 'The log position.',
+          threadId: 'The thread the row belongs to.',
+          runId: 'The run that wrote the row.',
+          parentRunId: 'The parent run, for a sub-agent row.',
+          depth: 'How deep the agent is below the session.',
+          at: 'When the row was written, in ISO form.',
+          epoch: 'The store epoch.',
+          prevHash: 'The hash of the row before it.',
+        },
+      },
+      {
+        name: 'ToolFailureOf',
+        summary:
+          'A stored `tool-result` row that failed, narrowed to one tool: it carries an error message and no output.',
+        members: {
+          type: 'Always `tool-result`.',
+          callId: 'The id of the call this answers.',
+          name: 'The tool name, narrowed to the one asked for.',
+          error: 'Why the call failed, with its message.',
+          output: 'Always absent on a failed row.',
+          modelText: 'The text the model saw for the failure, when the loop recorded one.',
+          envelopeLane: 'The lane of any untrusted content the result carried.',
+          envelopeSource: 'Where untrusted content came from.',
+          envelopeBody: 'The untrusted content itself.',
+          modelParts: 'File parts the model saw with the result.',
           interrupted: 'Set when the turn was interrupted during the call.',
           discoveredTools: 'Tools the call made available to later steps.',
           usage: 'The tokens the step had used.',
@@ -84,12 +114,25 @@ export const toolPartGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'ToolEventOf',
-        summary: 'One stored row for a tool: its call or its result, narrowed to one tool.',
+        summary:
+          'One stored row for a tool: its call or a successful result, narrowed to one tool.',
+      },
+      {
+        name: 'AnyToolEventOf',
+        summary: 'A stored tool row narrowed to one tool, whether it succeeded or failed.',
+      },
+      {
+        name: 'WrappedToolEventOf',
+        summary: 'A legacy `{ type: "event", event }` envelope around a stored tool row.',
+        members: {
+          type: 'Always `event`.',
+          event: 'The stored tool row the envelope wraps, successful or failed.',
+        },
       },
       {
         name: 'isToolPart',
         summary:
-          'True when a live part names this tool, carries a call id and a known state, and its input and output fit the tool schemas. It narrows `input` and `output`, the `output-error` state included. A streaming part only has to carry an object.',
+          'True when a live part names this tool, carries a call id and a known state, and its input and output fit the tool schemas. It narrows `input` and `output`, the `output-error` state included. A streaming part validates the fields it already carries; an approval state must carry an approval with an id.',
         members: {
           part: 'The UI part to check, from a live stream or a projected message.',
           name: 'The tool to narrow to.',
@@ -98,10 +141,28 @@ export const toolPartGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'isToolEvent',
         summary:
-          'True when a stored `tool-called` or `tool-result` row names this tool, carries a call id, and its input or output fits the tool schema. A failed result with no output still matches.',
+          'True when a stored `tool-called` or a successful `tool-result` row names this tool, carries a call id, and its input or output fits the tool schema. The input is normalised with the schema defaults, so the narrowed type reads them. A failed result does not match; use `isToolFailure`.',
         members: {
-          event: 'The stored row, or a remote event that wraps one.',
+          event: 'The stored row itself, not a wrapped remote event.',
           name: 'The tool to narrow to.',
+        },
+      },
+      {
+        name: 'isToolFailure',
+        summary:
+          'True when a stored `tool-result` row failed: it names this tool, carries a call id and an error with a message, and no valid output.',
+        members: {
+          event: 'The stored `tool-result` row.',
+          name: 'The tool to narrow to.',
+        },
+      },
+      {
+        name: 'toolEventOf',
+        summary:
+          'The validated stored tool row inside a legacy `{ type: "event", event }` envelope, or the row itself, successful or failed.',
+        members: {
+          event: 'The stored row or the remote event that wraps one.',
+          name: 'The tool to read.',
         },
       },
       {

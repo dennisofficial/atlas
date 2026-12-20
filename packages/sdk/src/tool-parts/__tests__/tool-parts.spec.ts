@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { isToolEvent, isToolPart } from '../index'
+import { isToolEvent, isToolFailure, isToolPart, toolEventOf } from '../index'
 import { names, partOf, rowOf, samples } from './tool-parts-fixture'
 
 describe('isToolPart', () => {
@@ -91,7 +91,8 @@ describe('isToolEvent', () => {
       const result = rowOf({ type: 'tool-result', callId: 'c1', name, output: sample.output })
       expect(isToolEvent(called, name)).toBe(true)
       expect(isToolEvent(result, name)).toBe(true)
-      expect(isToolEvent({ type: 'event', event: called }, name)).toBe(true)
+      expect(isToolEvent({ type: 'event', event: called }, name)).toBe(false)
+      expect(toolEventOf({ type: 'event', event: called } as unknown, name)).toBe(called as never)
     })
   }
 
@@ -120,13 +121,15 @@ describe('isToolEvent', () => {
     ).toBe(false)
   })
 
-  test('accepts a failed result with no output', () => {
+  test('separates a failed result from a successful one', () => {
     const failed = rowOf({
       type: 'tool-result',
       callId: 'c1',
       name: 'bash',
       error: { message: 'exit 1' },
     })
-    expect(isToolEvent(failed, 'bash')).toBe(true)
+    expect(isToolEvent(failed, 'bash')).toBe(false)
+    expect(isToolFailure(failed, 'bash')).toBe(true)
+    expect(toolEventOf({ type: 'event', event: failed } as unknown, 'bash')).toBe(failed as never)
   })
 })

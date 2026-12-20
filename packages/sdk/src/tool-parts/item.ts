@@ -2,6 +2,8 @@ import { eventPolicyMarkOf, type EventPolicyMark } from '../event-policy'
 
 export type ToolItem = {
   name: string
+  callId?: string | undefined
+  threadId?: string | undefined
   input?: unknown
   output?: unknown
   failed: boolean
@@ -38,6 +40,8 @@ export const toolItemOf = (value: unknown): ToolItem | undefined => {
   const input = mark?.input === 'withheld' ? undefined : row['input']
   return {
     name,
+    ...(typeof row['callId'] === 'string' ? { callId: row['callId'] } : {}),
+    ...(typeof row['threadId'] === 'string' ? { threadId: row['threadId'] } : {}),
     ...(input === undefined ? {} : { input }),
     ...(row['output'] === undefined ? {} : { output: row['output'] }),
     failed: failedOf(row),

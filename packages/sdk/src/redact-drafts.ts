@@ -1,7 +1,7 @@
 import type { EventDraft, RecordEvent } from '@dltech/atlas-core'
 
 import { allowedFieldsOf, ENVELOPE_FIELDS } from './event-policy-fields'
-import { noRedaction, redactValue, type Redact, type RedactKind } from './redact'
+import { noRedaction, redactText, redactValue, type Redact, type RedactKind } from './redact'
 
 type Body = EventDraft | RecordEvent
 
@@ -117,6 +117,7 @@ export const redactedStoredRows = (args: {
     row.type === 'tool-called'
       ? {
           ...row,
+          name: redactText(redact, row.name),
           input: redactValue({ redact, value: row.input, kind: 'tool-input', toolName: row.name }),
         }
       : row,

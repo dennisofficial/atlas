@@ -8,12 +8,7 @@ import { PathOutsideRootError } from '../prebuilt/paths'
 import { createSandboxSession } from '../sandbox/handle'
 import { local } from '../sandbox/local'
 
-const run = (tool: unknown, input: unknown): Promise<unknown> => {
-  const execute = (tool as { execute?: (input: unknown, options: unknown) => Promise<unknown> })
-    .execute
-  if (execute === undefined) throw new Error('tool has no execute')
-  return execute(input, { toolCallId: 't', messages: [], context: undefined })
-}
+import { run } from './run-tool'
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'atlas-file-tools-'))
 

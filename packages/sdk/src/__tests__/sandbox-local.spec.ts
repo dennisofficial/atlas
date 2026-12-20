@@ -20,13 +20,7 @@ import { fileTools } from '../prebuilt/file-tools'
 import { createSandboxSession } from '../sandbox/handle'
 import { local } from '../sandbox/local'
 import { sandboxTools } from '../sandbox/tools'
-
-const run = (tool: unknown, input: unknown): Promise<unknown> => {
-  const execute = (tool as { execute?: (input: unknown, options: unknown) => Promise<unknown> })
-    .execute
-  if (execute === undefined) throw new Error('tool has no execute')
-  return execute(input, { toolCallId: 't', messages: [], context: undefined })
-}
+import { run } from './run-tool'
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'atlas-sandbox-local-'))
 

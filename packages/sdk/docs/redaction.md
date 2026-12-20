@@ -6,6 +6,8 @@ Redaction rewrites the value on the way in. One redactor serves three places: th
 
 Every string field of every event kind passes through it, at any depth: a command, a file path in a `context-loaded` key, the `cwd`, branch name and remote url of `location-changed`, a service or preview url, a label and an error message. The per-kind tables of the [event policy](./remote.md#decide-what-leaves-the-vm) say what a kind carries, so a kind added later is still covered. The redactor sees each string on its own, with the `RedactContext` kind and tool name, and the event keeps its shape.
 
+A structured tool input, a failure's own fields and an MCP tool name are walked the same way; none of them is passed to the redactor as a whole object. The operational copy still keeps the tool name and input for the loop, and every outward read, such as `history()`, `uiMessagesOf`, `toUIMessageStream` and a pending approval, rewrites the name and the input. A value nested deeper than 32 levels is replaced with `[truncated]`, so a redactor never sees it raw either.
+
 ## Turn it on
 
 `createAgent({ redact })` applies the redactor before a value is written and before it leaves the process. That covers assistant text, reasoning, user text, tool output, error messages, denial and approval reasons.

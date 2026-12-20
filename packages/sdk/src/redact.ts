@@ -36,7 +36,7 @@ export const redactValue = (args: {
       return typeof redacted === 'string' ? redacted : value
     }
     if (value === null || typeof value !== 'object') return value
-    if (depth >= 32) return value
+    if (depth >= 32) return '[truncated]'
     if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
     if (!isPlainRecord(value)) return value
     return Object.fromEntries(

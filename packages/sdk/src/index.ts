@@ -139,11 +139,14 @@ export * from './coding-plugins'
 export {
   EUnifiedDiffLine,
   isToolEvent,
+  isToolFailure,
   isToolPart,
   parseUnifiedDiff,
+  toolEventOf,
   toolGroupSummaryOf,
   toolTitleOf,
   type AgentSpawnInput,
+  type AnyToolEventOf,
   type BashInput,
   type EditInput,
   type FinalAnswerInput,
@@ -154,6 +157,7 @@ export {
   type ToolApprovalPart,
   type ToolCalledOf,
   type ToolEventOf,
+  type ToolFailureOf,
   type ToolInputOf,
   type ToolName,
   type ToolOutputOf,
@@ -165,6 +169,7 @@ export {
   type UnifiedDiffLineKind,
   type WebFetchInput,
   type WebSearchInput,
+  type WrappedToolEventOf,
   type WriteInput,
 } from './tool-parts'
 

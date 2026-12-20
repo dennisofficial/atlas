@@ -12,10 +12,12 @@ import { SdkInputError } from '../errors'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, redactValue, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
-import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredToolResult } from './chat-types'
+import type { ChatMessage, ChatPart, RestoreChatOptions } from './chat-types'
 import { redactedMetadataOf, redactedText } from './redacted-text'
+import { FAILED_TOOL_TEXT } from './shown-output'
 
 export { redactedMetadataOf, redactedText } from './redacted-text'
+export { FAILED_TOOL_TEXT, shownErrorOf, shownOutputOf } from './shown-output'
 import type { StreamedUserMessage, UserMessagePart } from './user-messages'
 
 /** A live agent event, or one stored thread row. A remote event is the same object after JSON. */
@@ -38,8 +40,6 @@ export type UiStreamOptions = RestoreChatOptions & {
     | ((message: StreamedUserMessage) => UserMessagePart | undefined)
     | undefined
 }
-
-export const FAILED_TOOL_TEXT = 'The tool call failed.'
 
 export const redactOf = (redact: Redact | undefined): Redact => redact ?? noRedaction
 
@@ -108,58 +108,6 @@ export const inputForPolicy = (args: {
   return policy({ callId: args.callId, toolName: args.toolName, input: args.input })
 }
 
-export const shownOutputOf = (args: {
-  policy: RestoreChatOptions['includeToolResults']
-  callId: string
-  toolName: string
-  output: unknown
-  modelText?: string | undefined
-  redact: Redact
-  mark?: EventPolicyField | undefined
-}): { shown: false } | { shown: true; output: unknown } => {
-  if (args.mark === 'withheld') return { shown: false }
-  if (args.mark === 'summary') return { shown: true, output: args.output }
-  const policy = args.policy
-  if (policy === undefined || policy === false) return { shown: false }
-  const row: RestoredToolResult = {
-    callId: args.callId,
-    toolName: args.toolName,
-    output: args.output,
-    ...(args.modelText === undefined ? {} : { modelText: args.modelText }),
-  }
-  const value = policy === true ? (args.output ?? args.modelText ?? null) : policy(row)
-  if (value === undefined) return { shown: false }
-  return {
-    shown: true,
-    output: redactValue({
-      redact: args.redact,
-      value,
-      kind: 'tool-output',
-      toolName: args.toolName,
-    }),
-  }
-}
-
-export const shownErrorOf = (args: {
-  policy: RestoreChatOptions['includeToolResults']
-  callId: string
-  toolName: string
-  error: string
-  redact: Redact
-  mark?: EventPolicyField | undefined
-}): string => {
-  if (args.mark !== undefined) return args.error
-  const policy = args.policy
-  if (policy === undefined || policy === false) return FAILED_TOOL_TEXT
-  const shown =
-    policy === true
-      ? args.error
-      : policy({ callId: args.callId, toolName: args.toolName, output: undefined })
-  return typeof shown === 'string'
-    ? redactedText({ redact: args.redact, kind: 'text', text: shown })
-    : FAILED_TOOL_TEXT
-}
-
 type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
 
 export const toolChunks = (args: {
@@ -178,11 +126,12 @@ export const toolChunks = (args: {
     kind: 'tool-input',
     toolName: args.toolName,
   })
+  const toolName = redactedText({ redact: args.redact, kind: 'text', text: args.toolName })
   const chunks: UIMessageChunk[] = [
     {
       type: 'tool-input-available',
       toolCallId: args.callId,
-      toolName: args.toolName,
+      toolName,
       input,
       dynamic: true,
     },

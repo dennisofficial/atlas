@@ -7,6 +7,7 @@ type ToolPart = Extract<ChatPart, { type: 'dynamic-tool' }>
 const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
   const part = args.part
   const toolName = part.toolName
+  const shownName = redactedText({ redact: args.redact, kind: 'text', text: toolName })
   const input = redactValue({
     redact: args.redact,
     value: part.input,
@@ -16,6 +17,7 @@ const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
   if (part.state === 'output-available')
     return {
       ...part,
+      toolName: shownName,
       input,
       output: redactValue({
         redact: args.redact,
@@ -27,12 +29,14 @@ const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
   if (part.state === 'output-error')
     return {
       ...part,
+      toolName: shownName,
       input,
       errorText: redactedText({ redact: args.redact, kind: 'text', text: part.errorText }),
     }
   if (part.state === 'approval-requested' && part.approval.requestReason !== undefined)
     return {
       ...part,
+      toolName: shownName,
       input,
       approval: {
         ...part.approval,
@@ -43,7 +47,7 @@ const redactToolPart = (args: { part: ToolPart; redact: Redact }): ToolPart => {
         }),
       },
     }
-  return { ...part, input }
+  return { ...part, toolName: shownName, input }
 }
 
 const redactPart = (args: { part: ChatPart; redact: Redact }): ChatPart => {

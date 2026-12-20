@@ -21,14 +21,26 @@ for (const part of message.parts) {
 
 It checks the shape, not only the name: the call id must be a string, the state must be one the AI SDK uses, the input must parse with the bash schema and the output with its output shape. A part named `bash` with a `path` input is not a bash part, so a bug shows as no render instead of a crash deep in the card.
 
-`isToolEvent` is the same guard for storage. It accepts a `tool-called` row, a `tool-result` row, or a remote event that wraps one, and narrows to `ToolCalledOf` or `ToolResultOf`, both members of `ToolEventOf`. A failed result with no output still matches.
+`isToolEvent` is the same guard for storage. It accepts a `tool-called` row, or a successful `tool-result` row, and narrows to `ToolCalledOf` or `ToolResultOf`, both members of `ToolEventOf`. A stored input that leaves out a schema default is normalised in place, so the narrowed type can read the default. The defaults are read from the schema, not copied.
+
+A failed result has no output, so it has its own reader. `isToolFailure(row, name)` narrows a `tool-result` row that carries an error message and no output. `ToolResultOf` never promises an output on that row.
 
 ```ts
-import { isToolEvent } from '@byatlas/agent-sdk'
+import { isToolEvent, isToolFailure } from '@byatlas/agent-sdk'
 
 for (const row of rows) {
   if (isToolEvent(row, 'read') && row.type === 'tool-result') console.log(row.output.path)
+  else if (isToolFailure(row, 'read')) console.log(row.error.message)
 }
+```
+
+`isToolEvent` and `isToolFailure` take the row itself. A legacy remote event that wraps a row in `{ type: 'event', event }` goes through `toolEventOf(value, name)`, which unwraps it and returns the validated row, or `undefined`. The matching types are `ToolEventOf`, `ToolResultOf`, `ToolFailureOf`, `AnyToolEventOf` and `WrappedToolEventOf`: the last two name a row that may have failed and the envelope around one.
+
+```ts
+import { toolEventOf } from '@byatlas/agent-sdk'
+
+const row = toolEventOf(event, 'read')
+if (row?.type === 'tool-result' && row.error === undefined) console.log(row.output.path)
 ```
 
 ## Name the tool shapes once
@@ -38,6 +50,8 @@ for (const row of rows) {
 The input types come from the schemas the tools themselves validate with, so they cannot drift: `BashInput`, `ReadInput`, `WriteInput`, `EditInput`, `MultiEditInput`, `GrepInput`, `GlobInput`, `WebSearchInput`, `WebFetchInput` and `AgentSpawnInput`. The finish call takes your own output schema, so `FinalAnswerInput` stays `unknown`. The approval fields of a part are `ToolApprovalPart`.
 
 An output is a runtime object the tool returns, so its type is declared next to the tool: `ToolOutputOf<'read'>` is the text, image or document shape, and `ToolOutputOf<'bash'>` is the foreground, background or still-running shape. Use the map instead of copying a field list into your page.
+
+The prebuilt bash and file tools return that structured output from `execute`, and the model still reads the same prose it read before. The model text travels beside the output, not inside it, so `ToolOutputOf` describes exactly what the stored result and the UI part carry. Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
 
 ## Title a call in one line
 
@@ -51,7 +65,7 @@ const title = toolTitleOf(part) // "bun test --coverage"
 
 The title follows the event policy. A withheld input has no title to read, so it gives the generic tool name; a summarised input gives the summary. One function covers a live part and a stored row, so a reload and a live turn show the same line.
 
-`toolGroupSummaryOf` adds up a whole group, for a collapsed card: "ran 3 commands, read 1 file, edited 1 file, 1 failed". It counts each action once, uses singulars, leaves out the finish call and counts any other tool as a tool call.
+`toolGroupSummaryOf` adds up a whole group, for a collapsed card: "ran 3 commands, read 1 file, edited 1 file, 1 failed". It counts each action once, even when a stored call and its result are both in the list, uses singulars, leaves out the finish call and counts any other tool as a tool call.
 
 ```ts
 import { toolGroupSummaryOf } from '@byatlas/agent-sdk'

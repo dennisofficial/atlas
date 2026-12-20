@@ -229,14 +229,16 @@ const sink = durableEventSink({
 })
 ```
 
-A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels becomes one marker. `isTruncated` says whether a field was cut, and `truncationOf` returns its original JSON size in bytes:
+A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels becomes one marker. `isTruncated` says whether a field was cut, and `truncationOf` returns its original JSON size in bytes. Both also recognise a whole cut array or object field, not only a marker item inside it:
 
 ```ts
 import { isTruncated, truncationOf } from '@byatlas/agent-sdk/remote'
 
-const text = event.text
-if (isTruncated(text)) console.log(`lost ${String(truncationOf(text))} bytes`)
+const output = event.output
+if (isTruncated(output)) console.log(`lost ${String(truncationOf(output))} bytes`)
 ```
+
+Truncation cuts payload fields only. The event's `type`, its ids (`id`, `seq`, `callId`, `runId`), its thread and its tool name are kept, so a reader can still dedup the row and draw it. A resend of the same row cuts to the same bytes.
 
 The defaults are 64 KiB per string and 256 KiB per event, which keeps one event under the receiver limit. A row that still does not fit becomes one durable `stream-error` marker, as described below. Raise a limit to keep more, and keep `maxEventBytes` under your receiver's body limit. A `maxEventBytes` smaller than one string also cuts that string further, so an event always fits when its own structure allows it.
 
@@ -397,7 +399,7 @@ Authorize the stream id, not only the request. A stream id is not proof of owner
 
 ## Upgrading from 0.27
 
-0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. A custom `redact` now receives each string field rather than a whole tool input or output object.
+0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope.
 
 ## Upgrading from 0.26
 

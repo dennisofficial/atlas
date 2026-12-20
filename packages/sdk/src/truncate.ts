@@ -29,7 +29,11 @@ const bytesInMarkerOf = (value: string): number | undefined => {
 /** The original JSON size in bytes of a value this package cut, or `undefined` for a whole value. */
 export const truncationOf = (value: unknown): number | undefined => {
   if (typeof value === 'string') return bytesInMarkerOf(value)
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  if (Array.isArray(value)) {
+    const last = value.at(-1)
+    return typeof last === 'string' ? bytesInMarkerOf(last) : undefined
+  }
+  if (typeof value !== 'object' || value === null) return undefined
   const marker = (value as Record<string, unknown>)['$truncated']
   return typeof marker === 'string' ? bytesInMarkerOf(marker) : undefined
 }
@@ -106,6 +110,27 @@ const limitsOf = (options: EventTruncationOptions): Limits => ({
   maxItems: DEFAULT_MAX_ITEMS,
 })
 
+const ROOT_PRESERVED: ReadonlySet<string> = new Set([
+  'type',
+  'id',
+  'seq',
+  'callId',
+  'runId',
+  'threadId',
+  'depth',
+  'epoch',
+  'at',
+  'prevHash',
+  'name',
+])
+
+const walkEventOf = (event: RemoteEvent, limits: Limits): RemoteEvent => {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(event))
+    out[key] = ROOT_PRESERVED.has(key) ? value : walk(value, 1, limits)
+  return out as RemoteEvent
+}
+
 /** Cut one event to fit the receiver: long strings, long lists and deep values gain a marker. */
 export const truncatedEventOf = <T extends RemoteEvent>(
   event: T,
@@ -114,12 +139,12 @@ export const truncatedEventOf = <T extends RemoteEvent>(
   const maxEventBytes = options.maxEventBytes ?? DEFAULT_MAX_EVENT_BYTES
   const limits = limitsOf(options)
   for (let pass = 0; pass < 16; pass += 1) {
-    const cut = walk(event, 0, limits) as T
+    const cut = walkEventOf(event, limits) as T
     if (jsonBytesOf(cut) <= maxEventBytes) return cut
     if (limits.maxItems > 1) limits.maxItems = Math.floor(limits.maxItems / 2)
     else if (limits.maxStringBytes > MIN_STRING_BYTES)
       limits.maxStringBytes = Math.max(MIN_STRING_BYTES, Math.floor(limits.maxStringBytes / 2))
     else return cut
   }
-  return walk(event, 0, limits) as T
+  return walkEventOf(event, limits) as T
 }
