@@ -1,6 +1,7 @@
 import type { RecordEvent } from '@dltech/atlas-core'
 
 import type { AgentStatus } from '../lifecycle'
+import type { EventPolicyMark } from '../event-policy-types'
 import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredApproval } from './chat-types'
 import {
   isPendingCall,
@@ -144,7 +145,7 @@ const pendingApprovalOf = (projection: Projection): RestoredApproval | undefined
 }
 
 export type ChatEntry =
-  | { kind: 'user'; message: StreamedUserMessage }
+  | { kind: 'user'; message: StreamedUserMessage; mark?: EventPolicyMark | undefined }
   | { kind: 'assistant'; message: ChatMessage }
 
 export const projectChat = (args: {
@@ -164,7 +165,11 @@ export const projectChat = (args: {
     if (message !== undefined) messages.push(message)
     if (draft.role === 'user') {
       if (draft.said !== undefined)
-        entries.push({ kind: 'user', message: userMessageOf({ row: draft.said }) })
+        entries.push({
+          kind: 'user',
+          message: userMessageOf({ row: draft.said }),
+          ...(draft.mark === undefined ? {} : { mark: draft.mark }),
+        })
     } else if (message !== undefined) entries.push({ kind: 'assistant', message })
   }
   return { messages, entries, pendingApproval: pendingApprovalOf(projection) }

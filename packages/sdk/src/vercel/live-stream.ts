@@ -20,7 +20,7 @@ import {
   type UiEvent,
   type UiStreamOptions,
 } from './ui-chunks'
-import { eventPolicyMarkOf } from '../event-policy'
+import { eventPolicyMarkOf } from '../event-policy-types'
 import { textStreamOf } from '../redact-stream'
 
 const asItem = (item: { type: string }): UiEvent => item as unknown as UiEvent

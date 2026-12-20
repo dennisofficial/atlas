@@ -10,6 +10,8 @@ export type StreamedUserMessage = {
   text: string
   from: string | undefined
   receivedAt: string | undefined
+  /** The id the sender gave the message, so a client can match it to its own request. */
+  requestId: string | undefined
 }
 
 /** The data part a user message becomes. A `data-*` part with an id the client can reconcile. */
@@ -34,6 +36,7 @@ export const userMessageOf = (args: { row: SaidRow }): StreamedUserMessage => ({
   text: args.row.text,
   from: args.row.sender?.session,
   receivedAt: args.row.at,
+  requestId: args.row.requestId,
 })
 
 export const redactedUserMessageOf = (args: {

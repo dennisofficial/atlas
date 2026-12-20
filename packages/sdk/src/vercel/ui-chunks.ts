@@ -7,7 +7,7 @@ import {
 } from '@dltech/atlas-core'
 
 import type { AgentEvent } from '../events'
-import type { EventPolicyField } from '../event-policy'
+import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
@@ -61,6 +61,18 @@ export const redactedText = (args: {
 }): string => {
   const redacted = args.redact(args.text, { kind: args.kind })
   return typeof redacted === 'string' ? redacted : args.text
+}
+
+/** The chunk a policy-approved user-message replacement becomes, or nothing when none remains. */
+export const policyUserMessageChunkOf = (
+  mark: EventPolicyMark | undefined,
+): UIMessageChunk | undefined => {
+  if (mark?.userMessage !== 'summary' || mark.part === undefined) return undefined
+  return {
+    type: mark.part.type,
+    data: mark.part.data,
+    ...(mark.part.id === undefined ? {} : { id: mark.part.id }),
+  }
 }
 
 /** A raw tool input reaches the UI only when every input is shown. */

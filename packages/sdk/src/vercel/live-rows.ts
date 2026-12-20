@@ -4,6 +4,7 @@ import { closeMessage, startMessage, takeStreamed, type LiveState } from './live
 import {
   blockChunks,
   inputForPolicy,
+  policyUserMessageChunkOf,
   redactOf,
   shownErrorOf,
   shownOutputOf,
@@ -11,7 +12,7 @@ import {
   type StoredRow,
   type UiStreamOptions,
 } from './ui-chunks'
-import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy'
+import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy-types'
 import { laneVisible } from './chat-rows'
 import { redactedUserMessageOf, userMessageChunkOf, userMessageOf } from './user-messages'
 
@@ -47,6 +48,12 @@ const userChunks = (args: {
 }): UIMessageChunk[] => {
   const closed = closeMessage(args.state)
   if (!laneVisible({ lane: args.row.lane, options: args.options })) return closed
+  const mark = eventPolicyMarkOf(args.row)
+  if (mark?.userMessage !== undefined) {
+    const approved = policyUserMessageChunkOf(mark)
+    if (approved !== undefined) args.state.pending.push(approved)
+    return closed
+  }
   const message = redactedUserMessageOf({
     message: userMessageOf({ row: args.row }),
     redact: redactOf(args.options.redact),

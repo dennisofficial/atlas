@@ -6,8 +6,44 @@ import { createAgent, inMemoryStore, type Agent } from '../index'
 import type { EventPolicy } from '../event-policy'
 import type { RemoteEvent } from '../remote/types'
 import type { AppendResult } from '../remote/server'
+import { httpEventSink } from '../remote/sink'
+
+import type { RecordEvent } from '@dltech/atlas-core'
 
 export const SENTINEL = 'SENTINEL_PHI_123'
+
+/** The reviewer's marker: it stands for PHI, and no POST body or stored row may hold it. */
+export const PHI = 'ROUND3_PHI_SHOULD_STAY_IN_VM_20261220'
+
+export const rowOf = (body: object): RecordEvent =>
+  ({
+    id: 'e1',
+    seq: 1,
+    threadId: 't1',
+    runId: 'r1',
+    depth: 0,
+    at: '2026-12-20T00:00:00Z',
+    epoch: 0,
+    prevHash: 'h',
+    ...body,
+  }) as RecordEvent
+
+export const wrapped = (row: RecordEvent): RemoteEvent =>
+  ({ type: 'event', event: row }) as RemoteEvent
+
+export const postedOf = async (event: RemoteEvent, policy: EventPolicy): Promise<string> => {
+  const bodies: string[] = []
+  const sink = httpEventSink({
+    url: 'http://app.test/events',
+    streamId: 't1',
+    policy,
+    fetch: recorderFetch(bodies),
+    retries: 0,
+  })
+  sink.push(event)
+  await sink.close()
+  return bodies.join('')
+}
 
 export const INPUT_SUMMARY = { summary: 'input withheld' }
 

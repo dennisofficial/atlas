@@ -97,6 +97,8 @@ export type {
 /** The lane a `send` message is placed in: core's `ELane`, restricted to the four send lanes. */
 export { ELane } from '@dltech/atlas-core'
 export type { SendLane } from './lanes'
+/** The `user-said` draft a `send` message becomes before the loop stores it. */
+export { laneDraftOf } from './lanes'
 /** A turn's tokens, and its dollars when the model bills or declares a price. */
 export { ESpendSource, type TurnCost } from './spend-ledger'
 /** Supplies compaction, and the loop dependency type that `overrides` picks from. */

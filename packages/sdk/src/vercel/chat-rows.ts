@@ -1,8 +1,13 @@
 import { ELane, type RecordEvent } from '@dltech/atlas-core'
 
-import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy'
+import {
+  eventPolicyMarkOf,
+  type EventPolicyField,
+  type EventPolicyMark,
+} from '../event-policy-types'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import type { ChatMetadata, ChatPart, RestoreChatOptions } from './chat-types'
+import { attachmentPartsOf } from './chat-attachments'
 
 type SaidRow = Extract<RecordEvent, { type: 'user-said' }>
 type AssistantRow = Extract<RecordEvent, { type: 'assistant-said' }>
@@ -44,6 +49,7 @@ export type Draft = {
   metadata: ChatMetadata | undefined
   items: Item[]
   said?: SaidRow | undefined
+  mark?: EventPolicyMark | undefined
 }
 
 export type Projection = {
@@ -60,51 +66,6 @@ export const laneVisible = (args: {
   options: RestoreChatOptions
 }): boolean =>
   args.lane === undefined || args.lane === ELane.Operator || args.options.includeOtherLanes === true
-
-const filePartOf = (args: {
-  mediaType: string
-  filename: string | undefined
-  data: string
-}): ChatPart => ({
-  type: 'file',
-  mediaType: args.mediaType,
-  url: `data:${args.mediaType};base64,${args.data}`,
-  ...(args.filename === undefined ? {} : { filename: args.filename }),
-})
-
-const saidPartOf = (args: {
-  mediaType: string
-  filename: string | undefined
-  data: string | undefined
-}): ChatPart | undefined =>
-  args.data === undefined
-    ? undefined
-    : filePartOf({ mediaType: args.mediaType, filename: args.filename, data: args.data })
-
-const attachmentPartsOf = (row: SaidRow): ChatPart[] => {
-  const parts: ChatPart[] = []
-  for (const image of row.images ?? []) {
-    const part = saidPartOf({ mediaType: image.mediaType, filename: image.path, data: image.data })
-    if (part !== undefined) parts.push(part)
-  }
-  for (const file of row.files ?? []) {
-    const part = saidPartOf({
-      mediaType: file.mediaType,
-      filename: file.filename ?? file.path,
-      data: file.data,
-    })
-    if (part !== undefined) parts.push(part)
-  }
-  for (const attachment of row.attachments ?? []) {
-    const part = saidPartOf({
-      mediaType: attachment.mediaType,
-      filename: attachment.name,
-      data: attachment.content.store === 'inline' ? attachment.content.data : undefined,
-    })
-    if (part !== undefined) parts.push(part)
-  }
-  return parts
-}
 
 const assistantDraftOf = (args: { projection: Projection; id: string }): Draft => {
   const last = args.projection.drafts.at(-1)
@@ -157,10 +118,18 @@ const metadataOf = (args: {
 const handleSaid = (args: { projection: Projection; row: SaidRow }): void => {
   const { projection, row } = args
   if (!laneVisible({ lane: row.lane, options: projection.options })) return
+  const mark = eventPolicyMarkOf(row)
   const items: Item[] = row.text.trim() === '' ? [] : [{ kind: 'text', text: row.text }]
-  if (projection.options.includeAttachments === true)
+  if (mark?.userMessage === undefined && projection.options.includeAttachments === true)
     for (const part of attachmentPartsOf(row)) items.push({ kind: 'part', part })
-  projection.drafts.push({ id: row.id, role: 'user', metadata: undefined, items, said: row })
+  projection.drafts.push({
+    id: row.id,
+    role: 'user',
+    metadata: undefined,
+    items,
+    said: row,
+    ...(mark === undefined ? {} : { mark }),
+  })
 }
 
 const handleAssistant = (args: { projection: Projection; row: AssistantRow }): void => {

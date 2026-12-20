@@ -157,7 +157,15 @@ Mount it at `app/api/agent/events/route.ts`. The VM sends to it with the sink fr
 
 ### Decide what leaves the VM
 
-The server stores what the VM sends. A healthcare or command-running agent must not send raw commands, tool inputs, tool outputs or error text at all: the store and every reader would hold them. Pass an `EventPolicy` to the same sink. The policy runs first, then the redactor, then the batch leaves the process.
+The server stores what the VM sends. A healthcare or command-running agent must not send raw commands, tool inputs, tool outputs, user text, reasoning or error text at all: the store and every reader would hold them. Pass an `EventPolicy` to the same sink. The policy runs first, then the redactor, then the batch leaves the process.
+
+Under a policy every event and every stored row is **rebuilt**, not filtered. Each kind of event has one explicit list of fields that cannot carry tool data or user text, and only those fields are copied:
+- identity and order: the row id, `seq`, thread id, run id, depth, time, epoch and the hash chain
+- tool facts: the tool name, the call id, the ordinal, the token usage, and how the result ended
+- lifecycle facts: status, exit code, counts, durations, timings, ports, pids, paths, branches, PR numbers and links, and the notice stamp
+- the mark, and the value you approved
+
+What never leaves unless the policy says so: a tool input (including a streamed input delta, an edited approval input and a parked request), a tool output (the output, the model text, the envelope body, the model parts and the error), a shell or service command and its output, a workspace command and its output, loaded context and resource values, compaction and TLDR summaries, classifier evidence, a user message and its attachments, reasoning, and error text. A kind the SDK does not know is reduced to its `type` and its stamp.
 
 ```ts
 import { httpEventSink } from '@byatlas/agent-sdk/remote'
@@ -177,9 +185,11 @@ const sink = httpEventSink({
 })
 ```
 
-An unset field takes the reader default: no tool input, no tool result, no reasoning, no user message. `includeErrorText` defaults to `true`; with `false`, a tool error, an `error` chunk and a failed turn message become `WITHHELD_ERROR_TEXT`, so the failure still renders without its text. A function returns the safe value to show, or `undefined` to withhold it. `includeToolInputs: true` is the only setting that lets raw tool-input deltas leave the VM.
+An unset field takes the reader default: no tool input, no tool result, no reasoning, no user message. `includeErrorText` defaults to `true`; with `false`, a run failure, a failed turn, a tool error, an `error` chunk and a `stream-error` all become `WITHHELD_ERROR_TEXT`, so the failure still renders without its text. A function returns the safe value to show, or `undefined` to withhold it. `includeToolInputs: true` is the only setting that lets raw tool-input deltas leave the VM. The function form of `includeUserMessages` returns the part that stands in for the message, and that part is what leaves.
 
-A transformed event carries an `EventPolicyMark`: `policy: { input: 'summary' }` on a tool call, or `policy: { result: 'withheld' }` on a tool result. Each marked value is an `EventPolicyField`: `summary` when the event still carries a safe replacement, `withheld` when the field was removed. `eventPolicyMarkOf` reads the mark. Write the same policy over `agent.history()` with `applyEventPolicyToRows` when you post a stored replay yourself, or over an array of recorded events with `applyEventPolicyToEvents`. `applyEventPolicy` is the live egress form.
+A transformed event carries an `EventPolicyMark`: `policy: { input: 'summary' }` on a tool call, `policy: { result: 'withheld' }` on a tool result, or `policy: { userMessage: 'summary', part }` on a user message. Each marked value is an `EventPolicyField`: `summary` when the event still carries a safe replacement, `withheld` when the field was removed. `eventPolicyMarkOf` reads the mark. Write the same policy over `agent.history()` with `applyEventPolicyToRows` when you post a stored replay yourself, or over an array of recorded events with `applyEventPolicyToEvents`. `applyEventPolicy` is the live egress form. A stored row pushed straight into a sink is filtered like any live event.
+
+**Assistant text is not covered.** The policy is a tool-and-user-data boundary, not a prose filter. Assistant text parts, an approval reason and a child agent's ending prose travel as written, because the transcript is what the reader draws. If your assistant may quote PHI in its own reply, keep the reply in the VM too, or pass a `redact` function that catches it. The examples below use a redactor for secrets.
 
 The loop keeps its own stored tool input. The policy applies at egress only, so the agent still replays the tool from the raw input; the store and the readers never see it.
 
@@ -250,7 +260,7 @@ const { enqueued } = await pullInbox({
 
 The enqueue is durable, so a message that is delivered twice is one inbox row. A failed ack is not an error: the next pull returns the same message and the idempotency key dedups it again. The SDK starts no timer; pull when the VM boots, when the server execs it, or from a webhook.
 
-`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits.
+`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
 
 ## Authenticate the caller
 

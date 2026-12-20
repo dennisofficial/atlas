@@ -69,6 +69,15 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
         },
       },
       {
+        name: 'laneDraftOf',
+        summary:
+          'The `user-said` draft a `send` or `enqueue` message becomes before the loop stores it: plain text stays in the operator lane, and an object adds its lane and sender. Use it when you write the message yourself, such as a pull that stores one inbox row per received message.',
+        members: {
+          input:
+            'What `send` and `enqueue` accept: plain text, or an object with text, lane, sender and a request id.',
+        },
+      },
+      {
         name: 'StreamedUserMessage',
         summary:
           'One delivered user message as the stream carries it. The default marker sends it as the data of a `data-user-message` part.',
@@ -78,6 +87,8 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
           text: 'The message text, after redaction.',
           from: 'The sender a bridged message names, after redaction.',
           receivedAt: 'The time the agent accepted the message, as an ISO string.',
+          requestId:
+            'The id the sender gave the message, such as the inbox message id a pull used as its idempotency key. `undefined` when the sender gave none.',
         },
       },
       {
