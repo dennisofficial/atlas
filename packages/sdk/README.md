@@ -76,7 +76,8 @@ re-exported, so you can subclass your own port.
   The default `threadId` is `main`. The default `cwd` is `process.cwd()`. A long thread is compacted by default; set `compaction` to tune it, `compaction: false` to turn it off, or `contextRelief` to replace it.
 - `agent.send(input)` accepts text or a `SendInput` object with [optional attachments](docs/conversations.md#send-an-image-or-a-file). It runs a turn when idle, or steers the running turn at its
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
-  when the turn completed, and `spend`, the usage when known. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
+  when the turn completed, and `spend`, the usage when known. `spend` sums every run and model call
+  of the turn, and is absent only when no model call happened. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
 - `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `agent.interrupt()` only sends the abort signal.
 - `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId` or `stopReason` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. `agent.snapshot()` returns the status and the rows of the thread in one call, and writes nothing. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
 - Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
@@ -88,7 +89,8 @@ re-exported, so you can subclass your own port.
 
 The event union is the agent package's `AgentOutputEvent` (`step-start`, `chunk`, `step-end`,
 `tool-output`, `retrying`), plus `{ type: 'event', event }` (one core `Event` as it is appended) and
-`{ type: 'turn-end', outcome }` (the `TurnOutcome`). `agent.on(kind, listener)` is typed by
+`{ type: 'turn-end', outcome }` (the `TurnOutcome`). Every turn emits exactly one `turn-end`, whatever
+its outcome, before `send` settles. `agent.on(kind, listener)` is typed by
 `AgentEvent['type']`, so the listener receives the narrow member for its kind.
 
 ### Stores

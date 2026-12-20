@@ -89,6 +89,8 @@ export const POST = async (request: Request) => {
 
 Create the stream before `agent.send`. The stream subscribes to the hub during construction, so the first delta is never missed. Do not `await agent.send` in a route: it resolves when the whole turn is over, and the response has already been sent.
 
+Every turn ends with exactly one `turn-end`, whatever the outcome: completed, failed, interrupted, stopped or a thrown error. So `liveEvents` ends on a failed turn too, and the reader reaches `done` without a timeout or a `reader.cancel()`. A failed turn ends with `finish` like a completed one; read the outcome from the `turn-end` event or from `send`'s promise.
+
 `liveEvents(agent, { turns: 2 })` follows two turns, for a caller that answers an approval through the same stream. Its options are `LiveEventsOptions`.
 
 ## One Response, or the chunks

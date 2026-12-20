@@ -176,6 +176,7 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
         summary: 'One model call ran past `modelTimeoutMs` and was aborted.',
         members: {
           timeoutMs: 'The limit that the call exceeded.',
+          spend: 'The spend of the turn so far.',
         },
       },
       {
@@ -222,6 +223,7 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
           'The turn ended without a result that matches the `output` schema, after its retries.',
         members: {
           issues: 'One message per schema violation, or the missing finish call.',
+          spend: 'The spend of the turn so far.',
         },
       },
       {
@@ -278,6 +280,7 @@ export const controlGroups: readonly ReferenceGroupProse[] = [
         summary: '`maxCostUsd` was set, but a step reported no price.',
         members: {
           spentUsd: 'The dollars priced before the unpriced step.',
+          spend: 'The spend of the turn so far.',
         },
       },
       {

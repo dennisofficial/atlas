@@ -45,7 +45,8 @@ These are the known limits of the in-process SDK.
   unless you pass the artifact your eve build produced. `effect` and `pathFields` describe a call:
   `effect` decides how a missing result is recovered and whether calls may run together, and no
   permission gate reads either one.
-- `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`.
+- `modelTimeoutMs` bounds one model call and fails the turn with `SdkModelTimeoutError`, whose
+  `spend` covers the model calls before it.
   `toolTimeoutMs` and `toolTimeouts` abort one tool call's signal; a tool that ignores its signal
   still finishes, so they are not a hard deadline. `timeoutMs` remains the whole-turn limit.
 - The [instructions](./instructions.md) and [skills](./skills.md)
@@ -60,6 +61,10 @@ These are the known limits of the in-process SDK.
   long-running task is refused rather than followed.
 - Send inline bytes for attachments. The in-process SDK cannot fetch files from Atlas Cloud upload IDs or media hashes. See
   [Conversations](./conversations.md#send-an-image-or-a-file).
+- A turn emits one `turn-end` on every outcome, before `send` settles. A turn that asks again for a
+  typed result or takes a joined message still emits one. `result.spend` sums every run of the turn
+  and is absent only when no model call happened. A turn error carries the same cost as
+  `error.spend`. See [Turn controls](./controls.md).
 - A child agent shares no spend and no stream with its parent. See
   [Sub-agents](./sub-agents.md#what-a-child-does-not-share).
 - The UI message stream carries assistant messages. Pass `includeUserMessages` to carry each

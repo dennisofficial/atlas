@@ -1,5 +1,8 @@
+import type { TurnCost } from '../spend-ledger'
+
 export class SdkOutputError extends Error {
   readonly issues: readonly string[]
+  spend: TurnCost | undefined = undefined
 
   constructor({ issues }: { issues: readonly string[] }) {
     super(`the turn ended without a valid result: ${issues.join('; ')}`)
@@ -10,6 +13,7 @@ export class SdkOutputError extends Error {
 
 export class SdkCostUnknownError extends Error {
   readonly spentUsd: number
+  spend: TurnCost | undefined = undefined
 
   constructor({ spentUsd }: { spentUsd: number }) {
     super(

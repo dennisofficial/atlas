@@ -42,7 +42,7 @@ export class TurnContinuation<T> {
       return
     }
     if (running.modelSteps === 0) this.blocked = true
-    void this.args.start(inputs).catch(this.args.reportFailure)
+    void this.args.start(inputs).catch(() => undefined)
   }
 
   private canChain(running: RunningTurn<T>, failed: boolean, hasInputs: boolean): boolean {

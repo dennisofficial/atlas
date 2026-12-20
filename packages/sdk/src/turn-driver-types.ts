@@ -6,6 +6,7 @@ import type { EventHub } from './events'
 import type { SdkIntake } from './intake'
 import type { AgentRuntime } from './runtime'
 import type { SdkRecord } from './store-record'
+import type { TurnCost } from './spend-ledger'
 import type { Tooling } from './tools'
 import type { TurnResult } from './types'
 
@@ -20,7 +21,9 @@ export type TurnDriverArgs<T> = {
   runtime: AgentRuntime | undefined
   controls: TurnControls
   reportTurn: (outcome: TurnOutcome) => void
-  result: (outcome: TurnOutcome) => Promise<TurnResult<T>>
+  result: (outcome: TurnOutcome, spendMark: number) => Promise<TurnResult<T>>
+  beginSpend: () => number
+  turnSpend: (mark: number) => TurnCost | undefined
   resolveModel: () => Promise<unknown>
   interruptedOutcome: () => TurnOutcome
   resetResult?: (() => void) | undefined

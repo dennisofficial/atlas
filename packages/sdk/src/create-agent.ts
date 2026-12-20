@@ -16,7 +16,6 @@ import { observedDispatcher, observedModel } from './activity'
 import { createSdkAnalytics } from './analytics'
 import { toolDefinitionsOf } from './ai-tools'
 import { finalReply } from './last-text'
-import { turnCostOf } from './spend-ledger'
 import { TurnDriver } from './turn-driver'
 import { agentOf } from './agent-driver'
 import { controlsOf, modelOf, reliefOf, sandboxOf, toolsOf } from './agent-setup'
@@ -185,8 +184,9 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     record,
     ids,
     tooling,
-    result: async (outcome) => {
-      const row = spendLedger.lastForRun(outcome.runId)
+    beginSpend: () => spendLedger.mark(),
+    turnSpend: (mark) => spendLedger.costSince({ threadId, mark, cost: model.traits().cost }),
+    result: async (outcome, spendMark) => {
       const output =
         gate !== undefined && outcome.status === ETurnStatus.Completed
           ? gate.output(record.eventsOf(threadId))
@@ -197,8 +197,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
           outcome.status === ETurnStatus.Completed
             ? finalReply({ events: record.eventsOf(threadId), runId: outcome.runId })?.text
             : undefined,
-        spend:
-          row === undefined ? undefined : turnCostOf({ spend: row, cost: model.traits().cost }),
+        spend: spendLedger.costSince({ threadId, mark: spendMark, cost: model.traits().cost }),
         ...(output === undefined ? {} : { output }),
       }
     },

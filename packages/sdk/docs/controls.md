@@ -27,7 +27,7 @@ try {
 
 Expect `completed billing`. The value is validated before the turn ends, so `result.output` is either your type or absent. Streamed chunks and intermediate tool results have not passed this check.
 
-The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, or calls it with a value the schema or validator rejects, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3. Each rejected finish call spends one retry, and the turn fails with `SdkOutputError` when the budget is gone.
+The turn ends only in two ways: a successful `final_answer` call, or a `SdkOutputError`. When the model writes a reply instead of calling the tool, or calls it with a value the schema or validator rejects, Atlas asks again with the reason. `outputRetries` sets how many times; the default is 3. Each rejected finish call spends one retry, and the turn fails with `SdkOutputError` when the budget is gone. A failed turn still emits its one `turn-end`, with status `failed` and the error's message, so a live stream ends. The error carries `error.spend`, the spend of the turn so far.
 
 ```ts
 const agent = createAgent({ model, output: schema, outputRetries: 1 })
@@ -98,7 +98,7 @@ const agent = createAgent({
 })
 ```
 
-`modelTimeoutMs` aborts one model call and fails the turn with `SdkModelTimeoutError`, whose `timeoutMs` names the limit. The loop may retry the step when the provider reports a retryable failure.
+`modelTimeoutMs` aborts one model call and fails the turn with `SdkModelTimeoutError`, whose `timeoutMs` names the limit and whose `spend` is the spend of the turn so far. The loop may retry the step when the provider reports a retryable failure.
 
 `toolTimeoutMs` is the default for every tool call. `toolTimeouts` overrides it by tool name. A tool timeout aborts the call's signal; a tool that honours its signal stops, and one that ignores it still finishes, exactly as with `timeoutMs`. Tool timeouts are what the shell and search tools already read.
 
@@ -123,7 +123,7 @@ const agent = createAgent({
 
 ## Read spend
 
-`result.spend` is a `TurnCost` for this run, not a bill for the whole thread. It can be absent. Read
+`result.spend` is a `TurnCost` for the whole turn, not a bill for the whole thread. It sums every run of the turn, including the runs that ask again for a typed result. It is absent only when no model call happened, as in a turn interrupted before the first step. Read
 `steps` and `durationMs`, and display missing token counts or dollars as unknown, not zero. A child
 agent has its own ledger.
 
@@ -145,7 +145,7 @@ A plain AI SDK model does not supply Atlas with a price card. A gateway model ne
 gateway reports its own charge. [Implement a model port](./models.md#usage-cost-and-capabilities) to
 declare prices for another provider. `maxCostUsd` needs a price on the steps it measures. If it
 cannot enforce the limit, Atlas raises `SdkCostUnknownError`. Its `spentUsd` is the amount known so
-far, not the total. Use a step or time limit when pricing is unavailable.
+far, not the total, and its `spend` is the turn cost. Use a step or time limit when pricing is unavailable.
 
 ## Decide which tools can run
 
