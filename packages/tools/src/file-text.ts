@@ -1,7 +1,5 @@
 import { isAbsolute, resolve } from 'node:path'
 
-import { z } from 'zod'
-
 import { ATLAS_HOME_ENV } from '@dltech/atlas-core'
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
 
@@ -12,7 +10,7 @@ import {
   type PathEnvironment,
 } from './paths'
 
-export const filePathSchema = z.string().min(1)
+export { filePathSchema } from './inputs'
 
 export const pathEnvironmentNote = [
   `The session and its sub-agents share one pod: $${ATLAS_SESSION_DIR_ENV} is $${ATLAS_HOME_ENV}.`,

@@ -15,12 +15,12 @@ export const agentEventSchemas = [
   z.object({
     type: z.literal('agent-spawned'),
     agentId: threadIdSchema,
-    agentType: z.string().min(1),
+    agentType: z.string(),
     intent: z.string(),
     mode: z.enum(EAgentStart),
     group: z.string().optional(),
     callId: z.string().min(1).optional(),
-    model: z.object({ ref: z.string().min(1), label: z.string() }).optional(),
+    model: z.object({ ref: z.string(), label: z.string() }).optional(),
     worktree: z
       .object({
         path: z.string(),
@@ -33,7 +33,7 @@ export const agentEventSchemas = [
   z.object({
     type: z.literal('agent-ended'),
     agentId: threadIdSchema,
-    agentType: z.string().min(1),
+    agentType: z.string(),
     intent: z.string(),
     status: z.enum(EAgentStatus),
     killedBy: z.enum(EKilledBy).optional(),
@@ -53,7 +53,7 @@ export const agentEventSchemas = [
   z.object({
     type: z.literal('agent-restarted'),
     agentId: threadIdSchema,
-    agentType: z.string().min(1),
+    agentType: z.string(),
     intent: z.string(),
     via: z.enum(EAgentRestart),
   }),
@@ -65,7 +65,7 @@ export const agentEventSchemas = [
   z.object({
     type: z.literal('agent-reported'),
     agentId: threadIdSchema,
-    agentType: z.string().min(1),
+    agentType: z.string(),
     intent: z.string(),
     prose: z.string(),
     senderSessionId: z.string().min(1).optional(),
@@ -74,10 +74,10 @@ export const agentEventSchemas = [
   }),
   z.object({
     type: z.literal('model-fell-back'),
-    role: z.string().min(1),
+    role: z.string(),
     agentId: threadIdSchema.optional(),
-    from: z.object({ ref: z.string().min(1), label: z.string().min(1) }),
-    to: z.object({ ref: z.string().min(1), label: z.string().min(1) }),
+    from: z.object({ ref: z.string(), label: z.string() }),
+    to: z.object({ ref: z.string(), label: z.string() }),
     reason: z.enum(EModelFallbackReason),
   }),
 ] as const

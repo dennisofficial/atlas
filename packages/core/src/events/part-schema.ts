@@ -14,8 +14,8 @@ export const stepUsageSchema = z.object({
   cacheWriteTokens: z.number().optional(),
   contextWindow: z.number().int().positive().optional(),
   requestChars: z.number().int().positive().optional(),
-  providerId: z.string().min(1).optional(),
-  modelId: z.string().min(1).optional(),
+  providerId: z.string().optional(),
+  modelId: z.string().optional(),
   costUsd: z.number().min(0).optional(),
   breakdown: z.array(z.object({ label: z.string(), tokens: z.number().int().min(0) })).optional(),
 })
@@ -92,9 +92,9 @@ export const saidFileSchema = z.object({
 })
 
 export const saidUploadSchema = z.object({
-  uploadId: z.uuid(),
-  pathname: z.string().max(500),
-  name: z.string().min(1).max(200),
+  uploadId: z.string(),
+  pathname: z.string(),
+  name: z.string(),
   size: z.number().int().nonnegative(),
-  mediaType: z.string().max(200),
+  mediaType: z.string(),
 })

@@ -3,6 +3,7 @@ import type { RecordEvent } from '@dltech/atlas-core'
 
 import { EAgentStatus } from '../lifecycle'
 import { MAX_BATCH_BYTES } from '../remote/http'
+import { truncatedEventOf } from '../truncate'
 import { isTruncated, truncationOf } from '../remote/index'
 import { durableEventSink } from '../remote/durable-sink'
 import { httpEventSink, type HttpEventSinkOptions } from '../remote/sink'
@@ -145,6 +146,28 @@ describe('a sink cuts an event to fit the receiver', () => {
     expect(truncationOf(value)).toBeGreaterThan(0)
   })
 
+  test('a depth cut answers from the object that contains it', async () => {
+    const original = deepValueOf(40)
+    const [event] = await sentEventsOf([
+      rowOf({ type: 'tool-result', callId: 'c1', name: 'bash', output: original }),
+    ])
+    const output = (event as unknown as { output: unknown }).output
+
+    expect(isTruncated(output)).toBe(true)
+    expect(truncationOf(output)).toBeGreaterThan(0)
+  })
+
+  test('a nested cut adds to the object that holds two of them', async () => {
+    const output = { left: deepValueOf(40), right: deepValueOf(40) }
+    const [event] = await sentEventsOf([
+      rowOf({ type: 'tool-result', callId: 'c1', name: 'bash', output }),
+    ])
+    const sent = (event as unknown as { output: unknown }).output
+
+    expect(isTruncated(sent)).toBe(true)
+    expect(truncationOf(sent)).toBe((truncationOf((sent as { left: unknown }).left) ?? 0) * 2)
+  })
+
   test('cuts after the redactor, so a redaction cannot erase the marker', async () => {
     const text = 'a'.repeat(400)
     const [event] = await sentEventsOf([rowOf({ type: 'assistant-said', text })], {
@@ -249,5 +272,22 @@ describe('readers render a truncated field without crashing', () => {
       chunks.push(JSON.stringify(next.value))
     }
     expect(chunks.join('\n')).toContain('\u2026 [truncated:')
+  })
+})
+
+describe('a user key that looks like a marker does not hide a real cut', () => {
+  test('an ordinary $truncated string keeps the nested marker visible', () => {
+    const row = truncatedEventOf(
+      rowOf({
+        type: 'tool-result',
+        callId: 'c1',
+        name: 'bash',
+        output: { $truncated: 'normal', data: 'x'.repeat(1000) },
+      }) as unknown as RemoteEvent,
+      { maxStringBytes: 100 },
+    )
+    const output = (row as unknown as { output: unknown }).output
+    expect(truncationOf(output)).toBeDefined()
+    expect(isTruncated(output)).toBe(true)
   })
 })

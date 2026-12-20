@@ -79,8 +79,8 @@ describe('workspace event bodies', () => {
     expect(parses({ type: 'directory-changed', path: '/w', repo: null })).toBe(true)
   })
 
-  it('refuses an empty worktree branch and an unknown exit action', () => {
-    expect(parses({ type: 'worktree-entered', path: '/w', branch: '' })).toBe(false)
+  it('accepts an empty worktree branch a redactor wrote and refuses an unknown exit action', () => {
+    expect(parses({ type: 'worktree-entered', path: '/w', branch: '' })).toBe(true)
     expect(parses({ type: 'worktree-exited', path: '/w', action: 'archive' })).toBe(false)
   })
 })

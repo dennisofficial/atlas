@@ -12,6 +12,19 @@ Its queue is memory, so a crash or a long outage loses what it held. When the ag
 
 Each sink instance carries a random **epoch** in every batch. A restarted worker starts again at batch `0`; the receiver keeps the new events instead of treating them as a duplicate of the old run.
 
+A batch holds `events`, and each entry is one of four shapes on the wire. A live agent event keeps its own envelope:
+
+| Shape                                                | What it carries                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `{ type: 'event', event }`                           | one agent row, such as `tool-called` or `assistant-said`, one level down in `event` |
+| `{ type: 'chunk', key, chunk }`                      | one streamed chunk and the `{ runId, step, attempt }` step it belongs to            |
+| `{ type: 'step-start' \| 'step-end', key, reason? }` | a step boundary, so a page can order the next step's chunks                         |
+| `{ type: 'turn-end', outcome }`                      | how the turn ended, last in the run                                                 |
+
+`httpEventSink` sends the live shapes, because it forwards `agent.events()`. `durableEventSink` sends each row from `agent.history()` flat, with `id`, `seq` and `type` at the top level, because the log already holds the final shape. A batch may hold both if you push rows and chunks yourself. `stream-error` is a fifth, sender-made marker: it stands in for an event the sink dropped or could not fit.
+
+Read a batch with `storedRowsOf(batch)`: it unwraps the `event` envelope and drops the live chunks, the step markers, the turn end and a stream error, so the result is the rows a page draws. A row's payload is then at the top level, `row.output` rather than `row.event.output`.
+
 ```ts
 import { createAgent } from '@byatlas/agent-sdk'
 import { httpEventSink } from '@byatlas/agent-sdk/remote'
@@ -135,6 +148,8 @@ const agent = createAgent({ model, threadId: streamId, runtime })
 
 Give every row a **cursor**: a number that only grows in the order the server ingested the events. A global autoincrement id works, because the reader and the writer read the same store; a per-stream counter in the same transaction as the insert works too. Order reads by the cursor. The epoch is a random id from one producer run, so its lexical order says nothing about chronology. A reader that follows the in-memory hub instead needs a per-stream counter, because the hub counts each stream from zero; the store tail below does not care which one you choose.
 
+`storedRowsOf(batch)` gives the rows themselves; the rest of this section keys them for storage.
+
 ```ts
 import { batchRowsOf, eventBatchHandler } from '@byatlas/agent-sdk/remote'
 
@@ -230,7 +245,7 @@ const sink = durableEventSink({
 })
 ```
 
-A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels becomes one marker. `isTruncated` says whether a field was cut, and `truncationOf` returns its original JSON size in bytes. Both also recognise a whole cut array or object field, not only a marker item inside it:
+A cut value keeps one standard marker. A cut string ends with `… [truncated: 4096 bytes]`. A cut array keeps its first items and gains one marker item. A cut object keeps its first keys and gains one `$truncated` key. A value nested deeper than 32 levels is replaced by one marker string inside the object that held it, so the containing object is still mostly intact. `isTruncated` says whether a value was cut, and `truncationOf` returns how many JSON bytes it lost. Both look inside a field as well as at it, so an object whose nested value was cut answers `true`, and two cuts in one value add up. They also recognise a whole cut array or object field, not only a marker item inside it. A `$truncated` key in a user payload counts as a marker only when its text has the marker shape; otherwise the scan continues inside the object, so a real cut under it is still reported:
 
 ```ts
 import { isTruncated, truncationOf } from '@byatlas/agent-sdk/remote'
@@ -392,7 +407,7 @@ The enqueue is durable, so a message that is delivered twice is one inbox row. `
 
 A restarted VM must take the thread's lease before it resumes. The previous process holds it for the lease period (15 seconds by default), so `agent.resume()` throws `RuntimeBusyError` until then: retry it, or let `sqliteRuntime`/`postgresRuntime` retry for you. Read `runtime.status(threadId)` to know whether the thread is recoverable.
 
-`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
+`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. An id is a key and is never redacted, so never put a secret or user data in a `requestId`. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
 
 ## Authenticate the caller
 
@@ -402,7 +417,7 @@ Authorize the stream id, not only the request. A stream id is not proof of owner
 
 ## Upgrading from 0.27
 
-0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. The markers never replace a protocol field: `type`, the ids, `callId`, `runId`, `threadId` and the tool name survive at every envelope level, including a nested `{ type: 'event', event }` row and a live `{ type: 'chunk', chunk }`; a tool input shrinks as a payload and keeps its marker. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. That text is a plain `modelText` field on the output, so a serialized AI SDK UI history keeps it and `convertToModelMessages` sends the same bytes. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope. An `output-error` part now requires a complete input, the same promise the AI SDK's own state makes.
+0.28 cuts an event at egress by default: a string longer than 64 KiB, an array or object with more than 1000 items or keys, or a value deeper than 32 levels gains a truncation marker. A consumer that needs the whole text must raise `maxStringBytes` and `maxEventBytes` on both sinks. A consumer that already truncates run events itself can remove that wrapper and read `isTruncated`/`truncationOf` instead. The markers never replace a protocol field: `type`, the ids, `callId`, `runId`, `threadId` and the tool name survive at every envelope level, including a nested `{ type: 'event', event }` row and a live `{ type: 'chunk', chunk }`; a tool input shrinks as a payload and keeps its marker. The prebuilt bash output is one foreground shape, so `ToolOutputOf<'bash'>` has `exitCode` and no background arm, and `isToolPart(part, 'bash', { state: 'output-available' })` narrows a part to a complete input and its output. A custom `redact` now receives each string field rather than a whole tool input or output object. The prebuilt bash and file tools now return their structured output from `execute` (`output.exitCode`, `output.path`, `output.diff`) instead of a string; the model still reads the same text when the tools run through the agent or the AI SDK. That text is a plain `modelText` field on the output, so a serialized AI SDK UI history keeps it, and `convertToModelMessages(messages, { tools })` sends the same bytes; without the `{ tools }` argument the model receives the serialized output object instead, because only the tool's `toModelOutput` produces the prose. A failed stored result no longer matches `isToolEvent`; use `isToolFailure`, and use `toolEventOf` for the legacy `{ type: 'event', event }` envelope. An `output-error` part now requires a complete input, or no input at all. One reader now serves a live part and a stored row, and `@byatlas/agent-sdk/tool-parts` is a browser-safe entry for it, so a client component imports no Node builtin: replace your two ad-hoc readers with `isToolPart`, `isToolEvent`, `isToolFailure` and `toolEventOf`, and title a call with `toolTitleOf` or `toolGroupSummaryOf`; `parseUnifiedDiff` and `EUnifiedDiffLine` read an edit result. See [Draw tool calls](./tool-parts.md).
 
 ## Upgrading from 0.26
 

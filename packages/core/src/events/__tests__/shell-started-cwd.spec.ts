@@ -15,7 +15,7 @@ describe('background-shell-started', () => {
     expect(parsed.success && 'cwd' in parsed.data ? parsed.data.cwd : undefined).toBe('/work')
   })
 
-  it('rejects an empty cwd', () => {
-    expect(eventBodySchema.safeParse({ ...started, cwd: '' }).success).toBe(false)
+  it('accepts an empty cwd, which a redactor can write', () => {
+    expect(eventBodySchema.safeParse({ ...started, cwd: '' }).success).toBe(true)
   })
 })

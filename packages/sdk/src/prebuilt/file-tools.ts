@@ -8,7 +8,7 @@ import { GrepTool } from '@dltech/atlas-tools/grep'
 import { MultiEditTool } from '@dltech/atlas-tools/multi-edit'
 import { ReadTool } from '@dltech/atlas-tools/read'
 import { SerializedWrites, type FileWriteGuardPort } from '@dltech/atlas-tools/write-guard'
-import { WriteTool } from '@dltech/atlas-tools/write'
+import { WriteTool, type WriteOutput } from '@dltech/atlas-tools/write'
 
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
@@ -17,6 +17,7 @@ import { readRootsOf } from '../sandbox/ports/roots'
 import { sessionOf } from '../sandbox/files-adapter'
 import type { SandboxProvider, SandboxSession } from '../sandbox/types'
 import { invokeTool, modelOutputOf } from './invoke'
+import { withWriteDiff } from './write-diff'
 
 type Ports = {
   readonly files: AgentFileSystemAdapter
@@ -54,6 +55,12 @@ const portsOf = async (options: {
 
 type DefinitionFactory = (ports: Ports) => ToolDefinition
 
+type Wrap = (args: {
+  ports: Ports
+  input: unknown
+  run: () => Promise<WriteOutput>
+}) => Promise<unknown>
+
 const readOf = (ports: Ports) => new ReadTool({ files: ports.files })
 const writeOf = (ports: Ports) => new WriteTool(guard, ports.files)
 const editOf = (ports: Ports) => new EditTool(guard, ports.files)
@@ -65,6 +72,7 @@ const grepOf = (ports: Ports) =>
 const toolOf = (args: {
   readonly options: Parameters<typeof portsOf>[0]
   readonly factory: DefinitionFactory
+  readonly wrap?: Wrap | undefined
 }) => {
   const example = args.factory({
     files: new AgentFileSystemAdapter(new LocalFileSystemPort(), '/'),
@@ -82,12 +90,14 @@ const toolOf = (args: {
         if (example.effect === EToolEffect.Write && typeof request.path === 'string') {
           ports.files.assertInside(request.path, 'write')
         }
-        return await invokeTool({
-          definition: args.factory(ports),
-          input,
-          root: ports.root,
-          signal: abortSignal,
-        })
+        const run = async (): Promise<WriteOutput> =>
+          (await invokeTool({
+            definition: args.factory(ports),
+            input,
+            root: ports.root,
+            signal: abortSignal,
+          })) as WriteOutput
+        return args.wrap === undefined ? await run() : await args.wrap({ ports, input, run })
       } finally {
         if (args.options.sandbox !== undefined) sessionOf(args.options.sandbox).touch()
       }
@@ -106,7 +116,12 @@ export const fileTools = (options: {
   read: toolOf({ options, factory: readOf }),
   grep: toolOf({ options, factory: grepOf }),
   glob: toolOf({ options, factory: globOf }),
-  write: toolOf({ options, factory: writeOf }),
+  write: toolOf({
+    options,
+    factory: writeOf,
+    wrap: async (args) =>
+      await withWriteDiff({ files: args.ports.files, input: args.input, run: args.run }),
+  }),
   edit: toolOf({ options, factory: editOf }),
   multi_edit: toolOf({ options, factory: multiEditOf }),
 })

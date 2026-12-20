@@ -16,7 +16,7 @@ describe('checkout-observed', () => {
     for (const body of observations) expect(eventBodySchema.parse(body)).toEqual(body)
   })
 
-  it('rejects an empty branch name and a missing path', () => {
+  it('accepts an empty branch name, which a redactor can write, and rejects a missing path', () => {
     expect(
       eventBodySchema.safeParse({
         type: 'checkout-observed',
@@ -24,7 +24,7 @@ describe('checkout-observed', () => {
         branch: '',
         detached: false,
       }).success,
-    ).toBe(false)
+    ).toBe(true)
     expect(
       eventBodySchema.safeParse({ type: 'checkout-observed', branch: 'main', detached: false })
         .success,

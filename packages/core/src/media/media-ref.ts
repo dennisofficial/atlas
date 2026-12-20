@@ -15,7 +15,7 @@ export type MediaRef = {
 }
 
 export const mediaRefSchema = z.strictObject({
-  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  hash: z.string(),
   mediaType: z.enum(SUPPORTED_IMAGE_MEDIA_TYPES),
   size: z.number().int().positive().max(MAX_INLINE_BYTES),
   width: z.number().int().positive(),

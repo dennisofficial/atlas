@@ -1,4 +1,4 @@
-import { eventPolicyMarkOf, type EventPolicyMark } from '../event-policy'
+import { eventPolicyMarkOf, type EventPolicyMark } from '../event-policy-types'
 
 export type ToolItem = {
   name: string

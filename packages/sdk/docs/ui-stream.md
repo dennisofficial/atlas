@@ -212,14 +212,19 @@ const agent = createAgent({
 const running = liveEvents(agent)
 const sent = agent.send('Hello.').catch(() => undefined)
 const chunks: UIMessageChunk[] = []
-for await (const chunk of toUIMessageStream(running)) chunks.push(chunk)
+const reader = toUIMessageStream(running).getReader()
+for (;;) {
+  const next = await reader.read()
+  if (next.done) break
+  chunks.push(next.value)
+}
 await sent
 
 const text = chunks.flatMap((chunk) => (chunk.type === 'text-delta' ? [chunk.delta] : [])).join('')
 if (text !== 'Hello there.') throw new Error(JSON.stringify(chunks))
 ```
 
-Assert on the chunks, not on the whole body: a reply arrives as several `text-delta` chunks even without `streamMs`. `streamMs` spreads them over that many milliseconds, which is how a test sees the redactor hold back a partial token or `modelTimeoutMs` fire mid-reply. A step with `{ error: new Error('rate limited') }` fails the turn, so the same test checks the `error` chunk and the `finish` after it. When the test is about the HTTP response itself, call `await uiMessageStreamResponse(running).text()` and assert on the SSE lines. [Test your agent](./testing.md) lists the rest of the scripted model and the eval kit.
+`getReader()` works in any runtime and needs no `DOM.AsyncIterable` in `lib`. Assert on the chunks, not on the whole body: a reply arrives as several `text-delta` chunks even without `streamMs`. `streamMs` spreads them over that many milliseconds, which is how a test sees the redactor hold back a partial token or `modelTimeoutMs` fire mid-reply. A step with `{ error: new Error('rate limited') }` fails the turn, so the same test checks the `error` chunk and the `finish` after it. When the test is about the HTTP response itself, call `await uiMessageStreamResponse(running).text()` and assert on the SSE lines. [Test your agent](./testing.md) lists the rest of the scripted model and the eval kit.
 
 ## Across a process boundary
 

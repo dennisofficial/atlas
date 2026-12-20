@@ -7,7 +7,7 @@ import { EJudgment, EVerdictFault } from '../policy/classifier/verdict'
 import { callIdSchema } from './ids'
 
 export const grantOfferSchema = z.object({
-  subject: z.string().min(1),
+  subject: z.string(),
   dimensions: z.array(z.enum(ERiskDimension)),
 })
 
@@ -35,7 +35,7 @@ export const policyEventSchemas = [
     grantId: z.string().min(1),
     dimensions: z.array(z.enum(ERiskDimension)),
     scope: z.enum(EGrantScope),
-    subject: z.string().min(1),
+    subject: z.string(),
     reason: z.string(),
   }),
 ] as const

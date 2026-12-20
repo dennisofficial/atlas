@@ -10,7 +10,7 @@ export const podEventSchemas = [
     type: z.literal('pod-ran-out-of-memory'),
     incidentId: z.string().min(1),
     scope: z.enum(EOomScope),
-    command: z.string().min(1).optional(),
+    command: z.string().optional(),
     processes: z.number().int().positive(),
     memory: oomMemorySchema,
   }),

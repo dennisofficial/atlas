@@ -1,0 +1,82 @@
+/**
+ * The keys that name a row, order it or pair it. Neither the redactor nor the truncation changes
+ * them, so a call stays paired with its result and a reader can still dedup the row.
+ */
+export const IDENTITY_KEYS: ReadonlySet<string> = new Set([
+  'type',
+  'id',
+  'seq',
+  'threadId',
+  'runId',
+  'parentRunId',
+  'depth',
+  'at',
+  'epoch',
+  'prevHash',
+  'callId',
+  'callIds',
+  'toolCallId',
+  'requestId',
+  'requestInboxId',
+  'targetInboxId',
+  'inboxId',
+  'agentId',
+  'shellId',
+  'bootId',
+  'serviceId',
+  'subscriptionId',
+  'grantId',
+  'incidentId',
+  'turnId',
+  'wakeId',
+  'eventId',
+  'workflowRunId',
+  'messageId',
+  'clientId',
+  'accountId',
+  'instanceId',
+  'senderSessionId',
+  'bySessionId',
+  'failureSeq',
+  'anchorSeq',
+  'fromSeq',
+  'throughSeq',
+  'toSeq',
+])
+
+export const isIdentityKey = (key: string): boolean => IDENTITY_KEYS.has(key)
+
+/**
+ * Id keys an event body keeps at any depth. They name an SDK- or caller-owned row, so redacting one
+ * would break a lookup or a pairing. `id` is absent on purpose: an attachment carries a user id.
+ */
+export const NESTED_IDENTITY_KEYS: ReadonlySet<string> = new Set([
+  'callId',
+  'callIds',
+  'toolCallId',
+  'threadId',
+  'runId',
+  'parentRunId',
+  'requestId',
+  'requestInboxId',
+  'targetInboxId',
+  'inboxId',
+  'agentId',
+  'shellId',
+  'bootId',
+  'serviceId',
+  'subscriptionId',
+  'grantId',
+  'incidentId',
+  'turnId',
+  'wakeId',
+  'eventId',
+  'workflowRunId',
+  'messageId',
+  'clientId',
+  'accountId',
+  'instanceId',
+  'senderSessionId',
+  'bySessionId',
+  'affectedThreadIds',
+])

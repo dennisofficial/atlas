@@ -8,28 +8,18 @@ import type { AgentFileSystemPort, ProcessPort } from '@dltech/atlas-core'
 import type { BashOutput } from '@dltech/atlas-tools/bash-tool-output'
 import { tool, type ToolSet } from 'ai'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { z } from 'zod'
-
 import { sessionOf } from '../sandbox/files-adapter'
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxProvider, SandboxSession } from '../sandbox/types'
+import { bashInputSchema } from './bash-schema'
 import { invokeTool, modelOutputOf } from './invoke'
 
 const localProcesses = new LocalProcessPort()
 
-export const bashInputSchema = z.object({
-  command: z.string().min(1).describe('The command line to run.'),
-  description: z.string().min(1).optional().describe('What the command does, in a few words.'),
-  workdir: z
-    .string()
-    .min(1)
-    .optional()
-    .describe('The directory to run in, relative to the root. Defaults to the root.'),
-  timeoutMs: z.number().int().positive().optional().describe('Kill the command after this long.'),
-})
+export { bashInputSchema } from './bash-schema'
 
 class ForegroundOnlyLauncher extends ShellLauncher {
   launch(_args: ShellLaunchArgs): Promise<ShellLaunchOutcome> {

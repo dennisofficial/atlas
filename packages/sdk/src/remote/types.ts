@@ -9,6 +9,18 @@ export type RemoteEvent = {
   dropped?: number | undefined
   /** Set on a `stream-error` that stands in for a withheld log row: that row's log seq. */
   seq?: number | undefined
+  /** Set on an `{ type: 'event' }` envelope: the agent row it carries. */
+  event?: RemoteEvent | undefined
+  /** Set on a live `chunk`, `step-start`, `step-end` or `tool-output`: the step it belongs to. */
+  key?: unknown
+  /** Set on a live `chunk`: the chunk itself. */
+  chunk?: unknown
+  /** Set on a live `tool-output`: the tool call, stream and text. */
+  output?: unknown
+  /** Set on a `turn-end`: how the turn ended. */
+  outcome?: unknown
+  /** Set on a `step-end`: why the step ended. */
+  reason?: unknown
 }
 
 /** One event with the position the consumer's store gave it, so a reader can resume there. */

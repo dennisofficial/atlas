@@ -15,7 +15,8 @@ import {
 import { z } from 'zod'
 
 import { nullIfMissing } from './interrupted'
-import { filePathSchema, resolveToolPath } from './file-text'
+import { resolveToolPath } from './file-text'
+import { readInputSchema } from './inputs'
 import { missingPathReason } from './missing-path'
 import { readFile } from './read-file'
 import { readImage, type ImageReadOutput } from './read-image'
@@ -32,11 +33,7 @@ const BINARY_SNIFF_LENGTH = 4096
 
 const NUL_BYTE = 0
 
-export const readInputSchema = z.strictObject({
-  path: filePathSchema,
-  offset: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).optional(),
-})
+export { readInputSchema } from './inputs'
 
 const description = [
   'Read a file from the filesystem. A relative path resolves against the project directory.',

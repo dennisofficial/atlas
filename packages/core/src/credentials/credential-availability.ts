@@ -79,8 +79,8 @@ export enum EAvailabilityControl {
 
 export const availabilityKeySchema: z.ZodType<AvailabilityKey> = z.object({
   accountId: accountIdSchema,
-  providerId: z.string().min(1),
-  modelId: z.string().min(1),
+  providerId: z.string(),
+  modelId: z.string(),
 })
 
 export const credentialRevisionSchema: z.ZodType<CredentialRevision> = z.object({

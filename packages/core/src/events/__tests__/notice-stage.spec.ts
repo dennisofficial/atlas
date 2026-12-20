@@ -180,7 +180,7 @@ describe('the notice stamp on the wire', () => {
     expect(eventBodySchema.parse(row)).toEqual(row)
   })
 
-  it('rejects an unknown stage and an empty id', () => {
+  it('rejects an unknown stage and accepts an empty id a redactor wrote', () => {
     expect(
       eventBodySchema.safeParse({
         ...shellEnded,
@@ -192,7 +192,7 @@ describe('the notice stamp on the wire', () => {
         ...shellEnded,
         notice: { id: '', stage: 'arrived' },
       }).success,
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('still parses a legacy row', () => {

@@ -65,7 +65,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('user-said'),
     text: z.string(),
-    sender: z.object({ session: z.string().min(1) }).optional(),
+    sender: z.object({ session: z.string() }).optional(),
     via: z.enum(EMessageOrigin).optional(),
     lane: z.enum(ELane).optional(),
     requestId: z.string().min(1).optional(),
@@ -103,7 +103,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     lifetimeSteps: z.number().int().nonnegative(),
     contextTokens: z.number().int().nonnegative().optional(),
   }),
-  z.object({ type: z.literal('mcp-sign-in-granted'), server: z.string().min(1) }),
+  z.object({ type: z.literal('mcp-sign-in-granted'), server: z.string() }),
   ...podEventSchemas,
   z.object({
     type: z.literal('session-archived'),
@@ -133,7 +133,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
       .array(
         z.object({
           agentId: z.string().min(1),
-          agentType: z.string().min(1).optional(),
+          agentType: z.string().optional(),
           intent: z.string().optional(),
         }),
       )
@@ -144,7 +144,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('rotated'),
-    handoff: z.string().min(1),
+    handoff: z.string(),
     instructions: z.string().optional(),
     auto: z.object({ percent: z.number().int().min(0).max(100) }).optional(),
     inboxId: z.number().int().min(1).optional(),
@@ -163,7 +163,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     requestId: z.string().min(1),
     description: z.string(),
     url: z.string().optional(),
-    path: z.string().min(1),
+    path: z.string(),
   }),
   z.object({
     type: z.literal('operator-input-resolved'),
@@ -185,8 +185,8 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     type: z.literal('tldr-written'),
     anchorSeq: z.number().int().positive(),
     throughSeq: z.number().int().positive(),
-    text: z.string().min(1),
-    modelId: z.string().min(1),
+    text: z.string(),
+    modelId: z.string(),
     status: z.enum(ETldrStatus).optional(),
   }),
   ...agentEventSchemas,
@@ -202,7 +202,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('command-applied'),
     inboxId: z.number().int().min(1),
-    name: z.string().min(1),
+    name: z.string(),
   }),
   ...runEventSchemas,
   diagramRepairedSchema,
