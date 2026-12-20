@@ -16,6 +16,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         summary:
           'One agent event on the wire. Only `type` is read, so a copy from another entry point fits.',
         members: {
+          id: 'The durable row id, when the event comes from the agent’s log. A resend keeps it.',
           type: 'The event kind.',
         },
       },
@@ -42,7 +43,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         members: {
           ...authMembers,
           append:
-            'Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`. Return the cursor the store assigned when a reader needs to resume.',
+            'Write one batch. Key the rows on `(streamId, row id)` from `batchRowsOf`, so a resent row is a duplicate instead of a second row. Return the cursor the store assigned when a reader needs to resume.',
         },
       },
       {
@@ -197,7 +198,7 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
         summary: 'The in-memory meeting point between an event sink and its readers.',
         members: {
           accept:
-            'Stores one batch. A batch whose number is not newer under its epoch is a duplicate.',
+            'Stores one batch. A batch whose number is not newer under its epoch is a duplicate, and so is a row whose id the stream already holds.',
           subscribe: 'Reads the events of one stream, starting after `after` events.',
           cursor:
             'Counts the events stored for one stream, including the oldest that were dropped.',

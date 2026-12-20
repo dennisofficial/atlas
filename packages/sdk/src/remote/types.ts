@@ -1,6 +1,8 @@
 /** One agent event on the wire. Only `type` is read, so a copy from another entry point fits. */
 export type RemoteEvent = {
   type: string
+  /** The durable row id, when the event comes from the agent's log. A resend keeps it. */
+  id?: string | undefined
   /** Set on a `stream-error`: why a reader stopped. */
   message?: string | undefined
   /** Set on a `stream-error`: how many events the reader missed. */
@@ -31,6 +33,36 @@ export type EventSink = {
   /** Send what is queued, wait for the last post, and stop. */
   close(): Promise<void>
   stats(): SinkStats
+}
+
+/** One row of the agent's durable log: what a sink needs to read and send it. */
+export type DurableLogRow = {
+  type: string
+  /** The row's position in the thread. The sink's cursor is the last one the server accepted. */
+  seq: number
+  /** The row id, which the server dedups a resend on. */
+  id?: string | undefined
+}
+
+export type DurableSinkStats = SinkStats & {
+  /** The `seq` of the last durable row the server accepted. */
+  cursor: number
+  /** Durable rows the log holds after the cursor, which the sink has not sent yet. */
+  pending: number
+}
+
+/**
+ * A sink that sends the agent's durable log: it resends every row after a crash or an outage, and
+ * the server dedups on the row id.
+ */
+export type DurableEventSink = {
+  /** Hand it an agent event. The durable rows come from the log; the rest is a best-effort tail. */
+  push(event: RemoteEvent): void
+  /** Send the log and the queued tail now. */
+  flush(): Promise<void>
+  /** Send the tail, then stop retrying after `timeoutMs`. What is still unsent is in `stats()`. */
+  close(options?: { timeoutMs?: number | undefined }): Promise<void>
+  stats(): DurableSinkStats
 }
 
 import type { Redact } from '../redact'

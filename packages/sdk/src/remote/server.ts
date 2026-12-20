@@ -1,6 +1,6 @@
 import type { SendLane } from '../lanes'
 import { authorized, batchOf, bodyOf, isRecord, type HandlerAuth } from './http'
-import type { RemoteBatch } from './types'
+import type { RemoteBatch, RemoteEvent } from './types'
 
 export type AppendResult =
   | 'stored'
@@ -13,11 +13,28 @@ export type AppendResult =
 
 export type EventBatchHandlerOptions = HandlerAuth & {
   /**
-   * Write one batch. Key the rows on `(streamId, epoch, seq)` so a retried batch answers `duplicate`
-   * instead of storing twice. Return the cursor the store assigned when a reader needs to resume.
+   * Write one batch. Key the rows on `(streamId, row id)` from `batchRowsOf` so a resent row is a
+   * duplicate instead of a second row. Return the cursor the store assigned when a reader resumes.
    */
   append: (batch: RemoteBatch) => AppendResult | Promise<AppendResult>
 }
+
+/** One event of a batch, with the id a store keys it on. */
+export type BatchRow = {
+  /** The row's stable id: its own when it came from the agent's log, else the batch position. */
+  id: string
+  event: RemoteEvent
+}
+
+/**
+ * Expand a batch into rows with a stable id. Key each stored row on `(streamId, id)`: a sink that
+ * sends its durable log again after a restart carries the same ids, so nothing is stored twice.
+ */
+export const batchRowsOf = (batch: RemoteBatch): BatchRow[] =>
+  batch.events.map((event, index) => ({
+    id: event.id ?? `${batch.epoch ?? ''}:${String(batch.seq)}:${String(index)}`,
+    event,
+  }))
 
 const outcomeOf = (result: AppendResult): { stored: boolean; cursor?: number | undefined } =>
   typeof result === 'string'

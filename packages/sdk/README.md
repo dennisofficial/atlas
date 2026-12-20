@@ -12,7 +12,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 - The event stream over `on` and an async iterator.
 - The history stores (`inMemoryStore`, `fileStore`) and fenced runtimes (`sqliteRuntime`, `postgresRuntime`).
 - Typed results, execution limits, tool approvals, default compaction and the `asAiSdkAgent` adapter.
-- UI message chunks from live, stored or remote events (`toUIMessageStream`, including user-message markers and a chosen tool-input summary), secret redaction before the UI and the wire while the loop keeps its raw tool input, an event policy that rebuilds every event and stored row from an allowlist before the sink posts them, so tool input, results, reasoning, user messages, error text, assistant text and paths stay in the VM when their flags are off, an HTTP event transport on `@byatlas/agent-sdk/remote`, including durable storage and inbox handlers for a loop that runs in a sandbox, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
+- UI message chunks from live, stored or remote events (`toUIMessageStream`, including user-message markers and a chosen tool-input summary), secret redaction before the UI and the wire while the loop keeps its raw tool input, an event policy that rebuilds every event and stored row from an allowlist before the sink posts them, so tool input, results, reasoning, user messages, error text, assistant text and paths stay in the VM when their flags are off, an HTTP event transport on `@byatlas/agent-sdk/remote`, including a sink that resends the agent's durable log so a crash or an outage loses no row, durable storage and inbox handlers for a loop that runs in a sandbox, and a Chat SDK bridge on `@byatlas/agent-sdk/chat`.
 - A folder loader on `@byatlas/agent-sdk/folder`: `instructions.md`, `agent.ts`, `tools/`, `skills/` and `connections/`, as Vercel eve lays them out.
 - Opt-in coding, instructions, skills, delegation, web, MCP and subscription plugins for applications without a daemon.
 - Optional sandbox providers (`local`, `unprivileged`, Vercel Sandbox, an eve adapter) that `bashTool`, `fileTools` and the workspace plugins run through, on the same `FileSystemPort`/`ProcessPort` as Atlas Cloud. `unprivileged` runs commands and file calls as its uid, and `readRoots` lets the agent read grants it cannot write.
@@ -29,18 +29,18 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 
 ## Entry points
 
-| Import                              | Use it for                                                                             |
-| ----------------------------------- | -------------------------------------------------------------------------------------- |
-| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.                                  |
-| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.                                    |
-| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.                            |
-| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.                                |
-| `@byatlas/agent-sdk/sandbox/eve`    | `fromEveSandbox`, with eve as an optional peer.                                        |
-| `@byatlas/agent-sdk/workflow`       | Run a thread on the Workflow SDK, one turn per step.                                   |
-| `@byatlas/agent-sdk/remote`         | The HTTP event sink, its handlers, and the clients that read events and pull an inbox. |
-| `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`.              |
-| `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                               |
-| `@byatlas/agent-sdk/testing`        | A scripted model, evals and an event collector.                                        |
+| Import                              | Use it for                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `@byatlas/agent-sdk`                | `createAgent`, stores, events, plugins and the types.                                     |
+| `@byatlas/agent-sdk/tools`          | `fileTools`, `bashTool` and `PathOutsideRootError`.                                       |
+| `@byatlas/agent-sdk/sandbox`        | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.                               |
+| `@byatlas/agent-sdk/sandbox/vercel` | `vercelSandbox` on the optional `@vercel/sandbox` peer.                                   |
+| `@byatlas/agent-sdk/sandbox/eve`    | `fromEveSandbox`, with eve as an optional peer.                                           |
+| `@byatlas/agent-sdk/workflow`       | Run a thread on the Workflow SDK, one turn per step.                                      |
+| `@byatlas/agent-sdk/remote`         | The HTTP event sinks, their handlers, and the clients that read events and pull an inbox. |
+| `@byatlas/agent-sdk/folder`         | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`.                 |
+| `@byatlas/agent-sdk/chat`           | Answer Slack, Teams, Discord and other Chat SDK threads.                                  |
+| `@byatlas/agent-sdk/testing`        | A scripted model, evals and an event collector.                                           |
 
 The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/folder`, `@dltech/atlas-sdk/chat` and `@dltech/atlas-sdk/testing`.
 The npm package renames them to `@byatlas/agent-sdk`.
