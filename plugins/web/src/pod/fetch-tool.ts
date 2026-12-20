@@ -13,10 +13,10 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import { z } from 'zod'
 
 import { PageCache } from './cache'
-import { DEFAULT_TIMEOUT_SECONDS, EPageFormat, fetchPage, MAX_TIMEOUT_SECONDS } from './fetch-page'
+import { DEFAULT_TIMEOUT_SECONDS, EPageFormat, fetchPage } from './fetch-page'
+import { webFetchInputSchema } from './schemas'
 import { readerPortOf, type ReadArgs, type ReaderPort } from './read'
 
 const CONTEXT_LINES = 2
@@ -39,17 +39,7 @@ export type WebFetchOutput = FetchedPage & {
   matched?: number | undefined
 }
 
-export const webFetchInputSchema = z.strictObject({
-  url: z.string().min(1),
-  format: z.enum(EPageFormat).default(EPageFormat.Markdown),
-  pattern: z.string().min(1).optional(),
-  timeout: z.number().int().positive().max(MAX_TIMEOUT_SECONDS).optional(),
-  selector: z.string().min(1).optional(),
-  remove: z.string().min(1).optional(),
-  waitFor: z.string().min(1).optional(),
-  render: z.boolean().optional(),
-  page: z.number().int().positive().optional(),
-})
+export { webFetchInputSchema } from './schemas'
 
 const description = [
   'Fetch any url: a page as markdown, plain text or raw html, and a pdf as its text.',

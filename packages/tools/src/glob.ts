@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import {
   AgentFileSystemPort,
   CallInterruptedError,
@@ -14,15 +12,13 @@ import {
   type ToolRun,
 } from '@dltech/atlas-core'
 
-import { filePathSchema, resolveToolPath } from './file-text'
+import { resolveToolPath } from './file-text'
+import { globInputSchema } from './inputs'
 import type { PathEnvironment } from './paths'
 
 const RESULT_LIMIT = 100
 
-export const globInputSchema = z.strictObject({
-  pattern: z.string().min(1),
-  path: filePathSchema.optional(),
-})
+export { globInputSchema } from './inputs'
 
 export type GlobOutput = { pattern: string; paths: readonly string[]; truncated: boolean }
 

@@ -1,22 +1,24 @@
 import type { RecordEvent, WebSearchFindings } from '@dltech/atlas-core'
 import type { EditOutput } from '@dltech/atlas-tools/edit'
-import { editInputSchema } from '@dltech/atlas-tools/edit'
 import type { GlobOutput } from '@dltech/atlas-tools/glob'
-import { globInputSchema } from '@dltech/atlas-tools/glob'
 import type { GrepOutput } from '@dltech/atlas-tools/grep'
-import { grepInputSchema } from '@dltech/atlas-tools/grep'
 import type { MultiEditOutput } from '@dltech/atlas-tools/multi-edit'
-import { multiEditInputSchema } from '@dltech/atlas-tools/multi-edit'
 import type { ReadToolOutput } from '@dltech/atlas-tools/read'
-import { readInputSchema } from '@dltech/atlas-tools/read'
 import type { SdkWriteOutput } from '../prebuilt/write-diff'
-import { writeInputSchema } from '@dltech/atlas-tools/write'
+import {
+  editInputSchema,
+  globInputSchema,
+  grepInputSchema,
+  multiEditInputSchema,
+  readInputSchema,
+  writeInputSchema,
+} from '@dltech/atlas-tools/inputs'
 import type { BashForegroundOutput } from '@dltech/atlas-tools/bash-tool-output'
 import type { WebFetchOutput } from '@dltech/atlas-plugin-web/pod'
-import { webFetchInputSchema, webSearchInputSchema } from '@dltech/atlas-plugin-web/pod'
+import { webFetchInputSchema, webSearchInputSchema } from '@dltech/atlas-plugin-web/pod/schemas'
 import type { z } from 'zod'
 
-import { bashInputSchema } from '../prebuilt/bash'
+import { bashInputSchema } from '../prebuilt/bash-schema'
 import { spawnSchema, type AgentSpawnOutput } from '../sub-agents/spawn-tool'
 
 export type ToolName =

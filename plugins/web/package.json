@@ -6,6 +6,7 @@
   "exports": {
     "./core": "./src/core/index.ts",
     "./pod": "./src/pod/index.ts",
+    "./pod/schemas": "./src/pod/schemas.ts",
     "./control": "./src/control/index.ts",
     "./client": "./src/client/index.ts"
   },

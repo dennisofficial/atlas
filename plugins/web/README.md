@@ -22,12 +22,13 @@ Empty results and file notices have no envelope.
 
 ## Entry points
 
-| Import                             | Use it for                                                      |
-| ---------------------------------- | --------------------------------------------------------------- |
-| `@dltech/atlas-plugin-web/core`    | `webCoreSlots`: no events, views or commands.                   |
-| `@dltech/atlas-plugin-web/pod`     | `webPodOf`: the two tools, the prompt fragment and the helpers. |
-| `@dltech/atlas-plugin-web/control` | `webControl`, an empty control slot.                            |
-| `@dltech/atlas-plugin-web/client`  | `webClient`, an empty client slot.                              |
+| Import                                 | Use it for                                                      |
+| -------------------------------------- | --------------------------------------------------------------- |
+| `@dltech/atlas-plugin-web/core`        | `webCoreSlots`: no events, views or commands.                   |
+| `@dltech/atlas-plugin-web/pod`         | `webPodOf`: the two tools, the prompt fragment and the helpers. |
+| `@dltech/atlas-plugin-web/pod/schemas` | The two input schemas on their own, with no node import.        |
+| `@dltech/atlas-plugin-web/control`     | `webControl`, an empty control slot.                            |
+| `@dltech/atlas-plugin-web/client`      | `webClient`, an empty client slot.                              |
 
 `webPodOf({ jinaKey, fetcher })` builds the pod slot. `jinaKey` is a function that returns the key,
 or `undefined` when the host has none. `fetcher` is optional and defaults to `fetch`. Without a key,

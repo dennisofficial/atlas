@@ -8,8 +8,10 @@ The SDK exports one reader for both. Each check narrows the part or the row to t
 
 `isToolPart` takes the value and the tool name. It is a type guard: after it, the value is a `ToolPartOf<'bash'>`, and `input` and `output` have the types the tool schema declares. Pass a third argument to name the state you want. The guard then narrows to that one state too, so a completed call reads a complete input and an output with no check of its own.
 
+Import the readers from `@byatlas/agent-sdk/tool-parts`. That entry reaches no Node builtin, so a Next.js client component can import it; the package root pulls in `node:fs` and `node:path` and cannot.
+
 ```ts
-import { isToolPart } from '@byatlas/agent-sdk'
+import { isToolPart } from '@byatlas/agent-sdk/tool-parts'
 
 for (const part of message.parts) {
   if (isToolPart(part, 'bash', { state: 'output-available' })) {
@@ -27,7 +29,7 @@ It checks the shape, not only the name: the call id must be a string, the state 
 A failed result has no output, so it has its own reader. `isToolFailure(row, name)` narrows a `tool-result` row that carries an error message and no output. `ToolResultOf` never promises an output on that row.
 
 ```ts
-import { isToolEvent, isToolFailure } from '@byatlas/agent-sdk'
+import { isToolEvent, isToolFailure } from '@byatlas/agent-sdk/tool-parts'
 
 for (const row of rows) {
   if (isToolEvent(row, 'read') && row.type === 'tool-result') console.log(row.output.path)
@@ -38,7 +40,7 @@ for (const row of rows) {
 `isToolEvent` and `isToolFailure` take the row itself. A legacy remote event that wraps a row in `{ type: 'event', event }` goes through `toolEventOf(value, name)`, which unwraps it and returns the validated row, or `undefined`. The matching types are `ToolEventOf`, `ToolResultOf`, `ToolFailureOf`, `AnyToolEventOf` and `WrappedToolEventOf`: the last two name a row that may have failed and the envelope around one.
 
 ```ts
-import { toolEventOf } from '@byatlas/agent-sdk'
+import { toolEventOf } from '@byatlas/agent-sdk/tool-parts'
 
 const row = toolEventOf(event, 'read')
 if (row?.type === 'tool-result' && row.error === undefined) console.log(row.output.path)
@@ -64,7 +66,7 @@ const modelMessages = await convertToModelMessages(messages, { tools })
 
 Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
 
-A prebuilt tool caps its own output, and each cap is a field on the output rather than a cut in the transport: `bash` keeps the last 30,000 characters and sets `truncated: true`, `read` returns at most 2,000 lines, `grep` 250 matches. A remote sink's egress cut is separate and later: `isTruncated` and `truncationOf` from `@byatlas/agent-sdk/remote` answer for that one, so read `output.truncated` for the tool's cap and `isTruncated(output)` for a cut on the wire.
+A prebuilt tool caps its own output, and each cap is a field on the output rather than a cut in the transport: `bash` keeps the last 30,000 characters and sets `truncated: true`, `read` returns at most 2,000 lines, `grep` 250 matches. A remote sink's egress cut is separate and later: `isTruncated` and `truncationOf` from `@byatlas/agent-sdk/tool-parts` answer for that one, so read `output.truncated` for the tool's cap and `isTruncated(output)` for a cut on the wire.
 
 `output-error` is the AI SDK's state for a tool that ran and failed: its `input` is a complete input or nothing. `isToolPart` validates a present input with the tool schema, so after the guard `part.input.path` is a string, not half an input.
 
@@ -73,7 +75,7 @@ A prebuilt tool caps its own output, and each cap is a field on the output rathe
 `toolTitleOf` reads what a person recognises: the bash command, the file path, the grep or glob pattern, the fetch url, the search query or the sub-agent brief. An MCP call reads as its server and tool, `mcp__github__search_code` becomes "github search_code", and an unknown tool reads as its own name.
 
 ```ts
-import { toolTitleOf } from '@byatlas/agent-sdk'
+import { toolTitleOf } from '@byatlas/agent-sdk/tool-parts'
 
 const title = toolTitleOf(part) // "bun test --coverage"
 ```
@@ -83,7 +85,7 @@ The title follows the event policy. A withheld input has no title to read, so it
 `toolGroupSummaryOf` adds up a whole group, for a collapsed card: "ran 3 commands, read 1 file, edited 1 file, 1 failed". It counts each action once, even when a stored call and its result are both in the list, uses singulars, leaves out the finish call and counts any other tool as a tool call.
 
 ```ts
-import { toolGroupSummaryOf } from '@byatlas/agent-sdk'
+import { toolGroupSummaryOf } from '@byatlas/agent-sdk/tool-parts'
 
 const summary = toolGroupSummaryOf(parts)
 ```
@@ -93,7 +95,7 @@ const summary = toolGroupSummaryOf(parts)
 An edit result and a `write` result carry a unified diff, and `write` draws a new file as every line added and an overwrite against the file it replaced. `parseUnifiedDiff` returns its hunks: `UnifiedDiffHunk` holds the start and count on each side, and `UnifiedDiffLine` holds each line with its `kind`, its text without the marker, and its `oldLine` or `newLine`. `EUnifiedDiffLine` names the three kinds, and `UnifiedDiffLineKind` is their string union, so a renderer can switch on `'added'` and keep type safety.
 
 ```ts
-import { EUnifiedDiffLine, parseUnifiedDiff } from '@byatlas/agent-sdk'
+import { EUnifiedDiffLine, parseUnifiedDiff } from '@byatlas/agent-sdk/tool-parts'
 
 for (const hunk of parseUnifiedDiff(result.diff)) {
   for (const line of hunk.lines) {

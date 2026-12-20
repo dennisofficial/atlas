@@ -9,18 +9,14 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import { z } from 'zod'
-
 import { writeFileAtomically } from './atomic-write'
 import { probeFileEntry } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
-import { filePathSchema, resolveToolPath } from './file-text'
+import { resolveToolPath } from './file-text'
+import { writeInputSchema } from './inputs'
 import type { PathEnvironment } from './paths'
 
-export const writeInputSchema = z.strictObject({
-  path: filePathSchema,
-  content: z.string(),
-})
+export { writeInputSchema } from './inputs'
 
 export type WriteOutput = { path: string; created: boolean; bytes: number }
 

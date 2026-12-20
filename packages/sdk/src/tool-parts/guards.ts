@@ -1,13 +1,15 @@
-import { editInputSchema } from '@dltech/atlas-tools/edit'
-import { globInputSchema } from '@dltech/atlas-tools/glob'
-import { grepInputSchema } from '@dltech/atlas-tools/grep'
-import { multiEditInputSchema } from '@dltech/atlas-tools/multi-edit'
-import { readInputSchema } from '@dltech/atlas-tools/read'
-import { writeInputSchema } from '@dltech/atlas-tools/write'
-import { webFetchInputSchema, webSearchInputSchema } from '@dltech/atlas-plugin-web/pod'
+import {
+  editInputSchema,
+  globInputSchema,
+  grepInputSchema,
+  multiEditInputSchema,
+  readInputSchema,
+  writeInputSchema,
+} from '@dltech/atlas-tools/inputs'
+import { webFetchInputSchema, webSearchInputSchema } from '@dltech/atlas-plugin-web/pod/schemas'
 import { z } from 'zod'
 
-import { bashInputSchema } from '../prebuilt/bash'
+import { bashInputSchema } from '../prebuilt/bash-schema'
 import { spawnSchema } from '../sub-agents/spawn-tool'
 import {
   agentSpawnOutputSchema,

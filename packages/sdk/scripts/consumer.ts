@@ -21,6 +21,14 @@ import {
 } from '@byatlas/agent-sdk'
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
 import {
+  isToolPart,
+  parseUnifiedDiff,
+  toolTitleOf,
+  isTruncated,
+  type ToolOutputOf,
+  type ToolPartOf,
+} from '@byatlas/agent-sdk/tool-parts'
+import {
   createSandboxSession,
   local,
   sandboxTools,
@@ -52,6 +60,19 @@ export class EchoTool extends SchemaTool<typeof inputSchema> {
     return { ok: true, output: args.input.query, modelText: args.input.query }
   }
 }
+
+export const bashTitleOf = (part: unknown): string | undefined =>
+  isToolPart(part, 'bash', { state: 'output-available' }) ? toolTitleOf(part) : undefined
+
+export const bashExitCodeOf = (part: ToolPartOf<'bash'>): number | undefined =>
+  part.state === 'output-available' ? part.output.exitCode : undefined
+
+export const addedLinesOf = (output: ToolOutputOf<'edit'>): number =>
+  parseUnifiedDiff(output.diff)
+    .flatMap((hunk) => hunk.lines)
+    .filter((line) => line.kind === 'added').length
+
+export const cutOutputOf = (output: unknown): boolean => isTruncated(output)
 
 export const sandboxProvider = (): SandboxProvider =>
   process.env.VERCEL === '1' ? vercelSandbox({ persistent: true }) : local()

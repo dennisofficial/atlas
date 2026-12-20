@@ -17,7 +17,8 @@ import {
 } from '@dltech/atlas-core'
 
 import { nullIfMissing } from './interrupted'
-import { filePathSchema, resolveToolPath } from './file-text'
+import { resolveToolPath } from './file-text'
+import { grepInputSchema } from './inputs'
 import type { PathEnvironment } from './paths'
 import { grepBudgetOf } from './grep-budget'
 import { runPosixGrep } from './grep-fallback'
@@ -28,22 +29,13 @@ import { messageOf, ripgrepBinaryOf, ripgrepSearcher } from './grep-search'
 import { missingPathReason } from './missing-path'
 
 const DEFAULT_HEAD_LIMIT = 250
-const MAXIMUM_HEAD_LIMIT = 1_000
 const NO_MATCH_EXIT_CODE = 1
 const MAXIMUM_COMPLAINT_LENGTH = 500
 const complaintFrom = (stderr: string): string => oneLine(stderr).slice(0, MAXIMUM_COMPLAINT_LENGTH)
 const VERSION_CONTROL_DIRECTORIES = ['.git', '.svn', '.hg', '.jj', '.sl'] as const
 const DIRECTORIES_RIPGREP_SKIPS_BY_GITIGNORE = ['node_modules'] as const
 
-export const grepInputSchema = z.strictObject({
-  pattern: z.string().min(1),
-  path: filePathSchema.optional(),
-  glob: z.string().optional(),
-  caseInsensitive: z.boolean().optional(),
-  context: z.number().int().min(0).max(20).optional(),
-  headLimit: z.number().int().min(1).max(MAXIMUM_HEAD_LIMIT).optional(),
-  offset: z.number().int().min(0).optional(),
-})
+export { grepInputSchema } from './inputs'
 
 const descriptionOf = (followSymlinks: boolean): string =>
   [

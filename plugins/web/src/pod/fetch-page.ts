@@ -7,23 +7,16 @@ import {
 } from '@dltech/atlas-core'
 
 import { htmlToMarkdown, htmlToText, titleOf } from './extract'
+import { DEFAULT_TIMEOUT_SECONDS, EPageFormat, MAX_TIMEOUT_SECONDS } from './format'
 import { pdfToText } from './pdf'
 
-export enum EPageFormat {
-  Markdown = 'markdown',
-  Text = 'text',
-  Html = 'html',
-}
+export { DEFAULT_TIMEOUT_SECONDS, EPageFormat, MAX_TIMEOUT_SECONDS } from './format'
 
 const MAX_BYTES = 25 * 1024 * 1024
 
 export const MAX_CHARACTERS = 120_000
 
 const MAX_REDIRECTS = 10
-
-export const DEFAULT_TIMEOUT_SECONDS = 30
-
-export const MAX_TIMEOUT_SECONDS = 120
 
 const BROWSER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'

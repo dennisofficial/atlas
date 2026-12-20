@@ -8,21 +8,11 @@ import {
   type ToolRun,
   type WebSearchFindings,
 } from '@dltech/atlas-core'
-import { z } from 'zod'
 
-import { EFreshness, type SearchPort } from './search'
+import { type SearchPort } from './search'
+import { webSearchInputSchema } from './schemas'
 
-const DEFAULT_COUNT = 8
-
-const MAX_COUNT = 20
-
-export const webSearchInputSchema = z.strictObject({
-  query: z.string().min(1),
-  count: z.number().int().positive().max(MAX_COUNT).default(DEFAULT_COUNT),
-  site: z.string().min(1).optional(),
-  fresh: z.enum(EFreshness).optional(),
-  gl: z.string().length(2).optional(),
-})
+export { webSearchInputSchema } from './schemas'
 
 const description = [
   'Search the web and get back ranked results with their urls.',

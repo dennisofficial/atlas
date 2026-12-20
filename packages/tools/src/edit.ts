@@ -10,22 +10,16 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import { z } from 'zod'
-
 import { writeFileAtomically } from './atomic-write'
 import { probeFileContent, requireFileContent, type ContentProbe } from './file-probe'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
-import { filePathSchema, resolveToolPath, toLf } from './file-text'
+import { resolveToolPath, toLf } from './file-text'
+import { editInputSchema } from './inputs'
 import type { PathEnvironment } from './paths'
 import { replaceInContent } from './replace-text'
 import { renderUnifiedDiff } from './unified-diff'
 
-export const editInputSchema = z.strictObject({
-  path: filePathSchema,
-  oldString: z.string(),
-  newString: z.string(),
-  replaceAll: z.boolean().optional(),
-})
+export { editInputSchema } from './inputs'
 
 export type EditOutput = { path: string; diff: string }
 

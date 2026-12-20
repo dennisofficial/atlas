@@ -6,6 +6,7 @@ export {
   type UnifiedDiffLineKind,
 } from './diff'
 export { isToolEvent, isToolFailure, isToolPart, toolEventOf } from './guards'
+export { isTruncated, truncationOf } from '../truncate'
 export { toolGroupSummaryOf, toolTitleOf } from './title'
 export type {
   AgentSpawnInput,

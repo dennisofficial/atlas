@@ -16,20 +16,12 @@ import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
 import type { SandboxProvider, SandboxSession } from '../sandbox/types'
+import { bashInputSchema } from './bash-schema'
 import { invokeTool, modelOutputOf } from './invoke'
 
 const localProcesses = new LocalProcessPort()
 
-export const bashInputSchema = z.object({
-  command: z.string().min(1).describe('The command line to run.'),
-  description: z.string().min(1).optional().describe('What the command does, in a few words.'),
-  workdir: z
-    .string()
-    .min(1)
-    .optional()
-    .describe('The directory to run in, relative to the root. Defaults to the root.'),
-  timeoutMs: z.number().int().positive().optional().describe('Kill the command after this long.'),
-})
+export { bashInputSchema } from './bash-schema'
 
 class ForegroundOnlyLauncher extends ShellLauncher {
   launch(_args: ShellLaunchArgs): Promise<ShellLaunchOutcome> {

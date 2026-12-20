@@ -11,6 +11,7 @@ export default defineConfig({
     tools: 'src/prebuilt/index.ts',
     workflow: 'src/workflow/index.ts',
     remote: 'src/remote/index.ts',
+    'tool-parts': 'src/tool-parts/index.ts',
     folder: 'src/folder/index.ts',
     chat: 'src/chat/index.ts',
     sandbox: 'src/sandbox/index.ts',

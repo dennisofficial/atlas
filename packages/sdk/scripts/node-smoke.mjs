@@ -18,7 +18,22 @@ import {
   restoreChat,
 } from '@byatlas/agent-sdk'
 import { fileTools, bashTool } from '@byatlas/agent-sdk/tools'
+import {
+  isToolPart,
+  toolTitleOf,
+  parseUnifiedDiff,
+  isTruncated,
+} from '@byatlas/agent-sdk/tool-parts'
 import { z } from 'zod'
+
+assert.equal(typeof isToolPart, 'function', 'the tool-parts subpath is missing isToolPart')
+assert.equal(typeof toolTitleOf, 'function', 'the tool-parts subpath is missing toolTitleOf')
+assert.equal(
+  typeof parseUnifiedDiff,
+  'function',
+  'the tool-parts subpath is missing parseUnifiedDiff',
+)
+assert.equal(typeof isTruncated, 'function', 'the tool-parts subpath is missing isTruncated')
 
 const [installedDir, canonicalDocsDir] = process.argv.slice(2)
 assert.ok(installedDir && canonicalDocsDir, 'Pass the installed package and the canonical docs dir')

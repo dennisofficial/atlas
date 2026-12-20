@@ -49,6 +49,7 @@ const SUBPATHS: readonly (readonly [subpath: string, file: string])[] = [
   ['./tools', 'tools'],
   ['./workflow', 'workflow'],
   ['./remote', 'remote'],
+  ['./tool-parts', 'tool-parts'],
   ['./folder', 'folder'],
   ['./chat', 'chat'],
   ['./sandbox', 'sandbox'],
