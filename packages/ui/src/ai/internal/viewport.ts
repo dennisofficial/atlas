@@ -30,6 +30,7 @@ export const FULL_PARAM = 'full'
 export const VIEWPORT_PRESETS: readonly ViewportPreset[] = [
   { label: '4K', width: 3840, height: 2160 },
   { label: '1440p', width: 2560, height: 1440 },
+  { label: '1080p', width: 1920, height: 1080 },
   { label: 'Laptop L', width: 1440, height: 900 },
   { label: 'Laptop', width: 1024, height: 768 },
   { label: 'Tablet', width: 768, height: 1024 },
