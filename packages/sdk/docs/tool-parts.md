@@ -1,8 +1,8 @@
-# Guide: draw tool calls from a stream and from stored rows
+# Guide: draw tool calls
 
 A tool call reaches a UI in two shapes. A live turn streams AI SDK parts: `type: 'tool-bash'`, `input`, `output`, a state. A saved thread holds `tool-called` and `tool-result` rows: `name`, `input`, `output`, plus the log envelope. Every page that draws a call writes the same two readers, and they drift: one reads `path`, another `file_path`, a third reads a stored row as a live part and shows `undefined`.
 
-The SDK now exports one reader for both. Each check narrows the part or the row to the tool you name and proves its shape at runtime, so a renderer switches on the tool once and then reads `input` and `output` with no casts.
+The SDK exports one reader for both. Each check narrows the part or the row to the tool you name and proves its shape at runtime, so a renderer switches on the tool once and then reads `input` and `output` with no casts.
 
 ## Narrow a part to its tool
 
