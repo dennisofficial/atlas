@@ -48,6 +48,7 @@ A `turn-end` event flushes at once. Otherwise the sink flushes when the buffer r
 
 ```ts
 import { createEventHub, remoteHandler } from '@byatlas/agent-sdk/remote'
+import type { Agent } from '@byatlas/agent-sdk'
 
 const hub = createEventHub()
 const live = new Map<string, Agent>()
@@ -84,7 +85,7 @@ const events = remoteEvents({
   after: 0,
 })
 
-return uiMessageStreamResponse(events)
+export const GET = async (): Promise<Response> => uiMessageStreamResponse(events)
 ```
 
 On the browser side, read the same endpoint with `useChat`'s transport, or pass `remoteEvents` to `readUIMessageStream`. A reconnect passes the count it already has as `after`, so the page resumes without a gap and without a repeat.
@@ -277,7 +278,7 @@ export const GET = async () =>
       stored,
       live: (after) => remoteEvents({ url: liveUrl, streamId, after }),
     }),
-    { includeToolInputs: true },
+    { includeToolInputs: true, includeToolResults: true },
   )
 ```
 
@@ -310,12 +311,14 @@ export const GET = async (request: Request) => {
         signal: request.signal,
       }),
     }),
-    { includeToolInputs: true },
+    { includeToolInputs: true, includeToolResults: true },
   )
 }
 ```
 
 Pass `after` so a page that reconnects with a cursor replays nothing: `eventSource` hands that cursor to the tail when `stored` is empty. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
+
+The stream does not carry that cursor: `eventSource` yields events, not their store cursor. Give the page a small route that returns the newest cursor from the same store, keep it client-side, and send it as `after` on reconnect. An SSE `id:` line carrying the cursor would remove that route; the SDK does not emit one yet.
 
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 
@@ -378,6 +381,7 @@ Authorize the stream id, not only the request. A stream id is not proof of owner
 7. **Bash is foreground only.** The SDK bash schema drops `background` and `input`, and an unsupported call now runs as a foreground call. Cloud keeps its old schema.
 8. **Errors and inbox results are typed.** `remoteEvents` and `pullInbox` throw `RemoteHttpError` or `RemoteStreamEndedError`; `pullInbox` also returns `pending`, while `enqueued` still counts messages read.
 9. **A duplicate answer is explicit.** `eventBatchHandler` answers `{ stored: false, duplicate: true }` for a verified duplicate and `{ stored: false, duplicate: false }` for a declined batch, and the durable sink advances only on `stored` or `duplicate`. Return `'duplicate'` (or `{ stored: false, duplicate: true }`) from `append` for a row you already have; a bare `{ stored: false }` now means the sink should retry.
+10. **Follow the store, not the hub, for the live tail.** `remoteHandler`'s hub counts `after` per process, so it is silent after a restart. Use `storedTail` with `eventSource`, as [Follow the store instead of the hub](#follow-the-store-instead-of-the-hub) shows; re-keying the store alone leaves an empty tail.
 
 ## Why not Workflow World streams
 

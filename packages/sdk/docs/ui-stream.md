@@ -114,6 +114,8 @@ Create the stream before `agent.send`. The stream subscribes to the hub during c
 Stock `useChat` does not post `{ text }`. Its `DefaultChatTransport` posts `{ id, messages, trigger, messageId }`, so read the last user message instead, or set `prepareSendMessagesRequest` to send `{ text }` yourself:
 
 ```ts
+import { DefaultChatTransport } from 'ai'
+
 const transport = new DefaultChatTransport({
   api: '/api/chat',
   prepareSendMessagesRequest: ({ messages }) => ({
