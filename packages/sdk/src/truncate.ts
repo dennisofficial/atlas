@@ -87,7 +87,6 @@ const walk = (value: unknown, depth: number, limits: Limits): unknown => {
     return kept
   }
   if (!isPlainObject(value)) return value
-  if (typeof value['type'] === 'string') return walkEnvelope(value, depth, limits)
   const entries = Object.entries(value)
   const out: Record<string, unknown> = {}
   for (const [key, item] of entries.slice(0, limits.maxItems))
@@ -132,6 +131,21 @@ const CONTAINER_KEYS: ReadonlySet<string> = new Set(['event', 'chunk', 'key', 'o
 const walkContainer = (value: unknown, depth: number, limits: Limits): unknown =>
   isPlainObject(value) ? walkEnvelope(value, depth, limits) : walk(value, depth, limits)
 
+const walkParts = (value: unknown, depth: number, limits: Limits): unknown => {
+  if (!Array.isArray(value)) return walk(value, depth, limits)
+  if (depth >= MAX_DEPTH)
+    return markerTextOf({ originalBytes: jsonBytesOf(value), detail: `, depth ${String(depth)}` })
+  const kept = value.slice(0, limits.maxItems).map((item) => walkContainer(item, depth + 1, limits))
+  if (kept.length === value.length) return kept
+  kept.push(
+    markerTextOf({
+      originalBytes: jsonBytesOf(value),
+      detail: `, ${String(kept.length)}/${String(value.length)} items`,
+    }),
+  )
+  return kept
+}
+
 const walkEnvelope = (
   envelope: Record<string, unknown>,
   depth: number,
@@ -148,6 +162,7 @@ const walkEnvelope = (
   for (const [key, value] of Object.entries(envelope)) {
     if (IDENTITY_KEYS.has(key)) out[key] = value
     else if (CONTAINER_KEYS.has(key)) out[key] = walkContainer(value, depth + 1, limits)
+    else if (key === 'parts') out[key] = walkParts(value, depth + 1, limits)
     else out[key] = walk(value, depth + 1, limits)
   }
   return out

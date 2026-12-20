@@ -72,4 +72,26 @@ describe('truncation keeps the identity of every envelope level', () => {
     const event = rowOf(9, { type: 'assistant-said', parts: [{ type: 'text', text: 'hi' }] })
     expect(truncatedEventOf(event as RemoteEvent, {})).toEqual(event as RemoteEvent)
   })
+
+  test('a type field inside a tool payload does not exempt its strings or keys', () => {
+    const output = {
+      type: 'customer-record',
+      name: 'x'.repeat(80 * 1024),
+      ...Object.fromEntries(Array.from({ length: 1100 }, (_, i) => [`field${i}`, i])),
+    }
+    const event = rowOf(10, { type: 'tool-result', callId: 'c1', name: 'custom', output })
+    const cut = truncatedEventOf(event as RemoteEvent, {}) as unknown as {
+      output: Record<string, unknown>
+    }
+    expect(truncationOf(cut.output['name'])).toBeDefined()
+    expect(truncationOf(cut.output)).toBeDefined()
+    expect(cut.output['type']).toBe('customer-record')
+  })
+
+  test('truncating the same row twice gives the same bytes', () => {
+    const event = rowOf(11, { type: 'tool-result', callId: 'c1', name: 'custom', output: wide() })
+    const once = truncatedEventOf(event as RemoteEvent, {})
+    const twice = truncatedEventOf(once, {})
+    expect(twice).toEqual(once)
+  })
 })
