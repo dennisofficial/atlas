@@ -1,5 +1,6 @@
 import { BrowserActionError, createGuard } from './browser-action-page.js'
 import { announce, dispatchAt, leadDelay, movePointer } from './browser-action-input.js'
+import { dragInterceptOf } from './browser-cdp-drag.js'
 
 const STEPS = 10
 
@@ -34,8 +35,11 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
     throw new BrowserActionError('Drag between frames is not supported')
   }
   const guard = createGuard({ webContents, signal })
+  const cancelPoint = to.input === undefined ? to : to.input
+  let intercept
   try {
     guard.check()
+    intercept = await dragInterceptOf({ webContents, sessionId: sessionOf(from) })
     const start = {
       x: from.x,
       y: from.y,
@@ -78,5 +82,9 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
     return { point: to }
   } finally {
     guard.release()
+    if (intercept !== undefined) {
+      await intercept.cancelAt(cancelPoint)
+      await intercept.release()
+    }
   }
 }

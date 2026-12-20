@@ -2,12 +2,31 @@ import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
 import { dragPath } from '../browser-action-drag.js'
-import { signInContents } from './browser-action-fixture.js'
+import { emitCdp, signInContents } from './browser-action-fixture.js'
 
 const refOf = (message, pattern) => new RegExp(pattern).exec(message)?.[1]
 
 const slugs = (state) =>
   state.inputs.map((event) => [event.type, Math.round(event.x), Math.round(event.y)])
+
+const intercepting = ({ fake, data }) => {
+  fake.state.cdp = (call) => {
+    if (call.method === 'Input.setInterceptDrags' && call.params.enabled === true) {
+      if (data === undefined) return {}
+      queueMicrotask(() =>
+        emitCdp({
+          state: fake.state,
+          method: 'Input.dragIntercepted',
+          params: { data },
+          sessionId: call.sessionId,
+        }),
+      )
+    }
+    return {}
+  }
+}
+
+const cdpOfMethod = (state, method) => state.cdpCalls.filter((call) => call.method === method)
 
 describe('drag', () => {
   test('presses, moves in steps and releases at the end point', async () => {
@@ -81,5 +100,33 @@ describe('drag', () => {
       animate: false,
     })
     expect(result).toEqual({ ok: false, message: 'Drag between frames is not supported' })
+  })
+
+  test('cancels a drag the page started so the next action keeps its input', async () => {
+    const fake = signInContents()
+    const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
+    intercepting({ fake, data })
+    await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
+      animate: false,
+    })
+    const cancels = cdpOfMethod(fake.state, 'Input.dispatchDragEvent')
+    expect(cancels).toHaveLength(1)
+    expect(cancels[0].params).toEqual({ type: 'dragCancel', x: 200, y: 110, data })
+    const toggles = cdpOfMethod(fake.state, 'Input.setInterceptDrags')
+    expect(toggles.map((call) => call.params.enabled)).toEqual([true, false])
+  })
+
+  test('leaves the drag alone when the page starts none', async () => {
+    const fake = signInContents()
+    intercepting({ fake })
+    await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
+      animate: false,
+    })
+    expect(cdpOfMethod(fake.state, 'Input.dispatchDragEvent')).toHaveLength(0)
+    expect(cdpOfMethod(fake.state, 'Input.setInterceptDrags')).toHaveLength(2)
   })
 })

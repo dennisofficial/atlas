@@ -33,6 +33,14 @@ const NAMED = Object.freeze({
 
 const FUNCTION_KEY = /^F([1-9]|1[0-2])$/
 
+const MAC_EDIT = Object.freeze({
+  a: { plain: 'selectAll' },
+  c: { plain: 'copy' },
+  v: { plain: 'paste' },
+  x: { plain: 'cut' },
+  z: { plain: 'undo', shift: 'redo' },
+})
+
 const codeOfChar = (char) => {
   if (/^[a-z]$/i.test(char)) return `Key${char.toUpperCase()}`
   if (/^[0-9]$/.test(char)) return `Digit${char}`
@@ -74,6 +82,15 @@ export const parseKeyChord = (key) => {
   return base === undefined ? undefined : { base, modifiers }
 }
 
+export const macEditCommandOf = ({ key, modifiers, platform = process.platform }) => {
+  if (platform !== 'darwin') return undefined
+  if (!modifiers.includes('Meta')) return undefined
+  if (modifiers.some((part) => part !== 'Meta' && part !== 'Shift')) return undefined
+  const edit = MAC_EDIT[key.toLowerCase()]
+  if (edit === undefined) return undefined
+  return modifiers.includes('Shift') ? edit.shift : edit.plain
+}
+
 const holdsCharacterModifier = (modifiers) =>
   modifiers.some((part) => part === 'Control' || part === 'Meta')
 
@@ -106,7 +123,7 @@ const sendMainChord = async ({ webContents, chord, modifiers, text, guard }) => 
   }
 }
 
-const sendSessionChord = async ({ webContents, sessionId, chord, modifiers, text }) => {
+const sendSessionChord = async ({ webContents, sessionId, chord, modifiers, text, commands }) => {
   const bits = modifiers.reduce((total, part) => total + MODIFIERS[part].bits, 0)
   const params = {
     key: chord.base.key,
@@ -118,7 +135,12 @@ const sendSessionChord = async ({ webContents, sessionId, chord, modifiers, text
   await sendCdp({
     webContents,
     method: 'Input.dispatchKeyEvent',
-    params: { ...params, type: 'keyDown', ...(text === undefined ? {} : { text }) },
+    params: {
+      ...params,
+      type: 'keyDown',
+      ...(text === undefined ? {} : { text }),
+      ...(commands === undefined ? {} : { commands }),
+    },
     sessionId,
   })
   await sendCdp({
@@ -129,20 +151,26 @@ const sendSessionChord = async ({ webContents, sessionId, chord, modifiers, text
   })
 }
 
-export const pressKey = async ({ webContents, input, signal }) => {
+export const pressKey = async ({ webContents, input, signal, platform = process.platform }) => {
   const key = input?.key
   const chord = parseKeyChord(key)
   if (chord === undefined) throw new BrowserActionError('That key is not supported')
+  const command = macEditCommandOf({ key: chord.base.key, modifiers: chord.modifiers, platform })
   const modifiers = [...chord.modifiers]
-  if (/^[A-Z]$/.test(chord.base.key) && !modifiers.includes('Shift')) modifiers.push('Shift')
+  if (command === undefined && /^[A-Z]$/.test(chord.base.key) && !modifiers.includes('Shift'))
+    modifiers.push('Shift')
   const text = textOfChord({ chord, modifiers })
+  const commands = command === undefined ? undefined : [command]
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
     const sessionId = await focusedInputSessionOf({ webContents })
     if (sessionId === undefined) webContents.focus?.()
     guard.check()
-    if (sessionId === undefined) await sendMainChord({ webContents, chord, modifiers, text, guard })
+    if (commands !== undefined)
+      await sendSessionChord({ webContents, sessionId, chord, modifiers, text, commands })
+    else if (sessionId === undefined)
+      await sendMainChord({ webContents, chord, modifiers, text, guard })
     else await sendSessionChord({ webContents, sessionId, chord, modifiers, text })
     return `Pressed ${key}`
   } finally {
