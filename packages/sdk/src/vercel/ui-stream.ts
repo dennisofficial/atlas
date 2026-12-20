@@ -5,6 +5,7 @@ import { projectChat, type ChatEntry } from './chat-projection'
 import { liveStream } from './live-stream'
 import {
   messageChunks,
+  policyUserMessageChunkOf,
   redactOf,
   statusOfRows,
   type UiStreamOptions,
@@ -30,7 +31,10 @@ const chunksOfEntries = (args: {
       continue
     }
     const message = redactedUserMessageOf({ message: entry.message, redact: args.redact })
-    const chunk = userMessageChunkOf({ policy: args.options.includeUserMessages, message })
+    const chunk =
+      entry.mark === undefined
+        ? userMessageChunkOf({ policy: args.options.includeUserMessages, message })
+        : policyUserMessageChunkOf(entry.mark)
     if (chunk !== undefined) held.push(chunk)
   }
   return [...chunks, ...held]

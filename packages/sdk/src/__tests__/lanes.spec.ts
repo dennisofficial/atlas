@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
-import { createAgent, ELane, type SendInput } from '../index'
+import { createAgent, ELane, laneDraftOf, type SendInput } from '../index'
 
 const userTexts = (model: ScriptedModel): readonly string[] =>
   (model.requests[0]?.assembled.messages ?? []).flatMap((entry) =>
@@ -58,5 +58,18 @@ describe('message lanes', () => {
 
     expect(texts).toContain('not an envelope')
     expect(texts.some((text) => RESERVED.test(text))).toBe(false)
+  })
+
+  test('laneDraftOf builds the row a send stores, with its request id', () => {
+    expect(laneDraftOf('hello')).toEqual({ type: 'user-said', text: 'hello' })
+    expect(laneDraftOf({ text: 't', lane: ELane.Untrusted, from: 'ci', requestId: 'r-1' })).toEqual(
+      {
+        type: 'user-said',
+        text: 't',
+        lane: ELane.Untrusted,
+        sender: { session: 'ci' },
+        requestId: 'r-1',
+      },
+    )
   })
 })

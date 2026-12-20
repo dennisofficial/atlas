@@ -20,6 +20,7 @@ import {
   type UiEvent,
   type UiStreamOptions,
 } from './ui-chunks'
+import { eventPolicyMarkOf } from '../event-policy-types'
 import { textStreamOf } from '../redact-stream'
 
 const asItem = (item: { type: string }): UiEvent => item as unknown as UiEvent
@@ -98,6 +99,7 @@ const handleChunk = (args: {
         callId,
         toolName: chunk.name,
         input: chunk.input,
+        mark: eventPolicyMarkOf(args.item)?.input,
       }),
       state: 'input-available',
       redact,

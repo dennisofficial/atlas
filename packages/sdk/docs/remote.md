@@ -101,7 +101,7 @@ The idempotency key reaches `agent.enqueue`, so a repeated post keeps one inbox 
 
 ## Loop in a sandbox
 
-Sometimes the agent loop runs in a VM that can sleep, and the web app is serverless. The page cannot reach the VM, the VM may restart, and a turn can take minutes. Keep the events on the server: the VM posts raw, redacted events, the server stores them, and every reader projects them when it reads. One projection path means one include/redact policy, and you can change it later without rewriting stored rows.
+Sometimes the agent loop runs in a VM that can sleep, and the web app is serverless. The page cannot reach the VM, the VM may restart, and a turn can take minutes. Keep the events on the server: the VM posts redacted events after an event policy, the server stores them, and every reader projects them when it reads. One projection path means one include/redact policy, and you can change it later without rewriting stored rows.
 
 Build the agent in the VM with a durable runtime. `pullInbox` enqueues each message with its id as the idempotency key, and only a durable runtime keeps that key:
 
@@ -154,6 +154,61 @@ export const POST = eventBatchHandler({
 ```
 
 Mount it at `app/api/agent/events/route.ts`. The VM sends to it with the sink from the first section; nothing changes on that side.
+
+### Decide what leaves the VM
+
+The server stores what the VM sends. A healthcare or command-running agent must not send raw commands, tool inputs, tool outputs, user text, reasoning or error text at all: the store and every reader would hold them. Pass an `EventPolicy` to the same sink. The policy runs first, then the redactor, then the batch leaves the process.
+
+Under a policy every event and every stored row is **rebuilt**, not filtered. Each kind of event has one explicit list of fields that cannot carry tool data or user text, and only those fields are copied. Every nested shape has its own typed projection too, so a field an upstream release adds to a usage record, a failed check or an observation stays behind as well.
+
+What leaves in every mode:
+- identity and order: the row id, `seq`, thread id, run id, depth, time, epoch and the hash chain
+- tool facts: the tool name, the call id, the ordinal, the token usage, and how the result ended
+- lifecycle facts: status, exit code, counts, durations, timings, ports, pids, disk and memory sizes, stage and outcome enums, and the notice stamp
+- a PR event's repository and URL, and a workflow run's URL
+- names: service and worktree names, model refs and labels, subscription labels and event names, and the ids a sender or permission grant carries (session ids, grant ids, account and provider ids)
+
+What never leaves unless a flag says so:
+
+| Payload                                                                                                                                                                                                                                                                                   | Kept only by                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| tool input, an input delta, an edited approval input, a parked request                                                                                                                                                                                                                    | `includeToolInputs`                                                                               |
+| tool output, model text, the envelope body, the model parts, a tool error                                                                                                                                                                                                                 | `includeToolResults`                                                                              |
+| reasoning parts and deltas                                                                                                                                                                                                                                                                | `includeReasoning` alone; the assistant-text flag does not remove them when this is `true`        |
+| a `user-said` row and its attachments                                                                                                                                                                                                                                                     | `includeUserMessages`                                                                             |
+| error and failure text: a run or turn failure, an error chunk, a `stream-error`, and a workspace, wake, session-start or refused-input reason or report; a failed check's summary, title and annotation text; a setup warning and a repo's failure reason                                 | `includeErrorText` (a withheld message becomes `WITHHELD_ERROR_TEXT`, a withheld list is removed) |
+| assistant text and text deltas, a sub-agent's `intent` and `prose`, an approval or denial reason, a paused turn's reason, an operator-input `description`                                                                                                                                 | `includeAssistantText` (a withheld text part keeps its id and state with empty text)              |
+| file paths, cwd, roots, log and output paths, branch names and a branch's head or base, remote names, worktree descriptors, a context slot's key (only skill, MCP and pinned system slots keep it), a resource fingerprint that embeds its directory, and service and operator-input URLs | `includePaths`                                                                                    |
+
+A kind the SDK does not know is reduced to its `type` and its stamp, including a kind whose name matches an inherited property such as `constructor`.
+
+```ts
+import { httpEventSink } from '@byatlas/agent-sdk/remote'
+import type { EventPolicy } from '@byatlas/agent-sdk'
+
+const policy: EventPolicy = {
+  includeToolInputs: ({ toolName }) => ({ summary: `${toolName} was called` }),
+  includeToolResults: ({ toolName }) => ({ summary: `${toolName} returned` }),
+  includeErrorText: false,
+  includeAssistantText: false,
+  includePaths: false,
+}
+
+const sink = httpEventSink({
+  url: 'https://app.example.com/api/agent/events',
+  streamId,
+  redact: agent.redact,
+  policy,
+})
+```
+
+An unset field takes the reader default: no tool input, no tool result, no reasoning, no user message. `includeErrorText`, `includeAssistantText` and `includePaths` default to `true`, which is today's behaviour without the two new modes. A function returns the safe value to show, or `undefined` to withhold it. `includeToolInputs: true` is the only setting that lets raw tool-input deltas leave the VM. The function form of `includeUserMessages` returns the part that stands in for the message, and that part is what leaves. `includeReasoning: true` keeps reasoning parts and deltas even when `includeAssistantText` is `false`; the two flags are independent and live and stored projections agree.
+
+With every flag `false` the policy is a names, ids, counts, status, timings and PR-links boundary. It is the mode a healthcare repo should run: a tool input, an output, a quoted log line, an assistant paragraph, a filename and a branch name all stay in the VM. A `redact` function still removes secrets from the names and labels that remain.
+
+A transformed event carries an `EventPolicyMark`: `policy: { input: 'summary' }` on a tool call, `policy: { result: 'withheld' }` on a tool result, `policy: { userMessage: 'summary', part }` on a user message, or `policy: { text: 'withheld' }` on an assistant or prose event whose text was removed. Each marked value is an `EventPolicyField`: `summary` when the event still carries a safe replacement, `withheld` when the field was removed. `eventPolicyMarkOf` reads the mark. Withholding a denial's reason leaves the denied event itself in place, so a stored replay still renders the call as denied rather than pending. Write the same policy over `agent.history()` with `applyEventPolicyToRows` when you post a stored replay yourself, or over an array of recorded events with `applyEventPolicyToEvents`. `applyEventPolicy` is the live egress form. A stored row pushed straight into a sink is filtered like any live event.
+
+The loop keeps its own stored tool input. The policy applies at egress only, so the agent still replays the tool from the raw input; the store and the readers never see it.
 
 ### Project the stored events
 
@@ -222,7 +277,7 @@ const { enqueued } = await pullInbox({
 
 The enqueue is durable, so a message that is delivered twice is one inbox row. A failed ack is not an error: the next pull returns the same message and the idempotency key dedups it again. The SDK starts no timer; pull when the VM boots, when the server execs it, or from a webhook.
 
-`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits.
+`pullInbox` sets `requestId` to the message id, so a reader can place the message where the agent read it, the same marker `includeUserMessages` emits. When the message arrives some other way, `laneDraftOf` builds the same row yourself: `agent.enqueue(laneDraftOf({ text, lane, from, requestId }))`.
 
 ## Authenticate the caller
 

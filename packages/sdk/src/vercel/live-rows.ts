@@ -4,6 +4,7 @@ import { closeMessage, startMessage, takeStreamed, type LiveState } from './live
 import {
   blockChunks,
   inputForPolicy,
+  policyUserMessageChunkOf,
   redactOf,
   shownErrorOf,
   shownOutputOf,
@@ -11,6 +12,7 @@ import {
   type StoredRow,
   type UiStreamOptions,
 } from './ui-chunks'
+import { eventPolicyMarkOf, type EventPolicyField } from '../event-policy-types'
 import { laneVisible } from './chat-rows'
 import { redactedUserMessageOf, userMessageChunkOf, userMessageOf } from './user-messages'
 
@@ -20,6 +22,7 @@ const ensureCall = (args: {
   name: string
   input: unknown
   options: UiStreamOptions
+  mark?: EventPolicyField | undefined
 }): UIMessageChunk[] => {
   if (args.state.calls.has(args.callId)) return []
   args.state.calls.add(args.callId)
@@ -31,6 +34,7 @@ const ensureCall = (args: {
       callId: args.callId,
       toolName: args.name,
       input: args.input,
+      mark: args.mark,
     }),
     state: 'input-available',
     redact: redactOf(args.options.redact),
@@ -44,6 +48,12 @@ const userChunks = (args: {
 }): UIMessageChunk[] => {
   const closed = closeMessage(args.state)
   if (!laneVisible({ lane: args.row.lane, options: args.options })) return closed
+  const mark = eventPolicyMarkOf(args.row)
+  if (mark?.userMessage !== undefined) {
+    const approved = policyUserMessageChunkOf(mark)
+    if (approved !== undefined) args.state.pending.push(approved)
+    return closed
+  }
   const message = redactedUserMessageOf({
     message: userMessageOf({ row: args.row }),
     redact: redactOf(args.options.redact),
@@ -87,7 +97,14 @@ export const handleRow = (args: {
   if (row.type === 'tool-called') {
     const callId = String(row.callId)
     state.known.set(callId, { name: row.name, input: row.input })
-    return ensureCall({ state, callId, name: row.name, input: row.input, options })
+    return ensureCall({
+      state,
+      callId,
+      name: row.name,
+      input: row.input,
+      options,
+      mark: eventPolicyMarkOf(row)?.input,
+    })
   }
   if (row.type === 'approval-requested') {
     const callId = String(row.callId)
@@ -119,6 +136,7 @@ export const handleRow = (args: {
         toolName: row.name,
         error: row.error.message,
         redact,
+        mark: eventPolicyMarkOf(row)?.result,
       })
       return [...call, { type: 'tool-output-error', toolCallId: callId, errorText }]
     }
@@ -129,6 +147,7 @@ export const handleRow = (args: {
       output: row.output,
       modelText: row.modelText,
       redact,
+      mark: eventPolicyMarkOf(row)?.result,
     })
     if (!shown.shown) return call
     return [...call, { type: 'tool-output-available', toolCallId: callId, output: shown.output }]

@@ -1,7 +1,14 @@
 import { ELane, type RecordEvent } from '@dltech/atlas-core'
 
+import {
+  eventPolicyMarkOf,
+  type EventPolicyField,
+  type EventPolicyMark,
+} from '../event-policy-types'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import type { ChatMetadata, ChatPart, RestoreChatOptions } from './chat-types'
+import { attachmentPartsOf } from './chat-attachments'
+import type { UserMessagePart } from './user-messages'
 
 type SaidRow = Extract<RecordEvent, { type: 'user-said' }>
 type AssistantRow = Extract<RecordEvent, { type: 'assistant-said' }>
@@ -24,9 +31,11 @@ export type ToolCall = {
   requested: boolean
   reason: string
   answered: boolean
-  deniedReason: string | undefined
+  denied: boolean
   result: ToolResult | undefined
   placed: boolean
+  inputMark?: EventPolicyField | undefined
+  resultMark?: EventPolicyField | undefined
 }
 
 export type Item =
@@ -41,6 +50,7 @@ export type Draft = {
   metadata: ChatMetadata | undefined
   items: Item[]
   said?: SaidRow | undefined
+  mark?: EventPolicyMark | undefined
 }
 
 export type Projection = {
@@ -52,56 +62,19 @@ export type Projection = {
 
 const toolName = (name: string): string => (name === '' ? 'tool' : name)
 
+/** The approved user-message part as a chat part, with its optional id normalised. */
+export const chatPartOf = (part: UserMessagePart): ChatPart =>
+  ({
+    type: part.type,
+    data: part.data,
+    ...(part.id === undefined ? {} : { id: part.id }),
+  }) as ChatPart
+
 export const laneVisible = (args: {
   lane: ELane | undefined
   options: RestoreChatOptions
 }): boolean =>
   args.lane === undefined || args.lane === ELane.Operator || args.options.includeOtherLanes === true
-
-const filePartOf = (args: {
-  mediaType: string
-  filename: string | undefined
-  data: string
-}): ChatPart => ({
-  type: 'file',
-  mediaType: args.mediaType,
-  url: `data:${args.mediaType};base64,${args.data}`,
-  ...(args.filename === undefined ? {} : { filename: args.filename }),
-})
-
-const saidPartOf = (args: {
-  mediaType: string
-  filename: string | undefined
-  data: string | undefined
-}): ChatPart | undefined =>
-  args.data === undefined
-    ? undefined
-    : filePartOf({ mediaType: args.mediaType, filename: args.filename, data: args.data })
-
-const attachmentPartsOf = (row: SaidRow): ChatPart[] => {
-  const parts: ChatPart[] = []
-  for (const image of row.images ?? []) {
-    const part = saidPartOf({ mediaType: image.mediaType, filename: image.path, data: image.data })
-    if (part !== undefined) parts.push(part)
-  }
-  for (const file of row.files ?? []) {
-    const part = saidPartOf({
-      mediaType: file.mediaType,
-      filename: file.filename ?? file.path,
-      data: file.data,
-    })
-    if (part !== undefined) parts.push(part)
-  }
-  for (const attachment of row.attachments ?? []) {
-    const part = saidPartOf({
-      mediaType: attachment.mediaType,
-      filename: attachment.name,
-      data: attachment.content.store === 'inline' ? attachment.content.data : undefined,
-    })
-    if (part !== undefined) parts.push(part)
-  }
-  return parts
-}
 
 const assistantDraftOf = (args: { projection: Projection; id: string }): Draft => {
   const last = args.projection.drafts.at(-1)
@@ -121,7 +94,7 @@ const callOf = (args: { projection: Projection; callId: string; toolName: string
     requested: false,
     reason: '',
     answered: false,
-    deniedReason: undefined,
+    denied: false,
     result: undefined,
     placed: false,
   }
@@ -154,10 +127,21 @@ const metadataOf = (args: {
 const handleSaid = (args: { projection: Projection; row: SaidRow }): void => {
   const { projection, row } = args
   if (!laneVisible({ lane: row.lane, options: projection.options })) return
-  const items: Item[] = row.text.trim() === '' ? [] : [{ kind: 'text', text: row.text }]
-  if (projection.options.includeAttachments === true)
+  const mark = eventPolicyMarkOf(row)
+  const items: Item[] = []
+  if (mark?.userMessage === 'summary' && mark.part !== undefined)
+    items.push({ kind: 'part', part: chatPartOf(mark.part) })
+  else if (row.text.trim() !== '') items.push({ kind: 'text', text: row.text })
+  if (mark?.userMessage === undefined && projection.options.includeAttachments === true)
     for (const part of attachmentPartsOf(row)) items.push({ kind: 'part', part })
-  projection.drafts.push({ id: row.id, role: 'user', metadata: undefined, items, said: row })
+  projection.drafts.push({
+    id: row.id,
+    role: 'user',
+    metadata: row.requestId === undefined ? undefined : { requestId: row.requestId },
+    items,
+    said: row,
+    ...(mark === undefined ? {} : { mark }),
+  })
 }
 
 const handleAssistant = (args: { projection: Projection; row: AssistantRow }): void => {
@@ -185,6 +169,7 @@ const handleCalled = (args: { projection: Projection; row: CalledRow }): void =>
   })
   call.toolName = args.row.name
   call.input = args.row.input
+  call.inputMark = eventPolicyMarkOf(args.row)?.input
   placeCall({ projection: args.projection, call, id: args.row.id })
 }
 
@@ -215,7 +200,7 @@ const handleDenied = (args: { projection: Projection; row: DeniedRow }): void =>
     toolName: args.row.name,
   })
   call.toolName = args.row.name
-  call.deniedReason = args.row.reason
+  call.denied = true
   placeCall({ projection: args.projection, call, id: args.row.id })
 }
 
@@ -241,6 +226,7 @@ const handleResult = (args: { projection: Projection; row: ResultRow }): void =>
   })
   call.toolName = args.row.name
   call.result = resultOf(args.row)
+  call.resultMark = eventPolicyMarkOf(args.row)?.result
   placeCall({ projection: args.projection, call, id: args.row.id })
 }
 
@@ -285,4 +271,4 @@ export const projectionOf = (args: {
 export const nameOfCall = (call: ToolCall): string => toolName(call.toolName)
 
 export const isPendingCall = (call: ToolCall): boolean =>
-  call.requested && !call.answered && call.deniedReason === undefined && call.result === undefined
+  call.requested && !call.answered && !call.denied && call.result === undefined

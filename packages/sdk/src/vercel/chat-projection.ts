@@ -1,6 +1,7 @@
 import type { RecordEvent } from '@dltech/atlas-core'
 
 import type { AgentStatus } from '../lifecycle'
+import type { EventPolicyMark } from '../event-policy-types'
 import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredApproval } from './chat-types'
 import {
   isPendingCall,
@@ -31,7 +32,10 @@ const shownOutputOf = (args: {
 }) => {
   const result = args.call.result
   const policy = args.policy
-  if (result === undefined || policy === undefined || policy === false) return WITHHELD
+  if (result === undefined) return WITHHELD
+  if (args.call.resultMark === 'withheld') return WITHHELD
+  if (args.call.resultMark === 'summary') return result.output
+  if (policy === undefined || policy === false) return WITHHELD
   if (policy === true) return result.output ?? result.modelText ?? null
   const shown = policy({
     callId: args.call.callId,
@@ -47,6 +51,7 @@ const shownErrorOf = (args: {
   call: ToolCall
   error: string
 }): string => {
+  if (args.call.resultMark !== undefined) return args.error
   const policy = args.policy
   if (policy === undefined || policy === false) return FAILED_TOOL_TEXT
   if (policy === true) return args.error
@@ -55,6 +60,8 @@ const shownErrorOf = (args: {
 }
 
 const inputOf = (args: { projection: Projection; call: ToolCall }): unknown => {
+  if (args.call.inputMark === 'withheld') return undefined
+  if (args.call.inputMark === 'summary') return args.call.input
   if (args.call.callId === args.projection.awaitingCallId) return args.call.input
   return inputForPolicy({
     policy: args.projection.options.includeToolInputs,
@@ -72,7 +79,7 @@ const partOfCall = (args: { projection: Projection; call: ToolCall }): ChatPart 
     toolName: nameOfCall(call),
     input: inputOf({ projection: args.projection, call }),
   }
-  if (call.deniedReason !== undefined)
+  if (call.denied)
     return { ...base, state: 'output-denied', approval: { id: call.callId, approved: false } }
   if (call.result?.error !== undefined)
     return {
@@ -138,7 +145,7 @@ const pendingApprovalOf = (projection: Projection): RestoredApproval | undefined
 }
 
 export type ChatEntry =
-  | { kind: 'user'; message: StreamedUserMessage }
+  | { kind: 'user'; message: StreamedUserMessage; mark?: EventPolicyMark | undefined }
   | { kind: 'assistant'; message: ChatMessage }
 
 export const projectChat = (args: {
@@ -158,7 +165,11 @@ export const projectChat = (args: {
     if (message !== undefined) messages.push(message)
     if (draft.role === 'user') {
       if (draft.said !== undefined)
-        entries.push({ kind: 'user', message: userMessageOf({ row: draft.said }) })
+        entries.push({
+          kind: 'user',
+          message: userMessageOf({ row: draft.said }),
+          ...(draft.mark === undefined ? {} : { mark: draft.mark }),
+        })
     } else if (message !== undefined) entries.push({ kind: 'assistant', message })
   }
   return { messages, entries, pendingApproval: pendingApprovalOf(projection) }

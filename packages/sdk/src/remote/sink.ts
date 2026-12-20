@@ -1,4 +1,5 @@
 import { type Redact } from '../redact'
+import { eventPolicyEgressOf, type EventPolicy } from '../event-policy'
 import { agentEventEgressOf } from '../redact-event'
 import type { AgentEvent } from '../events'
 import type { EventSink, RemoteAuth, RemoteBatch, RemoteEvent, SinkStats } from './types'
@@ -20,6 +21,8 @@ export type HttpEventSinkOptions = RemoteAuth & {
   streamId: string
   /** Rewrite each event before it is queued. Pass the agent's own redactor when the events are raw. */
   redact?: Redact | undefined
+  /** Withhold, summarise or keep each sensitive field before the redactor sees the event. */
+  policy?: EventPolicy | undefined
   fetch?: typeof fetch | undefined
   flushBytes?: number | undefined
   maxBufferBytes?: number | undefined
@@ -55,6 +58,7 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
   let seq = 0
   const epoch = crypto.randomUUID()
   const egress = agentEventEgressOf(options.redact)
+  const policy = options.policy === undefined ? undefined : eventPolicyEgressOf(options.policy)
   let timer: unknown = null
   let inflight: Promise<void> | null = null
   let closed = false
@@ -140,12 +144,26 @@ export const httpEventSink = (options: HttpEventSinkOptions): EventSink => {
     }, intervalMs)
   }
 
+  const outwardOf = (event: { type: string }): readonly RemoteEvent[] => {
+    if (policy === undefined) return egress(event as AgentEvent) as readonly RemoteEvent[]
+    return policy(event).flatMap(
+      (outward) => egress(outward as AgentEvent) as readonly RemoteEvent[],
+    )
+  }
+
+  const push = (event: { type: string }): void => {
+    for (const outward of outwardOf(event)) enqueue(outward)
+  }
+
   return {
     push(event) {
       if (closed) return
-      for (const outward of egress(event as AgentEvent)) enqueue(outward as RemoteEvent)
+      push(event)
     },
     async close() {
+      const tail = policy === undefined ? [] : policy.flush()
+      for (const outward of tail.flatMap((event) => egress(event as AgentEvent)))
+        enqueue(outward as RemoteEvent)
       for (const outward of egress.flush()) enqueue(outward as RemoteEvent)
       closed = true
       clearScheduled()

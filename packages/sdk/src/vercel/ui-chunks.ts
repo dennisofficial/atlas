@@ -7,6 +7,7 @@ import {
 } from '@dltech/atlas-core'
 
 import type { AgentEvent } from '../events'
+import type { EventPolicyField, EventPolicyMark } from '../event-policy-types'
 import { EAgentStatus, type AgentStatus } from '../lifecycle'
 import { noRedaction, type Redact } from '../redact'
 import { coreEventsOf } from '../store-record'
@@ -62,6 +63,18 @@ export const redactedText = (args: {
   return typeof redacted === 'string' ? redacted : args.text
 }
 
+/** The chunk a policy-approved user-message replacement becomes, or nothing when none remains. */
+export const policyUserMessageChunkOf = (
+  mark: EventPolicyMark | undefined,
+): UIMessageChunk | undefined => {
+  if (mark?.userMessage !== 'summary' || mark.part === undefined) return undefined
+  return {
+    type: mark.part.type,
+    data: mark.part.data,
+    ...(mark.part.id === undefined ? {} : { id: mark.part.id }),
+  }
+}
+
 /** A raw tool input reaches the UI only when every input is shown. */
 export const streamsRawToolInput = (policy: RestoreChatOptions['includeToolInputs']): boolean =>
   policy === true
@@ -71,7 +84,10 @@ export const inputForPolicy = (args: {
   callId: string
   toolName: string
   input: unknown
+  mark?: EventPolicyField | undefined
 }): unknown => {
+  if (args.mark === 'withheld') return undefined
+  if (args.mark === 'summary') return args.input
   const policy = args.policy
   if (policy === undefined || policy === false) return undefined
   if (policy === true) return args.input
@@ -85,7 +101,10 @@ export const shownOutputOf = (args: {
   output: unknown
   modelText?: string | undefined
   redact: Redact
+  mark?: EventPolicyField | undefined
 }): { shown: false } | { shown: true; output: unknown } => {
+  if (args.mark === 'withheld') return { shown: false }
+  if (args.mark === 'summary') return { shown: true, output: args.output }
   const policy = args.policy
   if (policy === undefined || policy === false) return { shown: false }
   const row: RestoredToolResult = {
@@ -108,7 +127,9 @@ export const shownErrorOf = (args: {
   toolName: string
   error: string
   redact: Redact
+  mark?: EventPolicyField | undefined
 }): string => {
+  if (args.mark !== undefined) return args.error
   const policy = args.policy
   if (policy === undefined || policy === false) return FAILED_TOOL_TEXT
   const shown =

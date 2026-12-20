@@ -1,5 +1,5 @@
 import { anthropic } from '@ai-sdk/anthropic'
-import { createAgent, sqliteRuntime, uiMessagesOf } from '@byatlas/agent-sdk'
+import { createAgent, sqliteRuntime, uiMessagesOf, type EventPolicy } from '@byatlas/agent-sdk'
 import {
   eventBatchHandler,
   eventSource,
@@ -42,6 +42,11 @@ const sink = httpEventSink({
   url: 'https://app.example.com/api/agent/events',
   streamId,
   redact: agent.redact,
+  policy: {
+    includeToolInputs: ({ toolName }) => ({ summary: `${toolName} was called` }),
+    includeToolResults: ({ toolName }) => ({ summary: `${toolName} returned` }),
+    includeErrorText: false,
+  } satisfies EventPolicy,
   fetch: localFetch(store),
 })
 

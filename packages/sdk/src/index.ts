@@ -19,6 +19,17 @@ export {
 } from './vercel/ui-stream'
 /** Read stored or live events into the final UI messages, for a server render. */
 export { uiMessagesOf } from './vercel/messages'
+/** Withhold, summarise or keep sensitive fields before events leave the process. */
+export {
+  applyEventPolicy,
+  applyEventPolicyToEvents,
+  applyEventPolicyToRows,
+  eventPolicyMarkOf,
+  WITHHELD_ERROR_TEXT,
+  type EventPolicy,
+  type EventPolicyField,
+  type EventPolicyMark,
+} from './event-policy'
 /** Rewrite secrets before they reach the store, the UI or the wire. */
 export {
   noRedaction,
@@ -86,6 +97,8 @@ export type {
 /** The lane a `send` message is placed in: core's `ELane`, restricted to the four send lanes. */
 export { ELane } from '@dltech/atlas-core'
 export type { SendLane } from './lanes'
+/** The `user-said` draft a `send` message becomes before the loop stores it. */
+export { laneDraftOf } from './lanes'
 /** A turn's tokens, and its dollars when the model bills or declares a price. */
 export { ESpendSource, type TurnCost } from './spend-ledger'
 /** Supplies compaction, and the loop dependency type that `overrides` picks from. */

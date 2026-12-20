@@ -156,6 +156,8 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           streamId: 'One live stream: a thread id or a run id.',
           redact:
             'Rewrite each event before it is queued. Pass the agent’s own redactor for raw events.',
+          policy:
+            'Withhold, summarise or keep each sensitive field, then redact, before an event is queued.',
           fetch: 'A fetch implementation. Defaults to the global `fetch`.',
           flushBytes: 'Send once this many bytes are queued. Defaults to 32 KiB.',
           maxBufferBytes: 'Drop new events past this many buffered bytes. Defaults to 256 KiB.',
