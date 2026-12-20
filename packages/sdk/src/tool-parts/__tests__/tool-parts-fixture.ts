@@ -45,7 +45,12 @@ export const samples = {
   },
   write: {
     input: { path: '/workspace/README.md', content: 'hello' },
-    output: { path: '/workspace/README.md', created: true, bytes: 5 },
+    output: {
+      path: '/workspace/README.md',
+      created: true,
+      bytes: 5,
+      diff: '--- /dev/null\n+++ /workspace/README.md\n+hello\n',
+    },
     title: '/workspace/README.md',
   },
   edit: {

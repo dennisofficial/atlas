@@ -9,7 +9,7 @@ import type { MultiEditOutput } from '@dltech/atlas-tools/multi-edit'
 import { multiEditInputSchema } from '@dltech/atlas-tools/multi-edit'
 import type { ReadToolOutput } from '@dltech/atlas-tools/read'
 import { readInputSchema } from '@dltech/atlas-tools/read'
-import type { WriteOutput } from '@dltech/atlas-tools/write'
+import type { SdkWriteOutput } from '../prebuilt/write-diff'
 import { writeInputSchema } from '@dltech/atlas-tools/write'
 import type { BashForegroundOutput } from '@dltech/atlas-tools/bash-tool-output'
 import type { WebFetchOutput } from '@dltech/atlas-plugin-web/pod'
@@ -49,7 +49,7 @@ export type ModelTextOutput<T> = T & { modelText?: string | undefined }
 export type ToolTypes = {
   bash: { input: BashInput; output: ModelTextOutput<BashForegroundOutput> }
   read: { input: ReadInput; output: ModelTextOutput<ReadToolOutput> }
-  write: { input: WriteInput; output: ModelTextOutput<WriteOutput> }
+  write: { input: WriteInput; output: ModelTextOutput<SdkWriteOutput> }
   edit: { input: EditInput; output: ModelTextOutput<EditOutput> }
   multi_edit: { input: MultiEditInput; output: ModelTextOutput<MultiEditOutput> }
   grep: { input: GrepInput; output: ModelTextOutput<GrepOutput> }

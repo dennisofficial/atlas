@@ -88,7 +88,7 @@ const summary = toolGroupSummaryOf(parts)
 
 ## Read an edit as lines
 
-An edit result carries a unified diff. `parseUnifiedDiff` returns its hunks: `UnifiedDiffHunk` holds the start and count on each side, and `UnifiedDiffLine` holds each line with its `kind`, its text without the marker, and its `oldLine` or `newLine`. `EUnifiedDiffLine` names the three kinds, and `UnifiedDiffLineKind` is their string union, so a renderer can switch on `'added'` and keep type safety.
+An edit result and a `write` result carry a unified diff, and `write` draws a new file as every line added and an overwrite against the file it replaced. `parseUnifiedDiff` returns its hunks: `UnifiedDiffHunk` holds the start and count on each side, and `UnifiedDiffLine` holds each line with its `kind`, its text without the marker, and its `oldLine` or `newLine`. `EUnifiedDiffLine` names the three kinds, and `UnifiedDiffLineKind` is their string union, so a renderer can switch on `'added'` and keep type safety.
 
 ```ts
 import { EUnifiedDiffLine, parseUnifiedDiff } from '@byatlas/agent-sdk'
@@ -106,7 +106,7 @@ The parser reads the same diff `renderUnifiedDiff` writes, including several hun
 
 ## Check the result
 
-Pass one live part and one stored row for the same call to `toolTitleOf`; the titles match. Pass a part with the right name and a wrong input to `isToolPart`; it returns false. Parse the diff of an edit and count the added lines against the file the tool changed.
+Pass one live part and one stored row for the same call to `toolTitleOf`; the titles match. Pass a part with the right name and a wrong input to `isToolPart`; it returns false. Parse the diff of an edit or a write and count the added lines against the file the tool changed.
 
 ## See a working example
 

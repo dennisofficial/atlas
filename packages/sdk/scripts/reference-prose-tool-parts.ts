@@ -132,10 +132,11 @@ export const toolPartGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'isToolPart',
         summary:
-          'True when a live part names this tool, carries a call id and a known state, and its input and output fit the tool schemas. It narrows `input` and `output`, the `output-error` state included. A streaming part validates the fields it already carries; an approval state must carry an approval with an id.',
+          'True when a live part names this tool, carries a call id and a known state, and its input and output fit the tool schemas. It narrows `input` and `output`, the `output-error` state included. A streaming part validates the fields it already carries; an approval state must carry an approval with an id. Pass `{ state }` to narrow to that one state, so a completed call reads a complete input and its output with no check of its own.',
         members: {
           part: 'The UI part to check, from a live stream or a projected message.',
           name: 'The tool to narrow to.',
+          options: 'The state to require. Without it, the narrowed type keeps every state.',
         },
       },
       {

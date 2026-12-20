@@ -40,6 +40,7 @@ export const writeOutputSchema = z.object({
   path: z.string(),
   created: z.boolean(),
   bytes: z.number(),
+  diff: z.string(),
 })
 
 export const editOutputSchema = z.object({ path: z.string(), diff: z.string() })
