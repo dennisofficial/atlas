@@ -89,6 +89,22 @@ describe('a strict policy withholds every path and branch field', () => {
     expect(rows[0]).toMatchObject({ slot: 'skill', key: 'atlas' })
   })
 
+  test('an unknown context slot withholds its key', () => {
+    const rows = applyEventPolicyToRows({
+      rows: [
+        rowOf({
+          type: 'context-loaded',
+          slot: 'plugin-notes',
+          key: `/vm/${sentinel}`,
+          content: 'x',
+        }),
+      ],
+      policy: STRICT,
+    })
+    expect(JSON.stringify(rows)).not.toContain(sentinel)
+    expect(rows[0]).toMatchObject({ slot: 'plugin-notes' })
+  })
+
   test('an included path policy keeps the head, repo and fingerprint', () => {
     const policy = { ...STRICT, includePaths: true }
     const rows = applyEventPolicyToRows({

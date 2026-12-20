@@ -25,12 +25,14 @@ type InputChoice = { kind: 'keep' } | { kind: 'withheld' } | { kind: 'summary'; 
 const TEXT_WITHHELD: EventPolicyMark = { text: 'withheld' }
 
 /** Slots whose key is a file path, not an opaque label. */
-const PATH_SLOTS: ReadonlySet<string> = new Set([
-  EPinnedSlot.Instructions,
-  EContextSlot.UserInstructions,
-  EContextSlot.ProjectInstructions,
-  EContextSlot.NestedInstructions,
-  EContextSlot.File,
+const OPAQUE_SLOTS: ReadonlySet<string> = new Set([
+  EContextSlot.Skill,
+  EContextSlot.SkillListing,
+  EContextSlot.McpInstructions,
+  EPinnedSlot.MemoryIndex,
+  EPinnedSlot.RepoAgents,
+  EPinnedSlot.DeferredTools,
+  EPinnedSlot.Environment,
 ])
 
 const PROSE_TYPES: ReadonlySet<string> = new Set([
@@ -206,7 +208,7 @@ const postedOf = (args: { row: PostedRow; kept: Out; policy: EventPolicy }): Out
 }
 
 const contextLoadedOf = (args: { row: ContextLoadedRow; kept: Out; policy: EventPolicy }): Out =>
-  args.policy.includePaths === false && PATH_SLOTS.has(args.row.slot)
+  args.policy.includePaths === false && !OPAQUE_SLOTS.has(args.row.slot)
     ? withoutKey(args.kept)
     : args.kept
 
