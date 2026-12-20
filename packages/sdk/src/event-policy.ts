@@ -33,6 +33,7 @@ const isStampedRow = (item: { type: string }): item is StampedRow =>
 /** A `stream-error` keeps how many events were missed; its text follows `includeErrorText`. */
 const streamErrorOf = (args: { event: RemoteEvent; policy: EventPolicy }): RemoteEvent => ({
   type: 'stream-error',
+  ...(args.event.id === undefined ? {} : { id: args.event.id }),
   ...(args.event.message === undefined
     ? {}
     : {
@@ -40,6 +41,7 @@ const streamErrorOf = (args: { event: RemoteEvent; policy: EventPolicy }): Remot
           args.policy.includeErrorText === false ? WITHHELD_ERROR_TEXT : String(args.event.message),
       }),
   ...(args.event.dropped === undefined ? {} : { dropped: args.event.dropped }),
+  ...(typeof args.event.seq === 'number' ? { seq: args.event.seq } : {}),
 })
 
 export type EventPolicyEgress = ((item: { type: string }) => readonly RemoteEvent[]) & {
@@ -61,7 +63,10 @@ export const eventPolicyEgressOf = (policy: EventPolicy): EventPolicyEgress => {
 
 /** One transform for a live agent event, applied before it leaves the process. It holds nothing back. */
 export const applyEventPolicy = (policy: EventPolicy): AgentEventEgress =>
-  Object.assign((event: AgentEvent) => policyEventOf({ event, policy }), { flush: () => [] })
+  Object.assign((event: AgentEvent) => policyEventOf({ event, policy }), {
+    flush: () => [],
+    holding: () => false,
+  })
 
 /** Apply the policy to a recorded array of live events, as one egress would. */
 export const applyEventPolicyToEvents = (args: {

@@ -32,6 +32,7 @@ export type ToolPictureItem = {
   id: string
   picture: ToolPicture
   alt: string
+  path?: string | undefined
   width?: number | undefined
   height?: number | undefined
 }
@@ -122,6 +123,7 @@ function pictureOf(call: ToolCall): ToolPictureItem | undefined {
     id: `${call.callId}#image`,
     picture: call.image,
     alt: fileNameOf(read.path),
+    path: read.path,
     ...(width === undefined ? {} : { width }),
     ...(height === undefined ? {} : { height }),
   }

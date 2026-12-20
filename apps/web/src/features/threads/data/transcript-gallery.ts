@@ -27,6 +27,7 @@ export type GalleryEntry = {
   id: string
   turnId: string
   alt: string
+  path?: string | undefined
   source: GallerySource
   folded: boolean
 }
@@ -44,6 +45,7 @@ const isLocalPath = (destination: string): boolean =>
 const attachmentImageOf = (attachment: Attachment): Found => ({
   id: attachment.id,
   alt: attachment.name,
+  ...(attachment.source === undefined ? {} : { path: attachment.source }),
   source: { kind: EGallerySource.Attachment, attachment },
 })
 
@@ -58,13 +60,20 @@ const inlineImageOf = (args: {
   const captured = attachments.find((attachment) => attachment.source === image.path)
   if (captured !== undefined) {
     if (!attachmentIsImage(captured)) return []
-    return [{ ...attachmentImageOf(captured), alt: image.alt || captured.name || image.path }]
+    return [
+      {
+        ...attachmentImageOf(captured),
+        alt: image.alt || captured.name || image.path,
+        path: image.path,
+      },
+    ]
   }
   if (!isLocalPath(image.path)) return []
   return [
     {
       id: image.path,
       alt: image.alt || image.path,
+      path: image.path,
       source: { kind: EGallerySource.Context, path: image.path },
     },
   ]
@@ -89,6 +98,7 @@ const segmentImagesOf = (segment: Segment): Found[] => {
     return segment.images.map((image) => ({
       id: image.id,
       alt: image.alt,
+      ...(image.path === undefined ? {} : { path: image.path }),
       source: { kind: EGallerySource.Picture, picture: image.picture },
     }))
   if (segment.kind === ESegmentKind.Message)

@@ -5,12 +5,20 @@ import type { RemoteBatch, RemoteEvent } from './types'
 export type AppendResult =
   | 'stored'
   | 'duplicate'
+  | 'declined'
   | {
       stored: boolean
+      /** `true` when the batch is a verified duplicate of rows the store already has. */
+      duplicate?: boolean | undefined
       /** The cursor the store assigned to the last event in the batch, for a reader to resume at. */
       cursor?: number | undefined
     }
 
+type AppendOutcome = {
+  stored: boolean
+  duplicate?: boolean | undefined
+  cursor?: number | undefined
+}
 export type EventBatchHandlerOptions = HandlerAuth & {
   /**
    * Write one batch. Key the rows on `(streamId, row id)` from `batchRowsOf` so a resent row is a
@@ -26,23 +34,34 @@ export type BatchRow = {
   event: RemoteEvent
 }
 
+/** The row id a batch row keys on, also through an older `{ type: 'event', event: row }` envelope. */
+export const rowIdOf = (event: RemoteEvent): string | undefined => {
+  if (typeof event.id === 'string') return event.id
+  if (event.type !== 'event') return undefined
+  const inner = (event as { event?: { id?: unknown } }).event
+  return typeof inner?.id === 'string' ? inner.id : undefined
+}
+
 /**
  * Expand a batch into rows with a stable id. Key each stored row on `(streamId, id)`: a sink that
  * sends its durable log again after a restart carries the same ids, so nothing is stored twice.
  */
 export const batchRowsOf = (batch: RemoteBatch): BatchRow[] =>
   batch.events.map((event, index) => ({
-    id: event.id ?? `${batch.epoch ?? ''}:${String(batch.seq)}:${String(index)}`,
+    id: rowIdOf(event) ?? `${batch.epoch ?? ''}:${String(batch.seq)}:${String(index)}`,
     event,
   }))
 
-const outcomeOf = (result: AppendResult): { stored: boolean; cursor?: number | undefined } =>
-  typeof result === 'string'
-    ? { stored: result === 'stored' }
-    : {
-        stored: result.stored,
-        ...(result.cursor === undefined ? {} : { cursor: result.cursor }),
-      }
+const outcomeOf = (result: AppendResult): AppendOutcome => {
+  if (result === 'stored') return { stored: true }
+  if (result === 'duplicate') return { stored: false, duplicate: true }
+  if (result === 'declined') return { stored: false, duplicate: false }
+  return {
+    stored: result.stored,
+    duplicate: result.duplicate === true,
+    ...(result.cursor === undefined ? {} : { cursor: result.cursor }),
+  }
+}
 
 /** A fetch handler that stores event batches in your database, for a sandbox that owns the loop. */
 export const eventBatchHandler = (options: EventBatchHandlerOptions) => {

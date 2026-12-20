@@ -61,6 +61,7 @@ const redactedFieldOf = (args: {
 }
 
 const redactedBodyOf = (args: { body: Body; redact: Redact; options: RedactBodyOptions }): Body => {
+  if (args.body.type === 'tool-called' && args.options.keepToolInput === true) return args.body
   const source = recordOf(args.body)
   const out: Record<string, unknown> = { ...source }
   for (const key of keysOf(source)) {

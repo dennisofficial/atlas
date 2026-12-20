@@ -12,6 +12,8 @@ import {
   canStep,
   counterLabelOf,
   keyDeltaOf,
+  type PathParts,
+  shownPathOf,
   steppedIndex,
   swipeDeltaOf,
 } from './image-carousel-model'
@@ -19,6 +21,7 @@ import {
 export interface CarouselImage {
   id: string
   alt: string
+  path?: string | undefined
   src?: string | undefined
   failed?: boolean | undefined
 }
@@ -33,6 +36,44 @@ export interface ImageCarouselDialogProps {
 }
 
 type SwipeStart = { x: number; y: number; pointers: number }
+
+function CarouselPath({ parts }: { parts: PathParts }) {
+  return (
+    <p
+      data-carousel-path
+      title={`${parts.folder}${parts.file}`}
+      className="flex min-w-0 font-mono text-xs text-muted-foreground"
+    >
+      <span className="truncate">{parts.folder}</span>
+      <span className="shrink-0">{parts.file}</span>
+    </p>
+  )
+}
+
+function CarouselHeader({
+  image,
+  counter,
+}: {
+  image: CarouselImage | undefined
+  counter: string | null
+}) {
+  const parts = image === undefined ? null : shownPathOf(image)
+  return (
+    <div className="flex min-w-0 items-baseline gap-3 pr-8">
+      {counter === null ? null : (
+        <p data-carousel-counter className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {counter}
+        </p>
+      )}
+      <div className="flex min-w-0 flex-col gap-1">
+        <DialogTitle data-carousel-title className="truncate text-sm leading-tight">
+          {image?.alt ?? 'Image'}
+        </DialogTitle>
+        {parts === null ? null : <CarouselPath parts={parts} />}
+      </div>
+    </div>
+  )
+}
 
 function CarouselStage({
   image,
@@ -114,18 +155,10 @@ export function ImageCarouselDialog({
         finalFocus={restoreFocus}
         onKeyDown={handleKeyDown}
       >
-        <DialogTitle className="sr-only">{current?.alt ?? 'Image'}</DialogTitle>
-        {counter === null ? null : (
-          <p
-            data-carousel-counter
-            className="absolute top-3.5 left-4 text-xs text-muted-foreground tabular-nums"
-          >
-            {counter}
-          </p>
-        )}
+        <CarouselHeader image={current} counter={counter} />
         <div
           data-carousel-stage
-          className="relative mt-6 h-[75vh]"
+          className="relative h-[75vh]"
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}

@@ -1,5 +1,5 @@
+import { rowIdOf } from './server'
 import type { RemoteBatch, RemoteEvent } from './types'
-
 export type AcceptResult = 'stored' | 'duplicate'
 
 type Reader = { index: number; lagged: boolean }
@@ -8,6 +8,8 @@ type Stream = {
   events: RemoteEvent[]
   base: number
   ids: Set<string>
+  idOrder: string[]
+  lastRowSeq: number | undefined
   epochs: Map<string, number>
   touched: number
   readers: Set<Reader>
@@ -49,6 +51,14 @@ const RETAINED_FACTOR = 4
 
 const DEFAULT_MAX_STREAMS = 100
 
+const rowSeqOf = (event: RemoteEvent): number | undefined => {
+  const seq = (event as { seq?: unknown }).seq
+  if (typeof seq === 'number') return seq
+  if (event.type !== 'event') return undefined
+  const inner = (event as { event?: { seq?: unknown } }).event
+  return typeof inner?.seq === 'number' ? inner.seq : undefined
+}
+
 const laggedEventOf = (args: { dropped: number }): RemoteEvent => ({
   type: 'stream-error',
   message: 'The reader fell too far behind and missed events.',
@@ -60,6 +70,7 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
   const maxEvents = options.maxEventsPerStream ?? DEFAULT_MAX_EVENTS
   const maxRetained = Math.max(maxEvents, options.maxRetainedEvents ?? maxEvents * RETAINED_FACTOR)
   const maxStreams = options.maxStreams ?? DEFAULT_MAX_STREAMS
+  const rememberedIds = Math.max(maxRetained, maxEvents * RETAINED_FACTOR)
   const streams = new Map<string, Stream>()
   const waiters = new Set<Waiter>()
   let closed = false
@@ -77,6 +88,8 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
       events: [],
       base: 0,
       ids: new Set(),
+      idOrder: [],
+      lastRowSeq: undefined,
       epochs: new Map(),
       touched: clock,
       readers: new Set(),
@@ -105,8 +118,6 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
     const keepFrom = Math.max(hardFloor, Math.min(normalFloor, slowestReader(stream)))
     const drop = keepFrom - stream.base
     if (drop > 0) {
-      for (const event of stream.events.slice(0, drop))
-        if (event.id !== undefined) stream.ids.delete(event.id)
       stream.events.splice(0, drop)
       stream.base += drop
     }
@@ -121,10 +132,24 @@ export const createEventHub = (options: RemoteEventHubOptions = {}): RemoteEvent
       if (batch.seq <= last) return 'duplicate'
       stream.epochs.set(epoch, batch.seq)
       stream.touched = clock += 1
-      const fresh = batch.events.filter(
-        (event) => event.id === undefined || !stream.ids.has(event.id),
-      )
-      for (const event of fresh) if (event.id !== undefined) stream.ids.add(event.id)
+      const fresh: RemoteEvent[] = []
+      for (const event of batch.events) {
+        const id = rowIdOf(event)
+        const seq = rowSeqOf(event)
+        if (seq !== undefined && stream.lastRowSeq !== undefined && seq <= stream.lastRowSeq)
+          continue
+        if (seq !== undefined) stream.lastRowSeq = seq
+        if (id === undefined) fresh.push(event)
+        else if (!stream.ids.has(id)) {
+          stream.ids.add(id)
+          stream.idOrder.push(id)
+          fresh.push(event)
+        }
+      }
+      while (stream.idOrder.length > rememberedIds) {
+        const oldest = stream.idOrder.shift()
+        if (oldest !== undefined) stream.ids.delete(oldest)
+      }
       stream.events.push(...fresh)
       trim(stream)
       wakeAll()

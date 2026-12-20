@@ -12,6 +12,7 @@ import {
   type UiStreamOptions,
   type UiStreamSource,
 } from './ui-chunks'
+import { streamNoticeOf } from './stream-notice'
 
 const recordOf = (item: { type: string }): RecordEvent | undefined => {
   const row = rowOf(item as UiEvent)
@@ -26,13 +27,27 @@ const itemsOf = async function* (events: UiStreamSource): AsyncGenerator<{ type:
   yield* events
 }
 
-const streamedRows = async (events: UiStreamSource): Promise<RecordEvent[]> => {
+const streamedRows = async (
+  events: UiStreamSource,
+): Promise<{ rows: RecordEvent[]; notices: ChatMessage[] }> => {
   const rows: RecordEvent[] = []
+  const notices: ChatMessage[] = []
+  let index = 0
   for await (const item of itemsOf(events)) {
+    const notice = streamNoticeOf(item)
+    if (notice !== undefined) {
+      const id = (item as { id?: unknown }).id
+      notices.push({
+        id: typeof id === 'string' ? `notice-${id}` : `notice-${String(index)}`,
+        role: 'assistant',
+        parts: [{ type: 'text', text: notice }],
+      })
+    }
+    index += 1
     const row = recordOf(item)
     if (row !== undefined) rows.push(row)
   }
-  return rows
+  return { rows, notices }
 }
 
 /**
@@ -43,9 +58,12 @@ export const uiMessagesOf = async (
   events: UiStreamSource,
   options: UiStreamOptions = {},
 ): Promise<ChatMessage[]> => {
-  const rows = Array.isArray(events) ? rowsOf(events) : await streamedRows(events)
-  const status = options.status ?? statusOfRows(rows)
-  const { messages } = projectChat({ rows, status, options })
-  if (options.redact === undefined) return messages
-  return redactMessages({ messages, redact: options.redact })
+  const read = Array.isArray(events)
+    ? { rows: rowsOf(events), notices: [] as ChatMessage[] }
+    : await streamedRows(events)
+  const status = options.status ?? statusOfRows(read.rows)
+  const { messages } = projectChat({ rows: read.rows, status, options })
+  const all = [...messages, ...read.notices]
+  if (options.redact === undefined) return all
+  return redactMessages({ messages: all, redact: options.redact })
 }

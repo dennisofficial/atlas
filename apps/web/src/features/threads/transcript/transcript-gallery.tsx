@@ -106,7 +106,12 @@ export function TranscriptGallery({
 
   const images = useMemo<readonly CarouselImage[]>(() => {
     if (index < 0) return shown?.fallback == null ? [] : [shown.fallback]
-    return entries.map((entry) => ({ id: entry.id, alt: entry.alt, ...loads.get(entry.key) }))
+    return entries.map((entry) => ({
+      id: entry.id,
+      alt: entry.alt,
+      path: entry.path,
+      ...loads.get(entry.key),
+    }))
   }, [entries, loads, shown, index])
 
   const handleIndexChange = (next: number) => {

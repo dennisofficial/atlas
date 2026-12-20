@@ -85,6 +85,48 @@ describe('galleryOf', () => {
     ])
   })
 
+  it('keeps the path of each image the agent showed', () => {
+    const named: TranscriptItem[] = [
+      { kind: ETranscriptKind.User, id: 'u1', text: 'look', attachments: [shot] },
+      {
+        kind: ETranscriptKind.Tools,
+        id: 't1',
+        calls: [
+          {
+            id: 'call-1',
+            kind: EToolKind.Read,
+            state: EToolState.Done,
+            label: 'read',
+            work: {
+              action: EWorkAction.Read,
+              path: null,
+              running: false,
+              failed: false,
+              live: 'Reading a file',
+            },
+            image: { id: 'call-1#image', picture, alt: 'read.png', path: '/work/read.png' },
+          },
+        ],
+      },
+      {
+        kind: ETranscriptKind.Agent,
+        id: 'a1',
+        text: 'Here ![Variant A](/work/plot.png) and ![Variant B](mocks/b.png)',
+        streaming: false,
+        attachments: [captured],
+      },
+    ]
+
+    expect(
+      galleryOf(turnsOf({ items: named, working: false })).map((entry) => [entry.alt, entry.path]),
+    ).toEqual([
+      ['shot.png', undefined],
+      ['read.png', '/work/read.png'],
+      ['Variant A', '/work/plot.png'],
+      ['Variant B', 'mocks/b.png'],
+    ])
+  })
+
   it('keeps one entry when a turn shows the same image twice', () => {
     const twice: TranscriptItem[] = [
       { kind: ETranscriptKind.User, id: 'u1', text: 'hi' },
