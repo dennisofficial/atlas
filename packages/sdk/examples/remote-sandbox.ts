@@ -48,7 +48,7 @@ const rowsAfter = (after: number): RemoteStoredEvent[] => stored.filter((row) =>
 const localFetch =
   (handler: (request: Request) => Promise<Response>) =>
   (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
-    handler(input instanceof Request ? input : new Request(input, init))
+    handler(input instanceof Request ? input : new Request(String(input), init))
 
 const sink = durableEventSink({
   url: 'https://app.example.com/api/agent/events',

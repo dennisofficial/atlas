@@ -224,3 +224,18 @@ test('close must clear an outstanding retry sleep so the process can finish', as
   expect(result.stdout).toContain('closed')
   expect(result.result).toBe('exited 0')
 })
+
+test('pending counts the rows a declined batch is still retrying', async () => {
+  const handler = eventBatchHandler({ append: () => ({ stored: false }) })
+  const sink = durableEventSink({
+    agent: { history: async () => [row(1), row(2)] },
+    url: 'http://app.test',
+    streamId: 't1',
+    intervalMs: 0,
+    retryDelayMs: 50,
+    fetch: async (url, init) => handler(new Request(String(url), init)),
+  })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(sink.stats()).toMatchObject({ cursor: 0, pending: 2 })
+  await sink.close({ timeoutMs: 10 })
+})

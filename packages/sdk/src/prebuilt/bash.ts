@@ -6,13 +6,15 @@ import {
 } from '@dltech/atlas-tools/shell-launcher'
 import type { AgentFileSystemPort, ProcessPort } from '@dltech/atlas-core'
 import { tool, type ToolSet } from 'ai'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 
+import { sessionOf } from '../sandbox/files-adapter'
 import { AgentFileSystemAdapter } from '../sandbox/ports/agent-files'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 import { readRootsOf } from '../sandbox/ports/roots'
-import type { SandboxSession } from '../sandbox/types'
+import type { SandboxProvider, SandboxSession } from '../sandbox/types'
 import { invokeTool } from './invoke'
 
 const localProcesses = new LocalProcessPort()
@@ -20,7 +22,11 @@ const localProcesses = new LocalProcessPort()
 const inputSchema = z.object({
   command: z.string().min(1).describe('The command line to run.'),
   description: z.string().min(1).optional().describe('What the command does, in a few words.'),
-  workdir: z.string().min(1).optional().describe('The directory to run in. Defaults to the root.'),
+  workdir: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The directory to run in, relative to the root. Defaults to the root.'),
   timeoutMs: z.number().int().positive().optional().describe('Kill the command after this long.'),
 })
 
@@ -60,6 +66,40 @@ const bashInputOf = (
     : { timeoutMs: input.timeoutMs ?? fallbackTimeoutMs }),
 })
 
+type WorkdirResult = { ok: true; workdir?: string | undefined } | { ok: false; reason: string }
+
+const workdirOf = (args: { root: string; workdir?: string | undefined }): WorkdirResult => {
+  if (args.workdir === undefined) return { ok: true }
+  const workdir = resolve(args.root, args.workdir)
+  const rel = relative(args.root, workdir)
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return {
+      ok: false,
+      reason: `workdir ${args.workdir} is outside ${args.root}, so the command cannot run there`,
+    }
+  }
+  return { ok: true, workdir }
+}
+
+const invokeBash = async (args: {
+  definition: Parameters<typeof invokeTool>[0]['definition']
+  input: ReturnType<typeof bashInputOf> & { workdir?: string | undefined }
+  root: string
+  signal?: AbortSignal | undefined
+}): Promise<string> => {
+  const workdir = workdirOf({ root: args.root, workdir: args.input.workdir })
+  if (!workdir.ok) throw new Error(workdir.reason)
+  return await invokeTool({
+    definition: args.definition,
+    input: {
+      ...args.input,
+      ...(workdir.workdir === undefined ? {} : { workdir: workdir.workdir }),
+    },
+    root: args.root,
+    signal: args.signal,
+  })
+}
+
 /**
  * Run shell commands with `bash -lc`, in `cwd` or through a sandbox session, honouring the AI SDK
  * abort signal. Background shells and live input are not available outside Atlas Cloud.
@@ -68,7 +108,7 @@ export const bashTool = (options: {
   cwd?: string | undefined
   timeoutMs?: number | undefined
   env?: Record<string, string | undefined> | undefined
-  sandbox?: SandboxSession | undefined
+  sandbox?: SandboxProvider | SandboxSession | undefined
 }): ToolSet => {
   const env = Object.fromEntries(
     Object.entries(options.env ?? {}).filter(
@@ -80,12 +120,12 @@ export const bashTool = (options: {
       'Run a shell command and return its exit code and output. The sandbox shell is bash.',
     inputSchema,
     execute: async (input, { abortSignal }) => {
-      const sandbox = options.sandbox
+      const sandbox = options.sandbox === undefined ? undefined : sessionOf(options.sandbox)
       sandbox?.touch()
       try {
         if (sandbox === undefined) {
           const root = options.cwd ?? process.cwd()
-          return await invokeTool({
+          return await invokeBash({
             definition: bashOf({
               files: new AgentFileSystemAdapter(new LocalFileSystemPort({ root }), root),
               processes: localProcesses,
@@ -98,7 +138,7 @@ export const bashTool = (options: {
         }
         const files = await sandbox.files()
         const root = await sandbox.root()
-        return await invokeTool({
+        return await invokeBash({
           definition: bashOf({
             files: new AgentFileSystemAdapter(files, root, readRootsOf(files)),
             processes: await sandbox.processes(),

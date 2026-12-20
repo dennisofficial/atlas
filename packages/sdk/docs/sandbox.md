@@ -83,7 +83,7 @@ const sandbox = unprivileged({
 })
 ```
 
-`read`, `grep`, `glob`, `sandboxFiles` and `instructionsPlugin` accept an absolute path in a read root. A read root keeps the same symlink check as the workspace: a link that leaves its root is refused. A write resolves the last link too, so a dangling link inside the workspace cannot create a file outside it. `grep` follows no link, even one that stays inside the root. `local` takes `readRoots` too, so you can try the same layout without changing the uid.
+`read`, `grep`, `glob`, `sandboxFiles` and `instructionsPlugin` accept an absolute path in a read root. A read root keeps the same symlink check as the workspace: a link that leaves its root is refused. A write resolves the last link too, so a dangling link inside the workspace cannot create a file outside it. `grep`'s directory walk follows no symlink, even one that stays inside the root; an explicit symlinked path you pass it is read. `local` takes `readRoots` too, so you can try the same layout without changing the uid.
 
 `sandboxFiles({ sandbox, projectDirectory })` maps host paths under `projectDirectory` to the workspace root. A path that is already inside the workspace root passes through unchanged, so the instructions and skills plugins work when the workspace is nested under `process.cwd()`. Set `projectDirectory` when the workspace is not under `process.cwd()`.
 

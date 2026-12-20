@@ -102,9 +102,10 @@ run in your process; there is no daemon.
     first line. Omit it to start at line 1, and `limit` defaults to 2000 lines. When the file has
     more lines than the page, the result appends a note naming the next `offset`.
   - `grep({ pattern, path?, glob?, caseInsensitive?, context?, headLimit?, offset? })` searches with a
-    JavaScript regular expression, keeps `path:line:text`, and defaults to `**/*` and 100 matches.
-    Set `headLimit` to change the match limit and page with `offset`; when more matches remain, the
-    result says so and names the next `offset`.
+    JavaScript regular expression, keeps `path:line:text`, and defaults to `**/*` and 250 matches.
+    Set `headLimit` to change the match limit and page with `offset`, which skips that many matches
+    and is 0-based: `offset: 250` starts at match 251. When more matches remain, the result names
+    the next `offset`.
   - `glob({ pattern, path? })` lists files under the root that match, such as `**/*.ts`.
   - `write({ path, content })` writes the whole file and creates the directories above it.
   - `edit({ path, oldString, newString, replaceAll? })` replaces one exact, unique string and fails
@@ -114,8 +115,9 @@ run in your process; there is no daemon.
 - `bashTool({ cwd, timeoutMs?, env? })` returns a `ToolSet` with one entry, `bash`. It runs
   `bash -lc` in `cwd`, returns the exit code and the last 30,000 characters of output, and kills the
   process group on abort or after `timeoutMs` (120000 by default, 600000 at most). A timed-out
-  command says it was killed and names `timeoutMs`. Background shells and live stdin are not
-  available; the schema has no `background` or `input` field.
+  command says it was killed and names `timeoutMs`. The model can pass `workdir`, which resolves
+  against `cwd`; a missing directory, or one outside `cwd`, is reported with a reason. Background
+  shells and live stdin are not available; the schema has no `background` or `input` field.
 
 ```ts
 import { bashTool, fileTools } from '@byatlas/agent-sdk/tools'
@@ -128,7 +130,7 @@ const tools = {
 
 `cwd` is a starting directory, not a sandbox. A shell command runs with your process permissions; the `fileTools` root does not restrict it. Only expose the tools your application needs.
 
-Both functions accept a `sandbox` session instead of `cwd` and `root`. The tools then run through the sandbox's `FileSystemPort` and `ProcessPort`. See [Run tools in a sandbox](./sandbox.md).
+Both functions accept a provider such as `local(...)`, or a session from `createSandboxSession`, as `sandbox`, instead of `cwd` and `root`. The tools then run through the sandbox's `FileSystemPort` and `ProcessPort`. See [Run tools in a sandbox](./sandbox.md).
 
 ```ts
 import { createSandboxSession, unprivileged } from '@byatlas/agent-sdk/sandbox'

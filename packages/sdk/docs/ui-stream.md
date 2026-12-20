@@ -114,6 +114,8 @@ Create the stream before `agent.send`. The stream subscribes to the hub during c
 Stock `useChat` does not post `{ text }`. Its `DefaultChatTransport` posts `{ id, messages, trigger, messageId }`, so read the last user message instead, or set `prepareSendMessagesRequest` to send `{ text }` yourself:
 
 ```ts
+import { DefaultChatTransport } from 'ai'
+
 const transport = new DefaultChatTransport({
   api: '/api/chat',
   prepareSendMessagesRequest: ({ messages }) => ({
@@ -191,7 +193,7 @@ cp node_modules/@byatlas/agent-sdk/examples/ui-stream.ts .
 bun ui-stream.ts
 ```
 
-The response header reads `v1`, the printed text is the saved reply, and a second run replays it with no model call.
+The first run prints the model's reply and stores the thread under `./threads`. Run it again: it prints the same reply from the store, with no model call. Its `GET` route returns the same rows as a stream, and the response header reads `v1`.
 
 ## Test the route without a key
 

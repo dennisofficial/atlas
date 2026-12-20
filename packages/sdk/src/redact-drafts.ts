@@ -68,6 +68,11 @@ const redactedBodyOf = (args: { body: Body; redact: Redact; options: RedactBodyO
     }
   if (body.type === 'approval-requested')
     return { ...body, reason: textOf(body.reason, redact, 'text') }
+  if (body.type === 'run-failed')
+    return {
+      ...body,
+      failure: { ...body.failure, message: textOf(body.failure.message, redact, 'text') },
+    }
   if (body.type === 'tool-parked')
     return {
       ...body,
