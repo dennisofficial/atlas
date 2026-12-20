@@ -11,6 +11,14 @@ A model call is the slow, paid, non-deterministic part of a test. Replace it wit
 ```ts
 import { createAgent } from '@byatlas/agent-sdk'
 import { scriptedModel } from '@byatlas/agent-sdk/testing'
+import { tool } from 'ai'
+import { z } from 'zod'
+
+const weather = tool({
+  description: 'Read the weather for one city.',
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => `${city}: sunny`,
+})
 
 const agent = createAgent({
   model: scriptedModel([
