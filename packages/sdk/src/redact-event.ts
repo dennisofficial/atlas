@@ -52,7 +52,7 @@ const messageOfCause = (cause: unknown): string => {
 }
 
 const redactedFailureOf = (failure: RunFailure, redact: Redact): RunFailure =>
-  redactValue({ redact, value: failure, kind: 'text' }) as RunFailure
+  redactValue({ redact, value: failure, kind: 'text', keepIdentityKeys: true }) as RunFailure
 
 const redactedOutcomeOf = (outcome: TurnOutcome, redact: Redact): TurnOutcome => {
   if (outcome.status === ETurnStatus.Paused)

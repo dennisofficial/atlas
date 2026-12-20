@@ -1,3 +1,5 @@
+import { isIdentityKey } from './identity-keys'
+
 /** What a redacted value is: assistant text, reasoning, or a tool call's input or output. */
 export type RedactKind = 'text' | 'reasoning' | 'tool-input' | 'tool-output'
 
@@ -23,12 +25,16 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
   return prototype === Object.prototype || prototype === null
 }
 
-/** Run every string inside a value through a redactor, keeping its shape and its other values. */
+/**
+ * Run every string inside a value through a redactor, keeping its shape and its other values. With
+ * `keepIdentityKeys`, the keys of the top-level object are left alone, so an id never changes.
+ */
 export const redactValue = (args: {
   redact: Redact
   value: unknown
   kind: RedactKind
   toolName?: string | undefined
+  keepIdentityKeys?: boolean | undefined
 }): unknown => {
   const walk = (value: unknown, depth: number): unknown => {
     if (typeof value === 'string') {
@@ -40,7 +46,12 @@ export const redactValue = (args: {
     if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
     if (!isPlainRecord(value)) return value
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, walk(item, depth + 1)]),
+      Object.entries(value).map(([key, item]) => [
+        key,
+        depth === 0 && args.keepIdentityKeys === true && isIdentityKey(key)
+          ? item
+          : walk(item, depth + 1),
+      ]),
     )
   }
   return walk(args.value, 0)

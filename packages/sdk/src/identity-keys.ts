@@ -1,0 +1,48 @@
+/**
+ * The keys that name a row, order it or pair it. Neither the redactor nor the truncation changes
+ * them, so a call stays paired with its result and a reader can still dedup the row.
+ */
+export const IDENTITY_KEYS: ReadonlySet<string> = new Set([
+  'type',
+  'id',
+  'seq',
+  'threadId',
+  'runId',
+  'parentRunId',
+  'depth',
+  'at',
+  'epoch',
+  'prevHash',
+  'callId',
+  'callIds',
+  'toolCallId',
+  'requestId',
+  'requestInboxId',
+  'targetInboxId',
+  'inboxId',
+  'agentId',
+  'shellId',
+  'bootId',
+  'serviceId',
+  'subscriptionId',
+  'grantId',
+  'incidentId',
+  'turnId',
+  'wakeId',
+  'eventId',
+  'workflowRunId',
+  'messageId',
+  'modelId',
+  'providerId',
+  'clientId',
+  'instanceId',
+  'senderSessionId',
+  'bySessionId',
+  'failureSeq',
+  'anchorSeq',
+  'fromSeq',
+  'throughSeq',
+  'toSeq',
+])
+
+export const isIdentityKey = (key: string): boolean => IDENTITY_KEYS.has(key)

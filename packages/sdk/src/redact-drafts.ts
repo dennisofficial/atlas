@@ -1,23 +1,27 @@
-import type { EventDraft, RecordEvent } from '@dltech/atlas-core'
+import { eventBodySchema, type EventDraft, type RecordEvent } from '@dltech/atlas-core'
 
-import { allowedFieldsOf, ENVELOPE_FIELDS } from './event-policy-fields'
+import { allowedFieldsOf } from './event-policy-fields'
+import { isIdentityKey } from './identity-keys'
 import { noRedaction, redactText, redactValue, type Redact, type RedactKind } from './redact'
+import { fittedBodyOf } from './redact-fit'
 
 type Body = EventDraft | RecordEvent
 
 type RedactBodyOptions = {
   /** Leave the operational tool call input raw, because the loop replays it after a restart. */
   keepToolInput?: boolean | undefined
+  /** The schema a redacted row must still satisfy, so a protocol value never becomes invalid. */
+  accepts?: ((body: unknown) => boolean) | undefined
 }
 
-const NEVER_REDACTED: ReadonlySet<string> = new Set(['type', ...ENVELOPE_FIELDS])
-
 const recordOf = (value: unknown): Record<string, unknown> => value as Record<string, unknown>
+
+const coreAccepts = (body: unknown): boolean => eventBodySchema.safeParse(body).success
 
 /** The fields the event-policy table names, plus every own payload field, so no kind can skip one. */
 const keysOf = (body: Record<string, unknown>): readonly string[] =>
   [...new Set([...allowedFieldsOf(String(body['type'])), ...Object.keys(body)])].filter(
-    (key) => !NEVER_REDACTED.has(key),
+    (key) => !isIdentityKey(key),
   )
 
 const kindOf = (args: { type: string; key: string }): RedactKind => {
@@ -36,6 +40,7 @@ const redactedPartsOf = (value: unknown, redact: Redact): unknown => {
       redact,
       value: record,
       kind: record['type'] === 'reasoning' ? 'reasoning' : 'text',
+      keepIdentityKeys: true,
     })
   })
 }
@@ -83,14 +88,17 @@ export const redactedBody = <T extends Body>(args: {
   body: T
   redact: Redact | undefined
   keepToolInput?: boolean | undefined
+  accepts?: ((body: unknown) => boolean) | undefined
 }): T => {
   const redact = args.redact ?? noRedaction
   if (redact === noRedaction) return args.body
-  return redactedBodyOf({
+  const accepts = args.accepts ?? coreAccepts
+  const redacted = redactedBodyOf({
     body: args.body,
     redact,
-    options: { keepToolInput: args.keepToolInput },
-  }) as T
+    options: { keepToolInput: args.keepToolInput, accepts },
+  })
+  return fittedBodyOf({ original: args.body, redacted, accepts }) as T
 }
 
 /** Apply a redactor to every stored field that can hold a secret. */
@@ -98,12 +106,23 @@ export const redactedDrafts = (args: {
   drafts: readonly EventDraft[]
   redact: Redact | undefined
   keepToolInput?: boolean | undefined
+  accepts?: ((body: unknown) => boolean) | undefined
 }): readonly EventDraft[] => {
   const redact = args.redact ?? noRedaction
   if (redact === noRedaction) return args.drafts
-  return args.drafts.map((body) =>
-    redactedBodyOf({ body, redact, options: { keepToolInput: args.keepToolInput } }),
-  ) as readonly EventDraft[]
+  const accepts = args.accepts ?? coreAccepts
+  return args.drafts.map(
+    (body) =>
+      fittedBodyOf({
+        original: body,
+        redacted: redactedBodyOf({
+          body,
+          redact,
+          options: { keepToolInput: args.keepToolInput, accepts },
+        }),
+        accepts,
+      }) as EventDraft,
+  )
 }
 
 /** Redact the one field a stored row keeps raw: a tool call's input, which the loop replays. */
