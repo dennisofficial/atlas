@@ -87,6 +87,12 @@ describe('context and discretion', () => {
     expect(text).not.toContain('xychart-beta')
   })
 
+  it('keeps images out of sentences and puts compared images in a table', () => {
+    const text = new OutputShapeFragment().text()
+    expect(text).toContain('Put each image on its own line')
+    expect(text).toContain('side by side in a table')
+  })
+
   it('offers rotation between tasks rather than between tool calls', () => {
     const text = new FeaturesFragment().text()
     expect(text).toContain('`rotate_context` is optional')
