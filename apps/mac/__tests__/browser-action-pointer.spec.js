@@ -76,6 +76,48 @@ describe('click and hover', () => {
     expect(state.inputs.at(-1)).toMatchObject({ x: 120, y: 240 })
   })
 
+  test('aims again at the ref right before it presses, without scrolling the page back', async () => {
+    const { contents, state } = fakeContents()
+    const points = [
+      { x: 120, y: 240, describe: 'button "Sign in"' },
+      { x: 120, y: 90, describe: 'button "Sign in"' },
+    ]
+    state.points = points
+    const pointer = pointerOf()
+    const result = await runBrowserAction({
+      webContents: contents,
+      input: { action: 'click', ref: 'e7' },
+      onPointer: pointer,
+    })
+    expect(result.ok).toBe(true)
+    expect(state.worldCalls.filter((call) => call.name === 'resolvePoint')).toEqual([
+      { name: 'resolvePoint', args: [{ ref: 'e7', keepScroll: false }] },
+      { name: 'resolvePoint', args: [{ ref: 'e7', keepScroll: true }] },
+    ])
+    expect(state.inputs).toEqual([
+      { type: 'mouseMove', x: 120, y: 240 },
+      { type: 'mouseMove', x: 120, y: 90 },
+      { type: 'mouseDown', x: 120, y: 90, button: 'left', clickCount: 1 },
+      { type: 'mouseUp', x: 120, y: 90, button: 'left', clickCount: 1 },
+    ])
+    expect(pointer.moves.at(-1)).toEqual({ phase: 'click', x: 120, y: 90 })
+  })
+
+  test('does not press when the ref is covered by the time it would', async () => {
+    const { contents, state } = fakeContents()
+    const points = [
+      { x: 120, y: 240, describe: 'button "Sign in"' },
+      { error: 'Ref e7 is covered by another element' },
+    ]
+    state.points = points
+    const result = await runBrowserAction({
+      webContents: contents,
+      input: { action: 'click', ref: 'e7' },
+    })
+    expect(result).toEqual({ ok: false, message: 'Ref e7 is covered by another element' })
+    expect(inputTypesOf(state)).toEqual(['mouseMove'])
+  })
+
   test('reports a ref that cannot be clicked', async () => {
     const { contents, state } = fakeContents()
     state.point = { error: 'Ref e7 is covered by another element' }

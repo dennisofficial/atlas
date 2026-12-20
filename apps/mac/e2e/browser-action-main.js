@@ -5,6 +5,7 @@ import { app } from 'electron'
 import { runBackgroundChecks, runHiddenChecks } from './browser-action-background.js'
 import { FORM_PAGE } from './browser-action-form-page.js'
 import { runFormChecks } from './browser-action-forms.js'
+import { runScrollDuringClick } from './browser-action-scroll.js'
 import { openBrowserFixture } from './browser-action-pane.js'
 import { NEXT_PAGE, PAGE } from './browser-action-pages.js'
 import { refOf, sleep, valueOf, waitUntil } from './browser-action-support.js'
@@ -158,6 +159,8 @@ const run = async () => {
       script: 'document.getElementById("country").value',
       accept: (value) => value === 'ca',
     })
+
+    report.scrolledClick = await runScrollDuringClick({ webContents, runOne })
 
     report.reveal = await runOne({ action: 'click', ref: report.refs.reveal })
     await sleep(80)

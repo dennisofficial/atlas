@@ -85,12 +85,18 @@ const clickAction = ({ webContents, input, signal, onPointer, animate }) =>
     run: async (watch) => {
       const before = await baselineOf({ webContents, signal })
       const point = await pointOfRef({ webContents, input, signal })
+      const ref = refOf(input)
+      const aim =
+        ref === undefined
+          ? undefined
+          : () => refPointOf({ webContents, ref, signal, keepScroll: true })
       const outcome = await clickAt({
         webContents,
         input: targetInputOf({ input, point }),
         signal,
         onPointer,
         animate,
+        aim,
       })
       const head =
         point === undefined

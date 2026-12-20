@@ -75,17 +75,28 @@ const movePointer = async ({ webContents, point, signal, onPointer, guard, anima
   sendAt({ webContents, type: 'mouseMove', point })
 }
 
-export const clickAt = async ({ webContents, input, signal, onPointer, animate }) => {
+const sameSpot = (a, b) =>
+  Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y)
+
+export const clickAt = async ({ webContents, input, signal, onPointer, animate, aim }) => {
   const guard = createGuard({ webContents, signal })
   try {
     guard.check()
-    const point = await pointOf({ webContents, x: input?.x, y: input?.y, signal })
+    const start = await pointOf({ webContents, x: input?.x, y: input?.y, signal })
     guard.check()
-    await movePointer({ webContents, point, signal, onPointer, guard, animate })
+    await movePointer({ webContents, point: start, signal, onPointer, guard, animate })
     guard.check()
-    announce({ onPointer, phase: 'click', point })
+    announce({ onPointer, phase: 'click', point: start })
     await leadDelay({ ms: CLICK_LEAD_MS, animate, signal })
     guard.check()
+    const aimed = aim === undefined ? start : await aim()
+    guard.check()
+    const point = sameSpot(aimed, start) ? start : aimed
+    if (point !== start) {
+      announce({ onPointer, phase: 'move', point })
+      sendAt({ webContents, type: 'mouseMove', point })
+      announce({ onPointer, phase: 'click', point })
+    }
     let pressed = false
     try {
       sendAt({
