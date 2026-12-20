@@ -52,7 +52,17 @@ The input types come from the schemas the tools themselves validate with, so the
 
 An output is a runtime object the tool returns, so its type is declared next to the tool: `ToolOutputOf<'read'>` is the text, image or document shape, and `ToolOutputOf<'bash'>` is the foreground shape, with `exitCode`, `stdout`, `stderr` and `truncated`. The prebuilt bash runs in the foreground only, so the background and still-running arms of Atlas Cloud's shell have no part here. Use the map instead of copying a field list into your page.
 
-The prebuilt bash and file tools return that structured output from `execute`, and the model still reads the same prose it read before. The output carries that prose in a plain `modelText` field, so a JSON round trip of an AI SDK UI message keeps it, and `convertToModelMessages` sends the model the same text. `ToolOutputOf` therefore includes `modelText?: string`; it is optional because a stored row the Atlas loop wrote keeps the prose in the row's own `modelText` field instead. Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
+The prebuilt bash and file tools return that structured output from `execute`, and the model still reads the same prose it read before. The output carries that prose in a plain `modelText` field, so a JSON round trip of an AI SDK UI message keeps it. `ToolOutputOf` therefore includes `modelText?: string`; it is optional because a stored row the Atlas loop wrote keeps the prose in the row's own `modelText` field instead.
+
+Pass the same tools to the conversion, or the model receives the serialized output object, such as `{"command":"printf one","exitCode":0,"stdout":"one"}`, instead of `one`. Only the tool's `toModelOutput` produces the prose, and the AI SDK reads it from the `tools` you give it.
+
+```ts
+import { convertToModelMessages } from 'ai'
+
+const modelMessages = await convertToModelMessages(messages, { tools })
+```
+
+Calling `execute` directly now returns the object instead of a string: `output.exitCode`, not a sentence that contains the code. Passing the tools to `createAgent`, or to the AI SDK, keeps the model-facing text unchanged.
 
 `output-error` is the AI SDK's state for a tool that ran and failed: its `input` is a complete input or nothing. `isToolPart` validates a present input with the tool schema, so after the guard `part.input.path` is a string, not half an input.
 

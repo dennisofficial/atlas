@@ -22,6 +22,7 @@ const modelTextOf = async (args: {
   tools: ToolSet
   name: string
   input: Record<string, unknown>
+  withTools?: boolean | undefined
 }): Promise<{ text: string; replayed: string }> => {
   const tool = args.tools[args.name]
   if (tool?.execute === undefined || tool.toModelOutput === undefined)
@@ -50,12 +51,19 @@ const modelTextOf = async (args: {
       },
     ]),
   ) as UIMessage[]
-  const messages: ModelMessage[] = await convertToModelMessages(ui, { tools: args.tools })
+  const messages: ModelMessage[] =
+    args.withTools === false
+      ? await convertToModelMessages(ui)
+      : await convertToModelMessages(ui, { tools: args.tools })
   const content = messages.find((message) => message.role === 'tool')?.content
   const part = Array.isArray(content) ? content[0] : undefined
   const replayed = part !== undefined && 'output' in part ? part.output : undefined
-  if (replayed?.type !== 'text') throw new Error('not a text output')
-  return { text: original.value, replayed: replayed.value }
+  if (replayed === undefined || typeof replayed !== 'object' || replayed === null)
+    throw new Error('no replayed output')
+  const value = replayed as { type?: unknown; value?: unknown }
+  const text = value.type === 'text' ? value.value : JSON.stringify(value.value)
+  if (typeof text !== 'string') throw new Error('not a string output')
+  return { text: original.value, replayed: text }
 }
 
 describe('a built-in tool keeps the exact model text across a serialized UI history', () => {
@@ -83,6 +91,17 @@ describe('a built-in tool keeps the exact model text across a serialized UI hist
       const { text, replayed } = await modelTextOf({ tools, name: item.name, input: item.input })
       expect([item.name, replayed]).toEqual([item.name, text])
     }
+  })
+
+  test('a JSON round trip keeps the bytes only when the tools are passed', async () => {
+    const root = await rootOf()
+    const tools: ToolSet = { ...fileTools({ root }), ...bashTool({ cwd: root }) }
+    const input = { command: 'printf model-text' }
+    const kept = await modelTextOf({ tools, name: 'bash', input })
+    const lost = await modelTextOf({ tools, name: 'bash', input, withTools: false })
+
+    expect(kept.replayed).toBe(kept.text)
+    expect(lost.replayed).not.toBe(lost.text)
   })
 
   test('a read replays the numbered file contents, not its metadata', async () => {
