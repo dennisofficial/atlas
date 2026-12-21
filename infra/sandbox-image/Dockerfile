@@ -5,7 +5,9 @@ FROM node:22-trixie-slim
 
 # Browser-launch validations below run only on native builds: chrome dies under qemu when the
 # arm64 variant is cross-built from amd64 CI (GPU process launch failures, target signal 5),
-# while the downloads and installs work fine emulated.
+# while the downloads and installs work fine emulated. The workflow builds each platform on a
+# runner of its own architecture, so every leg's validations run; do not go back to cross-building
+# arm64, which also died with `qemu: uncaught target signal 4` in the vercel layer (run 50700670174).
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 
