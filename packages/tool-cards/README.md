@@ -43,8 +43,8 @@ Atlas Cloud's styled tool-call cards. It draws the headless `@dltech/atlas-tool-
 
 ### Build the registry
 
-- `buildRegistry({ outDir, baseUrl })`: walks the imports from each item's entries, rewrites Atlas specifiers, writes `<name>.json` and `registry.json`, and validates both with the pinned `shadcn/schema`. It returns the items and a map from each shipped path to its repo source.
-- The CLI: `bun scripts/build-registry.ts --out <dir> --base-url <origin>`.
+- `buildRegistry({ outDir, baseUrl, stockBaseUrl })`: walks the imports from each item's entries, rewrites Atlas specifiers, writes `<name>.json` and `registry.json`, and validates both with the pinned `shadcn/schema`. `stockBaseUrl` makes the stock items absolute URLs instead of bare names, for a registry served without ui.shadcn.com. It returns the items and a map from each shipped path to its repo source.
+- The CLI: `bun scripts/build-registry.ts --out <dir> --base-url <origin> [--stock-base <url>]`.
 
 ## Usage
 
@@ -63,6 +63,12 @@ export const Row = ({ view }: { view: ToolView }) => (
 - `packages/ui` never imports this package.
 - The registry module uses Bun and the filesystem. Never import `/registry` in a client bundle.
 - The registry JSON is generated. Never commit it.
+
+## Check the registry in a real app
+
+`bun run registry:smoke` builds the registry for `base-nova` and `radix-nova`, installs both into the committed fixture apps under `scripts/fixtures/apps` with the pinned shadcn CLI, then typechecks and builds each one. It needs `packages/sdk` built first (`bun run --cwd packages/sdk build`). The stock shadcn payloads are committed under `scripts/fixtures/registry` and refreshed with `bun scripts/refresh-registry-fixtures.ts`.
+
+The CLI asks ui.shadcn.com for the stock items, so `scripts/registry-smoke/redirect.cjs` preloads under Node and points those requests at the local fixture server. Any other host throws. CI runs it in the `check` job, after “build and smoke the sdk”.
 
 ## See also
 
