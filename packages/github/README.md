@@ -47,9 +47,10 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubAppInstallNoticeService` recommends the App for a repository with no App coverage and no
   hook, once per user and repository, and `dismiss` records that answer. `dismissedAmong({ userId,
   repoFullNames })` answers the dismissals in one read.
-- `GithubRepoTrackingService.trackingFor({ userId, repos })` answers coverage for each repo plus the
-  install url for every polled repo the user has not dismissed. `dismiss({ userId, repoFullName })`
-  records the dismissal. It reads both coverage sources once for the whole batch.
+- `GithubRepoTrackingService.trackingFor({ userId, repos })` answers coverage for each repo the
+  caller can reach — its own projects' repos and the repositories of PRs linked to its sessions —
+  plus the install url for every polled repo the user has not dismissed. `dismiss({ userId,
+  repoFullName })` records the dismissal. It reads both coverage sources once for the whole batch.
 
 ### Webhooks and delivery
 

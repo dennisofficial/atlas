@@ -1,7 +1,7 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, ClockArrowDown, X } from 'lucide-react'
-import { useState } from 'react'
 
 import { dismissAppInstallNotice } from './repo-tracking-source'
 
@@ -12,15 +12,12 @@ export function PollingNotice({
   repoFullName: string
   installUrl: string
 }) {
-  const [hidden, setHidden] = useState(false)
+  const queryClient = useQueryClient()
   const label = `Dismiss the polling notice for ${repoFullName}`
 
   const handleDismiss = () => {
-    setHidden(true)
-    void dismissAppInstallNotice(repoFullName).catch(() => setHidden(false))
+    void dismissAppInstallNotice({ queryClient, repoFullName })
   }
-
-  if (hidden) return null
 
   return (
     <aside

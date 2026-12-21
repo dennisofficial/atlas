@@ -1,5 +1,6 @@
 import { ERepoTracking, normalizedPrRepo } from '@dltech/atlas-core'
 import { GithubAppInstallNoticeService } from './github-app-install-notice.service'
+import { reposAccessibleTo } from './github-repo-tracking-access'
 import { readRepoTracking } from './github-repo-coverage'
 
 export type RepoTrackingEntry = {
@@ -15,7 +16,11 @@ export class GithubRepoTrackingService {
     userId: string
     repos: readonly string[]
   }): Promise<RepoTrackingEntry[]> {
-    const repos = [...new Set(args.repos.map(normalizedPrRepo))]
+    const accessible = await reposAccessibleTo(args.userId)
+    const repos = [
+      ...new Set(args.repos.map(normalizedPrRepo).filter((repo) => accessible.has(repo))),
+    ]
+    if (repos.length === 0) return []
     const coverage = await readRepoTracking()
     const polled = repos.filter((repo) => coverage.trackingOf(repo) === ERepoTracking.Polled)
     const dismissed = await this.installNotice.dismissedAmong({
