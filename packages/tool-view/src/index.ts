@@ -1,4 +1,5 @@
 export { toolViewOf, toolViewsOf, elapsedOf, toneOf } from './view/tool-view'
+export { mergedCall, pairedKeyOf } from './pair-calls'
 export { toolSegmentsOf, type ToolSegmentsArgs } from './view/segments'
 export { toolSummaryOf } from './view/summary'
 export {
@@ -15,6 +16,7 @@ export * from './view/target'
 export {
   cloudAwaitingLineOf,
   cloudElapsedOf,
+  cloudImageReasonOf,
   cloudMeasureOf,
   cloudNoteOf,
   cloudRefusedLineOf,

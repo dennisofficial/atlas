@@ -1,4 +1,5 @@
-import { ECallState, type ToolCallInput } from './tool-runs'
+import { mergedCall, pairedKeyOf } from './pair-calls'
+import { ECallState, settled, type ToolCallInput } from './tool-runs'
 import { ECallKind } from './tools/call-kind'
 import { toolViewOf } from './view/tool-view'
 import type { ToolView } from './view/types'
@@ -130,45 +131,56 @@ export function toolCallOfPart(value: unknown): ToolCallInput | undefined {
 const partsOfMessage = (message: unknown): readonly unknown[] =>
   isRecord(message) && Array.isArray(message['parts']) ? message['parts'] : []
 
-export function toolCallsFrom(items: readonly unknown[]): readonly ToolCallInput[] {
-  const calls: ToolCallInput[] = []
-
-  for (const item of items) {
-    if (isCall(item)) {
-      calls.push(item)
-      continue
-    }
-    if (!isRecord(item)) continue
-    const part = toolCallOfPart(item)
-    if (part !== undefined) {
-      calls.push(part)
-      continue
-    }
-    for (const child of partsOfMessage(item)) {
-      const nested = toolCallOfPart(child)
-      if (nested !== undefined) calls.push(nested)
-    }
-  }
-
-  return calls.map((call, index) =>
-    call.callId === 'call-unknown'
-      ? { ...call, callId: `part-${index}` as ToolCallInput['callId'] }
-      : call,
-  )
-}
-
 const itemsOf = (item: unknown): readonly unknown[] => {
   if (isView(item)) return [item]
   const parts = partsOfMessage(item)
   return parts.length > 0 ? parts : [item]
 }
 
+type ReadEntry = { kind: 'view'; view: ToolView } | { kind: 'call'; call: ToolCallInput }
+
+function entriesOfRead(items: readonly unknown[]): ReadEntry[] {
+  const entries: ReadEntry[] = []
+  const open = new Map<string, number>()
+
+  for (const item of items.flatMap(itemsOf)) {
+    if (isView(item)) {
+      entries.push({ kind: 'view', view: item })
+      continue
+    }
+    const read = isCall(item) ? item : toolCallOfPart(item)
+    if (read === undefined) continue
+    const ordinal = entries.filter((entry) => entry.kind === 'call').length
+    const call: ToolCallInput =
+      read.callId === 'call-unknown'
+        ? { ...read, callId: `part-${ordinal}` as ToolCallInput['callId'] }
+        : read
+    const key = pairedKeyOf(call)
+    const at = open.get(key)
+    const earlier = at === undefined ? undefined : entries[at]
+
+    if (at !== undefined && earlier?.kind === 'call' && !settled(earlier.call)) {
+      entries[at] = { kind: 'call', call: mergedCall(earlier.call, call) }
+      continue
+    }
+
+    open.set(key, entries.length)
+    entries.push({ kind: 'call', call })
+  }
+
+  return entries
+}
+
+export function toolCallsFrom(items: readonly unknown[]): readonly ToolCallInput[] {
+  return entriesOfRead(items).flatMap((entry) => (entry.kind === 'call' ? [entry.call] : []))
+}
+
 export function toolViewsFrom(items: readonly unknown[]): readonly ToolView[] {
-  return items.flatMap(itemsOf).flatMap((item) => {
-    if (isView(item)) return [item]
-    const call = isCall(item) ? item : toolCallOfPart(item)
-    return call === undefined ? [] : [toolViewOf({ call, cwd: call.cwd ?? '' })]
-  })
+  return entriesOfRead(items).flatMap((entry) =>
+    entry.kind === 'view'
+      ? [entry.view]
+      : [toolViewOf({ call: entry.call, cwd: entry.call.cwd ?? '' })],
+  )
 }
 
 const KIND_VALUES = new Set<string>(Object.values(ECallKind))
