@@ -98,6 +98,12 @@ describe('parseSpec ai env', () => {
     expect(() => parseSpec({ ai: { env: { GATEWAY_KEY: 'gateway' } } })).toThrow(ArtifactSpecError)
   })
 
+  it('refuses an empty env map', () => {
+    expect(() =>
+      parseSpec({ runtime: 'worker', worker: { main: '_worker/index.js' }, ai: { env: {} } }),
+    ).toThrow(ArtifactSpecError)
+  })
+
   it.each([
     { name: 'a lowercase name', env: { gateway_key: 'gateway' } },
     { name: 'a leading digit', env: { '1KEY': 'gateway' } },

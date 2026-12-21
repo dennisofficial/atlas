@@ -27,8 +27,11 @@ export const serveOf = (spec: ArtifactSpec): ArtifactRoute['serve'] =>
     ? { spa: spec.serve.spa }
     : { spa: spec.serve.spa, notFound: spec.serve.notFound }
 
-export const routeAiOf = (spec: ArtifactSpec): ArtifactRoute['ai'] =>
-  spec.ai === undefined ? undefined : { env: Object.keys(spec.ai.env) }
+export const routeAiOf = (spec: ArtifactSpec): ArtifactRoute['ai'] => {
+  if (spec.ai === undefined) return undefined
+  const env = Object.keys(spec.ai.env)
+  return env.length === 0 ? undefined : { env }
+}
 
 export async function writeArtifactRoute(args: {
   blobs: ArtifactBlobStore

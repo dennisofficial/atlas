@@ -54,6 +54,13 @@ const workerSchema = z.object({
 })
 
 const aiSchema = z.object({ env: z.record(z.string(), z.string()) }).superRefine((ai, ctx) => {
+  if (Object.keys(ai.env).length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['env'],
+      message: 'ai.env must declare at least one env var name',
+    })
+  }
   for (const [name, credential] of Object.entries(ai.env)) {
     if (!isArtifactAiEnvName(name)) {
       ctx.addIssue({
