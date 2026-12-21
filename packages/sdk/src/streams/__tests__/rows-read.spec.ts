@@ -1,0 +1,160 @@
+import { expect, test } from 'bun:test'
+
+import { durableEventSink } from '../../remote/durable-sink'
+import { resumableRoute } from '../../vercel/resume-route'
+import { appendProjection, resumePointOfStore } from '../../vercel/resume-store'
+import { countingEventStore, memoryEventStore } from '../memory'
+import type { StoreRow } from '../port'
+
+const TOTAL = 100_000
+const MESSAGES = 60
+const PER_MESSAGE = 100
+const RECENT_ROWS = 10
+
+const row = (args: {
+  seq: number
+  type: string
+  runId: string
+  extra?: Record<string, unknown>
+}): StoreRow => ({
+  id: `e${String(args.seq)}`,
+  event: {
+    id: `e${String(args.seq)}`,
+    seq: args.seq,
+    type: args.type,
+    runId: args.runId,
+    threadId: 't1',
+    depth: 0,
+    epoch: 0,
+    at: '2026-12-20T00:00:00Z',
+    prevHash: 'h',
+    ...args.extra,
+  } as never,
+})
+
+const result = (seq: number, runId: string): StoreRow =>
+  row({ seq, type: 'tool-result', runId, extra: { name: 'bash', callId: 'c1', output: 'ok' } })
+
+const logOf = (): StoreRow[] => {
+  let seq = 0
+  const rows: StoreRow[] = []
+  rows.push(
+    row({
+      seq: (seq += 1),
+      type: 'tool-called',
+      runId: 'filler',
+      extra: { name: 'bash', callId: 'c1', input: {} },
+    }),
+  )
+  const filler = TOTAL - 1 - MESSAGES * (PER_MESSAGE + 1) - RECENT_ROWS
+  for (let index = 0; index < filler; index += 1) rows.push(result((seq += 1), 'filler'))
+  for (let message = 0; message < MESSAGES; message += 1) {
+    const runId = `m${String(message)}`
+    rows.push(
+      row({
+        seq: (seq += 1),
+        type: 'assistant-said',
+        runId,
+        extra: { parts: [{ type: 'text', text: `m${String(message)}` }] },
+      }),
+    )
+    for (let index = 0; index < PER_MESSAGE; index += 1) rows.push(result((seq += 1), runId))
+  }
+  rows.push(
+    row({
+      seq: (seq += 1),
+      type: 'assistant-said',
+      runId: 'recent',
+      extra: { parts: [{ type: 'text', text: 'recent' }] },
+    }),
+  )
+  for (let index = 0; index < RECENT_ROWS - 1; index += 1) rows.push(result((seq += 1), 'recent'))
+  return rows
+}
+
+const storeWithLog = async () => {
+  const inner = memoryEventStore()
+  await appendProjection({ store: inner, streamId: 's1', rows: logOf(), options: {} })
+  return { store: countingEventStore(inner) }
+}
+
+const served = async (args: { store: ReturnType<typeof countingEventStore>; token?: string }) => {
+  const route = resumableRoute({ store: args.store, streamId: 's1', options: {}, follow: false })
+  const request = new Request('https://atlas.test/stream', {
+    headers: args.token === undefined ? {} : { 'Last-Event-ID': args.token },
+  })
+  return route(request)
+}
+
+test('a reconnect mid-message reads only the open message and newer rows at 100,000 rows', async () => {
+  const { store } = await storeWithLog()
+  expect(await store.head?.({ streamId: 's1' })).toBe(TOTAL)
+  const point = await resumePointOfStore({ store, streamId: 's1', last: 1 })
+  store.resetRowsRead()
+  const response = await served({ store, token: point.resumeFrom })
+  await response.text()
+  expect(store.rowsRead()).toBeLessThanOrEqual(RECENT_ROWS + 2)
+})
+
+test('a reload of the last 50 messages reads only their rows at 100,000 rows', async () => {
+  const { store } = await storeWithLog()
+  store.resetRowsRead()
+  const point = await resumePointOfStore({ store, streamId: 's1', last: 50 })
+  expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 2)
+  expect(point.messages.length).toBe(50)
+})
+
+test('a sink poll with no new rows reads none', async () => {
+  const { store } = await storeWithLog()
+  let reads = 0
+  let returned = 0
+  const rows = await store.read({ streamId: 's1', after: 0, limit: TOTAL + 1 })
+  const sink = durableEventSink({
+    url: 'https://atlas.test/events',
+    streamId: 's1',
+    intervalMs: 0,
+    fetch: (async () => {
+      throw new Error('no post expected')
+    }) as unknown as typeof fetch,
+    agent: {
+      history: async ({ after = 0 } = {}) => {
+        reads += 1
+        const found = rows.rows
+          .filter((entry) => entry.cursor > after)
+          .map((entry) => ({ ...(entry.event as { type: string }), seq: entry.cursor }))
+        returned += found.length
+        return found
+      },
+    },
+    startCursor: TOTAL,
+  })
+  await sink.flush()
+  expect(sink.stats()).toMatchObject({ cursor: TOTAL, pending: 0 })
+  expect(reads).toBe(1)
+  expect(returned).toBe(0)
+})
+
+test('a VM restart with an up-to-date server resends no rows', async () => {
+  const { store } = await storeWithLog()
+  const rows = await store.read({ streamId: 's1', after: 0, limit: TOTAL + 1 })
+  let posts = 0
+  const sink = durableEventSink({
+    url: 'https://atlas.test/events',
+    streamId: 's1',
+    intervalMs: 0,
+    fetch: (async () => {
+      posts += 1
+      return Response.json({ stored: true })
+    }) as unknown as typeof fetch,
+    agent: {
+      history: async ({ after = 0 } = {}) =>
+        rows.rows
+          .filter((entry) => entry.cursor > after)
+          .map((entry) => ({ ...(entry.event as { type: string }), seq: entry.cursor })),
+    },
+    highWater: async () => TOTAL,
+  })
+  await sink.flush()
+  expect(posts).toBe(0)
+  expect(sink.stats()).toMatchObject({ cursor: TOTAL, pending: 0, events: 0 })
+})

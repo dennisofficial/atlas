@@ -1,0 +1,29 @@
+import type { RemoteEventStore } from './port'
+import { sqlEventStore, type SqlRunner } from './sql'
+
+/** The pool shape `postgresRuntime` takes: `query(text, values)` answering `{ rows }`. */
+export type PostgresEventStorePool = {
+  query(text: string, values?: unknown[]): Promise<{ rows: readonly unknown[] }>
+}
+
+export type PostgresEventStoreOptions = {
+  db: PostgresEventStorePool
+  /** A prefix for the four tables. Defaults to `atlas_sdk_stream_`. */
+  tablePrefix?: string | undefined
+}
+
+/**
+ * A SQL event store on Postgres, on the same pool as `postgresRuntime`. It owns its tables and
+ * creates them on first use.
+ */
+export const postgresEventStore = (options: PostgresEventStoreOptions): RemoteEventStore => {
+  const query: SqlRunner = async (sql, params = []) => {
+    const result = await options.db.query(sql, [...params])
+    return result.rows as Readonly<Record<string, unknown>>[]
+  }
+  return sqlEventStore({
+    query,
+    dialect: 'postgres',
+    ...(options.tablePrefix === undefined ? {} : { tablePrefix: options.tablePrefix }),
+  })
+}

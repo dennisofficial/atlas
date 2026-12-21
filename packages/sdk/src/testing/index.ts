@@ -24,3 +24,4 @@ export {
   type ScriptedToolCall,
   type ScriptedUsage,
 } from './scripted-model'
+export { eventStoreContract, type EventStoreCase } from '../streams/contract'

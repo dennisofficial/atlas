@@ -1,4 +1,6 @@
 import type { SendLane } from '../lanes'
+import type { RemoteEventStore } from '../streams/port'
+import { appendProjection, type StoreProjectionOptions } from '../vercel/resume-store'
 import { authorized, batchOf, bodyOf, isRecord, type HandlerAuth } from './http'
 import type { RemoteBatch, RemoteEvent } from './types'
 
@@ -24,7 +26,11 @@ export type EventBatchHandlerOptions = HandlerAuth & {
    * Write one batch. Key the rows on `(streamId, row id)` from `batchRowsOf` so a resent row is a
    * duplicate instead of a second row. Return the cursor the store assigned when a reader resumes.
    */
-  append: (batch: RemoteBatch) => AppendResult | Promise<AppendResult>
+  append?: (batch: RemoteBatch) => AppendResult | Promise<AppendResult>
+  /** A store to append to directly; it also derives the snapshots the resume paths read. */
+  store?: RemoteEventStore | undefined
+  /** The projection the snapshots are for. Pass the same options the route uses. */
+  projection?: StoreProjectionOptions | undefined
 }
 
 /** One event of a batch, with the id a store keys it on. */
@@ -98,9 +104,30 @@ const outcomeOf = (result: AppendResult): AppendOutcome => {
 export const eventBatchHandler = (options: EventBatchHandlerOptions) => {
   return async (request: Request): Promise<Response> => {
     if (!(await authorized(options, request))) return new Response(null, { status: 401 })
+    if (options.store !== undefined && request.method === 'GET') {
+      const streamId = new URL(request.url).searchParams.get('stream') ?? ''
+      if (streamId === '') return new Response('Expected a stream id.', { status: 400 })
+      const cursor = (await options.store.head?.({ streamId })) ?? 0
+      return Response.json({ cursor })
+    }
     if (request.method !== 'POST') return new Response(null, { status: 405 })
     const batch = batchOf(await bodyOf(request))
     if (batch === undefined) return new Response(null, { status: 400 })
+    if (options.store !== undefined) {
+      const result = await appendProjection({
+        store: options.store,
+        streamId: batch.streamId,
+        rows: batchRowsOf(batch),
+        options: options.projection ?? {},
+      })
+      return Response.json({
+        stored: result.stored,
+        duplicate: result.duplicate,
+        cursor: result.cursor,
+      })
+    }
+    if (options.append === undefined)
+      return new Response('Expected a store or an append.', { status: 400 })
     const outcome = outcomeOf(await options.append(batch))
     return Response.json(outcome)
   }

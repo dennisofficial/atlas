@@ -59,6 +59,9 @@ const SUBPATHS: readonly (readonly [subpath: string, file: string])[] = [
   ['./sandbox/vercel', 'sandbox-vercel'],
   ['./sandbox/eve', 'sandbox-eve'],
   ['./testing', 'testing'],
+  ['./store', 'store'],
+  ['./store/sqlite', 'store-sqlite'],
+  ['./store/postgres', 'store-postgres'],
 ]
 
 const subpathExports = Object.fromEntries(

@@ -32,6 +32,16 @@ export {
 export { eventSource, type EventSourceOptions } from './source'
 /** A live tail that reads your own store after a cursor, so a restart does not stop it. */
 export { storedTail, type StoredTailOptions } from './tail'
+/** Derive snapshots and message entries as rows are appended. */
+export { appendProjection, type StoreProjectionOptions } from '../vercel/resume-store'
+/** Read the last messages or a scroll-back page without reading the whole log. */
+export {
+  resumePointOfStore,
+  messagesBefore,
+  type StoreResumePoint,
+} from '../vercel/resume-store'
+/** One fetch handler that serves a store-backed UI stream, snapshot and live tail included. */
+export { resumableRoute, type ResumableRouteOptions } from '../vercel/resume-route'
 /** What a client throws when a remote request answers with a status it cannot use. */
 export { RemoteHttpError, RemoteStreamEndedError } from './errors'
 /** Pull a sandboxed agent's waiting messages into its durable inbox. */

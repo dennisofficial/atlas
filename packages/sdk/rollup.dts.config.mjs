@@ -101,4 +101,7 @@ export default defineConfig([
   bundle('packages/sdk/src/sandbox/vercel/index', 'sandbox-vercel.d.ts'),
   bundle('packages/sdk/src/sandbox/eve/index', 'sandbox-eve.d.ts'),
   bundle('packages/sdk/src/testing/index', 'testing.d.ts'),
+  bundle('packages/sdk/src/streams/index', 'store.d.ts'),
+  bundle('packages/sdk/src/streams/sqlite', 'store-sqlite.d.ts'),
+  bundle('packages/sdk/src/streams/postgres', 'store-postgres.d.ts'),
 ])

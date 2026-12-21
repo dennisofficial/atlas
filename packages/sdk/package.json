@@ -17,7 +17,10 @@
     "./sandbox": "./src/sandbox/index.ts",
     "./sandbox/vercel": "./src/sandbox/vercel/index.ts",
     "./sandbox/eve": "./src/sandbox/eve/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./store": "./src/streams/index.ts",
+    "./store/sqlite": "./src/streams/sqlite.ts",
+    "./store/postgres": "./src/streams/postgres.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.react.json",
