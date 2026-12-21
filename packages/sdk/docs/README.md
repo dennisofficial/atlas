@@ -37,6 +37,7 @@ Build the tool rows yourself, with the data and the behaviour already done. The 
 - [The tool view model](./tool-view.md). `toolViewOf`, the typed target and measure, the detail, the counts and your own wording. Any framework or the server.
 - [React parts](./headless-react.md). The parts, their props and `data-*` attributes, `asChild`, open state, approvals, styling and accessibility.
 - [React Native parts](./headless-react-native.md). The same list on `View`, `Text` and `Pressable`.
+- [Styled cards (shadcn registry)](./styled-cards.md). Install Atlas Cloud's cards with one command, then theme or edit them.
 
 ## Plugins
 

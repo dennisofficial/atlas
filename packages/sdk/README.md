@@ -203,7 +203,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 ## See also
 
 - [The npm README introduction](npm-readme.md) is followed by the [quickstart](docs/getting-started.md) when the SDK is packed.
-- [SDK guides](docs/README.md) cover coding agents, [turn controls](docs/controls.md), [Vercel AI SDK integration](docs/ai-sdk.md), [UI streams](docs/ui-stream.md), [tool-call rows](docs/tool-parts.md), [headless tool rows](docs/headless.md), CI workers and [troubleshooting](docs/troubleshooting.md).
+- [SDK guides](docs/README.md) cover coding agents, [turn controls](docs/controls.md), [Vercel AI SDK integration](docs/ai-sdk.md), [UI streams](docs/ui-stream.md), [tool-call rows](docs/tool-parts.md), [headless tool rows](docs/headless.md), [styled cards](docs/styled-cards.md), CI workers and [troubleshooting](docs/troubleshooting.md).
 - [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 

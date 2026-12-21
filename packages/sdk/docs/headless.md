@@ -38,6 +38,8 @@ npm i react-native@0.88
 | `@byatlas/agent-sdk/tool-view/react-native` | React Native parts and `useToolCalls` for iOS and Android.                                |
 | `@byatlas/agent-sdk/tool-parts`             | The guards, titles and diff parser the headless layer builds on.                          |
 
+If you want the look without writing the styles, install the [styled cards](./styled-cards.md) that Atlas Cloud uses. They are shadcn source files over these parts.
+
 The headless layer does not replace [`/tool-parts`](./tool-parts.md). It reads AI SDK messages and stored rows through the same adapter, so a withheld input, an envelope and an approval id behave the same in both entries. Keep using `isToolPart` when you need the typed input of one tool, and `toolTitleOf` when one line is enough.
 
 Create `Headless.tsx` and append each TypeScript block in order. The file typechecks with React 19 and draws any AI SDK UI message list.

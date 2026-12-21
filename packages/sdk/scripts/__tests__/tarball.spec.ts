@@ -10,7 +10,13 @@ const root = join(import.meta.dir, '../..')
 const docs = join(root, 'docs')
 const examples = join(root, 'examples')
 
-const GUIDES = ['headless.md', 'tool-view.md', 'headless-react.md', 'headless-react-native.md']
+const GUIDES = [
+  'headless.md',
+  'tool-view.md',
+  'headless-react.md',
+  'headless-react-native.md',
+  'styled-cards.md',
+]
 const EXAMPLES = ['headless-react.tsx', 'headless-react-native.tsx']
 
 const pack = async (): Promise<{ dist: string; cleanup: () => void }> => {
