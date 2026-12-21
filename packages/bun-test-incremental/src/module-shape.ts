@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, relative } from 'node:path'
+import { sha256 } from './digest'
 import { addNames, EVERY_NAME, type Request } from './request'
 
 // Bun's native ESM loader has no user hook from a preload, so dependencies are
@@ -8,6 +9,7 @@ const SCRIPT = /\.[cm]?[jt]sx?$/
 const OPAQUE = /^(node|bun):/
 const IMPORT_FROM = /^import\s+([^"';]+?)\s*from\s*"([^"]+)"/gm
 const EXPORT_FROM = /^export\s*(\*\s*as\s+([\w$]+)|\*|\{([^}]*)\})\s*from\s*"([^"]+)"/gm
+const EXPORT_FROM_STATEMENT = new RegExp(`${EXPORT_FROM.source};?\\s*`, 'gm')
 const readFile = readFileSync
 const realpath = realpathSync
 
@@ -20,6 +22,7 @@ export interface ModuleShape {
   routes: Map<string, Edge[]>
   stars: string[]
   exports: ReadonlySet<string>
+  ownCode: string | undefined
   failure: string | undefined
 }
 
@@ -89,6 +92,7 @@ function emptyShape(exports: ReadonlySet<string>): ModuleShape {
     routes: new Map(),
     stars: [],
     exports,
+    ownCode: undefined,
     failure: undefined,
   }
 }
@@ -109,7 +113,10 @@ function namedShape(params: {
   const { code, transpiler, resolve, statements, dynamic } = params
   const scanned = transpiler.scan(code)
   const output = transpiler.transformSync(code)
-  const shape = emptyShape(new Set(scanned.exports))
+  const shape: ModuleShape = {
+    ...emptyShape(new Set(scanned.exports)),
+    ownCode: sha256(output.replace(EXPORT_FROM_STATEMENT, '').trim()),
+  }
   const seen = new Set<string>()
   const addImport = (target: string, names: Request) =>
     shape.imports.set(target, addNames(shape.imports.get(target), names))

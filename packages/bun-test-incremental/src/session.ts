@@ -148,7 +148,7 @@ export function startSession(config: IncrementalConfig) {
       }
     }
     const traced = traceImports({ entry: path, repoRoot })
-    const record = new FileRecord(path, traced.files)
+    const record = new FileRecord(path, traced.files, traced.slices)
     if (traced.failure) record.markUncacheable(traced.failure)
     for (const earlier of records.values()) {
       if (sharesImport({ left: earlier, right: record })) record.inheritLoadPhase(earlier)

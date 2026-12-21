@@ -13,6 +13,7 @@ const NO_NAMES: ReadonlySet<string> = new Set()
 
 export interface TracedImports {
   files: string[]
+  slices: Map<string, ReadonlySet<string>>
   failure: string | undefined
 }
 
@@ -74,9 +75,30 @@ function exportTargets(shape: ModuleShape): Edge[] {
   return [...targets, ...shape.stars].map((target) => [target, NO_NAMES] as const)
 }
 
+export function shapeContext(repoRoot: string): ShapeContext {
+  return { repoRoot, isPure: purityOf(repoRoot) }
+}
+
+function reExports(shape: ModuleShape) {
+  return shape.routes.size > 0 || shape.stars.length > 0
+}
+
+function slicesOf(params: { demand: Demand; context: ShapeContext }) {
+  const { demand, context } = params
+  const slices = new Map<string, ReadonlySet<string>>()
+  for (const file of demand.files()) {
+    const names = demand.namesOf(file)
+    if (names === undefined || names === EVERY_NAME) continue
+    if (!isScript(file) || !context.isPure(file)) continue
+    const shape = shapeOf({ file, context })
+    if (shape.failure === undefined && reExports(shape)) slices.set(file, names)
+  }
+  return slices
+}
+
 export function traceImports(params: { entry: string; repoRoot: string }): TracedImports {
   const { entry, repoRoot } = params
-  const context: ShapeContext = { repoRoot, isPure: purityOf(repoRoot) }
+  const context = shapeContext(repoRoot)
   const demand = new Demand()
   const visited = new Set<string>()
   const queue: string[] = []
@@ -98,5 +120,5 @@ export function traceImports(params: { entry: string; repoRoot: string }): Trace
     }
     for (const edge of exportEdges({ file, shape, request: added, context })) follow(edge)
   }
-  return { files: demand.files(), failure }
+  return { files: demand.files(), slices: slicesOf({ demand, context }), failure }
 }

@@ -22,20 +22,26 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-18.
-1. **Shared barrels, beyond core.** Core is narrowed since 2026-12-18 (`sideEffects: false`).
-   Left: `models/src/generated/gateway.json` reran 468 files on 50245281012 (catalogue regenerate,
-   `models/src/index.ts` re-exports it), `client/src/transcript/*` (551 on 50219689985), and an
-   edit of `core/src/index.ts` itself (1,802 on 50236671341; the barrel stays an input). Next:
-   check `packages/models` and `packages/client` for import-time side effects, then flag them.
-2. **Env reads leak across files of one process.** Old code, `packages/host/src/calls` run twice
+Ordered by value. Rechecked 2026-12-21.
+1. **A manifest dependency change reruns whole projects.** The project key holds its lockfile
+   closure, so a new linked workspace or dependency moves the key: 1,478 `no cached result` on
+   50766035913 (new `packages/tool-view`: api 316, web 258, host 195, tui 190, client 139) and 493
+   on 50731430749 (`packages/artifacts/package.json`: api 473). Next: key each spec on the packages
+   its trace resolves instead of the project's whole closure.
+2. **Shared modules beyond the core barrel.** The core barrel is sliced by imported name since
+   2026-12-21. Left: `plugin-sdk/src/artifacts.ts` 307 and `host/src/holder/pod-artifacts.ts` 264
+   reruns (50715770778), `core/src/github/pr-stream.ts` 467 (50751537694), models `gateway.json`,
+   `client/src/transcript/*`. Only core and tool-view set `sideEffects: false`; check `plugin-sdk`,
+   `models` and `client` for import-time side effects, then flag them.
+3. **Never cached on every run.** New: 4 SDK specs (`sandbox-uid-files`, `prebuilt-file-tools`,
+   `sandbox-symlink-escapes`, `model-text-replay`) spawn `sh -c 'command -v -- "$1"' sh rg`;
+   teach `spawn.ts` that this is a PATH lookup. Older: `process-exit` (up to 7.8s), daemon `cat`
+   ×2, `read-deadline`, SDK `mcp-stdio` (missing command), `remote-durable-review-027b` (`bun -e`),
+   mac payload `tar` ×2. Mac `panes-authority` reads web code outside its closure; keep that guard.
+4. **Env reads leak across files of one process.** Old code, `packages/host/src/calls` run twice
    with a new `GOROOT_1_27_X64`: 32 of 33 reran, only the first file was reused; alone each file is
    reused. Some shared module spreads `process.env` once and every later file records it.
-3. **Never cached in five runs through 50007037652.** Nine specs, each under 0.4s except
-   `process-exit` (up to 7.8s): mac payload `tar` ×2, daemon `cat` ×2, `bun -e` ×2, `read-deadline`,
-   SDK `mcp-stdio` (missing command). Mac `panes-authority` reads web code outside its lockfile
-   closure; keep that guard.
-4. **Handoff and lease faults time out (flaky).** Red on main 50197895025 shard 5
+5. **Handoff and lease faults time out (flaky).** Red on main 50197895025 shard 5
    (`handoff-context-restore` "survives the pod restarting mid-work", 63.7s, "timed out waiting for
    the restore to consume the marker"); bd65ae2 ("wait for a running context restore") may fix it.
    Earlier: 48976449822 shard 4 (same case, same `FencedError … closed
@@ -46,17 +52,17 @@ Ordered by value. Rechecked 2026-12-18.
    (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
    `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
    `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
-5. **Handoff fault specs are the slowest files.** Slowest cases in the last 5 main runs:
+6. **Handoff fault specs are the slowest files.** Slowest cases in the last 5 main runs:
    F37 crash quarantine 34.6–36.8s, `handoff-long-wake` 31–32s ×3. Also SDK `runtime-faults` and
    `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
    Expire the killed worker's SQLite lease in the fixture; don't shorten the live status window.
-6. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
+7. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
    7.1s on main 48306780739 shard 3 (normally 0.36–0.97s: the file's cold start). Also
    `github-subscriptions` "heartbeat pushes the expiry out five minutes" (PR run 47277346704).
-7. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+8. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
-8. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
+9. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
@@ -64,31 +70,29 @@ Ordered by value. Rechecked 2026-12-18.
    `ops/services/__tests__/port-probe.spec.ts:67`, `fold-key.spec.ts:90-97` (<100 ms budget, min of 5),
    SDK `controls-stop.spec.ts:93` (25 ms sleep). Same shape: a fixed tick budget against an
    async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
-9. **Dead wait:** TUI `use-session-attachments-multipart.spec.tsx:156-172` intercepts upload
-   before recording it, then waits 400 × 5ms for that record and silently continues (2.44s local).
-   Signal the pending fetch and assert its signal aborts. Other sleeps: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
-   `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
-   `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
-   `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
-   `f20b-stop-then-handoff.fault.spec.ts:122` (1.5s), `exec-deadline.spec.ts:77` (1.2s),
-   `handoff-pod-resize-idle.fault.spec.ts:139` (1s), `crew-takeover.spec.ts:354` (600 ms),
-   `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
-   `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
-   `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-10. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+10. **Dead wait:** TUI `use-session-attachments-multipart.spec.tsx:156-172` intercepts upload
+    before recording it, then waits 400 × 5ms for that record and silently continues (2.44s local).
+    Signal the pending fetch and assert its signal aborts. Other sleeps: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
+    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
+    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
+    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
+    `f20b-stop-then-handoff.fault.spec.ts:122` (1.5s), `exec-deadline.spec.ts:77` (1.2s),
+    `handoff-pod-resize-idle.fault.spec.ts:139` (1s), `crew-takeover.spec.ts:354` (600 ms),
+    `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
+    `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
+    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
+11. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
     `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
     `move-v2-tables.spec.ts:221` (180s budgets); eight shared case names in web/client `turn-fold`
     (keep adapter coverage); `bash-paths.spec.ts:8` and `session-paths.spec.ts:156` scratch prose (keep the env constant check).
-11. **Gaps, two-week commits × importers:** `postgres-digests.ts:12` literal `%`, `_` and `\`
+12. **Gaps, two-week commits × importers:** `postgres-digests.ts:12` literal `%`, `_` and `\`
     parity in list and bucket search (5 × 2 callers), `holder/staged-log.ts` drain mapping (1 × 9).
     `postgres-session-writes.ts:207` (4 commits): isolate `podRetiredAt` from status `deleted`.
-12. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+13. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an assertion-free bench. `code-block.spec.ts:149` checks JSX
     text, not rendered breaks. SDK `runtimes-postgres` and `lifecycle-sql` silently skip without a DB.
-13. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-14. **Env value reruns.** 348 `value changed: GOROOT_1_27_X64, GRADLE_HOME` reruns in 5 main runs
-    to 50007037652 (image 20261111 vs 20261129), fixed 2026-12-17; recheck weekly for new tool paths.
+14. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
 15. **CI setup is 104–157s per shard**, mostly 7–9 sequential `actions/cache/restore` steps of ~10s;
     a no-op run (49996483727) spent 3–7s in tests. A `ci.yml` change, so it needs Dennis.
 16. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
@@ -110,6 +114,8 @@ Ordered by value. Rechecked 2026-12-18.
 - **No vault KDF cost in `packages/harness/src/cloud/__tests__/`.** It was retry backoff.
 - **AWS-vs-Azure env reruns were `SGX_AESM_ADDR`** (set on Azure runners only; AWS shards land in
   us-east-1 and us-west-2). Ignored since 2026-12-02. Recheck weekly.
+- **Runner image Go and Gradle env reruns** are ignored since 2026-12-17; 0 env reruns in the 5
+  main runs to 50766035913. Recheck weekly for new tool paths.
 - **Main reds of 2026-11-30 are fixed or infra:** `projects-api.spec.ts:69` and the happy-dom
   unregister in `thread-transcript-footer.spec.tsx` were fixed in #3246; shard 2 of 46370415811
   failed before tests on a Docker port bind (55442 in use).
@@ -150,6 +156,18 @@ Ordered by value. Rechecked 2026-12-18.
 - **SDK reference timeout** on 49738637449 shard 3 (5.30s) already raised to 30s in #3720.
 - **Main 50007037652 "failure"** is `mac-release` cancelled after 15 min without a macOS runner;
   all 8 test shards passed.
+
+## 2026-12-21
+
+- **A core barrel edit no longer reruns every core importer** (former backlog 1). All 15
+  `core/src/index.ts` commits since 12-07 added or removed a star re-export, and each reran
+  every importer: 1,550 on 50731430749, 794 on 50751537694. A re-exporting module of a
+  `sideEffects: false` package is now keyed (`x:`) on its own code, its impure re-exports and the
+  supplier of each imported name. Client, a new star line in core: before 50/277 reused, after
+  277/277; a clashing `recordEventSchema` reran the 55 that import it. 9 breaks: 8 red, one hit a
+  dead entry guard (removed). Listed in #3849.
+- Main slowest shards: 50766035913 399s, 50751537694 350s, 50731430749 415s, 50715770778 300s,
+  50704605918 108s. All 40 green. 0 env reruns; 4–13 never-cached per run (backlog 3).
 
 ## 2026-12-18
 
