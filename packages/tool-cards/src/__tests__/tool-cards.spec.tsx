@@ -119,6 +119,21 @@ describe('ToolCallCard', () => {
     ).not.toBe('error')
   })
 
+  it('wraps a custom title in the title part', () => {
+    render(
+      <ToolCallCard
+        view={aReadView()}
+        formatter={cloudCardFormatter}
+        title={
+          <>
+            <span>Paper</span> <span>Get basic info</span>
+          </>
+        }
+      />,
+    )
+    expect(document.querySelector('[data-part="title"]')?.textContent).toBe('Paper Get basic info')
+  })
+
   it('answers an approval through onDecision', () => {
     const decisions: ToolDecision[] = []
     const onDecision = mock((decision: ToolDecision) => decisions.push(decision))

@@ -60,7 +60,7 @@ function DecisionCard({ icon, title }: { icon?: ReactNode; title?: ReactNode }) 
   return (
     <Confirmation
       icon={icon ?? iconOfView(call.view)}
-      title={title ?? <ToolCall.Title />}
+      title={title === undefined ? <ToolCall.Title /> : <ToolCall.Title>{title}</ToolCall.Title>}
       state={EConfirmationState.Pending}
       onApprove={handleApprove}
       onDeny={handleDeny}

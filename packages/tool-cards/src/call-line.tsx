@@ -35,7 +35,7 @@ export function CallLine({ icon, title, description, status }: CallLineProps) {
   return (
     <StepLine
       icon={icon ?? iconOfView(call.view)}
-      title={title ?? <ToolCall.Title />}
+      title={title === undefined ? <ToolCall.Title /> : <ToolCall.Title>{title}</ToolCall.Title>}
       description={description ?? elapsed}
       status={status ?? statusOfView(call.view)}
     />
