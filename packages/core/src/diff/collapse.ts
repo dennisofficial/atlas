@@ -37,6 +37,7 @@ export function collapseUnchanged(args: { hunk: DiffHunk; context: number }): Di
   lines.push(...flushRun({ run, context }))
 
   return {
+    ...args.hunk,
     heading: args.hunk.heading,
     oldStart: args.hunk.oldStart,
     newStart: args.hunk.newStart,

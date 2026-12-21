@@ -2,6 +2,7 @@ import {
   EDiffLine,
   parseUnifiedDiff as parseCoreUnifiedDiff,
   type DiffFile,
+  type DiffHunk,
   type DiffLine,
 } from '@dltech/atlas-core'
 
@@ -52,15 +53,27 @@ const linesOf = (file: DiffFile, hunkIndex: number): readonly UnifiedDiffLine[] 
     return [lineOf(line)]
   })
 
+const counted = (hunk: DiffHunk, side: 'old' | 'new'): number => {
+  const declared = side === 'old' ? hunk.oldLines : hunk.newLines
+  if (declared !== undefined) return declared
+  const skipped = side === 'old' ? EDiffLine.Added : EDiffLine.Removed
+  return hunk.lines.filter((line) => line.kind !== skipped).length
+}
+
+/** A side the header declares empty starts one line later than the header says. */
+const startOf = (start: number, lines: number): number => (lines === 0 ? start + 1 : start)
+
 export const parseUnifiedDiff = (diff: string): readonly UnifiedDiffHunk[] =>
-  parseCoreUnifiedDiff(diff).flatMap((file) =>
+  parseCoreUnifiedDiff(diff, { headerless: true }).flatMap((file) =>
     file.hunks.map((hunk, index) => {
       const lines = linesOf(file, index)
+      const oldLines = counted(hunk, 'old')
+      const newLines = counted(hunk, 'new')
       return {
-        oldStart: hunk.oldStart === 0 ? 1 : hunk.oldStart,
-        oldLines: lines.filter((line) => line.kind !== EUnifiedDiffLine.Added).length,
-        newStart: hunk.newStart,
-        newLines: lines.filter((line) => line.kind !== EUnifiedDiffLine.Removed).length,
+        oldStart: startOf(hunk.oldStart, oldLines),
+        oldLines,
+        newStart: startOf(hunk.newStart, newLines),
+        newLines,
         lines,
       }
     }),

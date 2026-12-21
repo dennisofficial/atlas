@@ -75,4 +75,35 @@ describe('parseUnifiedDiff', () => {
     expect(parseUnifiedDiff('--- a\n+++ a\n')).toEqual([])
     expect(parseUnifiedDiff('')).toEqual([])
   })
+
+  test('accepts a hunk with no file header, as 0.28.1 did', () => {
+    expect(parseUnifiedDiff('@@ -1 +1 @@\n-before\n+after\n')).toEqual([
+      {
+        oldStart: 1,
+        oldLines: 1,
+        newStart: 1,
+        newLines: 1,
+        lines: [
+          { kind: EUnifiedDiffLine.Removed, text: 'before', oldLine: 1 },
+          { kind: EUnifiedDiffLine.Added, text: 'after', newLine: 1 },
+        ],
+      },
+    ])
+  })
+
+  test('moves the start of an empty old side by one, as 0.28.1 did', () => {
+    const [hunk] = parseUnifiedDiff('--- a/x\n+++ b/x\n@@ -1,0 +1,1 @@\n+new\n')
+    expect(hunk?.oldStart).toBe(2)
+    expect(hunk?.oldLines).toBe(0)
+    expect(hunk?.newStart).toBe(1)
+    expect(hunk?.newLines).toBe(1)
+  })
+
+  test('moves the start of an empty new side by one, as 0.28.1 did', () => {
+    const [hunk] = parseUnifiedDiff('--- a/x\n+++ b/x\n@@ -1,1 +0,0 @@\n-old\n')
+    expect(hunk?.oldStart).toBe(1)
+    expect(hunk?.oldLines).toBe(1)
+    expect(hunk?.newStart).toBe(1)
+    expect(hunk?.newLines).toBe(0)
+  })
 })
