@@ -9,9 +9,22 @@
 import { settled, type ToolCall } from '../tool-runs'
 import { classify } from './classify'
 import { imageOf } from './images'
-import { CLAUSES, EDetail, EGather, EToolClass, type Classification } from './kinds'
+import { EDetail, EToolClass, type Classification } from './kinds'
+import { cloudMeasureOf, cloudSentenceOf } from '../format/cloud'
+import { toolViewOf } from '../view/tool-view'
+import type { ToolView } from '../view/types'
 
-export type Read = { call: ToolCall; reading: Classification }
+export type Read = {
+  call: ToolCall
+  reading: Classification
+  view: ToolView
+}
+
+export type SentenceRead = {
+  call?: ToolCall | undefined
+  reading: Pick<Classification, 'gather' | 'metric'>
+  view?: ToolView | undefined
+}
 
 export type Segment =
   | { kind: 'sentence'; key: string; reads: readonly Read[] }
@@ -84,8 +97,10 @@ export function segmentsOf(args: { calls: readonly ToolCall[]; cwd: string }): S
   const segments: Segment[] = []
 
   for (const call of args.calls) {
-    const reading = classify({ call, cwd: call.cwd || args.cwd })
-    const read: Read = { call, reading }
+    const cwd = call.cwd || args.cwd
+    const reading = classify({ call, cwd })
+    const view = toolViewOf({ call, cwd })
+    const read: Read = { call, reading, view }
     const open = segments.at(-1)
 
     if (joinsSentence(call, reading)) {
@@ -133,63 +148,11 @@ const alone = (segment: Segment): Segment => {
   return { kind: 'alone', key: segment.key, read: only, repeats: 1 }
 }
 
-const COUNT_FORMAT = new Intl.NumberFormat('en-US')
+export const sentenceOf = (reads: readonly SentenceRead[]): string =>
+  cloudSentenceOf(reads.map((read) => read.view ?? read.reading))
 
-const count = (value: number): string => COUNT_FORMAT.format(value)
-
-/**
- * The clause order, fixed rather than first-seen.
- *
- * A sentence whose order depends on which call happened to land first reads differently every time
- * for no reason a reader can act on, and puts `checked 13 shells` in front of `read 9 files`. This
- * is the order of consequence: what it learned, then how hard it looked, then what it merely watched.
- */
-const CLAUSE_ORDER: readonly EGather[] = [
-  EGather.Recall,
-  EGather.Read,
-  EGather.Search,
-  EGather.List,
-  EGather.Browse,
-  EGather.Run,
-  EGather.Watch,
-]
-
-export function sentenceOf(reads: readonly Read[]): string {
-  const tally = new Map<EGather, number>()
-  for (const read of reads) {
-    if (read.reading.gather === null) continue
-    tally.set(read.reading.gather, (tally.get(read.reading.gather) ?? 0) + 1)
-  }
-
-  const clauses = CLAUSE_ORDER.filter((gather) => tally.has(gather)).map((gather) => {
-    const clause = CLAUSES[gather]
-    const many = tally.get(gather) ?? 0
-    return `${clause.verb} ${count(many)} ${many === 1 ? clause.noun[0] : clause.noun[1]}`
-  })
-
-  const sentence = clauses.join(', ')
-  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`
-}
-
-export function measureOfSentence(reads: readonly Read[]): string {
-  const totals = new Map<EGather, number>()
-
-  for (const read of reads) {
-    if (read.reading.gather === null || read.reading.metric === null) continue
-    if (CLAUSES[read.reading.gather].unit === null) continue
-    totals.set(read.reading.gather, (totals.get(read.reading.gather) ?? 0) + read.reading.metric)
-  }
-
-  // Same order as the clauses, for the same reason: a measure whose order depends on which call
-  // happened to land first reads differently every time for nothing a reader can act on.
-  return CLAUSE_ORDER.filter((gather) => (totals.get(gather) ?? 0) > 0)
-    .map((gather) => {
-      const unit = CLAUSES[gather].unit
-      const sum = totals.get(gather) ?? 0
-      return unit === null ? '' : `, ${count(sum)} ${sum === 1 ? unit[0] : unit[1]}`
-    })
-    .join('')
-}
+export const measureOfSentence = (reads: readonly SentenceRead[]): string =>
+  cloudMeasureOf(reads.map((read) => read.view ?? read.reading))
 
 /**
  * What the run says in one line — the same words its first row draws.
@@ -204,8 +167,14 @@ export function runLabel(calls: readonly ToolCall[]): string {
   if (first === undefined) return ''
   if (!calls.some(settled)) return WORKING
 
-  if (first.kind === 'alone') return first.read.reading.alone ?? first.read.reading.line
-  if (first.kind === 'merged') return first.reads[0]?.reading.line ?? ''
+  if (first.kind === 'alone') {
+    const only = first.read
+    return only.view?.title ?? only.reading.alone ?? only.reading.line
+  }
+  if (first.kind === 'merged') {
+    const head = first.reads[0]
+    return head?.view?.target ?? head?.reading.line ?? ''
+  }
 
   const done = first.reads.filter((read) => settled(read.call))
   return done.length === 0 ? WORKING : sentenceOf(done)

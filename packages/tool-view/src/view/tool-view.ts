@@ -1,0 +1,125 @@
+import { ECallState, settled, type ToolCallInput } from '../tool-runs'
+import { callKindOf } from '../tools/call-kind'
+import { classify } from '../tools/classify'
+import { imageOf } from '../tools/images'
+import { EDetail } from '../tools/kinds'
+import {
+  commandLines,
+  detailOf,
+  diffOf,
+  inputOf,
+  outputOf,
+  reasonOf,
+  relativise,
+  str,
+} from '../tools/reading'
+import { ETone, type ToolDetail, type ToolView } from './types'
+
+export function elapsedOf(call: ToolCallInput): number | null {
+  const started = Date.parse(call.at ?? '')
+  const ended = Date.parse(call.settledAt ?? '')
+  if (Number.isNaN(started) || Number.isNaN(ended)) return null
+  return Math.max(0, ended - started)
+}
+
+export const toneOf = (call: ToolCallInput, failed: boolean): ETone => {
+  if (call.state === ECallState.Denied) return ETone.Denied
+  if (!settled(call)) return ETone.Running
+  if (failed || call.state === ECallState.Failed) return ETone.Error
+  return ETone.Ok
+}
+
+const pathOf = (call: ToolCallInput, cwd: string): string | undefined => {
+  const found = str(outputOf(call).path) ?? str(inputOf(call).path)
+  if (found === undefined) return undefined
+  const path = relativise(found, cwd)
+  return path.length === 0 ? undefined : path
+}
+
+const inputPathOf = (call: ToolCallInput, cwd: string): string | undefined => {
+  const found = str(inputOf(call).path) ?? str(inputOf(call).file_path)
+  if (found === undefined) return undefined
+  const path = relativise(found, cwd)
+  return path.length === 0 ? undefined : path
+}
+
+function detailOfCall(args: { call: ToolCallInput; detail: EDetail; cwd: string }): ToolDetail {
+  const { call, cwd } = args
+  const lines = detailOf(call)
+  const output = outputOf(call)
+
+  switch (args.detail) {
+    case EDetail.Diff: {
+      const diff = diffOf(call)
+      if (diff === null) return { kind: EDetail.Diff, lines }
+      return {
+        kind: EDetail.Diff,
+        lines,
+        path: diff.path,
+        diff,
+        added: diff.added,
+        removed: diff.removed,
+      }
+    }
+    case EDetail.File:
+    case EDetail.Created:
+      return { kind: args.detail, lines, path: pathOf(call, cwd) }
+    case EDetail.Image:
+      return {
+        kind: EDetail.Image,
+        lines,
+        image: imageOf(call) ?? undefined,
+        picture: call.image,
+      }
+    case EDetail.Reason:
+      return { kind: EDetail.Reason, lines, reason: reasonOf(call) }
+    case EDetail.Terminal:
+      return {
+        kind: EDetail.Terminal,
+        lines,
+        command: str(output.command) ?? str(inputOf(call).command) ?? commandLines(call).join('\n'),
+        exitCode: typeof output.exitCode === 'number' ? output.exitCode : null,
+        backgrounded: output.backgrounded === true,
+        shellId: str(output.shellId),
+      }
+    case EDetail.Output:
+      return {
+        kind: EDetail.Output,
+        lines,
+        exitCode: typeof output.exitCode === 'number' ? output.exitCode : null,
+      }
+    default:
+      return { kind: args.detail, lines }
+  }
+}
+
+export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolView {
+  const { call } = args
+  const cwd = call.cwd ?? args.cwd ?? ''
+  const reading = classify({ call, cwd })
+  const elapsedMs = elapsedOf(call)
+
+  return {
+    callId: call.callId,
+    threadId: undefined,
+    name: call.name,
+    kind: callKindOf(call.name),
+    class: reading.klass,
+    gather: reading.gather,
+    state: call.state,
+    tone: toneOf(call, reading.failed),
+    target: reading.line,
+    path: pathOf(call, cwd) ?? inputPathOf(call, cwd),
+    title: reading.alone ?? reading.line,
+    note: reading.note,
+    failed: reading.failed,
+    metric: reading.metric,
+    detail: detailOfCall({ call, detail: reading.detail, cwd }),
+    mcp: reading.mcp,
+    elapsedMs,
+    live: !settled(call),
+  }
+}
+
+export const toolViewsOf = (calls: readonly ToolCallInput[]): readonly ToolView[] =>
+  calls.map((call) => toolViewOf({ call }))

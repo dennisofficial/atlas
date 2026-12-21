@@ -26,8 +26,9 @@ export enum ECallState {
   Denied = 'denied',
 }
 
-export type ToolCall = {
+export type ToolCallInput = {
   callId: CallId
+  threadId?: string | undefined
   name: string
   input: unknown
   output: unknown
@@ -47,6 +48,8 @@ export type ToolCall = {
   liveOutput?: string | undefined
   attachments: readonly ContextAttachment[]
 }
+
+export type ToolCall = ToolCallInput
 
 export type ToolRun = { key: string; openedBy: CallId; calls: readonly ToolCall[] }
 
