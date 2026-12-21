@@ -21,6 +21,7 @@ import {
   type SealedAccountRowLike,
 } from '@dltech/atlas-credentials'
 import type { Db } from '@dltech/atlas-db'
+import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 
 import { rotateActiveAccount } from '../model/account-rotation'
@@ -57,6 +58,17 @@ const rotationExhausted = () =>
     EArtifactAiError.RotationExhausted,
     'no other provider account is left',
   )
+
+const artifactErrorOf = (error: CredentialError): ArtifactAiCredentialError => {
+  if (error.failure === ECredentialFailure.Expired) return expired()
+  if (
+    error.failure === ECredentialFailure.StoreUnavailable ||
+    error.failure === ECredentialFailure.RefreshFailed
+  ) {
+    return new ArtifactAiCredentialError(EArtifactAiError.Unavailable, error.message)
+  }
+  return missing()
+}
 
 type AccountRows = {
   accounts: readonly SealedAccountRowLike[]
@@ -133,7 +145,7 @@ export class ArtifactCredentialResolver {
     })
     if (current === undefined || current.kind !== 'plan' || current.connectionId === undefined)
       throw expired()
-    const issued = await this.args.tokens.issue({
+    const issued = await this.issue({
       userId: input.userId,
       connectionId: current.connectionId,
       rejectedAccessToken: input.credential.accessToken,
@@ -221,11 +233,20 @@ export class ArtifactCredentialResolver {
       }
     }
     if (credential.connectionId === undefined) throw expired()
-    const issued = await this.args.tokens.issue({
+    const issued = await this.issue({
       userId: input.userId,
       connectionId: credential.connectionId,
     })
     return oauthOf({ provider, accountId: input.row.id, issued })
+  }
+
+  private async issue(input: Parameters<ModelTokenService['issue']>[0]): Promise<IssuedModelToken> {
+    try {
+      return await this.args.tokens.issue(input)
+    } catch (error) {
+      if (error instanceof CredentialError) throw artifactErrorOf(error)
+      throw error
+    }
   }
 }
 

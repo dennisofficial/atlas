@@ -9,6 +9,7 @@ import { ArtifactCredentialController } from './artifact-credential.controller'
 
 const KEY = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
 const cipher = new SecretCipher(KEY)
+export const fixtureCipher = cipher
 export const OWNER = 'session-a'
 export const HOST_SECRET = 'host-secret'
 export const NOW = Date.parse('2026-12-21T12:00:00.000Z')

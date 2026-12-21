@@ -35,6 +35,7 @@ const secretMatches = (args: { provided: string | undefined; expected: string })
 const httpOf = (error: ArtifactAiCredentialError): HttpException => {
   const body = { code: error.code, message: error.message }
   if (error.code === EArtifactAiError.ArtifactNotFound) return new NotFoundException(body)
+  if (error.code === EArtifactAiError.Unavailable) return new ServiceUnavailableException(body)
   return new BadRequestException(body)
 }
 

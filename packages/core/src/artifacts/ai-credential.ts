@@ -29,10 +29,10 @@ export function parseArtifactAiCredential(value: string): ArtifactAiCredentialNa
   return { provider, kind }
 }
 
-export const sameArtifactAiCredentialName = (
-  left: ArtifactAiCredentialName,
-  right: ArtifactAiCredentialName,
-): boolean => left.provider === right.provider && left.kind === right.kind
+export const sameArtifactAiCredentialName = (args: {
+  left: ArtifactAiCredentialName
+  right: ArtifactAiCredentialName
+}): boolean => args.left.provider === args.right.provider && args.left.kind === args.right.kind
 
 export function declaresArtifactAiName(args: {
   declared: readonly string[]
@@ -40,7 +40,7 @@ export function declaresArtifactAiName(args: {
 }): boolean {
   return args.declared.some((value) => {
     const parsed = parseArtifactAiCredential(value)
-    return parsed !== undefined && sameArtifactAiCredentialName(parsed, args.name)
+    return parsed !== undefined && sameArtifactAiCredentialName({ left: parsed, right: args.name })
   })
 }
 

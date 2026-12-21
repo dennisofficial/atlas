@@ -5,12 +5,15 @@ import { BadRequestException, UnauthorizedException } from '@nestjs/common'
 import { EArtifactAiError } from '@dltech/atlas-artifacts'
 import { EAuthKind, EAuthProvider } from '@dltech/atlas-core'
 
-import { ArtifactAiCredentialError } from '../../../agent'
+import { ArtifactAiCredentialError, ArtifactCredentialResolver } from '../../../agent'
+import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
+import { ArtifactCredentialService } from './artifact-credential.service'
 import {
   HOST_SECRET,
   NOW,
   OWNER,
   controllerOf,
+  fixtureCipher,
   grantFetch,
   seedAccount,
   seedActive,
@@ -142,6 +145,32 @@ describe('artifact credential controller', () => {
         'wrong-secret',
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException)
+  })
+
+  it('maps an expired oauth connection to the expired code', async () => {
+    await seedArtifact({ credentials: ['anthropic:oauth'] })
+    await seedAccount({ id: 'claude', provider: 'anthropic', kind: 'oauth' })
+    await seedActive({ provider: 'anthropic', accountId: 'claude' })
+    const resolver = new ArtifactCredentialResolver({
+      db,
+      cipher: fixtureCipher,
+      tokens: {
+        issue: async () => {
+          throw new CredentialError({ failure: ECredentialFailure.Expired, message: 'expired' })
+        },
+      },
+    })
+    const controller = controllerOf(new ArtifactCredentialService(resolver))
+
+    const failure = controller.handleCredential(
+      { action: 'read', subdomain: 'sub1', name: 'anthropic:oauth' },
+      HOST_SECRET,
+    )
+
+    await expect(failure).rejects.toBeInstanceOf(BadRequestException)
+    await expect(failure).rejects.toMatchObject({
+      response: { code: EArtifactAiError.Expired },
+    })
   })
 
   it('maps a not-declared credential to a bad request carrying its code', async () => {

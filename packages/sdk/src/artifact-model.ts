@@ -63,6 +63,25 @@ const credentialOf = (wire: ArtifactAiCredential): Credential =>
         apiKey: wire.apiKey,
       }
 
+const wireOf = (args: { credential: Credential; provider: EAuthProvider }): ArtifactAiCredential =>
+  args.credential.kind === EAuthKind.Oauth
+    ? {
+        provider: args.provider,
+        kind: 'oauth',
+        accountId: args.credential.accountId,
+        accessToken: args.credential.accessToken,
+        expiresAt: args.credential.expiresAt,
+        ...(args.credential.providerAccountId === undefined
+          ? {}
+          : { providerAccountId: args.credential.providerAccountId }),
+      }
+    : {
+        provider: args.provider,
+        kind: 'api-key',
+        accountId: args.credential.accountId,
+        apiKey: args.credential.apiKey,
+      }
+
 const quotaFailureOf = (args: { error: unknown; providerId: string; modelId: string }): boolean => {
   try {
     return rotatesOn(
@@ -107,8 +126,8 @@ export function artifactModel(args: ArtifactModelArgs): LanguageModelV4 {
 
   const credentials: CredentialPort = {
     read: async () => credentialOf(await current()),
-    discard: async () => {
-      remember(await args.ai.refresh(await current()))
+    discard: async (refused) => {
+      remember(await args.ai.refresh(wireOf({ credential: refused, provider: providerId })))
     },
   }
 
