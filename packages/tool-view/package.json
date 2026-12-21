@@ -5,7 +5,9 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./react": "./src/react/index.ts",
+    "./react-native": "./src/react-native/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -14,7 +16,24 @@
   "dependencies": {
     "@dltech/atlas-core": "workspace:*"
   },
+  "peerDependencies": {
+    "react": "^19",
+    "react-native": ">=0.88"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/bun": "latest",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

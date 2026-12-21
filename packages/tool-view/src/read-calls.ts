@@ -1,0 +1,164 @@
+import { ECallState, type ToolCallInput } from './tool-runs'
+import { ECallKind } from './tools/call-kind'
+import { toolViewOf } from './view/tool-view'
+import type { ToolView } from './view/types'
+
+type Row = Record<string, unknown>
+
+const isRecord = (value: unknown): value is Row =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const parsed = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
+  }
+}
+
+const rowOf = (value: unknown): Row | undefined => {
+  if (!isRecord(value)) return undefined
+  const nested = value['event']
+  return isRecord(nested) && typeof nested['type'] === 'string' ? nested : value
+}
+
+const isView = (value: unknown): value is ToolView =>
+  isRecord(value) &&
+  isRecord(value['target']) &&
+  isRecord(value['measure']) &&
+  typeof value['kind'] === 'string' &&
+  typeof value['tone'] === 'string'
+
+const isCall = (value: unknown): value is ToolCallInput =>
+  isRecord(value) &&
+  typeof value['callId'] === 'string' &&
+  typeof value['name'] === 'string' &&
+  typeof value['state'] === 'string'
+
+const nameOfRow = (row: Row): string | undefined => {
+  if (typeof row['toolName'] === 'string' && row['toolName'] !== '') return row['toolName']
+  if (typeof row['name'] === 'string' && row['name'] !== '') return row['name']
+  const type = row['type']
+  if (typeof type !== 'string') return undefined
+  if (type === 'dynamic-tool') return undefined
+  return type.startsWith('tool-') ? type.slice('tool-'.length) : undefined
+}
+
+const DENIAL = /denied|rejected|not approved|declined/i
+
+const noteOf = (row: Row): string | null => {
+  const error = row['error']
+  if (typeof error === 'string') return error
+  if (isRecord(error) && typeof error['message'] === 'string') return error['message']
+  const errorText = row['errorText']
+  if (typeof errorText === 'string' && errorText.length > 0) return errorText
+  if (typeof row['reason'] === 'string' && row['reason'].length > 0) return row['reason']
+  const approval = row['approval']
+  if (isRecord(approval) && typeof approval['reason'] === 'string') return approval['reason']
+  return null
+}
+
+const exitCodeOf = (output: unknown): number | undefined => {
+  const record = isRecord(output) ? output : undefined
+  const code = parsed(record?.['exitCode'])
+  return typeof code === 'number' && code !== 0 ? code : undefined
+}
+
+const stateOf = (row: Row): ECallState => {
+  const state = row['state']
+  const note = noteOf(row)
+  if (state === 'input-streaming' || state === 'input-available') return ECallState.Pending
+  if (state === 'approval-requested' || state === 'approval-responded') {
+    return ECallState.AwaitingApproval
+  }
+  if (state === 'output-denied') return ECallState.Denied
+  if (state === 'output-error') {
+    return note !== null && DENIAL.test(note) ? ECallState.Denied : ECallState.Failed
+  }
+  if (state === 'output-available') {
+    return exitCodeOf(row['output']) === undefined ? ECallState.Ok : ECallState.Failed
+  }
+  if (row['type'] === 'tool-denied') return ECallState.Denied
+  if (row['type'] === 'tool-called') return ECallState.Pending
+  if (row['error'] !== undefined || row['ok'] === false) return ECallState.Failed
+  if (exitCodeOf(row['output']) !== undefined) return ECallState.Failed
+  return ECallState.Ok
+}
+
+const approvalIdOf = (row: Row): string | undefined => {
+  const approval = row['approval']
+  return isRecord(approval) && typeof approval['id'] === 'string' ? approval['id'] : undefined
+}
+
+export function toolCallOfPart(value: unknown): ToolCallInput | undefined {
+  const row = rowOf(value)
+  if (row === undefined) return undefined
+  const name = nameOfRow(row)
+  if (name === undefined) return undefined
+  const callId =
+    typeof row['toolCallId'] === 'string'
+      ? row['toolCallId']
+      : typeof row['callId'] === 'string'
+        ? row['callId']
+        : undefined
+  const approvalId = approvalIdOf(row)
+  const at = typeof row['at'] === 'string' ? row['at'] : null
+  const settledAt = typeof row['settledAt'] === 'string' ? row['settledAt'] : null
+
+  return {
+    callId: (callId ?? 'call-unknown') as ToolCallInput['callId'],
+    threadId: typeof row['threadId'] === 'string' ? row['threadId'] : undefined,
+    name,
+    input: parsed(row['input']),
+    output: parsed(row['output']),
+    modelText: typeof row['modelText'] === 'string' ? row['modelText'] : '',
+    cwd: typeof row['cwd'] === 'string' ? row['cwd'] : '',
+    state: stateOf(row),
+    note: noteOf(row),
+    at,
+    settledAt,
+    ...(approvalId === undefined ? {} : { approvalId }),
+    attachments: [],
+  }
+}
+
+const partsOfMessage = (message: Row): readonly unknown[] =>
+  Array.isArray(message['parts']) ? (message['parts'] as readonly unknown[]) : []
+
+export function toolCallsFrom(items: readonly unknown[]): readonly ToolCallInput[] {
+  const calls: ToolCallInput[] = []
+
+  for (const item of items) {
+    if (isCall(item)) {
+      calls.push(item)
+      continue
+    }
+    if (!isRecord(item)) continue
+    const part = toolCallOfPart(item)
+    if (part !== undefined) {
+      calls.push(part)
+      continue
+    }
+    for (const child of partsOfMessage(item)) {
+      const nested = toolCallOfPart(child)
+      if (nested !== undefined) calls.push(nested)
+    }
+  }
+
+  return calls.map((call, index) =>
+    call.callId === 'call-unknown'
+      ? { ...call, callId: `part-${index}` as ToolCallInput['callId'] }
+      : call,
+  )
+}
+
+export function toolViewsFrom(items: readonly unknown[]): readonly ToolView[] {
+  if (items.every(isView)) return items
+  return toolCallsFrom(items).map((call) => toolViewOf({ call, cwd: call.cwd ?? '' }))
+}
+
+const KIND_VALUES = new Set<string>(Object.values(ECallKind))
+
+export const isToolView = (value: unknown): value is ToolView =>
+  isView(value) && KIND_VALUES.has(value.kind)

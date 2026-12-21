@@ -997,8 +997,21 @@
         "@dltech/atlas-core": "workspace:*",
       },
       "devDependencies": {
+        "@happy-dom/global-registrator": "^21.0.4",
         "@types/bun": "latest",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
       },
+      "peerDependencies": {
+        "react": "^19",
+        "react-native": ">=0.88",
+      },
+      "optionalPeers": [
+        "react",
+        "react-native",
+      ],
     },
     "packages/tools": {
       "name": "@dltech/atlas-tools",
