@@ -71,8 +71,7 @@ decides nothing.
 ### Show pull requests
 
 - `PullRequestEntry`, `pullRequestKeyOf`: the entry and its stable key.
-- `pullRequestRowOf`: the `PullRequestRow` with its `title`, label, checks, conflicts, queue flags
-  and `via`.
+- `pullRequestRowOf`: the `PullRequestRow` with its `title`, label, checks, conflicts, queue flags, `polled` and `via`.
 - The repository tracking rules: `withPolledCoverage({ entries, tracking })` stamps `polled` onto
   each entry whose repository the `@dltech/atlas-core` index names.
 - `checksTallyOf`, `entryHasConflicts`, `entryIsSettled`, `pullRequestFactsOf`: the checks tally and

@@ -54,6 +54,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   A tool call that throws `CallHandedOffError` from `@dltech/atlas-core` also ends the turn `relocation-paused`.
 - `ModelContextPort.read({ threadId })`: the events for assembly. After a mid-turn rotation the optional `rotationPromptIds` set identifies the original operator messages in these events, not new inputs.
 - `TurnDeps.uploads`: a `SaidUploadsPort` places on disk the files a said message or an agent report carries. The loop asks it only for the files the log holds no placement fact for, and appends one `upload-placement` fact per placed file through `AgentRecordPort.appendFacts`.
+- `TurnDeps.endsTurn`, `TurnEndingCall`: a settled call that says the turn ends, such as one that carries the final answer, stops the loop before the next model step. A result from an earlier turn does not end a later turn.
 - `TurnDeps.retry`, `RetryDeps`: the retry policy of a step, its sleep, its jitter, its clock-jump detector and its log. `TurnDeps.waitState`, `ModelWaitObserver`: the port that the loop tells when a model call waits and when the model admits the step.
 
 ### Trace a turn
@@ -94,7 +95,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - `ToolRegistry`, `InMemoryToolRegistry`: find a tool by name and declare it to the model.
 - `ToolDispatcher`: the abstract dispatcher. `HookedToolDispatcher` runs the hook phases around
-  each call.
+  each call. Its `sandbox` argument hands each call a core `ToolSandboxPort`.
 - `DispatchArgs`, `DispatchableCall`: what a dispatcher receives for one call.
 - `DispatchArgs.threadRequest`, core's `ThreadRequestPort`: a dispatcher hands each tool a port that
   reassembles this thread's own request for the provider identity the tool names, from the same
@@ -110,11 +111,12 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
 - `composeIntake(sources)`: merge several intake sources into one.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
-- `TurnDeps.contextRelief`, `ContextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
+- `TurnDeps.contextRelief`, `ContextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal, countSpend})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. `countSpend` reports the tokens and the charge of the relief's own model call. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
 
 ### Record the spend and the failure
 
-- `TurnLedgerPort`, `TurnSpend`, `ThreadTreeSpend`: record what a turn cost, and what a thread and the agents it delegated to cost in all.
+- `TurnLedgerPort`, `TurnSpend`, `ThreadTreeSpend`: record what a turn cost, and what a thread and the agents it delegated to cost in all. `TurnSpend.billedUsd` is the charge that the provider reported, kept only when every step that reported usage also reported a charge.
+- `TurnDeps.preferBilledUsd`: state the charge that the provider reported for a step in the step reading, in place of the catalogue price.
 - `ModelStreamError`, `StreamStallError`, `MessageConversionError`, `ModelAdmissionBlockedError`:
   the failures a provider raises.
 - `TurnFault`, `causeChainOf(error)`, `runFailureWith({...})`: name the failure for the record.

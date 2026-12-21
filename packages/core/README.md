@@ -11,7 +11,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - The record folds: log, inbox, lease, durability, retention, summary target, views and session status.
 - The tool contract, the prompt fragment, the hook order, and the policy decisions.
 - The context envelope, the compaction plan, the plan of a thread, the commands and the memory.
-- The folds of the workspace (including which pod instance prepared it, and which Cloud file and signing key versions reached it), the sandbox boot step vocabulary, the pod, the services, the shells, the pull request, the GitHub repo, sign-in and stream schemas, the diff and the review.
+- The folds of the workspace (including which pod instance prepared it, and which Cloud file and signing key versions reached it), the sandbox boot step vocabulary, the pod, the services, the shells, the pull request, the GitHub repo, sign-in and stream schemas, the diff, the review and the artifact AI credential.
 - The notices, the subscriptions, the notify moment, the report a failed teammate turn sends its spawner (`teammateFailureReportOf`), the moment a turn end will have, read before its append (`turnEndMomentOf`), and whether that end owes the spawner the report (`teammateRelayOwedAtEnd`), the provider account and the usage window.
 
 ## Does not own
@@ -69,7 +69,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `assemble({rules, annotators, ctx})`: apply the rules in order and return `{ assembled, trace }`.
 - `defineRule({name, apply})`, `defineAnnotator({name, apply})`: name one step of the pipeline.
-- `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses. `additionalRepos` (an `AdditionalRepo[]` of path, `owner/name` and base branch) lists the project's additional repositories in the workspace note; `additionalReposLine(repos)` renders that line.
+- `defaultPipeline({...})`, `defaultRules(...)`, `plainPipeline({...})`, `plainRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses, and the plain one with no worktree, shell, service or agent block. `toolResultChars` on the plain rules clips a kept tool result to that many characters. `additionalRepos` (an `AdditionalRepo[]` of path, `owner/name` and base branch) lists the project's additional repositories in the workspace note; `additionalReposLine(repos)` renders that line.
 - `PINNED_SYSTEM_SLOTS`, `EPinnedSlot`, `EPinnedKey`, `pinnedContextOf({events, pins})`, `pinnedContextIds(...)`, `pinnedSystemContext({pins})`: pinned context. Per slot and key, the version recorded before the first model step after the latest compaction or rotation renders as a system block with the pin's `source`; `messagesFromEvents({pins})` leaves that version out, so later versions append as context messages and the system prompt stays byte-identical.
 - `currentContextEvents(events)`: the newest `context-loaded` row of each slot and key. `withoutRepeatedContext({events, drafts})`: the drafts with each `context-loaded` draft removed that repeats the current content of its slot and key, or that retires a key that has no content. `contextCarriedAcrossRotation(events)` re-emits each current block as a `context-loaded` draft, so a rotation keeps the block.
 - `ERuleFailurePolicy`, `EAssemblyStage`, `AssemblyTrace`: how the pipeline reports a failed rule.
@@ -85,10 +85,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `EToolEffect`: `Read`, `Write`, `Destructive`. `ToolCall`, `ToolRun`: a call and its run.
 - `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view. An outcome may carry `usage`, the tokens and cost that a tool spent on another model, so the session spend counts it. It may also carry `envelope`, so the model reads that part of the result wrapped in its lane while the record keeps `modelText` as plain text.
 - `ThreadRequestPort`, `ThreadRequest`: a tool reassembles the thread's own request for a given provider identity, so it can ask another model what the main model sees.
+- `ToolSandboxPort`: the sandbox that a call receives as `sandbox`, with `files()`, `processes()` and `workspaceRoot()`.
 - `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
 - `toolSearchAnswerOf({declarations, query})`, `activeDeclarationsOf({declarations, selected})`: the answer `tool_search` gives from the deferred tools that hold every query word, and the declarations a step offers. The answer carries the text the model reads and `discoveredTools`, the at-most-five names it showed; an empty query or a query that matches nothing lists every deferred name and discovers none. `activeDeclarationsOf` keeps every eager declaration and appends the selected deferred ones in first-discovery order, so a discovered tool is callable without reloading the catalogue. `selectedToolNamesOfState(state)` reads that selection back from a `HostState`.
+- `enteredWorktreeOf(output)`, `exitedWorktreeOf(output)`, `WorktreeEntry`: the worktree that a tool result says it entered or exited, or `undefined` when the result names none.
 
 ### Place text on a model lane
 
@@ -145,6 +147,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `parseAnthropicUsage(body)`, `parseCodexUsage({ body, nowMs })`: the 5-hour and 7-day windows of a provider's plan usage body. A window the body does not state is `null`.
 - `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden. `looksSecretShaped({path})`, `namesASecretLiteral({text})`: whether a path is a secret file (`.env`, a key, `.ssh`) or a text holds a key literal.
 
+### Name an artifact's AI credential
+
+- `ArtifactAiCredentialName`, `parseArtifactAiCredential(value)`: the provider and the optional kind that a name in an artifact's `ai.env` gives, from `<provider>` or `<provider>:<kind>`, or `undefined` when the name is not one.
+- `ArtifactAiActiveAccount`, `chooseArtifactAiAccount({ accounts, activeAccounts, name })`: the account that answers for that name. It prefers the account that the artifact already reports as active for the provider, and `isChosenAccount(choice)` narrows a chosen choice.
+- `isArtifactAiEnvName(value)`, `ARTIFACT_AI_ENV_RESERVED_NAMES`: whether an `ai.env` name is usable, and the host binding names that it must not use.
+
 ### Read the record and decide the next move
 
 - `Lease`, `startVerdict({...})`, `claimGrant({...})`, `revoke({...})`: the lease rules.
@@ -170,9 +178,10 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `compactionDisposition`, `ECompactionDisposition`, `compactionTarget`, `compactionWatermark`: what a compaction keeps, summarises and drops, and the range it covers.
 - `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({events, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
+- `compactionDue({ events, projected, window, settings? })`, `CompactionSettings`, `DEFAULT_COMPACTION`: the prefix that the default compaction covers, or `undefined` when the thread is not due. `DEFAULT_COMPACTION` sets the threshold, the tokens kept word for word and the clip on a kept tool result.
 - `reliefDecisionOf({ events, used, window, policy, failures, allowNudge })`, `EReliefDecision`, `EReliefTrigger`: whether a thread holds, gets the context nudge or rotates, and why (a `rotate_context` request, the hard token threshold, or the percent). `reliefPolicyOf({ settings, threadKind })`, `mainThreadKindOf(settings)`, `sessionThreadKindOf({ spawnedBySessionId, nested, routineId })`, `EContextThreadKind`: the thresholds that apply to a thread. `RotationSettings` holds separate nudge and rotation thresholds for `main` (top-level, spawned and routine sessions), `teammate` and `subAgent` in tokens; multiply a setting value by `TOKENS_PER_SETTING_UNIT` (1000). `rotateRequestOf(events)`, `ROTATE_CONTEXT_TOOL_NAME`, `rotateContextInputSchema`: the agent's own request to rotate. `contextNudgeSince(events)`, `contextNudgeText(contextTokens)`: the one context nudge of a window. `rotationRefusedText({ trigger, reason })`, `ROTATION_REFUSED_NOTICE_STEPS`: the one-step notice that tells a thread its rotation before a model step failed.
 - `rotationProjection({ events, turn })`: the model window from the latest rotation. `RotationProjection.rotationPromptIds` identifies the original operator messages carried over from the turn in progress at that rotation.
-- `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone.
+- `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit, fullProse })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone. `fullProse` leaves the prose of an event uncut and keeps the limit on a tool result.
 
 ### Read a derived view and the plan of a thread
 
@@ -186,7 +195,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Read a diff
 
 - `FileChangeCounter.add(patch)` returns whether the totals changed. `totals()` returns a snapshot of distinct paths and cumulative added and removed lines, or `null` before the first file. `filesChangedOf(patches)` counts a whole batch. `agent-files-changed` carries the running totals for one sub-agent without taking a turn.
-- `parseUnifiedDiff(patch)`, `DiffFile`, `DiffHunk`, `DiffLine`, `EDiffLine`: the files of a unified diff, with the path, the line counts, the created and deleted flags, and the hunks.
+- `parseUnifiedDiff(patch, { headerless? })`, `ParseUnifiedDiffOptions`, `DiffFile`, `DiffHunk`, `DiffLine`, `EDiffLine`: the files of a unified diff, with the path, the line counts, the created and deleted flags, and the hunks. `headerless` keeps a patch that holds only hunks and no file header. A hunk carries the counts that its header declared as `oldLines` and `newLines`.
 - `capHunks({ hunks, cap })`, `collapseUnchanged({ hunk, context })`, `sideBySideRows(hunk)`, `DiffRow`: the hunks a view shows. The cap keeps the head of the diff and books the rest as one overflow elision. Unchanged runs collapse to `context` lines at each end. A split view pairs each line with its counterpart.
 - `filesChangedOf(patches)`, `FilesChanged`, `filesChangedSchema`: the `count`, `added` and `removed` of a set of patches, or `null` when no patch names a file.
 
