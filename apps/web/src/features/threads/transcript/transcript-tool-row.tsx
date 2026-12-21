@@ -88,7 +88,7 @@ function EditLine({
     <ToolCall.Root view={call.view ?? viewOfItem(call)}>
       <StepLine
         icon={iconOf(call)}
-        title={<ToolCall.Title>{call.label}</ToolCall.Title>}
+        title={<ToolCall.Title>{titleOf(call)}</ToolCall.Title>}
         description={call.elapsed}
         status={statusOf(call)}
       />
@@ -214,7 +214,7 @@ function CallRow({
                   description={call.elapsed}
                   status={statusOf(call)}
                 />
-                <TraceIcon className="transition-transform group-data-[open]:rotate-90">
+                <TraceIcon className="transition-transform group-aria-expanded:rotate-90">
                   <ChevronRightIcon />
                 </TraceIcon>
               </ToolCall.Trigger>

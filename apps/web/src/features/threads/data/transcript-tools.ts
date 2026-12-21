@@ -137,7 +137,11 @@ export function viewOfItem(call: ToolCallItem): ToolView {
     metric: null,
     detail: { kind: EDetail.None, lines: [] },
     mcp: call.mcp,
-    approval: call.approval,
+    approval:
+      call.approval ??
+      (call.state === EToolState.AwaitingApproval
+        ? { approvalId: call.id, callId: call.id, input: undefined }
+        : undefined),
     elapsedMs: null,
     live: call.state === EToolState.Running,
   }
