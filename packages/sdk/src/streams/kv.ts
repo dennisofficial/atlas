@@ -7,7 +7,6 @@ import type {
   StoreMessageQuery,
   StoreReadArgs,
   StoreReadResult,
-  StoreRow,
   StoreSnapshot,
   StoreSnapshotQuery,
 } from './port'
