@@ -1,4 +1,4 @@
-import { repoIdentityOf, type RepoTrackingWireEntry } from '@dltech/atlas-session-details'
+import { repoIdentityOf, type RepoTrackingWireEntry } from '@dltech/atlas-core'
 
 export type RepoTrackingApi = {
   github: {

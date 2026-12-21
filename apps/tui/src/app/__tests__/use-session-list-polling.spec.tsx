@@ -1,10 +1,10 @@
 import { KeyEvent } from '@opentui/core'
 import { describe, expect, test } from 'bun:test'
 
-import { ERepoTracking } from '@dltech/atlas-core'
+import { ERepoTracking, type RepoTrackingWireEntry } from '@dltech/atlas-core'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
-import { EThreadFocus, type RepoTrackingEntry } from '../../ui/thread-polling'
+import { EThreadFocus } from '../../ui/thread-polling'
 import { shownGroups } from '../../ui/threads-model'
 import { mountProbe } from '../../ui/hooks/__tests__/mention-reader-fixture'
 import type { SessionGithubApi } from '../session-github-api'
@@ -52,7 +52,7 @@ const PROJECTS: SessionProjectsPort = {
 type TrackingStub = Pick<SessionGithubApi, 'repoTracking' | 'dismissAppInstallNotice'> & {
   asked: string[][]
   dismissed: string[]
-  entries: readonly RepoTrackingEntry[]
+  entries: readonly RepoTrackingWireEntry[]
 }
 
 const trackingStub = (): TrackingStub => {

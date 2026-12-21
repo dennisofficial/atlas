@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 
-import { emptyRepoTrackingIndex, type RepoTrackingIndex } from '@dltech/atlas-session-details'
+import { emptyRepoTrackingIndex, type RepoTrackingIndex } from '@dltech/atlas-core'
 
 const RepoTrackingContext = createContext<RepoTrackingIndex>(emptyRepoTrackingIndex)
 

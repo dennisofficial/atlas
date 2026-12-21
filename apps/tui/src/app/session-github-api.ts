@@ -1,6 +1,6 @@
 import type { ApiClient } from '@dltech/atlas-api-router'
 
-import type { RepoTrackingEntry } from '../ui/thread-polling'
+import type { RepoTrackingWireEntry } from '@dltech/atlas-core'
 
 export type GithubState = Awaited<ReturnType<ApiClient['github']['get']['query']>>
 export type GithubDeviceCodes = Awaited<ReturnType<ApiClient['github']['beginConnect']['mutate']>>
@@ -11,7 +11,7 @@ export type SessionGithubApi = {
   beginGithubRedirect(): Promise<{ url: string }>
   beginGithubConnect(): Promise<GithubDeviceCodes>
   pollGithubConnect(input: { deviceCode: string }): Promise<GithubPollResult>
-  repoTracking(repos: readonly string[]): Promise<readonly RepoTrackingEntry[]>
+  repoTracking(repos: readonly string[]): Promise<readonly RepoTrackingWireEntry[]>
   dismissAppInstallNotice(repoFullName: string): Promise<void>
   disconnectGithub(): Promise<void>
 }

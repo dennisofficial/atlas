@@ -1,5 +1,4 @@
-import type { RepoTrackingIndex } from '@dltech/atlas-session-details'
-import { pollingNoticeOf } from '@dltech/atlas-session-details'
+import { pollingNoticeOf, type RepoTrackingIndex } from '@dltech/atlas-core'
 import { ETextRole, ETextTone, Rule, Text, useTheme, withAlpha } from '@dltech/atlas-ui-native'
 import { Pressable, View } from 'react-native'
 

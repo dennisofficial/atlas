@@ -1,9 +1,9 @@
+import { repoIdentityOf } from '@dltech/atlas-core'
 import { pullRequestDisplayOf, type PullRequestDisplay } from '@dltech/atlas-plugin-github/core'
 import {
   bellCommandOf,
   pullRequestFactsOf,
   pullRequestRowOf,
-  repoIdentityOf,
   subscriptionOf,
   type BellCommand,
   type PullRequestEntry,

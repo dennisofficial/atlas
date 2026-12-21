@@ -1,6 +1,6 @@
-import type { EExecutionLocation, LinkedPullRequest } from '@dltech/atlas-core'
+import type { EExecutionLocation, LinkedPullRequest, RepoTrackingNotice } from '@dltech/atlas-core'
 import type { ECloudSandboxState } from './thread-badges'
-import { EThreadFocus, type PollingNotice, type ThreadPullRequest } from './thread-polling'
+import { EThreadFocus, type ThreadPullRequest } from './thread-polling'
 
 export const UNTITLED_LABEL = 'untitled'
 
@@ -38,7 +38,7 @@ export type ThreadGroup = {
   rowCount: number
   firstThreadId: string
   repos?: readonly string[] | undefined
-  notice?: PollingNotice | undefined
+  notice?: RepoTrackingNotice | undefined
 }
 
 export type ThreadsState = {
@@ -230,7 +230,10 @@ export const selectedThread = (state: ThreadsState): ThreadRow | undefined =>
 export const shownGroups = (state: ThreadsState): readonly ThreadGroup[] =>
   state.query.trim().length === 0 ? (state.groups ?? []) : []
 
-export function noticeOfThread(state: ThreadsState, threadId: string): PollingNotice | undefined {
+export function noticeOfThread(
+  state: ThreadsState,
+  threadId: string,
+): RepoTrackingNotice | undefined {
   const row =
     state.rows.find((entry) => entry.threadId === threadId) ??
     state.flatRows?.find((entry) => entry.threadId === threadId)
@@ -238,7 +241,7 @@ export function noticeOfThread(state: ThreadsState, threadId: string): PollingNo
   return state.groups?.find((group) => group.key === row.groupKey)?.notice
 }
 
-export function selectedNotice(state: ThreadsState): PollingNotice | undefined {
+export function selectedNotice(state: ThreadsState): RepoTrackingNotice | undefined {
   const row = selectedThread(state)
   return row === undefined ? undefined : noticeOfThread(state, row.threadId)
 }

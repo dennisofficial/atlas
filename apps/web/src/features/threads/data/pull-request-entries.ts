@@ -1,8 +1,5 @@
-import {
-  pullRequestKeyOf,
-  repoIdentityOf,
-  type PullRequestEntry,
-} from '@dltech/atlas-session-details'
+import { repoIdentityOf } from '@dltech/atlas-core'
+import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
 import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
 
 import { currentBranchOf } from './header-model'

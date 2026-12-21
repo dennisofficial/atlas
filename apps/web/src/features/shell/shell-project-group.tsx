@@ -2,7 +2,7 @@ import { Archive, ChevronRight, GripVertical, Settings, SquarePen } from 'lucide
 import type { ReactNode, Ref } from 'react'
 
 import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
-import { pollingNoticeOf } from '@dltech/atlas-session-details'
+import { pollingNoticeOf } from '@dltech/atlas-core'
 import { SidebarMenu } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 

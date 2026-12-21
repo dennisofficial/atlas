@@ -6,7 +6,7 @@ import { createFixtureSource } from './production-sidebar-fixture-source'
 import { interactiveSessions, project } from './production-sidebar-fixtures'
 import { ShellSkeleton, ThreadsSkeleton } from './shell-skeletons'
 import { SidebarVersionLines, SidebarVersionSkeletonLines } from './sidebar-version'
-import { emptyRepoTrackingIndex } from '@dltech/atlas-session-details'
+import { emptyRepoTrackingIndex } from '@dltech/atlas-core'
 import { ThreadList } from './shell-thread-list'
 import { ThreadActionsContext } from './thread-actions-context'
 

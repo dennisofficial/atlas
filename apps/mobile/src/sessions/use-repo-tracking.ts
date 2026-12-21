@@ -3,7 +3,7 @@ import {
   repoTrackingIndexOf,
   type RepoTrackingIndex,
   type RepoTrackingWireEntry,
-} from '@dltech/atlas-session-details'
+} from '@dltech/atlas-core'
 import { useCallback, useMemo } from 'react'
 
 import { useAuth } from '../auth/auth-provider'

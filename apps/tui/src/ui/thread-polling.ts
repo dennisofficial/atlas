@@ -1,4 +1,4 @@
-import { ERepoTracking, normalizedPrRepo } from '@dltech/atlas-core'
+import type { RepoTrackingIndex } from '@dltech/atlas-core'
 
 import { theme } from './theme'
 import type { ThreadChip } from './threads-model'
@@ -27,52 +27,10 @@ export const POLLING_NOTICE_TEXT = 'Polling: up to 5 min for PR updates'
 
 export const POLLED_LABEL = 'Polled'
 
-export type RepoTrackingEntry = {
-  repoFullName: string
-  tracking: ERepoTracking
-  installUrl?: string | undefined
-}
-
-export type RepoTrackingLookup = {
-  isPolled: (repo: string) => boolean
-  installUrlOf: (repo: string) => string | undefined
-}
-
-export type PollingNotice = { repoFullName: string; installUrl: string }
-
 export type ThreadPullRequest = {
   repo: string
   number: number
   checks: { running: number; passed: number; failed: number } | null
-}
-
-export const emptyRepoTracking: RepoTrackingLookup = {
-  isPolled: () => false,
-  installUrlOf: () => undefined,
-}
-
-export function repoTrackingOf(entries: readonly RepoTrackingEntry[]): RepoTrackingLookup {
-  const byRepo = new Map(
-    entries.map((entry) => [normalizedPrRepo(entry.repoFullName), entry] as const),
-  )
-  const entryOf = (repo: string): RepoTrackingEntry | undefined =>
-    byRepo.get(normalizedPrRepo(repo))
-
-  return {
-    isPolled: (repo) => entryOf(repo)?.tracking === ERepoTracking.Polled,
-    installUrlOf: (repo) => entryOf(repo)?.installUrl,
-  }
-}
-
-export function pollingNoticeOf(args: {
-  repos: readonly string[]
-  tracking: RepoTrackingLookup
-}): PollingNotice | undefined {
-  for (const repo of args.repos) {
-    const installUrl = args.tracking.installUrlOf(repo)
-    if (installUrl !== undefined) return { repoFullName: normalizedPrRepo(repo), installUrl }
-  }
-  return undefined
 }
 
 const PASSED = '✓'
@@ -113,7 +71,7 @@ export function threadChipsOf(args: {
 
 export function chipsByThread(args: {
   rows: readonly { threadId: string; pullRequest?: ThreadPullRequest | undefined }[]
-  tracking: RepoTrackingLookup
+  tracking: RepoTrackingIndex
 }): ReadonlyMap<string, readonly ThreadChip[]> {
   const chips = new Map<string, readonly ThreadChip[]>()
   for (const row of args.rows) {

@@ -1,17 +1,13 @@
 import type { KeyEvent } from '@opentui/core'
 
-import {
-  actionIndexAfter,
-  ENoticeAction,
-  EThreadFocus,
-  NOTICE_ACTIONS,
-  type PollingNotice,
-} from '../ui/thread-polling'
+import type { RepoTrackingNotice } from '@dltech/atlas-core'
+
+import { actionIndexAfter, ENoticeAction, EThreadFocus, NOTICE_ACTIONS } from '../ui/thread-polling'
 import { selectedNotice, type ThreadsState } from '../ui/threads-model'
 
 export type NoticeKey = {
   state: ThreadsState
-  activate?: { notice: PollingNotice; action: ENoticeAction } | undefined
+  activate?: { notice: RepoTrackingNotice; action: ENoticeAction } | undefined
 }
 
 export function noticeKeyAfter(args: { state: ThreadsState; key: KeyEvent }): NoticeKey | null {

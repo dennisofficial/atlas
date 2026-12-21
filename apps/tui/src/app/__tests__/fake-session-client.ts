@@ -43,7 +43,7 @@ import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
 import { fakeArtifacts } from './fake-artifacts'
 import type { ProjectChoice } from '../../ui/project-prompt-model'
-import type { RepoTrackingEntry } from '../../ui/thread-polling'
+import type { RepoTrackingWireEntry } from '@dltech/atlas-core'
 import { reorderedProjects } from '../project-reorder'
 import type {
   ArtifactDataKeyBody,
@@ -167,7 +167,7 @@ export type FakeSessionClient = SessionClient & {
   setSettings: (rows: readonly SettingRow[]) => void
   setSecretNames: (names: readonly string[]) => void
   setSigningKeyRegistered: (registered: boolean) => void
-  setRepoTracking: (entries: readonly RepoTrackingEntry[]) => void
+  setRepoTracking: (entries: readonly RepoTrackingWireEntry[]) => void
   setAccounts: (rows: readonly AccountRow[]) => void
   setActiveAccountId: (args: { provider: string; accountId: string }) => void
   setProviderSignIn: (begin: ProviderSignInBegin) => void
@@ -424,7 +424,7 @@ export const fakeSessionClient = (args: {
   const serviceLogs: ServicesLogOutput[] = []
   let serviceLogRefusal: number | null = null
   let projects: readonly ProjectChoice[] = []
-  let repoTracking: readonly RepoTrackingEntry[] = []
+  let repoTracking: readonly RepoTrackingWireEntry[] = []
   let models: ModelsReply = DEFAULT_MODELS
   let commandEntries: readonly CommandEntry[] = []
   let skillEntries: SkillCatalogueReply['skills'] = []

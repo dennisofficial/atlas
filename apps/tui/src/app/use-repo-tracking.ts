@@ -1,38 +1,41 @@
 import { useCallback, useRef } from 'react'
 
-import { normalizedPrRepo } from '@dltech/atlas-core'
-
 import {
-  emptyRepoTracking,
-  repoTrackingOf,
-  type RepoTrackingEntry,
-  type RepoTrackingLookup,
-} from '../ui/thread-polling'
+  emptyRepoTrackingIndex,
+  normalizedPrRepo,
+  repoIdentityOf,
+  repoTrackingIndexOf,
+  type RepoTrackingIndex,
+  type RepoTrackingWireEntry,
+} from '@dltech/atlas-core'
+
 import type { SessionGithubApi } from './session-github-api'
 
 export type RepoTrackingControl = {
-  lookup: () => RepoTrackingLookup
+  lookup: () => RepoTrackingIndex
   handleRepos: (repos: readonly string[]) => void
   dismiss: (repoFullName: string) => void
 }
 
 const canonicalRepos = (repos: readonly string[]): readonly string[] =>
-  [...new Set(repos.map(normalizedPrRepo))].sort()
+  [...new Set(repos.map(repoIdentityOf))]
+    .filter((repo): repo is string => repo !== undefined)
+    .sort()
 
 export function useRepoTracking(args: {
   api: () => Pick<SessionGithubApi, 'repoTracking' | 'dismissAppInstallNotice'> | null | undefined
   onCoverage: () => void
   onProblem: (reason: string) => void
 }): RepoTrackingControl {
-  const entries = useRef<readonly RepoTrackingEntry[] | null>(null)
+  const entries = useRef<readonly RepoTrackingWireEntry[] | null>(null)
   const asked = useRef<string | null>(null)
   const sequence = useRef(0)
   const argsRef = useRef(args)
   argsRef.current = args
 
   const lookup = useCallback(
-    (): RepoTrackingLookup =>
-      entries.current === null ? emptyRepoTracking : repoTrackingOf(entries.current),
+    (): RepoTrackingIndex =>
+      entries.current === null ? emptyRepoTrackingIndex : repoTrackingIndexOf(entries.current),
     [],
   )
 

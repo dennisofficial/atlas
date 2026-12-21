@@ -9,8 +9,7 @@ import {
   SidebarTrigger,
 } from '@dltech/atlas-ui/components/sidebar'
 import { Toaster } from '@dltech/atlas-ui/components/sonner'
-import { ERepoTracking } from '@dltech/atlas-core'
-import { emptyRepoTrackingIndex, repoTrackingIndexOf } from '@dltech/atlas-session-details'
+import { emptyRepoTrackingIndex, ERepoTracking, repoTrackingIndexOf } from '@dltech/atlas-core'
 import type { WireThread } from '@dltech/atlas-wire/web'
 
 import { createFixtureSource } from './production-sidebar-fixture-source'

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useMemo, type ReactNode } from 'react'
 
 import { SidebarGroup } from '@dltech/atlas-ui/components/sidebar'
-import type { RepoTrackingIndex } from '@dltech/atlas-session-details'
+import type { RepoTrackingIndex } from '@dltech/atlas-core'
 import type { ProjectMove, SessionBucketCounts } from '@dltech/atlas-wire/web'
 
 import type { ApiPrStatesSubscribe } from '@/features/threads/data/api-pr-states-source'

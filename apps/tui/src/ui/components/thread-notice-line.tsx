@@ -1,5 +1,7 @@
 import React from 'react'
 
+import type { RepoTrackingNotice } from '@dltech/atlas-core'
+
 import { useClickRegion } from '../hooks/use-click-region'
 import { theme } from '../theme'
 import {
@@ -7,7 +9,6 @@ import {
   NOTICE_ACTION_LABEL,
   NOTICE_ACTIONS,
   POLLING_NOTICE_TEXT,
-  type PollingNotice,
 } from '../thread-polling'
 import { DrawerLine } from './drawer'
 import { clipSpans } from './sidebar/cells'
@@ -32,7 +33,7 @@ function NoticeAction(props: {
 }
 
 export function ThreadNoticeLine(props: {
-  notice: PollingNotice
+  notice: RepoTrackingNotice
   cells: number
   focusedAction: number
   onInstall: (installUrl: string) => void

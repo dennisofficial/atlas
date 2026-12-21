@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { testRender } from '@opentui/react/test-utils'
 
+import type { RepoTrackingNotice } from '@dltech/atlas-core'
+
 import { teardown } from '../markdown/__tests__/harness'
 
 import { MAIN_LABEL, Threads, THREADS_HEADING } from '../components/threads'
 import { loadingThreads, threadRows, withChips, withThreads } from '../threads-model'
-import {
-  EThreadFocus,
-  POLLED_LABEL,
-  POLLING_NOTICE_TEXT,
-  threadChipsOf,
-  type PollingNotice,
-} from '../thread-polling'
+import { EThreadFocus, POLLED_LABEL, POLLING_NOTICE_TEXT, threadChipsOf } from '../thread-polling'
 import { frameOf } from './transcript-fixture'
 
 const WIDTH = 110
@@ -50,7 +46,7 @@ const framed = (nodeState = state()): Promise<string> =>
     WIDTH,
   )
 
-const NOTICE: PollingNotice = {
+const NOTICE: RepoTrackingNotice = {
   repoFullName: 'hannibalai/lotus-maintainer',
   installUrl: 'https://github.com/apps/atlas/installations/new',
 }
@@ -61,7 +57,7 @@ const POLLED_ROW = {
   checks: { running: 0, passed: 1, failed: 0 },
 }
 
-const polled = (args: { notice?: PollingNotice | undefined; focus?: EThreadFocus } = {}) => {
+const polled = (args: { notice?: RepoTrackingNotice | undefined; focus?: EThreadFocus } = {}) => {
   const rows = threadRows({
     activeThreadId: '',
     threads: [

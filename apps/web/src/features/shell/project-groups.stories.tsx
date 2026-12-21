@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { emptyRepoTrackingIndex, ESessionStatus } from '@dltech/atlas-core'
 import {
   Sidebar,
   SidebarContent,
@@ -14,7 +14,6 @@ import { reorderedProjects } from './project-reorder'
 import { mergeSessions } from './session-rows'
 import { EAppNav } from './shell-types'
 import { ShellTopBar } from './shell-top-bar'
-import { emptyRepoTrackingIndex } from '@dltech/atlas-session-details'
 import { ThreadList } from './shell-thread-list'
 import { ThreadActionsContext } from './thread-actions-context'
 

@@ -9,7 +9,7 @@ import {
   repoTrackingIndexOf,
   type RepoTrackingIndex,
   type RepoTrackingWireEntry,
-} from '@dltech/atlas-session-details'
+} from '@dltech/atlas-core'
 import type { GithubRepoTrackingEntry } from '@dltech/atlas-wire/web'
 
 import { api, cloudCall } from '@/lib/api-client'

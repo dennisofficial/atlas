@@ -2,6 +2,7 @@ import type { KeyEvent } from '@opentui/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { createSessionsFeed, type FollowedSessionList } from '@dltech/atlas-client/stream'
+import type { RepoTrackingNotice } from '@dltech/atlas-core'
 import type { SessionModelChoice, StreamSessionRow } from '@dltech/atlas-protocol'
 
 import {
@@ -15,13 +16,7 @@ import {
   type ThreadRow,
   type ThreadsState,
 } from '../ui/threads-model'
-import {
-  chipsByThread,
-  ENoticeAction,
-  EThreadFocus,
-  reposOfRows,
-  type PollingNotice,
-} from '../ui/thread-polling'
+import { chipsByThread, ENoticeAction, EThreadFocus, reposOfRows } from '../ui/thread-polling'
 import type { OpenRequest } from './launch-flags'
 import { projectStepOf } from './project-reorder'
 import { noticeKeyAfter } from './session-notice-keys'
@@ -209,7 +204,7 @@ export function useSessionList(args: {
   )
 
   const activateNotice = useCallback(
-    (args: { notice: PollingNotice; action: ENoticeAction }) => {
+    (args: { notice: RepoTrackingNotice; action: ENoticeAction }) => {
       if (args.action === ENoticeAction.Install) {
         argsRef.current.openUrl?.(args.notice.installUrl)
         return

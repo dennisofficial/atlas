@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToString } from 'react-dom/server'
 
-import { ERepoTracking } from '@dltech/atlas-core'
-import { repoTrackingIndexOf } from '@dltech/atlas-session-details'
+import { ERepoTracking, repoTrackingIndexOf } from '@dltech/atlas-core'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 import { ProjectGroup } from '../shell-project-group'

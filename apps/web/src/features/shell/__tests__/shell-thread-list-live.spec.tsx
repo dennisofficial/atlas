@@ -3,8 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest 
 import { act } from 'react'
 
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
-import { ERepoTracking } from '@dltech/atlas-core'
-import { repoTrackingIndexOf } from '@dltech/atlas-session-details'
+import { ERepoTracking, repoTrackingIndexOf } from '@dltech/atlas-core'
 import { EGithubPrStatesFrame } from '@dltech/atlas-wire/web'
 
 import {

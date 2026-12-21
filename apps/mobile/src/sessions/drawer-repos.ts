@@ -1,4 +1,4 @@
-import { repoIdentityOf } from '@dltech/atlas-session-details'
+import { repoIdentityOf } from '@dltech/atlas-core'
 
 import { EWorkKind, type ISessionEntry, type ISessionPartition } from './session-groups'
 

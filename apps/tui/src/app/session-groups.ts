@@ -10,7 +10,7 @@ import {
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type { ThreadGroup, ThreadRow } from '../ui/threads-model'
-import { pollingNoticeOf, type RepoTrackingLookup } from '../ui/thread-polling'
+import { pollingNoticeOf, type RepoTrackingIndex } from '@dltech/atlas-core'
 import { isListedSessionRow, sessionRowOf, sessionRowsOf } from './session-rows'
 
 export type SessionProject = { id: string; name: string; repos: readonly string[] }
@@ -54,7 +54,7 @@ export const sessionListingOf = (args: {
   rows: readonly StreamSessionRow[]
   projects: readonly SessionProject[] | null
   now: number
-  tracking?: RepoTrackingLookup | undefined
+  tracking?: RepoTrackingIndex | undefined
 }): SessionListing => {
   const flatRows = sessionRowsOf({ rows: args.rows, now: args.now, activeSessionId: null })
   if (args.projects === null)
