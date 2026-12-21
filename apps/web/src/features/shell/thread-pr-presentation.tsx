@@ -8,6 +8,7 @@ import {
 } from '@dltech/atlas-plugin-github/core'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import {
+  ClockArrowDown,
   GitBranch,
   GitMerge,
   GitPullRequest,
@@ -167,6 +168,15 @@ export function ThreadWorkSummary({
       <PullRequestConflict entry={latest} />
       <PullRequestMergeMarker entry={latest} />
       <PullRequestChecks entry={latest} />
+      {latest.polled === true ? (
+        <span
+          className="inline-flex shrink-0 items-center gap-1"
+          title="PR changes can take up to 5 min to appear"
+        >
+          <ClockArrowDown aria-hidden className="size-3.5" />
+          Polled
+        </span>
+      ) : null}
       {entries.length > 1 ? (
         <span
           role="img"

@@ -27,6 +27,5 @@ export function prStateWireOfApi(state: GithubPrState): PrStateWire | undefined 
     mergeable: state.mergeable,
     ...(state.mergeQueued === undefined ? {} : { mergeQueued: state.mergeQueued }),
     ...(state.autoMerge === undefined ? {} : { autoMerge: state.autoMerge }),
-    ...(state.polled === undefined ? {} : { polled: state.polled }),
   }
 }

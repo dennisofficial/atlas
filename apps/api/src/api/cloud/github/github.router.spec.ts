@@ -15,6 +15,7 @@ import { GithubDeviceClient } from '@dltech/atlas-github'
 import type { FetchFn } from '@dltech/atlas-github'
 import { GithubRedirectService } from './github-redirect.service'
 import { GithubRouter } from './github.router'
+import { GithubRepoTrackingService } from '@dltech/atlas-github'
 import { GithubService } from '@dltech/atlas-github'
 
 const pendingFetch: FetchFn = async () => ({
@@ -25,6 +26,19 @@ const pendingFetch: FetchFn = async () => ({
 
 describe('GithubRouter poll validation', () => {
   let app: INestApplication
+  const dismissals: Array<{ userId: string; repoFullName: string }> = []
+
+  const dismissAppInstallNotice = (body: unknown) =>
+    request(app.getHttpServer())
+      .post('/v1/trpc/github.dismissAppInstallNotice')
+      .set(as('session-a'))
+      .send(body as object)
+
+  const repoTracking = (input: unknown) =>
+    request(app.getHttpServer())
+      .get('/v1/trpc/github.repoTracking')
+      .query({ input: JSON.stringify(input) })
+      .set(as('session-a'))
 
   const poll = (body: unknown) =>
     request(app.getHttpServer())
@@ -68,6 +82,20 @@ describe('GithubRouter poll validation', () => {
                 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
             }),
           ),
+        },
+        {
+          provide: GithubRepoTrackingService,
+          useValue: {
+            trackingFor: async ({ repos }: { repos: readonly string[] }) =>
+              repos.map((repoFullName) => ({
+                repoFullName,
+                tracking: 'polled',
+                installUrl: 'https://github.com/apps/atlas-by-dl/installations/new',
+              })),
+            dismiss: async (args: { userId: string; repoFullName: string }) => {
+              dismissals.push(args)
+            },
+          },
         },
         {
           provide: SESSION_VERIFIER,
@@ -122,5 +150,41 @@ describe('GithubRouter poll validation', () => {
     const reply = await poll({})
 
     expect(reply.status).toBe(400)
+  })
+
+  it('answers coverage for the requested repos', async () => {
+    const reply = await repoTracking({ repos: ['HannibalAI/lotus-maintainer'] })
+
+    expect(reply.status).toBe(200)
+    expect(reply.body).toEqual({
+      result: {
+        data: {
+          repos: [
+            {
+              repoFullName: 'HannibalAI/lotus-maintainer',
+              tracking: 'polled',
+              installUrl: 'https://github.com/apps/atlas-by-dl/installations/new',
+            },
+          ],
+        },
+      },
+    })
+  })
+
+  it('rejects a repo that is not owner/repo', async () => {
+    const reply = await repoTracking({ repos: ['https://github.com/HannibalAI/lotus-maintainer'] })
+
+    expect(reply.status).toBe(400)
+  })
+
+  it('dismisses the notice for the signed-in user only', async () => {
+    const reply = await dismissAppInstallNotice({ repoFullName: 'HannibalAI/lotus-maintainer' })
+
+    expect(reply.status).toBe(200)
+    expect(dismissals).toEqual([{ userId: 'user-a', repoFullName: 'HannibalAI/lotus-maintainer' }])
+    const anonymous = await request(app.getHttpServer())
+      .post('/v1/trpc/github.dismissAppInstallNotice')
+      .send({ repoFullName: 'HannibalAI/lotus-maintainer' })
+    expect(anonymous.status).toBe(401)
   })
 })

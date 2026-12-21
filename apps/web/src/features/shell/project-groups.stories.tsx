@@ -14,6 +14,7 @@ import { reorderedProjects } from './project-reorder'
 import { mergeSessions } from './session-rows'
 import { EAppNav } from './shell-types'
 import { ShellTopBar } from './shell-top-bar'
+import { emptyRepoTrackingIndex } from '@dltech/atlas-session-details'
 import { ThreadList } from './shell-thread-list'
 import { ThreadActionsContext } from './thread-actions-context'
 
@@ -100,7 +101,12 @@ function ProjectGroupsSidebar({ desktopWidth = '18rem' }: { desktopWidth?: strin
           <Sidebar collapsible="icon">
             <ShellTopBar nav={EAppNav.Threads} onSearch={() => {}} />
             <SidebarContent>
-              <ThreadList entries={entries} activeThreadId="s5" onMoveProject={handleMoveProject} />
+              <ThreadList
+                entries={entries}
+                activeThreadId="s5"
+                onMoveProject={handleMoveProject}
+                tracking={emptyRepoTrackingIndex}
+              />
             </SidebarContent>
           </Sidebar>
           <main className="flex flex-1 flex-col gap-4 p-8 text-sm text-muted-foreground">

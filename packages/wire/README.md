@@ -116,6 +116,9 @@
   a sandbox gets, with its mode. A personal mount path must start with `~/` or `@/`.
 - The GitHub repo, sign-in and PR stream schemas (`githubRepoSchema`, `githubPrStreamFrameSchema`
   and kin). `@dltech/atlas-core` owns them, and wire re-exports them.
+- `githubRepoTrackingInputSchema`, `githubRepoTrackingOutputSchema`: coverage per repository from
+  `github.repoTracking`, with the App install url for a polled repository the user has not
+  dismissed. `githubDismissAppInstallNoticeInputSchema` is the input of the dismiss mutation.
 
 ### Layer a project group
 

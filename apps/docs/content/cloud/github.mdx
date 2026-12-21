@@ -76,11 +76,13 @@ Open **Project settings → Pull requests** and read the **Tracking** rows.
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
 | App webhook   | The Atlas GitHub App is installed on the repository, so GitHub sends events for it as they happen.                |
 | User webhook  | Atlas created a webhook on the repository with your token, so GitHub sends events for it as they happen.          |
-| Polled        | There is no webhook. Atlas reads the pull request from the REST API while it is open.                             |
+| Polled        | There is no webhook. Atlas reads the pull request from the REST API while it is open. The row carries a **Polled** tag. |
 
 Webhooks arrive without a request from Atlas, and Atlas still checks the state over the REST API when an event is missed or a field GitHub does not send is needed. Polled repositories are read on a refresh queue that slows down as your GitHub rate limit runs low, so a polled pull request can lag behind GitHub, more so when several are open at once. Webhook delivery is the faster setup; polling is the one that works with no installation. In both cases the delay is Atlas's, not a promise of a fixed interval.
 
 To move a repository to the App, install the Atlas GitHub App on it on GitHub, then reload **Project settings → Pull requests**. The row reads **App webhook** on the next read.
+
+A polled project also shows a notice under its name in the sidebar: **Polling: up to 5 min for PR updates**, with **Install Atlas GitHub App** and a dismiss button. The notice is per repository and per person. Dismissing it hides it for that person only, and the project's pull request rows keep a **Polled** tag, so the transport stays visible.
 
 ## Disconnect
 

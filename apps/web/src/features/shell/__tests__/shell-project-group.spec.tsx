@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToString } from 'react-dom/server'
 
+import { ERepoTracking } from '@dltech/atlas-core'
+import { repoTrackingIndexOf } from '@dltech/atlas-session-details'
+import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
+
 import { ProjectGroup } from '../shell-project-group'
+import { RepoTrackingScope } from '@/features/repo-tracking/repo-tracking-scope'
 import { projectOf, sessionOf, threadOf } from './fixtures'
 
 const entry = {
@@ -171,5 +176,42 @@ describe('ProjectGroup', () => {
   it('leaves the expand toggle as the only header toggle', () => {
     const html = renderedWithProjectHtml()
     expect(html.match(/aria-label="Collapse project"/g)?.length).toBe(1)
+  })
+
+  const renderedPollingNotice = (args: { installUrl?: string }) =>
+    renderToString(
+      <TestQueryProvider client={createTestQueryClient()}>
+        <RepoTrackingScope
+          tracking={repoTrackingIndexOf([
+            {
+              repoFullName: 'dltech/atlas',
+              tracking: ERepoTracking.Polled,
+              ...(args.installUrl === undefined ? {} : { installUrl: args.installUrl }),
+            },
+          ])}
+        >
+          <ProjectGroup
+            entry={{ project: { ...projectOf('p1'), repo: 'dltech/atlas' }, sessions: [] }}
+            open
+            onOpenChange={() => {}}
+            activeThreadId={null}
+          />
+        </RepoTrackingScope>
+      </TestQueryProvider>,
+    )
+
+  it('shows the polling notice under the header of a polled project', () => {
+    const html = renderedPollingNotice({
+      installUrl: 'https://github.com/apps/atlas-by-dl/installations/new',
+    })
+    expect(html).toContain('Polling: up to 5 min for PR updates')
+    expect(html).toContain('href="https://github.com/apps/atlas-by-dl/installations/new"')
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('aria-label="Dismiss the polling notice for dltech/atlas"')
+  })
+
+  it('hides the notice once every polled repo is dismissed', () => {
+    const html = renderedPollingNotice({})
+    expect(html).not.toContain('Polling: up to 5 min for PR updates')
   })
 })

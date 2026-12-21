@@ -1,19 +1,23 @@
 import Link from 'next/link'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 
 import { SidebarGroup } from '@dltech/atlas-ui/components/sidebar'
+import type { RepoTrackingIndex } from '@dltech/atlas-session-details'
 import type { ProjectMove, SessionBucketCounts } from '@dltech/atlas-wire/web'
 
 import type { ApiPrStatesSubscribe } from '@/features/threads/data/api-pr-states-source'
 import { useApiPrStates } from '@/features/threads/data/use-api-pr-states'
 
 import { useCollapsedProjects } from './collapsed-projects'
+import { useRepoCoverage } from '@/features/repo-tracking/repo-tracking-source'
+import { RepoTrackingScope } from '@/features/repo-tracking/repo-tracking-scope'
 import { SidebarPrStatesProvider } from './shell-sidebar-pr-states'
 import { ThreadFamilyProvider } from './shell-thread-family'
 import { Bucket } from './shell-bucket'
 import { ProjectGroup } from './shell-project-group'
 import { ProjectReorderProvider } from './project-reorder-provider'
 import { unreadByProjectOf } from './project-unread'
+import { sidebarReposOf } from './shell-repo-scope'
 import { SortableProjectGroup } from './shell-sortable-project-group'
 import {
   countThreads,
@@ -29,6 +33,7 @@ export interface ThreadListProps {
   activeThreadId: string | null
   subscribe?: ApiPrStatesSubscribe
   onMoveProject?: (move: ProjectMove) => void
+  tracking?: RepoTrackingIndex
 }
 
 function NoProjects() {
@@ -42,6 +47,18 @@ function NoProjects() {
   )
 }
 
+function LiveRepoTracking({
+  entries,
+  children,
+}: {
+  entries: readonly ProjectThreads[]
+  children: ReactNode
+}) {
+  const repos = useMemo(() => sidebarReposOf(entries), [entries])
+  const tracking = useRepoCoverage({ repos })
+  return <RepoTrackingScope tracking={tracking}>{children}</RepoTrackingScope>
+}
+
 export function ThreadList(props: ThreadListProps) {
   const family = useMemo(
     () => props.entries.flatMap((entry) => mainThreadsOf(entry.sessions)),
@@ -51,13 +68,16 @@ export function ThreadList(props: ThreadListProps) {
     subscribe: props.subscribe,
     enabled: family.some((thread) => thread.runner !== 'local'),
   })
-  return (
+  const body = (
     <ThreadFamilyProvider threads={family}>
       <SidebarPrStatesProvider states={states}>
         <ThreadListContent {...props} />
       </SidebarPrStatesProvider>
     </ThreadFamilyProvider>
   )
+  if (props.tracking !== undefined)
+    return <RepoTrackingScope tracking={props.tracking}>{body}</RepoTrackingScope>
+  return <LiveRepoTracking entries={props.entries}>{body}</LiveRepoTracking>
 }
 
 const countSessionRows = (entries: readonly ProjectThreads[]): number =>

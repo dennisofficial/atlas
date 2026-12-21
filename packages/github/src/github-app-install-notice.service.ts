@@ -35,6 +35,18 @@ export class GithubAppInstallNoticeService {
     return !(await this.installations.coversRepo({ repoFullName: args.repoFullName }))
   }
 
+  async dismissedAmong(args: {
+    userId: string
+    repoFullNames: readonly string[]
+  }): Promise<Set<string>> {
+    if (args.repoFullNames.length === 0) return new Set()
+    const rows = await db.orm.public.GithubAppNoticeDismissal.where({ userId: args.userId })
+      .where((row) => row.repoFullName.in([...args.repoFullNames]))
+      .select('repoFullName')
+      .all()
+    return new Set(rows.map((row) => row.repoFullName))
+  }
+
   async dismiss(args: { userId: string; repoFullName: string }): Promise<void> {
     await db.orm.public.GithubAppNoticeDismissal.upsert({
       create: { userId: args.userId, repoFullName: args.repoFullName },

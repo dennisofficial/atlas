@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest 
 import { act } from 'react'
 
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
+import { ERepoTracking } from '@dltech/atlas-core'
+import { repoTrackingIndexOf } from '@dltech/atlas-session-details'
 import { EGithubPrStatesFrame } from '@dltech/atlas-wire/web'
 
 import {
@@ -69,6 +71,9 @@ describe('ThreadList live PR state', () => {
                 entries={[{ project: null, sessions: [parent] }]}
                 activeThreadId="main"
                 subscribe={subscribe}
+                tracking={repoTrackingIndexOf([
+                  { repoFullName: 'owner/repo', tracking: ERepoTracking.Polled },
+                ])}
               />
             </ThreadActionsContext.Provider>
           </SidebarProvider>,
@@ -79,6 +84,7 @@ describe('ThreadList live PR state', () => {
       const teammate = host.querySelector('[href="/threads/teammate"]')
       expect(main?.textContent).toContain('#6')
       expect(teammate?.textContent).toContain('#6')
+      expect(main?.textContent).toContain('Polled')
       expect(main?.textContent).toContain('Checks unknown')
       await act(async () =>
         handlers?.onData({
@@ -103,6 +109,7 @@ describe('ThreadList live PR state', () => {
       for (const row of [main, teammate]) {
         expect(row?.querySelector('[aria-label="0 running, 3 passed, 0 failed"]')).not.toBeNull()
         expect(row?.querySelector('[aria-label="Merge conflicts"]')).not.toBeNull()
+        expect(row?.textContent).toContain('Polled')
       }
       expect(opens).toBe(1)
     } finally {

@@ -72,16 +72,6 @@ describe('prStateWireOfApi', () => {
   it('drops states the wire does not know', () => {
     expect(prStateWireOfApi(apiState({ state: 'weird' }))).toBeUndefined()
   })
-
-  it('carries the api rollup state and polled marker', () => {
-    const state = prStateWireOfApi(apiState({ checksState: 'expected', polled: true }))
-    expect(state?.checksState).toBe('expected')
-    expect(state?.polled).toBe(true)
-  })
-
-  it('leaves a pull request the api does not call polled unmarked', () => {
-    expect(prStateWireOfApi(apiState())?.polled).toBeUndefined()
-  })
 })
 
 describe('parked pod pull request row', () => {

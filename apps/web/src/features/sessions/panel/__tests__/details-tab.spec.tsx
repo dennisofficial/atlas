@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { EPlanStatus, type PlanTask } from '@dltech/atlas-core'
+import { EPlanStatus, ERepoTracking, type PlanTask } from '@dltech/atlas-core'
+import type { QueryClient } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { REPO_TRACKING_KEY } from '@/features/repo-tracking/repo-tracking-source'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 import { contextMirrorKey } from '../../data/context-files'
@@ -20,10 +22,12 @@ const client = (value: SessionPaneValue) => {
   return created
 }
 
-const render = (value: SessionPaneValue): string =>
+const render = (value: SessionPaneValue): string => renderWith({ value, client: client(value) })
+
+const renderWith = (args: { value: SessionPaneValue; client: QueryClient }): string =>
   renderToStaticMarkup(
-    <TestQueryProvider client={client(value)}>
-      <SessionPaneProvider value={value}>
+    <TestQueryProvider client={args.client}>
+      <SessionPaneProvider value={args.value}>
         <SessionDetailsTab />
       </SessionPaneProvider>
     </TestQueryProvider>,
@@ -197,6 +201,17 @@ describe('SessionDetailsTab', () => {
     expect(pullRequests).not.toContain('<table')
     expect(pullRequests).not.toContain('<tr')
     expect(pullRequests).not.toContain('border-b')
+  })
+
+  it('marks a pull request polled from repo coverage', () => {
+    const value = populatedPaneValue()
+    const seeded = client(value)
+    seeded.setQueryData(
+      [REPO_TRACKING_KEY, ['owner/atlas']],
+      [{ repoFullName: 'owner/atlas', tracking: ERepoTracking.Polled }],
+    )
+    const html = renderWith({ value, client: seeded })
+    expect(html).toContain('polled')
   })
 
   it('rings the bell on a pull request row only while it is subscribed', () => {

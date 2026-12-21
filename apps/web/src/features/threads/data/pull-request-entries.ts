@@ -22,7 +22,6 @@ function entryOf(args: {
   mergeable?: boolean | null | undefined
   mergeQueued?: boolean | undefined
   autoMerge?: boolean | undefined
-  polled?: boolean | undefined
   via?: { threadId: string; title: string | null } | undefined
   live: PrStateWire | undefined
   currentBranch: string | undefined
@@ -43,7 +42,6 @@ function entryOf(args: {
     mergeable: live === undefined ? args.mergeable : live.mergeable,
     mergeQueued: live?.mergeQueued ?? args.mergeQueued,
     autoMerge: live?.autoMerge ?? args.autoMerge,
-    polled: live?.polled ?? args.polled,
     current: currentBranch !== undefined && branch === currentBranch,
     via: args.via,
   }

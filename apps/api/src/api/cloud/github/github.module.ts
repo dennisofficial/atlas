@@ -9,6 +9,9 @@ import { RedisModule } from '../../../_lib/redis/redis.module'
 import { GithubConfig } from '@dltech/atlas-github'
 import { GithubDeviceClient } from '@dltech/atlas-github'
 import { GithubRepoReads } from '@dltech/atlas-github'
+import { GithubAppInstallationsService } from '@dltech/atlas-github'
+import { GithubAppInstallNoticeService } from '@dltech/atlas-github'
+import { GithubRepoTrackingService } from '@dltech/atlas-github'
 import { GithubReposRouter } from './github-repos.router'
 import { GithubRequestCoordinator } from '@dltech/atlas-github'
 import { GithubRouter } from './github.router'
@@ -46,6 +49,21 @@ setGithubLogSink((context) => new Logger(context))
     githubRepoReadsProvider,
     githubRequestCoordinatorProvider,
     { provide: GithubDeviceClient, useFactory: () => new GithubDeviceClient({}) },
+    {
+      provide: GithubAppInstallationsService,
+      useFactory: () => new GithubAppInstallationsService(),
+    },
+    {
+      provide: GithubAppInstallNoticeService,
+      inject: [GithubAppInstallationsService, GithubConfig],
+      useFactory: (installations: GithubAppInstallationsService, config: GithubConfig) =>
+        new GithubAppInstallNoticeService(installations, config),
+    },
+    {
+      provide: GithubRepoTrackingService,
+      inject: [GithubAppInstallNoticeService],
+      useFactory: (notice: GithubAppInstallNoticeService) => new GithubRepoTrackingService(notice),
+    },
   ],
   exports: [GithubService, GithubRepoReads, GithubRequestCoordinator, GithubConfig],
 })

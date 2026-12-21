@@ -66,7 +66,7 @@ The same page shows the **Tracking** rows for the project's repositories, which 
 - **The pull request never appears in the pane.** The pane lists pull requests Atlas recognized for the thread's branches. Run `gh pr view --json number,url` in the session to confirm the branch has one, then ask the agent to subscribe by number or URL.
 - **Checks stay grey.** Nothing has reported yet, or the repository's required checks are still running. Read `gh pr checks` once in the session.
 - **A comment did not wake the thread.** Check the muted editors list on the project, then confirm the thread is still subscribed.
-- **The state is stale.** A webhook repository updates when GitHub sends the event; a polled one updates on the next refresh, which slows down as the rate limit runs low. See [GitHub](/cloud/github).
+- **The state is stale.** A webhook repository updates when GitHub sends the event; a polled one updates on the next refresh, which slows down as the rate limit runs low. A polled project shows a notice under its name in the sidebar with an install link, and its rows carry a **Polled** tag. See [GitHub](/cloud/github).
 
 ## Related
 

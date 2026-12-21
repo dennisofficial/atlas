@@ -9,6 +9,8 @@ import {
   SidebarTrigger,
 } from '@dltech/atlas-ui/components/sidebar'
 import { Toaster } from '@dltech/atlas-ui/components/sonner'
+import { ERepoTracking } from '@dltech/atlas-core'
+import { emptyRepoTrackingIndex, repoTrackingIndexOf } from '@dltech/atlas-session-details'
 import type { WireThread } from '@dltech/atlas-wire/web'
 
 import { createFixtureSource } from './production-sidebar-fixture-source'
@@ -29,11 +31,14 @@ function ProductionSidebar({
   desktopWidth = '18rem',
   nested = false,
   mac,
+  tracking,
 }: {
   desktopWidth?: string
   nested?: boolean
   mac?: { fullscreen: boolean }
+  tracking?: ReturnType<typeof repoTrackingIndexOf>
 }) {
+  const trackingIndex = tracking ?? emptyRepoTrackingIndex
   const fixtureSessions = nested ? nestedSessions : interactiveSessions
   const fixtureSource = useMemo(() => createFixtureSource(fixtureSessions), [fixtureSessions])
   const [checksFailed, setChecksFailed] = useState(false)
@@ -84,6 +89,7 @@ function ProductionSidebar({
                 entries={entries}
                 activeThreadId={activeThreadId}
                 subscribe={fixtureSource.subscribe}
+                tracking={trackingIndex}
               />
             </SidebarContent>
             <SidebarFooter className="group-data-[collapsible=icon]:hidden">
@@ -128,4 +134,17 @@ export const MacWindow = {
 }
 export const MacFullscreen = {
   args: { desktopWidth: '18rem', mac: { fullscreen: true } },
+}
+
+export const Polled = {
+  args: {
+    desktopWidth: '18rem',
+    tracking: repoTrackingIndexOf([
+      {
+        repoFullName: 'dltech/atlas',
+        tracking: ERepoTracking.Polled,
+        installUrl: 'https://github.com/apps/atlas-by-dl/installations/new',
+      },
+    ]),
+  },
 }
