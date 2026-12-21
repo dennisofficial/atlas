@@ -2,11 +2,10 @@ import { EFontWeight, ETextRole, ETextTone, Icon, Text, useTheme } from '@dltech
 import { space } from '@dltech/atlas-ui/tokens'
 import * as WebBrowser from 'expo-web-browser'
 import { ArrowUpRight, ClockArrowDown, X } from 'lucide-react-native'
-import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
-import { dismissAppInstallNotice } from './repo-tracking-source'
+import { dismissAppInstallNotice, refreshRepoTracking } from './repo-tracking-source'
 
 const NOTICE_ICON_SIZE = 14
 const CLOSE_ICON_SIZE = 14
@@ -21,20 +20,17 @@ export const PollingNotice = ({
 }) => {
   const theme = useTheme()
   const { api } = useAuth()
-  const [hidden, setHidden] = useState(false)
   const dismissLabel = `Dismiss the polling notice for ${repoFullName}`
 
   const handleDismiss = () => {
     if (api === undefined) return
-    setHidden(true)
-    void dismissAppInstallNotice({ api, repoFullName }).catch(() => setHidden(false))
+    void dismissAppInstallNotice({ api, repoFullName }).catch(() => undefined)
   }
 
-  const handleInstall = () => {
-    void WebBrowser.openBrowserAsync(installUrl)
+  const handleInstall = async () => {
+    await WebBrowser.openBrowserAsync(installUrl)
+    if (api !== undefined) await refreshRepoTracking({ api })
   }
-
-  if (hidden) return null
 
   return (
     <View accessibilityLabel={`Polling for ${repoFullName}`} style={styles.notice}>
@@ -47,7 +43,7 @@ export const PollingNotice = ({
           accessibilityRole="link"
           accessibilityLabel="Install Atlas GitHub App"
           hitSlop={space(1)}
-          onPress={handleInstall}
+          onPress={() => void handleInstall()}
           style={({ pressed }) => [styles.install, pressed ? { opacity: 0.6 } : null]}
         >
           <Text size={ETextRole.Xs} weight={EFontWeight.Medium}>

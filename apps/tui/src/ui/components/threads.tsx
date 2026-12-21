@@ -5,14 +5,15 @@ import { type Hint } from '../hint-layout'
 import { type PressHandlers, usePress } from '../hooks/use-press'
 import { useRelaxedThumb } from '../scrollbar-thumb'
 import { glyph, theme } from '../theme'
+import { EThreadFocus, noticeIdOf } from '../thread-polling'
 import {
   matchingThreads,
+  scrollTargetOf,
   selectedThread,
   shownGroups,
   type ThreadRow,
   type ThreadsState,
 } from '../threads-model'
-import { EThreadFocus } from '../thread-polling'
 import {
   BottomDrawer,
   drawerCells,
@@ -135,6 +136,7 @@ export function Threads(props: {
   const groups = shownGroups(state)
   const groupAt = new Map(groups.map((group) => [group.firstThreadId, group]))
   const noticed = groups.some((group) => group.notice !== undefined)
+  const scrollTarget = scrollTargetOf({ state })
   const hints =
     state.focus === EThreadFocus.Notice
       ? NOTICE_HINTS
@@ -146,9 +148,9 @@ export function Threads(props: {
 
   useEffect(() => {
     const box = scroller.current
-    if (box === null || selected === undefined) return
-    box.scrollChildIntoView(selected.threadId)
-  }, [selected])
+    if (box === null || scrollTarget === undefined) return
+    box.scrollChildIntoView(scrollTarget)
+  }, [scrollTarget])
 
   return (
     <BottomDrawer
@@ -184,9 +186,10 @@ export function Threads(props: {
           return (
             <React.Fragment key={row.threadId}>
               {group === undefined ? null : <ThreadGroupLine group={group} cells={cells} />}
-              {notice === undefined ? null : (
+              {notice === undefined || group === undefined ? null : (
                 <ThreadNoticeLine
                   notice={notice}
+                  noticeId={noticeIdOf(group.key)}
                   cells={cells}
                   focusedAction={focusedAction}
                   onInstall={props.onInstallNotice}

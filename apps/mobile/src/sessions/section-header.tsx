@@ -90,7 +90,11 @@ export const SectionHeader = ({
         <View>
           {header}
           {notice === undefined ? null : (
-            <PollingNotice repoFullName={notice.repoFullName} installUrl={notice.installUrl} />
+            <PollingNotice
+              key={notice.repoFullName}
+              repoFullName={notice.repoFullName}
+              installUrl={notice.installUrl}
+            />
           )}
         </View>
       </CardTint>

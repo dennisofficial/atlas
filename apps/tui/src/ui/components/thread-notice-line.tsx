@@ -34,18 +34,19 @@ function NoticeAction(props: {
 
 export function ThreadNoticeLine(props: {
   notice: RepoTrackingNotice
+  noticeId: string
   cells: number
   focusedAction: number
   onInstall: (installUrl: string) => void
   onDismiss: (repoFullName: string) => void
 }): React.ReactNode {
-  const activate = (action: ENoticeAction): void => {
+  const handleActivate = (action: ENoticeAction): void => {
     if (action === ENoticeAction.Install) props.onInstall(props.notice.installUrl)
     else props.onDismiss(props.notice.repoFullName)
   }
 
   return (
-    <>
+    <box id={props.noticeId} flexDirection="column" flexShrink={0}>
       <DrawerLine>
         <text>
           <Spans
@@ -62,10 +63,10 @@ export function ThreadNoticeLine(props: {
             key={action}
             action={action}
             focused={props.focusedAction === index}
-            onActivate={() => activate(action)}
+            onActivate={() => handleActivate(action)}
           />
         ))}
       </box>
-    </>
+    </box>
   )
 }

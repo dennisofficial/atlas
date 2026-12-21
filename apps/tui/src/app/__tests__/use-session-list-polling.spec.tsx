@@ -188,6 +188,37 @@ describe('a polled repository in the conversation list', () => {
     }
   })
 
+  test('asks again when the drawer opens again', async () => {
+    const tracking = trackingStub()
+    const harness = await mounted(tracking)
+    try {
+      await harness.act(async () => {
+        list().handleTrackingShown()
+      })
+      expect(tracking.asked).toHaveLength(2)
+    } finally {
+      await harness.done()
+    }
+  })
+
+  test('asks again after the install action', async () => {
+    const tracking = trackingStub()
+    const harness = await mounted(tracking)
+    try {
+      await harness.act(async () => {
+        list().handleKey(key('tab'))
+      })
+      await harness.act(async () => {
+        list().handleKey(key('return'))
+      })
+      await settle(harness)
+      expect(probe.opened).toEqual([INSTALL_URL])
+      expect(tracking.asked).toHaveLength(2)
+    } finally {
+      await harness.done()
+    }
+  })
+
   test('dismisses the notice for the repo and drops it at once', async () => {
     const tracking = trackingStub()
     const harness = await mounted(tracking)

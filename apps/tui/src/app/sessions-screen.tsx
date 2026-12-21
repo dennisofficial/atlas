@@ -12,11 +12,12 @@ export function SessionsScreen(props: {
   now: number
   onDismiss: () => void
 }): React.ReactNode {
-  const { handleProjectsShown, archived, commits } = props.list
+  const { handleProjectsShown, handleTrackingShown, archived, commits } = props.list
 
   useEffect(() => {
     handleProjectsShown()
-  }, [handleProjectsShown])
+    handleTrackingShown()
+  }, [handleProjectsShown, handleTrackingShown])
 
   return (
     <>

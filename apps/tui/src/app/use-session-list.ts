@@ -12,6 +12,7 @@ import {
   selectedNotice,
   selectedThread,
   withChips,
+  withQuery,
   withThreads,
   type ThreadRow,
   type ThreadsState,
@@ -44,6 +45,7 @@ export type SessionListControl = {
   handleQuery: (query: string) => void
   handleKey: (key: KeyEvent) => void
   handleProjectsShown: () => void
+  handleTrackingShown: () => void
   handleInstallNotice: (installUrl: string) => void
   handleDismissNotice: (repoFullName: string) => void
   modelOf: (sessionId: string) => SessionModelChoice | null
@@ -60,7 +62,7 @@ export function useSessionList(args: {
   archive?: SessionArchiveApi | null
   commitsApi?: Pick<SessionProjectsApi, 'recentCommits'> | null
   trackingApi?: Pick<SessionGithubApi, 'repoTracking' | 'dismissAppInstallNotice'> | null
-  openUrl?: (url: string) => void
+  openUrl?: (url: string) => unknown
   pendingOpen?: OpenRequest | null
   lastSessionId?: string | null
   onRows?: (rows: readonly StreamSessionRow[]) => void
@@ -92,9 +94,17 @@ export function useSessionList(args: {
     (repoFullName: string) => tracking.dismiss(repoFullName),
     [tracking],
   )
-  const handleInstallNotice = useCallback((installUrl: string) => {
-    argsRef.current.openUrl?.(installUrl)
-  }, [])
+  const handleInstallNotice = useCallback(
+    (installUrl: string) => {
+      const launch = argsRef.current.openUrl?.(installUrl)
+      void Promise.resolve(launch).then(
+        () => tracking.refresh(),
+        () => tracking.refresh(),
+      )
+    },
+    [tracking],
+  )
+  const handleTrackingShown = useCallback(() => tracking.refresh(), [tracking])
 
   const resumeTo = useResumeTo({
     pendingOpen: () => argsRef.current.pendingOpen,
@@ -199,19 +209,19 @@ export function useSessionList(args: {
   })
 
   const handleQuery = useCallback(
-    (query: string) => put({ ...held.current, query, index: 0, failure: null }),
+    (query: string) => put(withQuery({ state: held.current, query })),
     [put],
   )
 
   const activateNotice = useCallback(
     (args: { notice: RepoTrackingNotice; action: ENoticeAction }) => {
       if (args.action === ENoticeAction.Install) {
-        argsRef.current.openUrl?.(args.notice.installUrl)
+        handleInstallNotice(args.notice.installUrl)
         return
       }
       tracking.dismiss(args.notice.repoFullName)
     },
-    [tracking],
+    [handleInstallNotice, tracking],
   )
 
   const handleKey = useCallback(
@@ -285,6 +295,7 @@ export function useSessionList(args: {
     handleQuery,
     handleKey,
     handleProjectsShown: projects.handleProjectsShown,
+    handleTrackingShown,
     handleInstallNotice,
     handleDismissNotice,
     modelOf,

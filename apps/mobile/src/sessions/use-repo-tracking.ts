@@ -2,29 +2,64 @@ import {
   emptyRepoTrackingIndex,
   repoTrackingIndexOf,
   type RepoTrackingIndex,
-  type RepoTrackingWireEntry,
 } from '@dltech/atlas-core'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { AppState } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
-import { useApiResource } from '../settings/use-api-resource'
-import { fetchRepoTracking, repoSpanOf, withoutDismissed } from './repo-tracking-source'
+import {
+  identifyRepoTracker,
+  loadRepoTracking,
+  refreshRepoTracking,
+  repoTrackingSnapshot,
+  repoSpanOf,
+  subscribeRepoTracking,
+} from './repo-tracking-source'
 
-export const useRepoTracking = ({ repos }: { repos: readonly string[] }): RepoTrackingIndex => {
-  const { api } = useAuth()
-  const span = repoSpanOf(repos)
+export type RepoTrackingView = {
+  tracking: RepoTrackingIndex
+  refresh: () => void
+}
+
+export const useRepoTracking = ({ repos }: { repos: readonly string[] }): RepoTrackingView => {
+  const { api, user } = useAuth()
+  const identity = user?.id ?? null
+  const span = useMemo(() => repoSpanOf(repos), [repos])
   const spanKey = span.join(',')
-  const load = useCallback(
-    async (): Promise<RepoTrackingWireEntry[]> =>
-      api === undefined ? [] : fetchRepoTracking({ api, repos: span }),
-    [api, spanKey],
+  const snapshot = useSyncExternalStore(
+    subscribeRepoTracking,
+    repoTrackingSnapshot,
+    repoTrackingSnapshot,
   )
-  const resource = useApiResource<RepoTrackingWireEntry[]>({ load, deps: [api, spanKey] })
+  const entries = snapshot.identity === identity ? snapshot.spans[spanKey] : undefined
+
+  useEffect(() => {
+    identifyRepoTracker(identity)
+  }, [identity])
+
+  useEffect(() => {
+    if (api === undefined || span.length === 0) return
+    void loadRepoTracking({ api, repos: span })
+  }, [api, identity, spanKey])
+
+  const refresh = useCallback(() => {
+    if (api === undefined) return
+    if (span.length > 0) void loadRepoTracking({ api, repos: span })
+    void refreshRepoTracking({ api })
+  }, [api, spanKey])
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh()
+    })
+    return () => subscription.remove()
+  }, [refresh])
+
   return useMemo(
-    () =>
-      resource.data === null
-        ? emptyRepoTrackingIndex
-        : repoTrackingIndexOf(withoutDismissed(resource.data)),
-    [resource.data],
+    () => ({
+      tracking: entries === undefined ? emptyRepoTrackingIndex : repoTrackingIndexOf(entries),
+      refresh,
+    }),
+    [entries, refresh],
   )
 }

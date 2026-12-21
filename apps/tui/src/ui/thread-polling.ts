@@ -27,6 +27,8 @@ export const POLLING_NOTICE_TEXT = 'Polling: up to 5 min for PR updates'
 
 export const POLLED_LABEL = 'Polled'
 
+export const noticeIdOf = (groupKey: string): string => `notice:${groupKey}`
+
 export type ThreadPullRequest = {
   repo: string
   number: number

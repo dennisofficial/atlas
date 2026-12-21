@@ -100,7 +100,7 @@ export const SessionsList = ({
   const insets = useSafeAreaInsets()
   const { partition, loadState, reload, now, setArchiveOverride } = useSessions()
   const repos = useMemo(() => drawerReposOf({ partition }), [partition])
-  const tracking = useRepoTracking({ repos })
+  const { tracking, refresh: refreshTracking } = useRepoTracking({ repos })
   const { handleArchive, handleUndo, failure, undo } = useArchiveSession({
     setArchiveOverride,
     reload,
@@ -126,6 +126,9 @@ export const SessionsList = ({
   )
   const fresh = useFreshKeys(keys)
   const { open } = useSessionsDrawer()
+  useEffect(() => {
+    if (open) refreshTracking()
+  }, [open, refreshTracking])
   const { listRef, cellReport, handleListLayout, handleScrollToIndexFailed } = useCenterActiveRow({
     sections,
     activeId,

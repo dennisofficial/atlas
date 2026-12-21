@@ -25,7 +25,7 @@ export type TDetailsBodyProps = {
 export const DetailsBody = ({ sessionId, view, status, feed }: TDetailsBodyProps) => {
   const model = useMemo(() => sessionViewModelOf(view ?? undefined), [view])
   const repos = useMemo(() => model.entries.map((entry) => entry.repo), [model])
-  const tracking = useRepoTracking({ repos })
+  const { tracking } = useRepoTracking({ repos })
   const entries = useMemo(
     () => withPolledCoverage({ entries: model.entries, tracking }),
     [model.entries, tracking],

@@ -1,6 +1,6 @@
 import type { EExecutionLocation, LinkedPullRequest, RepoTrackingNotice } from '@dltech/atlas-core'
 import type { ECloudSandboxState } from './thread-badges'
-import { EThreadFocus, type ThreadPullRequest } from './thread-polling'
+import { EThreadFocus, noticeIdOf, type ThreadPullRequest } from './thread-polling'
 
 export const UNTITLED_LABEL = 'untitled'
 
@@ -230,18 +230,37 @@ export const selectedThread = (state: ThreadsState): ThreadRow | undefined =>
 export const shownGroups = (state: ThreadsState): readonly ThreadGroup[] =>
   state.query.trim().length === 0 ? (state.groups ?? []) : []
 
-export function noticeOfThread(
-  state: ThreadsState,
-  threadId: string,
-): RepoTrackingNotice | undefined {
+export function noticeOfThread(args: {
+  state: ThreadsState
+  threadId: string
+}): RepoTrackingNotice | undefined {
   const row =
-    state.rows.find((entry) => entry.threadId === threadId) ??
-    state.flatRows?.find((entry) => entry.threadId === threadId)
+    args.state.rows.find((entry) => entry.threadId === args.threadId) ??
+    args.state.flatRows?.find((entry) => entry.threadId === args.threadId)
   if (row?.groupKey === undefined) return undefined
-  return state.groups?.find((group) => group.key === row.groupKey)?.notice
+  return shownGroups(args.state).find((group) => group.key === row.groupKey)?.notice
 }
 
 export function selectedNotice(state: ThreadsState): RepoTrackingNotice | undefined {
   const row = selectedThread(state)
-  return row === undefined ? undefined : noticeOfThread(state, row.threadId)
+  return row === undefined ? undefined : noticeOfThread({ state, threadId: row.threadId })
+}
+
+export function withQuery(args: { state: ThreadsState; query: string }): ThreadsState {
+  const next = { ...args.state, query: args.query, index: 0, failure: null }
+  if (next.focus !== EThreadFocus.Notice) return next
+  return selectedNotice(next) === undefined
+    ? { ...next, focus: EThreadFocus.Rows, actionIndex: 0 }
+    : next
+}
+
+export function scrollTargetOf(args: { state: ThreadsState }): string | undefined {
+  const row = selectedThread(args.state)
+  if (args.state.focus === EThreadFocus.Notice) {
+    const group = shownGroups(args.state).find(
+      (entry) => entry.notice !== undefined && entry.key === row?.groupKey,
+    )
+    if (group !== undefined) return noticeIdOf(group.key)
+  }
+  return row?.threadId
 }

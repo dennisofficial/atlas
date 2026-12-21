@@ -1,4 +1,5 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { ERepoTracking } from '@dltech/atlas-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, createElement, type ReactNode } from 'react'
 
@@ -47,9 +48,21 @@ mock.module('expo-web-browser', () => ({
 }))
 
 const dismissed: string[] = []
+const queried: string[][] = []
 let dismissFails = false
 const api = {
   github: {
+    repoTracking: {
+      query: async ({ repos }: { repos: string[] }) => {
+        queried.push(repos)
+        return {
+          repos: repos.map((repo) => ({
+            repoFullName: repo,
+            tracking: ERepoTracking.Polled,
+          })),
+        }
+      },
+    },
     dismissAppInstallNotice: {
       mutate: async ({ repoFullName }: { repoFullName: string }) => {
         if (dismissFails) throw new Error('offline')
@@ -61,7 +74,7 @@ const api = {
 mock.module('../../auth/auth-provider', () => ({ useAuth: () => ({ api }) }))
 
 const { PollingNotice } = await import('../polling-notice')
-const { resetDismissedPollingNoticesForTests } = await import('../repo-tracking-source')
+const { loadRepoTracking, resetRepoTracking } = await import('../repo-tracking-source')
 
 beforeAll(() => {
   GlobalRegistrator.register()
@@ -75,8 +88,9 @@ afterAll(async () => {
 beforeEach(() => {
   opened.length = 0
   dismissed.length = 0
+  queried.length = 0
   dismissFails = false
-  resetDismissedPollingNoticesForTests()
+  resetRepoTracking()
 })
 
 const renderNotice = async () => {
@@ -107,27 +121,30 @@ describe('PollingNotice', () => {
     await act(async () => root.unmount())
   })
 
-  it('opens the install page when the install link is tapped', async () => {
+  it('opens the install page when the install link is tapped, then refreshes coverage', async () => {
+    resetRepoTracking()
+    await loadRepoTracking({ api, repos: ['hannibalai/lotus-maintainer'] })
     const { host, root } = await renderNotice()
     const install = controlLabelled(host, 'Install Atlas GitHub App')
     await act(async () => install?.click())
     expect(opened).toEqual(['https://install.test'])
+    expect(queried).toHaveLength(2)
     await act(async () => root.unmount())
   })
 
-  it('hides itself at once when dismissed and writes the dismissal', async () => {
+  it('writes the dismissal for the notice repo when dismissed', async () => {
     const { host, root } = await renderNotice()
     const dismiss = controlLabelled(
       host,
       'Dismiss the polling notice for hannibalai/lotus-maintainer',
     )
     await act(async () => dismiss?.click())
-    expect(host.textContent).toBe('')
+    await act(async () => undefined)
     expect(dismissed).toEqual(['hannibalai/lotus-maintainer'])
     await act(async () => root.unmount())
   })
 
-  it('comes back when the dismissal fails', async () => {
+  it('swallows a failed dismissal', async () => {
     dismissFails = true
     const { host, root } = await renderNotice()
     const dismiss = controlLabelled(
@@ -135,6 +152,8 @@ describe('PollingNotice', () => {
       'Dismiss the polling notice for hannibalai/lotus-maintainer',
     )
     await act(async () => dismiss?.click())
+    await act(async () => undefined)
+    expect(dismissed).toEqual([])
     expect(host.textContent).toContain('Polling: up to 5 min for PR updates')
     await act(async () => root.unmount())
   })
