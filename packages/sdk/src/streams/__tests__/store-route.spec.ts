@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { UIMessageChunk } from 'ai'
 
+import { eventBatchHandler } from '../../remote/server'
 import { resumableRoute } from '../../vercel/resume-route'
 import { appendProjection, messagesBefore, resumePointOfStore } from '../../vercel/resume-store'
 import { messagesOf } from '../../vercel/__tests__/resume-fixture'
@@ -107,6 +108,30 @@ test('resumePointOfStore returns the last messages and the token of the last sta
   const expected = await messagesOf(all)
   expect(point.messages).toEqual(expected.slice(-3))
   expect((await served({ store, token: point.resumeFrom })).length).toBeGreaterThan(0)
+})
+
+test('eventBatchHandler with a store appends and answers the high-water mark', async () => {
+  const store = memoryEventStore()
+  const handler = eventBatchHandler({ store, projection: matrixOptions })
+  const batch = {
+    streamId: 's1',
+    epoch: 'e',
+    seq: 0,
+    events: matrixRows.map((row) => row.event),
+  }
+  const post = await handler(
+    new Request('https://atlas.test/events', { method: 'POST', body: JSON.stringify(batch) }),
+  )
+  expect(await post.json()).toMatchObject({ stored: true, duplicate: false, cursor: 40 })
+  const get = await handler(new Request('https://atlas.test/events?stream=s1'))
+  expect(await get.json()).toEqual({ cursor: 40 })
+  const point = await resumePointOfStore({
+    store,
+    streamId: 's1',
+    last: 2,
+    options: matrixOptions,
+  })
+  expect(point.messages.length).toBe(2)
 })
 
 test('a store without snapshots or message entries falls back to the whole log', async () => {
