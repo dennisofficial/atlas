@@ -53,6 +53,49 @@ for (const [name, makeStore] of adapters) {
   })
 }
 
+test('a KV store finds the newest snapshot and message page past one list page', async () => {
+  const store = kvEventStore({ client: memoryKv() })
+  for (let index = 0; index < 1500; index += 1) {
+    await store.putSnapshot?.({
+      streamId: 's',
+      fingerprint: 'f',
+      rowCursor: index,
+      position: index * 2,
+      chunkCount: index,
+      state: { index },
+    })
+    await store.putMessage?.({
+      streamId: 's',
+      fingerprint: 'f',
+      messageId: `m${String(index)}`,
+      rowCursor: index,
+      position: index * 2,
+      chunkCount: index,
+    })
+  }
+  const latest = await store.latestSnapshot?.({
+    streamId: 's',
+    fingerprint: 'f',
+    atOrBeforeRow: 1499,
+  })
+  expect(latest?.rowCursor).toBe(1499)
+  const older = await store.latestSnapshot?.({
+    streamId: 's',
+    fingerprint: 'f',
+    atOrBeforeRow: 100,
+  })
+  expect(older?.rowCursor).toBe(100)
+  const newest = await store.messages?.({ streamId: 's', fingerprint: 'f', limit: 2 })
+  expect(newest?.map((entry) => entry.messageId)).toEqual(['m1498', 'm1499'])
+  const before = await store.messages?.({
+    streamId: 's',
+    fingerprint: 'f',
+    limit: 2,
+    before: 'm1000',
+  })
+  expect(before?.map((entry) => entry.messageId)).toEqual(['m998', 'm999'])
+})
+
 test('a store without snapshot or message methods still appends and reads', async () => {
   const store = memoryEventStore()
   delete (store as { putSnapshot?: unknown }).putSnapshot

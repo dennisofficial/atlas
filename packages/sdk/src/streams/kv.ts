@@ -33,10 +33,11 @@ export type KvEventStoreOptions = {
 }
 
 const PAGE = 1000
+const MAX = Number.MAX_SAFE_INTEGER
 
 const pad = (value: number): string => String(value).padStart(16, '0')
 
-const unpad = (value: string): number => Number(value)
+const inverted = (value: number): number => MAX - value
 
 const parse = <T>(value: string | undefined): T | undefined => {
   if (value === undefined) return undefined
@@ -49,8 +50,9 @@ const parse = <T>(value: string | undefined): T | undefined => {
 
 /**
  * A stream store over `get`, `set` and `list`. It fits any KV or object store that lists keys in
- * order. Cursor allocation is a read-modify-write, so one writer per stream is the contract, which
- * the durable sink already keeps.
+ * order. Snapshots and message entries are keyed by an inverted row or position, so the newest one
+ * is the first key a `list` returns. Cursor allocation is read-modify-write, so one writer per
+ * stream is the contract, which the durable sink already keeps.
  */
 export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => {
   const root = options.prefix ?? 'atlas-stream'
@@ -61,21 +63,23 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
     `${base(streamId)}:row:${pad(cursor)}`
   const idKey = (streamId: string, id: string): string =>
     `${base(streamId)}:id:${encodeURIComponent(id)}`
+  const snapPrefix = (streamId: string, fingerprint: string): string =>
+    `${base(streamId)}:snap:${fingerprint}:`
   const snapKey = (snapshot: StoreSnapshot): string =>
-    `${base(snapshot.streamId)}:snap:${snapshot.fingerprint}:${pad(snapshot.rowCursor)}:${pad(snapshot.position)}`
+    `${snapPrefix(snapshot.streamId, snapshot.fingerprint)}${pad(inverted(snapshot.rowCursor))}:${pad(
+      inverted(snapshot.position),
+    )}`
+  const messagePrefix = (streamId: string, fingerprint: string): string =>
+    `${base(streamId)}:msg:${fingerprint}:`
   const messageKey = (entry: StoreMessageEntry): string =>
-    `${base(entry.streamId)}:msg:${entry.fingerprint}:${pad(entry.position)}`
+    `${messagePrefix(entry.streamId, entry.fingerprint)}${pad(inverted(entry.position))}`
+  const messageIdKey = (streamId: string, fingerprint: string, messageId: string): string =>
+    `${base(streamId)}:msgid:${fingerprint}:${encodeURIComponent(messageId)}`
 
   const headOf = async (streamId: string): Promise<number> => {
     const raw = await client.get(headKey(streamId))
     return raw === undefined ? 0 : Number(raw)
   }
-
-  const storedOf = async (
-    streamId: string,
-    row: StoreRow,
-    cursor: number,
-  ): Promise<RemoteStoredEvent> => ({ cursor, event: row.event })
 
   const append = async (args: StoreAppendArgs): Promise<StoreAppendResult> => {
     const head = await headOf(args.streamId)
@@ -93,52 +97,26 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
       found.set(row.id, cursor)
     }
     if (cursor !== head) await client.set(headKey(args.streamId), String(cursor))
-    const rows: RemoteStoredEvent[] = []
-    for (const row of args.rows)
-      rows.push(await storedOf(args.streamId, row, found.get(row.id) ?? cursor))
+    const rows: RemoteStoredEvent[] = args.rows.map((row) => ({
+      cursor: found.get(row.id) ?? cursor,
+      event: row.event as RemoteEvent,
+    }))
     return { stored: fresh.length > 0, duplicate: fresh.length === 0, cursor, rows }
   }
 
   const read = async (args: StoreReadArgs): Promise<StoreReadResult> => {
-    const limit = args.limit ?? PAGE
     const keys = await client.list({
       prefix: `${base(args.streamId)}:row:`,
       ...(args.after > 0 ? { startAfter: rowKey(args.streamId, args.after) } : {}),
-      limit,
+      limit: args.limit ?? PAGE,
     })
     const rows: RemoteStoredEvent[] = []
     for (const key of keys) {
       const event = parse<RemoteEvent>(await client.get(key))
       if (event === undefined) continue
-      rows.push({ cursor: unpad(key.slice(key.lastIndexOf(':') + 1)), event })
+      rows.push({ cursor: Number(key.slice(key.lastIndexOf(':') + 1)), event })
     }
     return { rows, head: await headOf(args.streamId) }
-  }
-
-  const snapshotsOf = async (streamId: string, fingerprint: string): Promise<StoreSnapshot[]> => {
-    const keys = await client.list({
-      prefix: `${base(streamId)}:snap:${fingerprint}:`,
-      limit: PAGE,
-    })
-    const snapshots: StoreSnapshot[] = []
-    for (const key of keys) {
-      const snapshot = parse<StoreSnapshot>(await client.get(key))
-      if (snapshot !== undefined) snapshots.push(snapshot)
-    }
-    return snapshots
-  }
-
-  const entriesOf = async (streamId: string, fingerprint: string): Promise<StoreMessageEntry[]> => {
-    const keys = await client.list({
-      prefix: `${base(streamId)}:msg:${fingerprint}:`,
-      limit: PAGE,
-    })
-    const entries: StoreMessageEntry[] = []
-    for (const key of keys) {
-      const entry = parse<StoreMessageEntry>(await client.get(key))
-      if (entry !== undefined) entries.push(entry)
-    }
-    return entries.sort((left, right) => left.position - right.position)
   }
 
   return {
@@ -162,30 +140,47 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
         ),
       ),
     latestSnapshot: async (query) => {
-      const snapshots = (await snapshotsOf(query.streamId, query.fingerprint)).filter(
-        (snapshot) => snapshot.rowCursor <= query.atOrBeforeRow,
-      )
-      snapshots.sort(
-        (left, right) => left.rowCursor - right.rowCursor || left.position - right.position,
-      )
-      return snapshots.at(-1)
+      if (query.atOrBeforeRow < 0) return undefined
+      const keys = await client.list({
+        prefix: snapPrefix(query.streamId, query.fingerprint),
+        startAfter: `${snapPrefix(query.streamId, query.fingerprint)}${pad(
+          inverted(query.atOrBeforeRow + 1),
+        )}:${pad(MAX)}`,
+        limit: 1,
+      })
+      const key = keys[0]
+      return key === undefined ? undefined : parse<StoreSnapshot>(await client.get(key))
     },
     putMessage: async (entry) => {
       await client.set(messageKey(entry), JSON.stringify(entry))
+      await client.set(
+        messageIdKey(entry.streamId, entry.fingerprint, entry.messageId),
+        String(entry.position),
+      )
     },
     messages: async (query: StoreMessageQuery) => {
-      const entries = await entriesOf(query.streamId, query.fingerprint)
       const before =
         query.before === undefined
-          ? entries
-          : entries.slice(
-              0,
-              Math.max(
-                0,
-                entries.findIndex((entry) => entry.messageId === query.before),
-              ),
-            )
-      return before.slice(Math.max(0, before.length - query.limit))
+          ? undefined
+          : await client.get(messageIdKey(query.streamId, query.fingerprint, query.before))
+      if (query.before !== undefined && before === undefined) return []
+      const keys = await client.list({
+        prefix: messagePrefix(query.streamId, query.fingerprint),
+        ...(before === undefined
+          ? {}
+          : {
+              startAfter: `${messagePrefix(query.streamId, query.fingerprint)}${pad(
+                inverted(Number(before)),
+              )}`,
+            }),
+        limit: query.limit,
+      })
+      const entries: StoreMessageEntry[] = []
+      for (const key of keys) {
+        const entry = parse<StoreMessageEntry>(await client.get(key))
+        if (entry !== undefined) entries.push(entry)
+      }
+      return entries.reverse()
     },
   }
 }
