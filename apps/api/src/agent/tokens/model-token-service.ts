@@ -35,7 +35,7 @@ export class ModelTokenService {
   constructor(
     private readonly args: {
       store: OauthConnectionStore
-      cipher: SecretCipher
+      cipher: Pick<SecretCipher, 'encrypt' | 'decrypt'>
       now?: (() => number) | undefined
       fetchFn?: TokenFetch | undefined
     },

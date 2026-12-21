@@ -289,6 +289,8 @@ export * from './credentials/providers'
 export * from './credentials/rotation'
 export * from './credentials/selection'
 
+export * from './artifacts/ai-credential'
+
 export * from './ports/account-store.port'
 export * from './ports/agent-filesystem.port'
 export * from './ports/account-usage.port'

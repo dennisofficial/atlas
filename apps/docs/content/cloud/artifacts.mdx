@@ -102,6 +102,46 @@ A static page needs no configuration: an `index.html` and any assets in the fold
 
 A push with a build runs `install` when it is set, then `cmd`, and serves `outDir`. A failed build publishes nothing, so the previous version stays live; read the build log on the detail page. A page that needs server code can opt into a Worker with `runtime: "worker"` and a module under `_worker/`.
 
+### AI in a Worker
+
+A Worker can use your own Atlas provider credential instead of a key baked into the bundle. Declare the env var names it reads in `artifact.json`:
+
+```json
+{
+  "runtime": "worker",
+  "worker": { "main": "_worker/index.js" },
+  "ai": {
+    "env": {
+      "AI_GATEWAY_API_KEY": "gateway",
+      "CLAUDE_TOKEN": "anthropic:oauth"
+    }
+  }
+}
+```
+
+Each value is `<provider>` or `<provider>:<kind>`, with provider `anthropic`, `openai`, `openrouter`, `inference` or `gateway` and kind `oauth` or `api-key`. Without a kind the artifact follows your active account for that provider; with a kind it uses the active account when it has that kind, otherwise the healthiest and freshest account of that kind. Atlas keeps the values current, so changing your active account reaches the artifact within about a minute, with no re-push.
+
+The Worker reads plain strings, like any server code reads a key:
+
+```js
+const key = env.AI_GATEWAY_API_KEY
+```
+
+For a plan token, import `artifactModel` from `@byatlas/agent-sdk` so Claude-plan and Codex-plan shaping works without your own provider code:
+
+```js
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
+  model: 'claude-sonnet-4-5',
+})
+```
+
+This is deliberate and unguarded: anyone with the artifact URL can make it spend your credential, visitor traffic on a plan OAuth credential draws your Claude or Codex plan windows, and a token the provider revokes early can stay in the worker for up to a minute.
+
 ## Limits
 
 | Limit | Value |

@@ -154,5 +154,11 @@ export { sessionNameSuggesterOf } from './naming/session-name-suggester'
 export { diagramRepairerOf, type DiagramRepairer } from './diagrams/diagram-repairer'
 export { classifierConfigOf } from './config/classifier-config'
 export { gatewayKeyOf } from './control/gateway-key'
+export {
+  ArtifactAiCredentialError,
+  ArtifactCredentialResolver,
+  artifactCredentialResolverOf,
+  type ArtifactCredentialResolverArgs,
+} from './artifacts/artifact-credential-resolver'
 export { scopedSettingsOf } from './config/scoped-settings'
 export { contextDirOf } from './runtime/session-paths'

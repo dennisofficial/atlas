@@ -1,5 +1,6 @@
 import { handleStorageRequest, jsonError } from './data-http'
 import type { ArtifactHostEnv } from './env'
+import { loadArtifactAiEnv } from './ai-env'
 import { subdomainOf } from './host-label'
 import { securityHeaders } from './http-headers'
 import { previewRequested, previewResponse } from './preview'
@@ -80,6 +81,15 @@ export async function handleRequest({ request, env, stubs }: HandleRequestArgs):
   }
 
   if (route.runtime === 'worker' && route.worker !== null) {
+    const aiValues =
+      route.ai === null
+        ? {}
+        : await loadArtifactAiEnv({
+            subdomain,
+            names: route.ai.env,
+            origin: env.ATLAS_API_ORIGIN,
+            secret: env.ARTIFACTS_HOST_SECRET,
+          })
     return dispatchWorker({
       request,
       subdomain,
@@ -87,6 +97,7 @@ export async function handleRequest({ request, env, stubs }: HandleRequestArgs):
       bucket,
       loader: env.LOADER,
       stubs,
+      aiValues,
     })
   }
 

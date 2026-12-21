@@ -181,6 +181,29 @@ describe('ArtifactsRouter commitPublish', () => {
       })
     })
 
+    it('puts the declared ai env names in the route object', async () => {
+      const published = await publishArtifact({
+        app,
+        blobs,
+        buildSpec: {
+          runtime: 'worker',
+          worker: { main: '_worker/index.js' },
+          ai: { env: { CLAUDE_TOKEN: 'anthropic:oauth', GATEWAY_KEY: 'gateway' } },
+        },
+      })
+
+      expect(blobs.bodyOf(routePathOf({ id: published.subdomain }))).toMatchObject({
+        ai: { env: expect.arrayContaining(['CLAUDE_TOKEN', 'GATEWAY_KEY']) },
+      })
+      const row = await db.orm.public.ArtifactVersion.first({
+        artifactId: published.artifactId,
+        version: published.version,
+      })
+      expect(row?.spec).toMatchObject({
+        ai: { env: { CLAUDE_TOKEN: 'anthropic:oauth', GATEWAY_KEY: 'gateway' } },
+      })
+    })
+
     it('refuses a version an equal or newer one already replaced', async () => {
       const first = await beginPublish({ app })
       const subdomain = await subdomainOf(first.artifactId)

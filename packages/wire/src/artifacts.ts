@@ -29,6 +29,11 @@ export const artifactServeSchema = z.strictObject({
 })
 export type ArtifactServe = z.infer<typeof artifactServeSchema>
 
+export const artifactRouteAiSchema = z.strictObject({
+  env: z.array(z.string().min(1)).min(1),
+})
+export type ArtifactRouteAi = z.infer<typeof artifactRouteAiSchema>
+
 export const artifactRouteSchema = z.strictObject({
   artifactId: z.string().min(1),
   subdomain: artifactSubdomainSchema,
@@ -37,6 +42,7 @@ export const artifactRouteSchema = z.strictObject({
   serve: artifactServeSchema,
   runtime: z.enum(['static', 'worker']).default('static'),
   worker: z.strictObject({ main: z.string().min(1) }).optional(),
+  ai: artifactRouteAiSchema.optional(),
 })
 export type ArtifactRoute = z.infer<typeof artifactRouteSchema>
 

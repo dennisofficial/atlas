@@ -74,3 +74,39 @@ export default {
   },
 }
 ```
+
+## Call AI with the owner's credential
+
+A worker can use the artifact owner's own provider credential instead of a key in the bundle. Declare the env var names it reads in `artifact.json`; each value is `<provider>` or `<provider>:<kind>`, with provider `anthropic`, `openai`, `openrouter`, `inference` or `gateway` and kind `oauth` or `api-key`.
+
+```json
+{
+  "runtime": "worker",
+  "worker": { "main": "_worker/index.js" },
+  "ai": {
+    "env": {
+      "AI_GATEWAY_API_KEY": "gateway",
+      "CLAUDE_TOKEN": "anthropic:oauth"
+    }
+  }
+}
+```
+
+The worker reads plain strings from `env`; Atlas keeps them current from your account settings, so there is no rotation or refresh in worker code. For `openai:oauth` the host also sets `<NAME>_ACCOUNT_ID` to the ChatGPT account id.
+
+For an AI SDK model on a plan token, import `artifactModel` from `@byatlas/agent-sdk`:
+
+```js
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
+  model: 'claude-sonnet-4-5',
+})
+```
+
+For a plain gateway key: `createGateway({ apiKey: env.AI_GATEWAY_API_KEY })`.
+
+Anyone with the artifact URL can spend the owner's credential, visitor traffic on a plan credential draws the owner's plan windows, and a revoked token can stay in the worker for up to a minute. Keep the artifact private in spirit: do not publish an AI-backed artifact you would not share.

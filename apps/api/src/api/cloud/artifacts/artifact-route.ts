@@ -27,12 +27,19 @@ export const serveOf = (spec: ArtifactSpec): ArtifactRoute['serve'] =>
     ? { spa: spec.serve.spa }
     : { spa: spec.serve.spa, notFound: spec.serve.notFound }
 
+export const routeAiOf = (spec: ArtifactSpec): ArtifactRoute['ai'] => {
+  if (spec.ai === undefined) return undefined
+  const env = Object.keys(spec.ai.env)
+  return env.length === 0 ? undefined : { env }
+}
+
 export async function writeArtifactRoute(args: {
   blobs: ArtifactBlobStore
   artifact: { id: string; subdomain: string; name: string }
   spec: ArtifactSpec
   version: number
 }): Promise<void> {
+  const ai = routeAiOf(args.spec)
   const route: ArtifactRoute = {
     artifactId: args.artifact.id,
     subdomain: args.artifact.subdomain,
@@ -41,6 +48,7 @@ export async function writeArtifactRoute(args: {
     serve: serveOf(args.spec),
     runtime: args.spec.runtime,
     ...(args.spec.worker === undefined ? {} : { worker: { main: args.spec.worker.main } }),
+    ...(ai === undefined ? {} : { ai }),
   }
   await args.blobs.put({
     pathname: routePathOf({ id: args.artifact.subdomain }),

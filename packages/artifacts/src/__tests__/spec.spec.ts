@@ -72,6 +72,98 @@ describe('parseSpec', () => {
   })
 })
 
+describe('parseSpec ai env', () => {
+  it('accepts an env map for a worker', () => {
+    const spec = parseSpec({
+      runtime: 'worker',
+      worker: { main: '_worker/index.js' },
+      ai: {
+        env: {
+          CLAUDE_TOKEN: 'anthropic:oauth',
+          AI_GATEWAY_API_KEY: 'gateway',
+          OPENAI_API_KEY: 'openai:api-key',
+        },
+      },
+    })
+    expect(spec.ai).toEqual({
+      env: {
+        CLAUDE_TOKEN: 'anthropic:oauth',
+        AI_GATEWAY_API_KEY: 'gateway',
+        OPENAI_API_KEY: 'openai:api-key',
+      },
+    })
+  })
+
+  it('requires a worker runtime', () => {
+    expect(() => parseSpec({ ai: { env: { GATEWAY_KEY: 'gateway' } } })).toThrow(ArtifactSpecError)
+  })
+
+  it('refuses an empty env map', () => {
+    expect(() =>
+      parseSpec({ runtime: 'worker', worker: { main: '_worker/index.js' }, ai: { env: {} } }),
+    ).toThrow(ArtifactSpecError)
+  })
+
+  it.each([
+    { name: 'a lowercase name', env: { gateway_key: 'gateway' } },
+    { name: 'a leading digit', env: { '1KEY': 'gateway' } },
+    { name: 'a name with a dash', env: { 'GATEWAY-KEY': 'gateway' } },
+    { name: 'an empty name', env: { '': 'gateway' } },
+    { name: 'the storage binding name', env: { STORAGE: 'gateway' } },
+    { name: 'the assets binding name', env: { ASSETS: 'gateway' } },
+    { name: 'the realtime binding name', env: { REALTIME: 'gateway' } },
+    { name: 'the artifact binding name', env: { ARTIFACT: 'gateway' } },
+  ])('rejects $name', ({ env }) => {
+    expect(() =>
+      parseSpec({ runtime: 'worker', worker: { main: '_worker/index.js' }, ai: { env } }),
+    ).toThrow(ArtifactSpecError)
+  })
+
+  it.each([
+    { name: 'an unknown provider', credential: 'typesafe' },
+    { name: 'an unsupported kind', credential: 'gateway:oauth' },
+    { name: 'a malformed name', credential: 'anthropic:oauth:extra' },
+    { name: 'an empty value', credential: '' },
+  ])('rejects $name', ({ credential }) => {
+    expect(() =>
+      parseSpec({
+        runtime: 'worker',
+        worker: { main: '_worker/index.js' },
+        ai: { env: { KEY: credential } },
+      }),
+    ).toThrow(ArtifactSpecError)
+  })
+
+  it.each([
+    {
+      name: 'the account id first',
+      env: { CODEX_TOKEN_ACCOUNT_ID: 'gateway', CODEX_TOKEN: 'openai:oauth' },
+    },
+    {
+      name: 'the account id last',
+      env: { CODEX_TOKEN: 'openai:oauth', CODEX_TOKEN_ACCOUNT_ID: 'gateway' },
+    },
+    {
+      name: 'a non-openai name an account id could shadow',
+      env: { CLAUDE_TOKEN_ACCOUNT_ID: 'gateway', CLAUDE_TOKEN: 'anthropic:oauth' },
+    },
+  ])('rejects an account id name that shadows a declared name, $name', ({ env }) => {
+    expect(() =>
+      parseSpec({ runtime: 'worker', worker: { main: '_worker/index.js' }, ai: { env } }),
+    ).toThrow(ArtifactSpecError)
+  })
+
+  it('accepts an account id name whose prefix is not declared', () => {
+    const spec = parseSpec({
+      runtime: 'worker',
+      worker: { main: '_worker/index.js' },
+      ai: { env: { CODEX_TOKEN: 'openai:oauth', CODEX_ACCOUNT_ID: 'gateway' } },
+    })
+
+    expect(spec.ai?.env).toEqual({ CODEX_TOKEN: 'openai:oauth', CODEX_ACCOUNT_ID: 'gateway' })
+  })
+})
+
 describe('specHash', () => {
   it('is stable across key order', () => {
     const left = parseSpec({

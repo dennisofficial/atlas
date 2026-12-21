@@ -15,6 +15,7 @@ export type RouteObject = {
   serve: ArtifactSpec['serve']
   runtime: ArtifactSpec['runtime']
   worker: { main: string } | null
+  ai: { env: readonly string[] } | null
 }
 
 export type RouteObjectFetcher = (subdomain: HostSubdomain) => Promise<RouteObject | null>
@@ -69,6 +70,16 @@ const parseSpecOf = (raw: unknown): ArtifactSpec | null => {
   }
 }
 
+const envNamesOf = (raw: unknown): readonly string[] | null => {
+  if (!isRecord(raw) || !Array.isArray(raw.env) || raw.env.length === 0) return null
+  const names: string[] = []
+  for (const entry of raw.env) {
+    if (!isFilled(entry)) return null
+    names.push(entry)
+  }
+  return names
+}
+
 export function parseRouteObject(raw: unknown): RouteObject | null {
   if (!isRecord(raw)) return null
   const { artifactId, subdomain, name, serve, version } = raw
@@ -78,6 +89,8 @@ export function parseRouteObject(raw: unknown): RouteObject | null {
   if (label === null) return null
   const spec = parseSpecOf({ runtime: raw.runtime, worker: raw.worker, serve })
   if (spec === null) return null
+  const env = raw.ai === undefined ? null : envNamesOf(raw.ai)
+  if (raw.ai !== undefined && env === null) return null
   return {
     artifactId,
     subdomain: label,
@@ -86,6 +99,7 @@ export function parseRouteObject(raw: unknown): RouteObject | null {
     serve: spec.serve,
     runtime: spec.runtime,
     worker: spec.worker === undefined ? null : { main: spec.worker.main },
+    ai: env === null ? null : { env },
   }
 }
 

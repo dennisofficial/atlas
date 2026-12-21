@@ -3,6 +3,7 @@ import {
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
+  artifactModel,
   asAiSdkAgent,
   restoreChat,
   sqliteRuntime,
@@ -158,6 +159,15 @@ export const review = async (): Promise<string | undefined> => {
 }
 
 export const customModel = (): Agent => createAgent({ model: compatible.chatModel('my-model') })
+export const artifactModelOf = (env: Record<string, string>) =>
+  artifactModel({
+    provider: 'anthropic',
+    kind: 'oauth',
+    token: env.CLAUDE_TOKEN ?? '',
+    model: 'claude-sonnet-4-6',
+    accountId: env.CODEX_TOKEN_ACCOUNT_ID,
+    effort: 'medium',
+  })
 export const buildAgent = (): Agent =>
   createAgent({ model: compatible.chatModel('other-model'), tools: [new EchoTool()] })
 

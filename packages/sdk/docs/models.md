@@ -222,6 +222,33 @@ provider reports early. Honour the signal: a `timeoutMs` limit and `interrupt()`
 
 `EFinishReason` is `stop`, `length`, `tool-calls`, `content-filter`, `error` or `other`.
 
+## Artifact AI credentials
+
+`artifactModel` builds a `LanguageModelV4` from a token a published artifact reads from its worker env. It adapts the string into the model runtime's `CredentialPort`, so Claude-plan OAuth and Codex-plan OAuth get the provider shaping the agent already uses.
+
+```ts
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
+  model: 'claude-sonnet-4-5',
+  effort: 'medium',
+})
+```
+
+- `provider` and `kind` are the plain strings your `artifact.json` already uses: `anthropic`, `openai`, `openrouter`, `inference`, `gateway` or `typesafe`, and `oauth` or `api-key`.
+- `model` is that provider's model id, and for `gateway` it is the gateway model id.
+- `token` is the value of a name the artifact declared under `ai.env` in `artifact.json`.
+- `accountId` is the provider account id, such as the ChatGPT account id for `openai:oauth` (`env.<NAME>_ACCOUNT_ID`).
+- `effort` is a plain string such as `'medium'` (the default) or `'high'`.
+- `fetch` overrides the provider transport, which tests use.
+
+Atlas keeps the token current in the worker env, so the helper never refreshes or rotates. A provider refusal is rethrown. For a plain API key, skip the helper: `createGateway({ apiKey: env.AI_GATEWAY_API_KEY })`.
+
+`ArtifactModelArgs` is the options shape.
+
 ---
 
 Example: [`examples/switch-models.ts`](../examples/switch-models.ts),

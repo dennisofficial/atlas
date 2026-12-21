@@ -7,6 +7,26 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
       'Pass an AI SDK model, a gateway model id, or implement `ModelPort` to answer with your own transport. A function form is called before every model step, so a different answer takes effect on the next step.',
     entries: [
       {
+        name: 'artifactModel',
+        summary:
+          'Build an AI SDK `LanguageModelV4` from a token an artifact worker reads from its env, so a Claude-plan or Codex-plan OAuth token gets the provider shaping the agent uses.',
+        members: { args: 'The model options.' },
+      },
+      {
+        name: 'ArtifactModelArgs',
+        summary:
+          'The `artifactModel` options: the `provider`, its `kind`, the `token` from `env`, the provider `model` id, and optional `accountId`, `effort` and `fetch`.',
+        members: {
+          provider: 'The provider whose model to build, such as `anthropic`.',
+          kind: 'Whether the token is an OAuth access token (`oauth`) or an API key (`api-key`).',
+          token: 'The value the worker read from its env, such as `env.CLAUDE_TOKEN`.',
+          model: "The model id for the credential's provider.",
+          accountId: 'The provider account id, such as the ChatGPT account id for `openai:oauth`.',
+          effort: 'The reasoning effort as a plain string, such as `medium`, its default.',
+          fetch: 'The provider transport, for tests.',
+        },
+      },
+      {
         name: 'ModelSource',
         summary:
           'A model, a gateway model id such as `anthropic/claude-opus-4.5`, or a function the SDK calls before every model step. The function may return a promise, and the SDK awaits it before the step.',

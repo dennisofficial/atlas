@@ -1,5 +1,7 @@
 import {
   WORKER_DIRECTORY,
+  artifactWorkerEnvHash,
+  artifactWorkerIdOf,
   routeVersionPrefixOf,
   workerModuleTypeOf,
   type WorkerModuleType,
@@ -27,7 +29,7 @@ export type ArtifactWorkerEnv = {
   ASSETS: unknown
   REALTIME: unknown
   ARTIFACT: string
-}
+} & Record<string, unknown>
 
 export type ArtifactWorkerCode = {
   compatibilityDate: string
@@ -72,11 +74,13 @@ export async function workerCodeOf({
   subdomain,
   route,
   stubs,
+  aiValues,
 }: {
   bucket: ArtifactBucket
   subdomain: string
   route: RouteObject
   stubs: ArtifactRuntimeStubs
+  aiValues: Readonly<Record<string, string>>
 }): Promise<ArtifactWorkerCode> {
   const main = route.worker === null ? null : route.worker.main
   if (main === null) throw new Error(`artifact ${subdomain} has no worker.main`)
@@ -102,6 +106,7 @@ export async function workerCodeOf({
       ASSETS: stubs.assets({ subdomain, version: route.version }),
       REALTIME: stubs.realtime({ subdomain }),
       ARTIFACT: subdomain,
+      ...aiValues,
     },
   }
 }
@@ -123,6 +128,7 @@ export async function dispatchWorker({
   bucket,
   loader,
   stubs,
+  aiValues = {},
 }: {
   request: Request
   subdomain: string
@@ -130,11 +136,13 @@ export async function dispatchWorker({
   bucket: ArtifactBucket
   loader: ArtifactWorkerLoader | undefined
   stubs: ArtifactRuntimeStubs
+  aiValues?: Readonly<Record<string, string>> | undefined
 }): Promise<Response> {
   if (loader === undefined) return unconfigured()
-  const worker = loader.get(`${subdomain}:v${route.version}`, () =>
-    workerCodeOf({ bucket, subdomain, route, stubs }),
-  )
+  const envHash =
+    route.ai === null ? undefined : artifactWorkerEnvHash({ names: route.ai.env, values: aiValues })
+  const id = artifactWorkerIdOf({ subdomain, version: route.version, envHash })
+  const worker = loader.get(id, () => workerCodeOf({ bucket, subdomain, route, stubs, aiValues }))
   const response = await worker.getEntrypoint().fetch(request)
   return injectStorageScript({ response, method: request.method })
 }

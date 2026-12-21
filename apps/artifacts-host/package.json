@@ -2,7 +2,7 @@
   "name": "@dltech/atlas-artifacts-host",
   "version": "0.1.0",
   "private": true,
-  "description": "Cloudflare Worker that serves a published artifact at <subdomain>.<domain> from R2 bucket bindings, with no database and no credential.",
+  "description": "Cloudflare Worker that serves a published artifact at <subdomain>.<domain> from R2 bucket bindings, runs its Dynamic Worker, and brokers the artifact owner's AI provider credential through the Atlas API.",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
@@ -11,7 +11,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@dltech/atlas-artifacts": "workspace:*"
+    "@dltech/atlas-artifacts": "workspace:*",
+    "@dltech/atlas-core": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261110.1",

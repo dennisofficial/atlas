@@ -46,6 +46,7 @@ export type RouteOptions = {
   version?: number
   runtime?: 'static' | 'worker'
   worker?: { main: string }
+  ai?: { env: string[] }
 }
 
 export const routeOf = ({
@@ -53,6 +54,7 @@ export const routeOf = ({
   version = VERSION,
   runtime = 'static',
   worker,
+  ai,
 }: RouteOptions = {}) => ({
   artifactId: 'art_1',
   subdomain: ID,
@@ -61,6 +63,7 @@ export const routeOf = ({
   serve,
   runtime,
   worker: worker ?? null,
+  ai: ai ?? null,
 })
 
 export const routeBodyOf = (options: RouteOptions = {}): string => {
@@ -73,6 +76,7 @@ export const routeBodyOf = (options: RouteOptions = {}): string => {
     serve: route.serve,
     runtime: route.runtime,
     ...(route.worker === null ? {} : { worker: route.worker }),
+    ...(route.ai === null ? {} : { ai: route.ai }),
   })
 }
 
@@ -142,6 +146,10 @@ export type FakeStubs = ArtifactRuntimeStubs & {
 }
 
 export type FakeRoom = { binding: string; key: string; fetch(request: Request): Promise<Response> }
+
+export const fakeFetchOf = (args: {
+  impl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+}): typeof fetch => Object.assign(args.impl, { preconnect: () => {} })
 
 export const fakeRoomOf = ({ key, response }: { key: string; response?: Response }): FakeRoom => ({
   binding: 'room',
