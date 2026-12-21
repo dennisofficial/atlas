@@ -51,6 +51,7 @@ export type PodArtifacts = {
   }): Promise<PodArtifactPublish>
   commitPublish(args: PodArtifactCommit): Promise<PodArtifact>
   source(args: { name: string }): Promise<readonly { path: string; url: string }[]>
+  delete(args: { name: string }): Promise<PodArtifact>
   data: PodArtifactData
 }
 
@@ -64,6 +65,7 @@ export const EMPTY_ARTIFACTS: PodArtifacts = Object.freeze({
   beginPublish: async () => noArtifacts(),
   commitPublish: async () => noArtifacts(),
   source: async () => noArtifacts(),
+  delete: async () => noArtifacts(),
   data: Object.freeze({
     list: async () => noArtifacts(),
     get: async () => noArtifacts(),

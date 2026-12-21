@@ -1,12 +1,13 @@
 # @dltech/atlas-plugin-artifacts
 
-The artifact tools a session uses to create, publish, restore and seed the data of its artifacts. An
+The artifact tools a session uses to create, publish, restore, seed the data of and delete its artifacts. An
 artifact is a small public app at a fixed URL whose files live in one folder under the artifacts
 root. The API composes it as the `artifacts` plugin, so every session and sub-agent has it.
 
 ## Owns
 
-- The tools `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list` and `artifact_data`.
+- The tools `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data` and
+  `artifact_delete`.
 - The artifacts root: `/atlas/workspaces/artifacts` in a cloud session whose project sits under
   `/atlas/workspaces`, and `<atlas home>/artifacts` everywhere else. One folder per artifact, named
   by the artifact name.
@@ -23,16 +24,16 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
 
 ## Entry points
 
-| Import                                   | Use it for                                                      |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `@dltech/atlas-plugin-artifacts/core`    | `artifactsCoreSlots`: no events, views or commands.             |
-| `@dltech/atlas-plugin-artifacts/pod`     | `artifactsPod`, the five tools, the fragment and the push flow. |
-| `@dltech/atlas-plugin-artifacts/control` | `artifactsControl`, an empty control slot.                      |
-| `@dltech/atlas-plugin-artifacts/client`  | `artifactsClient`, an empty client slot.                        |
+| Import                                   | Use it for                                                     |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `@dltech/atlas-plugin-artifacts/core`    | `artifactsCoreSlots`: no events, views or commands.            |
+| `@dltech/atlas-plugin-artifacts/pod`     | `artifactsPod`, the six tools, the fragment and the push flow. |
+| `@dltech/atlas-plugin-artifacts/control` | `artifactsControl`, an empty control slot.                     |
+| `@dltech/atlas-plugin-artifacts/client`  | `artifactsClient`, an empty client slot.                       |
 
 ## Capabilities
 
-- `ARTIFACT_TOOLS`: the five tool names.
+- `ARTIFACT_TOOLS`: the six tool names.
 
 ### Publish a folder
 
@@ -58,6 +59,7 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
 | Tool   | `artifact_pull`   | Replaces the folder with the live source of the artifact, so another session can continue it.                        |
 | Tool   | `artifact_list`   | Lists every artifact with its URL and whether a local folder holds it.                                               |
 | Tool   | `artifact_data`   | Lists, reads, writes or deletes keys in the artifact's shared JSON store, the same one `window.atlas.storage` reads. |
+| Tool   | `artifact_delete` | Deletes any artifact the account owns with its source, files and data, so its URL stops serving. The folder stays.   |
 | Prompt | `artifacts.tools` | Points every prompt group to `references/artifacts.md` in the `atlas` skill for static sites, builds and workers.    |
 
 ## Usage

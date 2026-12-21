@@ -44,6 +44,10 @@ const countingPort = (): { port: ArtifactsPort; calls: string[] } => {
       return ARTIFACT
     },
     source: async () => [],
+    delete: async ({ name }) => {
+      calls.push(`remove:${name}`)
+      return { ...ARTIFACT, name }
+    },
     data: {
       list: async () => [],
       get: async () => null,
@@ -158,6 +162,16 @@ describe('localArtifactsOf', () => {
     expect(await control.data.delete(call)).toBe(true)
     expect(await control.data.delete(call)).toBe(true)
     expect(calls).toEqual(['delete:title'])
+  })
+
+  it('deletes an artifact once and answers the recorded artifact on replay', async () => {
+    const { port, calls } = countingPort()
+    const control = controlOf(port)
+    const call = { threadId: 'thr_1', stepKey: 'call-1.artifacts.delete', name: 'demo' }
+
+    expect(await control.delete(call)).toEqual(ARTIFACT)
+    expect(await control.delete(call)).toEqual(ARTIFACT)
+    expect(calls).toEqual(['remove:demo'])
   })
 
   it('runs the mutation again under a new step key, and with no step key at all', async () => {

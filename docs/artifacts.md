@@ -45,7 +45,7 @@ flowchart LR
   Clients --> API
 ```
 
-- **The tools** are `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list` and `artifact_data` in `plugins/artifacts/src/pod`.
+- **The tools** are `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data` and `artifact_delete` in `plugins/artifacts/src/pod`.
 - **The port** is `PodControl.artifacts`, typed in `packages/plugin-sdk/src/artifacts.ts` and bound in the API by `ArtifactsModule` to `ArtifactsPodService`.
 - **The API** is `apps/api/src/api/cloud/artifacts`: it mints the artifact, hands out presigned URLs, records versions, switches the live version and serves the data store.
 - **Storage paths** are shared code in `packages/artifacts`.
@@ -65,6 +65,7 @@ The tools own the folders, so the agent never picks a path:
 - `artifact_pull` replaces the folder with the live source of that name, and its input is the name.
 - `artifact_list` names every artifact the account owns, its URL and the local folder that holds its files.
 - `artifact_data` reads or changes the JSON store: `action` is `list`, `get`, `set` or `delete`.
+- `artifact_delete` deletes any artifact the account owns, whichever session or project made it. It runs the same unpublish as the Delete button: the record, the source, the served files, the data and the preview go, and the URL stops serving. The local folder stays.
 
 A folder is the only place an artifact lives. Nothing is written into the session's repository, and use of the artifacts folder never triggers the outside-project notice.
 

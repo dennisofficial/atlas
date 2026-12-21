@@ -9,6 +9,7 @@ import type {
 import type { ArtifactsPort, PodArtifactSource } from '../../../agent'
 import { ArtifactBlobStore } from './artifact-blob-store'
 import { ArtifactDataService } from './artifact-data.service'
+import { ArtifactLifecycleService } from './artifact-lifecycle.service'
 import { ArtifactLibraryService } from './artifact-library.service'
 import { namedArtifact, ownedById } from './artifact-record'
 import type { ArtifactRow } from './artifact-rows'
@@ -21,6 +22,7 @@ export class ArtifactsPodService implements ArtifactsPort {
   constructor(
     private readonly artifacts: ArtifactsService,
     private readonly library: ArtifactLibraryService,
+    private readonly lifecycle: ArtifactLifecycleService,
     private readonly store: ArtifactDataService,
     private readonly blobs: ArtifactBlobStore,
   ) {
@@ -138,6 +140,13 @@ export class ArtifactsPodService implements ArtifactsPort {
       subdomain: artifact.subdomain,
     })
     return exported.entries
+  }
+
+  async delete(args: { userId: string; name: string }): Promise<PodArtifact> {
+    const artifact = await this.required(args)
+    const found = await this.library.get({ userId: args.userId, subdomain: artifact.subdomain })
+    await this.lifecycle.unpublish({ userId: args.userId, subdomain: artifact.subdomain })
+    return { name: artifact.name, subdomain: artifact.subdomain, url: found.artifact.url }
   }
 
   private async required(args: { userId: string; name: string }): Promise<ArtifactRow> {

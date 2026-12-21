@@ -5,6 +5,7 @@ An artifact is a public app at a fixed URL. Its source lives outside the reposit
 - New app: call `artifact_create` with a new lowercase name. The starter page goes live immediately. Edit the files in the returned folder and call `artifact_push` with the same name.
 - Existing app: use `artifact_list` to find the name. To continue from another session, use `artifact_pull`. A pull replaces the local folder. Preserve any local edits first.
 - If another session published a newer version, save your changes, pull, reapply and push again. A failed build leaves the live version unchanged.
+- Stale or throwaway app: call `artifact_delete` with its name. It works on any artifact of the account, from any session or project. The URL stops serving and the source and data are gone for good.
 
 ## Static files and data
 

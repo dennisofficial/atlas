@@ -2,6 +2,7 @@ import { EMPTY_POD, type PodSlot } from '@dltech/atlas-plugin-sdk'
 
 import { ArtifactCreateTool } from './create'
 import { ArtifactDataTool } from './data'
+import { ArtifactDeleteTool } from './delete'
 import { ArtifactsFragment } from './fragment'
 import { ArtifactListTool } from './list'
 import { ArtifactPullTool } from './pull'
@@ -11,6 +12,7 @@ export { ARTIFACT_LOG_MAX_CHARS, runBuild } from './build'
 export type { Build, BuildOutcome } from './build'
 export { ArtifactCreateTool } from './create'
 export { ArtifactDataTool } from './data'
+export { ArtifactDeleteTool } from './delete'
 export { ArtifactsFragment } from './fragment'
 export { ArtifactListTool } from './list'
 export { ArtifactPullTool } from './pull'
@@ -32,6 +34,7 @@ export const ARTIFACT_TOOLS = [
   'artifact_pull',
   'artifact_list',
   'artifact_data',
+  'artifact_delete',
 ] as const
 
 export const artifactsPod: PodSlot = {
@@ -42,6 +45,7 @@ export const artifactsPod: PodSlot = {
     new ArtifactPullTool(ctx),
     new ArtifactListTool(ctx),
     new ArtifactDataTool(ctx),
+    new ArtifactDeleteTool(ctx),
   ],
   prompts: [new ArtifactsFragment()],
 }

@@ -50,6 +50,13 @@ export const rigArtifactsPortOf = (args: { workspace: string | undefined }): Art
       throw new Error(`no artifact ${commit.artifactId}`)
     },
     source: async () => [],
+    delete: async ({ name }) => {
+      record(`delete:${name}`)
+      const artifact = artifacts.get(name)
+      if (artifact === undefined) throw new Error(`no artifact named ${name}`)
+      artifacts.delete(name)
+      return artifact
+    },
     data: {
       list: async () => [],
       get: async () => null,

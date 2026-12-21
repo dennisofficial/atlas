@@ -128,7 +128,7 @@ read cursors and durable facts outside this scope. Without a host scope, build o
 
 A handoff may run a tool body again, so a port that changes something names it first.
 `crew.spawn`, `sessions.spawn`, `messages.send`, `routines.*`, `memory.edit` and every artifact
-change (`create`, `beginPublish`, `commitPublish`, `data.set`, `data.delete`) key it by the step
+change (`create`, `beginPublish`, `commitPublish`, `delete`, `data.set`, `data.delete`) key it by the step
 key; `sessions.archive`, memory writes and deletes, `exposePort`, `subscriptions`, worktrees by
 path, `notify` by its key and a `fact-recorded` draft are keyed by address or name. `notify`
 dedupes by its key only within the last 200 inbox entries of the destination session. `mcp`,
@@ -169,7 +169,8 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
   `expiresAt`, or a refusal with a `reason`. `icon({name, layer, url, serverInfo})` answers the URLs
   of the server's light and dark icons, which the API resolves and caches, or `undefined`.
 - `PodArtifacts` and `EMPTY_ARTIFACTS`: the artifact tools' port. `create({name})`,
-  `beginPublish({name, files})`, `commitPublish(commit)`, `source({name})` and `list()`, plus
+  `beginPublish({name, files})`, `commitPublish(commit)`, `source({name})`, `delete({name})` and
+  `list()`, plus
   `data` (`list`, `get`, `set`, `delete`) over the JSON store that every visitor of the page
   shares. Its types are `PodArtifact`, `PodArtifactFile`, `PodArtifactPublish`,
   `PodArtifactUpload`, `PodArtifactCommit`, `PodArtifactDataEntry` and `PodArtifactData`.

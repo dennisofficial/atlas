@@ -127,6 +127,9 @@ const artifactsStub: PodControlClient['artifacts'] = {
   source: async () => {
     throw new Error('this test exports no artifact source')
   },
+  delete: async () => {
+    throw new Error('this test deletes no artifact')
+  },
   data: {
     list: async () => [],
     get: async () => null,
