@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure, type PreviewTunnelRedial } from '@dltech/atlas-protocol'
 
 import { ManagedProcess, type ManagedExit } from '../../process/managed'
@@ -40,9 +41,6 @@ export type TunnelSupervisorArgs = TunnelClockArgs & {
   onRedial?: ((result: PreviewTunnelRedial) => void) | undefined
   log(line: string): void
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export class TunnelSupervisor {
   private state: TunnelState = 'stopped'

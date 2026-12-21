@@ -1,12 +1,10 @@
 import { isAbsolute, resolve } from 'node:path'
 
+import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 
 import { ManagedProcess } from '../../process/managed'
 import type { DaemonOpsDeps } from '../deps'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export type GitRun = {
   deps: DaemonOpsDeps

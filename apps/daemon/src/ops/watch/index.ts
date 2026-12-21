@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
+import { messageOf } from '@dltech/atlas-core'
 import type { WatchStartOp } from '@dltech/atlas-protocol'
 import {
   type DaemonGroup,
@@ -100,9 +101,7 @@ const reportWatchFailure = (args: {
   error: unknown
 }): void => {
   const { record, ctx, path, error } = args
-  console.error(
-    `atlas-daemon watch ${record.watchId} lost ${path}: ${error instanceof Error ? error.message : String(error)}`,
-  )
+  console.error(`atlas-daemon watch ${record.watchId} lost ${path}: ${messageOf(error)}`)
   record.pending.add(path)
   schedule({ record, ctx })
 }

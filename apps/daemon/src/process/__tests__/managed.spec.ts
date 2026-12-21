@@ -70,6 +70,7 @@ describe('ManagedProcess spawn failure', () => {
   it('keeps the spawn error for a missing binary in a real directory', () => {
     const failure = spawnFailure({ cmd: ['/nonexistent/tool'], cwd: tmpdir() })
     expect(failure.code).toBe(ECallFailure.SpawnFailed)
+    expect(failure.message).toStartWith('ENOENT: ')
     expect(failure.message).toContain('/nonexistent/tool')
   })
 })

@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import {
   CallFailureError,
   ECallFailure,
@@ -19,9 +20,6 @@ const SHORT_EXIT_GRACE_MS = 200
 const PORT_ENV = 'PORT'
 
 const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const servicesGroup =
   (deps: DaemonOpsDeps): DaemonGroupFactory =>

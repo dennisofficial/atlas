@@ -25,7 +25,7 @@ describe('daemon startup', () => {
     it(`refuses to start without ${name}`, async () => {
       const { code, stderr } = await startWithout(name)
       expect(code).toBe(78)
-      expect(stderr).toContain(name)
+      expect(stderr.trim().split('\n')).toContain(`atlas-daemon refuses to start without ${name}`)
     })
   }
 })
