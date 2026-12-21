@@ -36,6 +36,9 @@ const TRIGGER =
 const CONTENT =
   'mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-l pr-1 pl-4 leading-relaxed wrap-break-word text-muted-foreground'
 
+const CONTENT_PANEL =
+  'grid grid-rows-[1fr] overflow-hidden transition-[grid-template-rows] duration-200 starting:grid-rows-[0fr] motion-reduce:transition-none'
+
 const appearanceOf = (call: ToolCallItem) => TOOL_KINDS[call.kind] ?? TOOL_KINDS[EToolKind.Shell]
 
 const iconOf = (call: ToolCallItem): ReactNode => {
@@ -214,11 +217,11 @@ function CallRow({
                   description={call.elapsed}
                   status={statusOf(call)}
                 />
-                <TraceIcon className="transition-transform group-aria-expanded:rotate-90">
+                <TraceIcon className="transition-transform group-aria-expanded/trace:rotate-90">
                   <ChevronRightIcon />
                 </TraceIcon>
               </ToolCall.Trigger>
-              <ToolCall.Content>
+              <ToolCall.Content className={CONTENT_PANEL}>
                 <div data-slot="trace-collapsible-content-inner" className={CONTENT}>
                   {body}
                 </div>
