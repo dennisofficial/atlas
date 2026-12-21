@@ -61,7 +61,11 @@ const prefixStableChunks = (args: {
         if (!opened && (chunk.type !== 'start' || chunk.messageId === undefined))
           controller.enqueue({ type: 'start', messageId: OPENING_MESSAGE_ID })
         opened = true
-        controller.enqueue(chunk)
+        controller.enqueue(
+          chunk.type === 'error'
+            ? { type: 'message-metadata', messageMetadata: { error: chunk.errorText } }
+            : chunk,
+        )
       },
     }),
   )

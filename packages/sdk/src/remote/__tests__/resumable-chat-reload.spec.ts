@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { eventSource } from '../source'
 import type { RemoteStoredEvent } from '../types'
 import { resumePointOf } from '../../vercel/resume-stream'
-import { assistant, turnEnd, user } from '../../vercel/__tests__/resume-fixture'
+import { assistant, storedRow, turnEnd, user } from '../../vercel/__tests__/resume-fixture'
 import { baselineOf, chatOf, frameEnds, serverBytes, storeServer } from './chat-fixture'
 
 const markers = { includeUserMessages: true }
@@ -57,6 +57,41 @@ const turns: RemoteStoredEvent[] = [
   turnEnd(5, 'completed', 'b'),
   assistant(6, 'third', 'c'),
 ]
+
+const failures: Record<string, RemoteStoredEvent[]> = {
+  'a failed turn': [
+    assistant(1, 'first', 'r1'),
+    turnEnd(2, 'failed', 'r1'),
+    assistant(3, 'second', 'r2'),
+    turnEnd(4, 'completed', 'r2'),
+  ],
+  'a stream-error notice': [
+    assistant(1, 'first', 'r1'),
+    turnEnd(2, 'completed', 'r1'),
+    storedRow(3, { type: 'stream-error', message: 'lost event', dropped: 1 }),
+    assistant(4, 'second', 'r2'),
+    turnEnd(5, 'completed', 'r2'),
+  ],
+}
+
+for (const [name, rows] of Object.entries(failures)) {
+  test(`a reload after ${name} ends with the messages useChat follows`, async () => {
+    const expected = await baselineOf({ rows, options: markers })
+    expect(expected.map((message) => message.id)).toEqual(['r1', 'r2'])
+    const point = await resumePointOf(eventSource({ stored: rows }), markers)
+    const { chat } = chatOf({
+      fake: storeServer({ rows: () => rows, options: markers }),
+      resumeFrom: point.resumeFrom,
+      messages: point.messages,
+    })
+    await chat.resumeStream()
+    expect(chat.status).toBe('ready')
+    expect(chat.messages).toEqual(expected)
+    expect(expected[0]?.metadata).toEqual({
+      error: name === 'a failed turn' ? 'provider failed' : expect.any(String),
+    })
+  })
+}
 
 test('a second disconnect during the replay still rebuilds the chat', async () => {
   const store = { rows: turns, options: markers }

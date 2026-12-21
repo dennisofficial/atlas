@@ -53,15 +53,15 @@ const cutAfter = async (frames: number, response: Response): Promise<Response> =
 }
 
 let requests = 0
-const server = Bun.serve({
-  port: 0,
-  fetch: (request) => {
-    requests += 1
-    const response = streamRoute(request)
-    return requests === 1 ? cutAfter(28, response) : response
-  },
+const streamFetch = async (input: string | URL | Request, init?: RequestInit) => {
+  requests += 1
+  const response = streamRoute(input instanceof Request ? input : new Request(String(input), init))
+  return requests === 1 ? cutAfter(28, response) : response
+}
+const transport = new ResumableChatTransport({
+  api: 'https://app.example.com/api/chat',
+  fetch: streamFetch,
 })
-const transport = new ResumableChatTransport({ api: `${server.url.href}api/chat` })
 
 const readMessages = async (stream: ReadableStream<UIMessageChunk>): Promise<UIMessage[]> => {
   const messages: UIMessage[] = []
@@ -101,24 +101,20 @@ const runTurn = async (text: string): Promise<void> => {
   await pump
 }
 
-try {
-  await runTurn('Plan three days in Rome.')
-  await runTurn('Make the last day a day trip.')
-  await sink.close()
+await runTurn('Plan three days in Rome.')
+await runTurn('Make the last day a day trip.')
+await sink.close()
 
-  const cut = await reconnect()
-  console.log(`cut: ${String(cut.length)} messages, resume from ${String(transport.resumeFrom)}`)
+const cut = await reconnect()
+console.log(`cut: ${String(cut.length)} messages, resume from ${String(transport.resumeFrom)}`)
 
-  const replay = await reconnect()
-  const rebuilt = [...cut.slice(0, -1), ...replay]
+const replay = await reconnect()
+const rebuilt = [...cut.slice(0, -1), ...replay]
 
-  const reload = await resumePointOf(eventSource({ stored }), options)
-  console.log(
-    `reload: ${String(reload.messages.length)} messages, resume from ${String(reload.resumeFrom)}`,
-  )
-  console.log(
-    `rebuilt equals uninterrupted: ${String(JSON.stringify(rebuilt) === JSON.stringify(reload.messages))}`,
-  )
-} finally {
-  await server.stop()
-}
+const reload = await resumePointOf(eventSource({ stored }), options)
+console.log(
+  `reload: ${String(reload.messages.length)} messages, resume from ${String(reload.resumeFrom)}`,
+)
+console.log(
+  `rebuilt equals uninterrupted: ${String(JSON.stringify(rebuilt) === JSON.stringify(reload.messages))}`,
+)

@@ -418,7 +418,7 @@ const { messages, resumeFrom } = await resumePointOf(
 )
 ```
 
-Pass `resumePointOf` the same options as the route. These messages are stream messages: with `includeUserMessages` a user message is a `data-user-message` part inside the assistant message, not a `role: 'user'` message as in `uiMessagesOf`. Do not mix the two lists in one chat. A user message that still waits for its first reply is not in `messages` yet: the stream draws it when the reply starts, as a live stream does.
+Pass `resumePointOf` the same options as the route. These messages are stream messages: with `includeUserMessages` a user message is a `data-user-message` part inside the assistant message, not a `role: 'user'` message as in `uiMessagesOf`. Do not mix the two lists in one chat. A user message that still waits for its first reply is not in `messages` yet: the stream draws it when the reply starts, as a live stream does. For the same reason, text the redactor holds back at the end of a block appears with the next row; a log that stops without its `turn-end`, such as after a VM crash, never shows that held tail.
 
 A reader that does not use `useChat`, such as `readUIMessageStream` over `fetch`, follows the same rule: keep the last `id:`, drop the last message you built, and read the stream again with that id. `resumableUIMessageStream` returns the same chunks as `ResumableUiChunk` objects, the chunk and its `resumeFrom`, when you write the response yourself; `ResumableUiStreamOptions` is `UiStreamOptions` plus `resumeFrom`.
 

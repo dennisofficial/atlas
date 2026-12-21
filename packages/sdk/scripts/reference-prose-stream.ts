@@ -56,7 +56,7 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
             'What to include, the redactor, and the resume point the page sent back. A resume point replays the whole log and sends chunks from that position.',
         },
         summary:
-          'Turn a whole event log into UI message chunks that each carry the position of the message they belong to. The stream is a prefix-stable projection of the log: it holds a queued user marker until a message opens and adds no end-of-stream chunks, so a reconnect from any position rebuilds the same message. Use it for the reconnect `GET`, not for the `POST` that sends a message.',
+          'Turn a whole event log into UI message chunks that each carry the position of the message they belong to. The stream is a prefix-stable projection of the log: it holds a queued user marker until a message opens, adds no end-of-stream chunks, and carries a failed turn or a `stream-error` as `metadata.error` rather than an `error` chunk, which would stop `useChat`. So a reconnect from any position rebuilds the same message. Use it for the reconnect `GET`, not for the `POST` that sends a message.',
       },
       {
         name: 'resumableUIMessageStreamResponse',
