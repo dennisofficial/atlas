@@ -1,9 +1,10 @@
+import { ToolCall, useToolCall } from '@dltech/atlas-tool-view/react-native'
 import {
   cloudElapsedOf,
   cloudTextOf,
   ECallKind,
   toolViewOf,
-  type ToolCall,
+  type ToolCall as ToolCallInput,
 } from '@dltech/atlas-client/transcript'
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import {
@@ -11,14 +12,16 @@ import {
   ETextRole,
   ETextTone,
   ETraceStatus,
-  Step,
+  Icon,
   Text,
   Trace,
+  TraceLine,
   useTheme,
   Spinner,
 } from '@dltech/atlas-ui-native'
 import {
   Bot,
+  ChevronRight,
   FilePen,
   FileText,
   Globe,
@@ -28,7 +31,7 @@ import {
   Terminal,
   Wrench,
 } from 'lucide-react-native'
-import { ScrollView, StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { useMemo } from 'react'
 
 import { TranscriptMcpMark } from './mcp-icons'
@@ -38,8 +41,6 @@ import { changeOf, pathOf } from './change-rows'
 import { agentIdOfSpawnCall } from '../session/agent-links'
 
 const OUTPUT_MAX_HEIGHT = 240
-
-const isOpen = (call: ToolCall): boolean => toolViewOf({ call }).live
 
 const ICON_OF_KIND: Record<ECallKind, typeof FileText> = {
   [ECallKind.Shell]: Terminal,
@@ -65,59 +66,86 @@ const McpTitle = ({ mcp, failed }: { mcp: { server: string; tool: string }; fail
   </>
 )
 
+const ContextChevron = () => {
+  const theme = useTheme()
+  const call = useToolCall()
+  return (
+    <View style={call.open ? styles.chevronOpen : styles.chevron}>
+      <Icon icon={ChevronRight} color={theme.mutedForeground} size={16} />
+    </View>
+  )
+}
+
 export const ToolRowView = ({
   call,
   onOpenAgent,
 }: {
-  call: ToolCall
+  call: ToolCallInput
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
   const view = toolViewOf({ call, cwd: call.cwd ?? '' })
   const text = cloudTextOf(view)
   const { failed, mcp } = view
-  const line = text.line
-  const note = text.note
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
   const output = call.liveOutput ?? call.modelText
   const hasOutput = change === undefined && output.length > 0
   const Glyph = ICON_OF_KIND[view.kind]
   const elapsed = cloudElapsedOf(view) ?? ''
-  const description = elapsed.length > 0 ? elapsed : change === undefined ? note : ''
-  const status = failed ? ETraceStatus.Error : isOpen(call) ? ETraceStatus.Running : undefined
+  const description = elapsed.length > 0 ? elapsed : change === undefined ? text.note : ''
+  const status = failed ? ETraceStatus.Error : view.live ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)
   const handleOpenAgent =
     agentId === undefined || onOpenAgent === undefined ? undefined : () => onOpenAgent(agentId)
-  const icon = isOpen(call) ? (
+  const icon = view.live ? (
     <Spinner color={theme.mutedForeground} />
   ) : mcp !== undefined ? (
     <TranscriptMcpMark server={mcp.key} />
   ) : (
     <Glyph size={16} color={failed ? theme.destructive : theme.mutedForeground} />
   )
+  const title =
+    mcp === undefined ? (
+      <ToolCall.Target>{text.line}</ToolCall.Target>
+    ) : (
+      <McpTitle mcp={mcp} failed={failed} />
+    )
 
   return (
     <Trace>
-      <Step
-        icon={icon}
-        title={mcp === undefined ? line : <McpTitle mcp={mcp} failed={failed} />}
-        description={description}
-        status={status}
-        defaultOpen={failed && hasOutput}
-      >
+      <ToolCall.Root view={view} defaultOpen={failed && hasOutput}>
         {hasOutput ? (
-          <ScrollView
-            scrollsToTop={false}
-            nestedScrollEnabled
-            style={[styles.output, { backgroundColor: theme.muted }]}
-            contentContainerStyle={styles.outputContent}
-          >
-            <Text size={ETextRole.Xs} family={EFontFamily.Mono} leading={1.625} selectable>
-              {output}
-            </Text>
-          </ScrollView>
-        ) : undefined}
-      </Step>
+          <>
+            <ToolCall.Trigger hitSlop={{ top: space(3), bottom: space(3) }}>
+              <TraceLine
+                icon={icon}
+                title={title}
+                description={description}
+                status={status}
+                trailing={
+                  <View style={styles.trailing}>
+                    <ContextChevron />
+                  </View>
+                }
+              />
+            </ToolCall.Trigger>
+            <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
+              <ScrollView
+                scrollsToTop={false}
+                nestedScrollEnabled
+                style={[styles.output, { backgroundColor: theme.muted }]}
+                contentContainerStyle={styles.outputContent}
+              >
+                <Text size={ETextRole.Xs} family={EFontFamily.Mono} leading={1.625} selectable>
+                  {output}
+                </Text>
+              </ScrollView>
+            </ToolCall.Content>
+          </>
+        ) : (
+          <TraceLine icon={icon} title={title} description={description} status={status} />
+        )}
+      </ToolCall.Root>
       {change === undefined ? null : (
         <ChangeBody body={change} path={pathOf({ call, cwd: call.cwd ?? '' })} />
       )}
@@ -135,5 +163,25 @@ const styles = StyleSheet.create({
   },
   outputContent: {
     flexGrow: 0,
+  },
+  content: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    gap: space(2),
+    marginBottom: space(1),
+    marginLeft: space(1.75),
+    marginTop: space(2),
+    paddingLeft: space(4),
+    paddingRight: space(1),
+  },
+  chevron: {
+    transform: [{ rotate: '0deg' }],
+  },
+  chevronOpen: {
+    transform: [{ rotate: '90deg' }],
+  },
+  trailing: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(2),
   },
 })

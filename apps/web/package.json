@@ -30,6 +30,7 @@
     "@dltech/atlas-protocol": "workspace:*",
     "@dltech/atlas-schedule": "workspace:*",
     "@dltech/atlas-session-details": "workspace:*",
+    "@dltech/atlas-tool-view": "workspace:*",
     "@dltech/atlas-ui": "workspace:*",
     "@dltech/atlas-wire": "workspace:*",
     "@dnd-kit/react": "0.5.3",
