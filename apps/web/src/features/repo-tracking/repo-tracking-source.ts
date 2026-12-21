@@ -38,7 +38,11 @@ const withoutInstallUrl = (
   repo: string,
 ): RepoTrackingWireEntry[] => forRepo(entries, repo, ({ installUrl: _drop, ...entry }) => entry)
 
-const hideInstallUrl = (args: { queryClient: QueryClient; repo: string }): (() => void) => {
+const hideInstallUrl = async (args: {
+  queryClient: QueryClient
+  repo: string
+}): Promise<() => void> => {
+  await args.queryClient.cancelQueries({ queryKey: [REPO_TRACKING_KEY] })
   const restorable: Array<{ queryKey: readonly unknown[]; installUrl: string }> = []
   for (const query of args.queryClient.getQueryCache().findAll({ queryKey: [REPO_TRACKING_KEY] })) {
     const entries = query.state.data as RepoTrackingWireEntry[] | undefined
@@ -66,7 +70,7 @@ export const dismissAppInstallNotice = async (args: {
   repoFullName: string
 }): Promise<void> => {
   const repo = repoSpanOf([args.repoFullName])[0] ?? args.repoFullName
-  const rollback = hideInstallUrl({ queryClient: args.queryClient, repo })
+  const rollback = await hideInstallUrl({ queryClient: args.queryClient, repo })
   try {
     await cloudCall(api.github.dismissAppInstallNotice.mutate({ repoFullName: repo }))
   } catch (error) {

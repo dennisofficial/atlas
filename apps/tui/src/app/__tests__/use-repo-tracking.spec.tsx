@@ -19,6 +19,7 @@ type TStub = {
   releases: (() => void)[]
   refuseDismiss: boolean
   dismissGate: (() => void)[]
+  bySpan: Record<string, readonly RepoTrackingWireEntry[]>
 }
 
 const stub = (): TStub => {
@@ -26,10 +27,11 @@ const stub = (): TStub => {
     api: {
       repoTracking: async (repos) => {
         state.asked.push([...repos])
+        const answer = state.bySpan[repos.join(',')] ?? state.entries
         if (state.hold) {
           await new Promise<void>((release) => state.releases.push(release))
         }
-        return state.entries
+        return answer
       },
       dismissAppInstallNotice: async (repoFullName) => {
         if (!state.refuseDismiss) {
@@ -47,6 +49,7 @@ const stub = (): TStub => {
     releases: [],
     refuseDismiss: false,
     dismissGate: [],
+    bySpan: {},
   }
   state.entries = [
     {
@@ -239,6 +242,96 @@ describe('repo coverage in the conversation list', () => {
       expect(controlOf().lookup().installUrlOf('hannibalai/lotus-maintainer')).toBe(INSTALL_URL)
       expect(controlOf().lookup().isPolled('hannibalai/lotus-web')).toBe(false)
       expect(probe.problems).toEqual(['could not dismiss the polling notice'])
+    } finally {
+      await harness.done()
+    }
+  })
+
+  test('keeps the coverage of the current span when an older span answers later', async () => {
+    const state = stub()
+    state.bySpan = {
+      'hannibalai/lotus-maintainer': [
+        {
+          repoFullName: 'hannibalai/lotus-maintainer',
+          tracking: ERepoTracking.Polled,
+          installUrl: INSTALL_URL,
+        },
+      ],
+    }
+    const { harness, settle } = await mounted(state.api)
+    try {
+      state.hold = true
+      await harness.act(async () => {
+        controlOf().handleRepos([REPOS[0] ?? ''])
+      })
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+
+      await harness.act(async () => {
+        state.releases.pop()?.()
+        await Promise.resolve()
+      })
+      await settle()
+      expect(controlOf().lookup().isPolled('hannibalai/lotus-web')).toBe(true)
+
+      await release(harness, state.releases, () => {
+        state.releases = []
+      })
+      await settle()
+      expect(controlOf().lookup().isPolled('hannibalai/lotus-web')).toBe(true)
+    } finally {
+      state.hold = false
+      await harness.done()
+    }
+  })
+
+  test('does not write the rollback of a dismissal into the next client', async () => {
+    const first = stub()
+    const second = stub()
+    const { harness, settle } = await mounted(first.api)
+    try {
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+      await settle()
+
+      first.refuseDismiss = true
+      await harness.act(async () => {
+        controlOf().dismiss(REPOS[0] ?? '')
+      })
+
+      second.entries = [
+        { repoFullName: REPOS[0] ?? '', tracking: ERepoTracking.App },
+        { repoFullName: REPOS[1] ?? '', tracking: ERepoTracking.App },
+      ]
+      await harness.rerender({ api: second.api })
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+      await settle()
+      expect(
+        controlOf()
+          .lookup()
+          .isPolled(REPOS[0] ?? ''),
+      ).toBe(false)
+
+      await release(harness, first.dismissGate, () => {
+        first.dismissGate = []
+      })
+      await settle()
+
+      expect(
+        controlOf()
+          .lookup()
+          .isPolled(REPOS[0] ?? ''),
+      ).toBe(false)
+      expect(
+        controlOf()
+          .lookup()
+          .installUrlOf(REPOS[0] ?? ''),
+      ).toBeUndefined()
+      expect(probe.problems).toEqual([])
     } finally {
       await harness.done()
     }

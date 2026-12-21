@@ -19,7 +19,11 @@ export type RepoTrackingSnapshot = {
 const listeners = new Set<() => void>()
 const inFlight = new Map<string, Promise<void>>()
 let identity: string | null = null
+let generation = 0
 let spans = new Map<string, RepoTrackingWireEntry[]>()
+let dismissedRepos = new Set<string>()
+let requested = new Map<string, number>()
+let sequence = 0
 let view: RepoTrackingSnapshot = { identity, spans: {} }
 
 const publish = (): void => {
@@ -36,19 +40,24 @@ export const subscribeRepoTracking = (listener: () => void): (() => void) => {
 
 export const repoTrackingSnapshot = (): RepoTrackingSnapshot => view
 
-export const identifyRepoTracker = (next: string | null): void => {
-  if (next === identity) return
-  identity = next
+const forget = (): void => {
+  generation += 1
   spans = new Map()
+  dismissedRepos = new Set()
+  requested = new Map()
   inFlight.clear()
   publish()
 }
 
+export const identifyRepoTracker = (next: string | null): void => {
+  if (next === identity) return
+  identity = next
+  forget()
+}
+
 export const resetRepoTracking = (): void => {
   identity = null
-  spans = new Map()
-  inFlight.clear()
-  publish()
+  forget()
 }
 
 export const repoSpanOf = (repos: readonly string[]): string[] =>
@@ -65,33 +74,60 @@ export const fetchRepoTracking = async (args: {
   return answer.repos
 }
 
+const withoutDismissedInstallUrls = (
+  entries: readonly RepoTrackingWireEntry[],
+): RepoTrackingWireEntry[] =>
+  entries.map((entry) => {
+    if (entry.installUrl === undefined) return entry
+    const repoKey = repoIdentityOf(entry.repoFullName)
+    return repoKey !== undefined && dismissedRepos.has(repoKey)
+      ? { ...entry, installUrl: undefined }
+      : entry
+  })
+
 const writeSpan = (args: { spanKey: string; entries: readonly RepoTrackingWireEntry[] }): void => {
-  spans = new Map(spans).set(args.spanKey, [...args.entries])
+  spans = new Map(spans).set(args.spanKey, withoutDismissedInstallUrls(args.entries))
   publish()
+}
+
+const ask = (args: {
+  api: RepoTrackingApi
+  span: readonly string[]
+  spanKey: string
+}): Promise<void> => {
+  const owner = generation
+  const token = sequence + 1
+  sequence = token
+  requested.set(args.spanKey, token)
+
+  const request = fetchRepoTracking({ api: args.api, repos: args.span }).then(
+    (entries) => {
+      if (inFlight.get(args.spanKey) === request) inFlight.delete(args.spanKey)
+      if (generation !== owner) return
+      if (requested.get(args.spanKey) !== token) return
+      writeSpan({ spanKey: args.spanKey, entries })
+    },
+    () => {
+      if (inFlight.get(args.spanKey) === request) inFlight.delete(args.spanKey)
+    },
+  )
+  inFlight.set(args.spanKey, request)
+  return request
 }
 
 export const loadRepoTracking = async (args: {
   api: RepoTrackingApi
   repos: readonly string[]
+  fresh?: boolean
 }): Promise<void> => {
   const span = repoSpanOf(args.repos)
   if (span.length === 0) return
   const spanKey = span.join(',')
-  const running = inFlight.get(spanKey)
-  if (running !== undefined) return running
-  const owner = identity
-  const finish = (): void => {
-    if (inFlight.get(spanKey) === request) inFlight.delete(spanKey)
+  if (args.fresh !== true) {
+    const running = inFlight.get(spanKey)
+    if (running !== undefined) return running
   }
-  const request = fetchRepoTracking({ api: args.api, repos: span }).then(
-    (entries) => {
-      finish()
-      if (identity === owner) writeSpan({ spanKey, entries })
-    },
-    () => finish(),
-  )
-  inFlight.set(spanKey, request)
-  return request
+  return ask({ api: args.api, span, spanKey })
 }
 
 const spansHolding = (repoKey: string): string[] =>
@@ -154,16 +190,24 @@ export const dismissAppInstallNotice = async (args: {
     })
     return
   }
+  const owner = generation
   const hidden = hideInstallUrl(repoKey)
+  dismissedRepos = new Set(dismissedRepos).add(repoKey)
   try {
     await args.api.github.dismissAppInstallNotice.mutate({ repoFullName: repoKey })
   } catch (error) {
-    restoreInstallUrl({ repoKey, hidden })
+    if (generation === owner) {
+      const next = new Set(dismissedRepos)
+      next.delete(repoKey)
+      dismissedRepos = next
+      restoreInstallUrl({ repoKey, hidden })
+    }
     throw error
   }
+  if (generation !== owner) return
   await Promise.all(
     spansHolding(repoKey).map((spanKey) =>
-      loadRepoTracking({ api: args.api, repos: spanKey.split(',') }),
+      loadRepoTracking({ api: args.api, repos: spanKey.split(','), fresh: true }),
     ),
   )
 }

@@ -2,7 +2,9 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, ClockArrowDown, X } from 'lucide-react'
+import { toast } from 'sonner'
 
+import { messageOf } from '@/features/threads/data/message-of'
 import { dismissAppInstallNotice } from './repo-tracking-source'
 
 export function PollingNotice({
@@ -15,8 +17,12 @@ export function PollingNotice({
   const queryClient = useQueryClient()
   const label = `Dismiss the polling notice for ${repoFullName}`
 
-  const handleDismiss = () => {
-    void dismissAppInstallNotice({ queryClient, repoFullName })
+  const handleDismiss = async () => {
+    try {
+      await dismissAppInstallNotice({ queryClient, repoFullName })
+    } catch (failure) {
+      toast.error(messageOf(failure))
+    }
   }
 
   return (
@@ -41,7 +47,7 @@ export function PollingNotice({
         type="button"
         aria-label={label}
         title={label}
-        onClick={handleDismiss}
+        onClick={() => void handleDismiss()}
         className="-mt-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-hidden hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
       >
         <X aria-hidden className="size-3.5" />

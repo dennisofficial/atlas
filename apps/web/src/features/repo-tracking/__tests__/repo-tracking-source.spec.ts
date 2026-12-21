@@ -113,6 +113,27 @@ describe('dismissAppInstallNotice', () => {
     expect(entryOf(dataOf(client, broadKey), 'compai/b')?.installUrl).toBeUndefined()
   })
 
+  it('does not let a tracking query already in flight restore the notice', async () => {
+    const client = clientWith()
+    let answer: (entries: Entry[]) => void = () => {}
+    const asked = client
+      .fetchQuery({
+        queryKey: [...narrowKey],
+        queryFn: () =>
+          new Promise<Entry[]>((resolve) => {
+            answer = resolve
+          }),
+      })
+      .catch(() => undefined)
+
+    await dismissAppInstallNotice({ queryClient: client, repoFullName: 'compai/a' })
+    answer([polled('compai/a')])
+    await asked
+    await Promise.resolve()
+
+    expect(dataOf(client, narrowKey).filter((entry) => entry.installUrl !== undefined)).toEqual([])
+  })
+
   it('leaves the tracking queries of another signed-in account out of the cache', () => {
     const client = seeded()
     client.setQueryData([SESSION_QUERY_KEY], {

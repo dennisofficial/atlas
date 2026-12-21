@@ -35,6 +35,7 @@ export function useRepoTracking(args: {
   const client = useRef<TrackingApi | null>(null)
   const requests = useRef(new Map<string, number>())
   const sequence = useRef(0)
+  const generation = useRef(0)
   const argsRef = useRef(args)
   argsRef.current = args
 
@@ -42,6 +43,7 @@ export function useRepoTracking(args: {
     const api = argsRef.current.api() ?? null
     if (api === client.current) return
     client.current = api
+    generation.current += 1
     entries.current = null
     asked.current = ''
     requests.current.clear()
@@ -61,6 +63,7 @@ export function useRepoTracking(args: {
         if (requests.current.get(key) !== token) return
         requests.current.delete(key)
         if (api !== client.current) return
+        if (key !== asked.current) return
         entries.current = repos
         argsRef.current.onCoverage()
       },
@@ -102,6 +105,7 @@ export function useRepoTracking(args: {
       syncClient()
       const api = argsRef.current.api()
       if (api === null || api === undefined) return
+      const owner = generation.current
       const canonical = normalizedPrRepo(repoFullName)
       const before = entries.current?.find(
         (entry) => normalizedPrRepo(entry.repoFullName) === canonical,
@@ -117,6 +121,7 @@ export function useRepoTracking(args: {
       }
 
       api.dismissAppInstallNotice(canonical).catch(() => {
+        if (generation.current !== owner) return
         if (before !== undefined) {
           entries.current = (entries.current ?? []).map((entry) =>
             normalizedPrRepo(entry.repoFullName) === canonical ? before : entry,

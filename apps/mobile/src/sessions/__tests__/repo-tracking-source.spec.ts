@@ -1,4 +1,4 @@
-import { ERepoTracking } from '@dltech/atlas-core'
+import { ERepoTracking, type RepoTrackingWireEntry } from '@dltech/atlas-core'
 import { beforeEach, describe, expect, it } from 'bun:test'
 
 import {
@@ -51,6 +51,73 @@ const entriesOf = (span: string): readonly { repoFullName: string; installUrl?: 
 
 const installUrlIn = (args: { span: string; repo: string }): string | undefined =>
   entriesOf(args.span).find((entry) => entry.repoFullName === args.repo)?.installUrl
+
+const gatedApi = () => {
+  const queried: string[][] = []
+  const dismissed: string[] = []
+  const urls = new Map<string, string | undefined>()
+  const pending: Array<() => void> = []
+  const dismissalGate: Array<() => void> = []
+  const state = { hold: false, failDismiss: false }
+  let gated = false
+
+  const entryOf = (repo: string): RepoTrackingWireEntry => {
+    const installUrl = urls.has(repo) ? urls.get(repo) : INSTALL_URL
+    return installUrl === undefined
+      ? { repoFullName: repo, tracking: ERepoTracking.Polled }
+      : { repoFullName: repo, tracking: ERepoTracking.Polled, installUrl }
+  }
+
+  const api: RepoTrackingApi = {
+    github: {
+      repoTracking: {
+        query: async ({ repos }) => {
+          queried.push([...repos])
+          const answer = repos.map(entryOf)
+          if (gated) await new Promise<void>((release) => pending.push(release))
+          return { repos: answer }
+        },
+      },
+      dismissAppInstallNotice: {
+        mutate: async ({ repoFullName }) => {
+          if (state.hold) await new Promise<void>((release) => dismissalGate.push(release))
+          if (state.failDismiss) throw new Error('offline')
+          dismissed.push(repoFullName)
+          urls.set(repoFullName, undefined)
+        },
+      },
+    },
+  }
+
+  const releaseQueries = async (): Promise<void> => {
+    const waiting = pending.splice(0)
+    for (const release of waiting) release()
+    await Promise.resolve()
+  }
+
+  const releaseDismissal = async (): Promise<void> => {
+    const waiting = dismissalGate.splice(0)
+    for (const release of waiting) release()
+    await Promise.resolve()
+  }
+
+  return {
+    api,
+    queried,
+    dismissed,
+    urls,
+    state,
+    gate: (on: boolean) => {
+      gated = on
+    },
+    releaseQueries,
+    releaseDismissal,
+  }
+}
+
+const settle = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
 
 beforeEach(() => {
   resetRepoTracking()
@@ -191,5 +258,67 @@ describe('dismissAppInstallNotice', () => {
     await dismissAppInstallNotice({ api, repoFullName: 'owner/repo' })
     expect(installUrlIn({ span: 'owner/other,owner/repo', repo: 'owner/other' })).toBe(INSTALL_URL)
     expect(installUrlIn({ span: 'owner/other,owner/repo', repo: 'owner/repo' })).toBeUndefined()
+  })
+
+  it('does not let a question asked before the dismissal introduce the notice', async () => {
+    const kit = gatedApi()
+    kit.gate(true)
+
+    const first = loadRepoTracking({ api: kit.api, repos: ['owner/repo'] })
+    await dismissAppInstallNotice({ api: kit.api, repoFullName: 'owner/repo' })
+    await kit.releaseQueries()
+    await first
+
+    expect(installUrlIn({ span: 'owner/repo', repo: 'owner/repo' })).toBeUndefined()
+  })
+
+  it('asks a new question after the dismissal instead of joining the one in flight', async () => {
+    const kit = gatedApi()
+    await loadRepoTracking({ api: kit.api, repos: ['owner/repo'] })
+    kit.gate(true)
+    const refreshing = refreshRepoTracking({ api: kit.api })
+
+    const dismissing = dismissAppInstallNotice({ api: kit.api, repoFullName: 'owner/repo' })
+
+    await settle()
+    expect(kit.queried).toHaveLength(3)
+    await kit.releaseQueries()
+    await Promise.all([refreshing, dismissing])
+    expect(installUrlIn({ span: 'owner/repo', repo: 'owner/repo' })).toBeUndefined()
+  })
+
+  it('does not write the rollback of a dismissal into the next identity', async () => {
+    const kit = gatedApi()
+    identifyRepoTracker('user-a')
+    await loadRepoTracking({ api: kit.api, repos: ['owner/repo'] })
+    kit.state.hold = true
+    kit.state.failDismiss = true
+
+    const dismissing = dismissAppInstallNotice({ api: kit.api, repoFullName: 'owner/repo' })
+    await Promise.resolve()
+    identifyRepoTracker('user-b')
+    kit.urls.set('owner/repo', undefined)
+    await loadRepoTracking({ api: kit.api, repos: ['owner/repo'] })
+    await kit.releaseDismissal()
+
+    await expect(dismissing).rejects.toThrow('offline')
+    expect(installUrlIn({ span: 'owner/repo', repo: 'owner/repo' })).toBeUndefined()
+  })
+
+  it('does not refetch the next identity for a dismissal of the previous one', async () => {
+    const kit = gatedApi()
+    identifyRepoTracker('user-a')
+    await loadRepoTracking({ api: kit.api, repos: ['owner/repo'] })
+    kit.state.hold = true
+
+    const dismissing = dismissAppInstallNotice({ api: kit.api, repoFullName: 'owner/repo' })
+    await Promise.resolve()
+    identifyRepoTracker('user-b')
+    await loadRepoTracking({ api: kit.api, repos: ['owner/repo'] })
+    const asked = kit.queried.length
+    await kit.releaseDismissal()
+    await dismissing
+
+    expect(kit.queried).toHaveLength(asked)
   })
 })
