@@ -336,7 +336,7 @@ The store is the only thing a restarted server and a serverless request share. R
 
 ```ts
 import { eventSource, storedTail } from '@byatlas/agent-sdk/remote'
-import { uiMessageStreamResponse } from '@byatlas/agent-sdk'
+import { resumableUIMessageStreamResponse, resumeFromOf } from '@byatlas/agent-sdk'
 
 const rowsAfter = async (id: string, cursor: number) =>
   (
@@ -346,27 +346,92 @@ const rowsAfter = async (id: string, cursor: number) =>
     })
   ).map((row) => ({ cursor: row.cursor, event: row.event }))
 
-export const GET = async (request: Request) => {
-  const after = Number(new URL(request.url).searchParams.get('after') ?? '0')
-  return uiMessageStreamResponse(
+const allRows = (id: string) =>
+  db.agentEvent
+    .findMany({ where: { streamId: id }, orderBy: { cursor: 'asc' } })
+    .then((rows) => rows.map((row) => ({ cursor: row.cursor, event: row.event })))
+
+export const GET = async (request: Request) =>
+  resumableUIMessageStreamResponse(
     eventSource({
-      after,
-      stored: await rowsAfter(streamId, after),
+      stored: await allRows(streamId),
       live: storedTail({
         read: (cursor) => rowsAfter(streamId, cursor),
         signal: request.signal,
       }),
     }),
-    { includeToolInputs: true, includeToolResults: true },
+    {
+      includeToolInputs: true,
+      includeToolResults: true,
+      resumeFrom: resumeFromOf(request),
+    },
   )
+```
+
+The route projects the whole log on every request: `stored` is every row of the stream, not the rows after a cursor. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
+
+The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
+
+### Resume after a reload or a dropped connection
+
+A phone locks, a proxy closes an idle stream, a person reloads the page. The page must then continue with no gap and no repeat. A store cursor cannot say where to continue: one assistant message spans many stored rows, a steer or an approval keeps the same message open across turns, and a user marker can join the message before it.
+
+The AI SDK has its own resume contract, and the route above follows it. `DefaultChatTransport` treats a reconnect as a replay: the server sends the open message again from its `start` chunk, and `useChat` resets that message and replaces it by its id. So the unit of resume is one AI SDK message, and the resume point is where that message began in the chunk stream.
+
+`resumableUIMessageStreamResponse` writes that point on every SSE frame as `id: <position>`. The position counts the UI chunks of the whole log from zero. Because the route projects the whole log again on each request, the replayed message has every tool input, approval and user marker it had the first time. `resumeFromOf(request)` reads the point back from the `Last-Event-ID` header, else from a `resumeFrom` query parameter. A missing or malformed value gives `0`, a full replay, which `useChat` also rebuilds correctly because it replaces each message by id.
+
+On the page, use `ResumableChatTransport` from `@byatlas/agent-sdk/remote`. It is a `DefaultChatTransport` that keeps the last `id:` it read and sends it as `Last-Event-ID` when `useChat` reconnects:
+
+```tsx
+'use client'
+
+import { useChat } from '@ai-sdk/react'
+import { ResumableChatTransport } from '@byatlas/agent-sdk/remote'
+import type { UIMessage } from 'ai'
+import { useState } from 'react'
+
+export const Thread = (props: { id: string; messages: UIMessage[]; resumeFrom: number }) => {
+  const [transport] = useState(
+    () => new ResumableChatTransport({ api: '/api/chat', resumeFrom: props.resumeFrom }),
+  )
+  const { messages } = useChat({ id: props.id, messages: props.messages, transport, resume: true })
+  return messages.map((message) => <p key={message.id}>{message.parts.length} parts</p>)
 }
 ```
 
-Pass `after` so a page that reconnects with a cursor replays nothing: `eventSource` hands that cursor to the tail when `stored` is empty. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
+`useChat` reconnects with `GET /api/chat/<id>/stream`, so mount the route at `app/api/chat/[id]/stream/route.ts`. It reconnects on mount with `resume: true`, and again when the tab becomes visible after a network drop. Keep one transport per chat: the transport holds that chat's resume point.
 
-The stream does not carry that cursor: `eventSource` yields events, not their store cursor. Give the page a small route that returns the newest cursor from the same store, keep it client-side, and send it as `after` on reconnect. An SSE `id:` line carrying the cursor would remove that route; the SDK does not emit one yet.
+Send a message outside this stream. Post it with [`enqueueRemote`](#draw-it-on-the-page) or your own route, then call `resumeStream()` from `useChat` if the stream has ended. Do not return the resumable stream from the `POST` that `sendMessage` makes: `useChat` reads a `POST` reply as one new message and does not reset on a new message id, so the whole-log replay would merge older parts into it.
 
-The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
+For a reload, render the messages on the server with `resumePointOf`. It reads the stored rows to the end and returns a `ResumePoint`: the `messages` the AI SDK builds from the stream, and the `resumeFrom` where the last of them began. Pass both to the page, as above. The reconnect then replays that last message and continues with the live tail.
+
+```ts
+import { resumePointOf } from '@byatlas/agent-sdk'
+import { eventSource } from '@byatlas/agent-sdk/remote'
+
+const { messages, resumeFrom } = await resumePointOf(
+  eventSource({ stored: await allRows(streamId) }),
+  {
+    includeToolInputs: true,
+    includeToolResults: true,
+  },
+)
+```
+
+Pass `resumePointOf` the same options as the route. These messages are stream messages: with `includeUserMessages` a user message is a `data-user-message` part inside the assistant message, not a `role: 'user'` message as in `uiMessagesOf`. Do not mix the two lists in one chat. A user message that still waits for its first reply is not in `messages` yet: the stream draws it when the reply starts, as a live stream does. For the same reason, text the redactor holds back at the end of a block appears with the next row; a log that stops without its `turn-end`, such as after a VM crash, never shows that held tail.
+
+A reader that does not use `useChat`, such as `readUIMessageStream` over `fetch`, follows the same rule: keep the last `id:`, drop the last message you built, and read the stream again with that id. `resumableUIMessageStream` returns the same chunks as `ResumableUiChunk` objects, the chunk and its `resumeFrom`, when you write the response yourself; `ResumableUiStreamOptions` is `UiStreamOptions` plus `resumeFrom`.
+
+A position is valid only for the same projection. Keep three things fixed:
+- the options: a different `includeToolInputs` or `includeUserMessages` gives different chunks;
+- the SDK version: a release can change the projection, so a page open across a deploy may replay a wrong span until it reloads;
+- the store: the live tail must read the same store as `stored`. A hub's live chunks are not stored, so `remoteEvents` as the tail cannot be replayed.
+
+The store must also give each row its cursor in commit order, as [Store the events on the server](#store-the-events-on-the-server) asks, so a row never appears before an older one.
+
+Each reconnect reads and projects the whole log. That is the same work a reload does with `uiMessagesOf`, and it is what keeps the replay exact. Both helpers take a `ResumableUiSource`, an async iterable of the log such as `eventSource`; an array of thread rows throws `SdkInputError`, because its projection is not stable as the log grows.
+
+Pass the request's `signal` to `storedTail`, as the route does. Cancelling the response alone does not wake a tail that waits on a quiet store, so the signal is what stops its polling when the page goes away.
 
 ### Deliver messages into the sandbox
 
@@ -415,6 +480,15 @@ There is no auth scheme of our own. Pass `token` and both handlers require `Auth
 
 Authorize the stream id, not only the request. A stream id is not proof of ownership.
 
+## Upgrading from 0.33
+
+Nothing breaks. `uiMessageStreamResponse`, `eventSource({ after })` and `storedTail` keep their behaviour. To let a page resume a store-backed stream, change the UI stream route in three steps:
+1. Read every row of the stream for `stored`, not the rows after the page's `after`. A replay that starts in the middle of the log cannot rebuild the open message.
+2. Return `resumableUIMessageStreamResponse(events, { ...options, resumeFrom: resumeFromOf(request) })` instead of `uiMessageStreamResponse`. Remove the route that returned the newest store cursor, and the client code that sent it as `after`: the SSE `id:` replaces both.
+3. On the page, pass `new ResumableChatTransport({ api, resumeFrom })` to `useChat` and set `resume: true`. Render a reload from `resumePointOf` with the route's options, not from `uiMessagesOf`.
+
+A `resumeFrom` is a chunk position, not a store cursor, so do not mix the two values.
+
 ## Upgrading from 0.28
 
 Nothing breaks. `toolTitleOf`, `toolGroupSummaryOf`, `parseUnifiedDiff` and every reader keep their names and their output, and the documented examples still produce the same sentences. This release adds a shared view layer under them. `@byatlas/agent-sdk/tool-view` returns a `ToolView` per call with a typed target, a typed measure, the detail as data and the elapsed time as a number. `@byatlas/agent-sdk/tool-view/react` and `@byatlas/agent-sdk/tool-view/react-native` add unstyled parts with open state, approvals and accessibility; React and React Native are optional peers, so an install without them keeps working. One behaviour changes: `toolGroupSummaryOf` now counts a command whose output has a non-zero `exitCode` as failed, so the same group reports `1 failed` where 0.28 reported none. See [Headless tool calls](./headless.md).
@@ -458,8 +532,19 @@ Check five things:
 4. Post the same enqueue twice with one idempotency key. `pending` does not grow.
 5. Point `remoteEvents` at `?after=2` and check that the first two events do not appear.
 
+Then run the resume example. It needs no model key:
+
+```sh
+cp node_modules/@byatlas/agent-sdk/examples/remote-resume.ts .
+bun remote-resume.ts
+```
+
+It stores two turns, cuts the first read of the stream after 28 frames, reconnects with the last `id:` it read, and prints `rebuilt equals uninterrupted: true`. Change the cut to any other frame count: the result must stay `true`.
+
 ## See a working example
 
 [Open the complete remote transport](../examples/remote.ts). It runs a real agent, a durable sink, a local server and a page reader in one file, with `basePath: '/api/agent'`.
 
 [Open the loop-in-a-sandbox wiring](../examples/remote-sandbox.ts). It stores batches through `eventBatchHandler`, follows the store with `storedTail`, projects it with `uiMessagesOf` and `toUIMessageStream`, and pulls an inbox with `pullInbox`.
+
+[Open the resume example](../examples/remote-resume.ts). It serves `resumableUIMessageStreamResponse` over HTTP, reads it with `ResumableChatTransport`, and checks the rebuilt messages against `resumePointOf`.

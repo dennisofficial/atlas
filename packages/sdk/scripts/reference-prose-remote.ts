@@ -293,6 +293,24 @@ export const remoteGroups: readonly ReferenceGroupProse[] = [
           options: 'The URL, the stream, the text and the idempotency key.',
         },
       },
+      {
+        name: 'ResumableChatTransport',
+        summary:
+          'A `DefaultChatTransport` for a route that sends `resumableUIMessageStreamResponse`. It reads each frame’s `id:` as the resume point and sends it back as `Last-Event-ID` on `reconnectToStream`, so `useChat` replays the message that was open. Replay mode stays on, and a consumer’s `prepareReconnectToStreamRequest` still runs.',
+        members: {
+          resumeFrom:
+            'The last resume point the stream reported, or the one the constructor was given for a reload.',
+        },
+      },
+      {
+        name: 'ResumableChatTransportOptions',
+        summary:
+          'What `ResumableChatTransport` accepts: every `HttpChatTransportInitOptions` field, plus a resume point for a reload.',
+        members: {
+          resumeFrom:
+            'The resume point a reload read with `resumePointOf`, so its last message is replaced when the chat resumes.',
+        },
+      },
     ],
   },
 ]

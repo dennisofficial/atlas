@@ -156,6 +156,20 @@ const stream = createUIMessageStream({
 
 The chunks are plain `UIMessageChunk` objects, so a queue, a proxy or a test can inspect them.
 
+## Resume a stream
+
+A dropped connection or a reload can continue where the page stopped. `resumableUIMessageStream` reads a `ResumableUiSource`, the whole event log as an async iterable such as `eventSource({ stored, live })`, and returns `ResumableUiChunk` objects: the chunk, and the position where its AI SDK message began. `ResumableUiStreamOptions` adds `resumeFrom`, that position. The stream still projects from the first event, so every tool input, approval and user marker is known again, and sends only the chunks at or after the position.
+
+Two rules keep a position stable when the log grows. The stream adds no chunks when the source ends: a user message that waits for its first reply is drawn when the reply starts, as on a live stream. And when the log draws a part before any message opened, the stream opens one with the fixed id `atlas-stream-start`, so the page can replace it by id. An array of thread rows throws `SdkInputError`: its projection folds later results into earlier messages, so a position in it does not stay valid.
+
+`resumableUIMessageStreamResponse` writes those frames as SSE, `id: <position>` then `data: <chunk>`, and ends with `data: [DONE]`. Read the request's position with `resumeFromOf`: it checks the `Last-Event-ID` header first, then the `resumeFrom` query parameter, and answers `0` for a missing or malformed value.
+
+A failed turn or a `stream-error` notice is not an `error` chunk in the resumable stream. `useChat` stops reading a stream at its first `error` chunk, so one old failure would end every later replay. The stream carries the error text as message metadata instead, `metadata.error` on the message it is drawing at that point, and continues with the next turn.
+
+For a reload, `resumePointOf(events, options)` reads the stored events to the end and returns a `ResumePoint`: the `messages` a server render shows, and the `resumeFrom` where the last of them began. Draw those messages, then resume from that position; the replay replaces the last message by its id.
+
+Use the resumable stream for the reconnect `GET` only. `useChat` reads a `POST` reply as one new message and does not reset on a new message id, so a whole-log replay there would merge old parts into the new reply. [Resume after a reload or a dropped connection](./remote.md#resume-after-a-reload-or-a-dropped-connection) has the full route and page.
+
 ## What the stream carries
 
 - Assistant text and reasoning as `text-*` and `reasoning-*` chunks. Reasoning is off unless `includeReasoning` is true.

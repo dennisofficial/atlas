@@ -19,6 +19,17 @@ export {
 } from './vercel/ui-stream'
 /** Read stored or live events into the final UI messages, for a server render. */
 export { uiMessagesOf } from './vercel/messages'
+/** Resume a store-backed UI stream at the position of a message the page already has. */
+export {
+  resumableUIMessageStream,
+  resumableUIMessageStreamResponse,
+  resumeFromOf,
+  resumePointOf,
+  type ResumableUiChunk,
+  type ResumableUiSource,
+  type ResumableUiStreamOptions,
+  type ResumePoint,
+} from './vercel/resume-stream'
 /** Withhold, summarise or keep sensitive fields before events leave the process. */
 export {
   applyEventPolicy,

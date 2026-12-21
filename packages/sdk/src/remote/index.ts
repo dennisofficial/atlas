@@ -38,6 +38,11 @@ export { RemoteHttpError, RemoteStreamEndedError } from './errors'
 export { pullInbox, type PullInboxOptions, type PullInboxResult } from './inbox'
 /** The browser side: follow a run's events, and post a message into its inbox. */
 export { remoteEvents, enqueueRemote, type EnqueueResult, type RemoteClientOptions } from './client'
+/** A `DefaultChatTransport` that resumes a UI message stream from its SSE `id:` frames. */
+export {
+  ResumableChatTransport,
+  type ResumableChatTransportOptions,
+} from './resumable-chat-transport'
 export type {
   DurableEventSink,
   DurableLogRow,
