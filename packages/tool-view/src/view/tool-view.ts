@@ -12,6 +12,7 @@ import {
   reasonOf,
   relativise,
   str,
+  targetOf,
 } from '../tools/reading'
 import { ETone, type ToolApproval, type ToolDetail, type ToolView } from './types'
 
@@ -45,6 +46,9 @@ const inputPathOf = (call: ToolCallInput, cwd: string): string | undefined => {
   const path = relativise(found, cwd)
   return path.length === 0 ? undefined : path
 }
+
+const labelOf = (call: ToolCallInput, cwd: string): string =>
+  targetOf({ call, cwd }) ?? str(inputOf(call).url) ?? call.name
 
 function detailOfCall(args: { call: ToolCallInput; detail: EDetail; cwd: string }): ToolDetail {
   const { call, cwd } = args
@@ -122,6 +126,7 @@ export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolVie
     state: call.state,
     tone: toneOf(call, reading.failed),
     target: reading.target,
+    label: labelOf(call, cwd),
     path: pathOf(call, cwd) ?? inputPathOf(call, cwd),
     measure: reading.measure,
     failed: reading.failed || call.state === ECallState.Failed,

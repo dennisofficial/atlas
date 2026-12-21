@@ -2,9 +2,10 @@ import { Children, type ReactNode } from 'react'
 import { CircleXIcon, LoaderCircleIcon } from 'lucide-react'
 
 import { Trace } from '#components/trace'
-import { Step } from './internal/step'
+import { Step } from './internal/step-plain'
 
 export interface WorkSummaryProps {
+  title?: ReactNode
   duration: string
   running?: boolean
   summary?: string
@@ -38,6 +39,7 @@ function FailureCount({ failures }: { failures: number }) {
 }
 
 export function WorkSummary({
+  title,
   duration,
   running = false,
   summary,
@@ -60,7 +62,7 @@ export function WorkSummary({
         <Trace>
           <Step
             icon={running ? <LoaderCircleIcon className="animate-spin" /> : undefined}
-            title={workSummaryTitle({ duration, running })}
+            title={title ?? workSummaryTitle({ duration, running })}
             description={description === '' ? undefined : description}
             status={running ? 'running' : undefined}
             trailing={
@@ -68,8 +70,7 @@ export function WorkSummary({
                 <FailureCount failures={failures} />
               ) : undefined
             }
-            autoOpen={defaultOpen === undefined ? running : undefined}
-            defaultOpen={defaultOpen}
+            {...(defaultOpen === undefined ? { autoOpen: running } : { defaultOpen })}
             contentClassName="flex flex-col contain-inline-size *:not-has-[>[data-slot=tool-line]]:py-1.5 **:data-[slot=tool-line]:-ml-2"
           >
             {Children.count(children) > 0 ? children : undefined}

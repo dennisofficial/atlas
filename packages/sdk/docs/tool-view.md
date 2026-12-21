@@ -41,6 +41,7 @@ A stored call and its later result are two rows for one call. `toolCallsOf` pair
 | `failed`    | `boolean`      | True for a failed call, including a command that exited non-zero.                                                               |
 | `live`      | `boolean`      | True while the call has not settled.                                                                                            |
 | `target`    | `ToolTarget`   | Typed data for the thing the call acted on. See below.                                                                          |
+| `label`     | `string`       | The call's own label: a command's description, a path, a URL or the tool name. The title a row shows.                           |
 | `path`      | `string`       | The file path of a read, write or edit, relative to the cwd. Absent without one.                                                |
 | `measure`   | `ToolMeasure`  | Typed data for the right-hand measure. See below.                                                                               |
 | `metric`    | `number`       | The number behind the measure, such as a line count, for sorting. Null without one.                                             |

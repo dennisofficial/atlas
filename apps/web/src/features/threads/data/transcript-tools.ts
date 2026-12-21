@@ -131,6 +131,7 @@ export function viewOfItem(call: ToolCallItem): ToolView {
     state: CALL_OF_STATE[call.state],
     tone: TONE_OF_STATE[call.state],
     target: { kind: ETargetKind.Text, value: call.label },
+    label: call.label,
     path: call.path,
     measure: call.elapsed === undefined ? NO_MEASURE : labelOf(call.elapsed),
     failed: call.state === EToolState.Error,

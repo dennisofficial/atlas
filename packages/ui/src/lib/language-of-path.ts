@@ -1,6 +1,4 @@
-import type { ShikiLanguage } from './shiki-languages'
-
-const LANGUAGE_BY_EXTENSION: Record<string, ShikiLanguage> = {
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
   adb: 'ada',
   ads: 'ada',
   ahk: 'ahk',
@@ -107,7 +105,7 @@ const LANGUAGE_BY_EXTENSION: Record<string, ShikiLanguage> = {
   zsh: 'bash',
 }
 
-const LANGUAGE_BY_FILENAME: Record<string, ShikiLanguage> = {
+const LANGUAGE_BY_FILENAME: Record<string, string> = {
   dockerfile: 'dockerfile',
   gemfile: 'ruby',
   rakefile: 'ruby',
@@ -117,7 +115,7 @@ const LANGUAGE_BY_FILENAME: Record<string, ShikiLanguage> = {
   '.vimrc': 'viml',
 }
 
-export function languageOfPath(path: string): ShikiLanguage | null {
+export function languageOfPath(path: string): string | null {
   const name = (path.split('/').pop() ?? '').toLowerCase()
   const byName = LANGUAGE_BY_FILENAME[name]
   if (byName !== undefined) return byName

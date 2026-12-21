@@ -1,11 +1,12 @@
 import { readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { buildRegistry } from '@dltech/atlas-tool-cards/registry'
 import { packDocs } from '../../../packages/sdk/scripts/pack-docs'
 import { generateReferencePages } from '../../../packages/sdk/scripts/reference'
 import { navigation, pagesOf } from '../src/navigation'
 import { markdownUrl } from '../src/markdown-url'
 import { sdkLabels } from '../src/sdk-labels'
-import { home } from '../src/social'
+import { docsOrigin, home } from '../src/social'
 import { writePreview } from './preview'
 import { cloudGuide, sdkGuide, validateOrder } from './content'
 
@@ -35,6 +36,7 @@ validateOrder({
   files: packed.docs.map((file) => (file === 'README.md' ? 'index' : file.slice(0, -3))),
 })
 await writePreview(home)
+await buildRegistry({ outDir: join(root, 'public/r'), baseUrl: docsOrigin })
 for (const [section, pages] of Object.entries(products)) {
   const lines = [`## ${section === 'cloud' ? 'Atlas Cloud' : 'Agent SDK'}`]
   for (const slug of pages) {

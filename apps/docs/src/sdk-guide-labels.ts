@@ -79,6 +79,14 @@ export const sdkGuideLabels: Record<string, string[]> = {
     'testID',
     'accessibility',
   ],
+  'styled-cards': [
+    'Install Atlas Cloud’s styled tool-call cards with the shadcn CLI, then theme or edit them.',
+    'Install the styled tool-call cards',
+    'shadcn registry',
+    'ToolCallCard',
+    'ToolGroupCard',
+    'cssVars',
+  ],
   workflow: [
     'Run one durable Workflow SDK step per turn and answer approvals through a hook.',
     'Run the agent on the Workflow SDK',

@@ -11,6 +11,7 @@ Run a coding agent inside a Node.js or Bun application with the Vercel AI SDK. N
 Prefer the documentation shipped with the installed version:
 - `node_modules/@byatlas/agent-sdk/docs/README.md` lists the guides.
 - `node_modules/@byatlas/agent-sdk/docs/headless.md` covers the tool-call view model and the unstyled React and React Native tool rows, with the full parts reference in `docs/headless-react.md` and `docs/headless-react-native.md`.
+- `node_modules/@byatlas/agent-sdk/docs/styled-cards.md` installs Atlas Cloud's styled tool-call cards with the shadcn CLI.
 - `node_modules/@byatlas/agent-sdk/docs/reference.md` lists the root signatures, options and return types. One `docs/reference-<entry>.md` page covers each subpath.
 - `node_modules/@byatlas/agent-sdk/examples/` contains complete, typechecked examples.
 

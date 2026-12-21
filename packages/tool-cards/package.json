@@ -1,0 +1,36 @@
+{
+  "name": "@dltech/atlas-tool-cards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./cloud": "./src/cloud/index.ts",
+    "./registry": "./scripts/build-registry.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "registry:smoke": "bun scripts/registry-smoke.ts"
+  },
+  "dependencies": {
+    "@dltech/atlas-tool-view": "workspace:*",
+    "@dltech/atlas-ui": "workspace:*",
+    "lucide-react": "^1.45.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/bun": "latest",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "shadcn": "4.22.1",
+    "@dltech/atlas-core": "workspace:*",
+    "typescript": "6.0.3"
+  }
+}

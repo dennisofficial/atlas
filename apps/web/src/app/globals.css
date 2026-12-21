@@ -4,5 +4,6 @@
 @import "./view-transitions.css";
 
 @source "../../../../packages/ui/src";
+@source "../../../../packages/tool-cards/src";
 @source "../../../../packages/ui/node_modules/streamdown/dist/*.js";
 @source "../../../../packages/ui/node_modules/@streamdown/mermaid/dist/*.js";

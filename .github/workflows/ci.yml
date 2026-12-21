@@ -63,6 +63,14 @@ jobs:
         working-directory: packages/sdk
         run: bun run build && bun run smoke
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: install the tool-card registry into both flavours
+        working-directory: packages/tool-cards
+        run: bun run registry:smoke
+
   # Compiled in its own job: a five-minute compile in `check` serialized behind lint and typecheck,
   # and put the whole PR's latency behind work most PRs cannot break. The reach gate is the same
   # dependency-closure question the release asks (`scripts/app-reach.ts`), so a web-only change
