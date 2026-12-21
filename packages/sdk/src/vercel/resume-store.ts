@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai'
+import type { UIMessage, UIMessageChunk } from 'ai'
 
 import {
   allRowsOf,
@@ -136,27 +136,13 @@ export const appendProjection = async (args: {
   return result
 }
 
-const projectRows = async (args: {
-  store: RemoteEventStore
-  streamId: string
-  options: UiStreamOptions
-  after: number
-  start?: ProjectionSnapshotData | undefined
-}): Promise<RemoteStoredEvent[]> => {
-  const rows = await allRowsOf({
-    store: args.store,
-    streamId: args.streamId,
-    after: args.after,
-  })
-  return rows
-}
-
 const messagesFrom = async (args: {
   store: RemoteEventStore
   streamId: string
   fingerprint: string
   entries: readonly StoreMessageEntry[]
   options: UiStreamOptions
+  stopAfter?: number | undefined
 }): Promise<UIMessage[]> => {
   const earliest = args.entries[0]
   if (earliest === undefined) return []
@@ -166,20 +152,26 @@ const messagesFrom = async (args: {
     fingerprint: args.fingerprint,
     atOrBeforeRow: earliest.rowCursor,
   })
-  const rows = await projectRows({
-    store: args.store,
-    streamId: args.streamId,
-    options: args.options,
-    after: start?.rowCursor ?? 0,
-    start,
-  })
+  let done = false
   const projector = projectorOf({
     options: args.options,
     ...(start === undefined ? {} : { start }),
+    onMessageStart: (message) => {
+      if (args.stopAfter !== undefined && message.anchor.position > args.stopAfter) done = true
+    },
   })
-  const chunks = rows.flatMap((row) =>
-    projector.push(row.event, row.cursor).map((entry) => entry.chunk),
-  )
+  const chunks: UIMessageChunk[] = []
+  let cursor = start?.rowCursor ?? 0
+  while (!done) {
+    const page = await args.store.read({ streamId: args.streamId, after: cursor })
+    if (page.rows.length === 0) break
+    for (const row of page.rows) {
+      for (const entry of projector.push(row.event, row.cursor)) chunks.push(entry.chunk)
+      cursor = row.cursor
+      if (done) break
+    }
+    if (cursor >= page.head) break
+  }
   const messages = await messagesOfChunks(chunks)
   const ids = new Set(args.entries.map((entry) => entry.messageId))
   return messages.filter((message) => ids.has(message.id))
@@ -267,6 +259,7 @@ export const messagesBefore = async (args: {
     fingerprint,
     entries,
     options,
+    stopAfter: entries.at(-1)?.position,
   })
 }
 

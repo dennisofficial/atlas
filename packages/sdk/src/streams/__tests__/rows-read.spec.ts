@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { durableEventSink } from '../../remote/durable-sink'
 import { resumableRoute } from '../../vercel/resume-route'
-import { appendProjection, resumePointOfStore } from '../../vercel/resume-store'
+import { appendProjection, messagesBefore, resumePointOfStore } from '../../vercel/resume-store'
 import { countingEventStore, memoryEventStore } from '../memory'
 import type { StoreRow } from '../port'
 
@@ -102,6 +102,22 @@ test('a reload of the last 50 messages reads only their rows at 100,000 rows', a
   const point = await resumePointOfStore({ store, streamId: 's1', last: 50 })
   expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 2)
   expect(point.messages.length).toBe(50)
+})
+
+test('scroll-back of 50 messages reads only their rows at 100,000 rows', async () => {
+  const { store } = await storeWithLog()
+  const point = await resumePointOfStore({ store, streamId: 's1', last: 1 })
+  const last = point.messages.at(-1)
+  if (last === undefined) throw new Error('no message')
+  store.resetRowsRead()
+  const page = await messagesBefore({
+    store,
+    streamId: 's1',
+    before: last.id,
+    limit: 50,
+  })
+  expect(page.length).toBe(50)
+  expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 16)
 })
 
 test('a sink poll with no new rows reads none', async () => {
