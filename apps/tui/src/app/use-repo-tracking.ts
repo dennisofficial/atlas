@@ -25,12 +25,26 @@ const canonicalRepos = (repos: readonly string[]): readonly string[] =>
     .filter((repo): repo is string => repo !== undefined)
     .sort()
 
+const withoutDismissedInstallUrls = (
+  entries: readonly RepoTrackingWireEntry[],
+  dismissed: ReadonlySet<string>,
+): readonly RepoTrackingWireEntry[] => {
+  if (dismissed.size === 0) return entries
+  return entries.map((entry) => {
+    if (entry.installUrl === undefined) return entry
+    return dismissed.has(normalizedPrRepo(entry.repoFullName))
+      ? { ...entry, installUrl: undefined }
+      : entry
+  })
+}
+
 export function useRepoTracking(args: {
   api: () => TrackingApi | null | undefined
   onCoverage: () => void
   onProblem: (reason: string) => void
 }): RepoTrackingControl {
   const entries = useRef<readonly RepoTrackingWireEntry[] | null>(null)
+  const dismissed = useRef<ReadonlySet<string>>(new Set())
   const asked = useRef<string>('')
   const client = useRef<TrackingApi | null>(null)
   const requests = useRef(new Map<string, number>())
@@ -45,15 +59,16 @@ export function useRepoTracking(args: {
     client.current = api
     generation.current += 1
     entries.current = null
+    dismissed.current = new Set()
     asked.current = ''
     requests.current.clear()
   }, [])
 
-  const request = useCallback((span: readonly string[]): void => {
+  const request = useCallback((span: readonly string[], fresh: boolean): void => {
     const api = argsRef.current.api()
     if (api === null || api === undefined || span.length === 0) return
     const key = span.join(' ')
-    if (requests.current.has(key)) return
+    if (!fresh && requests.current.has(key)) return
     const token = sequence.current + 1
     sequence.current = token
     requests.current.set(key, token)
@@ -64,7 +79,7 @@ export function useRepoTracking(args: {
         requests.current.delete(key)
         if (api !== client.current) return
         if (key !== asked.current) return
-        entries.current = repos
+        entries.current = withoutDismissedInstallUrls(repos, dismissed.current)
         argsRef.current.onCoverage()
       },
       () => {
@@ -89,7 +104,7 @@ export function useRepoTracking(args: {
       const span = canonical.join(' ')
       if (span === asked.current) return
       asked.current = span
-      request(canonical)
+      request(canonical, false)
     },
     [request, syncClient],
   )
@@ -97,7 +112,7 @@ export function useRepoTracking(args: {
   const refresh = useCallback((): void => {
     syncClient()
     if (asked.current.length === 0) return
-    request(asked.current.split(' '))
+    request(asked.current.split(' '), false)
   }, [request, syncClient])
 
   const dismiss = useCallback(
@@ -111,27 +126,35 @@ export function useRepoTracking(args: {
         (entry) => normalizedPrRepo(entry.repoFullName) === canonical,
       )
 
+      dismissed.current = new Set(dismissed.current).add(canonical)
+
       if (before !== undefined && entries.current !== null) {
-        entries.current = entries.current.map((entry) =>
-          normalizedPrRepo(entry.repoFullName) === canonical
-            ? { repoFullName: entry.repoFullName, tracking: entry.tracking }
-            : entry,
-        )
+        entries.current = withoutDismissedInstallUrls(entries.current, dismissed.current)
         argsRef.current.onCoverage()
       }
 
-      api.dismissAppInstallNotice(canonical).catch(() => {
-        if (generation.current !== owner) return
-        if (before !== undefined) {
-          entries.current = (entries.current ?? []).map((entry) =>
-            normalizedPrRepo(entry.repoFullName) === canonical ? before : entry,
-          )
-          argsRef.current.onCoverage()
-        }
-        argsRef.current.onProblem('could not dismiss the polling notice')
-      })
+      api.dismissAppInstallNotice(canonical).then(
+        () => {
+          if (generation.current !== owner) return
+          if (asked.current.length === 0) return
+          request(asked.current.split(' '), true)
+        },
+        () => {
+          if (generation.current !== owner) return
+          const next = new Set(dismissed.current)
+          next.delete(canonical)
+          dismissed.current = next
+          if (before !== undefined) {
+            entries.current = (entries.current ?? []).map((entry) =>
+              normalizedPrRepo(entry.repoFullName) === canonical ? before : entry,
+            )
+            argsRef.current.onCoverage()
+          }
+          argsRef.current.onProblem('could not dismiss the polling notice')
+        },
+      )
     },
-    [syncClient],
+    [request, syncClient],
   )
 
   return useMemo(

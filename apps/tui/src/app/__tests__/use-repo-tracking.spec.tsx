@@ -286,6 +286,92 @@ describe('repo coverage in the conversation list', () => {
     }
   })
 
+  test('keeps a dismissed notice hidden when a refresh in flight answers after it', async () => {
+    const state = stub()
+    const { harness, settle } = await mounted(state.api)
+    try {
+      state.hold = true
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+
+      await harness.act(async () => {
+        controlOf().dismiss('hannibalai/lotus-maintainer')
+      })
+      await settle()
+      expect(controlOf().lookup().installUrlOf('hannibalai/lotus-maintainer')).toBeUndefined()
+
+      await release(harness, state.releases, () => {
+        state.releases = []
+      })
+      await settle()
+
+      expect(controlOf().lookup().installUrlOf('hannibalai/lotus-maintainer')).toBeUndefined()
+      expect(state.asked).toHaveLength(2)
+      expect(controlOf().lookup().installUrlOf('hannibalai/lotus-web')).toBe(INSTALL_URL)
+    } finally {
+      state.hold = false
+      await harness.done()
+    }
+  })
+
+  test('asks again for the current span once a dismissal lands', async () => {
+    const state = stub()
+    const { harness, settle } = await mounted(state.api)
+    try {
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+      await settle()
+      expect(state.asked).toHaveLength(1)
+
+      await harness.act(async () => {
+        controlOf().dismiss('hannibalai/lotus-maintainer')
+      })
+      await settle()
+
+      expect(state.asked).toHaveLength(2)
+      expect(state.asked[1]).toEqual([...REPOS].sort())
+    } finally {
+      await harness.done()
+    }
+  })
+
+  test('shows the notice again on the next client after a dismissal', async () => {
+    const first = stub()
+    const second = stub()
+    const { harness, settle } = await mounted(first.api)
+    try {
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+      await settle()
+      await harness.act(async () => {
+        controlOf().dismiss(REPOS[0] ?? '')
+      })
+      await settle()
+      expect(
+        controlOf()
+          .lookup()
+          .installUrlOf(REPOS[0] ?? ''),
+      ).toBeUndefined()
+
+      await harness.rerender({ api: second.api })
+      await harness.act(async () => {
+        controlOf().handleRepos(REPOS)
+      })
+      await settle()
+
+      expect(
+        controlOf()
+          .lookup()
+          .installUrlOf(REPOS[0] ?? ''),
+      ).toBe(INSTALL_URL)
+    } finally {
+      await harness.done()
+    }
+  })
+
   test('does not write the rollback of a dismissal into the next client', async () => {
     const first = stub()
     const second = stub()
