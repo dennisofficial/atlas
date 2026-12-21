@@ -79,13 +79,13 @@ function ToolGroupMeasure({ asChild, children, ...props }: ToolGroupSummaryProps
 
 function ToolCallRoot(props: ToolCallRootProps) {
   const { view, formatter, open, defaultOpen, onOpenChange, onDecision, children } = props
-  const [uncontrolled, setUncontrolled] = useState(defaultOpen ?? false)
+  const [chosen, setChosen] = useState<boolean | undefined>(undefined)
   const contentId = useId()
-  const expanded = open ?? uncontrolled
+  const expanded = open ?? chosen ?? defaultOpen ?? false
   const group = useToolGroupOrNone()
 
   const handleOpenChange = (next: boolean) => {
-    if (open === undefined) setUncontrolled(next)
+    if (open === undefined) setChosen(next)
     onOpenChange?.(next)
   }
 

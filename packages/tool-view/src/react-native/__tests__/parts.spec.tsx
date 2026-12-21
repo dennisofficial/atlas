@@ -35,8 +35,12 @@ mock.module('react-native', () => ({
     ),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
   Text: (props: { children?: ReactNode }) => createElement('span', null, props.children),
-  View: (props: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': props.testID }, props.children),
+  View: (props: { children?: ReactNode; testID?: string; accessibilityLabel?: string }) =>
+    createElement(
+      'div',
+      { 'data-testid': props.testID, 'aria-label': props.accessibilityLabel },
+      props.children,
+    ),
 }))
 
 const { ToolCall, ToolGroup } = await import('../index')
@@ -65,6 +69,7 @@ function render(node: ReactNode) {
   act(() => {
     root.render(node)
   })
+  return root
 }
 
 const readView = () =>
@@ -174,6 +179,7 @@ describe('native parts', () => {
       state: () => 'native state',
       measure: () => 'native measure',
       sentence: () => 'native sentence',
+      group: () => 'native group',
       elapsed: () => 'native elapsed',
     }
 

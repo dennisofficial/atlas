@@ -9,6 +9,15 @@ const mergeClassName = (parent: unknown, child: unknown): string | undefined => 
   return parts.length === 0 ? undefined : parts.join(' ')
 }
 
+const mergeStyle = (parent: unknown, child: unknown): unknown => {
+  if (parent === undefined) return child
+  if (child === undefined) return parent
+  const both =
+    typeof parent === 'object' && typeof child === 'object' && parent !== null && child !== null
+  if (!both) return child
+  return { ...parent, ...child }
+}
+
 const compose = (parent: unknown, child: unknown): unknown =>
   typeof parent === 'function' && typeof child === 'function'
     ? (...args: unknown[]) => {
@@ -27,6 +36,7 @@ export function Slot({ children, ...props }: Props & { children?: ReactNode }): 
   const child = only as ReactElement<Props>
   const merged: Props = { ...props, ...child.props }
   merged['className'] = mergeClassName(props['className'], child.props['className'])
+  merged['style'] = mergeStyle(props['style'], child.props['style'])
   for (const key of Object.keys(props)) {
     if (key.startsWith('on') && key in child.props) {
       merged[key] = compose(props[key], child.props[key])

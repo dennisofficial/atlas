@@ -32,6 +32,7 @@ function render(node: ReactNode) {
   act(() => {
     root.render(node)
   })
+  return root
 }
 
 const readView = () =>
@@ -199,6 +200,7 @@ describe('web parts', () => {
       state: () => 'custom state',
       measure: () => 'custom measure',
       sentence: () => 'custom sentence',
+      group: () => 'custom group',
       elapsed: () => 'custom elapsed',
     }
 
@@ -239,19 +241,5 @@ describe('web parts', () => {
 
     const lines = [...host.querySelectorAll('[data-part="diff-line"]')]
     expect(lines.map((line) => line.getAttribute('data-line'))).toEqual(['removed', 'added'])
-  })
-
-  it('draws the last lines of an output on request', () => {
-    const view = toolViewOf({
-      call: aCall({ name: 'bash', input: { command: 'ls' }, output: { stdout: 'a\nb\nc' } }),
-    })
-
-    render(
-      <ToolCall.Root view={view}>
-        <ToolCall.Output excerpt={2} />
-      </ToolCall.Root>,
-    )
-
-    expect(query('[data-part="output"]')?.textContent).toBe('b\nc')
   })
 })

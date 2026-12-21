@@ -1,5 +1,5 @@
 import type { DiffHunk, DiffLine } from '@dltech/atlas-core'
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, HTMLAttributes, MouseEvent, ReactNode } from 'react'
 
 import type { ToolView } from '../view/types'
 import { useToolCall } from './context'
@@ -113,7 +113,8 @@ function Decision({
   ...props
 }: DecisionProps & { approved: boolean }) {
   const call = useToolCall()
-  const handleClick = () => {
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    onClick?.(event)
     const approval = call.view.approval
     if (approval === undefined) return
     call.onDecision?.({ approved, approval, view: call.view })

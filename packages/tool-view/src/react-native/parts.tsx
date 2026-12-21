@@ -42,9 +42,10 @@ export type ToolCallRootProps = {
 const traitOf = (view: ToolView): string => `${view.kind}:${view.state}:${view.tone}`
 
 function ToolGroupRoot({ views = [], formatter, onDecision, children }: ToolGroupRootProps) {
+  const resolved = formatterOr(formatter)
   return (
-    <ToolGroupContext.Provider value={{ views, formatter: formatterOr(formatter), onDecision }}>
-      <View testID="tool-group" accessibilityLabel={`${views.length} tool calls`}>
+    <ToolGroupContext.Provider value={{ views, formatter: resolved, onDecision }}>
+      <View testID="tool-group" accessibilityLabel={resolved.group(views)}>
         {children}
       </View>
     </ToolGroupContext.Provider>
@@ -53,13 +54,13 @@ function ToolGroupRoot({ views = [], formatter, onDecision, children }: ToolGrou
 
 function ToolCallRoot(props: ToolCallRootProps) {
   const { view, formatter, open, defaultOpen, onOpenChange, onDecision, children } = props
-  const [uncontrolled, setUncontrolled] = useState(defaultOpen ?? false)
+  const [chosen, setChosen] = useState<boolean | undefined>(undefined)
   const contentId = useId()
-  const expanded = open ?? uncontrolled
+  const expanded = open ?? chosen ?? defaultOpen ?? false
   const group = useToolGroupOrNone()
 
   const handleOpenChange = (next: boolean) => {
-    if (open === undefined) setUncontrolled(next)
+    if (open === undefined) setChosen(next)
     onOpenChange?.(next)
   }
 

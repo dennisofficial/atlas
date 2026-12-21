@@ -15,6 +15,8 @@ export type ToolFormatter = {
   measure: (views: readonly ToolView[]) => string
   /** The sentence across a group of calls: `Read 3 files, ran 2 commands`. */
   sentence: (views: readonly ToolView[]) => string
+  /** A group's one-line label for a screen reader: `3 tool calls`. */
+  group: (views: readonly ToolView[]) => string
   elapsed: (ms: number) => string
 }
 
@@ -33,6 +35,7 @@ export const cloudFormatter: ToolFormatter = {
   state: (view) => STATE_TEXT[view.state] ?? view.state,
   measure: (views) => cloudMeasureOf(views),
   sentence: (views) => cloudSentenceOf(views),
+  group: (views) => `${views.length} tool calls`,
   elapsed: (ms) => formatElapsed(ms),
 }
 
