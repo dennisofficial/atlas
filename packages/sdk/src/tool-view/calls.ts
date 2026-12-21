@@ -1,6 +1,7 @@
 import {
   ECallState,
-  settled,
+  mergedCall,
+  pairedKeyOf,
   toolViewOf,
   type ToolCallInput,
   type ToolView,
@@ -45,18 +46,12 @@ const isStored = (value: unknown): boolean => {
 
 type Entry =
   | { kind: 'view'; view: ToolView }
-  | { kind: 'call'; call: ToolCallInput; stored: boolean; key: string }
+  | { kind: 'call'; call: ToolCallInput; stored: boolean }
 
-const keyOf = (call: ToolCallInput): string => `${call.threadId ?? ''}:${call.callId}`
-
-const mergedCall = (first: ToolCallInput, later: ToolCallInput): ToolCallInput => ({
-  ...first,
-  output: later.output,
-  modelText: later.modelText.length > 0 ? later.modelText : first.modelText,
-  state: settled(later) ? later.state : first.state,
-  note: later.note ?? first.note,
-  settledAt: later.settledAt ?? first.settledAt,
-})
+const namesId = (value: unknown): boolean => {
+  const row = rowOf(value)
+  return typeof row?.['callId'] === 'string' || typeof row?.['toolCallId'] === 'string'
+}
 
 function entriesOf(items: readonly unknown[]): Entry[] {
   const entries: Entry[] = []
@@ -68,10 +63,15 @@ function entriesOf(items: readonly unknown[]): Entry[] {
       continue
     }
 
-    const call = isCall(item) ? item : toolCallOf(item)
-    if (call === undefined) continue
+    const read = isCall(item) ? item : toolCallOf(item)
+    if (read === undefined) continue
+    const ordinal = entries.filter((entry) => entry.kind === 'call').length
+    const call: ToolCallInput =
+      read.callId === 'call-unknown' && !namesId(item)
+        ? { ...read, callId: `part-${ordinal}` as ToolCallInput['callId'] }
+        : read
     const stored = isStored(item)
-    const key = keyOf(call)
+    const key = pairedKeyOf(call)
     const at = stored ? open.get(key) : undefined
 
     if (at !== undefined) {
@@ -83,7 +83,7 @@ function entriesOf(items: readonly unknown[]): Entry[] {
     }
 
     if (stored) open.set(key, entries.length)
-    entries.push({ kind: 'call', call, stored, key })
+    entries.push({ kind: 'call', call, stored })
   }
 
   return entries

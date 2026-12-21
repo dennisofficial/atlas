@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { ECallState } from '@dltech/atlas-tool-view'
+import { ECallState, toolViewsOf } from '@dltech/atlas-tool-view'
 
 import { toolCallOf, toolCallsOf } from '../adapter'
 
@@ -63,6 +63,35 @@ describe('toolCallOf', () => {
       policy: { input: 'withheld' },
     })
     expect(call?.input).toBeUndefined()
+  })
+
+  test('pairs a stored call with its result so the documented recipe gives one view', () => {
+    const stored = [
+      {
+        type: 'tool-called',
+        threadId: 't1',
+        callId: 'same',
+        name: 'read',
+        input: { path: 'a.ts' },
+        at: '2026-12-21T10:00:00.000Z',
+      },
+      {
+        type: 'tool-result',
+        threadId: 't1',
+        callId: 'same',
+        name: 'read',
+        output: { path: 'a.ts', modelText: '1\thello' },
+        at: '2026-12-21T10:00:02.000Z',
+      },
+    ]
+    const calls = toolCallsOf(stored)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.state).toBe(ECallState.Ok)
+    expect(calls[0]?.settledAt).toBe('2026-12-21T10:00:02.000Z')
+    const views = toolViewsOf(calls)
+    expect(views).toHaveLength(1)
+    expect(views[0]?.live).toBe(false)
+    expect(views[0]?.elapsedMs).toBe(2000)
   })
 
   test('names an unnamed part so two calls do not collide', () => {

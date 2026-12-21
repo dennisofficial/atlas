@@ -1,4 +1,4 @@
-import { ECallState, type ToolCallInput } from '@dltech/atlas-tool-view'
+import { ECallState, mergedCall, pairedKeyOf, type ToolCallInput } from '@dltech/atlas-tool-view'
 
 import { eventPolicyMarkOf } from '../event-policy-types'
 
@@ -79,6 +79,13 @@ const approvalIdOf = (row: Row): string | undefined => {
 const carriedTextOf = (output: unknown): string =>
   isRecord(output) && typeof output['modelText'] === 'string' ? output['modelText'] : ''
 
+const STORED = new Set(['tool-called', 'tool-result', 'tool-denied'])
+
+const isStored = (value: unknown): boolean => {
+  const row = rowOf(value)
+  return typeof row?.['type'] === 'string' && STORED.has(row['type'])
+}
+
 export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
   const row = rowOf(value)
   if (row === undefined) return undefined
@@ -110,12 +117,29 @@ export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
   }
 }
 
-export const toolCallsOf = (values: readonly unknown[]): readonly ToolCallInput[] =>
-  values.flatMap((value, index) => {
-    const call = toolCallOf(value)
-    if (call === undefined) return []
+export const toolCallsOf = (values: readonly unknown[]): readonly ToolCallInput[] => {
+  const calls: ToolCallInput[] = []
+  const open = new Map<string, number>()
+
+  for (const [index, value] of values.entries()) {
+    const read = toolCallOf(value)
+    if (read === undefined) continue
     const row = rowOf(value)
     const named = typeof row?.['callId'] === 'string' || typeof row?.['toolCallId'] === 'string'
-    const callId = named ? call.callId : `part-${index}`
-    return [{ ...call, callId: callId as ToolCallInput['callId'] }]
-  })
+    const call = named ? read : { ...read, callId: `part-${index}` as ToolCallInput['callId'] }
+    const stored = isStored(value)
+    const key = pairedKeyOf(call)
+    const at = stored ? open.get(key) : undefined
+    const earlier = at === undefined ? undefined : calls[at]
+
+    if (at !== undefined && earlier !== undefined) {
+      calls[at] = mergedCall(earlier, call)
+      continue
+    }
+
+    if (stored) open.set(key, calls.length)
+    calls.push(call)
+  }
+
+  return calls
+}

@@ -50,6 +50,39 @@ describe('the SDK reader', () => {
     expect(calls.map((call) => call.name)).toEqual(['bash', 'read'])
   })
 
+  test('names parts without an id so two calls do not collide', () => {
+    const anonymous = [
+      { type: 'dynamic-tool', toolName: 'read', state: 'input-available', input: { path: 'a' } },
+      { type: 'dynamic-tool', toolName: 'read', state: 'input-available', input: { path: 'b' } },
+    ]
+    expect(toolViewsIn(anonymous).map((view) => view.callId)).toEqual(['part-0', 'part-1'])
+  })
+
+  test('pairs a stored call with its result into one settled view', () => {
+    const stored = [
+      {
+        type: 'tool-called',
+        threadId: 't1',
+        callId: 'same',
+        name: 'read',
+        input: { path: 'a.ts' },
+        at: '2026-12-21T10:00:00.000Z',
+      },
+      {
+        type: 'tool-result',
+        threadId: 't1',
+        callId: 'same',
+        name: 'read',
+        output: { path: 'a.ts', modelText: '1\thello' },
+        at: '2026-12-21T10:00:02.000Z',
+      },
+    ]
+    const views = toolViewsIn(stored)
+    expect(views).toHaveLength(1)
+    expect(views[0]?.live).toBe(false)
+    expect(views[0]?.elapsedMs).toBe(2000)
+  })
+
   test('withholds the input the event policy marks', () => {
     const calls = toolCallsIn([
       message({ ...bash, policy: { input: 'withheld' } }),
