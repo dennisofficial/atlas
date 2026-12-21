@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.dts.json",
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "src/tool-view/calls.ts",
+    "src/tool-view/use-tool-calls.ts",
+    "src/tool-view/react",
+    "src/tool-view/react-native"
+  ],
+  "exclude": []
+}

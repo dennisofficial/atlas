@@ -32,6 +32,10 @@
       "@dltech/atlas-pods/*": ["../../packages/pods/src/*"],
       "@dltech/atlas-tools/*": ["../../packages/tools/src/*"],
       "@dltech/atlas-tool-view": ["../../packages/tool-view/src/index.ts"],
+      "@dltech/atlas-tool-view/react": ["../../packages/tool-view/src/react/index.ts"],
+      "@dltech/atlas-tool-view/react-native": [
+        "../../packages/tool-view/src/react-native/index.ts"
+      ],
       "@dltech/atlas-protocol": ["../../packages/protocol/src/index.ts"],
       "@dltech/atlas-protocol/mac-link": ["../../packages/protocol/src/mac-link.ts"],
       "@dltech/atlas-schedule": ["../../packages/schedule/src/index.ts"],
@@ -39,5 +43,11 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/__tests__"]
+  "exclude": [
+    "src/__tests__",
+    "src/tool-view/calls.ts",
+    "src/tool-view/use-tool-calls.ts",
+    "src/tool-view/react",
+    "src/tool-view/react-native"
+  ]
 }

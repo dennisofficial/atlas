@@ -62,6 +62,11 @@ const stateOf = (row: Row): ECallState => {
   return ECallState.Ok
 }
 
+const approvalIdOf = (row: Row): string | undefined => {
+  const approval = row['approval']
+  return isRecord(approval) && typeof approval['id'] === 'string' ? approval['id'] : undefined
+}
+
 export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
   const row = rowOf(value)
   if (row === undefined) return undefined
@@ -73,6 +78,7 @@ export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
   const toolCallId = typeof row['toolCallId'] === 'string' ? row['toolCallId'] : undefined
   const at = typeof row['at'] === 'string' ? row['at'] : null
   const settledAt = typeof row['settledAt'] === 'string' ? row['settledAt'] : null
+  const approvalId = approvalIdOf(row)
 
   return {
     callId: (callId ?? toolCallId ?? 'call-unknown') as ToolCallInput['callId'],
@@ -86,6 +92,7 @@ export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
     note: noteOf(row),
     at,
     settledAt,
+    ...(approvalId === undefined ? {} : { approvalId }),
     attachments: [],
   }
 }

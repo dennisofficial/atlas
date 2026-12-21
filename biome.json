@@ -174,7 +174,12 @@
       }
     },
     {
-      "includes": ["packages/tool-view/src/**/__tests__/**", "packages/tool-view/src/react/**"],
+      "includes": [
+        "packages/tool-view/src/**/__tests__/**",
+        "packages/tool-view/src/react/**",
+        "packages/sdk/examples/web-chat/**",
+        "packages/sdk/examples/headless-react.tsx"
+      ],
       "linter": {
         "rules": {
           "correctness": {

@@ -13,6 +13,8 @@ export default defineConfig({
     remote: 'src/remote/index.ts',
     'tool-parts': 'src/tool-parts/index.ts',
     'tool-view': 'src/tool-view/index.ts',
+    'tool-view-react': 'src/tool-view/react/index.ts',
+    'tool-view-react-native': 'src/tool-view/react-native/index.ts',
     folder: 'src/folder/index.ts',
     chat: 'src/chat/index.ts',
     sandbox: 'src/sandbox/index.ts',

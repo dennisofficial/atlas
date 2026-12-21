@@ -10,6 +10,8 @@
     "./remote": "./src/remote/index.ts",
     "./tool-parts": "./src/tool-parts/index.ts",
     "./tool-view": "./src/tool-view/index.ts",
+    "./tool-view/react": "./src/tool-view/react/index.ts",
+    "./tool-view/react-native": "./src/tool-view/react-native/index.ts",
     "./folder": "./src/folder/index.ts",
     "./chat": "./src/chat/index.ts",
     "./sandbox": "./src/sandbox/index.ts",
@@ -18,7 +20,7 @@
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.react.json",
     "test": "bun test",
     "build": "tsdown && bun scripts/build-types.ts && bun scripts/write-dist-manifest.ts",
     "smoke": "bun scripts/smoke.ts",
@@ -52,6 +54,8 @@
     "ai": "^7.0.0",
     "chat": "^4.49.0",
     "eve": "^1.21.0",
+    "react": ">=19",
+    "react-native": ">=0.88",
     "workflow": "^5.0.0"
   },
   "peerDependenciesMeta": {
@@ -65,6 +69,12 @@
       "optional": true
     },
     "eve": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
       "optional": true
     },
     "workflow": {
@@ -85,12 +95,17 @@
     "@rollup/plugin-alias": "^6.1.0",
     "@types/bun": "latest",
     "@types/pg": "8.20.4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
     "@types/turndown": "^5.0.6",
     "@vercel/sandbox": "^5",
     "ai": "^7.0.180",
     "chat": "^4.49.0",
     "eve": "1.21.0",
     "pg": "8.22.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
     "rollup": "^4.70.2",
     "rollup-plugin-dts": "^6.5.1",
     "tsdown": "^0.23.10",

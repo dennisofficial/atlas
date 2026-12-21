@@ -30,6 +30,7 @@ import {
   type ToolPartOf,
 } from '@byatlas/agent-sdk/tool-parts'
 import { toolViewOf, type ToolView } from '@byatlas/agent-sdk/tool-view'
+import { ToolCall, useToolCalls } from '@byatlas/agent-sdk/tool-view/react'
 import {
   createSandboxSession,
   local,
@@ -194,3 +195,7 @@ export const runSmokeEval = (): Promise<EvalResult> => runEval(weatherEval())
 export const eventsOf = (agent: Agent): AgentEventCollector => collectAgentEvents(agent)
 
 export const viewOfCall = (call: Parameters<typeof toolViewOf>[0]): ToolView => toolViewOf(call)
+
+export const toolPartsOf = (): readonly string[] => Object.keys(ToolCall)
+
+export const toolCallsHook: typeof useToolCalls = useToolCalls
