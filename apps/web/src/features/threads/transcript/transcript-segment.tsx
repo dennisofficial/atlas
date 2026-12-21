@@ -8,7 +8,7 @@ import { EReadAloudState } from '@dltech/atlas-ui/ai/read-aloud-action'
 import { ESpeechClip } from '@dltech/atlas-core'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Reasoning } from '@dltech/atlas-ui/ai/reasoning'
-import { WorkSummary } from '@dltech/atlas-ui/ai/work-summary'
+import { workSummaryTitle } from '@dltech/atlas-ui/ai/work-summary'
 import {
   type BrowserActionRow,
   eventIdOfEntryKey,
@@ -34,6 +34,8 @@ import { useSpeechHighlight } from '../speech/use-speech-highlight'
 import { TranscriptMarkdown } from './transcript-markdown'
 import { TranscriptToolPicture } from './transcript-tool-picture'
 import { ToolRow } from './transcript-tool-row'
+import { cloudCardFormatter, ToolGroupCard } from '@dltech/atlas-tool-cards'
+import { viewOfItem } from '../data/transcript-tools'
 
 const AGENT_AUTHOR = 'Atlas'
 
@@ -218,9 +220,17 @@ export function SegmentView({
       running: segment.running,
     }),
   )
+  const views = segment.items.flatMap((item) =>
+    item.kind === ETranscriptKind.Tools
+      ? item.calls.map((call) => call.view ?? viewOfItem(call))
+      : [],
+  )
   return (
     <>
-      <WorkSummary
+      <ToolGroupCard
+        views={views}
+        formatter={cloudCardFormatter}
+        title={workSummaryTitle({ duration, running: segment.running })}
         duration={duration}
         running={segment.running}
         summary={segment.summary.actions}
@@ -232,7 +242,7 @@ export function SegmentView({
         {segment.items.map((item) => (
           <WorkItem key={item.id} item={item} onOpenChanges={onOpenChanges} />
         ))}
-      </WorkSummary>
+      </ToolGroupCard>
       {workStopped(segment.items) ? (
         <StoppedLine resume={workResume(segment.items)} action={resume} />
       ) : null}

@@ -4,7 +4,7 @@ import {
   editBodyOf as sharedEditBodyOf,
   type ToolCall,
 } from '@dltech/atlas-client/transcript'
-import { EDiffLine, type DiffLine as CoreDiffLine } from '@dltech/atlas-core'
+import { viewerLineOf } from '@dltech/atlas-tool-cards'
 import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 import { EToolState } from '@dltech/atlas-ui/ai/tool'
 
@@ -20,30 +20,6 @@ const STATE_OF_TOOL: Record<EToolState, ECallState> = {
   [EToolState.Done]: ECallState.Ok,
   [EToolState.Error]: ECallState.Failed,
   [EToolState.Denied]: ECallState.Denied,
-}
-
-const VIEWER_LINE: Record<EDiffLine, DiffLine['kind']> = {
-  [EDiffLine.Context]: 'context',
-  [EDiffLine.Added]: 'add',
-  [EDiffLine.Removed]: 'remove',
-  [EDiffLine.Elision]: 'gap',
-}
-
-function viewerLineOf(line: CoreDiffLine): DiffLine {
-  const kind = VIEWER_LINE[line.kind]
-  if (kind === 'gap') {
-    const elided = line.elided ?? 0
-    return {
-      kind,
-      text: `${elided} unchanged ${elided === 1 ? 'line' : 'lines'}`,
-    }
-  }
-  return {
-    kind,
-    text: line.text,
-    ...(line.oldNumber === null ? {} : { oldNumber: line.oldNumber }),
-    ...(line.newNumber === null ? {} : { newNumber: line.newNumber }),
-  }
 }
 
 export function editBodyOf(args: { call: ToolCall; state: EToolState }): EditBody | undefined {
