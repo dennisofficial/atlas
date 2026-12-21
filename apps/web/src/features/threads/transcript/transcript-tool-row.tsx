@@ -34,7 +34,7 @@ const TRIGGER =
   'group/trace flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 has-[[data-status=error]]:text-destructive'
 
 const CONTENT =
-  'mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-l pr-1 pl-4 leading-relaxed wrap-break-word text-muted-foreground'
+  'mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-h-0 min-w-0 overflow-hidden border-l pr-1 pl-4 leading-relaxed wrap-break-word text-muted-foreground'
 
 const CONTENT_PANEL =
   'grid grid-rows-[1fr] overflow-hidden transition-[grid-template-rows] duration-200 starting:grid-rows-[0fr] motion-reduce:transition-none'
