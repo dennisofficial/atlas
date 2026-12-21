@@ -33,9 +33,9 @@ const rowOf = (args: {
 })
 
 const PROJECTS = [
-  { id: 'beta', name: 'Beta' },
-  { id: 'alpha', name: 'Alpha' },
-  { id: 'empty', name: 'Empty' },
+  { id: 'beta', name: 'Beta', repos: ['acme/beta'] },
+  { id: 'alpha', name: 'Alpha', repos: [] },
+  { id: 'empty', name: 'Empty', repos: [] },
 ]
 
 const ROWS = [

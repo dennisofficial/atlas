@@ -43,6 +43,7 @@ import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
 import { fakeArtifacts } from './fake-artifacts'
 import type { ProjectChoice } from '../../ui/project-prompt-model'
+import type { RepoTrackingEntry } from '../../ui/thread-polling'
 import { reorderedProjects } from '../project-reorder'
 import type {
   ArtifactDataKeyBody,
@@ -136,6 +137,8 @@ export type FakeCalls = {
   githubState: number
   beginGithubConnect: number
   pollGithubConnect: { deviceCode: string }[]
+  repoTracking: string[][]
+  dismissAppInstallNotice: { repoFullName: string }[]
   disconnectGithub: number
   accounts: number
   activeAccount: ActiveAccountInput[]
@@ -164,6 +167,7 @@ export type FakeSessionClient = SessionClient & {
   setSettings: (rows: readonly SettingRow[]) => void
   setSecretNames: (names: readonly string[]) => void
   setSigningKeyRegistered: (registered: boolean) => void
+  setRepoTracking: (entries: readonly RepoTrackingEntry[]) => void
   setAccounts: (rows: readonly AccountRow[]) => void
   setActiveAccountId: (args: { provider: string; accountId: string }) => void
   setProviderSignIn: (begin: ProviderSignInBegin) => void
@@ -381,6 +385,8 @@ export const fakeSessionClient = (args: {
     githubState: 0,
     beginGithubConnect: 0,
     pollGithubConnect: [],
+    repoTracking: [],
+    dismissAppInstallNotice: [],
     disconnectGithub: 0,
     accounts: 0,
     activeAccount: [],
@@ -418,6 +424,7 @@ export const fakeSessionClient = (args: {
   const serviceLogs: ServicesLogOutput[] = []
   let serviceLogRefusal: number | null = null
   let projects: readonly ProjectChoice[] = []
+  let repoTracking: readonly RepoTrackingEntry[] = []
   let models: ModelsReply = DEFAULT_MODELS
   let commandEntries: readonly CommandEntry[] = []
   let skillEntries: SkillCatalogueReply['skills'] = []
@@ -709,6 +716,18 @@ export const fakeSessionClient = (args: {
       calls.pollGithubConnect.push(input)
       return CONNECTED_GITHUB
     },
+    repoTracking: async (repos) => {
+      calls.repoTracking.push([...repos])
+      return repoTracking
+    },
+    dismissAppInstallNotice: async (repoFullName) => {
+      calls.dismissAppInstallNotice.push({ repoFullName })
+      repoTracking = repoTracking.map((entry) =>
+        entry.repoFullName === repoFullName
+          ? { repoFullName: entry.repoFullName, tracking: entry.tracking }
+          : entry,
+      )
+    },
     disconnectGithub: async () => {
       calls.disconnectGithub += 1
     },
@@ -809,6 +828,9 @@ export const fakeSessionClient = (args: {
     },
     setProjects: (next) => {
       projects = next
+    },
+    setRepoTracking: (next) => {
+      repoTracking = next
     },
     setModels: (next) => {
       models = next

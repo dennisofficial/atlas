@@ -10,9 +10,10 @@ import {
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type { ThreadGroup, ThreadRow } from '../ui/threads-model'
+import { pollingNoticeOf, type RepoTrackingLookup } from '../ui/thread-polling'
 import { isListedSessionRow, sessionRowOf, sessionRowsOf } from './session-rows'
 
-export type SessionProject = { id: string; name: string }
+export type SessionProject = { id: string; name: string; repos: readonly string[] }
 
 export type SessionListing = {
   rows: readonly ThreadRow[]
@@ -53,6 +54,7 @@ export const sessionListingOf = (args: {
   rows: readonly StreamSessionRow[]
   projects: readonly SessionProject[] | null
   now: number
+  tracking?: RepoTrackingLookup | undefined
 }): SessionListing => {
   const flatRows = sessionRowsOf({ rows: args.rows, now: args.now, activeSessionId: null })
   if (args.projects === null)
@@ -76,21 +78,28 @@ export const sessionListingOf = (args: {
     sessions: placed.filter(isListedSessionRow),
   })
 
+  const tracking = args.tracking
   const rows: ThreadRow[] = []
   const groups: ThreadGroup[] = []
   const shownProjectIds: string[] = []
   for (const entry of grouped) {
     const first = entry.sessions[0]
     if (first === undefined) continue
+    const key = entry.project?.id ?? NO_PROJECT_KEY
+    const repos = entry.project?.repos ?? []
+    const notice = tracking === undefined ? undefined : pollingNoticeOf({ repos, tracking })
     groups.push({
-      key: entry.project?.id ?? NO_PROJECT_KEY,
+      key,
       label: entry.project?.name ?? NO_PROJECT_NAME,
       unreadCount: unread.get(entry.project?.id ?? null) ?? 0,
       rowCount: entry.sessions.length,
       firstThreadId: first.sessionId,
+      repos,
+      ...(notice === undefined ? {} : { notice }),
     })
     if (entry.project !== null) shownProjectIds.push(entry.project.id)
-    for (const node of entry.sessions) rows.push(sessionRowOf({ row: node, activeSessionId: null }))
+    for (const node of entry.sessions)
+      rows.push({ ...sessionRowOf({ row: node, activeSessionId: null }), groupKey: key })
   }
 
   return { rows, flatRows, groups, shownProjectIds, projectOf }

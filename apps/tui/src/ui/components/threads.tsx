@@ -1,22 +1,18 @@
 import type { KeyBinding, ScrollBoxRenderable } from '@opentui/core'
 import React, { useEffect, useRef } from 'react'
 
-import { EExecutionLocation } from '@dltech/atlas-core'
-
 import { type Hint } from '../hint-layout'
 import { type PressHandlers, usePress } from '../hooks/use-press'
 import { useRelaxedThumb } from '../scrollbar-thumb'
-import { cloudSandboxBadge } from '../thread-badges'
 import { glyph, theme } from '../theme'
 import {
   matchingThreads,
   selectedThread,
   shownGroups,
-  threadAge,
-  visibleChips,
   type ThreadRow,
   type ThreadsState,
 } from '../threads-model'
+import { EThreadFocus } from '../thread-polling'
 import {
   BottomDrawer,
   drawerCells,
@@ -25,9 +21,11 @@ import {
   DrawerHints,
   DrawerLine,
 } from './drawer'
-import { clipSpans, spanCells } from './sidebar/cells'
+import { clipSpans } from './sidebar/cells'
 import { Spans, type Span } from './spans'
 import { ThreadGroupLine } from './thread-group-line'
+import { CURRENT_LABEL, MAIN_LABEL, ThreadLine } from './thread-line'
+import { ThreadNoticeLine } from './thread-notice-line'
 
 export const THREADS_HEADING = 'Conversations'
 
@@ -37,10 +35,6 @@ export const NO_MATCHES = 'Nothing matches that.'
 
 /** Rows the list shows at once; taller listings scroll inside the box. */
 export const THREAD_LIST_ROWS = 16
-
-export const CURRENT_LABEL = '(current)'
-
-export const MAIN_LABEL = `${glyph.home} main`
 
 const FILTER_PLACEHOLDER = 'type to filter'
 
@@ -52,8 +46,6 @@ const FILTER_PLACEHOLDER = 'type to filter'
 const FILTER_BINDINGS: KeyBinding[] = [
   { name: 'backspace', super: true, action: 'delete-to-line-start' },
 ]
-
-const GUTTER = ' '.repeat(2)
 
 const HINTS: readonly Hint[] = [
   { key: '↑↓', label: 'pick' },
@@ -68,6 +60,19 @@ const GROUPED_HINTS: readonly Hint[] = [
   ...HINTS.slice(0, 2),
   { key: '⇧↑↓', label: 'move project' },
   ...HINTS.slice(2),
+]
+
+const NOTICE_HINTS: readonly Hint[] = [
+  { key: '←→', label: 'pick' },
+  { key: '⏎', label: 'select' },
+  { key: 'tab', label: 'conversations' },
+  { key: 'esc', label: 'close' },
+]
+
+const noticeHintsOf = (hints: readonly Hint[]): readonly Hint[] => [
+  ...hints.slice(0, 2),
+  { key: 'tab', label: 'actions' },
+  ...hints.slice(2),
 ]
 
 function TextLine(props: {
@@ -108,88 +113,6 @@ function FilterLine(props: {
   )
 }
 
-function ThreadLine(props: {
-  row: ThreadRow
-  cells: number
-  selected: boolean
-  now: number
-  press: PressHandlers
-}): React.ReactNode {
-  const band = props.selected ? theme.hoverBg : undefined
-  const age = threadAge({ updatedAt: props.row.updatedAt, now: props.now })
-  const trailing = props.row.active ? CURRENT_LABEL : age
-
-  const mark: Span = {
-    text: `${props.row.active ? glyph.active : glyph.available} `,
-    fg: props.row.active ? theme.accent : theme.hint,
-  }
-
-  const label: Span = {
-    text: props.row.label,
-    fg: props.selected ? theme.bright : props.row.titled ? theme.hover : theme.hint,
-  }
-
-  const right: Span = { text: trailing, fg: theme.hint }
-  const gap = Math.max(1, props.cells - spanCells([mark, label, right]))
-
-  const badge =
-    props.row.location === EExecutionLocation.Cloud
-      ? cloudSandboxBadge({ state: props.row.sandbox })
-      : null
-
-  const place: Span =
-    badge !== null
-      ? badge
-      : {
-          text:
-            props.row.worktree === undefined
-              ? MAIN_LABEL
-              : `${glyph.worktree} ${props.row.worktree.branch}`,
-          fg: theme.hint,
-        }
-
-  const chips = props.row.chips ?? []
-  const placeSpans: Span[] = [{ text: GUTTER }, place]
-  const budget = Math.max(0, props.cells - spanCells(placeSpans) - (chips.length === 0 ? 0 : 2))
-  const visible = visibleChips({ chips, cells: budget })
-
-  const chipSpans: Span[] = visible.shown.flatMap((chip, index) => [
-    { text: '  ' },
-    { text: ` ${chip.label} `, fg: chip.ink, bg: chip.ground } as Span,
-    ...(index === visible.shown.length - 1 && visible.overflow > 0
-      ? [{ text: '  ' }, { text: `+${visible.overflow}`, fg: theme.hint } as Span]
-      : []),
-  ])
-  if (visible.shown.length === 0 && visible.overflow > 0) {
-    chipSpans.push({ text: '  ' }, { text: `+${visible.overflow}`, fg: theme.hint })
-  }
-
-  return (
-    <box id={props.row.threadId} flexDirection="column" flexShrink={0}>
-      <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
-        <text>
-          <Spans
-            spans={clipSpans({
-              spans: [mark, label, { text: ' '.repeat(gap) }, right],
-              cells: props.cells,
-            })}
-          />
-        </text>
-      </DrawerLine>
-      <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
-        <text>
-          <Spans
-            spans={clipSpans({
-              spans: [...placeSpans, ...chipSpans],
-              cells: props.cells,
-            })}
-          />
-        </text>
-      </DrawerLine>
-    </box>
-  )
-}
-
 export function Threads(props: {
   width: number
   state: ThreadsState
@@ -197,6 +120,8 @@ export function Threads(props: {
   onPick: (row: ThreadRow) => void
   onDismiss: () => void
   onQueryChange: (query: string) => void
+  onInstallNotice: (installUrl: string) => void
+  onDismissNotice: (repoFullName: string) => void
 }): React.ReactNode {
   const cells = drawerCells({ width: props.width })
   const press = usePress()
@@ -209,7 +134,15 @@ export function Threads(props: {
   const filteredOut = !empty && matches.length === 0
   const groups = shownGroups(state)
   const groupAt = new Map(groups.map((group) => [group.firstThreadId, group]))
-  const hints = state.groups === undefined ? HINTS : GROUPED_HINTS
+  const noticed = groups.some((group) => group.notice !== undefined)
+  const hints =
+    state.focus === EThreadFocus.Notice
+      ? NOTICE_HINTS
+      : state.groups === undefined
+        ? HINTS
+        : noticed
+          ? noticeHintsOf(GROUPED_HINTS)
+          : GROUPED_HINTS
 
   useEffect(() => {
     const box = scroller.current
@@ -241,9 +174,25 @@ export function Threads(props: {
         ) : null}
         {matches.map((row) => {
           const group = groupAt.get(row.threadId)
+          const notice = group?.notice
+          const focusedAction =
+            notice !== undefined &&
+            state.focus === EThreadFocus.Notice &&
+            selected?.groupKey === group?.key
+              ? (state.actionIndex ?? 0)
+              : -1
           return (
             <React.Fragment key={row.threadId}>
               {group === undefined ? null : <ThreadGroupLine group={group} cells={cells} />}
+              {notice === undefined ? null : (
+                <ThreadNoticeLine
+                  notice={notice}
+                  cells={cells}
+                  focusedAction={focusedAction}
+                  onInstall={props.onInstallNotice}
+                  onDismiss={props.onDismissNotice}
+                />
+              )}
               <ThreadLine
                 row={row}
                 cells={cells}
@@ -268,3 +217,5 @@ export function Threads(props: {
     </BottomDrawer>
   )
 }
+
+export { CURRENT_LABEL, MAIN_LABEL }

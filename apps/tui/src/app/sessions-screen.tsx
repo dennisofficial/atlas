@@ -27,6 +27,8 @@ export function SessionsScreen(props: {
         onPick={props.list.handlePick}
         onDismiss={props.onDismiss}
         onQueryChange={props.list.handleQuery}
+        onInstallNotice={props.list.handleInstallNotice}
+        onDismissNotice={props.list.handleDismissNotice}
       />
       {archived.open ? (
         <ArchivedSessions

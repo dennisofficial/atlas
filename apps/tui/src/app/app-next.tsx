@@ -144,6 +144,7 @@ export function AppNext(props: AppNextProps): React.ReactNode {
     projects: client?.api ?? null,
     archive: client?.api ?? null,
     commitsApi: client?.api ?? null,
+    trackingApi: client?.api ?? null,
     openUrl: props.openUrl,
     pendingOpen: launch.open,
     lastSessionId: props.initialAccount?.lastSessionId ?? null,
