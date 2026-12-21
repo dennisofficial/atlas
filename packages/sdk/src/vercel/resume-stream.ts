@@ -92,7 +92,7 @@ export const resumableUIMessageStream = (
     projectionKey: options.projectionKey,
   })
   const from = checkedResume({ resumeFrom: options.resumeFrom, fingerprint })
-  const projector = projectorOf({ options })
+  const projector = projectorOf({ options, metadataErrors: true })
   const iterator = iteratorOf(events)
   let cancelled = false
   return new ReadableStream<ResumableUiChunk>({
@@ -151,7 +151,7 @@ const readChunks = async (args: {
   events: ResumableUiSource
   options: UiStreamOptions
 }): Promise<{ chunks: UIMessageChunk[]; anchor: ProjectionAnchor }> => {
-  const projector = projectorOf({ options: args.options })
+  const projector = projectorOf({ options: args.options, metadataErrors: true })
   const chunks: UIMessageChunk[] = []
   let anchor: ProjectionAnchor = { position: 0, rowCursor: 0 }
   for await (const item of args.events) {

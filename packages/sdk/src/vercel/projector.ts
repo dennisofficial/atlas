@@ -53,6 +53,8 @@ const toMetadata = (chunk: UIMessageChunk): UIMessageChunk =>
 export const projectorOf = (args: {
   options: UiStreamOptions
   start?: ProjectionSnapshotData | undefined
+  /** Map an `error` chunk to `message-metadata`, as the resumable SSE stream needs. */
+  metadataErrors?: boolean | undefined
   onMessageStart?: ((start: MessageStart) => void) | undefined
 }): Projector => {
   const start = args.start
@@ -86,7 +88,7 @@ export const projectorOf = (args: {
     const raw = handle({ state, item, options: args.options, stream })
     const prepared: UIMessageChunk[] = []
     for (const chunk of raw) {
-      const mapped = toMetadata(chunk)
+      const mapped = args.metadataErrors === true ? toMetadata(chunk) : chunk
       if (!opened) {
         if (mapped.type !== 'start' || mapped.messageId === undefined)
           prepared.push({ type: 'start', messageId: OPENING_MESSAGE_ID })

@@ -103,6 +103,7 @@ export const appendProjection = async (args: {
   const writes: Promise<void>[] = []
   const projector = projectorOf({
     options: args.options,
+    metadataErrors: true,
     ...(snapshot === undefined ? {} : { start: snapshot }),
     onMessageStart: (start) => {
       writes.push(
@@ -155,6 +156,7 @@ const messagesFrom = async (args: {
   let done = false
   const projector = projectorOf({
     options: args.options,
+    metadataErrors: true,
     ...(start === undefined ? {} : { start }),
     onMessageStart: (message) => {
       if (args.stopAfter !== undefined && message.anchor.position > args.stopAfter) done = true
@@ -190,7 +192,7 @@ export const resumePointOfStore = async (args: {
   const fingerprint = fingerprintOf(options)
   if (args.store.messages === undefined) {
     const rows = await allRowsOf({ store: args.store, streamId: args.streamId, after: 0 })
-    const projector = projectorOf({ options })
+    const projector = projectorOf({ options, metadataErrors: true })
     const chunks = rows.flatMap((row) =>
       projector.push(row.event, row.cursor).map((entry) => entry.chunk),
     )
@@ -237,7 +239,7 @@ export const messagesBefore = async (args: {
   const fingerprint = fingerprintOf(options)
   if (args.store.messages === undefined) {
     const rows = await allRowsOf({ store: args.store, streamId: args.streamId, after: 0 })
-    const projector = projectorOf({ options })
+    const projector = projectorOf({ options, metadataErrors: true })
     const chunks = rows.flatMap((row) =>
       projector.push(row.event, row.cursor).map((entry) => entry.chunk),
     )

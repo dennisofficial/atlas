@@ -113,7 +113,11 @@ export const resumableRoute = (
     })
     const signal = options.signal ?? request.signal
     const encoder = new TextEncoder()
-    const projector = projectorOf({ options: streamOptions, start: anchor.start })
+    const projector = projectorOf({
+      options: streamOptions,
+      start: anchor.start,
+      metadataErrors: true,
+    })
     let cursor = anchor.after
     let closed = false
 
