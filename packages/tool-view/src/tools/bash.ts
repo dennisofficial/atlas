@@ -56,11 +56,7 @@ type Matcher = {
   read: (shell: Staged) => Classified
 }
 
-const LINE_COUNT_FORMAT = new Intl.NumberFormat('en-US')
-
 const lines = (text: string): number => (text.length === 0 ? 0 : text.trim().split('\n').length)
-
-const count = (value: number): string => LINE_COUNT_FORMAT.format(value)
 
 const gathered = (args: {
   gather: EGather
@@ -170,35 +166,38 @@ function typecheckRead(shell: Shell): Classified {
   })
 }
 
-const branchOf = (command: string): string => {
+const branchOf = (command: string): string | undefined => {
   const explicit = /git\s+push\s+(\S+)\s+(\S+)/.exec(command)
   if (explicit !== null) return `${explicit[1]}/${explicit[2]}`
-  return 'the remote'
+  return undefined
 }
 
-const subjectOf = (command: string): string =>
+const subjectOf = (command: string): string | undefined =>
   /-m\s+(?:'([^']*)'|"([^"]*)")/.exec(command)?.[1] ??
-  /-m\s+(?:'([^']*)'|"([^"]*)")/.exec(command)?.[2] ??
-  'a change'
+  /-m\s+(?:'([^']*)'|"([^"]*)")/.exec(command)?.[2]
 
 const MATCHERS: readonly Matcher[] = [
   {
     when: /^git\s+push\b/,
-    read: (shell) =>
-      named({
-        target: { kind: ETargetKind.Push, value: branchOf(shell.command) },
+    read: (shell) => {
+      const branch = branchOf(shell.command)
+      return named({
+        target: { kind: ETargetKind.Push, ...(branch === undefined ? {} : { value: branch }) },
         measure: statusOf(shell.ok ? EStatus.Pushed : EStatus.Failed),
         failed: !shell.ok,
-      }),
+      })
+    },
   },
   {
     when: /^git\s+commit\b/,
-    read: (shell) =>
-      named({
-        target: { kind: ETargetKind.Commit, value: subjectOf(shell.command) },
+    read: (shell) => {
+      const subject = subjectOf(shell.command)
+      return named({
+        target: { kind: ETargetKind.Commit, ...(subject === undefined ? {} : { value: subject }) },
         measure: statusOf(shell.ok ? EStatus.Committed : EStatus.Failed),
         failed: !shell.ok,
-      }),
+      })
+    },
   },
   {
     when: /^git\s+add\b/,
@@ -261,7 +260,7 @@ export function readShell(shell: Shell): Classified {
   if (shell.backgrounded === true) {
     return named({
       target: commandTarget(shell),
-      measure: labelOf(shell.shellId ?? 'background'),
+      measure: shell.shellId === undefined ? statusOf(EStatus.Background) : labelOf(shell.shellId),
       failed: false,
       detail: EDetail.Terminal,
     })

@@ -29,15 +29,18 @@ export const toneOf = (call: ToolCallInput, failed: boolean): ETone => {
   return ETone.Ok
 }
 
+const pathFieldOf = (call: ToolCallInput): string | undefined =>
+  str(inputOf(call).path) ?? str(inputOf(call).file_path) ?? str(inputOf(call).filePath)
+
 const pathOf = (call: ToolCallInput, cwd: string): string | undefined => {
-  const found = str(outputOf(call).path) ?? str(inputOf(call).path)
+  const found = str(outputOf(call).path) ?? pathFieldOf(call)
   if (found === undefined) return undefined
   const path = relativise(found, cwd)
   return path.length === 0 ? undefined : path
 }
 
 const inputPathOf = (call: ToolCallInput, cwd: string): string | undefined => {
-  const found = str(inputOf(call).path) ?? str(inputOf(call).file_path)
+  const found = pathFieldOf(call)
   if (found === undefined) return undefined
   const path = relativise(found, cwd)
   return path.length === 0 ? undefined : path
@@ -105,13 +108,13 @@ const approvalOf = (call: ToolCallInput): ToolApproval | undefined =>
 
 export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolView {
   const { call } = args
-  const cwd = call.cwd ?? args.cwd ?? ''
+  const cwd = (call.cwd ?? '') === '' ? (args.cwd ?? '') : (call.cwd ?? '')
   const reading = classify({ call, cwd })
   const elapsedMs = elapsedOf(call)
 
   return {
     callId: call.callId,
-    threadId: undefined,
+    threadId: call.threadId,
     name: call.name,
     kind: callKindOf(call.name),
     class: reading.klass,
@@ -121,7 +124,7 @@ export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolVie
     target: reading.target,
     path: pathOf(call, cwd) ?? inputPathOf(call, cwd),
     measure: reading.measure,
-    failed: reading.failed,
+    failed: reading.failed || call.state === ECallState.Failed,
     metric: reading.metric,
     detail: detailOfCall({ call, detail: reading.detail, cwd }),
     mcp: reading.mcp,

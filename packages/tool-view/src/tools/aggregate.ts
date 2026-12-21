@@ -10,12 +10,7 @@ import { settled, type ToolCall } from '../tool-runs'
 import { classify } from './classify'
 import { imageOf } from './images'
 import { EDetail, EToolClass, type Classification } from './kinds'
-import {
-  cloudMeasureOf,
-  cloudSentenceOf,
-  cloudTargetAloneOf,
-  cloudTargetLineOf,
-} from '../format/cloud'
+import { cloudMeasureOf, cloudSentenceOf, cloudTextOf } from '../format/cloud'
 import { toolViewOf } from '../view/tool-view'
 import type { ToolView } from '../view/types'
 
@@ -174,15 +169,15 @@ export function runLabel(calls: readonly ToolCall[]): string {
 
   if (first.kind === 'alone') {
     const only = first.read
-    const target = only.view?.target
-    if (target !== undefined) return cloudTargetAloneOf(target) ?? cloudTargetLineOf(target)
+    if (only.view !== undefined) {
+      const text = cloudTextOf(only.view)
+      return text.alone ?? text.line
+    }
     return only.reading.alone ?? only.reading.line
   }
   if (first.kind === 'merged') {
     const head = first.reads[0]
-    return head?.view === undefined
-      ? (head?.reading.line ?? '')
-      : cloudTargetLineOf(head.view.target)
+    return head?.view === undefined ? (head?.reading.line ?? '') : cloudTextOf(head.view).line
   }
 
   const done = first.reads.filter((read) => settled(read.call))

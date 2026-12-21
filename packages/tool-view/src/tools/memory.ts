@@ -7,11 +7,21 @@ import {
   countOf,
   statusOf,
   type ToolMeasure,
+  type ToolTarget,
 } from '../view/target'
 import { EDetail, EGather, EToolClass, type Classified } from './kinds'
 import { inputOf, lineCount, num, outputOf, str } from './reading'
 
-const subjectOf = (call: ToolCall): string => str(inputOf(call).name) ?? 'a memory'
+const subjectOf = (call: ToolCall): string | undefined => str(inputOf(call).name)
+
+const memoryTarget = (args: {
+  action: EMemoryAction
+  subject: string | undefined
+}): Extract<ToolTarget, { kind: ETargetKind.Memory }> => ({
+  kind: ETargetKind.Memory,
+  action: args.action,
+  ...(args.subject === undefined ? {} : { value: args.subject }),
+})
 
 const MEMORY_TOOLS: ReadonlySet<string> = new Set([
   'memory',
@@ -29,7 +39,7 @@ function recalled(call: ToolCall): Classified {
   return {
     klass: EToolClass.Gathered,
     gather: EGather.Recall,
-    target: { kind: ETargetKind.Memory, action: EMemoryAction.Recall, value: subjectOf(call) },
+    target: memoryTarget({ action: EMemoryAction.Recall, subject: subjectOf(call) }),
     failed: false,
     measure: countOf(ECountUnit.Line, lines),
     metric: lines,
@@ -39,20 +49,20 @@ function recalled(call: ToolCall): Classified {
 
 const changed = (args: {
   action: EMemoryAction
-  subject: string
+  subject: string | undefined
   measure: ToolMeasure
   detail: EDetail
 }): Classified => ({
   klass: EToolClass.Change,
   gather: null,
-  target: { kind: ETargetKind.Memory, action: args.action, value: args.subject },
+  target: memoryTarget({ action: args.action, subject: args.subject }),
   failed: false,
   measure: args.measure,
   metric: null,
   detail: args.detail,
 })
 
-const remembered = (subject: string): Classified =>
+const remembered = (subject: string | undefined): Classified =>
   changed({
     action: EMemoryAction.Remember,
     subject,
@@ -60,7 +70,7 @@ const remembered = (subject: string): Classified =>
     detail: EDetail.Created,
   })
 
-const revised = (subject: string): Classified =>
+const revised = (subject: string | undefined): Classified =>
   changed({
     action: EMemoryAction.Revise,
     subject,
@@ -68,7 +78,7 @@ const revised = (subject: string): Classified =>
     detail: EDetail.None,
   })
 
-const forgot = (subject: string): Classified =>
+const forgot = (subject: string | undefined): Classified =>
   changed({
     action: EMemoryAction.Forget,
     subject,
@@ -76,7 +86,7 @@ const forgot = (subject: string): Classified =>
     detail: EDetail.None,
   })
 
-const actionCall = (call: ToolCall, subject: string): Classified | null => {
+const actionCall = (call: ToolCall, subject: string | undefined): Classified | null => {
   switch (str(inputOf(call).action)) {
     case 'read':
       return recalled(call)

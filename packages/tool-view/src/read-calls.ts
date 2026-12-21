@@ -55,7 +55,10 @@ const noteOf = (row: Row): string | null => {
   if (typeof errorText === 'string' && errorText.length > 0) return errorText
   if (typeof row['reason'] === 'string' && row['reason'].length > 0) return row['reason']
   const approval = row['approval']
-  if (isRecord(approval) && typeof approval['reason'] === 'string') return approval['reason']
+  if (isRecord(approval)) {
+    if (typeof approval['requestReason'] === 'string') return approval['requestReason']
+    if (typeof approval['reason'] === 'string') return approval['reason']
+  }
   return null
 }
 
@@ -88,7 +91,8 @@ const stateOf = (row: Row): ECallState => {
 
 const approvalIdOf = (row: Row): string | undefined => {
   const approval = row['approval']
-  return isRecord(approval) && typeof approval['id'] === 'string' ? approval['id'] : undefined
+  if (isRecord(approval) && typeof approval['id'] === 'string') return approval['id']
+  return typeof row['approvalId'] === 'string' ? row['approvalId'] : undefined
 }
 
 export function toolCallOfPart(value: unknown): ToolCallInput | undefined {
@@ -123,8 +127,8 @@ export function toolCallOfPart(value: unknown): ToolCallInput | undefined {
   }
 }
 
-const partsOfMessage = (message: Row): readonly unknown[] =>
-  Array.isArray(message['parts']) ? (message['parts'] as readonly unknown[]) : []
+const partsOfMessage = (message: unknown): readonly unknown[] =>
+  isRecord(message) && Array.isArray(message['parts']) ? message['parts'] : []
 
 export function toolCallsFrom(items: readonly unknown[]): readonly ToolCallInput[] {
   const calls: ToolCallInput[] = []
@@ -153,9 +157,18 @@ export function toolCallsFrom(items: readonly unknown[]): readonly ToolCallInput
   )
 }
 
+const itemsOf = (item: unknown): readonly unknown[] => {
+  if (isView(item)) return [item]
+  const parts = partsOfMessage(item)
+  return parts.length > 0 ? parts : [item]
+}
+
 export function toolViewsFrom(items: readonly unknown[]): readonly ToolView[] {
-  if (items.every(isView)) return items
-  return toolCallsFrom(items).map((call) => toolViewOf({ call, cwd: call.cwd ?? '' }))
+  return items.flatMap(itemsOf).flatMap((item) => {
+    if (isView(item)) return [item]
+    const call = isCall(item) ? item : toolCallOfPart(item)
+    return call === undefined ? [] : [toolViewOf({ call, cwd: call.cwd ?? '' })]
+  })
 }
 
 const KIND_VALUES = new Set<string>(Object.values(ECallKind))

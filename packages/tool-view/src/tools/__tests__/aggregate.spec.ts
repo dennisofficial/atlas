@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ECallState } from '../../tool-runs'
-import { measureOfSentence, segmentsOf, sentenceOf } from '../aggregate'
+import { measureOfSentence, runLabel, segmentsOf, sentenceOf } from '../aggregate'
 import { aCall, aShell, CWD } from './fixture'
 
 const rowsOf = (calls: Parameters<typeof segmentsOf>[0]['calls']) =>
@@ -203,6 +203,23 @@ describe('a group of one is not a group', () => {
 
   it('still makes a sentence of two', () => {
     expect(rowsOf([read('a.ts', 1), read('b.ts', 1)])).toEqual(['Read 2 files, 2 lines'])
+  })
+})
+
+describe('the label a run quotes back', () => {
+  it('keeps a refusal in the peek line of a denied command', () => {
+    const denied = aCall({
+      name: 'bash',
+      input: { command: 'printf hello' },
+      state: ECallState.Denied,
+      note: 'no',
+    })
+
+    expect(runLabel([denied])).toBe('Refused bash printf hello')
+  })
+
+  it('quotes the first row of a normal run', () => {
+    expect(runLabel([aShell({ command: 'bun test' })])).toBe('bun test')
   })
 })
 

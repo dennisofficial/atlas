@@ -10,6 +10,7 @@ import {
   EMemoryAction,
   EPathAction,
   ESessionAction,
+  ESessionRecipient,
   EStatus,
   ETargetKind,
   type ToolMeasure,
@@ -74,6 +75,7 @@ const STATUS: Record<EStatus, string> = {
   [EStatus.Paused]: 'paused with the move',
   [EStatus.WaitingForModel]: 'waiting for model access',
   [EStatus.AlreadyArchived]: 'already archived',
+  [EStatus.Background]: 'background',
   [EStatus.Empty]: 'none',
   [EStatus.Quiet]: 'quiet',
   [EStatus.Read]: 'read',
@@ -123,6 +125,11 @@ const SESSION_UNNAMED: Record<ESessionAction, string> = {
   [ESessionAction.Teammate]: 'Started an unnamed teammate',
 }
 
+const RECIPIENT: Record<ESessionRecipient, string> = {
+  [ESessionRecipient.Parent]: 'the parent',
+  [ESessionRecipient.Unnamed]: 'an unnamed agent or session',
+}
+
 const VERB_TARGET: Partial<Record<ETargetKind, string>> = {
   [ETargetKind.Query]: 'Searched the web for',
   [ETargetKind.Url]: 'Read',
@@ -144,15 +151,15 @@ export function cloudTargetLineOf(target: ToolTarget): string {
     case ETargetKind.Skill:
       return target.value === undefined ? 'Loaded a skill' : `Loaded the ${target.value} skill`
     case ETargetKind.Memory:
-      return `${MEMORY_VERB[target.action]} ${target.value}`
+      return `${MEMORY_VERB[target.action]} ${target.value ?? 'a memory'}`
     case ETargetKind.Agent:
-      return `${AGENT_VERB[target.action]} ${target.value}`
+      return `${AGENT_VERB[target.action]} ${target.value ?? 'a sub-agent'}`
     case ETargetKind.Session:
       if (target.value !== undefined) {
         return `${SESSION_VERB[target.action]} ${inQuotes(target.value)}`
       }
       if (target.action === ESessionAction.Message && target.recipient !== undefined) {
-        return `Messaged ${target.recipient}`
+        return `Messaged ${RECIPIENT[target.recipient]}`
       }
       return SESSION_UNNAMED[target.action]
     case ETargetKind.SubAgents:
@@ -174,9 +181,9 @@ export function cloudTargetLineOf(target: ToolTarget): string {
     case ETargetKind.Tool:
       return `Called ${target.value}`
     case ETargetKind.Push:
-      return `Pushed to ${target.value}`
+      return `Pushed to ${target.value ?? 'the remote'}`
     case ETargetKind.Commit:
-      return `Committed ${quoted(target.value)}`
+      return `Committed ${quoted(target.value ?? 'a change')}`
     default:
       return target.value
   }

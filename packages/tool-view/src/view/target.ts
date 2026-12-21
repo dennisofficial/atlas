@@ -56,6 +56,11 @@ export enum ESessionAction {
   Teammate = 'teammate',
 }
 
+export enum ESessionRecipient {
+  Parent = 'parent',
+  Unnamed = 'unnamed',
+}
+
 export enum EAdvisorAction {
   Asked = 'asked',
   Asking = 'asking',
@@ -70,8 +75,6 @@ type ValueTarget =
   | ETargetKind.Tool
   | ETargetKind.Text
   | ETargetKind.Shell
-  | ETargetKind.Push
-  | ETargetKind.Commit
 
 export type ToolTarget =
   | { kind: ValueTarget; value: string }
@@ -80,19 +83,21 @@ export type ToolTarget =
   | { kind: ETargetKind.Staged }
   | { kind: ETargetKind.Mcp; server: string; value: string }
   | { kind: ETargetKind.Skill; value?: string | undefined }
-  | { kind: ETargetKind.Memory; action: EMemoryAction; value: string }
-  | { kind: ETargetKind.Agent; action: EAgentAction; value: string }
+  | { kind: ETargetKind.Memory; action: EMemoryAction; value?: string | undefined }
+  | { kind: ETargetKind.Agent; action: EAgentAction; value?: string | undefined }
   | {
       kind: ETargetKind.Session
       action: ESessionAction
       value?: string | undefined
-      recipient?: string | undefined
+      recipient?: ESessionRecipient | undefined
     }
   | { kind: ETargetKind.SubAgents }
   | { kind: ETargetKind.Browser; value?: string | undefined }
   | { kind: ETargetKind.Tests; passed: number; failed: number | null }
   | { kind: ETargetKind.Typecheck; errors: number; ok: boolean }
   | { kind: ETargetKind.Kill; value?: string | undefined }
+  | { kind: ETargetKind.Push; value?: string | undefined }
+  | { kind: ETargetKind.Commit; value?: string | undefined }
   | { kind: ETargetKind.Advisor; action: EAdvisorAction }
 
 export enum EMeasureKind {
@@ -141,6 +146,7 @@ export enum EStatus {
   Paused = 'paused',
   WaitingForModel = 'waiting-for-model',
   AlreadyArchived = 'already-archived',
+  Background = 'background',
   Empty = 'empty',
   Quiet = 'quiet',
   Read = 'read',

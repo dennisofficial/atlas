@@ -7,6 +7,7 @@ import { EDetail, EGather, EToolClass } from '../../tools/kinds'
 import { CWD } from '../../tools/__tests__/fixture'
 import { aCall, aShell } from '../../tools/__tests__/fixture'
 import { cloudTextOf } from '../../format/cloud'
+import { EPathAction, ETargetKind } from '../target'
 import { elapsedOf, toolViewOf } from '../tool-view'
 import { toolSegmentsOf } from '../segments'
 import { toolSummaryOf } from '../summary'
@@ -118,6 +119,63 @@ describe('toolViewOf', () => {
 
     expect(view.mcp).toEqual({ server: 'Paper', key: 'paper', tool: 'Get guide' })
     expect(view.class).toBe(EToolClass.External)
+  })
+
+  it('keeps the thread a call belongs to', () => {
+    const call = { ...aCall({ name: 'read', input: { path: 'a.ts' } }), threadId: 'child-thread' }
+    expect(toolViewOf({ call }).threadId).toBe('child-thread')
+  })
+
+  it('falls back to the caller cwd when the stored cwd is unknown', () => {
+    const call = { ...aCall({ name: 'read', input: { path: '/repo/a.ts' } }), cwd: '' }
+    expect(toolViewOf({ call, cwd: '/repo' }).target).toEqual({
+      kind: ETargetKind.Path,
+      value: 'a.ts',
+      action: EPathAction.Read,
+    })
+    expect(toolViewOf({ call, cwd: '/repo' }).path).toBe('a.ts')
+  })
+
+  it('keeps the filePath alias a pending edit carries', () => {
+    const call = aCall({
+      name: 'edit',
+      input: { filePath: '/repo/a.ts', oldString: 'a', newString: 'b' },
+      state: ECallState.Pending,
+    })
+    expect(toolViewOf({ call, cwd: '/repo' }).path).toBe('a.ts')
+  })
+
+  it('keeps an unnamed memory target as data rather than English', () => {
+    const view = viewOf(aCall({ name: 'write_memory', input: {} }))
+    expect(JSON.stringify(view.target)).not.toContain('a memory')
+    expect(cloudTextOf(view).line).toBe('Remembered a memory')
+  })
+
+  it('keeps an unnamed agent target as data rather than English', () => {
+    const view = viewOf(aCall({ name: 'agent_spawn', output: {} }))
+    expect(JSON.stringify(view.target)).not.toContain('a sub-agent')
+    expect(cloudTextOf(view).line).toBe('Spawned a sub-agent')
+  })
+
+  it('reads the prose a prebuilt tool carries inside its output', () => {
+    const view = viewOf(
+      aCall({
+        name: 'read',
+        input: { path: 'a.ts' },
+        output: { path: 'a.ts', lines: 1, truncated: false, modelText: '1\tconst a = 1' },
+      }),
+    )
+    expect(view.detail.lines).toEqual(['1\tconst a = 1'])
+  })
+
+  it('reads a plain string result as the body', () => {
+    const view = viewOf(aCall({ name: 'weather', input: {}, output: 'sunny' }))
+    expect(view.detail.lines).toEqual(['sunny'])
+  })
+
+  it('marks a call the tool itself failed as failed', () => {
+    const view = viewOf(aCall({ name: 'grep', input: { pattern: 'x' }, state: ECallState.Failed }))
+    expect(view.failed).toBe(true)
   })
 })
 

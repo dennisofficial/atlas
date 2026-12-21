@@ -5,6 +5,7 @@ import {
   EAgentAction,
   ECountUnit,
   ESessionAction,
+  ESessionRecipient,
   EStatus,
   ETargetKind,
   countOf,
@@ -29,10 +30,10 @@ type SessionAction = {
   titlesFromInput: boolean
 }
 
-const recipientOf = (call: ToolCall): string =>
+const recipientOf = (call: ToolCall): ESessionRecipient =>
   (str(outputOf(call).to) ?? str(inputOf(call).to)) === 'parent'
-    ? 'the parent'
-    : 'an unnamed agent or session'
+    ? ESessionRecipient.Parent
+    : ESessionRecipient.Unnamed
 
 const SESSION_ACTION: Record<string, SessionAction> = {
   archive_session: {
@@ -96,7 +97,7 @@ const AGENT_NOTE: Record<string, (call: ToolCall) => EStatus> = {
   agent_stop: stopNote,
 }
 
-const agentNameOf = (args: { call: ToolCall; cwd: string }): string => {
+const agentNameOf = (args: { call: ToolCall; cwd: string }): string | undefined => {
   const output = outputOf(args.call)
   const input = inputOf(args.call)
   const intent = str(output.intent) ?? str(input.intent)
@@ -112,8 +113,7 @@ const agentNameOf = (args: { call: ToolCall; cwd: string }): string => {
     str(input.to) ??
     str(input.agentId) ??
     str(output.sessionId) ??
-    str(input.sessionId) ??
-    'a sub-agent'
+    str(input.sessionId)
   )
 }
 
@@ -195,11 +195,12 @@ export function agentCall(args: { call: ToolCall; cwd: string }): Classified | n
   const action = AGENT_ACTION[call.name]
   const noted = AGENT_NOTE[call.name]
   if (action === undefined || noted === undefined) return null
+  const name = agentNameOf(args)
 
   return {
     klass: EToolClass.External,
     gather: null,
-    target: { kind: ETargetKind.Agent, action, value: agentNameOf(args) },
+    target: { kind: ETargetKind.Agent, action, ...(name === undefined ? {} : { value: name }) },
     failed: call.state !== ECallState.Ok,
     measure: outcome(call, noted(call)),
     metric: null,

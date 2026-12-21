@@ -150,7 +150,10 @@ export function detailOf(call: ToolCall): readonly string[] {
     str(output.text) ??
     (matches.length > 0 ? matches.join('\n') : undefined) ??
     (paths.length > 0 ? paths.join('\n') : undefined) ??
-    call.modelText
+    str(call.modelText) ??
+    str(output.modelText) ??
+    str(call.output) ??
+    ''
 
   if (body.length === 0) return []
   return body.split('\n').slice(0, MAX_DETAIL)
