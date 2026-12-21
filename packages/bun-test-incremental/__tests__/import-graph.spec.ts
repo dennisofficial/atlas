@@ -24,7 +24,10 @@ function makeDir(files: Record<string, string>) {
 function traced(files: Record<string, string>) {
   const root = makeDir(files)
   const result = traceImports({ entry: join(root, 'main.ts'), repoRoot: root })
-  return { ...result, files: result.files.map((file) => relative(root, file)).sort() }
+  const slices = Object.fromEntries(
+    [...result.slices].map(([file, names]) => [relative(root, file), [...names].sort()]),
+  )
+  return { ...result, files: result.files.map((file) => relative(root, file)).sort(), slices }
 }
 
 const barrel = (manifest: string) => ({
@@ -159,6 +162,30 @@ describe('traceImports through a side-effect-free package', () => {
     expect(result.files).toContain('lib/nested/shallow.ts')
     expect(result.files).not.toContain('lib/nested/deep.ts')
     expect(result.files).not.toContain('lib/b.ts')
+  })
+
+  test('slices each re-exporting module by the names imported through it', () => {
+    const result = traced({
+      ...barrel(PURE),
+      'main.ts': "export { b } from './lib'\nimport { a, deep } from './lib'\nconsole.log(a, deep)",
+    })
+    expect(result.slices).toEqual({
+      'lib/index.ts': ['a', 'b', 'deep'],
+      'lib/nested/index.ts': ['deep'],
+    })
+  })
+
+  test('a namespace import or an impure package leaves the module whole', () => {
+    const namespace = traced({
+      ...barrel(PURE),
+      'main.ts': "import * as lib from './lib'\nconsole.log(lib)",
+    })
+    expect(namespace.slices).toEqual({})
+    const impure = traced({
+      ...barrel('{ "name": "lib" }'),
+      'main.ts': "import { a } from './lib'\nconsole.log(a)",
+    })
+    expect(impure.slices).toEqual({})
   })
 
   test('a local export shadows a star re-export of the same name', () => {

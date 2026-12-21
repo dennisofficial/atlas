@@ -37,9 +37,13 @@ function digestOf(params: { files: Record<string, string>; names: string[] }) {
   })
 }
 
-const sameSlice = (params: { edit: Record<string, string>; names: string[] }) =>
-  digestOf({ files: library(params.edit), names: params.names }) ===
-  digestOf({ files: library(), names: params.names })
+const sameSlice = (params: {
+  base?: Record<string, string>
+  edit: Record<string, string>
+  names: string[]
+}) =>
+  digestOf({ files: library({ ...params.base, ...params.edit }), names: params.names }) ===
+  digestOf({ files: library(params.base), names: params.names })
 
 describe('exportSliceDigest', () => {
   test('ignores re-exports of names outside the slice', () => {
@@ -100,6 +104,18 @@ describe('exportSliceDigest', () => {
   })
 
   test('changes when the package stops declaring sideEffects false', () => {
+    const reExportsPurePackage = {
+      'pure/package.json': '{ "name": "pure", "sideEffects": false }',
+      'pure/p.ts': 'export const p = 5',
+      'lib/index.ts': "export * from '../pure/p'",
+    }
+    expect(
+      sameSlice({
+        base: reExportsPurePackage,
+        edit: { 'lib/package.json': '{ "name": "lib" }' },
+        names: ['p'],
+      }),
+    ).toBe(false)
     expect(sameSlice({ edit: { 'lib/package.json': '{ "name": "lib" }' }, names: ['a'] })).toBe(
       false,
     )
