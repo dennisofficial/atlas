@@ -4,7 +4,9 @@ Install Atlas Cloud's tool-call cards into your own app with the shadcn CLI. The
 
 ## Install
 
-Tailwind CSS version 4 is required, because the cards use its theme variables and utilities.
+Tailwind CSS version 4 is required, because the cards use its theme variables and utilities. Your global CSS keeps the `@import "shadcn/tailwind.css"` line that `shadcn init` writes: the running shimmer and the other small utilities live there, not in the cards.
+
+The cards install with the shadcn CLI 4.24.1 and newer. Works in both shadcn bases: Base UI (`base-nova`) and Radix (`radix-nova`). Nothing is different between them.
 
 Add the Atlas namespace to `components.json`:
 
@@ -42,7 +44,7 @@ npx shadcn@latest add @atlas/tool-group
 | diff-viewer  | `components/atlas/diff-viewer.tsx`, `diff-highlight.ts`, `lib/atlas/diff-sides.ts`, `language-of-path.ts`      | The highlighted diff.                         |
 | atlas-theme  | no files, only variables                                                                                       | The soft graphite palette.                    |
 
-Every item also adds the `cssVars` its files need. The stock items it depends on (`trace`, `code-block`, `item`, `kbd`, `button` and `use-highlighted-code`) are installed by the CLI.
+Every item also adds the `cssVars` its files need. The stock items it depends on (`trace`, `code-block`, `item`, `kbd`, `button` and `use-highlighted-code`) are installed by the CLI, together with their own dependencies (`collapsible` for trace, `separator` for item). These come from ui.shadcn.com, for the style in your `components.json`.
 
 ## Draw a card
 
@@ -66,7 +68,9 @@ export function Row({ view }: { view: ToolView }) {
 }
 ```
 
-The card picks the state from the view. A failed call opens by default. An approval shows the confirmation card with Approve and Deny, and `onDecision` receives the exact approval the view holds.
+The card picks the state from the view. A failed call opens by default. An edit opens its diff. An approval shows the confirmation card with Approve and Deny, and `onDecision` receives the exact approval the view holds.
+
+Every card file starts with `'use client'`. Render the cards from a server component; keep your formatter and your `onDecision` handler inside a client component, because functions cannot cross the server-to-client boundary.
 
 Draw a run of calls with the group card. It keeps the open state, the failure count and the disclosure.
 
@@ -149,7 +153,7 @@ npx shadcn@latest add @atlas/tool-call --overwrite
 
 ## Base UI and Radix
 
-The cards work with both shadcn styles. They install the stock `trace`, `collapsible` and `button` for the style you use. The step and the confirmation card use only props that both styles provide, and an approval calls the headless decision instead of a stock button. Pick the style in `components.json` before you install.
+The cards work with both shadcn bases, `base-nova` (Base UI) and `radix-nova` (Radix). They install the stock `trace`, `collapsible`, `code-block`, `button`, `item`, `separator`, `kbd` and `use-highlighted-code` for the style you use. The step and the confirmation card use only props that both styles provide, and an approval calls the headless decision instead of a stock button. Pick the style in `components.json` before you install; the files the CLI installs depend on it.
 
 ## Check
 

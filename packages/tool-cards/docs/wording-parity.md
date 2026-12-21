@@ -6,7 +6,9 @@ This is the comparison Decision 1 of the tool-cards spec asks for. It was writte
 
 `packages/tool-cards/scripts/wording-parity.ts` reads every tool call in `packages/client/src/transcript/__tests__/fixtures/real-slice.json` (86 calls), builds each `ToolView` with `toolViewOf`, recomputes Cloud's current `titleOf` from the same inputs, and compares it with `cloudCardFormatter.title(view)`. It also compares the row body.
 
-Result: **86 of 86 titles equal**. The body is equal for 76 of 86; the ten differences are listed under "Output" below.
+The slice has no recognised test run, typecheck, push, commit or fetch, so the script adds eight synthetic calls that do: a test run and a failed one, a typecheck and a failed one, a push, a commit, a fetch and an unsorted grep. That is 94 titles compared. The script exits non-zero when a title differs.
+
+Result: **94 of 94 titles equal** (86 stored, 8 synthetic). The body is equal for 76 of 86; the ten differences are listed under "Output" below.
 
 ## Titles
 
@@ -31,7 +33,7 @@ The verbs per kind (from `packages/ui/src/ai/internal/kinds.tsx`):
 | web    | Fetching      | Fetch      | Fetched      | Failed to fetch      |
 | skill  | Using skill   | Use skill  | Used skill   | Failed to use skill  |
 
-`cloudCardFormatter` (`packages/tool-cards/src/cloud/formatter.ts`) reproduces all of it from the view alone: `toolKindOf(view)` maps `ECallKind` to `EToolKind`, and the label is the view target's `value`, falling back to `view.name`. It is a Cloud-only module; the registry does not ship it. Cloud passes it as the card's `formatter`, so Cloud and a consumer use one card code path.
+`cloudCardFormatter` (`packages/tool-cards/src/cloud/formatter.ts`) reproduces all of it from the view alone: `toolKindOf(view)` maps `ECallKind` to `EToolKind`, and the label is `view.label`, the call's own label (a command's description, a path, a URL or the tool name), falling back to the target's `value` and then `view.name`. The label is on the view because a recognised test run carries only its pass and fail counts in `target`, and Cloud's old row showed the command's description there. It is a Cloud-only module; the registry does not ship it. Cloud passes it as the card's `formatter`, so Cloud and a consumer use one card code path.
 
 The cards' own default is `cloudFormatter.title` (`cloudTextOf(view).alone ?? cloudTextOf(view).line`). That is the SDK's stated wording and it does not change in this PR. It differs from Cloud for a running or waiting call, which is why Cloud passes its own formatter.
 
