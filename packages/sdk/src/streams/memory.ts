@@ -55,17 +55,6 @@ const firstAfter = (stream: Stream, cursor: number): number => {
 const seqOf = (event: { seq?: unknown }): number | undefined =>
   typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : undefined
 
-const uniqueRows = (rows: readonly StoreRow[]): StoreRow[] => {
-  const seen = new Set<string>()
-  const unique: StoreRow[] = []
-  for (const row of rows) {
-    if (seen.has(row.id)) continue
-    seen.add(row.id)
-    unique.push(row)
-  }
-  return unique
-}
-
 const appendTo = (stream: Stream, rows: readonly StoreRow[]): StoreAppendResult => {
   const stored: RemoteStoredEvent[] = []
   let fresh = false
@@ -155,8 +144,7 @@ const insertMessage = (stream: Stream, entry: StoreMessageEntry): void => {
 export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number } => {
   const streams = new Map<string, Stream>()
   return {
-    append: async (args: StoreAppendArgs) =>
-      appendTo(streamOf(streams, args.streamId), uniqueRows(args.rows)),
+    append: async (args: StoreAppendArgs) => appendTo(streamOf(streams, args.streamId), args.rows),
     read: async (args) => readFrom(streamOf(streams, args.streamId), args),
     head: async ({ streamId }) => headOf(streamOf(streams, streamId)),
     lastSeq: async ({ streamId }) => streamOf(streams, streamId).lastSeq,
@@ -208,7 +196,7 @@ export const countingEventStore = (
   let read = 0
   const examined =
     typeof (inner as { examinedRows?: unknown }).examinedRows === 'function'
-      ? (inner as { examinedRows: () => number }).examinedRows
+      ? (inner as unknown as { examinedRows: () => number }).examinedRows
       : undefined
   const counted = {
     ...inner,

@@ -1,6 +1,10 @@
 import type { StoreMessageEntry, StoreSnapshot } from './port'
 
-export type SqlDialect = 'postgres' | 'mysql' | 'sqlite'
+export enum ESqlDialect {
+  Postgres = 'postgres',
+  Mysql = 'mysql',
+  Sqlite = 'sqlite',
+}
 
 export type SqlValue = string | number | null
 
@@ -12,35 +16,32 @@ export type SqlRunner = (
 
 export type SqlEventStoreOptions = {
   query: SqlRunner
-  dialect: SqlDialect
-  /** A prefix for the four tables. Defaults to `atlas_sdk_stream_`. */
+  dialect: ESqlDialect
+  /** A prefix for the three tables. Defaults to `atlas_sdk_stream_`. */
   tablePrefix?: string | undefined
 }
 
-export type SqlTables = { head: string; row: string; snapshot: string; message: string }
+export type SqlTables = { row: string; snapshot: string; message: string }
 
 export const DEFAULT_PREFIX = 'atlas_sdk_stream_'
 
 export const tablesOf = (prefix: string): SqlTables => ({
-  head: `${prefix}head`,
   row: `${prefix}row`,
   snapshot: `${prefix}snapshot`,
   message: `${prefix}message`,
 })
 
 export const schemaOf = (tables: SqlTables): readonly string[] => [
-  `CREATE TABLE IF NOT EXISTS ${tables.head} (
-    stream_id VARCHAR(255) PRIMARY KEY,
-    cursor BIGINT NOT NULL
-  )`,
   `CREATE TABLE IF NOT EXISTS ${tables.row} (
     stream_id VARCHAR(255) NOT NULL,
     cursor BIGINT NOT NULL,
     id VARCHAR(255) NOT NULL,
+    seq BIGINT NULL,
     event TEXT NOT NULL,
     PRIMARY KEY (stream_id, cursor),
     UNIQUE (stream_id, id)
   )`,
+  `CREATE INDEX ${tables.row}_seq ON ${tables.row} (stream_id, seq)`,
   `CREATE TABLE IF NOT EXISTS ${tables.snapshot} (
     stream_id VARCHAR(255) NOT NULL,
     fingerprint VARCHAR(64) NOT NULL,
@@ -66,33 +67,28 @@ export const isSchemaConflict = (error: unknown): boolean =>
 
 export type SqlShape = {
   param: (index: number) => string
-  ignoreConflict: string
-  upsertHead: (head: string) => string
+  /** A no-op that names a column the target table has, so a duplicate write stores nothing. */
+  duplicate: (table: keyof SqlTables) => string
+  /** Whether a duplicate cursor raises instead of being skipped, so the append retries. */
+  raisesOnDuplicate: boolean
 }
 
-export const shapeOf = (dialect: SqlDialect): SqlShape => {
-  if (dialect === 'postgres')
-    return {
-      param: (index) => `$${String(index)}`,
-      ignoreConflict: 'ON CONFLICT DO NOTHING',
-      upsertHead: (head) =>
-        `INSERT INTO ${head} (stream_id, cursor) VALUES ($1, $2)
-         ON CONFLICT (stream_id) DO UPDATE SET cursor = ${head}.cursor + $2 RETURNING cursor`,
-    }
-  if (dialect === 'mysql')
-    return {
-      param: () => '?',
-      ignoreConflict: 'ON DUPLICATE KEY UPDATE id = id',
-      upsertHead: () => '',
-    }
-  return {
-    param: () => '?',
-    ignoreConflict: 'ON CONFLICT DO NOTHING',
-    upsertHead: (head) =>
-      `INSERT INTO ${head} (stream_id, cursor) VALUES ($1, $2)
-       ON CONFLICT (stream_id) DO UPDATE SET cursor = ${head}.cursor + $2 RETURNING cursor`,
-  }
+const NOOP_COLUMN: Record<keyof SqlTables, string> = {
+  row: 'id',
+  snapshot: 'stream_id',
+  message: 'stream_id',
 }
+
+const noopOf = (dialect: ESqlDialect): ((table: keyof SqlTables) => string) =>
+  dialect === ESqlDialect.Mysql
+    ? (table) => `ON DUPLICATE KEY UPDATE ${NOOP_COLUMN[table]} = ${NOOP_COLUMN[table]}`
+    : () => 'ON CONFLICT DO NOTHING'
+
+export const shapeOf = (dialect: ESqlDialect): SqlShape => ({
+  param: (index) => (dialect === ESqlDialect.Postgres ? `$${String(index)}` : '?'),
+  duplicate: noopOf(dialect),
+  raisesOnDuplicate: dialect === ESqlDialect.Mysql,
+})
 
 export const number = (value: unknown): number => Number(value ?? 0)
 
@@ -118,3 +114,6 @@ export const messageOf = (record: Record<string, unknown>): StoreMessageEntry =>
   position: number(record.position),
   chunkCount: number(record.chunk_count),
 })
+
+export const seqOf = (event: { seq?: unknown }): number | null =>
+  typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : null

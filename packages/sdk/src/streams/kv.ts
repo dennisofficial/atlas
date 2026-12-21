@@ -10,6 +10,7 @@ import type {
   StoreSnapshot,
   StoreSnapshotQuery,
 } from './port'
+import { uniqueRowsOf } from './port'
 
 export type KvListArgs = {
   prefix: string
@@ -47,6 +48,9 @@ const parse = <T>(value: string | undefined): T | undefined => {
   }
 }
 
+const seqOf = (event: { seq?: unknown }): number | undefined =>
+  typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : undefined
+
 /**
  * A stream store over `get`, `set` and `list`. It fits any KV or object store that lists keys in
  * order. Snapshots and message entries are keyed by an inverted row or position, so the newest one
@@ -58,6 +62,7 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
   const client = options.client
   const base = (streamId: string): string => `${root}:${encodeURIComponent(streamId)}`
   const headKey = (streamId: string): string => `${base(streamId)}:head`
+  const seqKey = (streamId: string): string => `${base(streamId)}:seq`
   const rowKey = (streamId: string, cursor: number): string =>
     `${base(streamId)}:row:${pad(cursor)}`
   const idKey = (streamId: string, id: string): string =>
@@ -80,27 +85,47 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
     return raw === undefined ? 0 : Number(raw)
   }
 
+  /**
+   * A row's id key is its reservation and is written before its row, so no later append can
+   * allocate a cursor over a row that already exists. The head is written last, after every row it
+   * covers, and a retry of a row reserved above the head writes that row and moves the head.
+   */
   const append = async (args: StoreAppendArgs): Promise<StoreAppendResult> => {
+    const rows = uniqueRowsOf(args.rows)
     const head = await headOf(args.streamId)
     const found = new Map<string, number>()
-    for (const row of args.rows) {
+    for (const row of rows) {
       const raw = await client.get(idKey(args.streamId, row.id))
       if (raw !== undefined) found.set(row.id, Number(raw))
     }
-    const fresh = args.rows.filter((row) => !found.has(row.id))
     let cursor = head
-    for (const row of fresh) {
+    for (const existing of found.values()) cursor = Math.max(cursor, existing)
+    const fresh = rows.filter((row) => !found.has(row.id)).length
+    for (const row of rows) {
+      const known = found.get(row.id)
+      if (known !== undefined) {
+        if (known > head) await client.set(rowKey(args.streamId, known), JSON.stringify(row.event))
+        continue
+      }
       cursor += 1
-      await client.set(rowKey(args.streamId, cursor), JSON.stringify(row.event))
       await client.set(idKey(args.streamId, row.id), String(cursor))
+      await client.set(rowKey(args.streamId, cursor), JSON.stringify(row.event))
       found.set(row.id, cursor)
     }
     if (cursor !== head) await client.set(headKey(args.streamId), String(cursor))
-    const rows: RemoteStoredEvent[] = args.rows.map((row) => ({
+    const held = parse<number>(await client.get(seqKey(args.streamId)))
+    let lastSeq = held
+    for (const row of rows) {
+      const seq = seqOf(row.event)
+      if (seq !== undefined && (lastSeq === undefined || seq > lastSeq)) lastSeq = seq
+    }
+    if (lastSeq !== held && lastSeq !== undefined)
+      await client.set(seqKey(args.streamId), String(lastSeq))
+    const stored: RemoteStoredEvent[] = args.rows.map((row) => ({
       cursor: found.get(row.id) ?? cursor,
       event: row.event as RemoteEvent,
     }))
-    return { stored: fresh.length > 0, duplicate: fresh.length === 0, cursor, rows }
+    return { stored: fresh > 0, duplicate: rows.length > 0 && fresh === 0, cursor, rows: stored }
   }
 
   const read = async (args: StoreReadArgs): Promise<StoreReadResult> => {
@@ -122,6 +147,7 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
     append,
     read,
     head: async ({ streamId }) => headOf(streamId),
+    lastSeq: async ({ streamId }) => parse<number>(await client.get(seqKey(streamId))),
     putSnapshot: async (snapshot) => {
       await client.set(snapKey(snapshot), JSON.stringify(snapshot))
     },

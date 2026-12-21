@@ -1,5 +1,5 @@
 import type { RemoteEventStore } from './port'
-import { sqlEventStore, type SqlRunner } from './sql'
+import { ESqlDialect, sqlEventStore, type SqlRunner } from './sql'
 
 /** The pool shape `postgresRuntime` takes: `query(text, values)` answering `{ rows }`. */
 export type PostgresEventStorePool = {
@@ -8,7 +8,7 @@ export type PostgresEventStorePool = {
 
 export type PostgresEventStoreOptions = {
   db: PostgresEventStorePool
-  /** A prefix for the four tables. Defaults to `atlas_sdk_stream_`. */
+  /** A prefix for the three tables. Defaults to `atlas_sdk_stream_`. */
   tablePrefix?: string | undefined
 }
 
@@ -23,7 +23,7 @@ export const postgresEventStore = (options: PostgresEventStoreOptions): RemoteEv
   }
   return sqlEventStore({
     query,
-    dialect: 'postgres',
+    dialect: ESqlDialect.Postgres,
     ...(options.tablePrefix === undefined ? {} : { tablePrefix: options.tablePrefix }),
   })
 }

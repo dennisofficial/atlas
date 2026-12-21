@@ -12,6 +12,8 @@ import type { SandboxSession } from './sandbox/types'
 import type { TurnDriver } from './turn-driver'
 import type { Agent, CreateAgentOptions } from './types'
 
+const HISTORY_PAGE = 1000
+
 export const agentOf = <T>(args: {
   options: CreateAgentOptions<T>
   record: SdkRecord
@@ -25,14 +27,29 @@ export const agentOf = <T>(args: {
   const { options, record, threadId, sandbox, driver, hub, intake, recordSchema } = args
   const allRows = async (): Promise<readonly unknown[]> =>
     options.runtime ? options.runtime.load(threadId) : record.rows(threadId)
+  const loadAfterAll = async (runtime: NonNullable<typeof options.runtime>, after: number) => {
+    const rows: unknown[] = []
+    let cursor = after
+    for (;;) {
+      const page = await runtime.loadAfter?.(threadId, cursor, HISTORY_PAGE)
+      if (page === undefined) return rows
+      rows.push(...page)
+      const last = page.at(-1) as { seq?: unknown } | undefined
+      if (page.length < HISTORY_PAGE || typeof last?.seq !== 'number' || last.seq <= cursor)
+        return rows
+      cursor = last.seq
+    }
+  }
   const history = async (historyOptions?: { after?: number | undefined }) => {
     const after = historyOptions?.after ?? 0
+    const paged = options.runtime?.loadAfter !== undefined && after > 0
     const loaded =
-      options.runtime?.loadAfter !== undefined && after > 0
-        ? await options.runtime.loadAfter(threadId, after)
+      paged && options.runtime !== undefined
+        ? await loadAfterAll(options.runtime, after)
         : await allRows()
-    const events =
-      after === 0 || options.runtime?.loadAfter !== undefined
+    const events = paged
+      ? loaded
+      : after === 0
         ? loaded
         : loaded.filter((event) => {
             const seq = (event as { seq?: unknown }).seq

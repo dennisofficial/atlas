@@ -199,7 +199,10 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   append: AgentRecordPort['append'] = async (args) =>
     this.serialize(args.threadId, () => this.writeDrafts(args))
 
-  private chained(threadId: ThreadId, rows: readonly StoredEvent[]): StoredEvent[] {
+  private chained(
+    threadId: ThreadId,
+    rows: readonly StoredEvent[],
+  ): { rows: StoredEvent[]; hash: string } {
     let prevHash = this.lastHash.get(threadId) ?? GENESIS_HASH
     const chained = rows.map((row) => {
       const next = { ...row, epoch: 0, prevHash }
@@ -207,8 +210,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       prevHash = chainHash((parsed?.success === true ? parsed.data : next) as never)
       return next
     })
-    this.lastHash.set(threadId, prevHash)
-    return chained
+    return { rows: chained, hash: prevHash }
   }
 
   private async writeDrafts(args: {
@@ -236,13 +238,14 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       stamped.push(stampEvent({ draft, envelope }))
     }
     const base = this.highWater.get(args.threadId) ?? 0
-    const rows = this.chained(args.threadId, stamped)
+    const chain = this.chained(args.threadId, stamped)
     await this.commit({
       threadId: args.threadId,
-      rows,
+      rows: chain.rows,
       consumedInboxIds: args.consumedInboxIds,
       nextSeq: base + stamped.length,
     })
+    this.lastHash.set(args.threadId, chain.hash)
     this.args.onEvents?.(stamped)
     return stamped
   }
@@ -283,11 +286,13 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       if (coreBody.success) core.push(stampEvent({ draft: coreBody.data, envelope }))
     }
     const base = this.highWater.get(args.threadId) ?? 0
+    const chain = this.chained(args.threadId, rows)
     await this.commit({
       threadId: args.threadId,
-      rows: this.chained(args.threadId, rows),
+      rows: chain.rows,
       nextSeq: base + rows.length,
     })
+    this.lastHash.set(args.threadId, chain.hash)
     if (core.length > 0) this.args.onEvents?.(core)
   }
 

@@ -90,9 +90,21 @@ export const eventStoreContract = (
       const store = makeStore()
       await store.append({ streamId: 's1', rows: [row('a', '1')] })
       await store.append({ streamId: 's2', rows: [row('b', '2')] })
-      equal((await store.read({ streamId: 's1', after: 0 })).rows.length, 1, 's1 rows')
-      equal((await store.read({ streamId: 's2', after: 0 })).rows.length, 1, 's2 rows')
-      equal(await store.head?.({ streamId: 's1' }), 1, 's1 head')
+      const s1 = await store.read({ streamId: 's1', after: 0 })
+      const s2 = await store.read({ streamId: 's2', after: 0 })
+      equal(s1.rows.length, 1, 's1 rows')
+      equal(s2.rows.length, 1, 's2 rows')
+      equal(s1.head, 1, 's1 head')
+      if (store.head !== undefined) equal(await store.head({ streamId: 's1' }), 1, 's1 head call')
+    },
+  },
+  {
+    name: 'a row id repeated in one batch stores one row at one cursor',
+    async run() {
+      const store = makeStore()
+      const appended = await store.append({ streamId: 's1', rows: [row('a', '1'), row('a', '1')] })
+      equal(cursorsOf(appended.rows), [1, 1], 'both occurrences name the stored row')
+      equal((await store.read({ streamId: 's1', after: 0 })).rows.length, 1, 'one stored row')
     },
   },
   {
@@ -141,6 +153,45 @@ export const eventStoreContract = (
         await store.latestSnapshot?.({ streamId: 's1', fingerprint: 'other', atOrBeforeRow: 99 }),
         undefined,
         'another fingerprint',
+      )
+    },
+  },
+  {
+    name: 'a snapshot is stored and returned by value',
+    async run() {
+      const store = makeStore()
+      if (store.putSnapshot === undefined || store.snapshotAt === undefined) return
+      const snapshot = {
+        streamId: 's1',
+        fingerprint: 'f1',
+        rowCursor: 4,
+        position: 9,
+        chunkCount: 9,
+        state: { streamed: [['text', ['one']]] } as { streamed: [string, string[]][] },
+      }
+      await store.putSnapshot(snapshot)
+      snapshot.state.streamed[0]?.[1]?.push('two')
+      const stored = await store.snapshotAt({
+        streamId: 's1',
+        fingerprint: 'f1',
+        rowCursor: 4,
+        position: 9,
+      })
+      equal(stored?.state, { streamed: [['text', ['one']]] }, 'the stored value')
+      if (stored === undefined) throw new Error('no stored snapshot')
+      const mutated = stored.state as { streamed: [string, string[]][] }
+      mutated.streamed[0]?.[1]?.push('three')
+      equal(
+        (
+          await store.snapshotAt({
+            streamId: 's1',
+            fingerprint: 'f1',
+            rowCursor: 4,
+            position: 9,
+          })
+        )?.state,
+        { streamed: [['text', ['one']]] },
+        'the value after a reader mutates it',
       )
     },
   },

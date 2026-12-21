@@ -107,7 +107,7 @@ export const eventBatchHandler = (options: EventBatchHandlerOptions) => {
     if (options.store !== undefined && request.method === 'GET') {
       const streamId = new URL(request.url).searchParams.get('stream') ?? ''
       if (streamId === '') return new Response('Expected a stream id.', { status: 400 })
-      const cursor = (await options.store.head?.({ streamId })) ?? 0
+      const cursor = (await options.store.lastSeq?.({ streamId })) ?? 0
       return Response.json({ cursor })
     }
     if (request.method !== 'POST') return new Response(null, { status: 405 })

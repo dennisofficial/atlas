@@ -16,8 +16,8 @@ export {
 } from './port'
 export { countingEventStore, memoryEventStore } from './memory'
 export {
+  ESqlDialect,
   sqlEventStore,
-  type SqlDialect,
   type SqlEventStoreOptions,
   type SqlRunner,
   type SqlValue,

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 
 import type { RemoteEventStore } from './port'
-import { sqlEventStore, type SqlRunner, type SqlValue } from './sql'
+import { ESqlDialect, sqlEventStore, type SqlRunner, type SqlValue } from './sql'
 
 type SqliteStatement = {
   run(...params: readonly SqlValue[]): unknown
@@ -66,5 +66,5 @@ export const sqliteEventStore = (target: SqliteEventStoreTarget): RemoteEventSto
       statement.run(...params)
       return []
     })
-  return sqlEventStore({ query, dialect: 'sqlite' })
+  return sqlEventStore({ query, dialect: ESqlDialect.Sqlite })
 }

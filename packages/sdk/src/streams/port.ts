@@ -119,6 +119,18 @@ export const capabilitiesOf = (store: RemoteEventStore): StoreCapabilities => ({
   head: typeof store.head === 'function',
 })
 
+/** The rows of a batch once each id is taken first-come, so a repeated id stores once. */
+export const uniqueRowsOf = (rows: readonly StoreRow[]): StoreRow[] => {
+  const seen = new Set<string>()
+  const unique: StoreRow[] = []
+  for (const row of rows) {
+    if (seen.has(row.id)) continue
+    seen.add(row.id)
+    unique.push(row)
+  }
+  return unique
+}
+
 /** Every row after a cursor, one page at a time, until the store's head. */
 export const allRowsOf = async (args: {
   store: RemoteEventStore
