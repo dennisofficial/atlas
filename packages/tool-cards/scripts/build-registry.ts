@@ -62,8 +62,9 @@ const indexEntryOf = (item: BuiltItem) => ({
 export async function buildRegistry(args: {
   outDir: string
   baseUrl: string
+  stockBaseUrl?: string | undefined
 }): Promise<BuildResult> {
-  const result = await buildItems(args.baseUrl)
+  const result = await buildItems(args.baseUrl, args.stockBaseUrl)
   await mkdir(args.outDir, { recursive: true })
   for (const item of result.items) {
     registryItemSchema.parse(payloadOf(item))
@@ -92,6 +93,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2)
   const outDir = argValue(args, '--out') ?? join(import.meta.dir, '../dist/registry')
   const baseUrl = argValue(args, '--base-url') ?? 'https://docs.byatlas.io'
-  const result = await buildRegistry({ outDir, baseUrl })
+  const stockBaseUrl = argValue(args, '--stock-base')
+  const result = await buildRegistry({ outDir, baseUrl, stockBaseUrl })
   console.log(`Wrote ${result.items.length} registry items to ${outDir}`)
 }

@@ -11,7 +11,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "registry:smoke": "bun scripts/registry-smoke.ts"
   },
   "dependencies": {
     "@dltech/atlas-tool-view": "workspace:*",

@@ -76,12 +76,16 @@ const atlasReplacement = (args: {
 async function buildItem(args: {
   def: ItemDef
   baseUrl: string
+  stockBaseUrl: string | undefined
   ranges: DependencyRanges
 }): Promise<BuiltItem> {
   const shipped = new Map<string, ShippedFile>()
   const visited = new Set<string>()
   const registryDependencies = new Set<string>()
   const dependencies = new Set<string>()
+
+  const stockDependency = (name: string): string =>
+    args.stockBaseUrl === undefined ? name : `${args.stockBaseUrl}/${name}.json`
 
   const addAtlasDependency = (item: string): void => {
     if (item === args.def.name) return
@@ -118,7 +122,7 @@ async function buildItem(args: {
         continue
       }
       if (resolved.kind === 'stock') {
-        registryDependencies.add(resolved.name)
+        registryDependencies.add(stockDependency(resolved.name))
         replacements.set(specifier, `@/components/ui/${resolved.name}`)
         continue
       }
@@ -127,7 +131,7 @@ async function buildItem(args: {
         continue
       }
       if (resolved.kind === 'highlighter') {
-        registryDependencies.add(HIGHLIGHTER_ITEM)
+        registryDependencies.add(stockDependency(HIGHLIGHTER_ITEM))
         replacements.set(specifier, resolved.specifier)
         continue
       }
@@ -179,12 +183,15 @@ export function themeItem(baseUrl: string): BuiltItem {
   }
 }
 
-export async function buildItems(baseUrl: string): Promise<BuildResult> {
+export async function buildItems(
+  baseUrl: string,
+  stockBaseUrl?: string | undefined,
+): Promise<BuildResult> {
   const ranges = await dependencyRanges()
   const built: BuiltItem[] = []
   const sources = new Map<string, string>()
   for (const def of items) {
-    const item = await buildItem({ def, baseUrl, ranges })
+    const item = await buildItem({ def, baseUrl, stockBaseUrl, ranges })
     for (const file of item.files) sources.set(file.path, file.source)
     built.push(item)
   }
