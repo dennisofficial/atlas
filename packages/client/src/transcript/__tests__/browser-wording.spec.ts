@@ -14,6 +14,7 @@ describe('browser action wording', () => {
     expect(wordingOf({ action: 'eval' }).done).toBe('Ran a script')
     expect(wordingOf({ action: 'console' }).done).toBe('Read the console')
     expect(wordingOf({ action: 'network' }).done).toBe('Read the network requests')
+    expect(wordingOf({ action: 'read' }).done).toBe('Read the text')
     expect(wordingOf({ action: 'dialog' }).done).toBe('Answered a dialog')
     expect(wordingOf({ action: 'drag' }).done).toBe('Dragged')
   })
@@ -22,6 +23,10 @@ describe('browser action wording', () => {
     expect(wordingOf({ action: 'wait', text: 'Done' }).done).toBe('Waited for text')
     expect(wordingOf({ action: 'wait', ref: 'e3' }).done).toBe('Waited for an element to leave')
     expect(wordingOf({ action: 'wait', urlIncludes: '/done' }).done).toBe('Waited for the URL')
+    expect(wordingOf({ action: 'wait', networkIdle: true }).done).toBe('Waited for the network')
+    expect(wordingOf({ action: 'wait', role: 'dialog', name: 'Saving', gone: true }).done).toBe(
+      'Waited for an element to leave',
+    )
     expect(wordingOf({ action: 'wait' }).done).toBe('Waited')
     expect(wordingOf({ action: 'wait', text: 'Done' }).failed).toBe('The wait for text failed')
   })

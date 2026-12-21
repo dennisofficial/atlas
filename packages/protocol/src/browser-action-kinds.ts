@@ -5,6 +5,7 @@ export enum EBrowserAction {
   Open = 'open',
   Snapshot = 'snapshot',
   Inspect = 'inspect',
+  Read = 'read',
   Screenshot = 'screenshot',
   Navigate = 'navigate',
   Click = 'click',

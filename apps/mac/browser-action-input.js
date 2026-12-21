@@ -8,8 +8,8 @@ import {
 } from './browser-cdp-input.js'
 import { pageScaleOf } from './pane-emulation.js'
 
-export const MOVE_LEAD_MS = 420
-export const CLICK_LEAD_MS = 40
+export const MOVE_LEAD_MS = 120
+export const CLICK_LEAD_MS = 20
 
 const sendingKeys = new WeakSet()
 

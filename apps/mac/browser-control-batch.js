@@ -7,7 +7,7 @@ const headOf = (message) => {
 
 const tailOf = (message) => message.split('\n').slice(1)
 
-const READ_ACTIONS = new Set(['snapshot', 'inspect', 'eval', 'tabs', 'console', 'network'])
+const READ_ACTIONS = new Set(['snapshot', 'inspect', 'read', 'eval', 'tabs', 'console', 'network'])
 
 const numberedOf = (entries) =>
   entries.flatMap((entry, index) => [

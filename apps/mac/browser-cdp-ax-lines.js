@@ -113,6 +113,26 @@ export const cellNameOf = ({ cell, childrenOf }) => {
   return parts.join(' ')
 }
 
+export const CELL_ROLES = new Set(['cell', 'gridcell', 'columnheader', 'rowheader'])
+
+export const rowCellsOf = ({ node, childrenOf }) => {
+  const cells = []
+  const gather = (cell) => {
+    if (CELL_ROLES.has(roleOf(cell))) {
+      cells.push(
+        cap({
+          text: textOfNode(cell) || cellNameOf({ cell, childrenOf, textOfNode }),
+          limit: 120,
+        }),
+      )
+      return
+    }
+    for (const child of childrenOf(cell)) gather(child)
+  }
+  for (const child of childrenOf(node)) gather(child)
+  return cells
+}
+
 export const propsOf = (node) => {
   const map = new Map()
   for (const property of node.properties ?? []) {

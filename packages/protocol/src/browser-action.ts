@@ -10,6 +10,8 @@ const url = z.url({ protocol: /^https?$/ }).optional()
 const sharedFields = {
   tabId: tabId.optional(),
   ref: ref.optional(),
+  role: z.string().min(1).optional(),
+  name: z.string().min(1).optional(),
   x: coordinate.optional(),
   y: coordinate.optional(),
   text: z.string().optional(),
@@ -25,6 +27,7 @@ const sharedFields = {
   toX: coordinate.optional(),
   toY: coordinate.optional(),
   gone: z.boolean().optional(),
+  networkIdle: z.boolean().optional(),
   urlIncludes: z.string().min(1).optional(),
   timeoutMs: z.int().min(1).max(30_000).optional(),
   script: z.string().min(1).optional(),
@@ -35,6 +38,7 @@ const sharedFields = {
 const STEP_ACTIONS = [
   EBrowserAction.Snapshot,
   EBrowserAction.Inspect,
+  EBrowserAction.Read,
   EBrowserAction.Navigate,
   EBrowserAction.Click,
   EBrowserAction.Hover,

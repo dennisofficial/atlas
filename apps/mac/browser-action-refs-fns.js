@@ -71,6 +71,11 @@ export function atlasScroll() {
   return { x: Math.round(window.scrollX), y: Math.round(window.scrollY) }
 }
 
+export function atlasText() {
+  // biome-ignore lint/performance/useDomNodeTextContent: innerText leaves out hidden text, which read should not return
+  return this?.innerText ?? ''
+}
+
 export function atlasOverlaps(other) {
   const composedContains = (ancestor, node) => {
     let current = node

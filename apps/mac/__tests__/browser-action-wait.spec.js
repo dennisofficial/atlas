@@ -2,7 +2,13 @@ import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
 import { WAIT_CAP_MS, WAIT_DEFAULT_MS, textPresent } from '../browser-action-wait.js'
-import { axTree, fakeContents, methodCallsOf, signInContents } from './browser-action-fixture.js'
+import {
+  axTree,
+  emitCdp,
+  fakeContents,
+  methodCallsOf,
+  signInContents,
+} from './browser-action-fixture.js'
 
 const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
 
@@ -183,5 +189,96 @@ describe('wait', () => {
       animate: false,
     })
     expect(result).toEqual({ ok: false, message: 'Cancelled' })
+  })
+})
+
+describe('waiting for the network to go quiet', () => {
+  const request = ({
+    fake,
+    requestId,
+    type = 'XHR',
+    url = 'https://api.example.com/v1/data',
+    sessionId,
+  }) =>
+    emitCdp({
+      state: fake.state,
+      method: 'Network.requestWillBeSent',
+      params: { requestId, type, request: { url, method: 'GET' } },
+      sessionId,
+    })
+
+  const finished = ({ fake, requestId }) =>
+    emitCdp({
+      state: fake.state,
+      method: 'Network.loadingFinished',
+      params: { requestId },
+    })
+
+  test('succeeds at once when nothing is in flight', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 2000 })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toMatch(/^Waited \d+ ms for the network to go quiet\.$/)
+  })
+
+  test('waits for the quiet window after the last request finishes', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'r1' })
+    setTimeout(() => finished({ fake, requestId: 'r1' }), 80)
+    const startedAt = Date.now()
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 3000 })
+    expect(result.ok).toBe(true)
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(500)
+  })
+
+  test('ignores request kinds it does not track, such as a websocket', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'w1', type: 'WebSocket', url: 'wss://example.com/socket' })
+    const startedAt = Date.now()
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 2000 })
+    expect(result.ok).toBe(true)
+    expect(Date.now() - startedAt).toBeLessThan(400)
+  })
+
+  test('names how many requests are still in flight when it times out', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'r1', url: 'https://api.example.com/v1/slow' })
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 80 })
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('Timed out after 80 ms waiting for the network to go quiet.')
+    expect(result.message).toContain('1 request was still in flight')
+    expect(result.message).toContain('api.example.com/v1/slow')
+  })
+
+  test('tracks each resource type under the name CDP sends', async () => {
+    for (const type of ['Document', 'XHR', 'Fetch', 'Script']) {
+      const fake = fakeContents()
+      await run(fake, { action: 'snapshot' })
+      request({ fake, requestId: `r-${type}`, type })
+      const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 60 })
+      expect(result.ok).toBe(false)
+    }
+  })
+
+  test('keeps waiting on a request older than the wait budget', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'old' })
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 60 })
+    expect(result.ok).toBe(false)
+  })
+
+  test('forgets the requests of a frame target that detached', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'f1', sessionId: 'S9' })
+    emitCdp({ state: fake.state, method: 'Target.detachedFromTarget', params: { sessionId: 'S9' } })
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 2000 })
+    expect(result.ok).toBe(true)
   })
 })

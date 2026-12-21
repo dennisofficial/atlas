@@ -1,13 +1,19 @@
 import { BrowserActionError, delay, throwIfCancelled } from './browser-action-page.js'
 import { refTargetOf, resolveObjectOf, callOnRef } from './browser-cdp-refs.js'
 import { frameStateOf } from './browser-cdp-frames.js'
+import { eventLogOf } from './browser-cdp-events.js'
+import { locatorLabelOf } from './browser-action-locator.js'
 import { oneLine } from './browser-line.js'
 
 export const WAIT_DEFAULT_MS = 10_000
 
 export const WAIT_CAP_MS = 30_000
 
+export const NETWORK_QUIET_MS = 500
+
 const POLL_MS = 150
+
+const NETWORK_POLL_MS = 50
 
 export function textPresent(text) {
   const root = document.body ?? document.documentElement
@@ -33,8 +39,10 @@ const wantedOf = (input) => {
   if (typeof input?.text === 'string')
     return `text "${oneLine(input.text)}"${input.gone === true ? ' to leave' : ''}`
   if (typeof input?.ref === 'string') return `${input.ref} to leave`
+  if (typeof input?.name === 'string') return `${locatorLabelOf(input)} to leave`
   if (typeof input?.urlIncludes === 'string')
     return `a URL containing "${oneLine(input.urlIncludes)}"`
+  if (input?.networkIdle === true) return 'the network to go quiet'
   return 'the page'
 }
 
@@ -137,7 +145,45 @@ const waitingOnOf = (input) => {
   return undefined
 }
 
+const shortUrlOf = (url) => {
+  try {
+    const parsed = new URL(url)
+    return oneLine(`${parsed.host}${parsed.pathname}`).slice(0, 90)
+  } catch {
+    return oneLine(String(url)).slice(0, 90)
+  }
+}
+
+const networkTimeoutOf = ({ budget, active }) => {
+  const count = active.length
+  const listed = active.slice(0, 3).map((entry) => shortUrlOf(entry.url))
+  const detail =
+    count === 0
+      ? ''
+      : ` ${count} request${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} still in flight: ${listed.join(', ')}.`
+  return `Timed out after ${budget} ms waiting for the network to go quiet.${detail}`
+}
+
+const waitForNetworkIdle = async ({ webContents, input, signal }) => {
+  const budget = timeoutOf(input)
+  const startedAt = Date.now()
+  const deadline = startedAt + budget
+  const log = eventLogOf({ webContents })
+  for (;;) {
+    throwIfCancelled(signal)
+    const now = Date.now()
+    const active = log.inflight()
+    const last = log.lastNetworkAt()
+    if (active.length === 0 && (last === 0 || now - last >= NETWORK_QUIET_MS))
+      return { message: waitHeadOf({ input, ms: now - startedAt }) }
+    if (now >= deadline) throw new BrowserActionError(networkTimeoutOf({ budget, active }))
+    await delay(Math.min(NETWORK_POLL_MS, Math.max(1, deadline - now)), signal)
+  }
+}
+
 export const waitAction = async ({ webContents, input, signal }) => {
+  if (input?.locatorAbsent === true) return { message: waitHeadOf({ input, ms: 0 }) }
+  if (input?.networkIdle === true) return await waitForNetworkIdle({ webContents, input, signal })
   const budget = timeoutOf(input)
   const startedAt = Date.now()
   const check = waitingOnOf(input)

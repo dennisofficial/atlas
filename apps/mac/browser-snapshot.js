@@ -259,14 +259,18 @@ export const rememberSnapshot = async ({ webContents, data, signal }) => {
   stamps.set(webContents, { stamp, comparable: comparableOf(data) })
 }
 
+export const cachedComparableOf = async ({ webContents, signal }) => {
+  const cached = stamps.get(webContents)
+  if (cached === undefined) return undefined
+  const stamp = await stampOf({ webContents, signal })
+  if (stamp === undefined || !unchanged({ cached: cached.stamp, stamp })) return undefined
+  return cached.comparable
+}
+
 export const baselineOf = async ({ webContents, signal }) => {
   try {
-    const cached = stamps.get(webContents)
-    if (cached !== undefined) {
-      const stamp = await stampOf({ webContents, signal })
-      if (stamp !== undefined && unchanged({ cached: cached.stamp, stamp }))
-        return cached.comparable
-    }
+    const cached = await cachedComparableOf({ webContents, signal })
+    if (cached !== undefined) return cached
     const data = await snapshotDataOf({ webContents })
     await rememberSnapshot({ webContents, data, signal })
     return comparableOf(data)

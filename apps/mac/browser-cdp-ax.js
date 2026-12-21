@@ -22,7 +22,7 @@ import {
   statesOf,
   textOfNode,
   frameNodeOf,
-  cellNameOf,
+  rowCellsOf,
   collectOptions,
   controlsIn,
   subtreeHasControl,
@@ -63,9 +63,13 @@ export const axFrameOf = async ({
     return entry
   }
 
-  const push = ({ depth, kind, line, backendNodeId }) => {
+  const push = ({ depth, kind, line, backendNodeId, role, name, ref }) => {
     if (items.length >= ITEM_CAP) return undefined
-    items.push({ depth, kind, line, backendNodeId })
+    const item = { depth, kind, line, backendNodeId }
+    if (role !== undefined) item.role = role
+    if (name !== undefined) item.name = name
+    if (ref !== undefined) item.ref = ref
+    items.push(item)
     return items.at(-1)
   }
 
@@ -129,19 +133,23 @@ export const axFrameOf = async ({
         const onlyRole = roleOf(only)
         consumed.add(only.nodeId)
         emitNode(only)
+        const onlyRef = refOfNode({
+          node: only,
+          describe: describeOf({ role: onlyRole, name: onlyName }),
+        })
         push({
           depth,
           kind: 'control',
           line: lineOf({
             role: onlyRole,
             name: onlyName,
-            ref: refOfNode({
-              node: only,
-              describe: describeOf({ role: onlyRole, name: onlyName }),
-            }),
+            ref: onlyRef,
             states: [...statesOf({ node: only, role: onlyRole }), mark],
           }),
           backendNodeId: only.backendDOMNodeId,
+          role: onlyRole,
+          name: onlyName,
+          ref: onlyRef,
         })
         entry.endIndex = items.length
         return
@@ -172,6 +180,9 @@ export const axFrameOf = async ({
         depth,
         kind: readable ? 'landmark' : 'control',
         line: lineOf({ role: 'iframe', name, ref, states }),
+        role: 'iframe',
+        name,
+        ref,
       })
       emitNode(node)
       if (readable) {
@@ -207,6 +218,9 @@ export const axFrameOf = async ({
         kind: 'control',
         line: lineOf({ role, name, ref, states }),
         backendNodeId: node.backendDOMNodeId,
+        role,
+        name,
+        ref,
       })
       emitNode(node)
       if (role === 'combobox' || role === 'listbox') {
@@ -234,28 +248,8 @@ export const axFrameOf = async ({
     }
     if (role === 'row') {
       const entry = place({ node, childDepth: depth })
-      const controls = subtreeHasControl({ node, childrenOf })
-      if (controls === false) {
-        const cells = []
-        const gather = (cell) => {
-          const cellRole = roleOf(cell)
-          if (
-            cellRole === 'cell' ||
-            cellRole === 'gridcell' ||
-            cellRole === 'columnheader' ||
-            cellRole === 'rowheader'
-          ) {
-            cells.push(
-              cap({
-                text: textOfNode(cell) || cellNameOf({ cell, childrenOf, textOfNode }),
-                limit: 120,
-              }),
-            )
-            return
-          }
-          for (const child of childrenOf(cell)) gather(child)
-        }
-        for (const child of childrenOf(node)) gather(child)
+      if (subtreeHasControl({ node, childrenOf }) === false) {
+        const cells = rowCellsOf({ node, childrenOf })
         if (cells.length > 0) push({ depth, kind: 'text', line: `row: ${cells.join(' | ')}` })
       } else {
         for (const child of childrenOf(node)) await walk({ node: child, depth })
@@ -272,6 +266,9 @@ export const axFrameOf = async ({
         kind: 'landmark',
         line: lineOf({ role, name, ref, states: statesOf({ node, role }) }),
         backendNodeId: node.backendDOMNodeId,
+        role,
+        name,
+        ref,
       })
       emitNode(node)
       for (const child of childrenOf(node)) await walk({ node: child, depth: depth + 1 })

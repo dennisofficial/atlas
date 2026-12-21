@@ -71,7 +71,15 @@ describe('the clickable scan', () => {
     await scanWith(state)
     expect(state.items).toEqual([
       { depth: 0, kind: 'landmark', line: 'main @e1', backendNodeId: 2 },
-      { depth: 1, kind: 'control', line: 'clickable "Reveal details" @e1', backendNodeId: 21 },
+      {
+        depth: 1,
+        kind: 'control',
+        line: 'clickable "Reveal details" @e1',
+        backendNodeId: 21,
+        role: 'clickable',
+        name: 'Reveal details',
+        ref: 'e1',
+      },
     ])
   })
 
@@ -84,7 +92,15 @@ describe('the clickable scan', () => {
     state.items = []
     await scanWith(state)
     expect(state.items).toEqual([
-      { depth: 0, kind: 'control', line: 'clickable "Floating" @e1', backendNodeId: 21 },
+      {
+        depth: 0,
+        kind: 'control',
+        line: 'clickable "Floating" @e1',
+        backendNodeId: 21,
+        role: 'clickable',
+        name: 'Floating',
+        ref: 'e1',
+      },
     ])
   })
 

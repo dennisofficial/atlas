@@ -4,6 +4,8 @@ export const NETWORK_LIMIT = 300
 
 export const ALERT_LIMIT = 10
 
+export const TRACKED_NETWORK_TYPES = new Set(['document', 'xhr', 'fetch', 'script'])
+
 const ALERT_CAP = 240
 
 export const EEventKind = Object.freeze({
@@ -127,6 +129,29 @@ const noteRequest = ({ log, params, sessionId }) => {
   entry.type = typeof params?.type === 'string' ? params.type : ''
   entry.startTime = Date.now()
   entry.sessionId = sessionId
+  trackRequest({ log, entry })
+}
+
+const trackRequest = ({ log, entry }) => {
+  const type = entry.type.toLowerCase()
+  if (!TRACKED_NETWORK_TYPES.has(type)) return
+  log.lastNetworkAt = Date.now()
+  log.inflight.set(entry.requestId, {
+    url: entry.url,
+    type,
+    startedAt: Date.now(),
+    sessionId: entry.sessionId,
+  })
+}
+
+const untrackSession = ({ log, sessionId }) => {
+  if (typeof sessionId !== 'string' || sessionId === '') return
+  for (const [requestId, request] of log.inflight)
+    if (request.sessionId === sessionId) log.inflight.delete(requestId)
+}
+
+const untrackRequest = ({ log, requestId }) => {
+  if (log.inflight.delete(requestId)) log.lastNetworkAt = Date.now()
 }
 
 const noteResponse = ({ log, params }) => {
@@ -138,10 +163,12 @@ const noteResponse = ({ log, params }) => {
 const noteFinished = ({ log, params }) => {
   const entry = networkOf({ log, requestId: params?.requestId, create: false })
   if (entry !== undefined) entry.endTime = Date.now()
+  untrackRequest({ log, requestId: params?.requestId })
 }
 
 const noteFailed = ({ log, params }) => {
   const entry = networkOf({ log, requestId: params?.requestId, create: false })
+  untrackRequest({ log, requestId: params?.requestId })
   if (entry === undefined) return
   entry.endTime = Date.now()
   entry.failure =
@@ -158,6 +185,8 @@ const noteMessage = ({ log, method, params, sessionId }) => {
   if (method === 'Network.responseReceived') return noteResponse({ log, params })
   if (method === 'Network.loadingFinished') return noteFinished({ log, params })
   if (method === 'Network.loadingFailed') return noteFailed({ log, params })
+  if (method === 'Target.detachedFromTarget')
+    return untrackSession({ log, sessionId: params?.sessionId })
 }
 
 const noteDialog = ({ log, method, params, sessionId }) => {
@@ -190,6 +219,8 @@ const logOf = (webContents) => {
     console: [],
     network: [],
     requests: new Map(),
+    inflight: new Map(),
+    lastNetworkAt: 0,
     dialog: null,
     alerts: [],
     subscribers: new Set(),
@@ -216,6 +247,8 @@ export const eventLogOf = ({ webContents }) => {
     mark: () => log.seq,
     consoleSince: (marker = 0) => log.console.filter((entry) => entry.seq > marker),
     networkSince: (marker = 0) => log.network.filter((entry) => entry.seq > marker),
+    inflight: () => [...log.inflight.values()],
+    lastNetworkAt: () => log.lastNetworkAt,
     dialog: () => (log.dialog === null ? null : { ...log.dialog }),
     alerts: () => [...log.alerts],
     takeAlerts: () => {
@@ -232,6 +265,8 @@ export const eventLogOf = ({ webContents }) => {
     clearNetwork: () => {
       log.network.length = 0
       log.requests.clear()
+      log.inflight.clear()
+      log.lastNetworkAt = 0
     },
     subscribe: (handler) => {
       log.subscribers.add(handler)

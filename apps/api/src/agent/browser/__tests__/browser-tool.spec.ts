@@ -238,6 +238,16 @@ describe('the browser tool', () => {
     })
   })
 
+  it('tells the agent an older Mac app may not know the action it refused', async () => {
+    const actor = new RecordingActor({ ok: false, message: 'Invalid browser request' })
+
+    const outcome = await invoke(actor, { action: EBrowserAction.Read, tabId: 'tab-1' })
+
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    expect(outcome.reason).toContain('Invalid browser request. The Atlas Mac app may be older')
+  })
+
   it('quotes a failure that carries page text, such as a dialog line', async () => {
     const actor = new RecordingActor({
       ok: false,
