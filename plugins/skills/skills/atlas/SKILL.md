@@ -46,7 +46,7 @@ Read the page for the task; do not load them all.
 | `references/cloud.md` | Placement, sandbox setup, `/container`, sign-in and backup, parking, cloud logs |
 | `references/cloud-config.md` | `cloud_config` tool: project and personal settings, secrets, files, access grants and the project photo |
 | `references/worktrees.md` | `enter_worktree`, `exit_worktree`, `worktree_list`, worktree location |
-| `references/artifacts.md` | `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data`, the shared data store, the build and worker blocks, publish and pull |
+| `references/artifacts.md` | `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data`, `artifact_delete`, the shared data store, the build and worker blocks, publish and pull |
 | `references/subscriptions.md` | The `subscription` tool, the two GitHub providers, PR and CI notices, one writer per round, one-shot workflow runs |
 | `references/agents.md` | `agent_spawn` and groups, `spawn_teammate`, `spawn_session`, readable context, file transfer, scope, integration, reporting and archiving |
 | `references/memory.md` | What to save with `memory`, when to link related entries and how to revisit stale guidance |

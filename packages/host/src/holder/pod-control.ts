@@ -105,6 +105,7 @@ export type PodControlClient = {
     ): Promise<PodArtifactPublish>
     commitPublish(args: Called & { commit: PodArtifactCommit }): Promise<PodArtifact>
     source(args: Called & { name: string }): Promise<readonly { path: string; url: string }[]>
+    delete(args: Called & { name: string }): Promise<PodArtifact>
     data: {
       list(
         args: Called & {

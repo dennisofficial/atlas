@@ -84,7 +84,7 @@
 - `packages/core`: the long `HostState` line names only exports, `FOLD_CASES` and `ADVANCED_BY_EVERY_EVENT` included.
 - `packages/pods`: the retired sweep never sleeps or deletes a linked pod, and sleeps a running retired instance before a later delete (`src/pods/pod-sweep-retired.ts:38,96-114`).
 - `plugins/mcp`: "three transports" counts `ProxyClient` (`proxy: true`, `src/pod/clients.ts:87-96`); spec kinds are only `stdio` and `http`.
-- `packages/host`: the five step-keyed artifact calls are `create`, `beginPublish`, `commitPublish`, `data.set`, `data.delete` (`src/holder/pod-artifacts.ts:23-60`).
+- `packages/host`: the six step-keyed artifact calls are `create`, `beginPublish`, `commitPublish`, `delete`, `data.set`, `data.delete` (`src/holder/pod-artifacts.ts:23-67`).
 - `plugins/crew`: a stop of a child that already ended is `done` (`packages/host/src/holder/crew/crew-room.ts:134-135`).
 - `packages/control`: `CheckpointHeader`, `CheckpointKey` and `describeControlPlaneSessionArchiveStop` stay unlisted; only the host consumes the types, and `/testing` does not re-export the conformance.
 - `packages/host`: `ARCHIVE_SETTLE_CAP_MS` (`src/holder/drain-cap.ts:6`) is not exported; the README drain list is complete.
