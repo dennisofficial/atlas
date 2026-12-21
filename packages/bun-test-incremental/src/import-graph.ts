@@ -83,12 +83,12 @@ function reExports(shape: ModuleShape) {
   return shape.routes.size > 0 || shape.stars.length > 0
 }
 
-function slicesOf(params: { entry: string; demand: Demand; context: ShapeContext }) {
-  const { entry, demand, context } = params
+function slicesOf(params: { demand: Demand; context: ShapeContext }) {
+  const { demand, context } = params
   const slices = new Map<string, ReadonlySet<string>>()
   for (const file of demand.files()) {
     const names = demand.namesOf(file)
-    if (file === entry || names === undefined || names === EVERY_NAME) continue
+    if (names === undefined || names === EVERY_NAME) continue
     if (!isScript(file) || !context.isPure(file)) continue
     const shape = shapeOf({ file, context })
     if (shape.failure === undefined && reExports(shape)) slices.set(file, names)
@@ -120,5 +120,5 @@ export function traceImports(params: { entry: string; repoRoot: string }): Trace
     }
     for (const edge of exportEdges({ file, shape, request: added, context })) follow(edge)
   }
-  return { files: demand.files(), slices: slicesOf({ entry, demand, context }), failure }
+  return { files: demand.files(), slices: slicesOf({ demand, context }), failure }
 }

@@ -85,6 +85,9 @@ BUN_TEST_INCREMENTAL=1 bun test
   never names keeps the spec cached. A namespace import, a dynamic import, a `require`, or a name
   that no re-export supplies follows every re-export. A module in a package without that flag is
   always followed, and a change to the flag changes the global key.
+- A re-exporting module in such a package is keyed on the names a spec imports through it: its own
+  code, its re-exports from packages with side effects, and the module that supplies each name. A
+  re-export added or removed for other names keeps the spec cached.
 - Put an environment variable name that a spec reads in `BUN_TEST_INCREMENTAL_ENV`, as a
   comma-separated list, to add it to the global key.
 - Put `BUN_TEST_INCREMENTAL_CACHE_DIR` in the environment to move the cache. The default is
