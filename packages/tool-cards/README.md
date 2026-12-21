@@ -21,7 +21,7 @@ Atlas Cloud's styled tool-call cards. It draws the headless `@dltech/atlas-tool-
 | Import                              | Use it for                                                   |
 | ----------------------------------- | ------------------------------------------------------------ |
 | `@dltech/atlas-tool-cards`          | The cards, the Cloud formatter and the diff-line mapping.    |
-| `@dltech/atlas-tool-cards/cloud`    | Only Cloud's formatter. Cloud web imports this path.         |
+| `@dltech/atlas-tool-cards/cloud`    | Only Cloud's formatter, without the card components.         |
 | `@dltech/atlas-tool-cards/registry` | `buildRegistry({ outDir, baseUrl })` and the CLI (Bun only). |
 
 ## Capabilities
