@@ -1,15 +1,26 @@
-import { EAuthKind, EAuthProvider } from '@dltech/atlas-core'
 import { describe, expect, test } from 'bun:test'
 
-import { artifactModel } from '../artifact-model'
+import { artifactModel, type ArtifactModelArgs } from '../artifact-model'
 import { CALL_OPTIONS, STREAM, drain, fakeFetch } from './artifact-model.fixture'
 
+const documented: ArtifactModelArgs = {
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: 'sk-ant-oat-1',
+  model: 'claude-sonnet-4-6',
+  effort: 'medium',
+}
+
 describe('artifactModel', () => {
+  test('accepts the plain strings an artifact author writes', () => {
+    expect(documented.provider).toBe('anthropic')
+  })
+
   test('sends an anthropic plan token with the oauth shaping', async () => {
     const http = fakeFetch([{ body: STREAM }])
     const model = artifactModel({
-      provider: EAuthProvider.Anthropic,
-      kind: EAuthKind.Oauth,
+      provider: 'anthropic',
+      kind: 'oauth',
       token: 'sk-ant-oat-1',
       model: 'claude-sonnet-4-6',
       fetch: http.fetchFn,
@@ -26,8 +37,8 @@ describe('artifactModel', () => {
   test('sends an anthropic api key as the key header', async () => {
     const http = fakeFetch([{ body: STREAM }])
     const model = artifactModel({
-      provider: EAuthProvider.Anthropic,
-      kind: EAuthKind.ApiKey,
+      provider: 'anthropic',
+      kind: 'api-key',
       token: 'sk-ant-api-1',
       model: 'claude-sonnet-4-6',
       fetch: http.fetchFn,
@@ -52,8 +63,8 @@ describe('artifactModel', () => {
       { body: STREAM },
     ])
     const model = artifactModel({
-      provider: EAuthProvider.Anthropic,
-      kind: EAuthKind.Oauth,
+      provider: 'anthropic',
+      kind: 'oauth',
       token: 'stale',
       model: 'claude-sonnet-4-6',
       fetch: http.fetchFn,
@@ -66,8 +77,8 @@ describe('artifactModel', () => {
   test('rejects a provider it cannot build', () => {
     expect(() =>
       artifactModel({
-        provider: EAuthProvider.Typesafe,
-        kind: EAuthKind.ApiKey,
+        provider: 'typesafe',
+        kind: 'api-key',
         token: 'x',
         model: 'm',
       }),

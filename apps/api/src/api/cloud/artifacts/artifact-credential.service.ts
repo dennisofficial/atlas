@@ -10,6 +10,8 @@ import { db } from '@dltech/atlas-db'
 import { Inject, Injectable } from '@nestjs/common'
 
 import { ArtifactAiCredentialError, ArtifactCredentialResolver } from '../../../agent'
+import { ArtifactBlobStore } from './artifact-blob-store'
+import { liveVersionOf } from './artifact-route'
 
 const declaredOf = (raw: unknown): Record<string, string> => {
   try {
@@ -23,6 +25,7 @@ const declaredOf = (raw: unknown): Record<string, string> => {
 @Injectable()
 export class ArtifactCredentialService {
   constructor(
+    private readonly blobs: ArtifactBlobStore,
     @Inject(ArtifactCredentialResolver) private readonly resolver: ArtifactCredentialResolver,
   ) {}
 
@@ -34,13 +37,14 @@ export class ArtifactCredentialService {
         'no artifact has this subdomain',
       )
     }
+    const live = await liveVersionOf({ blobs: this.blobs, id: artifact.subdomain })
     const version =
-      artifact.currentVersion > 0
-        ? await db.orm.public.ArtifactVersion.first({
+      live === 0
+        ? null
+        : await db.orm.public.ArtifactVersion.first({
             artifactId: artifact.id,
-            version: artifact.currentVersion,
+            version: live,
           })
-        : null
     const declared = declaredOf(version?.spec)
     if (Object.keys(declared).length === 0) {
       throw new ArtifactAiCredentialError(

@@ -133,6 +133,35 @@ describe('parseSpec ai env', () => {
       }),
     ).toThrow(ArtifactSpecError)
   })
+
+  it.each([
+    {
+      name: 'the account id first',
+      env: { CODEX_TOKEN_ACCOUNT_ID: 'gateway', CODEX_TOKEN: 'openai:oauth' },
+    },
+    {
+      name: 'the account id last',
+      env: { CODEX_TOKEN: 'openai:oauth', CODEX_TOKEN_ACCOUNT_ID: 'gateway' },
+    },
+    {
+      name: 'a non-openai name an account id could shadow',
+      env: { CLAUDE_TOKEN_ACCOUNT_ID: 'gateway', CLAUDE_TOKEN: 'anthropic:oauth' },
+    },
+  ])('rejects an account id name that shadows a declared name, $name', ({ env }) => {
+    expect(() =>
+      parseSpec({ runtime: 'worker', worker: { main: '_worker/index.js' }, ai: { env } }),
+    ).toThrow(ArtifactSpecError)
+  })
+
+  it('accepts an account id name whose prefix is not declared', () => {
+    const spec = parseSpec({
+      runtime: 'worker',
+      worker: { main: '_worker/index.js' },
+      ai: { env: { CODEX_TOKEN: 'openai:oauth', CODEX_ACCOUNT_ID: 'gateway' } },
+    })
+
+    expect(spec.ai?.env).toEqual({ CODEX_TOKEN: 'openai:oauth', CODEX_ACCOUNT_ID: 'gateway' })
+  })
 })
 
 describe('specHash', () => {

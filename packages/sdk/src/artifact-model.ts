@@ -2,6 +2,7 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import {
   CredentialPort,
   EAuthKind,
+  EFFORT_LADDER,
   EEffort,
   toAccountId,
   type Credential,
@@ -10,18 +11,21 @@ import {
 import { createProviderModel } from '@dltech/atlas-model-runtime'
 
 export type ArtifactModelArgs = {
-  provider: EAuthProvider
-  kind: EAuthKind
+  provider: `${EAuthProvider}`
+  kind: `${EAuthKind}`
   token: string
   model: string
-  accountId?: string
-  effort?: EEffort
-  fetch?: typeof fetch
+  accountId?: string | undefined
+  effort?: `${EEffort}`
+  fetch?: typeof fetch | undefined
 }
 
 const UNKNOWN_EXPIRY = '9999-12-31T00:00:00.000Z'
 
 const STATIC_ACCOUNT_ID = 'artifact'
+
+const effortOf = (effort: `${EEffort}` | undefined): EEffort =>
+  EFFORT_LADDER.find((rung) => rung === effort) ?? EEffort.Medium
 
 const credentialOf = (args: ArtifactModelArgs): Credential =>
   args.kind === EAuthKind.Oauth
@@ -47,7 +51,7 @@ export function artifactModel(args: ArtifactModelArgs): LanguageModelV4 {
   return createProviderModel({
     ref: { providerId: args.provider, modelId: args.model },
     credentials,
-    effort: () => args.effort ?? EEffort.Medium,
+    effort: () => effortOf(args.effort),
     ...(args.fetch === undefined ? {} : { fetch: args.fetch }),
   })
 }

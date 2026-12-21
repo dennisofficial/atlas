@@ -1,16 +1,19 @@
 import { describe, expect, mock, test } from 'bun:test'
 
 import { loadArtifactAiEnv } from '../ai-env'
+import { fakeFetchOf } from './host-fixtures'
 
 type Reply = () => Response
 
-const fetchOf = (replies: Reply[], at: { count: number }): typeof fetch =>
-  (async () => {
-    const reply = replies[Math.min(at.count, replies.length - 1)]
-    at.count += 1
-    if (reply === undefined) throw new Error('no reply queued')
-    return reply()
-  }) as unknown as typeof fetch
+const fetchOf = (args: { replies: Reply[]; at: { count: number } }): typeof fetch =>
+  fakeFetchOf({
+    impl: async () => {
+      const reply = args.replies[Math.min(args.at.count, args.replies.length - 1)]
+      args.at.count += 1
+      if (reply === undefined) throw new Error('no reply queued')
+      return reply()
+    },
+  })
 
 const valuesReply =
   (values: Record<string, string>, expiresAt?: string): Reply =>
@@ -19,19 +22,19 @@ const valuesReply =
       status: 200,
     })
 
-const envCallOf = (
-  subdomain: string,
-  now: { ms: number },
-  at: { count: number },
-  replies: Reply[],
-) =>
+const envCallOf = (args: {
+  subdomain: string
+  now: { ms: number }
+  at: { count: number }
+  replies: Reply[]
+}) =>
   loadArtifactAiEnv({
-    subdomain,
+    subdomain: args.subdomain,
     names: ['GATEWAY_KEY'],
     origin: 'https://api.test',
     secret: 'host-secret',
-    now: () => now.ms,
-    fetchFn: fetchOf(replies, at),
+    now: () => args.now.ms,
+    fetchFn: fetchOf({ replies: args.replies, at: args.at }),
   })
 
 describe('loadArtifactAiEnv', () => {
@@ -40,9 +43,9 @@ describe('loadArtifactAiEnv', () => {
     const at = { count: 0 }
     const replies = [valuesReply({ GATEWAY_KEY: 'gw-1' }), valuesReply({ GATEWAY_KEY: 'gw-2' })]
 
-    const first = await envCallOf('cache-reuse', now, at, replies)
+    const first = await envCallOf({ subdomain: 'cache-reuse', now, at, replies })
     now.ms = 30_000
-    const second = await envCallOf('cache-reuse', now, at, replies)
+    const second = await envCallOf({ subdomain: 'cache-reuse', now, at, replies })
 
     expect(first).toEqual({ GATEWAY_KEY: 'gw-1' })
     expect(second).toEqual({ GATEWAY_KEY: 'gw-1' })
@@ -54,9 +57,9 @@ describe('loadArtifactAiEnv', () => {
     const at = { count: 0 }
     const replies = [valuesReply({ GATEWAY_KEY: 'gw-1' }), valuesReply({ GATEWAY_KEY: 'gw-2' })]
 
-    await envCallOf('cache-expire', now, at, replies)
+    await envCallOf({ subdomain: 'cache-expire', now, at, replies })
     now.ms = 60_000
-    const second = await envCallOf('cache-expire', now, at, replies)
+    const second = await envCallOf({ subdomain: 'cache-expire', now, at, replies })
 
     expect(second).toEqual({ GATEWAY_KEY: 'gw-2' })
     expect(at.count).toBe(2)
@@ -77,7 +80,7 @@ describe('loadArtifactAiEnv', () => {
         origin: 'https://api.test',
         secret: 'host-secret',
         now: () => now.ms,
-        fetchFn: fetchOf(replies, at),
+        fetchFn: fetchOf({ replies, at }),
       })
 
     await call()
@@ -102,7 +105,7 @@ describe('loadArtifactAiEnv', () => {
         origin: 'https://api.test',
         secret: 'host-secret',
         now: () => 0,
-        fetchFn: (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch,
+        fetchFn: fakeFetchOf({ impl: async () => new Response('nope', { status: 500 }) }),
       })
 
       expect(values).toEqual({})
@@ -120,8 +123,8 @@ describe('loadArtifactAiEnv', () => {
       valuesReply({ GATEWAY_KEY: 'gw' }),
     ]
 
-    await envCallOf('failure-retry', now, at, replies)
-    const second = await envCallOf('failure-retry', now, at, replies)
+    await envCallOf({ subdomain: 'failure-retry', now, at, replies })
+    const second = await envCallOf({ subdomain: 'failure-retry', now, at, replies })
 
     expect(second).toEqual({ GATEWAY_KEY: 'gw' })
     expect(at.count).toBe(2)

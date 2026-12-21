@@ -7,23 +7,27 @@ import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime
 
 import { ArtifactCredentialResolver } from '../../../agent'
 import { ArtifactCredentialService } from './artifact-credential.service'
+import { EBuildStatus } from './artifact-versions'
 import {
   HOST_SECRET,
   NOW,
   OWNER,
   controllerOf,
+  fixtureBlobs,
   fixtureCipher,
   grantFetch,
   seedAccount,
   seedActive,
   seedArtifact,
   seedConnection,
+  seedNewerVersion,
   serviceOf,
 } from './artifact-credential.fixture'
 
 useTestDatabase()
 
 beforeEach(async () => {
+  fixtureBlobs.reset()
   await seedUser({ db, id: OWNER })
 })
 
@@ -104,9 +108,49 @@ describe('artifact ai env', () => {
       },
     })
 
-    const answer = await new ArtifactCredentialService(resolver).handle(envOf())
+    const answer = await new ArtifactCredentialService(fixtureBlobs, resolver).handle(envOf())
 
     expect(answer.values).toEqual({ GATEWAY_KEY: 'gw-key' })
+  })
+
+  it('reads the live version while a newer build is open', async () => {
+    await seedArtifact({ env: { GATEWAY_KEY: 'gateway' } })
+    await seedNewerVersion({
+      version: 2,
+      status: EBuildStatus.Building,
+      env: { OTHER_KEY: 'gateway' },
+    })
+    await seedAccount({ id: 'gw', provider: 'gateway', kind: 'api-key', apiKey: 'gw-key' })
+    await seedActive({ provider: 'gateway', accountId: 'gw' })
+
+    const answer = await serviceOf(grantFetch().fetchFn).handle(envOf())
+
+    expect(answer.values).toEqual({ GATEWAY_KEY: 'gw-key' })
+  })
+
+  it('reads the live version after a newer push failed', async () => {
+    await seedArtifact({ env: { GATEWAY_KEY: 'gateway' } })
+    await seedNewerVersion({
+      version: 2,
+      status: EBuildStatus.Failed,
+      env: { OTHER_KEY: 'gateway' },
+    })
+    await seedAccount({ id: 'gw', provider: 'gateway', kind: 'api-key', apiKey: 'gw-key' })
+    await seedActive({ provider: 'gateway', accountId: 'gw' })
+
+    const answer = await serviceOf(grantFetch().fetchFn).handle(envOf())
+
+    expect(answer.values).toEqual({ GATEWAY_KEY: 'gw-key' })
+  })
+
+  it('declares nothing while no version is live yet', async () => {
+    await seedArtifact({ env: { GATEWAY_KEY: 'gateway' } })
+    await seedNewerVersion({ version: 2, status: EBuildStatus.Building })
+    fixtureBlobs.reset()
+
+    await expect(serviceOf(grantFetch().fetchFn).handle(envOf())).rejects.toMatchObject({
+      code: EArtifactAiError.NotDeclared,
+    })
   })
 })
 

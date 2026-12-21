@@ -39,7 +39,7 @@ route resolution and the file selection. The API and the serving worker agree th
 - `artifactSpecSchema` validates `artifact.json` (`SPEC_FILE_NAME`). The default runtime is `static`. For `worker`, put `worker.main` under `_worker/` (`WORKER_DIRECTORY`).
 - A `build` needs `cmd` and a relative `outDir` below the artifact root. It uses `node22` and can run `install` first. `timeoutSec` defaults to 300 and accepts 10 through 900.
 - `serve.spa` defaults to `false`. An optional `serve.notFound` names a relative path. Both `publish.include` and `publish.exclude` default to empty lists.
-- `ai.env` maps env var names to `<provider>` or `<provider>:<kind>`. `ai` requires `runtime: "worker"`. Names match `^[A-Z_][A-Z0-9_]*$` and must not clash with the host bindings `STORAGE`, `ASSETS`, `REALTIME` or `ARTIFACT`. The provider is a reachable `EAuthProvider` and the kind is an `EAuthKind` the provider allows. `parseSpec` refuses an unknown provider or a kind the provider does not offer.
+- `ai.env` maps env var names to `<provider>` or `<provider>:<kind>`. `ai` requires `runtime: "worker"`. Names match `^[A-Z_][A-Z0-9_]*$` and must not clash with the host bindings `STORAGE`, `ASSETS`, `REALTIME` or `ARTIFACT`. A name must not be another declared name's `<NAME>_ACCOUNT_ID` companion, because the host would overwrite it. The provider is a reachable `EAuthProvider` and the kind is an `EAuthKind` the provider allows. `parseSpec` refuses an unknown provider or a kind the provider does not offer.
 
 ### Declare and read artifact AI env
 

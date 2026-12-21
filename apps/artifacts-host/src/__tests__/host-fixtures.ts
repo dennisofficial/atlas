@@ -147,6 +147,10 @@ export type FakeStubs = ArtifactRuntimeStubs & {
 
 export type FakeRoom = { binding: string; key: string; fetch(request: Request): Promise<Response> }
 
+export const fakeFetchOf = (args: {
+  impl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+}): typeof fetch => Object.assign(args.impl, { preconnect: () => {} })
+
 export const fakeRoomOf = ({ key, response }: { key: string; response?: Response }): FakeRoom => ({
   binding: 'room',
   key,

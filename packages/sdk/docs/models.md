@@ -234,15 +234,16 @@ const model = artifactModel({
   kind: 'oauth',
   token: env.CLAUDE_TOKEN,
   model: 'claude-sonnet-4-5',
-  effort: EEffort.Medium,
+  effort: 'medium',
 })
 ```
 
-- `provider` picks the model runtime adapter; `model` is that provider's model id, and for `gateway` it is the gateway model id.
-- `kind` says whether `token` is an OAuth access token or an API key.
+- `provider` and `kind` are the plain strings your `artifact.json` already uses: `anthropic`, `openai`, `openrouter`, `inference`, `gateway` or `typesafe`, and `oauth` or `api-key`.
+- `model` is that provider's model id, and for `gateway` it is the gateway model id.
 - `token` is the value of a name the artifact declared under `ai.env` in `artifact.json`.
 - `accountId` is the provider account id, such as the ChatGPT account id for `openai:oauth` (`env.<NAME>_ACCOUNT_ID`).
-- `effort` defaults to `EEffort.Medium`. `fetch` overrides the provider transport, which tests use.
+- `effort` is a plain string such as `'medium'` (the default) or `'high'`.
+- `fetch` overrides the provider transport, which tests use.
 
 Atlas keeps the token current in the worker env, so the helper never refreshes or rotates. A provider refusal is rethrown. For a plain API key, skip the helper: `createGateway({ apiKey: env.AI_GATEWAY_API_KEY })`.
 

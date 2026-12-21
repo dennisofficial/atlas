@@ -17,12 +17,12 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
         summary:
           'The `artifactModel` options: the `provider`, its `kind`, the `token` from `env`, the provider `model` id, and optional `accountId`, `effort` and `fetch`.',
         members: {
-          provider: 'The provider whose model to build.',
-          kind: 'Whether the token is an OAuth access token or an API key.',
+          provider: 'The provider whose model to build, such as `anthropic`.',
+          kind: 'Whether the token is an OAuth access token (`oauth`) or an API key (`api-key`).',
           token: 'The value the worker read from its env, such as `env.CLAUDE_TOKEN`.',
           model: "The model id for the credential's provider.",
           accountId: 'The provider account id, such as the ChatGPT account id for `openai:oauth`.',
-          effort: 'The reasoning effort, medium by default.',
+          effort: 'The reasoning effort as a plain string, such as `medium`, its default.',
           fetch: 'The provider transport, for tests.',
         },
       },

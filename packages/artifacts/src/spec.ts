@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { isArtifactAiEnvName, ARTIFACT_AI_ENV_RESERVED_NAMES } from '@dltech/atlas-core'
 
-import { credentialNameOf } from './ai-credential'
+import { ARTIFACT_AI_ACCOUNT_ID_SUFFIX, credentialNameOf } from './ai-credential'
 import { hashOf } from './hash'
 
 export const SPEC_FILE_NAME = 'artifact.json'
@@ -53,6 +53,14 @@ const workerSchema = z.object({
   ),
 })
 
+const shadowedNameOf = (args: { env: Record<string, string>; name: string }): string | null => {
+  const declared = Object.keys(args.env)
+  if (declared.includes(`${args.name}${ARTIFACT_AI_ACCOUNT_ID_SUFFIX}`)) return args.name
+  if (!args.name.endsWith(ARTIFACT_AI_ACCOUNT_ID_SUFFIX)) return null
+  const prefix = args.name.slice(0, -ARTIFACT_AI_ACCOUNT_ID_SUFFIX.length)
+  return declared.includes(prefix) ? prefix : null
+}
+
 const aiSchema = z.object({ env: z.record(z.string(), z.string()) }).superRefine((ai, ctx) => {
   if (Object.keys(ai.env).length === 0) {
     ctx.addIssue({
@@ -76,6 +84,14 @@ const aiSchema = z.object({ env: z.record(z.string(), z.string()) }).superRefine
         path: ['env', name],
         message:
           'ai.env values must be "<provider>" or "<provider>:<kind>" for a reachable provider and an allowed kind',
+      })
+    }
+    const shadowed = shadowedNameOf({ env: ai.env, name })
+    if (shadowed !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['env', name],
+        message: `ai.env ${name} would be overwritten by the ${shadowed} account id Atlas sets, because ${shadowed} is also declared`,
       })
     }
   }
