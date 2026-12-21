@@ -100,6 +100,22 @@ describe('ToolCallCard', () => {
     expect(document.body.textContent).toContain('Denied rm -rf build')
   })
 
+  it('keeps a denied call closed', () => {
+    render(
+      <ToolCallCard
+        view={aShellView({
+          state: ECallState.Denied,
+          tone: ETone.Denied,
+          failed: true,
+          detail: { kind: EDetail.Reason, lines: ['You denied this command.'] },
+        })}
+        formatter={cloudCardFormatter}
+      />,
+    )
+    const content = document.querySelector('[data-part="content"]')
+    expect(content === null || content.hasAttribute('hidden')).toBe(true)
+  })
+
   it('answers an approval through onDecision', () => {
     const decisions: ToolDecision[] = []
     const onDecision = mock((decision: ToolDecision) => decisions.push(decision))

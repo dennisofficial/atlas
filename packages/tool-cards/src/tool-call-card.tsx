@@ -112,7 +112,7 @@ export function ToolCallCard({
         <ToolCall.Root
           view={view}
           formatter={formatter}
-          defaultOpen={defaultOpen ?? (view.failed || hasDiff)}
+          defaultOpen={defaultOpen ?? (view.state === ECallState.Failed || hasDiff)}
           open={open}
           onOpenChange={onOpenChange}
           onDecision={onDecision}
