@@ -220,7 +220,7 @@ const credential = await env.AI.credential('gateway')
 
 An OAuth answer is `{ provider, kind: 'oauth', accountId, accessToken, expiresAt, providerAccountId? }`. An API-key answer is `{ provider, kind: 'api-key', accountId, apiKey }`. A name the live spec did not declare fails.
 - `env.AI.refresh(credential)` forces a fresh OAuth token after the provider refused the one the worker held. It mirrors the agent's credential port: discard the credential and re-issue with the rejected access token.
-- `env.AI.rotate(credential)` moves the active account exactly as the agent does when an account runs out of quota. It answers the next credential, or fails with `ai-rotation-exhausted` when no other account of that provider and kind is left.
+- `env.AI.rotate(credential)` moves to the next account of the same provider and kind, as the agent does when an account runs out of quota. When the credential came from the active account, the active pointer moves too. It answers the next credential, or fails with `ai-rotation-exhausted` when no other account of that provider and kind is left.
 
 Errors carry a stable `code`: `ai-credential-not-declared`, `ai-credential-missing`, `ai-credential-expired`, `ai-rotation-exhausted`, `ai-credential-invalid`, `ai-artifact-not-found` and `ai-credential-unavailable`.
 

@@ -85,7 +85,7 @@ const model = artifactModel({
 })
 ```
 
-`credential` is one name the artifact's `artifact.json` declared. The model reads the credential on each call, calls `env.AI.refresh` when the server refuses it, and calls `env.AI.rotate` on a credential-scoped quota failure and retries once per remaining account before any output streams. A plain API-key user can instead read the key directly: `(await env.AI.credential('gateway')).apiKey`. See [Artifact AI credentials](./docs/models.md#artifact-ai-credentials).
+`credential` is one name the artifact's `artifact.json` declared. The model reads the credential and reuses it for up to 60 seconds, calls `env.AI.refresh` when the server refuses it, and calls `env.AI.rotate` on a credential-scoped quota failure and retries once per remaining account before any output streams. A plain API-key user can instead read the key directly: `(await env.AI.credential('gateway')).apiKey`. See [Artifact AI credentials](./docs/models.md#artifact-ai-credentials).
 
 ### Run an agent
 

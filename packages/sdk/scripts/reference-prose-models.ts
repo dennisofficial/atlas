@@ -62,13 +62,14 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'ArtifactModelArgs',
         summary:
-          'The `artifactModel` options: the `ai` stub, the declared `credential` name, the provider `model` id, and optional `effort` and `fetch`.',
+          'The `artifactModel` options: the `ai` stub, the declared `credential` name, the provider `model` id, and optional `effort`, `fetch` and `now`.',
         members: {
           ai: 'The worker `env.AI` stub.',
           credential: 'One declared `<provider>` or `<provider>:<kind>` name.',
           model: "The model id for the credential's provider.",
           effort: 'The reasoning effort, medium by default.',
           fetch: 'The provider transport, for tests.',
+          now: 'The clock that times credential reuse, for tests.',
         },
       },
       {

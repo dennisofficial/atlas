@@ -241,7 +241,7 @@ const model = artifactModel({
 - `credential` is one `<provider>` or `<provider>:<kind>` name the artifact declared. The provider picks the model runtime adapter; `model` is that provider's model id, and for `gateway` it is the gateway model id.
 - `effort` defaults to `EEffort.Medium`. `fetch` overrides the provider transport, which tests use.
 
-On each model call the helper reads the credential. When the provider refuses it, the runtime's credential retry calls `env.AI.refresh` and retries with the new token. On a credential-scoped quota failure it calls `env.AI.rotate` and retries, once per remaining account, only before output has streamed; when no account is left it rethrows the provider failure.
+The helper reads the credential and reuses it for up to 60 seconds, and never past an OAuth token's expiry, so a change in the account settings reaches the artifact within a minute. When the provider refuses it, the runtime's credential retry calls `env.AI.refresh` and retries with the new token. On a credential-scoped quota failure it calls `env.AI.rotate` and retries, once per remaining account, only before output has streamed; when no account is left it rethrows the provider failure.
 
 For a plain API key, skip the helper: `createGateway({ apiKey: (await env.AI.credential('gateway')).apiKey })`.
 

@@ -41,7 +41,10 @@ export type ArtifactModelArgs = {
   model: string
   effort?: EEffort
   fetch?: typeof fetch
+  now?: () => number
 }
+
+const CREDENTIAL_REUSE_MS = 60_000
 
 const credentialOf = (wire: ArtifactAiCredential): Credential =>
   wire.kind === 'oauth'
@@ -79,21 +82,33 @@ export function artifactModel(args: ArtifactModelArgs): LanguageModelV4 {
   const name = parseArtifactAiCredential(args.credential)
   if (name === undefined) throw new Error(`unknown artifact ai credential ${args.credential}`)
   const providerId = name.provider
-  const state: { current: ArtifactAiCredential | undefined; tried: string[] } = {
-    current: undefined,
-    tried: [],
+  const now = args.now ?? Date.now
+  const state: {
+    current: ArtifactAiCredential | undefined
+    readAtMs: number
+  } = { current: undefined, readAtMs: 0 }
+
+  const reusable = (credential: ArtifactAiCredential): boolean => {
+    const at = now()
+    if (at - state.readAtMs >= CREDENTIAL_REUSE_MS) return false
+    return credential.kind === 'api-key' || Date.parse(credential.expiresAt) > at
+  }
+
+  const remember = (credential: ArtifactAiCredential): ArtifactAiCredential => {
+    state.current = credential
+    state.readAtMs = now()
+    return credential
   }
 
   const current = async (): Promise<ArtifactAiCredential> => {
-    if (state.current !== undefined) return state.current
-    state.current = await args.ai.credential(args.credential)
-    return state.current
+    if (state.current !== undefined && reusable(state.current)) return state.current
+    return remember(await args.ai.credential(args.credential))
   }
 
   const credentials: CredentialPort = {
     read: async () => credentialOf(await current()),
     discard: async () => {
-      state.current = await args.ai.refresh(await current())
+      remember(await args.ai.refresh(await current()))
     },
   }
 
@@ -104,44 +119,38 @@ export function artifactModel(args: ArtifactModelArgs): LanguageModelV4 {
     ...(args.fetch === undefined ? {} : { fetch: args.fetch }),
   })
 
-  const rotate = async (): Promise<boolean> => {
+  const rotate = async (tried: string[]): Promise<boolean> => {
     const present = state.current
     if (present === undefined) return false
-    const tried = [...state.tried, present.accountId]
+    tried.push(present.accountId)
     try {
-      state.current = await args.ai.rotate(present, tried)
+      const next = await args.ai.rotate(present, [...tried])
+      if (tried.includes(next.accountId)) return false
+      remember(next)
+      return true
     } catch {
       return false
     }
-    state.tried = tried
-    return true
   }
 
-  const retryable = async (error: unknown): Promise<boolean> =>
-    quotaFailureOf({ error, providerId, modelId: args.model }) && (await rotate())
+  const withRotation = async <Result>(call: () => PromiseLike<Result>): Promise<Result> => {
+    const tried: string[] = []
+    for (;;) {
+      try {
+        return await call()
+      } catch (error) {
+        const quota = quotaFailureOf({ error, providerId, modelId: args.model })
+        if (!quota || !(await rotate(tried))) throw error
+      }
+    }
+  }
 
   return {
     specificationVersion: base.specificationVersion,
     provider: base.provider,
     modelId: base.modelId,
     supportedUrls: base.supportedUrls,
-    doGenerate: async (options) => {
-      for (;;) {
-        try {
-          return await base.doGenerate(options)
-        } catch (error) {
-          if (!(await retryable(error))) throw error
-        }
-      }
-    },
-    doStream: async (options) => {
-      for (;;) {
-        try {
-          return await base.doStream(options)
-        } catch (error) {
-          if (!(await retryable(error))) throw error
-        }
-      }
-    },
+    doGenerate: (options) => withRotation(() => base.doGenerate(options)),
+    doStream: (options) => withRotation(() => base.doStream(options)),
   }
 }

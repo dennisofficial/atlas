@@ -212,7 +212,7 @@ jobs:
           DOTENV_PRIVATE_KEY_PRODUCTION_ENC: ${{ secrets.ARTIFACTS_HOST_DOTENV_PRIVATE_KEY }}
 
       - name: push the shared secret into the host worker
-        run: echo "$ARTIFACTS_HOST_SECRET" | ../../node_modules/.bin/wrangler secret put ARTIFACTS_HOST_SECRET
+        run: echo "$ARTIFACTS_HOST_SECRET" | bunx wrangler secret put ARTIFACTS_HOST_SECRET
 
       - name: deploy the worker in front of *.byatlas.site
         run: bun run deploy

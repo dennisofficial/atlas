@@ -67,29 +67,40 @@ export class ArtifactRealtime extends WorkerEntrypoint<ArtifactHostEnv, Artifact
   }
 }
 
+const callFor = (args: {
+  env: ArtifactHostEnv
+  request: ArtifactAiCredentialRequest
+}): Promise<ArtifactAiCredential> =>
+  callArtifactAi({
+    origin: args.env.ATLAS_API_ORIGIN,
+    secret: args.env.ARTIFACTS_HOST_SECRET,
+    request: args.request,
+  })
+
 export class ArtifactAI extends WorkerEntrypoint<ArtifactHostEnv, ArtifactAIProps> {
   async credential(name: string): Promise<ArtifactAiCredential> {
-    return await this.call({ action: 'read', subdomain: this.ctx.props.subdomain, name })
-  }
-
-  async refresh(credential: ArtifactAiCredential): Promise<ArtifactAiCredential> {
-    return await this.call({ action: 'refresh', subdomain: this.ctx.props.subdomain, credential })
-  }
-
-  async rotate(credential: ArtifactAiCredential, tried?: string[]): Promise<ArtifactAiCredential> {
-    return await this.call({
-      action: 'rotate',
-      subdomain: this.ctx.props.subdomain,
-      credential,
-      ...(tried === undefined ? {} : { tried }),
+    return await callFor({
+      env: this.env,
+      request: { action: 'read', subdomain: this.ctx.props.subdomain, name },
     })
   }
 
-  private async call(request: ArtifactAiCredentialRequest): Promise<ArtifactAiCredential> {
-    return await callArtifactAi({
-      origin: this.env.ATLAS_API_ORIGIN,
-      secret: this.env.ARTIFACTS_HOST_SECRET,
-      request,
+  async refresh(credential: ArtifactAiCredential): Promise<ArtifactAiCredential> {
+    return await callFor({
+      env: this.env,
+      request: { action: 'refresh', subdomain: this.ctx.props.subdomain, credential },
+    })
+  }
+
+  async rotate(credential: ArtifactAiCredential, tried?: string[]): Promise<ArtifactAiCredential> {
+    return await callFor({
+      env: this.env,
+      request: {
+        action: 'rotate',
+        subdomain: this.ctx.props.subdomain,
+        credential,
+        ...(tried === undefined ? {} : { tried }),
+      },
     })
   }
 }

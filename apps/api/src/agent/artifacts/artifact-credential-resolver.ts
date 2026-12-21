@@ -8,6 +8,7 @@ import {
   declaresArtifactAiCredentialKind,
   declaresArtifactAiName,
   isChosenAccount,
+  nextRotationAccountOf,
   parseArtifactAiCredential,
   chooseArtifactAiAccount,
   type EAuthProvider,
@@ -155,18 +156,25 @@ export class ArtifactCredentialResolver {
       })
     )
       throw notDeclared()
-    const next = await rotateActiveAccount({
-      db: this.args.db,
-      userId: input.userId,
-      provider,
-      fromAccountId: input.credential.accountId,
-      tried: input.tried ?? [],
-    })
-    if (next === undefined) throw rotationExhausted()
-    return await this.credentialForName({
-      userId: input.userId,
-      name: { provider, kind: input.credential.kind },
-    })
+    const rows = await this.rows(input.userId)
+    const fromAccountId = input.credential.accountId
+    const tried = [...(input.tried ?? []), fromAccountId]
+    const next = nextRotationAccountOf({ accounts: rows.accounts, fromAccountId, tried })
+    if (next === undefined || next.provider !== provider) throw rotationExhausted()
+    const nextKind = next.kind === EAuthKind.Oauth ? EAuthKind.Oauth : EAuthKind.ApiKey
+    if (!declaresArtifactAiCredentialKind({ declared: input.declared, provider, kind: nextKind }))
+      throw rotationExhausted()
+    const active = rows.active.find((entry) => entry.provider === provider)
+    if (active?.accountId === fromAccountId) {
+      await rotateActiveAccount({
+        db: this.args.db,
+        userId: input.userId,
+        provider,
+        fromAccountId,
+        tried,
+      })
+    }
+    return await this.credentialForRow({ userId: input.userId, row: next })
   }
 
   private async rows(userId: string): Promise<AccountRows> {
@@ -191,17 +199,24 @@ export class ArtifactCredentialResolver {
     if (!isChosenAccount(choice)) throw missing()
     const entry = parsed.find((candidate) => candidate.account.id === choice.account.id)
     if (entry === undefined) throw missing()
+    return await this.credentialForRow({ userId: input.userId, row: entry.row })
+  }
+
+  private async credentialForRow(input: {
+    userId: string
+    row: SealedAccountRowLike
+  }): Promise<ArtifactAiCredential> {
     const credential = accountCredentialOf({
-      row: entry.row,
+      row: input.row,
       unseal: (sealed) => this.args.cipher.decrypt(sealed),
     })
     if (credential === undefined) throw missing()
-    const provider = providerOf(entry.row.provider)
+    const provider = providerOf(input.row.provider)
     if (credential.kind === 'api-key') {
       return {
         provider,
         kind: EAuthKind.ApiKey,
-        accountId: entry.row.id,
+        accountId: input.row.id,
         apiKey: credential.apiKey,
       }
     }
@@ -210,7 +225,7 @@ export class ArtifactCredentialResolver {
       userId: input.userId,
       connectionId: credential.connectionId,
     })
-    return oauthOf({ provider, accountId: entry.row.id, issued })
+    return oauthOf({ provider, accountId: input.row.id, issued })
   }
 }
 

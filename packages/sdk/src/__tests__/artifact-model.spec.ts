@@ -48,7 +48,7 @@ const oauthOf = (token: string, accountId = 'acc-1'): ArtifactAiCredential => ({
   kind: EAuthKind.Oauth,
   accountId,
   accessToken: token,
-  expiresAt: '2026-12-22T00:00:00.000Z',
+  expiresAt: '2099-01-01T00:00:00.000Z',
 })
 
 const apiKeyOf = (key: string): ArtifactAiCredential => ({
@@ -203,6 +203,53 @@ describe('artifactModel', () => {
 
     await expect(model.doStream(CALL_OPTIONS)).rejects.toMatchObject({ statusCode: 402 })
     expect(ai.rotated).toHaveLength(1)
+  })
+
+  test('stops rotating when the next account was already tried', async () => {
+    const http = fakeFetch([
+      {
+        status: 402,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'error',
+          error: { type: 'invalid_request_error', message: 'payment required' },
+        }),
+      },
+    ])
+    const ai = fakeAi({
+      credential: oauthOf('first', 'acc-1'),
+      rotated: oauthOf('first', 'acc-1'),
+    })
+    const model = artifactModel({
+      ai,
+      credential: 'anthropic:oauth',
+      model: 'claude-sonnet-4-6',
+      fetch: http.fetchFn,
+    })
+
+    await expect(model.doStream(CALL_OPTIONS)).rejects.toMatchObject({ statusCode: 402 })
+    expect(ai.rotated).toHaveLength(1)
+  })
+
+  test('reads the credential again once the reuse window has passed', async () => {
+    const http = fakeFetch([{ body: STREAM }])
+    const ai = fakeAi({ credential: apiKeyOf('sk-ant-1') })
+    const clock = { ms: 0 }
+    const model = artifactModel({
+      ai,
+      credential: 'anthropic:api-key',
+      model: 'claude-sonnet-4-6',
+      fetch: http.fetchFn,
+      now: () => clock.ms,
+    })
+
+    await drain((await model.doStream(CALL_OPTIONS)).stream)
+    clock.ms = 30_000
+    await drain((await model.doStream(CALL_OPTIONS)).stream)
+    clock.ms = 61_000
+    await drain((await model.doStream(CALL_OPTIONS)).stream)
+
+    expect(ai.credentialNames).toEqual(['anthropic:api-key', 'anthropic:api-key'])
   })
 
   test('rejects a credential the artifact did not declare', () => {
