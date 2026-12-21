@@ -1,9 +1,7 @@
 import { db } from '@dltech/atlas-db'
 
 import { EnvService } from '../../../_core/config/env/env.service'
-import { ArtifactCredentialResolver, SecretCipher } from '../../../agent'
-import { ModelTokenService } from '../../../agent/tokens/model-token-service'
-import { OauthConnectionStore } from '../../../agent/tokens/oauth-connection-store'
+import { SecretCipher, artifactCredentialResolverOf } from '../../../agent'
 import { ArtifactCredentialService } from './artifact-credential.service'
 import { ArtifactCredentialController } from './artifact-credential.controller'
 
@@ -127,16 +125,7 @@ export const grantFetch = () => {
 }
 
 const resolverOf = (fetchFn: ReturnType<typeof grantFetch>['fetchFn']) =>
-  new ArtifactCredentialResolver({
-    db,
-    cipher,
-    tokens: new ModelTokenService({
-      store: new OauthConnectionStore(db),
-      cipher,
-      now: () => NOW,
-      fetchFn,
-    }),
-  })
+  artifactCredentialResolverOf({ db, cipher, now: () => NOW, fetchFn })
 
 export const serviceOf = (fetchFn: ReturnType<typeof grantFetch>['fetchFn']) =>
   new ArtifactCredentialService(resolverOf(fetchFn))

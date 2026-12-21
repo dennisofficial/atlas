@@ -28,6 +28,7 @@ import { rotateActiveAccount } from '../model/account-rotation'
 import { ModelTokenService } from '../tokens/model-token-service'
 import { OauthConnectionStore } from '../tokens/oauth-connection-store'
 import type { IssuedModelToken } from '../tokens/oauth-types'
+import type { TokenFetch } from '../tokens/anthropic-token-endpoint'
 
 export class ArtifactAiCredentialError extends Error {
   constructor(
@@ -253,6 +254,8 @@ export class ArtifactCredentialResolver {
 export const artifactCredentialResolverOf = (args: {
   db: Db
   cipher: Pick<SecretCipher, 'encrypt' | 'decrypt'>
+  now?: (() => number) | undefined
+  fetchFn?: TokenFetch | undefined
 }): ArtifactCredentialResolver =>
   new ArtifactCredentialResolver({
     db: args.db,
@@ -260,5 +263,7 @@ export const artifactCredentialResolverOf = (args: {
     tokens: new ModelTokenService({
       store: new OauthConnectionStore(args.db),
       cipher: args.cipher,
+      now: args.now,
+      fetchFn: args.fetchFn,
     }),
   })

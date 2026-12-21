@@ -10,7 +10,7 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
     entry: { path: 'SKILL.md', digest: "041777e4fb0322001087db4b7b989dce04cfb0b19ea691d6c727258588e5f13a", sizeBytes: 5317 },
     files: [
       { path: "references/agents.md", digest: "62958dd1920d45ff42df52fadce5a74ef9e322515bec01bdd988c618986b1b0a", sizeBytes: 2589, isText: true },
-      { path: "references/artifacts.md", digest: "893a6d4e38599fa3eb8a9011c732d06118be6cef10714d0be8c3cc0739358310", sizeBytes: 3784, isText: true },
+      { path: "references/artifacts.md", digest: "676f4f5741e352cadb74e810ad698950df2d3f4e54ab863e66386aaa2d33c2ca", sizeBytes: 5323, isText: true },
       { path: "references/cloud-config.md", digest: "a85d7f839f2f6ba0a1d1ea6fafc0683a5efc16e54b65a0601af172eedc7420ef", sizeBytes: 4184, isText: true },
       { path: "references/cloud.md", digest: "2602b30d0c6d6f27031d41447f244c2731931fbf5744183f36edba350bea7a23", sizeBytes: 8493, isText: true },
       { path: "references/config.md", digest: "80806ed8cfe20058962ab011cdb45ad4270f8c1315cb03a2b5a5fdea8d4d6bc9", sizeBytes: 8971, isText: true },
