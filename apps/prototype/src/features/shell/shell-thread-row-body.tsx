@@ -5,6 +5,9 @@ import type { ReactNode } from 'react'
 import { SidebarMenuButton } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { PolledTag } from '@/features/repo-tracking/polled-tag'
+import { useRepoTracking } from '@/features/repo-tracking/repo-tracking-scope'
+
 import { type AppThread, EThreadStatus } from './fixtures/app'
 import { RowAction } from './shell-row-action'
 import { PrStateIcon, RunStatusIcon } from './shell-status-icon'
@@ -29,6 +32,9 @@ function hasPullRequest(thread: AppThread): boolean {
 
 export function ThreadRowBody({ thread, active, defaultCardOpen, trailing }: ThreadRowBodyProps) {
   const { onToggleArchive } = useThreadActions()
+  const tracking = useRepoTracking()
+  const polled =
+    thread.projectId !== null && hasPullRequest(thread) && tracking.isPolled(thread.projectId)
   const archived = thread.archived === true
   const handleArchive = () => onToggleArchive(thread.id)
   return (
@@ -49,6 +55,7 @@ export function ThreadRowBody({ thread, active, defaultCardOpen, trailing }: Thr
       >
         <RunStatusIcon status={thread.status} unread={thread.unread === true} />
         <PrStateIcon status={thread.status} />
+        {polled ? <PolledTag /> : null}
         <span>{thread.title}</span>
       </SidebarMenuButton>
       <div className="hidden shrink-0 items-center pr-1 group-hover/thread:flex group-data-popup-open/thread:flex">

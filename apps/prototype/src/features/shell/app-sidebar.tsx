@@ -44,6 +44,7 @@ export function AppSidebar({
             projectCardId={demo?.projectCardId}
             archivedThreadIds={demo?.archivedThreadIds}
             archivedBucketOpen={demo?.archivedBucketOpen}
+            polled={demo?.polled}
             pendingThread={pendingThread}
           />
         )}
