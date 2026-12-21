@@ -51,6 +51,8 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
+    "@tailwindcss/node": "^4.3.3",
+    "@tailwindcss/oxide": "^4.3.3",
     "@tailwindcss/postcss": "^4",
     "@types/bun": "latest",
     "@types/node": "^26.3.0",
