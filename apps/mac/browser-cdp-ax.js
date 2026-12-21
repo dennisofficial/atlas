@@ -117,19 +117,16 @@ export const axFrameOf = async ({
       const shown =
         name !== ''
           ? name
-          : cap({
-              text: childrenOf(node)
-                .map((child) => textOfNode(child))
-                .join(' '),
-              limit: NAME_LIMIT,
-            })
+          : cap({ text: childrenOf(node).map(textOfNode).join(' '), limit: NAME_LIMIT })
       const controls = controlsIn({ node, childrenOf })
-      const entry = place({ node, childDepth: controls.length > 1 ? depth + 1 : depth })
-      emitNode(node)
       const [only] = controls
-      if (controls.length === 1 && only !== undefined) {
+      const onlyName =
+        only === undefined ? '' : cap({ text: textOfNode(only), limit: NAME_LIMIT }) || shown
+      const merges = controls.length === 1 && onlyName.toLowerCase() === shown.toLowerCase()
+      const entry = place({ node, childDepth: merges ? depth : depth + 1 })
+      emitNode(node)
+      if (merges && only !== undefined) {
         const onlyRole = roleOf(only)
-        const onlyName = cap({ text: textOfNode(only), limit: NAME_LIMIT }) || shown
         consumed.add(only.nodeId)
         emitNode(only)
         push({
@@ -150,7 +147,7 @@ export const axFrameOf = async ({
         return
       }
       push({ depth, kind: 'heading', line: `heading "${shown}" ${mark}` })
-      if (controls.length > 1)
+      if (controls.length > 0)
         for (const child of childrenOf(node)) await walk({ node: child, depth: depth + 1 })
       entry.endIndex = items.length
       return

@@ -75,6 +75,16 @@ describe('snapshot', () => {
             ],
           },
           { role: 'heading', name: 'Plain', backend: 7, props: { level: 3 } },
+          {
+            role: 'heading',
+            name: 'Installation Permalink',
+            backend: 8,
+            props: { level: 2 },
+            children: [
+              { role: 'StaticText', name: 'Installation', backend: 9 },
+              { role: 'link', name: 'Permalink', backend: 10 },
+            ],
+          },
         ],
       },
     ])
@@ -88,6 +98,8 @@ describe('snapshot', () => {
       '  - link "Edit" @e2',
       '  - button "Delete" @e3',
       '- heading "Plain" [h3]',
+      '- heading "Installation Permalink" [h2]',
+      '  - link "Permalink" @e4',
     ])
     const clicked = await runBrowserAction({
       webContents: fake.contents,
