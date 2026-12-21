@@ -21,6 +21,8 @@ import {
   relativise,
   strings,
   targetOf,
+  toolViewOf,
+  type ToolView,
 } from '@dltech/atlas-client/transcript'
 import { stripAnsi } from '../../ansi'
 import { tailOfPath } from '../../paths'
@@ -281,46 +283,49 @@ function Diff(props: { call: ToolCall; inner: number; cwd: string }): React.Reac
 }
 
 export function ToolDetail(props: {
-  detail: EDetail
+  detail?: EDetail
+  view?: ToolView
   call: ToolCall
   inner: number
   cwd: string
   expand?: Expander
 }): React.ReactNode {
   const expand = props.expand ?? NOT_EXPANDABLE
-  if (props.detail === EDetail.None) return null
-  if (props.detail === EDetail.Diff) {
+  const kind =
+    props.view?.detail.kind ?? props.detail ?? toolViewOf({ call: props.call }).detail.kind
+  if (kind === EDetail.None) return null
+  if (kind === EDetail.Diff) {
     return <Diff call={props.call} inner={props.inner} cwd={props.cwd} />
   }
-  if (props.detail === EDetail.Created) {
+  if (kind === EDetail.Created) {
     return <ToolCreatedFile call={props.call} inner={props.inner} cwd={props.cwd} expand={expand} />
   }
-  if (props.detail === EDetail.Reason) {
+  if (kind === EDetail.Reason) {
     return <Reason call={props.call} inner={props.inner} expand={expand} />
   }
-  if (props.detail === EDetail.Image) {
+  if (kind === EDetail.Image) {
     return <ToolImage call={props.call} inner={props.inner} cwd={props.cwd} expand={expand} />
   }
-  if (props.detail === EDetail.File) {
+  if (kind === EDetail.File) {
     return <FileRead call={props.call} inner={props.inner} cwd={props.cwd} expand={expand} />
   }
-  if (props.detail === EDetail.Matches) {
+  if (kind === EDetail.Matches) {
     return <Matches call={props.call} inner={props.inner} expand={expand} />
   }
-  if (props.detail === EDetail.Paths) {
+  if (kind === EDetail.Paths) {
     return <Paths call={props.call} inner={props.inner} cwd={props.cwd} expand={expand} />
   }
-  if (props.detail === EDetail.Page) {
+  if (kind === EDetail.Page) {
     return <ToolPage call={props.call} inner={props.inner} expand={expand} />
   }
-  if (props.detail === EDetail.Results) {
+  if (kind === EDetail.Results) {
     return <ToolResults call={props.call} inner={props.inner} expand={expand} />
   }
-  if (props.detail === EDetail.Terminal) {
+  if (kind === EDetail.Terminal) {
     return <ToolTerminal call={props.call} inner={props.inner} expand={expand} />
   }
-  if (props.detail === EDetail.Plan) return <Plan call={props.call} inner={props.inner} />
-  if (props.detail === EDetail.Tests) {
+  if (kind === EDetail.Plan) return <Plan call={props.call} inner={props.inner} />
+  if (kind === EDetail.Tests) {
     return <Tests call={props.call} inner={props.inner} expand={expand} />
   }
   return <Output call={props.call} inner={props.inner} expand={expand} />

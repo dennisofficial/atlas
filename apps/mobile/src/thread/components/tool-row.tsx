@@ -1,9 +1,7 @@
 import {
-  callKindOf,
-  classify,
+  cloudElapsedOf,
   ECallKind,
-  ECallState,
-  formatElapsed,
+  toolViewOf,
   type ToolCall,
 } from '@dltech/atlas-client/transcript'
 import { radius, space } from '@dltech/atlas-ui/tokens'
@@ -40,8 +38,7 @@ import { agentIdOfSpawnCall } from '../session/agent-links'
 
 const OUTPUT_MAX_HEIGHT = 240
 
-const isOpen = (call: ToolCall): boolean =>
-  call.state === ECallState.Pending || call.state === ECallState.AwaitingApproval
+const isOpen = (call: ToolCall): boolean => toolViewOf({ call }).live
 
 const ICON_OF_KIND: Record<ECallKind, typeof FileText> = {
   [ECallKind.Shell]: Terminal,
@@ -53,14 +50,6 @@ const ICON_OF_KIND: Record<ECallKind, typeof FileText> = {
   [ECallKind.Agent]: Bot,
   [ECallKind.Plan]: ListChecks,
   [ECallKind.Other]: Wrench,
-}
-
-const elapsedOf = (call: ToolCall): string => {
-  if (call.at === null || call.settledAt === null) return ''
-  const started = Date.parse(call.at)
-  const settled = Date.parse(call.settledAt)
-  if (Number.isNaN(started) || Number.isNaN(settled)) return ''
-  return formatElapsed(Math.max(0, settled - started))
 }
 
 /** `Paper Get guide` — the server in the foreground, the tool in the trace's muted colour. */
@@ -83,12 +72,13 @@ export const ToolRowView = ({
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
-  const { line, note, failed, mcp } = classify({ call, cwd: call.cwd ?? '' })
+  const view = toolViewOf({ call, cwd: call.cwd ?? '' })
+  const { target: line, note, failed, mcp } = view
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
   const output = call.liveOutput ?? call.modelText
   const hasOutput = change === undefined && output.length > 0
-  const Glyph = ICON_OF_KIND[callKindOf(call.name)]
-  const elapsed = elapsedOf(call)
+  const Glyph = ICON_OF_KIND[view.kind]
+  const elapsed = cloudElapsedOf(view) ?? ''
   const description = elapsed.length > 0 ? elapsed : change === undefined ? note : ''
   const status = failed ? ETraceStatus.Error : isOpen(call) ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)

@@ -1,9 +1,8 @@
 import {
-  callKindOf,
-  ECallKind,
   ECallState,
   editBodyOf,
-  targetOf,
+  toolViewOf,
+  ECallKind,
   type EditBody,
   type ToolCall,
 } from '@dltech/atlas-client/transcript'
@@ -87,10 +86,10 @@ export function changeRowsOf(args: { hunks: readonly DiffHunk[]; cap?: number })
 }
 
 export const pathOf = ({ call, cwd }: { call: ToolCall; cwd: string }): string =>
-  targetOf({ call, cwd }) ?? call.name
+  toolViewOf({ call, cwd }).path ?? call.name
 
 export const changeOf = (call: ToolCall): EditBody | undefined => {
-  if (callKindOf(call.name) !== ECallKind.Edit) return undefined
+  if (toolViewOf({ call }).kind !== ECallKind.Edit) return undefined
   if (call.state === ECallState.Failed || call.state === ECallState.Denied) return undefined
   return editBodyOf(call)
 }

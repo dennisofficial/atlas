@@ -1,14 +1,13 @@
 import {
-  callKindOf,
-  classify,
+  cloudElapsedOf,
   ECallKind,
   ECallState,
-  formatElapsed,
   imageOf,
   inputOf,
   isMemoryTool,
   str,
   targetOf,
+  toolViewOf,
   type ToolCall,
   type ToolPicture,
   type WorkCall,
@@ -72,10 +71,7 @@ const FAMILY_OF_CALL: Partial<Record<ECallKind, EToolFamily>> = {
   [ECallKind.Plan]: EToolFamily.Plan,
 }
 
-const toolKindOf = (name: string): EToolKind | undefined => TOOL_KIND_OF_CALL[callKindOf(name)]
-
-const familyOf = (name: string): EToolFamily =>
-  isMemoryTool(name) ? EToolFamily.Memory : (FAMILY_OF_CALL[callKindOf(name)] ?? EToolFamily.Other)
+const familyOf = (kind: ECallKind): EToolFamily => FAMILY_OF_CALL[kind] ?? EToolFamily.Other
 
 const TITLED_STATES: readonly EToolState[] = [EToolState.Done, EToolState.Error, EToolState.Denied]
 
@@ -92,16 +88,8 @@ const clipped = (text: string): string | undefined => {
   return text.length <= OUTPUT_LIMIT ? text : `…${text.slice(-OUTPUT_LIMIT)}`
 }
 
-function elapsedOf(call: ToolCall): string | undefined {
-  if (call.at === null || call.settledAt === null) return undefined
-  const span = Date.parse(call.settledAt) - Date.parse(call.at)
-  return Number.isNaN(span) ? undefined : formatElapsed(Math.max(0, span))
-}
-
 export function editPathOf(call: ToolCall): string | undefined {
-  if (toolKindOf(call.name) !== EToolKind.Edit) return undefined
-  const input = inputOf(call)
-  return str(input.path) ?? str(input.file_path) ?? str(input.filePath)
+  return toolViewOf({ call: call, cwd: call.cwd ?? '' }).path
 }
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) || path
@@ -142,10 +130,10 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
 function buildToolItem(call: ToolCall): ToolCallItem {
   const state = STATE_OF_CALL[call.state]
   const note = call.note === null ? undefined : clipped(call.note)
-  const elapsed = elapsedOf(call)
-  const kind = toolKindOf(call.name)
-  const classified = classify({ call, cwd: call.cwd ?? '' })
-  const path = editPathOf(call)
+  const view = toolViewOf({ call: call, cwd: call.cwd ?? '' })
+  const elapsed = cloudElapsedOf(view) ?? undefined
+  const kind = TOOL_KIND_OF_CALL[view.kind]
+  const path = kind === EToolKind.Edit ? view.path : undefined
   const change = kind === EToolKind.Edit ? editBodyOf({ call, state }) : undefined
   const image = pictureOf(call)
   return {
@@ -153,9 +141,11 @@ function buildToolItem(call: ToolCall): ToolCallItem {
     name: call.name,
     kind: kind ?? EToolKind.Shell,
     state,
-    ...(kind === undefined ? { family: familyOf(call.name) } : {}),
-    ...(classified.mcp === undefined ? {} : { mcp: classified.mcp }),
-    ...(kind === undefined && TITLED_STATES.includes(state) ? { title: classified.line } : {}),
+    ...(kind === undefined
+      ? { family: isMemoryTool(call.name) ? EToolFamily.Memory : familyOf(view.kind) }
+      : {}),
+    ...(view.mcp === undefined ? {} : { mcp: view.mcp }),
+    ...(kind === undefined && TITLED_STATES.includes(state) ? { title: view.target } : {}),
     label: targetOf({ call, cwd: call.cwd ?? '' }) ?? str(inputOf(call).url) ?? call.name,
     work: workCallOf({ call, cwd: call.cwd ?? '' }),
     ...(path === undefined ? {} : { path }),
