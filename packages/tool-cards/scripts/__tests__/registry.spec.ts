@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterAll, describe, expect, it } from 'bun:test'
+import { EColorScheme, semantic } from '@dltech/atlas-ui/tokens'
 import { registryItemSchema, registrySchema } from 'shadcn/schema'
 
 import { buildRegistry } from '../build-registry'
@@ -129,5 +130,12 @@ describe('built registry', () => {
     expect(toolCall?.cssVars.theme['--color-diff-add']).toBe('var(--diff-add)')
     expect(toolCall?.cssVars.light['diff-add']).toBeDefined()
     expect(toolCall?.cssVars.dark['diff-add']).not.toBe(toolCall?.cssVars.light['diff-add'])
+  })
+
+  it('maps the Atlas light values to :root and the Atlas dark values to .dark', () => {
+    for (const item of result.items) {
+      expect(item.cssVars.light['diff-add']).toBe(semantic[EColorScheme.Light].diffAdd)
+      expect(item.cssVars.dark['diff-add']).toBe(semantic[EColorScheme.Dark].diffAdd)
+    }
   })
 })

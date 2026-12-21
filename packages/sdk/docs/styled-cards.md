@@ -126,7 +126,7 @@ Install the full palette when you want the whole look, not only the diff colours
 npx shadcn@latest add @atlas/atlas-theme
 ```
 
-Atlas is dark by default. The item maps the Atlas dark values to `:root` and the Atlas light values to `.dark`, the inverse of a stock shadcn theme. If you flip the mapping, change the `light` and `dark` blocks in the same way.
+Each item writes both colour sets: the Atlas light values to `:root` and the Atlas dark values to `.dark`, the same way a stock shadcn theme works. Atlas itself is dark by default, so a page without `.dark` shows the light diff colours. Add `.dark` to `<html>` to get the Atlas look.
 
 The cards read these utilities from the variables, so Tailwind generates them:
 

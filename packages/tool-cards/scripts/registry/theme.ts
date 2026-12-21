@@ -17,8 +17,8 @@ const valuesOf = (names: readonly string[], scheme: EColorScheme): Record<string
 
 const built = (names: readonly string[]): CssVars => ({
   theme: themeOf(names),
-  light: valuesOf(names, EColorScheme.Dark),
-  dark: valuesOf(names, EColorScheme.Light),
+  light: valuesOf(names, EColorScheme.Light),
+  dark: valuesOf(names, EColorScheme.Dark),
 })
 
 export const EXTRA_TOKENS = [
