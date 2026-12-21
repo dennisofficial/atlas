@@ -59,6 +59,23 @@ describe('artifactRouteSchema', () => {
     expect(artifactRouteSchema.parse(route)).toEqual(route)
   })
 
+  it('round-trips the declared ai env names', () => {
+    const route = {
+      ...ROUTE,
+      runtime: 'worker' as const,
+      worker: { main: '_worker/index.js' },
+      ai: { env: ['GATEWAY_KEY', 'CLAUDE_TOKEN'] },
+    }
+
+    expect(artifactRouteSchema.parse(route)).toEqual(route)
+  })
+
+  it('rejects an ai block with no env names', () => {
+    const route = { ...ROUTE, ai: { env: [] } }
+
+    expect(artifactRouteSchema.safeParse(route).success).toBe(false)
+  })
+
   it('carries the live version and no manifest', () => {
     const parsed = artifactRouteSchema.parse(ROUTE) as Record<string, unknown>
 

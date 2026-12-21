@@ -9,67 +9,21 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'artifactModel',
         summary:
-          "Build an AI SDK `LanguageModelV4` from an artifact worker's declared provider credential. It reads `env.AI.credential`, refreshes on a server refusal and rotates the active account on a credential-scoped quota failure before any output has streamed.",
+          'Build an AI SDK `LanguageModelV4` from a token an artifact worker reads from its env, so a Claude-plan or Codex-plan OAuth token gets the provider shaping the agent uses.',
         members: { args: 'The model options.' },
-      },
-      {
-        name: 'ArtifactAi',
-        summary:
-          'The worker `env.AI` stub: `credential(name)`, `refresh(credential)` and `rotate(credential, tried?)`.',
-        members: {
-          credential: 'Read one declared name and answer its provider credential.',
-          refresh: 'Force a fresh OAuth token after the provider refused the current one.',
-          rotate: 'Move the active account after a quota failure and answer the next credential.',
-        },
-      },
-      {
-        name: 'ArtifactAiCredential',
-        summary:
-          'A declared provider credential: an OAuth `{ provider, kind: "oauth", accountId, accessToken, expiresAt, providerAccountId? }` or an API key `{ provider, kind: "api-key", accountId, apiKey }`.',
-        members: {
-          provider: 'The provider the artifact declared.',
-          kind: 'Whether the credential is an OAuth token or an API key.',
-          accountId: 'The Atlas account the credential belongs to.',
-          accessToken: 'The OAuth access token to send to the provider.',
-          expiresAt: 'When the OAuth access token stops being usable.',
-          providerAccountId: "The provider's own account id, when it reports one.",
-          apiKey: 'The provider API key.',
-        },
-      },
-      {
-        name: 'ArtifactAiOauthCredential',
-        summary:
-          'The OAuth arm of `ArtifactAiCredential`, with the provider access token and expiry.',
-        members: {
-          provider: 'The provider the artifact declared.',
-          kind: 'Always `oauth`.',
-          accountId: 'The Atlas account the credential belongs to.',
-          accessToken: 'The OAuth access token to send to the provider.',
-          expiresAt: 'When the OAuth access token stops being usable.',
-          providerAccountId: "The provider's own account id, when it reports one.",
-        },
-      },
-      {
-        name: 'ArtifactAiApiKeyCredential',
-        summary: 'The API-key arm of `ArtifactAiCredential`, with the provider API key.',
-        members: {
-          provider: 'The provider the artifact declared.',
-          kind: 'Always `api-key`.',
-          accountId: 'The Atlas account the credential belongs to.',
-          apiKey: 'The provider API key.',
-        },
       },
       {
         name: 'ArtifactModelArgs',
         summary:
-          'The `artifactModel` options: the `ai` stub, the declared `credential` name, the provider `model` id, and optional `effort`, `fetch` and `now`.',
+          'The `artifactModel` options: the `provider`, its `kind`, the `token` from `env`, the provider `model` id, and optional `accountId`, `effort` and `fetch`.',
         members: {
-          ai: 'The worker `env.AI` stub.',
-          credential: 'One declared `<provider>` or `<provider>:<kind>` name.',
+          provider: 'The provider whose model to build.',
+          kind: 'Whether the token is an OAuth access token or an API key.',
+          token: 'The value the worker read from its env, such as `env.CLAUDE_TOKEN`.',
           model: "The model id for the credential's provider.",
+          accountId: 'The provider account id, such as the ChatGPT account id for `openai:oauth`.',
           effort: 'The reasoning effort, medium by default.',
           fetch: 'The provider transport, for tests.',
-          now: 'The clock that times credential reuse, for tests.',
         },
       },
       {

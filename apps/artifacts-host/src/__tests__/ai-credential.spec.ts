@@ -5,9 +5,8 @@ import {
   ArtifactAiError,
   EArtifactAiError,
 } from '@dltech/atlas-artifacts'
-import { EAuthKind, EAuthProvider } from '@dltech/atlas-core'
 
-import { callArtifactAi } from '../ai-credential'
+import { callArtifactEnv } from '../ai-credential'
 
 const SUBDOMAIN = 'k7f2m9qxabcd'
 
@@ -39,42 +38,24 @@ const recordedFetch = (response: () => Response): { calls: Call[]; fetchFn: type
   return { calls, fetchFn }
 }
 
-describe('callArtifactAi', () => {
-  test('posts the declared name with the shared secret and the subdomain', async () => {
+describe('callArtifactEnv', () => {
+  test('posts the env action for the subdomain with the shared secret', async () => {
     const { calls, fetchFn } = recordedFetch(
-      () =>
-        new Response(
-          JSON.stringify({
-            provider: EAuthProvider.Gateway,
-            kind: EAuthKind.ApiKey,
-            accountId: 'acc-1',
-            apiKey: 'sk-test',
-          }),
-          { status: 200 },
-        ),
+      () => new Response(JSON.stringify({ values: { GATEWAY_KEY: 'sk-test' } }), { status: 200 }),
     )
 
-    const credential = await callArtifactAi({
+    const answer = await callArtifactEnv({
       origin: 'https://api.byatlas.io',
       secret: 'host-secret',
-      request: { action: 'read', subdomain: SUBDOMAIN, name: 'gateway' },
+      subdomain: SUBDOMAIN,
       fetchFn,
     })
 
-    expect(credential).toEqual({
-      provider: EAuthProvider.Gateway,
-      kind: EAuthKind.ApiKey,
-      accountId: 'acc-1',
-      apiKey: 'sk-test',
-    })
+    expect(answer).toEqual({ values: { GATEWAY_KEY: 'sk-test' } })
     const [call] = calls
     expect(call?.method).toBe('POST')
     expect(call?.headers[ARTIFACT_AI_CREDENTIAL_HEADER]).toBe('host-secret')
-    expect(JSON.parse(call?.body ?? '')).toEqual({
-      action: 'read',
-      subdomain: SUBDOMAIN,
-      name: 'gateway',
-    })
+    expect(JSON.parse(call?.body ?? '')).toEqual({ action: 'env', subdomain: SUBDOMAIN })
   })
 
   test('turns a server error body into a coded error', async () => {
@@ -86,10 +67,10 @@ describe('callArtifactAi', () => {
         ),
     )
 
-    const failure = callArtifactAi({
+    const failure = callArtifactEnv({
       origin: 'https://api.byatlas.io',
       secret: 'host-secret',
-      request: { action: 'read', subdomain: SUBDOMAIN, name: 'openai' },
+      subdomain: SUBDOMAIN,
       fetchFn,
     })
 
@@ -99,21 +80,21 @@ describe('callArtifactAi', () => {
 
   test('refuses when the host has no secret configured', async () => {
     await expect(
-      callArtifactAi({
+      callArtifactEnv({
         origin: 'https://api.byatlas.io',
         secret: undefined,
-        request: { action: 'read', subdomain: SUBDOMAIN, name: 'gateway' },
+        subdomain: SUBDOMAIN,
       }),
     ).rejects.toMatchObject({ code: EArtifactAiError.Unavailable })
   })
 
-  test('rejects a response that is not a credential', async () => {
+  test('rejects a response that is not an env map', async () => {
     const { fetchFn } = recordedFetch(() => new Response(JSON.stringify({ nope: true })))
     await expect(
-      callArtifactAi({
+      callArtifactEnv({
         origin: 'https://api.byatlas.io',
         secret: 'host-secret',
-        request: { action: 'read', subdomain: SUBDOMAIN, name: 'gateway' },
+        subdomain: SUBDOMAIN,
         fetchFn,
       }),
     ).rejects.toMatchObject({ code: EArtifactAiError.Invalid })

@@ -3,8 +3,8 @@ import { timingSafeEqual } from 'node:crypto'
 import {
   ARTIFACT_AI_CREDENTIAL_HEADER,
   EArtifactAiError,
-  artifactAiCredentialRequestSchema,
-  type ArtifactAiCredential,
+  artifactAiEnvRequestSchema,
+  type ArtifactAiEnv,
 } from '@dltech/atlas-artifacts'
 import {
   BadRequestException,
@@ -52,9 +52,9 @@ export class ArtifactCredentialController {
   async handleCredential(
     @Body() body: unknown,
     @Headers(ARTIFACT_AI_CREDENTIAL_HEADER) secret: string | undefined,
-  ): Promise<ArtifactAiCredential> {
+  ): Promise<ArtifactAiEnv> {
     this.authorize(secret)
-    const parsed = artifactAiCredentialRequestSchema.safeParse(body)
+    const parsed = artifactAiEnvRequestSchema.safeParse(body)
     if (!parsed.success) {
       throw new BadRequestException({
         code: EArtifactAiError.Invalid,

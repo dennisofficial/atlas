@@ -9,6 +9,13 @@ export type ArtifactAiCredentialName = {
 
 export type ArtifactAiActiveAccount = { provider: string; accountId: string }
 
+export const ARTIFACT_AI_ENV_NAME_PATTERN = /^[A-Z_][A-Z0-9_]*$/
+
+export const ARTIFACT_AI_ENV_RESERVED_NAMES = ['STORAGE', 'ASSETS', 'REALTIME', 'ARTIFACT']
+
+export const isArtifactAiEnvName = (value: string): boolean =>
+  ARTIFACT_AI_ENV_NAME_PATTERN.test(value) && !ARTIFACT_AI_ENV_RESERVED_NAMES.includes(value)
+
 const providerOf = (value: string): EAuthProvider | undefined =>
   reachableProviders().find((spec) => spec.provider === value)?.provider
 
@@ -27,33 +34,6 @@ export function parseArtifactAiCredential(value: string): ArtifactAiCredentialNa
   if (kind === undefined) return undefined
   if (!providerSpec(provider).kinds.includes(kind)) return undefined
   return { provider, kind }
-}
-
-export const sameArtifactAiCredentialName = (args: {
-  left: ArtifactAiCredentialName
-  right: ArtifactAiCredentialName
-}): boolean => args.left.provider === args.right.provider && args.left.kind === args.right.kind
-
-export function declaresArtifactAiName(args: {
-  declared: readonly string[]
-  name: ArtifactAiCredentialName
-}): boolean {
-  return args.declared.some((value) => {
-    const parsed = parseArtifactAiCredential(value)
-    return parsed !== undefined && sameArtifactAiCredentialName({ left: parsed, right: args.name })
-  })
-}
-
-export function declaresArtifactAiCredentialKind(args: {
-  declared: readonly string[]
-  provider: EAuthProvider
-  kind: EAuthKind
-}): boolean {
-  return args.declared.some((value) => {
-    const parsed = parseArtifactAiCredential(value)
-    if (parsed === undefined || parsed.provider !== args.provider) return false
-    return parsed.kind === undefined || parsed.kind === args.kind
-  })
 }
 
 export function chooseArtifactAiAccount(args: {

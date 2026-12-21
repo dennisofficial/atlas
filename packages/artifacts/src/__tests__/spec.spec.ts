@@ -72,30 +72,58 @@ describe('parseSpec', () => {
   })
 })
 
-describe('parseSpec ai credentials', () => {
-  it('accepts declared credentials for a worker', () => {
+describe('parseSpec ai env', () => {
+  it('accepts an env map for a worker', () => {
     const spec = parseSpec({
       runtime: 'worker',
       worker: { main: '_worker/index.js' },
-      ai: { credentials: ['anthropic:oauth', 'gateway'] },
+      ai: {
+        env: {
+          CLAUDE_TOKEN: 'anthropic:oauth',
+          AI_GATEWAY_API_KEY: 'gateway',
+          OPENAI_API_KEY: 'openai:api-key',
+        },
+      },
     })
-    expect(spec.ai).toEqual({ credentials: ['anthropic:oauth', 'gateway'] })
+    expect(spec.ai).toEqual({
+      env: {
+        CLAUDE_TOKEN: 'anthropic:oauth',
+        AI_GATEWAY_API_KEY: 'gateway',
+        OPENAI_API_KEY: 'openai:api-key',
+      },
+    })
   })
 
   it('requires a worker runtime', () => {
-    expect(() => parseSpec({ ai: { credentials: ['gateway'] } })).toThrow(ArtifactSpecError)
+    expect(() => parseSpec({ ai: { env: { GATEWAY_KEY: 'gateway' } } })).toThrow(ArtifactSpecError)
+  })
+
+  it.each([
+    { name: 'a lowercase name', env: { gateway_key: 'gateway' } },
+    { name: 'a leading digit', env: { '1KEY': 'gateway' } },
+    { name: 'a name with a dash', env: { 'GATEWAY-KEY': 'gateway' } },
+    { name: 'an empty name', env: { '': 'gateway' } },
+    { name: 'the storage binding name', env: { STORAGE: 'gateway' } },
+    { name: 'the assets binding name', env: { ASSETS: 'gateway' } },
+    { name: 'the realtime binding name', env: { REALTIME: 'gateway' } },
+    { name: 'the artifact binding name', env: { ARTIFACT: 'gateway' } },
+  ])('rejects $name', ({ env }) => {
+    expect(() =>
+      parseSpec({ runtime: 'worker', worker: { main: '_worker/index.js' }, ai: { env } }),
+    ).toThrow(ArtifactSpecError)
   })
 
   it.each([
     { name: 'an unknown provider', credential: 'typesafe' },
     { name: 'an unsupported kind', credential: 'gateway:oauth' },
     { name: 'a malformed name', credential: 'anthropic:oauth:extra' },
+    { name: 'an empty value', credential: '' },
   ])('rejects $name', ({ credential }) => {
     expect(() =>
       parseSpec({
         runtime: 'worker',
         worker: { main: '_worker/index.js' },
-        ai: { credentials: [credential] },
+        ai: { env: { KEY: credential } },
       }),
     ).toThrow(ArtifactSpecError)
   })

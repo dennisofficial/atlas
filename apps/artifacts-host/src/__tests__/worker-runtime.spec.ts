@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { handleRequest } from '../host'
+import type { ArtifactHostEnv } from '../env'
 import { STORAGE_SCRIPT_TAG } from '../storage-script'
 import { HOST_COMPATIBILITY_DATE } from '../worker-runtime'
 import {
@@ -18,6 +19,25 @@ import {
 import { fakeBucketOf } from './fake-bucket'
 
 const WORKER_MAIN = { main: '_worker/worker.js' }
+
+const aiEnvOf = (
+  bucket: ReturnType<typeof fakeBucketOf>,
+  loader: ReturnType<typeof loaderOf>,
+): ArtifactHostEnv => ({
+  ...envOf({ bucket, loader }),
+  ATLAS_API_ORIGIN: 'https://api.test',
+  ARTIFACTS_HOST_SECRET: 'host-secret',
+})
+
+const withFetch = (
+  impl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>,
+): (() => void) => {
+  const real = globalThis.fetch
+  globalThis.fetch = impl as typeof fetch
+  return () => {
+    globalThis.fetch = real
+  }
+}
 
 const workerFiles = (): ReturnType<typeof filesOf> => ({
   ...filesOf({
@@ -101,7 +121,6 @@ describe('worker runtime', () => {
       STORAGE: { binding: 'storage', subdomain: ID },
       ASSETS: { binding: 'assets', subdomain: ID, version: VERSION },
       REALTIME: { binding: 'realtime', subdomain: ID },
-      AI: { binding: 'ai', subdomain: ID },
       ARTIFACT: ID,
     })
   })
@@ -118,6 +137,81 @@ describe('worker runtime', () => {
 
     expect(serialized).not.toContain('super-secret')
     expect(serialized).not.toContain('ARTIFACTS_HOST_SECRET')
+    expect(serialized).not.toContain('api.byatlas.io')
+  })
+
+  test('hands the worker the declared ai env strings and asks the api once', async () => {
+    const loader = loaderOf()
+    const bucket = fakeBucketOf({
+      ...filesOf({
+        route: { runtime: 'worker', worker: WORKER_MAIN, ai: { env: ['GATEWAY_KEY'] } },
+        files: [fixtureOf({ path: '_worker/worker.js', body: 'export default {}' })],
+      }),
+    })
+    const bodies: unknown[] = []
+    const restore = withFetch(async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Response.json({ values: { GATEWAY_KEY: 'gw-key' } })
+    })
+    try {
+      await handleRequest({
+        request: requestOf(),
+        env: aiEnvOf(bucket, loader),
+        stubs: stubsOf(),
+      })
+      await handleRequest({
+        request: requestOf(),
+        env: aiEnvOf(bucket, loader),
+        stubs: stubsOf(),
+      })
+    } finally {
+      restore()
+    }
+
+    expect(loader.code()?.env.GATEWAY_KEY).toBe('gw-key')
+    expect(bodies).toEqual([{ action: 'env', subdomain: ID }])
+    expect(loader.ids[0]).toMatch(new RegExp(`^${ID}:v${VERSION}:[0-9a-f]{8}$`))
+  })
+
+  test('makes no api call for an artifact without ai.env', async () => {
+    const loader = loaderOf()
+    const restore = withFetch(async () => {
+      throw new Error('the api must not be called')
+    })
+    try {
+      await handleRequest({
+        request: requestOf(),
+        env: envOf({ bucket: fakeBucketOf(workerFiles()), loader }),
+        stubs: stubsOf(),
+      })
+    } finally {
+      restore()
+    }
+
+    expect(loader.ids).toEqual([`${ID}:v${VERSION}`])
+  })
+
+  test('still runs the worker without the vars when the api refuses', async () => {
+    const loader = loaderOf()
+    const bucket = fakeBucketOf({
+      ...filesOf({
+        route: { runtime: 'worker', worker: WORKER_MAIN, ai: { env: ['OTHER_KEY'] } },
+        files: [fixtureOf({ path: '_worker/worker.js', body: 'export default {}' })],
+      }),
+    })
+    const restore = withFetch(async () => new Response('nope', { status: 500 }))
+    try {
+      const response = await handleRequest({
+        request: requestOf(),
+        env: aiEnvOf(bucket, loader),
+        stubs: stubsOf(),
+      })
+      expect(response.status).toBe(200)
+    } finally {
+      restore()
+    }
+
+    expect(loader.code()?.env.OTHER_KEY).toBeUndefined()
   })
 
   test('injects the storage script into a worker html response', async () => {

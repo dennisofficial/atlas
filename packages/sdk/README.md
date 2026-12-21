@@ -73,19 +73,20 @@ re-exported, so you can subclass your own port.
 
 ### Artifact AI credentials
 
-An artifact worker gets its owner's provider credential from `env.AI`, never a baked key. `artifactModel` builds an AI SDK model over that credential, so OAuth plan shaping works without your own provider code:
+An artifact worker gets its owner's provider credential as a plain env var, never a baked key. `artifactModel` builds an AI SDK model from that string, so OAuth plan shaping works without your own provider code:
 
 ```ts
 import { artifactModel } from '@byatlas/agent-sdk'
 
 const model = artifactModel({
-  ai: env.AI,
-  credential: 'anthropic:oauth',
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
   model: 'claude-sonnet-4-5',
 })
 ```
 
-`credential` is one name the artifact's `artifact.json` declared. The model reads the credential and reuses it for up to 60 seconds, calls `env.AI.refresh` when the server refuses it, and calls `env.AI.rotate` on a credential-scoped quota failure and retries once per remaining account before any output streams. A plain API-key user can instead read the key directly: `(await env.AI.credential('gateway')).apiKey`. See [Artifact AI credentials](./docs/models.md#artifact-ai-credentials).
+`token` is the value of a name the artifact's `artifact.json` declared under `ai.env`. Atlas keeps it current, so the helper never refreshes or rotates. For `openai:oauth`, pass `accountId: env.CODEX_TOKEN_ACCOUNT_ID`. An API-key user reads the string directly: `createGateway({ apiKey: env.AI_GATEWAY_API_KEY })`. See [Artifact AI credentials](./docs/models.md#artifact-ai-credentials).
 
 ### Run an agent
 

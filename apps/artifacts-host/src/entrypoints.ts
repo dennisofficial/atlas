@@ -1,8 +1,5 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
 
-import type { ArtifactAiCredential, ArtifactAiCredentialRequest } from '@dltech/atlas-artifacts'
-
-import { callArtifactAi } from './ai-credential'
 import { listData, readData, removeData, writeData } from './data-store'
 import type { ArtifactHostEnv } from './env'
 import { createObjectFetcher, createRouteFetcher, type ArtifactBucket } from './route-object'
@@ -20,8 +17,6 @@ export type ArtifactStorageProps = { subdomain: string }
 export type ArtifactAssetsProps = { subdomain: string; version: number }
 
 export type ArtifactRealtimeProps = { subdomain: string }
-
-export type ArtifactAIProps = { subdomain: string }
 
 const bucketOf = (env: ArtifactHostEnv): ArtifactBucket => {
   const bucket = env.ARTIFACTS
@@ -63,44 +58,6 @@ export class ArtifactRealtime extends WorkerEntrypoint<ArtifactHostEnv, Artifact
       subdomain: this.ctx.props.subdomain,
       room,
       data,
-    })
-  }
-}
-
-const callFor = (args: {
-  env: ArtifactHostEnv
-  request: ArtifactAiCredentialRequest
-}): Promise<ArtifactAiCredential> =>
-  callArtifactAi({
-    origin: args.env.ATLAS_API_ORIGIN,
-    secret: args.env.ARTIFACTS_HOST_SECRET,
-    request: args.request,
-  })
-
-export class ArtifactAI extends WorkerEntrypoint<ArtifactHostEnv, ArtifactAIProps> {
-  async credential(name: string): Promise<ArtifactAiCredential> {
-    return await callFor({
-      env: this.env,
-      request: { action: 'read', subdomain: this.ctx.props.subdomain, name },
-    })
-  }
-
-  async refresh(credential: ArtifactAiCredential): Promise<ArtifactAiCredential> {
-    return await callFor({
-      env: this.env,
-      request: { action: 'refresh', subdomain: this.ctx.props.subdomain, credential },
-    })
-  }
-
-  async rotate(credential: ArtifactAiCredential, tried?: string[]): Promise<ArtifactAiCredential> {
-    return await callFor({
-      env: this.env,
-      request: {
-        action: 'rotate',
-        subdomain: this.ctx.props.subdomain,
-        credential,
-        ...(tried === undefined ? {} : { tried }),
-      },
     })
   }
 }

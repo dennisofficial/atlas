@@ -19,7 +19,7 @@ const route = {
   version: 3,
 }
 
-const parsedRoute = { ...route, runtime: 'static' as const, worker: null }
+const parsedRoute = { ...route, runtime: 'static' as const, worker: null, ai: null }
 
 const failingBucket = (): ArtifactBucket => ({
   get: async () => {
@@ -52,6 +52,7 @@ describe('parseRouteObject', () => {
       serve: { spa: false },
       runtime: 'static',
       worker: null,
+      ai: null,
     })
   })
 
@@ -98,6 +99,23 @@ describe('parseRouteObject', () => {
     expect(parseRouteObject({ ...route, version: -1 })).toBeNull()
     expect(parseRouteObject({ ...route, version: 1.5 })).toBeNull()
     expect(parseRouteObject({ ...route, version: '3' })).toBeNull()
+  })
+
+  test('reads the declared ai env names', () => {
+    const worker = {
+      ...route,
+      runtime: 'worker',
+      worker: { main: '_worker/worker.js' },
+      ai: { env: ['GATEWAY_KEY', 'CLAUDE_TOKEN'] },
+    }
+
+    expect(parseRouteObject(worker)?.ai).toEqual({ env: ['GATEWAY_KEY', 'CLAUDE_TOKEN'] })
+  })
+
+  test('rejects an ai block without env names', () => {
+    expect(parseRouteObject({ ...route, ai: { env: [] } })).toBeNull()
+    expect(parseRouteObject({ ...route, ai: { env: [''] } })).toBeNull()
+    expect(parseRouteObject({ ...route, ai: { env: 'GATEWAY_KEY' } })).toBeNull()
   })
 
   test('rejects unparsable serve rules', () => {

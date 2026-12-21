@@ -1,12 +1,11 @@
 import { describe, expect, it, beforeEach } from 'bun:test'
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
-import { BadRequestException, UnauthorizedException } from '@nestjs/common'
 import { EArtifactAiError } from '@dltech/atlas-artifacts'
-import { EAuthKind, EAuthProvider } from '@dltech/atlas-core'
-
-import { ArtifactAiCredentialError, ArtifactCredentialResolver } from '../../../agent'
+import { BadRequestException, UnauthorizedException } from '@nestjs/common'
 import { CredentialError, ECredentialFailure } from '@dltech/atlas-model-runtime'
+
+import { ArtifactCredentialResolver } from '../../../agent'
 import { ArtifactCredentialService } from './artifact-credential.service'
 import {
   HOST_SECRET,
@@ -28,129 +27,73 @@ beforeEach(async () => {
   await seedUser({ db, id: OWNER })
 })
 
-describe('artifact ai credentials', () => {
-  it('refuses a name the live version did not declare', async () => {
-    await seedArtifact({ credentials: ['anthropic:api-key'] })
-    const service = serviceOf(grantFetch().fetchFn)
+const envOf = () => ({ action: 'env' as const, subdomain: 'sub1' })
 
-    await expect(
-      service.handle({ action: 'read', subdomain: 'sub1', name: 'openai:oauth' }),
-    ).rejects.toBeInstanceOf(ArtifactAiCredentialError)
-  })
+describe('artifact ai env', () => {
+  it('refuses an artifact that declares no ai.env', async () => {
+    await seedArtifact({})
 
-  it('reads an api-key credential for the declared provider', async () => {
-    await seedArtifact({ credentials: ['gateway'] })
-    await seedAccount({ id: 'gw', provider: 'gateway', kind: 'api-key', apiKey: 'gw-key' })
-    await seedActive({ provider: 'gateway', accountId: 'gw' })
-
-    const credential = await serviceOf(grantFetch().fetchFn).handle({
-      action: 'read',
-      subdomain: 'sub1',
-      name: 'gateway',
+    await expect(serviceOf(grantFetch().fetchFn).handle(envOf())).rejects.toMatchObject({
+      code: EArtifactAiError.NotDeclared,
     })
-
-    expect(credential).toEqual({
-      provider: EAuthProvider.Gateway,
-      kind: EAuthKind.ApiKey,
-      accountId: 'gw',
-      apiKey: 'gw-key',
-    })
-  })
-
-  it('reads an oauth credential through the model token service', async () => {
-    await seedArtifact({ credentials: ['anthropic:oauth'] })
-    await seedAccount({ id: 'claude', provider: 'anthropic', kind: 'oauth' })
-    await seedActive({ provider: 'anthropic', accountId: 'claude' })
-    await seedConnection({})
-    const http = grantFetch()
-
-    const credential = await serviceOf(http.fetchFn).handle({
-      action: 'read',
-      subdomain: 'sub1',
-      name: 'anthropic:oauth',
-    })
-
-    expect(credential).toMatchObject({
-      provider: 'anthropic',
-      kind: 'oauth',
-      accountId: 'claude',
-      accessToken: 'at-stored',
-      providerAccountId: 'provider-account-1',
-    })
-    expect(http.bodies).toEqual([])
-  })
-
-  it('forces a refresh when the rejected token is the stored one', async () => {
-    await seedArtifact({ credentials: ['anthropic:oauth'] })
-    await seedAccount({ id: 'claude', provider: 'anthropic', kind: 'oauth' })
-    await seedActive({ provider: 'anthropic', accountId: 'claude' })
-    await seedConnection({ accessToken: 'at-stored' })
-    const http = grantFetch()
-
-    const credential = await serviceOf(http.fetchFn).handle({
-      action: 'refresh',
-      subdomain: 'sub1',
-      credential: {
-        provider: EAuthProvider.Anthropic,
-        kind: EAuthKind.Oauth,
-        accountId: 'claude',
-        accessToken: 'at-stored',
-        expiresAt: new Date(NOW + 3_600_000).toISOString(),
-      },
-    })
-
-    expect(credential).toMatchObject({ kind: 'oauth', accessToken: 'at-new' })
-    expect(http.bodies).toEqual([
-      { grant_type: 'refresh_token', client_id: expect.any(String), refresh_token: 'rt-stored' },
-    ])
-  })
-
-  it('selects an account of the requested kind over the active account of another kind', async () => {
-    await seedArtifact({ credentials: ['anthropic', 'anthropic:oauth'] })
-    await seedAccount({ id: 'key-acc', provider: 'anthropic', kind: 'api-key', apiKey: 'key' })
-    await seedAccount({ id: 'oauth-acc', provider: 'anthropic', kind: 'oauth' })
-    await seedActive({ provider: 'anthropic', accountId: 'key-acc' })
-    await seedConnection({})
-
-    const service = serviceOf(grantFetch().fetchFn)
-    const keyed = await service.handle({ action: 'read', subdomain: 'sub1', name: 'anthropic' })
-    const oauth = await service.handle({
-      action: 'read',
-      subdomain: 'sub1',
-      name: 'anthropic:oauth',
-    })
-
-    expect(keyed).toMatchObject({ kind: 'api-key', accountId: 'key-acc' })
-    expect(oauth).toMatchObject({ kind: 'oauth', accountId: 'oauth-acc' })
   })
 
   it('answers artifact-not-found for an unknown subdomain', async () => {
     await expect(
-      serviceOf(grantFetch().fetchFn).handle({
-        action: 'read',
-        subdomain: 'missing',
-        name: 'gateway',
-      }),
+      serviceOf(grantFetch().fetchFn).handle({ action: 'env', subdomain: 'missing' }),
     ).rejects.toMatchObject({ code: EArtifactAiError.ArtifactNotFound })
   })
-})
 
-describe('artifact credential controller', () => {
-  it('refuses a request with the wrong shared secret', async () => {
-    const controller = controllerOf(serviceOf(grantFetch().fetchFn))
-
-    await expect(
-      controller.handleCredential(
-        { action: 'read', subdomain: 'sub1', name: 'gateway' },
-        'wrong-secret',
-      ),
-    ).rejects.toBeInstanceOf(UnauthorizedException)
-  })
-
-  it('maps an expired oauth connection to the expired code', async () => {
-    await seedArtifact({ credentials: ['anthropic:oauth'] })
+  it('answers the api key and oauth values under the declared names', async () => {
+    await seedArtifact({
+      env: { GATEWAY_KEY: 'gateway', CLAUDE_TOKEN: 'anthropic:oauth' },
+    })
+    await seedAccount({ id: 'gw', provider: 'gateway', kind: 'api-key', apiKey: 'gw-key' })
+    await seedActive({ provider: 'gateway', accountId: 'gw' })
     await seedAccount({ id: 'claude', provider: 'anthropic', kind: 'oauth' })
     await seedActive({ provider: 'anthropic', accountId: 'claude' })
+    await seedConnection({})
+
+    const answer = await serviceOf(grantFetch().fetchFn).handle(envOf())
+
+    expect(answer.values).toEqual({ GATEWAY_KEY: 'gw-key', CLAUDE_TOKEN: 'at-stored' })
+    expect(answer.expiresAt).toBe(new Date(NOW + 3_600_000).toISOString())
+  })
+
+  it('adds the provider account id for an openai oauth name', async () => {
+    await seedArtifact({ env: { CODEX_TOKEN: 'openai:oauth' } })
+    await seedAccount({
+      id: 'codex',
+      provider: 'openai',
+      kind: 'oauth',
+      connectionId: 'conn-openai',
+    })
+    await seedActive({ provider: 'openai', accountId: 'codex' })
+    await seedConnection({ id: 'conn-openai', provider: 'openai', providerAccountId: 'chatgpt-1' })
+
+    const answer = await serviceOf(grantFetch().fetchFn).handle(envOf())
+
+    expect(answer.values).toEqual({
+      CODEX_TOKEN: 'at-stored',
+      CODEX_TOKEN_ACCOUNT_ID: 'chatgpt-1',
+    })
+  })
+
+  it('omits a name it cannot resolve and keeps the rest', async () => {
+    await seedArtifact({ env: { CLAUDE_TOKEN: 'anthropic:oauth', GATEWAY_KEY: 'gateway' } })
+    await seedAccount({ id: 'gw', provider: 'gateway', kind: 'api-key', apiKey: 'gw-key' })
+    await seedActive({ provider: 'gateway', accountId: 'gw' })
+
+    const answer = await serviceOf(grantFetch().fetchFn).handle(envOf())
+
+    expect(answer.values).toEqual({ GATEWAY_KEY: 'gw-key' })
+  })
+
+  it('omits a name whose oauth connection expired', async () => {
+    await seedArtifact({ env: { CLAUDE_TOKEN: 'anthropic:oauth', GATEWAY_KEY: 'gateway' } })
+    await seedAccount({ id: 'claude', provider: 'anthropic', kind: 'oauth' })
+    await seedActive({ provider: 'anthropic', accountId: 'claude' })
+    await seedAccount({ id: 'gw', provider: 'gateway', kind: 'api-key', apiKey: 'gw-key' })
     const resolver = new ArtifactCredentialResolver({
       db,
       cipher: fixtureCipher,
@@ -160,31 +103,46 @@ describe('artifact credential controller', () => {
         },
       },
     })
-    const controller = controllerOf(new ArtifactCredentialService(resolver))
 
-    const failure = controller.handleCredential(
-      { action: 'read', subdomain: 'sub1', name: 'anthropic:oauth' },
-      HOST_SECRET,
-    )
+    const answer = await new ArtifactCredentialService(resolver).handle(envOf())
 
-    await expect(failure).rejects.toBeInstanceOf(BadRequestException)
-    await expect(failure).rejects.toMatchObject({
-      response: { code: EArtifactAiError.Expired },
-    })
+    expect(answer.values).toEqual({ GATEWAY_KEY: 'gw-key' })
   })
+})
 
-  it('maps a not-declared credential to a bad request carrying its code', async () => {
-    await seedArtifact({ credentials: [] })
+describe('artifact credential controller', () => {
+  it('refuses a request with the wrong shared secret', async () => {
     const controller = controllerOf(serviceOf(grantFetch().fetchFn))
 
-    const failure = controller.handleCredential(
-      { action: 'read', subdomain: 'sub1', name: 'gateway' },
-      HOST_SECRET,
+    await expect(controller.handleCredential(envOf(), 'wrong-secret')).rejects.toBeInstanceOf(
+      UnauthorizedException,
     )
+  })
+
+  it('maps a not-declared artifact to a bad request carrying its code', async () => {
+    await seedArtifact({})
+    const controller = controllerOf(serviceOf(grantFetch().fetchFn))
+
+    const failure = controller.handleCredential(envOf(), HOST_SECRET)
 
     await expect(failure).rejects.toBeInstanceOf(BadRequestException)
     await expect(failure).rejects.toMatchObject({
       response: { code: EArtifactAiError.NotDeclared },
     })
+  })
+
+  it('answers the env values to the host', async () => {
+    await seedArtifact({ env: { GATEWAY_KEY: 'gateway' } })
+    await seedAccount({
+      id: 'gw',
+      provider: 'gateway',
+      kind: 'api-key',
+      apiKey: 'gw-key',
+    })
+    const controller = controllerOf(serviceOf(grantFetch().fetchFn))
+
+    const answer = await controller.handleCredential(envOf(), HOST_SECRET)
+
+    expect(answer).toEqual({ values: { GATEWAY_KEY: 'gw-key' } })
   })
 })

@@ -104,21 +104,43 @@ A push with a build runs `install` when it is set, then `cmd`, and serves `outDi
 
 ### AI in a Worker
 
-A Worker can use your own Atlas provider credential instead of a key baked into the bundle. Declare what it may read in `artifact.json`:
+A Worker can use your own Atlas provider credential instead of a key baked into the bundle. Declare the env var names it reads in `artifact.json`:
 
 ```json
 {
   "runtime": "worker",
   "worker": { "main": "_worker/index.js" },
-  "ai": { "credentials": ["anthropic:oauth", "gateway"] }
+  "ai": {
+    "env": {
+      "AI_GATEWAY_API_KEY": "gateway",
+      "CLAUDE_TOKEN": "anthropic:oauth"
+    }
+  }
 }
 ```
 
-Each entry is `<provider>` or `<provider>:<kind>`, with provider `anthropic`, `openai`, `openrouter`, `inference` or `gateway` and kind `oauth` or `api-key`. Without a kind the artifact follows your active account for that provider; with a kind it uses the active account when it has that kind, otherwise the healthiest and freshest account of that kind. Change your active account in Atlas and the artifact follows on its next call, with no re-push.
+Each value is `<provider>` or `<provider>:<kind>`, with provider `anthropic`, `openai`, `openrouter`, `inference` or `gateway` and kind `oauth` or `api-key`. Without a kind the artifact follows your active account for that provider; with a kind it uses the active account when it has that kind, otherwise the healthiest and freshest account of that kind. Atlas keeps the values current, so changing your active account reaches the artifact within about a minute, with no re-push.
 
-The Worker reads one declared name at a time: `await env.AI.credential('anthropic:oauth')` gives the provider credential itself. Call `env.AI.refresh(credential)` when the provider refuses it and `env.AI.rotate(credential)` when the account runs out of quota; the latter moves your active account exactly as a coding session would. The Worker never holds a long-lived secret: the host asks the API for the credential, and the API unseals and refreshes it.
+The Worker reads plain strings, like any server code reads a key:
 
-This is deliberate and unguarded: anyone with the artifact URL can make it spend your credential, and visitor traffic on a plan OAuth credential draws your Claude or Codex plan windows.
+```js
+const key = env.AI_GATEWAY_API_KEY
+```
+
+For a plan token, import `artifactModel` from `@byatlas/agent-sdk` so Claude-plan and Codex-plan shaping works without your own provider code:
+
+```js
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
+  model: 'claude-sonnet-4-5',
+})
+```
+
+This is deliberate and unguarded: anyone with the artifact URL can make it spend your credential, visitor traffic on a plan OAuth credential draws your Claude or Codex plan windows, and a token the provider revokes early can stay in the worker for up to a minute.
 
 ## Limits
 

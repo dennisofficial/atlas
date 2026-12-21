@@ -1,9 +1,9 @@
 import {
   EArtifactAiError,
-  aiCredentialsOf,
+  aiEnvOf,
   parseSpec,
-  type ArtifactAiCredential,
-  type ArtifactAiCredentialRequest,
+  type ArtifactAiEnv,
+  type ArtifactAiEnvRequest,
   type ArtifactSpec,
 } from '@dltech/atlas-artifacts'
 import { db } from '@dltech/atlas-db'
@@ -11,12 +11,12 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { ArtifactAiCredentialError, ArtifactCredentialResolver } from '../../../agent'
 
-const declaredOf = (raw: unknown): readonly string[] => {
+const declaredOf = (raw: unknown): Record<string, string> => {
   try {
     const spec: ArtifactSpec = parseSpec(raw ?? {})
-    return aiCredentialsOf(spec)
+    return aiEnvOf(spec)
   } catch {
-    return []
+    return {}
   }
 }
 
@@ -26,7 +26,7 @@ export class ArtifactCredentialService {
     @Inject(ArtifactCredentialResolver) private readonly resolver: ArtifactCredentialResolver,
   ) {}
 
-  async handle(request: ArtifactAiCredentialRequest): Promise<ArtifactAiCredential> {
+  async handle(request: ArtifactAiEnvRequest): Promise<ArtifactAiEnv> {
     const artifact = await db.orm.public.Artifact.first({ subdomain: request.subdomain })
     if (artifact === null) {
       throw new ArtifactAiCredentialError(
@@ -42,18 +42,12 @@ export class ArtifactCredentialService {
           })
         : null
     const declared = declaredOf(version?.spec)
-    const userId = artifact.userId
-    if (request.action === 'read') {
-      return await this.resolver.read({ userId, name: request.name, declared })
+    if (Object.keys(declared).length === 0) {
+      throw new ArtifactAiCredentialError(
+        EArtifactAiError.NotDeclared,
+        'the artifact does not declare ai.env',
+      )
     }
-    if (request.action === 'refresh') {
-      return await this.resolver.refresh({ userId, declared, credential: request.credential })
-    }
-    return await this.resolver.rotate({
-      userId,
-      declared,
-      credential: request.credential,
-      ...(request.tried === undefined ? {} : { tried: request.tried }),
-    })
+    return await this.resolver.env({ userId: artifact.userId, declared })
   }
 }

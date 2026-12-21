@@ -190,41 +190,49 @@ sequenceDiagram
 - The Worker id is `<subdomain>:v<version>`, so a new version is a new Worker and the old one is never reused.
 - Its modules are every object under `_route/v<N>/_worker/`, read at load time. A module's type follows its extension: `.js` and `.mjs` are ES modules, `.cjs` is CommonJS, `.json` is data, `.wasm` is a Wasm module, and anything else is text.
 - The Worker runs with compatibility date `2026-11-11` and the `nodejs_compat` flag.
-- Its environment is `STORAGE`, `ASSETS`, `REALTIME`, `AI` and `ARTIFACT`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `REALTIME` is an RPC stub with `publish(room, data)`. `AI` is an RPC stub over the artifact owner's provider credential (see below). `ARTIFACT` is the subdomain.
+- Its environment is `STORAGE`, `ASSETS`, `REALTIME` and `ARTIFACT`, plus the plain strings the artifact declared under `ai.env`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `REALTIME` is an RPC stub with `publish(room, data)`. `ARTIFACT` is the subdomain.
 - Outbound `fetch` is allowed.
 - Files under `_worker/` are never served as static files.
 - The runtime is Cloudflare Dynamic Workers through the `worker_loaders` binding in `wrangler.jsonc`. It is an open beta on Workers Paid, which the account has.
 
 ## AI credentials
 
-An artifact worker can use the owner's own provider credential instead of a key baked into its bundle.
+An artifact worker can use the owner's own provider credential instead of a key baked into its bundle. Declare the env var names it reads, like a `.env` file:
 
 ```json
 {
   "runtime": "worker",
   "worker": { "main": "_worker/index.js" },
-  "ai": { "credentials": ["anthropic:oauth", "openai:oauth", "gateway", "inference"] }
+  "ai": {
+    "env": {
+      "AI_GATEWAY_API_KEY": "gateway",
+      "CLAUDE_TOKEN": "anthropic:oauth",
+      "OPENAI_API_KEY": "openai:api-key"
+    }
+  }
 }
 ```
 
-- Each entry is `<provider>` or `<provider>:<kind>`. The provider is an `EAuthProvider`: `anthropic`, `openai`, `openrouter`, `inference` or `gateway`. The kind is `oauth` or `api-key`, and only where the provider offers it.
+- Each key is an env var name matching `^[A-Z_][A-Z0-9_]*$` and not one of the host bindings `STORAGE`, `ASSETS`, `REALTIME` or `ARTIFACT`.
+- Each value is `<provider>` or `<provider>:<kind>`. The provider is a reachable `EAuthProvider`: `anthropic`, `openai`, `openrouter`, `inference` or `gateway`. The kind is `oauth` or `api-key`, and only where the provider offers it.
 - Without a kind the credential follows the active account for that provider. With a kind it uses the active account when that account has the kind, otherwise the healthiest and freshest account of that kind.
 - `ai` needs `runtime: "worker"` and nothing else changes.
 
-The worker reads one declared name at a time:
+The worker reads plain strings from its env, exactly as server code reads a key:
 
 ```js
-const credential = await env.AI.credential('anthropic:oauth')
-const credential = await env.AI.credential('gateway')
+const gateway = createGateway({ apiKey: env.AI_GATEWAY_API_KEY })
+const model = artifactModel({
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
+  model: 'claude-sonnet-4-5',
+})
 ```
 
-An OAuth answer is `{ provider, kind: 'oauth', accountId, accessToken, expiresAt, providerAccountId? }`. An API-key answer is `{ provider, kind: 'api-key', accountId, apiKey }`. A name the live spec did not declare fails.
-- `env.AI.refresh(credential)` forces a fresh OAuth token after the provider refused the one the worker held. It mirrors the agent's credential port: discard the credential and re-issue with the rejected access token.
-- `env.AI.rotate(credential)` moves to the next account of the same provider and kind, as the agent does when an account runs out of quota. When the credential came from the active account, the active pointer moves too. It answers the next credential, or fails with `ai-rotation-exhausted` when no other account of that provider and kind is left.
+The value is the API key, or the OAuth access token. For `openai:oauth` the host also sets `<NAME>_ACCOUNT_ID` to the ChatGPT account id the Codex backend needs, when Atlas knows it. Atlas keeps the values current: the API resolves each declared name on every request to the host (active account, kind filter, `ModelTokenService.issue`, which refreshes a plan OAuth token near expiry), and rotation happens wherever Atlas already rotates. The artifact picks up a new active account on its next refresh window.
 
-Errors carry a stable `code`: `ai-credential-not-declared`, `ai-credential-missing`, `ai-credential-expired`, `ai-rotation-exhausted`, `ai-credential-invalid`, `ai-artifact-not-found` and `ai-credential-unavailable`.
-
-The worker never holds a long-lived secret. `apps/artifacts-host` keeps a shared secret to the API and calls `POST /v1/artifacts-host/credential` (actions `read`, `refresh` and `rotate`). The API resolves the subdomain to its owner, reads the live version's spec, refuses an undeclared name, and unseals the account secret itself. A plan OAuth connection is refreshed and issued by the API's `ModelTokenService`, exactly as it is for coding sessions. The worker's env carries the `AI` stub and neither the shared secret nor `ATLAS_API_ORIGIN`.
+The worker never holds the shared secret or the API origin. `apps/artifacts-host` keeps a shared secret to the API and calls `POST /v1/artifacts-host/credential` with `{ action: "env", subdomain }`. The API resolves the subdomain to its owner, reads the live version's `ai.env`, and unseals the account secrets itself. The route object (`routes/<subdomain>.json`) carries the declared env names, so an artifact without `ai.env` never calls the API. The host caches the values for at most 60 s and never past the earliest OAuth expiry minus 5 minutes, and puts a short hash of the values into the Dynamic Worker id (`<subdomain>:v<N>:<hash>`), so a changed credential loads a fresh isolate with the new env. A failed call or an unresolvable name leaves the var absent and logs; the worker still runs.
 
 `@byatlas/agent-sdk` adds `artifactModel` so a worker does not re-implement provider shaping:
 
@@ -232,15 +240,20 @@ The worker never holds a long-lived secret. `apps/artifacts-host` keeps a shared
 import { artifactModel } from '@byatlas/agent-sdk'
 
 const model = artifactModel({
-  ai: env.AI,
-  credential: 'anthropic:oauth',
+  provider: 'anthropic',
+  kind: 'oauth',
+  token: env.CLAUDE_TOKEN,
   model: 'claude-sonnet-4-5',
 })
 ```
 
-It builds an AI SDK `LanguageModel` over a `CredentialPort` backed by `env.AI` (read gives the credential, discard triggers `refresh`). On a credential-scoped quota failure it calls `rotate` and retries once per remaining account, but only before any output has streamed.
+It builds an AI SDK `LanguageModel` over a static `CredentialPort` whose discard is a no-op. For `openai:oauth`, pass `accountId: env.OPENAI_API_KEY_ACCOUNT_ID`. API keys need no helper.
 
-The known risks are deliberate and unguarded: anyone with the artifact URL can make it spend the owner's credential, and visitor traffic on a plan OAuth credential draws the owner's Claude or Codex plan windows. A rotation also moves the active account for coding sessions.
+Known limits, deliberate and unguarded:
+- Anyone with the artifact URL can make it spend the owner's credential, the same as a key baked into the bundle.
+- Traffic on a plan OAuth credential draws the owner's Claude or Codex plan windows.
+- The artifact's own quota failures do not rotate anything. Atlas rotates on session quota failures, and the artifact follows within about 60 s.
+- A token the provider revokes early can stay in the worker until the cache window ends (60 s at most).
 
 ## `artifact.json`
 

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { isArtifactAiEnvName, ARTIFACT_AI_ENV_RESERVED_NAMES } from '@dltech/atlas-core'
+
 import { credentialNameOf } from './ai-credential'
 import { hashOf } from './hash'
 
@@ -51,14 +53,25 @@ const workerSchema = z.object({
   ),
 })
 
-const aiSchema = z.object({
-  credentials: z
-    .array(z.string())
-    .default([])
-    .refine((values) => values.every((value) => credentialNameOf(value) !== undefined), {
-      message:
-        'ai.credentials entries must be "<provider>" or "<provider>:<kind>" for a reachable provider and an allowed kind',
-    }),
+const aiSchema = z.object({ env: z.record(z.string(), z.string()) }).superRefine((ai, ctx) => {
+  for (const [name, credential] of Object.entries(ai.env)) {
+    if (!isArtifactAiEnvName(name)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['env', name],
+        message: `ai.env names must match ^[A-Z_][A-Z0-9_]*$ and must not be ${ARTIFACT_AI_ENV_RESERVED_NAMES.join(', ')}`,
+      })
+      continue
+    }
+    if (credentialNameOf(credential) === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['env', name],
+        message:
+          'ai.env values must be "<provider>" or "<provider>:<kind>" for a reachable provider and an allowed kind',
+      })
+    }
+  }
 })
 
 export const artifactSpecSchema = z

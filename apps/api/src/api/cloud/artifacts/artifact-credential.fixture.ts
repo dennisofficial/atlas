@@ -62,6 +62,7 @@ export const seedConnection = async (args: {
   accessToken?: string
   refreshToken?: string
   expiresAt?: string
+  providerAccountId?: string
 }): Promise<void> => {
   await db.orm.public.OauthConnection.create({
     id: args.id ?? 'conn-1',
@@ -74,7 +75,7 @@ export const seedConnection = async (args: {
         refreshToken: args.refreshToken ?? 'rt-stored',
         issuedAt: new Date(NOW - 3_000_000).toISOString(),
         expiresAt: args.expiresAt ?? new Date(NOW + 3_600_000).toISOString(),
-        accountId: 'provider-account-1',
+        accountId: args.providerAccountId ?? 'provider-account-1',
       }),
     ),
   })
@@ -82,7 +83,7 @@ export const seedConnection = async (args: {
 
 export const seedArtifact = async (args: {
   subdomain?: string
-  credentials: string[]
+  env?: Record<string, string>
   currentVersion?: number
 }): Promise<void> => {
   const currentVersion = args.currentVersion ?? 1
@@ -103,7 +104,7 @@ export const seedArtifact = async (args: {
     spec: {
       runtime: 'worker',
       worker: { main: '_worker/index.js' },
-      ai: { credentials: args.credentials },
+      ...(args.env === undefined ? {} : { ai: { env: args.env } }),
     },
     sourceHash: 'src',
     specHash: 'spec',

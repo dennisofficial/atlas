@@ -1,7 +1,4 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider'
-import { EAuthKind, EAuthProvider } from '@dltech/atlas-core'
-
-import type { ArtifactAi, ArtifactAiCredential } from '../artifact-model'
 
 export const CALL_OPTIONS: LanguageModelV4CallOptions = {
   prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
@@ -40,56 +37,6 @@ export const fakeFetch = (replies: readonly Reply[]) => {
     })
   }) as typeof fetch
   return { requests, fetchFn }
-}
-
-export const oauthOf = (token: string, accountId = 'acc-1'): ArtifactAiCredential => ({
-  provider: EAuthProvider.Anthropic,
-  kind: EAuthKind.Oauth,
-  accountId,
-  accessToken: token,
-  expiresAt: '2099-01-01T00:00:00.000Z',
-})
-
-export const apiKeyOf = (key: string): ArtifactAiCredential => ({
-  provider: EAuthProvider.Anthropic,
-  kind: EAuthKind.ApiKey,
-  accountId: 'acc-key',
-  apiKey: key,
-})
-
-type FakeAi = ArtifactAi & {
-  readonly credentialNames: string[]
-  readonly refreshed: ArtifactAiCredential[]
-  readonly rotated: { credential: ArtifactAiCredential; tried: string[] }[]
-}
-
-export const fakeAi = (args: {
-  credential: ArtifactAiCredential
-  refreshed?: ArtifactAiCredential
-  rotated?: ArtifactAiCredential
-}): FakeAi => {
-  const credentialNames: string[] = []
-  const refreshed: ArtifactAiCredential[] = []
-  const rotated: { credential: ArtifactAiCredential; tried: string[] }[] = []
-  return {
-    credentialNames,
-    refreshed,
-    rotated,
-    credential: async (name) => {
-      credentialNames.push(name)
-      return args.credential
-    },
-    refresh: async (credential) => {
-      refreshed.push(credential)
-      if (args.refreshed === undefined) throw new Error('no refresh queued')
-      return args.refreshed
-    },
-    rotate: async (credential, tried) => {
-      rotated.push({ credential, tried: tried ?? [] })
-      if (args.rotated === undefined) throw new Error('no rotation queued')
-      return args.rotated
-    },
-  }
 }
 
 const textOf = (parts: readonly LanguageModelV4StreamPart[]): string =>

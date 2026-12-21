@@ -10,9 +10,9 @@ import {
 } from '../../credentials/account'
 import { EAccountChoice, ENoAccountReason } from '../../credentials/selection'
 import {
+  ARTIFACT_AI_ENV_RESERVED_NAMES,
   chooseArtifactAiAccount,
-  declaresArtifactAiCredentialKind,
-  declaresArtifactAiName,
+  isArtifactAiEnvName,
   parseArtifactAiCredential,
 } from '../ai-credential'
 
@@ -59,40 +59,17 @@ describe('parseArtifactAiCredential', () => {
   })
 })
 
-describe('declaresArtifactAiName', () => {
-  it('requires an exact kind for a read name', () => {
-    const declared = ['anthropic:oauth']
-    expect(
-      declaresArtifactAiName({
-        declared,
-        name: { provider: EAuthProvider.Anthropic, kind: EAuthKind.Oauth },
-      }),
-    ).toBe(true)
-    expect(declaresArtifactAiName({ declared, name: { provider: EAuthProvider.Anthropic } })).toBe(
-      false,
-    )
-  })
-})
-
-describe('declaresArtifactAiCredentialKind', () => {
-  it('lets a bare provider cover any kind', () => {
-    expect(
-      declaresArtifactAiCredentialKind({
-        declared: ['anthropic'],
-        provider: EAuthProvider.Anthropic,
-        kind: EAuthKind.ApiKey,
-      }),
-    ).toBe(true)
+describe('isArtifactAiEnvName', () => {
+  it.each(['AI_GATEWAY_API_KEY', 'CLAUDE_TOKEN', '_KEY', 'A1'])('accepts %p', (name) => {
+    expect(isArtifactAiEnvName(name)).toBe(true)
   })
 
-  it('refuses a kind the artifact did not declare', () => {
-    expect(
-      declaresArtifactAiCredentialKind({
-        declared: ['anthropic:oauth'],
-        provider: EAuthProvider.Anthropic,
-        kind: EAuthKind.ApiKey,
-      }),
-    ).toBe(false)
+  it.each(['', 'key', 'KEY-1', '1KEY', 'KEY NAME'])('rejects %p', (name) => {
+    expect(isArtifactAiEnvName(name)).toBe(false)
+  })
+
+  it.each(ARTIFACT_AI_ENV_RESERVED_NAMES)('rejects the host binding %p', (name) => {
+    expect(isArtifactAiEnvName(name)).toBe(false)
   })
 })
 

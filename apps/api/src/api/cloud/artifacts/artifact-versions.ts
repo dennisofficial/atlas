@@ -18,7 +18,7 @@ export const storedSpecOf = (spec: ArtifactSpec) => ({
       ? { spa: spec.serve.spa }
       : { spa: spec.serve.spa, notFound: spec.serve.notFound },
   publish: { include: [...spec.publish.include], exclude: [...spec.publish.exclude] },
-  ...(spec.ai === undefined ? {} : { ai: { credentials: [...spec.ai.credentials] } }),
+  ...(spec.ai === undefined ? {} : { ai: { env: { ...spec.ai.env } } }),
 })
 
 export const specOfRow = (spec: ArtifactSpec) => ({
