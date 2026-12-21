@@ -68,17 +68,18 @@ export const withHiddenTypes = (params: {
 const extendPastCommit = async (params: {
   tx: ControlTx
   row: ThreadRow
+  throughSeq: number
   rows: StoredEvent[]
 }): Promise<StoredEvent[]> => {
-  const { tx, row } = params
+  const { tx, row, throughSeq } = params
   const kept = [...params.rows]
   while (!endsCommit(kept)) {
     const last = kept[kept.length - 1]
-    if (last === undefined || last.seq >= row.headSeq) return kept
+    if (last === undefined || last.seq >= throughSeq) return kept
     const batch = await tx.readEvents({
       threadId: row.threadId,
       afterSeq: last.seq,
-      throughSeq: row.headSeq,
+      throughSeq,
       limit: COMMIT_EXTENSION_PAGE,
     })
     if (batch.length === 0) return kept
@@ -105,18 +106,20 @@ const narrowToTypes = (args: {
 const segmentsOf = (params: {
   row: ThreadRow
   fromSeq: number
+  throughSeq: number
   visible: boolean
   hiddenTypes: readonly RecordEventType[] | undefined
 }): VisibleSegment[] => {
-  const { row, fromSeq } = params
-  if (!params.visible) return [{ fromSeq, throughSeq: row.headSeq }]
+  const { row, fromSeq, throughSeq } = params
+  if (fromSeq > throughSeq) return []
+  if (!params.visible) return [{ fromSeq, throughSeq }]
   const visible = visibleSegments({
     state: decodeVisibility(row.visibility),
     fromSeq,
-    throughSeq: row.headSeq,
+    throughSeq,
   })
   if (params.hiddenTypes === undefined) return visible
-  return withHiddenTypes({ visible, fromSeq, throughSeq: row.headSeq, types: params.hiddenTypes })
+  return withHiddenTypes({ visible, fromSeq, throughSeq, types: params.hiddenTypes })
 }
 
 export const readEventsIn = async (params: {
@@ -129,15 +132,18 @@ export const readEventsIn = async (params: {
   onlyTypes?: readonly RecordEventType[] | undefined
   onlySeqs?: readonly number[] | undefined
   maxBytes?: number | undefined
+  throughSeq?: number | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
   timings?: ReadEventsTimings | undefined
   deferDecode?: boolean | undefined
 }): Promise<ReadEventsPage> => {
   const { tx, row } = params
+  const throughSeq = Math.min(row.headSeq, params.throughSeq ?? row.headSeq)
   const whole = segmentsOf({
     row,
     fromSeq: params.afterSeq + 1,
+    throughSeq,
     visible: params.visible,
     hiddenTypes: params.hiddenTypes,
   })
@@ -184,7 +190,7 @@ export const readEventsIn = async (params: {
   boundaries.stoppedEarly ||= stoppedEarly
   const extendedRows =
     params.onlyTypes === undefined && params.onlySeqs === undefined
-      ? await extendPastCommit({ tx, row, rows: boundaries.kept })
+      ? await extendPastCommit({ tx, row, throughSeq, rows: boundaries.kept })
       : boundaries.kept
   const lastRow = extendedRows[extendedRows.length - 1]
   const decode = (): RecordEvent[] => {
@@ -195,7 +201,8 @@ export const readEventsIn = async (params: {
   }
   const more =
     lastRow !== undefined &&
-    (boundaries.stoppedEarly || (extendedRows.length >= params.limit && lastRow.seq < row.headSeq))
+    (boundaries.stoppedEarly || extendedRows.length >= params.limit) &&
+    (lastRow.seq < throughSeq || (params.throughSeq === undefined && boundaries.stoppedEarly))
   const tail = more ? { next: lastRow.seq } : {}
   if (params.deferDecode === true) {
     return { events: [], ...tail, lastHash: lastRow?.hash, decodeLater: decode }

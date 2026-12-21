@@ -711,6 +711,7 @@ export class ControlPlane {
     onlySeqs?: readonly number[] | undefined
     excludeTypes?: readonly RecordEventType[] | undefined
     maxBytes?: number | undefined
+    throughSeq?: number | undefined
     timings?: ReadEventsTimings | undefined
     deferDecode?: boolean | undefined
   }): Promise<ReadEventsPage> {

@@ -26,6 +26,7 @@ import { nativeChainHash, nativeSha256Hex } from './native-hash'
 import { ERecordLoadPath, type RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
 import { resolveSpilledFacts } from './record-claim-facts'
 import { readPagesOf } from './record-pages'
+import { readSlicesOf } from './record-slices'
 
 export type ClaimPort = {
   plane: ControlPlane
@@ -101,8 +102,8 @@ const readAll = (args: {
   holderTypes?: boolean
   throughSeq?: number | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
-}): Promise<RecordEvent[]> =>
-  readPagesOf({
+}): Promise<RecordEvent[]> => {
+  const read = {
     plane: args.port.plane,
     threadId: args.port.threadId,
     afterSeq: args.afterSeq,
@@ -113,10 +114,13 @@ const readAll = (args: {
     pageSize: CLAIM_PAGE_EVENTS,
     maxPageBytes: CLAIM_PAGE_BYTES,
     yieldBetween: true,
-    ...(args.throughSeq === undefined ? {} : { throughSeq: args.throughSeq }),
-    onPage: (page) =>
+    onPage: (page: readonly RecordEvent[]) =>
       args.visible ? args.port.resolveBlobsOf(page, args.port.meter) : Promise.resolve(),
-  })
+  }
+  return args.throughSeq === undefined
+    ? readPagesOf(read)
+    : readSlicesOf({ ...read, throughSeq: args.throughSeq, minSliceSeqs: CLAIM_PAGE_EVENTS })
+}
 
 const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Claimed> => {
   const { port } = args

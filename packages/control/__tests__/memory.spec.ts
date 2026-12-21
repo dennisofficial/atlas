@@ -14,6 +14,7 @@ import {
   describeControlPlanePeerMessages,
   describeControlPlanePeers,
   describeControlPlanePresence,
+  describeControlPlaneBoundedReads,
   describeControlPlaneReads,
   describeControlPlaneRoutines,
   describeControlPlaneSessionBuckets,
@@ -57,6 +58,7 @@ describeControlPlanePeers(conformanceParams)
 describeControlPlanePeerMessages(conformanceParams)
 describeControlPlaneSessionTitles(conformanceParams)
 describeControlPlaneReads(conformanceParams)
+describeControlPlaneBoundedReads(conformanceParams)
 describeControlPlaneClaims(conformanceParams)
 describeControlPlaneClaimNext(conformanceParams)
 describeControlPlaneClaimCommands(conformanceParams)

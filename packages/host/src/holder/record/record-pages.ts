@@ -48,6 +48,7 @@ export const readPagesOf = async (args: {
         ...(args.onlyTypes === undefined ? {} : { onlyTypes: args.onlyTypes }),
         ...(args.onlySeqs === undefined ? {} : { onlySeqs: args.onlySeqs }),
         ...(args.excludeTypes === undefined ? {} : { excludeTypes: args.excludeTypes }),
+        ...(args.throughSeq === undefined ? {} : { throughSeq: args.throughSeq }),
         deferDecode: true,
         timings,
       })

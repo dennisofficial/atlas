@@ -70,9 +70,11 @@ a thread's event log.
 - `queuedThreadIds({ sessionId })`: the threads of a session with an unconsumed inbox row, each once.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append
   carries its `refusal` and the current head.
-- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, onlyTypes?, onlySeqs?, excludeTypes?, maxBytes?, timings?, deferDecode? })`, `readBlob`,
+- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, onlyTypes?, onlySeqs?, excludeTypes?, maxBytes?, throughSeq?, timings?, deferDecode? })`, `readBlob`,
   `blobReferencedBy`. `MAX_READ_LIMIT` and `MAX_SESSION_LIST_LIMIT` cap a read. The store applies
   `onlySeqs` alongside visibility and type filters before paging. An empty list matches nothing.
+  `throughSeq` ends the read at that seq: no row past it, no `next` once it is reached, and no
+  commit extension past it, so a caller can read seq ranges in parallel.
   With `onlySeqs` or `onlyTypes`, a page does not add rows to finish a commit. The page's
   `lastHash` is the stored hash of its last row, for a resume. A `timings: ReadEventsTimings`
   out-param gains the milliseconds the read spent decoding rows into events. With `deferDecode`
