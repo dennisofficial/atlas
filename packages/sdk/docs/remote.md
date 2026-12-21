@@ -336,7 +336,7 @@ The store is the only thing a restarted server and a serverless request share. R
 
 ```ts
 import { eventSource, storedTail } from '@byatlas/agent-sdk/remote'
-import { uiMessageStreamResponse } from '@byatlas/agent-sdk'
+import { resumableUIMessageStreamResponse, resumeFromOf } from '@byatlas/agent-sdk'
 
 const rowsAfter = async (id: string, cursor: number) =>
   (
@@ -346,25 +346,31 @@ const rowsAfter = async (id: string, cursor: number) =>
     })
   ).map((row) => ({ cursor: row.cursor, event: row.event }))
 
-export const GET = async (request: Request) => {
-  const after = Number(new URL(request.url).searchParams.get('after') ?? '0')
-  return uiMessageStreamResponse(
+const allRows = (id: string) =>
+  db.agentEvent
+    .findMany({ where: { streamId: id }, orderBy: { cursor: 'asc' } })
+    .then((rows) => rows.map((row) => ({ cursor: row.cursor, event: row.event })))
+
+export const GET = async (request: Request) =>
+  resumableUIMessageStreamResponse(
     eventSource({
-      after,
-      stored: await rowsAfter(streamId, after),
+      stored: await allRows(streamId),
       live: storedTail({
         read: (cursor) => rowsAfter(streamId, cursor),
         signal: request.signal,
       }),
     }),
-    { includeToolInputs: true, includeToolResults: true },
+    {
+      includeToolInputs: true,
+      includeToolResults: true,
+      resumeFrom: resumeFromOf(request),
+    },
   )
-}
 ```
 
-Pass `after` so a page that reconnects with a cursor replays nothing: `eventSource` hands that cursor to the tail when `stored` is empty. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
+The route projects the whole log on every request, so a reconnect rebuilds the projector state and nothing is lost. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
 
-The stream does not carry that cursor: `eventSource` yields events, not their store cursor. Give the page a small route that returns the newest cursor from the same store, keep it client-side, and send it as `after` on reconnect. An SSE `id:` line carrying the cursor would remove that route; the SDK does not emit one yet.
+The stream carries its own resume point: each SSE `id:` names the position where the chunk's message began, and `resumeFromOf` reads it back from `Last-Event-ID`. In the browser, `ResumableChatTransport` from `@byatlas/agent-sdk/remote` reads those ids, sends the last one as `Last-Event-ID` on `reconnectToStream` and replays the message, so `useChat({ resume: true })` and `readUIMessageStream` rebuild it. `resumePointOf` gives a reload its messages and position. The position is a chunk position in the SDK's projection, so it is valid only for the same options and SDK version, and only when the live tail reads the same store.
 
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 

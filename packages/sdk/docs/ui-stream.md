@@ -156,6 +156,14 @@ const stream = createUIMessageStream({
 
 The chunks are plain `UIMessageChunk` objects, so a queue, a proxy or a test can inspect them.
 
+## Resume a stream
+
+A dropped connection or a reload can continue where the page stopped. `resumableUIMessageStream` projects the whole log like `toUIMessageStream` and returns `ResumableUiChunk` rows: the chunk, and the position where its AI SDK message began. `ResumableUiStreamOptions` adds `resumeFrom`, that position. The stream still projects from the first row, so the projector state is whole, and sends only the chunks at or after it, each carrying its own position.
+
+`resumableUIMessageStreamResponse` writes those frames as SSE, `id: <position>` then `data: <chunk>`, and ends with `data: [DONE]`. Read the request's position with `resumeFromOf(request)`: it checks `Last-Event-ID` first, then the `resumeFrom` query parameter, and answers `0` for a missing or malformed value.
+
+For a reload, `resumePointOf(events, options)` reads the log to its end and returns a `ResumePoint`: the `messages` a server render shows, and the `resumeFrom` of the last of them. Draw those messages, then resume from that position; the replay replaces the last message by its id.
+
 ## What the stream carries
 
 - Assistant text and reasoning as `text-*` and `reasoning-*` chunks. Reasoning is off unless `includeReasoning` is true.

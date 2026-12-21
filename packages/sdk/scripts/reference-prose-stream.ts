@@ -48,6 +48,72 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
           'The same chunks as a ready `Response`, with the AI SDK UI message stream headers. Return it from a route handler.',
       },
       {
+        name: 'resumableUIMessageStream',
+        members: {
+          events: 'Stored thread rows as an array, or a live or remote event iterable.',
+          options:
+            'What to include, the redactor, and the resume point the page sent back. A resume point replays the whole log and sends chunks from that position.',
+        },
+        summary:
+          'Turn a whole event log into UI message chunks that each carry the position of the message they belong to. The stream is a pure projection of the log, so a reconnect from any position rebuilds the same message.',
+      },
+      {
+        name: 'resumableUIMessageStreamResponse',
+        members: {
+          events: 'Stored thread rows as an array, or a live or remote event iterable.',
+          options: 'What to include, the redactor, and the resume point the page sent back.',
+        },
+        summary:
+          'The same chunks as a ready `Response`, one `id:` frame per chunk and a final `[DONE]`. The `id:` is the position where the chunk’s message began, which a client sends back as `Last-Event-ID`.',
+      },
+      {
+        name: 'ResumableUiStreamOptions',
+        summary:
+          'What `resumableUIMessageStream` and `resumableUIMessageStreamResponse` accept: every `UiStreamOptions` field, plus the resume point.',
+        members: {
+          resumeFrom:
+            'The position the page sent back: the stream starts again at the message that began there. A negative or non-integer value throws `SdkInputError`. Defaults to `0`, a full replay. Only valid for the same options and SDK version, and only when the live tail reads the same store.',
+        },
+      },
+      {
+        name: 'ResumableUiChunk',
+        summary:
+          'One UI message chunk and the position of the message it belongs to. The position is also the frame’s SSE `id:`.',
+        members: {
+          chunk: 'The AI SDK chunk.',
+          resumeFrom:
+            'The 0-based position where the chunk’s message began. Send it back to replay that message.',
+        },
+      },
+      {
+        name: 'resumeFromOf',
+        members: {
+          request:
+            'The route’s `Request`. The `Last-Event-ID` header is read first, then the `resumeFrom` query parameter.',
+        },
+        summary:
+          'The resume point a request asks for. A missing or malformed value gives `0`, which is a safe full replay for `useChat`.',
+      },
+      {
+        name: 'resumePointOf',
+        members: {
+          events: 'Stored thread rows as an array, or a live or remote event iterable.',
+          options: 'What to include, the thread status for a replay, and the redactor.',
+        },
+        summary:
+          'Read a finite log to its end and return the messages a reload draws, plus the start of the last one: the page shows `messages` and reconnects with `resumeFrom`, which replaces that last message.',
+      },
+      {
+        name: 'ResumePoint',
+        summary: 'What `resumePointOf` returns: a server render’s messages and its resume point.',
+        members: {
+          messages:
+            'The UI messages `readUIMessageStream` builds from the whole log, one entry per message identity, each as its last snapshot.',
+          resumeFrom:
+            'The position where the last message began; `0` when the log drew no message.',
+        },
+      },
+      {
         name: 'UiStreamOptions',
         summary:
           'What `toUIMessageStream` includes in the stream, and the redactor it applies. Every `RestoreChatOptions` field is accepted, so a replay can match `restoreChat`.',
