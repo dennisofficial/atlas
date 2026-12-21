@@ -24,7 +24,7 @@ function highlighterOf({ shiki, lang }: { shiki: HighlighterCore; lang: ShikiLan
           lang,
           themes: { light: SHIKI_THEMES.light, dark: SHIKI_THEMES.dark },
           defaultColor: false,
-          grammarState: state,
+          ...(state === undefined ? {} : { grammarState: state }),
         }).tokens
 
       const tokens =
