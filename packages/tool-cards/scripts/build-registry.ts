@@ -84,16 +84,16 @@ export async function buildRegistry(args: {
   return result
 }
 
-const argValue = (args: readonly string[], name: string): string | undefined => {
-  const index = args.indexOf(name)
-  return index === -1 ? undefined : args[index + 1]
+const argValue = (args: { args: readonly string[]; name: string }): string | undefined => {
+  const index = args.args.indexOf(args.name)
+  return index === -1 ? undefined : args.args[index + 1]
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2)
-  const outDir = argValue(args, '--out') ?? join(import.meta.dir, '../dist/registry')
-  const baseUrl = argValue(args, '--base-url') ?? 'https://docs.byatlas.io'
-  const stockBaseUrl = argValue(args, '--stock-base')
+  const outDir = argValue({ args, name: '--out' }) ?? join(import.meta.dir, '../dist/registry')
+  const baseUrl = argValue({ args, name: '--base-url' }) ?? 'https://docs.byatlas.io'
+  const stockBaseUrl = argValue({ args, name: '--stock-base' })
   const result = await buildRegistry({ outDir, baseUrl, stockBaseUrl })
   console.log(`Wrote ${result.items.length} registry items to ${outDir}`)
 }
