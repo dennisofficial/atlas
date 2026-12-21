@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { eventSource } from '../source'
 import type { RemoteStoredEvent } from '../types'
 import { resumePointOf } from '../../vercel/resume-stream'
+import { parseResumeToken } from '../../vercel/resume-token'
 import type { UiStreamOptions } from '../../vercel/ui-chunks'
 import {
   assistant,
@@ -61,7 +62,7 @@ const store = { rows: chatRows, options: chatOptions }
 test('a resume reads every message the stream draws', async () => {
   const frames = await framesOf({ rows: chatRows, options: chatOptions })
   expect(await baselineOf(store)).toEqual(await messagesOf(frames))
-  expect(frames.at(-1)?.id ?? 0).toBeGreaterThan(0)
+  expect(parseResumeToken(frames.at(-1)?.id ?? '')?.position ?? 0).toBeGreaterThan(0)
 })
 
 test('a reconnect at every cut rebuilds the chat through a filtered Last-Event-ID replay', async () => {

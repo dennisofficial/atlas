@@ -21,8 +21,8 @@ const bodyOf = (parts: readonly string[]): ReadableStream<Uint8Array> => {
 
 const read = async (
   parts: readonly string[],
-): Promise<{ chunks: UIMessageChunk[]; resumes: number[] }> => {
-  const resumes: number[] = []
+): Promise<{ chunks: UIMessageChunk[]; resumes: string[] }> => {
+  const resumes: string[] = []
   const chunks: UIMessageChunk[] = []
   const stream = resumeChunks({ body: bodyOf(parts), onResume: (id) => resumes.push(id) })
   for await (const chunk of stream) chunks.push(chunk)
@@ -36,8 +36,9 @@ const splitEvery = (text: string, size: number): string[] => {
   return parts
 }
 
-const START = 'id: 0\ndata: {"type":"text-start","id":"t1"}\n\n'
-const DELTA = 'id: 0\ndata: {"type":"text-delta","id":"t1","delta":"hi"}\n\n'
+const T0 = 'a1.0.0.abcdef12'
+const START = `id: ${T0}\ndata: {"type":"text-start","id":"t1"}\n\n`
+const DELTA = `id: ${T0}\ndata: {"type":"text-delta","id":"t1","delta":"hi"}\n\n`
 const DONE = 'data: [DONE]\n\n'
 
 test('parses frames split across byte chunks and keeps the last id', async () => {
@@ -47,43 +48,45 @@ test('parses frames split across byte chunks and keeps the last id', async () =>
       { type: 'text-start', id: 't1' },
       { type: 'text-delta', id: 't1', delta: 'hi' },
     ])
-    expect(result.resumes).toEqual([0, 0])
+    expect(result.resumes).toEqual([T0, T0])
   }
 })
 
 test('skips comments and leaves the resume point unchanged without an id', async () => {
   const result = await read([
     ': keep-alive\n\n',
-    'id: 3\n',
+    'id: a1.3.0.abcdef12\n',
     'data: {"type":"text-start","id":"t1"}\n\n',
     'data: {"type":"text-end","id":"t1"}\n\n',
     DONE,
   ])
-  expect(result.resumes).toEqual([3])
+  expect(result.resumes).toEqual(['a1.3.0.abcdef12'])
   expect(result.chunks.map((chunk) => chunk.type)).toEqual(['text-start', 'text-end'])
 })
 
 test('ignores a malformed id and a frame with no data', async () => {
   const result = await read([
     'id: nope\ndata: {"type":"text-start","id":"t1"}\n\n',
-    'id: 4\n\n',
+    'id: a1.4.0.abcdef12\n\n',
     DONE,
   ])
-  expect(result.resumes).toEqual([4])
+  expect(result.resumes).toEqual(['a1.4.0.abcdef12'])
   expect(result.chunks).toEqual([{ type: 'text-start', id: 't1' }])
 })
 
 test('handles CRLF frames and a final frame without a blank line', async () => {
   const result = await read([
-    'id: 2\r\ndata: {"type":"text-start","id":"t1"}\r\n\r\n',
-    'id: 2\r\ndata: {"type":"text-end","id":"t1"}',
+    'id: a1.2.0.abcdef12\r\ndata: {"type":"text-start","id":"t1"}\r\n\r\n',
+    'id: a1.2.0.abcdef12\r\ndata: {"type":"text-end","id":"t1"}',
   ])
-  expect(result.resumes).toEqual([2, 2])
+  expect(result.resumes).toEqual(['a1.2.0.abcdef12', 'a1.2.0.abcdef12'])
   expect(result.chunks.map((chunk) => chunk.type)).toEqual(['text-start', 'text-end'])
 })
 
 test('stops at DONE and drops what follows', async () => {
-  const result = await read([`${START}${DONE}id: 9\ndata: {"type":"text-end","id":"t1"}\n\n`])
+  const result = await read([
+    `${START}${DONE}id: a1.9.0.abcdef12\ndata: {"type":"text-end","id":"t1"}\n\n`,
+  ])
   expect(result.chunks).toEqual([{ type: 'text-start', id: 't1' }])
 })
 

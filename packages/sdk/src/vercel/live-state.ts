@@ -13,6 +13,46 @@ export type LiveState = {
   errored: boolean
 }
 
+/** `LiveState` as plain JSON, so a projector can be put in a store and restored from it. */
+export type LiveStateData = {
+  messageId: string | undefined
+  block: { id: string; kind: 'text' | 'reasoning' } | undefined
+  count: number
+  streamed: Array<['text' | 'reasoning', string[]]>
+  calls: string[]
+  known: Array<[string, { name: string; input: unknown }]>
+  finish: string[]
+  pending: UIMessageChunk[]
+  failure: string | undefined
+  errored: boolean
+}
+
+export const dataOfState = (state: LiveState): LiveStateData => ({
+  messageId: state.messageId,
+  block: state.block,
+  count: state.count,
+  streamed: [...state.streamed.entries()],
+  calls: [...state.calls],
+  known: [...state.known.entries()],
+  finish: [...state.finish],
+  pending: [...state.pending],
+  failure: state.failure,
+  errored: state.errored,
+})
+
+export const stateOfData = (data: LiveStateData): LiveState => ({
+  messageId: data.messageId,
+  block: data.block,
+  count: data.count,
+  streamed: new Map(data.streamed),
+  calls: new Set(data.calls),
+  known: new Map(data.known),
+  finish: new Set(data.finish),
+  pending: [...data.pending],
+  failure: data.failure,
+  errored: data.errored,
+})
+
 export const emptyState = (): LiveState => ({
   messageId: undefined,
   block: undefined,

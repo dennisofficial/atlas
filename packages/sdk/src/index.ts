@@ -29,7 +29,15 @@ export {
   type ResumableUiSource,
   type ResumableUiStreamOptions,
   type ResumePoint,
+  type ResumeToken,
 } from './vercel/resume-stream'
+/** The token on every frame: its message's chunk position, its snapshot row and the projection hash. */
+export {
+  parseResumeToken,
+  projectionFingerprintOf,
+  resumeTokenOf,
+  type ParsedResumeToken,
+} from './vercel/resume-token'
 /** Withhold, summarise or keep sensitive fields before events leave the process. */
 export {
   applyEventPolicy,

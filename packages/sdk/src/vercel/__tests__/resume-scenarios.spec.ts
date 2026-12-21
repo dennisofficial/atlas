@@ -22,8 +22,11 @@ test('replacement B: each delta carries the position of its own message start', 
   const second = starts.get('r8')
   const third = starts.get('r9')
   if (second === undefined || third === undefined) throw new Error('missing message start')
-  expect(deltas.map((frame) => frame.id)).toEqual([0, second, third])
-  for (const delta of deltas) expect(frames[delta.id]?.chunk.type).toBe('start')
+  const secondId = frames[second]?.id ?? ''
+  const thirdId = frames[third]?.id ?? ''
+  expect(deltas.map((frame) => frame.id)).toEqual([frames[0]?.id ?? '', secondId, thirdId])
+  for (const delta of deltas)
+    expect(frames.find((frame) => frame.id === delta.id)?.chunk.type).toBe('start')
   await expectRebuildAtEveryFrame({
     rows: [assistant(7, 'first', 'r7'), assistant(8, 'second', 'r8'), assistant(9, 'third', 'r9')],
   })
@@ -63,7 +66,7 @@ test('replacement C05: dropping a multi-row message replays all its completed an
   const checkpoint = all.find(
     (frame) => frame.chunk.type === 'text-delta' && frame.chunk.delta === 'one',
   )
-  expect(checkpoint?.id).toBe(0)
+  expect(checkpoint?.id).toBe(all[0]?.id)
   const replay = await framesOf({ rows, resumeFrom: checkpoint?.id })
   const deltas = replay.filter((frame) => frame.chunk.type === 'text-delta')
   expect(deltas.map((frame) => (frame.chunk as { delta: string }).delta).join('')).toBe(

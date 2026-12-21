@@ -1,7 +1,7 @@
 import { asSchema, uiMessageChunkSchema } from 'ai'
 import type { UIMessageChunk } from 'ai'
 
-const RESUME_OF = /^\d+$/
+const RESUME_OF = /^(\d+|a1\.\d+\.\d+\.[0-9a-f]{1,32})$/
 
 const decodeChunk = async (data: string): Promise<UIMessageChunk> => {
   const value: unknown = JSON.parse(data)
@@ -17,8 +17,8 @@ const boundaryOf = (text: string): { end: number; next: number } | undefined => 
   return { end: match.index, next: match.index + match[0].length }
 }
 
-const frameOf = (block: string): { id: number | undefined; data: string } => {
-  let id: number | undefined
+const frameOf = (block: string): { id: string | undefined; data: string } => {
+  let id: string | undefined
   const data: string[] = []
   for (const raw of block.split('\n')) {
     const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
@@ -27,19 +27,19 @@ const frameOf = (block: string): { id: number | undefined; data: string } => {
     const field = colon === -1 ? line : line.slice(0, colon)
     const rest = colon === -1 ? '' : line.slice(colon + 1)
     const value = rest.startsWith(' ') ? rest.slice(1) : rest
-    if (field === 'id' && RESUME_OF.test(value)) id = Number(value)
+    if (field === 'id' && RESUME_OF.test(value)) id = value
     if (field === 'data') data.push(value)
   }
   return { id, data: data.join('\n') }
 }
 
 /**
- * Parse the SSE body of a resumable UI message stream. Each `id:` line reports the resume point of
+ * Parse the SSE body of a resumable UI message stream. Each `id:` line reports the resume token of
  * the last frame, and a frame without one leaves it unchanged. `[DONE]` and comments are skipped.
  */
 export const resumeChunks = (args: {
   body: ReadableStream<Uint8Array>
-  onResume: (resumeFrom: number) => void
+  onResume: (resumeFrom: string) => void
 }): ReadableStream<UIMessageChunk> => {
   const reader = args.body.getReader()
   const decoder = new TextDecoder()
