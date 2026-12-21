@@ -18,7 +18,7 @@ export type CallLineProps = {
 
 export const statusOfView = (view: ToolView): TraceStatus => {
   if (view.state === ECallState.Pending) return 'running'
-  if (view.failed) return 'error'
+  if (view.state === ECallState.Failed) return 'error'
   return undefined
 }
 

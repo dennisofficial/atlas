@@ -114,6 +114,9 @@ describe('ToolCallCard', () => {
     )
     const content = document.querySelector('[data-part="content"]')
     expect(content === null || content.hasAttribute('hidden')).toBe(true)
+    expect(
+      document.querySelector('[data-slot="trace-line"]')?.getAttribute('data-status'),
+    ).not.toBe('error')
   })
 
   it('answers an approval through onDecision', () => {
