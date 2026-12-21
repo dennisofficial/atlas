@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { classify } from '../classify'
+import { cloudImageReasonOf } from '../../format/cloud'
 import { humanBytes, imageOf, imageSummary } from '../images'
 import { EDetail, EGather, EToolClass } from '../kinds'
 import { aCall, CWD } from './fixture'
@@ -97,7 +98,7 @@ describe('the bytes and the refusal a read carries', () => {
     expect(imageOf(textOnly)?.notSentReason).toBe('20.0 MB is too large to inline')
   })
 
-  it('says something even when an older log kept no reason', () => {
+  it('keeps a missing reason out of the data', () => {
     const silent = aCall({
       name: 'read',
       input: { path: `${CWD}/docs/shot.png` },
@@ -109,7 +110,24 @@ describe('the bytes and the refusal a read carries', () => {
       },
     })
 
-    expect(imageOf(silent)?.notSentReason).toBe('the tool kept it text-only')
+    expect(imageOf(silent)?.notSentReason).toBeNull()
+  })
+
+  it('leaves the wording to the formatter', () => {
+    const silent = aCall({
+      name: 'read',
+      input: { path: `${CWD}/docs/shot.png` },
+      output: {
+        path: `${CWD}/docs/shot.png`,
+        mediaType: 'image/png',
+        byteLength: 900,
+        inlined: false,
+      },
+    })
+    const image = imageOf(silent)
+    if (image === null) throw new Error('expected an image')
+
+    expect(cloudImageReasonOf(image)).toBe('the tool kept it text-only')
   })
 })
 

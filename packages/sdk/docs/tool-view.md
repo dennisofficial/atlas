@@ -25,6 +25,8 @@ export const oneOf = (call: ToolCallInput): ToolView => toolViewOf({ call })
 
 `toolViewOf({ call, cwd })` also takes a `cwd`, which shortens absolute paths in `path` and in the target. `call.cwd` wins when it is set.
 
+A stored call and its later result are two rows for one call. `toolCallsOf` pairs them by thread and call id, so `viewsOf` gives one view, settled, with the `at` of the result as `settledAt`. A stored row without an id gets a stable `part-N` id, the same on every render. Use it as the key of the row you draw.
+
 ## Read the structure
 
 | Field       | Type           | What it tells you                                                                                                               |
@@ -92,7 +94,7 @@ export const measureTextOf = (view: ToolView): string => {
 
 ## The detail is data
 
-`detail.kind` is an `EDetail`: `none`, `diff`, `created`, `file`, `image`, `output`, `terminal`, `reason`, `matches`, `paths`, `page`, `results`, `plan` or `tests`. `detail.lines` holds the plain lines for every kind. The other fields appear with their kind: `diff` is a `DiffFile` with hunks and added and removed counts, `terminal` has the command, the exit code, `backgrounded` and `shellId`, `reason` has the sentence the model was given, `image` has the picture, and a file or created detail has its `path`.
+`detail.kind` is an `EDetail`: `none`, `diff`, `created`, `file`, `image`, `output`, `terminal`, `reason`, `matches`, `paths`, `page`, `results`, `plan` or `tests`. `detail.lines` holds the plain lines for every kind. The other fields appear with their kind: `diff` is a `DiffFile` with hunks and added and removed counts, `terminal` has the command, the exit code, `backgrounded` and `shellId`, `reason` has the sentence the model was given, `image` has the picture, and a file or created detail has its `path`. An `image` carries `notSentReason` only when the tool gave a reason, so a missing reason stays `null` and the sentence you show is yours. `cloudImageReasonOf(image)` is the sentence Atlas Cloud shows.
 
 ```ts
 import { EDetail, type ToolView } from '@byatlas/agent-sdk/tool-view'

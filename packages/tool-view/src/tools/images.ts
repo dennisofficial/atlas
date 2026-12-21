@@ -31,9 +31,7 @@ export function imageOf(call: ToolCall): ReadImage | null {
     height: num(output.height) ?? null,
     byteLength: num(output.byteLength) ?? null,
     inlined,
-    notSentReason: inlined
-      ? null
-      : (notSentReasonOf(call.modelText) ?? 'the tool kept it text-only'),
+    notSentReason: inlined ? null : (notSentReasonOf(call.modelText) ?? null),
   }
 }
 

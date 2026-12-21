@@ -1,6 +1,7 @@
 import { formatElapsed } from '../format-elapsed'
 import { ECallState } from '../tool-runs'
 import { CLAUSES, EGather } from '../tools/kinds'
+import type { ReadImage } from '../tools/images'
 import { plural } from '../tools/reading'
 import {
   EAdvisorAction,
@@ -231,6 +232,11 @@ export function cloudNoteOf(measure: ToolMeasure): string {
 
 export const cloudElapsedOf = (view: ToolView): string | null =>
   view.elapsedMs === null ? null : formatElapsed(view.elapsedMs)
+
+const TEXT_ONLY_REASON = 'the tool kept it text-only'
+
+export const cloudImageReasonOf = (image: ReadImage): string =>
+  image.notSentReason ?? TEXT_ONLY_REASON
 
 const COUNT_FORMAT = new Intl.NumberFormat('en-US')
 
