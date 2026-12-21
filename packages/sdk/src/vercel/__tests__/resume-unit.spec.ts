@@ -117,6 +117,20 @@ describe('resumableUIMessageStream', () => {
     expect(await framesOf({ rows, resumeFrom: checkpoint.id })).toEqual(all.slice(index))
   })
 
+  test('replays the whole stream for a token ahead of the log', async () => {
+    const rows = [assistant(1, 'one'), assistant(2, 'two', 'r2')]
+    const all = await framesOf({ rows })
+    const fingerprint = parseResumeToken(all[0]?.id)?.fingerprint ?? ''
+    expect(await framesOf({ rows, resumeFrom: `a1.999.999.${fingerprint}` })).toEqual(all)
+  })
+
+  test('replays the whole stream for a token whose anchor is not in the log', async () => {
+    const rows = [assistant(1, 'one'), assistant(2, 'two', 'r2')]
+    const all = await framesOf({ rows })
+    const fingerprint = parseResumeToken(all[0]?.id)?.fingerprint ?? ''
+    expect(await framesOf({ rows, resumeFrom: `a1.5.1.${fingerprint}` })).toEqual(all)
+  })
+
   test('answers with the UI message stream headers and a final DONE', async () => {
     const response = resumableUIMessageStreamResponse(eventSource({ stored: [] }))
     expect(response.headers.get('x-vercel-ai-ui-message-stream')).toBe('v1')

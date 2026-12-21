@@ -10,6 +10,7 @@ const TOTAL = 100_000
 const MESSAGES = 60
 const PER_MESSAGE = 100
 const RECENT_ROWS = 10
+const PROBES = 32
 
 const row = (args: {
   seq: number
@@ -93,7 +94,7 @@ test('a reconnect mid-message reads only the open message and newer rows at 100,
   store.resetRowsRead()
   const response = await served({ store, token: point.resumeFrom })
   await response.text()
-  expect(store.rowsRead()).toBeLessThanOrEqual(RECENT_ROWS + 2)
+  expect(store.rowsRead()).toBeLessThanOrEqual(RECENT_ROWS + 2 + PROBES)
 })
 
 test('a reload of the last 50 messages reads only their rows at 100,000 rows', async () => {

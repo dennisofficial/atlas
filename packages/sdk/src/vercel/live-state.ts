@@ -27,7 +27,7 @@ export type LiveStateData = {
   errored: boolean
 }
 
-export const dataOfState = (state: LiveState): LiveStateData => ({
+const plainOf = (state: LiveState): LiveStateData => ({
   messageId: state.messageId,
   block: state.block,
   count: state.count,
@@ -35,12 +35,12 @@ export const dataOfState = (state: LiveState): LiveStateData => ({
   calls: [...state.calls],
   known: [...state.known.entries()],
   finish: [...state.finish],
-  pending: [...state.pending],
+  pending: state.pending,
   failure: state.failure,
   errored: state.errored,
 })
 
-export const stateOfData = (data: LiveStateData): LiveState => ({
+const stateOf = (data: LiveStateData): LiveState => ({
   messageId: data.messageId,
   block: data.block,
   count: data.count,
@@ -48,10 +48,14 @@ export const stateOfData = (data: LiveStateData): LiveState => ({
   calls: new Set(data.calls),
   known: new Map(data.known),
   finish: new Set(data.finish),
-  pending: [...data.pending],
+  pending: data.pending,
   failure: data.failure,
   errored: data.errored,
 })
+
+export const dataOfState = (state: LiveState): LiveStateData => structuredClone(plainOf(state))
+
+export const stateOfData = (data: LiveStateData): LiveState => stateOf(structuredClone(data))
 
 export const emptyState = (): LiveState => ({
   messageId: undefined,

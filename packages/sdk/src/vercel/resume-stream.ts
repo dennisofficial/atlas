@@ -97,19 +97,32 @@ export const resumableUIMessageStream = (
   let cancelled = false
   return new ReadableStream<ResumableUiChunk>({
     async start(controller) {
+      const held: ResumableUiChunk[] = []
+      let started = from === undefined
       try {
         while (!cancelled) {
           const next = await iterator.next()
           if (next.done === true) break
           for (const entry of projector.push(next.value, cursorOf(next.value))) {
-            if (from !== undefined && entry.position < from.position) continue
-            controller.enqueue({
-              chunk: entry.chunk,
-              resumeFrom: tokenOfEntry({ entry, fingerprint }),
-            })
+            const item = { chunk: entry.chunk, resumeFrom: tokenOfEntry({ entry, fingerprint }) }
+            if (started) {
+              controller.enqueue(item)
+              continue
+            }
+            if (
+              from !== undefined &&
+              entry.anchor.position === from.position &&
+              entry.anchor.rowCursor === from.rowCursor
+            ) {
+              started = true
+              controller.enqueue(item)
+              continue
+            }
+            held.push(item)
           }
         }
         if (cancelled) return
+        if (!started) for (const item of held) controller.enqueue(item)
         controller.close()
       } catch (error) {
         controller.error(error)

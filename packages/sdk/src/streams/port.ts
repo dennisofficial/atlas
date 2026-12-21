@@ -90,6 +90,11 @@ export type RemoteEventStore = {
   read(args: StoreReadArgs): Promise<StoreReadResult>
   /** The highest cursor the store holds for a stream, or `0`. */
   head?(args: { streamId: string }): Promise<number>
+  /**
+   * The highest durable-log row `seq` the store holds for a stream, or `undefined` when it holds
+   * none. A sender resumes its log there, so it is a log sequence, not a store cursor.
+   */
+  lastSeq?(args: { streamId: string }): Promise<number | undefined>
   putSnapshot?(snapshot: StoreSnapshot): Promise<void>
   snapshotAt?(query: StoreSnapshotQuery): Promise<StoreSnapshot | undefined>
   latestSnapshot?(query: StoreLatestSnapshotQuery): Promise<StoreSnapshot | undefined>

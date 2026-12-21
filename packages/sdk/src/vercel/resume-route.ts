@@ -1,15 +1,14 @@
 import { UI_MESSAGE_STREAM_HEADERS } from 'ai'
 
 import type { RemoteEventStore } from '../streams/port'
-import {
-  projectorOf,
-  type ProjectedChunk,
-  type ProjectionAnchor,
-  type ProjectionSnapshotData,
-} from './projector'
+import { projectorOf, type ProjectedChunk, type ProjectionSnapshotData } from './projector'
 import { resumePointOf, resumeFromOf, type ResumableUiChunk } from './resume-stream'
 import { parseResumeToken, resumeTokenOf } from './resume-token'
-import { storeFingerprintOf, type StoreProjectionOptions } from './resume-store'
+import {
+  startOfSnapshot,
+  storeFingerprintOf,
+  type StoreProjectionOptions,
+} from './resume-projection'
 import type { UiStreamOptions } from './ui-chunks'
 
 const DEFAULT_LIMIT = 1000
@@ -28,36 +27,26 @@ const waitOn = (args: WaitArgs): Promise<void> =>
     args.signal?.addEventListener('abort', done, { once: true })
   })
 
-/** The newest snapshot whose message began at or before the token, if the store keeps snapshots. */
+/** The snapshot of the message the token names, when the store still holds that exact message. */
 const anchorFor = async (args: {
   store: RemoteEventStore
   streamId: string
   fingerprint: string
   token: { position: number; rowCursor: number } | undefined
-}): Promise<{
-  start: ProjectionSnapshotData | undefined
-  after: number
-  from?: ProjectionAnchor
-}> => {
+}): Promise<{ start: ProjectionSnapshotData | undefined; after: number }> => {
   const token = args.token
-  if (token === undefined) return { start: undefined, after: 0 }
-  let atOrBeforeRow = token.rowCursor
-  for (;;) {
-    const snapshot = await args.store.latestSnapshot?.({
-      streamId: args.streamId,
-      fingerprint: args.fingerprint,
-      atOrBeforeRow,
-    })
-    if (snapshot === undefined)
-      return { start: undefined, after: 0, from: { position: token.position, rowCursor: 0 } }
-    if (snapshot.position <= token.position) {
-      const start = snapshot.state as ProjectionSnapshotData
-      return { start, after: snapshot.rowCursor, from: { position: token.position, rowCursor: 0 } }
-    }
-    if (snapshot.rowCursor === 0)
-      return { start: undefined, after: 0, from: { position: token.position, rowCursor: 0 } }
-    atOrBeforeRow = snapshot.rowCursor - 1
-  }
+  if (token === undefined || typeof args.store.snapshotAt !== 'function') return { after: 0 }
+  const snapshot = await args.store.snapshotAt({
+    streamId: args.streamId,
+    fingerprint: args.fingerprint,
+    rowCursor: token.rowCursor,
+    position: token.position,
+  })
+  const start = snapshot === undefined ? undefined : startOfSnapshot(snapshot.state)
+  if (snapshot === undefined || start === undefined) return { after: 0 }
+  const head = (await args.store.head?.({ streamId: args.streamId })) ?? 0
+  if (snapshot.rowCursor > head) return { after: 0 }
+  return { start, after: snapshot.rowCursor }
 }
 
 const frameOf = (args: {
@@ -125,10 +114,7 @@ export const resumableRoute = (
       controller: ReadableStreamDefaultController<Uint8Array>,
       entries: readonly ProjectedChunk[],
     ): void => {
-      for (const entry of entries) {
-        if (anchor.from !== undefined && entry.position < anchor.from.position) continue
-        controller.enqueue(frameOf({ entry, fingerprint, encoder }))
-      }
+      for (const entry of entries) controller.enqueue(frameOf({ entry, fingerprint, encoder }))
     }
 
     return new Response(

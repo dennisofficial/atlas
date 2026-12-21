@@ -67,7 +67,7 @@ export const projectorOf = (args: {
   let rowCursor = start?.rowCursor ?? 0
   let anchor: ProjectionAnchor = {
     position: start?.position ?? 0,
-    rowCursor: 0,
+    rowCursor: start?.rowCursor ?? 0,
   }
 
   const snapshot = (): ProjectionSnapshotData => ({
@@ -82,7 +82,7 @@ export const projectorOf = (args: {
   })
 
   const emit = (item: { type: string }, cursor: number | undefined): ProjectedChunk[] => {
-    const couldStart = mayStartMessage({ state, item })
+    const couldStart = mayStartMessage({ state, item }) || !opened
     const before = couldStart ? snapshot() : undefined
     const cursorBefore = rowCursor
     const raw = handle({ state, item, options: args.options, stream })
