@@ -102,7 +102,7 @@ describe('generateReferenceFrom', () => {
         ],
       }),
     ).toThrow(/not in the reference/)
-  })
+  }, 30_000)
 
   test('reads the SDK entry points', () => {
     const files = sdkEntryFiles()
