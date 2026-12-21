@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { EChangeScope } from '@dltech/atlas-wire/web'
-
 import { ERightTab } from './right-tab'
 import { createThreadMemory } from './thread-memory'
 
@@ -14,7 +12,6 @@ const threadPanelMemorySchema = z.object({
   filePath: z.string().optional(),
   contextPath: z.string().optional(),
   agentId: z.string().optional(),
-  changesScope: z.enum(EChangeScope).optional(),
   changesExpanded: z.array(z.string()).optional(),
   changesCollapsed: z.array(z.string()).optional(),
 })

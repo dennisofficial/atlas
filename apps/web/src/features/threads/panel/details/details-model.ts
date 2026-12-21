@@ -1,14 +1,4 @@
-import {
-  EKilledBy,
-  EPlanStatus,
-  EServiceStatus,
-  type Event,
-  type FoldableService,
-} from '@dltech/atlas-core'
-import {
-  EServiceStatus as EWireServiceStatus,
-  type ServiceSnapshotWire,
-} from '@dltech/atlas-wire/web'
+import { EPlanStatus, type Event } from '@dltech/atlas-core'
 
 export const turnCountOf = (events: readonly Event[]): number =>
   events.filter((event) => event.type === 'user-said').length
@@ -20,22 +10,6 @@ export const planCountOf = (tasks: readonly { status: EPlanStatus }[]): string =
 
 export const planDoneLabelOf = (args: { hidden: number; expanded: boolean }): string =>
   args.expanded ? 'Show fewer' : `${args.hidden} earlier done`
-
-const SERVICE_STATUS: Record<EWireServiceStatus, EServiceStatus> = {
-  [EWireServiceStatus.Running]: EServiceStatus.Running,
-  [EWireServiceStatus.Exited]: EServiceStatus.Exited,
-  [EWireServiceStatus.Killed]: EServiceStatus.Killed,
-}
-
-export type KeptService = FoldableService & { snapshot: ServiceSnapshotWire }
-
-export const keptServiceOf = (snapshot: ServiceSnapshotWire): KeptService => ({
-  serviceId: snapshot.serviceId,
-  status: SERVICE_STATUS[snapshot.status],
-  exitCode: snapshot.exitCode,
-  killedBy: Object.values(EKilledBy).find((killed) => String(killed) === snapshot.killedBy),
-  snapshot,
-})
 
 export const earlierLabelOf = (args: { hidden: number; failed: boolean }): string =>
   `+${args.hidden} earlier${args.failed ? ', one failed' : ''}`
