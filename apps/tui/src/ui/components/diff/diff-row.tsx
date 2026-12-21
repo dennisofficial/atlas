@@ -11,14 +11,7 @@ import {
   type SideColumns,
 } from '../../diff-layout'
 import { theme } from '../../theme'
-import {
-  cachedColour,
-  chunksFor,
-  dimChunks,
-  emphasiseChunks,
-  emphasisBg,
-  type DiffSpan,
-} from './chunk-styling'
+import { cachedColour, chunksFor, dimChunks, emphasiseChunks, type DiffSpan } from './chunk-styling'
 import {
   diffTone,
   DIVIDER_GLYPH,
@@ -73,7 +66,7 @@ function codeChunks(args: {
   const marked =
     args.emphasis === null
       ? toned
-      : emphasiseChunks({ chunks: toned, span: args.emphasis, bg: emphasisBg(theme.diff.wordBg) })
+      : emphasiseChunks({ chunks: toned, span: args.emphasis, bg: cachedColour(theme.diff.wordBg) })
   return [...fitDiffChunks({ chunks: marked, columns: args.columns })]
 }
 

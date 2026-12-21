@@ -112,5 +112,3 @@ export const turnFloorOf = (fold: TurnFold): number | undefined => {
   const floors = fold.open.map((turn) => Math.min(turn.seq, turn.prevEndSeq + 1))
   return floors.length === 0 ? undefined : Math.min(...floors)
 }
-
-export const pendingWorkOfTurn = (fold: TurnFold) => work.pendingWorkOfFold(fold.work)

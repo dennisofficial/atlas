@@ -2,10 +2,9 @@
 
 ## Backlog (ranked)
 
-1. Pass-throughs: web `resolveSetting`, TUI `emphasisBg`, classifier `decisionsRequestOf`, core `pendingWorkOfTurn`, host dead re-export `turnNotifyFactsOfState` (`held-turn-notify.ts:22`).
-2. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
-3. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
-4. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
+2. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
+3. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -33,6 +32,7 @@
 - ui `#lib/utils` `cn` re-export — shadcn convention path.
 - Documented README surface: mcp `MCP_NAME_PREFIX`, session-details `entryHasConflicts`…, crew `crewOfEvents`/`crewRosterOf`, shells `shellsOfEvents`, ui `highlightCode`.
 - Web personal-settings API one-liners (`putSecret`, `deleteMcpServer`, …) — each pairs a named request with `cloudCall`; inlining churns specs for little gain.
+- Classifier `decisionsRequestOf` — a rename of core `translateQuestions`, but it pairs with `jevRequestOf`/`decisionsAnswersOf` as the README and `docs/slices/classifier.md` surface.
 
 ## Log
 
@@ -186,3 +186,10 @@
 - `deferred.spec.ts` and api `registered-plugins.spec.ts` now assert through `toolSearchAnswerOf(...).text`.
 - Mutation-checked: limit +1 (2 fail), ranking sort disabled (5 core + 1 api fail); restored byte for byte.
 - Open PR #3798 and the bump PRs touched none of these files.
+
+### 2026-12-21
+
+- Dropped four pass-throughs: web `resolveSetting` (→ `resolveCloudSetting`), tui `emphasisBg` (→ `cachedColour`), core `pendingWorkOfTurn` (→ `pendingWorkOfFold(state.turn.work)`), host dead re-export of `turnNotifyFactsOfState`/`TurnNotifyFacts`.
+- Ruled out classifier `decisionsRequestOf` (paired README surface).
+- Existing specs pin each site; mutation-checked: wordBg→addBg (1 fail), no cache set (1), `query.data` ignored (1), pending `.slice(1)` (1). Restored byte for byte.
+- Open PR #3844 touched none of these files.

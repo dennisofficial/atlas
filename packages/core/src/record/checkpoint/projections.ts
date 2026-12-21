@@ -5,6 +5,7 @@ import { meterOf } from '../views/meter-state'
 import { pendingInputIdsOf, pendingNoticesOf } from '../pending-inputs'
 import { owedStopScopesOfFold, owedTeammateRelaysOfFold } from './folds/f13-marks'
 import * as f05 from './folds/f05-turn'
+import { pendingWorkOfFold } from './folds/f05-work'
 import * as f06 from './folds/f06-workspace'
 import * as f07 from './folds/f07-resize'
 import * as f14 from './folds/f14-waits'
@@ -74,7 +75,7 @@ export const stopSettledPromptOfState = (state: HostState): boolean =>
   f05.stopSettledPromptOfFold(state.turn)
 
 export const turnNotifyFactsOfState = (state: HostState): TurnNotifyFacts => ({
-  pending: f05.pendingWorkOfTurn(state.turn),
+  pending: pendingWorkOfFold(state.turn.work),
   operatorTurn: f05.operatorTurnOfFold(state.turn),
 })
 

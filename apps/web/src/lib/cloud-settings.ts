@@ -30,14 +30,6 @@ export async function saveSettings(changes: SettingChanges): Promise<void> {
   await cloudCall(api.settings.patch.mutate({ values }))
 }
 
-export function resolveSetting<TValue extends SettingScalar>(args: {
-  values: SettingValues
-  key: string
-  schema: z.ZodType<TValue>
-}): TValue {
-  return resolveCloudSetting(args)
-}
-
 export type CloudSettings = {
   query: CloudQuery<SettingValues>
   read: <TValue extends SettingScalar>(args: { key: string; schema: z.ZodType<TValue> }) => TValue
@@ -49,7 +41,7 @@ export function useCloudSettings(): CloudSettings {
 
   const read = useCallback(
     <TValue extends SettingScalar>(args: { key: string; schema: z.ZodType<TValue> }): TValue =>
-      resolveSetting({ values: query.data ?? new Map(), ...args }),
+      resolveCloudSetting({ values: query.data ?? new Map(), ...args }),
     [query.data],
   )
 
