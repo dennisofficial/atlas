@@ -38,12 +38,20 @@ const noteOf = (row: Row): string | null => {
   if (typeof errorText === 'string' && errorText.length > 0) return errorText
   if (typeof row['reason'] === 'string' && row['reason'].length > 0) return row['reason']
   const approval = row['approval']
-  if (isRecord(approval) && typeof approval['reason'] === 'string') return approval['reason']
+  if (isRecord(approval)) {
+    if (typeof approval['requestReason'] === 'string') return approval['requestReason']
+    if (typeof approval['reason'] === 'string') return approval['reason']
+  }
   return null
 }
 
+const normalizedOf = (value: unknown): ECallState | undefined =>
+  Object.values(ECallState).find((state) => state === value)
+
 const stateOf = (row: Row): ECallState => {
   const state = row['state']
+  const normalized = normalizedOf(state)
+  if (normalized !== undefined) return normalized
   const note = noteOf(row)
   if (state === 'input-streaming' || state === 'input-available') return ECallState.Pending
   if (state === 'approval-requested' || state === 'approval-responded')
@@ -64,8 +72,12 @@ const stateOf = (row: Row): ECallState => {
 
 const approvalIdOf = (row: Row): string | undefined => {
   const approval = row['approval']
-  return isRecord(approval) && typeof approval['id'] === 'string' ? approval['id'] : undefined
+  if (isRecord(approval) && typeof approval['id'] === 'string') return approval['id']
+  return typeof row['approvalId'] === 'string' ? row['approvalId'] : undefined
 }
+
+const carriedTextOf = (output: unknown): string =>
+  isRecord(output) && typeof output['modelText'] === 'string' ? output['modelText'] : ''
 
 export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
   const row = rowOf(value)
@@ -86,7 +98,8 @@ export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
     name,
     input: withheld ? undefined : row['input'],
     output: withheld ? undefined : row['output'],
-    modelText: typeof row['modelText'] === 'string' ? row['modelText'] : '',
+    modelText:
+      typeof row['modelText'] === 'string' ? row['modelText'] : carriedTextOf(row['output']),
     cwd: typeof row['cwd'] === 'string' ? row['cwd'] : '',
     state: stateOf(row),
     note: noteOf(row),

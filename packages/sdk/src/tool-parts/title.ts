@@ -1,4 +1,4 @@
-import { ECallState, toolViewOf, type ToolCallInput } from '@dltech/atlas-tool-view'
+import { ECallState, type ToolCallInput } from '@dltech/atlas-tool-view'
 
 import { toolCallOf } from './adapter'
 import { toolItemOf } from './item'
@@ -151,7 +151,7 @@ type Counting = { action: EToolAction; failed: boolean }
 
 const countingOf = (call: ToolCallInput): Counting => ({
   action: ACTIONS[call.name] ?? EToolAction.Tool,
-  failed: call.state === ECallState.Failed || toolViewOf({ call }).failed,
+  failed: call.state === ECallState.Failed,
 })
 
 export const toolGroupSummaryOf = (items: readonly unknown[]): string => {

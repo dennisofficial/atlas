@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 
-import { ECallState, type ToolView } from '@dltech/atlas-tool-view'
+import { toCallId } from '@dltech/atlas-core'
+import { ECallState, type ToolCallInput, type ToolView } from '@dltech/atlas-tool-view'
 
 import { toolCallsIn, toolViewsIn } from '../../calls'
 import { useToolCalls } from '../../use-tool-calls'
@@ -20,6 +21,25 @@ const bash = {
   input: { command: 'bun test' },
   output: { exitCode: 0, stdout: 'pass' },
 }
+
+const aCall = (args: {
+  name: string
+  state: ECallState
+  input?: unknown
+  approvalId?: string
+}): ToolCallInput => ({
+  callId: toCallId('call-normalized'),
+  name: args.name,
+  input: args.input ?? {},
+  output: undefined,
+  modelText: '',
+  state: args.state,
+  note: null,
+  at: null,
+  settledAt: null,
+  attachments: [],
+  ...(args.approvalId === undefined ? {} : { approvalId: args.approvalId }),
+})
 
 describe('the SDK reader', () => {
   test('reads the tool parts inside AI SDK UI messages', () => {
@@ -84,6 +104,83 @@ describe('the SDK reader', () => {
     )
 
     expect(view?.path).toBe('src/a.ts')
+  })
+
+  test('keeps a normalized pending call pending', () => {
+    const call = aCall({ name: 'read', state: ECallState.Pending, input: { path: 'a.ts' } })
+    const [view] = toolViewsIn([call])
+    expect(view?.state).toBe(ECallState.Pending)
+  })
+
+  test('keeps a normalized awaiting call and its approval id', () => {
+    const call = aCall({
+      name: 'bash',
+      state: ECallState.AwaitingApproval,
+      approvalId: 'approval-7',
+    })
+    const [view] = toolViewsIn([call])
+    expect(view?.state).toBe(ECallState.AwaitingApproval)
+    expect(view?.approval?.approvalId).toBe('approval-7')
+  })
+
+  test('pairs a stored call row with its result into one call', () => {
+    const views = toolViewsIn([
+      { type: 'tool-called', name: 'read', callId: 'same', input: { path: 'a.ts' } },
+      {
+        type: 'tool-result',
+        name: 'read',
+        callId: 'same',
+        output: { path: 'a.ts' },
+        modelText: '1\thello',
+      },
+    ])
+
+    expect(views).toHaveLength(1)
+    expect(views[0]?.live).toBe(false)
+    expect(views[0]?.detail.lines).toEqual(['1\thello'])
+  })
+
+  test('normalizes per item so a view keeps its target beside a part', () => {
+    const view = toolViewsIn([bash])[0]
+    expect(view).toBeDefined()
+    expect(toolViewsIn([view, { ...bash, toolCallId: 'other' }])[0]).toBe(view)
+  })
+
+  test('keeps the modelText a prebuilt read carries through a JSON round trip', () => {
+    const result = JSON.parse(
+      JSON.stringify({
+        type: 'tool-result',
+        name: 'read',
+        callId: 'r1',
+        output: { path: 'a.ts', lines: 1, truncated: false, modelText: '1\tconst a = 1' },
+      }),
+    ) as Record<string, unknown>
+    const [view] = toolViewsIn([result])
+    expect(view?.detail.lines).toEqual(['1\tconst a = 1'])
+  })
+
+  test('reads the AI SDK approval requestReason', () => {
+    const [view] = toolViewsIn([
+      message({
+        ...bash,
+        state: 'approval-requested',
+        output: undefined,
+        approval: { id: 'approval-1', requestReason: 'Needs permission to publish' },
+      }),
+    ])
+    expect(view?.approval?.reason).toBe('Needs permission to publish')
+  })
+
+  test('marks every nonzero-exit command failed', () => {
+    const [view] = toolViewsIn([
+      message({
+        ...bash,
+        input: { command: 'grep needle a.ts' },
+        output: { exitCode: 1, stdout: '' },
+      }),
+    ])
+    expect(view?.state).toBe(ECallState.Failed)
+    expect(view?.failed).toBe(true)
   })
 })
 

@@ -72,4 +72,46 @@ describe('toolCallOf', () => {
     ])
     expect(calls.map((call) => String(call.callId))).toEqual(['part-0', 'part-1'])
   })
+
+  test('reads the requestReason an approval request carries', () => {
+    const call = toolCallOf(
+      part({
+        state: 'approval-requested',
+        approval: { id: 'approval-1', requestReason: 'Needs permission to publish' },
+      }),
+    )
+    expect(call?.note).toBe('Needs permission to publish')
+  })
+
+  test('keeps an approvalId that rides beside the call', () => {
+    const call = toolCallOf(part({ state: 'approval-requested', approvalId: 'approval-7' }))
+    expect(call?.approvalId).toBe('approval-7')
+  })
+
+  test('keeps the prose a prebuilt tool carries inside its output', () => {
+    const call = toolCallOf(
+      part({
+        state: 'output-available',
+        input: { path: 'a.ts' },
+        output: { path: 'a.ts', lines: 1, truncated: false, modelText: '1\tconst a = 1' },
+      }),
+    )
+    expect(call?.modelText).toBe('1\tconst a = 1')
+  })
+
+  test('recognizes a call that is already normalized', () => {
+    const call = toolCallOf({
+      callId: 'call-9',
+      name: 'read',
+      input: {},
+      output: {},
+      modelText: '',
+      state: ECallState.AwaitingApproval,
+      note: null,
+      at: null,
+      settledAt: null,
+      attachments: [],
+    })
+    expect(call?.state).toBe(ECallState.AwaitingApproval)
+  })
 })

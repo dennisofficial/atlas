@@ -88,6 +88,14 @@ describe('toolGroupSummaryOf', () => {
     expect(toolGroupSummaryOf(items)).toBe('ran 4 commands, read 1 file, edited 1 file, 1 failed')
   })
 
+  test('does not count a denied call as a failed execution', () => {
+    expect(
+      toolGroupSummaryOf([
+        { type: 'tool-bash', toolCallId: 'c1', state: 'output-denied', input: bash.input },
+      ]),
+    ).toBe('ran 1 command')
+  })
+
   test('uses singulars, groups every category and counts stored rows', () => {
     const items = [
       partOf({ name: 'bash', input: bash.input, output: bash.output }),
