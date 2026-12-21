@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
+import { newDocumentOf } from '../browser-action-settle.js'
 import {
   axTree,
   fakeContents,
@@ -71,6 +72,20 @@ describe('what changed', () => {
     const first = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
     const second = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
     expect(second.message).toBe(first.message)
+  })
+
+  test('reads a new document again once a blank app has painted', async () => {
+    const { contents, state } = fakeContents({ url: 'https://example.org/app' })
+    state.ax = []
+    state.world = (call) => {
+      if (call.name !== 'quietWhenSettled')
+        return call.name === 'atlasStamp' ? { url: state.url, mutations: 0, nodes: 10 } : null
+      state.ax = signInAx()
+      return { quiet: true }
+    }
+    const message = await newDocumentOf({ webContents: contents })
+    expect(message).toContain('button "Sign in"')
+    expect(message).not.toContain('(no readable content)')
   })
 
   test('falls back to a fresh snapshot when most of the page changed', async () => {

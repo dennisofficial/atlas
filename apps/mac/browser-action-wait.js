@@ -12,20 +12,15 @@ const POLL_MS = 150
 export function textPresent(text) {
   const root = document.body ?? document.documentElement
   if (root === null) return false
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let node = walker.nextNode()
-  while (node !== null) {
-    const tag = node.parentElement?.tagName ?? ''
-    if (
-      tag !== 'SCRIPT' &&
-      tag !== 'STYLE' &&
-      tag !== 'NOSCRIPT' &&
-      (node.nodeValue ?? '').includes(text)
-    )
-      return true
-    node = walker.nextNode()
-  }
-  return false
+  const folded = (value) =>
+    String(value ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase()
+  const wanted = folded(text)
+  if (wanted === '') return true
+  // biome-ignore lint/performance/useDomNodeTextContent: innerText leaves out hidden text, which textContent would match
+  return folded(root.innerText ?? root.textContent).includes(wanted)
 }
 
 const timeoutOf = (input) => {

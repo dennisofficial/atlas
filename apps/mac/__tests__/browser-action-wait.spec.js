@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { WAIT_CAP_MS, WAIT_DEFAULT_MS } from '../browser-action-wait.js'
+import { WAIT_CAP_MS, WAIT_DEFAULT_MS, textPresent } from '../browser-action-wait.js'
 import { axTree, fakeContents, methodCallsOf, signInContents } from './browser-action-fixture.js'
 
 const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
@@ -37,6 +37,25 @@ describe('the wait budget', () => {
       message: 'Timed out after 60 ms waiting for text "Never".',
     })
     expect(Date.now() - startedAt).toBeLessThan(2000)
+  })
+})
+
+describe('the text match', () => {
+  const presentOn = ({ page, text }) => {
+    const saved = globalThis.document
+    globalThis.document = { body: { innerText: page }, documentElement: null }
+    try {
+      return textPresent(text)
+    } finally {
+      globalThis.document = saved
+    }
+  }
+
+  test('ignores case and runs of whitespace, across element boundaries', () => {
+    const page = 'Browser automation\n  CLI for AI agents\nOpen\t(75)'
+    expect(presentOn({ page, text: 'browser automation cli' })).toBe(true)
+    expect(presentOn({ page, text: 'open (75)' })).toBe(true)
+    expect(presentOn({ page, text: 'Closed' })).toBe(false)
   })
 })
 

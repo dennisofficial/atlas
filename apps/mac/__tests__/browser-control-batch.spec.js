@@ -194,6 +194,28 @@ describe('batch', () => {
     expect(seen[0].action).toBe('snapshot')
   })
 
+  test('keeps what a read step returned when it is not the last step', async () => {
+    const h = harness({
+      run: async ({ input }) => {
+        if (input.action === 'snapshot')
+          return { ok: true, message: 'Page: Inbox\nURL: https://a.example/\n- button "Send" @e2' }
+        return { ok: true, message: 'Clicked e2.\nNothing on the page changed.' }
+      },
+    })
+    const result = await h.execute(
+      batch({ steps: [{ action: 'snapshot' }, { action: 'click', ref: 'e2' }] }),
+    )
+    expect(result.message).toBe(
+      [
+        '1. Page: Inbox',
+        'URL: https://a.example/',
+        '- button "Send" @e2',
+        '2. Clicked e2.',
+        'Nothing on the page changed.',
+      ].join('\n'),
+    )
+  })
+
   test('keeps each step observe lines under its own numbered line', async () => {
     const h = harness({
       run: async ({ input }) => {

@@ -23,35 +23,14 @@ import {
   textOfNode,
   frameNodeOf,
   cellNameOf,
+  collectOptions,
+  controlsIn,
   subtreeHasControl,
 } from './browser-cdp-ax-lines.js'
 
 const frameOwnerOfNode = async ({ frameState, node, sessionId }) => {
   if (!Number.isFinite(Number(node.backendDOMNodeId))) return undefined
   return ownerFrameOf({ frameState, sessionId, backendNodeId: node.backendDOMNodeId })
-}
-
-const collectOptions = ({ node, limit, childrenOf }) => {
-  const found = []
-  const gather = (current) => {
-    for (const child of childrenOf(current)) {
-      const role = roleOf(child)
-      if (role === 'option' || role === 'menulistoption') {
-        found.push(child)
-        continue
-      }
-      if (
-        child.ignored === true ||
-        role === 'none' ||
-        role === 'menulistpopup' ||
-        role === 'generic' ||
-        role === 'listbox'
-      )
-        gather(child)
-    }
-  }
-  gather(node)
-  return { options: found.slice(0, limit), rest: Math.max(0, found.length - limit) }
 }
 
 export const axFrameOf = async ({
@@ -102,6 +81,10 @@ export const axFrameOf = async ({
       describe,
     })
 
+  const emitNode = (node) => {
+    if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
+  }
+
   const walk = async ({ node, depth }) => {
     if (node === undefined) return
     if (items.length >= ITEM_CAP) return
@@ -130,6 +113,7 @@ export const axFrameOf = async ({
     }
     if (role === 'heading') {
       const level = Number(propsOf(node).get('level'))
+      const mark = `[h${Number.isFinite(level) ? level : 2}]`
       const shown =
         name !== ''
           ? name
@@ -139,13 +123,35 @@ export const axFrameOf = async ({
                 .join(' '),
               limit: NAME_LIMIT,
             })
-      const entry = place({ node, childDepth: depth })
-      push({
-        depth,
-        kind: 'heading',
-        line: `heading "${shown}" [h${Number.isFinite(level) ? level : 2}]`,
-      })
-      if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
+      const controls = controlsIn({ node, childrenOf })
+      const entry = place({ node, childDepth: controls.length > 1 ? depth + 1 : depth })
+      emitNode(node)
+      const [only] = controls
+      if (controls.length === 1 && only !== undefined) {
+        const onlyRole = roleOf(only)
+        const onlyName = cap({ text: textOfNode(only), limit: NAME_LIMIT }) || shown
+        consumed.add(only.nodeId)
+        emitNode(only)
+        push({
+          depth,
+          kind: 'control',
+          line: lineOf({
+            role: onlyRole,
+            name: onlyName,
+            ref: refOfNode({
+              node: only,
+              describe: describeOf({ role: onlyRole, name: onlyName }),
+            }),
+            states: [...statesOf({ node: only, role: onlyRole }), mark],
+          }),
+          backendNodeId: only.backendDOMNodeId,
+        })
+        entry.endIndex = items.length
+        return
+      }
+      push({ depth, kind: 'heading', line: `heading "${shown}" ${mark}` })
+      if (controls.length > 1)
+        for (const child of childrenOf(node)) await walk({ node: child, depth: depth + 1 })
       entry.endIndex = items.length
       return
     }
@@ -170,7 +176,7 @@ export const axFrameOf = async ({
         kind: readable ? 'landmark' : 'control',
         line: lineOf({ role: 'iframe', name, ref, states }),
       })
-      if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
+      emitNode(node)
       if (readable) {
         const child = await axFrameOf({
           frameState,
@@ -205,7 +211,7 @@ export const axFrameOf = async ({
         line: lineOf({ role, name, ref, states }),
         backendNodeId: node.backendDOMNodeId,
       })
-      if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
+      emitNode(node)
       if (role === 'combobox' || role === 'listbox') {
         const options = collectOptions({ node, limit: optionsLimitOf(node), childrenOf })
         for (const option of options.options) {
@@ -270,7 +276,7 @@ export const axFrameOf = async ({
         line: lineOf({ role, name, ref, states: statesOf({ node, role }) }),
         backendNodeId: node.backendDOMNodeId,
       })
-      if (Number.isFinite(Number(node.backendDOMNodeId))) emitted.add(Number(node.backendDOMNodeId))
+      emitNode(node)
       for (const child of childrenOf(node)) await walk({ node: child, depth: depth + 1 })
       entry.endIndex = items.length
       return

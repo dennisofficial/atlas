@@ -7,8 +7,14 @@ const headOf = (message) => {
 
 const tailOf = (message) => message.split('\n').slice(1)
 
+const READ_ACTIONS = new Set(['snapshot', 'inspect', 'eval', 'tabs', 'console', 'network'])
+
 const numberedOf = (entries) =>
-  entries.flatMap((entry, index) => [`${index + 1}. ${entry.head}`, ...entry.observe])
+  entries.flatMap((entry, index) => [
+    `${index + 1}. ${entry.head}`,
+    ...entry.body,
+    ...entry.observe,
+  ])
 
 const observeOf = (result) => (Array.isArray(result.observeLines) ? result.observeLines : [])
 
@@ -58,9 +64,11 @@ export const createBatchRun =
           }
         }
         last = result
+        const isLast = steps.length === index + 1
         done.push({
           head: headOf(result.message),
-          observe: steps.length === index + 1 ? [] : observeOf(result),
+          body: !isLast && READ_ACTIONS.has(step?.action) ? tailOf(result.message) : [],
+          observe: isLast ? [] : observeOf(result),
         })
       }
     } finally {

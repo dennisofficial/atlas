@@ -23,7 +23,12 @@ describe('browser action wording', () => {
     expect(wordingOf({ action: 'wait', ref: 'e3' }).done).toBe('Waited for an element to leave')
     expect(wordingOf({ action: 'wait', urlIncludes: '/done' }).done).toBe('Waited for the URL')
     expect(wordingOf({ action: 'wait' }).done).toBe('Waited')
-    expect(wordingOf({ action: 'wait', text: 'Done' }).failed).toBe('The wait for text timed out')
+    expect(wordingOf({ action: 'wait', text: 'Done' }).failed).toBe('The wait for text failed')
+  })
+
+  it('says a failed batch stopped partway, not that none of it ran', () => {
+    const steps = [{ action: 'click' }, { action: 'wait' }]
+    expect(wordingOf({ action: 'batch', steps }).failed).toBe('Stopped partway through 2 steps')
   })
 
   it('names uploaded files by base name only', () => {

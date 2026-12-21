@@ -172,6 +172,25 @@ describe('the browser tool', () => {
     expect(outcome.modelText).toContain('button "Sign in" @e2')
   })
 
+  it('names the tab that open created', async () => {
+    const actor = new RecordingActor({
+      ok: true,
+      message: 'Now on Docs — https://example.com/docs',
+      tabId: 'tab-7',
+      host: 'example.com',
+    })
+
+    const outcome = await invoke(actor, {
+      action: EBrowserAction.Open,
+      url: 'https://example.com/docs',
+    })
+
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.envelope?.body).toBe('Opened tab-7.\nNow on Docs — https://example.com/docs')
+    expect(outcome.modelText).toContain('Opened tab-7.')
+  })
+
   it('quotes the inspect alias with the snapshot heading', async () => {
     const actor = new RecordingActor({ ok: true, message: 'Page: old', host: 'example.com' })
 
