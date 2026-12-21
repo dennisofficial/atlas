@@ -33,7 +33,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 | ------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `@byatlas/agent-sdk`                        | `createAgent`, stores, events, plugins and the types.                                     |
 | `@byatlas/agent-sdk/tools`                  | `fileTools`, `bashTool` and `PathOutsideRootError`.                                       |
-| `@byatlas/agent-sdk/sandbox`                | Sandbox interface, `local`, `unprivileged`, `sandboxTools`.                               |
+| `@byatlas/agent-sdk/sandbox`                | Sandbox interface, `local`, `unprivileged`, `sandboxTools` and `sandboxFiles`.            |
 | `@byatlas/agent-sdk/sandbox/vercel`         | `vercelSandbox` on the optional `@vercel/sandbox` peer.                                   |
 | `@byatlas/agent-sdk/sandbox/eve`            | `fromEveSandbox`, with eve as an optional peer.                                           |
 | `@byatlas/agent-sdk/workflow`               | Run a thread on the Workflow SDK, one turn per step.                                      |
@@ -99,7 +99,7 @@ const model = artifactModel({
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
   when the turn completed, and `spend`, the usage when known. `spend` sums every run and model call
   of the turn, and is absent only when no model call happened. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
-- `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `agent.interrupt()` only sends the abort signal.
+- `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `await agent.close()` also ends the sandbox session, and a closed session does not open again. `agent.interrupt()` only sends the abort signal.
 - `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId`, `stopReason` or `failure` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. `agent.snapshot()` returns the status and the rows of the thread in one call, and writes nothing. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
 - Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
 - `agent.on(kind, listener)` subscribes to one event kind; `agent.events()` is an async iterator
@@ -153,7 +153,7 @@ took the thread's lease emits none; any other lease failure emits one failed `tu
 - `agent.enqueue(input)` rejects without a runtime. With a runtime it persists an input and answers its id, without running a turn. A worker calls `agent.resume()` with no new prompt. It continues outstanding work, drains queued inputs or returns `ETurnStatus.Idle` if there is nothing to do.
 - `agent.enqueue(input, { idempotencyKey })` protects a durable producer against repeated delivery. The original receipt survives consumption. A different payload for the same thread and key throws `IdempotencyConflictError`. Without a key every delivery is new.
 - Both SQL runtimes support `discover({ after, limit })` for recovery workers and `readOutput({ threadId, output, runId? })` to read a validated reply without another model call. Follow the cursor even when a page is empty. See the [background worker](docs/background-job.md).
-- `@byatlas/agent-sdk/workflow` runs the same agent on the Workflow SDK. `agentWorkflow` and `startAgentWorkflow` drive one durable step per turn, and `sendAgentApproval` answers a parked approval. It needs the optional `workflow@5` peer and the Workflow build step. See [Workflow SDK](docs/workflow.md).
+- `@byatlas/agent-sdk/workflow` runs the same agent on the Workflow SDK. `agentWorkflow` and `startAgentWorkflow` drive one durable step per turn. `sendAgentApproval` answers a parked approval, and `sendAgentInput` adds a message to the inbox and wakes the run. It needs the optional `workflow@5` peer and the Workflow build step. See [Workflow SDK](docs/workflow.md).
 - `@byatlas/agent-sdk/chat` connects a [Chat SDK](https://chat-sdk.dev/docs) bot to an Atlas agent. `chatAgent({ bot, agent })` maps each chat thread to a stable Atlas `threadId`, streams the reply with `thread.post`, and answers a pending approval from card buttons. Only the person who started the paused turn may answer it, unless you pass `authorizeApproval`. It needs the optional `chat@4` peer and a platform adapter. See [Answer Slack mentions](docs/chat.md).
 - Both `resume()` and `send()` settle interrupted calls. The SDK can repeat a declared read. It reports an interrupted result for a dispatched write with no receipt. This does not guarantee exactly-once external effects.
 
@@ -203,11 +203,11 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 ## See also
 
 - [The npm README introduction](npm-readme.md) is followed by the [quickstart](docs/getting-started.md) when the SDK is packed.
-- [SDK guides](docs/README.md) cover coding agents, [turn controls](docs/controls.md), [Vercel AI SDK integration](docs/ai-sdk.md), [headless tool rows](docs/headless.md), CI workers and [troubleshooting](docs/troubleshooting.md).
+- [SDK guides](docs/README.md) cover coding agents, [turn controls](docs/controls.md), [Vercel AI SDK integration](docs/ai-sdk.md), [UI streams](docs/ui-stream.md), [tool-call rows](docs/tool-parts.md), [headless tool rows](docs/headless.md), CI workers and [troubleshooting](docs/troubleshooting.md).
 - [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 
-The packed package ships these guides, a generated `docs/reference.md` for the root entry point and one `docs/reference-*.md` page per subpath, and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
+The packed package ships these guides, the generated `docs/reference*.md` pages and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
 
 ## Release
 

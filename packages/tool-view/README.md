@@ -1,6 +1,6 @@
 # @dltech/atlas-tool-view
 
-One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It reads a tool call, says what it did, groups runs of calls, and summarises work. It has no React, no transport and no wording of its own beyond the formatters.
+One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It reads a tool call, says what it did, groups runs of calls, and summarises work. The graph has no React, no transport and no wording of its own beyond the formatters.
 
 ## Owns
 
@@ -12,7 +12,7 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 
 ## Does not own
 
-- Reading the event log: `@dltech/atlas-client` owns `events-from-wire` and the transcript entries.
+- Reading the event log and the transcript entries: `@dltech/atlas-client` owns them.
 - Drawing a row: each surface owns its own components. The headless parts give it structure, state and wording; the surface gives it class names.
 
 ## Entry points
@@ -28,16 +28,20 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 ### Read a tool call
 
 - `toolRuns(events)`: pair `tool-called` with `tool-result`/`tool-denied` and split runs at a boundary.
-- `settled(call)`, `succeeded(call)`: whether a call has finished, and whether it finished well.
+- `liveToolRuns({ calls, cwd })`: the runs of the calls that a stream pushes before the log reaches them.
+- `settled(call)`, `succeeded(call)`: whether a call has finished, and whether it is neither failed nor denied.
 - `classify({ call, cwd })`: one classification per call, memoised.
-- `toolViewOf(call)`, `toolViewsOf(calls)`: the structured view a renderer draws.
+- `toolViewOf({ call, cwd? })`, `toolViewsOf(calls)`: the structured view a renderer draws.
+- `attachmentsOf(events)`: the context each call attached, by call id.
+- `mergedCall(first, later)`, `pairedKeyOf(call)`: merge a called row with the row that settles it.
 - `elapsedOf(call)`: the call's duration in milliseconds, `null` while it is open.
 - `formatElapsed(ms)`: `4s`, `2m 3s`, `1h 0m`.
 
 ### Group and summarise
 
-- `toolSegmentsOf(calls)`: sentence, lone and merged segments over a run of calls.
+- `toolSegmentsOf({ calls, cwd? })`: sentence, lone and merged segments over a run of calls.
 - `toolSummaryOf(calls)`: counts by action with distinct files, failures and the live sentence.
+- `runLabel(calls)`: the one-line label of a run.
 - `workCallOf({ call, cwd })`, `workSummaryOf(steps)`: the one-line work summary.
 - `turnFoldSpanOf(args)`, `backgroundFoldSpanOf(args)`: what a fold hides.
 - `filesChangedOf(edits)`, `editStatOf(call)`: file change totals.
@@ -45,25 +49,26 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 ### Format
 
 - `cloudTextOf(view)`: Atlas Cloud's row text, byte-identical to the transcript before the split.
-- `ToolView.target` is typed data (`path`, `command`, `query`, `url`, `pattern`, `plan`, mcp, memory, agent, session, tests, typecheck, …) and `ToolView.measure` is a count, a diff, an exit code, a status or a label. A formatter turns both into words.
-- `ToolView.approval` carries `{ approvalId, callId, reason?, input }` for the call the run waits on.
+- `ToolView.target` (a `ToolTarget`) and `ToolView.measure` (a `ToolMeasure`) are typed data. A formatter turns both into words.
+- `ToolView.approval` holds the approval that the run waits on, and is `undefined` once the call settles.
 
 ### Draw with the parts
 
-- `useToolCalls(messages | calls | views)`: the views a part tree draws.
+- `useToolCalls(items, options?)`: the views a part tree draws, from AI SDK messages, tool parts, stored rows or views.
+- `useToolCall()`, `useToolGroup()`: the view, the formatter and the open state of the part around a custom element.
 - `ToolGroup.Root`, `ToolGroup.Summary`, `ToolGroup.Measure`.
 - `ToolCall.Root`, `Trigger`, `Content`, `Title`, `Target`, `Status`, `Stats`, `Elapsed`, `Diff`, `Output`, `Approval`, `Approve`, `Deny`.
-- Every web part sets `data-part`, `data-state`, `data-kind` and `data-tone`; the trigger is a button with `aria-expanded` and `aria-controls`. Each interactive or container part takes `asChild`. Open state is controlled (`open`/`onOpenChange`) or uncontrolled (`defaultOpen`).
+- On the web, every part sets `data-part`, and a call part other than `Approve` and `Deny` also sets `data-state`, `data-kind` and `data-tone`. The trigger is a button with `aria-expanded` and `aria-controls`, and every part except the two roots takes `asChild`. Open state is controlled (`open`/`onOpenChange`) or uncontrolled (`defaultOpen`).
 - Approving and denying call `onDecision({ approved, approval, view })` with the exact input the approval holds.
-- A formatter selects every word: pass `formatter` to `ToolGroup.Root` or `ToolCall.Root`. `cloudFormatter` is the default.
+- A formatter selects every word: pass `formatter` to `ToolGroup.Root` or `ToolCall.Root`. `DEFAULT_FORMATTER` is `cloudFormatter`. `DECISION_TEXT` holds the approve and deny labels, so a surface can translate them.
 
 ## Usage
 
 ```ts
 import { toolSegmentsOf, toolViewOf } from '@dltech/atlas-tool-view'
 
-const views = calls.map((call) => toolViewOf(call))
-const segments = toolSegmentsOf(calls)
+const views = calls.map((call) => toolViewOf({ call }))
+const segments = toolSegmentsOf({ calls })
 ```
 
 ## Rules

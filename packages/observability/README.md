@@ -12,7 +12,7 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   `flush()` sends the batch at shutdown. `capture` never throws and never waits on the network.
   `ProductAnalyticsProperties` types the `properties`.
 - The telemetry policy, and the classifiers that turn a tool name or a reason into a class.
-- The PostHog exporters in the node tier, and `RecordingTracer` for specs.
+- The PostHog and OpenTelemetry exporters in the node tier, and `RecordingTracer` for specs.
 
 ## Does not own
 
@@ -24,11 +24,11 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 
 ## Entry points
 
-| Import                                | Use it for                                                           |
-| ------------------------------------- | -------------------------------------------------------------------- |
-| `@dltech/atlas-observability`         | The ports, the null implementations, the policy and the classifiers. |
-| `@dltech/atlas-observability/node`    | The PostHog telemetry, tracer and analytics, and the distinct id.    |
-| `@dltech/atlas-observability/testing` | `RecordingTracer`, which records the spans of a spec.                |
+| Import                                | Use it for                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `@dltech/atlas-observability`         | The ports, the null implementations, the policy and the classifiers.                       |
+| `@dltech/atlas-observability/node`    | The PostHog telemetry, tracer and analytics, the OpenTelemetry tracer and the distinct id. |
+| `@dltech/atlas-observability/testing` | `RecordingTracer`, which records the spans of a spec.                                      |
 
 ## Capabilities
 
@@ -92,6 +92,10 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   `telemetryEnabled` is false, and when the client cannot start.
 - `new PosthogProductAnalytics({ client, version, surface?, personProfiles? })` sets `surface`
   (default `server`) and whether PostHog builds person profiles (default `true`).
+- `otelTracer({ agentName?, api?, scrub? })`: an `OtelTracer`, a `TracePort` that sends
+  `invoke_agent`, `chat` and `execute_tool` spans through `@opentelemetry/api`. It gives
+  `undefined` when that package is absent. `scrub` rewrites each free-text value before it leaves
+  the process.
 - `telemetryDistinctId({ atlasHome, env? })`: the stable id, kept in `telemetry.json`. It takes an
   inherited id from `ATLAS_TELEMETRY_IDENTITY` when that value is a UUID, and stores it. It gives
   `'unknown'` when the file cannot be read or written.

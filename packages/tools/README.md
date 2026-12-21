@@ -31,34 +31,40 @@ Cloud and the SDK use these classes over `FileSystemPort`, `ProcessPort` and `Sh
 
 ### Change a file
 
-- `ReadTool`, `ReadFileTool`, `ReadImageTool`: read text, a range, a whole file or an image.
+- `ReadTool`: read text, a range or a whole file, or an image.
 - `WriteTool`: create or replace a file through the write guard.
 - `EditTool`, `MultiEditTool`: replace one exact string, or a batch of them.
-- `AtomicWrite`, `SerializedWrites`: write a file atomically and serialize writes per path.
+- `SerializedWrites`, `FileWriteGuardPort`: serialize the writes of one path. `writeFileAtomically({ path, content, files })`: write a file atomically.
+- `toLf(content)`, `renderUnifiedDiff(args)`: normalise line endings and render a unified diff.
+- `probeFileContent({ path, files, threadId })`: a file's stats, link target and content, with a failed read kept as data.
 
 ### Search
 
 - `GlobTool`: list files by glob, newest first.
 - `GrepTool`: search contents, with a fallback when ripgrep is missing.
-- `PathLock`: keep a read and a write from interleaving dangerously.
+- `withPathLock({ path, run })`: keep a read and a write from interleaving dangerously.
 
 ### Run a command
 
 - `BashTool`: run one command in the foreground, in the background or with stdin.
-- `ShellLauncher`: the seam a host implements to start a background shell.
-- `bashDescription`, `bashProse`: the model-facing description and refusals.
+- `ShellLauncher`, `ShellLaunchArgs`, `ShellLaunchOutcome`: the seam a host implements to start a background shell.
+- `BashOutput`: the foreground, still-running and background shapes of a result.
+- `bashDescription({ defaultTimeoutMs, maximumTimeoutMs })` and the refusals (`noOpRefusal`, `watchRefusal`, `idlingRefusal`): the model-facing prose.
+
+### Resolve a session path
+
+- `sessionPathsOf({ threadId, home? })`: the session, thread, context and images directories.
+- `sessionEnvironmentOf(paths)`, `pathEnvironmentOf(paths)`, `shellEnvironmentOf({ paths, base })`: the variables the tools read and the shell sees.
+- `PathEnvironment`: the environment a tool resolves a path against. `pathEnvironmentNote`: the prompt fragment that tells the model how to use it.
 
 ## Usage
 
 ```ts
-import { BashTool, ReadTool } from '@dltech/atlas-tools'
-import { LocalFileSystemPort } from './local-files'
-import { LocalProcessPort } from './local-process'
+import { BashTool } from '@dltech/atlas-tools/bash'
+import { ReadTool } from '@dltech/atlas-tools/read'
 
-const files = new LocalFileSystemPort()
-const processes = new LocalProcessPort()
-const read = new ReadTool(files, undefined)
-const bash = new BashTool({ launcher, files, processes })
+const read = new ReadTool({ files: agentFiles, pathEnv })
+const bash = new BashTool({ launcher, files, processes, shellEnv })
 ```
 
 ## Rules

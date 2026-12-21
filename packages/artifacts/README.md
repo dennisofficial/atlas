@@ -44,8 +44,8 @@ route resolution and the file selection. The API and the serving worker agree th
 ### Declare and read artifact AI env
 
 - `ARTIFACT_AI_CREDENTIAL_PATH`, `ARTIFACT_AI_CREDENTIAL_HEADER`, `artifactAiEnvSchema`, `artifactAiEnvRequestSchema` and `artifactAiCredentialErrorSchema` are the wire contract between `apps/artifacts-host` and the API.
-- `EArtifactAiError` holds the stable codes: `ai-credential-not-declared`, `ai-credential-invalid`, `ai-credential-unauthorized`, `ai-artifact-not-found` and `ai-credential-unavailable`.
-- `aiEnvOf(spec)` returns the declared name-to-credential map, and `credentialNameOf(value)` parses one value. `artifactAiAccountIdName(name)` builds the `<NAME>_ACCOUNT_ID` companion key.
+- `EArtifactAiError` holds the stable codes: `ai-credential-not-declared`, `ai-credential-invalid`, `ai-credential-unauthorized`, `ai-artifact-not-found` and `ai-credential-unavailable`. `ArtifactAiError` carries one code and a message.
+- `aiEnvOf(spec)` returns the declared name-to-credential map, and `credentialNameOf(value)` parses one value. `artifactAiAccountIdName(name)` builds the `<NAME>_ACCOUNT_ID` companion key. An answer is an `ArtifactAiEnv`: the resolved `values` and an optional `expiresAt`.
 - `artifactWorkerEnvHash` and `artifactWorkerIdOf` build the Dynamic Worker id from the resolved values, so a changed credential loads a fresh isolate.
 
 ### Check a version

@@ -33,11 +33,12 @@ An agent loop runs a `ModelPort`.
 - `createProviderModel({ ref, credentials, effort, fast?, fetch? })` returns the provider's `LanguageModelV4` for a core `ModelRef`.
   Supply `effort` as a function that returns `EEffort`. The optional `fast` function returns a boolean.
 - `new AiSdkModelPort({ model })` wraps the model as a `ModelPort` from `@dltech/atlas-core`.
-  Only `model` is required. Set output limits and provider options on the AI SDK model with `wrapLanguageModel` and `defaultSettingsMiddleware`.
+  Only `model` is required. Pass `providerOptions` and `telemetry` (an AI SDK `TelemetryOptions`) to send them with each request.
+  Set output limits on the AI SDK model with `wrapLanguageModel` and `defaultSettingsMiddleware`.
   Inference.net Kimi K3 Fast attempts that spend five minutes reasoning without text or a tool call report a retryable `StreamStallError`. This deadline stops at the first output. It does not limit the turn or the length of a streamed answer.
   On a direct OpenAI `gpt-6.2` to `gpt-6.9`, `toProviderPrompt` moves the trailing live-roster messages (running shells, agents and services) into `requestOptions.openai.instructions`, which that API reads after the input, so the cached prefix stays identical between steps. Every other provider and model keeps them in the input.
-- `createAiSdkModelPort(model)`: an `AiSdkModelPort` that looks up the model's catalogue card for
-  its traits.
+- `createAiSdkModelPort(model, settings?)`: an `AiSdkModelPort` that looks up the model's catalogue card for
+  its traits. `settings` is an `AiSdkModelSettings`.
 
 ### Handle a fast refusal
 

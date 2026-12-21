@@ -102,7 +102,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   workflows of a repository and the completed runs of one workflow on a branch. Pass it as `reads`
   to the workflow-run poll.
 - `GithubHookLifecycleService` and `GithubHookRetirement` create, repair and retire a repository
-  hook.
+  hook. `GithubHookSweepService.handleSweep()` runs that work on each hook sweep, after the App
+  sync, and checks the held hooks for liveness.
 - `GithubSubscriptionsService` subscribes a thread to a pull request or a branch, and writes the
   target's current state.
 - `recordWorkflowRunFinished({ payload })` gives each workflow-run subscription the completed run
@@ -141,6 +142,7 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubHttpError`: a failure with a status, which the caller maps to its own HTTP error.
 - `GithubUserReadFailed`: a failed read with the GitHub status. Check `rateLimited` and the optional `retryAfterMs` before a retry.
 - `GithubRequestCoordinator` holds the request-budget windows, the refresh cursors and the repository-access proofs. It uses Redis when the port is configured, else the memory of one process.
+- `defaultGithubFetch({ source })`: a `FetchFn` that sends each call through the request budget and the call log, tagged with an `EGithubCallSource`. Give it to a client that takes a `fetchFn`.
 - `withGithubRequestBudget({ store, run })` applies the budget to GitHub calls inside `run`.
 
 ### Logging

@@ -4,7 +4,7 @@
 
 - `packages/schedule`: `minimumGapMinutes` gives 60 for a once-a-day cron. The gap is cyclic (`src/gap.ts:5-17`).
 - `packages/previews`: two concurrent `expose` calls make one tunnel (`pg_advisory_xact_lock`, `src/preview-rows.ts:26-33`).
-- `plugins/skills`: "five built-in skills" matches `src/pod/builtin.generated.ts:24-44`.
+- `plugins/skills`: "six built-in skills" matches `plugins/skills/skills` and `src/pod/builtin.generated.ts` since #3811.
 - `plugins/sessions`: "32 files, 2 MB each, 4 MB in all" are decimal units (`packages/core/src/paths/context-files.ts:1-3`).
 - `plugins/memory`: description "at most 200 characters" is the tool limit (`src/pod/write.ts:21-22`). The zod schema allows 300.
 - `plugins/mcp`: `mcpServerPort()` in the example is the real caller (`apps/api/src/agent/configured-pods.ts:41`).
@@ -112,6 +112,12 @@
 - `packages/previews`: a `Creating` row older than the 120 s claim lifetime is retried (`src/preview-claim.ts:4,17-30`).
 - `packages/client`: `succeeded` in `transcript/tool-runs.ts` has no outside consumer; it stays unlisted.
 - `packages/protocol`: the new `browserViewportSchema` and `browserFrameLoadSchema` are covered by the tab-workspace line.
+- `packages/tool-view`: `succeeded` is `true` for an open call on purpose; it means "not known to have failed" (`src/tool-runs.ts:73-74`).
+- `packages/wire`: `EStepEnd` has no consumer outside the package; it stays unlisted.
+- `packages/ui`: `VIEWPORT_PRESETS`, `formatViewportParam`, `rotateViewport` and `IconArt` have no outside consumer; they stay unlisted.
+- `packages/client`: `FollowedSessionList`, `OverlayBlock`, `ThreadPublisher` are imported only by specs; they stay unlisted.
+- `packages/core`: about 900 exports with outside importers stay unlisted on purpose; list only what a consumer needs (Keep it lean).
+- `packages/host`: `POD_RESTART_TIMEOUT_MS`; `packages/plugin-sdk`: `EMPTY_POD_RESOURCES`; `packages/github`: `EGithubHttpStatus`, `EGithubHttpCategory` have no outside non-spec consumer.
 
 ## Runs
 
@@ -259,3 +265,11 @@
 - Also: client `settled`, protocol routine schemas and presence TTL, sdk `snapshot()`, session-details PR `title`, bun-test-incremental inert manifest fields; removed commands `fallbackBriefOf` and a previews file path.
 - No drift: model-runtime, models, ui-native, plugins/github, plugins/web.
 - Possible bugs: `bun-test-incremental run` still fails; sdk `engines.node` `>=20` still open.
+
+### 2026-12-21
+
+- 74 h (Monday), 47 commits, 24 changed directories. Rotation: `packages/classifier` (no drift), `packages/client` (N is 50 with the new `tool-view` and `tools`).
+- #3845 corrects 13 READMEs. New `tool-view` and `tools` READMEs named APIs that do not exist (`ReadFileTool`, `AtomicWrite`, `PathLock`) and examples that did not compile.
+- Also: pods SDK sandbox provider and control plugin list, core artifact AI credential and compaction, agent `endsTurn`/billed cost, client unlisted exports (closes the 2026-12-14 item), observability `otelTracer`, model-runtime settings, sdk `close()`.
+- No drift: protocol, wire, api-router, host, plugin-sdk, models, bun-test-incremental, crew, skills, web, plugins/artifacts.
+- Possible bugs: `bun-test-incremental run` still fails; `web_fetch` cache hit drops the selector note; api-router `ApiCredentials`, `SessionStreamOlderPage` not exported; sdk `engines.node` `>=20`.
