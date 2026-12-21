@@ -27,6 +27,7 @@ export interface ISessionSection {
   kind: ESectionKind
   projectId: string | null
   photoUrl: string | null
+  repos: readonly string[]
   unread: number
   count: number
   expanded: boolean
@@ -175,6 +176,7 @@ export const sectionsOf = ({
         kind: ESectionKind.Project,
         projectId: group.projectId,
         photoUrl: group.photoUrl,
+        repos: group.repos,
         unread: group.unread,
         count: countOfGroup(group),
         expanded,
@@ -204,6 +206,7 @@ export const sectionsOf = ({
       kind,
       projectId: null,
       photoUrl: null,
+      repos: [],
       unread: 0,
       count: kept.reduce((total, group) => total + countOfGroup(group), 0),
       expanded,

@@ -24,7 +24,14 @@ describe('partitionSessions', () => {
     const partition = partitionSessions({
       projects: [
         ...projects,
-        { id: 'fresh', name: 'fresh', createdAt: hoursAgo(1), photoUrl: null },
+        {
+          id: 'fresh',
+          name: 'fresh',
+          createdAt: hoursAgo(1),
+          photoUrl: null,
+          repo: null,
+          additionalRepos: [],
+        },
       ],
       sessions: [summaryOf({ sessionId: 'done', projectId: 'neo', archivedAt: hoursAgo(0.1) })],
     })
@@ -38,6 +45,12 @@ describe('partitionSessions', () => {
       sessions: [summaryOf({ sessionId: 'moved', projectId: 'rcp' })],
     })
     expect(partition.groups.map((group) => group.name)).toEqual(['RCP'])
+  })
+
+  it('carries the project repository and its additional repositories on the group', () => {
+    const partition = partitionSessions({ projects, sessions: [summaryOf({ sessionId: 'r' })] })
+    const atlas = partition.groups.find((group) => group.name === 'atlas')
+    expect(atlas?.repos).toEqual(['dennisofficial/atlas', 'dennisofficial/atlas-docs'])
   })
 
   it('shows a No project group only when it has sessions, above every project', () => {

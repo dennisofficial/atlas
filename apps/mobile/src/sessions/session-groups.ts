@@ -29,6 +29,8 @@ export interface IProjectSummary {
   name: string
   createdAt: string
   photoUrl: string | null
+  repo: string | null
+  additionalRepos: readonly string[]
 }
 
 export interface ISessionEntry {
@@ -53,6 +55,7 @@ export interface IProjectGroup {
   name: string
   projectId: string | null
   photoUrl: string | null
+  repos: readonly string[]
   unread: number
   sessions: ISessionEntry[]
 }
@@ -61,6 +64,13 @@ export interface ISessionPartition {
   groups: IProjectGroup[]
   archived: IProjectGroup[]
 }
+
+export const projectReposOf = (
+  project: Pick<IProjectSummary, 'repo' | 'additionalRepos'> | undefined,
+): string[] =>
+  project === undefined
+    ? []
+    : [...(project.repo === null ? [] : [project.repo]), ...project.additionalRepos]
 
 export const sessionWorkOf = (
   summary: Pick<SessionSummary, 'pullRequest' | 'primaryBranch'>,
@@ -156,6 +166,7 @@ export const partitionSessions = ({
           name: project?.name ?? NO_PROJECT_NAME,
           projectId: project?.id ?? null,
           photoUrl: project?.photoUrl ?? null,
+          repos: projectReposOf(project ?? undefined),
           unread: unreadOf.get(project?.id ?? null) ?? 0,
           sessions: members,
         },

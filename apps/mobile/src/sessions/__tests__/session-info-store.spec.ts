@@ -35,6 +35,7 @@ const partition: ISessionPartition = {
       name: 'atlas',
       projectId: 'atlas',
       photoUrl: null,
+      repos: [],
       unread: 0,
       sessions: [
         entryOf({
@@ -50,6 +51,7 @@ const partition: ISessionPartition = {
       name: 'atlas',
       projectId: 'atlas',
       photoUrl: null,
+      repos: [],
       unread: 0,
       sessions: [entryOf({ id: 'old' })],
     },

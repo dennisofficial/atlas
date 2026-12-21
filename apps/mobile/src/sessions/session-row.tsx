@@ -44,6 +44,7 @@ const statusToneOf = (status: ESessionDisplay | undefined): ETextTone =>
 export const SessionRow = ({
   entry,
   now,
+  polled = false,
   selected = false,
   archived = false,
   onPress,
@@ -53,6 +54,7 @@ export const SessionRow = ({
 }: {
   entry: ISessionEntry
   now: number
+  polled?: boolean
   selected?: boolean
   archived?: boolean
   onPress: () => void
@@ -112,7 +114,7 @@ export const SessionRow = ({
                 {status}
               </Text>
             )}
-            <WorkSummary work={entry.work} />
+            <WorkSummary work={entry.work} polled={polled} />
           </View>
           <Text size={ETextRole.Xs} family={EFontFamily.Mono} tone={ETextTone.Muted}>
             {relativeTime({ from: entry.updatedAt, now })}

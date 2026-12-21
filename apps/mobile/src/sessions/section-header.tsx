@@ -1,8 +1,11 @@
+import type { RepoTrackingIndex } from '@dltech/atlas-session-details'
+import { pollingNoticeOf } from '@dltech/atlas-session-details'
 import { ETextRole, ETextTone, Rule, Text, useTheme, withAlpha } from '@dltech/atlas-ui-native'
 import { Pressable, View } from 'react-native'
 
 import { CardTint, useGroupSurface } from './card-tint'
 import { Chevron, Count, headerStyles } from './header-parts'
+import { PollingNotice } from './polling-notice'
 import { ProjectHeader } from './project-header'
 import type { ICardEdges } from './selected-card'
 import { ESectionKind, type ISessionSection } from './session-sections'
@@ -43,6 +46,7 @@ const BucketHeader = ({
 export const SectionHeader = ({
   section,
   card,
+  tracking,
   onToggle,
   onNewSession,
   onOpenSettings,
@@ -52,6 +56,7 @@ export const SectionHeader = ({
 }: {
   section: ISessionSection
   card: ICardEdges | null
+  tracking: RepoTrackingIndex
   onToggle: (key: string) => void
   onNewSession: (projectId: string | null) => void
   onOpenSettings: (projectId: string) => void
@@ -76,9 +81,20 @@ export const SectionHeader = ({
         onOpenArchive={onOpenArchive}
       />
     )
+  const notice =
+    section.kind !== ESectionKind.Project
+      ? undefined
+      : pollingNoticeOf({ repos: section.repos, tracking })
   return (
     <View style={{ marginTop: section.gapBefore }}>
-      <CardTint edges={card}>{header}</CardTint>
+      <CardTint edges={card}>
+        <View>
+          {header}
+          {notice === undefined ? null : (
+            <PollingNotice repoFullName={notice.repoFullName} installUrl={notice.installUrl} />
+          )}
+        </View>
+      </CardTint>
     </View>
   )
 }
