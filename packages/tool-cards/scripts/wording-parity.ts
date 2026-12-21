@@ -19,12 +19,13 @@ import { toolKindOf } from '../src/call-kind'
 
 const TITLED = ['ok', 'failed', 'denied']
 
-const webLabel = (call: ToolCall, cwd: string): string =>
-  targetOf({ call, cwd }) ?? str(inputOf(call).url) ?? call.name
+const webLabel = (args: { call: ToolCall; cwd: string }): string =>
+  targetOf({ call: args.call, cwd: args.cwd }) ?? str(inputOf(args.call).url) ?? args.call.name
 
-const webTitle = (call: ToolCall, view: ReturnType<typeof toolViewOf>): string => {
+const webTitle = (args: { call: ToolCall; view: ReturnType<typeof toolViewOf> }): string => {
+  const { call, view } = args
   const cwd = call.cwd ?? ''
-  const label = webLabel(call, cwd)
+  const label = webLabel({ call, cwd })
   const kind = toolKindOf(view)
   if (kind !== undefined) {
     const a = TOOL_KINDS[kind]
@@ -117,12 +118,12 @@ let same = 0
 const diffs: string[] = []
 for (const call of calls) {
   const view = toolViewOf({ call, cwd: call.cwd ?? '' })
-  const web = webTitle(call, view)
+  const web = webTitle({ call, view })
   const card = cloudCardFormatter.title(view)
   if (web === card) same += 1
   else
     diffs.push(
-      `${view.kind}/${view.state} label=${JSON.stringify(webLabel(call, call.cwd ?? ''))} web=${JSON.stringify(web)} card=${JSON.stringify(card)}`,
+      `${view.kind}/${view.state} label=${JSON.stringify(webLabel({ call, cwd: call.cwd ?? '' }))} web=${JSON.stringify(web)} card=${JSON.stringify(card)}`,
     )
 }
 console.log(

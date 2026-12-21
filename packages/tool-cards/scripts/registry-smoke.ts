@@ -12,8 +12,12 @@ const repo = join(here, '../../..')
 const sdkDist = join(repo, 'packages/sdk/dist')
 const redirect = join(here, 'registry-smoke/redirect.cjs')
 
-const STYLES = ['base-nova', 'radix-nova'] as const
-type Style = (typeof STYLES)[number]
+const VARIANTS = [
+  { name: 'base-nova', style: 'base-nova' },
+  { name: 'radix-nova', style: 'radix-nova' },
+  { name: 'base-nova-aliases', style: 'base-nova' },
+] as const
+type Variant = (typeof VARIANTS)[number]
 
 const fixtureFile = async (path: string): Promise<Response> => {
   const file = Bun.file(path)
@@ -49,18 +53,18 @@ const pack = await $`bun pm pack --destination ${work} --ignore-scripts --quiet`
 const tarball = readdirSync(work).find((name) => name.endsWith('.tgz'))
 if (tarball === undefined) throw new Error(`bun pm pack wrote no tarball:\n${pack}`)
 
-const install = async (style: Style): Promise<void> => {
-  const registryDir = join(work, 'registry', style)
+const install = async (variant: Variant): Promise<void> => {
+  const registryDir = join(work, 'registry', variant.name)
   const server = serve(registryDir)
   const base = `http://127.0.0.1:${server.port}`
   try {
     const built = await buildRegistry({
       outDir: registryDir,
       baseUrl: base,
-      stockBaseUrl: `${base}/r/styles/${style}`,
+      stockBaseUrl: `${base}/r/styles/${variant.style}`,
     })
-    const app = join(work, 'apps', style)
-    cpSync(join(fixtures, 'apps', style), app, { recursive: true })
+    const app = join(work, 'apps', variant.name)
+    cpSync(join(fixtures, 'apps', variant.name), app, { recursive: true })
 
     const started = performance.now()
     await $`bun install`.cwd(app).quiet()
@@ -71,7 +75,7 @@ const install = async (style: Style): Promise<void> => {
     await Bun.write(join(app, 'components.json'), `${JSON.stringify(config, null, 2)}\n`)
 
     const urls = built.items.map((item) => `${base}/r/${item.name}.json`)
-    const log = join(work, `${style}-fetch.log`)
+    const log = join(work, `${variant.name}-fetch.log`)
     const added = await $`node node_modules/shadcn/dist/index.js add ${urls} -y`
       .cwd(app)
       .env({
@@ -83,20 +87,19 @@ const install = async (style: Style): Promise<void> => {
       .nothrow()
     if (added.exitCode !== 0) throw new Error(added.stderr.toString() || added.stdout.toString())
 
-    // The CLI installs the registry's declared range from npm; swap in the SDK this build produced.
     await $`bun add ${join(work, tarball ?? '')}`.cwd(app).quiet()
 
     await $`bun run typecheck`.cwd(app)
-    await $`bun run build`.cwd(app)
+    await $`bun run build`.cwd(app).env({ ...process.env, NODE_ENV: 'production' })
     console.log(
-      `${style}: ${built.items.length} items in ${Math.round(performance.now() - started)}ms`,
+      `${variant.name}: ${built.items.length} items in ${Math.round(performance.now() - started)}ms`,
     )
   } finally {
     server.stop()
   }
 }
 
-for (const style of STYLES) await install(style)
+for (const variant of VARIANTS) await install(variant)
 
 const outside = requests.filter((path) => !path.startsWith('/r/'))
 if (outside.length > 0)

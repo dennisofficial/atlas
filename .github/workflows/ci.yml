@@ -63,9 +63,6 @@ jobs:
         working-directory: packages/sdk
         run: bun run build && bun run smoke
 
-      # Installs every registry item into a fresh Next app of each flavour with the real shadcn
-      # CLI. The CLI fetches the stock payloads from ui.shadcn.com, so a preload redirects those
-      # requests to a local fixture server and fails on any other host.
       - uses: actions/setup-node@v6
         with:
           node-version: 22

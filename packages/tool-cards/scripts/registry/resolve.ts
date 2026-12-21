@@ -27,7 +27,8 @@ const atlasOf = (path: string): Resolution => {
   return { kind: 'atlas', path, owner }
 }
 
-export function resolveSpecifier(fromFile: string, specifier: string): Resolution {
+export function resolveSpecifier(args: { fromFile: string; specifier: string }): Resolution {
+  const { fromFile, specifier } = args
   if (specifier.startsWith('.')) {
     const path = withExtension(join(dirname(fromFile), specifier))
     if (path === undefined) throw new Error(`Cannot resolve ${specifier} from ${fromFile}`)

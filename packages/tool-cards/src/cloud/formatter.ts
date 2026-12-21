@@ -13,21 +13,21 @@ const targetValueOf = (view: ToolView): string => {
   return view.name
 }
 
-const lineOf = (kind: EToolKind, state: ECallState, label: string): string => {
-  const appearance = TOOL_KINDS[kind]
-  if (state === ECallState.Pending) return `${appearance.running} ${label}`
-  if (state === ECallState.AwaitingApproval) return `${appearance.ask} ${label}?`
-  if (state === ECallState.Failed) return `${appearance.error} ${label}`
-  if (state === ECallState.Denied) return `Denied ${label}`
-  return `${appearance.done} ${label}`
+const lineOf = (args: { kind: EToolKind; state: ECallState; label: string }): string => {
+  const appearance = TOOL_KINDS[args.kind]
+  if (args.state === ECallState.Pending) return `${appearance.running} ${args.label}`
+  if (args.state === ECallState.AwaitingApproval) return `${appearance.ask} ${args.label}?`
+  if (args.state === ECallState.Failed) return `${appearance.error} ${args.label}`
+  if (args.state === ECallState.Denied) return `Denied ${args.label}`
+  return `${appearance.done} ${args.label}`
 }
 
 export function cloudCardTitle(view: ToolView): string {
   const label = targetValueOf(view)
   const kind = toolKindOf(view)
-  if (kind !== undefined) return lineOf(kind, view.state, label)
+  if (kind !== undefined) return lineOf({ kind, state: view.state, label })
   if (TITLED_STATES.includes(view.state)) return cloudTextOf(view).line
-  return lineOf(EToolKind.Shell, view.state, label)
+  return lineOf({ kind: EToolKind.Shell, state: view.state, label })
 }
 
 export const cloudCardFormatter: ToolFormatter = { ...cloudFormatter, title: cloudCardTitle }

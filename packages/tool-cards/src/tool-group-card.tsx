@@ -26,8 +26,8 @@ export type ToolGroupCardProps = {
   children?: ReactNode
 }
 
-const summaryOf = (formatter: ToolFormatter, views: readonly ToolView[]): string =>
-  formatter.measure(views).replace(/^,\s*/, '')
+const summaryOf = (args: { formatter: ToolFormatter; views: readonly ToolView[] }): string =>
+  args.formatter.measure(args.views).replace(/^,\s*/, '')
 
 export function ToolGroupCard({
   views,
@@ -49,7 +49,7 @@ export function ToolGroupCard({
       <WorkSummary
         title={title ?? resolved.sentence(views)}
         duration={duration}
-        summary={summary ?? summaryOf(resolved, views)}
+        summary={summary ?? summaryOf({ formatter: resolved, views })}
         {...(running === undefined ? {} : { running })}
         {...(live === undefined ? {} : { live })}
         {...(failures === undefined ? {} : { failures })}

@@ -8,6 +8,7 @@ import { componentCssVars, fullCssVars, type CssVars } from './theme'
 export type ShippedFile = {
   source: string
   path: string
+  target: string
   type: 'registry:ui' | 'registry:lib'
   content: string
 }
@@ -26,6 +27,17 @@ export type BuiltItem = {
 export type BuildResult = {
   items: BuiltItem[]
   sources: Map<string, string>
+}
+
+const TARGET_PREFIXES = [
+  ['components/', '@components/'],
+  ['lib/', '@lib/'],
+] as const
+
+export const targetOf = (path: string): string => {
+  const prefix = TARGET_PREFIXES.find(([project]) => path.startsWith(project))
+  if (prefix === undefined) throw new Error(`No target alias for ${path}`)
+  return `${prefix[1]}${path.slice(prefix[0].length)}`
 }
 
 type DependencyRanges = Map<string, string>
@@ -103,8 +115,8 @@ async function buildItem(args: {
     }
     const content = await Bun.file(path).text()
     const replacements = new Map<string, string>()
-    for (const specifier of importSpecifiers(content, path)) {
-      const resolved = resolveSpecifier(path, specifier)
+    for (const specifier of importSpecifiers({ content, filename: path })) {
+      const resolved = resolveSpecifier({ fromFile: path, specifier })
       if (resolved.kind === 'atlas') {
         if (resolved.owner.item !== args.def.name) {
           addAtlasDependency(resolved.owner.item)
@@ -147,10 +159,14 @@ async function buildItem(args: {
         dependencies.add(`${name}@${range}`)
       }
     }
-    const rewritten = withUseClient(rewriteImports({ content, filename: path, replacements }), path)
+    const rewritten = withUseClient({
+      content: rewriteImports({ content, filename: path, replacements }),
+      filename: path,
+    })
     shipped.set(owner.target, {
       source: path,
       path: owner.target,
+      target: targetOf(owner.target),
       type: owner.type,
       content: rewritten,
     })
@@ -183,18 +199,23 @@ export function themeItem(baseUrl: string): BuiltItem {
   }
 }
 
-export async function buildItems(
-  baseUrl: string,
-  stockBaseUrl?: string | undefined,
-): Promise<BuildResult> {
+export async function buildItems(args: {
+  baseUrl: string
+  stockBaseUrl?: string | undefined
+}): Promise<BuildResult> {
   const ranges = await dependencyRanges()
   const built: BuiltItem[] = []
   const sources = new Map<string, string>()
   for (const def of items) {
-    const item = await buildItem({ def, baseUrl, stockBaseUrl, ranges })
+    const item = await buildItem({
+      def,
+      baseUrl: args.baseUrl,
+      stockBaseUrl: args.stockBaseUrl,
+      ranges,
+    })
     for (const file of item.files) sources.set(file.path, file.source)
     built.push(item)
   }
-  built.push(themeItem(baseUrl))
+  built.push(themeItem(args.baseUrl))
   return { items: built, sources }
 }

@@ -30,11 +30,18 @@ const specifierNodes = (source: ts.SourceFile): ts.StringLiteralLike[] => {
   return nodes
 }
 
-const parse = (content: string, filename: string): ts.SourceFile =>
-  ts.createSourceFile(filename, content, ts.ScriptTarget.Latest, true, scriptKindOf(filename))
+const parse = (args: { content: string; filename: string }): ts.SourceFile =>
+  ts.createSourceFile(
+    args.filename,
+    args.content,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKindOf(args.filename),
+  )
 
-export function importSpecifiers(content: string, filename = 'file.tsx'): string[] {
-  return specifierNodes(parse(content, filename)).map((node) => node.text)
+export function importSpecifiers(args: { content: string; filename?: string }): string[] {
+  const filename = args.filename ?? 'file.tsx'
+  return specifierNodes(parse({ content: args.content, filename })).map((node) => node.text)
 }
 
 export function rewriteImports(args: {
@@ -43,7 +50,7 @@ export function rewriteImports(args: {
   replacements: ReadonlyMap<string, string>
 }): string {
   const filename = args.filename ?? 'file.tsx'
-  const source = parse(args.content, filename)
+  const source = parse({ content: args.content, filename })
   const edits: Edit[] = []
   for (const node of specifierNodes(source)) {
     const replacement = args.replacements.get(node.text)
@@ -58,8 +65,8 @@ export function rewriteImports(args: {
     )
 }
 
-export function withUseClient(content: string, filename: string): string {
-  if (!filename.endsWith('.tsx')) return content
-  if (/^\s*['"]use client['"]/.test(content)) return content
-  return `'use client'\n\n${content}`
+export function withUseClient(args: { content: string; filename: string }): string {
+  if (!args.filename.endsWith('.tsx')) return args.content
+  if (/^\s*['"]use client['"]/.test(args.content)) return args.content
+  return `'use client'\n\n${args.content}`
 }

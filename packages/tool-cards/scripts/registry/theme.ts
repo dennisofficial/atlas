@@ -12,13 +12,18 @@ const toKebab = (name: string): string =>
 const themeOf = (names: readonly string[]): Record<string, string> =>
   Object.fromEntries(names.map((name) => [`--color-${toKebab(name)}`, `var(--${toKebab(name)})`]))
 
-const valuesOf = (names: readonly string[], scheme: EColorScheme): Record<string, string> =>
-  Object.fromEntries(names.map((name) => [toKebab(name), semantic[scheme][name as SemanticToken]]))
+const valuesOf = (args: {
+  names: readonly string[]
+  scheme: EColorScheme
+}): Record<string, string> =>
+  Object.fromEntries(
+    args.names.map((name) => [toKebab(name), semantic[args.scheme][name as SemanticToken]]),
+  )
 
 const built = (names: readonly string[]): CssVars => ({
   theme: themeOf(names),
-  light: valuesOf(names, EColorScheme.Light),
-  dark: valuesOf(names, EColorScheme.Dark),
+  light: valuesOf({ names, scheme: EColorScheme.Light }),
+  dark: valuesOf({ names, scheme: EColorScheme.Dark }),
 })
 
 export const EXTRA_TOKENS = [

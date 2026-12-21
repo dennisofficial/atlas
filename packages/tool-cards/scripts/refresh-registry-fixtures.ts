@@ -20,9 +20,9 @@ const STOCK = [
 
 const COLORS = ['neutral'] as const
 
-const writeJson = async (path: string, value: unknown) => {
-  await mkdir(join(path, '..'), { recursive: true })
-  await Bun.write(path, `${JSON.stringify(value, null, 2)}\n`)
+const writeJson = async (args: { path: string; value: unknown }) => {
+  await mkdir(join(args.path, '..'), { recursive: true })
+  await Bun.write(args.path, `${JSON.stringify(args.value, null, 2)}\n`)
 }
 
 const get = async (url: string): Promise<unknown> => {
@@ -34,16 +34,16 @@ const get = async (url: string): Promise<unknown> => {
 for (const style of STYLES) {
   for (const name of STOCK) {
     const payload = await get(`${REGISTRY}/styles/${style}/${name}.json`)
-    await writeJson(join(root, style, `${name}.json`), payload)
+    await writeJson({ path: join(root, style, `${name}.json`), value: payload })
   }
 }
 
 for (const color of COLORS) {
-  await writeJson(
-    join(root, 'colors', `${color}.json`),
-    await get(`${REGISTRY}/colors/${color}.json`),
-  )
+  await writeJson({
+    path: join(root, 'colors', `${color}.json`),
+    value: await get(`${REGISTRY}/colors/${color}.json`),
+  })
 }
 
-await writeJson(join(root, 'index.json'), await get(`${REGISTRY}/index.json`))
+await writeJson({ path: join(root, 'index.json'), value: await get(`${REGISTRY}/index.json`) })
 console.log(`Wrote ${STYLES.length * STOCK.length + COLORS.length + 1} fixture payloads to ${root}`)

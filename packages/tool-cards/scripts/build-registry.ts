@@ -21,7 +21,7 @@ const payloadOf = (item: BuiltItem): unknown => {
   const files: FileEntry[] = item.files.map((file) => ({
     path: file.path,
     type: file.type,
-    target: file.path,
+    target: file.target,
     content: file.content,
   }))
   return {
@@ -54,7 +54,7 @@ const indexEntryOf = (item: BuiltItem) => ({
         files: item.files.map((file) => ({
           path: file.path,
           type: file.type,
-          target: file.path,
+          target: file.target,
         })),
       }),
 })
@@ -64,7 +64,7 @@ export async function buildRegistry(args: {
   baseUrl: string
   stockBaseUrl?: string | undefined
 }): Promise<BuildResult> {
-  const result = await buildItems(args.baseUrl, args.stockBaseUrl)
+  const result = await buildItems({ baseUrl: args.baseUrl, stockBaseUrl: args.stockBaseUrl })
   await mkdir(args.outDir, { recursive: true })
   for (const item of result.items) {
     registryItemSchema.parse(payloadOf(item))

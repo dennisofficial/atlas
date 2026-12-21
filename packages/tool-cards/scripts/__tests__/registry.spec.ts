@@ -7,6 +7,7 @@ import { EColorScheme, semantic } from '@dltech/atlas-ui/tokens'
 import { registryItemSchema, registrySchema } from 'shadcn/schema'
 
 import { buildRegistry } from '../build-registry'
+import { targetOf } from '../registry/graph'
 import { resolveSpecifier } from '../registry/resolve'
 import { importSpecifiers, rewriteImports, withUseClient } from '../registry/rewrite'
 import { itemOrder } from '../registry/sources'
@@ -37,16 +38,25 @@ describe('rewriteImports', () => {
         ['four', 'cuatro'],
       ]),
     })
-    expect(importSpecifiers(rewritten).sort()).toEqual(['cuatro', 'dos', 'tres', 'uno'])
+    expect(importSpecifiers({ content: rewritten }).sort()).toEqual([
+      'cuatro',
+      'dos',
+      'tres',
+      'uno',
+    ])
     expect(rewritten).toContain("const same = 'one'")
   })
 
   it('adds the client directive once', () => {
-    expect(withUseClient('export const a = 1', 'a.tsx')).toBe("'use client'\n\nexport const a = 1")
-    expect(withUseClient("'use client'\n\nexport const a = 1", 'a.tsx')).toBe(
+    expect(withUseClient({ content: 'export const a = 1', filename: 'a.tsx' })).toBe(
       "'use client'\n\nexport const a = 1",
     )
-    expect(withUseClient('export const a = 1', 'a.ts')).toBe('export const a = 1')
+    expect(
+      withUseClient({ content: "'use client'\n\nexport const a = 1", filename: 'a.tsx' }),
+    ).toBe("'use client'\n\nexport const a = 1")
+    expect(withUseClient({ content: 'export const a = 1', filename: 'a.ts' })).toBe(
+      'export const a = 1',
+    )
   })
 })
 
@@ -54,23 +64,29 @@ describe('classify imports', () => {
   const from = join(import.meta.dir, '../../src/tool-output.tsx')
 
   it('maps stock components, the SDK, the highlighter and utils', () => {
-    expect(resolveSpecifier(from, '@dltech/atlas-ui/components/trace')).toEqual({
+    expect(
+      resolveSpecifier({ fromFile: from, specifier: '@dltech/atlas-ui/components/trace' }),
+    ).toEqual({
       kind: 'stock',
       name: 'trace',
     })
-    expect(resolveSpecifier(from, '@dltech/atlas-tool-view/react')).toEqual({
+    expect(
+      resolveSpecifier({ fromFile: from, specifier: '@dltech/atlas-tool-view/react' }),
+    ).toEqual({
       kind: 'sdk',
       specifier: '@byatlas/agent-sdk/tool-view/react',
     })
-    expect(resolveSpecifier(from, '#lib/highlighter')).toEqual({
+    expect(resolveSpecifier({ fromFile: from, specifier: '#lib/highlighter' })).toEqual({
       kind: 'highlighter',
       specifier: '@/lib/highlighter',
     })
-    expect(resolveSpecifier(from, '#lib/utils')).toEqual({ kind: 'utils' })
+    expect(resolveSpecifier({ fromFile: from, specifier: '#lib/utils' })).toEqual({ kind: 'utils' })
   })
 
   it('fails on an unknown stock component', () => {
-    expect(() => resolveSpecifier(from, '@dltech/atlas-ui/components/nope')).toThrow()
+    expect(() =>
+      resolveSpecifier({ fromFile: from, specifier: '@dltech/atlas-ui/components/nope' }),
+    ).toThrow()
   })
 })
 
@@ -93,12 +109,27 @@ describe('built registry', () => {
   it('ships no Atlas specifier or # alias', () => {
     for (const item of result.items) {
       for (const file of item.files) {
-        for (const specifier of importSpecifiers(file.content, file.path)) {
+        for (const specifier of importSpecifiers({ content: file.content, filename: file.path })) {
           expect(specifier.startsWith('@dltech/')).toBe(false)
           expect(specifier.startsWith('#')).toBe(false)
         }
       }
     }
+  })
+
+  it('ships alias-relative targets for every file', () => {
+    const targets = result.items.flatMap((item) => item.files.map((file) => file.target))
+    expect(targets).toContain('@components/atlas/tool-call.tsx')
+    expect(targets).toContain('@lib/atlas/call-kind.ts')
+    for (const target of targets) {
+      expect(/^@(components|lib)\//.test(target)).toBe(true)
+    }
+  })
+
+  it('maps a project-relative path to its target alias', () => {
+    expect(targetOf('components/atlas/tool-call.tsx')).toBe('@components/atlas/tool-call.tsx')
+    expect(targetOf('lib/atlas/diff-lines.ts')).toBe('@lib/atlas/diff-lines.ts')
+    expect(() => targetOf('atlas/unknown.ts')).toThrow()
   })
 
   it('traces every shipped file to a repo source file', () => {
