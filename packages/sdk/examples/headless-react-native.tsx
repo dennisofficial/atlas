@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View, type TextProps } from 'react-native'
 
 import {
   ToolCall,
@@ -16,6 +16,10 @@ const formatter: ToolFormatter = {
   elapsed: (ms) => `${(ms / 1000).toFixed(1)} s`,
 }
 
+const TraceText = ({ style, ...props }: TextProps) => (
+  <Text style={[styles.text, style]} {...props} />
+)
+
 type ToolCallsProps = {
   messages: readonly unknown[]
   onDecision: (decision: ToolDecision) => void
@@ -32,10 +36,18 @@ export function ToolCalls({ messages, onDecision }: ToolCallsProps) {
         <ToolCall.Root key={view.callId} view={view}>
           <ToolCall.Trigger>
             <View style={styles.row}>
-              <ToolCall.Title style={styles.title} />
-              <ToolCall.Target style={styles.target} numberOfLines={1} />
-              <ToolCall.Stats style={styles.stats} />
-              <ToolCall.Elapsed style={styles.stats} />
+              <ToolCall.Title asChild>
+                <TraceText style={styles.title} numberOfLines={1} />
+              </ToolCall.Title>
+              <ToolCall.Target asChild>
+                <TraceText style={styles.target} numberOfLines={1} />
+              </ToolCall.Target>
+              <ToolCall.Stats asChild>
+                <TraceText style={styles.stats} />
+              </ToolCall.Stats>
+              <ToolCall.Elapsed asChild>
+                <TraceText style={styles.stats} />
+              </ToolCall.Elapsed>
             </View>
           </ToolCall.Trigger>
           <ToolCall.Content>
@@ -88,6 +100,7 @@ export const decide = (decision: ToolDecision): { callId: string; approved: bool
 const styles = StyleSheet.create({
   summary: { paddingVertical: 8, color: '#737373', fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  text: { fontSize: 13 },
   title: { fontWeight: '600' },
   target: { flexShrink: 1, color: '#737373' },
   stats: { marginLeft: 'auto', fontVariant: ['tabular-nums'], color: '#737373' },

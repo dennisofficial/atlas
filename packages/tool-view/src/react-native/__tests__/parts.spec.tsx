@@ -7,6 +7,7 @@ import { ECallState } from '../../tool-runs'
 import { toolViewOf } from '../../view/tool-view'
 import type { ToolDecision } from '../../react/context'
 import type { ToolFormatter } from '../../react/formatter'
+import { Slot } from '../slot'
 
 type PressableProps = {
   children?: ReactNode
@@ -214,5 +215,49 @@ describe('native parts', () => {
     const lines = [...host.querySelectorAll('[data-line]')]
     expect(lines.map((line) => line.getAttribute('data-line'))).toEqual(['removed', 'added'])
     expect(lines.map((line) => line.textContent)).toEqual(['old', 'new'])
+  })
+
+  it('renders a text part into the consumer element with asChild', () => {
+    const OwnText = (props: { children?: ReactNode; tone?: string }) =>
+      createElement('b', { 'data-own': 'true', 'data-tone': props.tone }, props.children)
+
+    render(
+      <ToolCall.Root view={readView()}>
+        <ToolCall.Trigger>
+          <ToolCall.Title asChild>
+            <OwnText tone="custom" />
+          </ToolCall.Title>
+        </ToolCall.Trigger>
+      </ToolCall.Root>,
+    )
+
+    const own = host.querySelector('[data-own]') as HTMLElement
+    expect(own.textContent).toBe('Read src/a.ts')
+    expect(own.getAttribute('data-tone')).toBe('custom')
+  })
+
+  it('merges the part style under the consumer style and runs both handlers', () => {
+    const seen: string[] = []
+    const Own = (props: { style?: unknown; onPress?: () => void }) =>
+      createElement('i', {
+        'data-style': JSON.stringify(props.style),
+        onClick: () => props.onPress?.(),
+      })
+
+    render(
+      <Slot style={{ color: 'part' }} onPress={() => seen.push('part')}>
+        <Own style={{ color: 'own' }} onPress={() => seen.push('own')} />
+      </Slot>,
+    )
+
+    const own = host.querySelector('i') as HTMLElement
+    expect(JSON.parse(own.getAttribute('data-style') ?? 'null')).toEqual([
+      { color: 'part' },
+      { color: 'own' },
+    ])
+    act(() => {
+      own.click()
+    })
+    expect(seen).toEqual(['part', 'own'])
   })
 })

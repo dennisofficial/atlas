@@ -1,13 +1,6 @@
 import type { DiffHunk, DiffLine } from '@dltech/atlas-core'
 import { useId, useState, type ReactNode } from 'react'
-import {
-  Pressable,
-  Text,
-  View,
-  type PressableProps,
-  type TextProps,
-  type ViewProps,
-} from 'react-native'
+import { Pressable, Text, View, type PressableProps, type ViewProps } from 'react-native'
 
 import type { ToolView } from '../view/types'
 import {
@@ -15,11 +8,19 @@ import {
   ToolCallContext,
   ToolGroupContext,
   useToolCall,
-  useToolGroup,
   useToolGroupOrNone,
   type ToolDecision,
 } from '../react/context'
 import { DECISION_TEXT, type ToolFormatter } from '../react/formatter'
+import {
+  ToolCallElapsed,
+  ToolCallStats,
+  ToolCallStatus,
+  ToolCallTarget,
+  ToolCallTitle,
+  ToolGroupMeasure,
+  ToolGroupSummary,
+} from './text-parts'
 
 export type ToolGroupRootProps = {
   views?: readonly ToolView[]
@@ -48,16 +49,6 @@ function ToolGroupRoot({ views = [], formatter, onDecision, children }: ToolGrou
       </View>
     </ToolGroupContext.Provider>
   )
-}
-
-function ToolGroupSummary({ children, ...props }: TextProps) {
-  const group = useToolGroup()
-  return <Text {...props}>{children ?? group.formatter.sentence(group.views)}</Text>
-}
-
-function ToolGroupMeasure({ children, ...props }: TextProps) {
-  const group = useToolGroup()
-  return <Text {...props}>{children ?? group.formatter.measure(group.views)}</Text>
 }
 
 function ToolCallRoot(props: ToolCallRootProps) {
@@ -117,33 +108,6 @@ function ToolCallContent({ children, ...props }: ViewProps) {
       {children}
     </View>
   )
-}
-
-function ToolCallTitle({ children, ...props }: TextProps) {
-  const call = useToolCall()
-  return <Text {...props}>{children ?? call.formatter.title(call.view)}</Text>
-}
-
-function ToolCallTarget({ children, ...props }: TextProps) {
-  const call = useToolCall()
-  return <Text {...props}>{children ?? call.formatter.target(call.view)}</Text>
-}
-
-function ToolCallStatus({ children, ...props }: TextProps) {
-  const call = useToolCall()
-  return <Text {...props}>{children ?? call.formatter.state(call.view)}</Text>
-}
-
-function ToolCallStats({ children, ...props }: TextProps) {
-  const call = useToolCall()
-  return <Text {...props}>{children ?? call.formatter.stats(call.view)}</Text>
-}
-
-function ToolCallElapsed({ children, ...props }: TextProps) {
-  const call = useToolCall()
-  const elapsed = call.view.elapsedMs
-  if (elapsed === null) return null
-  return <Text {...props}>{children ?? call.formatter.elapsed(elapsed)}</Text>
 }
 
 export type ToolCallDiffProps = ViewProps & {

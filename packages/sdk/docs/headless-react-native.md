@@ -133,21 +133,23 @@ The `view` type is `ToolView` from this entry. Import it where the row lives.
 
 ## The parts
 
-| Part                                                     | Props                                                                         | Element and `testID`                                                                         |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `ToolGroup.Root`                                         | `views?`, `formatter?`, `onDecision?`                                         | `View`, `tool-group`, with `accessibilityLabel` counting the calls                           |
-| `ToolGroup.Summary`                                      | `TextProps`                                                                   | `Text`, the formatter sentence                                                               |
-| `ToolGroup.Measure`                                      | `TextProps`                                                                   | `Text`, the formatter measure                                                                |
-| `ToolCall.Root`                                          | `view`, `formatter?`, `open?`, `defaultOpen?`, `onOpenChange?`, `onDecision?` | `View`, `tool-call-<kind>:<state>:<tone>`                                                    |
-| `ToolCall.Trigger`                                       | `PressableProps`                                                              | `Pressable`, `tool-trigger-…`, `accessibilityRole=button`, `accessibilityState={ expanded }` |
-| `ToolCall.Content`                                       | `ViewProps`                                                                   | `View`, `tool-content-…`, rendered only while open                                           |
-| `ToolCall.Title`, `Target`, `Status`, `Stats`, `Elapsed` | `TextProps`                                                                   | `Text` with the formatter string; `Elapsed` renders nothing while open                       |
-| `ToolCall.Diff`                                          | `ViewProps`, `renderLine?(line, hunk)`                                        | `View`, `tool-diff-…`, one `View` per line                                                   |
-| `ToolCall.Output`                                        | `ViewProps`, `excerpt?`                                                       | `View`, `tool-output-…`, or nothing without lines                                            |
-| `ToolCall.Approval`                                      | `ViewProps`                                                                   | `View`, `tool-approval-…`, or nothing without an approval                                    |
-| `ToolCall.Approve`, `ToolCall.Deny`                      | `PressableProps`                                                              | `Pressable`, `tool-approve-…` / `tool-deny-…`, `disabled` without an approval                |
+| Part                                                     | Props                                                                         | Element and `testID`                                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ToolGroup.Root`                                         | `views?`, `formatter?`, `onDecision?`                                         | `View`, `tool-group`, with `accessibilityLabel` counting the calls                                         |
+| `ToolGroup.Summary`                                      | `TextProps`, `asChild?`                                                       | `Text`, the formatter sentence, or your own element with `asChild`                                         |
+| `ToolGroup.Measure`                                      | `TextProps`, `asChild?`                                                       | `Text`, the formatter measure, or your own element with `asChild`                                          |
+| `ToolCall.Root`                                          | `view`, `formatter?`, `open?`, `defaultOpen?`, `onOpenChange?`, `onDecision?` | `View`, `tool-call-<kind>:<state>:<tone>`                                                                  |
+| `ToolCall.Trigger`                                       | `PressableProps`                                                              | `Pressable`, `tool-trigger-…`, `accessibilityRole=button`, `accessibilityState={ expanded }`               |
+| `ToolCall.Content`                                       | `ViewProps`                                                                   | `View`, `tool-content-…`, rendered only while open                                                         |
+| `ToolCall.Title`, `Target`, `Status`, `Stats`, `Elapsed` | `TextProps`, `asChild?`                                                       | `Text` with the formatter string, or your own element with `asChild`; `Elapsed` renders nothing while open |
+| `ToolCall.Diff`                                          | `ViewProps`, `renderLine?(line, hunk)`                                        | `View`, `tool-diff-…`, one `View` per line                                                                 |
+| `ToolCall.Output`                                        | `ViewProps`, `excerpt?`                                                       | `View`, `tool-output-…`, or nothing without lines                                                          |
+| `ToolCall.Approval`                                      | `ViewProps`                                                                   | `View`, `tool-approval-…`, or nothing without an approval                                                  |
+| `ToolCall.Approve`, `ToolCall.Deny`                      | `PressableProps`                                                              | `Pressable`, `tool-approve-…` / `tool-deny-…`, `disabled` without an approval                              |
 
-Native has no `asChild`. There is no element to swap and no DOM prop to merge; pass a `style`, a `testID` or a child in the normal React Native way. The trigger's own `Pressable` props are spread after its accessibility defaults, so a `testID` or a `style` of yours wins.
+A text part renders a plain `Text`. Pass `asChild` to render the string into your own element instead: the part clones its single child, keeps the child's props, merges its `style` under yours and runs its handlers first. Use it to give the text your design system's component and keep it a single leaf. Nested React Native `Text` inherits only from a parent React Native `Text`, so a part that wrapped another `Text` inside a native text view would lose its style and its single-line behaviour.
+
+The trigger's own `Pressable` props are spread after its accessibility defaults, so a `testID` or a `style` of yours wins.
 
 The `testID` trait is `<kind>:<state>:<tone>`, for example `tool-trigger-shell:failed:error`. It is stable for a given state, so a test finds a row by what happened, not by its index.
 
@@ -160,6 +162,30 @@ The `input` is the exact input the model proposed. Show it in the approval block
 ## Style it
 
 Styles are plain React Native styles. A part accepts `style` in the usual way, and a diff line takes a `renderLine` render prop so the colour decision stays in your app.
+
+To style a text part with your own component, pass it as the `asChild` child. The part fills it with the formatter string, so nothing is nested inside another `Text`.
+
+```tsx
+import { Text, type TextProps } from 'react-native'
+
+import { ToolCall, type ToolView } from '@byatlas/agent-sdk/tool-view/react-native'
+
+const TraceText = ({ style, ...props }: TextProps) => (
+  <Text style={[{ color: '#828282', fontSize: 13 }, style]} {...props} />
+)
+
+export function Title({ view }: { view: ToolView }) {
+  return (
+    <ToolCall.Root view={view}>
+      <ToolCall.Trigger>
+        <ToolCall.Title asChild>
+          <TraceText numberOfLines={1} />
+        </ToolCall.Title>
+      </ToolCall.Trigger>
+    </ToolCall.Root>
+  )
+}
+```
 
 Use the view for conditional styles: `view.failed` for a red title, `view.live` for an activity indicator, `view.tone` for a lane colour. For a diff, `renderLine` receives core's `DiffLine` with its `kind`; compare it to `'added'`, `'removed'` or `'context'`. For long output, `excerpt` limits the output part to the last lines, and `numberOfLines` on your own `Text` keeps the height fixed.
 

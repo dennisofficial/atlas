@@ -10,7 +10,6 @@ import { radius, space } from '@dltech/atlas-ui/tokens'
 import {
   EFontFamily,
   ETextRole,
-  ETextTone,
   ETraceStatus,
   Icon,
   Text,
@@ -54,18 +53,6 @@ const ICON_OF_KIND: Record<ECallKind, typeof FileText> = {
   [ECallKind.Other]: Wrench,
 }
 
-/** `Paper Get guide` — the server in the foreground, the tool in the trace's muted colour. */
-const McpTitle = ({ mcp, failed }: { mcp: { server: string; tool: string }; failed: boolean }) => (
-  <>
-    <Text size={ETextRole.Sm} tone={failed ? ETextTone.Destructive : ETextTone.Foreground}>
-      {mcp.server}
-    </Text>
-    <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-      {` ${mcp.tool}`}
-    </Text>
-  </>
-)
-
 const ContextChevron = () => {
   const theme = useTheme()
   const call = useToolCall()
@@ -104,12 +91,7 @@ export const ToolRowView = ({
   ) : (
     <Glyph size={16} color={failed ? theme.destructive : theme.mutedForeground} />
   )
-  const title =
-    mcp === undefined ? (
-      <ToolCall.Target>{text.line}</ToolCall.Target>
-    ) : (
-      <McpTitle mcp={mcp} failed={failed} />
-    )
+  const title = text.line
 
   return (
     <Trace>
