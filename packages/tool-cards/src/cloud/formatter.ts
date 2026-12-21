@@ -7,6 +7,7 @@ import { toolKindOf } from '../call-kind'
 const TITLED_STATES: readonly ECallState[] = [ECallState.Ok, ECallState.Failed, ECallState.Denied]
 
 const targetValueOf = (view: ToolView): string => {
+  if (view.label !== undefined && view.label.length > 0) return view.label
   const target = view.target
   if ('value' in target && target.value !== undefined) return target.value
   return view.name

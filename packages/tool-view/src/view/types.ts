@@ -50,6 +50,7 @@ export type ToolView = {
   state: ECallState
   tone: ETone
   target: ToolTarget
+  label: string | undefined
   path: string | undefined
   measure: ToolMeasure
   failed: boolean

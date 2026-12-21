@@ -22,6 +22,7 @@ const base = (overrides: Partial<ToolView>): ToolView => ({
   state: ECallState.Ok,
   tone: ETone.Ok,
   target: { kind: ETargetKind.Shell, value: 'bun test' },
+  label: 'bun test',
   path: undefined,
   measure: { kind: EMeasureKind.None },
   failed: false,
@@ -43,6 +44,7 @@ export const aReadView = (overrides: Partial<ToolView> = {}): ToolView =>
     gather: EGather.Read,
     class: EToolClass.Gathered,
     target: { kind: ETargetKind.Path, value: 'src/a.ts', action: EPathAction.Read },
+    label: 'src/a.ts',
     path: 'src/a.ts',
     ...overrides,
   })
@@ -53,6 +55,7 @@ export const aDiffView = (): ToolView =>
     kind: ECallKind.Edit,
     class: EToolClass.Change,
     target: { kind: ETargetKind.Path, value: 'src/a.ts', action: EPathAction.Edit },
+    label: 'src/a.ts',
     path: 'src/a.ts',
     detail: {
       kind: EDetail.Diff,
@@ -86,5 +89,7 @@ export const anApprovalView = (): ToolView =>
   base({
     state: ECallState.AwaitingApproval,
     tone: ETone.Running,
+    target: { kind: ETargetKind.Shell, value: 'rm -rf build' },
+    label: 'rm -rf build',
     approval: { approvalId: 'appr_1', callId: 'call_1', input: { command: 'rm -rf build' } },
   })
