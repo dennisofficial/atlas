@@ -29,28 +29,31 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/atlas-sandbox
 
 jobs:
-  publish:
+  # Each platform is built on a runner of its own architecture rather than both under qemu on
+  # ubuntu-latest: the emulated arm64 leg died at the vercel layer with
+  # `qemu: uncaught target signal 4 (Illegal instruction)` the first time a rebuild reached it
+  # after the mise `node = "lts"` pin moved from v26.13.1 to v26.15.1 (run 50700670174). Native
+  # runners also let the Dockerfile's browser-launch validations run on arm64, which they cannot
+  # under emulation, and build each leg in a fraction of the emulated time.
+  #
+  # tree-<hash> names the image by the files of its build context, README aside, so a run whose
+  # context matches an image ghcr already holds reuses that image instead of rebuilding: a rebuild
+  # that misses the layer cache is not byte-identical (apt pulls the day's packages, BuildKit
+  # stamps the build time), and every new digest re-pins the Agent37 template and marks each
+  # instance outdated. The hash covers the paths under the directory's own name; the tags it
+  # produced while the directory still lived at apps/serve/sandbox-image do not repeat, so the
+  # first run after that move published one new tree tag.
+  meta:
     runs-on: ubuntu-latest
+    outputs:
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+      tree_tag: ${{ steps.meta.outputs.tree_tag }}
+      prebuilt: ${{ steps.meta.outputs.prebuilt }}
     steps:
       - uses: actions/checkout@v7
 
-      - uses: docker/setup-qemu-action@v4
-
       - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # tree-<hash> names the image by the files of its build context, README aside, so a run whose
-      # context matches an image ghcr already holds reuses that image instead of rebuilding: a rebuild
-      # that misses the layer cache is not byte-identical (apt pulls the day's packages, BuildKit
-      # stamps the build time), and every new digest re-pins the Agent37 template and marks each
-      # instance outdated. The hash covers the paths under the directory's own name; the tags it
-      # produced while the directory still lived at apps/serve/sandbox-image do not repeat, so the
-      # first run after that move published one new tree tag.
       - name: compute tags
         id: meta
         run: |
@@ -64,40 +67,141 @@ jobs:
             echo "prebuilt=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # The commit takes the image its context already built: no build, no new digest, no re-pin.
+  reuse:
+    needs: meta
+    if: needs.meta.outputs.prebuilt == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: tag the commit with the image its context already built
-        if: steps.meta.outputs.prebuilt == 'true'
         env:
-          SHA_TAG: ${{ steps.meta.outputs.sha_tag }}
-          TREE_TAG: ${{ steps.meta.outputs.tree_tag }}
+          SHA_TAG: ${{ needs.meta.outputs.sha_tag }}
+          TREE_TAG: ${{ needs.meta.outputs.tree_tag }}
         run: docker buildx imagetools create -t "${IMAGE}:${SHA_TAG}" "${IMAGE}:${TREE_TAG}"
 
+  # One native runner per platform, each pushing its image by digest; publish below merges the
+  # two digests into the multi-arch manifest, so no tag exists until both legs succeeded.
+  # https://docs.docker.com/build/ci/github-actions/multi-platform/#distribute-build-across-multiple-runners
+  build:
+    needs: meta
+    if: needs.meta.outputs.prebuilt != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            arch: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+        with:
+          name: builder-${{ matrix.arch }}
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - uses: docker/build-push-action@v7
-        if: steps.meta.outputs.prebuilt != 'true'
+        id: build
         env:
           # Build records are ~7,000 tiny artifacts that count against Actions storage.
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: infra/sandbox-image
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.meta.outputs.sha_tag }}
-            ${{ env.IMAGE }}:${{ steps.meta.outputs.tree_tag }}
-            ${{ env.IMAGE }}:latest
+          platforms: ${{ matrix.platform }}
+          # Provenance would wrap each leg's image in an index with its attestation, so the digest
+          # handed to publish would be an index digest and the merged manifest would nest indexes,
+          # leaving no linux/amd64 entry for the template pin to resolve. Off, the digest is the
+          # platform image itself and the merged index has exactly the two platform entries.
+          provenance: false
+          outputs: type=image,"name=${{ env.IMAGE }}",push-by-digest=true,name-canonical=true,push=true
           # Registry-backed cache, not type=gha: legacy CI proved the 10 GB gha
-          # cache evicts its own Docker blobs, forcing cold builds.
-          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+          # cache evicts its own Docker blobs, forcing cold builds. One ref per platform
+          # because the two legs export concurrently and would overwrite each other's records.
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }},mode=max
+
+      # The digest travels to the merge job as a file name, the documented handoff: a build
+      # pushed by digest has no tag to name it by.
+      - name: export the platform digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ runner.temp }}/digests"
+          touch "${{ runner.temp }}/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: create the multi-arch manifest under this run's tags
+        env:
+          SHA_TAG: ${{ needs.meta.outputs.sha_tag }}
+          TREE_TAG: ${{ needs.meta.outputs.tree_tag }}
+        run: |
+          set -euo pipefail
+          cd "${{ runner.temp }}/digests"
+          refs=()
+          for digest in *; do refs+=("${IMAGE}@sha256:${digest}"); done
+          if [ "${#refs[@]}" -ne 2 ]; then
+            echo "expected the amd64 and arm64 digests, found ${#refs[@]}: ${refs[*]:-none}" >&2
+            exit 1
+          fi
+          docker buildx imagetools create \
+            -t "${IMAGE}:${SHA_TAG}" \
+            -t "${IMAGE}:${TREE_TAG}" \
+            -t "${IMAGE}:latest" \
+            "${refs[@]}"
 
       # The viewport is the one thing in this image that its ENV decides rather than its Dockerfile,
       # so a drift there is invisible to a green build. This is smoke.sh's viewport check, run on a
       # throwaway container of the amd64 leg before anything pins or promotes the image. The whole
       # smoke suite is not run here: two of its checks need a docker socket that uid 501 can reach,
-      # and a runner mounts that socket for the runner's own docker group.
+      # and a runner mounts that socket for the runner's own docker group. The arm64 leg needs no
+      # equivalent: its build runs the Dockerfile's own browser launch natively.
       - name: check the browser viewport in the published image
-        if: steps.meta.outputs.prebuilt != 'true'
         env:
-          SHA_TAG: ${{ steps.meta.outputs.sha_tag }}
+          SHA_TAG: ${{ needs.meta.outputs.sha_tag }}
         run: |
           set -euo pipefail
           image="${IMAGE}:${SHA_TAG}"
@@ -124,7 +228,7 @@ jobs:
       - name: resolve the image digest
         id: image
         env:
-          TREE_TAG: ${{ steps.meta.outputs.tree_tag }}
+          TREE_TAG: ${{ needs.meta.outputs.tree_tag }}
         run: |
           set -euo pipefail
           digest="$(docker buildx imagetools inspect "${IMAGE}:${TREE_TAG}" --format '{{json .Manifest}}' | bun -e '
