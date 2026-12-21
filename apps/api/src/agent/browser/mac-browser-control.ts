@@ -40,7 +40,12 @@ const failure = (message: string): BrowserResult => ({ ok: false, message })
 
 const exchange = (args: {
   channel: MacChannel
-  request: { sessionId: string; callId: string; input: BrowserRunArgs['input'] }
+  request: {
+    sessionId: string
+    callId: string
+    input: BrowserRunArgs['input']
+    files?: BrowserRunArgs['files']
+  }
   timeoutMs: number
   signal: AbortSignal
   onStarted: BrowserRunArgs['onStarted']
@@ -125,7 +130,12 @@ export const macBrowserControlOf = (args: {
 
       return await exchange({
         channel,
-        request: { sessionId: target.sessionId, callId: run.callId, input: run.input },
+        request: {
+          sessionId: target.sessionId,
+          callId: run.callId,
+          input: run.input,
+          ...(run.files === undefined ? {} : { files: run.files }),
+        },
         timeoutMs,
         signal: run.signal,
         onStarted: run.onStarted,

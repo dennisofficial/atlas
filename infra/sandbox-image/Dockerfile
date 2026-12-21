@@ -169,17 +169,23 @@ RUN mkdir -p /opt/playwright-runner /opt/playwright \
   && ./node_modules/.bin/playwright --version \
   && if [ "$TARGETPLATFORM" = "$BUILDPLATFORM" ]; then node -e "const{chromium}=require('/opt/playwright-runner/node_modules/playwright');chromium.launch({headless:true,args:['--no-sandbox']}).then(b=>b.close()).then(()=>console.log('chromium launch OK')).catch(e=>{console.error(e);process.exit(1)})"; fi
 
-ARG AGENT_BROWSER_VERSION=0.41.1
-# vercel-labs/agent-browser ships every platform's native binary inside the npm tarball, without
-# the execute bit, and its postinstall only chmods one; the symlink targets the native binary
-# directly so no node wrapper runs per call. It detects the baked chromium under
-# PLAYWRIGHT_BROWSERS_PATH, so no `agent-browser install` Chrome download is needed.
+ARG AGENT_BROWSER_VERSION=0.45.1
+# Since 0.43 the `agent-browser` tarball is a Node launcher and the native binary lives in a
+# per-platform optional dependency (@agent-browser/cli-linux-<arch>-gnu); --ignore-scripts skips
+# only the postinstall, and npm still installs the optional dependency that matches the build
+# platform. The binary reads its bundled skill-data from the agent-browser package root, so it is
+# copied into that package's bin/, never run in place inside the platform package: there
+# `skills get core` fails. The symlink targets that copy, so no node wrapper runs per call
+# (https://github.com/vercel-labs/agent-browser/blob/v0.45.1/scripts/link-native.js, postinstall.js
+# beside it). It detects the baked chromium under PLAYWRIGHT_BROWSERS_PATH, so no install is needed.
 RUN arch="$(uname -m)" \
   && case "$arch" in x86_64) aarch=x64;; aarch64) aarch=arm64;; esac \
   && mkdir -p /opt/agent-browser \
   && cd /opt/agent-browser \
   && printf '{"name":"atlas-agent-browser","private":true}\n' > package.json \
   && npm install --ignore-scripts "agent-browser@${AGENT_BROWSER_VERSION}" \
+  && cp "/opt/agent-browser/node_modules/@agent-browser/cli-linux-${aarch}-gnu/bin/agent-browser" \
+      "/opt/agent-browser/node_modules/agent-browser/bin/agent-browser-linux-${aarch}" \
   && chmod 755 "/opt/agent-browser/node_modules/agent-browser/bin/agent-browser-linux-${aarch}" \
   && ln -s "/opt/agent-browser/node_modules/agent-browser/bin/agent-browser-linux-${aarch}" /usr/local/bin/agent-browser \
   && chmod -R a+rwX /opt/agent-browser \
@@ -188,8 +194,8 @@ RUN arch="$(uname -m)" \
   && if [ "$TARGETPLATFORM" = "$BUILDPLATFORM" ]; then agent-browser open 'data:text/html,<h1>atlas</h1>' && agent-browser get text h1 | grep -qx atlas && agent-browser close; fi \
   && rm -rf /root/.agent-browser
 
-# Headless Chrome's window frame takes 143 px, so a 1223 px window leaves a 1920x1080 viewport
-# (agent-browser 0.41.1).
+# Measured with agent-browser 0.45.1: headless Chrome's window frame takes 143 px, so a 1223 px
+# window leaves a 1920x1080 viewport.
 ENV AGENT_BROWSER_ARGS=--window-size=1920,1223
 
 RUN curl -fsSL https://mise.jdx.dev/gpg-key.pub -o /tmp/mise-key.pub \

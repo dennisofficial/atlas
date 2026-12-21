@@ -26,7 +26,7 @@ describe('browser action dispatch', () => {
 
   test('rejects an unsupported action', async () => {
     const { contents } = fakeContents()
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'eval' } })
+    const result = await runBrowserAction({ webContents: contents, input: { action: 'stop' } })
     expect(result).toEqual({ ok: false, message: 'That browser action is not supported' })
   })
 
@@ -36,7 +36,7 @@ describe('browser action dispatch', () => {
 
     expect(result.ok).toBe(true)
     expect(result.message.startsWith('Now on Sign in — https://example.org/login')).toBe(true)
-    expect(result.message).toContain('link "Docs" @e3')
+    expect(result.message).toContain('link "Docs" @e2')
     expect(result.host).toBe('example.org')
   })
 })

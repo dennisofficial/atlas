@@ -180,3 +180,13 @@ describe('refs and fields', () => {
     )
   })
 })
+
+describe('browser navigation and tab lifecycle', () => {
+  test('goes back, forward, reloads and closes a tab', () => {
+    for (const action of ['back', 'forward', 'reload', 'close'])
+      expect(browserInputSchema.safeParse({ action, tabId }).success).toBe(true)
+    for (const action of ['back', 'forward', 'reload', 'close'])
+      expect(browserInputSchema.safeParse({ action }).success).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'reload', tabId, ref: 'e2' }).success).toBe(false)
+  })
+})

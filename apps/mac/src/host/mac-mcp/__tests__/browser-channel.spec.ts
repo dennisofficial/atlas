@@ -111,6 +111,25 @@ describe('openBrowserChannel', () => {
     expect(JSON.parse(String(stream.seen.init.body))).toEqual(request('call-1').params)
   })
 
+  test('forwards uploaded file bytes to the desktop executor', async () => {
+    const stream = streaming()
+    const h = await harness({ fetch: stream.fetch })
+    const files = [{ name: 'report.pdf', mimeType: 'application/pdf', base64: 'AQID' }]
+    h.channel.send(request('call-up', { files }))
+    await waitFor(() => stream.reached())
+
+    if (stream.seen.init === undefined) throw new Error('the channel did not post')
+    expect(JSON.parse(String(stream.seen.init.body))).toEqual({
+      sessionId: SESSION,
+      callId: 'call-up',
+      input: { action: 'click', tabId: 'tab-1', x: 4, y: 5 },
+      files,
+    })
+    stream.push({ result: { ok: true, message: 'Uploaded report.pdf' } })
+    stream.end()
+    await waitFor(() => h.frames.length === 1)
+  })
+
   test('refuses a request for another session without touching the socket', async () => {
     const stream = streaming()
     const h = await harness({ fetch: stream.fetch })

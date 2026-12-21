@@ -63,6 +63,25 @@ export const delay = (ms, signal) =>
     signal?.addEventListener?.('abort', onAbort, { once: true })
   })
 
+export const raceAbort = ({ promise, signal }) => {
+  if (signal?.aborted === true) return Promise.resolve({ cancelled: true })
+  return new Promise((resolve, reject) => {
+    let settled = false
+    const handleAbort = () => finish(resolve, { cancelled: true })
+    const finish = (settle, value) => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener?.('abort', handleAbort)
+      settle(value)
+    }
+    signal?.addEventListener?.('abort', handleAbort, { once: true })
+    Promise.resolve(promise).then(
+      (value) => finish(resolve, { cancelled: false, value }),
+      (error) => finish(reject, error),
+    )
+  })
+}
+
 export const createGuard = ({ webContents, signal }) => {
   let navigated = false
   const onNavigate = (details, url, isInPlace, isMainFrame) => {

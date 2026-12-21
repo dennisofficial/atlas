@@ -1,57 +1,8 @@
-export const fakeImage = ({ width = 1600, height = 1200 } = {}) => {
-  const state = { resized: undefined, quality: undefined }
-  const image = {
-    isEmpty: () => false,
-    getSize: () => ({ width, height }),
-    resize: ({ width: nextWidth, height: nextHeight }) => {
-      state.resized = { width: nextWidth, height: nextHeight }
-      return image
-    },
-    toJPEG: (quality) => {
-      state.quality = quality
-      return Buffer.from('jpeg-bytes')
-    },
-  }
-  return { image, state }
-}
+export { axTree, fakeImage, signInAx } from './browser-action-fixture-ax.js'
 
-const itemsOf = (state) => {
-  state.snapshots += 1
-  if (state.snapshots === 1) return state.items ?? []
-  return state.afterItems ?? state.items ?? []
-}
-
-const worldDefault = (state, { name }) => {
-  if (name === 'snapshotWalker') {
-    const items = itemsOf(state)
-    const later = state.snapshots > 1
-    return {
-      items,
-      title:
-        later && state.afterTitle !== undefined ? state.afterTitle : (state.title ?? 'Fixture'),
-      url: later && state.afterUrl !== undefined ? state.afterUrl : state.url,
-      scrollY: 0,
-      scrollMax: state.scrollMax ?? 0,
-    }
-  }
-  if (name === 'quietWhenSettled') return { quiet: state.quiet ?? true }
-  if (name === 'readViewport') return state.size
-  if (name === 'resolvePoint')
-    return state.points?.shift() ?? state.point ?? { x: 10, y: 20, describe: 'button "Go"' }
-  if (name === 'focusField') return state.focus ?? { ok: true, password: false }
-  if (name === 'readField') return state.field ?? { value: 'hello', length: 5, password: false }
-  if (name === 'chooseOption') return state.option ?? { ok: true, label: 'Canada' }
-  if (name === 'scrollToRef') return state.scrollTo ?? { x: 0, y: 120 }
-  return null
-}
-
-const callOf = (code) => {
-  const name = /atlasPageCall = "(.*?)"/.exec(code)?.[1] ?? ''
-  const mark = '.apply(null, '
-  const tail = code.slice(code.lastIndexOf(mark) + mark.length)
-  const args = JSON.parse(tail.slice(0, tail.lastIndexOf(')')))
-  return { name, args }
-}
+import { signInAx } from './browser-action-fixture-ax.js'
+import { cdpDefaultOf } from './browser-action-fixture-cdp.js'
+import { emitNavigation } from './browser-action-fixture-cdp.js'
 
 export const fakeContents = ({
   url = 'https://example.com/dashboard?secret=1',
@@ -73,8 +24,8 @@ export const fakeContents = ({
     worldCodes: [],
     worldCalls: [],
     snapshots: 0,
-    items: [],
-    afterItems: undefined,
+    ax: [],
+    afterAx: undefined,
     title: 'Fixture',
     quiet: true,
     navigateOn: 'subframe',
@@ -85,17 +36,98 @@ export const fakeContents = ({
     loadError: undefined,
     holdLoad: false,
     execute: undefined,
+    attached: false,
+    attachCalls: 0,
+    detachCalls: 0,
+    cdpCalls: [],
+    cdp: undefined,
+    loaderId: 'L1',
+    frameId: 'F1',
+    history: [],
+    canGoBack: false,
+    canGoForward: false,
   }
   const listenersOf = (name) => (state.handlers[name] ??= [])
+  const debuggerListeners = {}
+  const debuggerOn = (name) => (debuggerListeners[name] ??= [])
+  state.debuggerListeners = debuggerOn
+  const emitDebugger = (name, ...args) => {
+    for (const handler of [...debuggerOn(name)]) handler(...args)
+  }
+  const debugger_ = {
+    isAttached: () => state.attached,
+    attach: () => {
+      state.attachCalls += 1
+      if (state.attached) throw new Error('Debugger is already attached to the target')
+      state.attached = true
+      queueMicrotask(() => {
+        for (const sessionId of state.childSessions ?? [])
+          emitDebugger(
+            'message',
+            {},
+            'Target.attachedToTarget',
+            { sessionId, targetInfo: { type: 'iframe', targetId: sessionId } },
+            '',
+          )
+      })
+    },
+    detach: () => {
+      state.detachCalls += 1
+      state.attached = false
+      emitDebugger('detach', {}, 'target closed')
+    },
+    on: (name, handler) => {
+      debuggerOn(name).push(handler)
+    },
+    removeListener: (name, handler) => {
+      const list = debuggerOn(name)
+      const index = list.indexOf(handler)
+      if (index >= 0) list.splice(index, 1)
+    },
+    sendCommand: async (method, params = {}, sessionId) => {
+      if (!state.attached) throw new Error('Debugger is not attached to the target')
+      const call = { method, params, sessionId }
+      state.cdpCalls.push(call)
+      if (state.cdp !== undefined) {
+        const answer = state.cdp(call)
+        if (answer instanceof Error) throw answer
+        return answer
+      }
+      return cdpDefaultOf(state)(call)
+    },
+  }
   const contents = {
+    debugger: debugger_,
+    get session() {
+      return state.session
+    },
     isDestroyed: () => state.destroyed,
     getURL: () => state.url,
     getZoomFactor: () => state.zoom,
     isLoading: () => state.holdLoad,
+    navigationHistory: {
+      canGoBack: () => state.canGoBack === true,
+      canGoForward: () => state.canGoForward === true,
+      goBack: () => {
+        state.history.push('back')
+        queueMicrotask(() => emitNavigation(state))
+      },
+      goForward: () => {
+        state.history.push('forward')
+        queueMicrotask(() => emitNavigation(state))
+      },
+    },
+    reload: () => {
+      state.history.push('reload')
+      queueMicrotask(() => emitNavigation(state))
+    },
     on: (name, handler) => {
       listenersOf(name).push(handler)
       if (name !== 'did-start-navigation') return
       queueMicrotask(() => handler({ isMainFrame: false, isSameDocument: false }))
+    },
+    once: (name, handler) => {
+      listenersOf(name).push(handler)
     },
     removeListener: (name, handler) => {
       const list = listenersOf(name)
@@ -142,6 +174,26 @@ export const fakeContents = ({
   return { contents, state }
 }
 
+const worldDefault = (state, { name }) => {
+  if (name === 'quietWhenSettled') return { quiet: state.quiet ?? true }
+  if (name === 'readViewport') return state.size
+  if (name === 'atlasStamp') return state.stamp ?? { url: state.url, mutations: 0, nodes: 10 }
+  return null
+}
+
+const callOf = (code) => {
+  const name = /atlasPageCall = "(.*?)"/.exec(code)?.[1] ?? ''
+  const mark = '.apply(null, '
+  const tail = code.slice(code.lastIndexOf(mark) + mark.length)
+  const args = JSON.parse(tail.slice(0, tail.lastIndexOf(')')))
+  return { name, args }
+}
+
+export const emitCdp = ({ state, method, params = {}, sessionId }) => {
+  for (const handler of state.debuggerListeners?.('message') ?? [])
+    handler({}, method, params, sessionId)
+}
+
 export const navigateNow = ({ state }) => {
   for (const handler of state.handlers['did-start-navigation'] ?? [])
     handler({ url: state.url, isSameDocument: false, isMainFrame: true })
@@ -156,21 +208,12 @@ export const pointerOf = () => {
   return pointer
 }
 
-export const signInItems = [
-  { depth: 0, kind: 'heading', line: 'heading "Welcome back" [h1]' },
-  { depth: 0, kind: 'landmark', line: 'navigation @e2' },
-  { depth: 1, kind: 'control', line: 'link "Docs" @e3' },
-  { depth: 1, kind: 'control', line: 'link "Pricing" @e4' },
-  { depth: 0, kind: 'landmark', line: 'main @e5' },
-  { depth: 1, kind: 'text', line: 'text: Atlas loads MCP servers from …' },
-  { depth: 1, kind: 'control', line: 'textbox "Email" @e8 value="a@b.co" required' },
-  { depth: 1, kind: 'control', line: 'checkbox "Remember me" @e9 unchecked' },
-  { depth: 1, kind: 'control', line: 'button "Sign in" @e10 disabled' },
-]
-
-export const signInContents = (items = signInItems) => {
+export const signInContents = () => {
   const fake = fakeContents({ url: 'https://example.org/login' })
-  fake.state.items = items
+  fake.state.ax = signInAx()
   fake.state.title = 'Sign in'
   return fake
 }
+
+export const methodCallsOf = (state, method) =>
+  state.cdpCalls.filter((call) => call.method === method)

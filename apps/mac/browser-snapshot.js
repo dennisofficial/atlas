@@ -1,6 +1,8 @@
 import { BrowserActionError } from './browser-action-page.js'
 import { runInWorld } from './browser-action-world.js'
-import { snapshotWalker } from './browser-snapshot-walker.js'
+import { refTargetOf, staleRefMessage } from './browser-cdp-refs.js'
+import { snapshotDataOf } from './browser-cdp-snapshot.js'
+import { oneLine } from './browser-line.js'
 
 export const SNAPSHOT_CAP = 6000
 
@@ -75,8 +77,8 @@ const linesOf = ({ items, cap }) => {
 
 const headerOf = (data) => {
   const parts = [
-    `Page: ${capOf(textOf(data.title), TITLE_CAP)}`,
-    `URL: ${capOf(textOf(data.url), URL_CAP)}`,
+    `Page: ${capOf(oneLine(textOf(data.title)), TITLE_CAP)}`,
+    `URL: ${capOf(oneLine(textOf(data.url)), URL_CAP)}`,
   ]
   const scrollMax = Number(data.scrollMax)
   if (Number.isFinite(scrollMax) && scrollMax > 0) {
@@ -149,10 +151,78 @@ export const changeOf = ({ before, after }) => {
 }
 
 export const snapshotOf = async ({ webContents, input, signal }) => {
+  if (signal?.aborted === true) throw new BrowserActionError('Cancelled')
   const raw = input?.ref
   const scope = typeof raw === 'string' ? raw.replace(/^@/, '') : null
-  const data = await runInWorld({ webContents, fn: snapshotWalker, args: [scope], signal })
+  const scoped =
+    scope === null
+      ? undefined
+      : await refTargetOf({ webContents, ref: scope }).then((target) => ({
+          frameId: target.record.frameId,
+          backendNodeId: target.record.backendNodeId,
+        }))
+  const data = await snapshotDataOf({ webContents, scoped })
   if (data !== null && typeof data === 'object' && data.missing === true)
-    throw new BrowserActionError(`Ref ${scope} is no longer on the page. Take a new snapshot.`)
+    throw new BrowserActionError(staleRefMessage(scope))
+  if (scoped === undefined) await rememberSnapshot({ webContents, data, signal })
   return { message: formatSnapshot({ data, full: input?.full === true }) }
+}
+
+export function atlasStamp() {
+  if (globalThis.atlasStampState === undefined) {
+    const state = { mutations: 0 }
+    new MutationObserver((records) => {
+      state.mutations += records.length
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+    globalThis.atlasStampState = state
+  }
+  return {
+    url: String(location.href),
+    mutations: globalThis.atlasStampState.mutations,
+    nodes: document.querySelectorAll('*').length,
+  }
+}
+
+const stamps = new WeakMap()
+
+const stampOf = async ({ webContents, signal }) => {
+  try {
+    const value = await runInWorld({ webContents, fn: atlasStamp, signal })
+    if (value === null || typeof value !== 'object') return undefined
+    return {
+      url: String(value.url),
+      mutations: Number(value.mutations),
+      nodes: Number(value.nodes),
+    }
+  } catch {
+    return undefined
+  }
+}
+
+const unchanged = ({ cached, stamp }) =>
+  cached.url === stamp.url && cached.mutations === stamp.mutations && cached.nodes === stamp.nodes
+
+export const rememberSnapshot = async ({ webContents, data, signal }) => {
+  const stamp = await stampOf({ webContents, signal })
+  if (stamp === undefined || data === null || typeof data !== 'object') {
+    stamps.delete(webContents)
+    return
+  }
+  stamps.set(webContents, { stamp, comparable: comparableOf(data) })
+}
+
+export const baselineOf = async ({ webContents, signal }) => {
+  try {
+    const cached = stamps.get(webContents)
+    if (cached !== undefined) {
+      const stamp = await stampOf({ webContents, signal })
+      if (stamp !== undefined && unchanged({ cached: cached.stamp, stamp }))
+        return cached.comparable
+    }
+    const data = await snapshotDataOf({ webContents })
+    await rememberSnapshot({ webContents, data, signal })
+    return comparableOf(data)
+  } catch {
+    return undefined
+  }
 }

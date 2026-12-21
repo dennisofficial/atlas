@@ -1,6 +1,7 @@
 import { createAnsweredCalls, resultOf } from './browser-control-calls.js'
-import { hostOf, inputProblemOf, pageUrlOf } from './browser-control-input.js'
+import { inputProblemOf, pageUrlOf } from './browser-control-input.js'
 import { createOpenCall } from './browser-control-open.js'
+import { createRuns } from './browser-control-run.js'
 import { createPerform } from './browser-control-perform.js'
 import { tabsMessageOf, withPopupNote } from './browser-control-report.js'
 import { sessionIdOfPane } from './pane-command.js'
@@ -10,6 +11,8 @@ import { tabIdOf } from './pane-state.js'
 const OPEN_APPEAR_MS = 5000
 
 const TAKEN_OVER = 'Browser control is taken over on this Mac'
+
+const NO_PAGE_URL = new Set(['close', 'console', 'network', 'dialog'])
 
 const failureOf = (message) => ({ ok: false, message })
 
@@ -40,7 +43,7 @@ export function createBrowserControl({
 
   const callOnPane = (paneId) => {
     for (const call of activeOf.values()) {
-      if (call.id === paneId) return call
+      if (call.activeId === paneId || call.id === paneId) return call
     }
     return undefined
   }
@@ -72,6 +75,9 @@ export function createBrowserControl({
     const target = panes.targetOf({ sessionId: request.sessionId, tabId: input.tabId })
     if (target === undefined) return { message: 'That browser tab is not open' }
     if (!target.current) return { message: 'That browser tab is no longer open' }
+    if (NO_PAGE_URL.has(input.action)) {
+      return { entry: target.entry, presented: target.presented === true }
+    }
     const page = pageUrlOf(target.entry.pane.view.webContents)
     if (page === undefined || (page.protocol !== 'https:' && page.protocol !== 'http:')) {
       return { message: 'Atlas only controls http and https pages' }
@@ -141,30 +147,15 @@ export function createBrowserControl({
   const takenOverOnSession = (sessionId) =>
     humanId !== undefined && sessionIdOfPane(humanId) === sessionId ? TAKEN_OVER : undefined
 
-  const actCall = async ({ request, input, call, onStarted }) => {
-    const target = targetOf(request, input)
-    if (target.entry === undefined) return failureOf(target.message)
-    const { webContents } = target.entry.pane.view
-    const id = target.entry.id
-    if (humanId === id) return failureOf(TAKEN_OVER)
-    const host = hostOf(webContents)
-    if (!startOf({ call, id, tabId: input.tabId, host, onStarted })) {
-      return failureOf('The browser action was cancelled')
-    }
-    let outcome
-    try {
-      outcome = await perform({
-        webContents,
-        presented: target.presented,
-        input,
-        signal: call.signal,
-        onPointer: target.presented ? pointerOf({ id, call, webContents }) : undefined,
-      })
-    } catch {
-      outcome = undefined
-    }
-    return resultOf(call, outcome, { tabId: input.tabId, host: hostOf(webContents) || host })
-  }
+  const { actCall, batchCall } = createRuns({
+    panes,
+    targetOf,
+    perform,
+    pointerOf,
+    startOf,
+    humanIdOf: () => humanId,
+    takenOverMessage: TAKEN_OVER,
+  })
 
   const openCall = createOpenCall({
     panes,
@@ -193,6 +184,7 @@ export function createBrowserControl({
       id: undefined,
       callId,
       popups: [],
+      files: request.files,
       controller: new AbortController(),
       reason: undefined,
     }
@@ -207,10 +199,14 @@ export function createBrowserControl({
       result =
         input.action === 'open'
           ? await openCall({ sessionId, input, call, onStarted })
-          : await actCall({ request, input, call, onStarted })
+          : input.action === 'batch'
+            ? await batchCall({ request, input, call, onStarted })
+            : await actCall({ request, input, call, onStarted })
     } finally {
       if (activeOf.get(sessionId) === call) activeOf.delete(sessionId)
       if (call.id !== undefined) emit({ id: call.id, kind: 'end', human: false, callId })
+      if (call.activeId !== undefined && call.activeId !== call.id)
+        emit({ id: call.activeId, kind: 'end', human: false, callId })
     }
     return withPopupNote(result, call.popups)
   }
@@ -258,6 +254,7 @@ export function createBrowserControl({
     }
     if (event.kind !== 'closed' && event.kind !== 'discarded') return
     releaseHuman(id)
+    if (callOnPane(id)?.closing === true) return
     cancelPane(id, 'The browser tab closed')
   }
 

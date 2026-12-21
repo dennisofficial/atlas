@@ -354,6 +354,7 @@ export const createSessionRuntimeFactory = (
         : [
             new BrowserTool({
               actor: args.browser.of({ sessionId, userId: config.userId }),
+              files: agentFiles,
             }),
           ]
     let models: SessionModels

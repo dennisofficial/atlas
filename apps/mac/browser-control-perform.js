@@ -5,12 +5,13 @@ const throttlingOf = (webContents) =>
 
 export const createPerform =
   ({ run }) =>
-  async ({ webContents, presented, input, signal, onPointer }) => {
-    if (presented) return run({ webContents, input, signal, onPointer, animate: true })
+  async ({ webContents, presented, input, signal, onPointer, files, closeTab, budgetMs }) => {
+    const args = { input, signal, files, closeTab, budgetMs }
+    if (presented) return run({ webContents, ...args, onPointer, animate: true })
     const restore = throttlingOf(webContents)
     webContents.setBackgroundThrottling?.(false)
     try {
-      return await run({ webContents, input, signal, animate: false })
+      return await run({ webContents, ...args, animate: false })
     } finally {
       webContents.setBackgroundThrottling?.(restore)
     }

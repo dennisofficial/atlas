@@ -25,6 +25,23 @@ const valueOf = (event: StoredText): unknown => {
   return content?.type === 'tool-result' ? content.output : undefined
 }
 
+type StoredFailure = {
+  error: { message: string }
+  envelopeLane?: ELane
+  envelopeSource?: string
+  envelopeBody?: string
+}
+
+const failureValueOf = (event: StoredFailure): unknown => {
+  const events = log([
+    { type: 'tool-called', callId: toCallId('call-1'), name: 'browser', input: {}, ordinal: 0 },
+    { type: 'tool-result', callId: toCallId('call-1'), name: 'browser', ...event },
+  ])
+  const content = messagesFromEvents()(empty, contextFor({ events })).messages[1]?.message
+    .content[0]
+  return content?.type === 'tool-result' ? content.output : undefined
+}
+
 const wrapped = (source: string, body: string): string => untrustedEnvelope({ source, body })
 
 describe('a stored plain body assembles to the same envelope text it was built from', () => {
@@ -125,5 +142,42 @@ describe('a stored plain body assembles to the same envelope text it was built f
       type: 'text',
       value: `${wrapped('bash', body)}\n\nExit code: 2`,
     })
+  })
+})
+
+describe('a failed tool result wraps the page text it carries', () => {
+  it('wraps the failure body that sits inside the reason', () => {
+    const body = 'Ref e9 is covered by another element'
+    const output = failureValueOf({
+      error: { message: `The browser action failed, quoted as data: ${body}` },
+      envelopeLane: ELane.Untrusted,
+      envelopeSource: 'browser click',
+      envelopeBody: body,
+    })
+
+    expect(output).toEqual({
+      type: 'error-text',
+      value: `The browser action failed, quoted as data: ${wrapped('browser click', body)}`,
+    })
+  })
+
+  it('appends the envelope when the reason does not repeat the body', () => {
+    const output = failureValueOf({
+      error: { message: 'The browser action failed' },
+      envelopeLane: ELane.Untrusted,
+      envelopeSource: 'browser click',
+      envelopeBody: 'the page text',
+    })
+
+    expect(output).toEqual({
+      type: 'error-text',
+      value: `The browser action failed\n${wrapped('browser click', 'the page text')}`,
+    })
+  })
+
+  it('keeps a failure with no envelope bare', () => {
+    const output = failureValueOf({ error: { message: 'Supply a ref from the snapshot.' } })
+
+    expect(output).toEqual({ type: 'error-text', value: 'Supply a ref from the snapshot.' })
   })
 })

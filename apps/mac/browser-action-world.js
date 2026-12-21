@@ -1,5 +1,4 @@
 import { BrowserActionError } from './browser-action-page.js'
-import { installPageGlobals } from './browser-page-globals.js'
 
 export const WORLD_ID = 1077
 
@@ -37,7 +36,7 @@ const raceOf = ({ promise, signal, timeoutMs }) =>
   })
 
 export const runInWorld = async ({ webContents, fn, args = [], signal }) => {
-  const code = `(${installPageGlobals.toString()})();globalThis.atlasPageCall = ${JSON.stringify(fn.name)};(${fn.toString()}).apply(null, ${JSON.stringify(args)})`
+  const code = `globalThis.atlasPageCall = ${JSON.stringify(fn.name)};(${fn.toString()}).apply(null, ${JSON.stringify(args)})`
   let run
   try {
     run =

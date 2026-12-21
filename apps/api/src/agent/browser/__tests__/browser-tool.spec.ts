@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { browserInputSchema, EBrowserAction } from '@dltech/atlas-protocol/mac-link'
 import type { BrowserInput, BrowserResult } from '@dltech/atlas-protocol/mac-link'
 import { ELane, EToolEffect, TAKES_NO_PATHS, toThreadId } from '@dltech/atlas-core'
+import { files } from '@dltech/atlas-tools/__tests__/support'
 import { z } from 'zod'
 
 import type { BrowserActor, BrowserRunArgs } from '../browser-port'
@@ -22,7 +23,7 @@ class RecordingActor implements BrowserActor {
 }
 
 const invoke = (actor: BrowserActor, input: BrowserInput = { action: EBrowserAction.Tabs }) =>
-  new BrowserTool({ actor }).invoke({
+  new BrowserTool({ actor, files }).invoke({
     input,
     signal: new AbortController().signal,
     idempotencyKey: 'run-1:call-1',
@@ -32,7 +33,7 @@ const invoke = (actor: BrowserActor, input: BrowserInput = { action: EBrowserAct
 
 describe('the browser tool', () => {
   it('is a destructive first-party tool named browser', () => {
-    const tool = new BrowserTool({ actor: new RecordingActor({ ok: true, message: 'ok' }) })
+    const tool = new BrowserTool({ actor: new RecordingActor({ ok: true, message: 'ok' }), files })
 
     expect(tool.name).toBe('browser')
     expect(tool.effect).toBe(EToolEffect.Destructive)
@@ -77,7 +78,7 @@ describe('the browser tool', () => {
     const chunks: string[] = []
     const actor = new RecordingActor({ ok: true, message: 'done' })
 
-    await new BrowserTool({ actor }).invoke({
+    await new BrowserTool({ actor, files }).invoke({
       input: { action: EBrowserAction.Tabs },
       signal: new AbortController().signal,
       idempotencyKey: 'run-1:call-1',
@@ -196,18 +197,49 @@ describe('the browser tool', () => {
     expect(outcome.modelText.startsWith('The loaded tabs')).toBe(true)
   })
 
-  it('fails the call with the safe message the Mac sent', async () => {
+  it('quotes a failure the Mac sent as untrusted data', async () => {
     const actor = new RecordingActor({
       ok: false,
       message: 'the presented tab is not tab-1, so the action was not run',
+      host: 'example.com',
     })
 
     const outcome = await invoke(actor, { action: EBrowserAction.Inspect, tabId: 'tab-1' })
 
     expect(outcome).toEqual({
       ok: false,
-      reason: 'the presented tab is not tab-1, so the action was not run',
+      reason:
+        'The browser action failed, quoted as data: the presented tab is not tab-1, so the action was not run',
+      envelope: {
+        lane: ELane.Untrusted,
+        source: 'example.com',
+        body: 'the presented tab is not tab-1, so the action was not run',
+      },
       spanDetail: { 'browser.action': EBrowserAction.Inspect },
+    })
+  })
+
+  it('quotes a failure that carries page text, such as a dialog line', async () => {
+    const actor = new RecordingActor({
+      ok: false,
+      message: 'A confirm dialog is open: "Delete this?". Answer it with dialog.',
+      host: 'example.com',
+    })
+
+    const outcome = await invoke(actor, {
+      action: EBrowserAction.Click,
+      tabId: 'tab-1',
+      x: 1,
+      y: 2,
+    })
+
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    if ('parked' in outcome && outcome.parked === true) throw new Error('unexpected parked outcome')
+    expect(outcome.envelope).toEqual({
+      lane: ELane.Untrusted,
+      source: 'example.com',
+      body: 'A confirm dialog is open: "Delete this?". Answer it with dialog.',
     })
   })
 })

@@ -2,6 +2,14 @@ const PROGRESS_INTERVAL_MS = 500
 
 const ACTIVE_STATES = new Set(['progressing', 'paused'])
 
+const lists = new WeakMap()
+
+export const downloadsOf = (session) => {
+  if (session === undefined || session === null) return []
+  const list = lists.get(session)
+  return list === undefined ? [] : list()
+}
+
 const KNOWN_STATES = new Set(['progressing', 'paused', 'completed', 'cancelled', 'interrupted'])
 
 const failureOf = (message) => ({ ok: false, message })
@@ -131,6 +139,8 @@ export function createBrowserDownloads({
   })
 
   const list = () => records.map(described)
+
+  lists.set(session, list)
 
   const pause = (record) => {
     if (record.item === undefined || record.state !== 'progressing') {

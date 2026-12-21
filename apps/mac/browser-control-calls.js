@@ -27,6 +27,9 @@ export const resultOf = (call, outcome, { tabId, host }) => {
     message: failed ? '' : message,
     tabId,
     host,
+    ...(readable && Array.isArray(outcome.observeLines) && outcome.observeLines.length > 0
+      ? { observeLines: outcome.observeLines }
+      : {}),
     ...(readable && typeof outcome.jpeg === 'string' && outcome.jpeg !== ''
       ? { jpeg: outcome.jpeg }
       : {}),

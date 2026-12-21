@@ -7,6 +7,7 @@ import {
   inputTypesOf,
   navigateNow,
   pointerOf,
+  signInContents,
 } from './browser-action-fixture.js'
 
 const abortSoon = (controller) => setTimeout(() => controller.abort(), 5)
@@ -201,5 +202,46 @@ describe('target stability', () => {
     })
     expect(result.ok).toBe(true)
     expect(result.message).toContain('Now on Fixture — https://example.com/next')
+  })
+})
+
+describe('a page answer that never arrives', () => {
+  const hanging = (state, method) => (call) =>
+    call.method === method
+      ? new Promise(() => undefined)
+      : call.method === 'Page.getFrameTree'
+        ? { frameTree: { frame: { id: 'F1', loaderId: 'L1', url: state.url } } }
+        : {}
+
+  test('settles a page read on abort without reporting success', async () => {
+    const fake = signInContents()
+    fake.state.cdp = hanging(fake.state, 'Accessibility.getFullAXTree')
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(), 30)
+    const startedAt = Date.now()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'snapshot' },
+      signal: controller.signal,
+      animate: false,
+    })
+    expect(result).toEqual({ ok: false, message: 'Cancelled' })
+    expect(Date.now() - startedAt).toBeLessThan(1000)
+  })
+
+  test('settles an eval on abort', async () => {
+    const fake = signInContents()
+    fake.state.cdp = hanging(fake.state, 'Runtime.evaluate')
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(), 30)
+    const startedAt = Date.now()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'eval', script: 'new Promise(() => {})' },
+      signal: controller.signal,
+      animate: false,
+    })
+    expect(result).toEqual({ ok: false, message: 'Cancelled' })
+    expect(Date.now() - startedAt).toBeLessThan(1000)
   })
 })

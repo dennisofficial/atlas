@@ -1,32 +1,21 @@
-import { createServer } from 'node:http'
-
 import { app } from 'electron'
 
 import { runBackgroundChecks, runHiddenChecks } from './browser-action-background.js'
-import { FORM_PAGE } from './browser-action-form-page.js'
+import { runExitChecks } from './browser-action-exit.js'
+import { runFrameChecks } from './browser-action-frames.js'
+import { runLargePageChecks } from './browser-action-large.js'
 import { runFormChecks } from './browser-action-forms.js'
 import { runScrollDuringClick } from './browser-action-scroll.js'
 import { openBrowserFixture } from './browser-action-pane.js'
-import { NEXT_PAGE, PAGE } from './browser-action-pages.js'
+import { startFixtureServers } from './browser-action-server.js'
 import { refOf, sleep, valueOf, waitUntil } from './browser-action-support.js'
+import { runToolChecks } from './browser-action-tools.js'
 import { runBrowserAction } from '../browser-action.js'
 
-const serve = () =>
-  new Promise((resolve, reject) => {
-    const server = createServer((request, response) => {
-      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-      const pages = { '/next': NEXT_PAGE, '/form': FORM_PAGE }
-      response.end(pages[request.url] ?? PAGE)
-    })
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => resolve(server))
-  })
-
 const run = async () => {
-  const server = await serve()
-  const { port } = server.address()
+  const { server, cross, port } = await startFixtureServers()
   const url = `http://127.0.0.1:${port}/app`
-  const { win, webContents, checkControl, hide, openBackground, close } =
+  const { win, webContents, checkControl, hide, openBackground, close, execute } =
     await openBrowserFixture(url)
   const report = {}
   const runOne = (input, extra = {}) => runBrowserAction({ webContents, input, ...extra })
@@ -241,28 +230,18 @@ const run = async () => {
     await runOne({ action: 'navigate', url })
     await sleep(120)
 
+    report.frames = await runFrameChecks({
+      webContents,
+      runOne,
+      nextUrl: `http://127.0.0.1:${port}/next`,
+    })
+    await runOne({ action: 'navigate', url })
+    await sleep(120)
+
     report.hidden = await runHiddenChecks({ webContents, runOne, hide })
     report.background = await runBackgroundChecks({ url, openBackground })
 
-    const abortController = new AbortController()
-    abortController.abort()
-    const clicksBeforeAbort = await valueOf(webContents, 'window.clicks')
-    report.abortedBefore = await runOne(
-      { action: 'click', x: 10, y: 10 },
-      { signal: abortController.signal },
-    )
-    const midController = new AbortController()
-    report.abortedDuring = await runOne(
-      { action: 'click', x: 10, y: 10 },
-      {
-        signal: midController.signal,
-        onPointer: (event) => {
-          if (event.phase === 'move') midController.abort()
-        },
-      },
-    )
-    await sleep(120)
-    report.abort = { before: clicksBeforeAbort, after: await valueOf(webContents, 'window.clicks') }
+    Object.assign(report, await runExitChecks({ webContents, runOne }))
 
     webContents.setZoomFactor(1)
     await sleep(120)
@@ -274,13 +253,22 @@ const run = async () => {
     await sleep(120)
     report.nextLocation = await valueOf(webContents, 'location.pathname')
 
-    report.destroyed = await runBrowserAction({
-      webContents: { isDestroyed: () => true },
-      input: { action: 'snapshot' },
+    report.large = await runLargePageChecks({
+      webContents,
+      runCall: execute,
+      base: `http://127.0.0.1:${port}`,
+    })
+
+    report.tools = await runToolChecks({
+      webContents,
+      runOne,
+      runCall: execute,
+      base: `http://127.0.0.1:${port}`,
     })
   } finally {
     close()
     server.close()
+    cross.close()
   }
   return report
 }
