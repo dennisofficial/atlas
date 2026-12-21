@@ -2,13 +2,14 @@
 
 ## Backlog (ranked)
 
-1. Retire remaining v1 serve contracts in `wire`. Live: `EStepEnd` (`step-end-wire.ts`) and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Check the rest of the root-only exports (`session-mirror-wire`, `changes-wire`, `roster-wire` params) for consumers outside wire. Wire's roster enums duplicate core's (`EAgentStatus`, `EServiceStatus`, `EKilledBy`); web `preview-ports.ts` and `details-model.ts` still use `RosterWire`/`ServiceSnapshotWire`. Check `core/src/attachments/legacy-send-fields.ts`.
+1. Retire remaining v1 serve contracts in `wire`. Live: `EStepEnd` (`step-end-wire.ts`) and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Next candidates: root-only exports with no consumer outside wire (check each of `request-wire`, `compaction-wire`, `diagram-repair-wire`, `context-files-wire`, `mcp-status-wire`, `mention-wire`), and `model-availability-wire`'s `waitEpisodeRefWireSchema` now that the agent snapshot is gone. Check `core/src/attachments/legacy-send-fields.ts`.
 2. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
-3. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
-4. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
-5. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-6. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
-7. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+3. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
+4. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
+5. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
+6. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+7. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
+8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 
 ## Ruled out
 
@@ -28,6 +29,13 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-21
+
+- Deleted wire's v1 roster (`roster-wire.ts`: wire copies of `EKilledBy`/`EShellStatus`/`EAgentStatus`/`EServiceStatus` and shell/agent/service snapshots), session mirror (`session-mirror-wire.ts`), git changes (`changes-wire.ts`) and declared services ops (`declared-services-wire.ts`), with 3 specs and 1 spec case. Same-named enums elsewhere come from core.
+- Web consumers were dead: `previewPortsOf`/`livePreviewCount` (`threads/data/preview-ports.ts`, spec only), `keptServiceOf` (`details-model.ts`, no caller), and the never-read `changesScope` in `thread-panel-memory.ts`.
+- Pinned in new `thread-panel-memory.spec.ts` (passed on main first). Mutations: replace instead of merge, drop `agentId`, non-empty fallback (fail 1, 1, 2). Kept code: frame-source-only match fails `preview-link-route` 1, settled label without failure fails `details-model` 1. Restored byte for byte (sha256 checked).
+- `src/features/sessions` fails 2 happy-dom registration cases on clean main too.
 
 ### 2026-12-18
 

@@ -10,8 +10,6 @@ import {
   EModelWaitCause,
   EProviderFailureKind,
   EWaitEpisodeKind,
-  agentSnapshotWireSchema,
-  EAgentStatus,
   waitEpisodeRefWireSchema,
   waitingForModelWireSchema,
 } from '../index'
@@ -104,28 +102,6 @@ describe('model availability wire', () => {
       },
     }
     expect(availabilityControlResultWireSchema.parse(result)).toEqual(result)
-  })
-
-  it('carries a waiting child episode ref through the agent snapshot and parses a legacy one without it', () => {
-    const base = {
-      agentId: 'child',
-      spawnedBy: 'root',
-      agentType: 'explore',
-      intent: 'map',
-      status: EAgentStatus.WaitingForModel,
-      turns: 1,
-      toolCalls: 2,
-      startedAt: '2026-11-01T00:00:00.000Z',
-    }
-    const waitingFor = { kind: EWaitEpisodeKind.Credential as const, key, generation: 3 }
-    const parsed = agentSnapshotWireSchema.parse(
-      JSON.parse(JSON.stringify({ ...base, waitingFor })),
-    )
-    expect(parsed.waitingFor).toEqual(waitingFor)
-    expect(agentSnapshotWireSchema.parse(base).waitingFor).toBeUndefined()
-    expect(
-      agentSnapshotWireSchema.safeParse({ ...base, waitingFor: { kind: 'nope' } }).success,
-    ).toBe(false)
   })
 
   it('exports the same schemas from the browser-safe web entry', () => {
