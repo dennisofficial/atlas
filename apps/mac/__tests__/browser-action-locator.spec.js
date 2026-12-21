@@ -114,4 +114,26 @@ describe('semantic locators', () => {
     expect(result.message).toContain('textbox "Email"')
     expect(result.message).not.toContain('link "Docs"')
   })
+
+  test('a wait for a locator to leave succeeds when it is already gone', async () => {
+    const fake = twoButtons()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'wait', role: 'dialog', name: 'Saving', gone: true, timeoutMs: 1000 },
+      animate: false,
+    })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toBe('Waited 0 ms for dialog "saving" to leave.')
+  })
+
+  test('a wait for a locator to leave still refuses an ambiguous locator', async () => {
+    const fake = twoButtons()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'wait', role: 'button', name: 'Move to', gone: true, timeoutMs: 1000 },
+      animate: false,
+    })
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('Several controls match')
+  })
 })

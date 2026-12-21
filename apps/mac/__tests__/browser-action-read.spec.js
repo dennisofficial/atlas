@@ -72,4 +72,29 @@ describe('reading on past the cap', () => {
     expect(READ_CAP).toBe(6000)
     expect(message.length).toBeLessThan(READ_CAP + 200)
   })
+
+  test('pages through one very long line without losing any of it', () => {
+    const long = Array.from({ length: 12_000 }, (_, index) => String(index % 10)).join('')
+    const text = `${long}\nEND`
+    const seen = []
+    let offset = 0
+    for (let page = 0; page < 10; page += 1) {
+      const message = formatRead({ text, offset })
+      const body = message
+        .split('\n')
+        .filter((line) => !line.startsWith('(') && line !== 'The page text:')
+      seen.push(...body)
+      const next = /offset (\d+) to go on/.exec(message)?.[1]
+      if (next === undefined) break
+      offset = Number(next)
+    }
+    expect(seen.join('')).toBe(`${long}END`)
+  })
+
+  test('keeps the text contiguous when a long line does not fit', () => {
+    const text = ['short one', 'y'.repeat(900), 'short two'].join('\n')
+    const message = formatRead({ text, cap: 400 })
+    expect(message).toContain('short one')
+    expect(message).not.toContain('short two')
+  })
 })

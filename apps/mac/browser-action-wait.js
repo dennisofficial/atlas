@@ -2,6 +2,7 @@ import { BrowserActionError, delay, throwIfCancelled } from './browser-action-pa
 import { refTargetOf, resolveObjectOf, callOnRef } from './browser-cdp-refs.js'
 import { frameStateOf } from './browser-cdp-frames.js'
 import { eventLogOf } from './browser-cdp-events.js'
+import { locatorLabelOf } from './browser-action-locator.js'
 import { oneLine } from './browser-line.js'
 
 export const WAIT_DEFAULT_MS = 10_000
@@ -38,6 +39,7 @@ const wantedOf = (input) => {
   if (typeof input?.text === 'string')
     return `text "${oneLine(input.text)}"${input.gone === true ? ' to leave' : ''}`
   if (typeof input?.ref === 'string') return `${input.ref} to leave`
+  if (typeof input?.name === 'string') return `${locatorLabelOf(input)} to leave`
   if (typeof input?.urlIncludes === 'string')
     return `a URL containing "${oneLine(input.urlIncludes)}"`
   if (input?.networkIdle === true) return 'the network to go quiet'
@@ -170,17 +172,17 @@ const waitForNetworkIdle = async ({ webContents, input, signal }) => {
   for (;;) {
     throwIfCancelled(signal)
     const now = Date.now()
-    const active = log.inflight().filter((entry) => now - entry.startedAt <= budget)
+    const active = log.inflight()
     const last = log.lastNetworkAt()
     if (active.length === 0 && (last === 0 || now - last >= NETWORK_QUIET_MS))
       return { message: waitHeadOf({ input, ms: now - startedAt }) }
-    if (now >= deadline)
-      throw new BrowserActionError(networkTimeoutOf({ budget, active: log.inflight() }))
+    if (now >= deadline) throw new BrowserActionError(networkTimeoutOf({ budget, active }))
     await delay(Math.min(NETWORK_POLL_MS, Math.max(1, deadline - now)), signal)
   }
 }
 
 export const waitAction = async ({ webContents, input, signal }) => {
+  if (input?.locatorAbsent === true) return { message: waitHeadOf({ input, ms: 0 }) }
   if (input?.networkIdle === true) return await waitForNetworkIdle({ webContents, input, signal })
   const budget = timeoutOf(input)
   const startedAt = Date.now()

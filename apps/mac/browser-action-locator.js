@@ -79,10 +79,12 @@ const severalMessageOf = ({ input, matches }) => {
   return `Several controls match ${describeOf(input)}: ${listed}. Use a ref from the snapshot.`
 }
 
+export class LocatorMissingError extends BrowserActionError {}
+
 const resolveOf = ({ input, items }) => {
   const candidates = items.filter((item) => roleMatches({ item, role: input.role }))
   if (candidates.length === 0)
-    throw new BrowserActionError(noneMessageOf({ input, candidates: items }))
+    throw new LocatorMissingError(noneMessageOf({ input, candidates: items }))
   const wanted = squash(input.name)
   const exact = candidates.filter((item) => nameOf(item) === wanted)
   if (exact.length === 1) return exact[0].ref
@@ -91,7 +93,7 @@ const resolveOf = ({ input, items }) => {
   if (partial.length === 1) return partial[0].ref
   if (partial.length > 1)
     throw new BrowserActionError(severalMessageOf({ input, matches: partial }))
-  throw new BrowserActionError(noneMessageOf({ input, candidates }))
+  throw new LocatorMissingError(noneMessageOf({ input, candidates }))
 }
 
 export const locatorRefOf = async ({ webContents, input, signal }) => {
@@ -101,8 +103,19 @@ export const locatorRefOf = async ({ webContents, input, signal }) => {
   return resolveOf({ input, items: actionableOf(data) })
 }
 
+export const locatorLabelOf = describeOf
+
+const isGoneWait = (input) => input?.action === 'wait' && input?.gone === true
+
 export const withLocatorRef = async ({ webContents, input, signal }) => {
-  const ref = await locatorRefOf({ webContents, input, signal })
+  let ref
+  try {
+    ref = await locatorRefOf({ webContents, input, signal })
+  } catch (error) {
+    if (error instanceof LocatorMissingError && isGoneWait(input))
+      return { ...input, locatorAbsent: true }
+    throw error
+  }
   if (ref === undefined) return input
   return { ...input, ref }
 }

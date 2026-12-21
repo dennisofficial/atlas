@@ -193,11 +193,18 @@ describe('wait', () => {
 })
 
 describe('waiting for the network to go quiet', () => {
-  const request = ({ fake, requestId, type = 'xhr', url = 'https://api.example.com/v1/data' }) =>
+  const request = ({
+    fake,
+    requestId,
+    type = 'XHR',
+    url = 'https://api.example.com/v1/data',
+    sessionId,
+  }) =>
     emitCdp({
       state: fake.state,
       method: 'Network.requestWillBeSent',
       params: { requestId, type, request: { url, method: 'GET' } },
+      sessionId,
     })
 
   const finished = ({ fake, requestId }) =>
@@ -245,5 +252,33 @@ describe('waiting for the network to go quiet', () => {
     expect(result.message).toContain('Timed out after 80 ms waiting for the network to go quiet.')
     expect(result.message).toContain('1 request was still in flight')
     expect(result.message).toContain('api.example.com/v1/slow')
+  })
+
+  test('tracks each resource type under the name CDP sends', async () => {
+    for (const type of ['Document', 'XHR', 'Fetch', 'Script']) {
+      const fake = fakeContents()
+      await run(fake, { action: 'snapshot' })
+      request({ fake, requestId: `r-${type}`, type })
+      const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 60 })
+      expect(result.ok).toBe(false)
+    }
+  })
+
+  test('keeps waiting on a request older than the wait budget', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'old' })
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 60 })
+    expect(result.ok).toBe(false)
+  })
+
+  test('forgets the requests of a frame target that detached', async () => {
+    const fake = fakeContents()
+    await run(fake, { action: 'snapshot' })
+    request({ fake, requestId: 'f1', sessionId: 'S9' })
+    emitCdp({ state: fake.state, method: 'Target.detachedFromTarget', params: { sessionId: 'S9' } })
+    const result = await run(fake, { action: 'wait', networkIdle: true, timeoutMs: 2000 })
+    expect(result.ok).toBe(true)
   })
 })

@@ -7,6 +7,16 @@ export const READ_CAP = 6000
 
 const EMPTY = '(no visible text)'
 
+const WRAP_AT = 1000
+
+const wrappedOf = (line) => {
+  if (line.length <= WRAP_AT) return [line]
+  const pieces = []
+  for (let start = 0; start < line.length; start += WRAP_AT)
+    pieces.push(line.slice(start, start + WRAP_AT))
+  return pieces
+}
+
 const normalizedLinesOf = (text) => {
   const lines = []
   for (const raw of String(text ?? '').split('\n')) {
@@ -15,7 +25,7 @@ const normalizedLinesOf = (text) => {
       if (lines.length > 0 && lines.at(-1) !== '') lines.push('')
       continue
     }
-    lines.push(line)
+    lines.push(...wrappedOf(line))
   }
   while (lines.at(-1) === '') lines.pop()
   return lines
@@ -41,20 +51,12 @@ export const formatRead = ({ text, label, offset = 0, cap = READ_CAP }) => {
   const budget = Math.max(0, cap - head.length - 1 - reserve)
   const kept = []
   let used = 0
-  let dropped = 0
   for (const line of remaining) {
-    if (used + line.length + 1 > budget) {
-      const room = budget - used - 1
-      if (room > 0) {
-        kept.push(line.slice(0, room))
-        used += room + 1
-      }
-      dropped += 1
-      continue
-    }
+    if (kept.length > 0 && used + line.length + 1 > budget) break
     kept.push(line)
     used += line.length + 1
   }
+  const dropped = remaining.length - kept.length
   const body = kept.join('\n')
   const notes = notesOf({ skipped, dropped, next: skipped + kept.length })
   return [head, body === '' ? EMPTY : body, ...notes].join('\n')

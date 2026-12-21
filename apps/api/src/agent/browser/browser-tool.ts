@@ -72,6 +72,14 @@ const shownResultOf = (args: { action: EBrowserAction; result: BrowserResult }):
 
 const FAILURE_HEADING = 'The browser action failed, quoted as data:'
 
+const INVALID_REQUEST = 'Invalid browser request'
+
+const OLD_MAC_HINT =
+  'The Atlas Mac app may be older than this browser action or field. Ask the operator to update the Mac app, or use an older form of the action.'
+
+const explainedReasonOf = (reason: string): string =>
+  reason === INVALID_REQUEST ? `${reason}. ${OLD_MAC_HINT}` : reason
+
 const failureOf = (args: { reason: string; action: EBrowserAction }): ToolOutcome => ({
   ok: false,
   reason: args.reason,
@@ -190,7 +198,11 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
     const spanDetail: ToolSpanDetail = { 'browser.action': input.action }
 
     if (!result.ok)
-      return quotedFailureOf({ reason: result.message, action: input.action, host: result.host })
+      return quotedFailureOf({
+        reason: explainedReasonOf(result.message),
+        action: input.action,
+        host: result.host,
+      })
 
     const output = withoutScreenshot(result)
     const shown = shownResultOf({ action: input.action, result })

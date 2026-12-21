@@ -133,13 +133,21 @@ const noteRequest = ({ log, params, sessionId }) => {
 }
 
 const trackRequest = ({ log, entry }) => {
-  if (!TRACKED_NETWORK_TYPES.has(entry.type)) return
+  const type = entry.type.toLowerCase()
+  if (!TRACKED_NETWORK_TYPES.has(type)) return
   log.lastNetworkAt = Date.now()
   log.inflight.set(entry.requestId, {
     url: entry.url,
-    type: entry.type,
+    type,
     startedAt: Date.now(),
+    sessionId: entry.sessionId,
   })
+}
+
+const untrackSession = ({ log, sessionId }) => {
+  if (typeof sessionId !== 'string' || sessionId === '') return
+  for (const [requestId, request] of log.inflight)
+    if (request.sessionId === sessionId) log.inflight.delete(requestId)
 }
 
 const untrackRequest = ({ log, requestId }) => {
@@ -177,6 +185,8 @@ const noteMessage = ({ log, method, params, sessionId }) => {
   if (method === 'Network.responseReceived') return noteResponse({ log, params })
   if (method === 'Network.loadingFinished') return noteFinished({ log, params })
   if (method === 'Network.loadingFailed') return noteFailed({ log, params })
+  if (method === 'Target.detachedFromTarget')
+    return untrackSession({ log, sessionId: params?.sessionId })
 }
 
 const noteDialog = ({ log, method, params, sessionId }) => {
