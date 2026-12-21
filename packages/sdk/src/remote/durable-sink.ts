@@ -68,6 +68,26 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     wait: options.wait,
   })
   const counters = { batches: 0, events: 0, failed: 0, dropped: 0 }
+  let started = false
+
+  const startCursor = async (): Promise<void> => {
+    if (started) return
+    started = true
+    const resumed =
+      options.startCursor ??
+      (options.checkpoint === undefined
+        ? undefined
+        : await options.checkpoint.read().catch(() => undefined)) ??
+      (options.highWater === undefined
+        ? undefined
+        : await options.highWater().catch(() => undefined))
+    if (typeof resumed === 'number' && Number.isSafeInteger(resumed) && resumed > cursor)
+      cursor = resumed
+  }
+
+  const remember = (value: number): void => {
+    options.checkpoint?.write(value).catch(() => undefined)
+  }
 
   const clearScheduled = (): void => {
     if (timer === null) return
@@ -118,14 +138,16 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     )
 
   const rowsAfter = async (): Promise<readonly DurableLogRow[]> => {
-    const rows = await options.agent.history()
+    await startCursor()
+    const rows = await options.agent.history({ after: cursor })
     const remaining = rows.filter((row) => row.seq > cursor)
     pending = remaining.length
     return remaining.sort((left, right) => left.seq - right.seq).slice(0, batchSize)
   }
 
   const tailPending = async (): Promise<void> => {
-    const rows = await options.agent.history()
+    await startCursor()
+    const rows = await options.agent.history({ after: cursor })
     pending = rows.filter((row) => row.seq > cursor).length
   }
 
@@ -184,12 +206,14 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     const events = plan.events
     if (events.length === 0) {
       cursor = plan.lastSeq
+      remember(cursor)
       return 'sent'
     }
     const batch: RemoteBatch = { streamId: options.streamId, epoch, seq, events }
     seq += 1
     if (!(await post(batch))) return 'failed'
     cursor = plan.lastSeq
+    remember(cursor)
     counters.batches += 1
     counters.events += events.length
     counters.dropped += plan.dropped

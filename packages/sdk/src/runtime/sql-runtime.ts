@@ -75,6 +75,8 @@ const statementsOf = (args: { now: string; lockLease: string }) => ({
   pendingInbox: `SELECT id, body FROM ${RUNTIME_TABLE.inbox}
     WHERE thread_id = ? AND consumed = 0 ORDER BY id`,
   readLog: `SELECT body FROM ${RUNTIME_TABLE.event} WHERE thread_id = ? ORDER BY seq`,
+  readLogAfter: `SELECT body FROM ${RUNTIME_TABLE.event} WHERE thread_id = ? AND seq > ?
+    ORDER BY seq LIMIT ?`,
 })
 
 export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime => {
@@ -248,6 +250,11 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
     load: async (threadId) => {
       await boot()
       const rows = await driver.all<LogRow>(sql.readLog, [threadId])
+      return rows.map((row) => JSON.parse(row.body) as unknown)
+    },
+    loadAfter: async (threadId, after, limit = 1000) => {
+      await boot()
+      const rows = await driver.all<LogRow>(sql.readLogAfter, [threadId, after, limit])
       return rows.map((row) => JSON.parse(row.body) as unknown)
     },
     enqueue: async (args) => {

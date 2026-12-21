@@ -89,6 +89,12 @@ export type AgentRuntime = {
   discover?(query?: DiscoveryQuery): Promise<DiscoveryPage>
   claim(threadId: string): Promise<RuntimeLease>
   load(threadId: string): Promise<readonly unknown[]>
+  /** Read rows after a log sequence, oldest first. A runtime without it falls back to `load`. */
+  loadAfter?(
+    threadId: string,
+    after: number,
+    limit?: number | undefined,
+  ): Promise<readonly unknown[]>
   enqueue(args: EnqueueArgs): Promise<number>
   close(): Promise<void>
 }

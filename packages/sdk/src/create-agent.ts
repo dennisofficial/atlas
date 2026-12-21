@@ -65,6 +65,7 @@ export const createAgent = <T = unknown>(options: CreateAgentOptions<T>): Agent<
     ids,
     store,
     redact: options.redact,
+    recordSchema,
     bodySchema: createEventBodySchema({ pluginBodies: plugins.flatMap((plugin) => plugin.events) }),
     onEvents: (events) => {
       for (const event of events) hub.emit({ type: 'event', event })

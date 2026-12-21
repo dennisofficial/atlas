@@ -9,8 +9,19 @@ export type DurableEventSinkOptions = RemoteAuth &
     url: string
     /** One live stream: a thread id or a run id. */
     streamId: string
-    /** The agent whose durable log is the record. Its `history()` rows are what the server must keep. */
-    agent: { history(): Promise<readonly DurableLogRow[]> }
+    /** The agent whose durable log is the record. Its `history({ after })` rows are what to keep. */
+    agent: { history(options?: { after?: number | undefined }): Promise<readonly DurableLogRow[]> }
+    /** The `seq` the sink starts after. Defaults to the checkpoint, then the server's high-water. */
+    startCursor?: number | undefined
+    /** Ask the server's store for the highest `seq` it holds, so a wiped VM resends nothing. */
+    highWater?: (() => Promise<number | undefined>) | undefined
+    /** Keep the acknowledged cursor across VM restarts. */
+    checkpoint?:
+      | {
+          read(): Promise<number | undefined>
+          write(cursor: number): Promise<void>
+        }
+      | undefined
     /** Withhold, summarise or keep each sensitive field. It applies to a resent row too. */
     policy?: EventPolicy | undefined
     /** Rewrite each row before it is queued. */

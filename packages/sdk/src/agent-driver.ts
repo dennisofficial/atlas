@@ -23,14 +23,31 @@ export const agentOf = <T>(args: {
   sandbox: SandboxSession | undefined
 }): Agent<T> => {
   const { options, record, threadId, sandbox, driver, hub, intake, recordSchema } = args
-  const history = async () => {
-    const events = options.runtime
-      ? await options.runtime.load(threadId)
-      : await record.rows(threadId)
-    return redactedStoredRows({
-      rows: recordLogOf({ schema: recordSchema, events }),
-      redact: options.redact,
-    })
+  const allRows = async (): Promise<readonly unknown[]> =>
+    options.runtime ? options.runtime.load(threadId) : record.rows(threadId)
+  const history = async (historyOptions?: { after?: number | undefined }) => {
+    const after = historyOptions?.after ?? 0
+    const loaded =
+      options.runtime?.loadAfter !== undefined && after > 0
+        ? await options.runtime.loadAfter(threadId, after)
+        : await allRows()
+    const events =
+      after === 0 || options.runtime?.loadAfter !== undefined
+        ? loaded
+        : loaded.filter((event) => {
+            const seq = (event as { seq?: unknown }).seq
+            return typeof seq === 'number' && seq > after
+          })
+    const first = events[0]
+    const chained =
+      after > 0 &&
+      first !== undefined &&
+      typeof (first as { prevHash?: unknown }).prevHash !== 'string'
+        ? recordLogOf({ schema: recordSchema, events: await allRows() }).filter(
+            (row) => row.seq > after,
+          )
+        : recordLogOf({ schema: recordSchema, events, after })
+    return redactedStoredRows({ rows: chained, redact: options.redact })
   }
   return {
     threadId,
