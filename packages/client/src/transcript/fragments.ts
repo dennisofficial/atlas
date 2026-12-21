@@ -2,7 +2,7 @@ import type { Event, EventId, TldrFooter } from '@dltech/atlas-core'
 
 import type { AttachedContext } from './context-entries'
 import { entriesOfEvent } from './event-entries'
-import type { ToolCall, ToolRun } from './tool-runs'
+import type { ToolCall, ToolRun } from '@dltech/atlas-tool-view'
 import { turnEndedEntry } from './turn-rows'
 import type { TurnSpend } from './turn-spend'
 import {

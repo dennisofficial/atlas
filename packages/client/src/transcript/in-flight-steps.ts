@@ -8,7 +8,7 @@ import {
 } from '@dltech/atlas-core'
 import { EStepEnd, type StepId, type StepSignal } from '../channel'
 
-import type { LiveToolCall } from './tool-runs'
+import type { LiveToolCall } from '@dltech/atlas-tool-view'
 
 export type Clock = () => Date
 

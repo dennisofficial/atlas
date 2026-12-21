@@ -10,7 +10,7 @@ import {
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
-import { runLabel } from '../../transcript/tools'
+import { runLabel } from '@dltech/atlas-tool-view'
 import { durableEntries } from '../../transcript/durable-entries'
 import { EEntryKind, type TranscriptEntry } from '../../transcript/transcript-model'
 import { log } from '../../transcript/__tests__/fixture'

@@ -1,5 +1,5 @@
-export { callKindOf, ECallKind } from './call-kind'
-export { classify } from './classify'
+export { BROWSER_TOOL, callKindOf, ECallKind } from './call-kind'
+export { classify, classifyUncached } from './classify'
 export { editBodyOf, EEditBody, type EditBody } from './edit-body'
 export { isMemoryTool } from './memory'
 export { humanBytes, imageOf, imageSummary, type ReadImage } from './images'
@@ -26,6 +26,7 @@ export {
   type Segment,
 } from './aggregate'
 export {
+  bareHostOf,
   commandLabel,
   inputOf,
   str,

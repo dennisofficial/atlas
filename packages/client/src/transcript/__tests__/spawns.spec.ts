@@ -11,7 +11,7 @@ import {
   spanMsOf,
   withInserted,
 } from '../spawns'
-import { ECallState, type ToolCall } from '../tool-runs'
+import { ECallState, type ToolCall } from '@dltech/atlas-tool-view'
 
 const AGENT = 'thr_child'
 

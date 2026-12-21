@@ -17,7 +17,7 @@ import { pickFailure } from './pick-failure'
 import { revealedText, type RevealGate } from './reveal-gate'
 import { failureDismissedForTail, latestRunFailure, type DurableRunFailure } from './run-failure'
 import { modelEntries } from './model-entries'
-import { liveToolRuns, settled, type LiveToolRun } from './tool-runs'
+import { liveToolRuns, settled, type LiveToolRun } from '@dltech/atlas-tool-view'
 import {
   foldThoughts,
   SHIPPED_THINKING,

@@ -15,7 +15,7 @@ import {
 } from './tool-attachments'
 import { firstPictureIn, type ToolPicture } from './tool-picture'
 
-export { attachmentsOf, type ContextAttachment }
+export { attachmentsOf, brokenBy, type ContextAttachment }
 export { firstPictureIn, type ToolPicture }
 
 export enum ECallState {

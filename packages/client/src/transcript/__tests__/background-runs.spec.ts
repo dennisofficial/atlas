@@ -2,7 +2,12 @@ import { describe, expect, it } from 'bun:test'
 import { recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 
 import { backgroundRunsOf, EBackgroundRow, turnAnswerIdsOf } from '../background-runs'
-import { backgroundFoldSpanOf, ETurnOpening, ETurnPart, type TurnPart } from '../turn-fold'
+import {
+  backgroundFoldSpanOf,
+  ETurnOpening,
+  ETurnPart,
+  type TurnPart,
+} from '@dltech/atlas-tool-view'
 
 const { Work, Message, Answer, Boundary, Settled, Dock } = EBackgroundRow
 const Card = Boundary

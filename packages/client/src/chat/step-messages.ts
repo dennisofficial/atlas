@@ -2,7 +2,7 @@ import { EBlockKind, toCallId } from '@dltech/atlas-core'
 
 import { toStepId } from '../channel'
 import type { InFlightStep, StepBlock } from '../transcript/in-flight-steps'
-import type { LiveToolCall } from '../transcript/tool-runs'
+import type { LiveToolCall } from '@dltech/atlas-tool-view'
 import type { AtlasStepMessage } from './atlas-step-message'
 
 function stepOfMessage(message: AtlasStepMessage): InFlightStep {

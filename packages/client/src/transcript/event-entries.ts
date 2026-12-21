@@ -16,7 +16,7 @@ import { noticeEntriesOf } from './notice-entries'
 import { podOomEntryOf } from './pod-oom-entry'
 import { carriedWakeOf, sandboxWakeEntryOf } from './sandbox-wake-entry'
 import { sessionArchivedEntryOf } from './session-archived-entry'
-import type { ToolRun } from './tool-runs'
+import type { ToolRun } from '@dltech/atlas-tool-view'
 import {
   EAuthor,
   EEntryKind,

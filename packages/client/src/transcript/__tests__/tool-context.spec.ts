@@ -8,7 +8,7 @@ import {
 } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
-import { toolRuns } from '../tool-runs'
+import { toolRuns } from '@dltech/atlas-tool-view'
 
 let seq = 0
 

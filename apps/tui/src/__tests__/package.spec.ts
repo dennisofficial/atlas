@@ -12,6 +12,7 @@ const ALLOWED = [
   '@dltech/atlas-observability',
   '@dltech/atlas-protocol',
   '@dltech/atlas-syntax',
+  '@dltech/atlas-tool-view',
 ] as const
 
 const PLUGIN_PREFIX = '@dltech/atlas-plugin-'

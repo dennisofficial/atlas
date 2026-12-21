@@ -13,7 +13,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { deriveTranscript } from '../derive-transcript'
-import { toolRuns } from '../tool-runs'
+import { toolRuns } from '@dltech/atlas-tool-view'
 import { EEntryKind } from '../transcript-model'
 import { log } from './fixture'
 import { called, callId, result } from './tool-fixture'

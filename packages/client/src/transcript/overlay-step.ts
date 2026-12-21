@@ -4,7 +4,7 @@ import { EStreamBlockKind } from '@dltech/atlas-protocol'
 import { EStepEnd, toStepId } from '../channel'
 import type { OpenOverlay, OverlayBlock } from '../stream'
 import type { InFlightStep, StepBlock } from './in-flight-steps'
-import type { LiveToolCall } from './tool-runs'
+import type { LiveToolCall } from '@dltech/atlas-tool-view'
 
 const blockKindOf = (kind: EStreamBlockKind): EBlockKind | undefined => {
   switch (kind) {

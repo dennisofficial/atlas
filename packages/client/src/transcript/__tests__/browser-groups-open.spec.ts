@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ECallState } from '../tool-runs'
+import { ECallState } from '@dltech/atlas-tool-view'
 import { browserGroupsOf } from '../browser-groups'
 import { activity, browser, only, settled } from './browser-groups.fixture'
 

@@ -2,9 +2,9 @@ import { toCallId, toEventId, toRunId, toThreadId, type Event } from '@dltech/at
 import { describe, expect, it } from 'bun:test'
 
 import { durableEntries } from '../durable-entries'
-import { classify, classifyUncached } from '../tools/classify'
+import { classify, classifyUncached } from '@dltech/atlas-tool-view'
 import { createTranscriptFold } from '../transcript-fold'
-import { ECallState, type ToolCall } from '../tool-runs'
+import { ECallState, type ToolCall } from '@dltech/atlas-tool-view'
 
 const at = '2026-01-01T00:00:00.000Z'
 

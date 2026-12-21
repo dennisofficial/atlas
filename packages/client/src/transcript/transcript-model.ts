@@ -8,9 +8,7 @@ import type {
   PodOomKills,
 } from '@dltech/atlas-core'
 
-import { runLabel } from './tools'
-import { settled, type ToolRun } from './tool-runs'
-import type { FilesChanged } from './turn-fold'
+import { runLabel, settled, type FilesChanged, type ToolRun } from '@dltech/atlas-tool-view'
 
 export enum EAuthor {
   Operator = 'operator',

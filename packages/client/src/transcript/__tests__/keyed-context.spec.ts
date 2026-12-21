@@ -2,7 +2,7 @@ import { toCallId, toEventId, toRunId, toThreadId, type Event } from '@dltech/at
 import { describe, expect, it } from 'bun:test'
 
 import { durableEntries } from '../durable-entries'
-import { toolRuns } from '../tool-runs'
+import { toolRuns } from '@dltech/atlas-tool-view'
 import { EEntryKind, type SystemContextEntry } from '../transcript-model'
 
 let seq = 0

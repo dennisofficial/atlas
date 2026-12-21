@@ -1,6 +1,6 @@
 import { EAgentStatus } from '@dltech/atlas-core'
 
-import { formatElapsed } from '../transcript/format-elapsed'
+import { formatElapsed } from '@dltech/atlas-tool-view'
 
 export type CrewReadout = {
   status: EAgentStatus

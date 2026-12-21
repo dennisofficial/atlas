@@ -1,6 +1,6 @@
 import { EBrowserAction } from '@dltech/atlas-protocol/mac-link'
 
-import { records, str, strings } from './tools/reading'
+import { records, str, strings } from '@dltech/atlas-tool-view'
 
 export type Wording = { done: string; under: string; failed: string }
 

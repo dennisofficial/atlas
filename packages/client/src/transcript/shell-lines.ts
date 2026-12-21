@@ -1,6 +1,6 @@
 import { quotedShellName, type EventOfType } from '@dltech/atlas-core'
 
-import { formatElapsed } from './format-elapsed'
+import { formatElapsed } from '@dltech/atlas-tool-view'
 
 const matchedLineCount = (count: number): string => (count === 1 ? '1 line' : `${count} lines`)
 

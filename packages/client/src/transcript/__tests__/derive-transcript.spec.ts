@@ -5,7 +5,7 @@ import { EStepEnd, type StepId, type StepSignal } from '../../channel'
 
 import { deriveTranscript } from '../derive-transcript'
 import { EThinkingVisibility } from '../thinking-fold'
-import { settled } from '../tool-runs'
+import { settled } from '@dltech/atlas-tool-view'
 import { EAuthor, EEntryKind } from '../transcript-model'
 import {
   ended,
