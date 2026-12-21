@@ -71,6 +71,22 @@ The provider reads its own credentials. Use [model middleware](docs/models.md#ke
 the built port while the model object is unchanged. `ModelPort` and the types its `step` needs are
 re-exported, so you can subclass your own port.
 
+### Artifact AI credentials
+
+An artifact worker gets its owner's provider credential from `env.AI`, never a baked key. `artifactModel` builds an AI SDK model over that credential, so OAuth plan shaping works without your own provider code:
+
+```ts
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  ai: env.AI,
+  credential: 'anthropic:oauth',
+  model: 'claude-sonnet-4-5',
+})
+```
+
+`credential` is one name the artifact's `artifact.json` declared. The model reads the credential on each call, calls `env.AI.refresh` when the server refuses it, and calls `env.AI.rotate` on a credential-scoped quota failure and retries once per remaining account before any output streams. A plain API-key user can instead read the key directly: `(await env.AI.credential('gateway')).apiKey`. See [Artifact AI credentials](./docs/models.md#artifact-ai-credentials).
+
 ### Run an agent
 
 - `createAgent(options)` returns an `Agent`. Only `model` is required in `CreateAgentOptions`.

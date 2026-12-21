@@ -138,6 +138,7 @@ export type FakeStubs = ArtifactRuntimeStubs & {
   readonly storageArgs: { subdomain: string }[]
   readonly assetsArgs: { subdomain: string; version: number }[]
   readonly realtimeArgs: { subdomain: string }[]
+  readonly aiArgs: { subdomain: string }[]
   readonly roomArgs: { subdomain: string; room: string }[]
 }
 
@@ -153,11 +154,13 @@ export const stubsOf = (): FakeStubs => {
   const storageArgs: { subdomain: string }[] = []
   const assetsArgs: { subdomain: string; version: number }[] = []
   const realtimeArgs: { subdomain: string }[] = []
+  const aiArgs: { subdomain: string }[] = []
   const roomArgs: { subdomain: string; room: string }[] = []
   return {
     storageArgs,
     assetsArgs,
     realtimeArgs,
+    aiArgs,
     roomArgs,
     storage: (args) => {
       storageArgs.push(args)
@@ -170,6 +173,10 @@ export const stubsOf = (): FakeStubs => {
     realtime: (args) => {
       realtimeArgs.push(args)
       return { binding: 'realtime', subdomain: args.subdomain }
+    },
+    ai: (args) => {
+      aiArgs.push(args)
+      return { binding: 'ai', subdomain: args.subdomain }
     },
     room: (args) => {
       roomArgs.push(args)

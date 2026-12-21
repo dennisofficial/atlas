@@ -13,6 +13,8 @@ export type RealtimeRoomNamespace = {
 export type ArtifactHostEnv = {
   ARTIFACTS?: ArtifactBucket
   ARTIFACT_DOMAIN?: string
+  ATLAS_API_ORIGIN?: string
+  ARTIFACTS_HOST_SECRET?: string
   LOADER?: ArtifactWorkerLoader
   ROOMS?: RealtimeRoomNamespace
 }

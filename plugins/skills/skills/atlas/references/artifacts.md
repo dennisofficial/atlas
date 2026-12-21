@@ -73,3 +73,29 @@ export default {
   },
 }
 ```
+
+## Call AI with the owner's credential
+
+A worker can use the artifact owner's own provider credential instead of a key in the bundle. Declare the names in `artifact.json`; each is `<provider>` or `<provider>:<kind>`, with provider `anthropic`, `openai`, `openrouter`, `inference` or `gateway` and kind `oauth` or `api-key`.
+
+```json
+{
+  "runtime": "worker",
+  "worker": { "main": "_worker/index.js" },
+  "ai": { "credentials": ["anthropic:oauth", "gateway"] }
+}
+```
+
+`env.AI.credential(name)` answers an OAuth credential as `{ provider, kind: 'oauth', accountId, accessToken, expiresAt }` and an API key as `{ provider, kind: 'api-key', accountId, apiKey }`. The name must be one you declared. On a refusal call `env.AI.refresh(credential)`; on a quota failure call `env.AI.rotate(credential)`. Errors carry a `code` such as `ai-credential-not-declared`, `ai-credential-missing` or `ai-rotation-exhausted`.
+
+For an AI SDK model, import `artifactModel` from `@byatlas/agent-sdk`. It handles OAuth plan shaping, refresh and rotation for you:
+
+```js
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({ ai: env.AI, credential: 'anthropic:oauth', model: 'claude-sonnet-4-5' })
+```
+
+For a plain gateway key: `createGateway({ apiKey: (await env.AI.credential('gateway')).apiKey })`.
+
+Anyone with the artifact URL can spend the owner's credential, and visitor traffic on a plan credential draws the owner's plan windows. Keep the artifact private in spirit: do not publish an AI-backed artifact you would not share.

@@ -7,6 +7,71 @@ export const modelGroups: readonly ReferenceGroupProse[] = [
       'Pass an AI SDK model, a gateway model id, or implement `ModelPort` to answer with your own transport. A function form is called before every model step, so a different answer takes effect on the next step.',
     entries: [
       {
+        name: 'artifactModel',
+        summary:
+          "Build an AI SDK `LanguageModelV4` from an artifact worker's declared provider credential. It reads `env.AI.credential`, refreshes on a server refusal and rotates the active account on a credential-scoped quota failure before any output has streamed.",
+        members: { args: 'The model options.' },
+      },
+      {
+        name: 'ArtifactAi',
+        summary:
+          'The worker `env.AI` stub: `credential(name)`, `refresh(credential)` and `rotate(credential, tried?)`.',
+        members: {
+          credential: 'Read one declared name and answer its provider credential.',
+          refresh: 'Force a fresh OAuth token after the provider refused the current one.',
+          rotate: 'Move the active account after a quota failure and answer the next credential.',
+        },
+      },
+      {
+        name: 'ArtifactAiCredential',
+        summary:
+          'A declared provider credential: an OAuth `{ provider, kind: "oauth", accountId, accessToken, expiresAt, providerAccountId? }` or an API key `{ provider, kind: "api-key", accountId, apiKey }`.',
+        members: {
+          provider: 'The provider the artifact declared.',
+          kind: 'Whether the credential is an OAuth token or an API key.',
+          accountId: 'The Atlas account the credential belongs to.',
+          accessToken: 'The OAuth access token to send to the provider.',
+          expiresAt: 'When the OAuth access token stops being usable.',
+          providerAccountId: "The provider's own account id, when it reports one.",
+          apiKey: 'The provider API key.',
+        },
+      },
+      {
+        name: 'ArtifactAiOauthCredential',
+        summary:
+          'The OAuth arm of `ArtifactAiCredential`, with the provider access token and expiry.',
+        members: {
+          provider: 'The provider the artifact declared.',
+          kind: 'Always `oauth`.',
+          accountId: 'The Atlas account the credential belongs to.',
+          accessToken: 'The OAuth access token to send to the provider.',
+          expiresAt: 'When the OAuth access token stops being usable.',
+          providerAccountId: "The provider's own account id, when it reports one.",
+        },
+      },
+      {
+        name: 'ArtifactAiApiKeyCredential',
+        summary: 'The API-key arm of `ArtifactAiCredential`, with the provider API key.',
+        members: {
+          provider: 'The provider the artifact declared.',
+          kind: 'Always `api-key`.',
+          accountId: 'The Atlas account the credential belongs to.',
+          apiKey: 'The provider API key.',
+        },
+      },
+      {
+        name: 'ArtifactModelArgs',
+        summary:
+          'The `artifactModel` options: the `ai` stub, the declared `credential` name, the provider `model` id, and optional `effort` and `fetch`.',
+        members: {
+          ai: 'The worker `env.AI` stub.',
+          credential: 'One declared `<provider>` or `<provider>:<kind>` name.',
+          model: "The model id for the credential's provider.",
+          effort: 'The reasoning effort, medium by default.',
+          fetch: 'The provider transport, for tests.',
+        },
+      },
+      {
         name: 'ModelSource',
         summary:
           'A model, a gateway model id such as `anthropic/claude-opus-4.5`, or a function the SDK calls before every model step. The function may return a promise, and the SDK awaits it before the step.',

@@ -17,6 +17,7 @@ GitHub webhook controllers (`POST /v1/github/hooks/:repo`, `POST /v1/github/app/
 `GET /v1/github/app/callback`, `GET /v1/github/oauth/callback`), `GET /v1/health`, the agent's `GET /healthz`, `GET /mcp-oauth/callback`,
 the public `GET /v1/mcp-icons/:file` (content-addressed MCP server icons, `src/agent/mcp-icons`),
 the public `GET /v1/project-photos/:file` (content-addressed project photos, `src/agent/project-photos`),
+`POST /v1/artifacts-host/credential` (fed by `apps/artifacts-host`, shared-secret authenticated),
 the MCP OAuth client metadata document `GET /oauth/client-metadata.json` with its logo `GET /oauth/atlas-logo.png`,
 and better-auth's `/api/auth/*`.
 

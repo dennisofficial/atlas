@@ -102,6 +102,24 @@ A static page needs no configuration: an `index.html` and any assets in the fold
 
 A push with a build runs `install` when it is set, then `cmd`, and serves `outDir`. A failed build publishes nothing, so the previous version stays live; read the build log on the detail page. A page that needs server code can opt into a Worker with `runtime: "worker"` and a module under `_worker/`.
 
+### AI in a Worker
+
+A Worker can use your own Atlas provider credential instead of a key baked into the bundle. Declare what it may read in `artifact.json`:
+
+```json
+{
+  "runtime": "worker",
+  "worker": { "main": "_worker/index.js" },
+  "ai": { "credentials": ["anthropic:oauth", "gateway"] }
+}
+```
+
+Each entry is `<provider>` or `<provider>:<kind>`, with provider `anthropic`, `openai`, `openrouter`, `inference` or `gateway` and kind `oauth` or `api-key`. Without a kind the artifact follows your active account for that provider; with a kind it uses the active account when it has that kind, otherwise the healthiest and freshest account of that kind. Change your active account in Atlas and the artifact follows on its next call, with no re-push.
+
+The Worker reads one declared name at a time: `await env.AI.credential('anthropic:oauth')` gives the provider credential itself. Call `env.AI.refresh(credential)` when the provider refuses it and `env.AI.rotate(credential)` when the account runs out of quota; the latter moves your active account exactly as a coding session would. The Worker never holds a long-lived secret: the host asks the API for the credential, and the API unseals and refreshes it.
+
+This is deliberate and unguarded: anyone with the artifact URL can make it spend your credential, and visitor traffic on a plan OAuth credential draws your Claude or Codex plan windows.
+
 ## Limits
 
 | Limit | Value |

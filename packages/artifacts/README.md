@@ -6,7 +6,8 @@ route resolution and the file selection. The API and the serving worker agree th
 
 ## Owns
 
-- The `artifact.json` spec (`build`, `serve`, `publish`) and its hash.
+- The `artifact.json` spec (`build`, `serve`, `publish`, `ai`) and its hash.
+- The wire shapes, path, header and error codes for the artifact worker's `env.AI` credential API.
 - The version manifest: entries, size limits and manifest hash.
 - The object-storage keys for the source tree, the route tree and the live route pointer.
 - The route candidates for one request, including the SPA and not-found fallbacks.
@@ -38,6 +39,13 @@ route resolution and the file selection. The API and the serving worker agree th
 - `artifactSpecSchema` validates `artifact.json` (`SPEC_FILE_NAME`). The default runtime is `static`. For `worker`, put `worker.main` under `_worker/` (`WORKER_DIRECTORY`).
 - A `build` needs `cmd` and a relative `outDir` below the artifact root. It uses `node22` and can run `install` first. `timeoutSec` defaults to 300 and accepts 10 through 900.
 - `serve.spa` defaults to `false`. An optional `serve.notFound` names a relative path. Both `publish.include` and `publish.exclude` default to empty lists.
+- `ai.credentials` is a list of `<provider>` or `<provider>:<kind>`. `ai` requires `runtime: "worker"`. The provider is a reachable `EAuthProvider` and the kind is an `EAuthKind` the provider allows. `parseSpec` refuses an unknown provider or a kind the provider does not offer.
+
+### Declare and read artifact AI credentials
+
+- `ARTIFACT_AI_CREDENTIAL_PATH`, `ARTIFACT_AI_CREDENTIAL_HEADER`, `artifactAiCredentialSchema`, `artifactAiCredentialRequestSchema` and `artifactAiCredentialErrorSchema` are the wire contract between `apps/artifacts-host` and the API.
+- `EArtifactAiError` holds the stable codes: `ai-credential-not-declared`, `ai-credential-missing`, `ai-credential-expired`, `ai-rotation-exhausted`, `ai-credential-invalid`, `ai-credential-unauthorized`, `ai-artifact-not-found` and `ai-credential-unavailable`.
+- `aiCredentialsOf(spec)` returns the declared names, and `credentialNameOf(value)` parses one.
 
 ### Check a version
 

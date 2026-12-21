@@ -175,3 +175,13 @@ export {
 
 /** Build an agent from the options and load its thread from the store. */
 export { createAgent } from './create-agent'
+
+/** Build an AI SDK model on an artifact's declared provider credential. */
+export {
+  artifactModel,
+  type ArtifactAi,
+  type ArtifactAiApiKeyCredential,
+  type ArtifactAiCredential,
+  type ArtifactAiOauthCredential,
+  type ArtifactModelArgs,
+} from './artifact-model'

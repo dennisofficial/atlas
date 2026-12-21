@@ -11,11 +11,14 @@ export enum EBuildStatus {
 }
 
 export const storedSpecOf = (spec: ArtifactSpec) => ({
+  runtime: spec.runtime,
+  ...(spec.worker === undefined ? {} : { worker: { main: spec.worker.main } }),
   serve:
     spec.serve.notFound === undefined
       ? { spa: spec.serve.spa }
       : { spa: spec.serve.spa, notFound: spec.serve.notFound },
   publish: { include: [...spec.publish.include], exclude: [...spec.publish.exclude] },
+  ...(spec.ai === undefined ? {} : { ai: { credentials: [...spec.ai.credentials] } }),
 })
 
 export const specOfRow = (spec: ArtifactSpec) => ({

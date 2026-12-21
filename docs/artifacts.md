@@ -190,10 +190,57 @@ sequenceDiagram
 - The Worker id is `<subdomain>:v<version>`, so a new version is a new Worker and the old one is never reused.
 - Its modules are every object under `_route/v<N>/_worker/`, read at load time. A module's type follows its extension: `.js` and `.mjs` are ES modules, `.cjs` is CommonJS, `.json` is data, `.wasm` is a Wasm module, and anything else is text.
 - The Worker runs with compatibility date `2026-11-11` and the `nodejs_compat` flag.
-- Its environment is `STORAGE`, `ASSETS`, `REALTIME` and `ARTIFACT`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `REALTIME` is an RPC stub with `publish(room, data)`. `ARTIFACT` is the subdomain.
+- Its environment is `STORAGE`, `ASSETS`, `REALTIME`, `AI` and `ARTIFACT`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `REALTIME` is an RPC stub with `publish(room, data)`. `AI` is an RPC stub over the artifact owner's provider credential (see below). `ARTIFACT` is the subdomain.
 - Outbound `fetch` is allowed.
 - Files under `_worker/` are never served as static files.
 - The runtime is Cloudflare Dynamic Workers through the `worker_loaders` binding in `wrangler.jsonc`. It is an open beta on Workers Paid, which the account has.
+
+## AI credentials
+
+An artifact worker can use the owner's own provider credential instead of a key baked into its bundle.
+
+```json
+{
+  "runtime": "worker",
+  "worker": { "main": "_worker/index.js" },
+  "ai": { "credentials": ["anthropic:oauth", "openai:oauth", "gateway", "inference"] }
+}
+```
+
+- Each entry is `<provider>` or `<provider>:<kind>`. The provider is an `EAuthProvider`: `anthropic`, `openai`, `openrouter`, `inference` or `gateway`. The kind is `oauth` or `api-key`, and only where the provider offers it.
+- Without a kind the credential follows the active account for that provider. With a kind it uses the active account when that account has the kind, otherwise the healthiest and freshest account of that kind.
+- `ai` needs `runtime: "worker"` and nothing else changes.
+
+The worker reads one declared name at a time:
+
+```js
+const credential = await env.AI.credential('anthropic:oauth')
+const credential = await env.AI.credential('gateway')
+```
+
+An OAuth answer is `{ provider, kind: 'oauth', accountId, accessToken, expiresAt, providerAccountId? }`. An API-key answer is `{ provider, kind: 'api-key', accountId, apiKey }`. A name the live spec did not declare fails.
+- `env.AI.refresh(credential)` forces a fresh OAuth token after the provider refused the one the worker held. It mirrors the agent's credential port: discard the credential and re-issue with the rejected access token.
+- `env.AI.rotate(credential)` moves the active account exactly as the agent does when an account runs out of quota. It answers the next credential, or fails with `ai-rotation-exhausted` when no other account of that provider and kind is left.
+
+Errors carry a stable `code`: `ai-credential-not-declared`, `ai-credential-missing`, `ai-credential-expired`, `ai-rotation-exhausted`, `ai-credential-invalid`, `ai-artifact-not-found` and `ai-credential-unavailable`.
+
+The worker never holds a long-lived secret. `apps/artifacts-host` keeps a shared secret to the API and calls `POST /v1/artifacts-host/credential` (actions `read`, `refresh` and `rotate`). The API resolves the subdomain to its owner, reads the live version's spec, refuses an undeclared name, and unseals the account secret itself. A plan OAuth connection is refreshed and issued by the API's `ModelTokenService`, exactly as it is for coding sessions. The worker's env carries the `AI` stub and neither the shared secret nor `ATLAS_API_ORIGIN`.
+
+`@byatlas/agent-sdk` adds `artifactModel` so a worker does not re-implement provider shaping:
+
+```js
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  ai: env.AI,
+  credential: 'anthropic:oauth',
+  model: 'claude-sonnet-4-5',
+})
+```
+
+It builds an AI SDK `LanguageModel` over a `CredentialPort` backed by `env.AI` (read gives the credential, discard triggers `refresh`). On a credential-scoped quota failure it calls `rotate` and retries once per remaining account, but only before any output has streamed.
+
+The known risks are deliberate and unguarded: anyone with the artifact URL can make it spend the owner's credential, and visitor traffic on a plan OAuth credential draws the owner's Claude or Codex plan windows. A rotation also moves the active account for coding sessions.
 
 ## `artifact.json`
 

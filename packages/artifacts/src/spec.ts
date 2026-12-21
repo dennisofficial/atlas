@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { credentialNameOf } from './ai-credential'
 import { hashOf } from './hash'
 
 export const SPEC_FILE_NAME = 'artifact.json'
@@ -50,6 +51,16 @@ const workerSchema = z.object({
   ),
 })
 
+const aiSchema = z.object({
+  credentials: z
+    .array(z.string())
+    .default([])
+    .refine((values) => values.every((value) => credentialNameOf(value) !== undefined), {
+      message:
+        'ai.credentials entries must be "<provider>" or "<provider>:<kind>" for a reachable provider and an allowed kind',
+    }),
+})
+
 export const artifactSpecSchema = z
   .object({
     runtime: z.enum(['static', 'worker']).default('static'),
@@ -57,10 +68,15 @@ export const artifactSpecSchema = z
     build: buildSchema.optional(),
     serve: serveSchema.prefault({}),
     publish: publishSchema.prefault({}),
+    ai: aiSchema.optional(),
   })
   .refine((spec) => spec.runtime === 'static' || spec.worker !== undefined, {
     message: 'runtime "worker" needs worker.main',
     path: ['worker'],
+  })
+  .refine((spec) => spec.ai === undefined || spec.runtime === 'worker', {
+    message: 'ai needs runtime "worker"',
+    path: ['ai'],
   })
 
 export type ArtifactSpec = z.infer<typeof artifactSpecSchema>

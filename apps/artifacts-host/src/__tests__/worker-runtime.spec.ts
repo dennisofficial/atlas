@@ -101,8 +101,23 @@ describe('worker runtime', () => {
       STORAGE: { binding: 'storage', subdomain: ID },
       ASSETS: { binding: 'assets', subdomain: ID, version: VERSION },
       REALTIME: { binding: 'realtime', subdomain: ID },
+      AI: { binding: 'ai', subdomain: ID },
       ARTIFACT: ID,
     })
+  })
+
+  test('never hands the worker env the artifacts host secret', async () => {
+    const loader = loaderOf()
+    const env = {
+      ...envOf({ bucket: fakeBucketOf(workerFiles()), loader }),
+      ATLAS_API_ORIGIN: 'https://api.byatlas.io',
+      ARTIFACTS_HOST_SECRET: 'super-secret',
+    }
+    await handleRequest({ request: requestOf(), env, stubs: stubsOf() })
+    const serialized = JSON.stringify(loader.code()?.env)
+
+    expect(serialized).not.toContain('super-secret')
+    expect(serialized).not.toContain('ARTIFACTS_HOST_SECRET')
   })
 
   test('injects the storage script into a worker html response', async () => {

@@ -13,7 +13,8 @@
     }
   ],
   "vars": {
-    "ARTIFACT_DOMAIN": "byatlas.site"
+    "ARTIFACT_DOMAIN": "byatlas.site",
+    "ATLAS_API_ORIGIN": "https://api.byatlas.io"
   },
   "r2_buckets": [
     {

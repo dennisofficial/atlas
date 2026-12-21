@@ -26,6 +26,7 @@ export type ArtifactWorkerEnv = {
   STORAGE: unknown
   ASSETS: unknown
   REALTIME: unknown
+  AI: unknown
   ARTIFACT: string
 }
 
@@ -49,6 +50,7 @@ export type ArtifactRuntimeStubs = {
   storage(args: { subdomain: string }): unknown
   assets(args: { subdomain: string; version: number }): unknown
   realtime(args: { subdomain: string }): unknown
+  ai(args: { subdomain: string }): unknown
   room(args: { subdomain: string; room: string }): RoomStub | null
 }
 
@@ -101,6 +103,7 @@ export async function workerCodeOf({
       STORAGE: stubs.storage({ subdomain }),
       ASSETS: stubs.assets({ subdomain, version: route.version }),
       REALTIME: stubs.realtime({ subdomain }),
+      AI: stubs.ai({ subdomain }),
       ARTIFACT: subdomain,
     },
   }

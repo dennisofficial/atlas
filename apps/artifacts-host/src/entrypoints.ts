@@ -1,5 +1,8 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
 
+import type { ArtifactAiCredential, ArtifactAiCredentialRequest } from '@dltech/atlas-artifacts'
+
+import { callArtifactAi } from './ai-credential'
 import { listData, readData, removeData, writeData } from './data-store'
 import type { ArtifactHostEnv } from './env'
 import { createObjectFetcher, createRouteFetcher, type ArtifactBucket } from './route-object'
@@ -17,6 +20,8 @@ export type ArtifactStorageProps = { subdomain: string }
 export type ArtifactAssetsProps = { subdomain: string; version: number }
 
 export type ArtifactRealtimeProps = { subdomain: string }
+
+export type ArtifactAIProps = { subdomain: string }
 
 const bucketOf = (env: ArtifactHostEnv): ArtifactBucket => {
   const bucket = env.ARTIFACTS
@@ -58,6 +63,33 @@ export class ArtifactRealtime extends WorkerEntrypoint<ArtifactHostEnv, Artifact
       subdomain: this.ctx.props.subdomain,
       room,
       data,
+    })
+  }
+}
+
+export class ArtifactAI extends WorkerEntrypoint<ArtifactHostEnv, ArtifactAIProps> {
+  async credential(name: string): Promise<ArtifactAiCredential> {
+    return await this.call({ action: 'read', subdomain: this.ctx.props.subdomain, name })
+  }
+
+  async refresh(credential: ArtifactAiCredential): Promise<ArtifactAiCredential> {
+    return await this.call({ action: 'refresh', subdomain: this.ctx.props.subdomain, credential })
+  }
+
+  async rotate(credential: ArtifactAiCredential, tried?: string[]): Promise<ArtifactAiCredential> {
+    return await this.call({
+      action: 'rotate',
+      subdomain: this.ctx.props.subdomain,
+      credential,
+      ...(tried === undefined ? {} : { tried }),
+    })
+  }
+
+  private async call(request: ArtifactAiCredentialRequest): Promise<ArtifactAiCredential> {
+    return await callArtifactAi({
+      origin: this.env.ATLAS_API_ORIGIN,
+      secret: this.env.ARTIFACTS_HOST_SECRET,
+      request,
     })
   }
 }

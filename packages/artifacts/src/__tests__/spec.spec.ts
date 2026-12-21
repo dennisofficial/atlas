@@ -72,6 +72,35 @@ describe('parseSpec', () => {
   })
 })
 
+describe('parseSpec ai credentials', () => {
+  it('accepts declared credentials for a worker', () => {
+    const spec = parseSpec({
+      runtime: 'worker',
+      worker: { main: '_worker/index.js' },
+      ai: { credentials: ['anthropic:oauth', 'gateway'] },
+    })
+    expect(spec.ai).toEqual({ credentials: ['anthropic:oauth', 'gateway'] })
+  })
+
+  it('requires a worker runtime', () => {
+    expect(() => parseSpec({ ai: { credentials: ['gateway'] } })).toThrow(ArtifactSpecError)
+  })
+
+  it.each([
+    { name: 'an unknown provider', credential: 'typesafe' },
+    { name: 'an unsupported kind', credential: 'gateway:oauth' },
+    { name: 'a malformed name', credential: 'anthropic:oauth:extra' },
+  ])('rejects $name', ({ credential }) => {
+    expect(() =>
+      parseSpec({
+        runtime: 'worker',
+        worker: { main: '_worker/index.js' },
+        ai: { credentials: [credential] },
+      }),
+    ).toThrow(ArtifactSpecError)
+  })
+})
+
 describe('specHash', () => {
   it('is stable across key order', () => {
     const left = parseSpec({

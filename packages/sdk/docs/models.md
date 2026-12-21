@@ -222,6 +222,31 @@ provider reports early. Honour the signal: a `timeoutMs` limit and `interrupt()`
 
 `EFinishReason` is `stop`, `length`, `tool-calls`, `content-filter`, `error` or `other`.
 
+## Artifact AI credentials
+
+`artifactModel` builds a `LanguageModelV4` from a credential that a published artifact declared in `artifact.json` and reads through its worker's `env.AI` stub. It adapts the credential into the model runtime's `CredentialPort`, so Claude-plan OAuth and Codex-plan OAuth get the provider shaping the agent already uses.
+
+```ts
+import { artifactModel } from '@byatlas/agent-sdk'
+
+const model = artifactModel({
+  ai: env.AI,
+  credential: 'anthropic:oauth',
+  model: 'claude-sonnet-4-5',
+  effort: EEffort.Medium,
+})
+```
+
+- `ai` is the worker's `env.AI`: `credential(name)`, `refresh(credential)` and `rotate(credential, tried?)`.
+- `credential` is one `<provider>` or `<provider>:<kind>` name the artifact declared. The provider picks the model runtime adapter; `model` is that provider's model id, and for `gateway` it is the gateway model id.
+- `effort` defaults to `EEffort.Medium`. `fetch` overrides the provider transport, which tests use.
+
+On each model call the helper reads the credential. When the provider refuses it, the runtime's credential retry calls `env.AI.refresh` and retries with the new token. On a credential-scoped quota failure it calls `env.AI.rotate` and retries, once per remaining account, only before output has streamed; when no account is left it rethrows the provider failure.
+
+For a plain API key, skip the helper: `createGateway({ apiKey: (await env.AI.credential('gateway')).apiKey })`.
+
+The types are exported too: `ArtifactAi` is the stub, `ArtifactAiCredential` with its `ArtifactAiOauthCredential` and `ArtifactAiApiKeyCredential` arms is the credential, and `ArtifactModelArgs` is the options shape.
+
 ---
 
 Example: [`examples/switch-models.ts`](../examples/switch-models.ts),
