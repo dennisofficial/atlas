@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 import { killWorkloadBox, removeWorkloadBox, workloadCommand } from '@dltech/atlas-sandbox'
 
@@ -5,9 +6,6 @@ import type { DaemonOpsDeps } from '../deps'
 
 export const MAX_OPEN_TERMINALS = 8
 const KILL_GRACE_MS = 2000
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const signalNameOf = (signal: string | number | null): string | null =>
   typeof signal === 'string' ? signal : null

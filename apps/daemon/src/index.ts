@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 
+import { messageOf } from '@dltech/atlas-core'
 import {
   DAEMON_LINK_PROTOCOL_MIN_VERSION,
   DAEMON_LINK_PROTOCOL_VERSION,
@@ -42,7 +43,7 @@ try {
   token = required({ env, name: 'DAEMON_TOKEN' })
   required({ env, name: 'ATLAS_SANDBOX_NAME' })
 } catch (error) {
-  console.error(error instanceof Error ? error.message : String(error))
+  console.error(messageOf(error))
   process.exit(78)
 }
 delete env.DAEMON_TOKEN

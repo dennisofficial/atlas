@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine'
 
 import { CLOUDFLARED_PATH, PREVIEW_READY_TIMEOUT_MS, type DaemonOpsDeps } from '../deps'
@@ -23,9 +24,7 @@ export const previewsGroup =
         .start()
         .catch((error: unknown) =>
           log(
-            `previews: the tunnel did not come up from the token in the pod: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
+            `previews: the tunnel did not come up from the token in the pod: ${messageOf(error)}`,
           ),
         )
     }

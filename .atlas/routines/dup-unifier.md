@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Use core `messageOf` for remaining exact copies: daemon (7), sandbox, pods, protocol, previews, classifier, sdk, web (`threads/data/message-of` and 3 more), mobile, api, plugins, commands, models, github, trigger, model-runtime. Check each package depends on core first.
+1. Use core `messageOf` for remaining exact copies: sandbox, pods, protocol, previews, classifier, sdk, web (`threads/data/message-of` and 3 more), mobile, api, plugins, commands, models, github, trigger, model-runtime, tools, observability. Check each package depends on core first.
 2. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
 3. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
 4. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
@@ -40,7 +40,7 @@
 - Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
-- Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), TUI via re-export.
+- Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), TUI via re-export.
 
 ## Runs
 
@@ -208,3 +208,12 @@
 - Each local copy mutated to `String(error)` / `JSON.stringify`: all 14 affected cases failed; restored by SHA-256.
 - After the move, core always-stringify → 8 failures, trust-`message` → 6; every site fails both. Restored by SHA-256.
 - `bunx biome check src` in agent has pre-existing `noConfusingVoidType` errors on main (`intake-wake-scheduler`); touched files are clean.
+
+### 2026-12-21
+
+- No open PRs at claim time (#3844 is this run).
+- Backlog 1: the 9 daemon copies (6 named, 3 inline: startup, watch, previews start) → core `messageOf`. Same expression, so the truth table matches for every input.
+- Pinned 7 sites first: new `spawn-failure-messages` spec (git cwd, missing git, missing shell, service log ENOTDIR, missing cloudflared on ensure and stored-token start), exact startup stderr line, `ENOENT: ` prefix in `managed`. Green on main.
+- Each local copy mutated to `String(error)`: every pinned site's spec failed; restored by SHA-256.
+- After the move, core always-stringify → 8 failures across the 3 specs. Restored by SHA-256.
+- Not pinned: watch `reportWatchFailure` and the tunnel restart catch (log-only, no seam). Core spec covers the expression.

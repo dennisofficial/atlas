@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 
+import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 import {
   killWorkloadBox,
@@ -19,9 +20,6 @@ export type ManagedExit = {
 }
 
 type OutputHandler = (bytes: Uint8Array) => void
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const isDirectory = (path: string): boolean => {
   try {

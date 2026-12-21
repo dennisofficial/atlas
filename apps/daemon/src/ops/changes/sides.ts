@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat, readFile, readlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 
 import { ManagedProcess } from '../../process/managed'
@@ -14,9 +15,6 @@ const BASE_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master'] as co
 const COMMIT_SHA = /^[0-9a-f]{40}$/
 
 export type ResolvedSide = { bytes: Uint8Array; hash: string; size: number }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const sideOfBytes = (bytes: Uint8Array): ResolvedSide => ({
   bytes,
