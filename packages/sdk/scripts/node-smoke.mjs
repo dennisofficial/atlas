@@ -25,6 +25,7 @@ import {
   isTruncated,
 } from '@byatlas/agent-sdk/tool-parts'
 import { toolSegmentsOf, toolViewOf } from '@byatlas/agent-sdk/tool-view'
+import { ToolCall, useToolCalls } from '@byatlas/agent-sdk/tool-view/react'
 import { z } from 'zod'
 
 assert.equal(typeof isToolPart, 'function', 'the tool-parts subpath is missing isToolPart')
@@ -37,9 +38,36 @@ assert.equal(
 assert.equal(typeof isTruncated, 'function', 'the tool-parts subpath is missing isTruncated')
 assert.equal(typeof toolViewOf, 'function', 'the tool-view subpath is missing toolViewOf')
 assert.equal(typeof toolSegmentsOf, 'function', 'the tool-view subpath is missing toolSegmentsOf')
+assert.equal(typeof useToolCalls, 'function', 'the tool-view react subpath is missing useToolCalls')
+assert.equal(typeof ToolCall.Root, 'function', 'the tool-view react subpath is missing ToolCall')
 
 const [installedDir, canonicalDocsDir] = process.argv.slice(2)
 assert.ok(installedDir && canonicalDocsDir, 'Pass the installed package and the canonical docs dir')
+
+const manifest = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8'))
+assert.ok(manifest.exports['./tool-view/react-native'], 'the react-native subpath is missing')
+assert.ok(manifest.peerDependenciesMeta?.react?.optional, 'react must be an optional peer')
+assert.ok(
+  manifest.peerDependenciesMeta?.['react-native']?.optional,
+  'react-native must be optional',
+)
+for (const name of [
+  'headless.md',
+  'tool-view.md',
+  'headless-react.md',
+  'headless-react-native.md',
+]) {
+  assert.ok(
+    readFileSync(join(installedDir, 'docs', name), 'utf8').startsWith('# '),
+    `${name} is missing`,
+  )
+}
+for (const name of ['headless-react.tsx', 'headless-react-native.tsx']) {
+  assert.ok(
+    readFileSync(join(installedDir, 'examples', name), 'utf8').length > 0,
+    `${name} is missing`,
+  )
+}
 
 const markdown = (dir) =>
   readdirSync(dir)

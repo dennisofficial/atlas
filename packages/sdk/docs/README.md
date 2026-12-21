@@ -8,6 +8,7 @@
 
 - **Coding agent:** [Add file and shell tools](./tools.md#prebuilt-tools), [run them in a sandbox](./sandbox.md), [turn on the coding plugins](./plugins.md#ready-made-plugins), [ask before a tool runs](./durable.md#ask-before-a-tool-runs) and [limit the turn](./durable.md#stop-conditions-and-output).
 - **Chat app:** [Build a web chatbot](./web-chat.md), [stream approvals through Vercel AI SDK UI](./ai-sdk.md#send-an-answer-from-react), [draw a saved or remote run](./ui-stream.md) and [read committed events](./events.md) after a reconnect.
+- **Tool UI:** [Draw tool calls](./tool-parts.md) with the readers, or build the rows from [headless parts](./headless.md) that own the open state, the approvals and the accessibility.
 - **Team chat bot:** [Answer Slack mentions with your agent](./chat.md) through the Chat SDK, with streamed replies and an Approve button.
 - **Document assistant:** [Send a screenshot or PDF](./conversations.md#send-an-image-or-a-file) and [get a typed result](./controls.md#get-a-typed-result).
 - **Automated workflow:** [Choose which tools can run](./controls.md#decide-which-tools-can-run), [set a budget](./controls.md#bound-a-turn) and [handle a failed turn](./troubleshooting.md).
@@ -16,7 +17,7 @@
 
 ## Choose an entry point
 
-Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`, and the eve adapter from `@byatlas/agent-sdk/sandbox/eve`. Test helpers come from `@byatlas/agent-sdk/testing`.
+Import `createAgent` from `@byatlas/agent-sdk`. The same entry point exports the model, event, tool, plugin and storage contracts. Only `bashTool`, `fileTools` and `PathOutsideRootError` come from `@byatlas/agent-sdk/tools`. Sandbox providers come from `@byatlas/agent-sdk/sandbox`, the Vercel provider from `@byatlas/agent-sdk/sandbox/vercel`, and the eve adapter from `@byatlas/agent-sdk/sandbox/eve`. Test helpers come from `@byatlas/agent-sdk/testing`. The tool-call view model comes from `@byatlas/agent-sdk/tool-view`, and the unstyled web and native parts from `@byatlas/agent-sdk/tool-view/react` and `@byatlas/agent-sdk/tool-view/react-native`.
 
 For the exact version you installed, read `node_modules/@byatlas/agent-sdk/docs/reference.md`. It documents the root entry point, and one page per subpath covers the rest: `reference-tools.md`, `reference-sandbox.md`, `reference-sandbox-vercel.md`, `reference-sandbox-eve.md`, `reference-workflow.md`, `reference-remote.md`, `reference-folder.md` and `reference-chat.md`. The guides and complete examples also ship in the package, under `docs/` and `examples/`.
 
@@ -28,6 +29,14 @@ To keep the prompt, the model and the tools in files, [put the agent in a folder
 - [Draw tool calls](./tool-parts.md): narrow a live part or a stored row to its tool, title a group and read an edit diff.
 - [Run the agent in one process and draw it in another](./remote.md): post the events, receive them, and run the loop in a sandbox with stored events and a pushed inbox.
 - [Keep secrets out of the store and the screen](./redaction.md): redact text, tool input and tool output before the store, the UI and the wire.
+
+## Headless components
+
+Build the tool rows yourself, with the data and the behaviour already done. The parts carry no styles and no wording.
+- [Headless tool calls](./headless.md). What headless means, the install, and which entry point to use.
+- [The tool view model](./tool-view.md). `toolViewOf`, the typed target and measure, the detail, the counts and your own wording. Any framework or the server.
+- [React parts](./headless-react.md). The parts, their props and `data-*` attributes, `asChild`, open state, approvals, styling and accessibility.
+- [React Native parts](./headless-react-native.md). The same list on `View`, `Text` and `Pressable`.
 
 ## Plugins
 
