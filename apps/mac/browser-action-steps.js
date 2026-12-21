@@ -1,5 +1,5 @@
 import { clickAt, clickHeadOf, clickSettingsOf, hoverAt } from './browser-action-click.js'
-import { dragTo } from './browser-action-drag.js'
+import { dragSourceOf, dragTo } from './browser-action-drag.js'
 import { historyAction } from './browser-action-history.js'
 import { clearText, insertText, pointOf, scrollBy, typeText } from './browser-action-input.js'
 import { pressKey } from './browser-action-keys.js'
@@ -198,7 +198,15 @@ export const dragAction = ({ webContents, input, signal, onPointer, animate, obs
         toRef === undefined
           ? { ...(await pointOf({ webContents, x: input?.toX, y: input?.toY, signal })) }
           : await refPointOf({ webContents, ref: toRef, signal })
-      await dragTo({ webContents, from, to, signal, onPointer, animate })
+      await dragTo({
+        webContents,
+        from,
+        to,
+        signal,
+        onPointer,
+        animate,
+        draggable: await dragSourceOf({ webContents, ref: fromRef, point: from, signal }),
+      })
       const head = `Dragged ${pointNameOf({ ref: fromRef, point: from })} to ${pointNameOf({ ref: toRef, point: to })}.`
       return {
         message: await messageAfterAction({ webContents, signal, head, before, watch, observe }),

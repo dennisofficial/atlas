@@ -154,6 +154,11 @@ export const runToolChecks = async ({ webContents, runOne, runCall, base }) => {
     ok: html5.ok,
     message: html5.message,
     dropped: await valueOf(webContents, 'window.html5Dropped'),
+    text: await waitUntil({
+      webContents,
+      script: "document.getElementById('out').textContent",
+      accept: (value) => value === 'dropped card',
+    }),
   }
 
   await clickRun(call, refs.late)

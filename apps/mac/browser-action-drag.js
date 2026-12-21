@@ -1,12 +1,18 @@
 import { BrowserActionError, createGuard } from './browser-action-page.js'
 import { announce, dispatchAt, leadDelay, movePointer } from './browser-action-input.js'
+import { draggablePointOf, draggableRefOf } from './browser-action-draggable.js'
 import { dragInterceptOf } from './browser-cdp-drag.js'
 
 const STEPS = 10
 
+const DROP_WAIT_MS = 1000
+
 const sessionOf = (point) => point.input?.sessionId
 
 const mixedFramesOf = ({ from, to }) => (sessionOf(from) ?? 'main') !== (sessionOf(to) ?? 'main')
+
+const localTargetOf = (point) =>
+  point.input === undefined ? { x: point.x, y: point.y } : { x: point.input.x, y: point.input.y }
 
 const localOf = ({ from, to, progress }) => {
   if (from.input === undefined || to.input === undefined) return {}
@@ -30,16 +36,26 @@ export const dragPath = ({ from, to, steps = STEPS }) =>
     pointBetween({ from, to, progress: (index + 1) / steps }),
   )
 
-export const dragTo = async ({ webContents, from, to, signal, onPointer, animate }) => {
+export const dragSourceOf = async ({ webContents, ref, point, signal }) => {
+  if (ref !== undefined) return draggableRefOf({ webContents, ref })
+  return draggablePointOf({ webContents, point, signal })
+}
+
+export const dragTo = async ({ webContents, from, to, signal, onPointer, animate, draggable }) => {
   if (mixedFramesOf({ from, to })) {
     throw new BrowserActionError('Drag between frames is not supported')
   }
   const guard = createGuard({ webContents, signal })
-  const cancelPoint = to.input === undefined ? to : to.input
+  const target = localTargetOf(to)
   let intercept
+  let dropped = false
   try {
     guard.check()
-    intercept = await dragInterceptOf({ webContents, sessionId: sessionOf(from) })
+    intercept = await dragInterceptOf({
+      webContents,
+      sessionId: sessionOf(from),
+      waitMs: draggable === true ? DROP_WAIT_MS : 0,
+    })
     const start = {
       x: from.x,
       y: from.y,
@@ -68,6 +84,8 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
         })
       }
       guard.check()
+      dropped = await intercept.completeAt(target)
+      guard.check()
       await dispatchAt({
         webContents,
         type: 'mouseUp',
@@ -83,7 +101,7 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
   } finally {
     guard.release()
     if (intercept !== undefined) {
-      await intercept.cancelAt(cancelPoint)
+      if (!dropped) await intercept.cancelAt(target)
       await intercept.release()
     }
   }

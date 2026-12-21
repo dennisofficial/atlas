@@ -31,7 +31,9 @@ export const expectToolReport = (tools) => {
   expect(tools.drag.message.startsWith(`Dragged ${tools.refs.slider}`)).toBe(true)
   expect(tools.drag.value).toBeGreaterThan(0)
   expect(tools.html5.ok).toBe(true)
-  expect(tools.html5.dropped).toBe(false)
+  expect(tools.html5.dropped).toBe(true)
+  expect(tools.html5.text).toBe('dropped card')
+  expect(tools.html5.message).toContain('dropped card')
 
   expect(tools.wait.text.ok).toBe(true)
   expect(tools.wait.text.message).toMatch(/^Waited \d+ ms for text "Arrived later"\./)

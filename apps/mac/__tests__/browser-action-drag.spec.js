@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { dragPath } from '../browser-action-drag.js'
+import { dragPath, dragTo } from '../browser-action-drag.js'
 import { emitCdp, signInContents } from './browser-action-fixture.js'
+import { cdpDefaultOf } from './browser-action-fixture-cdp.js'
 
 const refOf = (message, pattern) => new RegExp(pattern).exec(message)?.[1]
 
@@ -102,20 +103,115 @@ describe('drag', () => {
     expect(result).toEqual({ ok: false, message: 'Drag between frames is not supported' })
   })
 
-  test('cancels a drag the page started so the next action keeps its input', async () => {
+  test('completes an intercepted drag at the drop point, then releases the mouse', async () => {
     const fake = signInContents()
     const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
     intercepting({ fake, data })
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
+      animate: false,
+    })
+    expect(result.ok).toBe(true)
+    expect(cdpOfMethod(fake.state, 'Input.dispatchDragEvent').map((call) => call.params)).toEqual([
+      { type: 'dragEnter', x: 200, y: 110, data },
+      { type: 'dragOver', x: 200, y: 110, data },
+      { type: 'drop', x: 200, y: 110, data },
+    ])
+    expect(fake.state.inputs.at(-1)).toMatchObject({ type: 'mouseUp', x: 200, y: 110 })
+    const toggles = cdpOfMethod(fake.state, 'Input.setInterceptDrags')
+    expect(toggles.map((call) => call.params.enabled)).toEqual([true, false])
+  })
+
+  test('dispatches the drop in the frame-local viewport of the frame session', async () => {
+    const fake = signInContents()
+    const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
+    intercepting({ fake, data })
+    const from = { x: 120, y: 240, input: { sessionId: 'S3', x: 20, y: 40 } }
+    const to = { x: 420, y: 300, input: { sessionId: 'S3', x: 200, y: 110 } }
+    await dragTo({ webContents: fake.contents, from, to, animate: false })
+    const drops = cdpOfMethod(fake.state, 'Input.dispatchDragEvent')
+    expect(
+      drops.map((call) => [call.params.type, call.params.x, call.params.y, call.sessionId]),
+    ).toEqual([
+      ['dragEnter', 200, 110, 'S3'],
+      ['dragOver', 200, 110, 'S3'],
+      ['drop', 200, 110, 'S3'],
+    ])
+  })
+
+  test('waits for the drop of a draggable source that starts late', async () => {
+    const fake = signInContents()
+    const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
+    fake.state.cdp = (call) => {
+      if (call.method === 'Input.setInterceptDrags' && call.params.enabled === true)
+        setTimeout(
+          () => emitCdp({ state: fake.state, method: 'Input.dragIntercepted', params: { data } }),
+          80,
+        )
+      return {}
+    }
+    const from = { x: 80, y: 300 }
+    const to = { x: 440, y: 300 }
+    await dragTo({ webContents: fake.contents, from, to, animate: false, draggable: true })
+    expect(
+      cdpOfMethod(fake.state, 'Input.dispatchDragEvent').map((call) => call.params.type),
+    ).toEqual(['dragEnter', 'dragOver', 'drop'])
+  })
+
+  test('completes the drop of a draggable ref', async () => {
+    const fake = signInContents()
+    const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
+    const base = cdpDefaultOf(fake.state)
+    fake.state.cdp = (call) => {
+      const declaration = call.params.functionDeclaration ?? ''
+      if (call.method === 'Runtime.callFunctionOn' && declaration.includes('atlasDraggable')) {
+        const check = new Function(`return (${declaration})`)()
+        const element = { draggable: true, closest: () => element }
+        return { result: { value: check.call(element) } }
+      }
+      if (call.method === 'Input.setInterceptDrags' && call.params.enabled === true)
+        queueMicrotask(() =>
+          emitCdp({ state: fake.state, method: 'Input.dragIntercepted', params: { data } }),
+        )
+      return base(call)
+    }
+    const snapshot = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'snapshot' },
+    })
+    const ref = refOf(snapshot.message, 'button "Sign in" @(e\\d+)')
+    fake.state.point = { x: 120, y: 240 }
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'drag', ref, toX: 300, toY: 320 },
+      animate: false,
+    })
+    expect(result.ok).toBe(true)
+    expect(
+      cdpOfMethod(fake.state, 'Input.dispatchDragEvent').map((call) => call.params.type),
+    ).toEqual(['dragEnter', 'dragOver', 'drop'])
+  })
+
+  test('cancels an intercepted drag whose drop the page rejects', async () => {
+    const fake = signInContents()
+    const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
+    intercepting({ fake, data })
+    const answer = fake.state.cdp
+    fake.state.cdp = (call) => {
+      answer(call)
+      if (call.method === 'Input.dispatchDragEvent' && call.params.type === 'drop')
+        return new Error('Not attached to a drag')
+      return {}
+    }
     await runBrowserAction({
       webContents: fake.contents,
       input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
       animate: false,
     })
-    const cancels = cdpOfMethod(fake.state, 'Input.dispatchDragEvent')
-    expect(cancels).toHaveLength(1)
-    expect(cancels[0].params).toEqual({ type: 'dragCancel', x: 200, y: 110, data })
-    const toggles = cdpOfMethod(fake.state, 'Input.setInterceptDrags')
-    expect(toggles.map((call) => call.params.enabled)).toEqual([true, false])
+    const types = cdpOfMethod(fake.state, 'Input.dispatchDragEvent').map((call) => call.params.type)
+    expect(types).toEqual(['dragEnter', 'dragOver', 'drop', 'dragCancel'])
+    expect(fake.state.inputs.at(-1)).toMatchObject({ type: 'mouseUp', x: 200, y: 110 })
   })
 
   test('leaves the drag alone when the page starts none', async () => {
