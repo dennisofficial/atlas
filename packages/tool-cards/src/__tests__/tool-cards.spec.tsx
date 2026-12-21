@@ -180,4 +180,10 @@ describe('ToolGroupCard', () => {
     expect(document.body.textContent).toContain('Read 1 file, ran 1 command')
     expect(document.body.querySelector('[aria-label="1 failed"]')).not.toBeNull()
   })
+
+  it('adds the measure without the formatter leading comma', () => {
+    render(<ToolGroupCard views={[aReadView({ gather: EGather.Read, metric: 1 })]} />)
+    expect(document.body.textContent).toContain('1 file')
+    expect(document.body.textContent).not.toContain(' ,')
+  })
 })
