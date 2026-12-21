@@ -427,6 +427,31 @@
   {
     "ref": {
       "providerId": "inference",
+      "modelId": "deepseek-v4.1-flash-1214-fast"
+    },
+    "label": "deepseek-v4.1-flash-1214-fast",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.28,
+      "outputPerMillion": 1.1
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
       "modelId": "deepseek-v4.1-flash-with-ads"
     },
     "label": "deepseek-v4.1-flash-with-ads",
