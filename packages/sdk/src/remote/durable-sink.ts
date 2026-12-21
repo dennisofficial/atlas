@@ -70,19 +70,25 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const counters = { batches: 0, events: 0, failed: 0, dropped: 0 }
   let started = false
 
-  const startCursor = async (): Promise<void> => {
+  const startCursor = (): void | Promise<void> => {
     if (started) return
     started = true
-    const resumed =
-      options.startCursor ??
-      (options.checkpoint === undefined
-        ? undefined
-        : await options.checkpoint.read().catch(() => undefined)) ??
-      (options.highWater === undefined
-        ? undefined
-        : await options.highWater().catch(() => undefined))
-    if (typeof resumed === 'number' && Number.isSafeInteger(resumed) && resumed > cursor)
-      cursor = resumed
+    if (options.startCursor !== undefined) {
+      if (options.startCursor > cursor) cursor = options.startCursor
+      return
+    }
+    if (options.checkpoint === undefined && options.highWater === undefined) return
+    return (async () => {
+      const resumed =
+        (options.checkpoint === undefined
+          ? undefined
+          : await options.checkpoint.read().catch(() => undefined)) ??
+        (options.highWater === undefined
+          ? undefined
+          : await options.highWater().catch(() => undefined))
+      if (typeof resumed === 'number' && Number.isSafeInteger(resumed) && resumed > cursor)
+        cursor = resumed
+    })()
   }
 
   const remember = (value: number): void => {
@@ -138,7 +144,8 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     )
 
   const rowsAfter = async (): Promise<readonly DurableLogRow[]> => {
-    await startCursor()
+    const resumed = startCursor()
+    if (resumed !== undefined) await resumed
     const rows = await options.agent.history({ after: cursor })
     const remaining = rows.filter((row) => row.seq > cursor)
     pending = remaining.length
@@ -146,7 +153,8 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   }
 
   const tailPending = async (): Promise<void> => {
-    await startCursor()
+    const resumed = startCursor()
+    if (resumed !== undefined) await resumed
     const rows = await options.agent.history({ after: cursor })
     pending = rows.filter((row) => row.seq > cursor).length
   }
