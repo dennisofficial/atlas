@@ -21,6 +21,7 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { noticeChunkOf } from './stream-notice'
+import { iteratorOf } from './event-iterator'
 import { eventPolicyMarkOf } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
@@ -247,26 +248,15 @@ const handle = (args: {
   ]
 }
 
-const iteratorOf = (
-  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
-): AsyncIterator<{ type: string }> => {
-  if (Symbol.asyncIterator in events)
-    return (events as AsyncIterable<{ type: string }>)[Symbol.asyncIterator]()
-  const iterator = (events as Iterable<{ type: string }>)[Symbol.iterator]()
-  return {
-    next: async () => iterator.next(),
-    return: async () => iterator.return?.() ?? { done: true, value: undefined },
-  }
-}
-
-/** Map a live event iterable to UI message chunks, ending when the iterable ends. */
-export const liveStream = (
-  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
-  options: UiStreamOptions,
-): ReadableStream<UIMessageChunk> => {
+const projectedStream = (args: {
+  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>
+  options: UiStreamOptions
+  flushAtEnd: boolean
+}): ReadableStream<UIMessageChunk> => {
+  const { options } = args
   const state = emptyState()
   const stream = textStreamOf(options.redact)
-  const iterator = iteratorOf(events)
+  const iterator = iteratorOf(args.events)
   let cancelled = false
   return new ReadableStream<UIMessageChunk>({
     async start(controller) {
@@ -279,7 +269,7 @@ export const liveStream = (
           if (next.done === true) break
           emit(handle({ state, item: next.value, options, stream }))
         }
-        emit(handle({ state, item: { type: 'turn-end' }, options, stream }))
+        if (args.flushAtEnd) emit(handle({ state, item: { type: 'turn-end' }, options, stream }))
         controller.close()
       } catch (error) {
         controller.error(error)
@@ -291,3 +281,14 @@ export const liveStream = (
     },
   })
 }
+
+/** Map a live event iterable to UI message chunks, ending when the iterable ends. */
+export const liveStream = (
+  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
+  options: UiStreamOptions,
+): ReadableStream<UIMessageChunk> => projectedStream({ events, options, flushAtEnd: true })
+
+export const logPrefixStream = (
+  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
+  options: UiStreamOptions,
+): ReadableStream<UIMessageChunk> => projectedStream({ events, options, flushAtEnd: false })

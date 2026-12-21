@@ -26,6 +26,7 @@ export {
   resumeFromOf,
   resumePointOf,
   type ResumableUiChunk,
+  type ResumableUiSource,
   type ResumableUiStreamOptions,
   type ResumePoint,
 } from './vercel/resume-stream'

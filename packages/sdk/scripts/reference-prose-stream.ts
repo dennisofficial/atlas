@@ -50,17 +50,19 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'resumableUIMessageStream',
         members: {
-          events: 'Stored thread rows as an array, or a live or remote event iterable.',
+          events:
+            'The whole event log as an async iterable, such as `eventSource({ stored, live })`. An array of thread rows throws `SdkInputError`.',
           options:
             'What to include, the redactor, and the resume point the page sent back. A resume point replays the whole log and sends chunks from that position.',
         },
         summary:
-          'Turn a whole event log into UI message chunks that each carry the position of the message they belong to. The stream is a pure projection of the log, so a reconnect from any position rebuilds the same message.',
+          'Turn a whole event log into UI message chunks that each carry the position of the message they belong to. The stream is a prefix-stable projection of the log: it holds a queued user marker until a message opens and adds no end-of-stream chunks, so a reconnect from any position rebuilds the same message. Use it for the reconnect `GET`, not for the `POST` that sends a message.',
       },
       {
         name: 'resumableUIMessageStreamResponse',
         members: {
-          events: 'Stored thread rows as an array, or a live or remote event iterable.',
+          events:
+            'The whole event log as an async iterable, such as `eventSource({ stored, live })`. An array of thread rows throws `SdkInputError`.',
           options: 'What to include, the redactor, and the resume point the page sent back.',
         },
         summary:
@@ -86,6 +88,11 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
         },
       },
       {
+        name: 'ResumableUiSource',
+        summary:
+          'What the resumable helpers read: the events of one stream in log order, as an async iterable such as `eventSource({ stored, live })`.',
+      },
+      {
         name: 'resumeFromOf',
         members: {
           request:
@@ -97,8 +104,9 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'resumePointOf',
         members: {
-          events: 'Stored thread rows as an array, or a live or remote event iterable.',
-          options: 'What to include, the thread status for a replay, and the redactor.',
+          events:
+            'The stored events as a finite async iterable, such as `eventSource({ stored })`. An array of thread rows throws `SdkInputError`.',
+          options: 'What to include and the redactor: pass the same options as the stream route.',
         },
         summary:
           'Read a finite log to its end and return the messages a reload draws, plus the start of the last one: the page shows `messages` and reconnects with `resumeFrom`, which replaces that last message.',

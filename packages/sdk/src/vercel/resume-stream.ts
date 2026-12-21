@@ -3,7 +3,13 @@ import type { UIMessage, UIMessageChunk } from 'ai'
 
 import { SdkInputError } from '../errors'
 import { advanceMessageIdentity, startOfStream, type MessageIdentity } from '../message-identity'
-import { toUIMessageStream, type UiStreamOptions, type UiStreamSource } from './ui-stream'
+import { logPrefixStream } from './live-stream'
+import type { UiStreamOptions } from './ui-stream'
+
+/** The events of one stream in log order, such as `eventSource({ stored, live })`. */
+export type ResumableUiSource = AsyncIterable<{ type: string }>
+
+const OPENING_MESSAGE_ID = 'atlas-stream-start'
 
 export type ResumableUiStreamOptions = UiStreamOptions & {
   /** The resume point the page sent back: the stream starts again at the message that began there. */
@@ -40,6 +46,27 @@ const resumeFromOption = (resumeFrom: number | undefined): number => {
   return resumeFrom
 }
 
+const prefixStableChunks = (args: {
+  events: ResumableUiSource
+  options: UiStreamOptions
+}): ReadableStream<UIMessageChunk> => {
+  if (Array.isArray(args.events))
+    throw new SdkInputError(
+      'a resumable stream needs the event log as an async iterable, such as eventSource({ stored, live }); an array of thread rows is not resumable',
+    )
+  let opened = false
+  return logPrefixStream(args.events, args.options).pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform(chunk, controller) {
+        if (!opened && (chunk.type !== 'start' || chunk.messageId === undefined))
+          controller.enqueue({ type: 'start', messageId: OPENING_MESSAGE_ID })
+        opened = true
+        controller.enqueue(chunk)
+      },
+    }),
+  )
+}
+
 const numberedChunks = (args: {
   source: ReadableStream<UIMessageChunk>
   resumeFrom: number
@@ -64,13 +91,12 @@ const numberedChunks = (args: {
  * start, which is the replay `useChat` and `readUIMessageStream` already understand.
  */
 export const resumableUIMessageStream = (
-  events: UiStreamSource,
+  events: ResumableUiSource,
   options: ResumableUiStreamOptions = {},
-): ReadableStream<ResumableUiChunk> =>
-  numberedChunks({
-    source: toUIMessageStream(events, options),
-    resumeFrom: resumeFromOption(options.resumeFrom),
-  })
+): ReadableStream<ResumableUiChunk> => {
+  const resumeFrom = resumeFromOption(options.resumeFrom)
+  return numberedChunks({ source: prefixStableChunks({ events, options }), resumeFrom })
+}
 
 const encodedFrames = (stream: ReadableStream<ResumableUiChunk>): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder()
@@ -89,7 +115,7 @@ const encodedFrames = (stream: ReadableStream<ResumableUiChunk>): ReadableStream
 
 /** The resumable stream as a ready `Response`, one `id:` frame per chunk and a final `[DONE]`. */
 export const resumableUIMessageStreamResponse = (
-  events: UiStreamSource,
+  events: ResumableUiSource,
   options: ResumableUiStreamOptions = {},
 ): Response =>
   new Response(encodedFrames(resumableUIMessageStream(events, options)), {
@@ -133,9 +159,9 @@ const readChunks = async (
  * one: the page shows `messages` and reconnects with `resumeFrom`, which replaces that last message.
  */
 export const resumePointOf = async (
-  events: UiStreamSource,
+  events: ResumableUiSource,
   options: UiStreamOptions = {},
 ): Promise<ResumePoint> => {
-  const { chunks, identity } = await readChunks(toUIMessageStream(events, options))
+  const { chunks, identity } = await readChunks(prefixStableChunks({ events, options }))
   return { messages: await messagesOfChunks(chunks), resumeFrom: identity.resumeFrom }
 }

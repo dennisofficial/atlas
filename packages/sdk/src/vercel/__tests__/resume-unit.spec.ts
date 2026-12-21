@@ -10,7 +10,7 @@ import {
   resumableUIMessageStreamResponse,
   resumePointOf,
 } from '../resume-stream'
-import { assistant, framesOf, messagesOf, user } from './resume-fixture'
+import { assistant, framesOf, messagesOf, turnEnd, user } from './resume-fixture'
 
 const advance = (chunks: readonly UIMessageChunk[]): number[] => {
   let identity = startOfStream()
@@ -94,7 +94,16 @@ describe('resumeFromOf', () => {
 describe('resumableUIMessageStream', () => {
   test('refuses a negative or non-integer resumeFrom', () => {
     for (const resumeFrom of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])
-      expect(() => resumableUIMessageStream([], { resumeFrom })).toThrow(SdkInputError)
+      expect(() => resumableUIMessageStream(eventSource({ stored: [] }), { resumeFrom })).toThrow(
+        SdkInputError,
+      )
+  })
+
+  test('refuses an array of thread rows, whose projection is not prefix-stable', () => {
+    const rows = Object.assign([], {
+      [Symbol.asyncIterator]: eventSource({ stored: [] })[Symbol.asyncIterator],
+    })
+    expect(() => resumableUIMessageStream(rows)).toThrow(SdkInputError)
   })
 
   test('sends only the frames at or after the resume point, each with its message start', async () => {
@@ -130,7 +139,25 @@ describe('resumePointOf', () => {
   })
 
   test('returns no messages and zero for a log that draws nothing', async () => {
-    expect(await resumePointOf([])).toEqual({ messages: [], resumeFrom: 0 })
+    expect(await resumePointOf(eventSource({ stored: [] }))).toEqual({
+      messages: [],
+      resumeFrom: 0,
+    })
+  })
+
+  test('draws nothing for a user message that waits for its first reply', async () => {
+    expect(
+      await resumePointOf(eventSource({ stored: [user(1)] }), { includeUserMessages: true }),
+    ).toEqual({ messages: [], resumeFrom: 0 })
+  })
+
+  test('opens a message with a fixed id when the log draws a part before any start', async () => {
+    const frames = await framesOf({
+      rows: [user(1), turnEnd(2)],
+      options: { includeUserMessages: true },
+    })
+    expect(frames[0]?.chunk).toEqual({ type: 'start', messageId: 'atlas-stream-start' })
+    expect(frames[1]?.chunk.type).toBe('data-user-message')
   })
 })
 

@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test'
-import { AbstractChat, type ChatState, type ChatStatus, type UIMessage } from 'ai'
 
-import type { RemoteStoredEvent } from '../types'
-import { ResumableChatTransport } from '../resumable-chat-transport'
 import { eventSource } from '../source'
-import { resumableUIMessageStreamResponse, resumePointOf } from '../../vercel/resume-stream'
+import type { RemoteStoredEvent } from '../types'
+import { resumePointOf } from '../../vercel/resume-stream'
 import type { UiStreamOptions } from '../../vercel/ui-chunks'
 import {
   assistant,
@@ -16,40 +14,8 @@ import {
   storedRow,
   turnEnd,
   user,
-  type Frame,
 } from '../../vercel/__tests__/resume-fixture'
-
-class MemoryChatState<MESSAGE extends UIMessage> implements ChatState<MESSAGE> {
-  status: ChatStatus = 'ready'
-  error: Error | undefined
-  messages: MESSAGE[]
-
-  constructor(messages: MESSAGE[] = []) {
-    this.messages = messages
-  }
-
-  pushMessage = (message: MESSAGE): void => {
-    this.messages = [...this.messages, this.snapshot(message)]
-  }
-
-  popMessage = (): void => {
-    this.messages = this.messages.slice(0, -1)
-  }
-
-  replaceMessage = (index: number, message: MESSAGE): void => {
-    this.messages = this.messages.map((current, at) =>
-      at === index ? this.snapshot(message) : current,
-    )
-  }
-
-  snapshot = <T>(value: T): T => structuredClone(value)
-}
-
-class MemoryChat<MESSAGE extends UIMessage> extends AbstractChat<MESSAGE> {
-  constructor(init: ConstructorParameters<typeof AbstractChat<MESSAGE>>[0]) {
-    super(init)
-  }
-}
+import { baselineOf, chatOf, frameEnds, serverBytes, storeServer } from './chat-fixture'
 
 const chatRows: RemoteStoredEvent[] = [
   assistant(1, 'before'),
@@ -90,96 +56,23 @@ const chatOptions = {
   redact: (value) => value,
 } satisfies UiStreamOptions
 
-const serverText = (options: UiStreamOptions): Promise<string> =>
-  resumableUIMessageStreamResponse(eventSource({ stored: chatRows }), options).text()
+const store = { rows: chatRows, options: chatOptions }
 
-const bytesBody = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
-  new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(bytes)
-      controller.close()
-    },
-  })
-
-const cutBody = (bytes: Uint8Array, cut: number): ReadableStream<Uint8Array> =>
-  new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(bytes.slice(0, cut))
-    },
-    pull(controller) {
-      controller.error(new TypeError('network error'))
-    },
-  })
-
-type Fake = { fetch: typeof fetch; requests: Request[] }
-
-const fakeFetch = (body: (request: Request) => ReadableStream<Uint8Array>): Fake => {
-  const requests: Request[] = []
-  const handler = async (input: Request | string | URL, init?: RequestInit): Promise<Response> => {
-    const request = input instanceof Request ? input : new Request(String(input), init)
-    requests.push(request)
-    return new Response(body(request), {
-      status: 200,
-      headers: { 'content-type': 'text/event-stream' },
-    })
-  }
-  return { fetch: handler as typeof fetch, requests }
-}
-
-const chatOf = (args: {
-  fake: Fake
-  resumeFrom?: number | undefined
-  messages?: UIMessage[] | undefined
-}): { chat: MemoryChat<UIMessage>; transport: ResumableChatTransport } => {
-  const transport = new ResumableChatTransport({
-    api: 'https://atlas.test/api/chat',
-    fetch: args.fake.fetch,
-    ...(args.resumeFrom === undefined ? {} : { resumeFrom: args.resumeFrom }),
-  })
-  const state = new MemoryChatState<UIMessage>(args.messages ?? [])
-  return { chat: new MemoryChat<UIMessage>({ transport, state }), transport }
-}
-
-const frameEnds = (text: string): number[] => {
-  const ends: number[] = []
-  let index = text.indexOf('\n\n')
-  while (index >= 0) {
-    ends.push(index + 2)
-    index = text.indexOf('\n\n', index + 2)
-  }
-  return ends
-}
-
-const lastResumeOf = (frames: readonly Frame[]): number => frames.at(-1)?.id ?? 0
-
-const baselineOf = async (bytes: Uint8Array): Promise<UIMessage[]> => {
-  const fake = fakeFetch(() => bytesBody(bytes))
-  const { chat } = chatOf({ fake })
-  await chat.resumeStream()
-  return chat.messages
-}
-
-test('a resume reads every message the server render returned', async () => {
-  const bytes = new TextEncoder().encode(await serverText(chatOptions))
+test('a resume reads every message the stream draws', async () => {
   const frames = await framesOf({ rows: chatRows, options: chatOptions })
-  expect(await baselineOf(bytes)).toEqual(await messagesOf(frames))
-  expect(lastResumeOf(frames)).toBeGreaterThan(0)
+  expect(await baselineOf(store)).toEqual(await messagesOf(frames))
+  expect(frames.at(-1)?.id ?? 0).toBeGreaterThan(0)
 })
 
-test('a reconnect at every frame cut rebuilds the chat through Last-Event-ID', async () => {
-  const bytes = new TextEncoder().encode(await serverText(chatOptions))
-  const expected = await baselineOf(bytes)
-  const text = new TextDecoder().decode(bytes)
-  const ends = frameEnds(text)
+test('a reconnect at every cut rebuilds the chat through a filtered Last-Event-ID replay', async () => {
+  const bytes = await serverBytes(store)
+  const expected = await baselineOf(store)
+  const ends = frameEnds(bytes)
   const cuts = [...new Set([0, 1, 7, ...ends, ...ends.map((end) => Math.max(0, end - 1))])].filter(
     (cut) => cut < bytes.byteLength,
   )
   for (const cut of cuts) {
-    let served = 0
-    const fake = fakeFetch(() => {
-      served += 1
-      return served === 1 ? cutBody(bytes, cut) : bytesBody(bytes)
-    })
+    const fake = storeServer({ rows: () => chatRows, options: chatOptions, cuts: [cut] })
     const { chat, transport } = chatOf({ fake })
     await chat.resumeStream()
     expect({ cut, status: chat.status }).toEqual({ cut, status: 'error' })
@@ -197,10 +90,9 @@ test('a reconnect at every frame cut rebuilds the chat through Last-Event-ID', a
 })
 
 test('a reload seeds the server render and resumes from its last message', async () => {
-  const bytes = new TextEncoder().encode(await serverText(chatOptions))
-  const expected = await baselineOf(bytes)
+  const expected = await baselineOf(store)
   const point = await resumePointOf(eventSource({ stored: chatRows }), chatOptions)
-  const fake = fakeFetch(() => bytesBody(bytes))
+  const fake = storeServer({ rows: () => chatRows, options: chatOptions })
   const { chat } = chatOf({ fake, resumeFrom: point.resumeFrom, messages: point.messages })
   await chat.resumeStream()
   const request = fake.requests[0]
@@ -209,12 +101,14 @@ test('a reload seeds the server render and resumes from its last message', async
   expect(chat.messages).toEqual(expected)
 })
 
-test('a fresh send also reads the resume point of each frame', async () => {
-  const bytes = new TextEncoder().encode(await serverText(chatOptions))
-  const frames = await framesOf({ rows: chatRows, options: chatOptions })
-  const fake = fakeFetch(() => bytesBody(bytes))
-  const { chat, transport } = chatOf({ fake })
-  await chat.sendMessage({ text: 'hello' })
-  expect(chat.status).toBe('ready')
-  expect(transport.resumeFrom).toBe(lastResumeOf(frames))
+test('a reload at every stored prefix catches up with the grown store', async () => {
+  const expected = await baselineOf(store)
+  for (const size of chatRows.keys()) {
+    const prefix = chatRows.slice(0, size)
+    const point = await resumePointOf(eventSource({ stored: prefix }), chatOptions)
+    const fake = storeServer({ rows: () => chatRows, options: chatOptions })
+    const { chat } = chatOf({ fake, resumeFrom: point.resumeFrom, messages: point.messages })
+    await chat.resumeStream()
+    expect({ size, messages: chat.messages }).toEqual({ size, messages: expected })
+  }
 })
