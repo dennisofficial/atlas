@@ -187,6 +187,7 @@ const sdk: Section[] = [
           { slug: 'tool-view', label: 'The view model' },
           { slug: 'headless-react', label: 'React parts' },
           { slug: 'headless-react-native', label: 'React Native parts' },
+          { slug: 'styled-cards', label: 'Styled cards' },
         ],
       },
       {

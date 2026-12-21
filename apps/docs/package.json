@@ -42,6 +42,7 @@
     "@types/react-dom": "^19",
     "tailwindcss": "^4",
     "typescript": "6.0.3",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "@dltech/atlas-tool-cards": "workspace:*"
   }
 }
