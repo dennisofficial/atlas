@@ -19,8 +19,6 @@ import { relayOwedTeammateFailuresOf } from './teammate-failure-relay'
 import type { TurnEnding } from './turn-boundary'
 import { turnEndDraftsFrom } from './turn-end-drafts'
 
-export { turnNotifyFactsOfState, type TurnNotifyFacts } from '@dltech/atlas-core'
-
 export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
   pending: [...new Set(facts.pending.map((work) => work.kind))],
   operatorTurn: facts.operatorTurn,

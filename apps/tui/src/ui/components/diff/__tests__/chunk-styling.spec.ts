@@ -1,7 +1,7 @@
 import { parseColor, TextAttributes, type TextChunk } from '@opentui/core'
 import { describe, expect, it } from 'bun:test'
 
-import { chunksFor, dimChunks, emphasiseChunks, emphasisBg } from '../chunk-styling'
+import { cachedColour, chunksFor, dimChunks, emphasiseChunks } from '../chunk-styling'
 
 const WORD_BG = parseColor('#335030')
 
@@ -71,8 +71,8 @@ describe('emphasiseChunks', () => {
   })
 })
 
-describe('emphasisBg', () => {
+describe('cachedColour', () => {
   it('hands back the same parsed colour rather than reparsing per row', () => {
-    expect(emphasisBg('#335030')).toBe(emphasisBg('#335030'))
+    expect(cachedColour('#335030')).toBe(cachedColour('#335030'))
   })
 })

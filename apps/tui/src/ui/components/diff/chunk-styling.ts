@@ -57,7 +57,3 @@ export function cachedColour(colour: string): RGBA {
   colourCache.set(colour, parsed)
   return parsed
 }
-
-export function emphasisBg(colour: string): RGBA {
-  return cachedColour(colour)
-}
