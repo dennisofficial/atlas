@@ -29,6 +29,8 @@ const packages = {
   '@dltech/atlas-protocol': types('packages/protocol/src/index'),
   '@dltech/atlas-protocol/mac-link': types('packages/protocol/src/mac-link'),
   '@dltech/atlas-schedule': types('packages/schedule/src/index'),
+  '@dltech/atlas-tools': types('packages/tools/src/index'),
+  '@dltech/atlas-tool-view': types('packages/tool-view/src/index'),
   '@dltech/atlas-wire/web': types('packages/wire/src/web/index'),
 }
 
@@ -84,6 +86,7 @@ export default defineConfig([
   bundle('packages/sdk/src/workflow/index', 'workflow.d.ts'),
   bundle('packages/sdk/src/remote/index', 'remote.d.ts'),
   bundle('packages/sdk/src/tool-parts/index', 'tool-parts.d.ts'),
+  bundle('packages/sdk/src/tool-view/index', 'tool-view.d.ts'),
   bundle('packages/sdk/src/folder/index', 'folder.d.ts'),
   bundle('packages/sdk/src/chat/index', 'chat.d.ts'),
   bundle('packages/sdk/src/sandbox/index', 'sandbox.d.ts'),

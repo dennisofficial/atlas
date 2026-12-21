@@ -24,6 +24,7 @@ import {
   parseUnifiedDiff,
   isTruncated,
 } from '@byatlas/agent-sdk/tool-parts'
+import { toolSegmentsOf, toolViewOf } from '@byatlas/agent-sdk/tool-view'
 import { z } from 'zod'
 
 assert.equal(typeof isToolPart, 'function', 'the tool-parts subpath is missing isToolPart')
@@ -34,6 +35,8 @@ assert.equal(
   'the tool-parts subpath is missing parseUnifiedDiff',
 )
 assert.equal(typeof isTruncated, 'function', 'the tool-parts subpath is missing isTruncated')
+assert.equal(typeof toolViewOf, 'function', 'the tool-view subpath is missing toolViewOf')
+assert.equal(typeof toolSegmentsOf, 'function', 'the tool-view subpath is missing toolSegmentsOf')
 
 const [installedDir, canonicalDocsDir] = process.argv.slice(2)
 assert.ok(installedDir && canonicalDocsDir, 'Pass the installed package and the canonical docs dir')
