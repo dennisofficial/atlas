@@ -90,11 +90,14 @@ export function ToolCallCard({
     )
   }
 
+  const hasDiff = view.detail.diff !== undefined
   const output =
     showOutput === false
       ? undefined
       : (body ??
-        (outputText !== undefined ? (
+        (hasDiff ? (
+          <ToolDiff view={view} />
+        ) : outputText !== undefined ? (
           <ToolOutput view={view} text={outputText} />
         ) : view.detail.lines.length > 0 ? (
           <ToolOutput view={view} />
@@ -109,7 +112,7 @@ export function ToolCallCard({
         <ToolCall.Root
           view={view}
           formatter={formatter}
-          defaultOpen={defaultOpen ?? view.failed}
+          defaultOpen={defaultOpen ?? (view.failed || hasDiff)}
           open={open}
           onOpenChange={onOpenChange}
           onDecision={onDecision}

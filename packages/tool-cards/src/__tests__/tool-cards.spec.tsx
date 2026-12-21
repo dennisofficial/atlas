@@ -92,6 +92,7 @@ describe('ToolCallCard', () => {
           state: ECallState.Denied,
           tone: ETone.Denied,
           target: { kind: ETargetKind.Shell, value: 'rm -rf build' },
+          label: 'rm -rf build',
         })}
         formatter={cloudCardFormatter}
       />,
@@ -117,6 +118,13 @@ describe('ToolCallCard', () => {
     )
     click(buttonNamed('Deny'))
     expect(decisions[0]?.approved).toBe(false)
+  })
+
+  it('opens an edit on its diff', () => {
+    render(<ToolCallCard view={aDiffView()} formatter={cloudCardFormatter} />)
+    expect(document.body.textContent).toContain('Edited src/a.ts')
+    expect(document.querySelector('[data-diff-viewer]')).not.toBeNull()
+    expect(document.querySelector('[data-part="content"]')?.hasAttribute('hidden')).toBe(false)
   })
 
   it('uses outputText over the view lines', () => {
