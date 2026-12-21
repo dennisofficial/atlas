@@ -49,7 +49,7 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 | `@byatlas/agent-sdk/store/sqlite`           | `sqliteEventStore` on `bun:sqlite`.                                                       |
 | `@byatlas/agent-sdk/store/postgres`         | `postgresEventStore` on a Postgres pool.                                                  |
 
-The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/tool-parts`, `@dltech/atlas-sdk/tool-view`, `@dltech/atlas-sdk/tool-view/react`, `@dltech/atlas-sdk/tool-view/react-native`, `@dltech/atlas-sdk/folder`, `@dltech/atlas-sdk/chat` and `@dltech/atlas-sdk/testing`.
+The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/tool-parts`, `@dltech/atlas-sdk/tool-view`, `@dltech/atlas-sdk/tool-view/react`, `@dltech/atlas-sdk/tool-view/react-native`, `@dltech/atlas-sdk/folder`, `@dltech/atlas-sdk/chat`, `@dltech/atlas-sdk/store`, `@dltech/atlas-sdk/store/sqlite`, `@dltech/atlas-sdk/store/postgres` and `@dltech/atlas-sdk/testing`.
 The npm package renames them to `@byatlas/agent-sdk`.
 
 ## Capabilities
