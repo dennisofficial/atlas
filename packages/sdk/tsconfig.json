@@ -1,5 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": ["src", "scripts"],
-  "exclude": ["scripts/consumer.ts"]
+  "exclude": [
+    "scripts/consumer.ts",
+    "src/tool-view/calls.ts",
+    "src/tool-view/use-tool-calls.ts",
+    "src/tool-view/react",
+    "src/tool-view/react-native"
+  ]
 }

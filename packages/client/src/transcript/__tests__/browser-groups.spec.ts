@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ECallState } from '../tool-runs'
+import { ECallState } from '@dltech/atlas-tool-view'
 import { browserGroupsOf, browserSegmentsOf, isBrowserCall } from '../browser-groups'
 import { aShell } from '../tools/__tests__/fixture'
 import { activity, browser, only, settled, tab } from './browser-groups.fixture'

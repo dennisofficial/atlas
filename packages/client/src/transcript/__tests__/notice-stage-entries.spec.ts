@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { EAgentStatus, EServiceStatus, toThreadId, type Event } from '@dltech/atlas-core'
 
 import { durableEntries } from '../durable-entries'
-import { brokenBy } from '../tool-attachments'
+import { brokenBy } from '@dltech/atlas-tool-view'
 import { EEntryKind } from '../transcript-model'
 import { log } from './fixture'
 

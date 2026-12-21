@@ -6,9 +6,14 @@ import {
   type FilesChanged,
 } from '@dltech/atlas-core'
 
-import { formatElapsed } from './format-elapsed'
-import { ECallState, type ToolCall } from './tool-runs'
-import { inputOf, outputOf, str } from './tools'
+import {
+  ECallState,
+  formatElapsed,
+  inputOf,
+  outputOf,
+  str,
+  type ToolCall,
+} from '@dltech/atlas-tool-view'
 
 export const SPAWN_TOOL = 'agent_spawn'
 const FAILED_FALLBACK = 'The sub-agent failed'

@@ -1,4 +1,7 @@
-import { toolItemOf, type ToolItem } from './item'
+import { ECallState, type ToolCallInput } from '@dltech/atlas-tool-view'
+
+import { toolCallOf } from './adapter'
+import { toolItemOf } from './item'
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
@@ -49,33 +52,36 @@ const summaryOf = (value: unknown): string | undefined => {
   return record === undefined ? undefined : textOf(record['summary'])
 }
 
-const titleOf = (tool: ToolItem): string | undefined => {
-  if (tool.mark?.input === 'summary') {
-    const summary = summaryOf(tool.input)
-    if (summary !== undefined) return clipped(oneLine(summary))
-  }
-  const record = recordOf(tool.input)
-  if (record === undefined) return undefined
+export const sdkTitleOf = (call: ToolCallInput): string => {
+  const record = recordOf(call.input)
+  if (record === undefined) return displayNameOf(call.name)
   const command = textOf(record['command'])
-  if (tool.name === 'bash' && command !== undefined) return clipped(oneLine(command))
+  if (call.name === 'bash' && command !== undefined) return clipped(oneLine(command))
   const path = pathOf(record)
-  if (path !== undefined && NEEDS_PATH.has(tool.name)) return clipped(oneLine(path))
+  if (path !== undefined && NEEDS_PATH.has(call.name)) return clipped(oneLine(path))
   const pattern = textOf(record['pattern'])
-  if (pattern !== undefined && (tool.name === 'grep' || tool.name === 'glob'))
+  if (pattern !== undefined && (call.name === 'grep' || call.name === 'glob'))
     return clipped(oneLine(pattern))
   const query = textOf(record['query'])
-  if (query !== undefined && tool.name === 'web_search') return clipped(oneLine(query))
+  if (query !== undefined && call.name === 'web_search') return clipped(oneLine(query))
   const url = textOf(record['url'])
-  if (url !== undefined && tool.name === 'web_fetch') return clipped(oneLine(url))
+  if (url !== undefined && call.name === 'web_fetch') return clipped(oneLine(url))
   const brief = textOf(record['brief'])
-  if (brief !== undefined && tool.name === 'agent_spawn') return clipped(oneLine(brief))
-  return undefined
+  if (brief !== undefined && call.name === 'agent_spawn') return clipped(oneLine(brief))
+  return displayNameOf(call.name)
 }
 
 export const toolTitleOf = (item: unknown): string => {
   const tool = toolItemOf(item)
   if (tool === undefined) return ''
-  return titleOf(tool) ?? displayNameOf(tool.name)
+  const call = toolCallOf(item)
+  if (call === undefined) return ''
+
+  if (tool.mark?.input === 'summary') {
+    const summary = summaryOf(tool.input)
+    if (summary !== undefined) return clipped(oneLine(summary))
+  }
+  return sdkTitleOf(call)
 }
 
 enum EToolAction {
@@ -143,24 +149,33 @@ const phraseOf = (action: EToolAction, count: number): string => {
 
 type Counting = { action: EToolAction; failed: boolean }
 
+const countingOf = (call: ToolCallInput): Counting => ({
+  action: ACTIONS[call.name] ?? EToolAction.Tool,
+  failed: call.state === ECallState.Failed,
+})
+
 export const toolGroupSummaryOf = (items: readonly unknown[]): string => {
   const calls = new Map<string, Counting>()
   const standalone: Counting[] = []
+
   for (const item of items) {
     const tool = toolItemOf(item)
     if (tool === undefined || tool.name === 'final_answer') continue
-    const action = ACTIONS[tool.name] ?? EToolAction.Tool
+    const call = toolCallOf(item)
+    if (call === undefined) continue
+    const counting = countingOf(call)
     if (tool.callId === undefined) {
-      standalone.push({ action, failed: tool.failed })
+      standalone.push(counting)
       continue
     }
     const key = `${tool.threadId ?? ''}:${tool.callId}`
     const existing = calls.get(key)
     calls.set(key, {
-      action: existing?.action ?? action,
-      failed: (existing?.failed ?? false) || tool.failed,
+      action: existing?.action ?? counting.action,
+      failed: (existing?.failed ?? false) || counting.failed,
     })
   }
+
   const counts = new Map<EToolAction, number>()
   let failed = 0
   for (const call of [...calls.values(), ...standalone]) {

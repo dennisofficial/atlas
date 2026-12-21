@@ -2,7 +2,7 @@ import { useRenderer, useTerminalDimensions } from '@opentui/react'
 import React from 'react'
 
 import type { ToolCall } from '../../../store'
-import { imageOf, imageSummary } from '@dltech/atlas-client/transcript'
+import { cloudImageReasonOf, imageOf, imageSummary } from '@dltech/atlas-client/transcript'
 import { useTranscriptCovered } from '../../covered-store'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { imageRows } from '../../image-rows-store'
@@ -82,7 +82,7 @@ export function ToolImage(props: {
         <text wrapMode="none" width={props.inner} flexShrink={0}>
           <span
             fg={theme.hint}
-          >{`${INDENT}Not sent to the model: ${image.notSentReason ?? ''}`}</span>
+          >{`${INDENT}Not sent to the model: ${cloudImageReasonOf(image)}`}</span>
         </text>
       ) : !shown || span === null || source === null || span.columns < 1 || span.rows < 1 ? null : (
         <box paddingLeft={INDENT.length} flexShrink={0} {...picture.handlers}>

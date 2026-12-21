@@ -128,6 +128,11 @@ These are the known limits of the in-process SDK.
   model fails it; assert `t.stepsUnder` or the token counts instead. `t.judge` spends one model call
   per call unless you pass a scripted judge. `runEval` runs one agent in your process and adds no
   discovery, CLI or reporter; your test runner is the reporter. See [Test your agent](./testing.md).
+- The headless tool parts draw structure, state and accessibility only. They ship no styles, no
+  wording and no approval transport: `onDecision` reports the choice and your application sends it.
+  `@byatlas/agent-sdk/tool-view` is pure and runs anywhere; `/tool-view/react` and
+  `/tool-view/react-native` need their optional peer, which the core install does not include. See
+  [Headless tool calls](./headless.md).
 
 ## Durability and scheduling
 

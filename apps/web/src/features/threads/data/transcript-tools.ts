@@ -1,16 +1,24 @@
 import {
-  callKindOf,
-  classify,
+  cloudElapsedOf,
+  cloudTextOf,
   ECallKind,
   ECallState,
-  formatElapsed,
+  EDetail,
+  ETargetKind,
+  ETone,
+  EToolClass,
   imageOf,
   inputOf,
   isMemoryTool,
+  labelOf,
+  NO_MEASURE,
   str,
   targetOf,
+  toolViewOf,
+  type ToolApproval,
   type ToolCall,
   type ToolPicture,
+  type ToolView,
   type WorkCall,
   workCallOf,
 } from '@dltech/atlas-client/transcript'
@@ -56,6 +64,8 @@ export type ToolCallItem = {
   output?: string
   errorText?: string
   elapsed?: string
+  approval?: ToolApproval
+  view?: ToolView
 }
 
 const TOOL_KIND_OF_CALL: Partial<Record<ECallKind, EToolKind>> = {
@@ -72,10 +82,7 @@ const FAMILY_OF_CALL: Partial<Record<ECallKind, EToolFamily>> = {
   [ECallKind.Plan]: EToolFamily.Plan,
 }
 
-const toolKindOf = (name: string): EToolKind | undefined => TOOL_KIND_OF_CALL[callKindOf(name)]
-
-const familyOf = (name: string): EToolFamily =>
-  isMemoryTool(name) ? EToolFamily.Memory : (FAMILY_OF_CALL[callKindOf(name)] ?? EToolFamily.Other)
+const familyOf = (kind: ECallKind): EToolFamily => FAMILY_OF_CALL[kind] ?? EToolFamily.Other
 
 const TITLED_STATES: readonly EToolState[] = [EToolState.Done, EToolState.Error, EToolState.Denied]
 
@@ -87,21 +94,66 @@ const STATE_OF_CALL: Record<ECallState, EToolState> = {
   [ECallState.Denied]: EToolState.Denied,
 }
 
+const CALL_OF_STATE: Record<EToolState, ECallState> = {
+  [EToolState.Running]: ECallState.Pending,
+  [EToolState.AwaitingApproval]: ECallState.AwaitingApproval,
+  [EToolState.Done]: ECallState.Ok,
+  [EToolState.Error]: ECallState.Failed,
+  [EToolState.Denied]: ECallState.Denied,
+}
+
+const CALL_KIND_OF_TOOL: Record<EToolKind, ECallKind> = {
+  [EToolKind.Shell]: ECallKind.Shell,
+  [EToolKind.Read]: ECallKind.Read,
+  [EToolKind.Search]: ECallKind.Search,
+  [EToolKind.Edit]: ECallKind.Edit,
+  [EToolKind.Web]: ECallKind.Web,
+  [EToolKind.Skill]: ECallKind.Skill,
+}
+
+const TONE_OF_STATE: Record<EToolState, ETone> = {
+  [EToolState.Running]: ETone.Running,
+  [EToolState.AwaitingApproval]: ETone.Running,
+  [EToolState.Done]: ETone.Ok,
+  [EToolState.Error]: ETone.Error,
+  [EToolState.Denied]: ETone.Denied,
+}
+
+/** The view the headless parts read, for a row built by a test or a story without a stored call. */
+export function viewOfItem(call: ToolCallItem): ToolView {
+  return {
+    callId: call.id,
+    threadId: undefined,
+    name: call.name ?? '',
+    kind: CALL_KIND_OF_TOOL[call.kind],
+    class: EToolClass.External,
+    gather: null,
+    state: CALL_OF_STATE[call.state],
+    tone: TONE_OF_STATE[call.state],
+    target: { kind: ETargetKind.Text, value: call.label },
+    path: call.path,
+    measure: call.elapsed === undefined ? NO_MEASURE : labelOf(call.elapsed),
+    failed: call.state === EToolState.Error,
+    metric: null,
+    detail: { kind: EDetail.None, lines: [] },
+    mcp: call.mcp,
+    approval:
+      call.approval ??
+      (call.state === EToolState.AwaitingApproval
+        ? { approvalId: call.id, callId: call.id, input: undefined }
+        : undefined),
+    elapsedMs: null,
+    live: call.state === EToolState.Running,
+  }
+}
+
 const clipped = (text: string): string | undefined => {
   if (text.length === 0) return undefined
   return text.length <= OUTPUT_LIMIT ? text : `…${text.slice(-OUTPUT_LIMIT)}`
 }
 
-function elapsedOf(call: ToolCall): string | undefined {
-  if (call.at === null || call.settledAt === null) return undefined
-  const span = Date.parse(call.settledAt) - Date.parse(call.at)
-  return Number.isNaN(span) ? undefined : formatElapsed(Math.max(0, span))
-}
-
 export function editPathOf(call: ToolCall): string | undefined {
-  if (toolKindOf(call.name) !== EToolKind.Edit) return undefined
-  const input = inputOf(call)
-  return str(input.path) ?? str(input.file_path) ?? str(input.filePath)
+  return toolViewOf({ call: call, cwd: call.cwd ?? '' }).path
 }
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) || path
@@ -142,10 +194,10 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
 function buildToolItem(call: ToolCall): ToolCallItem {
   const state = STATE_OF_CALL[call.state]
   const note = call.note === null ? undefined : clipped(call.note)
-  const elapsed = elapsedOf(call)
-  const kind = toolKindOf(call.name)
-  const classified = classify({ call, cwd: call.cwd ?? '' })
-  const path = editPathOf(call)
+  const view = toolViewOf({ call: call, cwd: call.cwd ?? '' })
+  const elapsed = cloudElapsedOf(view) ?? undefined
+  const kind = TOOL_KIND_OF_CALL[view.kind]
+  const path = kind === EToolKind.Edit ? view.path : undefined
   const change = kind === EToolKind.Edit ? editBodyOf({ call, state }) : undefined
   const image = pictureOf(call)
   return {
@@ -153,9 +205,13 @@ function buildToolItem(call: ToolCall): ToolCallItem {
     name: call.name,
     kind: kind ?? EToolKind.Shell,
     state,
-    ...(kind === undefined ? { family: familyOf(call.name) } : {}),
-    ...(classified.mcp === undefined ? {} : { mcp: classified.mcp }),
-    ...(kind === undefined && TITLED_STATES.includes(state) ? { title: classified.line } : {}),
+    ...(kind === undefined
+      ? { family: isMemoryTool(call.name) ? EToolFamily.Memory : familyOf(view.kind) }
+      : {}),
+    ...(view.mcp === undefined ? {} : { mcp: view.mcp }),
+    ...(kind === undefined && TITLED_STATES.includes(state)
+      ? { title: cloudTextOf(view).line }
+      : {}),
     label: targetOf({ call, cwd: call.cwd ?? '' }) ?? str(inputOf(call).url) ?? call.name,
     work: workCallOf({ call, cwd: call.cwd ?? '' }),
     ...(path === undefined ? {} : { path }),
@@ -167,6 +223,8 @@ function buildToolItem(call: ToolCall): ToolCallItem {
     ...(state === EToolState.Denied && note !== undefined ? { output: note } : {}),
     ...(state === EToolState.Error ? { errorText: note ?? FAILED_FALLBACK } : {}),
     ...(elapsed === undefined ? {} : { elapsed }),
+    ...(view.approval === undefined ? {} : { approval: view.approval }),
+    view,
     ...(call.at === null ? {} : { at: call.at }),
     ...(call.settledAt === null ? {} : { settledAt: call.settledAt }),
   }

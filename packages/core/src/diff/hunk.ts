@@ -19,6 +19,9 @@ export type DiffHunk = {
   heading: string
   oldStart: number
   newStart: number
+  /** The counts the hunk header declared, when the patch carried them. */
+  oldLines?: number | undefined
+  newLines?: number | undefined
   lines: readonly DiffLine[]
 }
 

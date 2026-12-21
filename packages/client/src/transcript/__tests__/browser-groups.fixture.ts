@@ -1,4 +1,4 @@
-import { ECallState } from '../tool-runs'
+import { ECallState } from '@dltech/atlas-tool-view'
 import type { BrowserGroup } from '../browser-groups'
 import { aCall } from '../tools/__tests__/fixture'
 

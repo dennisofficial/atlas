@@ -8,7 +8,7 @@ import {
   thinkingVisibilityOf,
   toolsAboveThoughts,
 } from '../thinking-fold'
-import { liveToolRuns } from '../tool-runs'
+import { liveToolRuns } from '@dltech/atlas-tool-view'
 import { EAuthor, EEntryKind, toolsRanEntry, type TranscriptEntry } from '../transcript-model'
 
 const thought = (args: {

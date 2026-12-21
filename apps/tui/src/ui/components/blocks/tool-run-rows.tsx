@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react'
 
 import type { ToolCall } from '../../../store'
-import type { EDetail, Read } from '@dltech/atlas-client/transcript'
+import type { Read, ToolView } from '@dltech/atlas-client/transcript'
+import { cloudNoteOf, cloudTextOf } from '@dltech/atlas-client/transcript'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { useHighWater } from '../../hooks/use-high-water'
 import { tailOfPath } from '../../paths'
@@ -20,7 +21,7 @@ export const STREAM_TAIL = 3
 const LANE = 8
 
 export const RunDetail = React.memo(function RunDetail(props: {
-  detail: EDetail
+  view: ToolView
   call: ToolCall
   inner: number
   cwd: string
@@ -36,7 +37,7 @@ export const RunDetail = React.memo(function RunDetail(props: {
 
   return (
     <ToolDetail
-      detail={props.detail}
+      view={props.view}
       call={props.call}
       inner={props.inner}
       cwd={props.cwd}
@@ -61,21 +62,22 @@ export function Row(props: {
   opened: ReadonlySet<string>
   onToggle: (key: string) => void
 }): React.ReactNode {
-  const { reading, call } = props.read
+  const { call, view } = props.read
   const region = useClickRegion(() => props.onToggle(call.callId))
-  const lane = (reading.gather ?? '').padEnd(LANE)
-  const room = Math.max(4, props.inner - HANG.length - 2 - LANE - reading.note.length - GAP)
-  const label = tailOfPath({ path: reading.line, cells: room })
+  const lane = (view.gather ?? '').padEnd(LANE)
+  const note = cloudNoteOf(view.measure)
+  const room = Math.max(4, props.inner - HANG.length - 2 - LANE - note.length - GAP)
+  const label = tailOfPath({ path: cloudTextOf(view).line, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
 
   return (
     <box flexDirection="column">
       <text wrapMode="none" width={props.inner} flexShrink={0} {...region.handlers}>
         <span fg={theme.rule} {...region.wash}>{`${HANG}  ${lane}`}</span>
-        <span fg={reading.failed ? theme.error : theme.hover} {...region.wash}>
+        <span fg={view.failed ? theme.error : theme.hover} {...region.wash}>
           {`${label}${pad}`}
         </span>
-        <span fg={theme.rule} {...region.wash}>{`${' '.repeat(GAP)}${reading.note}`}</span>
+        <span fg={theme.rule} {...region.wash}>{`${' '.repeat(GAP)}${note}`}</span>
       </text>
       <Attachments
         calls={[call]}
@@ -86,7 +88,7 @@ export function Row(props: {
       />
       {props.only || props.opened.has(call.callId) ? (
         <RunDetail
-          detail={reading.detail}
+          view={view}
           call={call}
           inner={props.inner}
           cwd={props.cwd}

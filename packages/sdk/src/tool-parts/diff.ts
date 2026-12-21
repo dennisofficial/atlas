@@ -1,4 +1,10 @@
-import { parsePatch } from 'diff'
+import {
+  EDiffLine,
+  parseUnifiedDiff as parseCoreUnifiedDiff,
+  type DiffFile,
+  type DiffHunk,
+  type DiffLine,
+} from '@dltech/atlas-core'
 
 export enum EUnifiedDiffLine {
   Context = 'context',
@@ -23,60 +29,52 @@ export type UnifiedDiffHunk = {
   lines: readonly UnifiedDiffLine[]
 }
 
-const NO_NEWLINE = '\\'
+const KIND: Record<EDiffLine, EUnifiedDiffLine> = {
+  [EDiffLine.Context]: EUnifiedDiffLine.Context,
+  [EDiffLine.Added]: EUnifiedDiffLine.Added,
+  [EDiffLine.Removed]: EUnifiedDiffLine.Removed,
+  [EDiffLine.Elision]: EUnifiedDiffLine.Context,
+}
 
-const lineOf = (args: {
-  raw: string
-  oldLine: number
-  newLine: number
-}):
-  | { line: UnifiedDiffLine; oldLine: number; newLine: number }
-  | { line: undefined; oldLine: number; newLine: number } => {
-  const marker = args.raw.charAt(0)
-  const text = args.raw.slice(1)
-  if (marker === '+' && args.raw.length > 0)
-    return {
-      line: { kind: EUnifiedDiffLine.Added, text, newLine: args.newLine },
-      oldLine: args.oldLine,
-      newLine: args.newLine + 1,
-    }
-  if (marker === '-' && args.raw.length > 0)
-    return {
-      line: { kind: EUnifiedDiffLine.Removed, text, oldLine: args.oldLine },
-      oldLine: args.oldLine + 1,
-      newLine: args.newLine,
-    }
-  if (marker === NO_NEWLINE)
-    return { line: undefined, oldLine: args.oldLine, newLine: args.newLine }
-  if (args.raw.length === 0)
-    return { line: undefined, oldLine: args.oldLine, newLine: args.newLine }
+const lineOf = (line: DiffLine): UnifiedDiffLine => {
+  const kind = line.kind === EDiffLine.Elision ? EUnifiedDiffLine.Context : KIND[line.kind]
   return {
-    line: { kind: EUnifiedDiffLine.Context, text, oldLine: args.oldLine, newLine: args.newLine },
-    oldLine: args.oldLine + 1,
-    newLine: args.newLine + 1,
+    kind,
+    text: line.text,
+    ...(line.oldNumber === null ? {} : { oldLine: line.oldNumber }),
+    ...(line.newNumber === null ? {} : { newLine: line.newNumber }),
   }
 }
 
-const linesOf = (hunk: { oldStart: number; newStart: number; lines: readonly string[] }) => {
-  const lines: UnifiedDiffLine[] = []
-  let oldLine = hunk.oldStart
-  let newLine = hunk.newStart
-  for (const raw of hunk.lines) {
-    const next = lineOf({ raw, oldLine, newLine })
-    if (next.line !== undefined) lines.push(next.line)
-    oldLine = next.oldLine
-    newLine = next.newLine
-  }
-  return lines
+const linesOf = (file: DiffFile, hunkIndex: number): readonly UnifiedDiffLine[] =>
+  (file.hunks[hunkIndex]?.lines ?? []).flatMap((line) => {
+    if (line.kind === EDiffLine.Elision) return []
+    if (line.overflow === true) return []
+    return [lineOf(line)]
+  })
+
+const counted = (hunk: DiffHunk, side: 'old' | 'new'): number => {
+  const declared = side === 'old' ? hunk.oldLines : hunk.newLines
+  if (declared !== undefined) return declared
+  const skipped = side === 'old' ? EDiffLine.Added : EDiffLine.Removed
+  return hunk.lines.filter((line) => line.kind !== skipped).length
 }
+
+/** A side the header declares empty starts one line later than the header says. */
+const startOf = (start: number, lines: number): number => (lines === 0 ? start + 1 : start)
 
 export const parseUnifiedDiff = (diff: string): readonly UnifiedDiffHunk[] =>
-  parsePatch(diff).flatMap((patch) =>
-    patch.hunks.map((hunk) => ({
-      oldStart: hunk.oldStart,
-      oldLines: hunk.oldLines,
-      newStart: hunk.newStart,
-      newLines: hunk.newLines,
-      lines: linesOf({ ...hunk, lines: hunk.lines }),
-    })),
+  parseCoreUnifiedDiff(diff, { headerless: true }).flatMap((file) =>
+    file.hunks.map((hunk, index) => {
+      const lines = linesOf(file, index)
+      const oldLines = counted(hunk, 'old')
+      const newLines = counted(hunk, 'new')
+      return {
+        oldStart: startOf(hunk.oldStart, oldLines),
+        oldLines,
+        newStart: startOf(hunk.newStart, newLines),
+        newLines,
+        lines,
+      }
+    }),
   )

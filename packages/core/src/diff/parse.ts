@@ -15,6 +15,8 @@ type HunkDraft = {
   heading: string
   oldStart: number
   newStart: number
+  oldLines: number
+  newLines: number
   lines: DiffLine[]
   oldNumber: number
   newNumber: number
@@ -32,6 +34,8 @@ type FileDraft = {
   hunks: DiffHunk[]
   hunk: HunkDraft | null
   oldPathSeen: boolean
+  /** A file the patch never named, because it was nothing but hunks. */
+  headerless: boolean
 }
 
 // git's default prefixes are a/ and b/, but diff.mnemonicPrefix swaps in i/ w/ c/ o/ 1/ 2/ for
@@ -67,6 +71,7 @@ const startFile = (path: string): FileDraft => ({
   hunks: [],
   hunk: null,
   oldPathSeen: false,
+  headerless: false,
 })
 
 const startHunk = (header: RegExpExecArray): HunkDraft => {
@@ -77,11 +82,30 @@ const startHunk = (header: RegExpExecArray): HunkDraft => {
     heading: header[5] ?? '',
     oldStart,
     newStart,
+    oldLines: header[2] === undefined ? 1 : Number.parseInt(header[2], 10),
+    newLines: header[4] === undefined ? 1 : Number.parseInt(header[4], 10),
     lines: [],
     oldNumber: oldStart,
     newNumber: newStart,
     oldRemaining: header[2] === undefined ? 1 : Number.parseInt(header[2], 10),
     newRemaining: header[4] === undefined ? 1 : Number.parseInt(header[4], 10),
+  }
+}
+
+const countOf = (hunk: HunkDraft, kinds: readonly EDiffLine[]): number =>
+  hunk.lines.filter((line) => kinds.includes(line.kind)).length
+
+/**
+ * The counts a unified diff header promises, with jsdiff's two corrections: an empty side declared
+ * as one line becomes zero, and a side declared as zero covers no line.
+ * https://www.artima.com/weblogs/viewpost.jsp?thread=164293
+ */
+const declaredLines = (hunk: HunkDraft): { oldLines: number; newLines: number } => {
+  const removed = countOf(hunk, [EDiffLine.Removed, EDiffLine.Context])
+  const added = countOf(hunk, [EDiffLine.Added, EDiffLine.Context])
+  return {
+    oldLines: removed === 0 && hunk.oldLines === 1 ? 0 : hunk.oldLines,
+    newLines: added === 0 && hunk.newLines === 1 ? 0 : hunk.newLines,
   }
 }
 
@@ -96,6 +120,7 @@ const closeHunk = (file: FileDraft): void => {
     heading: hunk.heading,
     oldStart: hunk.oldStart,
     newStart: hunk.newStart,
+    ...declaredLines(hunk),
     lines: hunk.lines,
   })
 }
@@ -105,7 +130,7 @@ const closeFile = (args: { file: FileDraft | null; files: DiffFile[] }): void =>
   if (file === null) return
 
   closeHunk(file)
-  if (file.path.length === 0) return
+  if (file.path.length === 0 && !file.headerless) return
 
   files.push({
     path: file.path,
@@ -158,7 +183,12 @@ const appendBodyLine = (args: { file: FileDraft; hunk: HunkDraft; line: string }
   return false
 }
 
-export function parseUnifiedDiff(patch: string): DiffFile[] {
+export type ParseUnifiedDiffOptions = {
+  /** Keep a patch that is hunks only, with no file header above them. */
+  readonly headerless?: boolean | undefined
+}
+
+export function parseUnifiedDiff(patch: string, options: ParseUnifiedDiffOptions = {}): DiffFile[] {
   const files: DiffFile[] = []
   let current: FileDraft | null = null
 
@@ -182,7 +212,10 @@ export function parseUnifiedDiff(patch: string): DiffFile[] {
 
     const header = HUNK_HEADER.exec(line)
     if (header !== null) {
-      if (current === null) continue
+      if (current === null) {
+        if (options.headerless !== true) continue
+        current = { ...startFile(''), headerless: true }
+      }
       closeHunk(current)
       current.hunk = startHunk(header)
       continue

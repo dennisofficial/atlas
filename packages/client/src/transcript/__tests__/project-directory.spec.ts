@@ -2,7 +2,7 @@ import { EExecutionLocation, EWorktreeExit } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { deriveTranscript } from '../derive-transcript'
-import { classify } from '../tools'
+import { classify } from '@dltech/atlas-tool-view'
 import { EEntryKind, type ToolsRanEntry } from '../transcript-model'
 import { log, started, stepOne, toolInputDelta, toolInputStart } from './fixture'
 import { called, result } from './tool-fixture'

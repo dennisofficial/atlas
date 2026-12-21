@@ -29,6 +29,14 @@ describe('a client component may import the display helpers', () => {
     expect(await nodeImportsOf('src/tool-parts/index.ts')).toEqual([])
   })
 
+  test('the tool-view entry is browser safe too', async () => {
+    expect(await nodeImportsOf('src/tool-view/index.ts')).toEqual([])
+  })
+
+  test('the tool-view react entry is browser safe too', async () => {
+    expect(await nodeImportsOf('src/tool-view/react/index.ts')).toEqual([])
+  })
+
   test('the remote entry stays browser safe too', async () => {
     expect(await nodeImportsOf('src/remote/index.ts')).toEqual([])
   })

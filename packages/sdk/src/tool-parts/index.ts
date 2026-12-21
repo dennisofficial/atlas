@@ -8,6 +8,8 @@ export {
 export { isToolEvent, isToolFailure, isToolPart, toolEventOf } from './guards'
 export { isTruncated, truncationOf } from '../truncate'
 export { toolGroupSummaryOf, toolTitleOf } from './title'
+export { toolCallOf, toolCallsOf } from './adapter'
+export type { ToolCallInput, ToolView } from '@dltech/atlas-tool-view'
 export type {
   AgentSpawnInput,
   AnyToolEventOf,

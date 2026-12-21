@@ -4,6 +4,8 @@ A tool call reaches a UI in two shapes. A live turn streams AI SDK parts: `type:
 
 The SDK exports one reader for both. Each check narrows the part or the row to the tool you name and proves its shape at runtime, so a renderer switches on the tool once and then reads `input` and `output` with no casts.
 
+These readers give you the data. For a full row, with open state, a typed target and measure, an approval card and a diff body, use the [headless parts](./headless.md). They read AI SDK messages through the same adapter, so a withheld input, an envelope and an approval id behave the same in both entries.
+
 ## Narrow a part to its tool
 
 `isToolPart` takes the value and the tool name. It is a type guard: after it, the value is a `ToolPartOf<'bash'>`, and `input` and `output` have the types the tool schema declares. Pass a third argument to name the state you want. The guard then narrows to that one state too, so a completed call reads a complete input and an output with no check of its own.

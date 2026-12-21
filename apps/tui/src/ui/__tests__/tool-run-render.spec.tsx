@@ -685,6 +685,22 @@ describe('a run of tool calls in the transcript', () => {
     expect(painted(frame)).toBe(false)
   })
 
+  it('keeps Cloud wording when an older log kept no reason', async () => {
+    const silent = call({
+      name: 'read',
+      input: { path: `${CWD}/docs/huge.png` },
+      output: {
+        path: `${CWD}/docs/huge.png`,
+        mediaType: 'image/png',
+        byteLength: 20 * 1024 * 1024,
+        inlined: false,
+      },
+    })
+
+    const frame = await frameOf(runOf([silent]))
+    expect(frame).toContain('Not sent to the model: the tool kept it text-only')
+  })
+
   it('falls back to the file where an inlined read kept no bytes', async () => {
     const shot = call({
       name: 'read',

@@ -1,9 +1,16 @@
 import { browserActivitySchema, type BrowserActivity } from '@dltech/atlas-protocol/mac-link'
 
 import { BROWSER_TITLE, STOPPED, WAITING, wordingOf, type Wording } from './browser-wording'
-import { ECallState, settled, type ToolCall } from './tool-runs'
-import { BROWSER_TOOL } from './tools/call-kind'
-import { bareHostOf, inputOf, outputOf, str } from './tools/reading'
+import {
+  bareHostOf,
+  BROWSER_TOOL,
+  ECallState,
+  inputOf,
+  outputOf,
+  settled,
+  str,
+  type ToolCall,
+} from '@dltech/atlas-tool-view'
 
 export type BrowserActionRow = {
   callId: string

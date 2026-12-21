@@ -43,7 +43,11 @@ writeFileSync(
         types: ['node'],
       },
       include: ['consumer.ts', 'examples/**/*.ts', 'examples/**/*.tsx'],
-      exclude: ['examples/**/web-chat/**'],
+      exclude: [
+        'examples/**/web-chat/**',
+        'examples/**/headless-react-native.tsx',
+        'examples/**/headless-react-native/**',
+      ],
     },
     null,
     2,
@@ -68,6 +72,7 @@ execFileSync(
     '@opentelemetry/sdk-node',
     '@opentelemetry/sdk-trace-base',
     'react@19',
+    'react-native@0.88.1',
     '@types/react@19',
     'chat@4',
     '@chat-adapter/slack@4',
@@ -96,6 +101,9 @@ const programs = new Set([
   'subscriptions.md',
   'mcp.md',
   'web.md',
+  'headless.md',
+  'headless-react.md',
+  'headless-react-native.md',
 ])
 for (const name of readdirSync(join(installedDir, 'docs'))) {
   if (!name.endsWith('.md')) continue
@@ -117,7 +125,19 @@ writeFileSync(
     exclude: [],
   }),
 )
-for (const config of ['tsconfig.json', 'tsconfig.web-chat.json']) {
+writeFileSync(
+  join(workdir, 'tsconfig.native.json'),
+  JSON.stringify({
+    extends: './tsconfig.json',
+    compilerOptions: { skipLibCheck: true },
+    include: [
+      'examples/**/headless-react-native.tsx',
+      'examples/**/headless-react-native/**/*.tsx',
+    ],
+    exclude: [],
+  }),
+)
+for (const config of ['tsconfig.json', 'tsconfig.web-chat.json', 'tsconfig.native.json']) {
   execFileSync('bunx', ['tsc', '--noEmit', '-p', config], { cwd: workdir, stdio: 'inherit' })
 }
 const output = execFileSync('node', ['smoke.mjs', installedDir, docsDir], {

@@ -2,10 +2,11 @@ import React from 'react'
 
 import { settled } from '../../../store'
 import {
+  cloudMeasureOf,
+  cloudSentenceOf,
+  cloudTextOf,
   EDetail,
   EToolClass,
-  measureOfSentence,
-  sentenceOf,
   type Read,
   type Segment,
 } from '@dltech/atlas-client/transcript'
@@ -58,10 +59,10 @@ export const SentenceBlock = React.memo(function SentenceBlock(props: {
           </>
         )}
         <span fg={paint.text} {...region.wash}>
-          {done.length === 0 ? 'Working…' : sentenceOf(done)}
+          {done.length === 0 ? 'Working…' : cloudSentenceOf(done.map((read) => read.view))}
         </span>
         <span fg={theme.rule} {...region.wash}>
-          {measureOfSentence(done)}
+          {cloudMeasureOf(done.map((read) => read.view))}
         </span>
         {running === undefined ? null : (
           <ElapsedNote call={running.call} separator="   " fg={theme.rule} wash={region.wash} />
@@ -97,11 +98,11 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   opened: ReadonlySet<string>
   onToggle: (key: string) => void
 }): React.ReactNode {
-  const { call, reading } = props.read
+  const { call, reading, view } = props.read
   const cwd = call.cwd || props.cwd
   const region = useClickRegion(() => props.onToggle(call.callId))
   const running = !settled(call)
-  const standing = reading.alone ?? reading.line
+  const standing = cloudTextOf(view).alone ?? cloudTextOf(view).line
   const said = props.repeats > 1 ? `${standing} × ${props.repeats}` : standing
   const paint = markPaint({
     style: props.mark,
@@ -118,12 +119,12 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   const label = tailOfPath({ path: said, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
   const shows =
-    reading.detail === EDetail.Diff ||
-    reading.detail === EDetail.Created ||
-    reading.detail === EDetail.Image ||
+    view.detail.kind === EDetail.Diff ||
+    view.detail.kind === EDetail.Created ||
+    view.detail.kind === EDetail.Image ||
     props.opened.has(call.callId)
   const dictating =
-    running && (reading.detail === EDetail.Created || reading.detail === EDetail.Terminal)
+    running && (view.detail.kind === EDetail.Created || view.detail.kind === EDetail.Terminal)
 
   return (
     <box flexDirection="column" marginBottom={1} width={props.inner} flexShrink={0}>
@@ -153,12 +154,12 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
       )}
       {dictating || (!running && shows) ? (
         <RunDetail
-          detail={reading.detail}
+          view={view}
           call={call}
           inner={props.inner}
           cwd={cwd}
           expanded={
-            reading.detail === EDetail.Image
+            view.detail.kind === EDetail.Image
               ? !props.opened.has(moreKey(call.callId))
               : props.opened.has(moreKey(call.callId))
           }

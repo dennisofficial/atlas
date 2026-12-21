@@ -1,6 +1,6 @@
 import { toCallId } from '@dltech/atlas-core'
 
-import { ECallState, type ToolCall } from '../../tool-runs'
+import { ECallState, type ToolCall } from '@dltech/atlas-tool-view'
 
 let ordinal = 0
 

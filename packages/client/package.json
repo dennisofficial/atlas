@@ -33,6 +33,7 @@
     "@dltech/atlas-models": "workspace:*",
     "@dltech/atlas-protocol": "workspace:*",
     "@dltech/atlas-schedule": "workspace:*",
+    "@dltech/atlas-tool-view": "workspace:*",
     "@dltech/atlas-wire": "workspace:*",
     "ai": "^7.0.180",
     "zod": "^4.4.3"

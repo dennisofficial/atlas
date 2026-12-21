@@ -16,6 +16,7 @@ The guides in \`docs/\` and the generated \`docs/reference*.md\` pages document 
 
 - Read \`docs/README.md\` for the guides index and \`docs/reference.md\` for every core export, its signature and its options. The other entry points have their own page: \`docs/reference-tools.md\`, \`docs/reference-sandbox.md\`, \`docs/reference-sandbox-vercel.md\`, \`docs/reference-sandbox-eve.md\`, \`docs/reference-workflow.md\`, \`docs/reference-remote.md\`, \`docs/reference-folder.md\` and \`docs/reference-chat.md\`.
 - Prefer these installed files over the website or the source repository when the installed version is what you code against.
+- For a tool-call UI, read \`docs/headless.md\` for the view model and the entry points, then \`docs/headless-react.md\` or \`docs/headless-react-native.md\` for the parts.
 - Choose a cookbook from \`docs/README.md#cookbooks\`. Append the blocks in order to the files named in the steps.
 - For a runnable starting point, follow “See a working example” at the end. Copy the linked file from \`examples/\`, or the full directory for a multi-file example.
 `
