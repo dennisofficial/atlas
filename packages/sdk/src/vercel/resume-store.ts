@@ -121,6 +121,17 @@ export const appendProjection = async (args: {
     after: snapshot?.rowCursor ?? 0,
   })
   for (const row of rows) projector.push(row.event, row.cursor)
+  if (capabilities.snapshots && typeof args.store.putSnapshot === 'function')
+    writes.push(
+      args.store.putSnapshot({
+        streamId: args.streamId,
+        fingerprint,
+        rowCursor: projector.rowCursor,
+        position: projector.messageAnchor().position,
+        chunkCount: projector.chunkCount,
+        state: projector.snapshot(),
+      }),
+    )
   await Promise.all(writes)
   return result
 }
