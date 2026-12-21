@@ -16,10 +16,7 @@ export class GithubRepoTrackingService {
     userId: string
     repos: readonly string[]
   }): Promise<RepoTrackingEntry[]> {
-    const accessible = await reposAccessibleTo(args.userId)
-    const repos = [
-      ...new Set(args.repos.map(normalizedPrRepo).filter((repo) => accessible.has(repo))),
-    ]
+    const repos = [...(await reposAccessibleTo({ userId: args.userId, repos: args.repos }))]
     if (repos.length === 0) return []
     const coverage = await readRepoTracking()
     const polled = repos.filter((repo) => coverage.trackingOf(repo) === ERepoTracking.Polled)

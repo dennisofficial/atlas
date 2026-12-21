@@ -147,7 +147,7 @@ describe('GithubRepoTrackingService', () => {
       })
       await db.orm.public.SessionPullRequest.create({
         sessionId: 'ses_1',
-        repoFullName: 'HannibalAI/lotus-linked',
+        repoFullName: 'hannibalai/lotus-linked',
         prNumber: 7,
       })
     }
