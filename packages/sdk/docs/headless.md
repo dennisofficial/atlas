@@ -42,12 +42,21 @@ The headless layer does not replace [`/tool-parts`](./tool-parts.md). It reads A
 
 Create `Headless.tsx` and append each TypeScript block in order. The file typechecks with React 19 and draws any AI SDK UI message list.
 
+`Headless.tsx`
+
 ## Read the calls
 
 `useToolCalls` takes the messages a chat component already holds. It reads AI SDK UI messages, their tool parts, stored rows, `{ type: 'event', event }` envelopes and bare `ToolCallInput`s. A `ToolView` passes through unchanged, so a component can hand in what it already has.
 
 ```tsx
-import { useToolCalls } from '@byatlas/agent-sdk/tool-view/react'
+import {
+  ToolCall,
+  ToolGroup,
+  cloudFormatter,
+  useToolCalls,
+  type ToolDecision,
+  type ToolFormatter,
+} from '@byatlas/agent-sdk/tool-view/react'
 
 export function CallCount({ messages }: { messages: readonly unknown[] }) {
   const views = useToolCalls(messages)
@@ -62,14 +71,6 @@ The hook memoises on the message list. Pass `{ cwd }` as the second argument to 
 A group draws a summarised card or a list of rows. `ToolGroup.Root` provides the formatter and the decision handler, `ToolGroup.Summary` counts the group, and each `ToolCall.Root` owns one row. `ToolCall.Trigger` toggles the row and `ToolCall.Content` shows its body.
 
 ```tsx
-import {
-  ToolCall,
-  ToolGroup,
-  useToolCalls,
-  type ToolDecision,
-  type ToolFormatter,
-} from '@byatlas/agent-sdk/tool-view/react'
-
 type CallsProps = {
   messages: readonly unknown[]
   formatter?: ToolFormatter | undefined
@@ -114,11 +115,9 @@ Each part decides whether it has anything to draw. `ToolCall.Elapsed` renders no
 
 ## Replace the wording
 
-Every string comes from the formatter: the title, the target, the stats, the state, the group sentence, the group measure and the elapsed time. Start from `cloudFormatter` and replace the functions you want to change.
+Every string comes from the formatter: the title, the target, the stats, the state, the group sentence, the group measure, the group label a screen reader reads and the elapsed time. Start from `cloudFormatter` and replace the functions you want to change.
 
 ```tsx
-import { cloudFormatter, type ToolFormatter } from '@byatlas/agent-sdk/tool-view/react'
-
 export const concise: ToolFormatter = {
   ...cloudFormatter,
   state: (view) => (view.failed ? 'Failed' : cloudFormatter.state(view)),
@@ -133,8 +132,6 @@ Pass `concise` as the `formatter` of `ToolGroup.Root` or of one `ToolCall.Root`.
 `ToolCall.Approve` and `ToolCall.Deny` call the decision handler of the group or the call. They stay disabled while the view has no approval. The decision carries the approval id, the call id, the exact unshortened input and the reason.
 
 ```tsx
-import type { ToolDecision } from '@byatlas/agent-sdk/tool-view/react'
-
 export const replyOf = (decision: ToolDecision): { callId: string; approved: boolean } => ({
   callId: decision.approval.callId,
   approved: decision.approved,

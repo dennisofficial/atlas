@@ -4,14 +4,19 @@ A React tool row needs four things before it looks like anything: the open state
 
 The React parts are that behaviour, unstyled. This page builds one row, then lists every part and attribute, then shows styling and accessibility. It follows [headless tool calls](./headless.md), which explains the data and where it comes from.
 
-Create `Calls.tsx` and append each TypeScript block in order.
+Create `Calls.tsx` and append each TypeScript block in order. The file typechecks as one component file.
+
+`Calls.tsx`
 
 ## Draw a row
 
 `useToolCalls` reads the messages. `ToolGroup.Root` provides the formatter and the decision handler, and `ToolCall.Root` owns one row. The trigger is a real `<button>` with `aria-expanded` and `aria-controls`; the content carries the matching id.
 
 ```tsx
+import { useState, type ButtonHTMLAttributes } from 'react'
+
 import {
+  DECISION_TEXT,
   ToolCall,
   ToolGroup,
   cloudFormatter,
@@ -74,9 +79,6 @@ export function Calls({ messages, onDecision }: CallsProps) {
 Without props a row owns its open state and starts closed. `defaultOpen` starts it open. To keep one row open at a time, pass `open` and `onOpenChange`.
 
 ```tsx
-import { useState } from 'react'
-import { ToolCall, type ToolView } from '@byatlas/agent-sdk/tool-view/react'
-
 export function SelectedRow({ view }: { view: ToolView }) {
   const [open, setOpen] = useState(false)
 
@@ -104,9 +106,6 @@ Every part that renders an element accepts `asChild`. It renders its child inste
 `CustomTrigger` below uses `asChild` with a `Button` of the consumer's design system. The same works for a shadcn `Button`, a Base UI trigger or a link-styled element. Keep the trigger a button: it carries `aria-expanded` and `aria-controls`, and the keyboard behaviour of a button.
 
 ```tsx
-import type { ButtonHTMLAttributes } from 'react'
-import { ToolCall, type ToolView } from '@byatlas/agent-sdk/tool-view/react'
-
 function Button(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className="btn" {...props} />
 }
@@ -134,8 +133,6 @@ export function CustomTrigger({ view }: { view: ToolView }) {
 The input is the exact input the model proposed, not the shortened title. Show it before the person answers. The default labels are `Approve` and `Deny` from `DECISION_TEXT`; pass children or `aria-label` to translate.
 
 ```tsx
-import { DECISION_TEXT } from '@byatlas/agent-sdk/tool-view/react'
-
 export const labels = { approve: DECISION_TEXT.approve, deny: DECISION_TEXT.deny }
 ```
 
@@ -179,7 +176,7 @@ The parts have no class names of their own. Style them with attributes, or add y
   color: var(--red-600);
 }
 
-.tool-call[data-open] .tool-body {
+[data-part="tool-call"][data-open] .tool-body {
   display: block;
 }
 

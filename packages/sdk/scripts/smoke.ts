@@ -43,7 +43,11 @@ writeFileSync(
         types: ['node'],
       },
       include: ['consumer.ts', 'examples/**/*.ts', 'examples/**/*.tsx'],
-      exclude: ['examples/**/web-chat/**', 'examples/headless-react-native.tsx'],
+      exclude: [
+        'examples/**/web-chat/**',
+        'examples/**/headless-react-native.tsx',
+        'examples/**/headless-react-native/**',
+      ],
     },
     null,
     2,
@@ -97,6 +101,9 @@ const programs = new Set([
   'subscriptions.md',
   'mcp.md',
   'web.md',
+  'headless.md',
+  'headless-react.md',
+  'headless-react-native.md',
 ])
 for (const name of readdirSync(join(installedDir, 'docs'))) {
   if (!name.endsWith('.md')) continue
@@ -123,7 +130,10 @@ writeFileSync(
   JSON.stringify({
     extends: './tsconfig.json',
     compilerOptions: { skipLibCheck: true },
-    include: ['examples/headless-react-native.tsx'],
+    include: [
+      'examples/**/headless-react-native.tsx',
+      'examples/**/headless-react-native/**/*.tsx',
+    ],
     exclude: [],
   }),
 )

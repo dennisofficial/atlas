@@ -163,7 +163,7 @@ export const germanTargetOf = (view: ToolView): string => {
 }
 ```
 
-The React parts take a `ToolFormatter` for the same job. Its `title`, `target`, `stats` and `state` read one view, and its `sentence` and `measure` read the whole group. [The headless guide](./headless.md#replace-the-wording) shows one.
+The React parts take a `ToolFormatter` for the same job. Its `title`, `target`, `stats` and `state` read one view, its `sentence`, `measure` and `group` read the whole group, and `elapsed` reads a duration. [The headless guide](./headless.md#replace-the-wording) shows one.
 
 ## Run it without React
 

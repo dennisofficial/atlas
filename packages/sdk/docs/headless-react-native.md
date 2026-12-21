@@ -4,14 +4,16 @@ A native tool row needs a `Pressable` with an accessible label, an expanded stat
 
 The React Native parts are that behaviour, unstyled, as `View`, `Text` and `Pressable`. This page builds one list, then lists every part, then shows styling and accessibility. It follows [headless tool calls](./headless.md), and the parts match [the React parts](./headless-react.md) by name, so one design works on both.
 
-Create `Calls.tsx` and append each TypeScript block in order.
+Create `Calls.tsx` and append each TypeScript block in order. The file typechecks as one component file.
+
+`Calls.tsx`
 
 ## Draw a list
 
 `useToolCalls` reads the messages. `ToolGroup.Root` provides the formatter and the decision handler. Each `ToolCall.Root` owns one row; its trigger sets `accessibilityRole="button"` and `accessibilityState={{ expanded }}`, and its content renders only while the row is open.
 
 ```tsx
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View, type TextProps } from 'react-native'
 
 import {
   ToolCall,
@@ -20,6 +22,7 @@ import {
   useToolCalls,
   type ToolDecision,
   type ToolFormatter,
+  type ToolView,
 } from '@byatlas/agent-sdk/tool-view/react-native'
 
 const formatter: ToolFormatter = {
@@ -111,10 +114,6 @@ const styles = StyleSheet.create({
 Without props a row owns its open state and starts closed. `defaultOpen` starts it open, which suits a failed call or a row the person just expanded in a previous screen. Pass `open` and `onOpenChange` to control it from your own state.
 
 ```tsx
-import { Text } from 'react-native'
-
-import { ToolCall, type ToolView } from '@byatlas/agent-sdk/tool-view/react-native'
-
 export function FailedCall({ view }: { view: ToolView }) {
   return (
     <ToolCall.Root view={view} defaultOpen={view.failed}>
@@ -135,7 +134,7 @@ The `view` type is `ToolView` from this entry. Import it where the row lives.
 
 | Part                                                     | Props                                                                         | Element and `testID`                                                                                       |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `ToolGroup.Root`                                         | `views?`, `formatter?`, `onDecision?`                                         | `View`, `tool-group`, with `accessibilityLabel` counting the calls                                         |
+| `ToolGroup.Root`                                         | `views?`, `formatter?`, `onDecision?`                                         | `View`, `tool-group`, with `accessibilityLabel` from `formatter.group`                                     |
 | `ToolGroup.Summary`                                      | `TextProps`, `asChild?`                                                       | `Text`, the formatter sentence, or your own element with `asChild`                                         |
 | `ToolGroup.Measure`                                      | `TextProps`, `asChild?`                                                       | `Text`, the formatter measure, or your own element with `asChild`                                          |
 | `ToolCall.Root`                                          | `view`, `formatter?`, `open?`, `defaultOpen?`, `onOpenChange?`, `onDecision?` | `View`, `tool-call-<kind>:<state>:<tone>`                                                                  |
@@ -166,10 +165,6 @@ Styles are plain React Native styles. A part accepts `style` in the usual way, a
 To style a text part with your own component, pass it as the `asChild` child. The part fills it with the formatter string, so nothing is nested inside another `Text`.
 
 ```tsx
-import { Text, type TextProps } from 'react-native'
-
-import { ToolCall, type ToolView } from '@byatlas/agent-sdk/tool-view/react-native'
-
 const TraceText = ({ style, ...props }: TextProps) => (
   <Text style={[{ color: '#828282', fontSize: 13 }, style]} {...props} />
 )
@@ -195,7 +190,7 @@ Use the view for conditional styles: `view.failed` for a red title, `view.live` 
 - The content is not rendered while the row is closed. There is no `aria-controls` on native; the expanded state is the relation.
 - `ToolCall.Status` gives the state as text. Colour alone does not reach a screen reader.
 - The approve and deny buttons are disabled without an approval, and read as disabled.
-- A group announces how many calls it holds through `accessibilityLabel` on `ToolGroup.Root`. Keep that label, or pass a `View` wrapper with your own heading.
+- A group announces how many calls it holds through `accessibilityLabel` on `ToolGroup.Root`. The label is the formatter's `group(views)`, so a formatter of your own translates it. Keep that label, or pass a `View` wrapper with your own heading.
 
 ## Check the result
 
