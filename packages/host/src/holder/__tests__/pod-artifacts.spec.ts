@@ -52,6 +52,10 @@ const recordingArtifacts = (): { artifacts: PodControlClient['artifacts']; calls
       calls.push(args)
       return []
     },
+    delete: async (args) => {
+      calls.push(args)
+      return artifact
+    },
     data: {
       list: async (args) => {
         calls.push(args)
@@ -88,6 +92,7 @@ describe('a keyed artifact call', () => {
     await control.artifacts.commitPublish({ artifactId: 'art_1', version: 1 })
     await control.artifacts.data.set({ name: 'demo', key: 'k', value: 1 })
     await control.artifacts.data.delete({ name: 'demo', key: 'k' })
+    await control.artifacts.delete({ name: 'demo' })
 
     expect(calls).toEqual([
       { threadId: THREAD, stepKey: 'call-1.artifacts.create', name: 'demo' },
@@ -99,6 +104,7 @@ describe('a keyed artifact call', () => {
       },
       { threadId: THREAD, stepKey: 'call-1.artifacts.data.set', name: 'demo', key: 'k', value: 1 },
       { threadId: THREAD, stepKey: 'call-1.artifacts.data.delete', name: 'demo', key: 'k' },
+      { threadId: THREAD, stepKey: 'call-1.artifacts.delete', name: 'demo' },
     ])
   })
 

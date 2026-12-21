@@ -19,6 +19,7 @@ export type ArtifactsPort = {
   }): Promise<PodArtifactPublish>
   commitPublish(args: { userId: string; commit: PodArtifactCommit }): Promise<PodArtifact>
   source(args: { userId: string; name: string }): Promise<readonly PodArtifactSource[]>
+  delete(args: { userId: string; name: string }): Promise<PodArtifact>
   data: {
     list(args: {
       userId: string

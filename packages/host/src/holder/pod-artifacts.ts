@@ -40,6 +40,12 @@ export const podArtifactsOf = (args: {
         ...(await keyOf('artifacts.commitPublish', commit)),
       }),
     source: async ({ name }) => await artifacts().source({ threadId: args.threadId, name }),
+    delete: async ({ name }) =>
+      await artifacts().delete({
+        threadId: args.threadId,
+        ...(await keyOf('artifacts.delete', { name })),
+        name,
+      }),
     data: {
       list: async ({ name, prefix }) =>
         await artifacts().data.list({ threadId: args.threadId, name, prefix }),

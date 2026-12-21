@@ -91,6 +91,15 @@ export const fakeArtifacts = (
       return bySubdomain(commit.artifactId)
     },
     source: async () => args.sources ?? [],
+    delete: async ({ name }) => {
+      calls.push(`delete:${name}`)
+      const artifact = artifacts.get(name)
+      if (artifact === undefined) {
+        throw new Error(`no artifact named ${name}; create it with artifact_create`)
+      }
+      artifacts.delete(name)
+      return artifact
+    },
     data: {
       list: async ({ prefix }) => {
         calls.push('data:list')

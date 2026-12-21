@@ -118,6 +118,14 @@ export const localArtifactsOf = (args: {
       }),
     source: async ({ threadId, name }) =>
       await port().source({ userId: await userIdOf(threadId), name }),
+    delete: async ({ threadId, stepKey, name }) =>
+      await once({
+        threadId,
+        stepKey,
+        decode: (result) => podArtifactSchema.parse(result),
+        encode: (artifact) => ({ ...artifact }),
+        run: async (userId) => await port().delete({ userId, name }),
+      }),
     data: {
       list: async ({ threadId, name, prefix }) =>
         await port().data.list({ userId: await userIdOf(threadId), name, prefix }),

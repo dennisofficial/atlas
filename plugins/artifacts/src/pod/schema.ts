@@ -14,6 +14,8 @@ export const pushInputSchema = z.strictObject({ name: artifactNameSchema })
 
 export const pullInputSchema = z.strictObject({ name: artifactNameSchema })
 
+export const deleteInputSchema = z.strictObject({ name: artifactNameSchema })
+
 export const listInputSchema = z.strictObject({})
 
 export enum EArtifactDataAction {
