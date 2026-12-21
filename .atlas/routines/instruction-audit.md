@@ -51,11 +51,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R41 | JSON cap 8 MB, artifact value 1 MiB, Codex cache 300 s, archive grace 6 h                                | `apps/api/AGENTS.md:32,39,119,160`         | trace body parser, artifact writes, catalogue TTL and orphan sweep                                   |
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 
-2026-12-18: rows as on 2026-12-17 (R2–4, R6–12, R14–34, R37–42 clean). `AGENTS.md:82` (pre-push checks) is process, not code.
+2026-12-21: rows as on 2026-12-17 (R2–4, R6–12, R14–34, R37–42 clean). `AGENTS.md:82` (pre-push checks) is process, not code. R38 re-checked after `apps/docs/README.md:9` became `docs/reference*.md`: no tracked reference page.
 
 ## Backlog (ranked)
 
-1. R1 — 42 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: `packages/host/src/holder/crew/child-run.ts:301` (572); it needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`) is one candidate, and `failure` is write-only (`:82,472,556`). Then `packages/control/src/port.ts:301` (655). Largest: `packages/control/src/control-plane.ts:301` (1202). Split one responsibility per run.
+1. R1 — 40 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: `packages/control/src/postgres/postgres-store.ts:301` (989) and `testing/memory/memory-tx.ts:301` (754) implement `ControlTx`, so they can split along its new parts (`SessionTx`, `ThreadTx`, `ContentTx`, `CheckpointTx`, `PullRequestTx`, `SubscriptionTx`). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1202). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -84,6 +84,14 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-21
+
+- Instruction edits since 2026-12-18: `apps/api/AGENTS.md:20` (artifacts-host credential route: prose), `apps/docs/README.md:9` (one reference page per entry point: R38 clean). Rule list unchanged.
+- Fixed R1 at `packages/control/src/port.ts:301` (655 → 145). `ControlTx` now extends `SessionTx`, `ThreadTx`, `ContentTx`, `CheckpointTx`, `PullRequestTx`, `SubscriptionTx`; each part has its own `*-port.ts` file with its row types. `port.ts` re-exports them and keeps leases, inbox, hosts, routines, receipts and `ControlStorePort`.
+- A TypeScript checker dump of all 80 `port.ts` exports shows the same resolved shapes on main and on the branch. The only new exports are the six parts. tsc is clean in control and its seven consumers.
+- New `control-port-surface.spec.ts` (5 cases) passed on main's file. Each of these failed a pin: a dropped `CheckpointTx`, a required `readEventsByBytes`, an extra subscription method, a `#`-prefixed selector key, a renamed error, an extra runtime export and a dropped store method. Each file was restored byte for byte (sha256).
+- Local Postgres: the `test-postgres` service (55441). With it, the control suite has 969 passing tests.
 
 ### 2026-12-18
 
