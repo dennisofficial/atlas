@@ -13,6 +13,7 @@ export type TSessionRowCellProps = {
   depth: number
   surface: string
   now: number
+  polled: boolean
   selected: boolean
   onOpen: (entry: ISessionEntry) => void
   onArchive: (request: TArchiveRequest) => void
@@ -25,6 +26,7 @@ const SessionRowCellView = ({
   depth,
   surface,
   now,
+  polled,
   selected,
   onOpen,
   onArchive,
@@ -49,6 +51,7 @@ const SessionRowCellView = ({
           <SessionRow
             entry={entry}
             now={now}
+            polled={polled}
             selected={selected}
             archived={archived}
             onPress={handlePress}

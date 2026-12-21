@@ -1,5 +1,6 @@
-import type { EExecutionLocation, LinkedPullRequest } from '@dltech/atlas-core'
+import type { EExecutionLocation, LinkedPullRequest, RepoTrackingNotice } from '@dltech/atlas-core'
 import type { ECloudSandboxState } from './thread-badges'
+import { EThreadFocus, noticeIdOf, type ThreadPullRequest } from './thread-polling'
 
 export const UNTITLED_LABEL = 'untitled'
 
@@ -23,7 +24,9 @@ export type ThreadRow = {
   active: boolean
   worktree?: { path: string; branch: string } | undefined
   pullRequests?: readonly LinkedPullRequest[] | undefined
+  pullRequest?: ThreadPullRequest | undefined
   chips?: readonly ThreadChip[] | undefined
+  groupKey?: string | undefined
   location?: EExecutionLocation | undefined
   sandbox?: ECloudSandboxState | undefined
 }
@@ -34,6 +37,8 @@ export type ThreadGroup = {
   unreadCount: number
   rowCount: number
   firstThreadId: string
+  repos?: readonly string[] | undefined
+  notice?: RepoTrackingNotice | undefined
 }
 
 export type ThreadsState = {
@@ -45,6 +50,8 @@ export type ThreadsState = {
   loading: boolean
   failure: string | null
   openedAt: number
+  focus?: EThreadFocus | undefined
+  actionIndex?: number | undefined
 }
 
 const MINUTE_MS = 60_000
@@ -91,7 +98,16 @@ export function threadRows(args: {
 }
 
 export function loadingThreads(args: { now: number }): ThreadsState {
-  return { rows: [], index: 0, query: '', loading: true, failure: null, openedAt: args.now }
+  return {
+    rows: [],
+    index: 0,
+    query: '',
+    loading: true,
+    failure: null,
+    openedAt: args.now,
+    focus: EThreadFocus.Rows,
+    actionIndex: 0,
+  }
 }
 
 const clamped = (args: { value: number; count: number }): number =>
@@ -127,12 +143,16 @@ export function withChips(args: {
 }): ThreadsState {
   if (args.chips.size === 0) return args.state
 
-  return {
-    ...args.state,
-    rows: args.state.rows.map((row) => {
+  const chipped = (rows: readonly ThreadRow[]): readonly ThreadRow[] =>
+    rows.map((row) => {
       const chips = args.chips.get(row.threadId)
       return chips === undefined || chips.length === 0 ? row : { ...row, chips }
-    }),
+    })
+
+  return {
+    ...args.state,
+    rows: chipped(args.state.rows),
+    ...(args.state.flatRows === undefined ? {} : { flatRows: chipped(args.state.flatRows) }),
   }
 }
 
@@ -209,3 +229,38 @@ export const selectedThread = (state: ThreadsState): ThreadRow | undefined =>
 
 export const shownGroups = (state: ThreadsState): readonly ThreadGroup[] =>
   state.query.trim().length === 0 ? (state.groups ?? []) : []
+
+export function noticeOfThread(args: {
+  state: ThreadsState
+  threadId: string
+}): RepoTrackingNotice | undefined {
+  const row =
+    args.state.rows.find((entry) => entry.threadId === args.threadId) ??
+    args.state.flatRows?.find((entry) => entry.threadId === args.threadId)
+  if (row?.groupKey === undefined) return undefined
+  return shownGroups(args.state).find((group) => group.key === row.groupKey)?.notice
+}
+
+export function selectedNotice(state: ThreadsState): RepoTrackingNotice | undefined {
+  const row = selectedThread(state)
+  return row === undefined ? undefined : noticeOfThread({ state, threadId: row.threadId })
+}
+
+export function withQuery(args: { state: ThreadsState; query: string }): ThreadsState {
+  const next = { ...args.state, query: args.query, index: 0, failure: null }
+  if (next.focus !== EThreadFocus.Notice) return next
+  return selectedNotice(next) === undefined
+    ? { ...next, focus: EThreadFocus.Rows, actionIndex: 0 }
+    : next
+}
+
+export function scrollTargetOf(args: { state: ThreadsState }): string | undefined {
+  const row = selectedThread(args.state)
+  if (args.state.focus === EThreadFocus.Notice) {
+    const group = shownGroups(args.state).find(
+      (entry) => entry.notice !== undefined && entry.key === row?.groupKey,
+    )
+    if (group !== undefined) return noticeIdOf(group.key)
+  }
+  return row?.threadId
+}

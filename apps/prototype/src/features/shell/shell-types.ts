@@ -11,4 +11,5 @@ export interface ShellDemoState {
   archivedThreadIds?: string[]
   archivedBucketOpen?: boolean
   collapsed?: boolean
+  polled?: boolean
 }

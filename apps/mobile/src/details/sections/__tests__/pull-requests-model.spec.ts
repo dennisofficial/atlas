@@ -99,6 +99,15 @@ describe('pullRequestRowViewOf', () => {
     expect(watched.bellLabel).toBe('Unsubscribe from #7')
   })
 
+  it('shows the polled word in the meta line when coverage says the repository polls', () => {
+    const view = pullRequestRowViewOf({
+      entry: entry({ polled: true }),
+      checkoutBranch: 'feature',
+      subscriptionRows: [],
+    })
+    expect(view.meta).toBe('owner/atlas#7, polled')
+  })
+
   it('hides checks once the pull request is settled', () => {
     const open = pullRequestRowViewOf({
       entry: entry(),

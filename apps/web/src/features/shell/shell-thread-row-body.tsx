@@ -6,6 +6,8 @@ import { cn } from '@dltech/atlas-ui/lib/utils'
 import type { WireThread } from '@dltech/atlas-wire/web'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
 import { currentBranchOf } from '@/features/threads/data/header-model'
+import { useRepoTracking } from '@/features/repo-tracking/repo-tracking-scope'
+import { withPolledCoverage } from '@dltech/atlas-session-details'
 import { RenameAction } from './rename-action'
 import { rowNamingOf, useThreadNaming } from './active-naming'
 import { ESidebarDensity, useSidebarDensity } from './shell-density'
@@ -50,14 +52,18 @@ export function ThreadRowBody({
   const { onToggleArchive } = useThreadActions()
   const { density } = useSidebarDensity()
   const states = useSidebarPrStates()
+  const tracking = useRepoTracking()
   const compact = density === ESidebarDensity.Compact
   const family = useThreadFamily()
-  const entries =
-    view === undefined
-      ? threadPullRequestsOf({ thread, teammates, collapsed, states, family })
-      : view.pullRequest === undefined
-        ? []
-        : [view.pullRequest]
+  const entries = withPolledCoverage({
+    entries:
+      view === undefined
+        ? threadPullRequestsOf({ thread, teammates, collapsed, states, family })
+        : view.pullRequest === undefined
+          ? []
+          : [view.pullRequest],
+    tracking,
+  })
   const statusIcon = view === undefined ? threadStatusOf(thread) : statusIconOf(view)
   const branch = view === undefined ? currentBranchOf(thread) : view.branch
   const working = view === undefined ? isWorking(thread) : statusIcon === EThreadStatus.Running

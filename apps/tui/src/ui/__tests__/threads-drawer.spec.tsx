@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { testRender } from '@opentui/react/test-utils'
 
+import type { RepoTrackingNotice } from '@dltech/atlas-core'
+
 import { teardown } from '../markdown/__tests__/harness'
 
 import { MAIN_LABEL, Threads, THREADS_HEADING } from '../components/threads'
 import { loadingThreads, threadRows, withChips, withThreads } from '../threads-model'
+import { EThreadFocus, POLLED_LABEL, POLLING_NOTICE_TEXT, threadChipsOf } from '../thread-polling'
 import { frameOf } from './transcript-fixture'
 
 const WIDTH = 110
@@ -37,9 +40,55 @@ const framed = (nodeState = state()): Promise<string> =>
       onPick={() => {}}
       onDismiss={() => {}}
       onQueryChange={() => {}}
+      onInstallNotice={() => {}}
+      onDismissNotice={() => {}}
     />,
     WIDTH,
   )
+
+const NOTICE: RepoTrackingNotice = {
+  repoFullName: 'hannibalai/lotus-maintainer',
+  installUrl: 'https://github.com/apps/atlas/installations/new',
+}
+
+const POLLED_ROW = {
+  repo: 'hannibalai/lotus-maintainer',
+  number: 63,
+  checks: { running: 0, passed: 1, failed: 0 },
+}
+
+const polled = (args: { notice?: RepoTrackingNotice | undefined; focus?: EThreadFocus } = {}) => {
+  const rows = threadRows({
+    activeThreadId: '',
+    threads: [
+      { id: 'thread-a', title: 'Agent SDK Updates', updatedAt: '2026-08-25T11:58:00.000Z' },
+    ],
+  }).map((row) => ({ ...row, groupKey: 'lotus', pullRequest: POLLED_ROW }))
+
+  return withChips({
+    state: withThreads({
+      state: {
+        ...loadingThreads({ now: NOW }),
+        focus: args.focus ?? EThreadFocus.Rows,
+        groups: [
+          {
+            key: 'lotus',
+            label: 'lotus-maintainer',
+            unreadCount: 0,
+            rowCount: 1,
+            firstThreadId: 'thread-a',
+            repos: ['hannibalai/lotus-maintainer'],
+            ...(args.notice === undefined ? {} : { notice: args.notice }),
+          },
+        ],
+      },
+      rows,
+    }),
+    chips: new Map([
+      ['thread-a', threadChipsOf({ pullRequest: POLLED_ROW, polled: args.notice !== undefined })],
+    ]),
+  })
+}
 
 describe('the conversations drawer', () => {
   it('heads the drawer and names each conversation', async () => {
@@ -101,6 +150,8 @@ describe('the conversations drawer', () => {
           onQueryChange={(next) => {
             query = next
           }}
+          onInstallNotice={() => {}}
+          onDismissNotice={() => {}}
         />
       </box>,
       { width: WIDTH, height: 30 },
@@ -128,6 +179,8 @@ describe('the conversations drawer', () => {
           onQueryChange={(next) => {
             query = next
           }}
+          onInstallNotice={() => {}}
+          onDismissNotice={() => {}}
         />
       </box>,
       { width: WIDTH, height: 30 },
@@ -160,5 +213,41 @@ describe('the conversations drawer', () => {
 
     expect(frame).toContain('conversation 0')
     expect(frame).not.toContain('conversation 29')
+  })
+
+  it('puts the polling notice and its actions under the project name', async () => {
+    const frame = await framed(polled({ notice: NOTICE }))
+    const lines = frame.split('\n')
+    const head = lines.findIndex((line) => line.includes('lotus-maintainer'))
+
+    expect(lines[head + 1]).toContain(POLLING_NOTICE_TEXT)
+    expect(lines[head + 2]).toContain('[Install Atlas GitHub App]')
+    expect(lines[head + 2]).toContain('[Dismiss]')
+  })
+
+  it('leaves the notice out of a project the API no longer recommends it for', async () => {
+    const frame = await framed(polled())
+
+    expect(frame).not.toContain(POLLING_NOTICE_TEXT)
+    expect(frame).not.toContain('[Install Atlas GitHub App]')
+  })
+
+  it('tells the drawer keys apart once the hands are on the actions', async () => {
+    const walking = await framed(polled({ notice: NOTICE }))
+
+    expect(walking).toContain('actions')
+
+    const onActions = await framed(polled({ notice: NOTICE, focus: EThreadFocus.Notice }))
+    expect(onActions).toContain('select')
+    expect(onActions).toContain('conversations')
+  })
+
+  it('reads the pull request number, its checks and the polled tag on the place line', async () => {
+    const frame = await framed(polled({ notice: NOTICE }))
+    const line = frame.split('\n').find((entry) => entry.includes('#63'))
+
+    expect(line).toContain('1✓')
+    expect(line).toContain(POLLED_LABEL)
+    expect(line).toContain(MAIN_LABEL)
   })
 })

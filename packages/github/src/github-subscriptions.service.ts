@@ -208,33 +208,14 @@ export class GithubSubscriptionsService {
     const subscriptions = await db.orm.public.GithubSubscription.where({ userId: args.userId })
       .where((subscription) => subscription.prNumber.isNotNull())
       .where(subscriptionLiveWhere({ now: new Date() }))
-      .select('repoFullName', 'prNumber', 'pollBacked')
+      .select('repoFullName', 'prNumber')
       .all()
-    const polled = new Set(
-      subscriptions
-        .filter((subscription) => subscription.pollBacked)
-        .map(
-          (subscription) =>
-            `${normalizedPrRepo(subscription.repoFullName)}#${subscription.prNumber ?? 0}`,
-        ),
-    )
     const pulls = subscriptions.flatMap((subscription) =>
       subscription.prNumber === null
         ? []
         : [{ repoFullName: subscription.repoFullName, prNumber: subscription.prNumber }],
     )
-    if (polled.size === 0) return cachedPrStates(pulls)
-    const installUrl = this.installNotice.installUrl()
-    const states = await cachedPrStates(pulls)
-    return states.map((state) =>
-      polled.has(`${normalizedPrRepo(state.repoFullName)}#${state.prNumber}`)
-        ? {
-            ...state,
-            polled: true,
-            ...(installUrl === null ? {} : { pollingInstallUrl: installUrl }),
-          }
-        : state,
-    )
+    return cachedPrStates(pulls)
   }
 
   async markIdleWhenDrained(args: { repoFullName?: string }): Promise<void> {

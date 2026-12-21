@@ -1,12 +1,14 @@
 import {
   EGithubPollStatus,
   EGithubPrStreamFrame,
+  ERepoTracking,
   GITHUB_REPO_PATTERN,
   githubDeviceCodesSchema,
   githubPollResultSchema,
   githubPrEventSchema,
   githubPrStateSchema,
   githubPrStreamFrameSchema,
+  githubRepoSchema,
   type GithubDeviceCodes,
   type GithubPollResult,
   type GithubPrEvent,
@@ -18,11 +20,13 @@ import { z } from 'zod'
 export {
   EGithubPollStatus,
   EGithubPrStreamFrame,
+  ERepoTracking,
   githubDeviceCodesSchema,
   githubPollResultSchema,
   githubPrEventSchema,
   githubPrStateSchema,
   githubPrStreamFrameSchema,
+  githubRepoSchema,
   type GithubDeviceCodes,
   type GithubPollResult,
   type GithubPrEvent,
@@ -93,12 +97,29 @@ export type GithubSubscriptionIdInput = z.infer<typeof githubSubscriptionIdInput
 export const githubHeartbeatSchema = z.object({ expiresAt: z.string() })
 export type GithubHeartbeat = z.infer<typeof githubHeartbeatSchema>
 
-export const githubDismissAppInstallNoticeInputSchema = z.object({
+export const githubDismissAppInstallNoticeInputSchema = z.strictObject({
   repoFullName: z.string().min(1),
 })
 export type GithubDismissAppInstallNoticeInput = z.infer<
   typeof githubDismissAppInstallNoticeInputSchema
 >
+
+export const githubRepoTrackingInputSchema = z.strictObject({
+  repos: z.array(githubRepoSchema).min(1).max(200),
+})
+export type GithubRepoTrackingInput = z.infer<typeof githubRepoTrackingInputSchema>
+
+export const githubRepoTrackingEntrySchema = z.object({
+  repoFullName: githubRepoSchema,
+  tracking: z.enum(ERepoTracking),
+  installUrl: z.string().optional(),
+})
+export type GithubRepoTrackingEntry = z.infer<typeof githubRepoTrackingEntrySchema>
+
+export const githubRepoTrackingOutputSchema = z.object({
+  repos: z.array(githubRepoTrackingEntrySchema),
+})
+export type GithubRepoTrackingOutput = z.infer<typeof githubRepoTrackingOutputSchema>
 
 export const githubPrAckEventsInputSchema = z.strictObject({
   threadId: z.string().min(1),

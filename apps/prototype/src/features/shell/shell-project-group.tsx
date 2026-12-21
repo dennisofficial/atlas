@@ -3,6 +3,9 @@ import { ChevronRight, FolderGit2, SquarePen } from 'lucide-react'
 import { SidebarMenu } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { PollingNotice } from '@/features/repo-tracking/polling-notice'
+import { useRepoTracking } from '@/features/repo-tracking/repo-tracking-scope'
+
 import { type AppProject, type AppThread } from './fixtures/app'
 import { ProjectHoverCard } from './project-hover-card'
 import { RowAction } from './shell-row-action'
@@ -27,6 +30,8 @@ export function ProjectGroup({
   threadCardId,
   defaultCardOpen,
 }: ProjectGroupProps) {
+  const tracking = useRepoTracking()
+  const notice = tracking.noticeOf(project.id)
   const handleToggle = () => onOpenChange(!open)
   return (
     <section className="flex flex-col gap-0.5">
@@ -65,6 +70,13 @@ export function ProjectGroup({
           </button>
         </div>
       </ProjectHoverCard>
+      {notice === undefined ? null : (
+        <PollingNotice
+          key={notice.repoFullName}
+          repoFullName={notice.repoFullName}
+          installUrl={notice.installUrl}
+        />
+      )}
       {open && (
         <SidebarMenu className="gap-0.5">
           {threads.map((thread) => (

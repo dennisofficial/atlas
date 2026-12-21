@@ -30,7 +30,6 @@ export const prStateWireSchema = z.object({
   mergeable: z.boolean().nullable(),
   mergeQueued: z.boolean().optional(),
   autoMerge: z.boolean().optional(),
-  polled: z.boolean().optional(),
 })
 
 export type PrStateWire = z.infer<typeof prStateWireSchema>

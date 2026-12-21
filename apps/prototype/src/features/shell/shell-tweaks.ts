@@ -18,6 +18,7 @@ export const SHELL_CONTROLS = {
   archived: { type: 'boolean', label: 'Archived open', default: false },
   accountMenu: { type: 'boolean', label: 'Account menu open', default: false },
   collapsed: { type: 'boolean', label: 'Sidebar collapsed', default: false },
+  polled: { type: 'boolean', label: 'Polled repo', default: true },
 } satisfies Record<string, Control>
 
 export const HOME_PATH = '/threads'
@@ -35,5 +36,6 @@ export function shellDemoOf(values: Values<typeof SHELL_CONTROLS>): ShellDemoSta
       : {}),
     ...(values.accountMenu ? { accountMenuOpen: true } : {}),
     ...(values.collapsed ? { collapsed: true } : {}),
+    ...(values.polled ? {} : { polled: false }),
   }
 }

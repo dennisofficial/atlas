@@ -6,6 +6,7 @@ export type ProjectChoice = {
   id: string
   name: string
   repo: string | null
+  repos?: readonly string[] | undefined
   updatedAt: string
 }
 

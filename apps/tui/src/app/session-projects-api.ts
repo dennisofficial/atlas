@@ -21,10 +21,16 @@ export type SessionProjectsApi = {
   recentCommits(input: ProjectCommitsQuery): Promise<ProjectCommitsReply>
 }
 
+const reposOf = (project: ProjectReply): readonly string[] =>
+  [project.repo, ...project.additionalRepos.map((entry) => entry.repo)].filter(
+    (repo): repo is string => repo !== null,
+  )
+
 const choiceOf = (project: ProjectReply): ProjectChoice => ({
   id: project.id,
   name: project.name,
   repo: project.repo,
+  repos: reposOf(project),
   updatedAt: project.updatedAt,
 })
 

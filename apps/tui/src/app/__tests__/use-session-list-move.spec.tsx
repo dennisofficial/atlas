@@ -10,7 +10,7 @@ import {
   mountProbe,
   type Deferred,
 } from '../../ui/hooks/__tests__/mention-reader-fixture'
-import type { SessionProject } from '../session-groups'
+import type { ProjectChoice } from '../../ui/project-prompt-model'
 import {
   useSessionList,
   type SessionListControl,
@@ -18,9 +18,24 @@ import {
 } from '../use-session-list'
 import { fakeSessionClient } from './fake-session-client'
 
-const BETA: SessionProject = { id: 'beta', name: 'Beta project' }
-const ALPHA: SessionProject = { id: 'alpha', name: 'Alpha project' }
-const GAMMA: SessionProject = { id: 'gamma', name: 'Gamma project' }
+const BETA: ProjectChoice = {
+  id: 'beta',
+  name: 'Beta project',
+  repo: null,
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+const ALPHA: ProjectChoice = {
+  id: 'alpha',
+  name: 'Alpha project',
+  repo: null,
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+const GAMMA: ProjectChoice = {
+  id: 'gamma',
+  name: 'Gamma project',
+  repo: null,
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
 
 const rowOf = (args: { sessionId: string; projectId: string }): StreamSessionRow => ({
   sessionId: args.sessionId,
@@ -35,23 +50,23 @@ const rowOf = (args: { sessionId: string; projectId: string }): StreamSessionRow
 })
 
 type ScriptedProjects = SessionProjectsPort & {
-  pendingLists: Deferred<readonly SessionProject[]>[]
-  pendingMoves: Deferred<readonly SessionProject[]>[]
+  pendingLists: Deferred<readonly ProjectChoice[]>[]
+  pendingMoves: Deferred<readonly ProjectChoice[]>[]
 }
 
 const scriptedProjects = (): ScriptedProjects => {
-  const pendingLists: Deferred<readonly SessionProject[]>[] = []
-  const pendingMoves: Deferred<readonly SessionProject[]>[] = []
+  const pendingLists: Deferred<readonly ProjectChoice[]>[] = []
+  const pendingMoves: Deferred<readonly ProjectChoice[]>[] = []
   return {
     pendingLists,
     pendingMoves,
     listProjects: () => {
-      const asked = deferred<readonly SessionProject[]>()
+      const asked = deferred<readonly ProjectChoice[]>()
       pendingLists.push(asked)
       return asked.promise
     },
     moveProject: () => {
-      const asked = deferred<readonly SessionProject[]>()
+      const asked = deferred<readonly ProjectChoice[]>()
       pendingMoves.push(asked)
       return asked.promise
     },

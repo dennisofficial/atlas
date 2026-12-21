@@ -2,6 +2,7 @@ import { Archive, ChevronRight, GripVertical, Settings, SquarePen } from 'lucide
 import type { ReactNode, Ref } from 'react'
 
 import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
+import { pollingNoticeOf } from '@dltech/atlas-core'
 import { SidebarMenu } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -9,11 +10,14 @@ import {
   EProjectSettingsSection,
   hrefOfProjectSection,
 } from '@/features/project-settings/project-settings-nav'
+import { PollingNotice } from '@/features/repo-tracking/polling-notice'
+import { useRepoTracking } from '@/features/repo-tracking/repo-tracking-scope'
 
 import { ProjectHeaderIcon } from './project-header-icon'
 import { ProjectHoverCard } from './project-hover-card'
 import { archivedSessionsHrefOf } from './project-archived-href'
 import { ProjectCard } from './shell-project-card'
+import { projectReposOf } from './shell-repo-scope'
 import { RowAction } from './shell-row-action'
 import { ThreadRow } from './shell-thread-row'
 import { hasThread, projectNameOf, type ProjectThreads } from './thread-partition'
@@ -96,6 +100,8 @@ export function ProjectGroup({
 }: ProjectGroupProps) {
   const { project, sessions } = entry
   const name = projectNameOf(project)
+  const tracking = useRepoTracking()
+  const notice = pollingNoticeOf({ repos: projectReposOf(project), tracking })
   const dragging = reorder?.dragging ?? false
   const selected =
     activeThreadId !== null && hasThread({ entries: [entry], threadId: activeThreadId })
@@ -162,6 +168,13 @@ export function ProjectGroup({
           {reorder !== undefined && <ReorderHandle name={name} handleRef={reorder.handleRef} />}
         </div>
       </GroupHeader>
+      {notice === undefined ? null : (
+        <PollingNotice
+          key={notice.repoFullName}
+          repoFullName={notice.repoFullName}
+          installUrl={notice.installUrl}
+        />
+      )}
       {open && (
         <SidebarMenu>
           {sessions.map((session) => (

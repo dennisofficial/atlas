@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
+import { emptyRepoTrackingIndex } from '@dltech/atlas-core'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 
 import type { SessionSummary } from '@dltech/atlas-protocol'
@@ -69,6 +70,7 @@ async function renderList(props: {
             entries={props.entries ?? archivedEntries(20)}
             counts={props.counts}
             activeThreadId={null}
+            tracking={emptyRepoTrackingIndex}
           />
         </ThreadActionsContext.Provider>
       </SidebarProvider>,

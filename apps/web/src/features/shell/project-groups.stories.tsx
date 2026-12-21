@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { emptyRepoTrackingIndex, ESessionStatus } from '@dltech/atlas-core'
 import {
   Sidebar,
   SidebarContent,
@@ -100,7 +100,12 @@ function ProjectGroupsSidebar({ desktopWidth = '18rem' }: { desktopWidth?: strin
           <Sidebar collapsible="icon">
             <ShellTopBar nav={EAppNav.Threads} onSearch={() => {}} />
             <SidebarContent>
-              <ThreadList entries={entries} activeThreadId="s5" onMoveProject={handleMoveProject} />
+              <ThreadList
+                entries={entries}
+                activeThreadId="s5"
+                onMoveProject={handleMoveProject}
+                tracking={emptyRepoTrackingIndex}
+              />
             </SidebarContent>
           </Sidebar>
           <main className="flex flex-1 flex-col gap-4 p-8 text-sm text-muted-foreground">

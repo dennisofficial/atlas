@@ -13,10 +13,11 @@ import { ArchiveUndoBar } from './archive-undo-bar'
 import { CardTint, useGroupSurface } from './card-tint'
 import { ActiveCellProvider, useCenterActiveRow } from './center-active-row'
 import { DoneToggle } from './done-toggle'
+import { drawerReposOf } from './drawer-repos'
 import { EmptyProjectRow } from './empty-project-row'
 import { IndentGuides } from './indent-guides'
 import { EListStatus, listStatusOf } from './list-status'
-import type { ISessionEntry } from './session-groups'
+import { EWorkKind, type ISessionEntry } from './session-groups'
 import { publishSessionPartition } from './session-info-store'
 import { SectionHeader } from './section-header'
 import { headerCardEdgesOf, rowCardEdgesOf, selectedGroupKeyOf } from './selected-card'
@@ -28,8 +29,9 @@ import { SessionRowCell, type TArchiveRequest } from './session-row-cell'
 import { useSessionsDrawer } from './sessions-drawer-state'
 import { useArchiveSession } from './use-archive-session'
 import { useRenameSession } from './use-rename-session'
-import { useToggledSections } from './use-toggled-sections'
+import { useRepoTracking } from './use-repo-tracking'
 import { ELoadState, useSessions } from './use-sessions'
+import { useToggledSections } from './use-toggled-sections'
 import { useProjectPhoto } from '../projects/use-project-photo'
 import { useStableCallback } from '../thread/session/stable-values'
 
@@ -97,6 +99,8 @@ export const SessionsList = ({
   const cardSurface = useGroupSurface({ selected: true })
   const insets = useSafeAreaInsets()
   const { partition, loadState, reload, now, setArchiveOverride } = useSessions()
+  const repos = useMemo(() => drawerReposOf({ partition }), [partition])
+  const { tracking, refresh: refreshTracking } = useRepoTracking({ repos })
   const { handleArchive, handleUndo, failure, undo } = useArchiveSession({
     setArchiveOverride,
     reload,
@@ -122,6 +126,9 @@ export const SessionsList = ({
   )
   const fresh = useFreshKeys(keys)
   const { open } = useSessionsDrawer()
+  useEffect(() => {
+    if (open) refreshTracking()
+  }, [open, refreshTracking])
   const { listRef, cellReport, handleListLayout, handleScrollToIndexFailed } = useCenterActiveRow({
     sections,
     activeId,
@@ -178,6 +185,10 @@ export const SessionsList = ({
           depth={item.depth}
           surface={surface}
           now={now}
+          polled={
+            item.entry.work.kind === EWorkKind.PullRequest &&
+            tracking.isPolled(item.entry.work.pullRequest.repo)
+          }
           selected={item.entry.id === activeId}
           onOpen={openSession}
           onArchive={archiveSession}
@@ -186,7 +197,7 @@ export const SessionsList = ({
         />
       )
     },
-    [activeId, archiveSession, now, openSession, renameSession, handleToggle],
+    [activeId, archiveSession, now, openSession, renameSession, handleToggle, tracking],
   )
 
   return (
@@ -219,6 +230,7 @@ export const SessionsList = ({
                     ? headerCardEdgesOf({ rows: section.data.length })
                     : null
                 }
+                tracking={tracking}
                 onToggle={handleToggle}
                 onNewSession={handleNewSession}
                 onOpenSettings={handleOpenProjectSettings}

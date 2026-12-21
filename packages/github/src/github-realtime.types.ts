@@ -81,8 +81,6 @@ export interface GithubPrStateDto {
   autoMerge?: boolean | undefined
   version: number
   updatedAt: string
-  polled?: boolean | undefined
-  pollingInstallUrl?: string | undefined
 }
 
 export type GithubPrStateFields = Omit<

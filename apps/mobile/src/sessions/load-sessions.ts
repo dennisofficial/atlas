@@ -13,11 +13,13 @@ export const loadProjects = async (args: {
   api: ApiClient
 }): Promise<readonly IProjectSummary[]> => {
   const projects = await args.api.projects.list.query()
-  return projects.map(({ id, name, createdAt, photoUrl }) => ({
+  return projects.map(({ id, name, createdAt, photoUrl, repo, additionalRepos }) => ({
     id,
     name,
     createdAt,
     photoUrl: photoUrl ?? null,
+    repo: repo ?? null,
+    additionalRepos: additionalRepos.map((additional) => additional.repo),
   }))
 }
 

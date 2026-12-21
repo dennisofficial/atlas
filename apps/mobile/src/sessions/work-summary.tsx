@@ -5,12 +5,12 @@ import { StyleSheet, View } from 'react-native'
 import { PullRequestChip } from './pull-request-chip'
 import { EWorkKind, type SessionWork } from './session-groups'
 
-export const WorkSummary = ({ work }: { work: SessionWork }) => {
+export const WorkSummary = ({ work, polled = false }: { work: SessionWork; polled?: boolean }) => {
   const theme = useTheme()
   if (work.kind === EWorkKind.PullRequest) {
     return (
       <View style={styles.row}>
-        <PullRequestChip pullRequest={work.pullRequest} />
+        <PullRequestChip pullRequest={work.pullRequest} polled={polled} />
       </View>
     )
   }

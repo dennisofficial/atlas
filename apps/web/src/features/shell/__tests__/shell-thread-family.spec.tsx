@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { emptyRepoTrackingIndex } from '@dltech/atlas-core'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 import { EGithubPrStatesFrame, type PrStateWire, type WireThread } from '@dltech/atlas-wire/web'
 
@@ -125,6 +126,7 @@ describe('thread family context and rendered ownership pipeline', () => {
                 ]}
                 activeThreadId="nested"
                 subscribe={subscribe}
+                tracking={emptyRepoTrackingIndex}
               />
             </ThreadActionsContext.Provider>
           </SidebarProvider>,

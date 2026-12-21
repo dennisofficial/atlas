@@ -6,6 +6,7 @@ import { createFixtureSource } from './production-sidebar-fixture-source'
 import { interactiveSessions, project } from './production-sidebar-fixtures'
 import { ShellSkeleton, ThreadsSkeleton } from './shell-skeletons'
 import { SidebarVersionLines, SidebarVersionSkeletonLines } from './sidebar-version'
+import { emptyRepoTrackingIndex } from '@dltech/atlas-core'
 import { ThreadList } from './shell-thread-list'
 import { ThreadActionsContext } from './thread-actions-context'
 
@@ -25,6 +26,7 @@ function ThreadsPair() {
             entries={[{ project, sessions: interactiveSessions.slice(0, 3) }]}
             activeThreadId={null}
             subscribe={source.subscribe}
+            tracking={emptyRepoTrackingIndex}
           />
         </div>
       </SidebarProvider>

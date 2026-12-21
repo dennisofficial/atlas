@@ -9,6 +9,10 @@ decides nothing.
 - The session view model: pull requests, subscriptions, shells, services, crew, previews, MCP
   server icons, plan, context and spend, read from one `SessionViewOutput`.
 - The pull request entry, its row, its checks tally and its bell command.
+- The repository tracking index over the same entries: `withPolledCoverage` stamps the coverage
+  onto an entry. The index itself (`repoTrackingIndexOf`, `pollingNoticeOf`,
+  `emptyRepoTrackingIndex`) is `@dltech/atlas-core`'s, so web, iOS and TUI read the polled state
+  from one implementation, not from a subscription.
 - The subscription rows and the labels that present them.
 - The usage summary: spend, sandbox cost, elapsed time, tokens and cache hit rate.
 - The context file tree and the context change feed.
@@ -66,10 +70,11 @@ decides nothing.
 
 ### Show pull requests
 
-- `PullRequestEntry`, `pullRequestKeyOf`, `repoIdentityOf`: the entry, its stable key and the
-  lower-case `owner/name` of any GitHub spelling.
+- `PullRequestEntry`, `pullRequestKeyOf`: the entry and its stable key.
 - `pullRequestRowOf`: the `PullRequestRow` with its `title`, label, checks, conflicts, queue flags
   and `via`.
+- The repository tracking rules: `withPolledCoverage({ entries, tracking })` stamps `polled` onto
+  each entry whose repository the `@dltech/atlas-core` index names.
 - `checksTallyOf`, `entryHasConflicts`, `entryIsSettled`, `pullRequestFactsOf`: the checks tally and
   the settled and conflict facts of an entry.
 - `pullRequestStatusOf`, `ECheckCountTone`: the state word (or "State unknown") and the "N running,

@@ -1,6 +1,8 @@
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
-import { sessionViewModelOf } from '@dltech/atlas-session-details'
+import { sessionViewModelOf, withPolledCoverage } from '@dltech/atlas-session-details'
 import { useMemo } from 'react'
+
+import { useRepoTracking } from '../sessions/use-repo-tracking'
 
 import { BackgroundSection } from './sections/background-section'
 import { ContextSection } from './sections/context-section'
@@ -22,6 +24,12 @@ export type TDetailsBodyProps = {
 
 export const DetailsBody = ({ sessionId, view, status, feed }: TDetailsBodyProps) => {
   const model = useMemo(() => sessionViewModelOf(view ?? undefined), [view])
+  const repos = useMemo(() => model.entries.map((entry) => entry.repo), [model])
+  const { tracking } = useRepoTracking({ repos })
+  const entries = useMemo(
+    () => withPolledCoverage({ entries: model.entries, tracking }),
+    [model.entries, tracking],
+  )
   return (
     <>
       <UsageSection sessionId={sessionId} spend={model.spend} compute={model.compute} />
@@ -29,7 +37,7 @@ export const DetailsBody = ({ sessionId, view, status, feed }: TDetailsBodyProps
       <TodoSection tasks={model.plan} />
       <PullRequestsSection
         sessionId={sessionId}
-        entries={model.entries}
+        entries={entries}
         subscriptionRows={model.subscriptionRows}
         branch={model.branch}
       />

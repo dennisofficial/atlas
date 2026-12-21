@@ -1,22 +1,29 @@
 import type { KeyEvent } from '@opentui/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { EExecutionLocation } from '@dltech/atlas-core'
-
 import { createSessionsFeed, type FollowedSessionList } from '@dltech/atlas-client/stream'
+import type { RepoTrackingNotice } from '@dltech/atlas-core'
 import type { SessionModelChoice, StreamSessionRow } from '@dltech/atlas-protocol'
 
 import {
   loadingThreads,
   matchingThreads,
   moveSelection,
+  selectedNotice,
   selectedThread,
+  withChips,
+  withQuery,
   withThreads,
   type ThreadRow,
   type ThreadsState,
 } from '../ui/threads-model'
-import { EOpenMode, EMissedEnd, resolveOpen, type OpenRequest } from './launch-flags'
+import { chipsByThread, ENoticeAction, EThreadFocus, reposOfRows } from '../ui/thread-polling'
+import type { OpenRequest } from './launch-flags'
 import { projectStepOf } from './project-reorder'
+import { noticeKeyAfter } from './session-notice-keys'
+import { archivedThreadRowOf, useResumeTo } from './session-resume'
+import { useRepoTracking } from './use-repo-tracking'
+import type { SessionGithubApi } from './session-github-api'
 import { sessionListingOf, type SessionListing, type SessionProject } from './session-groups'
 import { useArchivedSessions, type ArchivedSessionsControl } from './use-archived-sessions'
 import { useProjectCommits, type ProjectCommitsControl } from './use-project-commits'
@@ -27,17 +34,8 @@ import {
 } from './use-session-projects'
 import type { SessionArchiveApi } from './session-archive-api'
 import type { SessionProjectsApi } from './session-projects-api'
-import { archivedRowsOf, type ArchivedRow } from '../ui/archived-rows'
 
 export type { SessionProjectsPort }
-
-const missedNoticeOf = (args: { open: OpenRequest; missed: EMissedEnd }): string => {
-  if (args.missed === EMissedEnd.ResumeUnknown && args.open.mode === EOpenMode.Resume)
-    return `no session matched --resume ${args.open.handle}`
-  if (args.missed === EMissedEnd.LastArchived)
-    return 'continued to the newest session: the one you last had open is archived'
-  return 'continued to the newest session: the one you last had open is no longer listed'
-}
 
 export type SessionListControl = {
   state: ThreadsState
@@ -47,20 +45,14 @@ export type SessionListControl = {
   handleQuery: (query: string) => void
   handleKey: (key: KeyEvent) => void
   handleProjectsShown: () => void
+  handleTrackingShown: () => void
+  handleInstallNotice: (installUrl: string) => void
+  handleDismissNotice: (repoFullName: string) => void
   modelOf: (sessionId: string) => SessionModelChoice | null
   projectNameOf: (projectId: string | null) => string | null
   archived: ArchivedSessionsControl
   commits: ProjectCommitsControl
 }
-
-const archivedThreadRowOf = (row: ArchivedRow): ThreadRow => ({
-  threadId: row.sessionId,
-  label: row.label,
-  titled: row.titled,
-  updatedAt: row.updatedAt,
-  active: false,
-  location: EExecutionLocation.Cloud,
-})
 
 export function useSessionList(args: {
   follow: () => FollowedSessionList
@@ -69,7 +61,8 @@ export function useSessionList(args: {
   projects?: SessionProjectsPort | null
   archive?: SessionArchiveApi | null
   commitsApi?: Pick<SessionProjectsApi, 'recentCommits'> | null
-  openUrl?: (url: string) => void
+  trackingApi?: Pick<SessionGithubApi, 'repoTracking' | 'dismissAppInstallNotice'> | null
+  openUrl?: (url: string) => unknown
   pendingOpen?: OpenRequest | null
   lastSessionId?: string | null
   onRows?: (rows: readonly StreamSessionRow[]) => void
@@ -83,7 +76,6 @@ export function useSessionList(args: {
   const heldRows = useRef<readonly StreamSessionRow[]>([])
   const heldProjects = useRef<readonly SessionProject[] | null>(null)
   const listing = useRef<SessionListing | null>(null)
-  const resumed = useRef(false)
   const argsRef = useRef(args)
   argsRef.current = args
 
@@ -92,72 +84,72 @@ export function useSessionList(args: {
     setState(next)
   }, [])
 
-  const resumeTo = useCallback(
-    (args: { rows: readonly StreamSessionRow[]; next: readonly ThreadRow[] }) => {
-      const { pendingOpen, onProblem } = argsRef.current
-      if (pendingOpen === null || pendingOpen === undefined || resumed.current) return
-      if (pendingOpen.mode === EOpenMode.New) return
-      if (args.rows.length === 0 && pendingOpen.mode !== EOpenMode.Resume) return
-      resumed.current = true
-
-      const resolved = resolveOpen({
-        rows: args.rows,
-        open: pendingOpen,
-        lastSessionId: argsRef.current.lastSessionId ?? null,
-      })
-      if (
-        pendingOpen.mode === EOpenMode.Resume &&
-        argsRef.current.archive &&
-        !args.next.some((row) => row.threadId === resolved.row?.sessionId)
-      ) {
-        const handle = resolved.row?.sessionId ?? pendingOpen.handle
-        const archive = argsRef.current.archive
-        void archive.sessionById(handle).then(
-          (summary) => {
-            if (archive !== argsRef.current.archive) return
-            const item = summary && archivedRowsOf([summary])[0]
-            if (item) onPick(archivedThreadRowOf(item))
-            else
-              onProblem?.(missedNoticeOf({ open: pendingOpen, missed: EMissedEnd.ResumeUnknown }))
-          },
-          () => onProblem?.('could not load the requested session'),
-        )
-        return
-      }
-      if (resolved.missed !== null)
-        onProblem?.(missedNoticeOf({ open: pendingOpen, missed: resolved.missed }))
-
-      if (resolved.row === null) {
-        if (resolved.missed === null) onProblem?.('no session to continue')
-        return
-      }
-
-      const row = args.next.find((entry) => entry.threadId === resolved.row?.sessionId)
-      if (row !== undefined) onPick(row)
-    },
-    [onPick],
+  const rebuildHeld = useRef<() => void>(() => undefined)
+  const tracking = useRepoTracking({
+    api: () => argsRef.current.trackingApi,
+    onCoverage: () => rebuildHeld.current(),
+    onProblem: (reason) => argsRef.current.onProblem?.(reason),
+  })
+  const handleDismissNotice = useCallback(
+    (repoFullName: string) => tracking.dismiss(repoFullName),
+    [tracking],
   )
+  const handleInstallNotice = useCallback(
+    (installUrl: string) => {
+      const launch = argsRef.current.openUrl?.(installUrl)
+      void Promise.resolve(launch).then(
+        () => tracking.refresh(),
+        () => tracking.refresh(),
+      )
+    },
+    [tracking],
+  )
+  const handleTrackingShown = useCallback(() => tracking.refresh(), [tracking])
+
+  const resumeTo = useResumeTo({
+    pendingOpen: () => argsRef.current.pendingOpen,
+    lastSessionId: () => argsRef.current.lastSessionId ?? null,
+    archive: () => argsRef.current.archive,
+    onPick,
+    onProblem: (reason) => argsRef.current.onProblem?.(reason),
+  })
 
   const rebuild = useCallback((): SessionListing => {
     const current = held.current
     const selected = matchingThreads(current)[current.index]?.threadId
+    const coverage = tracking.lookup()
     const next = sessionListingOf({
       rows: heldRows.current,
       projects: heldProjects.current,
       now: now(),
+      tracking: coverage,
     })
     listing.current = next
     const rebuilt = withThreads({
       state: { ...current, flatRows: next.flatRows, groups: next.groups },
       rows: next.rows,
     })
+    const chipped = withChips({
+      state: rebuilt,
+      chips: chipsByThread({ rows: next.rows, tracking: coverage }),
+    })
     const selectedIndex =
       selected === undefined
         ? -1
-        : matchingThreads(rebuilt).findIndex((row) => row.threadId === selected)
-    put(selectedIndex >= 0 ? { ...rebuilt, index: selectedIndex } : rebuilt)
+        : matchingThreads(chipped).findIndex((row) => row.threadId === selected)
+    const chosen = selectedIndex >= 0 ? { ...chipped, index: selectedIndex } : chipped
+    const focused =
+      chosen.focus === EThreadFocus.Notice && selectedNotice(chosen) === undefined
+        ? { ...chosen, focus: EThreadFocus.Rows, actionIndex: 0 }
+        : chosen
+    put(focused)
+    tracking.handleRepos([
+      ...(heldProjects.current ?? []).flatMap((project) => project.repos),
+      ...reposOfRows(next.rows),
+    ])
     return next
-  }, [now, put])
+  }, [now, put, tracking])
+  rebuildHeld.current = rebuild
 
   const putRows = useCallback(
     (rows: readonly StreamSessionRow[]) => {
@@ -217,8 +209,19 @@ export function useSessionList(args: {
   })
 
   const handleQuery = useCallback(
-    (query: string) => put({ ...held.current, query, index: 0, failure: null }),
+    (query: string) => put(withQuery({ state: held.current, query })),
     [put],
+  )
+
+  const activateNotice = useCallback(
+    (args: { notice: RepoTrackingNotice; action: ENoticeAction }) => {
+      if (args.action === ENoticeAction.Install) {
+        handleInstallNotice(args.notice.installUrl)
+        return
+      }
+      tracking.dismiss(args.notice.repoFullName)
+    },
+    [handleInstallNotice, tracking],
   )
 
   const handleKey = useCallback(
@@ -253,6 +256,13 @@ export function useSessionList(args: {
         return
       }
 
+      const noticeKey = noticeKeyAfter({ state: current, key })
+      if (noticeKey !== null) {
+        put(noticeKey.state)
+        if (noticeKey.activate !== undefined) activateNotice(noticeKey.activate)
+        return
+      }
+
       if (key.name === 'up' || key.name === 'down') {
         put(moveSelection({ state: current, delta: key.name === 'up' ? -1 : 1 }))
         return
@@ -263,7 +273,7 @@ export function useSessionList(args: {
         if (row !== undefined) onPick(row)
       }
     },
-    [archived, commits, onPick, projects, put],
+    [activateNotice, archived, commits, onPick, projects, put],
   )
 
   const modelOf = useCallback(
@@ -285,6 +295,9 @@ export function useSessionList(args: {
     handleQuery,
     handleKey,
     handleProjectsShown: projects.handleProjectsShown,
+    handleTrackingShown,
+    handleInstallNotice,
+    handleDismissNotice,
     modelOf,
     projectNameOf: projects.projectNameOf,
     archived,

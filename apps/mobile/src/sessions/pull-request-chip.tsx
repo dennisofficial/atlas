@@ -24,6 +24,7 @@ import {
 } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
+import { PolledTag } from './polled-tag'
 import type { SessionPullRequest } from './session-groups'
 import { Spinning } from './status-icon'
 
@@ -109,7 +110,13 @@ export const Checks = ({
   )
 }
 
-export const PullRequestChip = ({ pullRequest }: { pullRequest: SessionPullRequest }) => {
+export const PullRequestChip = ({
+  pullRequest,
+  polled = false,
+}: {
+  pullRequest: SessionPullRequest
+  polled?: boolean
+}) => {
   const theme = useTheme()
   const display = pullRequestDisplayOf(pullRequest)
   const color = toneColorOf({ tone: display.tone, theme })
@@ -129,6 +136,7 @@ export const PullRequestChip = ({ pullRequest }: { pullRequest: SessionPullReque
         <Icon icon={FastForward} color={theme.mutedForeground} size={12} />
       ) : null}
       {display.settled ? null : <Checks checks={display.checks} theme={theme} />}
+      {polled ? <PolledTag /> : null}
     </View>
   )
 }

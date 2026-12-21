@@ -3,17 +3,24 @@ import { useCallback, useRef, type MutableRefObject } from 'react'
 import { createProjectMoveGate, reorderedProjects } from '@dltech/atlas-client/stream'
 
 import { selectedThread, type ThreadsState } from '../ui/threads-model'
+import type { ProjectChoice } from '../ui/project-prompt-model'
 import { projectMoveOf, type EProjectStep } from './project-reorder'
 import type { SessionListing, SessionProject } from './session-groups'
 import type { ArchiveScope } from './use-archived-sessions'
 
 export type SessionProjectsPort = {
-  listProjects(): Promise<readonly SessionProject[]>
+  listProjects(): Promise<readonly ProjectChoice[]>
   moveProject(input: {
     projectId: string
     beforeProjectId: string | null
-  }): Promise<readonly SessionProject[]>
+  }): Promise<readonly ProjectChoice[]>
 }
+
+const projectOf = (choice: ProjectChoice): SessionProject => ({
+  id: choice.id,
+  name: choice.name,
+  repos: choice.repos ?? (choice.repo === null ? [] : [choice.repo]),
+})
 
 export type SessionProjectsControl = {
   projectsOf: () => readonly ArchiveScope[]
@@ -56,7 +63,7 @@ export function useSessionProjects(args: {
     fetchSequence.current = sequence
     port.listProjects().then(
       (listed) => {
-        if (fetchSequence.current === sequence) putProjects(listed)
+        if (fetchSequence.current === sequence) putProjects(listed.map(projectOf))
       },
       () => {
         if (fetchSequence.current === sequence) argsRef.current.onProblem('could not list projects')
@@ -103,7 +110,7 @@ export function useSessionProjects(args: {
       putProjects(reorderedProjects({ projects, move }))
       port.moveProject(move).then(
         (saved) => {
-          if (isLatest()) putProjects(saved)
+          if (isLatest()) putProjects(saved.map(projectOf))
           settleMove()
         },
         () => {

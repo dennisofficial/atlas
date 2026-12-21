@@ -89,7 +89,7 @@ Before you leave a session waiting on CI, check that the list includes the right
 ## When no notice arrives
 
 - **Nothing arrives at first.** Confirm the target. A blank target follows this checkout's branch, and a branch without a pull request has nothing to subscribe to.
-- **Events arrive late.** Open **Project settings → Pull requests** and read the repository's Tracking row. A polled repository is read on a refresh queue that slows down as the GitHub rate limit runs low, so it can lag behind GitHub. A webhook repository updates when GitHub sends the event. See [GitHub](/cloud/github).
+- **Events arrive late.** Open **Project settings → Pull requests** and read the repository's Tracking row. A polled repository is read on a refresh queue that slows down as the GitHub rate limit runs low, so it can lag behind GitHub. A webhook repository updates when GitHub sends the event. A polled project shows a notice under its name in the sidebar with an install link for the App. See [GitHub](/cloud/github).
 - **The thread answered but nothing happened.** A notice that requires a decision leaves the thread waiting for you. Read the last notice in the transcript.
 - **A comment on a line is missing.** Check the muted comment editors for the project; a muted author's edits never reach a subscribed thread.
 

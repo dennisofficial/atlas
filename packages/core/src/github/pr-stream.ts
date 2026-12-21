@@ -24,8 +24,6 @@ export const githubPrStateSchema = z.object({
   autoMerge: z.boolean().optional(),
   version: z.number().int(),
   updatedAt: z.string(),
-  polled: z.boolean().optional(),
-  pollingInstallUrl: z.string().optional(),
 })
 export type GithubPrState = z.infer<typeof githubPrStateSchema>
 

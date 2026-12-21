@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
+import { emptyRepoTrackingIndex } from '@dltech/atlas-core'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 
 import { COLLAPSED_PROJECTS_KEY, recallCollapsedProjects } from '../collapsed-projects'
@@ -36,7 +37,7 @@ async function renderList() {
     root.render(
       <SidebarProvider>
         <ThreadActionsContext.Provider value={{ onToggleArchive: () => undefined }}>
-          <ThreadList entries={entries} activeThreadId={null} />
+          <ThreadList entries={entries} activeThreadId={null} tracking={emptyRepoTrackingIndex} />
         </ThreadActionsContext.Provider>
       </SidebarProvider>,
     ),

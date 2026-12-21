@@ -36,10 +36,19 @@ const partition: ISessionPartition = {
       name: 'atlas',
       projectId: 'atlas',
       photoUrl: null,
+      repos: [],
       unread: 0,
       sessions: [entry('a'), entry('b')],
     },
-    { key: 'rcp', name: 'RCP', projectId: 'rcp', photoUrl: null, unread: 0, sessions: [] },
+    {
+      key: 'rcp',
+      name: 'RCP',
+      projectId: 'rcp',
+      photoUrl: null,
+      repos: [],
+      unread: 0,
+      sessions: [],
+    },
   ],
   archived: [
     {
@@ -47,6 +56,7 @@ const partition: ISessionPartition = {
       name: 'RCP',
       projectId: 'rcp',
       photoUrl: null,
+      repos: [],
       unread: 0,
       sessions: [entry('old', 'RCP')],
     },
@@ -73,6 +83,7 @@ const partitionWithDone: ISessionPartition = {
       name: 'atlas',
       projectId: 'atlas',
       photoUrl: null,
+      repos: [],
       unread: 0,
       sessions: [
         {
@@ -146,6 +157,7 @@ describe('sectionsOf', () => {
           name: 'atlas',
           projectId: 'atlas',
           photoUrl: null,
+          repos: [],
           unread: 0,
           sessions: [{ ...entry('main'), children: [entry('mate')] }],
         },
@@ -172,6 +184,7 @@ describe('sectionsOf', () => {
           name: 'atlas',
           projectId: 'atlas',
           photoUrl: null,
+          repos: [],
           unread: 0,
           sessions: [{ ...entry('main'), children: [entry('mate')] }],
         },

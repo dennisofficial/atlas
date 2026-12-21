@@ -31,6 +31,7 @@ const group = (key: string, sessions: ISessionEntry[]): IProjectGroup => ({
   name: key,
   projectId: key,
   photoUrl: null,
+  repos: [],
   unread: 0,
   sessions,
 })

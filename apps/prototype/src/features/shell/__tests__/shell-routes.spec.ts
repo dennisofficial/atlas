@@ -32,6 +32,7 @@ describe('shellDemoOf', () => {
     archived: false,
     accountMenu: false,
     collapsed: false,
+    polled: true,
   }
 
   test('is empty with every tweak off', () => {
@@ -51,5 +52,6 @@ describe('shellDemoOf', () => {
       accountMenuOpen: true,
       collapsed: true,
     })
+    expect(shellDemoOf({ ...OFF, polled: false })).toEqual({ polled: false })
   })
 })
