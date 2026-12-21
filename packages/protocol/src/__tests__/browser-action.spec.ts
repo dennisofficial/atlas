@@ -181,6 +181,97 @@ describe('refs and fields', () => {
   })
 })
 
+describe('locators and reading', () => {
+  test('accepts a role and name wherever a ref works', () => {
+    for (const action of ['click', 'hover', 'fill', 'select', 'scroll', 'upload'])
+      expect(
+        browserInputSchema.safeParse({
+          action,
+          tabId,
+          role: 'button',
+          name: 'Sign in',
+          ...(action === 'fill' || action === 'select' ? { text: 'x' } : {}),
+          ...(action === 'upload' ? { paths: ['a.pdf'] } : {}),
+        }).success,
+      ).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'click', tabId, name: 'Sign in' }).success).toBe(
+      true,
+    )
+    expect(
+      browserInputSchema.safeParse({ action: 'snapshot', tabId, role: 'dialog', name: 'Settings' })
+        .success,
+    ).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'drag', tabId, name: 'Card', toX: 3, toY: 4 }).success,
+    ).toBe(true)
+    expect(
+      browserInputSchema.safeParse({
+        action: 'wait',
+        tabId,
+        role: 'dialog',
+        name: 'Saving',
+        gone: true,
+      }).success,
+    ).toBe(true)
+  })
+
+  test('keeps a locator separate from a ref and requires a name for a role', () => {
+    for (const input of [
+      { action: 'click', tabId, ref: 'e2', name: 'Sign in' },
+      { action: 'click', tabId, ref: 'e2', role: 'button', name: 'Sign in' },
+      { action: 'click', tabId, role: 'button' },
+      { action: 'click', tabId, name: 'Sign in', x: 1, y: 2 },
+      { action: 'click', tabId, name: 'Sign in', role: 'button', x: 1, y: 2 },
+      { action: 'type', tabId, text: 'hi', name: 'Email' },
+      { action: 'press', tabId, key: 'Enter', name: 'Email' },
+      { action: 'wait', tabId, name: 'Saving' },
+      { action: 'wait', tabId, name: 'Saving', gone: true, text: 'done' },
+    ])
+      expect(browserInputSchema.safeParse(input).success).toBe(false)
+  })
+
+  test('reads the page or one element, with an offset to read on', () => {
+    expect(browserInputSchema.safeParse({ action: 'read', tabId }).success).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'read', tabId, ref: 'e2' }).success).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'read', tabId, role: 'dialog', name: 'Settings' })
+        .success,
+    ).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'read', tabId, offset: 40 }).success).toBe(true)
+    expect(browserInputSchema.safeParse({ action: 'read', tabId, full: true }).success).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'read', tabId, text: 'x' }).success).toBe(false)
+    expect(browserInputSchema.safeParse({ action: 'read' }).success).toBe(false)
+  })
+
+  test('waits for the network to go quiet, alone', () => {
+    expect(
+      browserInputSchema.safeParse({ action: 'wait', tabId, networkIdle: true, timeoutMs: 8000 })
+        .success,
+    ).toBe(true)
+    for (const input of [
+      { action: 'wait', tabId, networkIdle: true, text: 'x' },
+      { action: 'wait', tabId, networkIdle: true, urlIncludes: '/x' },
+      { action: 'wait', tabId, networkIdle: true, ref: 'e2', gone: true },
+      { action: 'wait', tabId, networkIdle: true, gone: true },
+      { action: 'snapshot', tabId, networkIdle: true },
+    ])
+      expect(browserInputSchema.safeParse(input).success).toBe(false)
+  })
+
+  test('runs read as a batch step', () => {
+    expect(
+      browserInputSchema.safeParse({
+        action: 'batch',
+        tabId,
+        steps: [
+          { action: 'read', ref: 'e1' },
+          { action: 'read', offset: 2 },
+        ],
+      }).success,
+    ).toBe(true)
+  })
+})
+
 describe('browser navigation and tab lifecycle', () => {
   test('goes back, forward, reloads and closes a tab', () => {
     for (const action of ['back', 'forward', 'reload', 'close'])

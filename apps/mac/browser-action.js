@@ -9,7 +9,9 @@ import {
 import { evalAction } from './browser-action-eval.js'
 import { consoleAction, networkAction } from './browser-action-log.js'
 import { observeReportOf, observeStartOf } from './browser-action-observe.js'
+import { withLocatorRef } from './browser-action-locator.js'
 import { openAction } from './browser-action-open.js'
+import { readAction } from './browser-action-read.js'
 import {
   BrowserActionError,
   destroyedOf,
@@ -45,6 +47,7 @@ export const EBrowserAction = Object.freeze({
   Open: 'open',
   Snapshot: 'snapshot',
   Inspect: 'inspect',
+  Read: 'read',
   Screenshot: 'screenshot',
   Navigate: 'navigate',
   Click: 'click',
@@ -117,6 +120,8 @@ const performOf = async (args) => {
     case EBrowserAction.Snapshot:
     case EBrowserAction.Inspect:
       return snapshotOf({ webContents, input, signal })
+    case EBrowserAction.Read:
+      return readAction({ webContents, input, signal })
     case EBrowserAction.Screenshot:
       return screenshotOf({ webContents, signal })
     case EBrowserAction.Navigate:
@@ -192,13 +197,14 @@ export const runBrowserAction = async ({
     }
     const observe = OBSERVED.has(action) ? observeStartOf({ webContents }) : undefined
     const beforeAlertLines = alertLinesOf(log.takeAlerts())
+    const resolved = await withLocatorRef({ webContents, input, signal: combined })
     let outcome
     try {
       const raced = await raceAbort({
         promise: guard.race(
           performOf({
             webContents,
-            input: clampedInputOf({ input, budgetMs }),
+            input: clampedInputOf({ input: resolved, budgetMs }),
             signal: combined,
             onPointer,
             animate,

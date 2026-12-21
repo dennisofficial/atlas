@@ -218,6 +218,9 @@ export const scanIntoItems = async ({ frameState, frameId, items, placements, em
         kind: 'control',
         line: ref === undefined ? describe : `${describe} @${ref}`,
         backendNodeId: entry.backendNodeId,
+        role: 'clickable',
+        name: entry.name,
+        ...(ref === undefined ? {} : { ref }),
       },
     })
     order += 1

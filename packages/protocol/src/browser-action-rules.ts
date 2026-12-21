@@ -20,6 +20,9 @@ const rejectMisplacedFields = ({
   }
 }
 
+const hasLocator = (input: BrowserActionInput): boolean =>
+  input.role !== undefined || input.name !== undefined
+
 const refineTarget = ({
   input,
   fail,
@@ -32,14 +35,20 @@ const refineTarget = ({
   if (input.ref !== undefined && input.x !== undefined)
     fail(
       from
-        ? 'Use a ref or x and y as the drag start, not both.'
-        : 'Use a ref or x and y, not both.',
+        ? 'Use a ref, a role and name, or x and y as the drag start, one of them.'
+        : 'Use a ref, a role and name, or x and y, one of them.',
     )
-  if (input.ref === undefined && input.x === undefined)
+  if (input.x !== undefined && hasLocator(input))
     fail(
       from
-        ? 'Supply the drag start: a ref from the snapshot, or x and y in CSS pixels.'
-        : 'Supply a ref from the snapshot, or the target x and y in CSS pixels.',
+        ? 'Use a ref, a role and name, or x and y as the drag start, not both a locator and a point.'
+        : 'Use a ref, a role and name, or x and y, not both a locator and a point.',
+    )
+  if (input.ref === undefined && input.x === undefined && !hasLocator(input))
+    fail(
+      from
+        ? 'Supply the drag start: a ref from the snapshot, a role and name, or x and y in CSS pixels.'
+        : 'Supply a ref from the snapshot, a role and name, or the target x and y in CSS pixels.',
     )
 }
 
@@ -58,6 +67,10 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
   if ((input.x === undefined) !== (input.y === undefined)) fail('Supply both x and y.')
   if ((input.toX === undefined) !== (input.toY === undefined)) fail('Supply both toX and toY.')
   rejectMisplacedFields({ input, fail })
+  if (input.role !== undefined && input.name === undefined)
+    fail('Supply a name with a role, or name alone.')
+  if (input.ref !== undefined && hasLocator(input))
+    fail('Use a ref or a role and name locator, not both.')
 
   switch (input.action) {
     case EBrowserAction.Click:
@@ -72,16 +85,18 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
         fail('Supply the drag end: a toRef from the snapshot, or toX and toY in CSS pixels.')
       break
     case EBrowserAction.Fill:
-      if (input.ref === undefined) fail('Supply the field ref from the snapshot.')
+      if (input.ref === undefined && !hasLocator(input))
+        fail('Supply the field ref from the snapshot, or its role and name.')
       if (input.text === undefined) fail('Supply the text to fill, or empty text to clear it.')
       break
     case EBrowserAction.Select:
-      if (input.ref === undefined) fail('Supply the select ref from the snapshot.')
+      if (input.ref === undefined && !hasLocator(input))
+        fail('Supply the select ref from the snapshot, or its role and name.')
       if (input.text === undefined || input.text === '')
         fail('Supply the option value or label to select.')
       break
     case EBrowserAction.Scroll:
-      if (input.ref === undefined && !input.deltaX && !input.deltaY)
+      if (input.ref === undefined && !hasLocator(input) && !input.deltaX && !input.deltaY)
         fail('Supply a nonzero deltaX or deltaY, or a ref to scroll into view.')
       break
     case EBrowserAction.Navigate:
@@ -104,19 +119,30 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
     case EBrowserAction.Wait:
       if (input.ref !== undefined && input.gone !== true)
         fail('A wait on a ref waits for it to leave, so set gone to true.')
+      if (input.gone === true && input.networkIdle === true)
+        fail('gone waits for text or a ref to leave, not for the network.')
       if (input.gone === true && input.urlIncludes !== undefined)
         fail('gone waits for text or a ref to leave, not for a URL.')
-      if (input.gone === true && input.text === undefined && input.ref === undefined)
+      if (
+        input.gone === true &&
+        input.text === undefined &&
+        input.ref === undefined &&
+        !hasLocator(input)
+      )
         fail('gone waits for text or a ref to leave.')
-      if (input.gone === true && input.text === '' && input.ref === undefined)
+      if (input.gone === true && input.text === '' && input.ref === undefined && !hasLocator(input))
         fail('Supply the text to wait to leave.')
       if (
         (input.text !== undefined ? 1 : 0) +
           (input.ref !== undefined ? 1 : 0) +
-          (input.urlIncludes !== undefined ? 1 : 0) >
+          (hasLocator(input) ? 1 : 0) +
+          (input.urlIncludes !== undefined ? 1 : 0) +
+          (input.networkIdle === true ? 1 : 0) >
         1
       )
-        fail('Wait for text, a ref or urlIncludes, one at a time.')
+        fail('Wait for text, a ref, urlIncludes or networkIdle, one at a time.')
+      if (hasLocator(input) && input.gone !== true)
+        fail('A wait on a locator waits for it to leave, so set gone to true.')
       break
     case EBrowserAction.Eval:
       if (!input.script) fail('Supply the script to run in the page.')
@@ -125,7 +151,8 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
       if (input.accept === undefined) fail('Say whether to accept the dialog.')
       break
     case EBrowserAction.Upload:
-      if (input.ref === undefined) fail('Supply the file input ref from the snapshot.')
+      if (input.ref === undefined && !hasLocator(input))
+        fail('Supply the file input ref from the snapshot, or its role and name.')
       if (input.paths === undefined || input.paths.length === 0)
         fail('Supply at least one file path in the session workspace.')
       break
@@ -134,6 +161,7 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
         fail('Supply at least one step to run.')
       break
     case EBrowserAction.Tabs:
+    case EBrowserAction.Read:
     case EBrowserAction.Snapshot:
     case EBrowserAction.Inspect:
     case EBrowserAction.Screenshot:

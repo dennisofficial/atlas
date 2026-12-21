@@ -142,13 +142,15 @@ const domQuietOf = async ({ webContents, signal }) => {
 }
 
 export const settleAfterAction = async ({ webContents, signal, watch }) => {
+  const quiet = domQuietOf({ webContents, signal })
+  quiet.catch(() => undefined)
   const navigated = await watch.within({ ms: NAVIGATION_WINDOW_MS, signal })
   if (navigated) {
     const stillLoading = await waitForStopLoading({ webContents, signal })
     return { newDocument: true, stillLoading }
   }
-  const quiet = await domQuietOf({ webContents, signal })
-  return { newDocument: false, stillLoading: quiet === false }
+  const settled = await quiet
+  return { newDocument: false, stillLoading: settled === false }
 }
 
 const urlOf = (webContents) => {

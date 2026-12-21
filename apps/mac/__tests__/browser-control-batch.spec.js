@@ -216,6 +216,20 @@ describe('batch', () => {
     )
   })
 
+  test('keeps a read step body when it is not the last step', async () => {
+    const h = harness({
+      run: async ({ input }) => {
+        if (input.action === 'read')
+          return { ok: true, message: 'The page text:\nLine one\nLine two' }
+        return { ok: true, message: 'Clicked e2.' }
+      },
+    })
+    const result = await h.execute(
+      batch({ steps: [{ action: 'read' }, { action: 'click', ref: 'e2' }] }),
+    )
+    expect(result.message).toBe('1. The page text:\nLine one\nLine two\n2. Clicked e2.')
+  })
+
   test('keeps each step observe lines under its own numbered line', async () => {
     const h = harness({
       run: async ({ input }) => {

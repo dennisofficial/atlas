@@ -31,6 +31,11 @@ const WORDING: Record<EBrowserAction, Wording> = {
     under: 'Reading the page',
     failed: 'Could not read the page',
   },
+  [EBrowserAction.Read]: {
+    done: 'Read the text',
+    under: 'Reading the text',
+    failed: 'Could not read the text',
+  },
   [EBrowserAction.Screenshot]: {
     done: 'Took a screenshot',
     under: 'Taking a screenshot',
@@ -135,13 +140,17 @@ const namesOf = ({
 
 const waitWording = (input: Record<string, unknown>): Wording => {
   const target =
-    str(input.text) !== undefined
-      ? ' for text'
-      : str(input.ref) !== undefined
-        ? ' for an element to leave'
-        : str(input.urlIncludes) !== undefined
-          ? ' for the URL'
-          : ''
+    input.networkIdle === true
+      ? ' for the network'
+      : str(input.text) !== undefined
+        ? ' for text'
+        : str(input.ref) !== undefined ||
+            str(input.role) !== undefined ||
+            str(input.name) !== undefined
+          ? ' for an element to leave'
+          : str(input.urlIncludes) !== undefined
+            ? ' for the URL'
+            : ''
   return {
     done: `Waited${target}`,
     under: `Waiting${target}`,

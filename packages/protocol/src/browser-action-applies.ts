@@ -4,6 +4,8 @@ export type BrowserActionInput = {
   action: EBrowserAction
   tabId?: string | undefined
   ref?: string | undefined
+  role?: string | undefined
+  name?: string | undefined
   x?: number | undefined
   y?: number | undefined
   text?: string | undefined
@@ -19,6 +21,7 @@ export type BrowserActionInput = {
   toX?: number | undefined
   toY?: number | undefined
   gone?: boolean | undefined
+  networkIdle?: boolean | undefined
   urlIncludes?: string | undefined
   timeoutMs?: number | undefined
   script?: string | undefined
@@ -36,6 +39,7 @@ const REF_ACTIONS: ReadonlySet<EBrowserAction> = new Set([
   EBrowserAction.Scroll,
   EBrowserAction.Snapshot,
   EBrowserAction.Inspect,
+  EBrowserAction.Read,
   EBrowserAction.Drag,
   EBrowserAction.Upload,
   EBrowserAction.Wait,
@@ -62,6 +66,8 @@ export const FIELD_APPLIES: ReadonlyArray<{
   actions: ReadonlySet<EBrowserAction>
 }> = [
   { key: 'ref', label: 'ref', actions: REF_ACTIONS },
+  { key: 'role', label: 'role', actions: REF_ACTIONS },
+  { key: 'name', label: 'name', actions: REF_ACTIONS },
   { key: 'x', label: 'x', actions: TARGET_ACTIONS },
   { key: 'y', label: 'y', actions: TARGET_ACTIONS },
   { key: 'text', label: 'text', actions: TEXT_ACTIONS },
@@ -77,7 +83,7 @@ export const FIELD_APPLIES: ReadonlyArray<{
   {
     key: 'offset',
     label: 'offset',
-    actions: new Set([EBrowserAction.Snapshot, EBrowserAction.Inspect]),
+    actions: new Set([EBrowserAction.Snapshot, EBrowserAction.Inspect, EBrowserAction.Read]),
   },
   {
     key: 'button',
@@ -89,6 +95,7 @@ export const FIELD_APPLIES: ReadonlyArray<{
   { key: 'toX', label: 'toX', actions: new Set([EBrowserAction.Drag]) },
   { key: 'toY', label: 'toY', actions: new Set([EBrowserAction.Drag]) },
   { key: 'gone', label: 'gone', actions: new Set([EBrowserAction.Wait]) },
+  { key: 'networkIdle', label: 'networkIdle', actions: new Set([EBrowserAction.Wait]) },
   { key: 'urlIncludes', label: 'urlIncludes', actions: new Set([EBrowserAction.Wait]) },
   { key: 'timeoutMs', label: 'timeoutMs', actions: new Set([EBrowserAction.Wait]) },
   { key: 'script', label: 'script', actions: new Set([EBrowserAction.Eval]) },

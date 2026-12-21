@@ -58,6 +58,7 @@ const callResultOf = (state, params) => {
   if (code.includes('atlasFocus')) return state.focus ?? { focused: true, password: false }
   if (code.includes('atlasRead'))
     return state.field ?? { value: 'hello', length: 5, password: false }
+  if (code.includes('atlasText')) return state.elementText ?? 'Element text'
   if (code.includes('atlasChoose')) return state.option ?? { label: 'Canada' }
   if (code.includes('atlasScroll')) return state.scrollTo ?? { x: 0, y: 120 }
   if (code.includes('atlasOverlaps')) return state.overlaps ?? true
@@ -97,6 +98,8 @@ export const cdpDefaultOf =
       }
       if (String(params.expression).includes('data-atlas-scan'))
         return { result: { value: { candidates: state.candidates ?? [] } } }
+      if (String(params.expression).includes('innerText'))
+        return { result: { value: state.pageText ?? 'Fixture page text' } }
       if (String(params.expression).includes('innerWidth')) return { result: { value: state.size } }
       if (String(params.expression).includes('atlasPageInfo')) {
         state.snapshots += 0

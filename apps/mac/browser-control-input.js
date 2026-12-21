@@ -1,6 +1,7 @@
 const ACTIONS = new Set([
   'snapshot',
   'inspect',
+  'read',
   'screenshot',
   'navigate',
   'open',
