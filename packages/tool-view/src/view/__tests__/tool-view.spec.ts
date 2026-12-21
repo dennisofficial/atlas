@@ -185,11 +185,12 @@ describe('toolSummaryOf', () => {
       aCall({ name: 'edit', input: { path: `${CWD}/b.ts` } }),
       aCall({ name: 'bash', input: { command: 'bun test' }, output: { exitCode: 1 } }),
       aCall({ name: 'read', input: { path: `${CWD}/c.ts` }, state: ECallState.Pending }),
+      aCall({ name: 'edit', input: { path: `${CWD}/d.ts` }, state: ECallState.Denied, note: 'no' }),
     ])
 
-    expect(summary.calls).toBe(5)
+    expect(summary.calls).toBe(6)
     expect(summary.executed).toBe(4)
-    expect(summary.distinctFiles).toBe(3)
+    expect(summary.distinctFiles).toBe(4)
     expect(summary.failures).toBe(1)
     expect(summary.live).toBe(true)
     expect(summary.actions.find((action) => action.action === 'read')).toEqual({
