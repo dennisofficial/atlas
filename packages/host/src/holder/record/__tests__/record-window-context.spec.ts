@@ -180,6 +180,31 @@ describe('the model context of a claimed record', () => {
     )
   })
 
+  it('reads a long context in parallel slices and keeps it in order', async () => {
+    const plane = await seededAtHead(600)
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
+    const readEvents = plane.readEvents.bind(plane)
+    let inFlight = 0
+    let mostInFlight = 0
+    plane.readEvents = async (params) => {
+      inFlight += 1
+      mostInFlight = Math.max(mostInFlight, inFlight)
+      try {
+        return await readEvents(params)
+      } finally {
+        inFlight -= 1
+      }
+    }
+
+    await cache.loopsReady()
+
+    expect(mostInFlight).toBe(3)
+    expect(cache.visibleLoopEvents()).toHaveLength(600)
+    expect(cache.visibleLoopEvents().map((event) => event.seq)).toEqual(
+      Array.from({ length: 600 }, (_, index) => index + 1),
+    )
+  })
+
   it('does not read the record-only events the loop would drop', async () => {
     const { plane } = await seededWith([
       said('one'),
