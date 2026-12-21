@@ -12,6 +12,7 @@ export function aCall(args: {
   state?: ECallState
   note?: string | null
   image?: ToolCall['image']
+  approvalId?: string
 }): ToolCall {
   ordinal += 1
 
@@ -27,6 +28,7 @@ export function aCall(args: {
     settledAt: args.state === ECallState.Pending ? null : '2026-08-29T00:00:00.000Z',
     attachments: [],
     ...(args.image === undefined ? {} : { image: args.image }),
+    ...(args.approvalId === undefined ? {} : { approvalId: args.approvalId }),
   }
 }
 

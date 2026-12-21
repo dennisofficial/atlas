@@ -4,16 +4,23 @@ export { toolSummaryOf } from './view/summary'
 export {
   ETone,
   type ToolActionCount,
+  type ToolApproval,
   type ToolDetail,
   type ToolMcp,
   type ToolSegment,
   type ToolSummary,
   type ToolView,
 } from './view/types'
+export * from './view/target'
 export {
+  cloudAwaitingLineOf,
   cloudElapsedOf,
   cloudMeasureOf,
+  cloudNoteOf,
+  cloudRefusedLineOf,
   cloudSentenceOf,
+  cloudTargetAloneOf,
+  cloudTargetLineOf,
   cloudTextOf,
   type ToolText,
 } from './format/cloud'

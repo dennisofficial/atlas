@@ -1,5 +1,6 @@
 import {
   cloudElapsedOf,
+  cloudTextOf,
   ECallKind,
   toolViewOf,
   type ToolCall,
@@ -73,7 +74,10 @@ export const ToolRowView = ({
 }) => {
   const theme = useTheme()
   const view = toolViewOf({ call, cwd: call.cwd ?? '' })
-  const { target: line, note, failed, mcp } = view
+  const text = cloudTextOf(view)
+  const { failed, mcp } = view
+  const line = text.line
+  const note = text.note
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
   const output = call.liveOutput ?? call.modelText
   const hasOutput = change === undefined && output.length > 0

@@ -4,6 +4,7 @@ import type { ECallState } from '../tool-runs'
 import type { ECallKind } from '../tools/call-kind'
 import type { ReadImage } from '../tools/images'
 import type { EDetail, EGather, EToolClass } from '../tools/kinds'
+import type { ToolMeasure, ToolTarget } from './target'
 import type { ToolPicture } from '../tool-picture'
 
 export enum ETone {
@@ -15,6 +16,13 @@ export enum ETone {
 }
 
 export type ToolMcp = { server: string; key: string; tool: string }
+
+export type ToolApproval = {
+  approvalId: string
+  callId: string
+  reason?: string | undefined
+  input: unknown
+}
 
 export type ToolDetail = {
   kind: EDetail
@@ -41,14 +49,14 @@ export type ToolView = {
   gather: EGather | null
   state: ECallState
   tone: ETone
-  target: string
+  target: ToolTarget
   path: string | undefined
-  title: string
-  note: string
+  measure: ToolMeasure
   failed: boolean
   metric: number | null
   detail: ToolDetail
   mcp: ToolMcp | undefined
+  approval: ToolApproval | undefined
   elapsedMs: number | null
   live: boolean
 }

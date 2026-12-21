@@ -4,6 +4,7 @@ import { settled } from '../../../store'
 import {
   cloudMeasureOf,
   cloudSentenceOf,
+  cloudTextOf,
   EDetail,
   EToolClass,
   type Read,
@@ -101,7 +102,7 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   const cwd = call.cwd || props.cwd
   const region = useClickRegion(() => props.onToggle(call.callId))
   const running = !settled(call)
-  const standing = view.title
+  const standing = cloudTextOf(view).alone ?? cloudTextOf(view).line
   const said = props.repeats > 1 ? `${standing} × ${props.repeats}` : standing
   const paint = markPaint({
     style: props.mark,

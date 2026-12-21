@@ -8,7 +8,27 @@
 
 import { mcpServerTitleOf } from '@dltech/atlas-core'
 
+import {
+  cloudRefusedLineOf,
+  cloudTargetAloneOf,
+  cloudTargetLineOf,
+  cloudNoteOf,
+} from '../format/cloud'
 import { ECallState, type ToolCall } from '../tool-runs'
+import {
+  EAdvisorAction,
+  ECountUnit,
+  EMeasureKind,
+  EPathAction,
+  EStatus,
+  ETargetKind,
+  NO_MEASURE,
+  countOf,
+  pathTarget,
+  statusOf,
+  textTarget,
+  type ToolTarget,
+} from '../view/target'
 import { memoizedClassify } from './classify-cache'
 import { awaitingApproval, denied } from './call-state'
 import { agentCall } from './agents'
@@ -18,21 +38,18 @@ import { imageRead } from './images'
 import { changed, pending } from './classify-change'
 import { mcpToolOf, toolLabelOf } from './mcp'
 import { memoryCall } from './memory'
-import { EDetail, EGather, EToolClass, type Classification } from './kinds'
+import { EDetail, EGather, EToolClass, type Classification, type Classified } from './kinds'
 import {
   bareHostOf,
   commandLabel,
-  count,
   detailOf,
   hostOf,
   inputOf,
   lineCount,
   num,
   outputOf,
-  plural,
   records,
   relativise,
-  standing,
   str,
   strings,
   targetOf,
@@ -40,7 +57,7 @@ import {
 
 const MCP_SEPARATOR = '__'
 
-function gatheredByName(args: { call: ToolCall; cwd: string }): Classification | null {
+function gatheredByName(args: { call: ToolCall; cwd: string }): Classified | null {
   const { call } = args
   const output = outputOf(call)
   const found = targetOf(args)
@@ -60,10 +77,9 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
     return {
       klass: EToolClass.Gathered,
       gather: EGather.Read,
-      line: path,
-      ...standing({ verb: 'Read', target: found === undefined ? undefined : path }),
+      target: pathTarget(path, EPathAction.Read),
       failed: false,
-      note: `${count(lines)} l`,
+      measure: countOf(ECountUnit.Line, lines),
       metric: lines,
       detail: EDetail.File,
     }
@@ -74,10 +90,10 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
     return {
       klass: EToolClass.Gathered,
       gather: EGather.Search,
-      line: target,
-      ...standing({ verb: 'Searched for', target: found }),
+      target:
+        found === undefined ? textTarget(target) : { kind: ETargetKind.Pattern, value: target },
       failed: false,
-      note: plural(matches, 'match', 'matches'),
+      measure: countOf(ECountUnit.Match, matches),
       metric: matches,
       detail: EDetail.Matches,
     }
@@ -88,10 +104,9 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
     return {
       klass: EToolClass.Gathered,
       gather: EGather.List,
-      line: target,
-      ...standing({ verb: 'Matched', target: found }),
+      target: found === undefined ? textTarget(target) : { kind: ETargetKind.Match, value: target },
       failed: false,
-      note: plural(paths, 'path'),
+      measure: countOf(ECountUnit.Path, paths),
       metric: null,
       detail: EDetail.Paths,
     }
@@ -103,15 +118,12 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
     return {
       klass: EToolClass.Gathered,
       gather: EGather.Browse,
-      line: host,
-      ...standing({ verb: 'Read', target: host }),
+      target: { kind: ETargetKind.Url, value: host },
       failed: false,
-      note:
+      measure:
         matched === undefined
-          ? output.truncated === true
-            ? 'cut'
-            : 'read'
-          : plural(matched, 'match', 'matches'),
+          ? statusOf(output.truncated === true ? EStatus.Cut : EStatus.Read)
+          : countOf(ECountUnit.Match, matched),
       metric: null,
       detail: EDetail.Page,
     }
@@ -123,10 +135,9 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
     return {
       klass: EToolClass.Gathered,
       gather: EGather.Browse,
-      line: query,
-      ...standing({ verb: 'Searched the web for', target: query }),
+      target: { kind: ETargetKind.Query, value: query },
       failed: false,
-      note: plural(results, 'result'),
+      measure: countOf(ECountUnit.Result, results),
       metric: null,
       detail: EDetail.Results,
     }
@@ -137,10 +148,11 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
     return {
       klass: EToolClass.Gathered,
       gather: EGather.Watch,
-      line: target,
-      ...standing({ verb: 'Checked', target: found }),
+      target: found === undefined ? textTarget(target) : { kind: ETargetKind.Shell, value: target },
       failed: false,
-      note: quiet ? 'quiet' : `${count(lineCount(str(output.text) ?? ''))} l`,
+      measure: quiet
+        ? statusOf(EStatus.Quiet)
+        : countOf(ECountUnit.Line, lineCount(str(output.text) ?? '')),
       metric: null,
       detail: EDetail.Output,
     }
@@ -149,22 +161,48 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
   return null
 }
 
-function advisorCall(call: ToolCall): Classification {
+function advisorCall(call: ToolCall): Classified {
   const pending = call.state === ECallState.Pending
   const ok = call.state === ECallState.Ok
 
   return {
     klass: EToolClass.External,
     gather: null,
-    line: pending ? 'Asking the advisor' : 'Asked the advisor',
+    target: {
+      kind: ETargetKind.Advisor,
+      action: pending ? EAdvisorAction.Asking : EAdvisorAction.Asked,
+    },
     failed: !pending && !ok,
-    note: pending ? '' : ok ? 'done' : 'failed',
+    measure: pending ? NO_MEASURE : statusOf(ok ? EStatus.Done : EStatus.Failed),
     metric: null,
     detail: EDetail.Output,
   }
 }
 
 export function classifyUncached(args: { call: ToolCall; cwd: string }): Classification {
+  const reading = readCall(args)
+  const { call } = args
+  const line =
+    call.state === ECallState.AwaitingApproval
+      ? `Waiting on you ${cloudTargetLineOf(reading.target)}`
+      : call.state === ECallState.Denied
+        ? cloudRefusedLineOf(reading.target, call.name)
+        : cloudTargetLineOf(reading.target)
+  const alone = cloudTargetAloneOf(reading.target)
+
+  return {
+    ...reading,
+    line,
+    ...(alone === undefined ? {} : { alone }),
+    note: cloudNoteOf(reading.measure),
+  }
+}
+
+export function classify(args: { call: ToolCall; cwd: string }): Classification {
+  return memoizedClassify({ ...args, compute: classifyUncached })
+}
+
+function readCall(args: { call: ToolCall; cwd: string }): Classified {
   const { call } = args
   const mcp = mcpOf(call.name)
 
@@ -181,11 +219,10 @@ export function classifyUncached(args: { call: ToolCall; cwd: string }): Classif
    * as a second sentence about the failure. There is no output to open onto, so the only thing the
    * panel can show is the sentence the model was handed.
    */
-  return marked({ ...settled, failed: true, note: 'failed', detail: EDetail.Reason }, mcp)
-}
-
-export function classify(args: { call: ToolCall; cwd: string }): Classification {
-  return memoizedClassify({ ...args, compute: classifyUncached })
+  return marked(
+    { ...settled, failed: true, measure: statusOf(EStatus.Failed), detail: EDetail.Reason },
+    mcp,
+  )
 }
 
 /** The server and tool an MCP call belongs to, in the words a row shows them. */
@@ -195,25 +232,31 @@ function mcpOf(name: string): Classification['mcp'] {
   return { server: mcpServerTitleOf(tool.server), key: tool.server, tool: toolLabelOf(tool.tool) }
 }
 
-const marked = (classification: Classification, mcp: Classification['mcp']): Classification =>
-  mcp === undefined ? classification : { ...classification, line: `${mcp.server} ${mcp.tool}`, mcp }
+const marked = (classification: Classified, mcp: Classification['mcp']): Classified =>
+  mcp === undefined
+    ? classification
+    : {
+        ...classification,
+        target: { kind: ETargetKind.Mcp, server: mcp.server, value: mcp.tool },
+        mcp,
+      }
 
-function browserCall(call: ToolCall): Classification {
+function browserCall(call: ToolCall): Classified {
   const host = bareHostOf(str(outputOf(call).host))
   const ok = call.state === ECallState.Ok && outputOf(call).ok !== false
   return {
     klass: EToolClass.External,
     gather: null,
-    line: host ?? 'Used the browser',
+    target: { kind: ETargetKind.Browser, ...(host === undefined ? {} : { value: host }) },
     failed: !ok,
-    note: ok ? 'done' : 'failed',
+    measure: statusOf(ok ? EStatus.Done : EStatus.Failed),
     metric: null,
     detail: EDetail.Output,
   }
 }
 
 /** A call that settled — every state but denied, awaiting approval and still running. */
-function settledCall(args: { call: ToolCall; cwd: string }): Classification {
+function settledCall(args: { call: ToolCall; cwd: string }): Classified {
   const { call } = args
 
   if (call.name.includes(MCP_SEPARATOR)) {
@@ -221,9 +264,12 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classification {
     return {
       klass: EToolClass.External,
       gather: null,
-      line: mcp === undefined ? `Called ${call.name}` : `${mcp.server} ${mcp.tool}`,
+      target:
+        mcp === undefined
+          ? { kind: ETargetKind.Tool, value: call.name }
+          : { kind: ETargetKind.Mcp, server: mcp.server, value: mcp.tool },
       failed: call.state !== ECallState.Ok,
-      note: call.state === ECallState.Ok ? 'done' : 'failed',
+      measure: statusOf(call.state === ECallState.Ok ? EStatus.Done : EStatus.Failed),
       metric: null,
       detail: EDetail.Output,
     }
@@ -258,12 +304,16 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classification {
   }
 
   if (call.name === 'shell_kill') {
+    const killed = targetOf(args)
     return {
       klass: EToolClass.Command,
       gather: null,
-      line: `Killed ${targetOf(args) ?? 'a shell'}`,
+      target: {
+        kind: ETargetKind.Kill,
+        ...(killed === undefined ? {} : { value: killed }),
+      },
       failed: call.state !== ECallState.Ok,
-      note: call.state === ECallState.Ok ? 'killed' : 'failed',
+      measure: statusOf(call.state === ECallState.Ok ? EStatus.Killed : EStatus.Failed),
       metric: null,
       detail: EDetail.None,
     }
@@ -273,9 +323,9 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classification {
     return {
       klass: EToolClass.Plan,
       gather: null,
-      line: 'Updated the plan',
+      target: { kind: ETargetKind.Plan },
       failed: false,
-      note: plural(records(outputOf(call).tasks).length, 'task'),
+      measure: countOf(ECountUnit.Task, records(outputOf(call).tasks).length),
       metric: null,
       detail: EDetail.Plan,
     }
@@ -287,9 +337,10 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classification {
     return {
       klass: EToolClass.External,
       gather: null,
-      line: named === undefined ? 'Loaded a skill' : `Loaded the ${named} skill`,
+      target: { kind: ETargetKind.Skill, ...(named === undefined ? {} : { value: named }) },
       failed: call.state !== ECallState.Ok,
-      note: call.state === ECallState.Ok ? `${count(lines)} l` : 'failed',
+      measure:
+        call.state === ECallState.Ok ? countOf(ECountUnit.Line, lines) : statusOf(EStatus.Failed),
       metric: lines,
       detail: EDetail.File,
     }
@@ -301,9 +352,9 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classification {
   return {
     klass: EToolClass.External,
     gather: null,
-    line: `Called ${call.name}`,
+    target: { kind: ETargetKind.Tool, value: call.name },
     failed: call.state !== ECallState.Ok,
-    note: call.state === ECallState.Ok ? 'done' : 'failed',
+    measure: statusOf(call.state === ECallState.Ok ? EStatus.Done : EStatus.Failed),
     metric: null,
     detail: detailOf(call).length > 0 ? EDetail.Output : EDetail.None,
   }

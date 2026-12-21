@@ -46,6 +46,8 @@ export type ToolCallInput = {
    * the result. Absent once the call settles — the durable output takes over.
    */
   liveOutput?: string | undefined
+  /** The approval the run is waiting on, when the transport names one apart from the call. */
+  approvalId?: string | undefined
   attachments: readonly ContextAttachment[]
 }
 

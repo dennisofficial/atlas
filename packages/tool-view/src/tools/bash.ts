@@ -9,7 +9,18 @@
  * Ordered: the first matcher that fires wins, so the specific ones come before the general.
  */
 
-import { EDetail, EGather, EToolClass, type Classification } from './kinds'
+import { EDetail, EGather, EToolClass, type Classified } from './kinds'
+import {
+  ECountUnit,
+  EMeasureKind,
+  EStatus,
+  ETargetKind,
+  countOf,
+  labelOf,
+  statusOf,
+  type ToolMeasure,
+  type ToolTarget,
+} from '../view/target'
 
 export type Shell = {
   command: string
@@ -42,7 +53,7 @@ type Staged = Shell & { ownsExit: boolean }
 
 type Matcher = {
   when: RegExp
-  read: (shell: Staged) => Classification
+  read: (shell: Staged) => Classified
 }
 
 const LINE_COUNT_FORMAT = new Intl.NumberFormat('en-US')
@@ -65,17 +76,23 @@ const gathered = (args: {
    * https://pubs.opengroup.org/onlinepubs/9699919799/utilities/grep.html
    */
   empty?: number
-}): Classification => {
+}): Classified => {
   const printed = lines(args.shell.stdout)
   const foundNothing = args.empty !== undefined && args.shell.exitCode === args.empty
   const broke = args.shell.ownsExit && !args.shell.ok && !foundNothing
 
+  const measure: ToolMeasure = broke
+    ? { kind: EMeasureKind.Exit, value: args.shell.exitCode ?? 1 }
+    : printed > 0
+      ? countOf(ECountUnit.Line, printed)
+      : { kind: EMeasureKind.None }
+
   return {
     klass: EToolClass.Gathered,
     gather: args.gather,
-    line: said(args.shell),
+    target: commandTarget(args.shell),
     failed: broke,
-    note: broke ? `exit ${args.shell.exitCode ?? 1}` : printed > 0 ? `${count(printed)} l` : '',
+    measure,
     metric: broke || args.counts === false ? null : printed,
     detail: args.detail ?? EDetail.Terminal,
   }
@@ -84,17 +101,22 @@ const gathered = (args: {
 const said = (shell: Shell): string =>
   shell.description.length > 0 ? shell.description : firstLine(shell.command)
 
+const commandTarget = (shell: Shell): ToolTarget => ({
+  kind: ETargetKind.Command,
+  value: said(shell),
+})
+
 const named = (args: {
-  line: string
-  note: string
+  target: ToolTarget
+  measure: ToolMeasure
   failed: boolean
   detail?: EDetail
-}): Classification => ({
+}): Classified => ({
   klass: EToolClass.Command,
   gather: null,
-  line: args.line,
+  target: args.target,
   failed: args.failed,
-  note: args.note,
+  measure: args.measure,
   metric: null,
   detail: args.detail ?? EDetail.Terminal,
 })
@@ -109,17 +131,15 @@ const TEST_TALLY = /^\s*(\d+)\s+pass\b/m
 
 const FAIL_TALLY = /^\s*(\d+)\s+fail\b/m
 
-function testsRead(shell: Shell): Classification {
+function testsRead(shell: Shell): Classified {
   const passed = Number.parseInt(TEST_TALLY.exec(shell.stdout)?.[1] ?? '', 10)
   const failed = Number.parseInt(FAIL_TALLY.exec(shell.stdout)?.[1] ?? '', 10)
 
-  // No tally to read — a detached run, or output the grep never reached. The model's own description
-  // of the command beats a generic sentence about it.
   if (!Number.isInteger(passed)) {
     return named({
-      line: said(shell),
+      target: commandTarget(shell),
+      measure: statusOf(shell.ok ? EStatus.Done : EStatus.Failed),
       failed: !shell.ok,
-      note: shell.ok ? 'done' : 'failed',
       detail: EDetail.Tests,
     })
   }
@@ -128,11 +148,9 @@ function testsRead(shell: Shell): Classification {
   return {
     klass: EToolClass.Command,
     gather: null,
-    line: broke
-      ? `Tests — ${count(passed)} pass, ${count(failed)} fail`
-      : `Tests — ${count(passed)} pass`,
+    target: { kind: ETargetKind.Tests, passed, failed: Number.isInteger(failed) ? failed : null },
     failed: broke,
-    note: broke ? 'failed' : 'green',
+    measure: statusOf(broke ? EStatus.Failed : EStatus.Green),
     metric: null,
     detail: EDetail.Tests,
   }
@@ -142,15 +160,13 @@ const NO_MATCHES = 1
 
 const TS_ERROR = /error TS\d+/g
 
-function typecheckRead(shell: Shell): Classification {
+function typecheckRead(shell: Shell): Classified {
   const errors = shell.stdout.match(TS_ERROR)?.length ?? 0
-  if (shell.ok && errors === 0) {
-    return named({ line: 'Typecheck clean', note: 'green', failed: false })
-  }
+  const ok = shell.ok && errors === 0
   return named({
-    line: `Typecheck — ${count(errors)} ${errors === 1 ? 'error' : 'errors'}`,
-    note: 'failed',
-    failed: true,
+    target: { kind: ETargetKind.Typecheck, errors, ok },
+    measure: statusOf(ok ? EStatus.Green : EStatus.Failed),
+    failed: !ok,
   })
 }
 
@@ -170,8 +186,8 @@ const MATCHERS: readonly Matcher[] = [
     when: /^git\s+push\b/,
     read: (shell) =>
       named({
-        line: `Pushed to ${branchOf(shell.command)}`,
-        note: shell.ok ? 'pushed' : 'failed',
+        target: { kind: ETargetKind.Push, value: branchOf(shell.command) },
+        measure: statusOf(shell.ok ? EStatus.Pushed : EStatus.Failed),
         failed: !shell.ok,
       }),
   },
@@ -179,8 +195,8 @@ const MATCHERS: readonly Matcher[] = [
     when: /^git\s+commit\b/,
     read: (shell) =>
       named({
-        line: `Committed “${subjectOf(shell.command)}”`,
-        note: shell.ok ? 'committed' : 'failed',
+        target: { kind: ETargetKind.Commit, value: subjectOf(shell.command) },
+        measure: statusOf(shell.ok ? EStatus.Committed : EStatus.Failed),
         failed: !shell.ok,
       }),
   },
@@ -188,8 +204,8 @@ const MATCHERS: readonly Matcher[] = [
     when: /^git\s+add\b/,
     read: (shell) =>
       named({
-        line: 'Staged the changes',
-        note: shell.ok ? 'staged' : 'failed',
+        target: { kind: ETargetKind.Staged },
+        measure: statusOf(shell.ok ? EStatus.Staged : EStatus.Failed),
         failed: !shell.ok,
       }),
   },
@@ -203,8 +219,8 @@ const MATCHERS: readonly Matcher[] = [
     when: /^(rm|mv|cp|mkdir|chmod|touch)\b/,
     read: (shell) =>
       named({
-        line: said(shell),
-        note: shell.ok ? 'done' : 'failed',
+        target: commandTarget(shell),
+        measure: statusOf(shell.ok ? EStatus.Done : EStatus.Failed),
         failed: !shell.ok,
         detail: EDetail.None,
       }),
@@ -241,11 +257,11 @@ const stagesOf = (command: string): string[] =>
     .map((stage) => stage.trim())
     .filter((stage) => stage.length > 0)
 
-export function readShell(shell: Shell): Classification {
+export function readShell(shell: Shell): Classified {
   if (shell.backgrounded === true) {
     return named({
-      line: said(shell),
-      note: shell.shellId ?? 'background',
+      target: commandTarget(shell),
+      measure: labelOf(shell.shellId ?? 'background'),
       failed: false,
       detail: EDetail.Terminal,
     })

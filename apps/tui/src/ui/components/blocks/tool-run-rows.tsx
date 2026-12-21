@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 
 import type { ToolCall } from '../../../store'
 import type { Read, ToolView } from '@dltech/atlas-client/transcript'
+import { cloudNoteOf, cloudTextOf } from '@dltech/atlas-client/transcript'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { useHighWater } from '../../hooks/use-high-water'
 import { tailOfPath } from '../../paths'
@@ -64,9 +65,9 @@ export function Row(props: {
   const { call, view } = props.read
   const region = useClickRegion(() => props.onToggle(call.callId))
   const lane = (view.gather ?? '').padEnd(LANE)
-  const note = view.note
+  const note = cloudNoteOf(view.measure)
   const room = Math.max(4, props.inner - HANG.length - 2 - LANE - note.length - GAP)
-  const label = tailOfPath({ path: view.target, cells: room })
+  const label = tailOfPath({ path: cloudTextOf(view).line, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
 
   return (

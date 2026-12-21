@@ -1,5 +1,6 @@
 import type { ToolCall } from '../tool-runs'
-import { EDetail, EGather, EToolClass, type Classification } from './kinds'
+import { EPathAction, labelOf, pathTarget } from '../view/target'
+import { EDetail, EGather, EToolClass, type Classified } from './kinds'
 import { num, outputOf, relativise, str } from './reading'
 
 export type ReadImage = {
@@ -76,21 +77,21 @@ export function imageRead(args: {
   call: ToolCall
   cwd: string
   verb?: string | undefined
-}): Classification | null {
+}): Classified | null {
   const image = imageOf(args.call)
   if (image === null) return null
 
   const path = relativise(image.path, args.cwd)
   const measure =
     dimensionsOf(image) ?? (image.byteLength === null ? '' : humanBytes(image.byteLength))
+  const generated = args.verb === 'Generated'
 
   return {
     klass: EToolClass.Gathered,
     gather: EGather.Read,
-    line: path,
-    alone: `${args.verb ?? 'Read'} ${path}`,
+    target: pathTarget(path, generated ? EPathAction.Generate : EPathAction.Read),
     failed: false,
-    note: measure,
+    measure: labelOf(measure),
     metric: null,
     detail: EDetail.Image,
   }

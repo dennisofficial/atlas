@@ -1,63 +1,74 @@
 import { agentDisplayName, EAgentStatus } from '@dltech/atlas-core'
 
 import { ECallState, type ToolCall } from '../tool-runs'
-import { EDetail, EToolClass, type Classification } from './kinds'
-import { count, detailOf, inputOf, outputOf, plural, records, str } from './reading'
+import {
+  EAgentAction,
+  ECountUnit,
+  ESessionAction,
+  EStatus,
+  ETargetKind,
+  countOf,
+  statusOf,
+  type ToolMeasure,
+} from '../view/target'
+import { EDetail, EToolClass, type Classified } from './kinds'
+import { detailOf, inputOf, outputOf, records, str } from './reading'
 
-const AGENT_LINE: Record<string, (named: string) => string> = {
-  agent_spawn: (named) => `Spawned ${named}`,
-  agent_say: (named) => `Messaged ${named}`,
-  agent_resume: (named) => `Resumed ${named}`,
-  agent_stop: (named) => `Stopped ${named}`,
+const AGENT_ACTION: Record<string, EAgentAction> = {
+  agent_spawn: EAgentAction.Spawn,
+  agent_say: EAgentAction.Say,
+  agent_resume: EAgentAction.Resume,
+  agent_stop: EAgentAction.Stop,
 }
 
 type SessionAction = {
-  named: (name: string) => string
-  unnamed: (call: ToolCall) => string
-  note: (call: ToolCall) => string
+  action: ESessionAction
+  /** Whether an unnamed recipient is worth naming from the call. */
+  recipient: boolean
+  note: (call: ToolCall) => EStatus
   titlesFromInput: boolean
 }
 
-const unnamedRecipientOf = (call: ToolCall): string =>
+const recipientOf = (call: ToolCall): string =>
   (str(outputOf(call).to) ?? str(inputOf(call).to)) === 'parent'
     ? 'the parent'
     : 'an unnamed agent or session'
 
 const SESSION_ACTION: Record<string, SessionAction> = {
   archive_session: {
-    named: (name) => `Archived "${name}"`,
-    unnamed: () => 'Archived an unnamed session',
-    note: (call) => (outputOf(call).already === true ? 'already archived' : 'done'),
+    action: ESessionAction.Archive,
+    recipient: false,
+    note: (call) => (outputOf(call).already === true ? EStatus.AlreadyArchived : EStatus.Done),
     titlesFromInput: false,
   },
   send_message: {
-    named: (name) => `Messaged "${name}"`,
-    unnamed: (call) => `Messaged ${unnamedRecipientOf(call)}`,
-    note: (call) => (outputOf(call).queued === true ? 'queued' : 'running'),
+    action: ESessionAction.Message,
+    recipient: true,
+    note: (call) => (outputOf(call).queued === true ? EStatus.Queued : EStatus.Running),
     titlesFromInput: false,
   },
   spawn_session: {
-    named: (name) => `Started "${name}"`,
-    unnamed: () => 'Started an unnamed session',
-    note: () => 'running',
+    action: ESessionAction.Spawn,
+    recipient: false,
+    note: () => EStatus.Running,
     titlesFromInput: true,
   },
   spawn_teammate: {
-    named: (name) => `Started teammate "${name}"`,
-    unnamed: () => 'Started an unnamed teammate',
-    note: () => 'running',
+    action: ESessionAction.Teammate,
+    recipient: false,
+    note: () => EStatus.Running,
     titlesFromInput: true,
   },
 }
 
-const STOP_NOTE: Record<EAgentStatus, string> = {
-  [EAgentStatus.Running]: 'stopping',
-  [EAgentStatus.Finished]: 'already done',
-  [EAgentStatus.Failed]: 'already failed',
-  [EAgentStatus.Stopped]: 'already stopped',
-  [EAgentStatus.Blocked]: 'blocked',
-  [EAgentStatus.Paused]: 'paused with the move',
-  [EAgentStatus.WaitingForModel]: 'waiting for model access',
+const STOP_NOTE: Record<EAgentStatus, EStatus> = {
+  [EAgentStatus.Running]: EStatus.Stopping,
+  [EAgentStatus.Finished]: EStatus.AlreadyDone,
+  [EAgentStatus.Failed]: EStatus.AlreadyFailed,
+  [EAgentStatus.Stopped]: EStatus.AlreadyStopped,
+  [EAgentStatus.Blocked]: EStatus.Blocked,
+  [EAgentStatus.Paused]: EStatus.Paused,
+  [EAgentStatus.WaitingForModel]: EStatus.WaitingForModel,
 }
 
 const STILL_OUT: Record<EAgentStatus, boolean> = {
@@ -70,18 +81,18 @@ const STILL_OUT: Record<EAgentStatus, boolean> = {
   [EAgentStatus.WaitingForModel]: true,
 }
 
-const statusOf = (value: unknown): EAgentStatus | undefined =>
+const statusOfAgent = (value: unknown): EAgentStatus | undefined =>
   Object.values(EAgentStatus).find((status) => status === value)
 
-const stopNote = (call: ToolCall): string => {
-  const status = statusOf(outputOf(call).status)
-  return status === undefined ? 'stopped' : STOP_NOTE[status]
+const stopNote = (call: ToolCall): EStatus => {
+  const status = statusOfAgent(outputOf(call).status)
+  return status === undefined ? EStatus.Stopped : STOP_NOTE[status]
 }
 
-const AGENT_NOTE: Record<string, (call: ToolCall) => string> = {
-  agent_spawn: () => 'running',
-  agent_say: (call) => (outputOf(call).queued === true ? 'queued' : 'running'),
-  agent_resume: () => 'running',
+const AGENT_NOTE: Record<string, (call: ToolCall) => EStatus> = {
+  agent_spawn: () => EStatus.Running,
+  agent_say: (call) => (outputOf(call).queued === true ? EStatus.Queued : EStatus.Running),
+  agent_resume: () => EStatus.Running,
   agent_stop: stopNote,
 }
 
@@ -111,7 +122,10 @@ const nonBlankName = (value: unknown): string | undefined => {
   return name === undefined || name.trim() === '' ? undefined : name
 }
 
-const sessionActionOf = (call: ToolCall): Classification | null => {
+const outcome = (call: ToolCall, ok: EStatus): ToolMeasure =>
+  statusOf(call.state === ECallState.Ok ? ok : EStatus.Failed)
+
+const sessionActionOf = (call: ToolCall): Classified | null => {
   const action = SESSION_ACTION[call.name]
   if (action === undefined) return null
   const name =
@@ -121,9 +135,14 @@ const sessionActionOf = (call: ToolCall): Classification | null => {
   return {
     klass: EToolClass.External,
     gather: null,
-    line: name === undefined ? action.unnamed(call) : action.named(name),
+    target: {
+      kind: ETargetKind.Session,
+      action: action.action,
+      ...(name === undefined ? {} : { value: name }),
+      ...(action.recipient && name === undefined ? { recipient: recipientOf(call) } : {}),
+    },
     failed: call.state !== ECallState.Ok,
-    note: call.state === ECallState.Ok ? action.note(call) : 'failed',
+    measure: outcome(call, action.note(call)),
     metric: null,
     detail: detailOf(call).length > 0 ? EDetail.Output : EDetail.None,
   }
@@ -133,7 +152,7 @@ type Tally = { listed: number; running: number; blocked: number; ended: number }
 
 function tallied(call: ToolCall): Tally {
   const listed = records(outputOf(call).agents)
-  const statuses = listed.map((agent) => statusOf(agent.status))
+  const statuses = listed.map((agent) => statusOfAgent(agent.status))
 
   return {
     listed: listed.length,
@@ -143,29 +162,29 @@ function tallied(call: ToolCall): Tally {
   }
 }
 
-function listedNote(tally: Tally): string {
-  if (tally.listed === 0) return 'none'
-  if (tally.blocked > 0) return `${count(tally.blocked)} blocked`
-  if (tally.running > 0) return `${count(tally.running)} running`
-  if (tally.ended === tally.listed) return `${count(tally.ended)} ended`
-  return plural(tally.listed, 'sub-agent')
+function listedMeasure(tally: Tally): ToolMeasure {
+  if (tally.listed === 0) return statusOf(EStatus.Empty)
+  if (tally.blocked > 0) return countOf(ECountUnit.Blocked, tally.blocked)
+  if (tally.running > 0) return countOf(ECountUnit.Running, tally.running)
+  if (tally.ended === tally.listed) return countOf(ECountUnit.Ended, tally.ended)
+  return countOf(ECountUnit.SubAgent, tally.listed)
 }
 
-function agentListing(call: ToolCall): Classification {
+function agentListing(call: ToolCall): Classified {
   const tally = tallied(call)
 
   return {
     klass: EToolClass.External,
     gather: null,
-    line: 'Checked on the sub-agents',
+    target: { kind: ETargetKind.SubAgents },
     failed: call.state !== ECallState.Ok,
-    note: call.state === ECallState.Ok ? listedNote(tally) : 'failed',
+    measure: call.state === ECallState.Ok ? listedMeasure(tally) : statusOf(EStatus.Failed),
     metric: tally.listed,
     detail: EDetail.Output,
   }
 }
 
-export function agentCall(args: { call: ToolCall; cwd: string }): Classification | null {
+export function agentCall(args: { call: ToolCall; cwd: string }): Classified | null {
   const { call } = args
 
   if (call.name === 'agent_list') return agentListing(call)
@@ -173,16 +192,16 @@ export function agentCall(args: { call: ToolCall; cwd: string }): Classification
   const session = sessionActionOf(call)
   if (session !== null) return session
 
-  const phrase = AGENT_LINE[call.name]
+  const action = AGENT_ACTION[call.name]
   const noted = AGENT_NOTE[call.name]
-  if (phrase === undefined || noted === undefined) return null
+  if (action === undefined || noted === undefined) return null
 
   return {
     klass: EToolClass.External,
     gather: null,
-    line: phrase(agentNameOf(args)),
+    target: { kind: ETargetKind.Agent, action, value: agentNameOf(args) },
     failed: call.state !== ECallState.Ok,
-    note: call.state === ECallState.Ok ? noted(call) : 'failed',
+    measure: outcome(call, noted(call)),
     metric: null,
     detail: detailOf(call).length > 0 ? EDetail.Output : EDetail.None,
   }

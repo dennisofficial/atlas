@@ -13,7 +13,7 @@ import {
   relativise,
   str,
 } from '../tools/reading'
-import { ETone, type ToolDetail, type ToolView } from './types'
+import { ETone, type ToolApproval, type ToolDetail, type ToolView } from './types'
 
 export function elapsedOf(call: ToolCallInput): number | null {
   const started = Date.parse(call.at ?? '')
@@ -93,6 +93,16 @@ function detailOfCall(args: { call: ToolCallInput; detail: EDetail; cwd: string 
   }
 }
 
+const approvalOf = (call: ToolCallInput): ToolApproval | undefined =>
+  call.state === ECallState.AwaitingApproval
+    ? {
+        approvalId: call.approvalId ?? call.callId,
+        callId: call.callId,
+        ...(call.note === null ? {} : { reason: call.note }),
+        input: call.input,
+      }
+    : undefined
+
 export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolView {
   const { call } = args
   const cwd = call.cwd ?? args.cwd ?? ''
@@ -108,14 +118,14 @@ export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolVie
     gather: reading.gather,
     state: call.state,
     tone: toneOf(call, reading.failed),
-    target: reading.line,
+    target: reading.target,
     path: pathOf(call, cwd) ?? inputPathOf(call, cwd),
-    title: reading.alone ?? reading.line,
-    note: reading.note,
+    measure: reading.measure,
     failed: reading.failed,
     metric: reading.metric,
     detail: detailOfCall({ call, detail: reading.detail, cwd }),
     mcp: reading.mcp,
+    approval: approvalOf(call),
     elapsedMs,
     live: !settled(call),
   }

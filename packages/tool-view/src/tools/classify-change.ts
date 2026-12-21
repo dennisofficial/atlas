@@ -1,7 +1,18 @@
 import type { ToolCall } from '../tool-runs'
-import { EDetail, EGather, EToolClass, type Classification } from './kinds'
 import {
-  count,
+  ECountUnit,
+  EMeasureKind,
+  EPathAction,
+  EStatus,
+  ETargetKind,
+  NO_MEASURE,
+  countOf,
+  pathTarget,
+  statusOf,
+  textTarget,
+} from '../view/target'
+import { EDetail, EGather, EToolClass, type Classified } from './kinds'
+import {
   dictatedContentOf,
   diffStatOf,
   inputOf,
@@ -18,15 +29,15 @@ import {
  * The command is on the CALL, so it types into the panel as the arguments arrive and stays up while
  * the command runs — a long command no longer reads as dead air either.
  */
-function dictatingShell(args: { call: ToolCall; cwd: string }): Classification | null {
+function dictatingShell(args: { call: ToolCall; cwd: string }): Classified | null {
   if (str(inputOf(args.call).command) === undefined) return null
 
   return {
     klass: EToolClass.Command,
     gather: null,
-    line: targetOf(args) ?? args.call.name,
+    target: { kind: ETargetKind.Command, value: targetOf(args) ?? args.call.name },
     failed: false,
-    note: '',
+    measure: NO_MEASURE,
     metric: null,
     detail: EDetail.Terminal,
   }
@@ -38,29 +49,29 @@ function dictatingShell(args: { call: ToolCall; cwd: string }): Classification |
  * The content is on the CALL, so the same panel the settled row gets can be drawn from arguments
  * that are still arriving — which is the whole reason a long write no longer reads as dead air.
  */
-function dictating(args: { call: ToolCall; cwd: string }): Classification | null {
+function dictating(args: { call: ToolCall; cwd: string }): Classified | null {
   if (args.call.name === 'bash') return dictatingShell(args)
   if (dictatedContentOf(args.call) === undefined) return null
 
-  const verb = args.call.name === 'edit' ? 'Editing' : 'Writing'
+  const action = args.call.name === 'edit' ? EPathAction.Editing : EPathAction.Writing
   return {
     klass: EToolClass.Change,
     gather: null,
-    line: `${verb} ${targetOf(args) ?? args.call.name}`,
+    target: pathTarget(targetOf(args) ?? args.call.name, action),
     failed: false,
-    note: '',
+    measure: NO_MEASURE,
     metric: null,
     detail: EDetail.Created,
   }
 }
 
-export const pending = (args: { call: ToolCall; cwd: string }): Classification =>
+export const pending = (args: { call: ToolCall; cwd: string }): Classified =>
   dictating(args) ?? {
     klass: EToolClass.Gathered,
     gather: EGather.Run,
-    line: targetOf(args) ?? args.call.name,
+    target: textTarget(targetOf(args) ?? args.call.name),
     failed: false,
-    note: '',
+    measure: NO_MEASURE,
     metric: null,
     detail: EDetail.None,
   }
@@ -77,7 +88,7 @@ function statOf(call: ToolCall): { added: number; removed: number } | null {
   return { added: added ?? 0, removed: removed ?? 0 }
 }
 
-export function changed(args: { call: ToolCall; cwd: string }): Classification {
+export function changed(args: { call: ToolCall; cwd: string }): Classified {
   const output = outputOf(args.call)
   const path = relativise(str(output.path) ?? targetOf(args) ?? args.call.name, args.cwd)
   const stat = statOf(args.call)
@@ -91,9 +102,9 @@ export function changed(args: { call: ToolCall; cwd: string }): Classification {
     return {
       klass: EToolClass.Change,
       gather: null,
-      line: `${created ? 'Created' : 'Wrote'} ${path}`,
+      target: pathTarget(path, created ? EPathAction.Create : EPathAction.Write),
       failed: false,
-      note: created ? 'new' : `${count(num(output.bytes) ?? 0)} B`,
+      measure: created ? statusOf(EStatus.New) : countOf(ECountUnit.Byte, num(output.bytes) ?? 0),
       metric: null,
       detail: detail === EDetail.Diff ? detail : wrote ? EDetail.Created : EDetail.None,
     }
@@ -102,9 +113,12 @@ export function changed(args: { call: ToolCall; cwd: string }): Classification {
   return {
     klass: EToolClass.Change,
     gather: null,
-    line: `Edited ${path}`,
+    target: pathTarget(path, EPathAction.Edit),
     failed: false,
-    note: stat === null ? 'edited' : `+${stat.added} −${stat.removed}`,
+    measure:
+      stat === null
+        ? statusOf(EStatus.Edited)
+        : { kind: EMeasureKind.Diff, added: stat.added, removed: stat.removed },
     metric: null,
     detail,
   }

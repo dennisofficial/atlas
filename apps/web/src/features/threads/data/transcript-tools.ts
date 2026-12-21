@@ -1,5 +1,6 @@
 import {
   cloudElapsedOf,
+  cloudTextOf,
   ECallKind,
   ECallState,
   imageOf,
@@ -145,7 +146,9 @@ function buildToolItem(call: ToolCall): ToolCallItem {
       ? { family: isMemoryTool(call.name) ? EToolFamily.Memory : familyOf(view.kind) }
       : {}),
     ...(view.mcp === undefined ? {} : { mcp: view.mcp }),
-    ...(kind === undefined && TITLED_STATES.includes(state) ? { title: view.target } : {}),
+    ...(kind === undefined && TITLED_STATES.includes(state)
+      ? { title: cloudTextOf(view).line }
+      : {}),
     label: targetOf({ call, cwd: call.cwd ?? '' }) ?? str(inputOf(call).url) ?? call.name,
     work: workCallOf({ call, cwd: call.cwd ?? '' }),
     ...(path === undefined ? {} : { path }),

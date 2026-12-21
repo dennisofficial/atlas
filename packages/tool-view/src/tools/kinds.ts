@@ -3,6 +3,8 @@
  * the registry can both reach it without a cycle.
  */
 
+import type { ToolMeasure, ToolTarget } from '../view/target'
+
 export enum EToolClass {
   /** Joins the run's sentence. `Read 3 files, searched 10 times, ran 6 commands`. */
   Gathered = 'gathered',
@@ -75,10 +77,30 @@ export const CLAUSES: Record<EGather, Clause> = {
   [EGather.Browse]: { verb: 'browsed', noun: ['page', 'pages'], unit: null },
 }
 
-export type Classification = {
+export type Classified = {
   klass: EToolClass
   /** The clause it contributes, when it joins the sentence. */
   gather: EGather | null
+  /** What the call acted on, as data. A formatter turns it into a row's words. */
+  target: ToolTarget
+  /** What the call produced, as data. A formatter turns it into a row's measure. */
+  measure: ToolMeasure
+  /**
+   * Whether this call went wrong — which is NOT the same question as whether the tool errored.
+   *
+   * A `bash` call that returns exit 1 settled perfectly well; the command inside it failed. Only the
+   * classification is in a position to tell those apart, so the sentence above and the colour beside
+   * a row both ask here rather than asking the call.
+   */
+  failed: boolean
+  /** The measure as a number, so a sentence can add its calls up. */
+  metric: number | null
+  detail: EDetail
+  /** The server and tool an MCP call belongs to: `server` and `tool` as shown, `key` as the roster names it. */
+  mcp?: { server: string; key: string; tool: string } | undefined
+}
+
+export type Classification = Classified & {
   /** What it is called in a LIST, where the column beside it already says what kind of thing it is. */
   line: string
   /**
@@ -89,19 +111,6 @@ export type Classification = {
    * `line` is already one, which it is for every bash call, since the model wrote it.
    */
   alone?: string | undefined
-  /**
-   * Whether this call went wrong — which is NOT the same question as whether the tool errored.
-   *
-   * A `bash` call that returns exit 1 settled perfectly well; the command inside it failed. Only the
-   * classification is in a position to tell those apart, so the sentence above and the colour beside
-   * a row both ask here rather than asking the call.
-   */
-  failed: boolean
   /** The right-hand measure, in a few characters. */
   note: string
-  /** The same measure as a number, so a sentence can add its calls up. */
-  metric: number | null
-  detail: EDetail
-  /** The server and tool an MCP call belongs to: `server` and `tool` as shown, `key` as the roster names it. */
-  mcp?: { server: string; key: string; tool: string } | undefined
 }

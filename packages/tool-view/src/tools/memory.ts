@@ -1,6 +1,15 @@
 import { ECallState, type ToolCall } from '../tool-runs'
-import { EDetail, EGather, EToolClass, type Classification } from './kinds'
-import { count, inputOf, lineCount, num, outputOf, str } from './reading'
+import {
+  ECountUnit,
+  EMemoryAction,
+  EStatus,
+  ETargetKind,
+  countOf,
+  statusOf,
+  type ToolMeasure,
+} from '../view/target'
+import { EDetail, EGather, EToolClass, type Classified } from './kinds'
+import { inputOf, lineCount, num, outputOf, str } from './reading'
 
 const subjectOf = (call: ToolCall): string => str(inputOf(call).name) ?? 'a memory'
 
@@ -14,41 +23,60 @@ const MEMORY_TOOLS: ReadonlySet<string> = new Set([
 
 export const isMemoryTool = (name: string): boolean => MEMORY_TOOLS.has(name)
 
-function recalled(call: ToolCall): Classification {
-  const subject = subjectOf(call)
+function recalled(call: ToolCall): Classified {
   const lines = num(outputOf(call).lines) ?? lineCount(call.modelText)
 
   return {
     klass: EToolClass.Gathered,
     gather: EGather.Recall,
-    line: `Recalled ${subject}`,
+    target: { kind: ETargetKind.Memory, action: EMemoryAction.Recall, value: subjectOf(call) },
     failed: false,
-    note: `${count(lines)} l`,
+    measure: countOf(ECountUnit.Line, lines),
     metric: lines,
     detail: EDetail.File,
   }
 }
 
-const changed = (args: { line: string; note: string; detail: EDetail }): Classification => ({
+const changed = (args: {
+  action: EMemoryAction
+  subject: string
+  measure: ToolMeasure
+  detail: EDetail
+}): Classified => ({
   klass: EToolClass.Change,
   gather: null,
-  line: args.line,
+  target: { kind: ETargetKind.Memory, action: args.action, value: args.subject },
   failed: false,
-  note: args.note,
+  measure: args.measure,
   metric: null,
   detail: args.detail,
 })
 
-const remembered = (subject: string): Classification =>
-  changed({ line: `Remembered ${subject}`, note: 'saved', detail: EDetail.Created })
+const remembered = (subject: string): Classified =>
+  changed({
+    action: EMemoryAction.Remember,
+    subject,
+    measure: statusOf(EStatus.Saved),
+    detail: EDetail.Created,
+  })
 
-const revised = (subject: string): Classification =>
-  changed({ line: `Revised ${subject}`, note: 'saved', detail: EDetail.None })
+const revised = (subject: string): Classified =>
+  changed({
+    action: EMemoryAction.Revise,
+    subject,
+    measure: statusOf(EStatus.Saved),
+    detail: EDetail.None,
+  })
 
-const forgot = (subject: string): Classification =>
-  changed({ line: `Forgot ${subject}`, note: 'forgotten', detail: EDetail.None })
+const forgot = (subject: string): Classified =>
+  changed({
+    action: EMemoryAction.Forget,
+    subject,
+    measure: statusOf(EStatus.Forgotten),
+    detail: EDetail.None,
+  })
 
-const actionCall = (call: ToolCall, subject: string): Classification | null => {
+const actionCall = (call: ToolCall, subject: string): Classified | null => {
   switch (str(inputOf(call).action)) {
     case 'read':
       return recalled(call)
@@ -63,7 +91,7 @@ const actionCall = (call: ToolCall, subject: string): Classification | null => {
   }
 }
 
-export function memoryCall(call: ToolCall): Classification | null {
+export function memoryCall(call: ToolCall): Classified | null {
   if (call.state !== ECallState.Ok) return null
 
   switch (call.name) {
