@@ -181,6 +181,15 @@ const sdk: Section[] = [
         ],
       },
       {
+        topic: 'Headless components',
+        pages: [
+          { slug: 'headless', label: 'Overview' },
+          { slug: 'tool-view', label: 'The view model' },
+          { slug: 'headless-react', label: 'React parts' },
+          { slug: 'headless-react-native', label: 'React Native parts' },
+        ],
+      },
+      {
         pages: [{ slug: 'advanced', label: 'Advanced settings' }, { slug: 'telemetry' }],
       },
     ],
