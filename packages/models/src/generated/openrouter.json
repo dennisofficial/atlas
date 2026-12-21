@@ -1762,11 +1762,10 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 16384,
     "cost": {
       "inputPerMillion": 0.08,
-      "outputPerMillion": 0.45,
-      "cacheReadPerMillion": 0.04
+      "outputPerMillion": 0.16
     }
   },
   {
@@ -2825,26 +2824,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "moonshotai/kimi-k2.5"
-    },
-    "label": "Kimi K2.5",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image"
-    ],
-    "maxOutputTokens": 262144,
-    "cost": {
-      "inputPerMillion": 0.5,
-      "outputPerMillion": 2.5,
-      "cacheReadPerMillion": 0.15
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "moonshotai/kimi-k2.6"
     },
     "label": "Kimi K2.6",
@@ -3129,11 +3108,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.02,
-      "outputPerMillion": 0.096,
-      "cacheReadPerMillion": 0.01
+      "inputPerMillion": 0.025,
+      "outputPerMillion": 0.1,
+      "cacheReadPerMillion": 0.005
     }
   },
   {
@@ -4711,8 +4690,9 @@
     ],
     "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.09,
-      "outputPerMillion": 0.55
+      "inputPerMillion": 0.14,
+      "outputPerMillion": 0.8,
+      "cacheReadPerMillion": 0.05
     }
   },
   {
