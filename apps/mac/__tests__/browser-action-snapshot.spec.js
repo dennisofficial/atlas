@@ -49,6 +49,65 @@ describe('snapshot', () => {
     expect(state.snapshots).toBe(2)
   })
 
+  test('gives the one link inside a heading its own ref', async () => {
+    const fake = fakeContents()
+    fake.state.ax = axTree([
+      {
+        role: 'RootWebArea',
+        name: 'List',
+        backend: 1,
+        children: [
+          {
+            role: 'heading',
+            name: 'Fix tab titles',
+            backend: 2,
+            props: { level: 4 },
+            children: [{ role: 'link', name: 'Fix tab titles', backend: 3 }],
+          },
+          {
+            role: 'heading',
+            name: 'Two actions',
+            backend: 4,
+            props: { level: 2 },
+            children: [
+              { role: 'link', name: 'Edit', backend: 5 },
+              { role: 'button', name: 'Delete', backend: 6 },
+            ],
+          },
+          { role: 'heading', name: 'Plain', backend: 7, props: { level: 3 } },
+          {
+            role: 'heading',
+            name: 'Installation Permalink',
+            backend: 8,
+            props: { level: 2 },
+            children: [
+              { role: 'StaticText', name: 'Installation', backend: 9 },
+              { role: 'link', name: 'Permalink', backend: 10 },
+            ],
+          },
+        ],
+      },
+    ])
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'snapshot' },
+    })
+    expect(result.message.split('\n').slice(2)).toEqual([
+      '- link "Fix tab titles" @e1 [h4]',
+      '- heading "Two actions" [h2]',
+      '  - link "Edit" @e2',
+      '  - button "Delete" @e3',
+      '- heading "Plain" [h3]',
+      '- heading "Installation Permalink" [h2]',
+      '  - link "Permalink" @e4',
+    ])
+    const clicked = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'snapshot', ref: 'e1' },
+    })
+    expect(clicked.ok).toBe(true)
+  })
+
   test('keeps inspect working as an alias of snapshot', async () => {
     const { contents } = signInContents()
     const result = await runBrowserAction({ webContents: contents, input: { action: 'inspect' } })

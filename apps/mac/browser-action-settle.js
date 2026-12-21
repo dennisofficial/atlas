@@ -5,7 +5,9 @@ import {
   comparableOf,
   formatSnapshot,
   rememberSnapshot,
+  visibleItemsOf,
 } from './browser-snapshot.js'
+import { foldedChangeOf } from './browser-snapshot-fold.js'
 import { observeReportOf } from './browser-action-observe.js'
 import { snapshotDataOf } from './browser-cdp-snapshot.js'
 import { runInWorld } from './browser-action-world.js'
@@ -157,8 +159,16 @@ const urlOf = (webContents) => {
   }
 }
 
+const isBlank = (data) =>
+  data === null ||
+  typeof data !== 'object' ||
+  !Array.isArray(data.items) ||
+  visibleItemsOf({ items: data.items, full: false }).length === 0
+
 export const newDocumentOf = async ({ webContents, signal }) => {
-  const data = await snapshotDataOf({ webContents })
+  let data = await snapshotDataOf({ webContents })
+  if (isBlank(data) && (await domQuietOf({ webContents, signal })))
+    data = await snapshotDataOf({ webContents })
   await rememberSnapshot({ webContents, data, signal })
   const title = oneLine(
     data !== null && typeof data.title === 'string' && data.title !== ''
@@ -202,7 +212,7 @@ const settledMessageOf = async ({ webContents, signal, head, before, watch }) =>
     parts.push(change.text)
   } else {
     const data = await snapshotDataOf({ webContents })
-    parts.push(change.text, formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false }))
+    parts.push(change.text, foldedChangeOf({ data, before: before.lines }))
   }
   if (settled.stillLoading) parts.push(STILL_LOADING)
   return parts.join('\n')

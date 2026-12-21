@@ -71,10 +71,19 @@ export function createBrowserControl({
       activeId: activeOf.get(sessionId)?.id,
     })
 
+  const missingTabOf = ({ sessionId, message }) => ({
+    message: `${message}. ${tabsOf(sessionId).message}`,
+  })
+
   const targetOf = (request, input) => {
     const target = panes.targetOf({ sessionId: request.sessionId, tabId: input.tabId })
-    if (target === undefined) return { message: 'That browser tab is not open' }
-    if (!target.current) return { message: 'That browser tab is no longer open' }
+    if (target === undefined)
+      return missingTabOf({ sessionId: request.sessionId, message: 'That browser tab is not open' })
+    if (!target.current)
+      return missingTabOf({
+        sessionId: request.sessionId,
+        message: 'That browser tab is no longer open',
+      })
     if (NO_PAGE_URL.has(input.action)) {
       return { entry: target.entry, presented: target.presented === true }
     }

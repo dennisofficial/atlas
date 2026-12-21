@@ -81,9 +81,9 @@ describe('browser actions', () => {
     expect(
       (await h.execute(call('r1', { input: { action: 'click', tabId: 'tab-9', x: 1, y: 2 } })))
         .message,
-    ).toBe('That browser tab is not open')
+    ).toBe('That browser tab is not open. Open tabs: tab-1 a.example (on screen); tab-2 b.example')
     expect((await h.execute(call('r2', { sessionId: 's9' }))).message).toBe(
-      'That browser tab is not open',
+      'That browser tab is not open. No browser tab is open for this session. Use open with a url to open one.',
     )
     expect(
       (await h.execute(call('r3', { input: { action: 'script', tabId: 'tab-1' } }))).message,

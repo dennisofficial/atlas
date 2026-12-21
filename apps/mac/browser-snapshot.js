@@ -14,8 +14,12 @@ const URL_CAP = 300
 
 const EMPTY = '(no readable content)'
 
-const NOTE_SUFFIX =
-  ' more lines. Snapshot a landmark ref, or use full with a ref, to see the rest.)'
+const NOTE_SUFFIX = ' more lines. Snapshot to read the rest.)'
+
+const pageNoteOf = ({ dropped, next }) =>
+  `(${dropped} more lines. Snapshot again with offset ${next} to read on, or snapshot a landmark ref.)`
+
+const skippedNoteOf = (offset) => `(${offset} earlier lines skipped.)`
 
 const EMITTED = new Set(['control', 'heading', 'landmark'])
 
@@ -23,9 +27,9 @@ const textOf = (value) => (typeof value === 'string' ? value : '')
 
 const capOf = (text, limit) => (text.length > limit ? text.slice(0, limit) : text)
 
-const noteOf = (dropped) => `(${dropped}${NOTE_SUFFIX}`
+export const noteOf = (dropped) => `(${dropped}${NOTE_SUFFIX}`
 
-const itemsOf = (data) => {
+export const itemsOf = (data) => {
   if (data === null || typeof data !== 'object' || !Array.isArray(data.items))
     throw new BrowserActionError('The page could not be read')
   return data.items.filter(
@@ -55,7 +59,36 @@ export const visibleItemsOf = ({ items, full }) =>
           EMITTED.has(item.kind) && (item.kind !== 'landmark' || hasEmittedChild(items, index)),
       )
 
-const indentedOf = (item) => `${'  '.repeat(Math.max(0, Math.min(item.depth, 40)))}- ${item.line}`
+export const indentedOf = (item) =>
+  `${'  '.repeat(Math.max(0, Math.min(item.depth, 40)))}- ${item.line}`
+
+const TEXT_PREFIX = 'text: '
+
+const MERGED_TEXT_CAP = 300
+
+const isTextLine = (item) => item.kind === 'text' && item.line.startsWith(TEXT_PREFIX)
+
+export const mergedTextOf = (items) => {
+  const merged = []
+  for (const item of items) {
+    const previous = merged.at(-1)
+    if (
+      previous !== undefined &&
+      isTextLine(previous) &&
+      isTextLine(item) &&
+      previous.depth === item.depth &&
+      previous.line.length + item.line.length - TEXT_PREFIX.length < MERGED_TEXT_CAP
+    ) {
+      merged[merged.length - 1] = {
+        ...previous,
+        line: `${previous.line} ${item.line.slice(TEXT_PREFIX.length)}`,
+      }
+      continue
+    }
+    merged.push(item)
+  }
+  return merged
+}
 
 const linesOf = ({ items, cap }) => {
   const lines = []
@@ -64,7 +97,7 @@ const linesOf = ({ items, cap }) => {
   let overflow = false
   for (const item of items) {
     const line = indentedOf(item)
-    if (overflow || used + line.length + 1 > cap) {
+    if (overflow || (lines.length > 0 && used + line.length + 1 > cap)) {
       overflow = true
       dropped += 1
       continue
@@ -88,9 +121,17 @@ const headerOf = (data) => {
   return parts
 }
 
-export const formatSnapshot = ({ data, full = false, cap = SNAPSHOT_CAP, header = true }) => {
-  const items = visibleItemsOf({ items: itemsOf(data), full })
+export const formatSnapshot = ({
+  data,
+  full = false,
+  cap = SNAPSHOT_CAP,
+  header = true,
+  offset = 0,
+}) => {
+  const skipped = Math.max(0, Math.floor(Number(offset) || 0))
+  const items = mergedTextOf(visibleItemsOf({ items: itemsOf(data), full })).slice(skipped)
   const headerLines = header ? headerOf(data) : []
+  if (skipped > 0) headerLines.push(skippedNoteOf(skipped))
   const headerText = headerLines.join('\n')
   const headerLength = headerText === '' ? 0 : headerText.length + 1
   const room = Math.max(0, cap - headerLength)
@@ -98,13 +139,20 @@ export const formatSnapshot = ({ data, full = false, cap = SNAPSHOT_CAP, header 
   const fitOf = (budget) => {
     const body = linesOf({ items, cap: budget })
     const bodyText = body.text === '' ? EMPTY : body.text
-    const note = body.dropped > 0 ? noteOf(body.dropped) : ''
+    const note =
+      body.dropped > 0
+        ? pageNoteOf({ dropped: body.dropped, next: skipped + items.length - body.dropped })
+        : ''
     return { bodyText, note, total: bodyText.length + (note === '' ? 0 : note.length + 1) }
   }
 
   let fit = fitOf(room)
   if (fit.total > room) {
-    const reserve = noteOf(items.length).length + 1 + EMPTY.length + 1
+    const reserve =
+      pageNoteOf({ dropped: items.length, next: skipped + items.length }).length +
+      1 +
+      EMPTY.length +
+      1
     fit = fitOf(Math.max(0, room - reserve))
   }
   const lines = [...headerLines, fit.bodyText]
@@ -165,7 +213,7 @@ export const snapshotOf = async ({ webContents, input, signal }) => {
   if (data !== null && typeof data === 'object' && data.missing === true)
     throw new BrowserActionError(staleRefMessage(scope))
   if (scoped === undefined) await rememberSnapshot({ webContents, data, signal })
-  return { message: formatSnapshot({ data, full: input?.full === true }) }
+  return { message: formatSnapshot({ data, full: input?.full === true, offset: input?.offset }) }
 }
 
 export function atlasStamp() {

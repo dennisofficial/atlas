@@ -145,7 +145,7 @@ const waitWording = (input: Record<string, unknown>): Wording => {
   return {
     done: `Waited${target}`,
     under: `Waiting${target}`,
-    failed: `The wait${target} timed out`,
+    failed: `The wait${target} failed`,
   }
 }
 
@@ -164,7 +164,7 @@ const batchWording = (input: Record<string, unknown>): Wording => {
   return {
     done: `Ran ${steps}`,
     under: `Running ${steps}`,
-    failed: `Could not run ${steps}`,
+    failed: `Stopped partway through ${steps}`,
   }
 }
 

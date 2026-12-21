@@ -18,6 +18,7 @@ const sharedFields = {
   deltaX: delta.optional(),
   deltaY: delta.optional(),
   full: z.boolean().optional(),
+  offset: z.int().min(0).max(100_000).optional(),
   button: z.enum(EMouseButton).optional(),
   count: z.int().min(1).max(3).optional(),
   toRef: ref.optional(),

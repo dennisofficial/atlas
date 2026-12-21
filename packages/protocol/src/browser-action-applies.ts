@@ -12,6 +12,7 @@ export type BrowserActionInput = {
   deltaX?: number | undefined
   deltaY?: number | undefined
   full?: boolean | undefined
+  offset?: number | undefined
   button?: EMouseButton | undefined
   count?: number | undefined
   toRef?: string | undefined
@@ -71,6 +72,11 @@ export const FIELD_APPLIES: ReadonlyArray<{
   {
     key: 'full',
     label: 'full',
+    actions: new Set([EBrowserAction.Snapshot, EBrowserAction.Inspect]),
+  },
+  {
+    key: 'offset',
+    label: 'offset',
     actions: new Set([EBrowserAction.Snapshot, EBrowserAction.Inspect]),
   },
   {

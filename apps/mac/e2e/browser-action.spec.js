@@ -72,7 +72,7 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         expect(result.snapshot.message).not.toContain('Quiet text')
         expect(result.snapshot.message).not.toContain('Off screen')
         expect(result.full).toContain('- heading "Browser action fixture" [h1]')
-        expect(result.full).toContain('text: Lower section')
+        expect(result.full).toMatch(/text: [^\n]*Lower section/)
         expect(result.full).toContain('text: Off screen')
         expect(result.full).not.toContain('Hidden text')
 

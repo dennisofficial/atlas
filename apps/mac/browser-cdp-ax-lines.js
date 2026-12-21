@@ -65,6 +65,41 @@ export const subtreeHasControl = ({ node, childrenOf }) => {
   return false
 }
 
+export const controlsIn = ({ node, childrenOf }) => {
+  const found = []
+  const gather = (current) => {
+    for (const child of childrenOf(current)) {
+      if (CONTROL_ROLES.has(roleOf(child))) found.push(child)
+      else gather(child)
+    }
+  }
+  gather(node)
+  return found
+}
+
+export const collectOptions = ({ node, limit, childrenOf }) => {
+  const found = []
+  const gather = (current) => {
+    for (const child of childrenOf(current)) {
+      const role = roleOf(child)
+      if (role === 'option' || role === 'menulistoption') {
+        found.push(child)
+        continue
+      }
+      if (
+        child.ignored === true ||
+        role === 'none' ||
+        role === 'menulistpopup' ||
+        role === 'generic' ||
+        role === 'listbox'
+      )
+        gather(child)
+    }
+  }
+  gather(node)
+  return { options: found.slice(0, limit), rest: Math.max(0, found.length - limit) }
+}
+
 export const cellNameOf = ({ cell, childrenOf }) => {
   const parts = []
   const gather = (node) => {

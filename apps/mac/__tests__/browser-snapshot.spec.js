@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import { changeOf, formatSnapshot, comparableOf, visibleItemsOf } from '../browser-snapshot.js'
+import { changeOf, comparableOf, formatSnapshot, visibleItemsOf } from '../browser-snapshot.js'
+import { foldedChangeOf } from '../browser-snapshot-fold.js'
 
 const data = (items, extra = {}) => ({
   items,
@@ -54,11 +55,53 @@ describe('formatting a snapshot', () => {
       kind: 'control',
       line: `button "Button number ${index} with a long label" @e${index + 1}`,
     }))
-    const text = formatSnapshot({ data: data(many), cap: 200 })
-    const dropped = /\((\d+) more lines\. Snapshot a landmark ref/.exec(text)
+    const text = formatSnapshot({ data: data(many), cap: 400 })
+    const dropped = /\((\d+) more lines\. Snapshot again with offset (\d+) to read on/.exec(text)
     expect(dropped).not.toBeNull()
     expect(Number(dropped?.[1])).toBeGreaterThan(0)
-    expect(text.length).toBeLessThan(400)
+    expect(Number(dropped?.[1]) + Number(dropped?.[2])).toBe(40)
+    expect(text.length).toBeLessThan(600)
+    const next = formatSnapshot({ data: data(many), cap: 400, offset: Number(dropped?.[2]) })
+    expect(next).toContain(`(${dropped?.[2]} earlier lines skipped.)`)
+    expect(next).toContain(`@e${Number(dropped?.[2]) + 1}\n`)
+  })
+
+  test('joins sibling text runs into one line in the full view', () => {
+    const row = [
+      { depth: 0, kind: 'heading', line: 'heading "Pull requests" [h2]' },
+      { depth: 1, kind: 'text', line: 'text: #' },
+      { depth: 1, kind: 'text', line: 'text: 3064' },
+      { depth: 1, kind: 'control', line: 'link "zayutaha" @e9' },
+      { depth: 1, kind: 'text', line: 'text: opened' },
+      { depth: 1, kind: 'text', line: 'text: 1 hour ago' },
+      { depth: 2, kind: 'text', line: 'text: nested' },
+    ]
+    expect(formatSnapshot({ data: data(row), full: true, header: false }).split('\n')).toEqual([
+      '- heading "Pull requests" [h2]',
+      '  - text: # 3064',
+      '  - link "zayutaha" @e9',
+      '  - text: opened 1 hour ago',
+      '    - text: nested',
+    ])
+  })
+
+  test('folds the unchanged runs of a page that mostly changed', () => {
+    const before = Array.from({ length: 6 }, (_, index) => `link "Nav ${index}" @e${index + 1}`)
+    const after = [
+      ...before.slice(0, 2).map((line) => ({ depth: 1, kind: 'control', line })),
+      { depth: 1, kind: 'control', line: 'button "Command palette" @e40' },
+      ...before.slice(2).map((line) => ({ depth: 1, kind: 'control', line })),
+      { depth: 0, kind: 'heading', line: 'heading "352 results" [h3]' },
+      { depth: 0, kind: 'control', line: 'link "Open (75)" @e41' },
+    ]
+    expect(foldedChangeOf({ data: data(after), before }).split('\n')).toEqual([
+      '  - link "Nav 0" @e1',
+      '  - link "Nav 1" @e2',
+      '  - button "Command palette" @e40',
+      '  - (4 unchanged lines)',
+      '- heading "352 results" [h3]',
+      '- link "Open (75)" @e41',
+    ])
   })
 
   test('leaves the header off when asked', () => {
