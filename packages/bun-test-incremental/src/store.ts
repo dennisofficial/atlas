@@ -13,6 +13,7 @@ import {
   describeEnvChange,
   envDigest,
   type Hasher,
+  labelOf,
   sha256,
 } from './fingerprint'
 
@@ -173,7 +174,7 @@ const TAG =
 
 function firstChangedInput(entry: CacheEntry, hasher: Hasher, env: NodeJS.ProcessEnv) {
   for (const [key, hash] of Object.entries(entry.deps)) {
-    if (hasher.hash(key as DependencyKey) !== hash) return key
+    if (hasher.hash(key as DependencyKey) !== hash) return labelOf(key as DependencyKey)
   }
   if (envDigest(entry.envKeys, env) === entry.envDigest) return undefined
   if (!entry.setEnvNames) return `env (one of ${entry.envKeys.length} variables read by the test)`

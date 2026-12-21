@@ -114,11 +114,11 @@ describe('ResultStore.lookup', () => {
 
   test('accepts dependency key kinds it does not know', () => {
     const entry = validEntry()
-    writeFile({ entry: { ...entry, deps: { ...entry.deps, 'x:future': 'some-hash' } } })
+    writeFile({ entry: { ...entry, deps: { ...entry.deps, 'q:future': 'some-hash' } } })
     // Loaded and validated like any other key: its hash differs, so it is a normal miss.
     expect(lookup()).toEqual({
       status: 'miss',
-      reason: `changed: x:future, since the pass of ${entry.passedAt}`,
+      reason: `changed: q:future, since the pass of ${entry.passedAt}`,
     })
   })
 

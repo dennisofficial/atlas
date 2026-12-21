@@ -29,6 +29,23 @@ describe('incremental runs through a barrel', () => {
     expect(named.failed).toEqual([USES_A])
   })
 
+  test('an edit to the barrel that leaves the named exports in place keeps the spec cached', () => {
+    const fixture = barrelFixture('{ "name": "lib", "sideEffects": false }')
+    expect(fixture.run('1').recorded).toBe(1)
+    fixture.write({
+      'lib/index.ts': "export * from './a'\nexport * from './b'\nexport * from './c'",
+      'lib/c.ts': 'export const c = 3',
+    })
+    const added = fixture.run('1')
+    expect(added.executed).toEqual([])
+    expect(added.reused).toBe(1)
+    fixture.write({ 'lib/index.ts': "export { c as a } from './c'\nexport * from './b'" })
+    expect(fixture.run('plan').output).toContain('changed: x:lib/index.ts (1 imported name)')
+    const moved = fixture.run('1')
+    expect(moved.executed).toEqual([USES_A])
+    expect(moved.failed).toEqual([USES_A])
+  })
+
   test('an edit anywhere behind the barrel reruns the spec when the package may have side effects', () => {
     const fixture = barrelFixture('{ "name": "lib" }')
     expect(fixture.run('1').recorded).toBe(1)

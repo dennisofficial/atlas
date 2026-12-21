@@ -51,4 +51,8 @@ export class Demand {
   files() {
     return [...this.requested.keys()]
   }
+
+  namesOf(file: string): Request | undefined {
+    return this.requested.get(file)
+  }
 }

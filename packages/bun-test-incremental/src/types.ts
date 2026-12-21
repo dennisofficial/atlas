@@ -61,6 +61,7 @@ export class FileRecord {
   constructor(
     readonly absolute: string,
     readonly imports: string[],
+    readonly slices: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
   ) {}
 
   observe(op: PendingOp) {

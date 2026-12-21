@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   type Dirent,
   lstatSync,
@@ -9,6 +8,10 @@ import {
   statSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { sha256 } from './digest'
+import { exportSliceDigest, parseSliceKey } from './export-slice'
+
+export { sha256 }
 
 /**
  * A dependency key is `<kind>:<repo-relative path>`:
@@ -20,12 +23,15 @@ import { join } from 'node:path'
  *  - `m:` stat metadata: type, size of files, permission bits (fs.stat targets)
  *  - `l:` lstat metadata: as `m:` without following symlinks; a symlink hashes
  *         to its target string (fs.lstat targets)
+ *  - `x:` the part of a side-effect-free re-exporting module that supplies the
+ *         names after `#` (`x:<path>#<name>,<name>`): its own code and where each
+ *         name comes from, not the re-exports of other names
  * Missing paths hash to `missing`, so a file appearing or disappearing is a
  * change. Timestamps, inode and device numbers are never hashed, so a cache
  * stays valid across machines and fresh checkouts. Every kind except `s:` is
  * recorded only after the test observed the path existing.
  */
-export type DependencyKind = 'f' | 'd' | 'r' | 's' | 'm' | 'l'
+export type DependencyKind = 'f' | 'd' | 'r' | 's' | 'm' | 'l' | 'x'
 export type DependencyKey = `${DependencyKind}:${string}`
 
 /**
@@ -51,8 +57,10 @@ export const SESSION_ONLY_ENV =
 
 export const SKIPPED_IN_TREES = new Set(['node_modules', '.git'])
 
-export function sha256(data: string | Buffer, length = 16) {
-  return createHash('sha256').update(data).digest('hex').slice(0, length)
+export function labelOf(key: DependencyKey) {
+  if (key[0] !== 'x') return key
+  const { path, names } = parseSliceKey(key.slice(2))
+  return `x:${path} (${names.length === 1 ? '1 imported name' : `${names.length} imported names`})`
 }
 
 function statType(stat: Stats | Dirent) {
@@ -133,6 +141,7 @@ export class Hasher {
 
   private compute(key: DependencyKey): string {
     const kind = key[0]
+    if (kind === 'x') return this.slice(key)
     const absolute = join(this.repoRoot, key.slice(2))
     if (kind === 'm' || kind === 'l') return metadata(absolute, kind === 'm')
     const type = statKind(absolute)
@@ -146,6 +155,14 @@ export class Hasher {
     this.hashedFiles++
     this.hashedBytes += content.length
     return sha256(content)
+  }
+
+  private slice(key: DependencyKey) {
+    const { path, names } = parseSliceKey(key.slice(2))
+    const absolute = join(this.repoRoot, path)
+    const type = statKind(absolute)
+    if (type !== 'file') return type
+    return exportSliceDigest({ file: absolute, names, repoRoot: this.repoRoot })
   }
 }
 

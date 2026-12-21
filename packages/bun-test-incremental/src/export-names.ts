@@ -39,7 +39,7 @@ function exportNamesOf(params: { file: string; context: ShapeContext; visiting: 
   return { names, cut }
 }
 
-function starIndexOf(params: { file: string; stars: string[]; context: ShapeContext }) {
+export function starIndexOf(params: { file: string; stars: string[]; context: ShapeContext }) {
   const { file, stars, context } = params
   const known = starIndexes.get(file)
   if (known) return known

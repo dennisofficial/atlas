@@ -1,4 +1,5 @@
 import { isAbsolute, relative } from 'node:path'
+import { sliceSpec } from './export-slice'
 import {
   type DependencyKey,
   type DependencyKind,
@@ -39,7 +40,13 @@ export function dependencyKeys(params: { file: FileRecord; repoRoot: string }): 
     const key = dependencyKey({ path, sink, repoRoot })
     if (key) keys.add(key)
   }
-  for (const path of [file.absolute, ...file.imports]) add(path, EPathSink.Files)
+  add(file.absolute, EPathSink.Files)
+  for (const path of file.imports) {
+    const names = file.slices.get(path)
+    const key = dependencyKey({ path, sink: EPathSink.Files, repoRoot })
+    if (key === undefined) continue
+    keys.add(names ? `x:${sliceSpec({ path: key.slice(2), names })}` : key)
+  }
   for (const sink of Object.values(EPathSink)) {
     for (const path of file.paths[sink]) add(path, sink)
   }
