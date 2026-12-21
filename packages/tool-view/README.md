@@ -13,14 +13,15 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 ## Does not own
 
 - Reading the event log: `@dltech/atlas-client` owns `events-from-wire` and the transcript entries.
-- Drawing a row: each surface owns its own components.
-- React and React Native parts: a later subpath pair.
+- Drawing a row: each surface owns its own components. The headless parts give it structure, state and wording; the surface gives it class names.
 
 ## Entry points
 
-| Import                    | Use it for                                         |
-| ------------------------- | -------------------------------------------------- |
-| `@dltech/atlas-tool-view` | The tool graph, the view model and the formatters. |
+| Import                                 | Use it for                                                     |
+| -------------------------------------- | -------------------------------------------------------------- |
+| `@dltech/atlas-tool-view`              | The tool graph, the view model, the formatters and the reader. |
+| `@dltech/atlas-tool-view/react`        | Headless React parts, `useToolCalls` and the tool formatter.   |
+| `@dltech/atlas-tool-view/react-native` | The same parts on `View`, `Text` and `Pressable`.              |
 
 ## Capabilities
 
@@ -44,6 +45,17 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 ### Format
 
 - `cloudTextOf(view)`: Atlas Cloud's row text, byte-identical to the transcript before the split.
+- `ToolView.target` is typed data (`path`, `command`, `query`, `url`, `pattern`, `plan`, mcp, memory, agent, session, tests, typecheck, …) and `ToolView.measure` is a count, a diff, an exit code, a status or a label. A formatter turns both into words.
+- `ToolView.approval` carries `{ approvalId, callId, reason?, input }` for the call the run waits on.
+
+### Draw with the parts
+
+- `useToolCalls(messages | calls | views)`: the views a part tree draws.
+- `ToolGroup.Root`, `ToolGroup.Summary`, `ToolGroup.Measure`.
+- `ToolCall.Root`, `Trigger`, `Content`, `Title`, `Target`, `Status`, `Stats`, `Elapsed`, `Diff`, `Output`, `Approval`, `Approve`, `Deny`.
+- Every web part sets `data-part`, `data-state`, `data-kind` and `data-tone`; the trigger is a button with `aria-expanded` and `aria-controls`. Each interactive or container part takes `asChild`. Open state is controlled (`open`/`onOpenChange`) or uncontrolled (`defaultOpen`).
+- Approving and denying call `onDecision({ approved, approval, view })` with the exact input the approval holds.
+- A formatter selects every word: pass `formatter` to `ToolGroup.Root` or `ToolCall.Root`. `cloudFormatter` is the default.
 
 ## Usage
 
