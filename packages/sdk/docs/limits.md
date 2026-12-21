@@ -139,6 +139,9 @@ These are the known limits of the in-process SDK.
 
 - A store is the thread log and nothing more. It has no durable inbox and no writer fencing, so do
   not run two writers on one file. A SQL [durable runtime](./durable.md) adds both.
+- A stream store's fast paths are optional. `RemoteEventStore` with only `append` and `read` still serves a resumable stream, but every reconnect reads the whole log, which is the cost before snapshots. `putSnapshot`, `snapshotAt`, `latestSnapshot`, `putMessage` and `messages` buy the bounded reads in [Long conversations](./remote.md#long-conversations). A store that keeps snapshots must key them by `{ streamId, fingerprint, rowCursor, position }`, or a resume can start at the wrong projection.
+- A resume token is bound to one projection and one store. Change the include flags, the SDK version or the store that wrote the snapshot, and a page open across the change replays the whole log until it reloads. The hash cannot see a function body, so pass `projectionKey` when your own `redact` or option function changes.
+- The memory store and the KV store allocate a cursor per stream with one writer. `memoryEventStore` is for tests, and `kvEventStore` is read-modify-write, so keep one writer per stream. The SQL stores allocate the cursor in their own tables.
 - No backend schedules work. `enqueue` writes the inbox and returns a receipt; your application
   starts the worker that calls `resume()`.
 - One worker owns a thread at a time through the runtime lease. A second worker gets

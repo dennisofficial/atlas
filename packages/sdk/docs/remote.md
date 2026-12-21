@@ -287,7 +287,7 @@ await pump
 await sink.close()
 ```
 
-The cursor is the row's `seq`, held in the sink. It starts at `0` on every start, so a new VM on the same runtime sends the whole log again; that is safe because every row carries its own id and your `append` keys on it. **The log is the queue**: there is no cursor file and no extra table to manage. The sink starts reading the log when you create it and polls it every `intervalMs` while it is open, so a restarted VM sends its backlog before any new turn. A row is retried with a capped backoff until the server answers `stored` or `duplicate`; any other status or a declined batch, `409` included, keeps the cursor. The poll and retry timers do not keep a finished process alive, and `close({ timeoutMs })` cancels a pending retry sleep as well as the poll, so a job that is done exits at once. `close` waits for the tail for that long, then stops, and `stats().pending` says how many rows the server still does not have.
+The cursor is the row's `seq`, held in the sink. It starts at `startCursor` when you pass one, else at its `checkpoint`, else at the server's `highWater` (a `GET ?stream=<id>` on a store-backed `eventBatchHandler`), else at `0`. With none of those a new VM sends the whole log again; that is safe because every row carries its own id and your `append` keys on it. **The log is the queue**: there is no separate cursor table unless you pass a `checkpoint`. The sink reads only rows after its cursor, starts when you create it and polls every `intervalMs` while it is open, so a restarted VM sends its backlog before any new turn. A row is retried with a capped backoff until the server answers `stored` or `duplicate`; any other status or a declined batch, `409` included, keeps the cursor. The poll and retry timers do not keep a finished process alive, and `close({ timeoutMs })` cancels a pending retry sleep as well as the poll, so a job that is done exits at once. `close` waits for the tail for that long, then stops, and `stats().pending` says how many rows the server still does not have.
 
 Every batch fits the receiver: rows are split by serialized bytes under the same `MAX_BATCH_BYTES` limit `eventBatchHandler` enforces, whichever of `batchSize` and the byte limit is reached first. A single row larger than one body is withheld and posted as one `{ type: 'stream-error' }` event with `dropped: 1`, a stable `id` derived from the withheld row and that row's log `seq`, so a VM restart resends one marker and the hub's high-water dedup drops it even after its id leaves the remembered window; `stats().dropped` counts it and it is never retried forever. The UI adapters draw the marker: `toUIMessageStream` emits an error chunk for it, and `uiMessagesOf` returns it as an assistant message whose text names the loss, so a stored replay is not silently complete. `restoreChat` reads thread rows, so a marker stored beside them is not part of that projection.
 
@@ -368,17 +368,56 @@ export const GET = async (request: Request) =>
   )
 ```
 
-The route projects the whole log on every request: `stored` is every row of the stream, not the rows after a cursor. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
+This example route projects the whole log on every request: `stored` is every row of the stream, not the rows after a cursor. It is the smallest correct route, and it costs O(log). The store-backed route below keeps a snapshot per message and reads only the open message. `storedTail` reads immediately, then every `intervalMs` (1000 ms by default) while the store is quiet, and again immediately while rows keep coming. A quiet stream sends no bytes, so lower `intervalMs` for a snappier page, and keep a keep-alive in front of a proxy that closes an idle stream. `signal` ends the tail when the request goes away.
 
 The stored replay follows every `turn-end` in the log. Two stored turns produce two assistant messages, with the same ids and parts a live reader saw on the same events.
 
 ### Resume after a reload or a dropped connection
 
-A phone locks, a proxy closes an idle stream, a person reloads the page. The page must then continue with no gap and no repeat. A store cursor cannot say where to continue: one assistant message spans many stored rows, a steer or an approval keeps the same message open across turns, and a user marker can join the message before it.
+A phone locks, a proxy closes an idle stream, a person reloads the page. The page must then continue with no gap and no repeat. The unit of resume is one AI SDK message: a reconnect replays the open message from its `start` chunk, and `useChat` replaces it by id. That is the AI SDK's own resume contract.
 
-The AI SDK has its own resume contract, and the route above follows it. `DefaultChatTransport` treats a reconnect as a replay: the server sends the open message again from its `start` chunk, and `useChat` resets that message and replaces it by its id. So the unit of resume is one AI SDK message, and the resume point is where that message began in the chunk stream.
+The route writes a resume token on every SSE frame as `id: <token>`. A token is opaque: it is a `ResumeToken` string, and `parseResumeToken` reads it back as a `ParsedResumeToken`. Build one with `resumeTokenOf`, and hash a projection with `projectionFingerprintOf`. It carries the chunk position where the message began, the store row cursor where that message's snapshot starts, and a hash of the projection version and options. A token that does not parse, or whose hash does not match this route's options, is ignored and the whole log replays from zero, which `useChat` still rebuilds correctly because it replaces each message by id. `resumeFromOf(request)` reads the token from the `Last-Event-ID` header, else from a `resumeFrom` query parameter, and returns `undefined` when the request has neither.
 
-`resumableUIMessageStreamResponse` writes that point on every SSE frame as `id: <position>`. The position counts the UI chunks of the whole log from zero. Because the route projects the whole log again on each request, the replayed message has every tool input, approval and user marker it had the first time. `resumeFromOf(request)` reads the point back from the `Last-Event-ID` header, else from a `resumeFrom` query parameter. A missing or malformed value gives `0`, a full replay, which `useChat` also rebuilds correctly because it replaces each message by id.
+The fast path lives in a stream store. `RemoteEventStore` is the port: append rows with a monotonic cursor, read after a cursor, and optionally keep projector snapshots and message entries. The port is small on purpose. Every rule above it, from serializing projector state to building tokens, lives in the SDK, so every adapter behaves the same. A store without the optional methods still works and reads the whole log, which is the behaviour before snapshots.
+
+Ship an adapter for your backend:
+
+```ts
+import { kvEventStore, memoryEventStore, sqlEventStore } from '@byatlas/agent-sdk/store'
+import { postgresEventStore } from '@byatlas/agent-sdk/store/postgres'
+import { sqliteEventStore } from '@byatlas/agent-sdk/store/sqlite'
+
+const memory = memoryEventStore()
+const sqlite = sqliteEventStore('./streams.sqlite')
+const postgres = postgresEventStore({ db: pool })
+const generic = sqlEventStore({ query: prismaQuery, dialect: 'postgres' })
+const kv = kvEventStore({ client: upstash })
+```
+
+`sqlEventStore` covers Postgres, MySQL and SQLite over one `query(sql, params)` function, so Prisma `$queryRawUnsafe`, Drizzle, Neon, PlanetScale, Turso and D1 plug in without a new adapter. `kvEventStore` covers Redis, Upstash, Vercel KV, Cloudflare KV and Durable Objects; its cursor allocation is read-modify-write, so keep one writer per stream, which the durable sink already does. A store you write yourself can prove itself with the contract kit on `@byatlas/agent-sdk/testing`:
+
+```ts
+import { eventStoreContract } from '@byatlas/agent-sdk/testing'
+
+for (const test of eventStoreContract(() => myEventStore())) test(test.name, test.run)
+```
+
+Snapshots are derived from committed rows, keyed by `{ streamId, fingerprint, rowCursor, position }`, and written when the server appends. `eventBatchHandler({ store })` does that for you, and also answers `GET ?stream=<id>` with `{ cursor }`, the store's high-water mark, so a restarted VM can ask what the server already has. Reads stay pure. Two appenders that write the same snapshot write the same row, so a race cannot store a wrong state.
+
+Serve the stream in one call. `resumableRoute` reads the token, restores the message's snapshot, reads only the rows after it, and follows the store with the same tail `storedTail` uses:
+
+```ts
+import { eventBatchHandler, resumableRoute } from '@byatlas/agent-sdk/remote'
+import { sqlEventStore } from '@byatlas/agent-sdk/store'
+
+const store = sqlEventStore({ query, dialect: 'postgres' })
+const projection = { includeToolInputs: true, includeToolResults: true }
+
+export const receive = eventBatchHandler({ store, token: process.env.AGENT_TOKEN, projection })
+
+export const stream = (request: Request, id: string) =>
+  resumableRoute({ store, streamId: id, options: projection })(request)
+```
 
 On the page, use `ResumableChatTransport` from `@byatlas/agent-sdk/remote`. It is a `DefaultChatTransport` that keeps the last `id:` it read and sends it as `Last-Event-ID` when `useChat` reconnects:
 
@@ -390,7 +429,7 @@ import { ResumableChatTransport } from '@byatlas/agent-sdk/remote'
 import type { UIMessage } from 'ai'
 import { useState } from 'react'
 
-export const Thread = (props: { id: string; messages: UIMessage[]; resumeFrom: number }) => {
+export const Thread = (props: { id: string; messages: UIMessage[]; resumeFrom: string }) => {
   const [transport] = useState(
     () => new ResumableChatTransport({ api: '/api/chat', resumeFrom: props.resumeFrom }),
   )
@@ -399,39 +438,64 @@ export const Thread = (props: { id: string; messages: UIMessage[]; resumeFrom: n
 }
 ```
 
-`useChat` reconnects with `GET /api/chat/<id>/stream`, so mount the route at `app/api/chat/[id]/stream/route.ts`. It reconnects on mount with `resume: true`, and again when the tab becomes visible after a network drop. Keep one transport per chat: the transport holds that chat's resume point.
+`useChat` reconnects with `GET /api/chat/<id>/stream`, so mount the route at `app/api/chat/[id]/stream/route.ts`. It reconnects on mount with `resume: true`, and again when the tab becomes visible after a network drop. Keep one transport per chat: the transport holds that chat's resume token.
 
-Send a message outside this stream. Post it with [`enqueueRemote`](#draw-it-on-the-page) or your own route, then call `resumeStream()` from `useChat` if the stream has ended. Do not return the resumable stream from the `POST` that `sendMessage` makes: `useChat` reads a `POST` reply as one new message and does not reset on a new message id, so the whole-log replay would merge older parts into it.
+Send a message outside this stream. Post it with [`enqueueRemote`](#draw-it-on-the-page) or your own route, then call `resumeStream()` from `useChat` if the stream has ended. Do not return the resumable stream from the `POST` that `sendMessage` makes: `useChat` reads a `POST` reply as one new message and does not reset on a new message id, so the replay would merge older parts into it.
 
-For a reload, render the messages on the server with `resumePointOf`. It reads the stored rows to the end and returns a `ResumePoint`: the `messages` the AI SDK builds from the stream, and the `resumeFrom` where the last of them began. Pass both to the page, as above. The reconnect then replays that last message and continues with the live tail.
+For a reload, render the last messages on the server with `resumePointOfStore`. It reads only the rows of the messages it returns, because it starts at the snapshot of the oldest of them:
 
 ```ts
-import { resumePointOf } from '@byatlas/agent-sdk'
-import { eventSource } from '@byatlas/agent-sdk/remote'
+import { resumePointOfStore } from '@byatlas/agent-sdk/remote'
 
-const { messages, resumeFrom } = await resumePointOf(
-  eventSource({ stored: await allRows(streamId) }),
-  {
-    includeToolInputs: true,
-    includeToolResults: true,
-  },
-)
+const { messages, resumeFrom } = await resumePointOfStore({
+  store,
+  streamId: id,
+  last: 50,
+  options: projection,
+})
 ```
 
-Pass `resumePointOf` the same options as the route. These messages are stream messages: with `includeUserMessages` a user message is a `data-user-message` part inside the assistant message, not a `role: 'user'` message as in `uiMessagesOf`. Do not mix the two lists in one chat. A user message that still waits for its first reply is not in `messages` yet: the stream draws it when the reply starts, as a live stream does. For the same reason, text the redactor holds back at the end of a block appears with the next row; a log that stops without its `turn-end`, such as after a VM crash, never shows that held tail.
+Scroll back with `messagesBefore`, which reads only the page it returns. Pass the first message you already show as `before`:
 
-A reader that does not use `useChat`, such as `readUIMessageStream` over `fetch`, follows the same rule: keep the last `id:`, drop the last message you built, and read the stream again with that id. `resumableUIMessageStream` returns the same chunks as `ResumableUiChunk` objects, the chunk and its `resumeFrom`, when you write the response yourself; `ResumableUiStreamOptions` is `UiStreamOptions` plus `resumeFrom`.
+```ts
+import { messagesBefore } from '@byatlas/agent-sdk/remote'
 
-A position is valid only for the same projection. Keep three things fixed:
+const older = await messagesBefore({
+  store,
+  streamId: id,
+  before: messages[0]?.id ?? '',
+  limit: 50,
+})
+```
+
+These messages are stream messages: with `includeUserMessages` a user message is a `data-user-message` part inside the assistant message, not a `role: 'user'` message as in `uiMessagesOf`. Do not mix the two lists in one chat. A user message that still waits for its first reply is not in `messages` yet: the stream draws it when the reply starts, as a live stream does. For the same reason, text the redactor holds back at the end of a block appears with the next row; a log that stops without its `turn-end`, such as after a VM crash, never shows that held tail.
+
+A reader that does not use `useChat`, such as `readUIMessageStream` over `fetch`, follows the same rule: keep the last `id:`, drop the last message you built, and read the stream again with that token. `resumableUIMessageStream` returns the same chunks as `ResumableUiChunk` objects, the chunk and its `resumeFrom` token, when you write the response yourself without a store. `ResumableUiStreamOptions` is `UiStreamOptions` plus `resumeFrom` and an optional `projectionKey`.
+
+A token is valid only for the same projection. Keep three things fixed:
 - the options: a different `includeToolInputs` or `includeUserMessages` gives different chunks;
 - the SDK version: a release can change the projection, so a page open across a deploy may replay a wrong span until it reloads;
-- the store: the live tail must read the same store as `stored`. A hub's live chunks are not stored, so `remoteEvents` as the tail cannot be replayed.
+- the store: the token's row cursor belongs to the store that wrote the snapshot.
 
-The store must also give each row its cursor in commit order, as [Store the events on the server](#store-the-events-on-the-server) asks, so a row never appears before an older one.
+The hash covers the include flags, the status and whether `redact` and the option functions are present. It cannot hash a function's body, so pass `projectionKey` when you change your own `redact` or option function, and change the string on the release that changes it.
 
-Each reconnect reads and projects the whole log. That is the same work a reload does with `uiMessagesOf`, and it is what keeps the replay exact. Both helpers take a `ResumableUiSource`, an async iterable of the log such as `eventSource`; an array of thread rows throws `SdkInputError`, because its projection is not stable as the log grows.
+A helper that reads an iterable instead of a store, `resumePointOf`, is still exported from `@byatlas/agent-sdk`. It projects the whole log and returns the same token, for a caller that keeps the log elsewhere.
 
-Pass the request's `signal` to `storedTail`, as the route does. Cancelling the response alone does not wake a tail that waits on a quiet store, so the signal is what stops its polling when the page goes away.
+Pass the request's `signal` to `resumableRoute` or `storedTail`. Cancelling the response alone does not wake a tail that waits on a quiet store, so the signal is what stops its polling when the page goes away.
+
+### Long conversations
+
+No path reads the whole log once the store keeps snapshots and message entries. These are the rows each path reads at any conversation length:
+
+| Path                                      | Rows read                                                  |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| a reconnect in the open message           | the rows of that message after its snapshot, plus new rows |
+| a reload of the last 50 messages          | the rows of those 50 messages                              |
+| scroll-back of 50 messages                | the rows of those 50 messages                              |
+| a sink poll with no new rows              | none                                                       |
+| a VM restart against an up-to-date server | none                                                       |
+
+On the VM, the durable sink now reads after its cursor. `agent.history({ after })` reads only rows past a log sequence, and `sqliteRuntime` and `postgresRuntime` answer it with an index; a runtime without `loadAfter` filters `load`, which is today's behaviour. The stored rows carry `prevHash`, so the sink verifies the chain from the cursor row instead of from genesis. Give the sink a `checkpoint` or a `highWater` callback and a restart reads nothing it already sent.
 
 ### Deliver messages into the sandbox
 
@@ -479,6 +543,17 @@ A restarted VM must take the thread's lease before it resumes. The previous proc
 There is no auth scheme of our own. Pass `token` and both handlers require `Authorization: Bearer <token>`. Pass `authorize(request)` when you already have a session or a signature to check: it wins over `token`, returns `true` or `false`, and may be async. The clients send `token`, and `headers()` adds anything else your gateway needs.
 
 Authorize the stream id, not only the request. A stream id is not proof of ownership.
+
+## Upgrading from 0.34
+
+Resume tokens replace chunk positions, and the store port adds the fast paths. These changes can break a consumer:
+1. **`resumeFrom` is a token string, not a number.** `ResumableUiStreamOptions.resumeFrom`, `ResumableChatTransport`'s `resumeFrom`, `ResumableUiChunk.resumeFrom` and `ResumePoint.resumeFrom` are strings. `resumeFromOf(request)` returns the token, or `undefined` when the request has none. A token that does not parse, or whose hash does not match the route's options, replays the whole stream instead of throwing.
+2. **`resumePointOf` returns the token of the last message.** Its `messages` and `resumeFrom` are otherwise the same. The iterable form does not use snapshots, so it still projects the whole log.
+3. **A store backend is now a port.** `RemoteEventStore` and `memoryEventStore` are exported from `@byatlas/agent-sdk/store`, with `sqlEventStore`, `kvEventStore`, `sqliteEventStore` and `postgresEventStore` in their own entry points. Your Prisma or Drizzle queries can become a store without a new adapter.
+4. **`eventBatchHandler` takes a store.** `eventBatchHandler({ store, projection })` appends and derives snapshots. The `append` callback form still works, and an append callback that wants the fast paths calls `appendProjection` itself. A store-backed handler also answers `GET ?stream=<id>` with `{ cursor }`.
+5. **The durable sink reads after its cursor.** `agent.history(options)` takes `{ after }`, and the sink passes it. `prevHash` is now persisted on stored rows, so an after-cursor read verifies the chain from the cursor row. Rows written before this release have no `prevHash`, and the sink falls back to a whole-log read for them.
+6. **One call serves the stream.** `resumableRoute({ store, streamId, options })` returns a fetch handler. `resumePointOfStore({ store, streamId, last, options })` and `messagesBefore({ store, streamId, before, limit, options })` replace a whole-log reload and scroll-back.
+7. **The contract kit is public.** `eventStoreContract(makeStore)` on `@byatlas/agent-sdk/testing` proves your own adapter.
 
 ## Upgrading from 0.33
 
@@ -541,6 +616,15 @@ bun remote-resume.ts
 
 It stores two turns, cuts the first read of the stream after 28 frames, reconnects with the last `id:` it read, and prints `rebuilt equals uninterrupted: true`. Change the cut to any other frame count: the result must stay `true`.
 
+Then run the long-conversation example. It needs no model key and no server:
+
+```sh
+cp node_modules/@byatlas/agent-sdk/examples/long-conversation.ts .
+bun long-conversation.ts
+```
+
+It appends 20,000 rows to `memoryEventStore`, prints how many rows a reload of 10 messages read, then reconnects through `resumableRoute` with a snapshot and prints how many rows that read. Both numbers stay far below 20,000.
+
 ## See a working example
 
 [Open the complete remote transport](../examples/remote.ts). It runs a real agent, a durable sink, a local server and a page reader in one file, with `basePath: '/api/agent'`.
@@ -548,3 +632,5 @@ It stores two turns, cuts the first read of the stream after 28 frames, reconnec
 [Open the loop-in-a-sandbox wiring](../examples/remote-sandbox.ts). It stores batches through `eventBatchHandler`, follows the store with `storedTail`, projects it with `uiMessagesOf` and `toUIMessageStream`, and pulls an inbox with `pullInbox`.
 
 [Open the resume example](../examples/remote-resume.ts). It serves `resumableUIMessageStreamResponse` over HTTP, reads it with `ResumableChatTransport`, and checks the rebuilt messages against `resumePointOf`.
+
+[Open the long-conversation example](../examples/long-conversation.ts). It appends 20,000 rows to a memory store, derives snapshots, and prints the rows a reload and a reconnect read.
