@@ -1,5 +1,6 @@
 import * as Updates from 'expo-updates'
 
+import { reloadApp } from '../updates/reload-app'
 import type { IUpdateInfo } from './use-settings'
 
 export const createUpdateInfo = ({
@@ -18,7 +19,7 @@ export const createUpdateInfo = ({
       setState((previous) => ({ ...previous, status: 'Downloading…' }))
       await Updates.fetchUpdateAsync()
       setState((previous) => ({ ...previous, checking: false, status: 'Restarting…' }))
-      await Updates.reloadAsync()
+      await reloadApp()
     } catch {
       setState((previous) => ({
         ...previous,

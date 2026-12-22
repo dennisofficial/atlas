@@ -27,6 +27,7 @@ import {
   updateCardOf,
 } from './update-card-state'
 import { openTestflight } from './open-testflight'
+import { reloadApp } from './reload-app'
 import { useTestflightBuild } from './use-testflight-build'
 
 const HEADER_HEIGHT = 48
@@ -175,7 +176,7 @@ const LiveUpdateCard = () => {
     }
     if (model.action === EUpdateCardAction.Restart) {
       setWorking(true)
-      void Updates.reloadAsync().catch(() => {
+      void reloadApp().catch(() => {
         setWorking(false)
         setError('Close and reopen Atlas to finish.')
       })
