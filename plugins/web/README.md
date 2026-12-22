@@ -41,6 +41,8 @@ or `undefined` when the host has none. `fetcher` is optional and defaults to `fe
 - `fetchPage` follows at most 10 redirects and rejects bodies over 25 MiB. Select the output with `EPageFormat`.
   It clips text at `MAX_CHARACTERS` (120,000).
 - `htmlToMarkdown`, `htmlToText`, `titleOf`, `pdfToText`.
+- `webFetchInputSchema`, `webSearchInputSchema` and the `WebFetchOutput` type: a tool call and its
+  result, for a client that types them.
 - `PageCache` and `CACHE_TTL_MS` (15 minutes): the tool reuses a fetched page within the time to
   live, keyed by the url, the format and the reader options. The cache keeps 32 pages. It does not
   cache an image or a binary file.

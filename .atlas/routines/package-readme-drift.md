@@ -92,7 +92,6 @@
 - `plugins/github`: `githubCoreSlots` declares no views while the plugin owns the `subscriptions` fold; this is the open `SUBSCRIPTIONS_VIEW` item, not drift.
 - `packages/model-runtime`: `createProviderModel` omits `accountId` from its listed args on purpose; `onFastRefused` has its own section. `UnsupportedProviderError` is not a package-entry export.
 - `packages/sdk`: the first line `@dltech/atlas-sdk` is the workspace `name`; `@byatlas/agent-sdk` is the publish name (`scripts/write-dist-manifest.ts:44`). Lane labels (user, agent, notice, untrusted) name `ELane` members.
-- `packages/sdk`: `PathOutsideRootError` from `/tools` has no outside consumer; it stays unlisted.
 - `packages/core`: `envelopeOf`, `untrustedEnvelope`, `encodeEnvelopeBody`, `decodeEnvelopeBody` have no outside consumer; they stay unlisted.
 - `packages/agent`: `resultDraft`, `parkedDraftOf`, `draftsFor`, `DiscoveryToolsRegistry`, `deferredListingTextOf` have no outside consumer; they stay unlisted.
 - `packages/observability`: `PosthogTracer`, `PosthogTelemetry`, `serverTraceOptions`, the `ATLAS_TELEMETRY*_ENV` constants have no outside consumer; they stay unlisted.
@@ -113,11 +112,14 @@
 - `packages/client`: `succeeded` in `transcript/tool-runs.ts` has no outside consumer; it stays unlisted.
 - `packages/protocol`: the new `browserViewportSchema` and `browserFrameLoadSchema` are covered by the tab-workspace line.
 - `packages/tool-view`: `succeeded` is `true` for an open call on purpose; it means "not known to have failed" (`src/tool-runs.ts:73-74`).
-- `packages/wire`: `EStepEnd` has no consumer outside the package; it stays unlisted.
 - `packages/ui`: `VIEWPORT_PRESETS`, `formatViewportParam`, `rotateViewport` and `IconArt` have no outside consumer; they stay unlisted.
-- `packages/client`: `FollowedSessionList`, `OverlayBlock`, `ThreadPublisher` are imported only by specs; they stay unlisted.
+- `packages/client`: `OverlayBlock`, `ThreadPublisher` are imported only by specs; they stay unlisted. (`FollowedSessionList` now has product consumers and is listed.)
 - `packages/core`: about 900 exports with outside importers stay unlisted on purpose; list only what a consumer needs (Keep it lean).
 - `packages/host`: `POD_RESTART_TIMEOUT_MS`; `packages/plugin-sdk`: `EMPTY_POD_RESOURCES`; `packages/github`: `EGithubHttpStatus`, `EGithubHttpCategory` have no outside non-spec consumer.
+- `packages/control`: `readCheckpoints` gives up to three headers while `writeCheckpoint` keeps a fourth deep row (`src/checkpoint-ops.ts:48`).
+- `packages/host`: "`record*Ms` times" holds; the tracer appends `Ms` (`packages/observability/src/trace/trace.port.ts:211,238`).
+- `plugins/skills`: the usage example's unimported `skillCloudPort({ env: hostEnv })` is the real caller (`apps/api/src/agent/config/skills.ts:117`).
+- `packages/tool-cards`: the default group summary strips a leading `", "` from `formatter.measure(views)` (`src/tool-group-card.tsx:29-30`); the claim stands.
 
 ## Runs
 
@@ -273,3 +275,11 @@
 - Also: pods SDK sandbox provider and control plugin list, core artifact AI credential and compaction, agent `endsTurn`/billed cost, client unlisted exports (closes the 2026-12-14 item), observability `otelTracer`, model-runtime settings, sdk `close()`.
 - No drift: protocol, wire, api-router, host, plugin-sdk, models, bun-test-incremental, crew, skills, web, plugins/artifacts.
 - Possible bugs: `bun-test-incremental run` still fails; `web_fetch` cache hit drops the selector note; api-router `ApiCredentials`, `SessionStreamOlderPage` not exported; sdk `engines.node` `>=20`.
+
+### 2026-12-22
+
+- 26 h, 15 commits (left out README-only #3845), 12 changed directories. Rotation: `plugins/skills`, `plugins/web` (N is 51 with `tool-cards`).
+- #3862 corrects 10 READMEs: client #3850 error codes and `prepare()`, ui `WorkSummary` `title` and `languageOfPath`, tool-cards props, formatter and three smoke variants, tool-view hooks, protocol batch steps, wire `cacheStore` and the 0017 link.
+- Also: skills write refusals and `skills-changed` rows, web tool schemas, core Cloud setting codec, wire `EStepEnd` and rotation state, sdk `stop()`; removed sdk `LoopTurnRunner` and core `SESSION_VIEW_VERSION`.
+- No drift: control, host, models, bun-test-incremental.
+- Possible bugs: `bun-test-incremental run` still fails; `web_fetch` cache hit drops the selector note; sdk `engines.node` `>=20`; protocol allows `button` on `drag`, but the Mac app always drags with the left button.

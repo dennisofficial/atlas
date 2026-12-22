@@ -40,7 +40,7 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 ### Group and summarise
 
 - `toolSegmentsOf({ calls, cwd? })`: sentence, lone and merged segments over a run of calls.
-- `toolSummaryOf(calls)`: counts by action with distinct files, failures and the live sentence.
+- `toolSummaryOf(calls)`: counts by action with distinct files, failures and whether a call still runs.
 - `runLabel(calls)`: the one-line label of a run.
 - `workCallOf({ call, cwd })`, `workSummaryOf(steps)`: the one-line work summary.
 - `turnFoldSpanOf(args)`, `backgroundFoldSpanOf(args)`: what a fold hides.
@@ -55,7 +55,8 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 ### Draw with the parts
 
 - `useToolCalls(items, options?)`: the views a part tree draws, from AI SDK messages, tool parts, stored rows or views.
-- `useToolCall()`, `useToolGroup()`: the view, the formatter and the open state of the part around a custom element.
+- `useToolCall()`: the view, the formatter, the open state and the decision handler of the part around a custom element. `useToolGroup()`: the views, the formatter and the decision handler of the group around it.
+- `isToolView(value)`: whether a value is already a `ToolView`.
 - `ToolGroup.Root`, `ToolGroup.Summary`, `ToolGroup.Measure`.
 - `ToolCall.Root`, `Trigger`, `Content`, `Title`, `Target`, `Status`, `Stats`, `Elapsed`, `Diff`, `Output`, `Approval`, `Approve`, `Deny`.
 - On the web, every part sets `data-part`, and a call part other than `Approve` and `Deny` also sets `data-state`, `data-kind` and `data-tone`. The trigger is a button with `aria-expanded` and `aria-controls`, and every part except the two roots takes `asChild`. Open state is controlled (`open`/`onOpenChange`) or uncontrolled (`defaultOpen`).

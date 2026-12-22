@@ -60,8 +60,9 @@ The headless client library that web, the TUI and the mobile app share.
 ### Follow a session
 
 - `createStreamConnection({ transport, scheduler, networkSignal?, eventSchema?, knownEventTypes?, views? })`:
-  the `StreamConnection`. `follow({ sessionId, threadId?, log? })` follows one thread (main by default),
-  and a reopen of one of the last 8 closed follows shows it at once; `followSessions()` is the list.
+  the `StreamConnection`. `follow({ sessionId, threadId?, log? })` follows one thread (main by default)
+  and returns a `FollowedSession`. A reopen of one of the last 8 closed follows shows it at once.
+  `followSessions()` is the list, as a `FollowedSessionList`.
   The connection asks for a tail with `tailViewKey`, the `sessionViewKeyOf` of its `views`. Pass the same plugin views as the control plane folds, or the server sends no tail.
   A saved snapshot carries its `viewKey`; a restore refolds the cached view from the log when that key is not the key of the current `views`.
 - `createSessionFollower(args)` returns a `SessionFollower`. Pass the transport phase (`EStreamConnectionState`) to `setConnection`.
@@ -70,7 +71,9 @@ The headless client library that web, the TUI and the mobile app share.
   The follow request reports the `EStreamCacheOutcome`, optional `hydrateMs` and any `hydrateError`.
 - `takeHealth()` resets the counts. The next subscription reports nonzero `writeFailures` (including retries), `skippedEvents` and `unreadableBase`.
   It also sends `degraded` when true and the first `writeError` since the last report.
-  Both error fields carry the error name, never its message. The client uses at most 64 characters or `unknown` without a name.
+  Both error fields carry the error `code` when it has one, and its `name` otherwise, never its message.
+  A SQLite failure adds its result code, as `ERR_INTERNAL_SQLITE_ERROR:1`. The client uses at most 64
+  characters, or `unknown` when the error has neither.
 - `checkpoint()` saves the snapshot at once. The follower also saves at a tail base, on the first live page and when the subscription closes.
   `SessionLogSnapshot.completeFrom` marks the first sequence from which the cache holds every visible event.
 - A restore shows all cached visible events. Once live, the follower fills gaps from sequence 1 to the tail in ranges of 1,000 events.
@@ -371,6 +374,8 @@ The headless client library that web, the TUI and the mobile app share.
   `SessionLog` implementations. `defaultIndexedDbFactory()` returns `undefined` without IndexedDB. The browser then uses an empty log.
   IndexedDB reuses one connection and requests persistent storage. Open, read and write failures reject the operation.
 - `createSqliteSessionLog({ db, createStoreId, eventSchema? })` uses a `SqliteExecutor`. Supply a UUID generator for `createStoreId`.
+  Call `prepare()` once before the first read or write. It creates the tables, and it clears them when
+  `SESSION_LOG_STRUCTURE_VERSION` changes.
   The optional `SessionLog.storeId()` gives the follow request its `cacheStore`. A new store gets a new ID after eviction.
   The connection waits at most 250 ms for the ID and omits it if unavailable.
 - `restoredWindowResultOf` distinguishes an empty or unusable cache from a failed read. A successful restore includes `completeFrom`.

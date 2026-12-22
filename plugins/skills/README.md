@@ -25,12 +25,12 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 
 ## Entry points
 
-| Import                                  | Use it for                                                                                    |
-| --------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-skills/core`      | `skillsCoreSlots`, the frontmatter and spec parsers, the validator, precedence, listing.      |
-| `@dltech/atlas-plugin-skills/pod`       | `skillsPodOf`: the two tools, the `skills` resource, the two step hooks and the slash source. |
-| `@dltech/atlas-plugin-skills/catalogue` | The built-in skill catalogue and its lookups. No Node import, so a client can bundle it.      |
-| `@dltech/atlas-plugin-skills/client`    | `skillsClient`, `latestSkillsOf` and `repoSkillsOf`.                                          |
+| Import                                  | Use it for                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-skills/core`      | `skillsCoreSlots`, the frontmatter and spec parsers, the validator, precedence, listing. |
+| `@dltech/atlas-plugin-skills/pod`       | `skillsPodOf`: the two tools, the `skills` resource, the two hooks and the slash source. |
+| `@dltech/atlas-plugin-skills/catalogue` | The built-in skill catalogue and its lookups. No Node import, so a client can bundle it. |
+| `@dltech/atlas-plugin-skills/client`    | `skillsClient`, `latestSkillsOf` and `repoSkillsOf`.                                     |
 
 ## Capabilities
 
@@ -38,9 +38,9 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 
 - `skillFrontmatterOf({ fields: frontmatterOf(text), fallbackName })`, `frontmatterOf`, `skillBodyOf`: split and read a `SKILL.md`.
 - `skillSpecOf({ text, fallbackName })`: the name, the summary and the argument hint of a `SKILL.md`, or nothing for blank text or an empty name. The API uses it to describe a stored skill.
-- `validateSkill`: the names, the limits (`SKILL_NAME_MAX_LENGTH`, `SKILL_DESCRIPTION_MAX_LENGTH`) and the warnings (`ESkillWarning`).
+- `validateSkill({ frontmatter, directoryName })`: the names, the limits (`SKILL_NAME_MAX_LENGTH`, `SKILL_DESCRIPTION_MAX_LENGTH`) and the warnings (`ESkillWarning`).
 - `resolveSkillShadowing`: which skill wins when two layers hold the same name. A repo skill beats a cloud project skill. A cloud project skill beats a cloud group skill. A cloud group skill beats a cloud user skill. A cloud user skill beats a built-in skill.
-- `expandSkillBody`, `renderSkillListing`, `skillSummaryOf`, `skillListRowSchema`, `skillsChangedSchema`, `ESkillOrigin`.
+- `expandSkillBody`, `renderSkillListing` and `skillSummaryOf` over `SkillListingEntry`, `skillListRowSchema`, `skillsChangedSchema`, `ESkillOrigin`.
 - `skillPathOf(raw)`: a bundled-file path resolved from the skill root, or the reason it cannot be,
   such as an absolute path or one whose `..` segments leave the root.
 - `skillFileIndexLinesOf(files)`: the load-note index of a skill's files, one `path (kind, size)`
@@ -79,7 +79,7 @@ The source of the six built-in skills is `plugins/skills/skills`. Run `bun run g
 ### The core slot
 
 `skillsCoreSlots` declares the `skills-changed` event and the host view `skills.suggestion`
-(`skillSuggestionView`). It declares no view and no command.
+(`skillSuggestionView`).
 
 ### The tools the model sees
 
@@ -88,26 +88,24 @@ The source of the six built-in skills is `plugins/skills/skills`. Run `bun run g
 | `skill`        | Load the skill named `name`. `arguments` names the subject of the task; `path` reads one file the skill bundles, with `offset` and `limit` for paging a long text file. A PNG, JPEG, GIF or WebP comes back as a picture. |
 | `skill_manage` | `install`, `edit` or `delete` a skill in the `user`, `group`, `project` or `repo` layer.                                                                                                                                  |
 
-`install` and `edit` need `body`. `edit` replaces `SKILL.md`, or the file that `path` names in the skill directory. A cloud `edit` also needs `baseRevision`. `install` refuses a cloud skill that already exists.
+`skill` refuses a skill that sets `disable-model-invocation`.
+
+`install` and `edit` need `body`. `edit` replaces `SKILL.md`, or the file that `path` names in the skill directory. A cloud `edit` also needs `baseRevision`. `install` refuses a cloud skill that already exists. A write to an existing skill in another layer is refused, and the refusal names the layer that holds the skill.
 
 `skill_manage` is immediately callable. It writes a repo skill to `<repo>/.agents/skills/<name>/SKILL.md` in the clone of this
-session, and refuses the `repo` layer when the session has no clone. The tool refuses to delete a built-in skill, because Atlas compiles that skill into the
-package.
+session, and refuses the `repo` layer when the session has no clone. It refuses to install, edit or delete a built-in
+skill in a cloud layer.
 
 ### The pod slot
 
 `skillsPodOf({ cloud, writes, suggests })` gives the two tools, the `SKILLS_RESOURCE` resource, the
 `skills-suggestion` and `skills-listing` hooks and the pod's `slash` source. `SKILL_TOOLS` names the two tools, and `SKILL_CHILD_DENIED` keeps `skill_manage` off a sub-agent. `skillsResource(options)`
 builds the resource alone. It watches `<project>/.agents/skills` and the cloud `Skills` setting,
-and it announces `skills-changed` with the whole catalogue.
+and it announces `skills-changed` with every user-invocable skill of the catalogue.
 
-A load of a skill without a directory on the machine (built-in or cloud) appends a bounded index of
-the files it bundles: one `path (kind, size)` line each, sorted by path, with a run of five or more
-consecutive numbered files in one folder collapsed to one line and the remainder counted. `noteOf`
-builds it from `BUILT_IN_SKILL_CATALOGUE` and the cloud `SkillFile` rows through
-`skillFileIndexLinesOf`. `skillFileOf` loads one bundled file as text or bytes:
-`skillFileOutcomeOf` then returns the text window, an image part, or a refusal that names the kind
-and the size.
+A load of a skill that has no directory on the machine (built-in or cloud) appends a bounded index of
+the files it bundles. A bundled file loads as text or as bytes: a text file comes back in the text
+window, an image comes back as a picture, and any other file is refused with its kind and its size.
 
 `slash(ctx).names()` is every user-invocable skill of the catalogue, including one that sets
 `disable-model-invocation`, because the operator may still type it. `slash(ctx).load({name,
@@ -129,7 +127,7 @@ goes on with no suggestion.
 context draft within `SKILL_LISTING_BUDGET_CHARS`. The core pins the opening version in the system
 prompt; a later version reaches the model as a context message. A skill that sets `disable-model-invocation` stays out.
 
-The pod entry also exports `REPO_SKILL_ROOTS` (the repo directories that the resource watches), `SKILL_LISTING_HEADING` (the first line of the listing), `ESkillWriteLayer` and the port types `CloudSkillEntry`, `CloudSkillSource`, `CloudSkillWriter`, `CloudSkillWriteRequest`, `CloudSkillWriteResult` and `SkillScopeName`.
+The pod entry also exports `REPO_SKILL_ROOTS` (the repo directories that the resource watches), `SKILL_LISTING_HEADING` (the first line of the listing), `ESkillWriteLayer` and the port types `CloudSkillEntry`, `CloudSkillFile`, `CloudSkillFileBody`, `CloudSkillSource`, `CloudSkillWriter`, `CloudSkillWriteRequest`, `CloudSkillWriteResult` and `SkillScopeName`.
 
 ### The client hook
 
