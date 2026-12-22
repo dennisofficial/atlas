@@ -77,8 +77,8 @@ const readsOf = (plane: ControlPlane): { holderReads: () => number; reads: () =>
 describe('the model context of a claimed record', () => {
   it('is ready from the visible range alone, without the holder events below the head', async () => {
     const plane = await seededAtHead(40)
-    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
     const reads = readsOf(plane)
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
 
     await cache.loopsReady()
 
@@ -150,6 +150,7 @@ describe('the model context of a claimed record', () => {
       { type: 'fact-recorded', key: 'k2', kind: 'note' },
       said('five'),
     ])
+    const reads = readsOf(plane)
     const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
     const whole = await plane.readEvents({
       threadId: THREAD,
@@ -157,7 +158,6 @@ describe('the model context of a claimed record', () => {
       limit: 1000,
       visible: false,
     })
-    const reads = readsOf(plane)
 
     await cache.loopsReady()
 
@@ -182,7 +182,6 @@ describe('the model context of a claimed record', () => {
 
   it('reads a long context in parallel slices and keeps it in order', async () => {
     const plane = await seededAtHead(600)
-    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
     const readEvents = plane.readEvents.bind(plane)
     let inFlight = 0
     let mostInFlight = 0
@@ -195,6 +194,7 @@ describe('the model context of a claimed record', () => {
         inFlight -= 1
       }
     }
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
 
     await cache.loopsReady()
 
@@ -211,7 +211,6 @@ describe('the model context of a claimed record', () => {
       { type: 'resource-loaded', resource: 'mcp-tools', fingerprint: 'a', value: { n: 1 } },
       answered('reply one'),
     ])
-    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
     const read: string[] = []
     const readEvents = plane.readEvents.bind(plane)
     plane.readEvents = async (params) => {
@@ -220,6 +219,7 @@ describe('the model context of a claimed record', () => {
       read.push(...decoded.map((event) => event.type))
       return page
     }
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
 
     await cache.loopsReady()
 

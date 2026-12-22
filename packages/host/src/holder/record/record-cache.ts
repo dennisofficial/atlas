@@ -126,6 +126,7 @@ export class RecordCache {
       foldVersion: this.foldKey,
       views: this.args.views ?? NO_VIEWS,
       windowed: this.args.windowed ?? true,
+      prefetchContext: args.lazyBase,
       onRestoreResults: this.claimedPath === undefined ? this.args.onRestoreResults : undefined,
       meter: this.meter,
       onContextRead: (report) => {
