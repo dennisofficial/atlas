@@ -45,7 +45,8 @@ export function dependencyKeys(params: { file: FileRecord; repoRoot: string }): 
     const names = file.slices.get(path)
     const key = dependencyKey({ path, sink: EPathSink.Files, repoRoot })
     if (key === undefined) continue
-    keys.add(names ? `x:${sliceSpec({ path: key.slice(2), names })}` : key)
+    const rel = key.slice(2)
+    keys.add(names ? `x:${sliceSpec({ path: rel, names })}` : `j:${rel}`)
   }
   for (const sink of Object.values(EPathSink)) {
     for (const path of file.paths[sink]) add(path, sink)

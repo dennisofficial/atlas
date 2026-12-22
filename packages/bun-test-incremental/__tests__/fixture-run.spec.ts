@@ -77,7 +77,7 @@ describe('incremental pass cache', () => {
       '__tests__/other.spec.ts': "import { test } from 'bun:test'\ntest('other', () => {})\n",
     })
     fixture.run('1')
-    fixture.write({ 'src/leaf.ts': 'export const leaf = 1\n// edit' })
+    fixture.write({ 'src/leaf.ts': 'export const leaf = 2' })
     expect(fixture.run('1').executed).toEqual(['__tests__/deep.spec.ts'])
   })
 
