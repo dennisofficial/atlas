@@ -376,41 +376,48 @@ The stored replay follows every `turn-end` in the log. Two stored turns produce 
 
 A phone locks, a proxy closes an idle stream, a person reloads the page. The page must then continue with no gap and no repeat. The unit of resume is one AI SDK message: a reconnect replays the open message from its `start` chunk, and `useChat` replaces it by id. That is the AI SDK's own resume contract.
 
-The route writes a resume token on every SSE frame as `id: <token>`. A token is opaque: it is a `ResumeToken` string, and `parseResumeToken` reads it back as a `ParsedResumeToken`. Build one with `resumeTokenOf`, and hash a projection with `projectionFingerprintOf`. It carries the chunk position where the message began, the store row cursor where that message's snapshot starts, and a hash of the projection version and options. A token that does not parse, or whose hash does not match this route's options, is ignored and the whole log replays from zero, which `useChat` still rebuilds correctly because it replaces each message by id. `resumeFromOf(request)` reads the token from the `Last-Event-ID` header, else from a `resumeFrom` query parameter, and returns `undefined` when the request has neither.
+The route writes a resume token on every SSE frame as `id: <token>`. A token is opaque: it is a `ResumeToken` string, and `parseResumeToken` reads it back as a `ParsedResumeToken`. Build one with `resumeTokenOf`, and hash a projection with `projectionFingerprintOf`. It carries the chunk position where the message began, the store row cursor where that message's snapshot starts, and a hash of the projection version and options. The route accepts a token only when the store still holds the snapshot of exactly that message start; a token that does not parse, whose hash does not match this route's options, that names a message this store no longer holds, or that is ahead of the store, is ignored and the whole log replays from zero. `useChat` still rebuilds that correctly because it replaces each message by id. `resumeFromOf(request)` reads the token from the `Last-Event-ID` header, else from a `resumeFrom` query parameter, and returns `undefined` when the request has neither.
 
 The fast path lives in a stream store. `RemoteEventStore` is the port: append rows with a monotonic cursor, read after a cursor, and optionally keep projector snapshots and message entries. The port is small on purpose. Every rule above it, from serializing projector state to building tokens, lives in the SDK, so every adapter behaves the same. A store without the optional methods still works and reads the whole log, which is the behaviour before snapshots.
 
 Ship an adapter for your backend:
 
 ```ts
-import { kvEventStore, memoryEventStore, sqlEventStore } from '@byatlas/agent-sdk/store'
+import {
+  kvEventStore,
+  memoryEventStore,
+  sqlEventStore,
+  ESqlDialect,
+} from '@byatlas/agent-sdk/store'
 import { postgresEventStore } from '@byatlas/agent-sdk/store/postgres'
 import { sqliteEventStore } from '@byatlas/agent-sdk/store/sqlite'
 
 const memory = memoryEventStore()
 const sqlite = sqliteEventStore('./streams.sqlite')
 const postgres = postgresEventStore({ db: pool })
-const generic = sqlEventStore({ query: prismaQuery, dialect: 'postgres' })
+const generic = sqlEventStore({ query: prismaQuery, dialect: ESqlDialect.Postgres })
 const kv = kvEventStore({ client: upstash })
 ```
 
-`sqlEventStore` covers Postgres, MySQL and SQLite over one `query(sql, params)` function, so Prisma `$queryRawUnsafe`, Drizzle, Neon, PlanetScale, Turso and D1 plug in without a new adapter. `kvEventStore` covers Redis, Upstash, Vercel KV, Cloudflare KV and Durable Objects; its cursor allocation is read-modify-write, so keep one writer per stream, which the durable sink already does. A store you write yourself can prove itself with the contract kit on `@byatlas/agent-sdk/testing`:
+`sqlEventStore` covers Postgres, MySQL and SQLite over one `query(sql, params)` function, so Prisma `$queryRawUnsafe`, Drizzle, Neon, PlanetScale, Turso and D1 plug in without a new adapter. It assigns a cursor and writes the row in one statement, so two appenders can never publish a cursor whose row is not committed; the next append reads the store after them. `kvEventStore` covers Redis, Upstash, Vercel KV, Cloudflare KV and Durable Objects; it dedups a batch before it allocates, reserves each cursor before it writes the row and writes the head last, so a retry of a batch whose write failed repairs it. Its allocation is read-modify-write, so keep one writer per stream and retry a failed batch before appending new rows, which the durable sink already does. A store you write yourself can prove itself with the contract kit on `@byatlas/agent-sdk/testing`:
 
 ```ts
+import { expect, test } from 'bun:test'
 import { eventStoreContract } from '@byatlas/agent-sdk/testing'
 
-for (const test of eventStoreContract(() => myEventStore())) test(test.name, test.run)
+for (const conformance of eventStoreContract(() => myEventStore()))
+  test(conformance.name, conformance.run)
 ```
 
-Snapshots are derived from committed rows, keyed by `{ streamId, fingerprint, rowCursor, position }`, and written when the server appends. `eventBatchHandler({ store })` does that for you, and also answers `GET ?stream=<id>` with `{ cursor }`, the store's high-water mark, so a restarted VM can ask what the server already has. Reads stay pure. Two appenders that write the same snapshot write the same row, so a race cannot store a wrong state.
+Snapshots are derived from committed rows, keyed by `{ streamId, fingerprint, rowCursor, position }`, and written when the server appends. `eventBatchHandler({ store })` does that for you. Every snapshot and message write is idempotent, so a batch the store already holds is re-derived on its retry: a projection write that failed after the rows committed is repaired instead of being skipped. `eventBatchHandler({ store })` also answers `GET ?stream=<id>` with `{ cursor }`: the highest durable-log `seq` the store holds for the stream, which is the cursor a sender resumes at. It is a log sequence, not the store's own cursor, so live chunks and other stored events never move it. A store without `lastSeq` answers `0`, and the sender resends the rows it cannot confirm; the row ids dedup them. Reads stay pure. Two appenders that write the same snapshot write the same row, so a race cannot store a wrong state.
 
 Serve the stream in one call. `resumableRoute` reads the token, restores the message's snapshot, reads only the rows after it, and follows the store with the same tail `storedTail` uses:
 
 ```ts
 import { eventBatchHandler, resumableRoute } from '@byatlas/agent-sdk/remote'
-import { sqlEventStore } from '@byatlas/agent-sdk/store'
+import { ESqlDialect, sqlEventStore } from '@byatlas/agent-sdk/store'
 
-const store = sqlEventStore({ query, dialect: 'postgres' })
+const store = sqlEventStore({ query, dialect: ESqlDialect.Postgres })
 const projection = { includeToolInputs: true, includeToolResults: true }
 
 export const receive = eventBatchHandler({ store, token: process.env.AGENT_TOKEN, projection })
@@ -474,8 +481,8 @@ A reader that does not use `useChat`, such as `readUIMessageStream` over `fetch`
 
 A token is valid only for the same projection. Keep three things fixed:
 - the options: a different `includeToolInputs` or `includeUserMessages` gives different chunks;
-- the SDK version: a release can change the projection, so a page open across a deploy may replay a wrong span until it reloads;
-- the store: the token's row cursor belongs to the store that wrote the snapshot.
+- the SDK version: a release can change the projection, so a page open across a deploy replays the whole stream until it reloads;
+- the store: the token's row cursor belongs to the store that wrote the snapshot, and another store replays the whole stream.
 
 The hash covers the include flags, the status and whether `redact` and the option functions are present. It cannot hash a function's body, so pass `projectionKey` when you change your own `redact` or option function, and change the string on the release that changes it.
 
@@ -495,7 +502,9 @@ No path reads the whole log once the store keeps snapshots and message entries. 
 | a sink poll with no new rows              | none                                                       |
 | a VM restart against an up-to-date server | none                                                       |
 
-On the VM, the durable sink now reads after its cursor. `agent.history({ after })` reads only rows past a log sequence, and `sqliteRuntime` and `postgresRuntime` answer it with an index; a runtime without `loadAfter` filters `load`, which is today's behaviour. The stored rows carry `prevHash`, so the sink verifies the chain from the cursor row instead of from genesis. Give the sink a `checkpoint` or a `highWater` callback and a restart reads nothing it already sent.
+On the VM, the durable sink now reads after its cursor. `agent.history({ after })` reads only rows past a log sequence, pages through them when the runtime holds more than one page, and `sqliteRuntime` and `postgresRuntime` answer it with an index; a runtime without `loadAfter` filters `load`, which is today's behaviour. The stored rows carry `prevHash`, so the sink verifies the chain from the cursor row instead of from genesis. Give the sink a `checkpoint` or a `highWater` callback and a restart reads nothing it already sent.
+
+The rows in the table are rows a reader returns. `memoryEventStore` also counts the rows it examines, and the counting tests in the SDK assert that measure, so a change that scans the log instead of seeking it fails them. `countingEventStore` uses that count when the store reports it.
 
 ### Deliver messages into the sandbox
 

@@ -42,14 +42,14 @@ const insertAtNextCursor = async (args: {
   row: StoreRow
 }): Promise<void> => {
   const { query, shape, tables } = args.deps
-  const insert = `INSERT INTO ${tables.row} (stream_id, cursor, id, seq, event)
+  const insert = `INSERT INTO ${tables.row} (stream_id, cursor, id, event, seq)
     SELECT ${shape.param(1)}, COALESCE(MAX(cursor), 0) + 1, ${shape.param(2)}, ${shape.param(3)}, ${shape.param(4)}
     FROM ${tables.row} WHERE stream_id = ${shape.param(5)}`
   const params = [
     args.streamId,
     args.row.id,
-    seqOf(args.row.event),
     JSON.stringify(args.row.event),
+    seqOf(args.row.event),
     args.streamId,
   ]
   const clause = shape.duplicate('row')

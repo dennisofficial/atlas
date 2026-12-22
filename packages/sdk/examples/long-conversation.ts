@@ -45,6 +45,13 @@ await appendProjection({ store, streamId, rows: log(), options })
 
 store.resetRowsRead()
 const reload = await resumePointOfStore({ store, streamId, last: 10, options })
+if (reload.messages.length !== 10)
+  throw new Error(`reload drew ${String(reload.messages.length)} messages`)
+const textOf = (message: (typeof reload.messages)[number]): string =>
+  message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
+const last = reload.messages.at(-1)
+if (last === undefined || textOf(last) !== `m${String(MESSAGES - 1)}`)
+  throw new Error('reload did not draw the last message')
 console.log(`reload of 10 messages read ${String(store.rowsRead())} rows of ${String(TOTAL)}`)
 
 store.resetRowsRead()
@@ -58,6 +65,13 @@ const frames = (await response.text()).split('\n\n').flatMap((frame) => {
   const data = /^data: (.*)$/m.exec(frame)?.[1]
   return data === undefined || data === '[DONE]' ? [] : [JSON.parse(data) as never]
 })
+const delta = frames.flatMap((chunk) =>
+  (chunk as { type?: string; delta?: string }).type === 'text-delta'
+    ? [(chunk as { delta?: string }).delta ?? '']
+    : [],
+)
+if (delta.join('') !== `m${String(MESSAGES - 1)}`)
+  throw new Error(`reconnect drew ${JSON.stringify(delta.join(''))}`)
 console.log(
   `reconnect read ${String(store.rowsRead())} rows and drew ${String(frames.length)} frames`,
 )

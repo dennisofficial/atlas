@@ -110,11 +110,7 @@ const deriveProjection = async (args: {
   await Promise.all(writes)
 }
 
-/**
- * Append rows and derive the snapshots and message entries the fast paths read. Every write is
- * idempotent, so a retry of a batch whose rows are already stored repairs a projection write that
- * failed before.
- */
+/** Append rows and derive the snapshots and message entries the fast paths read; every write is idempotent, so a retry repairs one that failed. */
 export const appendProjection = async (args: {
   store: RemoteEventStore
   streamId: string

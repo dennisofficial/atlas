@@ -65,6 +65,11 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const startCursor = (): void | Promise<void> => {
     if (started) return
     started = true
+    if (options.startCursor !== undefined) {
+      if (options.startCursor > cursor) cursor = options.startCursor
+      return
+    }
+    if (options.checkpoint === undefined && options.highWater === undefined) return
     return (async () => {
       const resumed = await startCursorOf(options)
       if (resumed !== undefined && resumed > cursor) cursor = resumed

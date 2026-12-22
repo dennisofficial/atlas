@@ -27,7 +27,6 @@ const waitOn = (args: WaitArgs): Promise<void> =>
     args.signal?.addEventListener('abort', done, { once: true })
   })
 
-/** The snapshot of the message the token names, when the store still holds that exact message. */
 const anchorFor = async (args: {
   store: RemoteEventStore
   streamId: string

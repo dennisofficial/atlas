@@ -1,11 +1,9 @@
 import type { DurableEventSinkOptions } from './durable-options'
 
-/** The `seq` the sink starts after: an explicit one, else its checkpoint, else the server's. */
+/** The `seq` the sink resumes after: its checkpoint, else the server's durable high-water. */
 export const startCursorOf = async (
-  options: DurableEventSinkOptions,
+  options: Pick<DurableEventSinkOptions, 'checkpoint' | 'highWater'>,
 ): Promise<number | undefined> => {
-  if (options.startCursor !== undefined) return options.startCursor
-  if (options.checkpoint === undefined && options.highWater === undefined) return undefined
   const resumed =
     (options.checkpoint === undefined
       ? undefined
