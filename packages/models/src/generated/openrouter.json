@@ -531,6 +531,35 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "anthropic/claude-opus-5.6"
+    },
+    "label": "Claude Opus 5.6",
+    "api": "openai-completions",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.2,
+      "cacheWritePerMillion": 5
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "anthropic/claude-sonnet-4.5"
     },
     "label": "Claude Sonnet 4.5 (latest)",
@@ -615,6 +644,35 @@
       "modelId": "anthropic/claude-sonnet-5.5"
     },
     "label": "Claude Sonnet 5.5",
+    "api": "openai-completions",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 2,
+      "outputPerMillion": 10,
+      "cacheReadPerMillion": 0.1,
+      "cacheWritePerMillion": 2.5
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "anthropic/claude-sonnet-5.6"
+    },
+    "label": "Claude Sonnet 5.6",
     "api": "openai-completions",
     "contextWindow": 1000000,
     "imageTier": "standard",
@@ -1072,8 +1130,8 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.888188,
-      "outputPerMillion": 1.5082,
+      "inputPerMillion": 0.79613,
+      "outputPerMillion": 1.5652,
       "cacheReadPerMillion": 0.2
     },
     "effort": {
@@ -1784,9 +1842,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.075,
-      "outputPerMillion": 0.225,
-      "cacheReadPerMillion": 0.0375
+      "inputPerMillion": 0.06375,
+      "outputPerMillion": 0.19125,
+      "cacheReadPerMillion": 0.031875
     }
   },
   {
@@ -2526,7 +2584,7 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 524288,
+    "maxOutputTokens": 262144,
     "cost": {
       "inputPerMillion": 0.8,
       "outputPerMillion": 3.1,
@@ -2907,6 +2965,33 @@
       "inputPerMillion": 0.2298,
       "outputPerMillion": 8.991,
       "cacheReadPerMillion": 0.17205
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "moonshotai/kimi-k3.1-pro:tee"
+    },
+    "label": "Kimi K3.1 Pro (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.4
     },
     "effort": {
       "off": "none",
@@ -5023,9 +5108,9 @@
     ],
     "maxOutputTokens": 40960,
     "cost": {
-      "inputPerMillion": 0.075,
-      "outputPerMillion": 0.11,
-      "cacheReadPerMillion": 0.067
+      "inputPerMillion": 0.073,
+      "outputPerMillion": 0.108,
+      "cacheReadPerMillion": 0.066
     }
   },
   {
@@ -5825,6 +5910,35 @@
       "cacheReadPerMillion": 0.1
     },
     "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "subquadratic/subq-savant-1.5"
+    },
+    "label": "SubQ Savant 1.5",
+    "api": "openai-completions",
+    "contextWindow": 4194304,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 32768,
+    "cost": {
+      "inputPerMillion": 0.05,
+      "outputPerMillion": 0.25,
+      "cacheReadPerMillion": 0.005
+    },
+    "effort": {
+      "minimal": "minimal",
       "low": "low",
       "medium": "medium",
       "high": "high",
@@ -7176,6 +7290,33 @@
       "inputPerMillion": 0.2298,
       "outputPerMillion": 8.991,
       "cacheReadPerMillion": 0.17205
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "~moonshotai/kimi-pro-latest:tee"
+    },
+    "label": "Kimi Pro Latest (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 943718,
+    "cost": {
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.4
     },
     "effort": {
       "off": "none",

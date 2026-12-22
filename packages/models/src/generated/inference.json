@@ -187,6 +187,32 @@
   {
     "ref": {
       "providerId": "inference",
+      "modelId": "claude-opus-5-6"
+    },
+    "label": "claude-opus-5-6",
+    "api": "openai-completions",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 4,
+      "outputPerMillion": 20
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
       "modelId": "claude-sonnet-4-6"
     },
     "label": "claude-sonnet-4-6",
@@ -207,6 +233,32 @@
       "low": "low",
       "medium": "medium",
       "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "claude-sonnet-5-6"
+    },
+    "label": "claude-sonnet-5-6",
+    "api": "openai-completions",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 2,
+      "outputPerMillion": 10
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
       "max": "max"
     }
   },
@@ -431,16 +483,16 @@
     },
     "label": "deepseek-v4.1-flash-1214-fast",
     "api": "openai-completions",
-    "contextWindow": 262144,
+    "contextWindow": 1040000,
     "imageTier": "standard",
     "inputModalities": [
       "text",
       "image"
     ],
-    "maxOutputTokens": 262144,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.28,
-      "outputPerMillion": 1.1
+      "inputPerMillion": 0.38,
+      "outputPerMillion": 1.5
     },
     "effort": {
       "off": "none",
