@@ -1147,6 +1147,35 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "anthropic/claude-opus-5.6"
+    },
+    "label": "Claude Opus 5.6",
+    "api": "ai-gateway",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.2,
+      "cacheWritePerMillion": 5
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "anthropic/claude-sonnet-4.5"
     },
     "label": "Claude Sonnet 4.5",
@@ -1231,6 +1260,35 @@
       "modelId": "anthropic/claude-sonnet-5.5"
     },
     "label": "Claude Sonnet 5.5",
+    "api": "ai-gateway",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000,
+    "cost": {
+      "inputPerMillion": 2,
+      "outputPerMillion": 10,
+      "cacheReadPerMillion": 0.1,
+      "cacheWritePerMillion": 2.5
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "anthropic/claude-sonnet-5.6"
+    },
+    "label": "Claude Sonnet 5.6",
     "api": "ai-gateway",
     "contextWindow": 1000000,
     "imageTier": "standard",
@@ -1697,6 +1755,33 @@
     "effort": {
       "off": "none",
       "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "deepseek/deepseek-v4.1-flash-1214-ultrafast"
+    },
+    "label": "DeepSeek V4.1 Flash 1214 Ultrafast",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 0.375,
+      "outputPerMillion": 1.5,
+      "cacheReadPerMillion": 0.0075
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "medium": "medium",
       "high": "high",
       "max": "max"
     }
@@ -5886,6 +5971,31 @@
       "text",
       "image",
       "pdf"
+    ],
+    "maxOutputTokens": 4194304,
+    "cost": {
+      "inputPerMillion": 0.05,
+      "outputPerMillion": 0.25,
+      "cacheReadPerMillion": 0.005
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "subquadratic/subq-savant-1.5"
+    },
+    "label": "SubQ Savant 1.5",
+    "api": "ai-gateway",
+    "contextWindow": 4194304,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
     ],
     "maxOutputTokens": 4194304,
     "cost": {
