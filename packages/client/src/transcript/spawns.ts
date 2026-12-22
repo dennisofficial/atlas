@@ -15,6 +15,8 @@ import {
   type ToolCall,
 } from '@dltech/atlas-tool-view'
 
+import { coveredMsOf, spawnSpansOf, workIntervalsOf, type WorkSpan } from './spawn-work'
+
 export const SPAWN_TOOL = 'agent_spawn'
 const FAILED_FALLBACK = 'The sub-agent failed'
 
@@ -32,6 +34,7 @@ export type SpawnItem = {
   result?: string
   errorText?: string
   model?: { ref: string; label: string }
+  spans?: readonly WorkSpan[]
 }
 
 type History = {
@@ -40,6 +43,7 @@ type History = {
   lastReported: Map<string, EventOfType<'agent-reported'>>
   lastRestartSeq: Map<string, number>
   files: Map<string, FilesChanged>
+  spans: Map<string, WorkSpan[]>
 }
 
 type AgentEvent = Extract<
@@ -68,12 +72,15 @@ function historyOf(events: readonly AgentEvent[]): History {
     lastReported: new Map(),
     lastRestartSeq: new Map(),
     files: new Map(),
+    spans: new Map(),
   }
   for (const event of events) {
     if (!recordsLifecycle(event)) continue
     if (event.type === 'agent-spawned' && !history.firstSpawn.has(event.agentId)) {
       history.firstSpawn.set(event.agentId, event)
+      history.spans.set(event.agentId, [{ startedAt: event.at }])
     }
+    trackSpan({ spans: history.spans, event })
     if (event.type === 'agent-files-changed') history.files.set(event.agentId, event.filesChanged)
     if (event.type === 'agent-ended') {
       history.lastEnded.set(event.agentId, event)
@@ -83,6 +90,17 @@ function historyOf(events: readonly AgentEvent[]): History {
     if (event.type === 'agent-restarted') history.lastRestartSeq.set(event.agentId, event.seq)
   }
   return history
+}
+
+function trackSpan(args: { spans: Map<string, WorkSpan[]>; event: AgentEvent }): void {
+  const { event } = args
+  if (event.type !== 'agent-ended' && event.type !== 'agent-restarted') return
+  const spans = args.spans.get(event.agentId)
+  const last = spans?.at(-1)
+  if (spans === undefined || last === undefined) return
+  const open = last.endedAt === undefined
+  if (event.type === 'agent-ended' && open) spans[spans.length - 1] = { ...last, endedAt: event.at }
+  if (event.type === 'agent-restarted' && !open) spans.push({ startedAt: event.at })
 }
 
 const proseOf = (prose: string | undefined): string | undefined =>
@@ -109,6 +127,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
   const errorText = failed
     ? (ended?.failureCause ?? proseOf(ended?.prose) ?? FAILED_FALLBACK)
     : undefined
+  const spans = history.spans.get(spawn.agentId)
   return {
     id: spawn.id,
     agentId: spawn.agentId,
@@ -122,6 +141,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
     ...(files === undefined ? {} : { files }),
     ...(result === undefined || failed ? {} : { result }),
     ...(errorText === undefined ? {} : { errorText }),
+    ...(spans === undefined ? {} : { spans: [...spans] }),
   }
 }
 
@@ -228,15 +248,15 @@ export function spanMsOf(args: {
 
 export const spawnRunning = (item: SpawnItem): boolean => item.status === EAgentStatus.Running
 
+export const spawnWorkIntervalsOf = (args: { item: SpawnItem; now: number }) =>
+  workIntervalsOf({
+    spans: spawnSpansOf(args.item),
+    now: args.now,
+    running: spawnRunning(args.item),
+  })
+
 export const spawnElapsedOf = (args: { item: SpawnItem; now: number }): string =>
-  formatElapsed(
-    spanMsOf({
-      startedAt: args.item.at,
-      endedAt: args.item.endedAt,
-      now: args.now,
-      running: spawnRunning(args.item),
-    }),
-  )
+  formatElapsed(coveredMsOf(spawnWorkIntervalsOf(args)))
 
 export const spawnTitleOf = (args: { item: SpawnItem }): string =>
   `${args.item.agentType} (${args.item.intent})`
