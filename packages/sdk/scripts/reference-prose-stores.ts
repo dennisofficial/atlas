@@ -65,7 +65,18 @@ export const storeGroups: readonly ReferenceGroupProse[] = [
           load: 'Reads the thread rows in order.',
           enqueue: 'Persists an input without running it. Resolves with its queue id.',
           jobs: 'Optional. Records one durable result per job id, so a retried step returns the first result. Both SQL runtimes carry one.',
+          checkpoint:
+            'Optional. Durable key/value rows beside the log, such as the cursor a durable sink has acknowledged. A wiped log loses them with it.',
           close: 'Releases the runtime’s connections.',
+        },
+      },
+      {
+        name: 'RuntimeCheckpoint',
+        summary:
+          'A runtime’s own durable key/value rows. The durable sink keeps its acknowledged cursor here, so it travels with the log.',
+        members: {
+          read: 'Reads a row by thread and key.',
+          write: 'Writes a row by thread and key.',
         },
       },
       {

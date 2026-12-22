@@ -3,6 +3,8 @@ import type {
   RemoteEventStore,
   StoreAppendArgs,
   StoreAppendResult,
+  StoreCoverage,
+  StoreLatestSnapshotQuery,
   StoreMessageEntry,
   StoreMessageQuery,
   StoreReadArgs,
@@ -15,10 +17,10 @@ import type {
 type Stream = {
   rows: RemoteStoredEvent[]
   byId: Map<string, number>
-  lastSeq: number | undefined
   snapshots: Map<string, StoreSnapshot[]>
   messages: Map<string, StoreMessageEntry[]>
   messageIds: Map<string, Map<string, StoreMessageEntry>>
+  coverage: Map<string, number>
   examined: number
 }
 
@@ -28,10 +30,10 @@ const streamOf = (streams: Map<string, Stream>, streamId: string): Stream => {
   const created: Stream = {
     rows: [],
     byId: new Map(),
-    lastSeq: undefined,
     snapshots: new Map(),
     messages: new Map(),
     messageIds: new Map(),
+    coverage: new Map(),
     examined: 0,
   }
   streams.set(streamId, created)
@@ -68,9 +70,6 @@ const firstAfter = (stream: Stream, cursor: number): number =>
     },
   })
 
-const seqOf = (event: { seq?: unknown }): number | undefined =>
-  typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : undefined
-
 const appendTo = (stream: Stream, rows: readonly StoreRow[]): StoreAppendResult => {
   const stored: RemoteStoredEvent[] = []
   let fresh = false
@@ -83,9 +82,6 @@ const appendTo = (stream: Stream, rows: readonly StoreRow[]): StoreAppendResult 
     const cursor = headOf(stream) + 1
     stream.rows.push({ cursor, event: row.event })
     stream.byId.set(row.id, cursor)
-    const seq = seqOf(row.event)
-    if (seq !== undefined && (stream.lastSeq === undefined || seq > stream.lastSeq))
-      stream.lastSeq = seq
     stored.push({ cursor, event: row.event })
     fresh = true
   }
@@ -111,9 +107,11 @@ const insertSnapshot = (stream: Stream, snapshot: StoreSnapshot): void => {
       stream.examined += 1
     },
   })
-  for (let index = at; index < list.length; index += 1) {
+  let index = at
+  while (index < list.length) {
     const current = list[index]
     if (current === undefined || current.rowCursor !== snapshot.rowCursor) break
+    stream.examined += 1
     if (current.position === snapshot.position) {
       list[index] = snapshot
       return
@@ -122,8 +120,9 @@ const insertSnapshot = (stream: Stream, snapshot: StoreSnapshot): void => {
       list.splice(index, 0, snapshot)
       return
     }
+    index += 1
   }
-  list.splice(at, 0, snapshot)
+  list.splice(index, 0, snapshot)
 }
 
 const newestSnapshot = (args: {
@@ -159,6 +158,7 @@ const snapshotAt = (args: {
   for (let index = at; index < list.length; index += 1) {
     const current = list[index]
     if (current === undefined || current.rowCursor !== args.query.rowCursor) return undefined
+    args.stream.examined += 1
     if (current.position === args.query.position) return current
   }
   return undefined
@@ -202,7 +202,9 @@ const messagesOf = (args: { stream: Stream; query: StoreMessageQuery }): StoreMe
             args.stream.examined += 1
           },
         })
-  return list.slice(Math.max(0, end - args.query.limit), end)
+  const start = Math.max(0, end - args.query.limit)
+  args.stream.examined += end - start
+  return list.slice(start, end)
 }
 
 /**
@@ -215,7 +217,6 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
     append: async (args: StoreAppendArgs) => appendTo(streamOf(streams, args.streamId), args.rows),
     read: async (args) => readFrom(streamOf(streams, args.streamId), args),
     head: async ({ streamId }) => headOf(streamOf(streams, streamId)),
-    lastSeq: async ({ streamId }) => streamOf(streams, streamId).lastSeq,
     putSnapshot: async (snapshot) => {
       insertSnapshot(streamOf(streams, snapshot.streamId), structuredClone(snapshot))
     },
@@ -236,6 +237,14 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
     },
     messages: async (query) =>
       structuredClone(messagesOf({ stream: streamOf(streams, query.streamId), query })),
+    putCoverage: async (coverage) => {
+      const stream = streamOf(streams, coverage.streamId)
+      const held = stream.coverage.get(coverage.fingerprint)
+      if (held === undefined || coverage.rowCursor > held)
+        stream.coverage.set(coverage.fingerprint, coverage.rowCursor)
+    },
+    coverage: async ({ streamId, fingerprint }) =>
+      streamOf(streams, streamId).coverage.get(fingerprint),
     examinedRows: () => {
       let total = 0
       for (const stream of streams.values()) total += stream.examined
@@ -244,7 +253,7 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
   }
 }
 
-/** A store whose reads count how many rows they touched, for tests of the cost model. */
+/** A store whose operations count how many rows and index entries they touched, for the cost model. */
 export const countingEventStore = (
   inner: RemoteEventStore,
 ): RemoteEventStore & { rowsRead(): number; resetRowsRead(): void } => {
@@ -253,15 +262,68 @@ export const countingEventStore = (
     typeof (inner as { examinedRows?: unknown }).examinedRows === 'function'
       ? (inner as unknown as { examinedRows: () => number }).examinedRows
       : undefined
-  const counted = {
+  const measure = async <T>(fn: () => Promise<T>, fallback: () => number): Promise<T> => {
+    const before = examined?.() ?? 0
+    const value = await fn()
+    read += examined === undefined ? fallback() : examined() - before
+    return value
+  }
+  const counted: RemoteEventStore = {
     ...inner,
-    read: async (args: StoreReadArgs) => {
-      const before = examined?.() ?? 0
-      const page = await inner.read(args)
-      read += examined === undefined ? page.rows.length : examined() - before
-      return page
-    },
-    append: (args: StoreAppendArgs) => inner.append(args),
+    append: (args) => inner.append(args),
+    read: (args) =>
+      measure(
+        () => inner.read(args),
+        () => args.limit ?? 1000,
+      ),
+    ...(inner.head === undefined
+      ? {}
+      : { head: (args: { streamId: string }) => inner.head!(args) }),
+    ...(inner.putSnapshot === undefined
+      ? {}
+      : { putSnapshot: (snapshot: StoreSnapshot) => inner.putSnapshot!(snapshot) }),
+    ...(inner.snapshotAt === undefined
+      ? {}
+      : {
+          snapshotAt: (query: StoreSnapshotQuery) =>
+            measure(
+              () => inner.snapshotAt!(query),
+              () => 1,
+            ),
+        }),
+    ...(inner.latestSnapshot === undefined
+      ? {}
+      : {
+          latestSnapshot: (query: StoreLatestSnapshotQuery) =>
+            measure(
+              () => inner.latestSnapshot!(query),
+              () => 1,
+            ),
+        }),
+    ...(inner.putMessage === undefined
+      ? {}
+      : { putMessage: (entry: StoreMessageEntry) => inner.putMessage!(entry) }),
+    ...(inner.messages === undefined
+      ? {}
+      : {
+          messages: (query: StoreMessageQuery) =>
+            measure(
+              () => inner.messages!(query),
+              () => query.limit,
+            ),
+        }),
+    ...(inner.putCoverage === undefined
+      ? {}
+      : { putCoverage: (coverage: StoreCoverage) => inner.putCoverage!(coverage) }),
+    ...(inner.coverage === undefined
+      ? {}
+      : {
+          coverage: (args: { streamId: string; fingerprint: string }) =>
+            measure(
+              () => inner.coverage!(args),
+              () => 1,
+            ),
+        }),
   }
   return Object.assign(counted, { rowsRead: () => read, resetRowsRead: () => (read = 0) })
 }

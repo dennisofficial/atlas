@@ -4,24 +4,26 @@ const storeMembers = {
   append: 'Append rows with a monotonic cursor. Dedup on `(streamId, row id)`.',
   read: 'Read rows after a cursor, oldest first, with a limit.',
   head: 'The highest cursor the store holds for a stream, or `0`.',
-  lastSeq: 'The highest durable-log row `seq` the store holds for a stream.',
-  putSnapshot: 'Store a projector snapshot at a message start.',
+  putSnapshot:
+    'Store a projector snapshot, either at a message start or at the head an append reached.',
   snapshotAt: 'Read the snapshot for one row cursor and chunk position.',
   latestSnapshot: 'Read the newest snapshot at or before a row cursor.',
   putMessage: 'Store one message entry in projection order.',
   messages: 'Read message entries, newest last, optionally before a message id.',
+  putCoverage: 'Record the highest row whose message entries are complete.',
+  coverage: 'The highest row whose message entries are complete, or `undefined`.',
 }
 
 export const streamStoreGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Stream stores',
     intro:
-      'A stream store keeps a finished UI stream so a page can resume it after a reload or a dropped connection. The port is small enough for any database, KV or object store: append rows with a cursor, read after a cursor, and optionally keep snapshots and message entries. Every fast path above it lives in the SDK, so every adapter behaves the same. A store without the optional methods still works and reads the whole log, which is the behaviour before snapshots.',
+      'A stream store keeps a finished UI stream so a page can resume it after a reload or a dropped connection. The port is small enough for any database, KV or object store: append rows with a cursor, read after a cursor, and optionally keep snapshots, message entries and their coverage cursor. Every fast path above it lives in the SDK, so every adapter behaves the same. A store without the optional methods still works and reads the whole log, which is the behaviour before snapshots.',
     entries: [
       {
         name: 'RemoteEventStore',
         summary:
-          'The store port: `append`, `read`, and optional `head`, `lastSeq`, `putSnapshot`, `snapshotAt`, `latestSnapshot`, `putMessage` and `messages`. Implement it to keep a stream anywhere.',
+          'The store port: `append`, `read`, and optional `head`, `putSnapshot`, `snapshotAt`, `latestSnapshot`, `putMessage`, `messages`, `putCoverage` and `coverage`. Implement it to keep a stream anywhere.',
         members: storeMembers,
       },
       {
@@ -68,14 +70,24 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'StoreSnapshot',
         summary:
-          'A projector snapshot at a message start, with the row cursor and chunk position it belongs to. Treat `state` as opaque.',
+          'A projector snapshot with the row cursor and chunk position it belongs to. A `start` snapshot is a message anchor a token may name; a `head` snapshot only seeds the next derivation. Treat `state` as opaque.',
         members: {
           streamId: 'The stream.',
           fingerprint: 'The projection hash the snapshot was taken for.',
+          kind: '`start` for a message anchor, `head` for the end of an append.',
           rowCursor: 'The last row the snapshot covers. A resume reads rows after it.',
           position: 'The chunk position of the message that begins here.',
           chunkCount: 'How many chunks the projection had emitted when the snapshot was taken.',
           state: 'The projector state.',
+        },
+      },
+      {
+        name: 'StoreCoverage',
+        summary: 'How far a projection’s message entries are complete.',
+        members: {
+          streamId: 'The stream.',
+          fingerprint: 'The projection hash.',
+          rowCursor: 'The highest row whose message entries are complete.',
         },
       },
       {
@@ -126,6 +138,7 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
         members: {
           snapshots: 'It keeps snapshots.',
           messages: 'It keeps message entries.',
+          coverage: 'It keeps the coverage cursor.',
           head: 'It answers `head`.',
         },
       },
@@ -133,6 +146,15 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
         name: 'capabilitiesOf',
         summary: 'Read a store’s optional capabilities.',
         members: { store: 'The store to inspect.' },
+      },
+      {
+        name: 'headOf',
+        summary: 'A store’s head cursor, using `read` when the store keeps no separate head call.',
+        members: {
+          store: 'The store.',
+          streamId: 'The stream.',
+          args: 'The store and the stream.',
+        },
       },
       {
         name: 'allRowsOf',
@@ -153,7 +175,7 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'countingEventStore',
         summary:
-          'Wrap a store and count the rows its reads touched, for a test of the cost model. A store that reports its examined rows, such as `memoryEventStore`, is counted by that measure.',
+          'Wrap a store and count the rows and index entries its operations touched, for a test of the cost model. Every operation is counted, not only `read`; a store that reports its examined rows, such as `memoryEventStore`, is counted by that measure.',
         members: { inner: 'The store to wrap.' },
       },
       {
@@ -234,6 +256,7 @@ const REMOTE_STORE_NAMES = new Set([
   'StoreLatestSnapshotQuery',
   'StoreMessageEntry',
   'StoreMessageQuery',
+  'StoreCoverage',
   'StoreCapabilities',
   'capabilitiesOf',
   'allRowsOf',

@@ -1,5 +1,6 @@
 import type { EventPolicy } from '../event-policy'
 import type { Redact } from '../redact'
+import type { RuntimeCheckpoint } from '../runtime'
 import type { EventTruncationOptions } from '../truncate'
 import type { RemoteAuth, DurableLogRow, RemoteFetch } from './types'
 
@@ -9,13 +10,17 @@ export type DurableEventSinkOptions = RemoteAuth &
     url: string
     /** One live stream: a thread id or a run id. */
     streamId: string
-    /** The agent whose durable log is the record. Its `history({ after })` rows are what to keep. */
-    agent: { history(options?: { after?: number | undefined }): Promise<readonly DurableLogRow[]> }
-    /** The `seq` the sink starts after. Defaults to the checkpoint, then the server's high-water. */
+    /**
+     * The agent whose durable log is the record. Its `history({ after })` rows are what to keep, and
+     * a runtime with `checkpoint` keeps the acknowledged cursor next to that same log.
+     */
+    agent: {
+      history(options?: { after?: number | undefined }): Promise<readonly DurableLogRow[]>
+      runtime?: { checkpoint?: RuntimeCheckpoint | undefined } | undefined
+    }
+    /** The `seq` the sink starts after. Defaults to the checkpoint, then `0`. */
     startCursor?: number | undefined
-    /** Ask the server's store for the highest `seq` it holds, so a wiped VM resends nothing. */
-    highWater?: (() => Promise<number | undefined>) | undefined
-    /** Keep the acknowledged cursor across VM restarts. */
+    /** Keep the acknowledged cursor yourself instead of in the agent's runtime. */
     checkpoint?:
       | {
           read(): Promise<number | undefined>

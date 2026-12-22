@@ -100,9 +100,18 @@ test('a reconnect mid-message reads only the open message and newer rows at 100,
 test('a reload of the last 50 messages reads only their rows at 100,000 rows', async () => {
   const { store } = await storeWithLog()
   store.resetRowsRead()
-  const point = await resumePointOfStore({ store, streamId: 's1', last: 50 })
-  expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 2)
+  const point = await resumePointOfStore({
+    store,
+    streamId: 's1',
+    last: 50,
+  })
+  expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 2 + 2 * PROBES)
   expect(point.messages.length).toBe(50)
+  expect(
+    point.messages
+      .at(-1)
+      ?.parts.some((part) => part.type === 'dynamic-tool' && part.toolCallId === 'c1'),
+  ).toBe(true)
 })
 
 test('scroll-back of 50 messages reads only their rows at 100,000 rows', async () => {
@@ -151,10 +160,19 @@ test('a sink poll with no new rows reads none', async () => {
   expect(returned).toBe(0)
 })
 
-test('a VM restart with an up-to-date server resends no rows', async () => {
+test('a VM restart resumes from the runtime checkpoint and sends nothing', async () => {
   const { store } = await storeWithLog()
   const rows = await store.read({ streamId: 's1', after: 0, limit: TOTAL + 1 })
+  const sorted = rows.rows.map((entry) => ({
+    ...(entry.event as { type: string }),
+    seq: entry.cursor,
+  }))
   let posts = 0
+  let returned = 0
+  const checkpoint = {
+    read: async () => String(TOTAL),
+    write: async () => {},
+  }
   const sink = durableEventSink({
     url: 'https://atlas.test/events',
     streamId: 's1',
@@ -164,14 +182,23 @@ test('a VM restart with an up-to-date server resends no rows', async () => {
       return Response.json({ stored: true })
     }) as unknown as typeof fetch,
     agent: {
-      history: async ({ after = 0 } = {}) =>
-        rows.rows
-          .filter((entry) => entry.cursor > after)
-          .map((entry) => ({ ...(entry.event as { type: string }), seq: entry.cursor })),
+      history: async ({ after = 0 } = {}) => {
+        let low = 0
+        let high = sorted.length
+        while (low < high) {
+          const middle = (low + high) >>> 1
+          if ((sorted[middle]?.seq ?? 0) <= after) low = middle + 1
+          else high = middle
+        }
+        const found = sorted.slice(low)
+        returned += found.length
+        return found
+      },
+      runtime: { checkpoint },
     },
-    highWater: async () => TOTAL,
   })
   await sink.flush()
+  expect(returned).toBe(0)
   expect(posts).toBe(0)
   expect(sink.stats()).toMatchObject({ cursor: TOTAL, pending: 0, events: 0 })
 })

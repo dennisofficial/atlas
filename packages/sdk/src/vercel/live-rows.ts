@@ -27,7 +27,8 @@ const ensureCall = (args: {
   options: UiStreamOptions
   mark?: EventPolicyField | undefined
 }): UIMessageChunk[] => {
-  if (args.state.calls.has(args.callId)) return []
+  if (args.state.opened.has(args.callId)) return []
+  args.state.opened.add(args.callId)
   args.state.calls.add(args.callId)
   return toolChunks({
     callId: args.callId,
@@ -168,6 +169,7 @@ export const handleRow = (args: {
     const callId = String(row.callId)
     const known = state.known.get(callId)
     state.calls.add(callId)
+    state.opened.add(callId)
     return toolChunks({
       callId,
       toolName: known?.name ?? 'tool',

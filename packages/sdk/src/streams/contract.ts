@@ -125,6 +125,7 @@ export const eventStoreContract = (
       const snapshot = {
         streamId: 's1',
         fingerprint: 'f1',
+        kind: 'start' as const,
         rowCursor: 4,
         position: 9,
         chunkCount: 9,

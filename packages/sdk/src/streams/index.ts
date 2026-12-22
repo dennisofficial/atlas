@@ -1,10 +1,12 @@
 export {
   allRowsOf,
   capabilitiesOf,
+  headOf,
   type RemoteEventStore,
   type StoreAppendArgs,
   type StoreAppendResult,
   type StoreCapabilities,
+  type StoreCoverage,
   type StoreLatestSnapshotQuery,
   type StoreMessageEntry,
   type StoreMessageQuery,

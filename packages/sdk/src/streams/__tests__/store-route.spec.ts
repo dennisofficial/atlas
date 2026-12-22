@@ -110,7 +110,7 @@ test('resumePointOfStore returns the last messages and the token of the last sta
   expect((await served({ store, token: point.resumeFrom })).length).toBeGreaterThan(0)
 })
 
-test('eventBatchHandler with a store appends and answers the high-water mark', async () => {
+test('eventBatchHandler with a store appends and answers the cursor', async () => {
   const store = memoryEventStore()
   const handler = eventBatchHandler({ store, projection: matrixOptions })
   const batch = {
@@ -124,7 +124,7 @@ test('eventBatchHandler with a store appends and answers the high-water mark', a
   )
   expect(await post.json()).toMatchObject({ stored: true, duplicate: false, cursor: 40 })
   const get = await handler(new Request('https://atlas.test/events?stream=s1'))
-  expect(await get.json()).toEqual({ cursor: 40 })
+  expect(get.status).toBe(405)
   const point = await resumePointOfStore({
     store,
     streamId: 's1',

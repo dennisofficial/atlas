@@ -43,7 +43,11 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           url: 'The absolute URL that receives the batches.',
           streamId: 'One live stream: a thread id or a run id.',
           agent:
-            'The agent whose durable log is the record. Its `history()` rows are what the server keeps.',
+            'The agent whose durable log is the record. Its `history()` rows are what the server keeps, and its runtime’s `checkpoint` keeps the acknowledged cursor.',
+          startCursor:
+            'The `seq` the sink starts after. Defaults to the checkpoint, then `0`; `0` resends the whole log and the row ids dedup it.',
+          checkpoint:
+            'Keep the acknowledged cursor yourself instead of in the agent runtime’s `checkpoint`. It is written only after the server accepts a batch.',
           policy:
             'Withhold, summarise or keep each sensitive field. It applies to a resent row too.',
           redact:
@@ -91,7 +95,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           failed: 'Attempts that failed and are being retried.',
           dropped:
             'Live events dropped because the buffer was full, or a stored event too large for one body. An oversized row leaves one `stream-error` marker with a stable id and that row’s log seq.',
-          cursor: 'The `seq` of the last durable row the server accepted.',
+          cursor: 'The `seq` of the last durable row the server accepted and the checkpoint holds.',
           pending: 'Durable rows the log holds after the cursor, which the sink has not sent yet.',
         },
       },

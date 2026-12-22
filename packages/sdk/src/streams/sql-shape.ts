@@ -21,7 +21,7 @@ export type SqlEventStoreOptions = {
   tablePrefix?: string | undefined
 }
 
-export type SqlTables = { row: string; snapshot: string; message: string }
+export type SqlTables = { row: string; snapshot: string; message: string; coverage: string }
 
 export const DEFAULT_PREFIX = 'atlas_sdk_stream_'
 
@@ -29,6 +29,7 @@ export const tablesOf = (prefix: string): SqlTables => ({
   row: `${prefix}row`,
   snapshot: `${prefix}snapshot`,
   message: `${prefix}message`,
+  coverage: `${prefix}coverage`,
 })
 
 export const schemaOf = (tables: SqlTables): readonly string[] => [
@@ -45,6 +46,7 @@ export const schemaOf = (tables: SqlTables): readonly string[] => [
   `CREATE TABLE IF NOT EXISTS ${tables.snapshot} (
     stream_id VARCHAR(255) NOT NULL,
     fingerprint VARCHAR(64) NOT NULL,
+    kind VARCHAR(16) NOT NULL DEFAULT 'start',
     row_cursor BIGINT NOT NULL,
     position BIGINT NOT NULL,
     chunk_count BIGINT NOT NULL,
@@ -60,6 +62,13 @@ export const schemaOf = (tables: SqlTables): readonly string[] => [
     chunk_count BIGINT NOT NULL,
     PRIMARY KEY (stream_id, fingerprint, message_id)
   )`,
+  `CREATE INDEX ${tables.message}_position ON ${tables.message} (stream_id, fingerprint, position)`,
+  `CREATE TABLE IF NOT EXISTS ${tables.coverage} (
+    stream_id VARCHAR(255) NOT NULL,
+    fingerprint VARCHAR(64) NOT NULL,
+    row_cursor BIGINT NOT NULL,
+    PRIMARY KEY (stream_id, fingerprint)
+  )`,
 ]
 
 export const isSchemaConflict = (error: unknown): boolean =>
@@ -69,6 +78,8 @@ export type SqlShape = {
   param: (index: number) => string
   /** A no-op that names a column the target table has, so a duplicate write stores nothing. */
   duplicate: (table: keyof SqlTables) => string
+  /** Raise the stored row cursor to the larger of the stored and offered values. */
+  raiseCoverage: (table: string) => string
   /** Whether a duplicate cursor raises instead of being skipped, so the append retries. */
   raisesOnDuplicate: boolean
 }
@@ -77,6 +88,7 @@ const NOOP_COLUMN: Record<keyof SqlTables, string> = {
   row: 'id',
   snapshot: 'stream_id',
   message: 'stream_id',
+  coverage: 'stream_id',
 }
 
 const noopOf = (dialect: ESqlDialect): ((table: keyof SqlTables) => string) =>
@@ -84,9 +96,17 @@ const noopOf = (dialect: ESqlDialect): ((table: keyof SqlTables) => string) =>
     ? (table) => `ON DUPLICATE KEY UPDATE ${NOOP_COLUMN[table]} = ${NOOP_COLUMN[table]}`
     : () => 'ON CONFLICT DO NOTHING'
 
+const raiseOf =
+  (dialect: ESqlDialect) =>
+  (table: string): string =>
+    dialect === ESqlDialect.Mysql
+      ? `ON DUPLICATE KEY UPDATE row_cursor = IF(VALUES(row_cursor) > row_cursor, VALUES(row_cursor), row_cursor)`
+      : `ON CONFLICT (stream_id, fingerprint) DO UPDATE SET row_cursor = CASE WHEN ${table}.row_cursor < excluded.row_cursor THEN excluded.row_cursor ELSE ${table}.row_cursor END`
+
 export const shapeOf = (dialect: ESqlDialect): SqlShape => ({
   param: (index) => (dialect === ESqlDialect.Postgres ? `$${String(index)}` : '?'),
   duplicate: noopOf(dialect),
+  raiseCoverage: raiseOf(dialect),
   raisesOnDuplicate: dialect === ESqlDialect.Mysql,
 })
 
@@ -100,6 +120,7 @@ export const rowOf = (record: Record<string, unknown>): { cursor: number; event:
 export const snapshotOf = (record: Record<string, unknown>): StoreSnapshot => ({
   streamId: String(record.stream_id),
   fingerprint: String(record.fingerprint),
+  kind: record.kind === 'head' ? 'head' : 'start',
   rowCursor: number(record.row_cursor),
   position: number(record.position),
   chunkCount: number(record.chunk_count),

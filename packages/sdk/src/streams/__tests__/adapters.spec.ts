@@ -196,7 +196,7 @@ test('a KV retry after a failed row write stores the row once', async () => {
   ])
 })
 
-test('the durable high-water GET never skips an unsent durable seq after live chunks', async () => {
+test('the durable sink resends a durable row that arrived after live chunks', async () => {
   const store = memoryEventStore()
   const handler = eventBatchHandler({ store })
   const rows = [assistant(1, 'one').event, assistant(2, 'two').event] as DurableLogRow[]
@@ -213,15 +213,21 @@ test('the durable high-water GET never skips an unsent durable seq after live ch
   await handler(
     new Request('https://x.test/events', { method: 'POST', body: JSON.stringify(seed) }),
   )
+  const kept = new Map<string, string>()
+  const checkpoint = {
+    read: async (threadId: string, key: string) => kept.get(`${threadId}:${key}`),
+    write: async (threadId: string, key: string, value: string) => {
+      kept.set(`${threadId}:${key}`, value)
+    },
+  }
   const sink = durableEventSink({
     url: 'https://x.test/events',
     streamId: 's',
     intervalMs: 0,
-    highWater: async () => {
-      const response = await handler(new Request('https://x.test/events?stream=s'))
-      return ((await response.json()) as { cursor: number }).cursor
+    agent: {
+      history: async (options) => rows.filter((row) => row.seq > (options?.after ?? 0)),
+      runtime: { checkpoint },
     },
-    agent: { history: async (options) => rows.filter((row) => row.seq > (options?.after ?? 0)) },
     fetch: async (url, init) => handler(new Request(String(url), init)),
   })
   await sink.flush()

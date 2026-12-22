@@ -6,6 +6,8 @@ export type LiveState = {
   count: number
   streamed: Map<'text' | 'reasoning', string[]>
   calls: Set<string>
+  /** The calls the current AI SDK message opened, so an output it did not open re-emits its input. */
+  opened: Set<string>
   known: Map<string, { name: string; input: unknown }>
   finish: Set<string>
   pending: UIMessageChunk[]
@@ -20,6 +22,7 @@ export type LiveStateData = {
   count: number
   streamed: Array<['text' | 'reasoning', string[]]>
   calls: string[]
+  opened?: string[] | undefined
   known: Array<[string, { name: string; input: unknown }]>
   finish: string[]
   pending: UIMessageChunk[]
@@ -33,6 +36,7 @@ const plainOf = (state: LiveState): LiveStateData => ({
   count: state.count,
   streamed: [...state.streamed.entries()],
   calls: [...state.calls],
+  opened: [...state.opened],
   known: [...state.known.entries()],
   finish: [...state.finish],
   pending: state.pending,
@@ -46,6 +50,7 @@ const stateOf = (data: LiveStateData): LiveState => ({
   count: data.count,
   streamed: new Map(data.streamed),
   calls: new Set(data.calls),
+  opened: new Set(data.opened ?? data.calls),
   known: new Map(data.known),
   finish: new Set(data.finish),
   pending: data.pending,
@@ -63,6 +68,7 @@ export const emptyState = (): LiveState => ({
   count: 0,
   streamed: new Map(),
   calls: new Set(),
+  opened: new Set(),
   known: new Map(),
   finish: new Set(),
   pending: [],
@@ -121,6 +127,7 @@ export const startMessage = (state: LiveState, messageId: string): UIMessageChun
   const chunks = closeBlock(state)
   state.messageId = messageId
   state.streamed = new Map()
+  state.opened = new Set()
   return [...chunks, { type: 'start', messageId }, ...pending]
 }
 

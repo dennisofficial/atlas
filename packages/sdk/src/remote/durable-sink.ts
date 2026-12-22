@@ -3,7 +3,7 @@ import { truncatedEventOf } from '../truncate'
 import type { DurableEventSinkOptions } from './durable-options'
 import { isEndEvent, isLogRow, outwardOf } from './durable-outward'
 import { posterOf } from './durable-post'
-import { startCursorOf } from './durable-start'
+import { startCursorOf, checkpointOf } from './durable-start'
 import { FLUSH_BYTES, MAX_BUFFER_BYTES } from './sink'
 import { sleepOf, unrefedTimer } from './timers'
 import type {
@@ -37,6 +37,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const setTimer = options.setTimer ?? unrefedTimer
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as Timer))
   const outward = outwardOf({ policy: options.policy, redact: options.redact })
+  const checkpoint = checkpointOf(options)
 
   const queue: RemoteEvent[] = []
   let queueBytes = 0
@@ -69,7 +70,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       if (options.startCursor > cursor) cursor = options.startCursor
       return
     }
-    if (options.checkpoint === undefined && options.highWater === undefined) return
+    if (checkpoint === undefined) return
     return (async () => {
       const resumed = await startCursorOf(options)
       if (resumed !== undefined && resumed > cursor) cursor = resumed
@@ -77,7 +78,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   }
 
   const remember = (value: number): void => {
-    options.checkpoint?.write(value).catch(() => undefined)
+    checkpoint?.write(value).catch(() => undefined)
   }
 
   const clearScheduled = (): void => {

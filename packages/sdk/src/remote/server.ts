@@ -104,12 +104,6 @@ const outcomeOf = (result: AppendResult): AppendOutcome => {
 export const eventBatchHandler = (options: EventBatchHandlerOptions) => {
   return async (request: Request): Promise<Response> => {
     if (!(await authorized(options, request))) return new Response(null, { status: 401 })
-    if (options.store !== undefined && request.method === 'GET') {
-      const streamId = new URL(request.url).searchParams.get('stream') ?? ''
-      if (streamId === '') return new Response('Expected a stream id.', { status: 400 })
-      const cursor = (await options.store.lastSeq?.({ streamId })) ?? 0
-      return Response.json({ cursor })
-    }
     if (request.method !== 'POST') return new Response(null, { status: 405 })
     const batch = batchOf(await bodyOf(request))
     if (batch === undefined) return new Response(null, { status: 400 })

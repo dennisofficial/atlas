@@ -1,4 +1,5 @@
 import type {
+  StoreCoverage,
   StoreLatestSnapshotQuery,
   StoreMessageEntry,
   StoreMessageQuery,
@@ -24,11 +25,12 @@ export const projectionsOf = (deps: ProjectionDeps) => {
   return {
     putSnapshot: async (snapshot: StoreSnapshot) => {
       await query(
-        `INSERT INTO ${tables.snapshot} (stream_id, fingerprint, row_cursor, position, chunk_count, state)
-         VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}) ${shape.duplicate('snapshot')}`,
+        `INSERT INTO ${tables.snapshot} (stream_id, fingerprint, kind, row_cursor, position, chunk_count, state)
+         VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}, ${p(7)}) ${shape.duplicate('snapshot')}`,
         [
           snapshot.streamId,
           snapshot.fingerprint,
+          snapshot.kind ?? 'start',
           snapshot.rowCursor,
           snapshot.position,
           snapshot.chunkCount,
@@ -96,6 +98,22 @@ export const projectionsOf = (deps: ProjectionDeps) => {
         params,
       )
       return rows.map(messageOf).reverse()
+    },
+    putCoverage: async (coverage: StoreCoverage) => {
+      await query(
+        `INSERT INTO ${tables.coverage} (stream_id, fingerprint, row_cursor)
+         VALUES (${p(1)}, ${p(2)}, ${p(3)}) ${shape.raiseCoverage(tables.coverage)}`,
+        [coverage.streamId, coverage.fingerprint, coverage.rowCursor],
+      )
+    },
+    coverage: async (args: { streamId: string; fingerprint: string }) => {
+      const rows = await query(
+        `SELECT row_cursor FROM ${tables.coverage}
+         WHERE stream_id = ${p(1)} AND fingerprint = ${p(2)} LIMIT 1`,
+        [args.streamId, args.fingerprint],
+      )
+      const record = rows[0]
+      return record === undefined ? undefined : number(record.row_cursor)
     },
   }
 }

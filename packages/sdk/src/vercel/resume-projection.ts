@@ -40,6 +40,7 @@ const writeStart = (args: {
       args.store.putSnapshot({
         streamId: args.streamId,
         fingerprint: args.fingerprint,
+        kind: 'start',
         rowCursor: args.start.anchor.rowCursor,
         position: args.start.anchor.position,
         chunkCount: args.start.snapshot.chunkCount,
@@ -66,7 +67,7 @@ const deriveProjection = async (args: {
   fingerprint: string
   first: number
   options: StoreProjectionOptions
-  capabilities: { snapshots: boolean; messages: boolean }
+  capabilities: { snapshots: boolean; messages: boolean; coverage: boolean }
 }): Promise<void> => {
   const snapshot = await snapshotBefore({
     store: args.store,
@@ -101,6 +102,7 @@ const deriveProjection = async (args: {
       args.store.putSnapshot({
         streamId: args.streamId,
         fingerprint: args.fingerprint,
+        kind: 'head',
         rowCursor: projector.rowCursor,
         position: projector.messageAnchor().position,
         chunkCount: projector.chunkCount,
@@ -108,6 +110,12 @@ const deriveProjection = async (args: {
       }),
     )
   await Promise.all(writes)
+  if (args.capabilities.coverage && typeof args.store.putCoverage === 'function')
+    await args.store.putCoverage({
+      streamId: args.streamId,
+      fingerprint: args.fingerprint,
+      rowCursor: projector.rowCursor,
+    })
 }
 
 /** Append rows and derive the snapshots and message entries the fast paths read; every write is idempotent, so a retry repairs one that failed. */

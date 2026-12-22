@@ -1,9 +1,10 @@
 import type { RemoteEventStore, StoreReadArgs, StoreReadResult } from './port'
-import { appendOf, headOf, lastSeqOf } from './sql-append'
+import { appendOf, headOf } from './sql-append'
 import { projectionsOf } from './sql-projections'
 import {
   DEFAULT_PREFIX,
   isSchemaConflict,
+  number,
   rowOf,
   schemaOf,
   shapeOf,
@@ -43,18 +44,17 @@ export const sqlEventStore = (options: SqlEventStoreOptions): RemoteEventStore =
   const read = async (args: StoreReadArgs): Promise<StoreReadResult> => {
     await boot()
     const rows = await query(
-      `SELECT cursor, event FROM ${tables.row}
+      `SELECT cursor, event, MAX(cursor) OVER () AS head FROM ${tables.row}
        WHERE stream_id = ${shape.param(1)} AND cursor > ${shape.param(2)}
        ORDER BY cursor ASC LIMIT ${shape.param(3)}`,
       [args.streamId, args.after, args.limit ?? 1000],
     )
-    return {
-      rows: rows.map((record) => {
-        const row = rowOf(record)
-        return { cursor: row.cursor, event: row.event as StoreReadResult['rows'][number]['event'] }
-      }),
-      head: await headOf(deps, args.streamId),
-    }
+    const page = rows.map((record) => {
+      const row = rowOf(record)
+      return { cursor: row.cursor, event: row.event as StoreReadResult['rows'][number]['event'] }
+    })
+    const head = rows[0] === undefined ? await headOf(deps, args.streamId) : number(rows[0].head)
+    return { rows: page, head }
   }
 
   return {
@@ -66,10 +66,6 @@ export const sqlEventStore = (options: SqlEventStoreOptions): RemoteEventStore =
     head: async ({ streamId }) => {
       await boot()
       return headOf(deps, streamId)
-    },
-    lastSeq: async ({ streamId }) => {
-      await boot()
-      return lastSeqOf(deps, streamId)
     },
     putSnapshot: async (snapshot) => {
       await boot()
@@ -90,6 +86,14 @@ export const sqlEventStore = (options: SqlEventStoreOptions): RemoteEventStore =
     messages: async (queryArgs) => {
       await boot()
       return projections.messages(queryArgs)
+    },
+    putCoverage: async (coverage) => {
+      await boot()
+      await projections.putCoverage(coverage)
+    },
+    coverage: async (args) => {
+      await boot()
+      return projections.coverage(args)
     },
   }
 }

@@ -122,15 +122,3 @@ export const headOf = async (
   )
   return number(rows[0]?.head)
 }
-
-export const lastSeqOf = async (
-  deps: Pick<AppendDeps, 'query' | 'shape' | 'tables'>,
-  streamId: string,
-): Promise<number | undefined> => {
-  const rows = await deps.query(
-    `SELECT MAX(seq) AS last_seq FROM ${deps.tables.row} WHERE stream_id = ${deps.shape.param(1)}`,
-    [streamId],
-  )
-  const value = rows[0]?.last_seq
-  return value === null || value === undefined ? undefined : number(value)
-}

@@ -1,7 +1,7 @@
 import type { UIMessage, UIMessageChunk } from 'ai'
 
 import { allRowsOf, type RemoteEventStore, type StoreMessageEntry } from '../streams/port'
-import { projectorOf } from './projector'
+import { projectorOf, type ProjectionAnchor } from './projector'
 import { messagesOfChunks } from './resume-stream'
 import { resumeTokenOf, type ResumeToken } from './resume-token'
 import {
@@ -18,40 +18,40 @@ const messagesFrom = async (args: {
   entries: readonly StoreMessageEntry[]
   options: UiStreamOptions
   stopAfter?: number | undefined
-}): Promise<UIMessage[]> => {
+}): Promise<{ messages: UIMessage[]; anchor: ProjectionAnchor }> => {
   const earliest = args.entries[0]
-  if (earliest === undefined) return []
+  if (earliest === undefined) return { messages: [], anchor: { position: 0, rowCursor: 0 } }
   const start = await snapshotBefore({
     store: args.store,
     streamId: args.streamId,
     fingerprint: args.fingerprint,
     atOrBeforeRow: earliest.rowCursor,
   })
-  let done = false
   const projector = projectorOf({
     options: args.options,
     metadataErrors: true,
     ...(start === undefined ? {} : { start }),
-    onMessageStart: (message) => {
-      if (args.stopAfter !== undefined && message.anchor.position > args.stopAfter) done = true
-    },
   })
   const chunks: UIMessageChunk[] = []
+  let anchor: ProjectionAnchor = { position: 0, rowCursor: 0 }
   let cursor = start?.rowCursor ?? 0
-  while (!done) {
+  for (;;) {
     const page = await args.store.read({ streamId: args.streamId, after: cursor })
     if (page.rows.length === 0) break
     for (const row of page.rows) {
       for (const entry of projector.push(row.event, row.cursor))
-        if (entry.position >= earliest.position) chunks.push(entry.chunk)
+        if (entry.position >= earliest.position) {
+          chunks.push(entry.chunk)
+          anchor = entry.anchor
+        }
       cursor = row.cursor
-      if (done) break
     }
     if (cursor >= page.head) break
   }
   const messages = await messagesOfChunks(chunks)
+  if (args.stopAfter === undefined) return { messages, anchor }
   const ids = new Set(args.entries.map((entry) => entry.messageId))
-  return messages.filter((message) => ids.has(message.id))
+  return { messages: messages.filter((message) => ids.has(message.id)), anchor }
 }
 
 const projectWholeLog = async (args: {
@@ -72,18 +72,36 @@ const projectWholeLog = async (args: {
   }
 }
 
-const hasIndex = async (args: {
+const coverageOf = async (args: {
   store: RemoteEventStore
   streamId: string
   fingerprint: string
-}): Promise<boolean> => {
-  if (args.store.messages === undefined) return false
-  const probe = await args.store.messages({
+}): Promise<number | undefined> => {
+  if (typeof args.store.coverage !== 'function') return undefined
+  const coverage = await args.store.coverage({
     streamId: args.streamId,
     fingerprint: args.fingerprint,
-    limit: 1,
   })
-  return probe.length > 0
+  return coverage === undefined || coverage <= 0 ? undefined : coverage
+}
+
+const coveredEntries = async (args: {
+  store: RemoteEventStore
+  streamId: string
+  fingerprint: string
+  limit: number
+  before?: string | undefined
+}): Promise<readonly StoreMessageEntry[]> => {
+  const coverage = await coverageOf(args)
+  if (coverage === undefined) return []
+  const entries =
+    (await args.store.messages?.({
+      streamId: args.streamId,
+      fingerprint: args.fingerprint,
+      limit: args.limit,
+      ...(args.before === undefined ? {} : { before: args.before }),
+    })) ?? []
+  return entries.filter((entry) => entry.rowCursor < coverage)
 }
 
 export type StoreResumePoint = { messages: UIMessage[]; resumeFrom: ResumeToken }
@@ -97,7 +115,13 @@ export const resumePointOfStore = async (args: {
 }): Promise<StoreResumePoint> => {
   const options = args.options ?? {}
   const fingerprint = storeFingerprintOf(options)
-  if (!(await hasIndex({ store: args.store, streamId: args.streamId, fingerprint }))) {
+  const entries = await coveredEntries({
+    store: args.store,
+    streamId: args.streamId,
+    fingerprint,
+    limit: args.last,
+  })
+  if (entries.length === 0) {
     const whole = await projectWholeLog({ store: args.store, streamId: args.streamId, options })
     return {
       messages: whole.messages.slice(-args.last),
@@ -108,25 +132,18 @@ export const resumePointOfStore = async (args: {
       }),
     }
   }
-  const entries =
-    (await args.store.messages?.({
-      streamId: args.streamId,
-      fingerprint,
-      limit: args.last,
-    })) ?? []
-  const messages = await messagesFrom({
+  const projected = await messagesFrom({
     store: args.store,
     streamId: args.streamId,
     fingerprint,
     entries,
     options,
   })
-  const last = entries.at(-1)
   return {
-    messages,
+    messages: projected.messages.slice(-args.last),
     resumeFrom: resumeTokenOf({
-      position: last?.position ?? 0,
-      rowCursor: last?.rowCursor ?? 0,
+      position: projected.anchor.position,
+      rowCursor: projected.anchor.rowCursor,
       fingerprint,
     }),
   }
@@ -142,20 +159,20 @@ export const messagesBefore = async (args: {
 }): Promise<UIMessage[]> => {
   const options = args.options ?? {}
   const fingerprint = storeFingerprintOf(options)
-  if (!(await hasIndex({ store: args.store, streamId: args.streamId, fingerprint }))) {
+  const entries = await coveredEntries({
+    store: args.store,
+    streamId: args.streamId,
+    fingerprint,
+    limit: args.limit,
+    before: args.before,
+  })
+  if (entries.length === 0) {
     const whole = await projectWholeLog({ store: args.store, streamId: args.streamId, options })
     const at = whole.messages.findIndex((message) => message.id === args.before)
     const page = at === -1 ? [] : whole.messages.slice(0, at)
     return page.slice(Math.max(0, page.length - args.limit))
   }
-  const entries =
-    (await args.store.messages?.({
-      streamId: args.streamId,
-      fingerprint,
-      limit: args.limit,
-      before: args.before,
-    })) ?? []
-  return messagesFrom({
+  const projected = await messagesFrom({
     store: args.store,
     streamId: args.streamId,
     fingerprint,
@@ -163,6 +180,7 @@ export const messagesBefore = async (args: {
     options,
     stopAfter: entries.at(-1)?.position,
   })
+  return projected.messages
 }
 
 export { messagesFrom }

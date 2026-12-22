@@ -3,6 +3,7 @@ import type {
   RemoteEventStore,
   StoreAppendArgs,
   StoreAppendResult,
+  StoreCoverage,
   StoreMessageEntry,
   StoreMessageQuery,
   StoreReadArgs,
@@ -48,9 +49,6 @@ const parse = <T>(value: string | undefined): T | undefined => {
   }
 }
 
-const seqOf = (event: { seq?: unknown }): number | undefined =>
-  typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : undefined
-
 /**
  * A stream store over `get`, `set` and `list`. It fits any KV or object store that lists keys in
  * order. Snapshots and message entries are keyed by an inverted row or position, so the newest one
@@ -62,7 +60,8 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
   const client = options.client
   const base = (streamId: string): string => `${root}:${encodeURIComponent(streamId)}`
   const headKey = (streamId: string): string => `${base(streamId)}:head`
-  const seqKey = (streamId: string): string => `${base(streamId)}:seq`
+  const coverageKey = (streamId: string, fingerprint: string): string =>
+    `${base(streamId)}:coverage:${fingerprint}`
   const rowKey = (streamId: string, cursor: number): string =>
     `${base(streamId)}:row:${pad(cursor)}`
   const idKey = (streamId: string, id: string): string =>
@@ -113,14 +112,6 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
       found.set(row.id, cursor)
     }
     if (cursor !== head) await client.set(headKey(args.streamId), String(cursor))
-    const held = parse<number>(await client.get(seqKey(args.streamId)))
-    let lastSeq = held
-    for (const row of rows) {
-      const seq = seqOf(row.event)
-      if (seq !== undefined && (lastSeq === undefined || seq > lastSeq)) lastSeq = seq
-    }
-    if (lastSeq !== held && lastSeq !== undefined)
-      await client.set(seqKey(args.streamId), String(lastSeq))
     const stored: RemoteStoredEvent[] = args.rows.map((row) => ({
       cursor: found.get(row.id) ?? cursor,
       event: row.event as RemoteEvent,
@@ -147,7 +138,6 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
     append,
     read,
     head: async ({ streamId }) => headOf(streamId),
-    lastSeq: async ({ streamId }) => parse<number>(await client.get(seqKey(streamId))),
     putSnapshot: async (snapshot) => {
       await client.set(snapKey(snapshot), JSON.stringify(snapshot))
     },
@@ -207,5 +197,13 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
       }
       return entries.reverse()
     },
+    putCoverage: async (coverage: StoreCoverage) => {
+      const key = coverageKey(coverage.streamId, coverage.fingerprint)
+      const held = parse<number>(await client.get(key))
+      if (held === undefined || coverage.rowCursor > held)
+        await client.set(key, String(coverage.rowCursor))
+    },
+    coverage: async ({ streamId, fingerprint }) =>
+      parse<number>(await client.get(coverageKey(streamId, fingerprint))),
   }
 }
