@@ -44,7 +44,9 @@ export const sqlEventStore = (options: SqlEventStoreOptions): RemoteEventStore =
   const read = async (args: StoreReadArgs): Promise<StoreReadResult> => {
     await boot()
     const rows = await query(
-      `SELECT cursor, event, MAX(cursor) OVER () AS head FROM ${tables.row}
+      `SELECT cursor, event,
+         (SELECT COALESCE(MAX(h.cursor), 0) FROM ${tables.row} AS h WHERE h.stream_id = ${tables.row}.stream_id) AS head
+       FROM ${tables.row}
        WHERE stream_id = ${shape.param(1)} AND cursor > ${shape.param(2)}
        ORDER BY cursor ASC LIMIT ${shape.param(3)}`,
       [args.streamId, args.after, args.limit ?? 1000],
@@ -86,6 +88,10 @@ export const sqlEventStore = (options: SqlEventStoreOptions): RemoteEventStore =
     messages: async (queryArgs) => {
       await boot()
       return projections.messages(queryArgs)
+    },
+    messageAt: async (queryArgs) => {
+      await boot()
+      return projections.messageAt(queryArgs)
     },
     putCoverage: async (coverage) => {
       await boot()

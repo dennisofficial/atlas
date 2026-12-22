@@ -22,7 +22,8 @@ const mismatch = (what: string): never => {
 /**
  * Parse stored rows into the record log. With `after` set, the first row's own `prevHash` seeds the
  * chain and every later stored link and sequence must agree with it, so damage is reported instead
- * of repaired. Rows from a log written before `prevHash` existed are chained as they always were.
+ * of repaired. The chain is validated on the stored rows, so a row the current schema does not know
+ * still advances it; a row written before `prevHash` existed is chained as it always was.
  */
 export const recordLogOf = (args: {
   schema: z.ZodType<RecordEvent>
@@ -44,10 +45,10 @@ export const recordLogOf = (args: {
         mismatch(`sequence ${String(seq)} where ${String(nextSeq)} was expected`)
       if (seq !== undefined) nextSeq = seq + 1
     }
-    const parsed = args.schema.safeParse({ ...event, epoch: 0, prevHash })
-    if (!parsed.success) continue
-    log.push(parsed.data)
-    prevHash = chainHash(parsed.data)
+    const record = { ...event, epoch: 0, prevHash } as RecordEvent
+    const parsed = args.schema.safeParse(record)
+    if (parsed.success) log.push(parsed.data)
+    prevHash = chainHash(record)
   }
   return log
 }

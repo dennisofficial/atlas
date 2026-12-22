@@ -106,7 +106,7 @@ test('a sunk log resumes from the checkpoint its runtime kept, not from a server
   await first.flush()
   expect(first.stats().cursor).toBe(2)
   await first.close()
-  expect(kept.values.get('s:durable-sink')).toBe('2')
+  expect(kept.values.get('s:durable-sink:https://x.test/events')).toBe('2')
   const restarted = durableEventSink({
     ...options,
     fetch: (async () => {

@@ -42,6 +42,8 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           ...authMembers,
           url: 'The absolute URL that receives the batches.',
           streamId: 'One live stream: a thread id or a run id.',
+          sinkId:
+            'A stable name for the receiver when the checkpoint must survive a URL change. The default checkpoint key is the URL.',
           agent:
             'The agent whose durable log is the record. Its `history()` rows are what the server keeps, and its runtime’s `checkpoint` keeps the acknowledged cursor.',
           startCursor:

@@ -125,6 +125,7 @@ const handleChunk = (args: {
       return []
     }
     state.calls.add(callId)
+    state.opened.add(callId)
     state.known.set(callId, { name: chunk.name, input: chunk.input })
     return toolChunks({
       callId,

@@ -1,6 +1,7 @@
 import type {
   StoreCoverage,
   StoreLatestSnapshotQuery,
+  StoreMessageAtQuery,
   StoreMessageEntry,
   StoreMessageQuery,
   StoreSnapshot,
@@ -42,8 +43,14 @@ export const projectionsOf = (deps: ProjectionDeps) => {
       const rows = await query(
         `SELECT * FROM ${tables.snapshot}
          WHERE stream_id = ${p(1)} AND fingerprint = ${p(2)}
-           AND row_cursor = ${p(3)} AND position = ${p(4)} LIMIT 1`,
-        [queryArgs.streamId, queryArgs.fingerprint, queryArgs.rowCursor, queryArgs.position],
+           AND kind = ${p(3)} AND row_cursor = ${p(4)} AND position = ${p(5)} LIMIT 1`,
+        [
+          queryArgs.streamId,
+          queryArgs.fingerprint,
+          'start',
+          queryArgs.rowCursor,
+          queryArgs.position,
+        ],
       )
       const record = rows[0]
       return record === undefined ? undefined : snapshotOf(record)
@@ -72,6 +79,15 @@ export const projectionsOf = (deps: ProjectionDeps) => {
         ],
       )
     },
+    messageAt: async (queryArgs: StoreMessageAtQuery) => {
+      const rows = await query(
+        `SELECT * FROM ${tables.message}
+         WHERE stream_id = ${p(1)} AND fingerprint = ${p(2)} AND message_id = ${p(3)} LIMIT 1`,
+        [queryArgs.streamId, queryArgs.fingerprint, queryArgs.messageId],
+      )
+      const record = rows[0]
+      return record === undefined ? undefined : messageOf(record)
+    },
     messages: async (queryArgs: StoreMessageQuery) => {
       const before =
         queryArgs.before === undefined
@@ -84,6 +100,7 @@ export const projectionsOf = (deps: ProjectionDeps) => {
                 [queryArgs.streamId, queryArgs.fingerprint, queryArgs.before],
               )
             )[0]
+      if (queryArgs.before !== undefined && before === undefined) return []
       const boundary = before === undefined ? '' : `AND position < ${p(3)}`
       const params: SqlValue[] = [
         queryArgs.streamId,

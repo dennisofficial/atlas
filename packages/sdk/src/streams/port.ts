@@ -85,12 +85,18 @@ export type StoreMessageQuery = {
   before?: string | undefined
 }
 
+export type StoreMessageAtQuery = {
+  streamId: string
+  fingerprint: string
+  messageId: string
+}
+
 /**
  * The few operations any database, KV or object store can answer. Everything above this port — rows,
  * snapshots, paging, tokens — lives in the SDK, so every adapter behaves the same.
  *
- * `putSnapshot`, `snapshotAt`, `latestSnapshot`, `putMessage`, `messages`, `putCoverage` and
- * `coverage` are optional. Without them the SDK reads the whole log, which is the behaviour of a
+ * `putSnapshot`, `snapshotAt`, `latestSnapshot`, `putMessage`, `messages`, `messageAt`, `putCoverage`
+ * and `coverage` are optional. Without them the SDK reads the whole log, which is the behaviour of a
  * store that only appends and reads.
  */
 export type RemoteEventStore = {
@@ -105,6 +111,8 @@ export type RemoteEventStore = {
   latestSnapshot?(query: StoreLatestSnapshotQuery): Promise<StoreSnapshot | undefined>
   putMessage?(entry: StoreMessageEntry): Promise<void>
   messages?(query: StoreMessageQuery): Promise<readonly StoreMessageEntry[]>
+  /** One message entry by id, or `undefined` when the projection has not indexed it. */
+  messageAt?(query: StoreMessageAtQuery): Promise<StoreMessageEntry | undefined>
   /** Record the highest row whose message entries are complete. */
   putCoverage?(coverage: StoreCoverage): Promise<void>
   /** The highest row whose message entries are complete, or `undefined` when none are. */

@@ -3,8 +3,6 @@ import type {
   RemoteEventStore,
   StoreAppendArgs,
   StoreAppendResult,
-  StoreCoverage,
-  StoreLatestSnapshotQuery,
   StoreMessageEntry,
   StoreMessageQuery,
   StoreReadArgs,
@@ -112,7 +110,10 @@ const insertSnapshot = (stream: Stream, snapshot: StoreSnapshot): void => {
     const current = list[index]
     if (current === undefined || current.rowCursor !== snapshot.rowCursor) break
     stream.examined += 1
-    if (current.position === snapshot.position) {
+    if (
+      current.position === snapshot.position &&
+      (current.kind ?? 'start') === (snapshot.kind ?? 'start')
+    ) {
       list[index] = snapshot
       return
     }
@@ -155,13 +156,16 @@ const snapshotAt = (args: {
       args.stream.examined += 1
     },
   })
+  let fallback: StoreSnapshot | undefined
   for (let index = at; index < list.length; index += 1) {
     const current = list[index]
-    if (current === undefined || current.rowCursor !== args.query.rowCursor) return undefined
+    if (current === undefined || current.rowCursor !== args.query.rowCursor) break
     args.stream.examined += 1
-    if (current.position === args.query.position) return current
+    if (current.position !== args.query.position) continue
+    if ((current.kind ?? 'start') === 'start') return current
+    fallback = current
   }
-  return undefined
+  return fallback
 }
 
 const insertMessage = (stream: Stream, entry: StoreMessageEntry): void => {
@@ -237,6 +241,12 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
     },
     messages: async (query) =>
       structuredClone(messagesOf({ stream: streamOf(streams, query.streamId), query })),
+    messageAt: async (query) => {
+      const found = streamOf(streams, query.streamId)
+        .messageIds.get(query.fingerprint)
+        ?.get(query.messageId)
+      return found === undefined ? undefined : structuredClone(found)
+    },
     putCoverage: async (coverage) => {
       const stream = streamOf(streams, coverage.streamId)
       const held = stream.coverage.get(coverage.fingerprint)
@@ -253,79 +263,6 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
   }
 }
 
-/** A store whose operations count how many rows and index entries they touched, for the cost model. */
-export const countingEventStore = (
-  inner: RemoteEventStore,
-): RemoteEventStore & { rowsRead(): number; resetRowsRead(): void } => {
-  let read = 0
-  const examined =
-    typeof (inner as { examinedRows?: unknown }).examinedRows === 'function'
-      ? (inner as unknown as { examinedRows: () => number }).examinedRows
-      : undefined
-  const measure = async <T>(fn: () => Promise<T>, fallback: () => number): Promise<T> => {
-    const before = examined?.() ?? 0
-    const value = await fn()
-    read += examined === undefined ? fallback() : examined() - before
-    return value
-  }
-  const counted: RemoteEventStore = {
-    ...inner,
-    append: (args) => inner.append(args),
-    read: (args) =>
-      measure(
-        () => inner.read(args),
-        () => args.limit ?? 1000,
-      ),
-    ...(inner.head === undefined
-      ? {}
-      : { head: (args: { streamId: string }) => inner.head!(args) }),
-    ...(inner.putSnapshot === undefined
-      ? {}
-      : { putSnapshot: (snapshot: StoreSnapshot) => inner.putSnapshot!(snapshot) }),
-    ...(inner.snapshotAt === undefined
-      ? {}
-      : {
-          snapshotAt: (query: StoreSnapshotQuery) =>
-            measure(
-              () => inner.snapshotAt!(query),
-              () => 1,
-            ),
-        }),
-    ...(inner.latestSnapshot === undefined
-      ? {}
-      : {
-          latestSnapshot: (query: StoreLatestSnapshotQuery) =>
-            measure(
-              () => inner.latestSnapshot!(query),
-              () => 1,
-            ),
-        }),
-    ...(inner.putMessage === undefined
-      ? {}
-      : { putMessage: (entry: StoreMessageEntry) => inner.putMessage!(entry) }),
-    ...(inner.messages === undefined
-      ? {}
-      : {
-          messages: (query: StoreMessageQuery) =>
-            measure(
-              () => inner.messages!(query),
-              () => query.limit,
-            ),
-        }),
-    ...(inner.putCoverage === undefined
-      ? {}
-      : { putCoverage: (coverage: StoreCoverage) => inner.putCoverage!(coverage) }),
-    ...(inner.coverage === undefined
-      ? {}
-      : {
-          coverage: (args: { streamId: string; fingerprint: string }) =>
-            measure(
-              () => inner.coverage!(args),
-              () => 1,
-            ),
-        }),
-  }
-  return Object.assign(counted, { rowsRead: () => read, resetRowsRead: () => (read = 0) })
-}
+export { countingEventStore } from './counting'
 
 export type { StoreRow }

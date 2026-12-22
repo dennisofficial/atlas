@@ -11,6 +11,11 @@ export type DurableEventSinkOptions = RemoteAuth &
     /** One live stream: a thread id or a run id. */
     streamId: string
     /**
+     * A stable name for this receiver when its acknowledgement should survive a URL change. The
+     * default checkpoint key is the URL, so two sinks to different URLs never share a cursor.
+     */
+    sinkId?: string | undefined
+    /**
      * The agent whose durable log is the record. Its `history({ after })` rows are what to keep, and
      * a runtime with `checkpoint` keeps the acknowledged cursor next to that same log.
      */

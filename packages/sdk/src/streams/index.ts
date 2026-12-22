@@ -8,6 +8,7 @@ export {
   type StoreCapabilities,
   type StoreCoverage,
   type StoreLatestSnapshotQuery,
+  type StoreMessageAtQuery,
   type StoreMessageEntry,
   type StoreMessageQuery,
   type StoreReadArgs,

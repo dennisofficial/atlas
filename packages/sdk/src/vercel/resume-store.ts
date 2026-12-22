@@ -8,7 +8,6 @@ export {
 } from './resume-projection'
 export {
   messagesBefore,
-  messagesFrom,
   resumePointOfStore,
   type StoreResumePoint,
 } from './resume-pages'

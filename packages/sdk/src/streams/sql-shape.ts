@@ -51,7 +51,7 @@ export const schemaOf = (tables: SqlTables): readonly string[] => [
     position BIGINT NOT NULL,
     chunk_count BIGINT NOT NULL,
     state TEXT NOT NULL,
-    PRIMARY KEY (stream_id, fingerprint, row_cursor, position)
+    PRIMARY KEY (stream_id, fingerprint, row_cursor, position, kind)
   )`,
   `CREATE TABLE IF NOT EXISTS ${tables.message} (
     stream_id VARCHAR(255) NOT NULL,

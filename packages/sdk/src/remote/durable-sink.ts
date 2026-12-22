@@ -47,6 +47,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const epoch = crypto.randomUUID()
   let timer: unknown = null
   let inflight: Promise<void> | null = null
+  let checkpointWrite: Promise<void> = Promise.resolve()
   let stopping = false
   let closed = false
   let dirty = false
@@ -78,7 +79,11 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   }
 
   const remember = (value: number): void => {
-    checkpoint?.write(value).catch(() => undefined)
+    if (checkpoint === undefined) return
+    checkpointWrite = checkpointWrite
+      .catch(() => undefined)
+      .then(() => checkpoint.write(value))
+      .catch(() => undefined)
   }
 
   const clearScheduled = (): void => {
@@ -232,9 +237,11 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
 
   const flush = (): Promise<void> => {
     if (inflight !== null) return inflight
-    inflight = drain().finally(() => {
-      inflight = null
-    })
+    inflight = drain()
+      .then(() => checkpointWrite)
+      .finally(() => {
+        inflight = null
+      })
     return inflight
   }
 
@@ -273,6 +280,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
           handle = setTimeout(resolve, timeoutMs)
         })
         await Promise.race([flush(), deadline])
+        await Promise.race([checkpointWrite, deadline])
         if (handle !== undefined) clearTimeout(handle)
       }
       closed = true

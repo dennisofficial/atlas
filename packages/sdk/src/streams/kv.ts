@@ -71,7 +71,7 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
   const snapKey = (snapshot: StoreSnapshot): string =>
     `${snapPrefix(snapshot.streamId, snapshot.fingerprint)}${pad(inverted(snapshot.rowCursor))}:${pad(
       inverted(snapshot.position),
-    )}`
+    )}:${snapshot.kind ?? 'start'}`
   const messagePrefix = (streamId: string, fingerprint: string): string =>
     `${base(streamId)}:msg:${fingerprint}:`
   const messageKey = (entry: StoreMessageEntry): string =>
@@ -147,6 +147,7 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
           snapKey({
             streamId: query.streamId,
             fingerprint: query.fingerprint,
+            kind: 'start',
             rowCursor: query.rowCursor,
             position: query.position,
             chunkCount: 0,
@@ -171,6 +172,24 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
       await client.set(
         messageIdKey(entry.streamId, entry.fingerprint, entry.messageId),
         String(entry.position),
+      )
+    },
+    messageAt: async (query) => {
+      const position = await client.get(
+        messageIdKey(query.streamId, query.fingerprint, query.messageId),
+      )
+      if (position === undefined) return undefined
+      return parse<StoreMessageEntry>(
+        await client.get(
+          messageKey({
+            streamId: query.streamId,
+            fingerprint: query.fingerprint,
+            messageId: query.messageId,
+            rowCursor: 0,
+            position: Number(position),
+            chunkCount: 0,
+          }),
+        ),
       )
     },
     messages: async (query: StoreMessageQuery) => {

@@ -10,6 +10,7 @@ const storeMembers = {
   latestSnapshot: 'Read the newest snapshot at or before a row cursor.',
   putMessage: 'Store one message entry in projection order.',
   messages: 'Read message entries, newest last, optionally before a message id.',
+  messageAt: 'Read one message entry by id, or `undefined` when it is not indexed.',
   putCoverage: 'Record the highest row whose message entries are complete.',
   coverage: 'The highest row whose message entries are complete, or `undefined`.',
 }
@@ -130,6 +131,15 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
           fingerprint: 'The projection hash.',
           limit: 'At most this many entries.',
           before: 'Return entries that began before this message id.',
+        },
+      },
+      {
+        name: 'StoreMessageAtQuery',
+        summary: 'One message entry by id, for the boundary a scroll-back page stops at.',
+        members: {
+          streamId: 'The stream.',
+          fingerprint: 'The projection hash.',
+          messageId: 'The AI SDK message id.',
         },
       },
       {
@@ -256,6 +266,7 @@ const REMOTE_STORE_NAMES = new Set([
   'StoreLatestSnapshotQuery',
   'StoreMessageEntry',
   'StoreMessageQuery',
+  'StoreMessageAtQuery',
   'StoreCoverage',
   'StoreCapabilities',
   'capabilitiesOf',
