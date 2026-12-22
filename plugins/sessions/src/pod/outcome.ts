@@ -1,7 +1,4 @@
-import type { ToolOutcome } from '@dltech/atlas-core'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
+import { messageOf, type ToolOutcome } from '@dltech/atlas-core'
 
 export const sessionsRefusal = (error: unknown): ToolOutcome => ({
   ok: false,

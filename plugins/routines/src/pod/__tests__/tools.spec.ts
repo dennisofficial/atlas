@@ -138,6 +138,19 @@ describe('the routine tool', () => {
     }
   })
 
+  it('stringifies a thrown value that is not an Error', async () => {
+    const routines = fakeRoutines()
+    const port = {
+      ...routines.port,
+      list: async () => {
+        throw { message: REFUSAL }
+      },
+    }
+    const outcome = await invoke({ ctx: rig(port).ctx, input: { action: 'list' } })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toBe('[object Object]')
+  })
+
   it('run carries the not-found reason through', async () => {
     const { ctx } = rig()
     const outcome = await invoke({ ctx, input: { action: 'run', routineId: 'gone' } })

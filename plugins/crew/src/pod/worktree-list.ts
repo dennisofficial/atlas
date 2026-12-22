@@ -1,5 +1,6 @@
 import {
   EToolEffect,
+  messageOf,
   SchemaTool,
   TAKES_NO_PATHS,
   type ToolOutcome,
@@ -61,7 +62,7 @@ export class WorktreeListTool extends SchemaTool<typeof inputSchema> {
           .join('\n'),
       }
     } catch (error) {
-      return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+      return { ok: false, reason: messageOf(error) }
     }
   }
 }

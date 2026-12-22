@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import type { ActiveWorktree, RecordEvent } from '@dltech/atlas-core'
+import { type ActiveWorktree, messageOf, type RecordEvent } from '@dltech/atlas-core'
 import type {
   PodWorktrees,
   WorktreeEntryInfo,
@@ -15,9 +15,6 @@ export const MAX_WORKTREE_NAME_LENGTH = 64
 export type Plan =
   | { ok: true; entry: WorktreeEntryInfo; text: string }
   | { ok: false; reason: string }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const nameComplaint = (name: string): string | undefined => {
   if (name.length > MAX_WORKTREE_NAME_LENGTH) {

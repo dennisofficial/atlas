@@ -169,4 +169,14 @@ describe('archive_session', () => {
 
     expect(outcome).toEqual({ ok: false, reason: 'the control plane is unreachable' })
   })
+
+  it('stringifies a thrown value that is not an Error', async () => {
+    const { port } = fakeSessions(async () => {
+      throw { message: 'the control plane is unreachable' }
+    })
+
+    const outcome = await invoke({ sessions: port, input: { sessionId: 'p1' } })
+
+    expect(outcome).toEqual({ ok: false, reason: '[object Object]' })
+  })
 })

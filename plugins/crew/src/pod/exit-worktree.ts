@@ -1,6 +1,7 @@
 import {
   EWorktreeExit,
   EToolEffect,
+  messageOf,
   SchemaTool,
   TOUCHES_PATHS_IT_CANNOT_NAME,
   type ToolOutcome,
@@ -42,9 +43,6 @@ const removeRefusalOf = (args: { path: string; state: WorktreeState }): string |
   }
   return undefined
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export class ExitWorktreeTool extends SchemaTool<typeof inputSchema> {
   readonly name = 'exit_worktree'

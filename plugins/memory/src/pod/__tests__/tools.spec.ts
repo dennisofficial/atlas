@@ -87,7 +87,23 @@ describe('the memory tool', () => {
       input: { action: 'edit', ...address, old: 'Bun', new: 'Deno', revision: 7 },
     })
     expect(refused.ok).toBe(false)
-    expect(textOf(refused)).toContain('read it again')
+    expect(textOf(refused)).toBe('memory is at revision 1, not 7; read it again')
+  })
+
+  it('stringifies a thrown value that is not an Error', async () => {
+    const port = {
+      ...fakeMemory().port,
+      read: async () => {
+        throw { message: 'the memory store is unreachable' }
+      },
+    }
+    const outcome = await invoke({
+      ctx: rig(port).ctx,
+      name: 'memory',
+      input: { action: 'read', ...address },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toBe('[object Object]')
   })
 
   it('delete forgets it, and refuses one that is gone', async () => {
