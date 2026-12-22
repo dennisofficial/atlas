@@ -95,7 +95,9 @@ const appendTo = (stream: Stream, rows: readonly StoreRow[]): StoreAppendResult 
 const readFrom = (stream: Stream, args: StoreReadArgs): StoreReadResult => {
   const limit = args.limit ?? 1000
   const start = firstAfter(stream, args.after)
-  return { rows: stream.rows.slice(start, start + limit), head: headOf(stream) }
+  const rows = stream.rows.slice(start, start + limit)
+  stream.examined += rows.length
+  return { rows, head: headOf(stream) }
 }
 
 const insertSnapshot = (stream: Stream, snapshot: StoreSnapshot): void => {

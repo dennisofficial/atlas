@@ -23,18 +23,25 @@ const row = (seq: number, type: string, runId: string, extra: Record<string, unk
 })
 
 const log = () => {
-  const rows = [row(1, 'tool-called', 'filler', { name: 'bash', callId: 'c1', input: {} })]
+  const rows = [row(1, 'tool-called', 'filler', { name: 'bash', callId: 'c-filler', input: {} })]
   let seq = 1
-  const filler = TOTAL - 1 - MESSAGES * (PER_MESSAGE + 1)
+  const filler = TOTAL - 1 - MESSAGES * (PER_MESSAGE * 2 + 1)
   for (let index = 0; index < filler; index += 1)
     rows.push(
-      row((seq += 1), 'tool-result', 'filler', { name: 'bash', callId: 'c1', output: 'ok' }),
+      row((seq += 1), 'tool-result', 'filler', {
+        name: 'bash',
+        callId: 'c-filler',
+        output: 'ok',
+      }),
     )
   for (let message = 0; message < MESSAGES; message += 1) {
     const runId = `m${String(message)}`
+    const callId = `c-${runId}`
     rows.push(row((seq += 1), 'assistant-said', runId, { parts: [{ type: 'text', text: runId }] }))
-    for (let index = 0; index < PER_MESSAGE; index += 1)
-      rows.push(row((seq += 1), 'tool-result', runId, { name: 'bash', callId: 'c1', output: 'ok' }))
+    for (let index = 0; index < PER_MESSAGE; index += 1) {
+      rows.push(row((seq += 1), 'tool-called', runId, { name: 'bash', callId, input: {} }))
+      rows.push(row((seq += 1), 'tool-result', runId, { name: 'bash', callId, output: 'ok' }))
+    }
   }
   return rows
 }
@@ -46,7 +53,7 @@ await appendProjection({ store, streamId, rows: log(), options })
 store.resetRowsRead()
 const reload = await resumePointOfStore({ store, streamId, last: 10, options })
 if (reload.messages.length !== 10)
-  throw new Error(`reload drew ${String(reload.messages.length)} messages`)
+  throw new Error(`reload drew ${String(reload.messages.length)} of 10 messages`)
 const textOf = (message: (typeof reload.messages)[number]): string =>
   message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
 const last = reload.messages.at(-1)

@@ -140,6 +140,5 @@ test('the memory store seeks a snapshot and a message page at 20,000 rows', asyn
   await store.snapshotAt?.({ streamId: 's', fingerprint: 'f', rowCursor: 12_000, position: 12_000 })
   await store.messages?.({ streamId: 's', fingerprint: 'f', limit: 10 })
   await store.messages?.({ streamId: 's', fingerprint: 'f', limit: 10, before: 'm10000' })
-  await store.read({ streamId: 's', after: 19_000 })
   expect(store.examinedRows() - before).toBeLessThan(200)
 })

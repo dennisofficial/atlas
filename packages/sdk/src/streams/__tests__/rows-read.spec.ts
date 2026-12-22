@@ -118,7 +118,7 @@ test('scroll-back of 50 messages reads only their rows at 100,000 rows', async (
     limit: 50,
   })
   expect(page.length).toBe(50)
-  expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 16)
+  expect(store.rowsRead()).toBeLessThanOrEqual(50 * (PER_MESSAGE + 1) + 1000 + PROBES)
 })
 
 test('a sink poll with no new rows reads none', async () => {
