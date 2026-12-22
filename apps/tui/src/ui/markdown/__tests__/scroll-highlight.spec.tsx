@@ -2,7 +2,8 @@ import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
-import { CONTENT_PADDING, gutterWidth } from '../fenced-block'
+import { PANEL_PAD } from '../../components/panel'
+import { gutterWidth } from '../fenced-block'
 import { MarkdownView } from '../markdown-view'
 import { grammarsReady, teardown } from './harness'
 
@@ -23,7 +24,7 @@ const HEIGHT = 12
 const LINE = `export const wide: string = ${"'chunk'.concat(".repeat(12)}'end');`
 const FENCE = ['```ts', LINE, '```'].join('\n')
 
-const CELLS_BEFORE_CODE = 1 + CONTENT_PADDING + gutterWidth(LINE)
+const CELLS_BEFORE_CODE = 1 + PANEL_PAD + gutterWidth(LINE)
 
 const CELLS_AFTER_CODE = 8
 
