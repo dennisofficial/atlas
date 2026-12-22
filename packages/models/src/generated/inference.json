@@ -491,8 +491,8 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.45,
-      "outputPerMillion": 1.8
+      "inputPerMillion": 0.5,
+      "outputPerMillion": 2
     },
     "effort": {
       "off": "none",
@@ -919,6 +919,24 @@
       "low": "low",
       "high": "high",
       "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "google/gemma-4-26b-a4b-it"
+    },
+    "label": "google/gemma-4-26b-a4b-it",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 235929,
+    "cost": {
+      "inputPerMillion": 0.08,
+      "outputPerMillion": 0.24
     }
   },
   {
@@ -1670,8 +1688,8 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.35,
-      "outputPerMillion": 6.75
+      "inputPerMillion": 1.41,
+      "outputPerMillion": 7.087
     },
     "effort": {
       "off": "none",
@@ -1720,14 +1738,50 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 1.08,
-      "outputPerMillion": 5.4
+      "inputPerMillion": 1.128,
+      "outputPerMillion": 5.6696
     },
     "effort": {
       "off": "none",
       "low": "low",
       "high": "high",
       "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "qwen/qwen3.6-35b-a3b"
+    },
+    "label": "qwen/qwen3.6-35b-a3b",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 235929,
+    "cost": {
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 0.88
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "qwen/qwen4-35b-a3b"
+    },
+    "label": "qwen/qwen4-35b-a3b",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.035,
+      "outputPerMillion": 0.24
     }
   },
   {

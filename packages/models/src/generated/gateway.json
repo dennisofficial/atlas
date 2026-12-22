@@ -6040,17 +6040,17 @@
     },
     "label": "Tencent Hy4",
     "api": "ai-gateway",
-    "contextWindow": 1024000,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text",
       "image"
     ],
-    "maxOutputTokens": 64000,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.417,
-      "outputPerMillion": 1.2505,
-      "cacheReadPerMillion": 0.021
+      "inputPerMillion": 0.834,
+      "outputPerMillion": 2.501,
+      "cacheReadPerMillion": 0.042
     },
     "effort": {
       "off": "none",
@@ -6180,6 +6180,62 @@
       "inputPerMillion": 0.45,
       "outputPerMillion": 1.2,
       "cacheReadPerMillion": 0.1
+    },
+    "effort": {
+      "off": "none",
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "upstage/solar-mini-4.5"
+    },
+    "label": "Solar Mini 4.5",
+    "api": "ai-gateway",
+    "contextWindow": 524288,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 0.03,
+      "outputPerMillion": 0.12,
+      "cacheReadPerMillion": 0.003
+    },
+    "effort": {
+      "off": "none",
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "upstage/solar-pro-4"
+    },
+    "label": "Solar Pro 4",
+    "api": "ai-gateway",
+    "contextWindow": 524288,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.03
     },
     "effort": {
       "off": "none",

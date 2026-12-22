@@ -1130,8 +1130,8 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.888188,
-      "outputPerMillion": 1.5082,
+      "inputPerMillion": 0.802754,
+      "outputPerMillion": 1.5581,
       "cacheReadPerMillion": 0.2
     },
     "effort": {
@@ -1256,11 +1256,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 384000,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.034,
-      "outputPerMillion": 0.46,
-      "cacheReadPerMillion": 0.009
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
@@ -1820,10 +1820,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0.08,
-      "outputPerMillion": 0.16
+      "outputPerMillion": 0.45,
+      "cacheReadPerMillion": 0.04
     }
   },
   {
@@ -1971,25 +1972,6 @@
       "off": "none",
       "low": "low",
       "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "inclusionai/ling-3.0-flash"
-    },
-    "label": "Ling 3.0 Flash",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 32768,
-    "cost": {
-      "inputPerMillion": 0.021,
-      "outputPerMillion": 0.063,
-      "cacheReadPerMillion": 0.0042
     }
   },
   {
@@ -3063,25 +3045,6 @@
     "cost": {
       "inputPerMillion": 0.6,
       "outputPerMillion": 2.4,
-      "cacheReadPerMillion": 0.012
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "nvidia/nemotron-3-nano-30b-a3b"
-    },
-    "label": "Nemotron 3 Nano 30B A3B",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 262144,
-    "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 0.24,
       "cacheReadPerMillion": 0.012
     }
   },
@@ -6584,11 +6547,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 0.966,
-      "outputPerMillion": 3.036,
-      "cacheReadPerMillion": 0.1794
+      "inputPerMillion": 1.25,
+      "outputPerMillion": 4,
+      "cacheReadPerMillion": 0.2
     }
   },
   {
@@ -7010,11 +6973,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.034,
-      "outputPerMillion": 0.46,
-      "cacheReadPerMillion": 0.009
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
