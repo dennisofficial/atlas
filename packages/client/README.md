@@ -480,6 +480,10 @@ The headless client library that web, the TUI and the mobile app share.
   first tool call ID) when available. A held ending sets the member's final status and `endedAt` immediately.
   `SpawnItem.files` updates from `agent-files-changed` while the sub-agent runs. The ending supplies the final counts.
   Use `lifecycle` to supply events that compaction hid from the window.
+  `SpawnItem.spans` holds one `WorkSpan` (`{ startedAt, endedAt? }`) per run: the spawn opens the first, an ending closes it, and a restart after an ending (a reused sub-agent) opens the next. A restart without an ending, such as a host resume, keeps the open run. `spawnElapsedOf` sums the runs, so the clock leaves out the time a reused sub-agent sat idle.
+- `spawnSpansOf(item)`, `workIntervalsOf({ spans, now, running })`, `coveredMsOf(intervals)`,
+  `workRunStartOf({ spans, at })`, `spawnWorkIntervalsOf({ item, now })`, `WorkSpan`, `WorkInterval`:
+  the work-time helpers. `spawnSpansOf` falls back to one span from `at` to `endedAt` for an item without `spans`. `coveredMsOf` counts the time any interval covers once. `workRunStartOf` gives the start of the run a report at `at` belongs to.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,
   `sameSpawnGroup(args)`, `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every
@@ -487,7 +491,7 @@ The headless client library that web, the TUI and the mobile app share.
   The detail shows the first nonempty report line. A live member without a report uses the brief. A failed member shows the error.
 - A single spawn also forms a group. Without `groupOf`, consecutive spawns share a group.
   With `groupOf`, adjacent spawns share a group only if both have the same defined group ID.
-  The summary counts each tone and measures the span from the first start to the last end or to now.
+  The summary counts each tone and measures the time at least one member worked, to now while one runs. Idle gaps between runs are not counted.
 - `shellCardsOf({ events })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
   background shells that draw in the card. It walks the depth-0 events' shell lifecycles, so a
   shell with no ending is `docked` and ticking, including a shell waiting for input; a lost shell
@@ -500,6 +504,7 @@ The headless client library that web, the TUI and the mobile app share.
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
   one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
   Multiple members show counts by kind, such as `2 sub-agents, 1 shell`. The card shows failure only after all members stop.
+  `spanMs` is the time at least one member worked, as in `spawnGroupSummaryOf`.
 - `backgroundRunsOf({ rows, kindOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. The transcript keeps the order of the timeline: a finished sub-agent or shell card, a report and every other boundary is its own run at the point where it happened, so the agent's next output follows it. Classify a settled row that may outlive the reply, such as a clean shell ending, as `EBackgroundRow.Settled`: it joins the run of the reply it follows, and that run folds to hide it. Each group keeps the original `rows` for expansion. A settled row after a boundary belongs to the run that follows.
 - `spawnDockOf({ items })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps only active members, oldest first. `landedIds` includes all finished members, even before a group wakes the parent.
   Neither list includes teammates. Both caps default to five. `spawnCapOf` keeps every active member and the first `shown` settled members.

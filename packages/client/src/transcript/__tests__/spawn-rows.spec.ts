@@ -247,7 +247,7 @@ describe('spawnGroupSummaryOf', () => {
     expect(summary.running).toBe(false)
   })
 
-  it('measures the settled span from the earliest start to the latest end', () => {
+  it('leaves out the gap where no member was working', () => {
     const summary = spawnGroupSummaryOf({
       items: [
         itemOf({ status: EAgentStatus.Finished, at: at(2), endedAt: at(5) }),
@@ -255,7 +255,7 @@ describe('spawnGroupSummaryOf', () => {
       ],
       now,
     })
-    expect(summary.spanMs).toBe(18_000)
+    expect(summary.spanMs).toBe(13_000)
   })
 
   it('counts the wall clock of parallel members once rather than their sum', () => {
@@ -277,7 +277,7 @@ describe('spawnGroupSummaryOf', () => {
       ],
       now,
     })
-    expect(summary.spanMs).toBe(58_000)
+    expect(summary.spanMs).toBe(56_000)
   })
 
   it('is zero when no member has a parsable start', () => {

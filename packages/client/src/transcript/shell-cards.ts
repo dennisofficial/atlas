@@ -9,7 +9,8 @@ import {
 
 import { shellEndingFailed } from './shell-ended-line'
 import { ESpawnTone, spawnCountsOf, spawnToneOf } from './spawn-rows'
-import type { SpawnItem } from './spawns'
+import { coveredMsOf, workIntervalsOf, type WorkInterval } from './spawn-work'
+import { spawnWorkIntervalsOf, type SpawnItem } from './spawns'
 
 export enum EShellTone {
   Running = 'running',
@@ -119,19 +120,18 @@ const titleOf = (members: readonly CardMember[]): string => {
   return intent.length === 0 ? only.item.agentType : intent
 }
 
-const spanOf = (members: readonly CardMember[], now: number): number => {
-  const starts = members
-    .map((member) => timeOf(member.item.at))
-    .filter((time) => time !== undefined)
-  if (starts.length === 0) return 0
-  const start = Math.min(...starts)
-  if (members.some((member) => cardMemberRunning(member))) return Math.max(0, now - start)
-  const ends = members
-    .map((member) => timeOf(member.item.endedAt))
-    .filter((time) => time !== undefined)
-  if (ends.length === 0) return 0
-  return Math.max(0, Math.max(...ends) - start)
+const memberIntervalsOf = (member: CardMember, now: number): WorkInterval[] => {
+  if (member.kind === ECardMemberKind.Agent) return spawnWorkIntervalsOf({ item: member.item, now })
+  const { at, endedAt } = member.item
+  return workIntervalsOf({
+    spans: at === undefined ? [] : [{ startedAt: at, endedAt }],
+    now,
+    running: member.item.tone === EShellTone.Running,
+  })
 }
+
+const spanOf = (members: readonly CardMember[], now: number): number =>
+  coveredMsOf(members.flatMap((member) => memberIntervalsOf(member, now)))
 
 export const cardMemberRunning = (member: CardMember): boolean =>
   memberToneOf(member) === ESpawnTone.Running

@@ -1,6 +1,7 @@
 import { countedNoun, EAgentStatus, parseRef } from '@dltech/atlas-core'
 
-import type { SpawnItem } from './spawns'
+import { coveredMsOf } from './spawn-work'
+import { spawnWorkIntervalsOf, type SpawnItem } from './spawns'
 
 export enum ESpawnTone {
   Running = 'running',
@@ -160,11 +161,6 @@ const TONE_WORD: Record<ESpawnTone, string> = {
 
 const TONE_ORDER = [ESpawnTone.Running, ESpawnTone.Done, ESpawnTone.Stopped, ESpawnTone.Failed]
 
-const timeOf = (at: string | undefined): number | undefined => {
-  const time = at === undefined ? Number.NaN : Date.parse(at)
-  return Number.isNaN(time) ? undefined : time
-}
-
 export function spawnCountsOf(tones: readonly ESpawnTone[]): string {
   const parts: string[] = []
   for (const tone of TONE_ORDER) {
@@ -175,14 +171,7 @@ export function spawnCountsOf(tones: readonly ESpawnTone[]): string {
 }
 
 function groupSpanMsOf(args: { items: readonly SpawnItem[]; now: number }): number {
-  const starts = args.items.map((item) => timeOf(item.at)).filter((time) => time !== undefined)
-  if (starts.length === 0) return 0
-  const start = Math.min(...starts)
-  const running = args.items.some((item) => spawnToneOf(item.status) === ESpawnTone.Running)
-  if (running) return Math.max(0, args.now - start)
-  const ends = args.items.map((item) => timeOf(item.endedAt)).filter((time) => time !== undefined)
-  if (ends.length === 0) return 0
-  return Math.max(0, Math.max(...ends) - start)
+  return coveredMsOf(args.items.flatMap((item) => spawnWorkIntervalsOf({ item, now: args.now })))
 }
 
 const intentOf = (item: SpawnItem): string => {

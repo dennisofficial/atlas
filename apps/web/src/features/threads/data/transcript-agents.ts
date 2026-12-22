@@ -3,8 +3,11 @@ import {
   redundantEndingIds,
   claimSpawn as claimSpawnShared,
   spawnItemsOf as spawnItemsOfShared,
+  spawnSpansOf,
+  workRunStartOf,
   type SpawnItem as SharedSpawnItem,
   type ToolCall,
+  type WorkSpan,
 } from '@dltech/atlas-client/transcript'
 import {
   attachmentsOf,
@@ -71,9 +74,9 @@ function elapsedBetween(args: { from: string | undefined; to: string }): string 
 
 function reportItemOf(args: {
   event: EventOfType<'agent-reported'> | EventOfType<'agent-ended'>
-  startedAt: ReadonlyMap<string, string | undefined>
+  spans: ReadonlyMap<string, readonly WorkSpan[]>
 }): ReportItem | null {
-  const { event, startedAt } = args
+  const { event, spans } = args
   const base = {
     kind: ETranscriptKind.Report as const,
     id: event.id as string,
@@ -81,7 +84,7 @@ function reportItemOf(args: {
     agentType: event.agentType,
     intent: event.intent,
     elapsed: elapsedBetween({
-      from: startedAt.get(event.agentId),
+      from: workRunStartOf({ spans: spans.get(event.agentId) ?? [], at: event.at }),
       to: event.at,
     }),
     at: event.at,
@@ -114,8 +117,8 @@ function reportItemOf(args: {
 }
 
 export function reportItemsOf(events: readonly Event[]): Map<string, ReportItem> {
-  const startedAt = new Map(
-    spawnItemsOfShared({ events }).map((spawn) => [spawn.agentId, spawn.at]),
+  const spans = new Map(
+    spawnItemsOfShared({ events }).map((spawn) => [spawn.agentId, spawnSpansOf(spawn)]),
   )
   const repeated = redundantEndingIds(events)
   const reports = new Map<string, ReportItem>()
@@ -123,7 +126,7 @@ export function reportItemsOf(events: readonly Event[]): Map<string, ReportItem>
     if (event.type !== 'agent-reported' && event.type !== 'agent-ended') continue
     if (!reachesModel(event)) continue
     if (repeated.has(event.id as string)) continue
-    const item = reportItemOf({ event, startedAt })
+    const item = reportItemOf({ event, spans })
     if (item === null) continue
     reports.set(item.id, item)
   }

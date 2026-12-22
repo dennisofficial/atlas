@@ -274,6 +274,22 @@ describe('agent report items', () => {
     })
   })
 
+  it('measures a report of a reused agent from the run that sent it', () => {
+    const restarted = wire(40, {
+      type: 'agent-restarted',
+      agentId: AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      via: 'message',
+    })
+    const reports = [
+      ...reportItemsOf(
+        eventsFromWire([said(1), spawned(3), ended(5), restarted, ended(46)]),
+      ).values(),
+    ]
+    expect(reports.map((report) => report.elapsed)).toEqual(['2s', '6s'])
+  })
+
   it('shows a teammate report whose spawn happened in another session', () => {
     const rows = rowsOf([
       said(1),
