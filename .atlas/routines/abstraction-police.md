@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Retire remaining v1 serve contracts in `wire`. Live: `EStepEnd` (`step-end-wire.ts`) and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Next candidates: root-only exports with no consumer outside wire (check each of `request-wire`, `compaction-wire`, `diagram-repair-wire`, `context-files-wire`, `mcp-status-wire`, `mention-wire`), and `model-availability-wire`'s `waitEpisodeRefWireSchema` now that the agent snapshot is gone. Check `core/src/attachments/legacy-send-fields.ts`.
+1. Retire remaining v1 serve contracts in `wire`. Live: `EStepEnd` (`step-end-wire.ts`) and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Next: `seqSchema` in `request-wire.ts` has no consumer since compaction went (drop it with its `entry-exports`/`request-payloads` cases and `README.md:27`; #3862 held the README on 2026-12-22), `model-availability-wire`'s `waitEpisodeRefWireSchema` now that the agent snapshot is gone. Check `core/src/attachments/legacy-send-fields.ts`.
 2. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
 3. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
 4. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
@@ -29,6 +29,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-22
+
+- Deleted wire's v1 serve compaction (`compaction-wire.ts`), diagram repair, context file, MCP status and mention contracts, with `mention-wire.spec.ts`. No consumer outside wire; core and `thread-routes-wire` define their own `seqSchema`. `threadIdWireSchema` stays for the composer upload download.
+- Pins (passed on main first): `entry-exports` and `request-payloads`. Mutations: drop the web `request-wire` export (fails 2 entry cases), composer `threadId` as `z.string()` (fails 1). Restored both files byte for byte (sha256 checked).
+- Typechecked every wire dependent: client, api-router, web, mobile, mac, trigger, api.
 
 ### 2026-12-21
 
