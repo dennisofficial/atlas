@@ -25,6 +25,7 @@ import type { CheckpointHeader, ControlPlane } from '@dltech/atlas-control'
 import { nativeChainHash, nativeSha256Hex } from './native-hash'
 import { ERecordLoadPath, type RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
 import { resolveSpilledFacts } from './record-claim-facts'
+import { ContextPrefetch, contextFrom, type ContextRead } from './record-context-prefetch'
 import { readPagesOf } from './record-pages'
 import { readSlicesOf } from './record-slices'
 
@@ -34,6 +35,7 @@ export type ClaimPort = {
   foldVersion: string
   views: readonly PluginViewFold[]
   windowed: boolean
+  prefetchContext?: boolean | undefined
   onRestoreResults?: ((events: readonly RecordEvent[]) => void) | undefined
   meter: RecordLoadMeter
   onContextRead?: ((report: RecordLoadReport) => void) | undefined
@@ -102,6 +104,7 @@ const readAll = (args: {
   holderTypes?: boolean
   throughSeq?: number | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
+  resolveBlobs?: boolean
 }): Promise<RecordEvent[]> => {
   const read = {
     plane: args.port.plane,
@@ -115,7 +118,9 @@ const readAll = (args: {
     maxPageBytes: CLAIM_PAGE_BYTES,
     yieldBetween: true,
     onPage: (page: readonly RecordEvent[]) =>
-      args.visible ? args.port.resolveBlobsOf(page, args.port.meter) : Promise.resolve(),
+      args.visible && args.resolveBlobs !== false
+        ? args.port.resolveBlobsOf(page, args.port.meter)
+        : Promise.resolve(),
   }
   return args.throughSeq === undefined
     ? readPagesOf(read)
@@ -149,11 +154,39 @@ const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Clai
 
 const headOf = (event: RecordEvent): LogHead => ({ seq: event.seq, hash: nativeChainHash(event) })
 
+const contextReadOf =
+  (args: { port: ClaimPort; atSeq: number }): ContextRead =>
+  (read) =>
+    readAll({
+      port: { ...args.port, meter: read.meter },
+      afterSeq: read.floor - 1,
+      visible: true,
+      holderTypes: false,
+      excludeTypes: LOOPLESS_TYPES,
+      throughSeq: args.atSeq,
+      resolveBlobs: read.resolveBlobs,
+    })
+
+const prefetchOf = (args: {
+  port: ClaimPort
+  atSeq: number
+  state: HostState
+}): ContextPrefetch | undefined => {
+  const floor = windowFloorOf(args.state)
+  if (args.port.prefetchContext !== true || floor > args.atSeq) return undefined
+  return new ContextPrefetch({
+    floor,
+    read: contextReadOf(args),
+    fork: () => args.port.meter.fork(),
+  })
+}
+
 const windowFromRow = (args: {
   port: ClaimPort
   atSeq: number
   state: HostState
   suffixMembers: readonly RecordEvent[]
+  prefetch: ContextPrefetch | undefined
 }): Pick<Claimed, 'floor' | 'window' | 'loadBase' | 'loadContext'> => {
   const floor = windowFloorOf(args.state)
   const window = args.suffixMembers.filter((event) => event.seq >= floor)
@@ -166,19 +199,16 @@ const windowFromRow = (args: {
       throughSeq: args.atSeq,
     })
   }
-  const loadContext = async (): Promise<RecordEvent[]> => {
-    const meter = args.port.meter.fork()
-    const events = await readAll({
-      port: { ...args.port, meter },
-      afterSeq: floor - 1,
-      visible: true,
-      holderTypes: false,
-      excludeTypes: LOOPLESS_TYPES,
-      throughSeq: args.atSeq,
+  const { port } = args
+  const loadContext = (): Promise<RecordEvent[]> =>
+    contextFrom({
+      floor,
+      prefetch: args.prefetch,
+      read: contextReadOf(args),
+      fork: () => port.meter.fork(),
+      resolveBlobsOf: (events, meter) => port.resolveBlobsOf(events, meter),
+      onRead: (meter) => port.onContextRead?.(meter.report(ERecordLoadPath.Checkpoint)),
     })
-    args.port.onContextRead?.(meter.report(ERecordLoadPath.Checkpoint))
-    return events
-  }
   return { floor, window, loadBase, loadContext }
 }
 
@@ -210,6 +240,7 @@ const tryRow = async (args: {
     sha256: nativeSha256Hex,
   })
   if (decoded === undefined || decoded.atSeq !== row.atSeq) return { kind: 'unusable' }
+  const prefetch = prefetchOf({ port, atSeq: row.atSeq, state: decoded })
   const suffix =
     row.atSeq >= args.head.seq ? [] : await readAll({ port, afterSeq: row.atSeq, visible: false })
   const verified = verifySuffix({
@@ -227,7 +258,7 @@ const tryRow = async (args: {
     kind: 'claimed',
     claimed: {
       state,
-      ...windowFromRow({ port, atSeq: row.atSeq, state, suffixMembers: members }),
+      ...windowFromRow({ port, atSeq: row.atSeq, state, suffixMembers: members, prefetch }),
       head: verified.head,
       path: args.rank === 0 ? ERecordLoadPath.Checkpoint : ERecordLoadPath.CheckpointOlder,
       checkpointAtSeq: row.atSeq,
