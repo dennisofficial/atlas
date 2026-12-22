@@ -5,7 +5,7 @@ Atlas Cloud's styled tool-call cards. It draws the headless `@dltech/atlas-tool-
 ## Owns
 
 - The styled cards: `ToolCallCard`, `ToolCallLine`, `ToolEditCard`, `ToolOutput`, `ToolDiff` and `ToolGroupCard`.
-- Cloud's formatter (`cloudCardFormatter`), which reproduces the exact strings Cloud web showed before the shared layer.
+- Cloud's formatter (`cloudCardFormatter`).
 - The core diff-line to viewer-line mapping (`viewerLineOf`, `viewerLinesOf`).
 - The registry build (`buildRegistry`) that turns these sources and the Atlas UI files into shadcn registry JSON.
 
@@ -28,16 +28,16 @@ Atlas Cloud's styled tool-call cards. It draws the headless `@dltech/atlas-tool-
 
 ### Draw a call
 
-- `ToolCallCard({ view, formatter?, onDecision?, defaultOpen?, open?, onOpenChange?, icon?, title?, body?, outputText?, showOutput? })`: one call. Running shows the shimmer, a failed call opens by default, an approval renders the confirmation card and calls `onDecision`, and output, if any, opens under the trigger.
+- `ToolCallCard({ view, formatter?, onDecision?, defaultOpen?, open?, onOpenChange?, icon?, title?, description?, body?, outputText?, showOutput? })`: one call. Running shows the shimmer, a failed call or a call with a diff opens by default, an approval renders the confirmation card and calls `onDecision`, and output, if any, opens under the trigger.
 - `ToolCallLine({ view, formatter?, icon?, title?, description?, status?, defaultOpen?, onDecision? })`: the bare line, for a surface that wraps it in its own button.
-- `ToolEditCard({ view, formatter?, ..., body? })`: an edit line with its diff under it.
+- `ToolEditCard({ view, formatter?, defaultOpen?, onDecision?, icon?, title?, description?, status?, body? })`: an edit line with its diff under it.
 - `ToolOutput({ view, text?, wrap? })`: the body in a `CodeBlock`; `text` replaces the view's lines.
 - `ToolDiff({ view, label? })`: the highlighted inline diff of `view.detail.diff`.
 - `ToolGroupCard({ views, formatter?, onDecision?, title?, duration?, running?, summary?, live?, failures?, hint?, defaultOpen?, children? })`: the work-summary shell over a run. Its default title is `formatter.sentence(views)` and its default summary is `formatter.measure(views)`.
 
 ### Wording
 
-- `cloudCardFormatter`: `cloudFormatter` with Cloud's state verbs (`Running`, `Failed to run`, `Denied`, …). Cloud passes it so its strings do not change.
+- `cloudCardFormatter`: `cloudFormatter` with `title` from `cloudCardTitle`, so a row reads `Running bun test` or `Failed to run bun test`.
 - `cloudCardTitle(view)`: the title alone.
 - `viewerLineOf(line)`, `viewerLinesOf(diff)`: core diff lines as `DiffViewer` lines, with the elision text.
 
@@ -66,7 +66,7 @@ export const Row = ({ view }: { view: ToolView }) => (
 
 ## Check the registry in a real app
 
-`bun run registry:smoke` builds the registry for `base-nova` and `radix-nova`, installs both into the committed fixture apps under `scripts/fixtures/apps` with the pinned shadcn CLI, then typechecks and builds each one. It needs `packages/sdk` built first (`bun run --cwd packages/sdk build`). The stock shadcn payloads are committed under `scripts/fixtures/registry` and refreshed with `bun scripts/refresh-registry-fixtures.ts`.
+`bun run registry:smoke` builds the registry for `base-nova`, `radix-nova` and `base-nova-aliases`, installs them into the committed fixture apps under `scripts/fixtures/apps` with the pinned shadcn CLI, then typechecks and builds each one. It needs `packages/sdk` built first (`bun run --cwd packages/sdk build`). The stock shadcn payloads are committed under `scripts/fixtures/registry` and refreshed with `bun scripts/refresh-registry-fixtures.ts`.
 
 The CLI asks ui.shadcn.com for the stock items, so `scripts/registry-smoke/redirect.cjs` preloads under Node and points those requests at the local fixture server. Any other host throws. CI runs it in the `check` job, after “build and smoke the sdk”.
 

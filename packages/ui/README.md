@@ -23,25 +23,25 @@ consume it. The package ships TypeScript source with no build step.
 
 ## Entry points
 
-| Import                               | Use it for                                                                                               |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-ui`                   | `cn` and the tokens, from one import.                                                                    |
-| `@dltech/atlas-ui/tokens`            | Pure token values. No platform import.                                                                   |
-| `@dltech/atlas-ui/brand`             | Pure brand data: `EBrand`, `BRAND_PATHS`, `brandOfProvider`.                                             |
-| `@dltech/atlas-ui/file-icons`        | Pure file and folder icon data and the name → icon resolver. No platform import.                         |
-| `@dltech/atlas-ui/sandbox-boot-copy` | The sandbox start title, summary and display rules (open, header error, retry), with no platform import. |
-| `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                       |
-| `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
-| `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
-|                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                    |
-|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/mermaid-contrast`, `lib/shiki-core`.                    |
-| `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
-| `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                              |
-| `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |
-| `@dltech/atlas-ui/fixtures/*.json`   | Raw recorded data, such as `real-transcript.json`.                                                       |
-| `@dltech/atlas-ui/theme.css`         | The generated color variables.                                                                           |
-| `@dltech/atlas-ui/base.css`          | The base layer and the safe-area variables.                                                              |
-| `@dltech/atlas-ui/fonts.css`         | The Geist, JetBrains Mono and Space Grotesk faces.                                                       |
+| Import                               | Use it for                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-ui`                   | `cn` and the tokens, from one import.                                                                     |
+| `@dltech/atlas-ui/tokens`            | Pure token values. No platform import.                                                                    |
+| `@dltech/atlas-ui/brand`             | Pure brand data: `EBrand`, `BRAND_PATHS`, `brandOfProvider`.                                              |
+| `@dltech/atlas-ui/file-icons`        | Pure file and folder icon data and the name → icon resolver. No platform import.                          |
+| `@dltech/atlas-ui/sandbox-boot-copy` | The sandbox start title, summary and display rules (open, header error, failed), with no platform import. |
+| `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                        |
+| `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                         |
+| `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                   |
+|                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                     |
+|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/mermaid-contrast`, `lib/shiki-core`.                     |
+| `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                               |
+| `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                               |
+| `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                      |
+| `@dltech/atlas-ui/fixtures/*.json`   | Raw recorded data, such as `real-transcript.json`.                                                        |
+| `@dltech/atlas-ui/theme.css`         | The generated color variables.                                                                            |
+| `@dltech/atlas-ui/base.css`          | The base layer and the safe-area variables.                                                               |
+| `@dltech/atlas-ui/fonts.css`         | The Geist, JetBrains Mono and Space Grotesk faces.                                                        |
 
 ## Capabilities
 
@@ -110,7 +110,7 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/run-attention-strip`: `RunAttentionStrip` is the strip above the composer for a failed run, with its actions, dismiss and busy reason. `RunAttentionAction` is one of those buttons.
 - `ai/naming-title`: `NamingTitle({ title, naming, fallback })` shows a shuffled stand-in line while the session names the thread, then settles on the title.
 - `ai/changes-panel` opens on the folder tree with the outlined layout toggle. `selectedPath` with `onSelectFile` makes each file row select that file for a host-owned viewer: the row shows its file icon and `aria-current`, and no inline diff opens. Without the handler, a row expands its diff. A named status icon sits beside each file name, and every row ends at one trailing stats group that leaves out zero terms. A closed folder row shows its totals; an open folder row shows none.
-- `ai/work-summary`: `WorkSummary` folds one work segment. `workSummaryTitle` gives its title: "Working for 3s" while `running`, "Worked for 3s" after. While running, `hint`, then `live`, then `summary` fills the line under the title. An ended row shows `summary` alone. A positive `failures` count appears beside the title. Pass the segment rows as `children`. Without `defaultOpen` the row follows `running`.
+- `ai/work-summary`: `WorkSummary` folds one work segment. `workSummaryTitle` gives its title: "Working for 3s" while `running`, "Worked for 3s" after, and `title` replaces it. While running, `hint`, then `live`, then `summary` fills the line under the title. An ended row shows `summary` alone. A positive `failures` count appears beside the title. Pass the segment rows as `children`. Without `defaultOpen` the row follows `running`.
 - `ai/worked-divider`: `WorkedDivider` is the full-width button that folds a turn, with the caller's `label` and a chevron, an optional `files` summary, an optional `marker` node and a hairline. `open` and `onToggle` are controlled. `ai/files-changed` owns that summary as `FilesChangedSummary`, which `ai/subagent` shows too.
 - `ai/run-collapse`: `RunCollapse` is the line that closes an open run from its end, "Collapse run" and an up chevron, then a hairline. It takes one `onCollapse` and sets `aria-expanded`. The caller draws it only while the run is open, after the run's last row, and passes the same toggle as the header.
 - `ai/chat` keeps a scrolled-up reader in place: rows loaded above keep the anchor, rows added below do not move it. `fixedItemCount` names leading children (a header row) that stay first and are not messages.
@@ -213,7 +213,7 @@ consume it. The package ships TypeScript source with no build step.
 - `lib/highlighter`: `loadHighlighter(language)`, `highlightCode(code, language)` (one node for each line, or `null` for an unlisted language) and `resolveLanguage(language)`.
 - `lib/shiki-core`: the one shiki highlighter, its language loader and `resolveLanguage(language)`. The web highlighter and `lib/highlight-tokens` read it, so one grammar loader serves both surfaces.
 - `lib/highlight-tokens`: `highlightTokens({ code, language, dark })` returns `CodeTokenLines` of `ICodeToken` colored runs in the github-light or github-dark palette, or `null` for a language it does not list. The runs join back to the exact source. `@dltech/atlas-ui-native` draws them.
-- `lib/language-of-path`: `languageOfPath(path)` returns a `ShikiLanguage` or `null`.
+- `lib/language-of-path`: `languageOfPath(path)` returns a shiki language name or `null`.
 - `lib/diff-sides`: `diffSides(lines)` splits a diff into the file as it was and as it will be, and `placeHighlighted` puts each highlighted side back on its row. Pure, no platform import: the web viewer and iOS draw one diff the same way.
 - `hooks/use-mobile`: `useIsMobile()` is true below 768 px.
 

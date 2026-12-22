@@ -29,12 +29,18 @@
 - `ETurnStatus`, `turnOutcomeWireSchema`, `sendIdWireSchema`, `toSendId`: how a turn ended and
   the id of the send that started it.
 
+### Read a live step and a rotation
+
+- `EStepEnd`: how a live step ended: `completed`, `interrupted`, `failed`, `retried` or `detached`.
+- `rotationStateWireSchema`, `EWireRotationPhase`: the phase of a rotation in flight, with its
+  `watermarkSeq` and `reason`.
+
 ### Share an HTTP payload
 
 - `projectRecentCommitsSchema` carries the recent commits on a project's branch, including authors, commit dates, signature verification, check rollups and GitHub links.
 
 - `sessionStreamFollowInputSchema` requires `sessionId`. The client can also send `threadId`. `protocolVersion` controls which view parts the server sends. Web clients derive `browser` (`EStreamBrowser`) from the user agent.
-- Follow telemetry is optional. Use `cache` (`EStreamCacheOutcome`) for the result and `degraded` for the boolean flag. Timing and count fields such as `hydrateMs` and `writeFailures` require non-negative integers. Limit each `writeError` and `hydrateError` name to 64 characters. `streamCacheStoreSchema` drops an invalid `cacheStore` UUID without rejecting the request.
+- Follow telemetry is optional. Use `cache` (`EStreamCacheOutcome`) for the result and `degraded` for the boolean flag. Timing and count fields such as `hydrateMs` and `writeFailures` require non-negative integers. Limit each `writeError` and `hydrateError` name to 64 characters. `cacheStore` takes a UUID, and the server drops an invalid one without rejecting the request.
 - The follow input resumes from an optional `afterSeq` and `afterHash`, and `afterHash` requires `afterSeq`. The server compares `tailViewKey` with its session view key, and opens a tail only when the keys are equal. The retired `tailViewVersion` still parses and never opens a tail.
 - `threadMessageRequestSchema`, `threadMessageReplySchema`: the send of a message to a thread.
 - `composerUploadPresignInputSchema` takes `name`, `size` and `mediaType`. `composerUploadPresignReplySchema` gives the `upload`, its `uploadUrl` and `validUntil`. `saidUploadWireSchema` requires a UUID for `uploadId`. A file can have any non-negative integer `size`. Files over 100 MiB use multiple parts instead of one PUT.
@@ -182,4 +188,4 @@ export function readSkillCatalogue(response: unknown) {
 
 ## See also
 
-- `docs/decisions/0017-wire-protocol-skew.md`: the v1 serve channel skew rules, kept as history.
+- `docs/decisions/0017-wire-protocol-skew.md`: the protocol skew rules that let a newer peer talk down to an older one.

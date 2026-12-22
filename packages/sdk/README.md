@@ -1,6 +1,6 @@
 # @dltech/atlas-sdk
 
-Install [`@byatlas/agent-sdk`](https://www.npmjs.com/package/@byatlas/agent-sdk) to run Atlas's agent loop (`LoopTurnRunner`) in your own process. The workspace name is `@dltech/atlas-sdk`. You supply the model and tools. No Atlas control plane, pod or daemon is required.
+Install [`@byatlas/agent-sdk`](https://www.npmjs.com/package/@byatlas/agent-sdk) to run Atlas's agent loop in your own process. The workspace name is `@dltech/atlas-sdk`. You supply the model and tools. No Atlas control plane, pod or daemon is required.
 
 Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. For PostgreSQL, pass a `pg.Pool` from your application.
 
@@ -99,7 +99,7 @@ const model = artifactModel({
   next step. It resolves to a `TurnResult`: the `TurnOutcome` plus `text`, the final assistant text
   when the turn completed, and `spend`, the usage when known. `spend` sums every run and model call
   of the turn, and is absent only when no model call happened. It can also include validated `output` and a `stopReason`. `lane` selects `ELane.Operator`, `ELane.Agent`, `ELane.Notice` or `ELane.Untrusted`. `from` names the sender, the notice kind or the untrusted source.
-- `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it. Both wait for the active worker to release ownership. `await agent.close()` also ends the sandbox session, and a closed session does not open again. `agent.interrupt()` only sends the abort signal.
+- `await agent.pause()` suspends the turn for `resume()`. `await agent.stop()` cancels it and ends the sandbox session, and the next tool call opens one again. Both wait for the active worker to release ownership. `await agent.close()` ends the sandbox session for good, so a closed session does not open again. `agent.interrupt()` only sends the abort signal.
 - `agent.status()` returns `AgentStatus` with `status` (`EAgentStatus`), `pendingInputs`, and `callId`, `stopReason` or `failure` when applicable. A monitor can use `runtime.status(threadId)` with SQLite or PostgreSQL without configuring a model. `agent.snapshot()` returns the status and the rows of the thread in one call, and writes nothing. [Lifecycle guide](docs/durable.md#pause-stop-or-check-a-thread).
 - Custom runtimes can implement `inspect` for a read-only `RuntimeSnapshot` and lease methods `readMark` and `mark` for fenced `LifecycleMark` storage. Without these, active and settlement state are local to the agent.
 - `agent.on(kind, listener)` subscribes to one event kind; `agent.events()` is an async iterator
@@ -204,7 +204,7 @@ The known limits, and the workaround for each, are in [`docs/limits.md`](docs/li
 
 - [The npm README introduction](npm-readme.md) is followed by the [quickstart](docs/getting-started.md) when the SDK is packed.
 - [SDK guides](docs/README.md) cover coding agents, [turn controls](docs/controls.md), [Vercel AI SDK integration](docs/ai-sdk.md), [UI streams](docs/ui-stream.md), [tool-call rows](docs/tool-parts.md), [headless tool rows](docs/headless.md), [styled cards](docs/styled-cards.md), CI workers and [troubleshooting](docs/troubleshooting.md).
-- [Cookbooks](docs/README.md#cookbooks) teach streaming chat, a web chatbot, ticket triage, order lookup, approvals, background jobs, delegated reviews and CI investigation.
+- [Cookbooks](docs/README.md#cookbooks) build one working program each, from a streaming chat to a CI investigation.
 - [`examples/`](examples/) holds the complete example files the guides excerpt.
 
 The packed package ships these guides, the generated `docs/reference*.md` pages and the linked examples, so an agent reads the documentation for the version it installed from `node_modules/@byatlas/agent-sdk`.
