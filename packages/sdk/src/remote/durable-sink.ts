@@ -1,11 +1,10 @@
-import { eventPolicyEgressOf } from '../event-policy'
-import type { AgentEvent } from '../events'
-import { agentEventEgressOf, type AgentEventEgress } from '../redact-event'
 import { bytesOf, liveBatchesOf, planRowsOf } from './durable-batches'
 import { truncatedEventOf } from '../truncate'
 import type { DurableEventSinkOptions } from './durable-options'
+import { isEndEvent, isLogRow, outwardOf } from './durable-outward'
+import { posterOf } from './durable-post'
+import { startCursorOf } from './durable-start'
 import { FLUSH_BYTES, MAX_BUFFER_BYTES } from './sink'
-import { acceptedOf, headersOf } from './post'
 import { sleepOf, unrefedTimer } from './timers'
 import type {
   DurableEventSink,
@@ -23,12 +22,6 @@ const DEFAULT_RETRY_DELAY_MS = 250
 const DEFAULT_MAX_RETRY_DELAY_MS = 15_000
 const DEFAULT_CLOSE_TIMEOUT_MS = 5_000
 
-const isLogRow = (event: { type: string }): boolean =>
-  event.type === 'event' || ('seq' in event && typeof (event as { seq?: unknown }).seq === 'number')
-
-const isEndEvent = (event: { type: string }): boolean =>
-  event.type === 'turn-end' || event.type === 'step-end'
-
 /**
  * Post the agent's durable log to one URL. Every row is read from `agent.history()` and resent
  * until the server accepts it. Live chunks ride along as a best-effort tail.
@@ -43,8 +36,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const closeTimeoutMs = options.closeTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS
   const setTimer = options.setTimer ?? unrefedTimer
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as Timer))
-  const egress: AgentEventEgress = agentEventEgressOf(options.redact)
-  const policy = options.policy === undefined ? undefined : eventPolicyEgressOf(options.policy)
+  const outward = outwardOf({ policy: options.policy, redact: options.redact })
 
   const queue: RemoteEvent[] = []
   let queueBytes = 0
@@ -73,21 +65,9 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const startCursor = (): void | Promise<void> => {
     if (started) return
     started = true
-    if (options.startCursor !== undefined) {
-      if (options.startCursor > cursor) cursor = options.startCursor
-      return
-    }
-    if (options.checkpoint === undefined && options.highWater === undefined) return
     return (async () => {
-      const resumed =
-        (options.checkpoint === undefined
-          ? undefined
-          : await options.checkpoint.read().catch(() => undefined)) ??
-        (options.highWater === undefined
-          ? undefined
-          : await options.highWater().catch(() => undefined))
-      if (typeof resumed === 'number' && Number.isSafeInteger(resumed) && resumed > cursor)
-        cursor = resumed
+      const resumed = await startCursorOf(options)
+      if (resumed !== undefined && resumed > cursor) cursor = resumed
     })()
   }
 
@@ -101,47 +81,20 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     timer = null
   }
 
-  const post = async (batch: RemoteBatch): Promise<boolean> => {
-    for (let attempt = 0; ; attempt += 1) {
-      if (closed) return false
-      try {
-        const response = await doFetch(options.url, {
-          method: 'POST',
-          headers: await headersOf(options),
-          body: JSON.stringify(batch),
-        })
-        if (await acceptedOf(response)) return true
-      } catch {}
+  const { post, postOnce } = posterOf({
+    options,
+    doFetch,
+    retryDelayMs,
+    maxRetryDelayMs,
+    wait: sleep.wait,
+    stopped: () => closed,
+    failed: () => {
       counters.failed += 1
-      await sleep.wait(Math.min(retryDelayMs * 2 ** attempt, maxRetryDelayMs))
-    }
-  }
-
-  const postOnce = async (batch: RemoteBatch): Promise<boolean> => {
-    if (closed) return false
-    try {
-      const response = await doFetch(options.url, {
-        method: 'POST',
-        headers: await headersOf(options),
-        body: JSON.stringify(batch),
-      })
-      return response.ok
-    } catch {
-      return false
-    }
-  }
+    },
+  })
 
   const outwardOfRows = (rows: readonly DurableLogRow[]): RemoteEvent[] =>
-    rows.flatMap((row) =>
-      (policy === undefined ? [row] : policy(row)).flatMap(
-        (outward) => egress(outward as AgentEvent) as readonly RemoteEvent[],
-      ),
-    )
-
-  const outwardOfLive = (event: RemoteEvent): readonly RemoteEvent[] =>
-    (policy === undefined ? [event] : policy(event)).flatMap(
-      (outward) => egress(outward as AgentEvent) as readonly RemoteEvent[],
-    )
+    rows.flatMap((row) => outward.ofRow(row))
 
   const rowsAfter = async (): Promise<readonly DurableLogRow[]> => {
     const resumed = startCursor()
@@ -199,7 +152,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       pending = 0
       return 'empty'
     }
-    if (liveWaiting() || egress.holding()) {
+    if (liveWaiting() || outward.egress.holding()) {
       pending = rows.length
       return 'blocked'
     }
@@ -295,7 +248,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
         void flush()
         return
       }
-      for (const outward of outwardOfLive(event)) enqueue(outward)
+      for (const item of outward.ofLive(event)) enqueue(item)
       dirty = true
       if (isEndEvent(event) || queueBytes >= FLUSH_BYTES) void flush()
       else schedule()
@@ -305,7 +258,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       if (stopping) return
       stopping = true
       clearScheduled()
-      for (const outward of egress.flush()) enqueue(outward as RemoteEvent)
+      for (const event of outward.egress.flush()) enqueue(event as RemoteEvent)
       sleep.cancel()
       const timeoutMs = args.timeoutMs ?? closeTimeoutMs
       if (timeoutMs > 0) {

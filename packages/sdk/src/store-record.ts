@@ -1,8 +1,6 @@
 import {
   eventBodySchema,
-  eventEnvelopeSchema,
   GENESIS_HASH,
-  chainHash,
   loopStateOf,
   rowsOwnedBy,
   stampEvent,
@@ -23,40 +21,13 @@ import type { z } from 'zod'
 import { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 
 import { SdkEventNotDeclaredError } from './errors'
+import { chainOfRows, coreEventsOf, envelopeOf, hashOfRows, seqOf, typeOf } from './record-chain'
 import { noRedaction, type Redact } from './redact'
 import { redactedDrafts } from './redact-drafts'
 import type { RuntimeLease } from './runtime'
 import type { EventStore, StoredEvent } from './store'
 
-const seqOf = (row: unknown): number | undefined => {
-  if (typeof row !== 'object' || row === null) return undefined
-  const seq = (row as { seq?: unknown }).seq
-  return typeof seq === 'number' ? seq : undefined
-}
-
-const envelopeOf = (row: unknown): EventEnvelope | undefined => {
-  const parsed = eventEnvelopeSchema.safeParse(row)
-  return parsed.success ? parsed.data : undefined
-}
-
-const typeOf = (draft: unknown): string => {
-  if (typeof draft === 'object' && draft !== null && 'type' in draft) {
-    const type = (draft as { type?: unknown }).type
-    if (typeof type === 'string') return type
-  }
-  return 'unknown'
-}
-
-export const coreEventsOf = (rows: readonly unknown[]): Event[] => {
-  const events: Event[] = []
-  for (const row of rows) {
-    const envelope = envelopeOf(row)
-    const body = eventBodySchema.safeParse(row)
-    if (envelope === undefined || !body.success) continue
-    events.push(stampEvent({ draft: body.data, envelope }))
-  }
-  return events
-}
+export { coreEventsOf }
 
 export type SdkRecordArgs = {
   ids: IdPort
@@ -133,13 +104,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     }
     this.rowsByThread.set(threadId, kept)
     this.highWater.set(threadId, high)
-    let prevHash: string = GENESIS_HASH
-    for (const row of kept) {
-      const candidate = { ...(row as object), epoch: 0, prevHash }
-      const parsed = this.args.recordSchema?.safeParse(candidate)
-      prevHash = chainHash((parsed?.success === true ? parsed.data : candidate) as never)
-    }
-    this.lastHash.set(threadId, prevHash)
+    this.lastHash.set(threadId, hashOfRows({ rows: kept, schema: this.args.recordSchema }))
   }
 
   private serialize<T>(threadId: ThreadId, run: () => Promise<T>): Promise<T> {
@@ -203,14 +168,11 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     threadId: ThreadId,
     rows: readonly StoredEvent[],
   ): { rows: StoredEvent[]; hash: string } {
-    let prevHash = this.lastHash.get(threadId) ?? GENESIS_HASH
-    const chained = rows.map((row) => {
-      const next = { ...row, epoch: 0, prevHash }
-      const parsed = this.args.recordSchema?.safeParse(next)
-      prevHash = chainHash((parsed?.success === true ? parsed.data : next) as never)
-      return next
+    return chainOfRows({
+      rows,
+      prevHash: this.lastHash.get(threadId) ?? GENESIS_HASH,
+      schema: this.args.recordSchema,
     })
-    return { rows: chained, hash: prevHash }
   }
 
   private async writeDrafts(args: {

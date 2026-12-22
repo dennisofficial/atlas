@@ -136,8 +136,9 @@ test('retrying part of a batch cannot change later message token positions', asy
   })
   const frames = await read(store)
   const r2 = frames.find((frame) => frame.chunk.type === 'start' && frame.chunk.messageId === 'r2')
+  if (r2 === undefined) throw new Error('no r2 frame')
   const point = await resumePointOfStore({ store, streamId: 's', last: 1 })
-  expect(point.resumeFrom).toBe(r2?.id)
+  expect(point.resumeFrom).toEqual(r2.id)
 })
 
 test('a retry repairs projection writes after the rows committed', async () => {

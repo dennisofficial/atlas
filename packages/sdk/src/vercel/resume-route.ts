@@ -35,7 +35,8 @@ const anchorFor = async (args: {
   token: { position: number; rowCursor: number } | undefined
 }): Promise<{ start: ProjectionSnapshotData | undefined; after: number }> => {
   const token = args.token
-  if (token === undefined || typeof args.store.snapshotAt !== 'function') return { after: 0 }
+  if (token === undefined || typeof args.store.snapshotAt !== 'function')
+    return { start: undefined, after: 0 }
   const snapshot = await args.store.snapshotAt({
     streamId: args.streamId,
     fingerprint: args.fingerprint,
@@ -43,9 +44,9 @@ const anchorFor = async (args: {
     position: token.position,
   })
   const start = snapshot === undefined ? undefined : startOfSnapshot(snapshot.state)
-  if (snapshot === undefined || start === undefined) return { after: 0 }
+  if (snapshot === undefined || start === undefined) return { start: undefined, after: 0 }
   const head = (await args.store.head?.({ streamId: args.streamId })) ?? 0
-  if (snapshot.rowCursor > head) return { after: 0 }
+  if (snapshot.rowCursor > head) return { start: undefined, after: 0 }
   return { start, after: snapshot.rowCursor }
 }
 
