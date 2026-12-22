@@ -1,10 +1,6 @@
-import { recallKeys, useRememberedKeys } from '@/lib/remembered-keys'
+import { useRememberedKeys } from '@/lib/remembered-keys'
 
 export const COLLAPSED_PROJECTS_KEY = 'atlas:collapsed-projects'
-
-export function recallCollapsedProjects(): string[] {
-  return recallKeys(COLLAPSED_PROJECTS_KEY)
-}
 
 export function useCollapsedProjects() {
   const collapsed = useRememberedKeys(COLLAPSED_PROJECTS_KEY)

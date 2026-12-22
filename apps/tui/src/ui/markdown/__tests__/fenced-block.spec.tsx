@@ -4,11 +4,11 @@ import { describe, expect, it } from 'bun:test'
 import React, { act } from 'react'
 
 import { PANEL_BOTTOM_EDGE, PANEL_TOP_EDGE, RAIL, RAIL_HEAD, RAIL_TAIL } from '../../borders'
-import { PANEL_INSET } from '../../components/panel'
+import { PANEL_INSET, PANEL_PAD } from '../../components/panel'
 import { applyBlockDensity, EBlockDensity, SHIPPED_DENSITY } from '../../density-store'
 import { applyFenceWrap, EFenceWrap, SHIPPED_FENCE_WRAP } from '../../fence-wrap-store'
 import { theme } from '../../theme'
-import { CONTENT_PADDING, gutterWidth } from '../fenced-block'
+import { gutterWidth } from '../fenced-block'
 import { MarkdownView } from '../markdown-view'
 import { grammarsReady, teardown } from './harness'
 
@@ -21,7 +21,7 @@ const WIDE_CODE = [`const wide = ${"'x'".repeat(40)};`, 'const last = 2;'].join(
 
 const WIDE_FENCE = ['```ts', WIDE_CODE, '```'].join('\n')
 
-const CODE_INSET = CONTENT_PADDING + gutterWidth(WIDE_CODE)
+const CODE_INSET = PANEL_PAD + gutterWidth(WIDE_CODE)
 
 const FILLER = Array.from({ length: 25 }, (_, i) => `filler line ${i}`).join('\n\n')
 
@@ -354,7 +354,7 @@ describe('FencedBlock', () => {
     try {
       const line = setup.captureCharFrame().split('\n')[rowOf(setup.captureCharFrame(), 'alpha')]
       const rail = line?.indexOf(RAIL) ?? -1
-      expect(line?.slice(rail + 1 + CONTENT_PADDING).startsWith('alpha')).toBe(true)
+      expect(line?.slice(rail + 1 + PANEL_PAD).startsWith('alpha')).toBe(true)
     } finally {
       await teardown(setup)
     }

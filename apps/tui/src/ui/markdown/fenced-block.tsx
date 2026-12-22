@@ -7,8 +7,6 @@ import { COPY_BUTTON_WIDTH, CopyButton } from './copy-button'
 import { rendererFor } from './registry'
 import { TextPanner } from './text-panner'
 
-export const CONTENT_PADDING = PANEL_PAD
-
 const CHROME = PANEL_INSET + PANEL_PAD
 
 const RIGHT_MARGIN = 2

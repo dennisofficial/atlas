@@ -2,10 +2,11 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
+import { recallKeys } from '@/lib/remembered-keys'
 import { emptyRepoTrackingIndex } from '@dltech/atlas-core'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 
-import { COLLAPSED_PROJECTS_KEY, recallCollapsedProjects } from '../collapsed-projects'
+import { COLLAPSED_PROJECTS_KEY } from '../collapsed-projects'
 import { ThreadList } from '../shell-thread-list'
 import { ThreadActionsContext } from '../thread-actions-context'
 import { projectOf, sessionOf, threadOf } from './fixtures'
@@ -80,7 +81,7 @@ describe('collapsed projects', () => {
     try {
       expect(list.headerOf('project-alpha').getAttribute('aria-expanded')).toBe('false')
       await act(async () => list.headerOf('project-alpha').click())
-      expect(recallCollapsedProjects()).toEqual(['beta'])
+      expect(recallKeys(COLLAPSED_PROJECTS_KEY)).toEqual(['beta'])
     } finally {
       await list.close()
     }
@@ -88,8 +89,8 @@ describe('collapsed projects', () => {
 
   it('ignores a malformed stored value', () => {
     window.localStorage.setItem(COLLAPSED_PROJECTS_KEY, '{"alpha":true}')
-    expect(recallCollapsedProjects()).toEqual([])
+    expect(recallKeys(COLLAPSED_PROJECTS_KEY)).toEqual([])
     window.localStorage.setItem(COLLAPSED_PROJECTS_KEY, 'not json')
-    expect(recallCollapsedProjects()).toEqual([])
+    expect(recallKeys(COLLAPSED_PROJECTS_KEY)).toEqual([])
   })
 })

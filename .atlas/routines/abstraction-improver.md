@@ -2,14 +2,13 @@
 
 ## Backlog (ranked)
 
-1. Spec-only: web `recallCollapsedProjects` and TUI `CONTENT_PADDING` (`fenced-block.tsx`); target `recallKeys` and `PANEL_PAD` directly.
-2. API `PodPower` type: only the `SessionsService` field uses it; fixture constructs the real `PodPowerService`.
-3. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. Low: TUI `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
 - TUI `beaconHeat` — `shimmer-frames.ts:50` uses it for the spinner. Text searches can skip that file as binary.
 - Host `childToolsOf` — composes the deny list with tool discovery in the tested order, not a rename.
+- `apps/api/src/api/platform/sessions/pod-power.service.ts` `PodPower` type — test seam: `sessions.blob.spec.ts` and `sessions.naming.fixture.ts` pass stub objects through it.
 - `apps/api/src/api/platform/sessions/pod-sizing.service.ts` `PodSizing` type — test seam: `sessions.blob.spec.ts` and `sessions.naming.fixture.ts` pass stub objects through it.
 - `plugins/services/src/pod/status.ts` `hasEvent` — private, both callers vary `type`; inlining only duplicates the predicate.
 - Core `podBusyOf` — `apps/web` `thread-pod-chip.tsx` uses it.
@@ -193,3 +192,10 @@
 - Ruled out classifier `decisionsRequestOf` (paired README surface).
 - Existing specs pin each site; mutation-checked: wordBg→addBg (1 fail), no cache set (1), `query.data` ignored (1), pending `.slice(1)` (1). Restored byte for byte.
 - Open PR #3844 touched none of these files.
+
+### 2026-12-22
+
+- Dropped two spec-only aliases: web `recallCollapsedProjects` (→ `recallKeys(COLLAPSED_PROJECTS_KEY)`) and tui `CONTENT_PADDING` (→ `PANEL_PAD`).
+- Ruled out api `PodPower`: two specs inject stub objects through it.
+- Existing specs pin both; mutation-checked: `present: args.open` (2 fail), panel body `paddingLeft` +1 (5 fail). Restored byte for byte.
+- Open PRs #3864/#3863/#3862/#3861/#3859 touched none of these files.
