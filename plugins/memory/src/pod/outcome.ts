@@ -1,8 +1,5 @@
-import type { ToolOutcome } from '@dltech/atlas-core'
+import { messageOf, type ToolOutcome } from '@dltech/atlas-core'
 import type { MemoryAddress, MemoryScope } from '@dltech/atlas-plugin-sdk'
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const memoryRefusal = (error: unknown): ToolOutcome => ({
   ok: false,
