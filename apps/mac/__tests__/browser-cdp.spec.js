@@ -31,6 +31,19 @@ describe('the CDP session', () => {
     expect(onChild.filter((call) => call.method === 'Target.setAutoAttach').length).toBe(1)
   })
 
+  test('enables Network on a worker session even though it has no Page domain', async () => {
+    const { contents, state } = fakeContents()
+    state.childSessions = ['W1']
+    state.cdp = (call) =>
+      call.sessionId === 'W1' && call.method === 'Page.enable'
+        ? new Error("'Page.enable' wasn't found")
+        : undefined
+    const record = await cdpOf(contents)
+    expect(await Promise.all([...record.childPrep.values()])).toEqual([true])
+    const onWorker = state.cdpCalls.filter((call) => call.sessionId === 'W1')
+    expect(onWorker.some((call) => call.method === 'Network.enable')).toBe(true)
+  })
+
   test('sends a command to a child session with its session id', async () => {
     const { contents, state } = fakeContents()
     state.childSessions = ['S1']

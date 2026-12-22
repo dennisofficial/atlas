@@ -61,11 +61,19 @@ const enableOf = async ({ send, sessionId }) => {
   await send('Target.setAutoAttach', AUTO_ATTACH, sessionId)
 }
 
+const enableChildOf = async ({ send, sessionId }) => {
+  const answers = await Promise.allSettled(
+    [...CDP_DOMAINS, 'Target.setAutoAttach'].map((method) =>
+      send(method, method === 'Target.setAutoAttach' ? AUTO_ATTACH : {}, sessionId),
+    ),
+  )
+  return answers.some((answer) => answer.status === 'fulfilled')
+}
+
 const prepareChild = ({ record, sessionId }) => {
   const run = async () => {
     try {
-      await enableOf({ send: record.send, sessionId })
-      return true
+      return await enableChildOf({ send: record.send, sessionId })
     } catch {
       return false
     }
