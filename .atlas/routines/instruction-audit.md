@@ -51,11 +51,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R41 | JSON cap 8 MB, artifact value 1 MiB, Codex cache 300 s, archive grace 6 h                                | `apps/api/AGENTS.md:32,39,119,160`         | trace body parser, artifact writes, catalogue TTL and orphan sweep                                   |
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 
-2026-12-21: rows as on 2026-12-17 (R2–4, R6–12, R14–34, R37–42 clean). `AGENTS.md:82` (pre-push checks) is process, not code. R38 re-checked after `apps/docs/README.md:9` became `docs/reference*.md`: no tracked reference page.
+2026-12-22: rows as on 2026-12-17 (R2–4, R6–12, R14–34, R37–42 clean). `AGENTS.md:82` (pre-push checks) is process, not code. R38 re-checked after `apps/docs/README.md:9` became `docs/reference*.md`: no tracked reference page. No instruction edits since 2026-12-21.
 
 ## Backlog (ranked)
 
-1. R1 — 40 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: `packages/control/src/postgres/postgres-store.ts:301` (989) and `testing/memory/memory-tx.ts:301` (754) implement `ControlTx`, so they can split along its new parts (`SessionTx`, `ThreadTx`, `ContentTx`, `CheckpointTx`, `PullRequestTx`, `SubscriptionTx`). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1202). Split one responsibility per run.
+1. R1 — 40 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: `packages/control/src/testing/memory/memory-tx.ts:301` (754) can split along the `ControlTx` parts the way `postgres-*-tx.ts` now do. `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1203). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -84,6 +84,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-22
+
+- No instruction edits since 2026-12-21 (`ba0f132a4` was already in that run). Rule list unchanged.
+- Fixed R1 at `packages/control/src/postgres/postgres-store.ts:301` (989 → 121). The `PostgresTx` class became `controlTxOf` in `postgres-control-tx.ts`, which spreads one builder per port part: `postgres-session-tx.ts`, `-thread-tx.ts`, `-content-tx.ts`, `-checkpoint-tx.ts`, `-tracking-tx.ts` (pull requests and subscriptions), plus leases, inbox, routines and receipts. `postgres-store.ts` keeps `PostgresControlStore`. Public exports did not change.
+- New `postgres-control-tx.spec.ts` (7 cases, Postgres) passed on main's file (sha256 `ec8454a3`). Each of these mutants failed a pin: a dropped part, the empty-digest clock fallback, an always-written disk, the genesis seq, the ensure conflict skip, the thread `createdAt`, the held-lease order, the replayed result and the shared-lease read. Every file was restored byte for byte. The `null` receipt check is an equivalent mutant: `readEffectReceiptIn` already maps `null` to `undefined`.
+- The control suite passes 982 tests on main and on the branch. tsc is clean in control, github, pods, plugins/github, trigger and api.
 
 ### 2026-12-21
 
