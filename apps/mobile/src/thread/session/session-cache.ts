@@ -8,30 +8,36 @@ import { randomUUID } from 'expo-crypto'
 
 import { openSqliteExecutor } from '../../storage/sqlite-executor'
 import { eventSchema } from './registered-plugins'
-import { queuedSessionLog, type QueuedSessionLog } from './session-cache-queue'
+import { closeQueuedLog, queuedSessionLog, type QueuedSessionLog } from './session-cache-queue'
 
 export const SESSION_LOG_DATABASE = 'atlas-sessions'
 
-let opened: QueuedSessionLog | undefined
-let opening: Promise<QueuedSessionLog> | undefined
+const RELOAD_DRAIN_TIMEOUT_MS = 1_000
 
-const open = async (): Promise<SessionLog> => {
+type HeldLog = { log: QueuedSessionLog; closeDatabase: () => Promise<void> }
+
+const closeNothing = async (): Promise<void> => undefined
+
+let held: HeldLog | undefined
+let opening: Promise<HeldLog> | undefined
+
+const open = async (): Promise<HeldLog> => {
   try {
     const db = await openSqliteExecutor(SESSION_LOG_DATABASE)
     const stored = createSqliteSessionLog({ db, eventSchema, createStoreId: randomUUID })
     await stored.prepare()
-    return stored
+    return { log: queuedSessionLog(stored), closeDatabase: () => db.closeAsync() }
   } catch {
-    return memorySessionLog()
+    return { log: queuedSessionLog(memorySessionLog()), closeDatabase: closeNothing }
   }
 }
 
 const queueOf = (): Promise<QueuedSessionLog> => {
-  opening ??= open().then((log) => {
-    opened = queuedSessionLog(log)
+  opening ??= open().then((opened) => {
+    held = opened
     return opened
   })
-  return opening
+  return opening.then((opened) => opened.log)
 }
 
 const deferred = <T>(run: (log: SessionLog) => Promise<T>): Promise<T> => queueOf().then(run)
@@ -51,10 +57,24 @@ export const sessionLog = (): SessionLog => ({
 })
 
 export const clearSessionLog = async (): Promise<void> => {
-  const held = opened
-  await held?.drain().catch(() => undefined)
-  await held?.clear().catch(() => undefined)
-  held?.stop()
-  opened = undefined
+  const current = held?.log
+  await current?.drain().catch(() => undefined)
+  await current?.clear().catch(() => undefined)
+  current?.stop()
+  held = undefined
   opening = undefined
+}
+
+const stoppedLog = (): HeldLog => {
+  const log = queuedSessionLog(memorySessionLog())
+  log.stop()
+  return { log, closeDatabase: closeNothing }
+}
+
+export const closeSessionLogBeforeReload = async (): Promise<void> => {
+  const pending = opening
+  opening = Promise.resolve(stoppedLog())
+  held = undefined
+  if (pending === undefined) return
+  await closeQueuedLog({ ...(await pending), drainTimeoutMs: RELOAD_DRAIN_TIMEOUT_MS })
 }

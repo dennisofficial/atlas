@@ -48,3 +48,15 @@ export const queuedSessionLog = (log: SessionLog): QueuedSessionLog => {
       }),
   }
 }
+
+const elapsed = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+export const closeQueuedLog = async (args: {
+  log: QueuedSessionLog
+  closeDatabase: () => Promise<void>
+  drainTimeoutMs: number
+}): Promise<void> => {
+  args.log.stop()
+  await Promise.race([args.log.drain(), elapsed(args.drainTimeoutMs)])
+  await args.closeDatabase().catch(() => undefined)
+}

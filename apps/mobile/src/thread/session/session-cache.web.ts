@@ -23,3 +23,8 @@ export const clearSessionLog = async (): Promise<void> => {
   await cache?.drain()
   cache = undefined
 }
+
+export const closeSessionLogBeforeReload = async (): Promise<void> => {
+  cache?.stop()
+  await cache?.drain()
+}
