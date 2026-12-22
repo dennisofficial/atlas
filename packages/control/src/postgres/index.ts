@@ -1,5 +1,6 @@
 export { NO_EXPIRY_AT } from './no-expiry'
-export { PostgresControlStore, controlTxOf } from './postgres-store'
+export { controlTxOf } from './postgres-control-tx'
+export { PostgresControlStore } from './postgres-store'
 export { softDeleteArchivedSessionsIn } from './postgres-session-writes'
 export {
   POD_RETIRE_LOCK_NAMESPACE,
