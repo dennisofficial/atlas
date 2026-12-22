@@ -107,3 +107,39 @@ test('a store without snapshot or message methods still appends and reads', asyn
   expect(appended.cursor).toBe(0)
   expect((await store.read({ streamId: 's', after: 0 })).rows).toEqual([])
 })
+
+test('the memory store seeks a snapshot and a message page at 20,000 rows', async () => {
+  const store = memoryEventStore()
+  for (let index = 0; index < 20_000; index += 1) {
+    await store.append({
+      streamId: 's',
+      rows: [
+        { id: `e${String(index)}`, event: { type: 'assistant-said', id: `e${String(index)}` } },
+      ],
+    })
+    if (index % 20 === 0)
+      await store.putMessage?.({
+        streamId: 's',
+        fingerprint: 'f',
+        messageId: `m${String(index)}`,
+        rowCursor: index,
+        position: index,
+        chunkCount: index,
+      })
+    await store.putSnapshot?.({
+      streamId: 's',
+      fingerprint: 'f',
+      rowCursor: index,
+      position: index,
+      chunkCount: index,
+      state: { index },
+    })
+  }
+  const before = store.examinedRows()
+  await store.latestSnapshot?.({ streamId: 's', fingerprint: 'f', atOrBeforeRow: 15_000 })
+  await store.snapshotAt?.({ streamId: 's', fingerprint: 'f', rowCursor: 12_000, position: 12_000 })
+  await store.messages?.({ streamId: 's', fingerprint: 'f', limit: 10 })
+  await store.messages?.({ streamId: 's', fingerprint: 'f', limit: 10, before: 'm10000' })
+  await store.read({ streamId: 's', after: 19_000 })
+  expect(store.examinedRows() - before).toBeLessThan(200)
+})

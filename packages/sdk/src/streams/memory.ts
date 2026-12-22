@@ -40,17 +40,33 @@ const streamOf = (streams: Map<string, Stream>, streamId: string): Stream => {
 
 const headOf = (stream: Stream): number => stream.rows.at(-1)?.cursor ?? 0
 
-const firstAfter = (stream: Stream, cursor: number): number => {
+const firstAtLeast = <T>(args: {
+  list: readonly T[]
+  key: number
+  keyOf: (item: T) => number
+  examined: () => void
+}): number => {
   let low = 0
-  let high = stream.rows.length
+  let high = args.list.length
   while (low < high) {
     const middle = (low + high) >>> 1
-    stream.examined += 1
-    if ((stream.rows[middle]?.cursor ?? 0) <= cursor) low = middle + 1
+    args.examined()
+    const item = args.list[middle]
+    if (item !== undefined && args.keyOf(item) < args.key) low = middle + 1
     else high = middle
   }
   return low
 }
+
+const firstAfter = (stream: Stream, cursor: number): number =>
+  firstAtLeast({
+    list: stream.rows,
+    key: cursor + 1,
+    keyOf: (row) => row.cursor,
+    examined: () => {
+      stream.examined += 1
+    },
+  })
 
 const seqOf = (event: { seq?: unknown }): number | undefined =>
   typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : undefined
@@ -82,25 +98,30 @@ const readFrom = (stream: Stream, args: StoreReadArgs): StoreReadResult => {
   return { rows: stream.rows.slice(start, start + limit), head: headOf(stream) }
 }
 
-const snapshotKey = (snapshot: StoreSnapshot): string =>
-  `${snapshot.fingerprint}:${String(snapshot.rowCursor)}:${String(snapshot.position)}`
-
 const insertSnapshot = (stream: Stream, snapshot: StoreSnapshot): void => {
   const list = stream.snapshots.get(snapshot.fingerprint) ?? []
   stream.snapshots.set(snapshot.fingerprint, list)
-  const key = snapshotKey(snapshot)
-  const same = list.findIndex((current) => snapshotKey(current) === key)
-  if (same !== -1) {
-    list[same] = snapshot
-    return
+  const at = firstAtLeast({
+    list,
+    key: snapshot.rowCursor,
+    keyOf: (item) => item.rowCursor,
+    examined: () => {
+      stream.examined += 1
+    },
+  })
+  for (let index = at; index < list.length; index += 1) {
+    const current = list[index]
+    if (current === undefined || current.rowCursor !== snapshot.rowCursor) break
+    if (current.position === snapshot.position) {
+      list[index] = snapshot
+      return
+    }
+    if (current.position > snapshot.position) {
+      list.splice(index, 0, snapshot)
+      return
+    }
   }
-  const at = list.findIndex(
-    (current) =>
-      current.rowCursor > snapshot.rowCursor ||
-      (current.rowCursor === snapshot.rowCursor && current.position > snapshot.position),
-  )
-  if (at === -1) list.push(snapshot)
-  else list.splice(at, 0, snapshot)
+  list.splice(at, 0, snapshot)
 }
 
 const newestSnapshot = (args: {
@@ -109,15 +130,36 @@ const newestSnapshot = (args: {
   atOrBeforeRow: number
 }): StoreSnapshot | undefined => {
   const list = args.stream.snapshots.get(args.fingerprint) ?? []
-  let low = 0
-  let high = list.length
-  while (low < high) {
-    const middle = (low + high) >>> 1
-    args.stream.examined += 1
-    if ((list[middle]?.rowCursor ?? 0) <= args.atOrBeforeRow) low = middle + 1
-    else high = middle
+  const at = firstAtLeast({
+    list,
+    key: args.atOrBeforeRow + 1,
+    keyOf: (item) => item.rowCursor,
+    examined: () => {
+      args.stream.examined += 1
+    },
+  })
+  return list[at - 1]
+}
+
+const snapshotAt = (args: {
+  stream: Stream
+  query: StoreSnapshotQuery
+}): StoreSnapshot | undefined => {
+  const list = args.stream.snapshots.get(args.query.fingerprint) ?? []
+  const at = firstAtLeast({
+    list,
+    key: args.query.rowCursor,
+    keyOf: (item) => item.rowCursor,
+    examined: () => {
+      args.stream.examined += 1
+    },
+  })
+  for (let index = at; index < list.length; index += 1) {
+    const current = list[index]
+    if (current === undefined || current.rowCursor !== args.query.rowCursor) return undefined
+    if (current.position === args.query.position) return current
   }
-  return list[low - 1]
+  return undefined
 }
 
 const insertMessage = (stream: Stream, entry: StoreMessageEntry): void => {
@@ -127,14 +169,38 @@ const insertMessage = (stream: Stream, entry: StoreMessageEntry): void => {
   stream.messages.set(entry.fingerprint, list)
   const previous = ids.get(entry.messageId)
   ids.set(entry.messageId, entry)
-  if (previous !== undefined) {
-    const same = list.findIndex((current) => current.messageId === entry.messageId)
-    if (same !== -1) list[same] = entry
-    return
-  }
-  const at = list.findIndex((current) => current.position > entry.position)
-  if (at === -1) list.push(entry)
+  const at = firstAtLeast({
+    list,
+    key: entry.position,
+    keyOf: (item) => item.position,
+    examined: () => {
+      stream.examined += 1
+    },
+  })
+  if (previous !== undefined && list[at]?.position === previous.position) list[at] = entry
+  else if (list[at]?.position === entry.position) list[at] = entry
   else list.splice(at, 0, entry)
+}
+
+const messagesOf = (args: { stream: Stream; query: StoreMessageQuery }): StoreMessageEntry[] => {
+  const list = args.stream.messages.get(args.query.fingerprint) ?? []
+  const before =
+    args.query.before === undefined
+      ? undefined
+      : args.stream.messageIds.get(args.query.fingerprint)?.get(args.query.before)
+  if (args.query.before !== undefined && before === undefined) return []
+  const end =
+    before === undefined
+      ? list.length
+      : firstAtLeast({
+          list,
+          key: before.position,
+          keyOf: (item) => item.position,
+          examined: () => {
+            args.stream.examined += 1
+          },
+        })
+  return list.slice(Math.max(0, end - args.query.limit), end)
 }
 
 /**
@@ -151,13 +217,8 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
     putSnapshot: async (snapshot) => {
       insertSnapshot(streamOf(streams, snapshot.streamId), structuredClone(snapshot))
     },
-    snapshotAt: async (query: StoreSnapshotQuery) => {
-      const stream = streamOf(streams, query.streamId)
-      const list = stream.snapshots.get(query.fingerprint) ?? []
-      const found = list.find(
-        (snapshot) =>
-          snapshot.rowCursor === query.rowCursor && snapshot.position === query.position,
-      )
+    snapshotAt: async (query) => {
+      const found = snapshotAt({ stream: streamOf(streams, query.streamId), query })
       return found === undefined ? undefined : structuredClone(found)
     },
     latestSnapshot: async (query) => {
@@ -171,16 +232,8 @@ export const memoryEventStore = (): RemoteEventStore & { examinedRows(): number 
     putMessage: async (entry) => {
       insertMessage(streamOf(streams, entry.streamId), structuredClone(entry))
     },
-    messages: async (query: StoreMessageQuery) => {
-      const stream = streamOf(streams, query.streamId)
-      const matching = stream.messages.get(query.fingerprint) ?? []
-      const at =
-        query.before === undefined
-          ? matching.length
-          : matching.findIndex((entry) => entry.messageId === query.before)
-      const page = at === -1 ? [] : matching.slice(0, at)
-      return structuredClone(page.slice(Math.max(0, page.length - query.limit)))
-    },
+    messages: async (query) =>
+      structuredClone(messagesOf({ stream: streamOf(streams, query.streamId), query })),
     examinedRows: () => {
       let total = 0
       for (const stream of streams.values()) total += stream.examined
