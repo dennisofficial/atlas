@@ -10,12 +10,15 @@ import {
 import { join } from 'node:path'
 import { sha256 } from './digest'
 import { exportSliceDigest, parseSliceKey } from './export-slice'
+import { moduleDigest } from './module-digest'
 
 export { sha256 }
 
 /**
  * A dependency key is `<kind>:<repo-relative path>`:
- *  - `f:` file contents (modules, successful fs.readFile/open targets)
+ *  - `f:` file contents (the spec itself, successful fs.readFile/open targets)
+ *  - `j:` an imported module: the code Bun runs for it, so an edit to its types
+ *         or comments alone is not a change
  *  - `d:` directory listing: entry names and types (fs.readdir/opendir targets)
  *  - `r:` recursive listing: every relative path and type in the subtree,
  *         skipping `node_modules` and `.git` (readdir/opendir with `recursive`)
@@ -31,7 +34,7 @@ export { sha256 }
  * stays valid across machines and fresh checkouts. Every kind except `s:` is
  * recorded only after the test observed the path existing.
  */
-export type DependencyKind = 'f' | 'd' | 'r' | 's' | 'm' | 'l' | 'x'
+export type DependencyKind = 'f' | 'j' | 'd' | 'r' | 's' | 'm' | 'l' | 'x'
 export type DependencyKey = `${DependencyKind}:${string}`
 
 /**
@@ -154,7 +157,7 @@ export class Hasher {
     const content = readFileSync(absolute)
     this.hashedFiles++
     this.hashedBytes += content.length
-    return sha256(content)
+    return kind === 'j' ? moduleDigest({ path: absolute, content }) : sha256(content)
   }
 
   private slice(key: DependencyKey) {
