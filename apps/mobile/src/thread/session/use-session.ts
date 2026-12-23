@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 import type { ApiClient } from '@dltech/atlas-api-router'
 import {
   ESessionConnection,
-  memorySessionLog,
+  threadSessionLog,
   type FollowedSession,
   type SessionSnapshot,
 } from '@dltech/atlas-client/stream'
@@ -46,7 +46,8 @@ export function useSession(args: {
 
   useLayoutEffect(() => {
     if (api === undefined) return undefined
-    const log = threadId === undefined ? sessionLog() : memorySessionLog()
+    const device = sessionLog()
+    const log = threadId === undefined ? device : threadSessionLog({ log: device, threadId })
     const session = sessionStream(api).follow({ sessionId, threadId, log })
     followedRef.current = session
     setFollowed(session)

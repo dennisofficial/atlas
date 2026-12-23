@@ -9,6 +9,7 @@ import {
 import { SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from '../session-log'
 import { gcSessionLog } from '../session-log-gc'
 import { clientViewKeyOf } from '../session-view-key'
+import { threadSessionLog } from '../thread-session-log'
 import { headOf, mintUserEvents } from './support'
 
 const hour = 60 * 60 * 1000
@@ -52,6 +53,19 @@ export const archiveGcContract = (connect: () => () => Promise<SessionLog>) => {
     expect(await reopened.listSessions()).toEqual(['omitted'])
     expect(await reopened.readTail({ sessionId: 'one', count: 3 })).toEqual([])
     expect(await reopened.readTail({ sessionId: 'omitted', count: 3 })).toEqual(events)
+  })
+
+  it('expires the cached sub-agent threads of an archived session with it', async () => {
+    const open = connect()
+    const log = await open()
+    const events = mintUserEvents({ count: 3 })
+    const agent = threadSessionLog({ log, threadId: 'agent' })
+    await agent.appendPage({ sessionId: 'one', events, head: headOf(events) })
+    await gcSessionLog({ log, sessions: archived, now: 0 })
+    expect(await agent.readTail({ sessionId: 'one', count: 3 })).toEqual(events)
+    await gcSessionLog({ log, sessions: archived, now: 24 * hour })
+    expect(await log.listSessions()).toEqual([])
+    expect(await agent.readTail({ sessionId: 'one', count: 3 })).toEqual([])
   })
 
   it('cancels expiry on unarchive and gives the next archive a full day', async () => {

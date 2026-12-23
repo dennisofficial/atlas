@@ -73,11 +73,23 @@ export const saysMissingAuthHeader = (providerMessage: string | undefined): bool
 export const isUpstreamFailureMessage = (providerMessage: string | undefined): boolean =>
   providerMessage?.trim().toLowerCase() === UPSTREAM_FAILURE_MESSAGE
 
-const MEDIA_DOWNLOAD_TIMEOUT =
-  /\bunable to download content from the provided url before the timeout\b/i
+// OpenAI and Anthropic report a file they could not fetch only as prose on a 400 or in the stream (observed 2026-12-15 to 2026-12-20).
+const MEDIA_DOWNLOAD_FAILURES = [
+  /\bunable to download content from the provided url before the timeout\b/i,
+  /\bunable to download the file\b/i,
+  /\btimed out while trying to download the file\b/i,
+]
+const FILE_DOWNLOAD_ERROR =
+  /\berror while downloading file\b(?:\.?\s+upstream status code:\s*(\d{3}))?/i
+const PASSING_UPSTREAM_STATUS = /^(?:408|429|5\d\d)$/
 
-export const isMediaDownloadTimeout = (providerMessage: string | undefined): boolean =>
-  providerMessage !== undefined && MEDIA_DOWNLOAD_TIMEOUT.test(providerMessage)
+export function isPassingMediaDownloadFailure(providerMessage: string | undefined): boolean {
+  if (providerMessage === undefined) return false
+  if (MEDIA_DOWNLOAD_FAILURES.some((pattern) => pattern.test(providerMessage))) return true
+  const found = FILE_DOWNLOAD_ERROR.exec(providerMessage)
+  if (found === null) return false
+  return found[1] === undefined || PASSING_UPSTREAM_STATUS.test(found[1])
+}
 
 // Anthropic reports the hard monthly spend cap only as prose on a 429 or 400 (observed 2026-11-01, no machine-readable code).
 export function isMonthlySpendLimit(args: {

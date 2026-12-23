@@ -1,4 +1,5 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { memorySessionLog } from '@dltech/atlas-client/stream'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
@@ -25,6 +26,7 @@ const kv = memorySyncKv()
 mock.module('../../../storage/device-sync-kv', () => ({ deviceSyncKv: () => kv }))
 
 mock.module('../session-stream', () => ({
+  sessionLog: () => memorySessionLog(),
   sessionStream: () => ({
     followSessions: () => ({
       getSnapshot: () => rows,

@@ -132,18 +132,18 @@ describe('runFailureCopy', () => {
     expect(copy.remedies).toEqual([ERunRemedy.Retry, ERunRemedy.SwitchModel])
   })
 
-  it('explains an attachment timeout without blaming the operator’s connection', () => {
+  it.each([
+    'AI_TypeValidationError: Type validation failed: Value: {"type":"error","error":{"message":"Unable to download content from the provided URL before the timeout."}}',
+    'Unable to download the file. Please verify the URL and try again.',
+    'Error while downloading file. Upstream status code: 429.',
+  ])('explains a failed attachment download without blaming the connection: %s', (message) => {
     const copy = runFailureCopy({
-      failure: {
-        kind: ERunFailureKind.Network,
-        message:
-          'AI_TypeValidationError: Type validation failed: Value: {"type":"error","error":{"message":"Unable to download content from the provided URL before the timeout."}}',
-      },
+      failure: { kind: ERunFailureKind.Network, message },
       providerLabel: 'OpenAI',
     })
-    expect(copy.title).toBe('Attachment download timed out')
+    expect(copy.title).toBe('Attachment download failed')
     expect(copy.detail).toBe(
-      'OpenAI could not download an attachment in time. Retry the run or switch models.',
+      'OpenAI could not download an attachment. Retry the run or switch models.',
     )
     expect(copy.remedies).toEqual([ERunRemedy.Retry])
   })

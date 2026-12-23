@@ -13,6 +13,8 @@ import { denialClassOf } from './denial-class'
 
 const OWNER_CACHE_MAX = 10_000
 
+const PROVIDER_CODE = /^[a-z0-9_.-]{1,64}$/
+
 const TRACKED: ReadonlySet<EventType> = new Set<EventType>([
   'input-posted',
   'assistant-said',
@@ -35,6 +37,9 @@ const endsTurn = (event: RecordEvent): boolean =>
   event.type === 'assistant-said' &&
   event.finish !== undefined &&
   event.finish !== EFinishReason.ToolCalls
+
+const providerCodeOf = (code: string | undefined): string | null =>
+  code !== undefined && PROVIDER_CODE.test(code) ? code : null
 
 const retryAfterMsOf = (args: { retryAt: string | undefined; at: string }): number | null => {
   if (args.retryAt === undefined) return null
@@ -89,6 +94,7 @@ const mappedOf = (event: RecordEvent): Mapped | undefined => {
           provider_id: event.failure.providerId,
           model_id: event.failure.modelId,
           status_code: event.failure.statusCode,
+          provider_code: providerCodeOf(event.failure.providerCode),
           retry_after_ms: retryAfterMsOf({ retryAt: event.failure.retryAt, at: event.at }),
           reset_in_ms: retryAfterMsOf({ retryAt: event.failure.resetAt, at: event.at }),
         },

@@ -1,4 +1,5 @@
 import type { SessionLog } from './session-log'
+import { sessionOfLogKey } from './thread-log-key'
 
 export type SessionArchiveState = { sessionId: string; archived: boolean }
 
@@ -15,7 +16,7 @@ export const sessionLogDeletionsOf = (args: {
   const archived = new Set(
     args.sessions.filter((session) => session.archived).map((session) => session.sessionId),
   )
-  return args.cached.filter((sessionId) => archived.has(sessionId))
+  return args.cached.filter((key) => archived.has(sessionOfLogKey(key)))
 }
 
 export type ArchiveGcPlan = {
@@ -54,17 +55,17 @@ export const planArchiveGc = (args: {
   const stateBySession = new Map(args.sessions.map((s) => [s.sessionId, s.archived]))
   const markers: Record<string, number> = {}
   const deletions: string[] = []
-  for (const sessionId of args.cached) {
-    const seen = args.markers[sessionId]
-    const state = stateBySession.get(sessionId)
+  for (const key of args.cached) {
+    const seen = args.markers[key]
+    const state = stateBySession.get(sessionOfLogKey(key))
     if (state === false) continue
     if (state === undefined && seen === undefined) continue
     const archivedAt = seen ?? args.now
     if (args.now - archivedAt >= ARCHIVE_GC_GRACE_MS) {
-      deletions.push(sessionId)
+      deletions.push(key)
       continue
     }
-    markers[sessionId] = archivedAt
+    markers[key] = archivedAt
   }
   const unchanged = JSON.stringify(markers) === JSON.stringify(args.markers)
   return { deletions, markers: unchanged ? args.markers : markers }

@@ -1,4 +1,5 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { memorySessionLog } from '@dltech/atlas-client/stream'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, useEffect } from 'react'
@@ -55,6 +56,7 @@ mock.module('../../thread/session/session-cache', () => ({
 }))
 
 mock.module('../../thread/session/session-stream', () => ({
+  sessionLog: () => memorySessionLog(),
   sessionStream: () => ({
     followSessions: () => ({
       getSnapshot: () => rows,
