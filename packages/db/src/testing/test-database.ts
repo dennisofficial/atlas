@@ -1,5 +1,4 @@
 import pg from 'pg'
-import { sharedPool } from '../client'
 import { runDatabaseName, runPidOf } from './database-url'
 import { databaseUrl, laneUrl, quoteIdent } from './lane'
 import { applyMigrations, templateHash } from './migrations'
@@ -86,18 +85,4 @@ export function ensureTestDatabase(): Promise<void> {
   }
   ready ??= createRunDatabase()
   return ready
-}
-
-const TRUNCATED_SCHEMAS = ['public']
-
-export async function truncateAll(): Promise<void> {
-  const pool = sharedPool()
-  const tables = await pool.query<{ schemaname: string; tablename: string }>(
-    'SELECT schemaname, tablename FROM pg_tables WHERE schemaname = ANY($1) ORDER BY schemaname, tablename',
-    [TRUNCATED_SCHEMAS],
-  )
-  const list = tables.rows
-    .map((row) => `${quoteIdent(row.schemaname)}.${quoteIdent(row.tablename)}`)
-    .join(', ')
-  if (list.length > 0) await pool.query(`TRUNCATE ${list} CASCADE`)
 }

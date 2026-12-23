@@ -7,7 +7,8 @@ import React, { act } from 'react'
 import { ALT } from '../../theme'
 import { frameSettled } from '../../__tests__/waiting'
 import { MarkdownView } from '../markdown-view'
-import { grammarsReady, settle, teardown } from './harness'
+import { grammarsReady, teardown } from './harness'
+import { highlightsSettled } from './highlights-settled'
 import {
   CHUNK_SIZES,
   chunked,
@@ -78,7 +79,7 @@ async function mounted(initial: StreamState & { fenced: boolean }) {
       // A settled `<code>` draws plain text at once and its highlight a round trip later, so a
       // steady frame alone can pin the plain one. Only a fenced block highlights asynchronously;
       // every other construct is styled in the commit that draws it.
-      if (initial.fenced) await settle()
+      if (initial.fenced) await highlightsSettled(setup)
       await frameSettled({ setup, within: 3000 })
       return styledLines(setup.captureSpans())
     },

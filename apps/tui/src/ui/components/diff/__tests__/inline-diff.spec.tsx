@@ -6,7 +6,8 @@ import React, { act } from 'react'
 
 import { RAIL_TAIL } from '../../../borders'
 import { inlineColumns, numberDigits } from '../../../diff-layout'
-import { grammarsReady, settle, teardown } from '../../../markdown/__tests__/harness'
+import { grammarsReady, teardown } from '../../../markdown/__tests__/harness'
+import { highlightsSettled } from '../../../markdown/__tests__/highlights-settled'
 import { theme } from '../../../theme'
 import { DIFF_ROW_CAP, InlineDiff } from '../inline-diff'
 import {
@@ -190,7 +191,7 @@ describe('InlineDiff', () => {
     try {
       await act(async () => {
         await setup.flush()
-        await settle()
+        await highlightsSettled(setup)
       })
       await setup.flush()
       const rows = setup.captureCharFrame().split('\n')

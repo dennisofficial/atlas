@@ -2,7 +2,8 @@ import { parseColor, type CapturedFrame, type RGBA } from '@opentui/core'
 import { testRender } from '@opentui/react/test-utils'
 import React, { act } from 'react'
 
-import { grammarsReady, settle, teardown } from '../../../markdown/__tests__/harness'
+import { grammarsReady, teardown } from '../../../markdown/__tests__/harness'
+import { highlightsSettled } from '../../../markdown/__tests__/highlights-settled'
 import { PANEL_INSET } from '../../panel'
 import { DIFF_CHROME } from '../inline-diff'
 
@@ -24,7 +25,7 @@ export async function shown(args: { node: React.ReactNode; width: number }): Pro
   try {
     await act(async () => {
       await setup.flush()
-      await settle()
+      await highlightsSettled(setup)
     })
     await setup.flush()
     return { rows: setup.captureCharFrame().split('\n'), frame: setup.captureSpans() }

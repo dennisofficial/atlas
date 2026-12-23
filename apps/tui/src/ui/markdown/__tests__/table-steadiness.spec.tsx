@@ -3,7 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import React, { act } from 'react'
 
 import { MarkdownView } from '../markdown-view'
-import { grammarsReady, settle, teardown } from './harness'
+import { grammarsReady, teardown } from './harness'
+import { highlightsSettled } from './highlights-settled'
 
 await grammarsReady()
 
@@ -29,13 +30,13 @@ async function streamed(source: string, steps: readonly number[]) {
     height: 16,
   })
   await setup.flush()
-  await settle()
+  await highlightsSettled(setup)
 
   for (const stop of steps.slice(1)) {
     await act(async () => void push?.(source.slice(0, stop)))
     await setup.flush()
   }
-  await settle()
+  await highlightsSettled(setup)
 
   return { setup, frame: () => setup.captureCharFrame() }
 }

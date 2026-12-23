@@ -3,7 +3,8 @@ import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 
 import { theme } from '../../theme'
-import { grammarsReady, settle, teardown } from './harness'
+import { grammarsReady, teardown } from './harness'
+import { highlightsSettled } from './highlights-settled'
 import { MarkdownView } from '../markdown-view'
 import { fenceWidth } from '../fenced-block'
 
@@ -28,7 +29,7 @@ async function slabEdges(source: string): Promise<number[]> {
   )
   try {
     await setup.flush()
-    await settle(250)
+    await highlightsSettled(setup)
     await setup.flush()
 
     const edges = new Set<number>()

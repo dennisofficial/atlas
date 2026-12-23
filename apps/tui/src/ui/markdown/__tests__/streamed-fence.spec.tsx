@@ -3,7 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import React, { act } from 'react'
 
 import { MarkdownView } from '../markdown-view'
-import { grammarsReady, settle, teardown } from './harness'
+import { grammarsReady, teardown } from './harness'
+import { highlightsSettled } from './highlights-settled'
 
 /**
  * A fence that streamed keeps its styled buffer when it stops being the live tail. The claim is
@@ -66,7 +67,7 @@ async function mounted(initial: string) {
     height: HEIGHT,
   })
   await setup.flush()
-  await settle()
+  await highlightsSettled(setup)
   return {
     setup,
     async transition(next: StreamState) {

@@ -5,7 +5,8 @@ import { createRoot } from '@opentui/react'
 import { describe, expect, it } from 'bun:test'
 import React, { act } from 'react'
 
-import { grammarsReady, settle, teardown } from '../../../markdown/__tests__/harness'
+import { grammarsReady, teardown } from '../../../markdown/__tests__/harness'
+import { highlightsSettled } from '../../../markdown/__tests__/highlights-settled'
 import { InlineDiff } from '../inline-diff'
 import { SideBySideDiff } from '../side-by-side-diff'
 import { emphasiseNewCall, FILE, HUNK, LONG_LINE } from './fixtures'
@@ -112,7 +113,7 @@ async function mount(args: { width: number }): Promise<{
     })
     await act(async () => {
       await setup.flush()
-      await settle()
+      await highlightsSettled(setup)
     })
     await setup.flush()
   }
