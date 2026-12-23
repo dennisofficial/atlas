@@ -108,14 +108,18 @@ export class TurnPlacements {
           this.start({ files: unplaced, current: files.current, expected: new Map() })
         }
       }
-      await this.settle()
+      await this.settle({ yieldToPause: true })
     } catch (error) {
       if (!this.signal.aborted) throw error
     }
   }
 
+  async readyForReply(): Promise<void> {
+    await this.settle({ yieldToPause: false }).catch(() => undefined)
+  }
+
   async close({ abandon }: { abandon: boolean }): Promise<void> {
-    if (!abandon) await this.settle().catch(() => undefined)
+    if (!abandon) await this.settle({ yieldToPause: true }).catch(() => undefined)
     this.cancel.abort()
   }
 
@@ -165,16 +169,19 @@ export class TurnPlacements {
     })
   }
 
-  private async settle(): Promise<void> {
+  private async settle({ yieldToPause }: { yieldToPause: boolean }): Promise<void> {
     const waiting = this.batches
     if (waiting.length === 0) return
     const { threadId, trace } = this.args
     const settled = await spanWith(trace, {
       name: ESpan.UploadsWait,
       fields: { threadId, files: waiting.reduce((total, batch) => total + batch.files, 0) },
-      run: () => this.unlessPaused(Promise.all(waiting.map((batch) => batch.placed))),
+      run: () => {
+        const placed = Promise.all(waiting.map((batch) => batch.placed))
+        return yieldToPause ? this.unlessPaused(placed) : placed
+      },
     })
-    if (settled === undefined || this.args.pause?.paused === true) return
+    if (settled === undefined || (yieldToPause && this.args.pause?.paused === true)) return
     this.batches = []
     for (const placed of settled) if (placed.ok) await this.recordAll(placed.placements)
     for (const placed of settled) if (!placed.ok) throw placed.error

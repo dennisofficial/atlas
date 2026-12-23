@@ -76,7 +76,7 @@ sequenceDiagram
   message never holds the model call: `expectedPlacements` names its target path at once, the fetch
   runs beside the call, and a tool call waits until the file is there (`TurnPlacements`,
   `packages/agent/src/loop/turn-placements.ts`). The placement fact is recorded before the first
-  tool runs, or at the turn end. A handoff or a stop cancels the fetch and records no fact, so the
+  tool runs, or before the reply when the step calls no tool. A handoff or a stop cancels the fetch and records no fact, so the
   next turn places the file again before a pending tool call runs. A file of an older message with
   no fact is placed before the model call, and a failure there is tried again on the next step. The
   bytes go Blob → sandbox and never cross the agent host.

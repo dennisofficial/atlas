@@ -241,6 +241,7 @@ export async function runTrackedTurn(
         return { status: ETurnStatus.Failed, runId, message: stepped.message, cause: stepped.cause }
       }
       await deps.waitState?.admitted({ threadId })
+      if (stepped.result.toolCalls.length === 0) await placements?.readyForReply()
 
       if (abortSignal.aborted) {
         await recordAbandonedStep({

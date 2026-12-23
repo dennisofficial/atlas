@@ -63,20 +63,37 @@ describe('a file of the current message', () => {
     expect(JSON.stringify(second)).toBe(JSON.stringify(first))
   })
 
-  it('is recorded before the turn ends when no tool ran', async () => {
+  it('is recorded before the reply of a step that calls no tool', async () => {
     const uploads = new GatedUploads()
     const rig = filesRig({ uploads, script: [{ text: 'got it' }] })
+    const replies = () =>
+      rig.record.eventsOf(THREAD).filter((event) => event.type === 'assistant-said')
 
-    let ended = false
-    const turn = say(rig).then((outcome) => {
-      ended = true
-      return outcome
-    })
+    const turn = say(rig)
     await ticks()
-    expect(ended).toBe(false)
+    expect(rig.model.requests).toHaveLength(1)
+    expect(replies()).toHaveLength(0)
     uploads.arrive()
     await turn
 
+    expect(replies()).toHaveLength(1)
+    expect(rig.record.factsOf(THREAD)).toHaveLength(1)
+  })
+
+  it('still lands with its reply when a drain pauses the turn after the model answered', async () => {
+    const uploads = new GatedUploads()
+    const pause = new PauseSignal()
+    const rig = filesRig({ uploads, script: [{ text: 'got it' }] })
+
+    const turn = say(rig, { pause })
+    await ticks()
+    pause.pause()
+    expect(pause.stepSettling).toBe(true)
+    await ticks()
+    expect(uploads.aborted).toBe(0)
+    uploads.arrive()
+
+    expect((await turn).status).toBe(ETurnStatus.Completed)
     expect(rig.record.factsOf(THREAD)).toHaveLength(1)
   })
 
