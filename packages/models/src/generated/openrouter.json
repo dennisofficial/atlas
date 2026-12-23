@@ -1130,8 +1130,8 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.888188,
-      "outputPerMillion": 1.5082,
+      "inputPerMillion": 0.78599,
+      "outputPerMillion": 1.5652,
       "cacheReadPerMillion": 0.2
     },
     "effort": {
@@ -1256,11 +1256,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 4096,
+    "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.019,
-      "outputPerMillion": 0.13,
-      "cacheReadPerMillion": 0.0006
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.1,
+      "cacheReadPerMillion": 0.018
     },
     "effort": {
       "off": "none",
@@ -4495,6 +4495,20 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "openrouter/pareto-code"
+    },
+    "label": "Pareto Code Router",
+    "api": "openai-completions",
+    "contextWindow": 2000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 200000
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "particle-ai/particle-1"
     },
     "label": "Particle-1",
@@ -5769,6 +5783,24 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "scaledown/toolcall-fast"
+    },
+    "label": "Toolcall Fast",
+    "api": "openai-completions",
+    "contextWindow": 100000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 90000,
+    "cost": {
+      "inputPerMillion": 0.04,
+      "outputPerMillion": 0
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "scaledown/toolcall:free"
     },
     "label": "Toolcall (free)",
@@ -6478,11 +6510,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 0.966,
-      "outputPerMillion": 3.036,
-      "cacheReadPerMillion": 0.1794
+      "inputPerMillion": 1.25,
+      "outputPerMillion": 4,
+      "cacheReadPerMillion": 0.2
     }
   },
   {
@@ -6673,6 +6705,29 @@
       "inputPerMillion": 1.68,
       "outputPerMillion": 5.28,
       "cacheReadPerMillion": 0.336
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "z-ai/glm-5.3:free"
+    },
+    "label": "GLM 5.3 (free)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 0,
+      "outputPerMillion": 0
     },
     "effort": {
       "low": "low",
@@ -6881,11 +6936,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 4096,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.019,
-      "outputPerMillion": 0.13,
-      "cacheReadPerMillion": 0.0006
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.1,
+      "cacheReadPerMillion": 0.018
     },
     "effort": {
       "off": "none",

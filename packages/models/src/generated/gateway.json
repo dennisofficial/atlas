@@ -6250,6 +6250,22 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "vercel/auto"
+    },
+    "label": "Auto",
+    "api": "ai-gateway",
+    "contextWindow": 872000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 128000
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "xiaomi/mimo-v2.6-flash"
     },
     "label": "MiMo V2.6 Flash",
