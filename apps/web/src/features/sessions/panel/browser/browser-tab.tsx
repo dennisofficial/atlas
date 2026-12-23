@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GlobeIcon } from 'lucide-react'
 
 import {
@@ -29,10 +29,7 @@ import { usePreviewBrowser } from '@/features/threads/data/preview-browser/use-p
 import { previewPortForUrl } from '@/features/threads/data/preview-ports'
 import { useFrameRegistry } from '@/features/threads/panel/preview/frame-registry'
 import { paneTargetIdOf } from '@/features/threads/panel/preview/desktop/pane-target'
-import {
-  usePaneStates,
-  type PaneStateRecord,
-} from '@/features/threads/panel/preview/desktop/pane-state'
+import { usePaneStates } from '@/features/threads/panel/preview/desktop/pane-state'
 import { PreviewTabBody } from '@/features/threads/panel/preview/preview-tab-body'
 import { ETabPage, tabPageOf } from '@/features/threads/panel/preview/tab-page'
 
@@ -46,8 +43,7 @@ import { useBrowserCommands } from './use-browser-commands'
 import { useBrowserEscape } from './use-browser-escape'
 import { useBrowserFind } from './use-browser-find'
 import { useBrowserShortcuts } from './use-browser-shortcuts'
-
-type FocusIntent = { id: string | undefined; nonce: number; seen: PaneStateRecord | undefined }
+import { useTabFocus } from './use-tab-focus'
 
 export const chromeTabOf = (args: {
   tab: HeldBrowserTab
@@ -79,20 +75,20 @@ export function BrowserTab(props: {
   const nativeStates = usePaneStates()
   const root = useRef<HTMLDivElement | null>(null)
   const addressInput = useRef<HTMLInputElement | null>(null)
-  const [focusIntent, setFocusIntent] = useState<FocusIntent | undefined>(undefined)
   const [emptyFocus, setEmptyFocus] = useState(0)
-  const intentNonce = useRef(0)
-  const focusedNonce = useRef(0)
   const emptyFocusedNonce = useRef(0)
   const newTabButton = useRef<HTMLButtonElement | null>(null)
-  const requestFocus = (id: string | undefined) => {
-    intentNonce.current += 1
-    setFocusIntent({
-      id,
-      nonce: intentNonce.current,
-      seen: id === undefined ? undefined : nativeStates.get(paneIdOf(id) ?? ''),
-    })
-  }
+  const stateOf = useCallback(
+    (id: string) => nativeStates.get(paneTargetIdOf({ threadId: sessionId, tabId: id })),
+    [nativeStates, sessionId],
+  )
+  const requestFocus = useTabFocus({
+    rootRef: root,
+    enabled: shell && nativeEvents,
+    activeId: state.activeId,
+    stateOf,
+    run,
+  })
   const focusEmptyNotice = () => {
     void focusDesktopHost(window).then(() => setEmptyFocus((held) => held + 1))
   }
@@ -132,20 +128,6 @@ export function BrowserTab(props: {
       find: find.intent,
     },
   })
-
-  useEffect(() => {
-    if (focusIntent === undefined) return
-    if (focusIntent.nonce === focusedNonce.current) return
-    if (!shell || !nativeEvents) return
-    const id = focusIntent.id ?? state.activeId
-    if (id === undefined || id !== state.activeId) return
-    const pane = paneIdOf(id)
-    if (pane === undefined) return
-    const record = nativeStates.get(pane)
-    if (record === undefined || record === focusIntent.seen) return
-    focusedNonce.current = focusIntent.nonce
-    void run({ kind: 'focus' })
-  }, [focusIntent, nativeEvents, nativeStates, run, shell, state.activeId])
 
   useEffect(() => {
     if (commands.addressFocus === 0) return

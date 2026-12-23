@@ -1,3 +1,4 @@
+import { asAgentPointer } from './browser-agent-input.js'
 import { BrowserActionError, createGuard, delay } from './browser-action-page.js'
 import { viewportOf } from './browser-action-world.js'
 import {
@@ -10,14 +11,6 @@ import { pageScaleOf } from './pane-emulation.js'
 
 export const MOVE_LEAD_MS = 120
 export const CLICK_LEAD_MS = 20
-
-const sendingKeys = new WeakSet()
-
-export const sendingBrowserKey = (contents) => sendingKeys.has(contents)
-
-export const addSendingKey = (contents) => sendingKeys.add(contents)
-
-export const removeSendingKey = (contents) => sendingKeys.delete(contents)
 
 export const announce = ({ onPointer, phase, point }) => {
   if (typeof onPointer !== 'function') return
@@ -43,18 +36,22 @@ export const centerOf = (size) => ({ x: size.width / 2, y: size.height / 2 })
 
 const sendAt = ({ webContents, type, point, extra }) => {
   const zoom = pageScaleOf(webContents)
-  webContents.sendInputEvent({
-    type,
-    x: Math.round(point.x * zoom),
-    y: Math.round(point.y * zoom),
-    ...extra,
+  return asAgentPointer({
+    contents: webContents,
+    send: () =>
+      webContents.sendInputEvent({
+        type,
+        x: Math.round(point.x * zoom),
+        y: Math.round(point.y * zoom),
+        ...extra,
+      }),
   })
 }
 
 export const dispatchAt = async ({ webContents, type, point, extra }) => {
   const local = point.input
   if (local === undefined) {
-    sendAt({ webContents, type, point, extra })
+    await sendAt({ webContents, type, point, extra })
     return
   }
   await dispatchMouseOf({
@@ -109,7 +106,7 @@ export const scrollBy = async ({ webContents, input, signal, onPointer, animate 
     guard.check()
     const zoom = pageScaleOf(webContents)
     if (point.input === undefined)
-      sendAt({
+      await sendAt({
         webContents,
         type: 'mouseWheel',
         point,
@@ -135,14 +132,8 @@ export const scrollBy = async ({ webContents, input, signal, onPointer, animate 
   }
 }
 
-export const insertText = async ({ webContents, text, input }) => {
-  const sessionId = input?.sessionId
-  if (sessionId === undefined) {
-    await webContents.insertText(text)
-    return
-  }
-  await dispatchTextOf({ webContents, sessionId, text })
-}
+export const insertText = ({ webContents, text, input }) =>
+  dispatchTextOf({ webContents, sessionId: input?.sessionId, text })
 
 export const clearText = async ({ webContents, input }) => {
   const sessionId = input?.sessionId
@@ -162,13 +153,8 @@ export const typeText = async ({ webContents, input, signal }) => {
   try {
     guard.check()
     const sessionId = await focusedInputSessionOf({ webContents })
-    if (sessionId === undefined) webContents.focus?.()
     guard.check()
-    await insertText({
-      webContents,
-      text,
-      input: sessionId === undefined ? undefined : { sessionId },
-    })
+    await insertText({ webContents, text, input: { sessionId } })
     return `Typed ${text.length} character${text.length === 1 ? '' : 's'}`
   } finally {
     guard.release()

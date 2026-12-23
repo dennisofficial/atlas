@@ -19,6 +19,21 @@ describe('the CDP session', () => {
     })
   })
 
+  test('lets the page and its frames act focused without native focus', async () => {
+    const { contents, state } = fakeContents()
+    state.childSessions = ['S1']
+    const record = await cdpOf(contents)
+    await Promise.all([...record.childPrep.values()])
+    const calls = methodCallsOf(state, 'Emulation.setFocusEmulationEnabled')
+    expect(calls.map(({ params, sessionId }) => ({ params, sessionId }))).toEqual(
+      expect.arrayContaining([
+        { params: { enabled: true }, sessionId: undefined },
+        { params: { enabled: true }, sessionId: 'S1' },
+      ]),
+    )
+    expect(state.focused).toBe(0)
+  })
+
   test('enables the domains and auto-attach on an attached iframe session', async () => {
     const { contents, state } = fakeContents()
     state.childSessions = ['S1']

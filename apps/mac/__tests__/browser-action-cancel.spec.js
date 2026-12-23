@@ -125,9 +125,9 @@ describe('cancellation', () => {
   })
 
   test('does not claim a successful insertion before Chromium accepts it', async () => {
-    const { contents } = fakeContents()
+    const { contents, state } = fakeContents()
     const insert = Promise.withResolvers()
-    contents.insertText = () => insert.promise
+    state.cdp = ({ method }) => (method === 'Input.insertText' ? insert.promise : {})
     const result = runBrowserAction({
       webContents: contents,
       input: { action: 'type', text: 'hello' },

@@ -1,4 +1,4 @@
-import { sendingBrowserKey } from './browser-action-input.js'
+import { isAgentInput } from './browser-agent-input.js'
 import { routePaneInput } from './pane-input.js'
 
 const TRANSPARENT = '#00000000'
@@ -25,10 +25,11 @@ export function createWindowLayers({
   const blocking = () => overlayOpen && regions === undefined
   let activeId
   let restoreBrowserFocus = true
+  let focusOwed = false
   let lastInput
   const observeInput = (contents, owner, id) => {
     const handleInput = (event, input) => {
-      if (sendingBrowserKey(contents)) return
+      if (isAgentInput({ contents, input })) return
       if (input.type === 'keyDown') {
         const handled = onShortcut({ win, event, input, id, paneId: id, contents }) === true
         if (handled) event?.preventDefault?.()
@@ -80,14 +81,35 @@ export function createWindowLayers({
     raiseCovers()
   }
 
-  const focusTop = () => {
-    if (blocking() || covers.size === 0) {
-      host.webContents?.focus?.()
-      return
+  const shownId = () => {
+    const isShown = (id) => {
+      const cover = covers.get(id)
+      return cover !== undefined && cover.below !== true && cover.view.getVisible?.() !== false
     }
-    const top = covers.get(activeId) ?? [...covers.values()].at(-1)
-    top?.contents?.focus?.()
+    return isShown(activeId) ? activeId : [...covers.keys()].filter(isShown).at(-1)
   }
+
+  const focusTop = () => {
+    const shown = blocking() ? undefined : covers.get(shownId())
+    const contents = shown === undefined ? host.webContents : shown.contents
+    contents?.focus?.()
+  }
+
+  // webContents.focus() also brings its window to the front on macOS, so a window in the background
+  // takes its focus change when the operator returns to it:
+  // https://github.com/electron/electron/blob/v45.2.3/shell/browser/api/electron_api_web_contents.cc
+  const windowFocused = () => win.isFocused?.() !== false
+
+  const settleFocus = (wanted) => {
+    focusOwed = wanted && !windowFocused()
+    if (wanted && !focusOwed) focusTop()
+  }
+
+  const handleWindowFocus = () => {
+    if (focusOwed) settleFocus(true)
+  }
+
+  win.on('focus', handleWindowFocus)
 
   const layout = () => stack()
 
@@ -112,11 +134,13 @@ export function createWindowLayers({
   const removeCover = (id) => {
     const cover = covers.get(id)
     if (cover === undefined) return
+    const hostHasFocus = host.webContents?.isFocused?.() === true
     covers.delete(id)
     cover.stopInput()
     content.removeChildView(cover.view)
-    if (activeId === id) activeId = [...covers.keys()].at(-1)
-    if (!overlayOpen) focusTop()
+    if (activeId !== id) return
+    activeId = [...covers.keys()].at(-1)
+    if (!overlayOpen && !hostHasFocus) settleFocus(true)
   }
 
   const setOverlay = (open, nextRegions) => {
@@ -138,7 +162,7 @@ export function createWindowLayers({
     } else if (regions !== undefined) {
       routeInput({ win, regions })
     }
-    if (wasBlocking !== blocking() && (blocking() || restoreBrowserFocus)) focusTop()
+    if (wasBlocking !== blocking()) settleFocus(blocking() || restoreBrowserFocus)
   }
 
   applyLayout()
@@ -167,13 +191,12 @@ export function createWindowLayers({
     },
     focusedPaneId: () => {
       if (blocking()) return undefined
-      const cover = covers.get(activeId)
-      if (cover === undefined) return undefined
-      if (cover.contents?.isFocused?.() !== true) return undefined
-      if (cover.view?.getVisible?.() === false) return undefined
-      return activeId
+      const id = shownId()
+      if (id === undefined || covers.get(id).contents?.isFocused?.() !== true) return undefined
+      return id
     },
     destroy: () => {
+      win.off('focus', handleWindowFocus)
       for (const event of LAYOUT_EVENTS) win.off(event, layout)
       for (const { view, stopInput } of covers.values()) {
         stopInput()
