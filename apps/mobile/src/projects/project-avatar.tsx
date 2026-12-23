@@ -1,4 +1,4 @@
-import { ownerAvatarUrlOf, projectInitialOf } from '@dltech/atlas-client/session'
+import { projectInitialOf, projectPictureUrlOf } from '@dltech/atlas-client/session'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { Image } from 'expo-image'
 import { useState } from 'react'
@@ -13,10 +13,19 @@ enum EPicture {
 const AVATAR_SIZE = 40
 const AVATAR_RADIUS = 10
 
-export const ProjectAvatar = ({ name, repo }: { name: string; repo: string | null }) => {
+export const ProjectAvatar = ({
+  name,
+  repo,
+  photoUrl,
+}: {
+  name: string
+  repo: string | null
+  photoUrl: string | null | undefined
+}) => {
   const theme = useTheme()
   const [picture, setPicture] = useState<EPicture>(EPicture.Loading)
-  const source = ownerAvatarUrlOf({
+  const source = projectPictureUrlOf({
+    photoUrl,
     repo,
     pixels: PixelRatio.getPixelSizeForLayoutSize(AVATAR_SIZE),
   })

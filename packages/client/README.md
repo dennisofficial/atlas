@@ -318,7 +318,7 @@ The headless client library that web, the TUI and the mobile app share.
   Show `BAD_ADDITIONAL_REPOS_MESSAGE` for that error. Use `SECRET_NAME_FORMAT_MESSAGE` for an invalid secret name.
 - `visibleProjectNameError({ error, touched })` hides an empty name error until the first edit.
   Index `PROJECT_NAME_ERROR_MESSAGES` by `EProjectNameError` for the message.
-- `ownerAvatarUrlOf({ repo, pixels })` from `/session` returns `null` without an owner. Use `projectInitialOf(name)` for an uppercase initial instead.
+- `projectPictureUrlOf({ photoUrl, repo, pixels })` from `/session` returns the custom project photo, or `ownerAvatarUrlOf({ repo, pixels })` without one. Both return `null` when there is no picture. Use `projectInitialOf(name)` for an uppercase initial instead.
 
 - `overviewDraftOf(project)`, `overviewSaveBodyOf({ project, draft })`, `overviewDraftsEqual`,
   `overviewDraftIsValid`, `identityOf(project)`: the project overview draft and its save body.

@@ -26,7 +26,7 @@ export function ProjectRow({ project }: { project: Project }) {
         href={`/threads/new?project=${encodeURIComponent(project.id)}`}
         className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 outline-none"
       >
-        <ProjectAvatar name={project.name} repo={project.repo} />
+        <ProjectAvatar name={project.name} repo={project.repo} photoUrl={project.photoUrl} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-sm font-medium">{project.name}</span>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
