@@ -37,7 +37,12 @@ export const ProjectRow = ({
           onPress={onNewSession}
           style={styles.main}
         >
-          <ProjectAvatar name={project.name} repo={project.repo} />
+          <ProjectAvatar
+            key={project.photoUrl ?? project.repo}
+            name={project.name}
+            repo={project.repo}
+            photoUrl={project.photoUrl}
+          />
           <View style={styles.body}>
             <Text size={ETextRole.Base} numberOfLines={1}>
               {project.name}

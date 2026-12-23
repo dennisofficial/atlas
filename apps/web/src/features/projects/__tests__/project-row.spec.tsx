@@ -24,9 +24,19 @@ const projectOf = (overrides: Partial<Project> = {}): Project =>
 let root: Root | null = null
 let container: HTMLDivElement | null = null
 
+class LoadedImage {
+  complete = true
+  naturalWidth = 80
+  src = ''
+  crossOrigin: string | null = null
+  onload: (() => void) | null = null
+  onerror: (() => void) | null = null
+}
+
 beforeAll(() => {
   registerDom()
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  Object.defineProperty(window, 'Image', { value: LoadedImage, configurable: true })
 })
 
 afterAll(async () => {
@@ -73,5 +83,20 @@ describe('ProjectRow', () => {
         .querySelector<HTMLAnchorElement>('a[aria-label="Acme archived sessions"]')
         ?.getAttribute('href'),
     ).toBe('/projects/p1/archived')
+  })
+
+  it('shows the custom project photo instead of the owner avatar', async () => {
+    const photoUrl = 'https://photos.test/acme.webp'
+    await mount(projectOf({ photoUrl }))
+
+    expect(document.querySelector('img')?.getAttribute('src')).toBe(photoUrl)
+  })
+
+  it('shows the owner avatar without a custom photo', async () => {
+    await mount(projectOf({ photoUrl: null }))
+
+    expect(document.querySelector('img')?.getAttribute('src')).toBe(
+      'https://github.com/acme.png?size=80',
+    )
   })
 })
