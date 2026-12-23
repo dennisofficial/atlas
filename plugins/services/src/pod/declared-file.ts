@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { messageOf } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { DECLARED_SERVICES_FILE, declaredServicesOf, type DeclaredServices } from '../core/declared'
@@ -17,7 +18,7 @@ const readOrFailure = async (args: {
   try {
     return await readTextFile({ ctx: args.ctx, path: args.file, signal: args.signal })
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+    return { ok: false, reason: messageOf(error) }
   }
 }
 

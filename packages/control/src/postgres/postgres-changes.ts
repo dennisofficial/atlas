@@ -258,7 +258,11 @@ export const changeBlobsUnreferencedIn = async (params: {
       WHERE b."createdAt" < ${cutoff}
         AND NOT EXISTS (
           SELECT 1 FROM "public"."WorktreeChangedFile" f
-          WHERE f."baseHash" = b."hash" OR f."currentHash" = b."hash"
+          WHERE f."baseHash" = b."hash"
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "public"."WorktreeChangedFile" f
+          WHERE f."currentHash" = b."hash"
         )
       ORDER BY b."createdAt" LIMIT ${params.limit}`
       .returnsRow({

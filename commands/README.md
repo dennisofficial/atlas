@@ -1,8 +1,6 @@
 # @dltech/atlas-native-commands
 
-The native session commands: `rewind`, `summarise`, `rename`, `resize`, `cancel-resize`,
-`replace-pod`, `rotate`, `resume`, `model`, `help`, `skills`, `mcp`, `shells` and `artifacts`. The API
-adds them to the command registry of every session.
+The native session commands. The API adds them to the command registry of every session.
 
 ## Owns
 
@@ -126,8 +124,8 @@ const builtinEntries = nativeCommands.map((command) =>
 - `rewind`, `summarise`, `rotate` and `resume` change the event log of the session. They run in the
   host. `rewind` and `summarise` refuse a sequence number that names no message.
 - `summarise` and `rotate` set `atStepBoundary`, so one sent during a turn runs at that turn's next
-  step boundary once none of its tool calls is unanswered. Every other native command waits for the
-  turn to end.
+  step boundary once none of its tool calls is unanswered. `rewind` and `resume` wait for the turn to
+  end.
 
 ## See also
 

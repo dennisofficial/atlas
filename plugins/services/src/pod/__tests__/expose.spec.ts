@@ -42,6 +42,35 @@ describe('exposeService', () => {
     expect(rig.calls).toEqual([{ op: 'previews.ensure', tunnelToken: 'tunnel-token' }])
   })
 
+  it.each([
+    { label: 'an Error', thrown: new TypeError('it is down'), detail: 'it is down' },
+    {
+      label: 'an object with a message',
+      thrown: { message: 'it is down' },
+      detail: '[object Object]',
+    },
+  ])('gives the exact reason when either side throws $label', async ({ thrown, detail }) => {
+    const fail = async (): Promise<never> => {
+      throw thrown
+    }
+    const unpublished = await exposeService({
+      ctx: { control: { ...podControlStub, exposePort: fail }, call: answerOf({}).call },
+      port: 3000,
+    })
+    const unanswered = await exposeService({
+      ctx: { control: controlOf({ url: URL }), call: fail },
+      port: 3000,
+    })
+    expect(unpublished).toEqual({
+      ok: false,
+      reason: `the control plane could not publish port 3000: ${detail}`,
+    })
+    expect(unanswered).toEqual({
+      ok: false,
+      reason: `the daemon did not answer about the tunnel for port 3000: ${detail}`,
+    })
+  })
+
   it('names the control plane when publishing fails, and never asks the daemon for a tunnel', async () => {
     const rig = answerOf({})
     const exposed = await exposeService({

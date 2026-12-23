@@ -68,6 +68,15 @@ describe('the files-ready gate', () => {
     })
   })
 
+  it('stringifies a rejection that is not an Error', async () => {
+    const gate = new FilesReadyGate()
+    gate.arm(Promise.reject({ message: 'the daemon never answered' }))
+    expect(await gate.wait()).toEqual({
+      state: 'failed',
+      message: 'the workspace failed to prepare: [object Object]',
+    })
+  })
+
   it('stays open after the files were mounted even when the attempt fails later', async () => {
     const gate = new FilesReadyGate()
     const attempt = attemptOf()

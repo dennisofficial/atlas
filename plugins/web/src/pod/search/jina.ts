@@ -1,6 +1,6 @@
-import type { WebSearchResult } from '@dltech/atlas-core'
+import { messageOf, type WebSearchResult } from '@dltech/atlas-core'
 
-import { bodyOf, messageOf, records, str } from '../payload'
+import { bodyOf, records, str } from '../payload'
 import type { EFreshness, SearchPort, SearchRequest } from './contract'
 
 const ENDPOINT = 'https://s.jina.ai/'

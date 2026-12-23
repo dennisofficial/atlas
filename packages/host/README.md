@@ -40,7 +40,8 @@ only what it can rebuild or drop.
   `PodControlClient`, MCP, operator, changes, context mirror, notify, `ParkArchivedPod`, turn-ended
   hooks, `PodDiskGrowPort`, the log, `PodPeers`, the plugin `podCommands`, `onHostIdChanged`, terminal and panel
   demand, and the two start-error classifiers.
-  `NotifyDispatch` tells another process that a turn ended or parked. `TurnEndedHook` reports it.
+  `NotifyDispatch` tells another process that a turn finished or failed, or that the session waits for the operator. An operator interrupt sends nothing.
+  `TurnEndedHook` runs after the host records the end of a turn, whatever its outcome.
   `PodDiskGrowPort` (`maxGb`, `request({podSessionId, diskGb})`) lets a held session ask for a disk
   resize when the pod's own samples show `/atlas` full, bytes or inodes. The request is throttled to
   once every 10 minutes per size.

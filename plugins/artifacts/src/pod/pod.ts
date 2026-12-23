@@ -18,9 +18,6 @@ export type PodCtx = Pick<PluginPodContext, 'call'>
 
 const WRONG_ANSWER = 'the daemon answered a different operation than the one asked'
 
-export const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 const callDaemon = async (args: {
   ctx: PodCtx
   op: CallOp

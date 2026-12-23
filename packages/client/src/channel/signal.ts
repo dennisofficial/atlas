@@ -8,9 +8,13 @@ export type StepId = z.infer<typeof stepIdSchema>
 
 export const toStepId = (value: string): StepId => stepIdSchema.parse(value)
 
-export { EStepEnd } from '@dltech/atlas-wire/web'
-
-import { EStepEnd, type RotationStateWire } from '@dltech/atlas-wire/web'
+export enum EStepEnd {
+  Completed = 'completed',
+  Interrupted = 'interrupted',
+  Failed = 'failed',
+  Retried = 'retried',
+  Detached = 'detached',
+}
 
 export type StepSignal =
   | { type: 'turn-working'; working: boolean }
@@ -56,4 +60,3 @@ export type ChannelSignal =
       request: OperatorInputRequest | null
       threadId?: ThreadId | undefined
     }
-  | { type: 'rotation-changed'; rotation: RotationStateWire }

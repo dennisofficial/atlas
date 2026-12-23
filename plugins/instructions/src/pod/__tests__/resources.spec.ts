@@ -47,6 +47,30 @@ describe('the instructions resource', () => {
     ])
   })
 
+  it('logs why each cloud text is unusable and loads the rest', async () => {
+    const daemon = fakeDaemon(repo({ '/repo/AGENTS.md': file('root rules') }))
+    const logged: string[] = []
+
+    const snapshot = await instructionsResource({
+      personal: async () => {
+        throw new TypeError('cloud is down')
+      },
+      group: async () => {
+        throw { message: 'cloud is down' }
+      },
+      project: async () => 'project rules',
+    }).load({
+      ctx: { ...daemon.ctx, log: (line) => logged.push(line) },
+      directory: '/repo',
+    })
+
+    expect(logged.sort()).toEqual([
+      'group instructions unusable: [object Object]',
+      'personal instructions unusable: cloud is down',
+    ])
+    expect(snapshot).toMatchObject({ personal: null, group: null, project: 'project rules' })
+  })
+
   it('renders the descent from a recorded snapshot with zero daemon calls', async () => {
     const daemon = fakeDaemon(
       repo({

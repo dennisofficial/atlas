@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { declaredServicesOf } from '../../core'
+import { readDeclared } from '../declared-file'
 import { invoke, rig, startsOf, textOf, writeDeclared } from './support'
 
 const TWO = [
@@ -237,5 +238,33 @@ describe('a declared service start', () => {
     })
     expect(outcome.ok).toBe(false)
     expect(textOf(outcome)).toContain('there is no readable /work/.atlas/services.yaml')
+  })
+
+  it.each([
+    {
+      label: 'an Error',
+      thrown: new TypeError('the daemon is gone'),
+      detail: 'the daemon is gone',
+    },
+    {
+      label: 'an object with a message',
+      thrown: { message: 'the daemon is gone' },
+      detail: '[object Object]',
+    },
+  ])('says why the file is unreadable when the read throws $label', async ({ thrown, detail }) => {
+    const { ctx } = rig()
+    const outcome = await readDeclared({
+      ctx: {
+        ...ctx,
+        call: async () => {
+          throw thrown
+        },
+      },
+      projectDirectory: '/work',
+    })
+    expect(outcome).toMatchObject({
+      ok: false,
+      reason: `there is no readable /work/.atlas/services.yaml: ${detail}`,
+    })
   })
 })

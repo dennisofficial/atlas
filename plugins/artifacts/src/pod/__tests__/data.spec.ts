@@ -42,6 +42,24 @@ describe('artifact_data', () => {
     expect(outcome.ok ? outcome.output : undefined).toEqual({ entry: null })
   })
 
+  it.each([
+    { label: 'an Error', thrown: new TypeError('the store is down'), reason: 'the store is down' },
+    {
+      label: 'an object with a message',
+      thrown: { message: 'the store is down' },
+      reason: '[object Object]',
+    },
+  ])('refuses with the reason when the store throws $label', async ({ thrown, reason }) => {
+    const harness = rig()
+    harness.artifacts.port.data.get = async () => {
+      throw thrown
+    }
+
+    const outcome = await call({ harness, input: { name: 'demo', action: 'get', key: 'a' } })
+
+    expect(outcome).toEqual({ ok: false, reason })
+  })
+
   it('refuses set without a key or a value', async () => {
     const harness = rig()
 

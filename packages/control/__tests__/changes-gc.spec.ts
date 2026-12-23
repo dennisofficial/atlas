@@ -3,7 +3,13 @@ import { expect, it } from 'bun:test'
 import { EChangeFileStatus } from '@dltech/atlas-protocol'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
-import { CHANGES_GC_GRACE_MS, type ChangesGcStore, runChangesGc } from '../src/changes-gc'
+import {
+  CHANGES_GC_GRACE_MS,
+  CHANGES_GC_ROW_LIMIT,
+  type ChangesGcStore,
+  runChangesGc,
+} from '../src/changes-gc'
+import type { ChangeBlobRow } from '../src/port'
 import { ControlPlane } from '../src/control-plane'
 import { PostgresControlStore } from '../src/postgres'
 import { FakeChangeContentStore } from '../src/testing'
@@ -142,6 +148,81 @@ it('deletes an old unreferenced row and then its object, and is safe to re-run',
     objectsDeleted: 0,
     failures: 0,
   })
+})
+
+const countedStore = (inner: ChangesGcStore, reads: { count: number }): ChangesGcStore => ({
+  changeBlobsUnreferenced: async (params) => {
+    reads.count += 1
+    return inner.changeBlobsUnreferenced(params)
+  },
+  changeBlobsPresent: (params) => inner.changeBlobsPresent(params),
+  deleteChangeBlobs: (params) => inner.deleteChangeBlobs(params),
+})
+
+it('keeps a blob referenced only as a base hash and one only as a current hash', async () => {
+  await seedCheckout([
+    { hash: REFERENCED, size: 4 },
+    { hash: CURRENT, size: 3 },
+    { hash: ORPHAN, size: 7 },
+  ])
+  for (const hash of [REFERENCED, CURRENT, ORPHAN]) await ageRow(hash, 8 * DAY_MS)
+  const content = agedContent(8 * DAY_MS)
+
+  expect(await runChangesGc({ store: planeOf(), content })).toEqual({
+    rowsDeleted: 1,
+    objectsDeleted: 1,
+    failures: 0,
+  })
+  expect(
+    [...(await planeOf().changeBlobsPresent({ hashes: [REFERENCED, CURRENT] }))].sort(),
+  ).toEqual([REFERENCED, CURRENT].sort())
+  expect([...(await planeOf().changeBlobsPresent({ hashes: [ORPHAN] }))]).toEqual([])
+})
+
+it('reads the unreferenced blobs once when the batch is short', async () => {
+  await seedCheckout([
+    { hash: REFERENCED, size: 4 },
+    { hash: ORPHAN, size: 7 },
+  ])
+  for (const hash of [REFERENCED, ORPHAN]) await ageRow(hash, 8 * DAY_MS)
+  const content = agedContent(8 * DAY_MS)
+  const reads = { count: 0 }
+
+  expect(await runChangesGc({ store: countedStore(planeOf(), reads), content })).toEqual({
+    rowsDeleted: 1,
+    objectsDeleted: 1,
+    failures: 0,
+  })
+  expect(reads.count).toBe(1)
+})
+
+it('reads the unreferenced blobs again when a batch covers the row limit', async () => {
+  const rows: ChangeBlobRow[] = Array.from({ length: CHANGES_GC_ROW_LIMIT + 1 }, (_, index) => ({
+    hash: index.toString(16).padStart(64, '0'),
+    size: 1,
+    createdAt: Date.now() - 8 * DAY_MS,
+  }))
+  const reads = { count: 0 }
+  let page = 0
+  const store: ChangesGcStore = countedStore(
+    {
+      changeBlobsUnreferenced: async (params) => {
+        const batch = rows.slice(page * params.limit, (page + 1) * params.limit)
+        page += 1
+        return batch
+      },
+      deleteChangeBlobs: async () => Promise.resolve(),
+      changeBlobsPresent: async () => new Set<string>(),
+    },
+    reads,
+  )
+
+  expect(await runChangesGc({ store, content: agedContent(8 * DAY_MS) })).toEqual({
+    rowsDeleted: CHANGES_GC_ROW_LIMIT + 1,
+    objectsDeleted: CHANGES_GC_ROW_LIMIT + 1,
+    failures: 0,
+  })
+  expect(reads.count).toBe(2)
 })
 
 it('counts a failed object delete instead of throwing', async () => {

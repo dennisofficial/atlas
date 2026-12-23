@@ -1,6 +1,7 @@
 import {
   EToolEffect,
   MCP_TOOL_PREFIX,
+  messageOf,
   ToolDefinition,
   type ModelPart,
   type ToolInvocation,
@@ -20,7 +21,6 @@ import {
 import {
   McpUnauthorizedError,
   McpUnavailableError,
-  messageOf,
   type McpCallResult,
   type McpToolInfo,
 } from './types'

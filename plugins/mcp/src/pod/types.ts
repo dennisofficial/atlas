@@ -63,9 +63,6 @@ export const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   return value as Record<string, unknown>
 }
 
-export const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 export const annotationsOf = (raw: unknown): McpToolAnnotations => {
   const hints = asRecord(raw)
   if (hints === undefined) return {}

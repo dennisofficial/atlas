@@ -74,7 +74,8 @@ export const openAppendIn = async (params: {
         FROM t
         JOIN "public"."Session" s ON s."id" = t."sessionId"
         LEFT JOIN l ON true
-        LEFT JOIN "public"."SessionView" v ON v."sessionId" = t."sessionId"`
+        LEFT JOIN "public"."SessionView" v ON v."sessionId" = t."sessionId"
+          AND s."mainThreadId" = t."id"`
       .returnsRow(openingRow)
       .build(),
   )

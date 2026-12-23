@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import {
   EMcpToken,
   MacOfflineError,
@@ -16,7 +17,6 @@ import {
   McpTransportError,
   McpUnauthorizedError,
   McpUnavailableError,
-  messageOf,
   type McpToolInfo,
   type McpTransportClient,
 } from './types'
