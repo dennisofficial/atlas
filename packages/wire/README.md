@@ -24,16 +24,8 @@
 
 ### Address a thread
 
-- `threadIdWireSchema`, `seqSchema`: a nonempty thread id and a nonnegative integer sequence number.
+- `threadIdWireSchema`: a nonempty thread id.
 - `saidImageWireSchema`, `saidFileWireSchema`: an image or a file that a message carries.
-- `ETurnStatus`, `turnOutcomeWireSchema`, `sendIdWireSchema`, `toSendId`: how a turn ended and
-  the id of the send that started it.
-
-### Read a live step and a rotation
-
-- `EStepEnd`: how a live step ended: `completed`, `interrupted`, `failed`, `retried` or `detached`.
-- `rotationStateWireSchema`, `EWireRotationPhase`: the phase of a rotation in flight, with its
-  `watermarkSeq` and `reason`.
 
 ### Share an HTTP payload
 

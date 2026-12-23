@@ -2,14 +2,15 @@
 
 ## Backlog (ranked)
 
-1. Retire remaining v1 serve contracts in `wire`. Live: `EStepEnd` (`step-end-wire.ts`) and `RotationStateWire` while client uses them (`entry-exports.spec.ts` pins them). Next: `seqSchema` in `request-wire.ts` has no consumer since compaction went (drop it with its `entry-exports`/`request-payloads` cases and `README.md:27`; #3862 held the README on 2026-12-22), `model-availability-wire`'s `waitEpisodeRefWireSchema` now that the agent snapshot is gone. Check `core/src/attachments/legacy-send-fields.ts`.
-2. `packages/client/src/channel/{signal,turn-outcome}.ts` take `EStepEnd`/`RotationStateWire`/`ETurnStatus` from `wire/web`, and `transcript/events-from-wire.ts` the v1 `WireEvent`. Move live vocabularies to core. (`settings/*`, `artifacts/*` use API DTOs: fine.)
-3. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
-4. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
-5. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
-6. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-7. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
-8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+1. Wire modules whose exports no file outside wire imports (name scan 2026-12-23; check use inside wire before deleting): `pod-connect`, `pod-events`, `pod-lease`, `presence`, `published-bundle`, `push-devices`, `sandbox-routes`, `sandbox-self`, `thread-events`, `thread-routes`, `agent-kind`, `composer-draft`, `serve-env`. Split over several runs. `threadIdWireSchema` stays for the composer download.
+2. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
+3. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
+4. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
+5. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
+6. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
+7. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+8. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
+9. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 
 ## Ruled out
 
@@ -29,6 +30,13 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-23
+
+- Client typed its live channel through v1 wire contracts. `EStepEnd` and `ETurnStatus` now live in `packages/client/src/channel`. Dropped the `rotation-changed` signal: nothing emits it.
+- Deleted wire's `step-end`, `turn-outcome`, `rotation`, `run-failure`, `credential-availability` and `model-availability` modules, `seqSchema`, 4 specs and 12 spec cases. No consumer outside wire; core owns the live availability and failure types.
+- Pinned in new `channel-vocabulary.spec.ts` (passed on main first). Mutations: `Detached` value, `HandoffPaused` value (fail 1 each), drop the web `said-wire` export (fails 2 `entry-exports`), composer `threadId` as `z.string()` (fails 1 `request-payloads`). Restored byte for byte (sha256 checked).
+- Typechecked all 8 wire dependents one by one: parallel turbo typecheck runs the pod out of memory.
 
 ### 2026-12-22
 

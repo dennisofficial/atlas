@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { composerUploadDownloadInputSchema, composerUploadPreviewInputSchema } from '../index'
-import { ESkillCatalogueOrigin, seqSchema, skillCatalogueReplySchema } from '../web/index'
+import { ESkillCatalogueOrigin, skillCatalogueReplySchema } from '../web/index'
 
 describe('shared request payloads', () => {
   it('keeps skill hints, aliases and origin without requiring them', () => {
@@ -41,11 +41,5 @@ describe('shared request payloads', () => {
     expect(composerUploadPreviewInputSchema.safeParse(request).success).toBe(true)
     expect(composerUploadPreviewInputSchema.safeParse({ ...request, name: '' }).success).toBe(false)
     expect(composerUploadPreviewInputSchema.safeParse({ name: 'notes.md' }).success).toBe(false)
-  })
-
-  it('accepts sequence zero but not negatives or fractions', () => {
-    expect(seqSchema.parse(0)).toBe(0)
-    expect(seqSchema.safeParse(-1).success).toBe(false)
-    expect(seqSchema.safeParse(1.5).success).toBe(false)
   })
 })
