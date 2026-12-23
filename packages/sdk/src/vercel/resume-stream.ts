@@ -1,8 +1,9 @@
-import { readUIMessageStream, UI_MESSAGE_STREAM_HEADERS } from 'ai'
+import { UI_MESSAGE_STREAM_HEADERS } from 'ai'
 import type { UIMessage, UIMessageChunk } from 'ai'
 
 import { SdkInputError } from '../errors'
 import { iteratorOf } from './event-iterator'
+import { messagesOfFoldedChunks } from './message-fold'
 import { projectorOf, type ProjectedChunk, type ProjectionAnchor } from './projector'
 import {
   parseResumeToken,
@@ -147,21 +148,8 @@ export const resumableUIMessageStreamResponse = (
     headers: UI_MESSAGE_STREAM_HEADERS,
   })
 
-export const messagesOfChunks = async (chunks: readonly UIMessageChunk[]): Promise<UIMessage[]> => {
-  const stream = new ReadableStream<UIMessageChunk>({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk)
-      controller.close()
-    },
-  })
-  const messages: UIMessage[] = []
-  for await (const message of readUIMessageStream({ stream })) {
-    const last = messages.at(-1)
-    if (last?.id === message.id) messages[messages.length - 1] = message
-    else messages.push(message)
-  }
-  return messages
-}
+export const messagesOfChunks = (chunks: readonly UIMessageChunk[]): Promise<UIMessage[]> =>
+  messagesOfFoldedChunks(chunks)
 
 const readChunks = async (args: {
   events: ResumableUiSource
