@@ -1,7 +1,7 @@
 import { asSchema, uiMessageChunkSchema } from 'ai'
 import type { UIMessageChunk } from 'ai'
 
-const RESUME_OF = /^(\d+|a1\.\d+\.\d+\.[0-9a-f]{1,32})$/
+import { parseResumeToken } from '../vercel/resume-token'
 
 const decodeChunk = async (data: string): Promise<UIMessageChunk> => {
   const value: unknown = JSON.parse(data)
@@ -27,7 +27,7 @@ const frameOf = (block: string): { id: string | undefined; data: string } => {
     const field = colon === -1 ? line : line.slice(0, colon)
     const rest = colon === -1 ? '' : line.slice(colon + 1)
     const value = rest.startsWith(' ') ? rest.slice(1) : rest
-    if (field === 'id' && RESUME_OF.test(value)) id = value
+    if (field === 'id' && parseResumeToken(value) !== undefined) id = value
     if (field === 'data') data.push(value)
   }
   return { id, data: data.join('\n') }

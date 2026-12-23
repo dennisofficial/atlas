@@ -42,6 +42,7 @@ export const projectionFingerprintOf = (args: {
       `users:${kindOf(args.options.includeUserMessages)}`,
       `status:${args.options.status?.status ?? ''}`,
       `redact:${args.options.redact === undefined ? 'off' : 'on'}`,
+      ...(args.options.messagePer === 'step' ? ['messages:step'] : []),
       `key:${args.projectionKey ?? ''}`,
     ].join('|'),
   )

@@ -451,7 +451,7 @@ export const stream = (request: Request, id: string) =>
   resumableRoute({ store, streamId: id, options: projection })(request)
 ```
 
-On the page, use `ResumableChatTransport` from `@byatlas/agent-sdk/remote`. It is a `DefaultChatTransport` that keeps the last `id:` it read and sends it as `Last-Event-ID` when `useChat` reconnects:
+On the page, use `ResumableChatTransport` from `@byatlas/agent-sdk/remote`. It is a `DefaultChatTransport` that keeps the last `id:` it read and sends it as `Last-Event-ID` when `useChat` reconnects. It reads that `id:` with the SDK's own `parseResumeToken`, so the token the route writes is the token it keeps, including the projection fingerprint the route compares:
 
 ```tsx
 'use client'
@@ -526,6 +526,16 @@ No path reads the whole log once the store keeps snapshots and message entries. 
 | scroll-back of 50 messages       | the rows of those 50 messages                              |
 | a sink poll with no new rows     | none                                                       |
 | a VM restart with its checkpoint | none                                                       |
+
+The table holds while a turn is a message. A maintenance agent often runs one turn of thousands of steps and tens of thousands of rows, and then those paths read that whole turn: a reload of the last twenty messages reads every row of the run, a reconnect replays the run from its first chunk, and scroll-back walks the run the same way. Pass `messagePer: 'step'` to every call that reads the stream to page by step instead:
+
+```ts
+const options = { messagePer: 'step' as const, includeToolResults: true }
+const point = await resumePointOfStore({ store, streamId, last: 20, options })
+const route = resumableRoute({ store, streamId, options })
+```
+
+One message is then one model step, named `<run id>#<step index>`, and the table holds with "step" where it says "message": a reconnect reads the open step's rows after its snapshot, a reload of the last 20 steps reads those 20 steps' rows, and scroll-back reads the page it returns. A step of four calls is ten rows, so a reload of 20 steps reads about 200 rows of a 50,000-row turn. A turn that stopped before it answered still draws one message, with `interrupted` or `error`, and no rows. The option is part of the projection fingerprint, so snapshots, message entries, coverage and tokens of one mode are never read by the other, and a store is re-derived once when a consumer switches. Set it once in the options object every call shares and never read a stream in both modes: the message ids differ, so the page would draw every message again. [One message per step](./ui-stream.md#one-message-per-step) has the id scheme and where the turn metadata lands.
 
 On the VM, the durable sink reads after its cursor. `agent.history({ after })` reads only rows past a log sequence, pages through them when the runtime holds more than one page, and `sqliteRuntime` and `postgresRuntime` answer it with an index; a runtime without `loadAfter` filters `load`, which is today's behaviour. The stored rows carry `prevHash`, so a suffix verifies every link from the cursor row's own predecessor instead of from genesis, and reports a broken link rather than closing it. Chain continuity is checked on the stored rows, so a valid row the current schema no longer knows still advances the chain; only a real broken link is rejected. A writer that resumes a log keeps the stored tail as its predecessor even when the row before its next one is a plugin body the writer's schema no longer declares, so the continued log stays readable as a suffix. The sink keeps its cursor in the agent runtime's `checkpoint` on the agent's own thread row, keyed by the destination, so a restart reads nothing it already sent and two sinks to different receivers never share an acknowledgement. Because the row belongs to the thread, a run that opens a new stream with a stable `sinkId` resumes where the previous stream stopped instead of resending the thread log. Pass `sinkId` when one receiver moves between URLs. `flush` and `close` wait for the checkpoint write of the batch they acknowledged, and the sink retries the highest unsaved cursor on every poll: a failed write stays pending instead of being dropped, `flush` rejects with the write error while it cannot be saved, and `close` retries until `closeTimeoutMs` and then rejects if the cursor is still unsaved. A slow write that is still running at the close deadline is not an error, because the next start resends from the stored cursor and the row ids dedup. Pass `checkpoint: { read, write }` when the cursor must live elsewhere; without either the sink starts at `0` and the row ids dedup the resend.
 

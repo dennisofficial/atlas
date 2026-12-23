@@ -1,6 +1,6 @@
 import type { UIMessageChunk } from 'ai'
 
-import { closeMessage, startMessage, takeStreamed, type LiveState } from './live-state'
+import { closeMessage, takeStreamed, type LiveState } from './live-state'
 import {
   blockChunks,
   inputForPolicy,
@@ -213,7 +213,7 @@ export const handleRow = (args: {
     return [...call, { type: 'tool-output-available', toolCallId: callId, output: shown.output }]
   }
   if (row.type !== 'assistant-said' || row.placeholder !== undefined) return []
-  const chunks = startMessage(state, runIdOfRow(row))
+  const chunks: UIMessageChunk[] = []
   chunks.push(
     ...partsOfRow({
       state,
@@ -232,5 +232,4 @@ export const handleRow = (args: {
   return chunks
 }
 
-export const runIdOfRow = (row: StoredRow): string =>
-  'runId' in row && typeof row.runId === 'string' ? row.runId : 'atlas'
+export { runIdOfRow } from './step-tracker'

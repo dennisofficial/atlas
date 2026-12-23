@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai'
+import type { ModelUsage } from '@dltech/atlas-core'
 
 import type { AgentStatus } from '../lifecycle'
 import type { Redact } from '../redact'
@@ -11,6 +12,10 @@ export type ChatMetadata = {
   requestId?: string | undefined
   /** The validated result of a structured-output turn, as the finish call carried it. */
   output?: unknown
+  /** The model step's spend, on the message that drew the step. */
+  usage?: ModelUsage | undefined
+  /** Why the turn failed, on the message the failure closed. */
+  error?: string | undefined
 }
 
 export type ChatMessage = UIMessage<ChatMetadata>
@@ -44,6 +49,8 @@ export type RestoreChatOptions = {
   includeToolResults?: boolean | ((row: RestoredToolResult) => unknown) | undefined
   /** Rewrite every string of the projected messages and the pending approval. Default none. */
   redact?: Redact | undefined
+  /** Draw one message per turn, or one per model step of the turn. Default `'turn'`. */
+  messagePer?: 'turn' | 'step' | undefined
 }
 
 export type RestoredApproval = {
