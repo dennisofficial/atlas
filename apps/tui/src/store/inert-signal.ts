@@ -4,7 +4,6 @@ type InertType =
   | 'events-appended'
   | 'retry-cleared'
   | 'operator-input'
-  | 'rotation-changed'
   | 'session-files-changed'
   | 'pending-changed'
 
@@ -12,7 +11,6 @@ const INERT: ReadonlySet<string> = new Set<InertType>([
   'events-appended',
   'retry-cleared',
   'operator-input',
-  'rotation-changed',
   'session-files-changed',
   'pending-changed',
 ])
