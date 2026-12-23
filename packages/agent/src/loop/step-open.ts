@@ -83,7 +83,6 @@ export async function openStep(args: {
 }): Promise<OpenedStep> {
   const prepared = await prepareStepAssembly(args.preparedAssembly, {
     threadId: args.threadId,
-    runId: args.runId,
     step: args.position.modelSteps,
     previous: args.position.previous,
     signal: args.signal,

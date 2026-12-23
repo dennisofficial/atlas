@@ -3,24 +3,17 @@ import {
   ERunFailureKind,
   attachmentsOf,
   exchangeFaults,
-  mediaFilesOf,
   resolveMediaUrls,
   UPLOAD_PLACEMENT_KIND,
   uploadPlacementsOf,
-  uploadsOf,
   type AssemblyTrace,
   type MediaUrlResolver,
   type Assembled,
   type AssemblyPipeline,
-  type Event,
-  type EventOfType,
   type ImageCapabilities,
   type ModelPort,
   type ProviderIdentity,
   type RuleContext,
-  type RunId,
-  type SaidMediaFile,
-  type SaidUpload,
   type ThreadId,
   type UploadPlacement,
 } from '@dltech/atlas-core'
@@ -29,12 +22,12 @@ import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 
 import type { HookChain } from '../hooks/registry'
 import type { AgentRecordPort, ModelContextPort } from '../record/agent-record.port'
-import type { SaidUploadsPort } from '../uploads/said-uploads.port'
 import { Laps } from '../trace/laps'
 import { TurnFault } from '../model/turn-fault'
-import { placeUnplacedFiles } from './place-unplaced-files'
+import { carriesFiles, filesInEvents, type FilesInEvents } from './files-in-events'
 import { faultReport } from './turn-faults'
 import type { TrackedTurnDeps } from './tracked-turn-deps'
+import type { TurnPlacements } from './turn-placements'
 
 export type PreparedFailure = { kind: 'exchange'; message: string; cause: unknown }
 
@@ -55,74 +48,40 @@ export function preparedFailureMessage(failure: PreparedFailure): {
 }
 
 export type StepPrepareDeps = {
-  record: Pick<AgentRecordPort, 'factsOfKind' | 'appendFacts'>
+  record: Pick<AgentRecordPort, 'factsOfKind'>
   modelContext: ModelContextPort
   model: ModelPort
   assembly: AssemblyPipeline
   hooks: HookChain | undefined
-  uploads: SaidUploadsPort | undefined
+  placements?: TurnPlacements | undefined
   mediaUrls?: MediaUrlResolver | undefined
   trace?: TracePort | undefined
 }
 
 export type ContextAssemblyDeps = Pick<
   StepPrepareDeps,
-  'record' | 'modelContext' | 'assembly' | 'uploads' | 'mediaUrls' | 'trace'
+  'record' | 'modelContext' | 'assembly' | 'placements' | 'mediaUrls'
 >
 
-export const stepPrepareDepsOf = (deps: TrackedTurnDeps): StepPrepareDeps => ({
+export const stepPrepareDepsOf = ({
+  deps,
+  placements,
+}: {
+  deps: TrackedTurnDeps
+  placements: TurnPlacements | undefined
+}): StepPrepareDeps => ({
   record: deps.record,
   modelContext: deps.modelContext,
   model: deps.model,
   assembly: deps.assembly,
   hooks: deps.hooks,
-  uploads: deps.uploads,
+  placements,
   mediaUrls: deps.mediaUrls,
   trace: deps.trace,
 })
 
-type FilesInEvents = {
-  uploads: SaidUpload[]
-  mediaFiles: SaidMediaFile[]
-  current: Set<string>
-}
-
-const carriesFiles = (
-  event: Event,
-): event is EventOfType<'user-said'> | EventOfType<'agent-reported'> =>
-  event.type === 'user-said' || event.type === 'agent-reported'
-
-function filesInEvents({
-  events,
-  threadId,
-}: {
-  events: readonly Event[]
-  threadId: ThreadId
-}): FilesInEvents {
-  const uploads: SaidUpload[] = []
-  const mediaFiles: SaidMediaFile[] = []
-  const seenMedia = new Set<string>()
-  let current = new Set<string>()
-  for (const event of events) {
-    if (event.threadId !== threadId) continue
-    if (event.type === 'assistant-said') current = new Set()
-    if (!carriesFiles(event)) continue
-    const attachments = attachmentsOf(event)
-    for (const file of mediaFilesOf(attachments)) {
-      if (!seenMedia.has(file.hash)) mediaFiles.push(file)
-      seenMedia.add(file.hash)
-      current.add(file.hash)
-    }
-    const found = uploadsOf(attachments)
-    uploads.push(...found)
-    for (const upload of found) current.add(upload.uploadId)
-  }
-  return { uploads, mediaFiles, current }
-}
-
 type StepPrepareArgs = {
   threadId: ThreadId
-  runId: RunId
   step: number
   previous: Assembled | undefined
   signal: AbortSignal
@@ -150,32 +109,13 @@ async function placementsForContext(args: {
   deps: ContextAssemblyDeps
   threadId: ThreadId
   files: FilesInEvents
-  place: { runId: RunId; signal: AbortSignal } | undefined
 }): Promise<ReadonlyMap<string, UploadPlacement> | undefined> {
-  const { deps, files, place, threadId } = args
+  const { deps, files, threadId } = args
   if (files.uploads.length === 0 && files.mediaFiles.length === 0) return undefined
-  const { uploads } = deps
-  if (uploads === undefined || place === undefined) {
-    const known = uploadPlacementsOf(
-      await deps.record.factsOfKind({ threadId, kind: UPLOAD_PLACEMENT_KIND }),
-    )
-    return known.size === 0 ? undefined : known
-  }
-  const placements = await placeUnplacedFiles(
-    {
-      record: deps.record,
-      uploads,
-      ...(deps.trace === undefined ? {} : { trace: deps.trace }),
-    },
-    {
-      threadId,
-      runId: place.runId,
-      uploads: files.uploads,
-      mediaFiles: files.mediaFiles,
-      currentFileIds: files.current,
-      signal: place.signal,
-    },
-  )
+  const placements =
+    deps.placements === undefined
+      ? uploadPlacementsOf(await deps.record.factsOfKind({ threadId, kind: UPLOAD_PLACEMENT_KIND }))
+      : await deps.placements.placementsOf(files)
   return placements.size === 0 ? undefined : placements
 }
 
@@ -187,7 +127,6 @@ export type ContextAssemblyArgs = {
   provider: ProviderIdentity
   imageCapabilities?: ImageCapabilities | undefined
   previous?: Assembled | undefined
-  place?: { runId: RunId; signal: AbortSignal } | undefined
   laps?: Laps | undefined
   beforeAnnotators?: ((assembled: Assembled) => Assembled) | undefined
 }
@@ -203,7 +142,7 @@ export async function assembleContext(
   const { events } = projection
   const files = laps.measure('files', () => filesInEvents({ events, threadId: args.threadId }))
   const placements = await laps.time('placements', () =>
-    placementsForContext({ deps, threadId: args.threadId, files, place: args.place }),
+    placementsForContext({ deps, threadId: args.threadId, files }),
   )
 
   const resolver = deps.mediaUrls
@@ -258,7 +197,6 @@ async function assembleStep({
     provider: deps.model.identity,
     imageCapabilities: deps.model.traits?.().image,
     ...(args.previous === undefined ? {} : { previous: args.previous }),
-    place: { runId: args.runId, signal: args.signal },
     laps,
   })
 

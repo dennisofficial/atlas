@@ -78,9 +78,7 @@ describe('the thread request port', () => {
           ],
           annotators: [providerSpy(seen)],
         },
-        uploads: undefined,
         mediaUrls: undefined,
-        trace: undefined,
       },
       tools: () => [],
     })

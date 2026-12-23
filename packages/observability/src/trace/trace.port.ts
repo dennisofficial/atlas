@@ -7,6 +7,7 @@ export enum ESpan {
   Hook = 'hook',
   ContextPrepare = 'context.prepare',
   UploadsPlace = 'uploads.place',
+  UploadsWait = 'uploads.wait',
   ModelCall = 'model.call',
   ModelResolve = 'model.resolve',
   ModelBackoff = 'model.backoff',

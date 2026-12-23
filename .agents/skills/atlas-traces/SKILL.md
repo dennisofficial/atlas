@@ -31,6 +31,7 @@ turn                            root, one fresh trace per turn
 ├ loop.watch                    the loop-watch judge, only when it runs
 ├ context.prepare               assembling the step's context (threadId, step)
 │ └ uploads.place               fetching attached files into the sandbox (files, fetched)
+├ uploads.wait                  what a pending tool call or the turn end waited for those files (files)
 ├ context.rotation              a rotation before a step (reason self, forced or auto)
 ├ context.nudge                 the request to call rotate_context, or its one reminder
 ├ model.call                    one per attempt, retries included
@@ -60,6 +61,11 @@ still running for the same thread, `versions` the settings-versions database rea
 mount of the Cloud files and `signing` the signing-key rewrite. `files` and `signing` appear only
 when the version changed since the record last noted it. A slow hook with no child predates
 this span (2026-12-14).
+
+Since #3890 (2026-12-23) `uploads.place` for a file of the current message runs beside the model
+call, so it can outlast its `context.prepare` parent and adds nothing to the time to first token.
+`uploads.wait` is the part a tool call or the turn end still waited for. Before #3890, and for an
+older file placed again, `uploads.place` holds the model call.
 
 The `resource.*` spans are plugin resources refreshing. They also appear under `tool.invoke` when
 a tool triggers the refresh. A refresh that no turn starts is a root `resource.refresh` span with

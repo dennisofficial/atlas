@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdir, rename, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
@@ -12,7 +13,7 @@ export const fetchToFile = async (args: {
 }): Promise<void> => {
   const { op, signal } = args
   if (await isFileAt(op.path)) return
-  const part = `${op.path}.part`
+  const part = `${op.path}.${randomUUID()}.part`
   await mkdir(dirname(op.path), { recursive: true })
   try {
     const response = await fetch(op.url, { signal })

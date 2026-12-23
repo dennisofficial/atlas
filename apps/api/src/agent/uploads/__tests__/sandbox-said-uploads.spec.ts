@@ -146,6 +146,25 @@ describe('SandboxSaidUploads', () => {
     expect(placed.has(ID_A)).toBe(false)
   })
 
+  it('names where a file goes before placing it, and a refused one as missing', async () => {
+    const upload = uploadOf(ID_A)
+    const foreign = { ...uploadOf(ID_B), pathname: `composer-uploads/other/${ID_B}/a.sh` }
+    const { uploads, log } = setup()
+
+    const expected = uploads.expectedPlacements({ uploads: [upload, foreign] })
+    expect(log.fetch).toEqual([])
+    expect(expected).toEqual(await uploads.place({ threadId, uploads: [upload, foreign] }))
+    expect(expected.get(ID_A)?.state).toBe(EUploadState.Ready)
+    expect(expected.get(ID_B)?.state).toBe(EUploadState.Missing)
+  })
+
+  it('names every file missing when there is no blob access', () => {
+    const { uploads } = setup({ blobs: null })
+    expect(uploads.expectedPlacements({ uploads: [uploadOf(ID_A)] }).get(ID_A)).toEqual({
+      state: EUploadState.Missing,
+    })
+  })
+
   it('places several uploads in one call', async () => {
     const [a, b] = [uploadOf(ID_A), uploadOf(ID_B, 'b.txt')]
     const { uploads } = setup()
