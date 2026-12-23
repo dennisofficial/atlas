@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach } from 'bun:test'
 import { db, type Db, sharedPool } from '../client'
 import type { Pool } from '../pool'
-import { ensureTestDatabase, truncateAll } from './test-database'
+import { ensureTestDatabase } from './test-database'
+import { truncateAll } from './truncate'
 
 export type TestDatabase = { url: string; pool: Pool; db: Db }
 

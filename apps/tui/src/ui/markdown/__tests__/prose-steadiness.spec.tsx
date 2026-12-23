@@ -3,7 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import React, { act } from 'react'
 
 import { MarkdownView } from '../markdown-view'
-import { grammarsReady, settle, teardown } from './harness'
+import { grammarsReady, teardown } from './harness'
+import { highlightsSettled } from './highlights-settled'
 
 await grammarsReady()
 
@@ -24,7 +25,7 @@ function Streamed(props: { initial: string }): React.ReactNode {
 async function mounted(initial: string) {
   const setup = await testRender(<Streamed initial={initial} />, { width: WIDTH, height: 12 })
   await setup.flush()
-  await settle()
+  await highlightsSettled(setup)
 
   const frame = () => setup.captureCharFrame()
 
@@ -66,7 +67,7 @@ describe('prose held steady while it streams', () => {
     const view = await mounted('a **bold** word')
     try {
       expect(await view.grow('a **bold** word and')).not.toContain('**')
-      await settle()
+      await highlightsSettled(view.setup)
       expect(view.frame()).not.toContain('**')
     } finally {
       await teardown(view.setup)
