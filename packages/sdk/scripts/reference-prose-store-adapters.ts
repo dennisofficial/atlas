@@ -97,14 +97,24 @@ export const sqliteStoreGroups: readonly ReferenceGroupProse[] = [
     entries: [
       {
         name: 'sqliteEventStore',
-        summary: 'A SQL event store on a SQLite file or `:memory:`.',
+        summary:
+          'A SQL event store on a SQLite file or `:memory:`. Pass `{ path, createTables: false }` when a migration created the tables.',
         members: {
-          target: 'The database path, or an object with a path.',
+          target: 'The database path, or an object with a path and the create-tables flag.',
         },
       },
       {
         name: 'SqliteEventStoreTarget',
-        summary: 'A SQLite path or `{ path }`.',
+        summary: 'A SQLite path or a `{ path, createTables }` object.',
+      },
+      {
+        name: 'SqliteEventStoreTargetOptions',
+        summary: 'The path and whether the store creates its tables.',
+        members: {
+          path: 'The database path.',
+          createTables:
+            'Create the tables on first use. Set `false` when a migration owns them. Defaults to `true`.',
+        },
       },
     ],
   },
@@ -114,23 +124,27 @@ export const postgresStoreGroups: readonly ReferenceGroupProse[] = [
   {
     title: 'Postgres stream store',
     intro:
-      'A stream store on Postgres, on the same pool shape `postgresRuntime` takes. It owns four tables and creates them on first use.',
+      'A stream store on Postgres, on the same pool shape `postgresRuntime` takes. It owns four tables and creates them on first use. Pass `createTables: false` when a migration created them and the app role has no CREATE privilege on the schema.',
     entries: [
       {
         name: 'postgresEventStore',
-        summary: 'A SQL event store on a Postgres pool.',
+        summary:
+          'A SQL event store on a Postgres pool. Leave `createTables` on for a pool that owns the schema, and turn it off when a migration created the tables.',
         members: {
-          options: 'The Postgres pool and the table prefix.',
+          options: 'The Postgres pool, the table prefix and the create-tables flag.',
           db: 'The pool.',
           tablePrefix: 'The table prefix.',
+          createTables:
+            'Create the tables on first use. Set `false` when a migration owns them. Defaults to `true`.',
         },
       },
       {
         name: 'PostgresEventStoreOptions',
-        summary: 'The pool and an optional table prefix.',
+        summary: 'The pool, an optional table prefix and whether the store creates its tables.',
         members: {
           db: 'A `query(text, values)` pool.',
           tablePrefix: 'The prefix for the four tables.',
+          createTables: 'Whether the store creates its tables on first use.',
         },
       },
       {

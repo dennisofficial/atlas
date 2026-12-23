@@ -19,7 +19,13 @@ type SqliteModule = {
   DatabaseSync?: new (path: string) => SqliteDatabase
 }
 
-export type SqliteEventStoreTarget = string | { path: string }
+export type SqliteEventStoreTarget = string | SqliteEventStoreTargetOptions
+
+export type SqliteEventStoreTargetOptions = {
+  path: string
+  /** Create the tables on first use. Set `false` when a migration owns them. Defaults to `true`. */
+  createTables?: boolean | undefined
+}
 
 const databasePath = (path: string): string =>
   path === ':memory:' || path.startsWith('file:') ? path : resolve(path)
@@ -54,7 +60,8 @@ const serialize = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
 
 /** A SQL event store on `bun:sqlite`, like `sqliteRuntime`. */
 export const sqliteEventStore = (target: SqliteEventStoreTarget): RemoteEventStore => {
-  const path = databasePath(typeof target === 'string' ? target : target.path)
+  const options = typeof target === 'string' ? { path: target } : target
+  const path = databasePath(options.path)
   let opening: Promise<SqliteDatabase> | undefined
   const database = (): Promise<SqliteDatabase> => (opening ??= open(path))
   const query: SqlRunner = (sql, params = []) =>
@@ -66,5 +73,9 @@ export const sqliteEventStore = (target: SqliteEventStoreTarget): RemoteEventSto
       statement.run(...params)
       return []
     })
-  return sqlEventStore({ query, dialect: ESqlDialect.Sqlite })
+  return sqlEventStore({
+    query,
+    dialect: ESqlDialect.Sqlite,
+    ...(options.createTables === undefined ? {} : { createTables: options.createTables }),
+  })
 }
