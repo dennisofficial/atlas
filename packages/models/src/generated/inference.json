@@ -398,7 +398,7 @@
     "maxOutputTokens": 943718,
     "cost": {
       "inputPerMillion": 0.07,
-      "outputPerMillion": 0.491
+      "outputPerMillion": 0.515
     },
     "effort": {
       "off": "none",
@@ -848,6 +848,24 @@
     "cost": {
       "inputPerMillion": 0.95,
       "outputPerMillion": 2.55
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "glm-5.2"
+    },
+    "label": "glm-5.2",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 943718,
+    "cost": {
+      "inputPerMillion": 0.64,
+      "outputPerMillion": 2.03
     }
   },
   {

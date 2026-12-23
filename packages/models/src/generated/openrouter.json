@@ -1130,9 +1130,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.638846,
-      "outputPerMillion": 1.5816,
-      "cacheReadPerMillion": 0.21
+      "inputPerMillion": 0.888188,
+      "outputPerMillion": 1.5082,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "off": "none",
@@ -1256,11 +1256,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 4096,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.003
+      "inputPerMillion": 0.019,
+      "outputPerMillion": 0.13,
+      "cacheReadPerMillion": 0.0006
     },
     "effort": {
       "off": "none",
@@ -1314,32 +1314,6 @@
       "inputPerMillion": 0.6,
       "outputPerMillion": 3,
       "cacheReadPerMillion": 0.06
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "fireworks/ember-1"
-    },
-    "label": "Ember-1",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image"
-    ],
-    "maxOutputTokens": 131072,
-    "cost": {
-      "inputPerMillion": 3,
-      "outputPerMillion": 15,
-      "cacheReadPerMillion": 0.3
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "high": "high",
-      "max": "max"
     }
   },
   {
@@ -1842,9 +1816,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.06375,
-      "outputPerMillion": 0.19125,
-      "cacheReadPerMillion": 0.031875
+      "inputPerMillion": 0.075,
+      "outputPerMillion": 0.225,
+      "cacheReadPerMillion": 0.0375
     }
   },
   {
@@ -2944,9 +2918,9 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.2298,
-      "outputPerMillion": 8.991,
-      "cacheReadPerMillion": 0.17205
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 8,
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
       "off": "none",
@@ -5339,30 +5313,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "qwen/qwen3.8-2.4t-a95b"
-    },
-    "label": "Qwen3.8 2.4T A95B",
-    "api": "openai-completions",
-    "contextWindow": 1000000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 131072,
-    "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 6,
-      "cacheReadPerMillion": 0.25
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "qwen/qwen3.8-27b"
     },
     "label": "Qwen3.8 27B",
@@ -6006,9 +5956,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.02475,
-      "outputPerMillion": 0.099,
-      "cacheReadPerMillion": 0.01176
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.24,
+      "cacheReadPerMillion": 0.012
     },
     "effort": {
       "off": "none",
@@ -6566,11 +6516,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.61306,
-      "outputPerMillion": 1.92676,
-      "cacheReadPerMillion": 0.113854
+      "inputPerMillion": 0.62,
+      "outputPerMillion": 2.42,
+      "cacheReadPerMillion": 0.14
     },
     "effort": {
       "off": "none",
@@ -6618,9 +6568,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.11,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.02
+      "inputPerMillion": 0.075,
+      "outputPerMillion": 0.25,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "low": "low",
@@ -6931,11 +6881,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 4096,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.003
+      "inputPerMillion": 0.019,
+      "outputPerMillion": 0.13,
+      "cacheReadPerMillion": 0.0006
     },
     "effort": {
       "off": "none",
@@ -7235,9 +7185,9 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.2298,
-      "outputPerMillion": 8.991,
-      "cacheReadPerMillion": 0.17205
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 8,
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
       "off": "none",
@@ -7463,9 +7413,9 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.11,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.02
+      "inputPerMillion": 0.075,
+      "outputPerMillion": 0.25,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "low": "low",
