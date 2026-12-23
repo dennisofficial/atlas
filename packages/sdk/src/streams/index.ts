@@ -25,4 +25,5 @@ export {
   type SqlRunner,
   type SqlValue,
 } from './sql'
+export { eventStoreSchema, type EventStoreSchemaOptions } from './sql-shape'
 export { kvEventStore, type KvEventStoreClient, type KvEventStoreOptions } from './kv'

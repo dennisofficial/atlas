@@ -19,6 +19,13 @@ export type SqlEventStoreOptions = {
   dialect: ESqlDialect
   /** A prefix for the three tables. Defaults to `atlas_sdk_stream_`. */
   tablePrefix?: string | undefined
+  /** Create the tables on first use. Set `false` when a migration owns them. Defaults to `true`. */
+  createTables?: boolean | undefined
+}
+
+export type EventStoreSchemaOptions = {
+  dialect: ESqlDialect
+  tablePrefix?: string | undefined
 }
 
 export type SqlTables = { row: string; snapshot: string; message: string; coverage: string }
@@ -32,7 +39,7 @@ export const tablesOf = (prefix: string): SqlTables => ({
   coverage: `${prefix}coverage`,
 })
 
-export const schemaOf = (tables: SqlTables): readonly string[] => [
+const ddlOf = (tables: SqlTables, index: string): readonly string[] => [
   `CREATE TABLE IF NOT EXISTS ${tables.row} (
     stream_id VARCHAR(255) NOT NULL,
     cursor BIGINT NOT NULL,
@@ -42,7 +49,7 @@ export const schemaOf = (tables: SqlTables): readonly string[] => [
     PRIMARY KEY (stream_id, cursor),
     UNIQUE (stream_id, id)
   )`,
-  `CREATE INDEX ${tables.row}_seq ON ${tables.row} (stream_id, seq)`,
+  `${index} ${tables.row}_seq ON ${tables.row} (stream_id, seq)`,
   `CREATE TABLE IF NOT EXISTS ${tables.snapshot} (
     stream_id VARCHAR(255) NOT NULL,
     fingerprint VARCHAR(64) NOT NULL,
@@ -62,7 +69,7 @@ export const schemaOf = (tables: SqlTables): readonly string[] => [
     chunk_count BIGINT NOT NULL,
     PRIMARY KEY (stream_id, fingerprint, message_id)
   )`,
-  `CREATE INDEX ${tables.message}_position ON ${tables.message} (stream_id, fingerprint, position)`,
+  `${index} ${tables.message}_position ON ${tables.message} (stream_id, fingerprint, position)`,
   `CREATE TABLE IF NOT EXISTS ${tables.coverage} (
     stream_id VARCHAR(255) NOT NULL,
     fingerprint VARCHAR(64) NOT NULL,
@@ -70,6 +77,18 @@ export const schemaOf = (tables: SqlTables): readonly string[] => [
     PRIMARY KEY (stream_id, fingerprint)
   )`,
 ]
+
+export const schemaOf = (tables: SqlTables): readonly string[] => ddlOf(tables, 'CREATE INDEX')
+
+/**
+ * The DDL the SQL stores create, for a migration that owns the tables. MySQL has no
+ * `CREATE INDEX IF NOT EXISTS`, so only Postgres and SQLite get the idempotent form.
+ */
+export const eventStoreSchema = (options: EventStoreSchemaOptions): readonly string[] =>
+  ddlOf(
+    tablesOf(options.tablePrefix ?? DEFAULT_PREFIX),
+    options.dialect === ESqlDialect.Mysql ? 'CREATE INDEX' : 'CREATE INDEX IF NOT EXISTS',
+  )
 
 export const isSchemaConflict = (error: unknown): boolean =>
   error instanceof Error && /already exists|duplicate/i.test(error.message)

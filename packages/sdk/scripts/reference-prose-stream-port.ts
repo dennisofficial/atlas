@@ -197,6 +197,26 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
           query: 'Run one statement and return its rows.',
           dialect: 'The SQL dialect.',
           tablePrefix: 'A prefix for the three tables. Defaults to `atlas_sdk_stream_`.',
+          createTables:
+            'Create the tables and indexes on first use. Set `false` when a migration owns them and the role has no CREATE privilege. Defaults to `true`.',
+        },
+      },
+      {
+        name: 'eventStoreSchema',
+        summary:
+          'The DDL the SQL stores create, for a migration that owns the tables. The same statements the store runs, with `CREATE INDEX IF NOT EXISTS` on Postgres and SQLite and the plain form on MySQL. Run them in order; the tables need no data of their own.',
+        members: {
+          options: 'The dialect and the optional table prefix.',
+          dialect: 'The dialect, which decides the index form.',
+          tablePrefix: 'The same prefix the store gets. Defaults to `atlas_sdk_stream_`.',
+        },
+      },
+      {
+        name: 'EventStoreSchemaOptions',
+        summary: 'The dialect and an optional table prefix.',
+        members: {
+          dialect: 'The SQL dialect.',
+          tablePrefix: 'The table prefix.',
         },
       },
       {
@@ -219,11 +239,13 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
       },
       {
         name: 'SqlEventStoreOptions',
-        summary: 'The query function, dialect and optional table prefix.',
+        summary:
+          'The query function, dialect, optional table prefix and whether to create the tables.',
         members: {
           query: 'Run one statement.',
           dialect: 'The SQL dialect.',
           tablePrefix: 'The table prefix.',
+          createTables: 'Whether the store creates its tables on first use. Defaults to `true`.',
         },
       },
       {

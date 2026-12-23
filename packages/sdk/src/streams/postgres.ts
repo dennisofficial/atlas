@@ -10,11 +10,13 @@ export type PostgresEventStoreOptions = {
   db: PostgresEventStorePool
   /** A prefix for the three tables. Defaults to `atlas_sdk_stream_`. */
   tablePrefix?: string | undefined
+  /** Create the tables on first use. Set `false` when a migration owns them. Defaults to `true`. */
+  createTables?: boolean | undefined
 }
 
 /**
- * A SQL event store on Postgres, on the same pool as `postgresRuntime`. It owns its tables and
- * creates them on first use.
+ * A SQL event store on Postgres, on the same pool as `postgresRuntime`. It creates its tables on
+ * first use unless `createTables` is `false`.
  */
 export const postgresEventStore = (options: PostgresEventStoreOptions): RemoteEventStore => {
   const query: SqlRunner = async (sql, params = []) => {
@@ -25,5 +27,6 @@ export const postgresEventStore = (options: PostgresEventStoreOptions): RemoteEv
     query,
     dialect: ESqlDialect.Postgres,
     ...(options.tablePrefix === undefined ? {} : { tablePrefix: options.tablePrefix }),
+    ...(options.createTables === undefined ? {} : { createTables: options.createTables }),
   })
 }

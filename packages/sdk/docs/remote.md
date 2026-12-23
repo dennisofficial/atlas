@@ -411,7 +411,32 @@ for (const conformance of eventStoreContract(() => myEventStore()))
 
 Snapshots are derived from committed rows, keyed by `{ streamId, fingerprint, kind, rowCursor, position }`, and written when the server appends. `eventBatchHandler({ store })` does that for you. A message-start snapshot has `kind: 'start'` and is the only kind a resume token may name; the head snapshot at the end of an append has `kind: 'head'` and only seeds the next derivation. Every snapshot and message write is idempotent, so a batch the store already holds is re-derived on its retry: a projection write that failed after the rows committed is repaired instead of being skipped. The handler answers `2xx` only after the rows and their projection writes are committed, so an acknowledged batch is a fully derived one. A projection also persists its index coverage: the highest row whose message entries are complete. A reload and scroll-back trust the index only up to that row and project the rows above it fresh, then put both in one ordered list before they page. They never use the index's id set as an allowlist, so a failed or in-flight projection write cannot make a page silently omit a message. A store without coverage falls back to the whole log. Reads stay pure. Two appenders that write the same snapshot write the same row, so a race cannot store a wrong state.
 
-Serve the stream in one call. `resumableRoute` reads the token, restores the message's snapshot, reads only the rows after it, and follows the store with the same tail `storedTail` uses:
+### Let a migration own the tables
+
+The SQL adapters create their four tables and two indexes on first use. A role that may not CREATE in the schema, which is the normal setup when a migration role owns the tables, gets `permission denied for schema public` from that statement even when every table already exists: Postgres checks the schema privilege before it looks at `IF NOT EXISTS`. Turn the DDL off and let your own migration create the tables. The DDL the store would have run is the export, so the two cannot drift:
+
+```ts
+import { ESqlDialect, eventStoreSchema, sqlEventStore } from '@byatlas/agent-sdk/store'
+import { postgresEventStore } from '@byatlas/agent-sdk/store/postgres'
+import { sqliteEventStore } from '@byatlas/agent-sdk/store/sqlite'
+
+for (const statement of eventStoreSchema({ dialect: ESqlDialect.Postgres, tablePrefix: 'stream_' }))
+  await prisma.$executeRawUnsafe(statement)
+
+const postgres = postgresEventStore({ db: pool, tablePrefix: 'stream_', createTables: false })
+const sqlite = sqliteEventStore({ path: './streams.sqlite', createTables: false })
+const generic = sqlEventStore({
+  query: prismaQuery,
+  dialect: ESqlDialect.Postgres,
+  createTables: false,
+})
+```
+
+Run the statements in the order they come back. The table statements carry `IF NOT EXISTS` in every dialect. The index statements are `CREATE INDEX IF NOT EXISTS` on Postgres and SQLite, and the plain `CREATE INDEX` on MySQL, which has no idempotent form; the store still ignores a duplicate index. `createTables` defaults to `true`, so an adapter that owns its schema needs no change. With it `false`, the first call needs the tables to exist, and a missing table is an error from your database rather than one the store swallows.
+
+### Serve the stream in one call
+
+`resumableRoute` reads the token, restores the message's snapshot, reads only the rows after it, and follows the store with the same tail `storedTail` uses:
 
 ```ts
 import { eventBatchHandler, resumableRoute } from '@byatlas/agent-sdk/remote'

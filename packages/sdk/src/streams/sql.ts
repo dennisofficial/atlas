@@ -27,6 +27,7 @@ export const sqlEventStore = (options: SqlEventStoreOptions): RemoteEventStore =
   let booted: Promise<void> | undefined
 
   const boot = (): Promise<void> => {
+    if (options.createTables === false) return Promise.resolve()
     booted ??= (async () => {
       for (const statement of schemaOf(tables)) {
         try {

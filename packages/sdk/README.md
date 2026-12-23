@@ -29,25 +29,25 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime needs Bun or Node 22.13+. 
 
 ## Entry points
 
-| Import                                      | Use it for                                                                                |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `@byatlas/agent-sdk`                        | `createAgent`, stores, events, plugins and the types.                                     |
-| `@byatlas/agent-sdk/tools`                  | `fileTools`, `bashTool` and `PathOutsideRootError`.                                       |
-| `@byatlas/agent-sdk/sandbox`                | Sandbox interface, `local`, `unprivileged`, `sandboxTools` and `sandboxFiles`.            |
-| `@byatlas/agent-sdk/sandbox/vercel`         | `vercelSandbox` on the optional `@vercel/sandbox` peer.                                   |
-| `@byatlas/agent-sdk/sandbox/eve`            | `fromEveSandbox`, with eve as an optional peer.                                           |
-| `@byatlas/agent-sdk/workflow`               | Run a thread on the Workflow SDK, one turn per step.                                      |
-| `@byatlas/agent-sdk/remote`                 | The HTTP event sinks, their handlers, and the clients that read events and pull an inbox. |
-| `@byatlas/agent-sdk/tool-parts`             | Draw tool calls in a client component: the guards, titles, diffs and truncation readers.  |
-| `@byatlas/agent-sdk/tool-view`              | The shared tool-call view model, segments, summaries and formatters.                      |
-| `@byatlas/agent-sdk/tool-view/react`        | Headless tool-call parts and `useToolCalls` for React on the web.                         |
-| `@byatlas/agent-sdk/tool-view/react-native` | The same parts on `View`, `Text` and `Pressable` for React Native.                        |
-| `@byatlas/agent-sdk/folder`                 | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`.                 |
-| `@byatlas/agent-sdk/chat`                   | Answer Slack, Teams, Discord and other Chat SDK threads.                                  |
-| `@byatlas/agent-sdk/testing`                | A scripted model, evals and an event collector.                                           |
-| `@byatlas/agent-sdk/store`                  | The stream store port, the memory store, the generic SQL and KV adapters.                 |
-| `@byatlas/agent-sdk/store/sqlite`           | `sqliteEventStore` on `bun:sqlite`.                                                       |
-| `@byatlas/agent-sdk/store/postgres`         | `postgresEventStore` on a Postgres pool.                                                  |
+| Import                                      | Use it for                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `@byatlas/agent-sdk`                        | `createAgent`, stores, events, plugins and the types.                                      |
+| `@byatlas/agent-sdk/tools`                  | `fileTools`, `bashTool` and `PathOutsideRootError`.                                        |
+| `@byatlas/agent-sdk/sandbox`                | Sandbox interface, `local`, `unprivileged`, `sandboxTools` and `sandboxFiles`.             |
+| `@byatlas/agent-sdk/sandbox/vercel`         | `vercelSandbox` on the optional `@vercel/sandbox` peer.                                    |
+| `@byatlas/agent-sdk/sandbox/eve`            | `fromEveSandbox`, with eve as an optional peer.                                            |
+| `@byatlas/agent-sdk/workflow`               | Run a thread on the Workflow SDK, one turn per step.                                       |
+| `@byatlas/agent-sdk/remote`                 | The HTTP event sinks, their handlers, and the clients that read events and pull an inbox.  |
+| `@byatlas/agent-sdk/tool-parts`             | Draw tool calls in a client component: the guards, titles, diffs and truncation readers.   |
+| `@byatlas/agent-sdk/tool-view`              | The shared tool-call view model, segments, summaries and formatters.                       |
+| `@byatlas/agent-sdk/tool-view/react`        | Headless tool-call parts and `useToolCalls` for React on the web.                          |
+| `@byatlas/agent-sdk/tool-view/react-native` | The same parts on `View`, `Text` and `Pressable` for React Native.                         |
+| `@byatlas/agent-sdk/folder`                 | Load an agent from `instructions.md`, `agent.ts`, `tools/` and `skills/`.                  |
+| `@byatlas/agent-sdk/chat`                   | Answer Slack, Teams, Discord and other Chat SDK threads.                                   |
+| `@byatlas/agent-sdk/testing`                | A scripted model, evals and an event collector.                                            |
+| `@byatlas/agent-sdk/store`                  | The stream store port, the memory store, the generic SQL and KV adapters, and the SQL DDL. |
+| `@byatlas/agent-sdk/store/sqlite`           | `sqliteEventStore` on `bun:sqlite`.                                                        |
+| `@byatlas/agent-sdk/store/postgres`         | `postgresEventStore` on a Postgres pool.                                                   |
 
 The workspace names start with `@dltech/atlas-sdk`: `@dltech/atlas-sdk/tools`, `@dltech/atlas-sdk/sandbox`, `@dltech/atlas-sdk/sandbox/vercel`, `@dltech/atlas-sdk/sandbox/eve`, `@dltech/atlas-sdk/workflow`, `@dltech/atlas-sdk/remote`, `@dltech/atlas-sdk/tool-parts`, `@dltech/atlas-sdk/tool-view`, `@dltech/atlas-sdk/tool-view/react`, `@dltech/atlas-sdk/tool-view/react-native`, `@dltech/atlas-sdk/folder`, `@dltech/atlas-sdk/chat`, `@dltech/atlas-sdk/store`, `@dltech/atlas-sdk/store/sqlite`, `@dltech/atlas-sdk/store/postgres` and `@dltech/atlas-sdk/testing`.
 The npm package renames them to `@byatlas/agent-sdk`.
