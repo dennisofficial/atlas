@@ -19,6 +19,15 @@ export const readSessionViewIn = (params: {
   return row === undefined ? undefined : { ...row }
 }
 
+export const readSessionViewsIn = (params: {
+  state: State
+  sessionIds: readonly string[]
+}): SessionViewRow[] =>
+  params.sessionIds.flatMap((sessionId) => {
+    const row = readSessionViewIn({ state: params.state, sessionId })
+    return row === undefined ? [] : [row]
+  })
+
 export const writeSessionViewIn = (params: { state: State; row: SessionViewRow }): void => {
   params.state.views.set(params.row.sessionId, { ...params.row })
 }

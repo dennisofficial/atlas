@@ -46,6 +46,15 @@ export const readThreadIn = (params: { state: State; threadId: string }): Thread
   return row === undefined ? undefined : { ...row }
 }
 
+export const readThreadsIn = (params: {
+  state: State
+  threadIds: readonly string[]
+}): ThreadRow[] =>
+  params.threadIds.flatMap((threadId) => {
+    const row = readThreadIn({ state: params.state, threadId })
+    return row === undefined ? [] : [row]
+  })
+
 export const writeThreadHeadIn = (params: {
   state: State
   threadId: string

@@ -41,9 +41,7 @@ describe('postgres control tx', () => {
   it('offers the memory tx methods plus the byte-bounded event read', async () => {
     const memoryNames = await new InMemoryControlStore().transact(async (tx) => methodNamesOf(tx))
     const postgresNames = await inTx(async (tx) => methodNamesOf(tx))
-    expect(postgresNames).toEqual(
-      [...memoryNames.filter((name) => name !== 'clock'), 'readEventsByBytes'].sort(),
-    )
+    expect(postgresNames).toEqual([...memoryNames, 'readEventsByBytes'].sort())
     expect(postgresNames).toHaveLength(129)
   })
 
