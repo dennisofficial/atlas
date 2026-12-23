@@ -260,7 +260,9 @@ that is still running.
 `RestoreChatOptions` carries the opt-ins, and `RestoredChat` is the result: `status`, `messages` and
 `pendingApproval`. Each message carries `metadata` with `interrupted`, `stopped` or `handedOff` when
 the reply ended that way. A turn with a typed result has no tool part for the internal
-`final_answer` call: its validated input is `metadata.output` on the assistant message.
+`final_answer` call: its validated input is `metadata.output` on the assistant message. Pass
+`messagePer: 'step'` to draw one message per model step instead of per turn, with the ids and the
+metadata placement [One message per step](./ui-stream.md#one-message-per-step) describes.
 
 ### Tell a lost connection from Stop
 

@@ -1,5 +1,13 @@
 import type { UIMessageChunk } from 'ai'
 
+import {
+  dataOfSteps,
+  emptyStepTracker,
+  stepsOfData,
+  type StepTracker,
+  type StepTrackerData,
+} from './step-tracker'
+
 export type LiveState = {
   messageId: string | undefined
   block: { id: string; kind: 'text' | 'reasoning' } | undefined
@@ -13,6 +21,7 @@ export type LiveState = {
   pending: UIMessageChunk[]
   failure: string | undefined
   errored: boolean
+  steps: StepTracker
 }
 
 /** `LiveState` as plain JSON, so a projector can be put in a store and restored from it. */
@@ -28,6 +37,7 @@ export type LiveStateData = {
   pending: UIMessageChunk[]
   failure: string | undefined
   errored: boolean
+  steps?: StepTrackerData | undefined
 }
 
 const plainOf = (state: LiveState): LiveStateData => ({
@@ -42,6 +52,7 @@ const plainOf = (state: LiveState): LiveStateData => ({
   pending: state.pending,
   failure: state.failure,
   errored: state.errored,
+  steps: dataOfSteps(state.steps),
 })
 
 const stateOf = (data: LiveStateData): LiveState => ({
@@ -56,6 +67,7 @@ const stateOf = (data: LiveStateData): LiveState => ({
   pending: data.pending,
   failure: data.failure,
   errored: data.errored,
+  steps: stepsOfData(data.steps),
 })
 
 export const dataOfState = (state: LiveState): LiveStateData => structuredClone(plainOf(state))
@@ -74,6 +86,7 @@ export const emptyState = (): LiveState => ({
   pending: [],
   failure: undefined,
   errored: false,
+  steps: emptyStepTracker(),
 })
 
 export const startBlock = (state: LiveState, kind: 'text' | 'reasoning'): string[] => {

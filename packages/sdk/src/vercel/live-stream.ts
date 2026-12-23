@@ -1,27 +1,17 @@
 import type { UIMessageChunk } from 'ai'
 
+import { handleChunk } from './live-chunks'
 import { handleRow, runIdOfRow } from './live-rows'
+import { appendBlock, closeMessage, startMessage, type LiveState } from './live-state'
 import {
-  appendBlock,
-  closeBlock,
-  closeMessage,
-  openBlock,
-  startMessage,
-  type LiveState,
-} from './live-state'
-import {
-  inputForPolicy,
-  redactOf,
-  streamsRawToolInput,
-  redactedText,
-  rowOf,
-  toolChunks,
-  type UiEvent,
-  type UiStreamOptions,
-} from './ui-chunks'
+  advanceStep,
+  beginsStep,
+  messageIdOf,
+  noteStepMarker,
+  stepMessageIdOf,
+} from './step-tracker'
+import { redactOf, redactedText, rowOf, type UiEvent, type UiStreamOptions } from './ui-chunks'
 import { noticeChunkOf } from './stream-notice'
-import { eventPolicyMarkOf } from '../event-policy-types'
-import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
 
 const asItem = (item: { type: string }): UiEvent => item as unknown as UiEvent
@@ -56,145 +46,145 @@ const runIdOf = (item: { type: string }): string | undefined => {
   return undefined
 }
 
-const handleChunk = (args: {
+const usageChunkOf = (row: object): UIMessageChunk[] => {
+  const usage = 'usage' in row ? row.usage : undefined
+  return typeof usage === 'object' && usage !== null
+    ? [{ type: 'message-metadata', messageMetadata: { usage } }]
+    : []
+}
+
+const startFor = (args: {
   state: LiveState
-  item: Extract<UiEvent, { type: 'chunk' }>
   options: UiStreamOptions
-  stream: ReturnType<typeof textStreamOf>
+  runId: string
+}): UIMessageChunk[] =>
+  startMessage(
+    args.state,
+    messageIdOf({ steps: args.state.steps, options: args.options, runId: args.runId }),
+  )
+
+/** Start the message a turn's outcome lands on, when the turn drew no step of its own. */
+const startTurn = (args: {
+  state: LiveState
+  options: UiStreamOptions
+  runId: string
 }): UIMessageChunk[] => {
-  const { state, options, stream } = args
-  const chunk = args.item.chunk
-  const redact = redactOf(options.redact)
-  if (chunk.type === 'finish') return []
-  if (chunk.type === 'error') {
-    state.errored = true
-    return [
-      { type: 'error', errorText: redactedText({ redact, kind: 'text', text: chunk.message }) },
-    ]
-  }
-  if (chunk.type === 'tool-input-start') {
-    const callId = String(chunk.callId)
-    if (chunk.name === FINAL_ANSWER_TOOL_NAME) {
-      state.finish.add(callId)
-      return []
-    }
-    state.known.set(callId, {
-      name: chunk.name,
-      input: state.known.get(callId)?.input,
-    })
-    if (!streamsRawToolInput(options.includeToolInputs)) return []
-    return [
-      {
-        type: 'tool-input-start',
-        toolCallId: callId,
-        toolName: redactedText({ redact, kind: 'text', text: chunk.name }),
-        dynamic: true,
-      },
-    ]
-  }
-  if ('callId' in chunk && state.finish.has(String(chunk.callId))) return []
-  if (chunk.type === 'tool-input-delta') {
-    if (!streamsRawToolInput(options.includeToolInputs)) return []
-    const text = stream.push({
-      key: `input:${String(chunk.callId)}`,
-      kind: 'tool-input',
-      text: chunk.text,
-      toolName: state.known.get(String(chunk.callId))?.name,
-    })
-    return text === ''
-      ? []
-      : [{ type: 'tool-input-delta', toolCallId: String(chunk.callId), inputTextDelta: text }]
-  }
-  if (chunk.type === 'tool-input-end') {
-    if (!streamsRawToolInput(options.includeToolInputs)) return []
-    const held = stream.flush(`input:${String(chunk.callId)}`)
-    return held === ''
-      ? []
-      : [
-          {
-            type: 'tool-input-delta',
-            toolCallId: String(chunk.callId),
-            inputTextDelta: held,
-          },
-        ]
-  }
-  if (chunk.type === 'tool-call') {
-    const callId = String(chunk.callId)
-    if (chunk.name === FINAL_ANSWER_TOOL_NAME) {
-      state.finish.add(callId)
-      return []
-    }
-    state.calls.add(callId)
-    state.opened.add(callId)
-    state.known.set(callId, { name: chunk.name, input: chunk.input })
-    return toolChunks({
-      callId,
-      toolName: chunk.name,
-      input: inputForPolicy({
-        policy: options.includeToolInputs,
-        callId,
-        toolName: chunk.name,
-        input: chunk.input,
-        mark: eventPolicyMarkOf(args.item)?.input,
-      }),
-      state: 'input-available',
-      redact,
-    })
-  }
-  if (
-    chunk.type === 'reasoning-start' ||
-    chunk.type === 'reasoning-delta' ||
-    chunk.type === 'reasoning-end'
-  ) {
-    if (options.includeReasoning !== true) return []
-  }
-  const kind = chunk.type.startsWith('reasoning') ? 'reasoning' : 'text'
-  if (chunk.type === 'text-end' || chunk.type === 'reasoning-end') {
-    const id = state.block?.id ?? chunk.id
-    const held = stream.flush(`${kind}:${id}`)
-    appendBlock(state, kind, held)
-    const delta: UIMessageChunk[] =
-      held === ''
-        ? []
-        : [
-            {
-              type: kind === 'text' ? 'text-delta' : 'reasoning-delta',
-              id,
-              delta: held,
-            },
-          ]
-    return [...delta, ...closeBlock(state)]
-  }
-  if (chunk.type === 'text-start' || chunk.type === 'reasoning-start') {
-    const chunks = openBlock(state, kind)
-    return chunks
-  }
-  const chunks = openBlock(state, kind)
-  const id = state.block?.id ?? ''
-  const text = stream.push({ key: `${kind}:${id}`, kind, text: chunk.text })
-  appendBlock(state, kind, text)
-  return text === ''
-    ? chunks
-    : [...chunks, { type: kind === 'text' ? 'text-delta' : 'reasoning-delta', id, delta: text }]
+  const { state, options, runId } = args
+  if (options.messagePer !== 'step') return startMessage(state, runId)
+  if (state.messageId !== undefined) return []
+  const at = state.steps.at
+  return startMessage(
+    state,
+    stepMessageIdOf({ runId, step: at === undefined || at.runId !== runId ? 0 : at.step }),
+  )
+}
+
+const turnMetadataOf = (outcome: OutcomeRead | undefined): UIMessageChunk[] => {
+  if (outcome === undefined) return []
+  if (outcome.status === 'interrupted' || outcome.status === 'stopped')
+    return [{ type: 'message-metadata', messageMetadata: { interrupted: true } }]
+  if (outcome.status === 'relocation-paused')
+    return [{ type: 'message-metadata', messageMetadata: { handedOff: true } }]
+  return []
+}
+
+/** A stored `turn-ended` row carries the turn's outcome where a live stream carries `turn-end`. */
+const storedOutcomeOf = (item: { type: string }): OutcomeRead | undefined => {
+  const outcome = (item as { outcome?: unknown }).outcome
+  if (typeof outcome !== 'string') return outcomeOf(item)
+  const runId = (item as { runId?: unknown }).runId
+  return { status: outcome, ...(typeof runId === 'string' ? { runId } : {}) }
+}
+
+const droppedForStep = (state: LiveState, options: UiStreamOptions): void => {
+  if (options.messagePer !== 'step') return
+  state.calls.clear()
+  state.known.clear()
 }
 
 /** Whether handling this item can open a new AI SDK message, so a snapshot may be worth taking. */
-export const mayStartMessage = (args: { state: LiveState; item: { type: string } }): boolean => {
+export const mayStartMessage = (args: {
+  state: LiveState
+  item: { type: string }
+  options: UiStreamOptions
+}): boolean => {
   const row = rowOf(asItem(args.item))
   if (row !== undefined) {
     if (!ASSISTANT_ROWS.has(row.type)) return false
     if (row.type === 'assistant-said' && row.placeholder !== undefined) return false
+    if (args.options.messagePer === 'step') return beginsStep({ steps: args.state.steps, row })
     return runIdOfRow(row) !== args.state.messageId
   }
   if (args.item.type === 'turn-end') {
     const outcome = outcomeOf(args.item)
+    if (args.options.messagePer === 'step')
+      return args.state.messageId === undefined && outcome !== undefined
     return outcome?.status === 'failed' && (outcome.runId ?? 'atlas') !== args.state.messageId
   }
   if (args.item.type === 'chunk') {
     const runId = (args.item as { key?: { runId?: unknown } }).key?.runId
-    return typeof runId === 'string' && runId !== args.state.messageId
+    if (typeof runId !== 'string') return false
+    if (args.options.messagePer === 'step')
+      return (
+        messageIdOf({ steps: args.state.steps, options: args.options, runId }) !==
+        args.state.messageId
+      )
+    return runId !== args.state.messageId
   }
   return false
+}
+
+const closeTurn = (args: {
+  state: LiveState
+  item: { type: string }
+  options: UiStreamOptions
+  stream: ReturnType<typeof textStreamOf>
+}): UIMessageChunk[] => {
+  const { state, options, stream } = args
+  const block = state.block
+  const held = block === undefined ? '' : stream.flush(`${block.kind}:${block.id}`)
+  if (block !== undefined) appendBlock(state, block.kind, held)
+  const delta: UIMessageChunk[] =
+    held === '' || block === undefined
+      ? []
+      : [
+          {
+            type: block.kind === 'text' ? 'text-delta' : 'reasoning-delta',
+            id: block.id,
+            delta: held,
+          },
+        ]
+  const outcome = storedOutcomeOf(args.item)
+  const failed = outcome?.status === 'failed'
+  const metadata = options.messagePer === 'step' ? turnMetadataOf(outcome) : []
+  const started =
+    outcome !== undefined && (failed || metadata.length > 0)
+      ? startTurn({ state, options, runId: outcome.runId ?? 'atlas' })
+      : []
+  const error: UIMessageChunk[] =
+    !failed || state.errored
+      ? []
+      : [
+          {
+            type: 'error',
+            errorText: redactedText({
+              redact: redactOf(options.redact),
+              kind: 'text',
+              text: state.failure ?? outcome?.message ?? FAILED_TURN_TEXT,
+            }),
+          },
+        ]
+  const chunks = [
+    ...delta,
+    ...started,
+    ...metadata,
+    ...error,
+    ...closeMessage(state),
+    ...state.pending.splice(0),
+  ]
+  state.errored = false
+  state.failure = undefined
+  return chunks
 }
 
 export const handle = (args: {
@@ -206,60 +196,34 @@ export const handle = (args: {
   const item = asItem(args.item)
   const notice = noticeChunkOf({ item, redact: redactOf(args.options.redact) })
   if (notice.length > 0) return notice
+  if (item.type === 'turn-ended') return args.options.messagePer === 'step' ? closeTurn(args) : []
   const row = rowOf(item)
   if (row?.type === 'run-failed') args.state.failure = row.failure.message
   if (row !== undefined) {
-    const started =
-      ASSISTANT_ROWS.has(row.type) &&
-      !(row.type === 'assistant-said' && row.placeholder !== undefined)
-        ? startMessage(args.state, runIdOfRow(row))
-        : []
-    return [...started, ...handleRow({ state: args.state, row, options: args.options })]
-  }
-  if (item.type === 'turn-end') {
-    const block = args.state.block
-    const held = block === undefined ? '' : args.stream.flush(`${block.kind}:${block.id}`)
-    if (block !== undefined) appendBlock(args.state, block.kind, held)
-    const delta: UIMessageChunk[] =
-      held === '' || block === undefined
-        ? []
-        : [
-            {
-              type: block.kind === 'text' ? 'text-delta' : 'reasoning-delta',
-              id: block.id,
-              delta: held,
-            },
-          ]
-    const outcome = outcomeOf(args.item)
-    const failed = outcome?.status === 'failed'
-    const started = failed ? startMessage(args.state, outcome?.runId ?? 'atlas') : []
-    const error: UIMessageChunk[] =
-      !failed || args.state.errored
-        ? []
-        : [
-            {
-              type: 'error',
-              errorText: redactedText({
-                redact: redactOf(args.options.redact),
-                kind: 'text',
-                text: args.state.failure ?? outcome?.message ?? FAILED_TURN_TEXT,
-              }),
-            },
-          ]
-    const chunks = [
-      ...delta,
+    if (!ASSISTANT_ROWS.has(row.type))
+      return handleRow({ state: args.state, row, options: args.options })
+    if (beginsStep({ steps: args.state.steps, row })) droppedForStep(args.state, args.options)
+    advanceStep({ steps: args.state.steps, row })
+    const drawn = !(row.type === 'assistant-said' && row.placeholder !== undefined)
+    const started = drawn ? startFor({ ...args, runId: runIdOfRow(row) }) : []
+    return [
       ...started,
-      ...error,
-      ...closeMessage(args.state),
-      ...args.state.pending.splice(0),
+      ...handleRow({ state: args.state, row, options: args.options }),
+      ...(args.options.messagePer === 'step' ? usageChunkOf(row) : []),
     ]
-    args.state.errored = false
-    args.state.failure = undefined
-    return chunks
   }
+  if (item.type === 'step-start') {
+    const before = args.state.steps.at
+    const position = noteStepMarker({ steps: args.state.steps, runId: item.key.runId })
+    if (before === undefined || before.runId !== position.runId || before.step !== position.step)
+      droppedForStep(args.state, args.options)
+    return []
+  }
+  if (item.type === 'step-end') return []
+  if (item.type === 'turn-end') return closeTurn(args)
   if (item.type !== 'chunk') return []
   const runId = runIdOf(item)
-  const started = runId === undefined ? [] : startMessage(args.state, runId)
+  const started = runId === undefined ? [] : startFor({ ...args, runId })
   return [
     ...started,
     ...handleChunk({ state: args.state, item, options: args.options, stream: args.stream }),

@@ -89,7 +89,7 @@ export const projectorOf = (args: {
   })
 
   const emit = (item: { type: string }, cursor: number | undefined): ProjectedChunk[] => {
-    const couldStart = mayStartMessage({ state, item }) || !opened
+    const couldStart = mayStartMessage({ state, item, options: args.options }) || !opened
     const before = couldStart ? snapshot() : undefined
     const cursorBefore = rowCursor
     const hashBefore = rowHash

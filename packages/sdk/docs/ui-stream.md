@@ -43,6 +43,28 @@ const messages = await uiMessagesOf(eventSource({ stored }))
 
 `uiMessagesOf` reads the events to the end and returns the final `ChatMessage[]`, for a server render or a transcript restore. It returns the same messages `restoreChat` returns for the same thread and options: real `role: 'user'` messages in thread order, with the record id, `metadata.requestId`, redacted text, the lane rule from `includeOtherLanes` and the attachments from `includeAttachments`, plus the assistant messages. `includeUserMessages` does not change a reload; it marks the live stream only. For a stream, pass the same `eventSource` to `toUIMessageStream`. An array means stored thread rows: an array that holds a live event, a chunk or any other item with no `seq` throws `SdkInputError`, which names the item.
 
+## One message per step
+
+A turn of thousands of tool calls is one message by default, so a page that reloads the last few messages reads every row of that turn, and a reconnect replays the turn from its first chunk. Pass `messagePer: 'step'` to draw one message per model step instead:
+
+```ts
+const response = uiMessageStreamResponse(rows, {
+  messagePer: 'step',
+  includeToolInputs: true,
+  includeToolResults: true,
+})
+```
+
+The option is `'turn'` by default, which is the behaviour every earlier release had. `'step'` is part of the same options object everywhere: `toUIMessageStream`, `uiMessageStreamResponse`, `uiMessagesOf`, `restoreChat`, `resumableRoute`, `resumePointOfStore` and `messagesBefore`.
+
+One step is one model request: its reply, the calls it made and their results. A message is named `<run id>#<step index>`, where the index is that step's 0-based ordinal among the steps of the run which left a reply or a call in the log. The id is derived from the log alone, so a live stream, a replayed row sequence and a store reload agree on it, and a resume token keeps naming the same message. The derivation reads the same rows in every reader: a reply starts a step, and so does a call that follows the calls of the step before it. Results that open a run stay with the reply that answers them, so a turn resumed after an approval keeps the numbering its live stream used. A run whose steps a log dropped (a retried step that wrote nothing) folds those steps together, which keeps the ids identical on both sides rather than counting the gaps.
+
+A step message carries its own `metadata.usage` when the log recorded it. Turn-level metadata lands on the last step message: `metadata.output` from the `final_answer` call, `stopped`, `interrupted` and `handedOff` from the reply that ended the turn, and `error` when the turn failed. A turn that drew no step at all — stopped or interrupted before the model answered — still yields one message with the id of its step 0, carrying `interrupted`, or `error` for a failed turn. A user-message marker still lands at the first part of the next message, which is the next step.
+
+Because the two modes draw different messages, the option is part of the projection fingerprint: snapshots, message entries, coverage and resume tokens of one mode are never read by the other. Switching an existing stream to `'step'` re-derives its projection once, on the first append or reload, and the old index entries are ignored.
+
+The first render of a step is also its first chunk, so each step message starts with a tool call when the step began with one. Read [Long conversations](./remote.md#long-conversations) for what a reload, a scroll-back and a reconnect read in each mode.
+
 ## Show only the tool input you choose
 
 A tool input can hold a file path, a command or a payload you would not put on a page. `includeToolInputs: true` shows all of them; the default shows only the input a pending approval needs, because a person cannot approve what they cannot see. When `true` is too much, pass a function. It gets the call and returns the value to show, or `undefined` to withhold it:

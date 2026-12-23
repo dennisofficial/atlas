@@ -3,6 +3,7 @@ import type { RecordEvent } from '@dltech/atlas-core'
 import type { AgentStatus } from '../lifecycle'
 import type { EventPolicyMark } from '../event-policy-types'
 import type { ChatMessage, ChatPart, RestoreChatOptions, RestoredApproval } from './chat-types'
+import type { UiStreamOptions } from './ui-chunks'
 import {
   isPendingCall,
   nameOfCall,
@@ -151,7 +152,7 @@ export type ChatEntry =
 export const projectChat = (args: {
   rows: readonly RecordEvent[]
   status: AgentStatus
-  options: RestoreChatOptions
+  options: UiStreamOptions
 }): {
   messages: ChatMessage[]
   entries: ChatEntry[]

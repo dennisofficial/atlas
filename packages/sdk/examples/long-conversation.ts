@@ -82,3 +82,17 @@ if (delta.join('') !== `m${String(MESSAGES - 1)}`)
 console.log(
   `reconnect read ${String(store.rowsRead())} rows and drew ${String(frames.length)} frames`,
 )
+
+const stepped = { ...options, messagePer: 'step' as const }
+await appendProjection({ store, streamId: 'long-steps', rows: log(), options: stepped })
+
+store.resetRowsRead()
+const byStep = await resumePointOfStore({
+  store,
+  streamId: 'long-steps',
+  last: 10,
+  options: stepped,
+})
+console.log(
+  `reload of 10 steps read ${String(store.rowsRead())} rows of ${String(TOTAL)} and drew ${String(byStep.messages.length)} messages`,
+)
