@@ -18,14 +18,8 @@ const bridge = {
   onShortcut: (listener: (raw: unknown) => void) => {
     shortcut = listener
   },
-  offShortcut: () => {
-    shortcut = undefined
-  },
   onQuitRequest: (listener: (raw: unknown) => void) => {
     quit = listener
-  },
-  offQuitRequest: () => {
-    quit = undefined
   },
   answerQuit: async (payload: Answer) => {
     answers.push(payload)
@@ -78,7 +72,7 @@ afterEach(async () => {
   quit = undefined
   shortcut = undefined
   resetShortcutTargets()
-  Reflect.set(window, 'atlasDesktop', bridge)
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
   document.body.replaceChildren()
   await settle()
 })

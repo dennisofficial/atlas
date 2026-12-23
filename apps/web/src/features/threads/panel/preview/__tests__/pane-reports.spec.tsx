@@ -7,18 +7,16 @@ type TitleReport = { id: string; title: string }
 
 const navigationListeners = new Set<(report: unknown) => void>()
 const titleListeners = new Set<(report: unknown) => void>()
-let bridgeGone = 0
+let bridgeRegistrations = 0
 
 const bridge = {
-  onPaneNavigated: (listener: (report: unknown) => void) => navigationListeners.add(listener),
-  offPaneNavigated: (listener: (report: unknown) => void) => {
-    bridgeGone += 1
-    navigationListeners.delete(listener)
+  onPaneNavigated: (listener: (report: unknown) => void) => {
+    bridgeRegistrations += 1
+    navigationListeners.add(listener)
   },
-  onPaneTitled: (listener: (report: unknown) => void) => titleListeners.add(listener),
-  offPaneTitled: (listener: (report: unknown) => void) => {
-    bridgeGone += 1
-    titleListeners.delete(listener)
+  onPaneTitled: (listener: (report: unknown) => void) => {
+    bridgeRegistrations += 1
+    titleListeners.add(listener)
   },
 }
 
@@ -78,6 +76,8 @@ afterAll(async () => {
 afterEach(() => {
   navigationListeners.clear()
   titleListeners.clear()
+  bridgeRegistrations = 0
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
 })
 
 describe('a report from the built-in browser', () => {
@@ -123,12 +123,12 @@ describe('a report from the built-in browser', () => {
     expect(last()).toEqual(before)
   })
 
-  it('stops listening when the app goes away', async () => {
-    const { root } = await mountReportListener('thread-unmounts')
-    expect(navigationListeners.size).toBe(1)
-    await act(async () => root.unmount())
-    expect(navigationListeners.size).toBe(0)
-    expect(titleListeners.size).toBe(0)
-    expect(bridgeGone).toBe(2)
+  it('registers with the app once, however often the page mounts it', async () => {
+    for (const threadId of ['thread-first', 'thread-second']) {
+      const { root } = await mountReportListener(threadId)
+      await act(async () => root.unmount())
+    }
+
+    expect(bridgeRegistrations).toBe(2)
   })
 })

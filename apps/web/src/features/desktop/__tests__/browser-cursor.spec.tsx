@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 
-import { resetBrowserActivityFeed } from '../browser-activity'
 import { BrowserCursor } from '../browser-cursor'
 import { POINTER_DIM_MS } from '../browser-pointer'
 import { resetBrowserPointer } from '../browser-pointer-store'
@@ -14,7 +13,6 @@ const ID = 'pane:s1:tab-1'
 const listeners = new Set<(raw: unknown) => void>()
 const bridge = {
   onBrowserActivity: (listener: (raw: unknown) => void) => listeners.add(listener),
-  offBrowserActivity: (listener: (raw: unknown) => void) => listeners.delete(listener),
 }
 
 const emit = (activity: unknown) =>
@@ -47,10 +45,9 @@ afterAll(async () => unregisterDom())
 
 beforeEach(async () => {
   document.body.replaceChildren()
-  resetBrowserActivityFeed()
   resetBrowserPointer()
   listeners.clear()
-  Reflect.set(window, 'atlasDesktop', bridge)
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
   slot = document.createElement('div')
   slot.setAttribute('data-native-browser-slot', ID)
   slot.getBoundingClientRect = () => rect({ x: 600, y: 100, width: 600, height: 500 })

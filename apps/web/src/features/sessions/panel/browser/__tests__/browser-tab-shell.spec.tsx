@@ -21,14 +21,11 @@ const bridge = {
     return true
   },
   onPaneEvent: (listener: (event: unknown) => void) => eventListeners.add(listener),
-  offPaneEvent: (listener: (event: unknown) => void) => eventListeners.delete(listener),
 }
 
 const releasedBridge = {
   onPaneNavigated: () => undefined,
-  offPaneNavigated: () => undefined,
   onPaneTitled: () => undefined,
-  offPaneTitled: () => undefined,
 }
 
 const settle = () => act(async () => new Promise<void>((done) => setTimeout(done, 20)))
@@ -133,7 +130,7 @@ afterEach(() => {
   resetPreviewBrowsers()
   resetPaneStates()
   resetPaneAvailability()
-  Reflect.set(window, 'atlasDesktop', bridge)
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
 })
 
 afterAll(async () => {

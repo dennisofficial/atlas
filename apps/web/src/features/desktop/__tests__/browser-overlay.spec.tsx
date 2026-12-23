@@ -6,7 +6,6 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { resetPaneAvailability } from '@/features/threads/panel/preview/desktop/pane-client'
 import { resetPaneOverlay } from '@/features/threads/panel/preview/desktop/pane-overlay'
 
-import { resetBrowserActivityFeed } from '../browser-activity'
 import { BrowserCursor } from '../browser-cursor'
 import { resetBrowserPointer } from '../browser-pointer-store'
 import { BrowserOverlay } from '../browser-overlay'
@@ -29,7 +28,6 @@ beforeEach(() => {
   document.body.replaceChildren()
   resetPaneAvailability()
   resetPaneOverlay()
-  resetBrowserActivityFeed()
   resetBrowserPointer()
 })
 
@@ -41,7 +39,6 @@ describe('native browser React overlays', () => {
       configurable: true,
       value: {
         onPaneEvent: () => undefined,
-        offPaneEvent: () => undefined,
         sendPaneCommand: async (command: { kind: string; open?: boolean }) => {
           commands.push(command)
           if (command.kind === 'overlay' && command.open === false) {
@@ -107,11 +104,8 @@ describe('native browser React overlays', () => {
         nativeBrowser: true,
         paneInputRegions: true,
         onPaneEvent: () => undefined,
-        offPaneEvent: () => undefined,
         onBrowserActivity: (listener: (activity: unknown) => void) =>
           activityListeners.add(listener),
-        offBrowserActivity: (listener: (activity: unknown) => void) =>
-          activityListeners.delete(listener),
         sendPaneCommand: async (command: { kind: string; open?: boolean; regions?: unknown }) => {
           commands.push(command)
           return true
@@ -171,11 +165,8 @@ describe('native browser React overlays', () => {
         nativeBrowser: true,
         paneInputRegions: true,
         onPaneEvent: () => undefined,
-        offPaneEvent: () => undefined,
         onBrowserActivity: (listener: (activity: unknown) => void) =>
           activityListeners.add(listener),
-        offBrowserActivity: (listener: (activity: unknown) => void) =>
-          activityListeners.delete(listener),
         sendPaneCommand: async (command: { kind: string; open?: boolean; regions?: unknown }) => {
           commands.push(command)
           return true

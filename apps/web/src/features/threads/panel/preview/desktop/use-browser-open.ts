@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 
 import { updatePreviewBrowser } from '@/features/threads/data/preview-browser/use-preview-browser'
 
-import { browserOpenIn, openIsStale, opensInSession } from './browser-open'
+import { browserOpenIn, OFF_SCREEN_PROBLEM, openIsStale, opensInSession } from './browser-open'
 import { answerBrowserOpen, watchBrowserOpens } from './pane-bridge'
 
 export const NO_OPENED_TAB = 'Atlas could not open a tab in this session.'
@@ -18,6 +18,13 @@ export function useBrowserOpenRequest(args: { sessionId: string; openTab: () => 
       onOpen: (request) => {
         if (openIsStale({ request, now: Date.now() })) return
         if (!opensInSession({ request, sessionId })) return
+        if (document.visibilityState === 'hidden') {
+          void answerBrowserOpen({
+            host: window,
+            answer: { requestId: request.requestId, problem: OFF_SCREEN_PROBLEM },
+          })
+          return
+        }
         let tabId: string | undefined
         updatePreviewBrowser({
           threadId: sessionId,

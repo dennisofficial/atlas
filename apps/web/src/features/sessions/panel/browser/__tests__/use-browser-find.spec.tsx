@@ -15,7 +15,6 @@ const log: string[] = []
 
 const bridge = {
   onPaneEvent: (listener: (event: unknown) => void) => listeners.add(listener),
-  offPaneEvent: (listener: (event: unknown) => void) => listeners.delete(listener),
   focusHost: async () => {
     log.push('focusHost')
     if (!hold) return true
@@ -102,6 +101,7 @@ beforeEach(() => {
   release = undefined
   log.length = 0
   listeners.clear()
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
 })
 
 afterAll(async () => {

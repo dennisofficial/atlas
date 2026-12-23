@@ -50,7 +50,6 @@ describe('browser activity from the Mac bridge', () => {
     const listeners = new Set<(raw: unknown) => void>()
     const bridge = {
       onBrowserActivity: (listener: (raw: unknown) => void) => listeners.add(listener),
-      offBrowserActivity: (listener: (raw: unknown) => void) => listeners.delete(listener),
     }
     const seen: string[] = []
     const stop = watchBrowserActivity({
@@ -60,8 +59,8 @@ describe('browser activity from the Mac bridge', () => {
     for (const listener of listeners) listener(activity)
     for (const listener of listeners) listener({ ...activity, kind: 'nope' })
     stop()
+    for (const listener of listeners) listener(activity)
     expect(seen).toEqual([EBrowserActivityKind.Click])
-    expect(listeners.size).toBe(0)
   })
 
   it('queries and sets local takeover through the bridge', async () => {

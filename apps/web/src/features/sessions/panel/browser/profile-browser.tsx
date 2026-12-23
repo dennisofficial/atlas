@@ -13,13 +13,14 @@ import { toast } from 'sonner'
 
 import { Notice } from '@dltech/atlas-ui/ai/notice'
 import { Button } from '@dltech/atlas-ui/components/button'
+import { watchDesktopBridge } from '@/features/desktop/desktop-bridge'
 import { fetchGroups, GROUPS_KEY } from '@/features/groups/data/groups-api'
 import { fetchProjects } from '@/features/projects/data/projects-api'
 import { PROJECTS_KEY } from '@/lib/cloud-keys'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { BrowserTab } from './browser-tab'
-import { profileBridge, scopeOf, type ProfileBridge } from './profile-bridge'
+import { profileBridge, scopeOf, type ProfileBridge, type ProfileChange } from './profile-bridge'
 import type { ProfileAction, ProfileSnapshot } from './profile-types'
 
 type BrowserProps = Omit<ComponentProps<typeof BrowserTab>, 'controls'>
@@ -101,16 +102,20 @@ export function ScopedBrowser({
   )
 
   useEffect(() => {
-    const handleChange = (change: { profileId: string | null; error?: string }) => {
+    const handleChange = (change: ProfileChange) => {
       if (change.profileId !== null && change.profileId !== active.current) return
       if (change.error) toast.error(change.error)
       void request()
     }
-    bridge.onProfileChanged(handleChange)
+    const unwatch = watchDesktopBridge({
+      bridge,
+      event: 'onProfileChanged',
+      onReport: (change) => handleChange(change as ProfileChange),
+    })
     void request()
     return () => {
       version.current++
-      bridge.offProfileChanged(handleChange)
+      unwatch()
     }
   }, [bridge, request])
 

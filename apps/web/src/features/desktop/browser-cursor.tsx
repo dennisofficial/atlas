@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
-import { EBrowserActivityKind, subscribeBrowserActivity } from './browser-activity'
+import { EBrowserActivityKind, watchBrowserActivity } from './browser-activity'
 import { EPointerPhase, POINTER_GLIDE_MS, type BrowserPointer } from './browser-pointer'
 import { applyBrowserActivity, currentPointer, subscribePointer } from './browser-pointer-store'
 
@@ -86,9 +86,12 @@ export function BrowserCursor() {
 
   useEffect(
     () =>
-      subscribeBrowserActivity(window, (activity) => {
-        if (activity.human || activity.kind === EBrowserActivityKind.Hide) last.current = null
-        applyBrowserActivity(activity)
+      watchBrowserActivity({
+        host: window,
+        onActivity: (activity) => {
+          if (activity.human || activity.kind === EBrowserActivityKind.Hide) last.current = null
+          applyBrowserActivity(activity)
+        },
       }),
     [],
   )

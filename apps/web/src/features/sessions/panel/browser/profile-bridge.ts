@@ -1,6 +1,6 @@
 import type { ProfileAction, ProfileSnapshot } from './profile-types'
 
-type ProfileChange = { profileId: string | null; error?: string }
+export type ProfileChange = { profileId: string | null; error?: string }
 type Listener = (change: ProfileChange) => void
 export type ProfileBridge = {
   browserProfile: (
@@ -10,17 +10,12 @@ export type ProfileBridge = {
     ),
   ) => Promise<ProfileSnapshot | { error: string } | null>
   onProfileChanged: (listener: Listener) => void
-  offProfileChanged: (listener: Listener) => void
 }
 
 export function profileBridge(): ProfileBridge | undefined {
   if (typeof window === 'undefined') return undefined
   const bridge = Reflect.get(window, 'atlasDesktop') as Partial<ProfileBridge> | undefined
-  if (
-    typeof bridge?.browserProfile !== 'function' ||
-    typeof bridge.onProfileChanged !== 'function' ||
-    typeof bridge.offProfileChanged !== 'function'
-  )
+  if (typeof bridge?.browserProfile !== 'function' || typeof bridge.onProfileChanged !== 'function')
     return undefined
   return bridge as ProfileBridge
 }

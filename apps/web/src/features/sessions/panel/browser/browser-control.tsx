@@ -10,7 +10,7 @@ import {
   browserControlSupported,
   queryBrowserControl,
   setBrowserControl,
-  subscribeBrowserActivity,
+  watchBrowserActivity,
 } from '@/features/desktop/browser-activity'
 
 const automatingKinds: ReadonlySet<EBrowserActivityKind> = new Set([
@@ -52,17 +52,20 @@ export function BrowserControl(props: { paneId: string | undefined }) {
 
   useEffect(() => {
     if (paneId === undefined || !supported()) return
-    return subscribeBrowserActivity(window, (activity) => {
-      if (activity.kind === EBrowserActivityKind.Control) {
-        revision.current += 1
+    return watchBrowserActivity({
+      host: window,
+      onActivity: (activity) => {
+        if (activity.kind === EBrowserActivityKind.Control) {
+          revision.current += 1
+          setAvailable(true)
+          setHuman(activity.human)
+          if (!activity.human) setAutomating(false)
+          return
+        }
+        if (activity.id !== paneId || !automatingKinds.has(activity.kind)) return
         setAvailable(true)
-        setHuman(activity.human)
-        if (!activity.human) setAutomating(false)
-        return
-      }
-      if (activity.id !== paneId || !automatingKinds.has(activity.kind)) return
-      setAvailable(true)
-      setAutomating(true)
+        setAutomating(true)
+      },
     })
   }, [paneId])
 

@@ -51,9 +51,6 @@ const buildBridge = (): ProfileBridge => ({
   onProfileChanged: (listener) => {
     listeners.add(listener)
   },
-  offProfileChanged: (listener) => {
-    listeners.delete(listener)
-  },
 })
 
 let root: Root | undefined
@@ -191,7 +188,6 @@ describe('profileBridge', () => {
     const host = {
       browserProfile: () => null,
       onProfileChanged: () => undefined,
-      offProfileChanged: () => undefined,
     }
     Reflect.set(window, 'atlasDesktop', host)
     expect(profileBridge()).toBe(host)
@@ -274,9 +270,12 @@ describe('ScopedBrowser against the real browser tab', () => {
 
   it('stops listening to the host when the browser unmounts', async () => {
     await show()
-    expect(listeners.size).toBe(1)
     await unmount()
-    expect(listeners.size).toBe(0)
+    const asked = requests.length
+
+    await change({ profileId: null })
+
+    expect(requests).toHaveLength(asked)
   })
 })
 
