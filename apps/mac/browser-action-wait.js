@@ -39,7 +39,8 @@ const wantedOf = (input) => {
   if (typeof input?.text === 'string')
     return `text "${oneLine(input.text)}"${input.gone === true ? ' to leave' : ''}`
   if (typeof input?.ref === 'string') return `${input.ref} to leave`
-  if (typeof input?.name === 'string') return `${locatorLabelOf(input)} to leave`
+  if (typeof input?.name === 'string' || typeof input?.role === 'string')
+    return `${locatorLabelOf(input)} to leave`
   if (typeof input?.urlIncludes === 'string')
     return `a URL containing "${oneLine(input.urlIncludes)}"`
   if (input?.networkIdle === true) return 'the network to go quiet'

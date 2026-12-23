@@ -67,8 +67,6 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
   if ((input.x === undefined) !== (input.y === undefined)) fail('Supply both x and y.')
   if ((input.toX === undefined) !== (input.toY === undefined)) fail('Supply both toX and toY.')
   rejectMisplacedFields({ input, fail })
-  if (input.role !== undefined && input.name === undefined)
-    fail('Supply a name with a role, or name alone.')
   if (input.ref !== undefined && hasLocator(input))
     fail('Use a ref or a role and name locator, not both.')
 
