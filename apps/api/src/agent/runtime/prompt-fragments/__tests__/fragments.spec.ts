@@ -93,11 +93,11 @@ describe('context and discretion', () => {
     expect(text).toContain('side by side in a table')
   })
 
-  it('offers rotation between tasks rather than between tool calls', () => {
+  it('asks for rotation between tasks rather than between tool calls', () => {
     const text = new FeaturesFragment().text()
-    expect(text).toContain('`rotate_context` is optional')
-    expect(text).toContain('between tasks or phases')
-    expect(text).toContain('Finish all work in flight first')
+    expect(text).toContain('finish the current task and its checks, then call `rotate_context`')
+    expect(text).toContain('before you start the next task')
+    expect(text).toContain('If no work remains, finish without rotating')
     expect(text).toContain('A tool finishing is not a reason to rotate')
   })
 })

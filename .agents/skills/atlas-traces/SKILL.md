@@ -32,7 +32,7 @@ turn                            root, one fresh trace per turn
 ├ context.prepare               assembling the step's context (threadId, step)
 │ └ uploads.place               fetching attached files into the sandbox (files, fetched)
 ├ context.rotation              a rotation before a step (reason self, forced or auto)
-├ context.nudge                 the once-per-window invitation to call rotate_context
+├ context.nudge                 the request to call rotate_context, or its one reminder
 ├ model.call                    one per attempt, retries included
 │ └ model.resolve               the branch-model read (provider, model, phase)
 ├ model.backoff                 the retry wait between attempts (delayMs, reason, attempt)
@@ -177,7 +177,7 @@ one back.
 | `reason`, `status` | `context.rotation` | Why it rotated: `self` (the agent called `rotate_context`), `forced` (the hard token threshold), `auto` (the percent of the window) or `manual` (`/rotate`); and how it ended: `rotated`, `refused`, `pending` or `held` |
 | `threadKind` | `context.rotation`, `context.nudge` | `top-level`, `teammate`, `spawned`, `routine` or `sub-agent` |
 | `contextTokensBefore`, `contextTokensAfter` | `context.rotation` | Context tokens before the rotation, and an estimate after it (system and tool characters of the last request plus the brief, times the thread's tokens per character). `contextTokensAfter` is present only when it rotated |
-| `windowTokens`, `thresholdTokens`, `atPercent` | `context.rotation`, `context.nudge` | The model's window, the token threshold that applied (`rotateAtTokens` for forced, `nudgeAtTokens` on a nudge) and the percent for auto |
+| `windowTokens`, `thresholdTokens`, `atPercent` | `context.rotation`, `context.nudge` | The model's window, the token threshold that applied (`rotateAtTokens` for forced, `nudgeAtTokens` on a nudge, the halfway point to `rotateAtTokens` on a reminder) and the percent for auto |
 | `afterNudge`, `runningAgents`, `instructed` | `context.rotation` | Whether a context nudge was live in this window, how many sub-agents still ran, and whether the brief got instructions. Instruction and brief text are never on a span |
 | `contextTokens`, `rotateAtTokens` | `context.nudge` | Context tokens when the nudge was sent, and the hard threshold that follows it |
 | `error.class` | any failed span | Error constructor name only; the message is never exported |
@@ -377,8 +377,10 @@ WHERE service_name = 'atlas-agent' AND name IN ('context.rotation', 'context.nud
 GROUP BY name, thread_kind, reason, status ORDER BY spans DESC LIMIT 50
 ```
 
-A nudge row has no `reason`. Nudges with few `self` rotations `after_nudge` mean agents ignore the
-invitation; many `forced` rotations mean the hard threshold does the work.
+A nudge row has no `reason`. A window can hold two: `contextTokens` below the halfway point is the
+nudge, and at or above it the reminder (one sent from 2026-12-23 on). Nudges with few `self`
+rotations `after_nudge` mean agents ignore the request; many `forced` rotations mean the hard
+threshold does the work.
 
 **Token spend by purpose.** `inputTokens` already includes both cache tiers, so the uncached part
 is `inputTokens - cacheReadTokens - cacheWriteTokens`. Weight the tiers as the audit needs:

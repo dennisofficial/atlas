@@ -191,7 +191,7 @@ describe('HeldRotation contextRelief: a teammate main thread', () => {
 })
 
 describe('HeldRotation contextRelief: the nudge', () => {
-  it('nudges once per context window, and again after a rotation', async () => {
+  it('nudges, reminds once closer to the limit, and starts over after a rotation', async () => {
     const { rotation, events, appended } = subAgentOver({
       model: new ScriptedModel([{ text: 'the brief' }]),
     })
@@ -204,6 +204,9 @@ describe('HeldRotation contextRelief: the nudge', () => {
       window: 1_000_000,
     })
     const again = decideWith({ rotation, events, projected: 360_000, window: 1_000_000 })
+    const reminder = decideWith({ rotation, events, projected: 410_000, window: 1_000_000 })
+    await relieveWith({ rotation, choice: reminder, projected: 410_000, window: 1_000_000 })
+    const reminded = decideWith({ rotation, events, projected: 450_000, window: 1_000_000 })
     const forced = decideWith({ rotation, events, projected: 600_000, window: 1_000_000 })
     await relieveWith({ rotation, choice: forced, projected: 600_000, window: 1_000_000 })
     const fresh = decideWith({ rotation, events, projected: 350_000, window: 1_000_000 })
@@ -216,6 +219,13 @@ describe('HeldRotation contextRelief: the nudge', () => {
       contextTokens: 350_000,
     })
     expect(again.kind).toBe(EReliefDecision.Hold)
+    expect(appended[1]).toEqual({
+      type: 'nudge',
+      text: expect.stringContaining('At 500k tokens'),
+      lifetimeSteps: CONTEXT_NUDGE_LIFETIME_STEPS,
+      contextTokens: 410_000,
+    })
+    expect(reminded.kind).toBe(EReliefDecision.Hold)
     expect(forced).toEqual({ kind: EReliefDecision.Rotate, trigger: EReliefTrigger.Forced })
     expect(fresh.kind).toBe(EReliefDecision.Nudge)
   })

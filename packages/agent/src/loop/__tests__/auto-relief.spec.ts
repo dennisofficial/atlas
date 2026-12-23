@@ -64,7 +64,12 @@ class CountingPause extends PauseSignal {
 const LONG = 'x'.repeat(4_000)
 const HOLD: ReliefChoice = { kind: EReliefDecision.Hold }
 const ROTATE: ReliefChoice = { kind: EReliefDecision.Rotate, trigger: EReliefTrigger.Auto }
-const NUDGE: ReliefChoice = { kind: EReliefDecision.Nudge, contextTokens: 90, text: 'rotate soon' }
+const NUDGE: ReliefChoice = {
+  kind: EReliefDecision.Nudge,
+  contextTokens: 90,
+  thresholdTokens: 80,
+  text: 'rotate soon',
+}
 
 const turnWith = async (args: { choice: ReliefChoice; outcome: EReliefOutcome }) => {
   const model = new MeasuredModel([

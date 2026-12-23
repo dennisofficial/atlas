@@ -4,7 +4,11 @@ import { log } from '../../assembly/__tests__/log-fixture'
 import type { EventDraft } from '../../events/body'
 import type { Event } from '../../events/envelope'
 import { toCallId } from '../../events/ids'
-import { CONTEXT_NUDGE_LIFETIME_STEPS, contextNudgeText } from '../context-nudge'
+import {
+  CONTEXT_NUDGE_LIFETIME_STEPS,
+  contextNudgeText,
+  contextReminderText,
+} from '../context-nudge'
 import {
   EReliefDecision,
   EReliefTrigger,
@@ -130,12 +134,22 @@ describe('reliefDecisionOf', () => {
     expect(decide({ used: 300_000 })).toEqual({
       kind: EReliefDecision.Nudge,
       contextTokens: 300_000,
+      thresholdTokens: 300_000,
       text: contextNudgeText(300_000),
     })
   })
 
-  it('nudges once per window', () => {
-    expect(decide({ events: log([nudged]), used: 400_000 }).kind).toBe(EReliefDecision.Hold)
+  it('holds between the nudge and the reminder', () => {
+    expect(decide({ events: log([nudged]), used: 390_000 }).kind).toBe(EReliefDecision.Hold)
+  })
+
+  it('reminds a nudged thread halfway to the hard threshold', () => {
+    expect(decide({ events: log([nudged]), used: 400_000 })).toEqual({
+      kind: EReliefDecision.Nudge,
+      contextTokens: 400_000,
+      thresholdTokens: 400_000,
+      text: contextReminderText({ contextTokens: 400_000, rotateAtTokens: 500_000 }),
+    })
   })
 
   it('nudges again after a rotation', () => {
@@ -168,6 +182,7 @@ describe('reliefDecisionOf', () => {
     expect(decide({ used: 700_000, policy })).toEqual({
       kind: EReliefDecision.Nudge,
       contextTokens: 700_000,
+      thresholdTokens: 300_000,
       text: contextNudgeText(700_000),
     })
   })

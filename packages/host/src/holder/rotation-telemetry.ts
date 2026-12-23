@@ -111,6 +111,7 @@ export function nudgeSpan(args: {
   model: ModelPort
   threadKind: EContextThreadKind
   contextTokens: number
+  thresholdTokens: number
   window: number | null
   policy: ReliefPolicy
   run: () => Promise<void>
@@ -125,9 +126,8 @@ export function nudgeSpan(args: {
       extra: {
         threadKind: args.threadKind,
         contextTokens: args.contextTokens,
-        ...(tokens === undefined
-          ? {}
-          : { thresholdTokens: tokens.nudgeAtTokens, rotateAtTokens: tokens.rotateAtTokens }),
+        thresholdTokens: args.thresholdTokens,
+        ...(tokens === undefined ? {} : { rotateAtTokens: tokens.rotateAtTokens }),
         ...(args.window === null ? {} : { windowTokens: args.window }),
       },
     },

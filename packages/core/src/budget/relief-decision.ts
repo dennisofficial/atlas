@@ -1,7 +1,7 @@
 import type { Event } from '../events/envelope'
 import type { CallId } from '../events/ids'
 import { autoRotateBeforeStep, EAutoRotate } from './auto-rotate'
-import { contextNudgeSince, contextNudgeText } from './context-nudge'
+import { type ContextNudge, contextNudgeDue } from './context-nudge'
 import type { ReliefPolicy } from './relief-policy'
 import { rotateRequestOf } from './rotate-request'
 
@@ -26,7 +26,7 @@ export const FORCED_RETRY_GROWTH_TOKENS = 50_000
 
 export type ReliefChoice =
   | { kind: EReliefDecision.Hold }
-  | { kind: EReliefDecision.Nudge; contextTokens: number; text: string }
+  | ({ kind: EReliefDecision.Nudge } & ContextNudge)
   | {
       kind: EReliefDecision.Rotate
       trigger: EReliefTrigger
@@ -65,14 +65,9 @@ const nudgeOf = (args: {
   const { used, policy } = args
   const tokens = policy.tokens
   if (used === null || tokens === undefined || tokens.nudgeAtTokens <= 0) return undefined
-  if (used < tokens.nudgeAtTokens) return undefined
   if (tokens.rotateAtTokens > 0 && used >= tokens.rotateAtTokens) return undefined
-  if (contextNudgeSince(args.events) !== undefined) return undefined
-  return {
-    kind: EReliefDecision.Nudge,
-    contextTokens: used,
-    text: contextNudgeText(used),
-  }
+  const due = contextNudgeDue({ events: args.events, used, tokens })
+  return due === undefined ? undefined : { kind: EReliefDecision.Nudge, ...due }
 }
 
 export function reliefDecisionOf(args: {
