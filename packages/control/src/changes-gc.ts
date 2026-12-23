@@ -64,9 +64,10 @@ const deleteUnreferencedRows = async (run: GcRun): Promise<void> => {
     run.summary.rowsDeleted += hashes.length
     if (await deleted(() => run.content.removing(hashes))) {
       run.summary.objectsDeleted += hashes.length
-      continue
+    } else {
+      run.summary.failures += 1
     }
-    run.summary.failures += 1
+    if (rows.length < CHANGES_GC_ROW_LIMIT) return
   }
 }
 
