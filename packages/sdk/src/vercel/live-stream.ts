@@ -7,8 +7,10 @@ import {
   advanceStep,
   beginsStep,
   messageIdOf,
-  noteStepMarker,
+  noteStepKey,
   stepMessageIdOf,
+  stepsAfterKey,
+  stepsAfterRow,
 } from './step-tracker'
 import { redactOf, redactedText, rowOf, type UiEvent, type UiStreamOptions } from './ui-chunks'
 import { noticeChunkOf } from './stream-notice'
@@ -44,6 +46,15 @@ const runIdOf = (item: { type: string }): string | undefined => {
     return event.key.runId
   if ('runId' in event && typeof event.runId === 'string') return event.runId
   return undefined
+}
+
+/** The step a live marker or chunk belongs to, when its key names one. */
+const markOf = (item: { type: string }): { runId: string; step: number } | undefined => {
+  const key = (item as { key?: { runId?: unknown; step?: unknown } }).key
+  if (typeof key?.runId !== 'string') return undefined
+  if (typeof key.step !== 'number' || !Number.isSafeInteger(key.step) || key.step < 0)
+    return undefined
+  return { runId: key.runId, step: key.step }
 }
 
 const usageChunkOf = (row: object): UIMessageChunk[] => {
@@ -102,6 +113,20 @@ const droppedForStep = (state: LiveState, options: UiStreamOptions): void => {
   state.known.clear()
 }
 
+/** Fold the step a marker or a chunk belongs to in, and drop what the step before it held. */
+const noteMark = (args: {
+  state: LiveState
+  options: UiStreamOptions
+  item: { type: string }
+}): void => {
+  const mark = markOf(args.item)
+  if (mark === undefined) return
+  const before = args.state.steps.at
+  const at = noteStepKey({ steps: args.state.steps, runId: mark.runId, step: mark.step })
+  if (before === undefined || before.runId !== at.runId || before.step !== at.step)
+    droppedForStep(args.state, args.options)
+}
+
 /** Whether handling this item can open a new AI SDK message, so a snapshot may be worth taking. */
 export const mayStartMessage = (args: {
   state: LiveState
@@ -112,7 +137,14 @@ export const mayStartMessage = (args: {
   if (row !== undefined) {
     if (!ASSISTANT_ROWS.has(row.type)) return false
     if (row.type === 'assistant-said' && row.placeholder !== undefined) return false
-    if (args.options.messagePer === 'step') return beginsStep({ steps: args.state.steps, row })
+    if (args.options.messagePer === 'step')
+      return (
+        messageIdOf({
+          steps: stepsAfterRow({ steps: args.state.steps, row }),
+          options: args.options,
+          runId: runIdOfRow(row),
+        }) !== args.state.messageId
+      )
     return runIdOfRow(row) !== args.state.messageId
   }
   if (args.item.type === 'turn-end') {
@@ -122,14 +154,18 @@ export const mayStartMessage = (args: {
     return outcome?.status === 'failed' && (outcome.runId ?? 'atlas') !== args.state.messageId
   }
   if (args.item.type === 'chunk') {
-    const runId = (args.item as { key?: { runId?: unknown } }).key?.runId
-    if (typeof runId !== 'string') return false
-    if (args.options.messagePer === 'step')
-      return (
-        messageIdOf({ steps: args.state.steps, options: args.options, runId }) !==
-        args.state.messageId
-      )
-    return runId !== args.state.messageId
+    const runId = runIdOf(args.item)
+    if (runId === undefined) return false
+    if (args.options.messagePer !== 'step') return runId !== args.state.messageId
+    const mark = markOf(args.item)
+    return (
+      messageIdOf({
+        steps:
+          mark === undefined ? args.state.steps : stepsAfterKey({ steps: args.state.steps, mark }),
+        options: args.options,
+        runId,
+      }) !== args.state.messageId
+    )
   }
   return false
 }
@@ -213,15 +249,13 @@ export const handle = (args: {
     ]
   }
   if (item.type === 'step-start') {
-    const before = args.state.steps.at
-    const position = noteStepMarker({ steps: args.state.steps, runId: item.key.runId })
-    if (before === undefined || before.runId !== position.runId || before.step !== position.step)
-      droppedForStep(args.state, args.options)
+    noteMark({ state: args.state, options: args.options, item })
     return []
   }
   if (item.type === 'step-end') return []
   if (item.type === 'turn-end') return closeTurn(args)
   if (item.type !== 'chunk') return []
+  noteMark({ state: args.state, options: args.options, item })
   const runId = runIdOf(item)
   const started = runId === undefined ? [] : startFor({ ...args, runId })
   return [

@@ -2,7 +2,7 @@ import type { RecordEvent } from '@dltech/atlas-core'
 
 import { eventPolicyMarkOf } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
-import { assistantDraftOf, draftIdOf, lastDraftOfRun } from './chat-steps'
+import { assistantDraftOf, draftIdOf } from './chat-steps'
 import { runIdOfRow } from './step-tracker'
 import type { Draft, Projection, ToolCall, ToolResult } from './chat-rows-types'
 
@@ -104,13 +104,11 @@ export const handleResult = (args: { projection: Projection; row: ResultRow }): 
   if (args.projection.finish.has(callId)) {
     if (args.row.error !== undefined) return
     const runId = runIdOfRow(args.row)
-    const draft =
-      lastDraftOfRun({ projection: args.projection, runId }) ??
-      assistantDraftOf({
-        projection: args.projection,
-        id: draftIdOf({ projection: args.projection, row: args.row }),
-        runId,
-      })
+    const draft = assistantDraftOf({
+      projection: args.projection,
+      id: draftIdOf({ projection: args.projection, row: args.row }),
+      runId,
+    })
     withOutput({ draft, output: args.row.output })
     return
   }

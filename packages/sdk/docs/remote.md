@@ -451,7 +451,7 @@ export const stream = (request: Request, id: string) =>
   resumableRoute({ store, streamId: id, options: projection })(request)
 ```
 
-On the page, use `ResumableChatTransport` from `@byatlas/agent-sdk/remote`. It is a `DefaultChatTransport` that keeps the last `id:` it read and sends it as `Last-Event-ID` when `useChat` reconnects:
+On the page, use `ResumableChatTransport` from `@byatlas/agent-sdk/remote`. It is a `DefaultChatTransport` that keeps the last `id:` it read and sends it as `Last-Event-ID` when `useChat` reconnects. It reads that `id:` with the SDK's own `parseResumeToken`, so the token the route writes is the token it keeps, including the projection fingerprint the route compares:
 
 ```tsx
 'use client'

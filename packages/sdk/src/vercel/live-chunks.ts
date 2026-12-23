@@ -126,7 +126,7 @@ export const handleChunk = (args: {
           ]
     return [...delta, ...closeBlock(state)]
   }
-  if (chunk.type === 'text-start' || chunk.type === 'reasoning-start') return openBlock(state, kind)
+  if (chunk.type === 'text-start' || chunk.type === 'reasoning-start') return []
   const chunks = openBlock(state, kind)
   const id = state.block?.id ?? ''
   const text = stream.push({ key: `${kind}:${id}`, kind, text: chunk.text })

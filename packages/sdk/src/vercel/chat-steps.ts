@@ -48,8 +48,12 @@ export const withUsage = (args: { projection: Projection; row: RecordEvent }): v
   if (projection.options.messagePer !== 'step') return
   const usage = 'usage' in row ? row.usage : undefined
   if (typeof usage !== 'object' || usage === null) return
-  const draft = lastDraftOfRun({ projection, runId: runIdOfRow(row) })
-  if (draft !== undefined) draft.metadata = { ...draft.metadata, usage }
+  const draft = assistantDraftOf({
+    projection,
+    id: draftIdOf({ projection, row }),
+    runId: runIdOfRow(row),
+  })
+  draft.metadata = { ...draft.metadata, usage }
 }
 
 const turnMetadataOf = (args: {

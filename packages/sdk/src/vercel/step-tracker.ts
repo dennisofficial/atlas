@@ -9,17 +9,18 @@ export type StepTrackerData = {
   calls: number
   leading: boolean
   open: string[]
-  pending: StepPosition | undefined
 }
 
 export type StepTracker = {
+  /** The step the log or the live stream has reached: where new content lands. */
   at: StepPosition | undefined
+  /** A row of this step drew a reply. */
   said: boolean
+  /** How many calls of this step the log has placed. */
   calls: number
   /** The run opened on results, which belong to the step its first model output draws. */
   leading: boolean
   open: Set<string>
-  pending: StepPosition | undefined
 }
 
 /** A record row as the step derivation reads it, without the envelope it arrived in. */
@@ -29,6 +30,9 @@ export type StepRow = {
   callId?: unknown
   placeholder?: string | undefined
 }
+
+/** A live step marker or chunk as the derivation reads it. */
+export type StepMark = { runId: string; step: number }
 
 const STEP_ROWS: ReadonlySet<string> = new Set([
   'assistant-said',
@@ -48,7 +52,6 @@ export const emptyStepTracker = (): StepTracker => ({
   calls: 0,
   leading: false,
   open: new Set(),
-  pending: undefined,
 })
 
 export const dataOfSteps = (steps: StepTracker): StepTrackerData => ({
@@ -57,7 +60,6 @@ export const dataOfSteps = (steps: StepTracker): StepTrackerData => ({
   calls: steps.calls,
   leading: steps.leading,
   open: [...steps.open],
-  pending: steps.pending,
 })
 
 export const stepsOfData = (data: StepTrackerData | undefined): StepTracker => ({
@@ -66,7 +68,6 @@ export const stepsOfData = (data: StepTrackerData | undefined): StepTracker => (
   calls: data?.calls ?? 0,
   leading: data?.leading ?? false,
   open: new Set(data?.open ?? []),
-  pending: data?.pending,
 })
 
 export const isStepRow = (row: { type: string }): boolean => STEP_ROWS.has(row.type)
@@ -75,14 +76,15 @@ export const isStepRow = (row: { type: string }): boolean => STEP_ROWS.has(row.t
 export const stepMessageIdOf = (position: StepPosition): string =>
   `${position.runId}#${String(position.step)}`
 
+/** The message new content of one run lands on: the step it reached, or the run's step 0. */
 export const messageIdOf = (args: {
   steps: StepTracker
   options: UiStreamOptions
   runId: string
 }): string => {
   if (args.options.messagePer !== 'step') return args.runId
-  const position = args.steps.pending ?? args.steps.at
-  return stepMessageIdOf(position?.runId === args.runId ? position : { runId: args.runId, step: 0 })
+  const at = args.steps.at
+  return stepMessageIdOf(at?.runId === args.runId ? at : { runId: args.runId, step: 0 })
 }
 
 const begin = (steps: StepTracker, position: StepPosition): void => {
@@ -91,7 +93,6 @@ const begin = (steps: StepTracker, position: StepPosition): void => {
   steps.calls = 0
   steps.leading = false
   steps.open.clear()
-  steps.pending = undefined
 }
 
 const callIdOf = (row: StepRow): string => (row.callId === undefined ? '' : String(row.callId))
@@ -139,14 +140,46 @@ export const advanceStep = (args: {
   return steps.at
 }
 
-/** A live step marker: the next chunk belongs to a step the log's rows have not reached yet. */
-export const noteStepMarker = (args: { steps: StepTracker; runId: string }): StepPosition => {
+/**
+ * Fold a live step key into the derivation and answer the step its content belongs to. A key past
+ * the step the log reached begins the next one, so a stream whose marker was dropped still names
+ * its message after its own step. A step that left no row — the model answered nothing — takes no
+ * number: the key after it folds into the same step the log is waiting on.
+ */
+export const noteStepKey = (args: {
+  steps: StepTracker
+  runId: string
+  step: number
+}): StepPosition => {
   const { steps } = args
-  const begun = steps.said || steps.calls > 0
-  if (steps.at === undefined || steps.at.runId !== args.runId)
+  const at = steps.at
+  if (at === undefined || at.runId !== args.runId) {
     begin(steps, { runId: args.runId, step: 0 })
-  else if (begun) begin(steps, { runId: args.runId, step: steps.at.step + 1 })
-  const position = steps.at ?? { runId: args.runId, step: 0 }
-  steps.pending = position
-  return position
+    return steps.at ?? { runId: args.runId, step: 0 }
+  }
+  if (args.step <= at.step) return at
+  if (steps.said || steps.calls > 0) begin(steps, { runId: at.runId, step: at.step + 1 })
+  return steps.at ?? at
+}
+
+const copyOf = (steps: StepTracker): StepTracker => ({
+  at: steps.at,
+  said: steps.said,
+  calls: steps.calls,
+  leading: steps.leading,
+  open: new Set(steps.open),
+})
+
+/** The derivation after this row, without folding it in. */
+export const stepsAfterRow = (args: { steps: StepTracker; row: StepRow }): StepTracker => {
+  const next = copyOf(args.steps)
+  advanceStep({ steps: next, row: args.row })
+  return next
+}
+
+/** The derivation after this live key, without folding it in. */
+export const stepsAfterKey = (args: { steps: StepTracker; mark: StepMark }): StepTracker => {
+  const next = copyOf(args.steps)
+  noteStepKey({ steps: next, runId: args.mark.runId, step: args.mark.step })
+  return next
 }
