@@ -11,7 +11,6 @@ const listeners = new Set<(event: unknown) => void>()
 
 const bridge = {
   onPaneEvent: (listener: (event: unknown) => void) => listeners.add(listener),
-  offPaneEvent: (listener: (event: unknown) => void) => listeners.delete(listener),
 }
 
 const originalFetch = globalThis.fetch
@@ -84,6 +83,7 @@ beforeEach(() => {
   resetPreviewBrowsers()
   resetPaneStates()
   listeners.clear()
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
 })
 
 afterAll(async () => {

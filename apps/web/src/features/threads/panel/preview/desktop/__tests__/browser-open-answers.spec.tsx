@@ -8,7 +8,6 @@ const openListeners = new Set<(raw: unknown) => void>()
 
 const bridge = {
   onBrowserOpen: (listener: (raw: unknown) => void) => openListeners.add(listener),
-  offBrowserOpen: (listener: (raw: unknown) => void) => openListeners.delete(listener),
   browserOpened: (answer: unknown) => {
     answered.push(answer)
     return Promise.resolve(true)

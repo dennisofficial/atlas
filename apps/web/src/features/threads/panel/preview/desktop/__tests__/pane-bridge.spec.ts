@@ -23,10 +23,7 @@ const hostWith = (names: readonly string[]) => {
   for (const name of names)
     bridge[name] = (listener: (report: unknown) => void) => {
       calls.push({ name, listener })
-      const listening = name.startsWith('off') ? name.replace('off', 'on') : name
-      const set = listenersOf(listening)
-      if (name.startsWith('off')) set.delete(listener)
-      else set.add(listener)
+      listenersOf(name).add(listener)
     }
   const emit = (name: string, report: unknown) => {
     for (const listener of [...listenersOf(name)]) listener(report)
@@ -34,7 +31,7 @@ const hostWith = (names: readonly string[]) => {
   return { host: { atlasDesktop: bridge }, emit, calls }
 }
 
-const EVERY_NAME = ['onPaneNavigated', 'offPaneNavigated', 'onPaneTitled', 'offPaneTitled'] as const
+const EVERY_NAME = ['onPaneNavigated', 'onPaneTitled'] as const
 
 describe('watchPaneNavigations', () => {
   it('hands every reported navigation to its listener', () => {
@@ -62,7 +59,7 @@ describe('watchPaneNavigations', () => {
     stop()
     emit('onPaneNavigated', { id: 'pane:thread-1:tab-1', url: 'https://example.com/b' })
     expect(seen).toEqual([])
-    expect(calls.map((call) => call.name)).toEqual(['onPaneNavigated', 'offPaneNavigated'])
+    expect(calls.map((call) => call.name)).toEqual(['onPaneNavigated'])
   })
 
   it('does nothing on a host without the bridge', () => {
@@ -79,11 +76,11 @@ describe('watchPaneTitles', () => {
     emit('onPaneTitled', { id: 'pane:thread-1:tab-1', title: 'Inbox' })
     stop()
     expect(seen).toEqual([{ id: 'pane:thread-1:tab-1', title: 'Inbox' }])
-    expect(calls.map((call) => call.name)).toEqual(['onPaneTitled', 'offPaneTitled'])
+    expect(calls.map((call) => call.name)).toEqual(['onPaneTitled'])
   })
 })
 
-const OPEN_NAMES = ['onBrowserOpen', 'offBrowserOpen'] as const
+const OPEN_NAMES = ['onBrowserOpen'] as const
 
 describe('browser open requests', () => {
   it('hands a readable request to its listener and drops the rest', () => {

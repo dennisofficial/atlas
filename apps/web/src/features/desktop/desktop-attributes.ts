@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { desktopBridgeOf, watchDesktopBridge } from './desktop-bridge'
+
 const desktopBridgeSchema = z.object({
   vibrancy: z.boolean().optional(),
   nativeBrowser: z.boolean().optional(),
@@ -42,15 +44,13 @@ export function watchFullScreen({
   host: object
   onChange: (fullScreen: boolean) => void
 }): () => void {
-  const bridge: unknown = Reflect.get(host, 'atlasDesktop')
-  if (typeof bridge !== 'object' || bridge === null) return () => undefined
-  const read = Reflect.get(bridge, 'fullScreen')
-  const watch = Reflect.get(bridge, 'onFullScreenChange')
-  const unwatch = Reflect.get(bridge, 'offFullScreenChange')
-  if (typeof watch !== 'function' || typeof unwatch !== 'function') return () => undefined
-  watch.call(bridge, onChange)
+  const bridge = desktopBridgeOf(host)
+  const stop = watchDesktopBridge({
+    bridge,
+    event: 'onFullScreenChange',
+    onReport: (fullScreen) => onChange(fullScreen === true),
+  })
+  const read: unknown = bridge === null ? undefined : Reflect.get(bridge, 'fullScreen')
   if (typeof read === 'function') onChange(read.call(bridge) === true)
-  return () => {
-    unwatch.call(bridge, onChange)
-  }
+  return stop
 }

@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 
 import { DESKTOP_NAVIGATE_EVENT, isInAppPath } from '@dltech/atlas-wire/web'
 
+import { desktopBridgeOf, watchDesktopBridge } from './desktop-bridge'
 import { useDesktopHistory } from './use-desktop-history'
 
 export function desktopPathOf(event: Event): string | null {
@@ -19,18 +20,15 @@ export function watchDesktopNavigation({
   host: object
   navigate: (path: string) => void
 }): () => void {
-  const bridge: unknown = Reflect.get(host, 'atlasDesktop')
-  if (typeof bridge !== 'object' || bridge === null) return () => undefined
-  const watch = Reflect.get(bridge, 'onNavigate')
-  const unwatch = Reflect.get(bridge, 'offNavigate')
-  if (typeof watch !== 'function' || typeof unwatch !== 'function') return () => undefined
-  const handleNavigate = (path: unknown): boolean => {
-    if (typeof path !== 'string' || !isInAppPath(path)) return false
-    navigate(path)
-    return true
-  }
-  watch.call(bridge, handleNavigate)
-  return () => unwatch.call(bridge, handleNavigate)
+  return watchDesktopBridge({
+    bridge: desktopBridgeOf(host),
+    event: 'onNavigate',
+    onReport: (path) => {
+      if (typeof path !== 'string' || !isInAppPath(path)) return false
+      navigate(path)
+      return true
+    },
+  })
 }
 
 export function useDesktopNavigation(desktop: boolean): void {

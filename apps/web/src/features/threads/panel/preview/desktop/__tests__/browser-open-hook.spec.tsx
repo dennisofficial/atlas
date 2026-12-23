@@ -14,7 +14,6 @@ const answered: unknown[] = []
 
 const bridge = {
   onBrowserOpen: (listener: (raw: unknown) => void) => openListeners.add(listener),
-  offBrowserOpen: (listener: (raw: unknown) => void) => openListeners.delete(listener),
   browserOpened: (answer: unknown) => {
     answered.push(answer)
     return Promise.resolve(true)
@@ -73,6 +72,7 @@ beforeEach(() => {
   window.localStorage.clear()
   resetPreviewBrowsers()
   openListeners.clear()
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
   answered.length = 0
 })
 

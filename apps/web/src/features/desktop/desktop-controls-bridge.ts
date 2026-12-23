@@ -1,21 +1,7 @@
+import { desktopBridgeOf, watchDesktopBridge } from './desktop-bridge'
 import { parseDesktopShortcut, type DesktopShortcut } from './desktop-shortcut'
 
 export type DesktopQuitRequest = { requestId: number }
-
-type BridgeListener = (raw: unknown) => void
-type BridgeCall = (listener: BridgeListener) => void
-
-const bridgeOf = (host: object): object | null => {
-  const bridge: unknown = Reflect.get(host, 'atlasDesktop')
-  return typeof bridge === 'object' && bridge !== null ? bridge : null
-}
-
-const callOf = (args: { bridge: object | null; name: string }): BridgeCall | null => {
-  const { bridge, name } = args
-  if (bridge === null) return null
-  const value = Reflect.get(bridge, name)
-  return typeof value === 'function' ? (value as BridgeCall) : null
-}
 
 const invokeOf = (args: {
   bridge: object | null
@@ -35,48 +21,27 @@ const requestIdOf = (raw: unknown): number | null => {
     : null
 }
 
-function watch<T>(args: {
-  host: object
-  on: string
-  off: string
-  parse: (raw: unknown) => T | null
-  onReport: (report: T) => void
-}): () => void {
-  const bridge = bridgeOf(args.host)
-  const on = callOf({ bridge, name: args.on })
-  const off = callOf({ bridge, name: args.off })
-  if (bridge === null || on === null) return () => undefined
-  const listener: BridgeListener = (raw) => {
-    const report = args.parse(raw)
-    if (report !== null) args.onReport(report)
-  }
-  on.call(bridge, listener)
-  return () => {
-    off?.call(bridge, listener)
-  }
-}
-
 export function watchDesktopControls(args: {
   host: object
   onShortcut: (shortcut: DesktopShortcut) => void
   onQuitRequest: (request: DesktopQuitRequest) => void
 }): () => void {
-  const stopShortcuts = watch({
-    host: args.host,
-    on: 'onShortcut',
-    off: 'offShortcut',
-    parse: parseDesktopShortcut,
-    onReport: args.onShortcut,
-  })
-  const stopQuit = watch({
-    host: args.host,
-    on: 'onQuitRequest',
-    off: 'offQuitRequest',
-    parse: (raw) => {
-      const requestId = requestIdOf(raw)
-      return requestId === null ? null : { requestId }
+  const bridge = desktopBridgeOf(args.host)
+  const stopShortcuts = watchDesktopBridge({
+    bridge,
+    event: 'onShortcut',
+    onReport: (raw) => {
+      const shortcut = parseDesktopShortcut(raw)
+      if (shortcut !== null) args.onShortcut(shortcut)
     },
-    onReport: args.onQuitRequest,
+  })
+  const stopQuit = watchDesktopBridge({
+    bridge,
+    event: 'onQuitRequest',
+    onReport: (raw) => {
+      const requestId = requestIdOf(raw)
+      if (requestId !== null) args.onQuitRequest({ requestId })
+    },
   })
   return () => {
     stopShortcuts()
@@ -89,7 +54,7 @@ export async function answerDesktopQuit(args: {
   requestId: number
   approved: boolean
 }): Promise<boolean> {
-  const bridge = bridgeOf(args.host)
+  const bridge = desktopBridgeOf(args.host)
   const answer = invokeOf({ bridge, name: 'answerQuit' })
   if (bridge === null || answer === null) return false
   try {
@@ -102,7 +67,7 @@ export async function answerDesktopQuit(args: {
 }
 
 export async function focusDesktopHost(host: object): Promise<boolean> {
-  const bridge = bridgeOf(host)
+  const bridge = desktopBridgeOf(host)
   const focus = invokeOf({ bridge, name: 'focusHost' })
   if (bridge === null || focus === null) return false
   try {

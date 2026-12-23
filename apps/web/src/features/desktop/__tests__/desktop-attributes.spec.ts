@@ -81,8 +81,6 @@ describe('watchFullScreen', () => {
         atlasDesktop: {
           fullScreen: () => initial,
           onFullScreenChange: (listener: (fullScreen: boolean) => void) => listeners.add(listener),
-          offFullScreenChange: (listener: (fullScreen: boolean) => void) =>
-            listeners.delete(listener),
         },
       },
     }
@@ -96,7 +94,8 @@ describe('watchFullScreen', () => {
     for (const listener of listeners) listener(true)
     expect(seen).toEqual([false, true])
     stop()
-    expect(listeners.size).toBe(0)
+    for (const listener of listeners) listener(false)
+    expect(seen).toEqual([false, true])
   })
 
   it('starts from the host state when the app opens full screen', () => {

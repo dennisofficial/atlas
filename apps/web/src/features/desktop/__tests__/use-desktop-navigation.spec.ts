@@ -30,7 +30,6 @@ const bridgeOf = () => {
     host: {
       atlasDesktop: {
         onNavigate: (listener: (path: unknown) => boolean) => listeners.add(listener),
-        offNavigate: (listener: (path: unknown) => boolean) => listeners.delete(listener),
       },
     },
     emit: (path: unknown) => [...listeners].map((listener) => listener(path)),
@@ -49,8 +48,7 @@ describe('watchDesktopNavigation', () => {
     expect(bridge.emit('/sessions/s?thread=main')).toEqual([true])
     expect(paths).toEqual(['/sessions/s?thread=main'])
     unwatch()
-    expect(bridge.listeners.size).toBe(0)
-    expect(bridge.emit('/settings')).toEqual([])
+    expect(bridge.emit('/settings')).toEqual([false])
     expect(paths).toHaveLength(1)
   })
 
@@ -76,11 +74,7 @@ describe('watchDesktopNavigation', () => {
   })
 
   it('does not claim navigation when no preload subscription is available', () => {
-    for (const host of [
-      {},
-      { atlasDesktop: {} },
-      { atlasDesktop: { onNavigate: () => undefined } },
-    ]) {
+    for (const host of [{}, { atlasDesktop: {} }]) {
       expect(() => watchDesktopNavigation({ host, navigate: () => undefined })()).not.toThrow()
     }
   })

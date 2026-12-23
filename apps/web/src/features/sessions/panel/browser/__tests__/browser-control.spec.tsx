@@ -4,8 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 
-import { resetBrowserActivityFeed } from '@/features/desktop/browser-activity'
-
 import { BrowserControl } from '../browser-control'
 
 const ID = 'pane:s1:tab-1'
@@ -19,7 +17,6 @@ let held: Array<{ reply: () => void }> = []
 
 const bridge = {
   onBrowserActivity: (listener: (raw: unknown) => void) => listeners.add(listener),
-  offBrowserActivity: (listener: (raw: unknown) => void) => listeners.delete(listener),
   browserControl: (request: { id: string; human?: boolean }) => {
     requests.push(request)
     if (request.human !== undefined) answer = request.human
@@ -67,13 +64,12 @@ afterAll(async () => unregisterDom())
 
 beforeEach(() => {
   document.body.replaceChildren()
-  resetBrowserActivityFeed()
   listeners.clear()
   requests = []
   answer = false
   defer = false
   held = []
-  Reflect.set(window, 'atlasDesktop', bridge)
+  Reflect.set(window, 'atlasDesktop', { ...bridge })
 })
 
 afterEach(async () => {
