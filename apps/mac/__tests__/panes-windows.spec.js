@@ -34,6 +34,20 @@ describe('createPaneRegistry binds each cover to its layers', () => {
     expect(layers.active).toEqual(['a', 'b', 'a'])
   })
 
+  test('focuses a page for the operator, but never brings a background window forward', () => {
+    const { registry, at } = registryWith()
+    const win = { ...windowWith(), isFocused: () => win.focused, focused: true }
+    registry.attach({ win, layers: layersWith() })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    let focused = 0
+    at('a').contents.focus = () => (focused += 1)
+    registry.apply({ kind: 'focus', id: 'a' })
+    expect(focused).toBe(1)
+    win.focused = false
+    registry.apply({ kind: 'focus', id: 'a' })
+    expect(focused).toBe(1)
+  })
+
   test('presents a page shown before any window was ready once one attaches', () => {
     const layers = layersWith()
     const { registry, at } = registryWith()

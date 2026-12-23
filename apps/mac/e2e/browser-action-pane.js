@@ -80,6 +80,7 @@ export async function openBrowserFixture(url) {
   }
   return {
     win,
+    layers,
     webContents,
     execute,
     checkControl,

@@ -212,7 +212,7 @@ export function createPaneRegistry({
         stopFindInto({ entry })
         break
       case 'focus':
-        webContents.focus()
+        if (presentation?.win.isFocused?.() !== false) webContents.focus()
         break
       case 'setObscured':
         presentation?.layers.setOverlay(command.obscured)

@@ -56,16 +56,19 @@ const sendOf =
     }
   }
 
+const SETUP = [
+  ...CDP_DOMAINS.map((method) => ({ method, params: {} })),
+  { method: 'Emulation.setFocusEmulationEnabled', params: { enabled: true } },
+  { method: 'Target.setAutoAttach', params: AUTO_ATTACH },
+]
+
 const enableOf = async ({ send, sessionId }) => {
-  for (const method of CDP_DOMAINS) await send(method, {}, sessionId)
-  await send('Target.setAutoAttach', AUTO_ATTACH, sessionId)
+  for (const { method, params } of SETUP) await send(method, params, sessionId)
 }
 
 const enableChildOf = async ({ send, sessionId }) => {
   const answers = await Promise.allSettled(
-    [...CDP_DOMAINS, 'Target.setAutoAttach'].map((method) =>
-      send(method, method === 'Target.setAutoAttach' ? AUTO_ATTACH : {}, sessionId),
-    ),
+    SETUP.map(({ method, params }) => send(method, params, sessionId)),
   )
   return answers.some((answer) => answer.status === 'fulfilled')
 }

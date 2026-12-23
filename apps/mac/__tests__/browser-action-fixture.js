@@ -17,6 +17,7 @@ export const fakeContents = ({
     inputs: [],
     focused: 0,
     typed: [],
+    keys: [],
     deleted: 0,
     handlers: {},
     loads: [],
@@ -88,6 +89,11 @@ export const fakeContents = ({
       if (!state.attached) throw new Error('Debugger is not attached to the target')
       const call = { method, params, sessionId }
       state.cdpCalls.push(call)
+      if (method === 'Input.insertText') state.typed.push(params.text)
+      if (method === 'Input.dispatchKeyEvent') {
+        const { type, key, modifiers, text } = params
+        state.keys.push({ type, key, modifiers, ...(text === undefined ? {} : { text }) })
+      }
       if (state.cdp !== undefined) {
         const answer = state.cdp(call)
         if (answer instanceof Error) throw answer
@@ -142,9 +148,6 @@ export const fakeContents = ({
     },
     focus: () => {
       state.focused += 1
-    },
-    insertText: (text) => {
-      state.typed.push(text)
     },
     delete: () => {
       state.deleted += 1
