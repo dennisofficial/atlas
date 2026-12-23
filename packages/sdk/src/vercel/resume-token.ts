@@ -1,4 +1,5 @@
 import { PROJECTION_VERSION } from './projector'
+import { shortHash } from './row-hash'
 import type { UiStreamOptions } from './ui-chunks'
 
 /** An opaque resume token, written on every SSE frame as its `id:`. */
@@ -9,21 +10,12 @@ export type ParsedResumeToken = {
   position: number
   /** The row cursor of the last row before the message's snapshot. `0` means replay from the start. */
   rowCursor: number
+  /** The content hash of the row at `rowCursor`: the store the token was written from. */
+  anchorHash: string
   fingerprint: string
 }
 
-const TOKEN_OF = /^a1\.(\d+)\.(\d+)\.([0-9a-f]{1,32})$/
-
-const hash = (text: string): string => {
-  let first = 0x811c9dc5
-  let second = 0x01000193
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index)
-    first = Math.imul(first ^ code, 0x01000193) >>> 0
-    second = Math.imul(second ^ code, 0x85ebca6b) >>> 0
-  }
-  return `${first.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`
-}
+const TOKEN_OF = /^a2\.(\d+)\.(\d+)\.([0-9a-f]{1,16})\.([0-9a-f]{1,32})$/
 
 const kindOf = (value: unknown): string => {
   if (value === undefined || value === false) return 'off'
@@ -39,7 +31,7 @@ export const projectionFingerprintOf = (args: {
   options: UiStreamOptions
   projectionKey?: string | undefined
 }): string =>
-  hash(
+  shortHash(
     [
       `v${PROJECTION_VERSION}`,
       `reasoning:${kindOf(args.options.includeReasoning)}`,
@@ -57,8 +49,10 @@ export const projectionFingerprintOf = (args: {
 export const resumeTokenOf = (args: {
   position: number
   rowCursor: number
+  anchorHash: string
   fingerprint: string
-}): ResumeToken => `a1.${String(args.position)}.${String(args.rowCursor)}.${args.fingerprint}`
+}): ResumeToken =>
+  `a2.${String(args.position)}.${String(args.rowCursor)}.${args.anchorHash}.${args.fingerprint}`
 
 /** A token that does not parse is not a resume request; the caller replays from the start. */
 export const parseResumeToken = (value: string | undefined): ParsedResumeToken | undefined => {
@@ -67,8 +61,9 @@ export const parseResumeToken = (value: string | undefined): ParsedResumeToken |
   if (match === null) return undefined
   const position = Number(match[1])
   const rowCursor = Number(match[2])
-  const fingerprint = match[3] ?? ''
+  const anchorHash = match[3] ?? ''
+  const fingerprint = match[4] ?? ''
   if (!Number.isSafeInteger(position) || position < 0) return undefined
   if (!Number.isSafeInteger(rowCursor) || rowCursor < 0) return undefined
-  return { position, rowCursor, fingerprint }
+  return { position, rowCursor, anchorHash, fingerprint }
 }

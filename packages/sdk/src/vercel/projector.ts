@@ -5,11 +5,13 @@ import { handle, mayStartMessage } from './live-stream'
 import { dataOfState, emptyState, stateOfData, type LiveStateData } from './live-state'
 import { advanceMessageIdentity, startOfStream, type MessageIdentity } from '../message-identity'
 import { textStreamOf, type RedactStreamData } from '../redact-stream'
+import { rowHashOf } from './row-hash'
 import type { UiStreamOptions } from './ui-chunks'
 
-export const PROJECTION_VERSION = 3
+export const PROJECTION_VERSION = 4
 
 const OPENING_MESSAGE_ID = 'atlas-stream-start'
+const GENESIS_ROW = rowHashOf(undefined)
 
 /** A projector as plain JSON, with the row and chunk it was taken at. */
 export type ProjectionSnapshotData = {
@@ -21,10 +23,12 @@ export type ProjectionSnapshotData = {
   chunkCount: number
   rowCursor: number
   position: number
+  /** The content hash of the row at `rowCursor`; with `rowCursor` it names the store the snapshot came from. */
+  rowHash: string
 }
 
-/** Where a message began: its chunk position and the last row before its snapshot. */
-export type ProjectionAnchor = { position: number; rowCursor: number }
+/** Where a message began: its chunk position, the last row before its snapshot, and that row's hash. */
+export type ProjectionAnchor = { position: number; rowCursor: number; rowHash: string }
 
 export type ProjectedChunk = { chunk: UIMessageChunk; position: number; anchor: ProjectionAnchor }
 
@@ -65,9 +69,11 @@ export const projectorOf = (args: {
   let identity = start?.identity ?? startOfStream()
   let chunkCount = start?.chunkCount ?? 0
   let rowCursor = start?.rowCursor ?? 0
+  let rowHash = start?.rowHash ?? GENESIS_ROW
   let anchor: ProjectionAnchor = {
     position: start?.position ?? 0,
     rowCursor: start?.rowCursor ?? 0,
+    rowHash: start?.rowHash ?? GENESIS_ROW,
   }
 
   const snapshot = (): ProjectionSnapshotData => ({
@@ -79,12 +85,14 @@ export const projectorOf = (args: {
     chunkCount,
     rowCursor,
     position: anchor.position,
+    rowHash,
   })
 
   const emit = (item: { type: string }, cursor: number | undefined): ProjectedChunk[] => {
     const couldStart = mayStartMessage({ state, item }) || !opened
     const before = couldStart ? snapshot() : undefined
     const cursorBefore = rowCursor
+    const hashBefore = rowHash
     const raw = handle({ state, item, options: args.options, stream })
     const prepared: UIMessageChunk[] = []
     for (const chunk of raw) {
@@ -105,6 +113,7 @@ export const projectorOf = (args: {
         anchor = {
           position: identity.resumeFrom,
           rowCursor: cursor === undefined ? 0 : cursorBefore,
+          rowHash: cursor === undefined ? GENESIS_ROW : hashBefore,
         }
         if (before !== undefined)
           args.onMessageStart?.({
@@ -116,7 +125,10 @@ export const projectorOf = (args: {
       out.push({ chunk, position: chunkCount, anchor })
       chunkCount += 1
     }
-    if (cursor !== undefined) rowCursor = cursor
+    if (cursor !== undefined) {
+      rowCursor = cursor
+      rowHash = rowHashOf(item)
+    }
     return out
   }
 

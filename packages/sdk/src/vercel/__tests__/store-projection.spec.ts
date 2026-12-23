@@ -13,6 +13,7 @@ import {
   storeTokenOf,
 } from '../resume-store'
 import { resumableRoute } from '../resume-route'
+import { rowHashOf } from '../row-hash'
 
 const rowsOf = (rows: readonly RemoteStoredEvent[]): StoreRow[] =>
   rows.map((row, index) => ({
@@ -87,7 +88,12 @@ test('a valid-shaped token ahead of the store falls back to full replay', async 
     rows: rowsOf([assistant(1, 'hello')]),
     options: {},
   })
-  const token = storeTokenOf({ position: 999, rowCursor: 999, fingerprint: storeFingerprintOf({}) })
+  const token = storeTokenOf({
+    position: 999,
+    rowCursor: 999,
+    anchorHash: rowHashOf(undefined),
+    fingerprint: storeFingerprintOf({}),
+  })
   expect(await read(store, token)).toEqual(await read(store))
 })
 

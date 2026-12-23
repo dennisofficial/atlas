@@ -4,6 +4,7 @@ import { allRowsOf, type RemoteEventStore, type StoreMessageEntry } from '../str
 import { projectorOf, type ProjectionAnchor } from './projector'
 import { messagesOfChunks } from './resume-stream'
 import { resumeTokenOf, type ResumeToken } from './resume-token'
+import { rowHashOf } from './row-hash'
 import {
   snapshotBefore,
   storeFingerprintOf,
@@ -100,7 +101,7 @@ const projectMessages = async (args: {
     ...(snapshot === undefined ? {} : { start: snapshot }),
   })
   const chunks: UIMessageChunk[] = []
-  let anchor: ProjectionAnchor = { position: 0, rowCursor: 0 }
+  let anchor: ProjectionAnchor = { position: 0, rowCursor: 0, rowHash: rowHashOf(undefined) }
   let cursor = snapshot?.rowCursor ?? 0
   for (;;) {
     const room = args.readThroughRow === undefined ? PAGE : args.readThroughRow - cursor
@@ -180,6 +181,7 @@ export const resumePointOfStore = async (args: {
     resumeFrom: resumeTokenOf({
       position: projected.anchor.position,
       rowCursor: projected.anchor.rowCursor,
+      anchorHash: projected.anchor.rowHash,
       fingerprint,
     }),
   }

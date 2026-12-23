@@ -158,6 +158,43 @@ export const eventStoreContract = (
     },
   },
   {
+    name: 'the latest snapshot stops before a row above the requested one',
+    async run() {
+      const store = makeStore()
+      if (store.putSnapshot === undefined) return
+      await store.putSnapshot({
+        streamId: 's1',
+        fingerprint: 'f1',
+        kind: 'head',
+        rowCursor: 1,
+        position: 0,
+        chunkCount: 0,
+        state: { messageId: 'm1' },
+      })
+      await store.putSnapshot({
+        streamId: 's1',
+        fingerprint: 'f1',
+        kind: 'start',
+        rowCursor: 0,
+        position: 0,
+        chunkCount: 0,
+        state: { messageId: 'm0' },
+      })
+      equal(
+        (await store.latestSnapshot?.({ streamId: 's1', fingerprint: 'f1', atOrBeforeRow: 0 }))
+          ?.rowCursor,
+        0,
+        'a row above zero is excluded at position zero',
+      )
+      equal(
+        (await store.latestSnapshot?.({ streamId: 's1', fingerprint: 'f1', atOrBeforeRow: 1 }))
+          ?.rowCursor,
+        1,
+        'the requested row is included',
+      )
+    },
+  },
+  {
     name: 'a snapshot is stored and returned by value',
     async run() {
       const store = makeStore()

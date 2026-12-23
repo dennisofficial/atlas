@@ -10,6 +10,7 @@ import {
   resumeTokenOf,
   type ResumeToken,
 } from './resume-token'
+import { rowHashOf } from './row-hash'
 import type { UiStreamOptions } from './ui-chunks'
 
 export type { ResumeToken } from './resume-token'
@@ -46,6 +47,7 @@ const tokenOfEntry = (args: { entry: ProjectedChunk; fingerprint: string }): Res
   resumeTokenOf({
     position: args.entry.anchor.position,
     rowCursor: args.entry.anchor.rowCursor,
+    anchorHash: args.entry.anchor.rowHash,
     fingerprint: args.fingerprint,
   })
 
@@ -71,7 +73,7 @@ const checkedResume = (args: {
   const parsed = parseResumeToken(args.resumeFrom)
   if (parsed === undefined || parsed.fingerprint !== args.fingerprint) return undefined
   if (parsed.position === 0 && parsed.rowCursor === 0) return undefined
-  return { position: parsed.position, rowCursor: parsed.rowCursor }
+  return { position: parsed.position, rowCursor: parsed.rowCursor, rowHash: parsed.anchorHash }
 }
 
 /**
@@ -112,7 +114,8 @@ export const resumableUIMessageStream = (
             if (
               from !== undefined &&
               entry.anchor.position === from.position &&
-              entry.anchor.rowCursor === from.rowCursor
+              entry.anchor.rowCursor === from.rowCursor &&
+              entry.anchor.rowHash === from.rowHash
             ) {
               started = true
               controller.enqueue(item)
@@ -166,7 +169,7 @@ const readChunks = async (args: {
 }): Promise<{ chunks: UIMessageChunk[]; anchor: ProjectionAnchor }> => {
   const projector = projectorOf({ options: args.options, metadataErrors: true })
   const chunks: UIMessageChunk[] = []
-  let anchor: ProjectionAnchor = { position: 0, rowCursor: 0 }
+  let anchor: ProjectionAnchor = { position: 0, rowCursor: 0, rowHash: rowHashOf(undefined) }
   for await (const item of args.events) {
     const entries = projector.push(item, cursorOf(item))
     for (const entry of entries) {
@@ -191,6 +194,7 @@ export const resumePointOf = async (
     resumeFrom: resumeTokenOf({
       position: anchor.position,
       rowCursor: anchor.rowCursor,
+      anchorHash: anchor.rowHash,
       fingerprint: projectionFingerprintOf({ options, projectionKey: options.projectionKey }),
     }),
   }

@@ -32,7 +32,7 @@ const anchorFor = async (args: {
   store: RemoteEventStore
   streamId: string
   fingerprint: string
-  token: { position: number; rowCursor: number } | undefined
+  token: { position: number; rowCursor: number; anchorHash: string } | undefined
 }): Promise<{ start: ProjectionSnapshotData | undefined; after: number; floor: number }> => {
   const token = args.token
   if (token === undefined || typeof args.store.snapshotAt !== 'function')
@@ -46,6 +46,7 @@ const anchorFor = async (args: {
   const start = snapshot === undefined ? undefined : startOfSnapshot(snapshot.state)
   if (snapshot === undefined || start === undefined || snapshot.kind === 'head')
     return { start: undefined, after: 0, floor: 0 }
+  if (start.rowHash !== token.anchorHash) return { start: undefined, after: 0, floor: 0 }
   const head = await headOf({ store: args.store, streamId: args.streamId })
   if (snapshot.rowCursor > head) return { start: undefined, after: 0, floor: 0 }
   return { start, after: snapshot.rowCursor, floor: token.position }
@@ -60,6 +61,7 @@ const frameOf = (args: {
     `id: ${resumeTokenOf({
       position: args.entry.anchor.position,
       rowCursor: args.entry.anchor.rowCursor,
+      anchorHash: args.entry.anchor.rowHash,
       fingerprint: args.fingerprint,
     })}\ndata: ${JSON.stringify(args.entry.chunk)}\n\n`,
   )
@@ -94,7 +96,7 @@ export const resumableRoute = (
     const parsed = parseResumeToken(resumeFromOf(request))
     const token =
       parsed !== undefined && parsed.fingerprint === fingerprint
-        ? { position: parsed.position, rowCursor: parsed.rowCursor }
+        ? { position: parsed.position, rowCursor: parsed.rowCursor, anchorHash: parsed.anchorHash }
         : undefined
     const anchor = await anchorFor({
       store: options.store,

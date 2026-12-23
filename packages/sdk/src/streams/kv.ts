@@ -160,8 +160,8 @@ export const kvEventStore = (options: KvEventStoreOptions): RemoteEventStore => 
       const keys = await client.list({
         prefix: snapPrefix(query.streamId, query.fingerprint),
         startAfter: `${snapPrefix(query.streamId, query.fingerprint)}${pad(
-          inverted(query.atOrBeforeRow + 1),
-        )}:${pad(MAX)}`,
+          inverted(query.atOrBeforeRow),
+        )}:`,
         limit: 1,
       })
       const key = keys[0]

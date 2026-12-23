@@ -9,7 +9,12 @@ import type {
   StoreSnapshotQuery,
 } from './port'
 
-/** A store whose operations count how many rows and index entries they touched, for the cost model. */
+/**
+ * A store whose operations count how many rows and index entries they touched, for the cost model.
+ * With an adapter that reports `examinedRows` (such as `memoryEventStore`) the count is exact; for
+ * any other adapter it counts the rows each operation returns and one per index lookup, a lower
+ * bound that cannot see a scan inside the adapter's own query.
+ */
 export const countingEventStore = (
   inner: RemoteEventStore,
 ): RemoteEventStore & { rowsRead(): number; resetRowsRead(): void } => {
@@ -18,10 +23,10 @@ export const countingEventStore = (
     typeof (inner as { examinedRows?: unknown }).examinedRows === 'function'
       ? (inner as unknown as { examinedRows: () => number }).examinedRows
       : undefined
-  const measure = async <T>(fn: () => Promise<T>, fallback: () => number): Promise<T> => {
+  const measure = async <T>(fn: () => Promise<T>, fallback: (value: T) => number): Promise<T> => {
     const before = examined?.() ?? 0
     const value = await fn()
-    read += examined === undefined ? fallback() : examined() - before
+    read += examined === undefined ? fallback(value) : examined() - before
     return value
   }
   const counted: RemoteEventStore = {
@@ -30,7 +35,7 @@ export const countingEventStore = (
     read: (args) =>
       measure(
         () => inner.read(args),
-        () => args.limit ?? 1000,
+        (value) => value.rows.length,
       ),
     ...(inner.head === undefined
       ? {}
@@ -44,7 +49,7 @@ export const countingEventStore = (
           snapshotAt: (query: StoreSnapshotQuery) =>
             measure(
               () => inner.snapshotAt!(query),
-              () => 1,
+              (value) => (value === undefined ? 0 : 1),
             ),
         }),
     ...(inner.latestSnapshot === undefined
@@ -53,7 +58,7 @@ export const countingEventStore = (
           latestSnapshot: (query: StoreLatestSnapshotQuery) =>
             measure(
               () => inner.latestSnapshot!(query),
-              () => 1,
+              (value) => (value === undefined ? 0 : 1),
             ),
         }),
     ...(inner.putMessage === undefined
@@ -65,7 +70,7 @@ export const countingEventStore = (
           messages: (query: StoreMessageQuery) =>
             measure(
               () => inner.messages!(query),
-              () => query.limit,
+              (value) => value.length,
             ),
         }),
     ...(inner.messageAt === undefined
@@ -74,7 +79,7 @@ export const countingEventStore = (
           messageAt: (query: StoreMessageAtQuery) =>
             measure(
               () => inner.messageAt!(query),
-              () => 1,
+              (value) => (value === undefined ? 0 : 1),
             ),
         }),
     ...(inner.putCoverage === undefined
@@ -86,7 +91,7 @@ export const countingEventStore = (
           coverage: (args: { streamId: string; fingerprint: string }) =>
             measure(
               () => inner.coverage!(args),
-              () => 1,
+              (value) => (value === undefined ? 0 : 1),
             ),
         }),
   }

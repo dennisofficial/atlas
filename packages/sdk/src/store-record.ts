@@ -21,7 +21,7 @@ import type { z } from 'zod'
 import { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 
 import { SdkEventNotDeclaredError } from './errors'
-import { chainOfRows, coreEventsOf, envelopeOf, hashOfRows, seqOf, typeOf } from './record-chain'
+import { chainOfRows, coreEventsOf, envelopeOf, seqOf, storedChainOf, typeOf } from './record-chain'
 import { noRedaction, type Redact } from './redact'
 import { redactedDrafts } from './redact-drafts'
 import type { RuntimeLease } from './runtime'
@@ -104,7 +104,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     }
     this.rowsByThread.set(threadId, kept)
     this.highWater.set(threadId, high)
-    this.lastHash.set(threadId, hashOfRows({ rows: kept, schema: this.args.recordSchema }))
+    this.lastHash.set(threadId, storedChainOf(rows))
   }
 
   private serialize<T>(threadId: ThreadId, run: () => Promise<T>): Promise<T> {

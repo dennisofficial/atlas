@@ -68,11 +68,14 @@ export const chainOfRows = (args: {
   return { rows: chained, hash }
 }
 
-export const hashOfRows = (args: {
-  rows: readonly unknown[]
-  schema?: z.ZodType<RecordEvent> | undefined
-}): string =>
-  args.rows.reduce<string>(
-    (hash, row) => hashOf({ ...(row as object), epoch: 0, prevHash: hash }, args.schema),
+/**
+ * The running hash of every stored row, read exactly as `recordLogOf` reads it: the row's own
+ * stored `prevHash` is ignored, and a row the current schema cannot project still advances it. A
+ * writer resuming a log chains its next row from this, so a removed plugin's row stays its
+ * predecessor.
+ */
+export const storedChainOf = (rows: readonly unknown[]): string =>
+  rows.reduce<string>(
+    (hash, row) => chainHash({ ...(row as object), epoch: 0, prevHash: hash } as never),
     GENESIS_HASH,
   )

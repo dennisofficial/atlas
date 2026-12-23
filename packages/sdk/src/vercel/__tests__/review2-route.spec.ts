@@ -7,6 +7,7 @@ import { sqliteEventStore } from '../../streams/sqlite'
 import { appendProjection, resumePointOfStore, storeFingerprintOf } from '../resume-store'
 import { resumableRoute } from '../resume-route'
 import { resumeTokenOf } from '../resume-token'
+import { rowHashOf } from '../row-hash'
 import { assistant, chunk, messagesOf, type Frame } from './resume-fixture'
 
 const options = { includeToolResults: true }
@@ -62,6 +63,7 @@ for (const [name, make] of [
     const token = resumeTokenOf({
       rowCursor: 1,
       position: 0,
+      anchorHash: rowHashOf(assistant(1, 'one').event),
       fingerprint: storeFingerprintOf(options),
     })
     expect(await read(store, token)).toEqual(await read(store))

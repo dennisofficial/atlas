@@ -185,7 +185,7 @@ export const streamStoreGroups: readonly ReferenceGroupProse[] = [
       {
         name: 'countingEventStore',
         summary:
-          'Wrap a store and count the rows and index entries its operations touched, for a test of the cost model. Every operation is counted, not only `read`; a store that reports its examined rows, such as `memoryEventStore`, is counted by that measure.',
+          'Wrap a store and count the rows and index entries its operations touched, for a test of the cost model. A store that reports its examined rows, such as `memoryEventStore`, is counted exactly; for any other adapter it counts the rows each operation returns and one per index lookup, a lower bound that cannot see a scan inside the adapter’s own query.',
         members: { inner: 'The store to wrap.' },
       },
       {

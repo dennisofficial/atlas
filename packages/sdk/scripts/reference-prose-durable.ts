@@ -107,9 +107,10 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           'A sink that sends the agent’s durable log: it resends every row after a crash or an outage, and the server dedups on the row id.',
         members: {
           push: 'Hand it an agent event. A stamped log row only wakes the pump, because the log sends that row. The rest is a best-effort tail.',
-          flush: 'Sends the log and the queued tail now.',
+          flush:
+            'Sends the log and the queued tail now, then writes the checkpoint. It rejects when that write cannot be saved; the cursor stays pending and the next poll retries it.',
           close:
-            'Sends the tail, then stops retrying after `timeoutMs`. What is still unsent is in `stats()`.',
+            'Sends the tail, retries the pending checkpoint until `timeoutMs`, then stops retrying. It rejects when the checkpoint is still unsaved. What is still unsent is in `stats()`.',
           stats: 'Reads the counters, the cursor and the unsent rows.',
         },
       },

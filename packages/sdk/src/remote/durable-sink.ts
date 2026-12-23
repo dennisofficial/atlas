@@ -1,7 +1,9 @@
-import { bytesOf, liveBatchesOf, planRowsOf } from './durable-batches'
+import { planRowsOf } from './durable-batches'
 import { truncatedEventOf } from '../truncate'
 import type { DurableEventSinkOptions } from './durable-options'
 import { isEndEvent, isLogRow, outwardOf } from './durable-outward'
+import { checkpointWriterOf } from './durable-checkpoint'
+import { liveQueueOf } from './durable-live'
 import { posterOf } from './durable-post'
 import { startCursorOf, checkpointOf } from './durable-start'
 import { FLUSH_BYTES, MAX_BUFFER_BYTES } from './sink'
@@ -21,6 +23,7 @@ const DEFAULT_INTERVAL_MS = 250
 const DEFAULT_RETRY_DELAY_MS = 250
 const DEFAULT_MAX_RETRY_DELAY_MS = 15_000
 const DEFAULT_CLOSE_TIMEOUT_MS = 5_000
+const CHECKPOINT_ATTEMPTS = 5
 
 /**
  * Post the agent's durable log to one URL. Every row is read from `agent.history()` and resent
@@ -37,17 +40,15 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const setTimer = options.setTimer ?? unrefedTimer
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as Timer))
   const outward = outwardOf({ policy: options.policy, redact: options.redact })
-  const checkpoint = checkpointOf(options)
+  const checkpointOption = checkpointOf(options)
+  const checkpoint = checkpointWriterOf(checkpointOption)
 
-  const queue: RemoteEvent[] = []
-  let queueBytes = 0
   let cursor = 0
   let pending = 0
-  let seq = 0
   const epoch = crypto.randomUUID()
   let timer: unknown = null
   let inflight: Promise<void> | null = null
-  let checkpointWrite: Promise<void> = Promise.resolve()
+  let rerun = false
   let stopping = false
   let closed = false
   let dirty = false
@@ -71,7 +72,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       if (options.startCursor > cursor) cursor = options.startCursor
       return
     }
-    if (checkpoint === undefined) return
+    if (checkpointOption === undefined) return
     return (async () => {
       const resumed = await startCursorOf(options)
       if (resumed !== undefined && resumed > cursor) cursor = resumed
@@ -79,11 +80,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   }
 
   const remember = (value: number): void => {
-    if (checkpoint === undefined) return
-    checkpointWrite = checkpointWrite
-      .catch(() => undefined)
-      .then(() => checkpoint.write(value))
-      .catch(() => undefined)
+    checkpoint.remember(value)
   }
 
   const clearScheduled = (): void => {
@@ -102,6 +99,16 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     failed: () => {
       counters.failed += 1
     },
+  })
+
+  const queue = liveQueueOf({
+    streamId: options.streamId,
+    epoch,
+    maxBufferBytes,
+    truncation: options,
+    counters,
+    postOnce,
+    closed: () => closed,
   })
 
   const outwardOfRows = (rows: readonly DurableLogRow[]): RemoteEvent[] =>
@@ -123,47 +130,13 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     pending = rows.filter((row) => row.seq > cursor).length
   }
 
-  const takeQueued = (count = queue.length): RemoteEvent[] => {
-    const events = queue.splice(0, count)
-    for (const event of events) queueBytes -= bytesOf(event)
-    if (queue.length === 0) queueBytes = 0
-    return events
-  }
-
-  const enqueue = (event: RemoteEvent): void => {
-    const cut = truncatedEventOf(event, options)
-    if (queueBytes + bytesOf(cut) > maxBufferBytes) {
-      counters.dropped += 1
-      return
-    }
-    queue.push(cut)
-    queueBytes += bytesOf(cut)
-  }
-
-  const batchesOf = (events: readonly RemoteEvent[]): RemoteEvent[][] =>
-    liveBatchesOf({ events, streamId: options.streamId, epoch, firstSeq: seq })
-
-  const postLive = async (events: readonly RemoteEvent[]): Promise<void> => {
-    for (const eventsOfBatch of batchesOf(events)) {
-      if (closed) return
-      const batch: RemoteBatch = { streamId: options.streamId, epoch, seq, events: eventsOfBatch }
-      seq += 1
-      if (await postOnce(batch)) {
-        counters.batches += 1
-        counters.events += eventsOfBatch.length
-      } else {
-        counters.dropped += eventsOfBatch.length
-      }
-    }
-  }
-
   const sendDurable = async (): Promise<'sent' | 'empty' | 'failed' | 'blocked'> => {
     const rows = await rowsAfter()
     if (rows.length === 0) {
       pending = 0
       return 'empty'
     }
-    if (liveWaiting() || outward.egress.holding()) {
+    if (queue.waiting() || outward.egress.holding()) {
       pending = rows.length
       return 'blocked'
     }
@@ -172,7 +145,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       cursor,
       streamId: options.streamId,
       epoch,
-      seq,
+      seq: queue.seq(),
       convert: (rows) => outwardOfRows(rows).map((event) => truncatedEventOf(event, options)),
     })
     const events = plan.events
@@ -181,8 +154,8 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       remember(cursor)
       return 'sent'
     }
-    const batch: RemoteBatch = { streamId: options.streamId, epoch, seq, events }
-    seq += 1
+    const batch: RemoteBatch = { streamId: options.streamId, epoch, seq: queue.seq(), events }
+    queue.next()
     if (!(await post(batch))) return 'failed'
     cursor = plan.lastSeq
     remember(cursor)
@@ -192,10 +165,8 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
     return 'sent'
   }
 
-  const liveWaiting = (): boolean => queue.length > 0 && queue.findIndex(isEndEvent) !== 0
-
   const waitsForLive = (outcome: 'sent' | 'empty' | 'failed' | 'blocked'): boolean =>
-    outcome !== 'sent' && !(outcome === 'blocked' && liveWaiting())
+    outcome !== 'sent' && !(outcome === 'blocked' && queue.waiting())
 
   const drain = async (): Promise<void> => {
     const pendingPush = (): boolean => {
@@ -208,10 +179,10 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
         if (closed) return
         clearScheduled()
         dirty = false
-        const end = queue.findIndex(isEndEvent)
+        const end = queue.endAt()
         if (end === -1) {
-          if (queue.length > 0) {
-            await postLive(takeQueued())
+          if (queue.size() > 0) {
+            await queue.post(queue.take())
             continue
           }
           const outcome = await sendDurable()
@@ -219,7 +190,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
           continue
         }
         if (end > 0) {
-          await postLive(takeQueued(end))
+          await queue.post(queue.take(end))
           continue
         }
         const rows = await rowsAfter()
@@ -228,7 +199,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
           if (waitsForLive(outcome) && !pendingPush()) return
           continue
         }
-        await postLive(takeQueued())
+        await queue.post(queue.take())
       }
     } finally {
       if (!stopping && !closed) schedule()
@@ -238,18 +209,42 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   const flush = (): Promise<void> => {
     if (inflight !== null) return inflight
     inflight = drain()
-      .then(() => checkpointWrite)
+      .then(() => checkpoint.write())
       .finally(() => {
         inflight = null
+        if (rerun && !stopping && !closed) {
+          rerun = false
+          schedule()
+        }
       })
     return inflight
+  }
+
+  const settle = async (): Promise<void> => {
+    try {
+      await flush()
+    } catch (error) {
+      if (checkpoint.pending() === undefined) throw error
+    }
+    for (let attempt = 0; attempt < CHECKPOINT_ATTEMPTS; attempt += 1) {
+      if (closed || checkpoint.pending() === undefined) return
+      try {
+        await checkpoint.write()
+      } catch {
+        await sleep.wait(retryDelayMs)
+      }
+    }
   }
 
   const schedule = (): void => {
     if (intervalMs <= 0 || timer !== null || stopping || closed) return
     timer = setTimer(() => {
       timer = null
-      void flush()
+      if (inflight !== null) {
+        rerun = true
+        return
+      }
+      void flush().catch(() => undefined)
     }, intervalMs)
   }
 
@@ -258,12 +253,12 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       if (stopping) return
       if (isLogRow(event)) {
         dirty = true
-        void flush()
+        void flush().catch(() => undefined)
         return
       }
-      for (const item of outward.ofLive(event)) enqueue(item)
+      for (const item of outward.ofLive(event)) queue.enqueue(item)
       dirty = true
-      if (isEndEvent(event) || queueBytes >= FLUSH_BYTES) void flush()
+      if (isEndEvent(event) || queue.bytes() >= FLUSH_BYTES) void flush().catch(() => undefined)
       else schedule()
     },
     flush,
@@ -271,7 +266,7 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       if (stopping) return
       stopping = true
       clearScheduled()
-      for (const event of outward.egress.flush()) enqueue(event as RemoteEvent)
+      for (const event of outward.egress.flush()) queue.enqueue(event as RemoteEvent)
       sleep.cancel()
       const timeoutMs = args.timeoutMs ?? closeTimeoutMs
       if (timeoutMs > 0) {
@@ -279,13 +274,14 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
         const deadline = new Promise<void>((resolve) => {
           handle = setTimeout(resolve, timeoutMs)
         })
-        await Promise.race([flush(), deadline])
-        await Promise.race([checkpointWrite, deadline])
+        await Promise.race([settle(), deadline])
         if (handle !== undefined) clearTimeout(handle)
       }
       closed = true
       release()
       await tailPending()
+      const failure = checkpoint.failure()
+      if (checkpoint.pending() !== undefined && failure !== undefined) throw failure
     },
     stats() {
       return { ...counters, cursor, pending } satisfies DurableSinkStats
@@ -293,6 +289,6 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
   }
 
   schedule()
-  void flush()
+  void flush().catch(() => undefined)
   return sink
 }
