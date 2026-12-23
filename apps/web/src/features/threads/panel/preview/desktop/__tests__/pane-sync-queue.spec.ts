@@ -128,4 +128,39 @@ describe('createPaneSync', () => {
     await settleSender()
     expect(sent.at(-1)).toEqual({ kind: 'hide' })
   })
+
+  it('hides a pane whose rect was still queued when the slot went away', async () => {
+    const { element, place } = slotAt(RECT)
+    const { sent, send, settle: settleSender } = deferred()
+    const fake = fakeEnvironment()
+    const sync = createPaneSync({
+      element,
+      id: 'pane:hide-behind-rect:tab-1',
+      url: URL_A,
+      send,
+      environment: fake.environment,
+    })
+    place({ left: 512, top: 64, width: 600, height: 800 })
+    fake.resize()
+    fake.paint()
+    sync.stop()
+    await settleSender()
+    expect(sent.at(-1)).toEqual({ kind: 'hide' })
+  })
+
+  it('hides a pane whose navigation was still queued when the slot went away', async () => {
+    const { element } = slotAt(RECT)
+    const { sent, send, settle: settleSender } = deferred()
+    const sync = createPaneSync({
+      element,
+      id: 'pane:hide-behind-navigate:tab-1',
+      url: URL_A,
+      send,
+      environment: fakeEnvironment().environment,
+    })
+    sync.apply('https://example.com/b')
+    sync.stop()
+    await settleSender()
+    expect(sent.at(-1)).toEqual({ kind: 'hide' })
+  })
 })

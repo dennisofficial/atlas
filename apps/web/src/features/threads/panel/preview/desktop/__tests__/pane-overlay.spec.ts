@@ -12,17 +12,19 @@ const settle = () => new Promise<void>((done) => setTimeout(done, 0))
 
 const overlays = () => sent.filter((command) => command.kind === 'overlay')
 
+const recordingFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+  sent.push(JSON.parse(String(init?.body)) as SentCommand)
+  return new Response(JSON.stringify({ ok: true }), { status: 200 })
+}) as typeof fetch
+
 beforeAll(() => {
   registerDom()
-  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-    sent.push(JSON.parse(String(init?.body)) as SentCommand)
-    return new Response(JSON.stringify({ ok: true }), { status: 200 })
-  }) as typeof fetch
 })
 
 beforeEach(() => {
   sent.length = 0
   resetPaneOverlay()
+  globalThis.fetch = recordingFetch
   Reflect.set(window, 'atlasDesktop', { onPaneEvent: () => undefined })
 })
 
@@ -100,6 +102,28 @@ describe('the pane overlay claims', () => {
     claimPaneOverlay({ id: 'pane:claim-a:tab-1', source: 'fault', open: false })
     await settle()
     expect(overlays()).toEqual([])
+  })
+
+  it('sends a command again after the shell refused it', async () => {
+    const id = 'pane:claim-refused:tab-1'
+    let refusing = true
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)) as SentCommand)
+      return refusing
+        ? new Response(JSON.stringify({ ok: false }), { status: 500 })
+        : new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }) as typeof fetch
+    try {
+      await claimPaneOverlay({ id, source: 'fault', open: true })
+      refusing = false
+      await claimPaneOverlay({ id, source: 'fault', open: true })
+      expect(overlays()).toEqual([
+        { kind: 'overlay', open: true, id },
+        { kind: 'overlay', open: true, id },
+      ])
+    } finally {
+      globalThis.fetch = recordingFetch
+    }
   })
 
   it('falls back to the legacy obscured command when the shell reports no native events', async () => {

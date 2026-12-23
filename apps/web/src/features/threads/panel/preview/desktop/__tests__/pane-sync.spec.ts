@@ -135,6 +135,33 @@ describe('createPaneSync', () => {
     expect(sent.at(-1)).toEqual({ kind: 'hide' })
   })
 
+  it('hides the pane when the slot loses its box, and shows it again when the box returns', async () => {
+    const { element, place } = slotAt(RECT)
+    const { sent, send } = recorder()
+    const fake = fakeEnvironment()
+    const sync = createPaneSync({
+      element,
+      id: 'pane:lost-box:tab-1',
+      url: URL_A,
+      send,
+      environment: fake.environment,
+    })
+    place({ left: 0, top: 0, width: 0, height: 0 })
+    fake.resize()
+    fake.paint()
+    await settle()
+    expect(sent.at(-1)).toEqual({ kind: 'hide' })
+    place(RECT)
+    fake.resize()
+    await settle()
+    expect(sent.at(-1)).toEqual({
+      kind: 'show',
+      url: URL_A,
+      rect: { x: 512, y: 64, width: 704, height: 832 },
+    })
+    sync.stop()
+  })
+
   it('observes nothing once stopped', async () => {
     const { element } = slotAt(RECT)
     const { sent, send } = recorder()

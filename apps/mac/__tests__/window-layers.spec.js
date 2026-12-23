@@ -225,6 +225,40 @@ describe('createWindowLayers', () => {
     expect(routes).toEqual([[], toast, null, toast, null])
   })
 
+  test('drops the raised overlay a new host document cannot own', () => {
+    const { win, content } = fakeWindow()
+    const contents = focused().webContents
+    const hosts = []
+    contents.on = (event, handler) => hosts.push({ event, handler })
+    contents.off = (event, handler) => {
+      const at = hosts.findIndex((held) => held.event === event && held.handler === handler)
+      if (at !== -1) hosts.splice(at, 1)
+    }
+    contents.setBackgroundColor = () => undefined
+    const host = new FakeView(contents)
+    content.addChildView(host)
+    const routes = []
+    const layers = createWindowLayers({
+      win,
+      View: FakeView,
+      routeInput: ({ regions }) => routes.push(regions),
+    })
+    const cover = new FakeView()
+    layers.addCover({ id: 'a', view: cover })
+    const toast = [{ x: 100, y: 200, width: 120, height: 40 }]
+    layers.setOverlay(true, toast)
+    expect(layers.hasOverlay()).toBe(true)
+
+    const navigations = hosts.filter((held) => held.event === 'did-navigate')
+    expect(navigations).toHaveLength(1)
+    navigations[0].handler()
+
+    expect(layers.hasOverlay()).toBe(false)
+    expect(routes.at(-1)).toBe(null)
+    expect(content.children.at(-1)).toBe(cover)
+    expect(host.background.at(-1)).toBe('#252525')
+  })
+
   test('drops every cover, listener and the transparent host on destroy', () => {
     const { win, content, host, layers } = setup()
     const cover = new FakeView()
