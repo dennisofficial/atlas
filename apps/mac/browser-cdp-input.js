@@ -1,3 +1,4 @@
+import { asAgentKey, asAgentPointer } from './browser-agent-input.js'
 import { cdpStateOf, sendCdp } from './browser-cdp.js'
 import { coordinateRootOf, frameStateOf } from './browser-cdp-frames.js'
 
@@ -40,13 +41,23 @@ export const dispatchMouseOf = async ({
   if (buttons !== undefined) params.buttons = buttons
   if (deltaX !== undefined) params.deltaX = deltaX
   if (deltaY !== undefined) params.deltaY = deltaY
-  await sendCdp({ webContents, method: 'Input.dispatchMouseEvent', params, sessionId })
+  await asAgentPointer({
+    contents: webContents,
+    send: () => sendCdp({ webContents, method: 'Input.dispatchMouseEvent', params, sessionId }),
+  })
 }
 
 export const dispatchTextOf = async ({ webContents, sessionId, text }) => {
   if (text === '') return
   await sendCdp({ webContents, method: 'Input.insertText', params: { text }, sessionId })
 }
+
+export const dispatchKeyEventOf = ({ webContents, sessionId, params }) =>
+  asAgentKey({
+    contents: webContents,
+    key: params.key,
+    send: () => sendCdp({ webContents, method: 'Input.dispatchKeyEvent', params, sessionId }),
+  })
 
 const KEY_EVENTS = Object.freeze({
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
@@ -74,18 +85,12 @@ export const dispatchKeyOf = async ({ webContents, sessionId, keyCode }) => {
     windowsVirtualKeyCode: known.keyCode,
     nativeVirtualKeyCode: known.keyCode,
   }
-  await sendCdp({
+  await dispatchKeyEventOf({
     webContents,
-    method: 'Input.dispatchKeyEvent',
+    sessionId,
     params: { ...base, type: 'keyDown', ...(known.text === undefined ? {} : { text: known.text }) },
-    sessionId,
   })
-  await sendCdp({
-    webContents,
-    method: 'Input.dispatchKeyEvent',
-    params: { ...base, type: 'keyUp' },
-    sessionId,
-  })
+  await dispatchKeyEventOf({ webContents, sessionId, params: { ...base, type: 'keyUp' } })
   return true
 }
 

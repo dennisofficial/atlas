@@ -20,14 +20,14 @@ const callNames = (state) =>
   )
 
 describe('fill, type and select', () => {
-  test('focuses the field, replaces its text and reads the value back', async () => {
+  test('fills the field without native focus and reads the value back', async () => {
     const { contents, state, ref } = await withRef('textbox "Email" @(e\\d+)')
     const result = await runBrowserAction({
       webContents: contents,
       input: { action: 'fill', ref, text: 'hello@example.com' },
     })
     expect(result.message).toBe(`Filled ${ref}: value="hello".\nNothing on the page changed.`)
-    expect(state.focused).toBe(1)
+    expect(state.focused).toBe(0)
     expect(callNames(state)).toContain('atlasFocus')
     expect(callNames(state)).toContain('atlasRead')
     expect(state.typed).toEqual(['hello@example.com'])
@@ -77,7 +77,7 @@ describe('fill, type and select', () => {
       input: { action: 'type', text: 'hello world' },
     })
     expect(typed.message).toBe('Typed 11 characters.\nNothing on the page changed.')
-    expect(plain.state.focused).toBe(1)
+    expect(plain.state.focused).toBe(0)
     expect(plain.state.typed).toEqual(['hello world'])
 
     const withAriaRef = fakeContents()
@@ -142,10 +142,11 @@ describe('press and scroll', () => {
       input: { action: 'press', key: 'Enter' },
     })
     expect(result.message).toBe('Pressed Enter.\nNothing on the page changed.')
-    expect(state.inputs).toEqual([
-      { type: 'keyDown', keyCode: 'Enter' },
-      { type: 'char', keyCode: '\r' },
-      { type: 'keyUp', keyCode: 'Enter' },
+    expect(state.focused).toBe(0)
+    expect(state.inputs).toEqual([])
+    expect(state.keys).toEqual([
+      { type: 'keyDown', key: 'Enter', modifiers: 0, text: '\r' },
+      { type: 'keyUp', key: 'Enter', modifiers: 0 },
     ])
   })
 
@@ -156,13 +157,13 @@ describe('press and scroll', () => {
       input: { action: 'press', ref: 'e5', key: 'Enter' },
     })
     expect(methodCallsOf(state, 'Runtime.callFunctionOn')).toEqual([])
-    expect(state.inputs[0]).toEqual({ type: 'keyDown', keyCode: 'Enter' })
+    expect(state.keys[0]).toMatchObject({ type: 'keyDown', key: 'Enter' })
   })
 
-  test('maps arrow names to Electron key codes', async () => {
+  test('maps the short arrow names to DOM keys', async () => {
     const { contents, state } = fakeContents()
-    await runBrowserAction({ webContents: contents, input: { action: 'press', key: 'ArrowDown' } })
-    expect(state.inputs[0]).toEqual({ type: 'keyDown', keyCode: 'Down' })
+    await runBrowserAction({ webContents: contents, input: { action: 'press', key: 'Down' } })
+    expect(state.keys[0]).toMatchObject({ type: 'keyDown', key: 'ArrowDown' })
   })
 
   test('rejects an unsupported key', async () => {

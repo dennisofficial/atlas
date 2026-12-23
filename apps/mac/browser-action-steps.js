@@ -106,7 +106,6 @@ export const fillAction = ({ webContents, input, signal, observe }) =>
     run: async (watch) => {
       const before = await baselineOf({ webContents, signal })
       const ref = targetRefOf(input)
-      if (ref !== undefined) webContents.focus?.()
       const focus = await focusRef({ webContents, ref, signal, select: true })
       const text = typeof input?.text === 'string' ? input.text : ''
       if (text === '') await clearText({ webContents, input: focus.input })

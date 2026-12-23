@@ -10,7 +10,7 @@ const run = (fake, input) => runBrowserAction({ webContents: fake.contents, inpu
 const press = async (name) => {
   const fake = fakeContents()
   const result = await run(fake, { action: 'press', key: name })
-  return { result, inputs: fake.state.inputs }
+  return { result, keys: fake.state.keys }
 }
 
 const pressOnFake = async ({ fake, platform, key }) => {
@@ -23,16 +23,16 @@ const pressOn = async ({ platform, key }) => {
   const fake = fakeContents()
   const { result } = await pressOnFake({ fake, platform, key })
   const calls = fake.state.cdpCalls.filter((call) => call.method === 'Input.dispatchKeyEvent')
-  return { result, calls, inputs: fake.state.inputs }
+  return { result, calls, inputs: fake.state.inputs, keys: fake.state.keys }
 }
 
 describe('press chords on the page', () => {
   test('Meta+a sets the meta modifier and types no character', async () => {
-    const { result, inputs } = await pressOn({ platform: 'linux', key: 'Meta+a' })
+    const { result, keys } = await pressOn({ platform: 'linux', key: 'Meta+a' })
     expect(result).toBe('Pressed Meta+a')
-    expect(inputs).toEqual([
-      { type: 'keyDown', keyCode: 'a', modifiers: ['meta'] },
-      { type: 'keyUp', keyCode: 'a', modifiers: ['meta'] },
+    expect(keys).toEqual([
+      { type: 'keyDown', key: 'a', modifiers: 4 },
+      { type: 'keyUp', key: 'a', modifiers: 4 },
     ])
   })
 
@@ -76,55 +76,51 @@ describe('press chords on the page', () => {
   })
 
   test('Shift+Tab carries shift and follows the tab order', async () => {
-    const { result, inputs } = await press('Shift+Tab')
+    const { result, keys } = await press('Shift+Tab')
     expect(result.ok).toBe(true)
-    expect(inputs[0]).toEqual({ type: 'keyDown', keyCode: 'Tab', modifiers: ['shift'] })
-    expect(inputs.some((event) => event.type === 'char')).toBe(false)
+    expect(keys[0]).toEqual({ type: 'keyDown', key: 'Tab', modifiers: 8 })
   })
 
   test('Control+Enter presses Enter without its character', async () => {
-    const { inputs } = await press('Control+Enter')
-    expect(inputs[0]).toEqual({ type: 'keyDown', keyCode: 'Enter', modifiers: ['control'] })
-    expect(inputs.some((event) => event.type === 'char')).toBe(false)
+    const { keys } = await press('Control+Enter')
+    expect(keys[0]).toEqual({ type: 'keyDown', key: 'Enter', modifiers: 2 })
   })
 
   test('a single printable character types itself', async () => {
-    const { result, inputs } = await press('x')
+    const { result, keys } = await press('x')
     expect(result.message.split('\n')[0]).toBe('Pressed x.')
-    expect(inputs).toEqual([
-      { type: 'keyDown', keyCode: 'x' },
-      { type: 'char', keyCode: 'x' },
-      { type: 'keyUp', keyCode: 'x' },
+    expect(keys).toEqual([
+      { type: 'keyDown', key: 'x', modifiers: 0, text: 'x' },
+      { type: 'keyUp', key: 'x', modifiers: 0 },
     ])
   })
 
   test('an uppercase character brings its own shift', async () => {
-    const { inputs } = await press('A')
-    expect(inputs).toEqual([
-      { type: 'keyDown', keyCode: 'A', modifiers: ['shift'] },
-      { type: 'char', keyCode: 'A', modifiers: ['shift'] },
-      { type: 'keyUp', keyCode: 'A', modifiers: ['shift'] },
+    const { keys } = await press('A')
+    expect(keys).toEqual([
+      { type: 'keyDown', key: 'A', modifiers: 8, text: 'A' },
+      { type: 'keyUp', key: 'A', modifiers: 8 },
     ])
   })
 
   test('a function key goes through without text', async () => {
-    const { inputs } = await press('F5')
-    expect(inputs).toEqual([
-      { type: 'keyDown', keyCode: 'F5' },
-      { type: 'keyUp', keyCode: 'F5' },
+    const { keys } = await press('F5')
+    expect(keys).toEqual([
+      { type: 'keyDown', key: 'F5', modifiers: 0 },
+      { type: 'keyUp', key: 'F5', modifiers: 0 },
     ])
   })
 
   test('Alt+ArrowDown keeps the arrow key name', async () => {
-    const { inputs } = await press('Alt+ArrowDown')
-    expect(inputs[0]).toEqual({ type: 'keyDown', keyCode: 'Down', modifiers: ['alt'] })
+    const { keys } = await press('Alt+ArrowDown')
+    expect(keys[0]).toEqual({ type: 'keyDown', key: 'ArrowDown', modifiers: 1 })
   })
 
   test('rejects a key it cannot parse', async () => {
     const fake = fakeContents()
     const result = await run(fake, { action: 'press', key: 'Hyper+x' })
     expect(result).toEqual({ ok: false, message: 'That key is not supported' })
-    expect(fake.state.inputs).toEqual([])
+    expect(fake.state.keys).toEqual([])
   })
 })
 

@@ -528,7 +528,7 @@ jobs:
         run: command -v cliclick >/dev/null || brew install cliclick
 
       - name: verify native browser startup, composition and shortcuts
-        run: bun test e2e/composition.spec.js e2e/shortcuts.spec.js e2e/app-history.spec.js e2e/browser-action.spec.js __tests__/startup.spec.js __tests__/popup-smoke.spec.js
+        run: bun test e2e/composition.spec.js e2e/shortcuts.spec.js e2e/app-history.spec.js e2e/browser-action.spec.js e2e/browser-focus.spec.js __tests__/startup.spec.js __tests__/popup-smoke.spec.js
         working-directory: apps/mac
         env:
           ATLAS_BROWSER_E2E: '1'
