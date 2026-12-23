@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { initialFailureMessage, initialSessionViewState } from '@dltech/atlas-core'
 
 import { memorySessionLog } from '../session-log'
+import { threadLogKeyOf } from '../thread-log-key'
 import {
   ARCHIVE_GC_GRACE_MS,
   gcSessionLog,
@@ -41,6 +42,20 @@ describe('session log garbage collection', () => {
         ],
       }),
     ).toEqual([])
+  })
+
+  it('deletes the sub-agent threads of an archived session with it', () => {
+    const live = threadLogKeyOf({ sessionId: 'live', threadId: 'agent' })
+    const archived = threadLogKeyOf({ sessionId: 'archived', threadId: 'agent' })
+    expect(
+      sessionLogDeletionsOf({
+        cached: [live, archived],
+        sessions: [
+          { sessionId: 'live', archived: false },
+          { sessionId: 'archived', archived: true },
+        ],
+      }),
+    ).toEqual([archived])
   })
 
   it('deletes the caches the reconciliation names', async () => {

@@ -9,8 +9,8 @@ import {
   OVERLOADED_IDENTIFIERS,
   QUOTA_IDENTIFIERS,
   UPSTREAM_FAILURE_IDENTIFIERS,
-  isMediaDownloadTimeout,
   isMonthlySpendLimit,
+  isPassingMediaDownloadFailure,
   isUpstreamFailureMessage,
   namesIdentifier,
   normalizedIdentifier,
@@ -217,7 +217,7 @@ function verdictOf(args: {
     return transient(EProviderFailureKind.Overloaded)
   }
 
-  if (isMediaDownloadTimeout(evidence.providerMessage)) {
+  if (isPassingMediaDownloadFailure(evidence.providerMessage)) {
     return transient(EProviderFailureKind.Network)
   }
 

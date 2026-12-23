@@ -1,6 +1,6 @@
 import { providerLabelOf } from '../credentials/providers'
 import { connectProviderAdvice } from '../models/choice/unavailable-copy'
-import { isMediaDownloadTimeout } from '../models/provider-failure-profiles'
+import { isPassingMediaDownloadFailure } from '../models/provider-failure-profiles'
 import { ERunFailureKind, remediesOf, type ERunRemedy, type RunFailure } from './run-failure'
 
 export type RunFailureCopy = {
@@ -60,10 +60,10 @@ function wordsOf(args: {
         detail: `${subject} is rate limiting requests for ${account}. Wait a moment and retry, or switch model.`,
       }
     case ERunFailureKind.Network:
-      if (isMediaDownloadTimeout(failure.message)) {
+      if (isPassingMediaDownloadFailure(failure.message)) {
         return {
-          title: 'Attachment download timed out',
-          detail: `${subject} could not download an attachment in time. Retry the run or switch models.`,
+          title: 'Attachment download failed',
+          detail: `${subject} could not download an attachment. Retry the run or switch models.`,
         }
       }
       return {

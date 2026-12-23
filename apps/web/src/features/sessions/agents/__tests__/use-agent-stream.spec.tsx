@@ -6,6 +6,7 @@ import {
   COALESCE_FLUSH_MS,
   createStreamConnection,
   ESessionConnection,
+  memorySessionLog,
 } from '@dltech/atlas-client/stream'
 import {
   createFakeScheduler,
@@ -18,17 +19,23 @@ import { sessionViewKeyOf } from '@dltech/atlas-core'
 import { EStreamCacheOutcome, STREAM_PROTOCOL_VERSION } from '@dltech/atlas-protocol'
 
 const clock = createFakeScheduler()
-const fakes = createFakeTransport()
-const connection = createStreamConnection({
-  transport: fakes.transport,
-  scheduler: clock.scheduler,
-})
+const connect = () => {
+  const fakes = createFakeTransport()
+  const connection = createStreamConnection({
+    transport: fakes.transport,
+    scheduler: clock.scheduler,
+  })
+  return { fakes, connection }
+}
+
+let { fakes, connection } = connect()
+const device = memorySessionLog()
 
 const realStream = await import('@/features/sessions/data/session-stream')
 
 mock.module('@/features/sessions/data/session-stream', () => ({
   sessionStream: () => connection,
-  sessionLog: realStream.sessionLog,
+  sessionLog: () => device,
 }))
 
 const { useAgentStream } = await import('../use-agent-stream')
@@ -92,5 +99,22 @@ describe('useAgentStream', () => {
 
     await act(async () => root.unmount())
     expect(subscription.closed).toBe(true)
+  })
+
+  it('reopens a seen sub-agent from the device after a reload', async () => {
+    ;({ fakes, connection } = connect())
+    const { host, root } = await mount({ sessionId: 'session-1', agentId: 'agent-1' })
+
+    expect(fakes.follows[0]?.input).toMatchObject({
+      threadId: 'agent-1',
+      cache: EStreamCacheOutcome.Restored,
+      afterSeq: 1,
+    })
+    await act(async () => {
+      clock.advance(COALESCE_FLUSH_MS)
+      await settle()
+    })
+    expect(host.textContent).toContain('working')
+    await act(async () => root.unmount())
   })
 })

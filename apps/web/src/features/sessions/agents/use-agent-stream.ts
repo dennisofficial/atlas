@@ -2,9 +2,9 @@
 
 import { useMemo } from 'react'
 
-import { memorySessionLog } from '@dltech/atlas-client/stream'
+import { threadSessionLog } from '@dltech/atlas-client/stream'
 
-import { sessionStream } from '../data/session-stream'
+import { sessionLog, sessionStream } from '../data/session-stream'
 import { useSessionStream, type SessionStream } from '../data/use-session-stream'
 
 export function useAgentStream({
@@ -14,6 +14,6 @@ export function useAgentStream({
   sessionId: string
   agentId: string
 }): SessionStream {
-  const log = useMemo(() => memorySessionLog(), [agentId])
+  const log = useMemo(() => threadSessionLog({ log: sessionLog(), threadId: agentId }), [agentId])
   return useSessionStream({ sessionId, threadId: agentId, connection: sessionStream, log })
 }
