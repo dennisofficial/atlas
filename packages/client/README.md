@@ -318,7 +318,7 @@ The headless client library that web, the TUI and the mobile app share.
   Show `BAD_ADDITIONAL_REPOS_MESSAGE` for that error. Use `SECRET_NAME_FORMAT_MESSAGE` for an invalid secret name.
 - `visibleProjectNameError({ error, touched })` hides an empty name error until the first edit.
   Index `PROJECT_NAME_ERROR_MESSAGES` by `EProjectNameError` for the message.
-- `projectPictureUrlOf({ photoUrl, repo, pixels })` from `/session` returns the custom project photo, or `ownerAvatarUrlOf({ repo, pixels })` without one. Both return `null` when there is no picture. Use `projectInitialOf(name)` for an uppercase initial instead.
+- `projectPictureUrlOf({ photoUrl, repo, pixels })` from `/session` returns the custom project photo, or the GitHub avatar of the repo owner without one. It returns `null` when there is no picture. Use `projectInitialOf(name)` for an uppercase initial instead.
 
 - `overviewDraftOf(project)`, `overviewSaveBodyOf({ project, draft })`, `overviewDraftsEqual`,
   `overviewDraftIsValid`, `identityOf(project)`: the project overview draft and its save body.
@@ -481,9 +481,8 @@ The headless client library that web, the TUI and the mobile app share.
   `SpawnItem.files` updates from `agent-files-changed` while the sub-agent runs. The ending supplies the final counts.
   Use `lifecycle` to supply events that compaction hid from the window.
   `SpawnItem.spans` holds one `WorkSpan` (`{ startedAt, endedAt? }`) per run: the spawn opens the first, an ending closes it, and a restart after an ending (a reused sub-agent) opens the next. A restart without an ending, such as a host resume, keeps the open run. `spawnElapsedOf` sums the runs, so the clock leaves out the time a reused sub-agent sat idle.
-- `spawnSpansOf(item)`, `workIntervalsOf({ spans, now, running })`, `coveredMsOf(intervals)`,
-  `workRunStartOf({ spans, at })`, `spawnWorkIntervalsOf({ item, now })`, `WorkSpan`, `WorkInterval`:
-  the work-time helpers. `spawnSpansOf` falls back to one span from `at` to `endedAt` for an item without `spans`. `coveredMsOf` counts the time any interval covers once. `workRunStartOf` gives the start of the run a report at `at` belongs to.
+- `spawnSpansOf(item)`, `workRunStartOf({ spans, at })`: the runs of a spawn, and the start of the run that a report at `at` belongs to.
+  For an item without `spans`, `spawnSpansOf` returns one span from `at` to `endedAt`.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,
   `sameSpawnGroup(args)`, `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every
