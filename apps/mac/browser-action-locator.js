@@ -17,10 +17,12 @@ const squash = (value) =>
     .trim()
     .toLowerCase()
 
-const describeOf = (input) =>
-  typeof input?.role === 'string'
+const describeOf = (input) => {
+  if (typeof input?.name !== 'string') return squash(input?.role)
+  return typeof input?.role === 'string'
     ? `${squash(input.role)} "${squash(input.name)}"`
     : `"${squash(input.name)}"`
+}
 
 const distanceOf = (left, right) => {
   if (left === right) return 0
@@ -65,7 +67,7 @@ const labelOf = (item) => oneLine(item.line ?? `${item.role ?? 'control'} @${ite
 const noneMessageOf = ({ input, candidates }) => {
   const head = `Nothing on the page matches ${describeOf(input)}. Take a snapshot to see the controls.`
   if (candidates.length === 0) return head
-  const closest = closestOf({ candidates, wanted: squash(input.name) })
+  const closest = closestOf({ candidates, wanted: squash(input.name ?? input.role) })
     .map((entry) => `${labelOf(entry.item)}`)
     .join(', ')
   return `${head} Closest: ${closest}`
@@ -76,7 +78,7 @@ const severalMessageOf = ({ input, matches }) => {
     .slice(0, SUGGESTION_LIMIT)
     .map((item) => labelOf(item))
     .join(', ')
-  return `Several controls match ${describeOf(input)}: ${listed}. Use a ref from the snapshot.`
+  return `Several controls match ${describeOf(input)}: ${listed}. Use a ref from the snapshot${typeof input.name === 'string' ? '' : ', or add a name'}.`
 }
 
 export class LocatorMissingError extends BrowserActionError {}
@@ -85,6 +87,10 @@ const resolveOf = ({ input, items }) => {
   const candidates = items.filter((item) => roleMatches({ item, role: input.role }))
   if (candidates.length === 0)
     throw new LocatorMissingError(noneMessageOf({ input, candidates: items }))
+  if (typeof input.name !== 'string') {
+    if (candidates.length === 1) return candidates[0].ref
+    throw new BrowserActionError(severalMessageOf({ input, matches: candidates }))
+  }
   const wanted = squash(input.name)
   const exact = candidates.filter((item) => nameOf(item) === wanted)
   if (exact.length === 1) return exact[0].ref

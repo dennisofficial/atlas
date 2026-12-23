@@ -136,4 +136,27 @@ describe('semantic locators', () => {
     expect(result.ok).toBe(false)
     expect(result.message).toContain('Several controls match')
   })
+
+  test('a role alone finds the one control of that role', async () => {
+    const fake = signInContents()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'read', role: 'main' },
+      animate: false,
+    })
+    expect(result.ok).toBe(true)
+    expect(result.message.split('\n')[0]).toMatch(/^The text of e\d+ \(main\):$/)
+  })
+
+  test('a role alone lists the controls when several share it', async () => {
+    const fake = twoButtons()
+    const result = await runBrowserAction({
+      webContents: fake.contents,
+      input: { action: 'click', role: 'button' },
+      animate: false,
+    })
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('Several controls match button: ')
+    expect(result.message).toContain('or add a name.')
+  })
 })

@@ -215,11 +215,11 @@ describe('locators and reading', () => {
     ).toBe(true)
   })
 
-  test('keeps a locator separate from a ref and requires a name for a role', () => {
+  test('keeps a locator separate from a ref', () => {
     for (const input of [
       { action: 'click', tabId, ref: 'e2', name: 'Sign in' },
       { action: 'click', tabId, ref: 'e2', role: 'button', name: 'Sign in' },
-      { action: 'click', tabId, role: 'button' },
+      { action: 'click', tabId, ref: 'e2', role: 'button' },
       { action: 'click', tabId, name: 'Sign in', x: 1, y: 2 },
       { action: 'click', tabId, name: 'Sign in', role: 'button', x: 1, y: 2 },
       { action: 'type', tabId, text: 'hi', name: 'Email' },
@@ -228,6 +228,13 @@ describe('locators and reading', () => {
       { action: 'wait', tabId, name: 'Saving', gone: true, text: 'done' },
     ])
       expect(browserInputSchema.safeParse(input).success).toBe(false)
+  })
+
+  test('accepts a role alone, for a landmark or dialog that has no name', () => {
+    expect(browserInputSchema.safeParse({ action: 'read', tabId, role: 'main' }).success).toBe(true)
+    expect(
+      browserInputSchema.safeParse({ action: 'wait', tabId, role: 'dialog', gone: true }).success,
+    ).toBe(true)
   })
 
   test('reads the page or one element, with an offset to read on', () => {
