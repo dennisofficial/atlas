@@ -49,6 +49,27 @@ export const sdkReferenceLabels: Record<string, string[]> = {
     'remote',
     'SSE',
   ],
+  'reference-store': [
+    'The event store port, the memory, SQL and KV adapters, and the counting wrapper.',
+    'Look up an event store export',
+    'API reference',
+    'event store',
+    'adapter',
+  ],
+  'reference-store-sqlite': [
+    'The SQLite event store adapter.',
+    'Look up the SQLite event store',
+    'API reference',
+    'SQLite',
+    'event store',
+  ],
+  'reference-store-postgres': [
+    'The Postgres event store adapter.',
+    'Look up the Postgres event store',
+    'API reference',
+    'Postgres',
+    'event store',
+  ],
   'reference-folder': [
     'The folder loader, the agent config and the MCP connection helpers.',
     'Look up an agent folder export',
