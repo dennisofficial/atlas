@@ -93,6 +93,31 @@ describe('createPaneRegistry moves presentation between windows', () => {
   })
 })
 
+describe('createPaneRegistry when the window loads a new app page', () => {
+  test('hides the page the old document showed until the new one shows it', () => {
+    const presented = []
+    const { registry, at } = registryWith(undefined, { onPresented: (id) => presented.push(id) })
+    registry.attach({ win: windowWith(), layers: layersWith() })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+
+    registry.hideShown()
+    expect(at('a').visible).toBe(false)
+    expect(presented).toEqual(['a', undefined])
+    expect(registry.size()).toBe(1)
+
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    expect(at('a').visible).toBe(true)
+    expect(at('a').loads).toEqual([URL_A])
+  })
+
+  test('has nothing to hide when no page is shown', () => {
+    const presented = []
+    const { registry } = registryWith(undefined, { onPresented: (id) => presented.push(id) })
+    registry.hideShown()
+    expect(presented).toEqual([])
+  })
+})
+
 describe('createPaneRegistry composition', () => {
   test('sends an overlay through the window layers, not a hidden page', () => {
     const layers = layersWith()

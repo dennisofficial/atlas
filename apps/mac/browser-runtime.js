@@ -194,6 +194,7 @@ export function createBrowserRuntime({
       presentedWindow = win
       win.on('show', () => panes.rewarm())
       win.on('restore', () => panes.rewarm())
+      win.webContents.on('did-navigate', () => panes.hideShown())
     },
     detachWindow: (win) => {
       if (presentedWindow !== win) return
