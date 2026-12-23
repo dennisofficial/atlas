@@ -97,7 +97,12 @@ describe('the rotation spans', () => {
     await relieveInTurn({
       tracer,
       rotation,
-      choice: { kind: EReliefDecision.Nudge, contextTokens: 350_000, text: 'rotate soon' },
+      choice: {
+        kind: EReliefDecision.Nudge,
+        contextTokens: 350_000,
+        thresholdTokens: 300_000,
+        text: 'rotate soon',
+      },
       projected: 350_000,
     })
 

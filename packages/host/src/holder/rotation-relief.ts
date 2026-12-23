@@ -240,6 +240,7 @@ export class RotationRelief {
       model: runtime.model,
       threadKind: this.threadKind(runtime),
       contextTokens: args.choice.contextTokens,
+      thresholdTokens: args.choice.thresholdTokens,
       window: args.window,
       policy: this.policyOf(runtime),
       run: async () => {

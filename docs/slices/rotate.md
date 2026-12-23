@@ -704,7 +704,9 @@ then a forced rotation (hard token threshold), then auto (the percent of the win
 loop passes the events, the projected tokens, the window and the request sizes, and the host decides
 and acts.
 
-**The nudge.** At the soft threshold the thread gets one `nudge` event with `contextTokens` set. It reports usage, not a request to call a tool, and it does not name the hard threshold, so the agent feels no deadline. Atlas keeps working until all work in flight is finished: the current task, its checks and any test results. Then it can skip rotation, or rotate between tasks (for example after it marks a task-list item completed) after saving key state in `$ATLAS_CONTEXT_DIR` when permitted. Atlas adds no gate: the wording is the only thing that holds a rotation back, and the hard threshold stays the backstop. Traces from 2026-12-11 to 12-18 showed agents rotating about 10 model calls after the nudge, inside the same turn. The next rotation removes the nudge and re-arms it.
+**The nudge.** At the soft threshold the thread gets one `nudge` event with `contextTokens` set. It asks the agent to finish the current task and its checks, and then to call `rotate_context` before the next task. It does not name the hard threshold, so the agent does not stop its work early. Halfway between the soft and the hard threshold (400k by default) the thread gets one reminder. The reminder names the hard threshold and lets a task that is too long rotate at the end of a step. A context that jumps past both gets only the reminder. `contextNudgeDue` in core picks between them from the `contextTokens` of the last nudge. Atlas adds no gate: the wording is the only thing that holds a rotation back, and the hard threshold stays the backstop. The next rotation removes both and re-arms them.
+
+The wording has failed in both directions, so check the traces after you change it. The first wording (until 2026-12-17) asked for a rotation "at a natural break": 36 of 65 self rotations came within 10 model calls of the nudge, and 1 of 66 rotations after a nudge was forced. The second (#3752, #3808) said that no action was needed: 13 of 26 were forced, 7 of those after 20 or more completed turns.
 
 **Mid-turn handoff.** When a rotation cuts through an open turn, the turn fold saves that turn's operator messages in order. `rotationProjection` keeps them alongside the brief with their original source and attachments. They are not new inputs. The selection stays fixed until the next rotation so closing a turn does not change the model's cached prefix. Large messages use the checkpoint's sequence references.
 
@@ -724,14 +726,14 @@ the agent to wait for their reports instead of redoing their work.
 **Settings.** Six Range rows in thousands of tokens (unit `k`, 0 to 1000, step 50, 0 is off). Each
 threshold is independent. The main pair applies to top-level, spawned and routine sessions. Teammates and sub-agents keep their own pairs. Changed values reach a session when its runtime reopens.
 
-| Setting                    | Default | Effect                             |
-| -------------------------- | ------- | ---------------------------------- |
-| `context.subAgentNudgeAt`  | 300     | Nudge a sub-agent once             |
-| `context.subAgentRotateAt` | 500     | Rotate a sub-agent by itself       |
-| `context.teammateNudgeAt`  | 300     | Nudge a teammate main thread once  |
-| `context.teammateRotateAt` | 500     | Rotate a teammate main thread      |
-| `context.mainNudgeAt`      | 300     | Nudge a session's main thread once |
-| `context.mainRotateAt`     | 500     | Rotate a session's main thread     |
+| Setting                    | Default | Effect                         |
+| -------------------------- | ------- | ------------------------------ |
+| `context.subAgentNudgeAt`  | 300     | Nudge a sub-agent              |
+| `context.subAgentRotateAt` | 500     | Rotate a sub-agent by itself   |
+| `context.teammateNudgeAt`  | 300     | Nudge a teammate main thread   |
+| `context.teammateRotateAt` | 500     | Rotate a teammate main thread  |
+| `context.mainNudgeAt`      | 300     | Nudge a session's main thread  |
+| `context.mainRotateAt`     | 500     | Rotate a session's main thread |
 
 **Spans.** `context.rotation` and `context.nudge` on the agent trace (service `atlas-agent`). A span
 nests under `turn` when it runs before a step, and is a root at turn end. `context.rotation` carries
@@ -739,6 +741,6 @@ nests under `turn` when it runs before a step, and is a root at turn end. `conte
 `contextTokensAfter`, `windowTokens`, `thresholdTokens`, `atPercent`, `afterNudge`, `runningAgents`
 and `instructed`. `contextTokensAfter` is an estimate: the system and tool characters of the last
 request plus the brief characters, times the thread's observed tokens per character.
-`context.nudge` carries `threadKind`, `contextTokens`, `thresholdTokens`, `rotateAtTokens` and
-`windowTokens`. No span holds instruction or brief text. `.agents/skills/atlas-traces/SKILL.md` has
+`context.nudge` carries `threadKind`, `contextTokens`, `thresholdTokens` (the soft threshold on a
+nudge, the halfway point on a reminder), `rotateAtTokens` and `windowTokens`. No span holds instruction or brief text. `.agents/skills/atlas-traces/SKILL.md` has
 a query.

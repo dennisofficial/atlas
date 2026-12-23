@@ -85,7 +85,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     group: 'Context window',
     label: 'Nudge a sub-agent at',
     description:
-      'Thousands of context tokens at which a sub-agent is told once, as a system notice, that its context is large and that it may rotate itself with the rotate_context tool: a handoff brief replaces its history and it goes on from the brief. Told again only after a rotation. Zero never tells it.',
+      'Thousands of context tokens at which a system notice asks a sub-agent to finish its current task and then rotate itself with the rotate_context tool: a handoff brief replaces its history and it goes on from the brief. It is reminded once, halfway to the rotation limit below. Zero never tells it.',
     kind: ESettingKind.Range,
     fallback: 300,
     minimum: 0,
@@ -113,7 +113,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     group: 'Context window',
     label: 'Nudge a teammate at',
     description:
-      'Thousands of context tokens at which a teammate session is told once, as a system notice, that its context is large and that it may rotate itself with the rotate_context tool: a handoff brief replaces its history and it goes on from the brief. Told again only after a rotation. Zero never tells it.',
+      'Thousands of context tokens at which a system notice asks a teammate session to finish its current task and then rotate itself with the rotate_context tool: a handoff brief replaces its history and it goes on from the brief. It is reminded once, halfway to the rotation limit below. Zero never tells it.',
     kind: ESettingKind.Range,
     fallback: 300,
     minimum: 0,
@@ -141,7 +141,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     group: 'Context window',
     label: 'Nudge a main thread at',
     description:
-      'Invite the main thread to rotate once per window at this many thousand tokens. Applies to top-level, spawned and routine sessions. Zero turns off the invitation.',
+      'Ask the main thread to finish its current task and then rotate at this many thousand tokens. It is reminded once, halfway to the rotation limit below. Applies to top-level, spawned and routine sessions. Zero turns off the request.',
     kind: ESettingKind.Range,
     fallback: 300,
     minimum: 0,

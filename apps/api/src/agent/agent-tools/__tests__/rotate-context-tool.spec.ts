@@ -55,10 +55,14 @@ describe('RotateContextTool', () => {
     expect(tool.description).toContain('$ATLAS_CONTEXT_DIR')
   })
 
-  it('rotates only between tasks, after the work in flight is finished', () => {
-    expect(tool.description).toContain('Use only between tasks')
-    expect(tool.description).toContain('all work in flight is finished')
+  it('rotates between tasks, after the current one is finished', () => {
+    expect(tool.description).toContain('Call it between tasks when a context notice asks for it')
+    expect(tool.description).toContain('finish the current task and its checks, then rotate')
     expect(tool.description).toContain('after you mark a task-list item completed')
-    expect(tool.description).toContain('Never call it in the middle of a task or a check')
+    expect(tool.description).toContain('Do not stop a task or a check to call it')
+  })
+
+  it('allows the end of a step only when the limit is close', () => {
+    expect(tool.description).toContain('Only when a notice says the limit is close')
   })
 })
