@@ -13,7 +13,7 @@ import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 
 import type { AgentRecordPort, ModelContextPort } from '../record/agent-record.port'
 import type { SaidUploadsPort } from '../uploads/said-uploads.port'
-import { filesInEvents, type FilesInEvents } from './files-in-events'
+import { filesOfInterruptedStep, type FilesInEvents } from './files-in-events'
 import type { PauseSignal } from './pause-signal'
 import { ETurnStatus, type TurnOutcome } from './turn-outcome'
 
@@ -40,7 +40,13 @@ const uniqueBy = <T>(items: readonly T[], keyOf: (item: T) => string): T[] => [
   ...new Map(items.map((item) => [keyOf(item), item])).values(),
 ]
 
-const filesWhere = (files: FileSet, keep: (fileId: string) => boolean): FileSet => ({
+const filesWhere = ({
+  files,
+  keep,
+}: {
+  files: FileSet
+  keep: (fileId: string) => boolean
+}): FileSet => ({
   uploads: uniqueBy(files.uploads, (upload) => upload.uploadId).filter((upload) =>
     keep(upload.uploadId),
   ),
@@ -67,18 +73,14 @@ export class TurnPlacements {
 
   async placementsOf(files: FilesInEvents): Promise<Placements> {
     this.prepared = true
-    const { threadId, record, uploads } = this.args
-    const recorded = uploadPlacementsOf(
-      await record.factsOfKind({ threadId, kind: UPLOAD_PLACEMENT_KIND }),
-    )
-    const known = new Map([...recorded, ...this.expected()])
-    const unplaced = filesWhere(files, (fileId) => !known.has(fileId))
+    const { uploads } = this.args
+    const { known, unplaced } = await this.sortedOut(files)
     if (countOf(unplaced) === 0) return known
 
     const expected = uploads.expectedPlacements(unplaced)
     const besideTheStep = (fileId: string): boolean =>
       files.current.has(fileId) && expected.get(fileId)?.state === EUploadState.Ready
-    const beside = filesWhere(unplaced, besideTheStep)
+    const beside = filesWhere({ files: unplaced, keep: besideTheStep })
     if (countOf(beside) > 0) {
       this.start({
         files: beside,
@@ -87,7 +89,7 @@ export class TurnPlacements {
       })
     }
 
-    const before = filesWhere(unplaced, (fileId) => !besideTheStep(fileId))
+    const before = filesWhere({ files: unplaced, keep: (fileId) => !besideTheStep(fileId) })
     if (countOf(before) === 0) return new Map([...known, ...this.expected()])
     const placed = await this.place({ files: before, current: files.current })
     await this.recordAll(placed)
@@ -98,8 +100,13 @@ export class TurnPlacements {
     const { modelContext, threadId } = this.args
     try {
       if (!this.prepared) {
+        this.prepared = true
         const { events } = await modelContext.read({ threadId })
-        await this.placementsOf(filesInEvents({ events, threadId }))
+        const files = filesOfInterruptedStep({ events, threadId })
+        const { unplaced } = await this.sortedOut(files)
+        if (countOf(unplaced) > 0) {
+          this.start({ files: unplaced, current: files.current, expected: new Map() })
+        }
       }
       await this.settle()
     } catch (error) {
@@ -110,6 +117,15 @@ export class TurnPlacements {
   async close({ abandon }: { abandon: boolean }): Promise<void> {
     if (!abandon) await this.settle().catch(() => undefined)
     this.cancel.abort()
+  }
+
+  private async sortedOut(files: FileSet): Promise<{ known: Placements; unplaced: FileSet }> {
+    const { record, threadId } = this.args
+    const recorded = uploadPlacementsOf(
+      await record.factsOfKind({ threadId, kind: UPLOAD_PLACEMENT_KIND }),
+    )
+    const known = new Map([...recorded, ...this.expected()])
+    return { known, unplaced: filesWhere({ files, keep: (fileId) => !known.has(fileId) }) }
   }
 
   private expected(): Placements {
@@ -158,7 +174,7 @@ export class TurnPlacements {
       fields: { threadId, files: waiting.reduce((total, batch) => total + batch.files, 0) },
       run: () => this.unlessPaused(Promise.all(waiting.map((batch) => batch.placed))),
     })
-    if (settled === undefined) return
+    if (settled === undefined || this.args.pause?.paused === true) return
     this.batches = []
     for (const placed of settled) if (placed.ok) await this.recordAll(placed.placements)
     for (const placed of settled) if (!placed.ok) throw placed.error

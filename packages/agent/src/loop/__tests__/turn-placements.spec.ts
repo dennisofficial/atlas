@@ -1,100 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  EUploadState,
-  toCallId,
-  toRunId,
-  type SaidMediaFile,
-  type SaidUpload,
-  type ThreadId,
-  type UploadPlacement,
-} from '@dltech/atlas-core'
+import { EUploadState } from '@dltech/atlas-core'
 import { ESpan } from '@dltech/atlas-observability'
 import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
-import { THREAD, rigOf, sayDraft, type Rig } from '../../__tests__/exit-fixture'
-import { FakeTool, type ScriptedModelStep } from '../../testing'
-import { SaidUploadsPort } from '../../uploads/said-uploads.port'
+import { THREAD } from '../../__tests__/exit-fixture'
 import { PauseSignal } from '../pause-signal'
-import type { TurnDeps } from '../turn-deps'
 import { ETurnStatus } from '../turn-outcome'
-
-const UPLOAD_ID = '0b9f3c1e-5d2a-4c8e-9a41-7e6d2f8b1a30'
-const PLACED = `/atlas/home/uploads/${UPLOAD_ID}/a.sh`
-const READY: UploadPlacement = { state: EUploadState.Ready, path: PLACED }
-
-const UPLOAD: SaidUpload = {
-  uploadId: UPLOAD_ID,
-  pathname: `composer-uploads/user-1/${UPLOAD_ID}/a.sh`,
-  name: 'a.sh',
-  size: 5,
-  mediaType: 'text/x-shellscript',
-}
-
-type Files = {
-  uploads: readonly SaidUpload[]
-  mediaFiles?: readonly SaidMediaFile[] | undefined
-}
-
-class GatedUploads extends SaidUploadsPort {
-  calls = 0
-  aborted = 0
-  private readonly gate = Promise.withResolvers<UploadPlacement>()
-
-  constructor(private readonly args: { namesPaths: boolean } = { namesPaths: true }) {
-    super()
-  }
-
-  arrive(placement: UploadPlacement = READY): void {
-    this.gate.resolve(placement)
-  }
-
-  fail(error: Error): void {
-    this.gate.reject(error)
-  }
-
-  override expectedPlacements(files: Files): ReadonlyMap<string, UploadPlacement> {
-    if (!this.args.namesPaths) return new Map()
-    return new Map(files.uploads.map((upload) => [upload.uploadId, READY]))
-  }
-
-  async place(
-    args: Files & { threadId: ThreadId; signal?: AbortSignal | undefined },
-  ): Promise<ReadonlyMap<string, UploadPlacement>> {
-    this.calls += 1
-    const stopped = Promise.withResolvers<never>()
-    args.signal?.addEventListener('abort', () => {
-      this.aborted += 1
-      stopped.reject(new Error('cancelled'))
-    })
-    const placement = await Promise.race([this.gate.promise, stopped.promise])
-    return new Map(args.uploads.map((upload) => [upload.uploadId, placement]))
-  }
-}
-
-const ticks = async (): Promise<void> => {
-  for (let turn = 0; turn < 50; turn += 1) await Promise.resolve()
-  await Bun.sleep(5)
-}
-
-const readCall = (callId: string) => ({ callId, name: 'read', input: {} })
-
-const filesRig = (args: {
-  uploads: SaidUploadsPort
-  script: readonly ScriptedModelStep[]
-  overrides?: Partial<TurnDeps>
-}): Rig & { read: FakeTool } => {
-  const read = new FakeTool('read', 'contents')
-  const rig = rigOf({
-    script: args.script,
-    tools: [read],
-    overrides: { uploads: args.uploads, ...args.overrides },
-  })
-  return { ...rig, read }
-}
-
-const say = (rig: Rig, extra: { signal?: AbortSignal; pause?: PauseSignal } = {}) =>
-  rig.runner.say({ threadId: THREAD, text: 'run a.sh', uploads: [UPLOAD], ...extra })
+import {
+  filesRig,
+  GatedUploads,
+  PLACED,
+  readCall,
+  READY,
+  say,
+  ticks,
+} from './gated-uploads.fixture'
 
 describe('a file of the current message', () => {
   it('does not hold the model call, which already names the path', async () => {
@@ -138,6 +59,7 @@ describe('a file of the current message', () => {
     await turn
 
     const [first, second] = rig.model.requests.map((request) => request.assembled.messages[0])
+    expect(first).toBeDefined()
     expect(JSON.stringify(second)).toBe(JSON.stringify(first))
   })
 
@@ -227,6 +149,20 @@ describe('a turn that stops while a file is on its way', () => {
     expect(rig.record.factsOf(THREAD)).toEqual([])
   })
 
+  it('records nothing when the file lands in the same moment as the pause', async () => {
+    const uploads = new GatedUploads()
+    const pause = new PauseSignal()
+    const rig = filesRig({ uploads, script: [{ calls: [readCall('c1')] }] })
+
+    const turn = say(rig, { pause })
+    await ticks()
+    uploads.arrive()
+    pause.pause()
+
+    expect((await turn).status).toBe(ETurnStatus.HandoffPaused)
+    expect(rig.record.factsOf(THREAD)).toEqual([])
+  })
+
   it('interrupts without a failure when the operator stops it', async () => {
     const uploads = new GatedUploads()
     const stop = new AbortController()
@@ -238,30 +174,6 @@ describe('a turn that stops while a file is on its way', () => {
 
     expect((await turn).status).toBe(ETurnStatus.Interrupted)
     expect(rig.read.invocations).toHaveLength(0)
-  })
-
-  it('is placed by the next host before the pending tool call runs', async () => {
-    const uploads = new GatedUploads()
-    const rig = filesRig({ uploads, script: [{ text: 'done' }] })
-    await rig.record.append({
-      threadId: THREAD,
-      runId: toRunId('run-a'),
-      drafts: [
-        { ...sayDraft('run a.sh'), uploads: [UPLOAD] },
-        { type: 'assistant-said', parts: [] },
-        { type: 'tool-called', callId: toCallId('c1'), name: 'read', input: {}, ordinal: 0 },
-      ],
-    })
-
-    const turn = rig.runner.resume({ threadId: THREAD })
-    await ticks()
-    expect(uploads.calls).toBe(1)
-    expect(rig.read.invocations).toHaveLength(0)
-
-    uploads.arrive()
-    await turn
-    expect(rig.read.invocations).toHaveLength(1)
-    expect(rig.record.factsOf(THREAD)).toHaveLength(1)
   })
 })
 
