@@ -68,6 +68,32 @@ describe('the skill suggestion hook', () => {
     expect((await rig({ classifier: rejecting })).assembled).toBe(EMPTY)
   })
 
+  it.each([
+    { label: 'an Error', thrown: new TypeError('it broke'), detail: 'it broke' },
+    {
+      label: 'an object with a message',
+      thrown: { message: 'it broke' },
+      detail: '[object Object]',
+    },
+  ])('logs the reason when a port throws $label', async ({ thrown, detail }) => {
+    const logged: string[] = []
+    const log = (line: string) => logged.push(line)
+    const fail = async (): Promise<never> => {
+      throw thrown
+    }
+    const line = `skill suggestion skipped: ${detail}`
+
+    await rig({ classifier: fakeClassifier({ answer: fail }), hookCtx: { log } })
+    expect(logged).toEqual([line])
+
+    const outcome = await rig({
+      classifier: fakeClassifier({ answer: confident }),
+      hookCtx: { log, append: fail },
+    })
+    expect(logged).toEqual([line, line])
+    expect(outcome.assembled).toBe(EMPTY)
+  })
+
   it('stays quiet without a catalogue snapshot', async () => {
     const classifier = fakeClassifier({ answer: confident })
     expect((await rig({ classifier, catalogue: false })).appended).toEqual([])

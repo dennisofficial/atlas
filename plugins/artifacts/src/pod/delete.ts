@@ -1,5 +1,6 @@
 import {
   EToolEffect,
+  messageOf,
   SchemaTool,
   TAKES_NO_PATHS,
   type ToolOutcome,
@@ -7,7 +8,7 @@ import {
 } from '@dltech/atlas-core'
 import type { PluginPodContext, PodArtifact } from '@dltech/atlas-plugin-sdk'
 
-import { listOf, messageOf } from './pod'
+import { listOf } from './pod'
 import { artifactFolderOf, artifactsRootOf, homeOf } from './root'
 import { deleteInputSchema } from './schema'
 

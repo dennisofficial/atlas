@@ -2,18 +2,19 @@
 
 ## Backlog (ranked)
 
-1. Use core `messageOf` for remaining exact copies: sandbox, pods, protocol, previews, classifier, sdk, web (`threads/data/message-of` and 3 more), mobile, api, plugins (instructions, web, skills, services, mcp, artifacts), commands, models, github, trigger, model-runtime, tools, observability. Check each package depends on core first.
-2. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
-3. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
-4. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
-5. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
-6. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
-7. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
-8. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
-9. PR state → icon/label/tone: 5 web copies plus mobile and tui. Compare aria labels and unknown states.
-10. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
-11. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
-12. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
+1. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
+2. Unknown → record or `undefined`. Same output, arrays refused: plugins mcp `asRecord` and web `recordOf`, sdk `event-policy-nested-values` and `tool-parts/title`, protocol `conformance/mcp-request`; mobile `dismiss-payload` copies the object. Arrays pass in core `rewind-shell-occurrences` and agent `loop-guard` (same expression as each other). Needs one core helper next to `isRecord`; do not merge the two groups without checking inputs.
+3. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
+4. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
+5. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
+6. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
+7. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
+8. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
+9. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
+10. PR state → icon/label/tone: 5 web copies plus mobile and tui. Compare aria labels and unknown states.
+11. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
+12. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
+13. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -31,7 +32,7 @@
 - `atlasB64` decoders that stay: api `_lib/atlas-b64-body.ts` (Express middleware with a 400 path; the api does not depend on api-router, which is generated from it), api-router `client.spec` `decodedBody` (an independent Buffer oracle for the encoder; using the shared decoder there would make the round trip circular), api specs' `encoded` (encoders, not decoders).
 - tui sidebar `cells.ts` `truncateCells`: at 1 cell it shows the first character, not `…`, so it is not `clipCodePoints`. Core `clipText` counts UTF-16 units; switching it to code points changes output for astral text.
 - Duration formatters: client `format-elapsed.ts` `formatElapsed` (`0s` under 1 s, `1h 1m` past an hour) vs web `artifacts/artifact-format.ts` `formatDuration` (`900 ms`, `1.5s`, `61m 40s`, `—` for null) differ on inputs callers hit; ui `sandbox-boot-copy.ts` `formatElapsed` (seconds with one decimal) is a different job.
-- `isRecord` copies that cannot call core: `apps/artifacts-host` `route-object.ts`, prototype `mcp-import.ts` and `bridge-messages.ts`, `bun-test-incremental` `global-key.ts` and `store.ts` (no core dependency); the prisma upgrade scripts under `packages/db/.agents/skills` (vendored skill files; they also check the prototype).
+- `isRecord` copies that cannot call core: prototype `mcp-import.ts` and `bridge-messages.ts`, `bun-test-incremental` `global-key.ts` and `store.ts` (no core dependency); the prisma upgrade scripts under `packages/db/.agents/skills` (vendored skill files; they also check the prototype).
 - Fixed fallbacks vs `messageOf`: the four TUI request paths above, `use-replace-pod` and `use-session-composer` use specific copy for non-errors. Web `threads/data/message-of` `messageOfFailure` uses `Request failed` for non-errors and empty messages. GitHub `github-request-budget` includes the error name.
 - `until-aborted` races work, not a timer. Agent `intake/wait-for-input` rejects on abort instead of resolving.
 
@@ -41,7 +42,7 @@
 - Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
-- Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), plugins crew, sessions, routines, memory, TUI via re-export.
+- Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), all plugins, TUI via re-export.
 
 ## Runs
 
@@ -226,3 +227,12 @@
 - Pinned first: new crew `port-failures` spec (7 tool paths × Error and object-with-`message` throws), object-throw cases in sessions, routines and memory, memory stale-revision reason made exact. Green on main.
 - All 7 local copies mutated to `String(error)` → 14 failures; to trust any `message` field → 10; every site fails both. Restored by SHA-256.
 - After the move, core always-stringify → 14 failures, trust-`message` → 10. Restored by SHA-256.
+
+### 2026-12-23
+
+- Open PRs #3881, #3873, #3870 (version bumps) touch none of these files. #3885 is this run.
+- Backlog 1: the last 10 plugin copies (mcp, instructions, services ×3, web ×2, artifacts, skills ×2) plus a new host copy in `files-ready-gate` (#3770) → core `messageOf`. Same expression, so the truth table matches for every input.
+- Pinned every copy first with an Error and an object-with-`message` throw; green on the old code. Exception: services `declared` only sees Bun's YAML `SyntaxError`, so it has the Error case alone.
+- Core `messageOf` had no spec of its own (earlier entries said it did); added a table spec.
+- After the move, core always-stringify → 16 failures, trust-`message` → 13; every site fails both (`declared` the first). Two more mutations cover the non-error rows and the second call site in `expose` and `suggestion-hook`. Restored by SHA-256.
+- Added backlog item 2 (`recordOf` / `asRecord`).

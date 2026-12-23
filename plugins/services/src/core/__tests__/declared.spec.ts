@@ -65,6 +65,7 @@ describe('declared services', () => {
   it('refuses a file that is not yaml', () => {
     const parsed = declaredServicesOf('services: [')
     expect(parsed.ok).toBe(false)
+    expect(parsed.ok ? '' : parsed.reason).toMatch(/^is not valid YAML: YAML Parse error: /)
   })
 
   it('refuses an unknown name and lists the declared ones', () => {

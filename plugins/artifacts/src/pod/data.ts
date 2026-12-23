@@ -1,5 +1,6 @@
 import {
   EToolEffect,
+  messageOf,
   SchemaTool,
   TAKES_NO_PATHS,
   type JsonValue,
@@ -8,7 +9,6 @@ import {
 } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
-import { messageOf } from './pod'
 import { dataInputSchema, EArtifactDataAction, type SpecDataInput } from './schema'
 
 const MAX_PRINT_CHARS = 20_000

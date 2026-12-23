@@ -2,6 +2,7 @@ import {
   contextBlock,
   EModelPurpose,
   EStage,
+  messageOf,
   type Assembled,
   type BeforeStep,
   type EventDraft,
@@ -27,9 +28,6 @@ import { listingEntriesOf } from './listing'
 import type { SkillsPodOptions } from './resources'
 
 const ORDER = { stage: EStage.Observe, nudge: 10 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 type ContextDraft = Extract<EventDraft, { type: 'context-loaded' }>
 

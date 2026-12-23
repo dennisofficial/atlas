@@ -1,6 +1,7 @@
 import { parseSpec, SPEC_FILE_NAME, type ArtifactSpec } from '@dltech/atlas-artifacts'
+import { messageOf } from '@dltech/atlas-core'
 
-import { messageOf, readTextOf, statOf, type PodCtx } from './pod'
+import { readTextOf, statOf, type PodCtx } from './pod'
 import { specPathOf } from './root'
 import { specObjectSchema } from './schema'
 

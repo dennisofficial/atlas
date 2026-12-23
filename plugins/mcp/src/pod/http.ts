@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import { EMcpToken, type McpToken } from '@dltech/atlas-plugin-sdk'
 
 import type { McpHttpTransport } from '../core'
@@ -7,7 +8,6 @@ import {
   callResultOf,
   McpTransportError,
   McpUnauthorizedError,
-  messageOf,
   type McpCallResult,
   type McpConnection,
   type McpTransportClient,

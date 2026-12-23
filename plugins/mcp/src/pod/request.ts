@@ -1,7 +1,8 @@
+import { messageOf } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { ECallStatus } from '@dltech/atlas-protocol'
 
-import { asRecord, callResultOf, McpTransportError, messageOf, type McpCallResult } from './types'
+import { asRecord, callResultOf, McpTransportError, type McpCallResult } from './types'
 
 export type Exit = { exitCode: number | null; signal: string | null }
 

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
+import { messageOf } from '@dltech/atlas-core'
+
 import {
   execCommand,
-  messageOf,
   mkdirP,
   putFileTo,
   removePath,
