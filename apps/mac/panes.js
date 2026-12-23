@@ -246,6 +246,10 @@ export function createPaneRegistry({
     size: () => held.size,
     ids: () => [...held.keys()],
     has: (id) => held.has(id),
+    hideShown: () => {
+      const entry = held.get(shownId)
+      if (entry !== undefined) applyToEntry(entry, { kind: 'hide' })
+    },
     openBackground: ({ sessionId, url, profileId }) =>
       openBackgroundPane({
         sessionId,

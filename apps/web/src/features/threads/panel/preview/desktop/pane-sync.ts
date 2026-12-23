@@ -138,6 +138,13 @@ export function createPaneSync(args: {
     return { rect, radius: paneRadiusOf(element), viewport }
   }
 
+  const hideWhenUnplaced = (): void => {
+    if (!shown) return
+    shown = false
+    sent = undefined
+    deliver({ kind: 'hide' })
+  }
+
   const showWhenPlaced = (): void => {
     const placement = placementNow()
     if (placement === undefined) return
@@ -169,7 +176,11 @@ export function createPaneSync(args: {
       return
     }
     const placement = placementNow()
-    if (placement === undefined || samePlacement({ a: sent, b: placement })) return
+    if (placement === undefined) {
+      hideWhenUnplaced()
+      return
+    }
+    if (samePlacement({ a: sent, b: placement })) return
     sent = placement
     deliver({
       kind: 'setRect',
@@ -220,6 +231,7 @@ export function createPaneSync(args: {
       if (frame !== undefined) environment.cancelFrame(frame)
       frame = undefined
       for (const stop of stops) stop()
+      queued.length = 0
       void Promise.resolve().then(() => {
         if (!owns()) return
         deliver({ kind: 'hide' })

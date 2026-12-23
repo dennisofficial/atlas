@@ -62,9 +62,9 @@ const spies = [
 ]
 
 beforeAll(() => registerDom())
-afterAll(() => {
+afterAll(async () => {
   for (const spy of spies) spy.mockRestore()
-  unregisterDom()
+  await unregisterDom()
 })
 beforeEach(() => {
   capturedSpawns = undefined

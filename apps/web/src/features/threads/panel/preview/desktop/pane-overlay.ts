@@ -3,7 +3,7 @@ import { paneNativeEvents, sendPaneCommand } from './pane-client'
 
 const claims = new Map<string, Map<string, PaneRect[] | undefined>>()
 
-let effective = 'closed'
+let effective: string | undefined
 
 const commandOf = (): PaneCommand => {
   const open = claims.size > 0
@@ -22,8 +22,12 @@ const publish = (id: string): Promise<boolean> => {
   const command = commandOf()
   const next = claims.size === 0 ? 'closed' : JSON.stringify(command)
   if (next === effective) return Promise.resolve(true)
+  const previous = effective
   effective = next
-  return sendPaneCommand({ id, command })
+  return sendPaneCommand({ id, command }).then((accepted) => {
+    if (!accepted && effective === next) effective = previous
+    return accepted
+  })
 }
 
 export function claimPaneOverlay(args: {
@@ -49,5 +53,5 @@ export function clearPaneOverlay(id: string): Promise<boolean> {
 
 export function resetPaneOverlay(): void {
   claims.clear()
-  effective = 'closed'
+  effective = undefined
 }

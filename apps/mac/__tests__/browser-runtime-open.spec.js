@@ -14,10 +14,17 @@ const handlers = new Map()
 const ipcMain = { handle: (channel, handler) => handlers.set(channel, handler) }
 
 const windowWith = (sent) => {
+  const pageHandlers = {}
   const win = {
     destroyed: false,
     handlers: {},
-    webContents: { send: (channel, payload) => sent.push([channel, payload]) },
+    pageHandlers,
+    webContents: {
+      send: (channel, payload) => sent.push([channel, payload]),
+      on: (name, handler) => {
+        pageHandlers[name] = handler
+      },
+    },
     isDestroyed() {
       return this.destroyed
     },
@@ -145,6 +152,23 @@ describe('opening a browser tab through the renderer', () => {
     expect(win.handlers.minimize).toBeUndefined()
     expect(win.handlers.show).toHaveLength(1)
     expect(win.handlers.restore).toHaveLength(1)
+  })
+
+  test('stops presenting the shown tab when the window loads a new app page', () => {
+    const { runtime, win } = runtimeWith()
+    runtime.attachWindow(win)
+    runtime.panes.apply({
+      kind: 'show',
+      id: 'pane:s1:tab-1',
+      url: 'https://example.com/a',
+      rect: { x: 0, y: 0, width: 640, height: 480 },
+    })
+    expect(runtime.panes.tabsOf('s1')[0].presented).toBe(true)
+
+    win.pageHandlers['did-navigate']()
+
+    expect(runtime.panes.tabsOf('s1')).toHaveLength(1)
+    expect(runtime.panes.tabsOf('s1')[0].presented).toBe(false)
   })
 
   test('gives up when the renderer never answers', async () => {

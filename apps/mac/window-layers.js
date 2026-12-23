@@ -165,6 +165,11 @@ export function createWindowLayers({
     if (wasBlocking !== blocking()) settleFocus(blocking() || restoreBrowserFocus)
   }
 
+  const dropOverlayForNewDocument = () => {
+    if (overlayOpen) setOverlay(false)
+  }
+  host.webContents?.on?.('did-navigate', dropOverlayForNewDocument)
+
   applyLayout()
   paintHost(false)
 
@@ -198,6 +203,7 @@ export function createWindowLayers({
     destroy: () => {
       win.off('focus', handleWindowFocus)
       for (const event of LAYOUT_EVENTS) win.off(event, layout)
+      host.webContents?.off?.('did-navigate', dropOverlayForNewDocument)
       for (const { view, stopInput } of covers.values()) {
         stopInput()
         content.removeChildView(view)
