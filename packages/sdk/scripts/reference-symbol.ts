@@ -13,6 +13,7 @@ import {
   memberRows,
   parameterRows,
   parameterTypes,
+  proseOf,
   shapeMembers,
   table,
   targetOf,
@@ -57,7 +58,7 @@ const enumBlocks = (
     return [
       code(member.name.getText()),
       code(String(checker.getConstantValue(member))),
-      prose.members?.[member.name.getText()] ??
+      proseOf(prose.members, member.name.getText()) ??
         (symbol === undefined ? '' : documentationOf(symbol, checker)),
     ] as const
   })
