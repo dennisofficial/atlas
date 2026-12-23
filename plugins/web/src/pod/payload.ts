@@ -13,9 +13,6 @@ export const records = (value: unknown): readonly Record<string, unknown>[] =>
 export const str = (value: unknown): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined
 
-export const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 export const bodyOf = async (response: Response): Promise<Record<string, unknown> | undefined> => {
   try {
     return recordOf(await response.json())

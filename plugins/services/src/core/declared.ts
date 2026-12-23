@@ -1,6 +1,7 @@
 import {
   declarationHash,
   isRecord,
+  messageOf,
   serviceDeclarationSchema,
   serviceDependenciesOf,
   serviceNameSchema,
@@ -20,9 +21,6 @@ export type DeclaredRead = { ok: true; value: DeclaredServices } | { ok: false; 
 export type DeclaredOrder = { ok: true; order: readonly string[] } | { ok: false; reason: string }
 
 const MAX_REPORTED_ISSUES = 5
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const issuesOf = (issues: readonly { path: readonly PropertyKey[]; message: string }[]): string =>
   issues

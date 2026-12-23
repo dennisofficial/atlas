@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { type DaemonEvent, ECallStatus, EDaemonCapability } from '@dltech/atlas-protocol'
 
@@ -8,7 +9,6 @@ import {
   asRecord,
   callResultOf,
   McpTransportError,
-  messageOf,
   type McpCallResult,
   type McpConnection,
   type McpToolInfo,

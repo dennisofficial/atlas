@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 
 import { exceededBy, type ManifestEntry } from '@dltech/atlas-artifacts'
+import { messageOf } from '@dltech/atlas-core'
 import type { PluginPodContext, PodArtifact } from '@dltech/atlas-plugin-sdk'
 
 import { runBuild, type BuildOutcome } from './build'
-import { messageOf, type DaemonCall } from './pod'
+import type { DaemonCall } from './pod'
 import { captureAndUploadPreview } from './preview'
 import { distPathsOf, entriesOf, selectableOf, sourcePathsOf } from './source'
 import { specOf } from './spec'

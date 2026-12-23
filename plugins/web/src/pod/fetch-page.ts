@@ -4,6 +4,7 @@ import {
   contentKindOf,
   EContentKind,
   type FetchedPage,
+  messageOf,
 } from '@dltech/atlas-core'
 
 import { htmlToMarkdown, htmlToText, titleOf } from './extract'
@@ -149,7 +150,7 @@ export async function fetchPage(args: {
         return { ok: false, reason: 'the operator interrupted the turn while fetching' }
       return {
         ok: false,
-        reason: `could not reach ${hostOf(current)}: ${error instanceof Error ? error.message : String(error)}`,
+        reason: `could not reach ${hostOf(current)}: ${messageOf(error)}`,
       }
     }
 

@@ -1,12 +1,10 @@
+import { messageOf } from '@dltech/atlas-core'
 import { readResource, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { buildCatalogue, catalogueOfSnapshot, type SkillCatalogue } from './catalogue'
 import { skillsResource, type SkillsPodOptions } from './resources'
 
 type Ctx = PluginPodContext
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const catalogueOf = async (args: {
   ctx: Ctx

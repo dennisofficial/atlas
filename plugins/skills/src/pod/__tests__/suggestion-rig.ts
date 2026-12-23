@@ -74,6 +74,7 @@ export const session = async (args: {
   catalogue?: boolean
   options?: SkillsPodOptions
   extra?: readonly Record<string, unknown>[]
+  hookCtx?: Partial<PluginPodContext>
 }) => {
   const daemon = fakeDaemon(TREE)
   const ctx: PluginPodContext = {
@@ -95,7 +96,10 @@ export const session = async (args: {
   )
   for (const body of args.extra ?? []) daemon.events.push(stamped(body))
   const before = daemon.events.length
-  const hook = skillsSuggestionHook({ ctx, options: args.options ?? OPTIONS })
+  const hook = skillsSuggestionHook({
+    ctx: { ...ctx, ...args.hookCtx },
+    options: args.options ?? OPTIONS,
+  })
   const step = async (signal: AbortSignal) => {
     const assembled = await hook.run({ assembled: EMPTY, trace: [], signal })
     const text = assembled.messages

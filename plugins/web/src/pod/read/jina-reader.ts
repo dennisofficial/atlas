@@ -1,4 +1,6 @@
-import { bodyOf, messageOf, recordOf, str } from '../payload'
+import { messageOf } from '@dltech/atlas-core'
+
+import { bodyOf, recordOf, str } from '../payload'
 import { DEFAULT_TIMEOUT_SECONDS, MAX_CHARACTERS, MAX_TIMEOUT_SECONDS } from '../fetch-page'
 import type { ReadArgs, ReadOutcome, ReaderPort } from './contract'
 

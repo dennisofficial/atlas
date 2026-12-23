@@ -1,12 +1,10 @@
+import { messageOf } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { ECallStatus, type PreviewTunnelStatus } from '@dltech/atlas-protocol'
 
 export type Exposure = { ok: true; url: string } | { ok: false; reason: string }
 
 type ControlAndCall = Pick<PluginPodContext, 'control' | 'call'>
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const tunnelReasonOf = (status: PreviewTunnelStatus): string => {
   const detail = status.lastError ?? (status.tail === '' ? undefined : status.tail)

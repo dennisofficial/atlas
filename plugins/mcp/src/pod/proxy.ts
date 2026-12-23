@@ -1,3 +1,4 @@
+import { messageOf } from '@dltech/atlas-core'
 import {
   MacOfflineError,
   type PodMcpControl,
@@ -12,7 +13,6 @@ import {
   asRecord,
   callResultOf,
   McpTransportError,
-  messageOf,
   type McpCallResult,
   type McpConnection,
   type McpTransportClient,

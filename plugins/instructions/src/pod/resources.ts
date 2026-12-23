@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { messageOf } from '@dltech/atlas-core'
 import { ECloudSetting, type PluginPodContext, type PodResource } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
@@ -35,9 +36,6 @@ const snapshotSchema: z.ZodType<InstructionsSnapshot> = z.object({
   project: z.string().nullable(),
   files: z.record(z.string(), z.string()),
 })
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 const readablePath = (path: string): boolean =>
   path.split('/').every((segment) => !SKIP.has(segment))
