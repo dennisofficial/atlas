@@ -39,7 +39,7 @@
 
 - `projectRecentCommitsSchema` carries the recent commits on a project's branch, including authors, commit dates, signature verification, check rollups and GitHub links.
 
-- `sessionStreamFollowInputSchema` requires `sessionId`. The client can also send `threadId`. `protocolVersion` controls which view parts the server sends. Web clients derive `browser` (`EStreamBrowser`) from the user agent.
+- `sessionStreamFollowInputSchema` requires `sessionId`. The client can also send `threadId`. `protocolVersion` controls which view parts the server sends. `surface` (`EStreamSurface`) names the client kind, and the API records it as the last surface of the session. Without `surface`, the API uses `web`. Web clients derive `browser` (`EStreamBrowser`) from the user agent.
 - Follow telemetry is optional. Use `cache` (`EStreamCacheOutcome`) for the result and `degraded` for the boolean flag. Timing and count fields such as `hydrateMs` and `writeFailures` require non-negative integers. Limit each `writeError` and `hydrateError` name to 64 characters. `cacheStore` takes a UUID, and the server drops an invalid one without rejecting the request.
 - The follow input resumes from an optional `afterSeq` and `afterHash`, and `afterHash` requires `afterSeq`. The server compares `tailViewKey` with its session view key, and opens a tail only when the keys are equal. The retired `tailViewVersion` still parses and never opens a tail.
 - `threadMessageRequestSchema`, `threadMessageReplySchema`: the send of a message to a thread.

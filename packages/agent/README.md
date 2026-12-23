@@ -78,7 +78,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 ### Order the hooks
 
-- `new HookChain({...})`: run the hooks of one phase in order, within their budget.
+- `new HookChain({...})`: run the hooks of one phase in order. Each hook has a budget of 5000 ms unless `budgetMs` sets another. When a hook overruns, throws or returns `undefined`, the chain continues without its result and calls `onMishap`.
 - `RegisteredHook`: one hook, with a `name`, an `order` and its `run`. Set `awaited: true` to wait for the hook without a timeout. `AfterToolHook` is the registered form of an `afterTool` hook.
 - `HookChainArgs`: core's `HookRegistrations` plus the per-call `budgetMs`, `onMishap` handler and `trace` port. `EHookPhase` identifies the phase in a trace. `Bounds` includes the budget and the mishap handler.
 - `RegisteredBeforeTurn`: a registered `beforeTurn` hook with an optional `prepare(args)` that returns
@@ -96,6 +96,8 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `ToolRegistry`, `InMemoryToolRegistry`: find a tool by name and declare it to the model.
 - `ToolDispatcher`: the abstract dispatcher. `HookedToolDispatcher` runs the hook phases around
   each call. Its `sandbox` argument hands each call a core `ToolSandboxPort`.
+- `TurnDeps.dispatch`: the dispatcher that runs the tool calls of the turn. Without it, the turn stops at the first
+  tool call with `ETurnStatus.Paused` and the call id.
 - `DispatchArgs`, `DispatchableCall`: what a dispatcher receives for one call.
 - `DispatchArgs.threadRequest`, core's `ThreadRequestPort`: a dispatcher hands each tool a port that
   reassembles this thread's own request for the provider identity the tool names, from the same

@@ -189,7 +189,7 @@ a thread's event log.
 
 ### Write inside a Postgres transaction
 
-Import these from `@dltech/atlas-control/postgres`. Each takes a `tx` that you hold.
+Import these from `@dltech/atlas-control/postgres`. Each takes a `tx` that you hold, but the `handle` of `threadOwnerOf` can also be a `Db`.
 - `threadOwnerOf({ handle, threadId })`: the `ThreadOwner` (user, project and group) of a thread. It
   throws `UnknownThreadError` for an unknown thread.
 - `postInboxEntryIn({ tx, sessionId, kind, payload, at })`: add one inbox entry and wake the session. It runs no checks.

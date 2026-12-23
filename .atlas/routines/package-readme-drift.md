@@ -120,6 +120,11 @@
 - `packages/host`: "`record*Ms` times" holds; the tracer appends `Ms` (`packages/observability/src/trace/trace.port.ts:211,238`).
 - `plugins/skills`: the usage example's unimported `skillCloudPort({ env: hostEnv })` is the real caller (`apps/api/src/agent/config/skills.ts:117`).
 - `packages/tool-cards`: the default group summary strips a leading `", "` from `formatter.measure(views)` (`src/tool-group-card.tsx:29-30`); the claim stands.
+- `packages/protocol`: the README leaves `button` off `drag` on purpose. The schema accepts it (`src/browser-action-applies.ts:88-92`), but the Mac app always drags with the left button (`apps/mac/browser-action-drag.js:73-98`).
+- `packages/bun-test-incremental`: the `run` command is documented on purpose; the code is broken, not the README.
+- `packages/client`: `workIntervalsOf`, `coveredMsOf`, `spawnWorkIntervalsOf`, `WorkInterval`; `packages/core`: `contextNudgeDue`, `contextNudgeText`, `contextReminderText` have no outside consumer; they stay unlisted.
+- `commands`: `rewind` and `summarise` are not exported by name; a consumer reads them from `nativeCommands`.
+- `packages/agent`: the `Interrupted` flag `committed` comes from `committedSinceLastPrompt`, which calls `committedSinceLastMessage` (`src/loop/turn-reads.ts:15-22`).
 
 ## Runs
 
@@ -283,3 +288,11 @@
 - Also: skills write refusals and `skills-changed` rows, web tool schemas, core Cloud setting codec, wire `EStepEnd` and rotation state, sdk `stop()`; removed sdk `LoopTurnRunner` and core `SESSION_VIEW_VERSION`.
 - No drift: control, host, models, bun-test-incremental.
 - Possible bugs: `bun-test-incremental run` still fails; `web_fetch` cache hit drops the selector note; sdk `engines.node` `>=20`; protocol allows `button` on `drag`, but the Mac app always drags with the left button.
+
+### 2026-12-23
+
+- 26 h, 21 commits (left out README-only #3862), 15 changed directories. Rotation: `commands`, `packages/agent` (N is 51).
+- #3887 corrects 9 READMEs: sdk `node:sqlite` store, sink cursor condition and store exports; host `NotifyDispatch` moments; commands turn wait; control `threadOwnerOf` handle; wire `surface`; agent `TurnDeps.dispatch` and the 5000 ms hook budget.
+- Bloat: client and core helpers with no outside consumer, the second list of command names, the second sessions client-slot rule, sdk mirror-script details. Split the long sdk Owns bullet.
+- No drift: protocol, models, model-runtime, bun-test-incremental, crew, memory, routines.
+- Possible bugs: `bun-test-incremental run` still fails; protocol `button` on `drag` has no effect; a bare `/rename` with no suggestion throws a plain `Error` (`commands/src/rename/control.ts:16`); sdk `engines.node` `>=20`.

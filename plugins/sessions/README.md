@@ -8,7 +8,6 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 - Seven tools: `send_message`, `archive_session`, `spawn_session`, `spawn_teammate`,
   `list_sessions`, `list_projects` and `list_teammates`.
 - The `plan` view, which folds the plan tasks the model keeps for its turn.
-- `nestPeers`, which builds the tree of teammates under each spawner.
 - The `sessions.peers` prompt fragment. It tells the main thread what `spawn_session` and
   `spawn_teammate` create, and to ask for a report in the brief. In a session that another session
   started, it names the spawner, which is not the owner. That session reports the outcome to the
@@ -17,6 +16,7 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 ## Does not own
 
 - The session store and the sandbox of a spawned session. The `PodSessions` port owns them.
+- The `nestPeers` tree of teammates under each spawner. `@dltech/atlas-core` owns it, and the client tier re-exports it.
 - Stopping a session. The operator does that.
 - The title of a session. The `rename` command sets it (`@dltech/atlas-native-commands`).
 
@@ -105,7 +105,6 @@ definePlugin({
   operator's, and the refusal names the tools that list ids.
 - `archive_session` archives only a session this one spawned: a teammate or a `spawn_session`
   session. Any other session is refused. A session that is still working is archived too, and its turn stops.
-- Pass `{ hooks: [] }` as the client slot. This package exports no client slot object.
 
 ## See also
 
