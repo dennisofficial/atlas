@@ -5,6 +5,30 @@ import { RuntimeBusyError, RuntimeLeaseLostError } from '../../runtime'
 import { type Backend, captured, draft, eventOf, sleep, threadOf } from './backends'
 
 export const claimTests = (backend: Backend): void => {
+  test('reads rows after a log sequence without reading from the start', async () => {
+    const runtime = backend.make()
+    const thread = threadOf(`${backend.name}-after`)
+    try {
+      const lease = await runtime.claim(thread)
+      await lease.append({
+        events: [
+          eventOf({ threadId: thread, seq: 1, text: 'one' }),
+          eventOf({ threadId: thread, seq: 2, text: 'two' }),
+          eventOf({ threadId: thread, seq: 3, text: 'three' }),
+        ],
+        consumed: [],
+      })
+      await lease.release()
+      const after = await runtime.loadAfter?.(thread, 1)
+      expect(after?.map((row) => (row as { seq: number }).seq)).toEqual([2, 3])
+      const limited = await runtime.loadAfter?.(thread, 1, 1)
+      expect(limited?.map((row) => (row as { seq: number }).seq)).toEqual([2])
+      expect(await runtime.loadAfter?.(thread, 3)).toEqual([])
+    } finally {
+      await runtime.close()
+    }
+  })
+
   test('keeps threads isolated', async () => {
     const runtime = backend.make()
     const left = threadOf(`${backend.name}-isolated-left`)

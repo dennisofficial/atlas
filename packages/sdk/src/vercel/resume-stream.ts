@@ -2,105 +2,54 @@ import { readUIMessageStream, UI_MESSAGE_STREAM_HEADERS } from 'ai'
 import type { UIMessage, UIMessageChunk } from 'ai'
 
 import { SdkInputError } from '../errors'
-import { advanceMessageIdentity, startOfStream, type MessageIdentity } from '../message-identity'
-import { logPrefixStream } from './live-stream'
-import type { UiStreamOptions } from './ui-stream'
+import { iteratorOf } from './event-iterator'
+import { projectorOf, type ProjectedChunk, type ProjectionAnchor } from './projector'
+import {
+  parseResumeToken,
+  projectionFingerprintOf,
+  resumeTokenOf,
+  type ResumeToken,
+} from './resume-token'
+import { rowHashOf } from './row-hash'
+import type { UiStreamOptions } from './ui-chunks'
+
+export type { ResumeToken } from './resume-token'
 
 /** The events of one stream in log order, such as `eventSource({ stored, live })`. */
 export type ResumableUiSource = AsyncIterable<{ type: string }>
 
-const OPENING_MESSAGE_ID = 'atlas-stream-start'
-
 export type ResumableUiStreamOptions = UiStreamOptions & {
-  /** The resume point the page sent back: the stream starts again at the message that began there. */
-  resumeFrom?: number | undefined
+  /** The resume token the page sent back: the stream starts again at the message that began there. */
+  resumeFrom?: ResumeToken | undefined
+  /** A string that changes when the consumer's own `redact` or option functions change. */
+  projectionKey?: string | undefined
 }
 
-/** One UI message chunk and the position of the message it belongs to, which is also its SSE `id:`. */
-export type ResumableUiChunk = { chunk: UIMessageChunk; resumeFrom: number }
+/** One UI message chunk and the token of the message it belongs to, which is also its SSE `id:`. */
+export type ResumableUiChunk = { chunk: UIMessageChunk; resumeFrom: ResumeToken }
 
-/** The messages a reload draws, and the resume point its page sends back. */
-export type ResumePoint = { messages: UIMessage[]; resumeFrom: number }
+/** The messages a reload draws, and the resume token its page sends back. */
+export type ResumePoint = { messages: UIMessage[]; resumeFrom: ResumeToken }
 
-const positionOf = (value: string | null): number => {
-  if (value === null || value.trim() === '') return 0
-  const position = Number(value)
-  return Number.isSafeInteger(position) && position >= 0 ? position : 0
+/** The token a request asks for: the `Last-Event-ID` header, else the `resumeFrom` query parameter. */
+export const resumeFromOf = (request: Request): ResumeToken | undefined => {
+  const value =
+    request.headers.get('last-event-id') ?? new URL(request.url).searchParams.get('resumeFrom')
+  return value === null || value.trim() === '' ? undefined : value
 }
 
-/**
- * The resume point a request asks for: the `Last-Event-ID` header, else the `resumeFrom` query
- * parameter. A missing or malformed value gives `0`, which replays the whole stream.
- */
-export const resumeFromOf = (request: Request): number =>
-  positionOf(
-    request.headers.get('last-event-id') ?? new URL(request.url).searchParams.get('resumeFrom'),
-  )
-
-const resumeFromOption = (resumeFrom: number | undefined): number => {
-  if (resumeFrom === undefined) return 0
-  if (!Number.isSafeInteger(resumeFrom) || resumeFrom < 0)
-    throw new SdkInputError(
-      `resumeFrom must be a non-negative chunk position, and this is ${String(resumeFrom)}`,
-    )
-  return resumeFrom
+const cursorOf = (item: { type: string }): number | undefined => {
+  const seq = (item as { seq?: unknown }).seq
+  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0 ? seq : undefined
 }
 
-const prefixStableChunks = (args: {
-  events: ResumableUiSource
-  options: UiStreamOptions
-}): ReadableStream<UIMessageChunk> => {
-  if (Array.isArray(args.events))
-    throw new SdkInputError(
-      'a resumable stream needs the event log as an async iterable, such as eventSource({ stored, live }); an array of thread rows is not resumable',
-    )
-  let opened = false
-  return logPrefixStream(args.events, args.options).pipeThrough(
-    new TransformStream<UIMessageChunk, UIMessageChunk>({
-      transform(chunk, controller) {
-        if (!opened && (chunk.type !== 'start' || chunk.messageId === undefined))
-          controller.enqueue({ type: 'start', messageId: OPENING_MESSAGE_ID })
-        opened = true
-        controller.enqueue(
-          chunk.type === 'error'
-            ? { type: 'message-metadata', messageMetadata: { error: chunk.errorText } }
-            : chunk,
-        )
-      },
-    }),
-  )
-}
-
-const numberedChunks = (args: {
-  source: ReadableStream<UIMessageChunk>
-  resumeFrom: number
-}): ReadableStream<ResumableUiChunk> => {
-  let identity: MessageIdentity = startOfStream()
-  let position = -1
-  return args.source.pipeThrough(
-    new TransformStream<UIMessageChunk, ResumableUiChunk>({
-      transform(chunk, controller) {
-        position += 1
-        identity = advanceMessageIdentity({ identity, chunk, position })
-        if (position < args.resumeFrom) return
-        controller.enqueue({ chunk, resumeFrom: identity.resumeFrom })
-      },
-    }),
-  )
-}
-
-/**
- * Turn a whole event log into AI SDK UI chunks that each carry the position where their message
- * began. A reconnect passes that position back as `resumeFrom` and gets the message again from its
- * start, which is the replay `useChat` and `readUIMessageStream` already understand.
- */
-export const resumableUIMessageStream = (
-  events: ResumableUiSource,
-  options: ResumableUiStreamOptions = {},
-): ReadableStream<ResumableUiChunk> => {
-  const resumeFrom = resumeFromOption(options.resumeFrom)
-  return numberedChunks({ source: prefixStableChunks({ events, options }), resumeFrom })
-}
+const tokenOfEntry = (args: { entry: ProjectedChunk; fingerprint: string }): ResumeToken =>
+  resumeTokenOf({
+    position: args.entry.anchor.position,
+    rowCursor: args.entry.anchor.rowCursor,
+    anchorHash: args.entry.anchor.rowHash,
+    fingerprint: args.fingerprint,
+  })
 
 const encodedFrames = (stream: ReadableStream<ResumableUiChunk>): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder()
@@ -117,6 +66,78 @@ const encodedFrames = (stream: ReadableStream<ResumableUiChunk>): ReadableStream
   )
 }
 
+const checkedResume = (args: {
+  resumeFrom: ResumeToken | undefined
+  fingerprint: string
+}): ProjectionAnchor | undefined => {
+  const parsed = parseResumeToken(args.resumeFrom)
+  if (parsed === undefined || parsed.fingerprint !== args.fingerprint) return undefined
+  if (parsed.position === 0 && parsed.rowCursor === 0) return undefined
+  return { position: parsed.position, rowCursor: parsed.rowCursor, rowHash: parsed.anchorHash }
+}
+
+/**
+ * Turn a whole event log into AI SDK UI chunks that each carry the token of the message they belong
+ * to. A reconnect passes that token back and gets the message again from its start, which is the
+ * replay `useChat` and `readUIMessageStream` already understand.
+ */
+export const resumableUIMessageStream = (
+  events: ResumableUiSource,
+  options: ResumableUiStreamOptions = {},
+): ReadableStream<ResumableUiChunk> => {
+  if (Array.isArray(events))
+    throw new SdkInputError(
+      'a resumable stream needs the event log as an async iterable, such as eventSource({ stored, live }); an array of thread rows is not resumable',
+    )
+  const fingerprint = projectionFingerprintOf({
+    options,
+    projectionKey: options.projectionKey,
+  })
+  const from = checkedResume({ resumeFrom: options.resumeFrom, fingerprint })
+  const projector = projectorOf({ options, metadataErrors: true })
+  const iterator = iteratorOf(events)
+  let cancelled = false
+  return new ReadableStream<ResumableUiChunk>({
+    async start(controller) {
+      const held: ResumableUiChunk[] = []
+      let started = from === undefined
+      try {
+        while (!cancelled) {
+          const next = await iterator.next()
+          if (next.done === true) break
+          for (const entry of projector.push(next.value, cursorOf(next.value))) {
+            const item = { chunk: entry.chunk, resumeFrom: tokenOfEntry({ entry, fingerprint }) }
+            if (started) {
+              controller.enqueue(item)
+              continue
+            }
+            if (
+              from !== undefined &&
+              entry.anchor.position === from.position &&
+              entry.anchor.rowCursor === from.rowCursor &&
+              entry.anchor.rowHash === from.rowHash
+            ) {
+              started = true
+              controller.enqueue(item)
+              continue
+            }
+            held.push(item)
+          }
+        }
+        if (cancelled) return
+        if (!started) for (const item of held) controller.enqueue(item)
+        controller.close()
+      } catch (error) {
+        controller.error(error)
+      }
+    },
+    async cancel() {
+      cancelled = true
+      await iterator.return?.()
+    },
+  })
+}
+
 /** The resumable stream as a ready `Response`, one `id:` frame per chunk and a final `[DONE]`. */
 export const resumableUIMessageStreamResponse = (
   events: ResumableUiSource,
@@ -126,7 +147,7 @@ export const resumableUIMessageStreamResponse = (
     headers: UI_MESSAGE_STREAM_HEADERS,
   })
 
-const messagesOfChunks = async (chunks: readonly UIMessageChunk[]): Promise<UIMessage[]> => {
+export const messagesOfChunks = async (chunks: readonly UIMessageChunk[]): Promise<UIMessage[]> => {
   const stream = new ReadableStream<UIMessageChunk>({
     start(controller) {
       for (const chunk of chunks) controller.enqueue(chunk)
@@ -142,30 +163,39 @@ const messagesOfChunks = async (chunks: readonly UIMessageChunk[]): Promise<UIMe
   return messages
 }
 
-const readChunks = async (
-  source: ReadableStream<UIMessageChunk>,
-): Promise<{ chunks: UIMessageChunk[]; identity: MessageIdentity }> => {
+const readChunks = async (args: {
+  events: ResumableUiSource
+  options: UiStreamOptions
+}): Promise<{ chunks: UIMessageChunk[]; anchor: ProjectionAnchor }> => {
+  const projector = projectorOf({ options: args.options, metadataErrors: true })
   const chunks: UIMessageChunk[] = []
-  let identity = startOfStream()
-  let position = -1
-  const reader = source.getReader()
-  for (;;) {
-    const next = await reader.read()
-    if (next.done === true) return { chunks, identity }
-    position += 1
-    identity = advanceMessageIdentity({ identity, chunk: next.value, position })
-    chunks.push(next.value)
+  let anchor: ProjectionAnchor = { position: 0, rowCursor: 0, rowHash: rowHashOf(undefined) }
+  for await (const item of args.events) {
+    const entries = projector.push(item, cursorOf(item))
+    for (const entry of entries) {
+      chunks.push(entry.chunk)
+      anchor = entry.anchor
+    }
   }
+  return { chunks, anchor }
 }
 
 /**
- * Read a finite log to its end and return the messages a reload draws, plus the start of the last
+ * Read a finite log to its end and return the messages a reload draws, plus the token of the last
  * one: the page shows `messages` and reconnects with `resumeFrom`, which replaces that last message.
  */
 export const resumePointOf = async (
   events: ResumableUiSource,
-  options: UiStreamOptions = {},
+  options: UiStreamOptions & { projectionKey?: string | undefined } = {},
 ): Promise<ResumePoint> => {
-  const { chunks, identity } = await readChunks(prefixStableChunks({ events, options }))
-  return { messages: await messagesOfChunks(chunks), resumeFrom: identity.resumeFrom }
+  const { chunks, anchor } = await readChunks({ events, options })
+  return {
+    messages: await messagesOfChunks(chunks),
+    resumeFrom: resumeTokenOf({
+      position: anchor.position,
+      rowCursor: anchor.rowCursor,
+      anchorHash: anchor.rowHash,
+      fingerprint: projectionFingerprintOf({ options, projectionKey: options.projectionKey }),
+    }),
+  }
 }

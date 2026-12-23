@@ -2,7 +2,7 @@ import { createUIMessageStreamResponse } from 'ai'
 import type { UIMessageChunk } from 'ai'
 
 import { projectChat, type ChatEntry } from './chat-projection'
-import { liveStream } from './live-stream'
+import { liveStream } from './projector'
 import {
   messageChunks,
   policyUserMessageChunkOf,

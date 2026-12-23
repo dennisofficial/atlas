@@ -41,7 +41,7 @@ export class MemoryChat<MESSAGE extends UIMessage> extends AbstractChat<MESSAGE>
 export const serverBytes = async (args: {
   rows: readonly RemoteStoredEvent[]
   options: UiStreamOptions
-  resumeFrom?: number | undefined
+  resumeFrom?: string | undefined
 }): Promise<Uint8Array> =>
   new Uint8Array(
     await resumableUIMessageStreamResponse(eventSource({ stored: args.rows }), {
@@ -105,7 +105,7 @@ export const storeServer = (args: {
 
 export const chatOf = (args: {
   fake: Fake
-  resumeFrom?: number | undefined
+  resumeFrom?: string | undefined
   messages?: UIMessage[] | undefined
 }): { chat: MemoryChat<UIMessage>; transport: ResumableChatTransport } => {
   const transport = new ResumableChatTransport({

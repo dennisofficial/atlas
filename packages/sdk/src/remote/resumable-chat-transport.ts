@@ -10,17 +10,17 @@ import { resumeChunks } from './resume-chunks'
 
 export type ResumableChatTransportOptions<UI_MESSAGE extends UIMessage> =
   HttpChatTransportInitOptions<UI_MESSAGE> & {
-    /** The resume point a reload read with `resumePointOf`, so its last message is replaced. */
-    resumeFrom?: number | undefined
+    /** The resume token a reload read with `resumePointOf`, so its last message is replaced. */
+    resumeFrom?: string | undefined
   }
 
 type ReconnectRequest = Awaited<ReturnType<PrepareReconnectToStreamRequest>>
 
 type HeaderInit = ConstructorParameters<typeof Headers>[0]
 
-const withResume = (headers: HeaderInit, resumeFrom: number): Headers => {
+const withResume = (headers: HeaderInit, resumeFrom: string): Headers => {
   const next = new Headers(headers)
-  next.set('Last-Event-ID', String(resumeFrom))
+  next.set('Last-Event-ID', resumeFrom)
   return next
 }
 
@@ -32,7 +32,7 @@ const withResume = (headers: HeaderInit, resumeFrom: number): Headers => {
 export class ResumableChatTransport<
   UI_MESSAGE extends UIMessage = UIMessage,
 > extends DefaultChatTransport<UI_MESSAGE> {
-  private readonly resume: { value: number | undefined }
+  private readonly resume: { value: string | undefined }
 
   constructor(options: ResumableChatTransportOptions<UI_MESSAGE> = {}) {
     const { resumeFrom, ...rest } = options
@@ -48,7 +48,7 @@ export class ResumableChatTransport<
     }
   }
 
-  get resumeFrom(): number | undefined {
+  get resumeFrom(): string | undefined {
     return this.resume.value
   }
 

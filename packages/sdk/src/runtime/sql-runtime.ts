@@ -72,9 +72,14 @@ const statementsOf = (args: { now: string; lockLease: string }) => ({
     VALUES (?, ?, ?) ON CONFLICT (thread_id, idempotency_key) DO NOTHING`,
   consumeInbox: `UPDATE ${RUNTIME_TABLE.inbox} SET consumed = 1
     WHERE thread_id = ? AND id = ? AND consumed = 0`,
+  readCheckpoint: `SELECT value FROM ${RUNTIME_TABLE.checkpoint} WHERE thread_id = ? AND name = ?`,
+  writeCheckpoint: `INSERT INTO ${RUNTIME_TABLE.checkpoint} (thread_id, name, value)
+    VALUES (?, ?, ?) ON CONFLICT (thread_id, name) DO UPDATE SET value = excluded.value`,
   pendingInbox: `SELECT id, body FROM ${RUNTIME_TABLE.inbox}
     WHERE thread_id = ? AND consumed = 0 ORDER BY id`,
   readLog: `SELECT body FROM ${RUNTIME_TABLE.event} WHERE thread_id = ? ORDER BY seq`,
+  readLogAfter: `SELECT body FROM ${RUNTIME_TABLE.event} WHERE thread_id = ? AND seq > ?
+    ORDER BY seq LIMIT ?`,
 })
 
 export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime => {
@@ -233,6 +238,17 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
     leaseMs,
     features: { idempotencyKey: true, discovery: true },
     jobs: jobLedger({ driver, boot }),
+    checkpoint: {
+      read: async (threadId, key) => {
+        await boot()
+        const row = await driver.get<{ value: string }>(sql.readCheckpoint, [threadId, key])
+        return row?.value
+      },
+      write: async (threadId, key, value) => {
+        await boot()
+        await driver.run(sql.writeCheckpoint, [threadId, key, value])
+      },
+    },
     claim: async (threadId) => {
       await boot()
       const token = crypto.randomUUID()
@@ -248,6 +264,11 @@ export const createSqlRuntime = (options: SqlRuntimeOptions): ObservableRuntime 
     load: async (threadId) => {
       await boot()
       const rows = await driver.all<LogRow>(sql.readLog, [threadId])
+      return rows.map((row) => JSON.parse(row.body) as unknown)
+    },
+    loadAfter: async (threadId, after, limit = 1000) => {
+      await boot()
+      const rows = await driver.all<LogRow>(sql.readLogAfter, [threadId, after, limit])
       return rows.map((row) => JSON.parse(row.body) as unknown)
     },
     enqueue: async (args) => {

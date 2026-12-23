@@ -5,7 +5,6 @@ import {
   appendBlock,
   closeBlock,
   closeMessage,
-  emptyState,
   openBlock,
   startMessage,
   type LiveState,
@@ -21,7 +20,6 @@ import {
   type UiStreamOptions,
 } from './ui-chunks'
 import { noticeChunkOf } from './stream-notice'
-import { iteratorOf } from './event-iterator'
 import { eventPolicyMarkOf } from '../event-policy-types'
 import { FINAL_ANSWER_TOOL_NAME } from '../controls'
 import { textStreamOf } from '../redact-stream'
@@ -40,7 +38,7 @@ const ASSISTANT_ROWS = new Set([
 
 type OutcomeRead = { status: string; runId?: string | undefined; message?: string | undefined }
 
-const outcomeOf = (item: { type: string }): OutcomeRead | undefined => {
+export const outcomeOf = (item: { type: string }): OutcomeRead | undefined => {
   const outcome = (item as { outcome?: Record<string, unknown> }).outcome
   if (outcome === undefined || typeof outcome.status !== 'string') return undefined
   return {
@@ -127,6 +125,7 @@ const handleChunk = (args: {
       return []
     }
     state.calls.add(callId)
+    state.opened.add(callId)
     state.known.set(callId, { name: chunk.name, input: chunk.input })
     return toolChunks({
       callId,
@@ -179,7 +178,26 @@ const handleChunk = (args: {
     : [...chunks, { type: kind === 'text' ? 'text-delta' : 'reasoning-delta', id, delta: text }]
 }
 
-const handle = (args: {
+/** Whether handling this item can open a new AI SDK message, so a snapshot may be worth taking. */
+export const mayStartMessage = (args: { state: LiveState; item: { type: string } }): boolean => {
+  const row = rowOf(asItem(args.item))
+  if (row !== undefined) {
+    if (!ASSISTANT_ROWS.has(row.type)) return false
+    if (row.type === 'assistant-said' && row.placeholder !== undefined) return false
+    return runIdOfRow(row) !== args.state.messageId
+  }
+  if (args.item.type === 'turn-end') {
+    const outcome = outcomeOf(args.item)
+    return outcome?.status === 'failed' && (outcome.runId ?? 'atlas') !== args.state.messageId
+  }
+  if (args.item.type === 'chunk') {
+    const runId = (args.item as { key?: { runId?: unknown } }).key?.runId
+    return typeof runId === 'string' && runId !== args.state.messageId
+  }
+  return false
+}
+
+export const handle = (args: {
   state: LiveState
   item: { type: string }
   options: UiStreamOptions
@@ -247,48 +265,3 @@ const handle = (args: {
     ...handleChunk({ state: args.state, item, options: args.options, stream: args.stream }),
   ]
 }
-
-const projectedStream = (args: {
-  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>
-  options: UiStreamOptions
-  flushAtEnd: boolean
-}): ReadableStream<UIMessageChunk> => {
-  const { options } = args
-  const state = emptyState()
-  const stream = textStreamOf(options.redact)
-  const iterator = iteratorOf(args.events)
-  let cancelled = false
-  return new ReadableStream<UIMessageChunk>({
-    async start(controller) {
-      const emit = (chunks: readonly UIMessageChunk[]): void => {
-        for (const chunk of chunks) controller.enqueue(chunk)
-      }
-      try {
-        while (!cancelled) {
-          const next = await iterator.next()
-          if (next.done === true) break
-          emit(handle({ state, item: next.value, options, stream }))
-        }
-        if (args.flushAtEnd) emit(handle({ state, item: { type: 'turn-end' }, options, stream }))
-        controller.close()
-      } catch (error) {
-        controller.error(error)
-      }
-    },
-    async cancel() {
-      cancelled = true
-      await iterator.return?.()
-    },
-  })
-}
-
-/** Map a live event iterable to UI message chunks, ending when the iterable ends. */
-export const liveStream = (
-  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
-  options: UiStreamOptions,
-): ReadableStream<UIMessageChunk> => projectedStream({ events, options, flushAtEnd: true })
-
-export const logPrefixStream = (
-  events: AsyncIterable<{ type: string }> | Iterable<{ type: string }>,
-  options: UiStreamOptions,
-): ReadableStream<UIMessageChunk> => projectedStream({ events, options, flushAtEnd: false })

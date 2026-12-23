@@ -107,6 +107,7 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
           events:
             'The stored events as a finite async iterable, such as `eventSource({ stored })`. An array of thread rows throws `SdkInputError`.',
           options: 'What to include and the redactor: pass the same options as the stream route.',
+          projectionKey: 'A string that changes when your own `redact` or option function changes.',
         },
         summary:
           'Read a finite log to its end and return the messages a reload draws, plus the start of the last one: the page shows `messages` and reconnects with `resumeFrom`, which replaces that last message.',
@@ -251,3 +252,5 @@ export const streamGroups: readonly ReferenceGroupProse[] = [
     ],
   },
 ]
+
+export { resumeTokenGroups } from './reference-prose-resume-token'

@@ -133,8 +133,8 @@ export type Agent<T = unknown> = {
   on<K extends AgentEvent['type']>(kind: K, listener: (event: AgentEventOf<K>) => void): () => void
   /** Read the live event stream. It never ends on its own. */
   events(): AsyncIterable<AgentEvent>
-  /** Read the stored record of the thread. */
-  history(): Promise<readonly RecordEvent[]>
+  /** Read the stored record of the thread: the whole suffix past `after`, however many pages it takes. */
+  history(options?: { after?: number | undefined }): Promise<readonly RecordEvent[]>
   /** Read the text of the last assistant message, or `undefined`. */
   lastText(): Promise<string | undefined>
   /** The redactor the agent was built with, if any. */

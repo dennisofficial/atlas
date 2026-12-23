@@ -1,5 +1,6 @@
 import type { EventPolicy } from '../event-policy'
 import type { Redact } from '../redact'
+import type { RuntimeCheckpoint } from '../runtime'
 import type { EventTruncationOptions } from '../truncate'
 import type { RemoteAuth, DurableLogRow, RemoteFetch } from './types'
 
@@ -9,8 +10,28 @@ export type DurableEventSinkOptions = RemoteAuth &
     url: string
     /** One live stream: a thread id or a run id. */
     streamId: string
-    /** The agent whose durable log is the record. Its `history()` rows are what the server must keep. */
-    agent: { history(): Promise<readonly DurableLogRow[]> }
+    /**
+     * A stable name for this receiver when its acknowledgement should survive a URL change. The
+     * default checkpoint key is the URL, so two sinks to different URLs never share a cursor.
+     */
+    sinkId?: string | undefined
+    /**
+     * The agent whose durable log is the record. Its `history({ after })` rows are what to keep, and
+     * a runtime with `checkpoint` keeps the acknowledged cursor next to that same log.
+     */
+    agent: {
+      history(options?: { after?: number | undefined }): Promise<readonly DurableLogRow[]>
+      runtime?: { checkpoint?: RuntimeCheckpoint | undefined } | undefined
+    }
+    /** The `seq` the sink starts after. Defaults to the checkpoint, then `0`. */
+    startCursor?: number | undefined
+    /** Keep the acknowledged cursor yourself instead of in the agent's runtime. */
+    checkpoint?:
+      | {
+          read(): Promise<number | undefined>
+          write(cursor: number): Promise<void>
+        }
+      | undefined
     /** Withhold, summarise or keep each sensitive field. It applies to a resent row too. */
     policy?: EventPolicy | undefined
     /** Rewrite each row before it is queued. */

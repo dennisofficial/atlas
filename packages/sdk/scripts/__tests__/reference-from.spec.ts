@@ -106,7 +106,7 @@ describe('generateReferenceFrom', () => {
 
   test('reads the SDK entry points', () => {
     const files = sdkEntryFiles()
-    expect(files.length).toBe(11)
+    expect(files.length).toBe(14)
     expect(files[0]?.endsWith('packages/sdk/src/index.ts')).toBe(true)
     expect(files.some((file) => file.endsWith('packages/sdk/src/workflow/index.ts'))).toBe(true)
     expect(files.some((file) => file.endsWith('packages/sdk/src/sandbox/index.ts'))).toBe(true)

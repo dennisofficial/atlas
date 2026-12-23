@@ -77,6 +77,12 @@ export type JobLedger = {
   read(jobId: string): Promise<JobRecord | undefined>
 }
 
+/** A runtime's own durable key/value rows, such as the cursor a durable sink has acknowledged. */
+export type RuntimeCheckpoint = {
+  read(threadId: string, key: string): Promise<string | undefined>
+  write(threadId: string, key: string, value: string): Promise<void>
+}
+
 export type AgentRuntime = {
   readonly kind: string
   readonly leaseMs: number
@@ -84,11 +90,19 @@ export type AgentRuntime = {
   readonly features?: RuntimeFeatures | undefined
   /** Durable job records. A runtime without them cannot make a step retry safe. */
   readonly jobs?: JobLedger | undefined
+  /** Durable key/value rows that live and die with this runtime's log. */
+  readonly checkpoint?: RuntimeCheckpoint | undefined
   inspect?(threadId: string): Promise<RuntimeSnapshot>
   /** List threads with unfinished work and no live owner in thread ID order. */
   discover?(query?: DiscoveryQuery): Promise<DiscoveryPage>
   claim(threadId: string): Promise<RuntimeLease>
   load(threadId: string): Promise<readonly unknown[]>
+  /** Read rows after a log sequence, oldest first. A runtime without it falls back to `load`. */
+  loadAfter?(
+    threadId: string,
+    after: number,
+    limit?: number | undefined,
+  ): Promise<readonly unknown[]>
   enqueue(args: EnqueueArgs): Promise<number>
   close(): Promise<void>
 }

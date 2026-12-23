@@ -274,21 +274,22 @@ The schema is checked again on read. A stored result that no longer matches `out
 
 A store holds a thread log. A runtime adds the two things a store cannot express: a durable inbox, so a producer records work before any worker exists, and one writer per thread, so two workers cannot both run the same turn. Implement `AgentRuntime` when you already have a database or a service that can do both atomically. The [SDK reference](https://docs.byatlas.io/sdk/reference) lists every member and its type.
 
-| Member                            | What it must do                                                                                       |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `claim`                           | Return a `RuntimeLease` for this worker in one atomic step, or throw `RuntimeBusyError`.              |
-| `lease.release`                   | Release only this lease, never the lock a later worker acquired.                                      |
-| `lease.readMark` and `lease.mark` | Optional: read and save or clear a `LifecycleMark` while the lease is valid.                          |
-| `lease.append`                    | Write the events and mark the consumed inbox ids in one transaction.                                  |
-| `lease.renew`                     | Extend the reservation, or throw `RuntimeLeaseLostError`.                                             |
-| `lease.pending`                   | List unconsumed `RuntimeInput` values (id and draft), oldest first.                                   |
-| `lease.discard`                   | Mark the selected inbox entries consumed without running them.                                        |
-| `enqueue`                         | Persist one input and return its id; ids rise within a thread.                                        |
-| `features`                        | Optional: declare `idempotencyKey` and `discovery` when the runtime can keep those promises.          |
-| `discover`                        | Optional: list threads with no live lease that are ready for recovery, paging by thread id.           |
-| `load`                            | Return the thread's stored rows in order.                                                             |
-| `inspect`                         | Optional: return a `RuntimeSnapshot` with rows, lease state, pending count and lifecycle information. |
-| `close`                           | Release whatever the runtime opened.                                                                  |
+| Member                            | What it must do                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `claim`                           | Return a `RuntimeLease` for this worker in one atomic step, or throw `RuntimeBusyError`.                                 |
+| `lease.release`                   | Release only this lease, never the lock a later worker acquired.                                                         |
+| `lease.readMark` and `lease.mark` | Optional: read and save or clear a `LifecycleMark` while the lease is valid.                                             |
+| `lease.append`                    | Write the events and mark the consumed inbox ids in one transaction.                                                     |
+| `lease.renew`                     | Extend the reservation, or throw `RuntimeLeaseLostError`.                                                                |
+| `lease.pending`                   | List unconsumed `RuntimeInput` values (id and draft), oldest first.                                                      |
+| `lease.discard`                   | Mark the selected inbox entries consumed without running them.                                                           |
+| `enqueue`                         | Persist one input and return its id; ids rise within a thread.                                                           |
+| `features`                        | Optional: declare `idempotencyKey` and `discovery` when the runtime can keep those promises.                             |
+| `discover`                        | Optional: list threads with no live lease that are ready for recovery, paging by thread id.                              |
+| `load`                            | Return the thread's stored rows in order.                                                                                |
+| `checkpoint`                      | Optional `RuntimeCheckpoint`: durable key/value rows beside the log, such as the cursor a durable sink has acknowledged. |
+| `inspect`                         | Optional: return a `RuntimeSnapshot` with rows, lease state, pending count and lifecycle information.                    |
+| `close`                           | Release whatever the runtime opened.                                                                                     |
 
 The agent relies on these rules:
 - `claim` either reserves the thread for the caller or throws. A runtime that cannot do that in one step is not ready to be an `AgentRuntime`.

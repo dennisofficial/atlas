@@ -14,10 +14,16 @@ import { truncateGroups } from './reference-prose-truncate'
 import { eventPolicyGroups } from './reference-prose-event-policy'
 import { sandboxGroups } from './reference-prose-sandbox'
 import { storeGroups } from './reference-prose-stores'
-import { streamGroups } from './reference-prose-stream'
+import { streamGroups, resumeTokenGroups } from './reference-prose-stream'
 import { coreToolGroups, toolsPageGroups } from './reference-prose-tools'
 import type { ReferenceGroupProse } from './reference-prose-types'
 import { testingGroups } from './reference-prose-testing'
+import {
+  postgresStoreGroups,
+  resumeStoreGroups,
+  sqliteStoreGroups,
+  streamStoreGroups,
+} from './reference-prose-stream-store'
 import { toolPartGroups } from './reference-prose-tool-parts'
 import { toolShapeGroups } from './reference-prose-tool-shapes'
 import { vercelGroups } from './reference-prose-vercel'
@@ -43,6 +49,7 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
       ...coreToolGroups,
       ...storeGroups,
       ...eventPolicyGroups,
+      ...resumeTokenGroups,
     ],
   },
   {
@@ -91,7 +98,13 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     slug: 'reference-remote',
     title: 'Remote',
     source: 'packages/sdk/src/remote/index.ts',
-    groups: [...remoteGroups, ...remoteTailGroups, ...durableSinkGroups, ...truncateGroups],
+    groups: [
+      ...remoteGroups,
+      ...remoteTailGroups,
+      ...durableSinkGroups,
+      ...truncateGroups,
+      ...resumeStoreGroups,
+    ],
   },
   {
     slug: 'reference-folder',
@@ -110,6 +123,24 @@ export const sdkReferencePages: readonly SdkReferencePage[] = [
     title: 'Testing',
     source: 'packages/sdk/src/testing/index.ts',
     groups: testingGroups,
+  },
+  {
+    slug: 'reference-store',
+    title: 'Stream store',
+    source: 'packages/sdk/src/streams/index.ts',
+    groups: streamStoreGroups,
+  },
+  {
+    slug: 'reference-store-sqlite',
+    title: 'SQLite stream store',
+    source: 'packages/sdk/src/streams/sqlite.ts',
+    groups: sqliteStoreGroups,
+  },
+  {
+    slug: 'reference-store-postgres',
+    title: 'Postgres stream store',
+    source: 'packages/sdk/src/streams/postgres.ts',
+    groups: postgresStoreGroups,
   },
 ]
 

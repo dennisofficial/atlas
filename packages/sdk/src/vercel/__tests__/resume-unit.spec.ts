@@ -11,6 +11,7 @@ import {
   resumePointOf,
 } from '../resume-stream'
 import { assistant, framesOf, messagesOf, turnEnd, user } from './resume-fixture'
+import { parseResumeToken } from '../resume-token'
 
 const advance = (chunks: readonly UIMessageChunk[]): number[] => {
   let identity = startOfStream()
@@ -68,35 +69,34 @@ describe('resumeFromOf', () => {
     new Request(url, { headers })
 
   test('reads the Last-Event-ID header first', () => {
+    const token = 'a1.12.9.abcdef12'
     expect(
-      resumeFromOf(request('https://x.test/stream?resumeFrom=4', { 'Last-Event-ID': '9' })),
-    ).toBe(9)
+      resumeFromOf(
+        request('https://x.test/stream?resumeFrom=a1.4.0.abcdef12', { 'Last-Event-ID': token }),
+      ),
+    ).toBe(token)
   })
 
   test('falls back to the resumeFrom query parameter', () => {
-    expect(resumeFromOf(request('https://x.test/stream?resumeFrom=7'))).toBe(7)
-    expect(resumeFromOf(request('https://x.test/stream?resumeFrom=0'))).toBe(0)
+    expect(resumeFromOf(request('https://x.test/stream?resumeFrom=a1.7.0.abcdef12'))).toBe(
+      'a1.7.0.abcdef12',
+    )
+    expect(resumeFromOf(request('https://x.test/stream?resumeFrom=a1.0.0.abcdef12'))).toBe(
+      'a1.0.0.abcdef12',
+    )
   })
 
-  test('a missing or malformed value replays everything', () => {
-    for (const url of [
-      'https://x.test/stream',
-      'https://x.test/stream?resumeFrom=',
-      'https://x.test/stream?resumeFrom=abc',
-      'https://x.test/stream?resumeFrom=-3',
-      'https://x.test/stream?resumeFrom=1.5',
-    ])
-      expect(resumeFromOf(request(url))).toBe(0)
-    expect(resumeFromOf(request('https://x.test/stream', { 'Last-Event-ID': 'nope' }))).toBe(0)
+  test('a missing value is no resume request', () => {
+    for (const url of ['https://x.test/stream', 'https://x.test/stream?resumeFrom='])
+      expect(resumeFromOf(request(url))).toBeUndefined()
   })
 })
 
 describe('resumableUIMessageStream', () => {
-  test('refuses a negative or non-integer resumeFrom', () => {
-    for (const resumeFrom of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])
-      expect(() => resumableUIMessageStream(eventSource({ stored: [] }), { resumeFrom })).toThrow(
-        SdkInputError,
-      )
+  test('replays the whole stream for a token that does not parse', async () => {
+    const rows = [assistant(1, 'one')]
+    const all = await framesOf({ rows })
+    expect(await framesOf({ rows, resumeFrom: 'nope' })).toEqual(all)
   })
 
   test('refuses an array of thread rows, whose projection is not prefix-stable', () => {
@@ -117,6 +117,20 @@ describe('resumableUIMessageStream', () => {
     expect(await framesOf({ rows, resumeFrom: checkpoint.id })).toEqual(all.slice(index))
   })
 
+  test('replays the whole stream for a token ahead of the log', async () => {
+    const rows = [assistant(1, 'one'), assistant(2, 'two', 'r2')]
+    const all = await framesOf({ rows })
+    const fingerprint = parseResumeToken(all[0]?.id)?.fingerprint ?? ''
+    expect(await framesOf({ rows, resumeFrom: `a1.999.999.${fingerprint}` })).toEqual(all)
+  })
+
+  test('replays the whole stream for a token whose anchor is not in the log', async () => {
+    const rows = [assistant(1, 'one'), assistant(2, 'two', 'r2')]
+    const all = await framesOf({ rows })
+    const fingerprint = parseResumeToken(all[0]?.id)?.fingerprint ?? ''
+    expect(await framesOf({ rows, resumeFrom: `a1.5.1.${fingerprint}` })).toEqual(all)
+  })
+
   test('answers with the UI message stream headers and a final DONE', async () => {
     const response = resumableUIMessageStreamResponse(eventSource({ stored: [] }))
     expect(response.headers.get('x-vercel-ai-ui-message-stream')).toBe('v1')
@@ -134,21 +148,22 @@ describe('resumePointOf', () => {
     const lastStart = frames.findIndex(
       (frame) => frame.chunk.type === 'start' && frame.chunk.messageId === 'r2',
     )
-    expect(point.resumeFrom).toBe(lastStart)
+    expect(parseResumeToken(point.resumeFrom)?.position).toBe(lastStart)
     expect(point.messages).toEqual(await messagesOf(frames))
   })
 
-  test('returns no messages and zero for a log that draws nothing', async () => {
-    expect(await resumePointOf(eventSource({ stored: [] }))).toEqual({
-      messages: [],
-      resumeFrom: 0,
-    })
+  test('returns no messages and a zero token for a log that draws nothing', async () => {
+    const point = await resumePointOf(eventSource({ stored: [] }))
+    expect(point.messages).toEqual([])
+    expect(parseResumeToken(point.resumeFrom)?.position).toBe(0)
   })
 
   test('draws nothing for a user message that waits for its first reply', async () => {
-    expect(
-      await resumePointOf(eventSource({ stored: [user(1)] }), { includeUserMessages: true }),
-    ).toEqual({ messages: [], resumeFrom: 0 })
+    const point = await resumePointOf(eventSource({ stored: [user(1)] }), {
+      includeUserMessages: true,
+    })
+    expect(point.messages).toEqual([])
+    expect(parseResumeToken(point.resumeFrom)?.position).toBe(0)
   })
 
   test('opens a message with a fixed id when the log draws a part before any start', async () => {

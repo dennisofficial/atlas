@@ -6,6 +6,8 @@ export type LiveState = {
   count: number
   streamed: Map<'text' | 'reasoning', string[]>
   calls: Set<string>
+  /** The calls the current AI SDK message opened, so an output it did not open re-emits its input. */
+  opened: Set<string>
   known: Map<string, { name: string; input: unknown }>
   finish: Set<string>
   pending: UIMessageChunk[]
@@ -13,12 +15,60 @@ export type LiveState = {
   errored: boolean
 }
 
+/** `LiveState` as plain JSON, so a projector can be put in a store and restored from it. */
+export type LiveStateData = {
+  messageId: string | undefined
+  block: { id: string; kind: 'text' | 'reasoning' } | undefined
+  count: number
+  streamed: Array<['text' | 'reasoning', string[]]>
+  calls: string[]
+  opened?: string[] | undefined
+  known: Array<[string, { name: string; input: unknown }]>
+  finish: string[]
+  pending: UIMessageChunk[]
+  failure: string | undefined
+  errored: boolean
+}
+
+const plainOf = (state: LiveState): LiveStateData => ({
+  messageId: state.messageId,
+  block: state.block,
+  count: state.count,
+  streamed: [...state.streamed.entries()],
+  calls: [...state.calls],
+  opened: [...state.opened],
+  known: [...state.known.entries()],
+  finish: [...state.finish],
+  pending: state.pending,
+  failure: state.failure,
+  errored: state.errored,
+})
+
+const stateOf = (data: LiveStateData): LiveState => ({
+  messageId: data.messageId,
+  block: data.block,
+  count: data.count,
+  streamed: new Map(data.streamed),
+  calls: new Set(data.calls),
+  opened: new Set(data.opened ?? data.calls),
+  known: new Map(data.known),
+  finish: new Set(data.finish),
+  pending: data.pending,
+  failure: data.failure,
+  errored: data.errored,
+})
+
+export const dataOfState = (state: LiveState): LiveStateData => structuredClone(plainOf(state))
+
+export const stateOfData = (data: LiveStateData): LiveState => stateOf(structuredClone(data))
+
 export const emptyState = (): LiveState => ({
   messageId: undefined,
   block: undefined,
   count: 0,
   streamed: new Map(),
   calls: new Set(),
+  opened: new Set(),
   known: new Map(),
   finish: new Set(),
   pending: [],
@@ -77,6 +127,7 @@ export const startMessage = (state: LiveState, messageId: string): UIMessageChun
   const chunks = closeBlock(state)
   state.messageId = messageId
   state.streamed = new Map()
+  state.opened = new Set()
   return [...chunks, { type: 'start', messageId }, ...pending]
 }
 

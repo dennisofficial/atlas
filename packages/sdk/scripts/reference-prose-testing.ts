@@ -244,6 +244,17 @@ export const testingGroups: readonly ReferenceGroupProse[] = [
           stop: 'Stop reading. The agent keeps running.',
         },
       },
+      {
+        name: 'eventStoreContract',
+        summary:
+          'The conformance cases every `RemoteEventStore` must pass. Register them with your test runner to prove your own adapter.',
+        members: { makeStore: 'A function that returns a fresh store for each case.' },
+      },
+      {
+        name: 'EventStoreCase',
+        summary: 'One named conformance case and the function that asserts it.',
+        members: { name: 'The case name.', run: 'Run the case and throw on a failure.' },
+      },
     ],
   },
 ]

@@ -82,10 +82,17 @@ const agent = createAgent({
   threadId: streamId,
   analytics: false,
 })
+const cursors = new Map<string, number>()
 const sink = durableEventSink({
   url: 'https://app.example.com/api/agent/events',
   streamId,
   agent,
+  checkpoint: {
+    read: async () => cursors.get(streamId),
+    write: async (cursor) => {
+      cursors.set(streamId, cursor)
+    },
+  },
   fetch: async (input, init) =>
     store(input instanceof Request ? input : new Request(String(input), init)),
 })

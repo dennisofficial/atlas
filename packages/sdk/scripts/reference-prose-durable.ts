@@ -42,8 +42,14 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           ...authMembers,
           url: 'The absolute URL that receives the batches.',
           streamId: 'One live stream: a thread id or a run id.',
+          sinkId:
+            'A stable name for the receiver when the checkpoint must survive a URL change. The default checkpoint key is the URL.',
           agent:
-            'The agent whose durable log is the record. Its `history()` rows are what the server keeps.',
+            'The agent whose durable log is the record. Its `history()` rows are what the server keeps, and its runtime’s `checkpoint` keeps the acknowledged cursor.',
+          startCursor:
+            'The `seq` the sink starts after. Defaults to the checkpoint, then `0`; `0` resends the whole log and the row ids dedup it.',
+          checkpoint:
+            'Keep the acknowledged cursor yourself instead of in the agent runtime’s `checkpoint`. It is written only after the server accepts a batch.',
           policy:
             'Withhold, summarise or keep each sensitive field. It applies to a resent row too.',
           redact:
@@ -91,7 +97,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           failed: 'Attempts that failed and are being retried.',
           dropped:
             'Live events dropped because the buffer was full, or a stored event too large for one body. An oversized row leaves one `stream-error` marker with a stable id and that row’s log seq.',
-          cursor: 'The `seq` of the last durable row the server accepted.',
+          cursor: 'The `seq` of the last durable row the server accepted and the checkpoint holds.',
           pending: 'Durable rows the log holds after the cursor, which the sink has not sent yet.',
         },
       },
@@ -101,9 +107,10 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           'A sink that sends the agent’s durable log: it resends every row after a crash or an outage, and the server dedups on the row id.',
         members: {
           push: 'Hand it an agent event. A stamped log row only wakes the pump, because the log sends that row. The rest is a best-effort tail.',
-          flush: 'Sends the log and the queued tail now.',
+          flush:
+            'Sends the log and the queued tail now, then writes the checkpoint. It rejects when that write cannot be saved; the cursor stays pending and the next poll retries it.',
           close:
-            'Sends the tail, then stops retrying after `timeoutMs`. What is still unsent is in `stats()`.',
+            'Sends the tail, retries the pending checkpoint until `timeoutMs`, then stops retrying. It rejects when the checkpoint is still unsaved. What is still unsent is in `stats()`.',
           stats: 'Reads the counters, the cursor and the unsent rows.',
         },
       },

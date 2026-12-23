@@ -67,12 +67,25 @@ export const typeParameters = (declaration: ts.Declaration | undefined): string 
 const declares = (member: ts.Symbol, kind: ts.SyntaxKind): boolean =>
   (member.declarations ?? []).some((declaration) => hasModifier(declaration, kind))
 
+const PRIMITIVE_FLAGS =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.NumberLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.BigIntLike |
+  ts.TypeFlags.ESSymbolLike
+
+export const proseOf = (
+  members: Readonly<Record<string, string>> | undefined,
+  name: string,
+): string | undefined =>
+  members !== undefined && Object.hasOwn(members, name) ? members[name] : undefined
+
 export const visibleMembers = (args: {
   type: ts.Type
   owner: ts.Declaration | undefined
   checker: ts.TypeChecker
 }): readonly ts.Symbol[] =>
-  args.type.isUnion()
+  args.type.isUnion() || (args.type.flags & PRIMITIVE_FLAGS) !== 0
     ? []
     : args.checker.getPropertiesOfType(args.type).filter((member) => {
         if (member.name.startsWith('_')) return false
@@ -126,7 +139,7 @@ export const memberRows = (args: {
       code(member.name),
       code(text),
       (member.flags & ts.SymbolFlags.Optional) !== 0 ? 'no' : 'yes',
-      args.override[member.name] ?? documentationOf(member, args.checker),
+      proseOf(args.override, member.name) ?? documentationOf(member, args.checker),
     ] as const
   })
 
@@ -230,7 +243,7 @@ export const parameterRows = (args: {
         code(parameter.name),
         code(typeName(type, node, args.checker)),
         isOptionalParameter(parameter) ? 'no' : 'yes',
-        args.override?.[parameter.name] ?? documentationOf(parameter, args.checker),
+        proseOf(args.override, parameter.name) ?? documentationOf(parameter, args.checker),
       ],
     ]
   })

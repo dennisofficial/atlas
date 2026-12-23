@@ -8,6 +8,7 @@ export const RUNTIME_TABLE = {
   lifecycle: 'atlas_sdk_runtime_lifecycle',
   job: 'atlas_sdk_runtime_job',
   jobBoundary: 'atlas_sdk_runtime_job_boundary',
+  checkpoint: 'atlas_sdk_runtime_checkpoint',
 } as const
 
 export const RUNTIME_SCHEMA: readonly string[] = [
@@ -60,5 +61,11 @@ export const RUNTIME_SCHEMA: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.jobBoundary} (
     job_id TEXT PRIMARY KEY,
     inbox_through BIGINT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLE.checkpoint} (
+    thread_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (thread_id, name)
   )`,
 ]

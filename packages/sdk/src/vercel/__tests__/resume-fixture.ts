@@ -6,7 +6,7 @@ import type { RemoteEvent, RemoteStoredEvent } from '../../remote/types'
 import { resumableUIMessageStreamResponse } from '../resume-stream'
 import type { UiStreamOptions } from '../ui-chunks'
 
-export type Frame = { id: number; chunk: UIMessageChunk }
+export type Frame = { id: string; chunk: UIMessageChunk }
 
 export const storedRow = (
   seq: number,
@@ -68,16 +68,16 @@ export const chunk = (
 const framesOfText = (body: string): Frame[] =>
   body.split('\n\n').flatMap((frame) => {
     if (frame.trim() === '' || frame.includes('[DONE]')) return []
-    const id = /^id: (\d+)$/m.exec(frame)?.[1]
+    const id = /^id: (.+)$/m.exec(frame)?.[1]
     const data = /^data: (.*)$/m.exec(frame)?.[1]
     if (id === undefined || data === undefined) return []
-    return [{ id: Number(id), chunk: JSON.parse(data) as UIMessageChunk }]
+    return [{ id, chunk: JSON.parse(data) as UIMessageChunk }]
   })
 
 export const framesOf = async (args: {
   rows: readonly RemoteStoredEvent[]
   options?: UiStreamOptions
-  resumeFrom?: number | undefined
+  resumeFrom?: string | undefined
   live?: ((after: number) => AsyncIterable<RemoteStoredEvent | RemoteEvent>) | undefined
 }): Promise<Frame[]> => {
   const response = resumableUIMessageStreamResponse(

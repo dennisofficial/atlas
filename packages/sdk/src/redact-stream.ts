@@ -12,11 +12,16 @@ const BEGIN_MARKER = '-----BEGIN '
 
 type Held = { buffer: string; kind: RedactKind; toolName: string | undefined }
 
+export type RedactStreamData = Array<[string, Held]>
+
 export type RedactStream = {
   /** Redact one delta and return the part that is safe to show now. A trailing partial token is held. */
   push(args: { key: string; kind: RedactKind; text: string; toolName?: string | undefined }): string
   /** Release what is held for one key. Call it at a block end. */
   flush(key: string): string
+  /** The held buffers as plain JSON, for a projector snapshot. */
+  snapshot?(): RedactStreamData | undefined
+  restore?(data: RedactStreamData | undefined): void
 }
 
 const isToken = (char: string): boolean => TOKEN_CHAR.test(char)
@@ -103,6 +108,11 @@ export const redactStreamOf = (redact: Redact): RedactStream => {
       if (entry === undefined) return ''
       held.delete(key)
       return redactedTextOf(redact, entry, entry.buffer)
+    },
+    snapshot: () => [...held.entries()].map(([key, entry]) => [key, { ...entry }]),
+    restore(data) {
+      held.clear()
+      for (const [key, entry] of data ?? []) held.set(key, { ...entry })
     },
   }
 }

@@ -1,6 +1,6 @@
 import {
   eventBodySchema,
-  eventEnvelopeSchema,
+  GENESIS_HASH,
   loopStateOf,
   rowsOwnedBy,
   stampEvent,
@@ -12,6 +12,7 @@ import {
   type FactRecord,
   type IdPort,
   type PluginEventBody,
+  type RecordEvent,
   type RunId,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -20,45 +21,20 @@ import type { z } from 'zod'
 import { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 
 import { SdkEventNotDeclaredError } from './errors'
+import { chainOfRows, coreEventsOf, envelopeOf, seqOf, storedChainOf, typeOf } from './record-chain'
 import { noRedaction, type Redact } from './redact'
 import { redactedDrafts } from './redact-drafts'
 import type { RuntimeLease } from './runtime'
 import type { EventStore, StoredEvent } from './store'
 
-const seqOf = (row: unknown): number | undefined => {
-  if (typeof row !== 'object' || row === null) return undefined
-  const seq = (row as { seq?: unknown }).seq
-  return typeof seq === 'number' ? seq : undefined
-}
-
-const envelopeOf = (row: unknown): EventEnvelope | undefined => {
-  const parsed = eventEnvelopeSchema.safeParse(row)
-  return parsed.success ? parsed.data : undefined
-}
-
-const typeOf = (draft: unknown): string => {
-  if (typeof draft === 'object' && draft !== null && 'type' in draft) {
-    const type = (draft as { type?: unknown }).type
-    if (typeof type === 'string') return type
-  }
-  return 'unknown'
-}
-
-export const coreEventsOf = (rows: readonly unknown[]): Event[] => {
-  const events: Event[] = []
-  for (const row of rows) {
-    const envelope = envelopeOf(row)
-    const body = eventBodySchema.safeParse(row)
-    if (envelope === undefined || !body.success) continue
-    events.push(stampEvent({ draft: body.data, envelope }))
-  }
-  return events
-}
+export { coreEventsOf }
 
 export type SdkRecordArgs = {
   ids: IdPort
   store: EventStore
   bodySchema: z.ZodType<EventBody | PluginEventBody>
+  /** The full record schema, so the persisted `prevHash` matches the chain a reader rebuilds. */
+  recordSchema?: z.ZodType<RecordEvent> | undefined
   onEvents?: ((events: readonly Event[]) => void) | undefined
   redact?: Redact | undefined
 }
@@ -69,6 +45,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   private readonly factsByThread = new Map<ThreadId, FactRecord[]>()
   private readonly hydrated = new Map<ThreadId, Promise<void>>()
   private readonly chains = new Map<ThreadId, Promise<unknown>>()
+  private readonly lastHash = new Map<ThreadId, string>()
   private readonly args: SdkRecordArgs
   private skipped = 0
   private lease: RuntimeLease | undefined
@@ -127,6 +104,7 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
     }
     this.rowsByThread.set(threadId, kept)
     this.highWater.set(threadId, high)
+    this.lastHash.set(threadId, storedChainOf(rows))
   }
 
   private serialize<T>(threadId: ThreadId, run: () => Promise<T>): Promise<T> {
@@ -186,6 +164,17 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
   append: AgentRecordPort['append'] = async (args) =>
     this.serialize(args.threadId, () => this.writeDrafts(args))
 
+  private chained(
+    threadId: ThreadId,
+    rows: readonly StoredEvent[],
+  ): { rows: StoredEvent[]; hash: string } {
+    return chainOfRows({
+      rows,
+      prevHash: this.lastHash.get(threadId) ?? GENESIS_HASH,
+      schema: this.args.recordSchema,
+    })
+  }
+
   private async writeDrafts(args: {
     threadId: ThreadId
     runId: RunId
@@ -211,12 +200,14 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       stamped.push(stampEvent({ draft, envelope }))
     }
     const base = this.highWater.get(args.threadId) ?? 0
+    const chain = this.chained(args.threadId, stamped)
     await this.commit({
       threadId: args.threadId,
-      rows: stamped,
+      rows: chain.rows,
       consumedInboxIds: args.consumedInboxIds,
       nextSeq: base + stamped.length,
     })
+    this.lastHash.set(args.threadId, chain.hash)
     this.args.onEvents?.(stamped)
     return stamped
   }
@@ -257,7 +248,13 @@ export class SdkRecord extends AgentRecordPort implements ModelContextPort {
       if (coreBody.success) core.push(stampEvent({ draft: coreBody.data, envelope }))
     }
     const base = this.highWater.get(args.threadId) ?? 0
-    await this.commit({ threadId: args.threadId, rows, nextSeq: base + rows.length })
+    const chain = this.chained(args.threadId, rows)
+    await this.commit({
+      threadId: args.threadId,
+      rows: chain.rows,
+      nextSeq: base + rows.length,
+    })
+    this.lastHash.set(args.threadId, chain.hash)
     if (core.length > 0) this.args.onEvents?.(core)
   }
 
