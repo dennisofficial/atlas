@@ -491,7 +491,7 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.5,
+      "inputPerMillion": 0.522,
       "outputPerMillion": 2
     },
     "effort": {
@@ -1758,30 +1758,13 @@
     "contextWindow": 262144,
     "imageTier": "standard",
     "inputModalities": [
-      "text"
+      "text",
+      "image"
     ],
     "maxOutputTokens": 235929,
     "cost": {
       "inputPerMillion": 0.1,
       "outputPerMillion": 0.88
-    }
-  },
-  {
-    "ref": {
-      "providerId": "inference",
-      "modelId": "qwen/qwen4-35b-a3b"
-    },
-    "label": "qwen/qwen4-35b-a3b",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 65536,
-    "cost": {
-      "inputPerMillion": 0.035,
-      "outputPerMillion": 0.24
     }
   },
   {
@@ -1818,6 +1801,25 @@
     "cost": {
       "inputPerMillion": 0.12,
       "outputPerMillion": 0.5
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
+      "modelId": "thinkingmachines/inkling-2-mini"
+    },
+    "label": "thinkingmachines/inkling-2-mini",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.24
     }
   }
 ]

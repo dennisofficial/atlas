@@ -3018,14 +3018,14 @@
     },
     "label": "MiniMax M4",
     "api": "ai-gateway",
-    "contextWindow": 1000000,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text",
       "image",
       "video"
     ],
-    "maxOutputTokens": 262144,
+    "maxOutputTokens": 1048576,
     "cost": {
       "inputPerMillion": 0.8,
       "outputPerMillion": 3.1,
