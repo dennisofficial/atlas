@@ -51,11 +51,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R41 | JSON cap 8 MB, artifact value 1 MiB, Codex cache 300 s, archive grace 6 h                                | `apps/api/AGENTS.md:32,39,119,160`         | trace body parser, artifact writes, catalogue TTL and orphan sweep                                   |
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 
-2026-12-22: rows as on 2026-12-17 (R2–4, R6–12, R14–34, R37–42 clean). `AGENTS.md:82` (pre-push checks) is process, not code. R38 re-checked after `apps/docs/README.md:9` became `docs/reference*.md`: no tracked reference page. No instruction edits since 2026-12-21.
+2026-12-23: rows as on 2026-12-17. Re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82` (pre-push checks) is process, not code. No instruction edits since 2026-12-21.
 
 ## Backlog (ranked)
 
-1. R1 — 40 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: `packages/control/src/testing/memory/memory-tx.ts:301` (754) can split along the `ControlTx` parts the way `postgres-*-tx.ts` now do. `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1203). Split one responsibility per run.
+1. R1 — 38 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: the pod size and wait writes can leave `packages/control/src/postgres/postgres-session-writes.ts:301` (445) and its twin `packages/control/src/testing/memory/memory-sessions.ts:301` (337). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1203). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -84,6 +84,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-23
+
+- No instruction edits since 2026-12-21. Rule list unchanged.
+- Fixed R1 at `packages/control/src/testing/memory/memory-tx.ts:301` (754 → gone; largest new file 152). The `MemoryTx` class became `controlTxOf` in `memory-control-tx.ts`, which spreads one builder per port part, as `postgres-control-tx.ts` does. `memory-digest-views.ts` owns the digest and mark-read reads that crossed parts. `memory-tx-views.ts` is gone. Public exports did not change.
+- New `memory-control-tx.spec.ts` (11 cases) and `memory-control-tx-views.spec.ts` (6) passed on main's file (sha256 `90fe375a`). 40 mutants each failed a pin and were restored by sha256. `postgres-control-tx.spec.ts` no longer skips `clock`, which the class leaked as a field; adding it back fails that spec.
+- Control passes 982 tests on main and 999 on the branch. tsc is clean in control and its seven consumers; the host and pods suites pass.
 
 ### 2026-12-22
 

@@ -21,8 +21,8 @@ import type {
   EndTerminalParams,
   TerminalEndedReason,
 } from '../../terminal-rows'
+import { controlTxOf } from './memory-control-tx'
 import { dueRoutinesIn, routineRunsIn, userRoutineIn, userRoutinesIn } from './memory-routines'
-import { MemoryTx } from './memory-tx'
 import { MemoryTestControls } from './memory-test-controls'
 import { cloneState, emptyState, type State } from './memory-state'
 
@@ -43,7 +43,7 @@ export class InMemoryControlStore extends ControlStorePort implements ChangeFeed
       const working = cloneState(this.state)
       const pending: SessionChange[] = []
       const result = await work(
-        new MemoryTx({
+        controlTxOf({
           state: working,
           clock: this.clock,
           presentHosts: this.controls.presentHosts,

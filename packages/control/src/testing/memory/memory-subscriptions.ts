@@ -4,6 +4,7 @@ import type {
   SubscriptionDraft,
   SubscriptionKey,
   SubscriptionRow,
+  TrackingTarget,
   WrittenSubscriptionRow,
 } from '../../port'
 import { trackingTargetKey, type State } from './memory-state'
@@ -97,9 +98,20 @@ const liveAt = (row: SubscriptionRow, at: string): boolean => {
   return ending === null || Date.parse(ending) > Date.parse(at)
 }
 
-export const laterLiveUntilOf = (held: string | null, next: string | null): string | null => {
+const laterLiveUntilOf = (held: string | null, next: string | null): string | null => {
   if (held === null || next === null) return null
   return Date.parse(held) > Date.parse(next) ? held : next
+}
+
+export const upsertTrackingTargetIn = (params: { state: State; target: TrackingTarget }): void => {
+  const { state, target } = params
+  const key = trackingTargetKey(target)
+  const held = state.trackingTargets.get(key)
+  const liveUntil =
+    held === undefined
+      ? target.liveUntil
+      : laterLiveUntilOf(held.liveUntil ?? null, target.liveUntil)
+  state.trackingTargets.set(key, { ...target, liveUntil })
 }
 
 export const releasePullRequestTrackingIn = (

@@ -2,6 +2,17 @@ import type { Lease } from '@dltech/atlas-core'
 
 import type { State } from './memory-state'
 
+export const readLeaseIn = (params: { state: State; sessionId: string }): Lease | undefined => {
+  const lease = params.state.leases.get(params.sessionId)
+  return lease === undefined ? undefined : { ...lease }
+}
+
+export const readLeasesIn = (params: { state: State; sessionIds: readonly string[] }): Lease[] =>
+  params.sessionIds.flatMap((sessionId) => {
+    const lease = readLeaseIn({ state: params.state, sessionId })
+    return lease === undefined ? [] : [lease]
+  })
+
 export const leasesHeldByIn = (params: { state: State; hostId: number; limit: number }): Lease[] =>
   [...params.state.leases.values()]
     .filter((lease) => lease.holderHostId === params.hostId)
