@@ -17,9 +17,12 @@ export type DurableEventSinkOptions = RemoteAuth &
     sinkId?: string | undefined
     /**
      * The agent whose durable log is the record. Its `history({ after })` rows are what to keep, and
-     * a runtime with `checkpoint` keeps the acknowledged cursor next to that same log.
+     * a runtime with `checkpoint` keeps the acknowledged cursor on the agent's own thread row, so a
+     * later stream on that thread resumes where this one stopped.
      */
     agent: {
+      /** The thread the log belongs to. A `createAgent` agent reports it. */
+      readonly threadId?: string | undefined
       history(options?: { after?: number | undefined }): Promise<readonly DurableLogRow[]>
       runtime?: { checkpoint?: RuntimeCheckpoint | undefined } | undefined
     }

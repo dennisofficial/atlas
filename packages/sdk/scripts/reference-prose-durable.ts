@@ -45,7 +45,7 @@ export const durableSinkGroups: readonly ReferenceGroupProse[] = [
           sinkId:
             'A stable name for the receiver when the checkpoint must survive a URL change. The default checkpoint key is the URL.',
           agent:
-            'The agent whose durable log is the record. Its `history()` rows are what the server keeps, and its runtime’s `checkpoint` keeps the acknowledged cursor.',
+            'The agent whose durable log is the record. Its `history()` rows are what the server keeps, and its `threadId`, when it has one, names the runtime row that keeps the acknowledged cursor.',
           startCursor:
             'The `seq` the sink starts after. Defaults to the checkpoint, then `0`; `0` resends the whole log and the row ids dedup it.',
           checkpoint:
