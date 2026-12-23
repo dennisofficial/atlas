@@ -111,7 +111,6 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 ### Take in an input
 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
-- `composeIntake(sources)`: merge several intake sources into one.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
 - `TurnDeps.contextRelief`, `ContextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal, countSpend})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. `countSpend` reports the tokens and the charge of the relief's own model call. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
 
