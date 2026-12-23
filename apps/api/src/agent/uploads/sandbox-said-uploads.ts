@@ -64,11 +64,26 @@ export class SandboxSaidUploads extends SaidUploadsPort {
     return placements
   }
 
+  override expectedPlacements(
+    args: Pick<PlaceArgs, 'uploads' | 'mediaFiles'>,
+  ): ReadonlyMap<string, UploadPlacement> {
+    return new Map(
+      this.filesOf(args).map((file) => [
+        file.fileId,
+        this.isPlaceable(file) ? { state: EUploadState.Ready, path: this.targetOf(file) } : MISSING,
+      ]),
+    )
+  }
+
+  private isPlaceable(file: PlaceableFile): boolean {
+    return file.owned && this.deps.blobs !== null
+  }
+
   private targetOf(file: PlaceableFile): string {
     return `${this.deps.home}/${uploadPathOf({ fileId: file.fileId, name: file.name })}`
   }
 
-  private filesOf(args: PlaceArgs): PlaceableFile[] {
+  private filesOf(args: Pick<PlaceArgs, 'uploads' | 'mediaFiles'>): PlaceableFile[] {
     const userId = this.deps.userId
     return [
       ...args.uploads.map(

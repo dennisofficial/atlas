@@ -70,13 +70,15 @@ sequenceDiagram
 - **Placement** (agent host, `SandboxSaidUploads extends SaidUploadsPort`): per upload, not owned →
   `Missing`; remembered → that; else sign a GET for the pathname and make one daemon call,
   `fetchToFile { url, path, size }` with the size the event carries (the API headed the blob at
-  post). The daemon keeps a file already at the path; otherwise it streams to `<path>.part`, checks
-  the size and renames. Only a failed fetch heads the blob: head null → `Missing`. Any other
-  failure throws for an upload of the current message. A step waits only on the files of the current
-  message. A file of an older message that the host has not checked yet is named at its target
-  path at once, and the host checks it (and fetches it when the sandbox lost it) in the
-  background, so a take-over or a sleeping pod never holds the first model call. A failed
-  background check is tried again on the next step. The
+  post). The daemon keeps a file already at the path; otherwise it streams to a part file of its
+  own beside the path, checks the size and renames. Only a failed fetch heads the blob: head null →
+  `Missing`. Any other failure throws for an upload of the current message. A file of the current
+  message never holds the model call: `expectedPlacements` names its target path at once, the fetch
+  runs beside the call, and a tool call waits until the file is there (`TurnPlacements`,
+  `packages/agent/src/loop/turn-placements.ts`). The placement fact is recorded before the first
+  tool runs, or before the reply when the step calls no tool. A handoff or a stop cancels the fetch and records no fact, so the
+  next turn places the file again before a pending tool call runs. A file of an older message with
+  no fact is placed before the model call, and a failure there is tried again on the next step. The
   bytes go Blob → sandbox and never cross the agent host.
 - **Stored pictures too**: a picture the model is shown by url (`media-urls.md`) is placed the same
   way, keyed by its content hash, so every attachment is a file the sandbox can open.

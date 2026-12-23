@@ -282,16 +282,17 @@ export const describeFilesConformance = (target: DaemonConformanceTarget): void 
             const session = await connectAt({ handle })
             const dir = workdir()
             const path = `${dir}/blob.bin`
+            okValue({ result: await run({ session, op: { op: 'mkdir', path: dir } }), op: 'mkdir' })
             const fetched = await run({
               session,
               op: { op: 'fetchToFile', url: `${base}/ok`, path, size: FIXTURE.length + 1 },
             })
             expect(failureOf(fetched)).toBe(ECallFailure.InvalidInput)
-            for (const left of [path, `${path}.part`]) {
-              expect(failureOf(await run({ session, op: { op: 'stat', path: left } }))).toBe(
-                ECallFailure.NotFound,
-              )
-            }
+            const left = await run({
+              session,
+              op: { op: 'glob', pattern: '*', cwd: dir, dot: true },
+            })
+            expect(okValue({ result: left, op: 'glob' })).toEqual([])
             await run({ session, op: { op: 'remove', path: dir } })
           },
         }),
@@ -305,16 +306,17 @@ export const describeFilesConformance = (target: DaemonConformanceTarget): void 
             const session = await connectAt({ handle })
             const dir = workdir()
             const path = `${dir}/blob.bin`
+            okValue({ result: await run({ session, op: { op: 'mkdir', path: dir } }), op: 'mkdir' })
             const fetched = await run({
               session,
               op: { op: 'fetchToFile', url: `${base}/gone`, path, size: 4 },
             })
             expect(fetched.status).not.toBe('ok')
-            for (const left of [path, `${path}.part`]) {
-              expect(failureOf(await run({ session, op: { op: 'stat', path: left } }))).toBe(
-                ECallFailure.NotFound,
-              )
-            }
+            const left = await run({
+              session,
+              op: { op: 'glob', pattern: '*', cwd: dir, dot: true },
+            })
+            expect(okValue({ result: left, op: 'glob' })).toEqual([])
             await run({ session, op: { op: 'remove', path: dir } })
           },
         }),

@@ -7,6 +7,7 @@ import { settlePendingCall } from './turn-position'
 import type { TurnPosition } from './turn-position-state'
 import { ETurnStatus, type TurnOutcome } from './turn-outcome'
 import type { TrackedTurnDeps } from './tracked-turn-deps'
+import type { TurnPlacements } from './turn-placements'
 
 type LoopState = Awaited<ReturnType<AgentRecordPort['loopState']>>
 type Composed = Awaited<ReturnType<AgentRecordPort['composedEvents']>>
@@ -24,11 +25,13 @@ export async function settleBeforeStep(args: {
   signal: AbortSignal
   interrupted: () => Promise<TurnOutcome>
   pause: PauseSignal | undefined
+  placements: TurnPlacements | undefined
 }): Promise<StepOpening> {
   const { deps, position, threadId, runId, pause } = args
   const beforeDrain = await deps.record.composedEvents({ threadId })
   const before = await deps.record.loopState({ threadId })
   const pendingBeforeDrain = settleablePendingOf(before)[0]
+  if (pendingBeforeDrain !== undefined) await args.placements?.readyForTools()
   const settled = await settlePendingCall({
     pending: pendingBeforeDrain,
     threadId,

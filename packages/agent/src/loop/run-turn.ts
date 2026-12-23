@@ -34,6 +34,7 @@ import type { TrackedTurnDeps } from './tracked-turn-deps'
 import { ETurnStatus, type TurnOutcome } from './turn-outcome'
 import { TurnRunner } from './turn-runner.port'
 import type { TurnDeps } from './turn-deps'
+import { withTurnPlacements } from './turn-placements'
 import { ETurnEntry, type LogPort, type TracePort } from '@dltech/atlas-observability'
 import { traceTurn, tracedTurnDeps } from '../trace/traced-turn-deps'
 import type { FirstTokenClock } from '../trace/first-token'
@@ -222,15 +223,21 @@ export class LoopTurnRunner extends TurnRunner {
     const releaseSleepAssertion = this.sleepPrevention?.acquire()
 
     try {
-      const outcome = await runTrackedTurn(
-        { ...this.tracked, retry: this.retryFor({ threadId }) },
-        {
-          threadId,
-          runId,
-          spend,
-          ...(signal === undefined ? {} : { signal }),
-          ...(pause === undefined ? {} : { pause }),
-        },
+      const { record, modelContext, uploads, trace } = this.tracked
+      const outcome = await withTurnPlacements(
+        { record, modelContext, uploads, trace, threadId, runId, signal, pause },
+        (placements) =>
+          runTrackedTurn(
+            { ...this.tracked, retry: this.retryFor({ threadId }) },
+            {
+              threadId,
+              runId,
+              spend,
+              placements,
+              ...(signal === undefined ? {} : { signal }),
+              ...(pause === undefined ? {} : { pause }),
+            },
+          ),
       )
       status = outcome.status
       if (outcome.status === ETurnStatus.Failed) {

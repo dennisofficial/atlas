@@ -34,6 +34,7 @@ import { ETurnStatus, type TurnOutcome } from './turn-outcome'
 import { closeQuietStep } from './close-quiet-step'
 import { openPosition } from './turn-position-state'
 import type { TrackedTurnDeps } from './tracked-turn-deps'
+import type { TurnPlacements } from './turn-placements'
 
 export type { TrackedTurnDeps } from './tracked-turn-deps'
 
@@ -45,18 +46,20 @@ export async function runTrackedTurn(
     pause,
     runId,
     spend,
+    placements,
   }: {
     threadId: ThreadId
     signal?: AbortSignal
     pause?: PauseSignal
     runId: RunId
     spend: TurnSpendTally
+    placements?: TurnPlacements | undefined
   },
 ): Promise<TurnOutcome> {
   const { record, ids } = deps
   const abortSignal = signal ?? new AbortController().signal
   const position = openPosition()
-  const preparedAssembly = stepPrepareDepsOf(deps)
+  const preparedAssembly = stepPrepareDepsOf({ deps, placements })
 
   const interrupted = () => interruptedOutcomeOf({ deps, threadId, runId })
   const { turnStartSeq, projectDirectory } = await openTrackedTurn({ deps, threadId, runId })
@@ -72,6 +75,7 @@ export async function runTrackedTurn(
       signal: abortSignal,
       interrupted,
       pause,
+      placements,
     })
     if (settling.kind === 'outcome') return settling.outcome
     if (settling.kind === 'restart') continue
@@ -168,7 +172,6 @@ export async function runTrackedTurn(
       preparedThrough = (await record.loopState({ threadId })).lastSeq
       const prepared = await prepareStepAssembly(preparedAssembly, {
         threadId,
-        runId,
         step: position.modelSteps,
         previous: undefined,
         signal: abortSignal,
@@ -238,6 +241,7 @@ export async function runTrackedTurn(
         return { status: ETurnStatus.Failed, runId, message: stepped.message, cause: stepped.cause }
       }
       await deps.waitState?.admitted({ threadId })
+      if (stepped.result.toolCalls.length === 0) await placements?.readyForReply()
 
       if (abortSignal.aborted) {
         await recordAbandonedStep({
