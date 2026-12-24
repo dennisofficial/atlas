@@ -76,6 +76,16 @@ describe('spawn classifier', () => {
     expect(recorded.sort()).toEqual([join(repoRoot, 'dep.ts'), join(repoRoot, 'main.ts')])
   })
 
+  test('a bundle outside the repo is keyed on the source it names', () => {
+    const { repoRoot, outside, recorded, classify } = setup({
+      'main.ts': "import { value } from './dep'\nconsole.log(value)",
+      'dep.ts': 'export const value = 1',
+    })
+    const argv = ['bun', join(outside, 'main.js'), join(repoRoot, 'main.ts')]
+    expect(classify([argv, { cwd: repoRoot }]).uncacheable).toBe(false)
+    expect(recorded.sort()).toEqual([join(repoRoot, 'dep.ts'), join(repoRoot, 'main.ts')])
+  })
+
   test('a bun script started through setsid or nohup is classified by the script', () => {
     const { repoRoot, recorded, classify } = setup({
       'main.ts': "import { value } from './dep'\nconsole.log(value)",
