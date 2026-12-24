@@ -853,24 +853,6 @@
   {
     "ref": {
       "providerId": "inference",
-      "modelId": "glm-5.2"
-    },
-    "label": "glm-5.2",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 943718,
-    "cost": {
-      "inputPerMillion": 0.64,
-      "outputPerMillion": 2.03
-    }
-  },
-  {
-    "ref": {
-      "providerId": "inference",
       "modelId": "glm-5.3"
     },
     "label": "glm-5.3",
@@ -942,19 +924,19 @@
   {
     "ref": {
       "providerId": "inference",
-      "modelId": "google/gemma-4-26b-a4b-it"
+      "modelId": "glm-5.4"
     },
-    "label": "google/gemma-4-26b-a4b-it",
+    "label": "glm-5.4",
     "api": "openai-completions",
-    "contextWindow": 262144,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 235929,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.08,
-      "outputPerMillion": 0.24
+      "inputPerMillion": 1.35,
+      "outputPerMillion": 4.2
     }
   },
   {
@@ -1449,7 +1431,7 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 4096,
+    "maxOutputTokens": 8192,
     "cost": {
       "inputPerMillion": 0.05,
       "outputPerMillion": 0.23
@@ -1731,7 +1713,7 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 2,
+      "inputPerMillion": 2.1,
       "outputPerMillion": 8
     },
     "effort": {
@@ -1769,25 +1751,6 @@
   {
     "ref": {
       "providerId": "inference",
-      "modelId": "qwen/qwen3.6-35b-a3b"
-    },
-    "label": "qwen/qwen3.6-35b-a3b",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image"
-    ],
-    "maxOutputTokens": 235929,
-    "cost": {
-      "inputPerMillion": 0.1,
-      "outputPerMillion": 0.88
-    }
-  },
-  {
-    "ref": {
-      "providerId": "inference",
       "modelId": "qwen3-14b"
     },
     "label": "qwen3-14b",
@@ -1819,25 +1782,6 @@
     "cost": {
       "inputPerMillion": 0.12,
       "outputPerMillion": 0.5
-    }
-  },
-  {
-    "ref": {
-      "providerId": "inference",
-      "modelId": "thinkingmachines/inkling-2-mini"
-    },
-    "label": "thinkingmachines/inkling-2-mini",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image"
-    ],
-    "maxOutputTokens": 65536,
-    "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 0.24
     }
   }
 ]
