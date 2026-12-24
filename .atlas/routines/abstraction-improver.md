@@ -3,15 +3,14 @@
 ## Backlog (ranked)
 
 Found by the 2026-12-23 sweep; recheck callers before you start.
-1. github `transitionsOf` (`github-pr-event-transitions.ts:75-118`): builds verdict events that its only caller filters out (`github-pr-transition-push.ts:123`). Drop them and the never-passed `verdictTiming` option.
-2. TUI footer meters (`ui/usage-meters.ts`, `ui/meter-tone.ts`, `meters` in `footer-layout.ts`/`footer.tsx`): nothing in production sets `meters`; same leftover as the 2026-12-14 account meters.
-3. Web `pull-request-row.tsx` table layout and `cellReveal`, plus `threads/data/pull-request-rows.ts`: only specs use them since #3179.
-4. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
-5. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
-6. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
-7. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
-8. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
-9. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. TUI footer meters (`ui/usage-meters.ts`, `ui/meter-tone.ts`, `meters` in `footer-layout.ts`/`footer.tsx`): nothing in production sets `meters`; same leftover as the 2026-12-14 account meters.
+2. Web `pull-request-row.tsx` table layout and `cellReveal`, plus `threads/data/pull-request-rows.ts`: only specs use them since #3179.
+3. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
+4. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
+5. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
+6. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
+7. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
+8. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -220,3 +219,11 @@ Found by the 2026-12-23 sweep; recheck callers before you start.
 - Pinned the live acknowledge/release contract of `appendPending` in new `loop/__tests__/pending-intake.spec.ts`; it passed before the deletion.
 - Mutation-checked: no acknowledge, no release on a failed append, no release on abort (1 fail each). Restored byte for byte.
 - `packages/agent/README.md` was held by #3887, so that PR was asked to drop the `composeIntake` line.
+
+### 2026-12-24
+
+- github `transitionsOf` no longer builds CI verdict events: its only caller filtered them out, because the per-head ledger sends verdicts. Removed the `verdictTiming` option, the null `prior` branch, the empty-dedupe-key branch and two private helpers.
+- `repoFullName`, `prNumber` and `url` are now required arguments; `PrVerdictTiming` moved to `github-pr-event-policy.ts`, its only user.
+- Pinned the stored conflict and merged rows (payload and dedupe key) in `github-delivery.transitions.mergeability.spec.ts` before the change.
+- Mutation-checked 14 breaks across both files, each fails at least one case. Restored byte for byte.
+- Open PRs #3904/#3903/#3902 touched none of these files.

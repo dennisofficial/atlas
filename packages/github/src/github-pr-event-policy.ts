@@ -1,5 +1,6 @@
 import { db } from '@dltech/atlas-db'
-import type { PrVerdictTiming } from './github-pr-event-transitions'
+
+export type PrVerdictTiming = 'fail-fast' | 'settled'
 
 // Stored setting values are encoded as `atlas-setting:v1:` + JSON before they reach CloudSetting;
 // readers must unwrap.
