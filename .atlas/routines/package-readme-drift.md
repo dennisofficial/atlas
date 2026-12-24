@@ -125,6 +125,15 @@
 - `packages/client`: `workIntervalsOf`, `coveredMsOf`, `spawnWorkIntervalsOf`, `WorkInterval`; `packages/core`: `contextNudgeDue`, `contextNudgeText`, `contextReminderText` have no outside consumer; they stay unlisted.
 - `commands`: `rewind` and `summarise` are not exported by name; a consumer reads them from `nativeCommands`.
 - `packages/agent`: the `Interrupted` flag `committed` comes from `committedSinceLastPrompt`, which calls `committedSinceLastMessage` (`src/loop/turn-reads.ts:15-22`).
+- `packages/agent`: `TurnPlacements` records one `upload-placement` fact per answered file, `Missing` included (`src/loop/turn-placements.ts:203-210`).
+- `packages/client`: `EStepEnd` and `ETurnStatus` live in `/channel` since #3888 (`src/channel/signal.ts`, `src/channel/turn-outcome.ts`); wire no longer has them.
+- `packages/client`: `sessionLogDeletionsOf` still selects by session after the thread keys of #3891; `sessionOfLogKey` maps a key back (`src/stream/session-log-gc.ts:19,59`).
+- `packages/protocol`: "rename" of a terminal is an API input (`terminalRenameInputSchema`), not a daemon op (`src/terminal.ts:59`).
+- `packages/control`, `packages/host`: #3885, #3886, #3892 and #3893 change no README claim.
+- `packages/api-router`: the `GET` deadline covers the body read; the signal stays on the request (`src/client.ts:98-103`).
+- `plugins/instructions`: "declares no views" holds; the two host views are a separate slot (`src/core/index.ts:8-14`).
+- `plugins/mcp`: `themedIconOf` returns `undefined` only when no variant exists, so "always fills both slots" holds (`src/core/icon-contrast.ts:81-95`).
+- `packages/client`: about 35 row and port types with outside consumers (`ArrivingStep`, `BootStepView`, `McpServerDraft` and the like) stay unlisted (Keep it lean).
 
 ## Runs
 
@@ -296,3 +305,11 @@
 - Bloat: client and core helpers with no outside consumer, the second list of command names, the second sessions client-slot rule, sdk mirror-script details. Split the long sdk Owns bullet.
 - No drift: protocol, models, model-runtime, bun-test-incremental, crew, memory, routines.
 - Possible bugs: `bun-test-incremental run` still fails; protocol `button` on `drag` has no effect; a bare `/rename` with no suggestion throws a plain `Error` (`commands/src/rename/control.ts:16`); sdk `engines.node` `>=20`.
+
+### 2026-12-24
+
+- 26 h, 17 commits (left out README-only #3887), 17 changed directories. Rotation: `packages/api-router` (no drift), `packages/artifacts` (N is 51).
+- #3909 corrects 10 READMEs: protocol `fetchToFile` temporary file and `MAX_TERMINALS`; db `truncateAll` schemas; artifacts `selectFiles` (no publish calls it); wire `/web` contents and enum owners; agent `TurnDeps.uploads`.
+- Also: client Cloud group wording and row types, instructions nested helpers, mcp `mcpSpecSchema` and `McpServerIcon`, skills `SkillListRow`. Bloat: the second "Chrome stays open" fact (web), the dead-host reason (agent).
+- No drift: core (sampled, all names resolve), control, host, observability, models, model-runtime, plugins/artifacts, services.
+- Possible bugs: `bun-test-incremental run` still fails; bare `/rename` plain `Error`; sdk `engines.node` `>=20`; `@dltech/atlas-artifacts/node` has no caller outside its specs.

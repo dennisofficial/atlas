@@ -406,7 +406,7 @@ The headless client library that web, the TUI and the mobile app share.
   Use `BLOCKING_SEND_NOTE` beside the composer.
   `requestedCommandOf`, `acceptedCommandOf`, `failedCommandOf`, `requestedCommandDone` and
   `shownBlockingOf` show a blocking command from the moment the operator requests it, before the
-  server lists it.
+  server lists it. The surface keeps the `RequestedCommand` between these calls.
 
 ### Read the pod channel
 
@@ -445,12 +445,12 @@ The headless client library that web, the TUI and the mobile app share.
   `targetOf({ call, cwd })`, `writtenContentOf(call)`, `dictatedContentOf(call)`, `diffOf(call)`,
   `diffStatOf(call)`, `reasonOf(call)`, `relativise(path, cwd)`, `hostOf(url)`: the text that a row
   shows for the call.
-- `toolViewOf({ call, cwd? })`, `ToolView`: one call as the shared view row, with its kind, class, tone, target, measure, detail, approval and elapsed time. `cloudTextOf(view)` and `cloudNoteOf(measure)` give its Cloud wording, and `cloudImageReasonOf(image)` the reason an image was not sent.
+- `toolViewOf({ call, cwd? })`, `ToolView`: one call as the shared view row, with its kind, class, tone, target, measure, detail, approval and elapsed time. `cloudTextOf(view)`, `cloudNoteOf(measure)` and `cloudElapsedOf(view)` give its Cloud wording, and `cloudImageReasonOf(image)` the reason an image was not sent. For a group of views, `cloudSentenceOf(views)` gives the sentence. `cloudMeasureOf(views)` gives the totals to append to it, with a leading `, `.
 
 ### Build the transcript
 
 - `eventsFromWire(wire)` skips boot steps and unreadable rows, then sorts events by sequence. `unreadableWireCount(wire)` excludes boot steps.
-- Use one `createTranscriptFold()` per thread view. It returns the same rows as `durableEntries` and reuses entries for unchanged inputs.
+- Use one `createTranscriptFold()` (`TranscriptFold`) per thread view. It returns the same rows as `durableEntries` and reuses entries for unchanged inputs.
   Pass the same event objects each time. `transcriptEventsOf` preserves them.
 - `messageTimeOf({ at, now })` returns `undefined` for an absent or invalid date. `EAuthor` distinguishes the operator from the model.
 
@@ -469,9 +469,10 @@ The headless client library that web, the TUI and the mobile app share.
   when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
   reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
-- `OperatorRequestEntry`, `OperatorRequestState`, `SignInEntry`, `SystemContextEntry`, `SystemContextItem`,
-  `ServiceEndedEntry`, `SandboxWakeEntry`: the row types a surface reads for an operator request, a sign-in,
-  the system context, an ended service and a sandbox wake.
+- `OperatorSaidEntry`, `PrEventEntry`, `OperatorRequestEntry`, `OperatorRequestState`, `SignInEntry`,
+  `SystemContextEntry`, `SystemContextItem`, `ServiceEndedEntry`, `SandboxWakeEntry`: the row types a surface
+  reads for an operator message, a pull request event, an operator request, a sign-in, the system context,
+  an ended service and a sandbox wake.
 - `spawnItemsOf({ events, lifecycle? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result
@@ -582,7 +583,8 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `crewRowReading(row)`, `subagentReading(subagent)`, `subagentStateLabel(args)`,
   `subagentContextLabel(args)`: the state and the label of a sub-agent. `crewActivityOf(args)`,
-  `shellBusyThreads(rosters)`, `lastVisitOf` and `recordDeparture`: the activity and the visits.
+  `shellBusyThreads(rosters)`, `lastVisitOf` and `recordDeparture`: the activity (`CrewActivity`) and
+  the visits (`CrewVisits`). `CrewReadout` is the sub-agent state that the labels read.
 
 - `isSubagentWorking(subagent)` includes blocked members and members with activity or `waitingOn`.
   `formatTokens(tokens)` abbreviates counts from 1,000. Start with `NO_VISITS` before the first departure.

@@ -73,8 +73,10 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 ### Test against Postgres
 
 - `useTestDatabase()`: registers `beforeAll` and `beforeEach`. It builds one template database per
-  migration set, and it truncates every table before each test.
-- `ensureTestDatabase()`, `truncateAll()`, `countQueries()`, `seedUser`.
+  migration set, and it calls `truncateAll()` before each test.
+- `truncateAll()`: empties every table in the `public` and `v1_archive` schemas. It skips foreign keys
+  and row triggers.
+- `ensureTestDatabase()`, `countQueries()`, `seedUser`.
 - The lane is `ATLAS_TEST_DATABASE_URL`, default
   `postgresql://atlas:atlas@localhost:55441/atlas_test`.
 

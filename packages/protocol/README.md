@@ -47,8 +47,8 @@ when it has run that long and `outputLimitBytes` caps the combined stdout and st
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
 
-`fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it streams the
-url to `<path>.part`, checks the size and renames.
+`fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it writes the url
+to a temporary file beside the path, checks the size and renames. A failed fetch leaves no file.
 
 `writeFile` with `atomic: true` stages `.atlas-<hex>.tmp` beside the path, renames it onto the path and
 removes the staged file when the write or the rename fails.
@@ -135,6 +135,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   rename, write, resize and read of one. `terminalReadOutputSchema` answers `offset`, `data` (base64),
   `totalBytes` and the `exited` exit, or `null`. `terminalExitInputSchema`: the `exitCode` and
   `signal` that a client records for a terminal that ended.
+- `MAX_TERMINALS` (8): the most live terminals one session can hold.
 - `terminalStreamFrameSchema`, `terminalStreamOutputSchema`, `terminalStreamAttachInputSchema`: the
   SSE fallback lane — `ready`, `parked`, `output`, `exit`, `closed` and `gap`, the async iterable of
   those frames, and the cursors a client attaches with. `TERMINAL_STREAM_BUFFER_BYTES` (262 144) caps

@@ -25,12 +25,12 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 ## Entry points
 
-| Import                             | Use it for                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `@dltech/atlas-plugin-mcp/core`    | The entry schemas, the source merge, the row schema, the view fold, and the sign-in events.            |
-| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.                |
-| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                                   |
-| `@dltech/atlas-plugin-mcp/client`  | `mcpClient`, `mcpSignInEntries` and `mcpIconsOfView`: the client hook, the sign-in fold and the icons. |
+| Import                             | Use it for                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-mcp/core`    | The entry schemas (`mcpSpecSchema`, `McpEntry`), the source merge, the row schema, the view fold, and the sign-in events. |
+| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.                                   |
+| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                                                      |
+| `@dltech/atlas-plugin-mcp/client`  | `mcpClient`, `mcpSignInEntries` and `mcpIconsOfView`: the client hook, the sign-in fold and the icons.                    |
 
 ## Capabilities
 
@@ -58,7 +58,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 - `MCP_VIEW` and `mcpRosterOfEvents(events)` (`/core`), and `rowsOf(snapshot)` (`/pod`): the view name `mcp`, and its rows from the events and from a tools snapshot.
 - `mcpServerRowsSchema`: the rows of a `mcp` view.
 - Each row carries `icon` (`{ light?, dark?, lightEdge?, darkEdge? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
-- `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the icon of each roster server by name, and whether two such maps are equal.
+- `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the icon (`McpServerIcon`) of each roster server by name, and whether two such maps are equal.
 - The sign-in card shows the server as `title`, spelled by `mcpServerTitleOf` from `@dltech/atlas-core`.
 - `mcpSignInEntries`: the transcript episode that pairs `mcp-sign-in-started` with `mcp-sign-in-resolved`.
 
