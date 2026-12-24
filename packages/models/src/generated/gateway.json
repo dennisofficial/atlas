@@ -6064,7 +6064,7 @@
     },
     "label": "Hy4 Flash",
     "api": "ai-gateway",
-    "contextWindow": 1024000,
+    "contextWindow": 262144,
     "imageTier": "standard",
     "inputModalities": [
       "text",
@@ -6078,6 +6078,8 @@
     },
     "effort": {
       "off": "none",
+      "low": "low",
+      "medium": "medium",
       "high": "high"
     }
   },
@@ -6098,6 +6100,31 @@
       "inputPerMillion": 0.834,
       "outputPerMillion": 2.501,
       "cacheReadPerMillion": 0.042
+    },
+    "effort": {
+      "off": "none",
+      "high": "high"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "tencent/hy4.1-flash"
+    },
+    "label": "Tencent Hy4.1 Flash",
+    "api": "ai-gateway",
+    "contextWindow": 1024000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 64000,
+    "cost": {
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.281,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
