@@ -49,8 +49,8 @@ export async function deliverPrTransitions(args: {
       repoFullName: writes.repoFullName,
       prNumber: writes.prNumber,
       kind: event.kind,
-      payload: { ...event.payload, url: writes.url },
-      dedupeKey: event.dedupeKey === '' ? undefined : event.dedupeKey,
+      payload: event.payload,
+      dedupeKey: event.dedupeKey,
       within: writes.within,
     })
 
@@ -116,12 +116,14 @@ export async function deliverPrTransitions(args: {
     }
   }
 
-  const rest = transitionsOf({
+  const transitions = transitionsOf({
     prior,
-    next: { ...next, url: writes.url },
-    options: { repoFullName: writes.repoFullName, prNumber: writes.prNumber },
-  }).filter((event) => event.kind !== EPrEventKind.Verdict)
-  for (const event of rest) await record(event, args.userIds)
+    next,
+    url: writes.url,
+    repoFullName: writes.repoFullName,
+    prNumber: writes.prNumber,
+  })
+  for (const event of transitions) await record(event, args.userIds)
 }
 
 export async function recordHeadVerdict(args: {
