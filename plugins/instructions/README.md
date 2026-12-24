@@ -54,6 +54,10 @@ Declares no events, no views and no commands. It declares two host views, `instr
 holds the digest of the recorded content of each nested `AGENTS.md`, so the `instructions-touch`
 hook reads it with `ctx.view` and not from the log.
 
+A caller that builds the nested blocks itself uses `nestedDigestOf(content)` and
+`nestedRecordsContent({ state, key, content })` from `/core`. The second one says if a
+`NestedInstructionsState` already records that content for the path `key`.
+
 ## Usage
 
 ```ts

@@ -30,7 +30,7 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 | `@dltech/atlas-plugin-skills/core`      | `skillsCoreSlots`, the frontmatter and spec parsers, the validator, precedence, listing. |
 | `@dltech/atlas-plugin-skills/pod`       | `skillsPodOf`: the two tools, the `skills` resource, the two hooks and the slash source. |
 | `@dltech/atlas-plugin-skills/catalogue` | The built-in skill catalogue and its lookups. No Node import, so a client can bundle it. |
-| `@dltech/atlas-plugin-skills/client`    | `skillsClient`, `latestSkillsOf` and `repoSkillsOf`.                                     |
+| `@dltech/atlas-plugin-skills/client`    | `skillsClient`, `latestSkillsOf`, `repoSkillsOf` and the `SkillListRow` type.            |
 
 ## Capabilities
 

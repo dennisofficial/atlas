@@ -15,10 +15,10 @@
 
 ## Entry points
 
-| Import                   | Use it for                                                                                                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                               |
-| `@dltech/atlas-wire/web` | The browser-safe subset: thread, session, project, project group, settings, model, memory, MCP, secret, file, access grant, artifact, GitHub and notification schemas. |
+| Import                   | Use it for                                                                                                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                                                                                                                                        |
+| `@dltech/atlas-wire/web` | The browser-safe subset. It omits the server and pod schemas, such as the composer upload, session stream, pod lease and signing key schemas. Only this entry gives the settings registry and its codec, the pinned models, the sandbox sizes and the desktop navigation names. |
 
 ## Capabilities
 
@@ -31,13 +31,13 @@
 
 - `projectRecentCommitsSchema` carries the recent commits on a project's branch, including authors, commit dates, signature verification, check rollups and GitHub links.
 
-- `sessionStreamFollowInputSchema` requires `sessionId`. The client can also send `threadId`. `protocolVersion` controls which view parts the server sends. `surface` (`EStreamSurface`) names the client kind, and the API records it as the last surface of the session. Without `surface`, the API uses `web`. Web clients derive `browser` (`EStreamBrowser`) from the user agent.
+- `sessionStreamFollowInputSchema` requires `sessionId`. The client can also send `threadId`. `protocolVersion` controls which view parts the server sends. `surface` (`EStreamSurface`) names the client kind, and the API records it as the last surface of the session. Without `surface`, the API uses `web`. Web clients derive `browser` (`EStreamBrowser`) from the user agent. Import these enums and `EStreamCacheOutcome` from `@dltech/atlas-protocol`.
 - Follow telemetry is optional. Use `cache` (`EStreamCacheOutcome`) for the result and `degraded` for the boolean flag. Timing and count fields such as `hydrateMs` and `writeFailures` require non-negative integers. Limit each `writeError` and `hydrateError` name to 64 characters. `cacheStore` takes a UUID, and the server drops an invalid one without rejecting the request.
 - The follow input resumes from an optional `afterSeq` and `afterHash`, and `afterHash` requires `afterSeq`. The server compares `tailViewKey` with its session view key, and opens a tail only when the keys are equal. The retired `tailViewVersion` still parses and never opens a tail.
 - `threadMessageRequestSchema`, `threadMessageReplySchema`: the send of a message to a thread.
 - `composerUploadPresignInputSchema` takes `name`, `size` and `mediaType`. `composerUploadPresignReplySchema` gives the `upload`, its `uploadUrl` and `validUntil`. `saidUploadWireSchema` requires a UUID for `uploadId`. A file can have any non-negative integer `size`. Files over 100 MiB use multiple parts instead of one PUT.
 - `attachmentWireSchema`: one attachment of a message, whose `content` is inline data, an upload or stored media. A message carries at most 20, with at most 14,000,000 inline characters in all.
-- `composerUploadPreviewInputSchema` takes `uploadId` and `name`. `composerUploadPreviewReplySchema` gives the context viewer's `ContextMirrorFile` as `file` and its `pathname`.
+- `composerUploadPreviewInputSchema` takes `uploadId` and `name`. `composerUploadPreviewReplySchema` gives the context viewer's `ContextMirrorFile` (from `@dltech/atlas-protocol`) as `file` and its `pathname`.
 - `composerUploadDownloadInputSchema` takes `threadId` and `pathname`. Set `forceDownload` to request a copy even after the preview URL expires.
 - `beginGoogleLinkInputSchema`, `beginGoogleReauthInputSchema`, `beginGoogleReplySchema`: authenticated Google account linking and fresh PKCE confirmation begins. `authorizeDesktopInputSchema.googleReauth` and `exchangeDesktopCodeInputSchema.requireGoogleReauth` are optional so released Mac and TUI sign-in requests remain valid. A Google reveal sets `requireGoogleReauth: true` so a normal login grant cannot be substituted.
 - `identityConfirmationMethodsSchema`, `identityConfirmationInputSchema`, `identityConfirmationSentSchema`, `identityConfirmationConfirmedSchema` and `EIdentityConfirmationMethod`: the identity confirmation contract. `methods` reports `{ password, emailCode, email }`, `sendEmailCode` answers `{ sent: true }`, and `confirm` takes either a password or a six-digit emailed code and answers `{ confirmed: true }`.
