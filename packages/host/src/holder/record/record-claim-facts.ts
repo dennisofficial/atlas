@@ -1,3 +1,4 @@
+import { HOOK_FACT_KIND } from '@dltech/atlas-agent'
 import { MAX_READ_LIMIT } from '@dltech/atlas-control'
 import { isSeqRef, type BookState, type HostState } from '@dltech/atlas-core'
 
@@ -5,11 +6,15 @@ import type { ClaimPort } from './record-claim'
 import { readPagesOf } from './record-pages'
 
 const FACT_TYPE = 'fact-recorded'
+const READ_ON_DEMAND_KINDS: ReadonlySet<string> = new Set([HOOK_FACT_KIND])
+
+const neededAtClaim = (fact: { kind: string; value: unknown }): boolean =>
+  isSeqRef(fact.value) && !READ_ON_DEMAND_KINDS.has(fact.kind)
 
 export const spilledFactSeqsOf = (book: BookState): number[] => {
   const seqs = new Set<number>()
-  for (const fact of book.facts) if (isSeqRef(fact.value)) seqs.add(fact.seq)
-  for (const first of book.firstFacts.values()) if (isSeqRef(first.value)) seqs.add(first.seq)
+  for (const fact of book.facts) if (neededAtClaim(fact)) seqs.add(fact.seq)
+  for (const first of book.firstFacts.values()) if (neededAtClaim(first)) seqs.add(first.seq)
   return [...seqs].sort((left, right) => left - right)
 }
 

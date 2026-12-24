@@ -10,7 +10,7 @@ import {
 
 import { withinBudget, type OnHookMishap } from '../hooks/budget'
 import type { HookChain, RegisteredHook } from '../hooks/registry'
-import type { OnceLedger } from '../loop/once-ledger.port'
+import { HOOK_FACT_KIND, type OnceLedger } from '../loop/once-ledger.port'
 import { outcomeWhenAHookDidNotAnswerInTime } from './hook-silence'
 
 export async function consultBeforeToolHooks(args: {
@@ -41,7 +41,7 @@ export async function consultBeforeToolHooks(args: {
       args.onceLedger === undefined
         ? await decide()
         : await args.onceLedger.once({
-            key: `hook:${hook.name}:${args.runId}:${args.call.callId}`,
+            key: `${HOOK_FACT_KIND}:${hook.name}:${args.runId}:${args.call.callId}`,
             decide,
           })
     if (outcome.decision === EBeforeToolDecision.Allow) input = outcome.input
