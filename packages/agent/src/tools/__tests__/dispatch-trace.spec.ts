@@ -65,10 +65,22 @@ class DetailedTool extends ToolDefinition {
   }
 }
 
+class StrictTool extends ToolDefinition {
+  readonly name = 'slow'
+  readonly description = 'a tool with a required field'
+  readonly effect = EToolEffect.Read
+  readonly inputSchema = z.object({ path: z.string() })
+
+  async invoke(_args: ToolInvocation): Promise<ToolOutcome> {
+    return { ok: true, output: 'done', modelText: 'done' }
+  }
+}
+
 const dispatchUnder = async (args: {
   signal: AbortSignal
   tool?: ToolDefinition | undefined
   handedOff?: (() => boolean) | undefined
+  name?: string | undefined
 }): Promise<RecordingTracer> => {
   const trace = new RecordingTracer()
   const dispatcher = new HookedToolDispatcher({
@@ -82,7 +94,7 @@ const dispatchUnder = async (args: {
       root: true,
       run: () =>
         dispatcher.dispatch({
-          call,
+          call: { ...call, name: args.name ?? call.name },
           signal: args.signal,
           projectDirectory: '/repo',
           events: [],
@@ -172,5 +184,21 @@ describe('the tool span outcome', () => {
       'exec.program': 'make',
     })
     expect(tool?.fields.outcome).toBe(ESpanOutcome.Ok)
+  })
+
+  it.each([
+    { fault: 'invalid-input', name: 'slow' },
+    { fault: 'unknown-tool', name: 'gone' },
+  ])('names the $fault fault of a call that never reached its tool', async ({ fault, name }) => {
+    const trace = await dispatchUnder({
+      signal: new AbortController().signal,
+      tool: new StrictTool(),
+      name,
+    })
+
+    expect(trace.named(ESpan.Tool)[0]?.fields).toMatchObject({
+      outcome: ESpanOutcome.Error,
+      extra: { 'tool.fault': fault },
+    })
   })
 })

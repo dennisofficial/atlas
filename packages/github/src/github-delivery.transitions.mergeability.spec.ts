@@ -42,7 +42,14 @@ describe('GithubDeliveryService mergeability transitions', () => {
     })
     const flips = (await prEventRows()).filter((row) => row.kind === 'mergeability')
     expect(flips).toHaveLength(1)
-    expect(flips[0]).toMatchObject({ payload: { mergeable: false } })
+    expect(flips[0]).toMatchObject({
+      payload: {
+        url: 'https://github.com/compai/app/pull/42',
+        headSha: 'abc123',
+        mergeable: false,
+      },
+      dedupeKey: 'compai/app:42:abc123:mergeability:false:usr-a',
+    })
     expect((await prStateRows())[0]).toMatchObject({ mergeable: false })
 
     await service.handle({
@@ -91,6 +98,36 @@ describe('GithubDeliveryService mergeability transitions', () => {
 
     expect(await prEventRows()).toHaveLength(announced.length)
     expect((await prStateRows())[0]).toMatchObject({ mergeable: true })
+  })
+
+  it('records one keyed state event when the pull request merges', async () => {
+    const { service } = serviceWith({ tokens: {} })
+    await seedSubscription({ userId: 'usr-a', prNumber: 42 })
+    await seedPrState({ ...FILLED_PR_STATE })
+    const merged = {
+      ...PULL_REQUEST_PAYLOAD,
+      action: 'closed',
+      pull_request: {
+        ...PULL_REQUEST_PAYLOAD.pull_request,
+        state: 'closed',
+        merged_at: '2026-11-18T00:00:00Z',
+        closed_at: '2026-11-18T00:00:00Z',
+      },
+    }
+
+    await service.handle({ event: 'pull_request', payload: merged })
+    await service.handle({ event: 'pull_request', payload: merged })
+
+    const states = (await prEventRows()).filter((row) => row.kind === 'state')
+    expect(states).toHaveLength(1)
+    expect(states[0]).toMatchObject({
+      payload: {
+        url: 'https://github.com/compai/app/pull/42',
+        headSha: 'abc123',
+        state: 'merged',
+      },
+      dedupeKey: 'compai/app:42:abc123:state:merged:usr-a',
+    })
   })
 
   it('records no transition events for a brand-new PR row', async () => {

@@ -55,10 +55,18 @@ const groupOf = (event: RecordEvent): OpenGroup | undefined => {
   }
 }
 
+export const CALL_CLOSING_TYPES = ['tool-result', 'tool-denied'] as const
+
+export const CALL_TYPES = [
+  'tool-called',
+  'tool-dispatched',
+  'tool-parked',
+  ...CALL_CLOSING_TYPES,
+] as const
+
 const CLOSING_TYPES: ReadonlySet<string> = new Set([
   'turn-ended',
-  'tool-result',
-  'tool-denied',
+  ...CALL_CLOSING_TYPES,
   'approval-answered',
   'operator-input-resolved',
   'background-shell-ended',

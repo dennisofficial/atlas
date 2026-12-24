@@ -106,6 +106,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   annotators place cache breakpoints, so the breakpoints land on the tail that survives.
 - `withDiscoveryTools(registry)`, `ToolSearchTool`: add `tool_search`, which finds a tool declared `deferred` and makes it callable on the next step. `deferredListingHook({ declarations })` is the `beforeTurn` hook that pins the list of deferred tool names.
 - `TurnDeps.onceLedger`: an `OnceLedger` runs one keyed decision once, so a retry does not repeat it.
+  The answer of each `beforeTool` hook is such a decision; its key starts with `HOOK_FACT_KIND`.
 - A used-up credential is not retried as it is: the step asks `ModelPort.failover` for another account of the same provider and kind and runs the step again, once per account.
 
 ### Take in an input

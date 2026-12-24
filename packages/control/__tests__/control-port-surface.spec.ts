@@ -55,6 +55,7 @@ const THREAD_METHODS = [
   'insertEvents',
   'readEvents',
   'readEventCursor',
+  'readOpenCallSeqs',
   'readEventsByBytes',
   'readSessionView',
   'readSessionViews',

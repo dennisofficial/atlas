@@ -42,7 +42,7 @@ describe('postgres control tx', () => {
     const memoryNames = await new InMemoryControlStore().transact(async (tx) => methodNamesOf(tx))
     const postgresNames = await inTx(async (tx) => methodNamesOf(tx))
     expect(postgresNames).toEqual([...memoryNames, 'readEventsByBytes'].sort())
-    expect(postgresNames).toHaveLength(129)
+    expect(postgresNames).toHaveLength(130)
   })
 
   it('reads the database clock', async () => {

@@ -3,6 +3,15 @@ import { markReadFactsIn, readMarkReadViewsIn } from './memory-digest-views'
 import { sessionBucketCountsIn, sessionDigestsIn } from './memory-digests'
 import { podPeersPlacedIn, podSessionsPlacedIn } from './memory-peers'
 import { clearPodParkIn, failPodParkIn, parkPodIn } from './memory-pod-park'
+import {
+  setSessionPodAppliedIn,
+  setSessionPodDesiredIn,
+  setSessionPodDiskIn,
+  setSessionPodFailedIn,
+  setSessionPodWaitCancelledIn,
+  setSessionPodWaitingIn,
+  takeSessionPodWaitIn,
+} from './memory-pod-size'
 import { resolveSessionModelIn, setSessionModelIn } from './memory-session-model'
 import {
   clearSandboxStatusReasonIn,
@@ -14,16 +23,9 @@ import {
   setSandboxInstanceIdIn,
   setSandboxStatusIn,
   setSessionArchivedIn,
-  setSessionPodAppliedIn,
-  setSessionPodDesiredIn,
-  setSessionPodDiskIn,
-  setSessionPodFailedIn,
-  setSessionPodWaitCancelledIn,
-  setSessionPodWaitingIn,
   setSessionReadSeqIn,
   setSessionTitleIfUntitledIn,
   setSessionTitleIn,
-  takeSessionPodWaitIn,
 } from './memory-sessions'
 import type { MemoryTxScope } from './memory-tx-scope'
 

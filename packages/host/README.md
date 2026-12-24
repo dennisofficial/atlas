@@ -161,7 +161,9 @@ only what it can rebuild or drop.
   own (`loopsReady()`), so assembly never waits for the holder events below the head. The claim
   reads in pages of 250 events, folds in slices of 500 and yields to the event loop between them,
   and hashes with `node:crypto`. A history edit reloads the state (`reloadAfterEdit`). Hosts keep
-  nothing across a turn: there is no resume cache.
+  nothing across a turn: there is no resume cache. A checkpoint keeps a large fact as a reference.
+  The claim reads those facts at once, except the recorded hook decisions (`HOOK_FACT_KIND`):
+  `RecordOnceLedger` reads one of those when a resumed call asks for it.
   `RecordCache.loadMeasured` also answers a load report: the load path (cold, checkpoint or
   checkpoint-older), the checkpoint sequence, the suffix and window events, and the time spent
   reading, decoding, folding, fetching blobs, rebuilding and reading the head. The take-over span

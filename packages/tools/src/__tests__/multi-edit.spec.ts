@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { SerializedWrites } from '../write-guard'
 import { files } from './support'
 
+import { EditTool } from '../edit'
 import { MultiEditTool } from '../multi-edit'
 
 let root = ''
@@ -201,5 +202,28 @@ describe('multi_edit', () => {
 
     expect(outcome.ok).toBe(true)
     expect(await readFile(join(root, 'rel.ts'), 'utf8')).toBe('const a = 2\n')
+  })
+
+  it.each([
+    { fault: 'not-found', edit: { oldString: 'missing', newString: 'x' } },
+    { fault: 'ambiguous', edit: { oldString: 'const', newString: 'let' } },
+    { fault: 'unchanged', edit: { oldString: 'a = 1', newString: 'a = 1' } },
+  ])('names the $fault fault on the span', async ({ fault, edit }) => {
+    const path = await fileHolding({ name: 'fault.ts', text: 'const a = 1\nconst b = 2\n' })
+
+    const outcomes = [
+      await invoke(new MultiEditTool(new SerializedWrites(), files), { path, edits: [edit] }),
+      await new EditTool(new SerializedWrites(), files).invoke({
+        input: { path, ...edit },
+        signal: new AbortController().signal,
+        idempotencyKey: 'edit',
+        projectDirectory: root,
+        threadId: toThreadId('thread-1'),
+      }),
+    ]
+
+    for (const outcome of outcomes) {
+      expect(outcome).toMatchObject({ ok: false, spanDetail: { 'edit.fault': fault } })
+    }
   })
 })
