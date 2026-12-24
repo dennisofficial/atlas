@@ -51,11 +51,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R41 | JSON cap 8 MB, artifact value 1 MiB, Codex cache 300 s, archive grace 6 h                                | `apps/api/AGENTS.md:32,39,119,160`         | trace body parser, artifact writes, catalogue TTL and orphan sweep                                   |
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 
-2026-12-23: rows as on 2026-12-17. Re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82` (pre-push checks) is process, not code. No instruction edits since 2026-12-21.
+2026-12-24: rows as on 2026-12-17. Re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82` (pre-push checks) is process, not code. No instruction edits since 2026-12-21.
 
 ## Backlog (ranked)
 
-1. R1 — 38 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`). Next: the pod size and wait writes can leave `packages/control/src/postgres/postgres-session-writes.ts:301` (445) and its twin `packages/control/src/testing/memory/memory-sessions.ts:301` (337). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1203). Split one responsibility per run.
+1. R1 — 38 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 40 before this run). Next: the seven pod size and wait operations can leave `packages/control/src/session-ops.ts:276-376` (376). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1203). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -84,6 +84,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-24
+
+- No instruction edits since 2026-12-21. Rule list unchanged. `docs/mac-browser-pane.md:48` (new: subscribe to every bridge event through `desktop-bridge.ts`) is not linked from an instruction file; all 10 subscriptions in `apps/web/src` comply.
+- Fixed R1 at `packages/control/src/postgres/postgres-session-writes.ts:301` (445 → 285) and `packages/control/src/testing/memory/memory-sessions.ts:301` (337 → 232). The seven pod size and wait writes moved to `postgres-pod-size.ts` (116) and `memory-pod-size.ts` (106); the three park writes moved to `postgres-pod-park.ts` (48), beside the existing `memory-pod-park.ts`. The functions moved without an edit. Public exports did not change.
+- New `pod-tx-writes.spec.ts` runs the same 10 cases on both stores and passed on main's files (sha256 `550d3896`, `2ce03c4f`). It compares the changed fields of the whole row, the wakes and the announcements. 46 mutants each failed a pin and were restored by sha256.
+- Control passes 1004 tests on main and 1024 on the branch. tsc is clean in control and its seven consumers; the host and pods suites pass.
 
 ### 2026-12-23
 
