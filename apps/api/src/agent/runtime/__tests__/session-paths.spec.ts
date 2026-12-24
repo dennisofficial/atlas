@@ -4,8 +4,12 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'bun:test'
 
-import { toThreadId, type ProcessPort, type SpawnCommand } from '@dltech/atlas-core'
-import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
+import {
+  SANDBOX_HOME_PATH,
+  toThreadId,
+  type ProcessPort,
+  type SpawnCommand,
+} from '@dltech/atlas-core'
 
 import { BashTool } from '@dltech/atlas-tools/bash'
 import { bashDescription } from '@dltech/atlas-tools/bash-prose'

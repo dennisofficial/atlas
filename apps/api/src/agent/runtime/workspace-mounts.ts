@@ -1,5 +1,4 @@
-import { EProcessOutcome, outcomeOf, type ProcessPort } from '@dltech/atlas-core'
-import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
+import { EProcessOutcome, outcomeOf, SANDBOX_HOME_PATH, type ProcessPort } from '@dltech/atlas-core'
 
 import {
   EFileMountTarget,

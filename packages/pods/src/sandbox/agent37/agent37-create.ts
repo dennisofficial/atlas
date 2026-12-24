@@ -1,3 +1,4 @@
+import { SANDBOX_HOME_PATH, SANDBOX_VOLUME_PATH } from '@dltech/atlas-core'
 import {
   DAEMON_PORT,
   DAEMON_PORT_ENV,
@@ -6,8 +7,6 @@ import {
   TERMINAL_SOCKET_PORT_ENV,
   WEB_ORIGINS_ENV,
 } from '@dltech/atlas-protocol'
-
-import { SANDBOX_HOME_PATH } from '../constants'
 
 import {
   AGENT37_POD_SESSION_KEY,
@@ -18,7 +17,7 @@ import type { Agent37CreateArgs } from './agent37-client'
 import { agent37ShapeOfSetting } from './agent37-resize'
 
 export const AGENT37_IDLE_TIMEOUT_SECONDS = 1800
-export const AGENT37_MOUNT_PATH = SANDBOX_HOME_PATH.replace(/\/home$/, '')
+export const AGENT37_MOUNT_PATH = SANDBOX_VOLUME_PATH
 export const AGENT37_DAEMON_HOME = `${SANDBOX_HOME_PATH}/.atlas/daemon`
 
 export const agent37CreateBodyOf = (args: {

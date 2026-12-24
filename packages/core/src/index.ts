@@ -151,6 +151,7 @@ export * from './context/pinned'
 
 export * from './workspace/worktree'
 export * from './workspace/repo-name'
+export * from './workspace/sandbox-layout'
 export * from './workspace/pull-requests'
 export * from './workspace/worktree-lock'
 export * from './workspace/identity'

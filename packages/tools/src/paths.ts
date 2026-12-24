@@ -1,8 +1,6 @@
 import { join } from 'node:path'
 
-import { ATLAS_HOME_ENV, type ThreadId } from '@dltech/atlas-core'
-
-import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
+import { ATLAS_HOME_ENV, SANDBOX_HOME_PATH, type ThreadId } from '@dltech/atlas-core'
 
 export const THREADS_DIRECTORY_NAME = 'threads'
 export const CONTEXT_DIRECTORY_NAME = 'context'

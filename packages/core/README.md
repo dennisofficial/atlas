@@ -231,6 +231,13 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   and how the step ended.
 - `BOOT_STEP_ORDER`: the seven steps in order. Settings comes before setup.
 
+### Locate a path in the sandbox
+
+- `SANDBOX_VOLUME_PATH`, `SANDBOX_HOME_PATH`, `WORKSPACES_PATH`: the persistent volume of a sandbox,
+  the Atlas home on it and the folder that holds the clones.
+- `workspaceDirectoryOf({ remoteUrl })`: the clone directory of a project. A project with no
+  repository gets `NO_REPO_WORKSPACE_PATH`.
+
 ### Refresh a stored sandbox status
 
 - `sandboxStatusIsStale({ sandboxStatus, sandboxStatusAt, wakeRequested, now })`,
