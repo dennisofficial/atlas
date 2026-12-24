@@ -22,64 +22,78 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-23.
-1. **Each model catalogue regeneration reruns ~1,130 specs.** `models/src/generated/gateway.json`
-   changed in 24 commits since 12-09; 51269896356 reran 1,118 specs for it (slowest shard 377s, ~100s
-   when cached). Every importer reaches it through `generated-catalogue.ts`, mostly from
-   `control/src/session-view-pricing.ts` (753 specs) and `model-runtime` (3 files, 277).
+Ordered by value. Rechecked 2026-12-24.
+1. **Restoring the eight shard caches takes 43–88s of every shard**, more than the tests on a cached
+   run (51395546899: 61–88s against 5–10s). Each archive holds the whole record set, so every shard
+   unpacks eight copies of it, and a record that one shard prunes comes back from the other seven
+   (30 → 48 MB per archive on 12-23). Next: let `.github/scripts/incremental-report.sh` save only the
+   records of the files its shard loaded (`work/*/decisions*.log` lists them). First check runs that
+   restore a mix of two runs' archives: a changed spec count moves files between shards, and a file in
+   neither archive reruns. Outside this routine's scope, so it needs Dennis.
+2. **A take-over while the pod wakes waits 10s before its first step.** `readHeldAction`
+   (`host/src/holder/held-snapshot.ts:191`) awaits `countRunningShells`, which cannot answer until the
+   pod is up and gives up at `SHELL_COUNT_DEADLINE_MS`. A product delay; it also costs ~10s per case in
+   `handoff-wake`, `-long-wake`, `-prepared-reuse` and `-pod-replaced`. Needs Dennis.
+3. **Each model catalogue regeneration reruns ~1,130 specs.** `models/src/generated/{gateway,inference}.json`
+   changed in 24 commits from 12-09 to 12-23; 51391074521 reran 1,117 specs for it, 51269896356 1,118
+   (slowest shard 377s, ~100s when cached). Every importer reaches it through `generated-catalogue.ts`,
+   mostly from `control/src/session-view-pricing.ts` (753 specs) and `model-runtime` (3 files, 277).
    `sideEffects: false` on `models` does not help (1,132 before and after). It needs a production
    seam (Dennis): pass the catalogue in at `composeAgentHost` instead of importing it in both packages.
-2. **`core/src/settings/general-rows.ts` has 1,851 dependent specs** (898 reruns on 51257048114);
+4. **`core/src/settings/general-rows.ts` has 1,851 dependent specs** (898 reruns on 51257048114);
    2 commits in two weeks. Find which core module reads the settings catalogue at import.
-3. **A project's own manifest script edit reruns the whole project.** `apps/mac/package.json`
+5. **A project's own manifest script edit reruns the whole project.** `apps/mac/package.json`
    `scripts.check` lists every file, so each new mac file reran all ~135 mac specs (`no cached
    result` on 50904954414 and 50900640996). The own manifest stays whole because `scripts.test`
    sets flags; try keying only `scripts.test` and the fields `bun test` reads.
-4. **A manifest dependency change reruns whole projects.** The project key holds its lockfile
+6. **A manifest dependency change reruns whole projects.** The project key holds its lockfile
    closure, so a new linked workspace or dependency moves the key: 1,478 `no cached result` on
    50766035913 (new `packages/tool-view`: api 316, web 258, host 195, tui 190, client 139) and 493
    on 50731430749 (`packages/artifacts/package.json`: api 473). Next: key each spec on the packages
    its trace resolves instead of the project's whole closure.
-5. **Shared modules beyond the core barrel.** The core barrel is sliced by imported name since
+7. **Shared modules beyond the core barrel.** The core barrel is sliced by imported name since
    2026-12-21. Left: `plugin-sdk/src/artifacts.ts` 307 and `host/src/holder/pod-artifacts.ts` 264
    reruns (50715770778), `core/src/github/pr-stream.ts` 467 (50751537694),
    `client/src/transcript/*`. Core, tool-view and tool-cards set `sideEffects: false`; check
    `plugin-sdk` and `client` for import-time side effects, then flag them. On `models` the flag cuts
    only `codex-version.ts` (1,127 → 133 dependants). `client/src/transcript/
    browser-wording.ts` reran 466 on 50904954414 and 50900640996.
-6. **Never cached on every run.** 17 files, about 3s in total per run, so low value. New 12-22:
+8. **Never cached on every run.** 17 files, about 3s in total per run, so low value. New 12-22:
    web `tool-row-motion` (`agent-browser`), mac `stdio-channel` and daemon `ops/mcp/request`
    (`bun`). 4 SDK specs (`sandbox-uid-files`, `prebuilt-file-tools`,
    `sandbox-symlink-escapes`, `model-text-replay`) spawn `sh -c 'command -v -- "$1"' sh rg`;
    teach `spawn.ts` that this is a PATH lookup. Older: `process-exit` (up to 7.8s), daemon `cat`
    ×2, `read-deadline`, SDK `mcp-stdio` (missing command), `remote-durable-review-027b` (`bun -e`),
    mac payload `tar` ×2. Mac `panes-authority` reads web code outside its closure; keep that guard.
-7. **Env reads leak across files of one process.** Old code, `packages/host/src/calls` run twice
+9. **Env reads leak across files of one process.** Old code, `packages/host/src/calls` run twice
    with a new `GOROOT_1_27_X64`: 32 of 33 reran, only the first file was reused; alone each file is
    reused. Some shared module spreads `process.env` once and every later file records it.
-8. **Handoff and lease faults time out (flaky).** Red on main 50197895025 shard 5
-   (`handoff-context-restore` "survives the pod restarting mid-work", 63.7s, "timed out waiting for
-   the restore to consume the marker"); bd65ae2 ("wait for a running context restore") may fix it.
-   Earlier: 48976449822 shard 4 (same case, same `FencedError … closed
+10. **Handoff and lease faults time out (flaky).** Red on main 50197895025 shard 5
+    (`handoff-context-restore` "survives the pod restarting mid-work", 63.7s, "timed out waiting for
+    the restore to consume the marker"); bd65ae2 ("wait for a running context restore") may fix it.
+    Earlier: 48976449822 shard 4 (same case, same `FencedError … closed
    its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
-   shard 2 (F36 "answers the late message within a tick", 33.5s, `lease-fault-support.ts:23`).
-   Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
-   48606217724, 48686476195), each ~64s. Likely a product race, not a slow shard. Also F24 stalled pool
-   (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
-   `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
-   `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
-9. **Handoff fault specs are the slowest files.** Per file on main: `handoff-long-wake` 90–97s,
-   `handoff-wake` 60–63s, `handoff-forced-rotate` 53–62s, `handoff-pod-replaced` 55–58s, F37 35–37s.
-   Also SDK `runtime-faults` and
-   `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
-   Expire the killed worker's SQLite lease in the fixture; don't shorten the live status window.
-10. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
+    shard 2 (F36 "answers the late message within a tick", 33.5s, `lease-fault-support.ts:23`).
+    Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
+    48606217724, 48686476195), each ~64s. Likely a product race, not a slow shard. Also F24 stalled pool
+    (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
+    `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
+    `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
+11. **Handoff fault specs are the slowest files.** Per file on main before the host bundle:
+    `handoff-long-wake` 90–99s, `handoff-wake` 58–62s, `handoff-prepared-reuse` 56–62s,
+    `handoff-forced-rotate` 45–58s, `handoff-pod-replaced` 55–56s, F37 34–37s. API files sum to ~2,000s.
+    Beside backlog 2: `handoff-long-wake` holds the wake 6s twice per case (`PENDING_HOLD_MS`), and the
+    drain cases of `handoff-forced-rotate` wait ~11s for the drain (try the `drainCapMs` knob).
+    Also SDK `runtime-faults` and
+    `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
+    Expire the killed worker's SQLite lease in the fixture; don't shorten the live status window.
+12. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
     7.1s on main 48306780739 shard 3 (normally 0.36–0.97s: the file's cold start). Also
     `github-subscriptions` "heartbeat pushes the expiry out five minutes" (PR run 47277346704).
-11. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+13. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
     45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
     or drops while it reads.
-12. **Real-clock upper bounds (flaky).** SDK `long-message-projection.spec.ts` (<3s, <5s), `wake-wait-span.spec.ts:83-85` (1 ms slack on real
+14. **Real-clock upper bounds (flaky).** SDK `long-message-projection.spec.ts` (<3s, <5s), `wake-wait-span.spec.ts:83-85` (1 ms slack on real
     `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
     `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
     `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
@@ -87,10 +101,10 @@ Ordered by value. Rechecked 2026-12-23.
     `ops/services/__tests__/port-probe.spec.ts:67`, `fold-key.spec.ts:90-97` (<100 ms budget, min of 5),
     SDK `controls-stop.spec.ts:93` (25 ms sleep). Same shape: a fixed tick budget against an
     async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
-13. **Notification sleeps:** `packages/control/__tests__/postgres.spec.ts:69`,
+15. **Notification sleeps:** `packages/control/__tests__/postgres.spec.ts:69`,
     `postgres-append-round-trips.spec.ts:40` and `postgres-change-domains.spec.ts:36` sleep 150 ms per
     read. Postgres delivers notifications in commit order, so `pg_notify` a marker and await it.
-14. **Dead wait:** TUI `use-session-attachments-multipart.spec.tsx:156-172` intercepts upload
+16. **Dead wait:** TUI `use-session-attachments-multipart.spec.tsx:156-172` intercepts upload
     before recording it, then waits 400 × 5ms for that record and silently continues (2.44s local).
     Signal the pending fetch and assert its signal aborts. Other sleeps:
     `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
@@ -101,21 +115,21 @@ Ordered by value. Rechecked 2026-12-23.
     `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
     `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
     `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-15. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+17. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
     `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
     `move-v2-tables.spec.ts:221` (180s budgets); eight shared case names in web/client `turn-fold`
     (keep adapter coverage); `bash-paths.spec.ts:8` and `session-paths.spec.ts:156` scratch prose (keep the env constant check).
-16. **Gaps, two-week commits × importers:** `postgres-digests.ts:12` literal `%`, `_` and `\`
+18. **Gaps, two-week commits × importers:** `postgres-digests.ts:12` literal `%`, `_` and `\`
     parity in list and bucket search (5 × 2 callers), `holder/staged-log.ts` drain mapping (1 × 9).
     `postgres-session-writes.ts:207` (4 commits): isolate `podRetiredAt` from status `deleted`.
-17. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+19. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an assertion-free bench. `code-block.spec.ts:149` checks JSX
     text, not rendered breaks. SDK `runtimes-postgres` and `lifecycle-sql` silently skip without a DB.
-18. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-19. **CI setup is 104–157s per shard**, mostly 7–9 sequential `actions/cache/restore` steps of ~10s;
-    a no-op run (49996483727) spent 3–7s in tests. A `ci.yml` change, so it needs Dennis.
-20. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
+20. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+21. **The rest of CI setup is 45–70s per shard.** The bun download cache is 1,030 MB and takes 18–40s
+    to restore; try the job without it. A `ci.yml` change, so it needs Dennis.
+22. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
     time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
 
 ## Ruled out — do not re-investigate
@@ -179,6 +193,17 @@ Ordered by value. Rechecked 2026-12-23.
   all 8 test shards passed.
 - **Main runs marked failed with only `mac-release` cancelled** (5 on 12-22 and 12-23): the job got no
   macOS runner in 15 min. Every test shard passed.
+- **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
+
+## 2026-12-24
+
+- **Fault-rig hosts start from one bundle.** A handoff spec starts six hosts, and each loaded ~3,850
+  source files. The rig now bundles `host-process.ts` once per test process, with `import.meta` kept at
+  each source file. Host start: 2.2 → 1.1s, 4.0 → 2.1 CPU-s. Four handoff specs on two workers, three
+  interleaved pairs: 65.8/53.3/77.9s → 61.2/45.4/48.6s. The spawn names the source entry, so a
+  host-only edit still reruns the spec and a second run reuses it. 9 breaks red (#3910).
+- Main slowest shards: 51404237621 352s, 51395546899 165s, 51391074521 635s (384s without the slow
+  network), 51341119211 332s, 51339478472 357s. All 40 green. 0 env reruns, 17 never cached per run.
 
 ## 2026-12-23
 

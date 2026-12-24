@@ -15,6 +15,7 @@ import { waitClaimedBy } from './rig-claim-wait'
 import { seedSession, type NewSessionArgs } from './rig-seed'
 import type { HostKnobs, HostProcess, PanelBeats, ReadEvent } from './rig-types'
 import { killProcessesUnder, startDaemon, type RigDaemon } from './rig-daemon'
+import { hostBundleOf } from './rig-host-bundle'
 import { collectLines, hostCommandOf } from './rig-process'
 import { hostEnv, RIG_SECRET } from './rig-host-env'
 import { proxiedDatabaseUrl, startOwnDaemonProxy } from './rig-proxies'
@@ -67,6 +68,8 @@ export const startRig = async (args: {
   databaseUrl: string
   redisUrl: string
   setupScript?: string
+  /** loads each host from its source files, as production does, instead of from one bundle */
+  hostFromSource?: boolean
 }): Promise<FaultRig> => {
   const target = new URL(args.databaseUrl)
   const dbProxy = await FaultProxy.start({
@@ -218,8 +221,9 @@ export const startRig = async (args: {
         url.port = String(ownProxy.port)
         return url.toString()
       }
+      const bundle = args.hostFromSource === true ? undefined : await hostBundleOf(hostEntry)
       const child = Bun.spawn({
-        cmd: hostCommandOf({ entry: hostEntry, cgroupDir }),
+        cmd: hostCommandOf({ entry: hostEntry, bundle, cgroupDir }),
         env: {
           ...process.env,
           ...hostEnv({

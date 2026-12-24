@@ -43,6 +43,7 @@ export const runBench = async (argv: readonly string[]): Promise<void> => {
   const rig = await startRig({
     databaseUrl,
     redisUrl: process.env.ATLAS_TEST_REDIS_URL ?? 'redis://localhost:55442',
+    hostFromSource: true,
   })
   const pool = createPool(databaseUrl)
   let index = 0
