@@ -11,6 +11,7 @@ import {
   readEventCursorIn,
   readEventsByBytesIn,
   readEventsIn,
+  readOpenCallSeqsIn,
   readThreadWithClockIn,
   writeThreadHeadIn,
 } from './postgres-threads'
@@ -67,6 +68,9 @@ export const threadTxOf = (tx: Tx): ThreadTx & Required<Pick<ThreadTx, 'readEven
   },
   async readEventCursor(params) {
     return readEventCursorIn({ tx, ...params })
+  },
+  async readOpenCallSeqs(params) {
+    return readOpenCallSeqsIn({ tx, ...params })
   },
   async readEventsByBytes(params) {
     return readEventsByBytesIn({ tx, ...params })

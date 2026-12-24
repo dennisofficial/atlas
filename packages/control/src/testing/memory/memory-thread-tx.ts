@@ -2,7 +2,7 @@ import type { ThreadTx } from '../../port'
 import { commitAppendIn, openAppendIn } from './memory-append'
 import { queuedThreadIdsIn } from './memory-checkpoints'
 import { readDigestViewsIn } from './memory-digest-views'
-import { insertEventsIn, readEventsIn } from './memory-events'
+import { insertEventsIn, readEventsIn, readOpenCallSeqsIn } from './memory-events'
 import {
   createThreadIn,
   ensureThreadIn,
@@ -48,6 +48,9 @@ export const threadTxOf = ({ state, clock, presentHosts, pending }: MemoryTxScop
   async readEventCursor(params) {
     const row = state.events.get(params.threadId)?.find((event) => event.seq === params.seq)
     return row === undefined ? undefined : { seq: row.seq, hash: row.hash }
+  },
+  async readOpenCallSeqs(params) {
+    return readOpenCallSeqsIn({ state, ...params })
   },
   async readEvents(params) {
     return readEventsIn({ state, ...params })

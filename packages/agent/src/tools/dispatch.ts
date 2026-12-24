@@ -24,6 +24,8 @@ import type { HookChain } from '../hooks/registry'
 import type { OnceLedger } from '../loop/once-ledger.port'
 import { consultBeforeToolHooks } from './consult-before-tool'
 import {
+  EDispatchFault,
+  faultFieldsOf,
   invalidInputDraft,
   markDispatchStarted,
   markerFailureDraft,
@@ -170,6 +172,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
       const available = modelFacingDeclarationsOf(this.registry.declarations()).map(
         (declared) => declared.name,
       )
+      span.set(faultFieldsOf(EDispatchFault.UnknownTool))
       return [unknownToolDraft({ call, available })]
     }
 
@@ -178,6 +181,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
       : call.input
     const parsed = definition.inputSchema.safeParse(input)
     if (!parsed.success) {
+      span.set(faultFieldsOf(EDispatchFault.InvalidInput))
       return [
         invalidInputDraft({
           call,

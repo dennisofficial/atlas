@@ -6,7 +6,18 @@ import {
   withLineEnding,
 } from './file-text'
 
-export type Replacement = { ok: true; content: string } | { ok: false; reason: string }
+export enum EEditFault {
+  NotFound = 'not-found',
+  Ambiguous = 'ambiguous',
+  Unchanged = 'unchanged',
+}
+
+export const editFaultDetail = (fault: EEditFault) => ({ 'edit.fault': fault })
+
+export type Replacement =
+  | { ok: true; content: string }
+  | { ok: false; reason: string; fault: EEditFault }
+
 export function replaceInContent(args: {
   content: string
   oldString: string
@@ -17,12 +28,17 @@ export function replaceInContent(args: {
 
   const matches = [...args.content.matchAll(new RegExp(pattern, 'g'))].length
   if (matches === 0) {
-    return { ok: false, reason: `String to replace not found in file.\nString: ${args.oldString}` }
+    return {
+      ok: false,
+      reason: `String to replace not found in file.\nString: ${args.oldString}`,
+      fault: EEditFault.NotFound,
+    }
   }
   if (matches > 1 && !args.replaceAll) {
     return {
       ok: false,
       reason: `Found ${matches} matches of the string to replace, but replaceAll is false. To replace all occurrences, set replaceAll to true. To replace only one occurrence, please provide more context to uniquely identify the instance.\nString: ${args.oldString}`,
+      fault: EEditFault.Ambiguous,
     }
   }
 
@@ -38,6 +54,7 @@ export function replaceInContent(args: {
     return {
       ok: false,
       reason: 'oldString and newString are identical; the file would not change.',
+      fault: EEditFault.Unchanged,
     }
   }
 

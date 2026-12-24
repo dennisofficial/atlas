@@ -1,5 +1,5 @@
 import { and, isUniqueViolation, not, type Tx } from '@dltech/atlas-db'
-import type { Hash } from '@dltech/atlas-core'
+import { CALL_CLOSING_TYPES, CALL_TYPES, type Hash } from '@dltech/atlas-core'
 
 import {
   SeqConflictError,
@@ -67,6 +67,35 @@ export const readEventCursorIn = async (params: { tx: Tx; threadId: string; seq:
     .select('seq', 'hash')
     .first()
   return row === null ? undefined : { seq: row.seq, hash: row.hash as Hash }
+}
+
+const CALL_ID_PREFIX_CHARS = 256
+
+const CALL_ID_PATTERN = '"callId":"([^"\\\\]+)"'
+
+export const readOpenCallSeqsIn = async (params: {
+  tx: Tx
+  threadId: string
+  throughSeq: number
+}): Promise<number[]> => {
+  const rows = await params.tx.query(
+    params.tx.raw.sql`WITH marks AS (
+      SELECT "seq", "type",
+        substring(left("canonical", ${CALL_ID_PREFIX_CHARS}::int) FROM ${CALL_ID_PATTERN}::text) AS "callId"
+      FROM "public"."Event"
+      WHERE "threadId" = ${params.threadId} AND "seq" <= ${params.throughSeq}
+        AND "type" = ANY (ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(CALL_TYPES)}::jsonb)))
+    ), grouped AS (
+      SELECT "seq", "callId",
+        bool_or("type" = ANY (ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(CALL_CLOSING_TYPES)}::jsonb))))
+          OVER (PARTITION BY "callId") AS "closed"
+      FROM marks
+    )
+    SELECT "seq" FROM grouped WHERE "callId" IS NULL OR NOT "closed" ORDER BY "seq"`
+      .returnsRow({ seq: 'pg/int4@1' })
+      .build(),
+  )
+  return rows.map((row) => row.seq)
 }
 
 export const readThreadWithClockIn = async (params: {

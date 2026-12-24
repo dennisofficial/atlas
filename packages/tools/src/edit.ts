@@ -16,7 +16,7 @@ import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { resolveToolPath, toLf } from './file-text'
 import { editInputSchema } from './inputs'
 import type { PathEnvironment } from './paths'
-import { replaceInContent } from './replace-text'
+import { editFaultDetail, replaceInContent } from './replace-text'
 import { renderUnifiedDiff } from './unified-diff'
 
 export { editInputSchema } from './inputs'
@@ -95,7 +95,9 @@ async function replaceInFile(args: {
     newString: args.newString,
     replaceAll: args.replaceAll,
   })
-  if (!replaced.ok) return { ok: false, reason: replaced.reason }
+  if (!replaced.ok) {
+    return { ok: false, reason: replaced.reason, spanDetail: editFaultDetail(replaced.fault) }
+  }
 
   await writeFileAtomically({
     path: args.path,

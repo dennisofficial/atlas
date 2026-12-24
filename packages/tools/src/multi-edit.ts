@@ -15,7 +15,7 @@ import { FileWriteGuardPort, SerializedWrites } from './write-guard'
 import { resolveToolPath, toLf } from './file-text'
 import { multiEditInputSchema } from './inputs'
 import type { PathEnvironment } from './paths'
-import { replaceInContent } from './replace-text'
+import { editFaultDetail, replaceInContent } from './replace-text'
 import { renderUnifiedDiff } from './unified-diff'
 
 export { multiEditInputSchema } from './inputs'
@@ -92,6 +92,7 @@ export class MultiEditTool extends SchemaTool<typeof multiEditInputSchema> {
             return {
               ok: false,
               reason: `Edit ${index + 1} of ${input.edits.length}: ${replaced.reason}`,
+              spanDetail: editFaultDetail(replaced.fault),
             }
           }
           content = replaced.content

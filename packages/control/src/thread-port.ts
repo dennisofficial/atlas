@@ -116,6 +116,8 @@ export interface ThreadTx {
   insertEvents(rows: readonly StoredEvent[]): Promise<void>
   readEvents(params: ReadEventsParams): Promise<StoredEvent[]>
   readEventCursor(params: { threadId: string; seq: number }): Promise<EventCursor | undefined>
+  /** Seqs of tool-call events whose call has no result or denial through `throughSeq`. */
+  readOpenCallSeqs(params: { threadId: string; throughSeq: number }): Promise<number[]>
   readEventsByBytes?(params: ReadEventsParams & { maxBytes: number }): Promise<BoundedEventRows>
   readSessionView(sessionId: string): Promise<SessionViewRow | undefined>
   readSessionViews(sessionIds: readonly string[]): Promise<SessionViewRow[]>
