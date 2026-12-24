@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'bun:test'
 
-import { NO_REPO_WORKSPACE_PATH, WORKSPACES_PATH, workspaceDirectoryOf } from '../constants'
+import {
+  NO_REPO_WORKSPACE_PATH,
+  SANDBOX_HOME_PATH,
+  SANDBOX_VOLUME_PATH,
+  WORKSPACES_PATH,
+  workspaceDirectoryOf,
+} from '../sandbox-layout'
+
+describe('the sandbox layout', () => {
+  it('keeps the home and the workspaces on the one persistent volume', () => {
+    expect(SANDBOX_VOLUME_PATH).toBe('/atlas')
+    expect(SANDBOX_HOME_PATH).toBe('/atlas/home')
+    expect(WORKSPACES_PATH).toBe('/atlas/workspaces')
+  })
+})
 
 describe('workspaceDirectoryOf', () => {
   it('names the directory after the repo of a project with a remote', () => {

@@ -5,7 +5,9 @@ import {
   EModelRole,
   MAX_INLINE_BYTES,
   PLAN_TOOL_NAME,
+  SANDBOX_HOME_PATH,
   SUB_AGENT_PROMPT_GROUPS,
+  workspaceDirectoryOf,
   type ModelPort,
 } from '@dltech/atlas-core'
 import { InMemoryToolRegistry, TracedClassifier } from '@dltech/atlas-agent'
@@ -42,7 +44,6 @@ import type { CloudConfigStore } from '../config/cloud-config-store'
 import type { ProjectPhotoPort } from '../project-photos/project-photo-port'
 import type { EnvSecretsSource } from '../config/env-secrets'
 import type { ProjectFilesSource } from '../config/project-files'
-import { SANDBOX_HOME_PATH, workspaceDirectoryOf } from '@dltech/atlas-pods/sandbox/constants'
 import { PLATFORM_CREDENTIAL_GAP } from '@dltech/atlas-pods/config/platform-credentials'
 import type { SandboxProvider, SandboxTarget } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'

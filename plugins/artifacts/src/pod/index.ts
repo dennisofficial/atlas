@@ -26,7 +26,7 @@ export {
   artifactNameSchema,
   EArtifactDataAction,
 } from './schema'
-export { ARTIFACTS_DIRECTORY, artifactFolderOf, artifactsRootOf, WORKSPACES_PATH } from './root'
+export { ARTIFACTS_DIRECTORY, artifactFolderOf, artifactsRootOf } from './root'
 
 export const ARTIFACT_TOOLS = [
   'artifact_create',

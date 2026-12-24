@@ -1,8 +1,7 @@
 import { join } from 'node:path'
 
 import { SPEC_FILE_NAME } from '@dltech/atlas-artifacts'
-
-export const WORKSPACES_PATH = '/atlas/workspaces'
+import { WORKSPACES_PATH } from '@dltech/atlas-core'
 
 export const ARTIFACTS_DIRECTORY = 'artifacts'
 

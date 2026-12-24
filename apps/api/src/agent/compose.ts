@@ -52,7 +52,7 @@ import type { JobsProjectDispatcher } from '../_core/ports/job-dispatcher'
 import { podReplaceHandlerOf } from '../_lib/pod-replace/pod-replace-handler'
 import { podResizeCancelHandlerOf } from '../_lib/pod-resize/pod-resize-cancel-handler'
 import { podResizeHandlerOf } from '../_lib/pod-resize/pod-resize-handler'
-import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
+import { SANDBOX_HOME_PATH } from '@dltech/atlas-core'
 import { startFailureReason } from './start-failure-reason'
 import {
   createSessionRuntimeFactory,

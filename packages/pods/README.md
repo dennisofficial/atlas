@@ -144,8 +144,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   convert between a pod session id and its sandbox name (`POD_SANDBOX_PREFIX`).
 - `agent37DaemonToken({ secret, podSessionId })`: the daemon token that the Agent37 instance of that
   pod presents, derived from the secret and the instance name.
-- `SANDBOX_HOME_PATH`, `WORKSPACES_PATH` and `workspaceDirectoryOf({ remoteUrl })` give the paths
-  inside a sandbox. `githubCloneUrlOf(repo)` gives a clone URL.
+- `githubCloneUrlOf(repo)` gives a clone URL. The paths inside a sandbox live in `@dltech/atlas-core`.
 - `DAEMON_BUNDLE_ROUTE` and `DAEMON_VERSION_HEADER` name the daemon bundle route and its version
   header.
 - `new SecretCipher(key)` encrypts and decrypts a stored secret with `encrypt` and `decrypt`.

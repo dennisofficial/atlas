@@ -1,7 +1,6 @@
 import { isAbsolute, resolve } from 'node:path'
 
-import { ATLAS_HOME_ENV } from '@dltech/atlas-core'
-import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
+import { ATLAS_HOME_ENV, SANDBOX_HOME_PATH } from '@dltech/atlas-core'
 
 import {
   ATLAS_CONTEXT_DIR_ENV,

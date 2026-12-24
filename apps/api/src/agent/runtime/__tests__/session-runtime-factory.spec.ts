@@ -1,9 +1,8 @@
 import type { PodShape } from '@dltech/atlas-core'
 import { EEffort } from '@dltech/atlas-core'
 import { describe, expect, it, spyOn } from 'bun:test'
-import { EToolEffect, toThreadId } from '@dltech/atlas-core'
+import { EToolEffect, NO_REPO_WORKSPACE_PATH, toThreadId } from '@dltech/atlas-core'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
-import { NO_REPO_WORKSPACE_PATH } from '@dltech/atlas-pods/sandbox/constants'
 import {
   RemoteCalls,
   SandboxUnavailableError,

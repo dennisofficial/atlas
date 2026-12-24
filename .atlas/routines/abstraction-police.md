@@ -2,15 +2,18 @@
 
 ## Backlog (ranked)
 
-1. Wire modules whose exports no file outside wire imports (name scan 2026-12-23; check use inside wire before deleting): `pod-connect`, `pod-events`, `pod-lease`, `presence`, `published-bundle`, `push-devices`, `sandbox-routes`, `sandbox-self`, `thread-events`, `thread-routes`, `agent-kind`, `composer-draft`, `serve-env`. Split over several runs. `threadIdWireSchema` stays for the composer download.
-2. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
-3. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
-4. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
-5. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
-6. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
-7. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-8. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
-9. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+1. The SDK takes `AgentSandboxProvider`, `SandboxGoneError` and the runtime types from `packages/pods/src/sandbox/agent-sandbox-provider.ts`. The file imports core only and only the SDK uses it (`pods/src/index.ts` just re-exports it), yet it is the SDK's one reason to depend on pods. Move it to the SDK and drop the dependency.
+2. Wire modules whose exports no file outside wire imports (name scan 2026-12-23; check use inside wire before deleting): `pod-connect`, `pod-events`, `pod-lease`, `presence`, `published-bundle`, `push-devices`, `sandbox-routes`, `sandbox-self`, `thread-events`, `thread-routes`, `agent-kind`, `composer-draft`. Split over several runs. `threadIdWireSchema` stays for the composer download.
+3. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
+4. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
+5. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
+6. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
+7. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
+8. `packages/pods` imports `SandboxUnavailableError` and `DAEMON_READY_DEADLINE_MS` from `packages/host` (4 files under `pods/src/sandbox`). They are the whole reason for that dependency; a lower layer should own them.
+9. The daemon writes `/atlas` twice (`atlas-volume.ts:1`, `ops/metrics/cgroup.ts:9`). Use core `SANDBOX_VOLUME_PATH`, but check first whether it changes the daemon bundle version, which restarts daemons.
+10. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+11. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
+12. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 
 ## Ruled out
 
@@ -30,6 +33,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-24
+
+- `packages/tools` depended on `packages/pods` (which pulls in control, db, host, jobs and nine plugins) for one constant, `SANDBOX_HOME_PATH`. Core now owns the sandbox layout in `workspace/sandbox-layout.ts`: volume, home, workspaces, `workspaceDirectoryOf`. Tools depends on core and protocol only.
+- Removed the copies: `plugins/artifacts` `WORKSPACES_PATH`, the regex-derived Agent37 mount path, and wire's `serve-env.ts` (no export, no importer).
+- Pinned in new `tools/paths.spec.ts` (passed on main first), the moved `sandbox-layout.spec.ts` and new `tools/package.spec.ts`. Mutations: wrong home (fails 3), wrong volume (fails 3 core, 2 pods, 10 artifacts), no-repo path, images folder, `ATLAS_HOME` fallback, pods dependency back (fail 1 each), repo name dropped (fails 2). Restored byte for byte (sha256 checked).
 
 ### 2026-12-23
 
