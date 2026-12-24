@@ -18,6 +18,13 @@ const isSandboxUnavailable = (error: unknown): boolean =>
 
 const MAX_REPORTED_ISSUES = 3
 
+export enum EDispatchFault {
+  UnknownTool = 'unknown-tool',
+  InvalidInput = 'invalid-input',
+}
+
+export const faultFieldsOf = (fault: EDispatchFault) => ({ extra: { 'tool.fault': fault } })
+
 export async function markDispatchStarted(args: {
   onDispatchStarted: ((draft: EventDraft) => Promise<void>) | undefined
   call: DispatchableCall

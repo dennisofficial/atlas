@@ -1,6 +1,8 @@
 import {
+  CALL_TYPES,
   COMMAND_LOG_TYPES,
   RETAINED_TYPES,
+  resumableTurnStartOf,
   retainedOf,
   type PluginViewFold,
   type SessionViewState,
@@ -19,6 +21,10 @@ export const TAIL_BASE_ATTEMPTS = 3
 
 const TAIL_BASE_PAGE = 500
 
+const CALL_TYPE_NAMES: ReadonlySet<string> = new Set(CALL_TYPES)
+
+const RETAINED_BESIDE_CALLS = RETAINED_TYPES.filter((type) => !CALL_TYPE_NAMES.has(type))
+
 export type TailBase = {
   cursor: { seq: number; hash: string }
   view: SessionViewState
@@ -32,10 +38,12 @@ const typedEventsIn = async (args: {
   threadId: string
   throughSeq: number
   onlyTypes: readonly string[]
+  onlySeqs?: readonly number[] | undefined
+  fromSeq?: number | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
 }): Promise<RecordEvent[]> => {
   const events: RecordEvent[] = []
-  let afterSeq = 0
+  let afterSeq = (args.fromSeq ?? 1) - 1
   for (;;) {
     const rows = await args.tx.readEvents({
       threadId: args.threadId,
@@ -43,6 +51,7 @@ const typedEventsIn = async (args: {
       throughSeq: args.throughSeq,
       limit: TAIL_BASE_PAGE,
       onlyTypes: args.onlyTypes,
+      onlySeqs: args.onlySeqs,
     })
     events.push(...rows.map((row) => decodeStoredEvent(row, args.eventSchema)))
     const last = rows[rows.length - 1]
@@ -51,14 +60,32 @@ const typedEventsIn = async (args: {
   }
 }
 
-const retainedBeforeIn = async (args: {
+type RetainedReadArgs = {
   tx: ControlTx
   threadId: string
   throughSeq: number
   tailFrom: number
   eventSchema?: z.ZodType<RecordEvent> | undefined
-}): Promise<RecordEvent[]> => {
-  const candidates = await typedEventsIn({ ...args, onlyTypes: RETAINED_TYPES })
+}
+
+const retainableCallsIn = async (
+  args: RetainedReadArgs & { besideCalls: readonly RecordEvent[] },
+): Promise<RecordEvent[]> => {
+  const { tx, threadId, throughSeq } = args
+  const open = await typedEventsIn({
+    ...args,
+    onlyTypes: CALL_TYPES,
+    onlySeqs: await tx.readOpenCallSeqs({ threadId, throughSeq }),
+  })
+  const fromSeq = resumableTurnStartOf({ events: args.besideCalls, before: args.tailFrom })
+  if (fromSeq === undefined) return open
+  return [...open, ...(await typedEventsIn({ ...args, onlyTypes: CALL_TYPES, fromSeq }))]
+}
+
+const retainedBeforeIn = async (args: RetainedReadArgs): Promise<RecordEvent[]> => {
+  const besideCalls = await typedEventsIn({ ...args, onlyTypes: RETAINED_BESIDE_CALLS })
+  const calls = await retainableCallsIn({ ...args, besideCalls })
+  const candidates = [...besideCalls, ...calls].sort((left, right) => left.seq - right.seq)
   const superseding = await supersedingEventsIn({ ...args, candidates })
   const receipts = await answerReceiptsIn({ ...args, candidates })
   return retainedOf({

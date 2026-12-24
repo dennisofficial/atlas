@@ -1,3 +1,5 @@
+import { CALL_CLOSING_TYPES, CALL_TYPES } from '@dltech/atlas-core'
+
 import { SeqConflictError, type ReadEventsParams, type StoredEvent } from '../../port'
 import { bisectAfter } from './memory-helpers'
 import type { State } from './memory-state'
@@ -12,6 +14,18 @@ export const insertEventsIn = (params: { state: State; rows: readonly StoredEven
     log.push(row)
     params.state.eventIds.add(row.id)
   }
+}
+
+export const readOpenCallSeqsIn = (params: {
+  state: State
+  threadId: string
+  throughSeq: number
+}): number[] => {
+  const rows = readEventsIn({ ...params, afterSeq: 0, limit: Infinity, onlyTypes: CALL_TYPES })
+  const marks = rows.map((row) => ({ row, callId: String(JSON.parse(row.canonical).callId) }))
+  const closing: ReadonlySet<string> = new Set(CALL_CLOSING_TYPES)
+  const closed = new Set(marks.flatMap((mark) => (closing.has(mark.row.type) ? [mark.callId] : [])))
+  return marks.filter((mark) => !closed.has(mark.callId)).map((mark) => mark.row.seq)
 }
 
 export const readEventsIn = (params: { state: State } & ReadEventsParams): StoredEvent[] => {

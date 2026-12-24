@@ -19,6 +19,7 @@ export { describeControlPlaneSessionArchive } from './conformance-session-archiv
 export { describeControlPlaneSessionArchiveStop } from './conformance-session-archive-stop'
 export { describeControlPlaneSpawnedArchive } from './conformance-spawned-archive'
 export { describeControlPlaneSessions } from './conformance-sessions'
+export { describeControlPlaneTailBase } from './conformance-tail-base'
 export { describeControlPlaneWakes } from './conformance-wakes'
 export { describeControlPlaneWorktreeChanges } from './conformance-worktree-changes'
 export type { ConformanceParams } from './conformance'

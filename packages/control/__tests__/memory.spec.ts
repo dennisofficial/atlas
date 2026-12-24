@@ -23,6 +23,7 @@ import {
   describeControlPlaneSessions,
   describeControlPlaneSpawnedArchive,
   describeControlPlaneSessionTitles,
+  describeControlPlaneTailBase,
   describeControlPlaneViews,
   describeControlPlaneWakes,
   describeControlPlaneWorktreeChanges,
@@ -59,6 +60,7 @@ describeControlPlanePeerMessages(conformanceParams)
 describeControlPlaneSessionTitles(conformanceParams)
 describeControlPlaneReads(conformanceParams)
 describeControlPlaneBoundedReads(conformanceParams)
+describeControlPlaneTailBase(conformanceParams)
 describeControlPlaneClaims(conformanceParams)
 describeControlPlaneClaimNext(conformanceParams)
 describeControlPlaneClaimCommands(conformanceParams)

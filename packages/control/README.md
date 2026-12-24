@@ -87,7 +87,7 @@ a thread's event log.
 ### Read a session view
 
 - `readSessionView({ sessionId, threadId })`: the session view that a follow stream reads.
-- `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame.
+- `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame. It finds open calls with `ThreadTx.readOpenCallSeqs` and never reads the body of a call that finished before the last resumable turn.
 - `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row seeds a fold only when its `foldKey` matches. A null or another key is stale, and the next read catches that one session up. Digest listings can display its last readable core projection while repair runs, but never fold from it. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
 - `SessionViewRow` has `foldKey: string | null` and no `version`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.

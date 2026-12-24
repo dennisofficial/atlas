@@ -2,7 +2,14 @@ import { EAgentStatus } from '../agents/status'
 import type { EventType } from '../events/body'
 import { isAnswerReceipt } from './answer-receipts'
 import type { RecordBody, RecordEvent, RecordEventType } from './event'
-import { groupStatesOf, isOpenGroupOf, keptGroupsOf, SUPERSEDED_BY } from './retention-groups'
+import {
+  CALL_CLOSING_TYPES,
+  CALL_TYPES,
+  groupStatesOf,
+  isOpenGroupOf,
+  keptGroupsOf,
+  SUPERSEDED_BY,
+} from './retention-groups'
 import { ETurnOutcome } from './turns'
 
 type CoreType = EventType | RecordBody['type']
@@ -14,7 +21,7 @@ export enum ERetention {
   None = 'none',
 }
 
-export { SUPERSEDED_BY }
+export { CALL_CLOSING_TYPES, CALL_TYPES, SUPERSEDED_BY }
 
 export const EVENT_RETENTION = {
   'workspace-attempt-started': ERetention.All,
@@ -203,19 +210,27 @@ const RESUMABLE_OUTCOMES: ReadonlySet<ETurnOutcome> = new Set([
   ETurnOutcome.Interrupted,
 ])
 
+export const resumableTurnStartOf = (args: {
+  events: readonly RecordEvent[]
+  before: number
+}): number | undefined => {
+  const ending = args.events.findLast(
+    (event): event is TurnEndedEvent => event.type === 'turn-ended' && event.seq < args.before,
+  )
+  if (ending === undefined || !RESUMABLE_OUTCOMES.has(ending.outcome)) return undefined
+  const start = args.events.findLast(
+    (event) => event.type === 'turn-started' && event.seq < ending.seq,
+  )
+  return start?.seq ?? 0
+}
+
 const resumableTurnSeqsOf = (args: {
   events: readonly RecordEvent[]
   before: number
 }): ReadonlySet<number> => {
   const kept = new Set<number>()
-  const ending = args.events.findLast(
-    (event): event is TurnEndedEvent => event.type === 'turn-ended' && event.seq < args.before,
-  )
-  if (ending === undefined || !RESUMABLE_OUTCOMES.has(ending.outcome)) return kept
-  const start = args.events.findLast(
-    (event) => event.type === 'turn-started' && event.seq < ending.seq,
-  )
-  const from = start?.seq ?? 0
+  const from = resumableTurnStartOf(args)
+  if (from === undefined) return kept
   for (const event of args.events) {
     if (event.seq >= from && event.seq < args.before) kept.add(event.seq)
   }
