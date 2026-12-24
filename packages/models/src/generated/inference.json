@@ -491,7 +491,7 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.522,
+      "inputPerMillion": 0.544,
       "outputPerMillion": 2
     },
     "effort": {
@@ -937,6 +937,11 @@
     "cost": {
       "inputPerMillion": 1.35,
       "outputPerMillion": 4.2
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
     }
   },
   {
