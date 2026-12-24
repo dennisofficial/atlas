@@ -4,12 +4,13 @@ import { controlTxOf } from '@dltech/atlas-control/postgres'
 import {
   normalizedPrRepo,
   EPrSource,
+  EPrState,
   ETargetOutcome,
   ETrackingTransport,
   ESubscriptionActor,
   ESubscriptionEnd,
 } from '@dltech/atlas-core'
-import { GithubHeadReads, pullStateOf } from './github-head-reads'
+import { GithubHeadReads } from './github-head-reads'
 import {
   dropLapsedSubscriptionsWithoutThread,
   lapsedSubscriptionsWithThread,
@@ -18,7 +19,7 @@ import { applyObservedPull } from './github-pr-observed-pull'
 import { GithubPrStore } from './github-pr-store'
 import { mergeabilityObservationOfSample, pullObservationOfRest } from './github-pr-observations'
 import { TransportSelector } from './github-transport-selector'
-import type { RestPullRequest } from './github-pull-request-mapping'
+import { pullRequestStateOf, type RestPullRequest } from './github-pull-request-mapping'
 import { EGithubCallSource } from './github-call-log'
 import { GithubHookLifecycleService } from './github-hook-lifecycle.service'
 import { githubLogOf } from './github-log'
@@ -165,8 +166,8 @@ export class GithubPollSweeperService {
       })
       for (const pull of pulls) {
         await this.recordPull({ repoFullName, pull })
-        const state = pullStateOf(pull)
-        if (state === 'merged' || state === 'closed') continue
+        const state = pullRequestStateOf(pull)
+        if (state === EPrState.Merged || state === EPrState.Closed) continue
         const tracked = await ensurePullTarget({
           userId: args.target.userId,
           repoFullName,

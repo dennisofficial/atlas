@@ -83,17 +83,6 @@ export interface GithubPrStateDto {
   updatedAt: string
 }
 
-export type GithubPrStateFields = Omit<
-  GithubPrStateDto,
-  'repoFullName' | 'prNumber' | 'updatedAt' | 'version'
->
-
-export type GithubPrStateRecord = GithubPrStateFields & {
-  updatedAt: Date
-  headRepoFullName: string | null
-  mergeClean?: boolean | null
-}
-
 export interface GithubBranchRouting {
   headBranch: string
   headRepoMatchesBase: boolean

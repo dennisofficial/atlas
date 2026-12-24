@@ -83,6 +83,33 @@ describe('GithubPollSweeperService head reads', () => {
     ).toBeNull()
   })
 
+  it.each<{ name: string; pull: Partial<RestPullRequest>; reads: number }>([
+    { name: 'open', pull: {}, reads: 1 },
+    { name: 'open draft', pull: { draft: true }, reads: 1 },
+    { name: 'closed', pull: { state: 'closed' }, reads: 0 },
+    { name: 'closed draft', pull: { state: 'closed', draft: true }, reads: 0 },
+    {
+      name: 'merged draft',
+      pull: { state: 'closed', draft: true, merged_at: '2026-11-18T00:00:00Z' },
+      reads: 0,
+    },
+  ])('gives a head pull that is $name $reads targets of its own', async ({ pull, reads }) => {
+    const readPullRequest = vi.fn(async () => REST_FIELDS)
+    const { service } = serviceWith({
+      tokens: { usr_1: 'ghu_1' },
+      headReads: headReadsOf({ pulls: [{ ...REST_PULL, ...pull }], categories: [] }),
+      readPullRequest,
+    })
+    await seedSubscription({ prNumber: null, branch: 'dennis/add-the-thing' })
+
+    await service.handlePoll()
+
+    expect(readPullRequest).toHaveBeenCalledTimes(reads)
+    expect(
+      await db.orm.public.GithubTrackingTarget.where({ prNumber: REST_PULL.number }).all(),
+    ).toHaveLength(reads)
+  })
+
   it('leaves a pull that already has its own target to that target', async () => {
     await db.orm.public.GithubTrackingTarget.create({
       userId: 'usr_1',

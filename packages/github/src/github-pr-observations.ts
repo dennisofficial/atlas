@@ -1,13 +1,12 @@
 import {
   EPrSource,
   pullSampleOfPayload,
-  pullStateOfSample,
   type MergeabilitySample,
   type PrObservation,
   type PullSample,
 } from '@dltech/atlas-core'
 
-import type { RestPullRequest } from './github-pull-request-mapping'
+import { pullRequestStateOf, type RestPullRequest } from './github-pull-request-mapping'
 
 const sampleIsComplete = (sample: PullSample): boolean =>
   [sample.repoFullName, sample.url, sample.headBranch, sample.headSha, sample.baseBranch].every(
@@ -38,18 +37,13 @@ export function pullSampleOfRest(args: {
   updatedAt: string
 }): PullSample {
   const pull = args.pull
-  const state = pullStateOfSample({
-    state: pull.state,
-    draft: pull.draft,
-    mergedAt: pull.merged_at,
-  })
 
   return {
     repoFullName: args.repoFullName,
     prNumber: pull.number,
     title: pull.title ?? '',
     url: pull.html_url ?? '',
-    state,
+    state: pullRequestStateOf(pull),
     headBranch: pull.head?.ref ?? '',
     headSha: pull.head?.sha ?? '',
     headRepoFullName: pull.head?.repo?.full_name ?? null,

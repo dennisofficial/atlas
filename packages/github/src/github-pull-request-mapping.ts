@@ -3,8 +3,10 @@ import {
   checkRunOutcomeOf,
   checksTally,
   latestCheckAttempts,
+  pullStateOfSample,
   statusContextOutcomeOf,
   type CheckIdentity,
+  type EPrState,
 } from '@dltech/atlas-core'
 
 export interface RestPullRequest {
@@ -68,9 +70,8 @@ export function mergeCleanOf(mergeableState: string | null | undefined): boolean
   return mergeableState === 'clean' || mergeableState === 'has_hooks'
 }
 
-export function pullRequestStateOf(pull: RestPullRequest): string {
-  if (pull.state === 'open') return pull.draft ? 'draft' : 'open'
-  return pull.merged_at === null ? 'closed' : 'merged'
+export function pullRequestStateOf(pull: RestPullRequest): EPrState {
+  return pullStateOfSample({ state: pull.state, draft: pull.draft, mergedAt: pull.merged_at })
 }
 
 export function pullRequestCacheFieldsOf(args: {
