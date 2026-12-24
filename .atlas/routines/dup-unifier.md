@@ -11,10 +11,11 @@
 7. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
 8. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
 9. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
-10. PR state → icon/label/tone: 5 web copies plus mobile and tui. Compare aria labels and unknown states.
+10. PR state → icon/label/tone: web `panel/details/pull-request-row` `STATE_ICON` still maps raw state by hand; web `thread-pr-presentation` and mobile already use `pullRequestDisplayOf`. Differences: labels (`Open` vs `Pull request open`), queued is not in its label, draft tone (`text-pr-draft` vs muted), upper-case state. Web `shell-status-icon` and `EThreadStatus` are a session status, not a PR state.
 11. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
 12. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
 13. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
+14. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -35,6 +36,7 @@
 - `isRecord` copies that cannot call core: prototype `mcp-import.ts` and `bridge-messages.ts`, `bun-test-incremental` `global-key.ts` and `store.ts` (no core dependency); the prisma upgrade scripts under `packages/db/.agents/skills` (vendored skill files; they also check the prototype).
 - Fixed fallbacks vs `messageOf`: the four TUI request paths above, `use-replace-pod` and `use-session-composer` use specific copy for non-errors. Web `threads/data/message-of` `messageOfFailure` uses `Request failed` for non-errors and empty messages. GitHub `github-request-budget` includes the error name.
 - `until-aborted` races work, not a timer. Agent `intake/wait-for-input` rejects on abort instead of resolving.
+- Plugin github `target-state` `pullRequestStateOf`: returns a subscription phase, summary and notice, not a PR state; the shared name is a coincidence.
 
 ## Unified (caller details in runs)
 
@@ -43,6 +45,7 @@
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
 - Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), all plugins, TUI via re-export.
+- GitHub PR state: core `pullStateOfSample`; `packages/github` `pullRequestStateOf` is the one REST adapter.
 
 ## Runs
 
@@ -236,3 +239,12 @@
 - Core `messageOf` had no spec of its own (earlier entries said it did); added a table spec.
 - After the move, core always-stringify → 16 failures, trust-`message` → 13; every site fails both (`declared` the first). Two more mutations cover the non-error rows and the second call site in `expose` and `suggestion-hook`. Restored by SHA-256.
 - Added backlog item 2 (`recordOf` / `asRecord`).
+
+### 2026-12-24
+
+- Open PRs #3905, #3904, #3903 and the version bumps touch none of these files. #3906 is this run.
+- New item: 4 mappers from GitHub's `state`, `draft`, `merged_at` to a PR state. Sweeper `pullStateOf` checked `merged_at` first, so it differed only on input GitHub does not send (open with `merged_at`, unknown state). It and `pullSampleOfRest` now go through `pullRequestStateOf` → core.
+- Deleted `payloadFieldsOf` (no production caller) with its types and spec cases.
+- Pinned first, green on the old code: core state table, closed and merged drafts in the mapping spec, REST samples, and which head pulls the sweeper tracks.
+- Mutation-checked 12 ways (5 core, 2 adapter, 1 sample, 4 sweeper); every new case fails at least once. Restored by SHA-256.
+- Sharpened backlog item 10 and added item 14.

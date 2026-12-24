@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { EPrState } from '@dltech/atlas-core'
 import {
   pullRequestCacheFieldsOf,
   pullRequestStateOf,
@@ -27,12 +28,21 @@ const pull = (over: Partial<RestPullRequest>): RestPullRequest => ({
 
 describe('pullRequestStateOf', () => {
   it('maps the REST state pair onto the four states the client knows', () => {
-    expect(pullRequestStateOf(pull({}))).toBe('open')
-    expect(pullRequestStateOf(pull({ draft: true }))).toBe('draft')
+    expect(pullRequestStateOf(pull({}))).toBe(EPrState.Open)
+    expect(pullRequestStateOf(pull({ draft: true }))).toBe(EPrState.Draft)
     expect(pullRequestStateOf(pull({ state: 'closed', merged_at: '2026-09-21T00:00:00Z' }))).toBe(
-      'merged',
+      EPrState.Merged,
     )
-    expect(pullRequestStateOf(pull({ state: 'closed' }))).toBe('closed')
+    expect(pullRequestStateOf(pull({ state: 'closed' }))).toBe(EPrState.Closed)
+  })
+
+  it('reads a draft that was closed or merged as closed or merged', () => {
+    const closedDraft = pull({ state: 'closed', draft: true })
+
+    expect(pullRequestStateOf(closedDraft)).toBe(EPrState.Closed)
+    expect(pullRequestStateOf({ ...closedDraft, merged_at: '2026-09-21T00:00:00Z' })).toBe(
+      EPrState.Merged,
+    )
   })
 })
 

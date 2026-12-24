@@ -8,6 +8,7 @@ import {
   pullObservationOfRest,
   pullObservationOfWebhook,
 } from '../github-pr-observations'
+import type { RestPullRequest } from '../github-pull-request-mapping'
 
 const pull = {
   number: 7,
@@ -70,6 +71,26 @@ describe('pull observations', () => {
       headRepoFullName: 'dennis/api',
       pullUpdatedAt: '2026-01-01T00:00:03Z',
     })
+  })
+
+  it.each<{ name: string; read: Partial<RestPullRequest>; expected: EPrState }>([
+    { name: 'open draft', read: { draft: true }, expected: EPrState.Draft },
+    { name: 'closed draft', read: { state: 'closed', draft: true }, expected: EPrState.Closed },
+    {
+      name: 'merged',
+      read: { state: 'closed', merged_at: '2026-01-01T00:00:00Z' },
+      expected: EPrState.Merged,
+    },
+  ])('samples a REST read of a pull that is $name as $expected', ({ read, expected }) => {
+    const observation = pullObservationOfRest({
+      repoFullName: 'acme/api',
+      pull: { ...pull, ...read },
+      updatedAt: '2026-01-01T00:00:03Z',
+      observedAt: '2026-01-01T00:00:04Z',
+      source: EPrSource.Poll,
+    })
+
+    expect(observation).toMatchObject({ sample: { state: expected } })
   })
 
   it('keeps an unsettled mergeable read unknown instead of guessing', () => {

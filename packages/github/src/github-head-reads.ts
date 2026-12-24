@@ -11,12 +11,6 @@ const MAX_PULLS = 100
 
 export type RepoMeta = { fork: boolean; parent: string | null }
 
-export const pullStateOf = (pull: RestPullRequest): string => {
-  if (pull.merged_at !== null) return 'merged'
-  if (pull.state === 'closed') return 'closed'
-  return pull.draft ? 'draft' : 'open'
-}
-
 export class GithubHeadReads {
   private readonly parents = new Map<string, string | null>()
 
