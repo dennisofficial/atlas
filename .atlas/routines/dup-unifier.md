@@ -2,20 +2,27 @@
 
 ## Backlog (ranked)
 
-1. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
-2. Unknown → record or `undefined`. Same output, arrays refused: plugins mcp `asRecord` and web `recordOf`, sdk `event-policy-nested-values` and `tool-parts/title`, protocol `conformance/mcp-request`; mobile `dismiss-payload` copies the object. Arrays pass in core `rewind-shell-occurrences` and agent `loop-guard` (same expression as each other). Needs one core helper next to `isRecord`; do not merge the two groups without checking inputs.
-3. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
-4. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
-5. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
-6. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
-7. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
-8. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
-9. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
-10. PR state → icon/label/tone: web `panel/details/pull-request-row` `STATE_ICON` still maps raw state by hand; web `thread-pr-presentation` and mobile already use `pullRequestDisplayOf`. Differences: labels (`Open` vs `Pull request open`), queued is not in its label, draft tone (`text-pr-draft` vs muted), upper-case state. Web `shell-status-icon` and `EThreadStatus` are a session status, not a PR state.
-11. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
-12. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
-13. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
-14. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
+1. Bug, needs a behavior change (report it, do not fold it in silently): whether a skill file `isText` depends on who wrote it. API `skills.service` uses wire `SKILL_TEXT_EXTENSIONS`; agent `config/skill-writes` has its own list. `rb go rs mjs cjs xml svg` are text only by API, `markdown csv sql` only by agent; web and mobile open the editor from `isText`. The agent's `pathProblem` also accepts a segment with surrounding whitespace, which the API refuses. The plugin's `generate-skills` holds a third list.
+2. SDK path confinement: `insideOf` in `prebuilt/paths`, `skills/discovery` (exported), `instructions/files`, `sandbox/files-adapter`, `sandbox/ports/{agent-files,local-files}`, and `nearestExisting` in `paths` and `local-files`. It guards symlink escapes. #3922 claimed `sdk/src/sandbox` on 2026-12-25. `uid-worker` runs as a separate script and keeps its own copy. All are the same expression except `files-adapter`, which also handles a root ending in `/` (root `/` refuses every child in the others).
+3. `ASLEEP_STATUSES` (`sleeping`, `stopped`): core `pod-power` and `sandbox-status-refresh`, pods `agent37-lifecycle` (exported), `agent37-provider-failure`, `pod-resize-run`, and api `agent37-instance-status` inline. Keep `deleted` out of it.
+4. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages` and tui `use-pending-take-back` are the same expression → `client/session`.
+5. Access-grant `list` mapper: api `access-grants/{group,personal,project}-access-grants.service` map rows to one wire shape three times.
+6. Dialog copy (replace pod, pod restart, `No project`) repeated in web, mobile and tui; client already holds `NO_PROJECT_NAME`.
+7. Operator-answer refusal adapter (`answerRefusalOf` over `httpStatusOf` and `detailsOf`) in web, mobile and tui. Needs an owner: neither client nor the plugin depends on api-router.
+8. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
+9. Unknown → record or `undefined`. Same output, arrays refused: plugins mcp `asRecord` and web `recordOf`, sdk `event-policy-nested-values` and `tool-parts/title`, protocol `conformance/mcp-request`; mobile `dismiss-payload` copies the object. Arrays pass in core `rewind-shell-occurrences` and agent `loop-guard` (same expression as each other). Needs one core helper next to `isRecord`; do not merge the two groups without checking inputs.
+10. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
+11. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
+12. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
+13. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
+14. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
+15. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
+16. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
+17. PR state → icon/label/tone: web `panel/details/pull-request-row` `STATE_ICON` still maps raw state by hand; web `thread-pr-presentation` and mobile already use `pullRequestDisplayOf`. Differences: labels (`Open` vs `Pull request open`), queued is not in its label, draft tone (`text-pr-draft` vs muted), upper-case state. Web `shell-status-icon` and `EThreadStatus` are a session status, not a PR state.
+18. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
+19. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
+20. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
+21. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -37,6 +44,7 @@
 - Fixed fallbacks vs `messageOf`: the four TUI request paths above, `use-replace-pod` and `use-session-composer` use specific copy for non-errors. Web `threads/data/message-of` `messageOfFailure` uses `Request failed` for non-errors and empty messages. GitHub `github-request-budget` includes the error name.
 - `until-aborted` races work, not a timer. Agent `intake/wait-for-input` rejects on abort instead of resolving.
 - Plugin github `target-state` `pullRequestStateOf`: returns a subscription phase, summary and notice, not a PR state; the shared name is a coincidence.
+- Agent `config/skill-writes` `storeFile` vs api `revisioned-files`: same guarded write, but the agent returns `{ ok: false, reason, current }` with its own wording and `src/agent` must not import `src/api`.
 
 ## Unified (caller details in runs)
 
@@ -46,6 +54,7 @@
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
 - Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), all plugins, TUI via re-export.
 - GitHub PR state: core `pullStateOfSample`; `packages/github` `pullRequestStateOf` is the one REST adapter.
+- Api `cloud/revisioned-files`: path check, content and hash check, and the `baseRevision` conflict rule for user files and skill files.
 
 ## Runs
 
@@ -248,3 +257,11 @@
 - Pinned first, green on the old code: core state table, closed and merged drafts in the mapping spec, REST samples, and which head pulls the sweeper tracks.
 - Mutation-checked 12 ways (5 core, 2 adapter, 1 sample, 4 sweeper); every new case fails at least once. Restored by SHA-256.
 - Sharpened backlog item 10 and added item 14.
+
+### 2026-12-25
+
+- Open PRs #3924, #3923, #3922 touch none of these files; #3922 claims `sdk/src/sandbox`, so backlog item 2 waited. #3925 is this run.
+- New item: api `user-files.service` and `skills.service` each held the revisioned-file rules (path, base64 and hash, 409 with the current revision, lost create and lost update). Skills `remove` had a third inline copy of the last. All now call `cloud/revisioned-files`. Truth table: same output for every input.
+- Pinned first with one spec that runs the same cases against both services on Postgres, races included; green on the old code.
+- Mutation-checked 40 ways: 39 fail a test, and every new case fails at least once. The survivor drops the early revision check, which the guarded write repeats. Restored by SHA-256.
+- An explore pass added backlog items 1–7.

@@ -1,11 +1,5 @@
-import { createHash } from 'node:crypto'
 import { EConfigLayer, type LayerItems } from '@dltech/atlas-core'
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { db, isUniqueViolation, violatedConstraint, type Row } from '@dltech/atlas-db'
 import { SKILL_NAME_MAX_LENGTH, skillSpecOf } from '@dltech/atlas-plugin-skills/core'
 import {
@@ -28,12 +22,16 @@ import { PERSONAL_LAYER_OWNER } from '../../../_lib/config-layers/layer-owner'
 import { layeredItemsOf } from '../layers/layered-items'
 import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
+import {
+  assertRevisionedPath,
+  changeRevision,
+  createFirstRevision,
+  verifiedContentOf,
+} from '../revisioned-files/revisioned-file'
 import { SkillUsageService } from './skill-usage.service'
 import { readBuiltInFile } from './builtin-skill-source'
 
 const SKILL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/
-const MAX_PATH_LENGTH = 500
-const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
 const SKILL_FILE_KEY_CONSTRAINT = 'SkillFile_skillId_path_key'
 const SKILL_OWNER_CONSTRAINTS: readonly string[] = [
   'Skill_userId_name_key',
@@ -61,38 +59,6 @@ const ORIGIN_OF_SCOPE: Readonly<Record<ESkillScope, ESkillOrigin>> = {
   [ESkillScope.Project]: ESkillOrigin.Project,
 }
 
-function assertValidPath(path: string): void {
-  if (path.length === 0 || path.length > MAX_PATH_LENGTH) {
-    throw new BadRequestException(
-      `a path must be a non-empty string of at most ${MAX_PATH_LENGTH} characters`,
-    )
-  }
-  if (path.startsWith('/')) throw new BadRequestException('a path must be relative')
-  if (path.includes('\\') || path.includes('\0')) {
-    throw new BadRequestException('a path must not contain backslashes or NUL')
-  }
-  for (const segment of path.split('/')) {
-    if (segment.length === 0 || segment === '.' || segment === '..') {
-      throw new BadRequestException('a path must not contain empty, `.` or `..` segments')
-    }
-    if (segment !== segment.trim()) {
-      throw new BadRequestException('a path segment must not have surrounding whitespace')
-    }
-  }
-}
-
-function decodeContent(args: { content: string; contentHash: string }): Uint8Array<ArrayBuffer> {
-  if (!BASE64_PATTERN.test(args.content)) {
-    throw new BadRequestException('content must be base64')
-  }
-  const bytes = new Uint8Array(Buffer.from(args.content, 'base64'))
-  const actual = createHash('sha256').update(bytes).digest('hex')
-  if (actual !== args.contentHash.toLowerCase()) {
-    throw new BadRequestException('contentHash does not match the content')
-  }
-  return bytes
-}
-
 function isTextPath(path: string): boolean {
   const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
   return (SKILL_TEXT_EXTENSIONS as readonly string[]).includes(extension)
@@ -112,15 +78,6 @@ function toMetaDto(row: Row<'SkillFile'>): SkillFileMeta {
     isText: row.isText,
     updatedAt: row.updatedAt.toISOString(),
   }
-}
-
-function conflictOf(current: { revision: number; contentHash: string }): ConflictException {
-  return new ConflictException({
-    statusCode: 409,
-    message: 'the file changed since baseRevision',
-    currentRevision: current.revision,
-    contentHash: current.contentHash,
-  })
 }
 
 @Injectable()
@@ -372,7 +329,7 @@ export class SkillsService {
   async get(
     args: Scope & { userId: string; skill: string; path: string },
   ): Promise<SkillFileContent> {
-    assertValidPath(args.path)
+    assertRevisionedPath(args.path)
     if (args.scope === ESkillScope.Personal) {
       const own = await db.orm.public.Skill.first({
         userId: args.userId,
@@ -432,9 +389,8 @@ export class SkillsService {
       baseRevision?: number | undefined
     },
   ): Promise<{ revision: number }> {
-    assertValidPath(args.path)
-    const content = decodeContent({ content: args.content, contentHash: args.contentHash })
-    const contentHash = args.contentHash.toLowerCase()
+    assertRevisionedPath(args.path)
+    const { content, contentHash } = verifiedContentOf(args)
     const baseRevision = args.baseRevision ?? 0
     const skill = await this.skillForPut(args)
     const key = { skillId: skill.id, path: args.path }
@@ -444,13 +400,27 @@ export class SkillsService {
       isText: isTextPath(args.path),
       size: content.byteLength,
     }
+    const readCurrent = () => db.orm.public.SkillFile.first(key)
 
-    const existing = await db.orm.public.SkillFile.first(key)
+    const existing = await readCurrent()
     if (existing === null) {
-      if (baseRevision !== 0) throw conflictOf({ revision: 0, contentHash: '' })
-      await this.createFirstRevision({ key, data })
+      await createFirstRevision({
+        baseRevision,
+        keyConstraint: SKILL_FILE_KEY_CONSTRAINT,
+        create: () => db.orm.public.SkillFile.create({ ...key, revision: 1, ...data }),
+        readCurrent,
+      })
     } else {
-      await this.replaceRevision({ key, baseRevision, data, existing })
+      await changeRevision({
+        baseRevision,
+        existing,
+        changeAndCount: () =>
+          db.orm.public.SkillFile.where({ ...key, revision: baseRevision }).updateAndCount({
+            ...data,
+            revision: baseRevision + 1,
+          }),
+        readCurrent,
+      })
     }
     await this.afterFileChange({ skill, changedPath: args.path, removed: false })
     return { revision: baseRevision + 1 }
@@ -459,19 +429,19 @@ export class SkillsService {
   async remove(
     args: Scope & { userId: string; skill: string; path: string; baseRevision: number },
   ): Promise<{ removed: true }> {
-    assertValidPath(args.path)
+    assertRevisionedPath(args.path)
     const skill = await this.resolveSkill(args)
     const key = { skillId: skill.id, path: args.path }
-    const existing = await db.orm.public.SkillFile.first(key)
+    const readCurrent = () => db.orm.public.SkillFile.first(key)
+    const existing = await readCurrent()
     if (existing === null) throw new NotFoundException('no such file')
-    if (existing.revision !== args.baseRevision) {
-      throw conflictOf({ revision: existing.revision, contentHash: existing.contentHash })
-    }
-    const count = await db.orm.public.SkillFile.where({
-      ...key,
-      revision: args.baseRevision,
-    }).deleteAndCount()
-    if (count === 0) throw await this.currentConflict({ key })
+    await changeRevision({
+      baseRevision: args.baseRevision,
+      existing,
+      changeAndCount: () =>
+        db.orm.public.SkillFile.where({ ...key, revision: args.baseRevision }).deleteAndCount(),
+      readCurrent,
+    })
     await this.afterFileChange({ skill, changedPath: args.path, removed: true })
     return { removed: true }
   }
@@ -509,46 +479,6 @@ export class SkillsService {
       if (raced === null) throw failure
       return raced
     }
-  }
-
-  private async createFirstRevision(args: {
-    key: { skillId: string; path: string }
-    data: { contentHash: string; content: Uint8Array<ArrayBuffer>; isText: boolean; size: number }
-  }): Promise<void> {
-    try {
-      await db.orm.public.SkillFile.create({ ...args.key, revision: 1, ...args.data })
-    } catch (failure) {
-      if (
-        !isUniqueViolation(failure) ||
-        violatedConstraint(failure) !== SKILL_FILE_KEY_CONSTRAINT
-      ) {
-        throw failure
-      }
-      throw await this.currentConflict({ key: args.key })
-    }
-  }
-
-  private async replaceRevision(args: {
-    key: { skillId: string; path: string }
-    baseRevision: number
-    data: { contentHash: string; content: Uint8Array<ArrayBuffer>; isText: boolean; size: number }
-    existing: { revision: number; contentHash: string }
-  }): Promise<void> {
-    if (args.existing.revision !== args.baseRevision) {
-      throw conflictOf({ revision: args.existing.revision, contentHash: args.existing.contentHash })
-    }
-    const count = await db.orm.public.SkillFile.where({
-      ...args.key,
-      revision: args.baseRevision,
-    }).updateAndCount({ ...args.data, revision: args.baseRevision + 1 })
-    if (count === 0) throw await this.currentConflict({ key: args.key })
-  }
-
-  private async currentConflict(args: {
-    key: { skillId: string; path: string }
-  }): Promise<ConflictException> {
-    const current = await db.orm.public.SkillFile.first(args.key)
-    return conflictOf({ revision: current?.revision ?? 0, contentHash: current?.contentHash ?? '' })
   }
 
   private async afterFileChange(args: {
