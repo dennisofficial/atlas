@@ -1,3 +1,5 @@
+import { dropForeignFavicon, loadFavicon, stopFavicon } from './pane-favicon.js'
+
 const ERR_ABORTED = -3
 
 export function watchPane({
@@ -36,7 +38,11 @@ export function watchPane({
     entry.loading = false
     publish(entry)
   })
-  webContents.on('did-navigate', (_event, url) => followed(url))
+  webContents.on('did-navigate', (_event, url) => {
+    dropForeignFavicon({ entry, url })
+    followed(url)
+  })
+  webContents.on('page-favicon-updated', (_event, urls) => loadFavicon({ entry, urls, publish }))
   webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
     if (!isMainFrame) return
     entry.loading = false
@@ -69,6 +75,9 @@ export function watchPane({
       finalUpdate: result.finalUpdate === true,
     })
   })
-  webContents.on('destroyed', () => forget(entry))
+  webContents.on('destroyed', () => {
+    stopFavicon(entry)
+    forget(entry)
+  })
   webContents.setWindowOpenHandler(openHandler)
 }

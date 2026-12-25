@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 
 import { updatePreviewBrowser } from '../../../data/preview-browser/use-preview-browser'
 import { reportedLocation, reportedTitle } from '../report-navigation'
+import { rememberFavicon } from './favicon-cache'
 import { watchPaneEvents, watchPaneNavigations, watchPaneTitles } from './pane-bridge'
 import { notePaneLocation } from './pane-locations'
 import { appliedPaneState, adoptedPaneTab, closedPaneTab } from './pane-model-sync'
@@ -42,6 +43,7 @@ export function PaneReports() {
       host: window,
       onEvent: (event) => {
         if (event.kind === 'state') {
+          rememberFavicon(event)
           applyPaneState(event)
           notePaneLocation({ id: event.id, url: event.url })
           const target = paneTargetOf(event.id)

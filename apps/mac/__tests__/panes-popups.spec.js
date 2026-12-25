@@ -26,6 +26,7 @@ describe('createPaneRegistry adopts popups', () => {
         id: popupId,
         url: '',
         title: '',
+        favicon: null,
         loading: false,
         canGoBack: false,
         canGoForward: false,

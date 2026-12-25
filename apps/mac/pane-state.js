@@ -34,6 +34,7 @@ export function stateEventOf({ entry }) {
     id: entry.id,
     url,
     title: webContents.getTitle(),
+    favicon: entry.favicon ?? null,
     loading: entry.loading,
     canGoBack: committed && navigationHistory.canGoBack(),
     canGoForward: committed && navigationHistory.canGoForward(),

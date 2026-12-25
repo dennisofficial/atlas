@@ -7,6 +7,7 @@ import type { PaneEventState, PaneHistory } from './pane-events'
 export type PaneStateRecord = {
   url: string
   title: string
+  favicon?: string | null | undefined
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean
@@ -29,6 +30,7 @@ const notify = (): void => {
 const recordOf = (event: PaneEventState): PaneStateRecord => ({
   url: event.url,
   title: event.title,
+  favicon: event.favicon,
   loading: event.loading,
   canGoBack: event.canGoBack,
   canGoForward: event.canGoForward,
