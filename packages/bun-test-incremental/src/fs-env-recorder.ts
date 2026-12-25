@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import { mock } from 'bun:test'
 import { ENV_NAMES_MARKER, SESSION_ONLY_ENV } from './fingerprint'
 import { type Fn, isRecursive, type RecorderContext, toRepoPath, wrap } from './fs-track'
+import { moduleReads } from './record'
 import { createSpawnClassifier } from './spawn'
 import { EPathSink } from './types'
 
@@ -44,6 +45,10 @@ function installSpawn(context: RecorderContext) {
   const spawns = createSpawnClassifier({
     repoRoot: context.repoRoot,
     recordFile: (path) => context.current()?.observe({ path, sink: EPathSink.ChildFiles }),
+    recordModules: (graph) => {
+      const record = context.current()
+      for (const read of moduleReads(graph)) record?.observe(read)
+    },
     recordTree: (path) => context.current()?.observe({ path, sink: EPathSink.ChildTrees }),
   })
   const marking = (fn: Fn) =>

@@ -22,7 +22,7 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-24.
+Ordered by value. Rechecked 2026-12-25.
 1. **Restoring the eight shard caches takes 43–88s of every shard**, more than the tests on a cached
    run (51395546899: 61–88s against 5–10s). Each archive holds the whole record set, so every shard
    unpacks eight copies of it, and a record that one shard prunes comes back from the other seven
@@ -34,9 +34,10 @@ Ordered by value. Rechecked 2026-12-24.
    (`host/src/holder/held-snapshot.ts:191`) awaits `countRunningShells`, which cannot answer until the
    pod is up and gives up at `SHELL_COUNT_DEADLINE_MS`. A product delay; it also costs ~10s per case in
    `handoff-wake`, `-long-wake`, `-prepared-reuse` and `-pod-replaced`. Needs Dennis.
-3. **Each model catalogue regeneration reruns ~1,130 specs.** `models/src/generated/{gateway,inference}.json`
-   changed in 24 commits from 12-09 to 12-23; 51391074521 reran 1,117 specs for it, 51269896356 1,118
-   (slowest shard 377s, ~100s when cached). Every importer reaches it through `generated-catalogue.ts`,
+3. **Each model catalogue regeneration reruns ~1,140 specs.** `models/src/generated/*.json` changed in
+   24 of 223 main commits from 12-15 to 12-25: 27,336 of the 111,927 spec reruns a static replay counts,
+   the largest single source left. 51391074521 reran 1,117 specs for it (slowest shard 377s, ~100s when
+   cached). Every importer reaches it through `generated-catalogue.ts`,
    mostly from `control/src/session-view-pricing.ts` (753 specs) and `model-runtime` (3 files, 277).
    `sideEffects: false` on `models` does not help (1,132 before and after). It needs a production
    seam (Dennis): pass the catalogue in at `composeAgentHost` instead of importing it in both packages.
@@ -51,13 +52,12 @@ Ordered by value. Rechecked 2026-12-24.
    50766035913 (new `packages/tool-view`: api 316, web 258, host 195, tui 190, client 139) and 493
    on 50731430749 (`packages/artifacts/package.json`: api 473). Next: key each spec on the packages
    its trace resolves instead of the project's whole closure.
-7. **Shared modules beyond the core barrel.** The core barrel is sliced by imported name since
-   2026-12-21. Left: `plugin-sdk/src/artifacts.ts` 307 and `host/src/holder/pod-artifacts.ts` 264
-   reruns (50715770778), `core/src/github/pr-stream.ts` 467 (50751537694),
-   `client/src/transcript/*`. Core, tool-view and tool-cards set `sideEffects: false`; check
-   `plugin-sdk` and `client` for import-time side effects, then flag them. On `models` the flag cuts
-   only `codex-version.ts` (1,127 → 133 dependants). `client/src/transcript/
-   browser-wording.ts` reran 466 on 50904954414 and 50900640996.
+7. **More packages can declare `sideEffects: false`.** Client and wire do since 2026-12-25. The same
+   static replay of 223 commits: today 111,927 reruns; with `host`, `control` and `agent` too 101,387;
+   with `models`, `protocol`, `plugin-sdk` and `session-details` as well 93,658; every package and plugin
+   89,250. Commits that rerun the fault specs stay at 118–122, so these save only fast specs. Check
+   each for import-time effects; `scripts/__tests__/side-effect-free-packages.spec.ts` then guards it.
+   A manifest flag is a production change, so it needs Dennis.
 8. **Never cached on every run.** 17 files, about 3s in total per run, so low value. New 12-22:
    web `tool-row-motion` (`agent-browser`), mac `stdio-channel` and daemon `ops/mcp/request`
    (`bun`). 4 SDK specs (`sandbox-uid-files`, `prebuilt-file-tools`,
@@ -194,6 +194,22 @@ Ordered by value. Rechecked 2026-12-24.
 - **Main runs marked failed with only `mac-release` cancelled** (5 on 12-22 and 12-23): the job got no
   macOS runner in 15 min. Every test shard passed.
 - **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
+- **Main 51751317864 reran all 4,171 specs** because #3920 swapped the root `typescript`, which every
+  project resolves. One root dependency change since 12-01, so narrowing the root closure is not worth it.
+
+## 2026-12-25
+
+- **The handoff specs rerun only for code their host uses.** A spawned script was keyed on its files'
+  bytes; it is now keyed like an import (`j:`, `x:`), and the rig bundles the host in a child process,
+  because bundling in the spec's process recorded every source as text. Client and wire declare
+  `sideEffects: false` (358 modules checked), which needs Dennis. Replay of 223 main commits since 12-15:
+  commits that rerun the fault specs 141 → 124 (keys alone 140, flags alone 136); static replay of all
+  4,552 specs: 139,954 → 111,927 reruns. A new star line in `client/src/stream/index.ts`: before 2 of 2
+  fault specs reran, after 0 of 2. 10 breaks red, listed in #3926.
+- **`agent37-daemon-deadline` was flaky** (PR run 51785480277 shard 8): three real retries had to fit in
+  30 ms. The deadline now starts at the third request. Retries slowed by 25 ms: old red, new green.
+- Main slowest shards: 51762755973 244s, 51751317864 367s, 51748671578 331s, 51743001883 158s,
+  51741502691 328s. All 40 green. 0 env reruns, 13–17 never cached per run.
 
 ## 2026-12-24
 

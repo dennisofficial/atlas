@@ -90,7 +90,8 @@ BUN_TEST_INCREMENTAL=1 bun test
   re-export added or removed for other names keeps the spec cached.
 - An imported module is keyed on the code Bun runs for it, with decorator metadata kept. An edit
   that changes only its types or comments keeps the spec cached. A spec file itself, and a module
-  a spec reads as text, are keyed on their bytes.
+  a spec reads as text, are keyed on their bytes. The modules of a `bun` or `node` script that a
+  spec spawns are keyed the same way as its imports.
 - Put an environment variable name that a spec reads in `BUN_TEST_INCREMENTAL_ENV`, as a
   comma-separated list, to add it to the global key.
 - Put `BUN_TEST_INCREMENTAL_CACHE_DIR` in the environment to move the cache. The default is

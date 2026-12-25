@@ -13,6 +13,8 @@ import { EPathSink, type FileRecord, type PendingOp } from './types'
 
 const KIND_BY_SINK: Record<EPathSink, DependencyKind> = {
   [EPathSink.Files]: 'f',
+  [EPathSink.Modules]: 'j',
+  [EPathSink.Slices]: 'x',
   [EPathSink.ChildFiles]: 'f',
   [EPathSink.ChildTrees]: 'r',
   [EPathSink.Dirs]: 'd',
@@ -20,6 +22,19 @@ const KIND_BY_SINK: Record<EPathSink, DependencyKind> = {
   [EPathSink.Stats]: 's',
   [EPathSink.StatInfo]: 'm',
   [EPathSink.LstatInfo]: 'l',
+}
+
+/** What a traced import graph reads: a slice is named by `sliceSpec`, any other module by its path. */
+export function moduleReads(params: {
+  files: readonly string[]
+  slices: ReadonlyMap<string, ReadonlySet<string>>
+}): PendingOp[] {
+  return params.files.map((path) => {
+    const names = params.slices.get(path)
+    return names
+      ? { path: sliceSpec({ path, names }), sink: EPathSink.Slices }
+      : { path, sink: EPathSink.Modules }
+  })
 }
 
 export function dependencyKey(params: {
@@ -41,12 +56,8 @@ export function dependencyKeys(params: { file: FileRecord; repoRoot: string }): 
     if (key) keys.add(key)
   }
   add(file.absolute, EPathSink.Files)
-  for (const path of file.imports) {
-    const names = file.slices.get(path)
-    const key = dependencyKey({ path, sink: EPathSink.Files, repoRoot })
-    if (key === undefined) continue
-    const rel = key.slice(2)
-    keys.add(names ? `x:${sliceSpec({ path: rel, names })}` : `j:${rel}`)
+  for (const { path, sink } of moduleReads({ files: file.imports, slices: file.slices })) {
+    add(path, sink)
   }
   for (const sink of Object.values(EPathSink)) {
     for (const path of file.paths[sink]) add(path, sink)

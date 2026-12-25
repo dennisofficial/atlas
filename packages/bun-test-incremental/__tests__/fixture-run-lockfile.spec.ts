@@ -63,9 +63,20 @@ test('fixture', () => {
     expect(run().executed).toEqual([OWN])
   })
 
-  test('a child script importing a foreign workspace prevents reuse', () => {
+  test.each([
+    ['module', {}],
+    [
+      'barrel',
+      {
+        'libs/other/package.json': '{ "name": "other", "sideEffects": false }',
+        'libs/other/x.ts': "export { x } from '../../src/own-x'",
+        'src/own-x.ts': 'export const x = 1',
+      },
+    ],
+  ])('a child script importing a foreign %s prevents reuse', (_, files) => {
     const fixture = workspaceFixture({ linksOther: false })
     fixture.write({
+      ...files,
       'src/child.ts': `import { x } from '../libs/other/x'
 console.log(x)`,
       [OWN]: `import { expect, test } from 'bun:test'

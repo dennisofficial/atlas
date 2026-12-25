@@ -105,7 +105,13 @@ export function startSession(config: IncrementalConfig) {
         : foreignInput({
             closure,
             repoRoot,
-            paths: [...record.imports, ...record.paths.childFiles, ...record.paths.childTrees],
+            paths: [
+              ...record.imports,
+              ...record.paths.modules,
+              ...record.paths.slices,
+              ...record.paths.childFiles,
+              ...record.paths.childTrees,
+            ],
           })
     const entry = foreign ?? built
     if (typeof entry === 'string') {

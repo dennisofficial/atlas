@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./stream": "./src/stream/index.ts",
     "./channel": "./src/channel/index.ts",

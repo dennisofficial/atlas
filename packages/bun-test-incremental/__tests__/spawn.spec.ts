@@ -27,6 +27,7 @@ function setup(files: Record<string, string>) {
   const { classify } = createSpawnClassifier({
     repoRoot,
     recordFile: (path) => recorded.push(path),
+    recordModules: (graph) => recorded.push(...graph.files),
     recordTree: (path) => trees.push(path),
   })
   return { repoRoot, outside, recorded, trees, classify }
@@ -84,6 +85,21 @@ describe('spawn classifier', () => {
     const argv = ['bun', join(outside, 'main.js'), join(repoRoot, 'main.ts')]
     expect(classify([argv, { cwd: repoRoot }]).uncacheable).toBe(false)
     expect(recorded.sort()).toEqual([join(repoRoot, 'dep.ts'), join(repoRoot, 'main.ts')])
+  })
+
+  test('every script a bun command names is traced, and one untraceable script is enough to refuse', () => {
+    const { repoRoot, recorded, classify } = setup({
+      'build.ts': 'console.log(process.argv)',
+      'main.ts': "import { value } from './dep'\nconsole.log(value)",
+      'dep.ts': 'export const value = 1',
+    })
+    const run = (...scripts: string[]) =>
+      classify([['bun', ...scripts], { cwd: repoRoot }]).uncacheable
+    expect(run('build.ts', 'main.ts')).toBe(false)
+    expect(recorded.sort()).toEqual(
+      ['build.ts', 'dep.ts', 'main.ts'].map((path) => join(repoRoot, path)),
+    )
+    expect(run('build.ts', 'missing.ts')).toBe(true)
   })
 
   test('a bun script started through setsid or nohup is classified by the script', () => {

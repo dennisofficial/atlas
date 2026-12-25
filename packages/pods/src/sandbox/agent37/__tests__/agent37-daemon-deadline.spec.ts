@@ -14,11 +14,13 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 const answeringUnavailable = () => {
   let calls = 0
+  const third = Promise.withResolvers<void>()
   const fetchImpl = (async () => {
     calls += 1
+    if (calls === 3) third.resolve()
     return new Response(JSON.stringify({ error: 'service unavailable' }), { status: 503 })
   }) as unknown as typeof fetch
-  return { fetchImpl, callsOf: () => calls }
+  return { fetchImpl, callsOf: () => calls, thirdCall: third.promise }
 }
 
 const settledWithin = async (args: {
@@ -38,7 +40,7 @@ const settledWithin = async (args: {
 describe('daemon work past its deadline', () => {
   it('stops the log retries at the daemon deadline and settles the losing work', async () => {
     const owner = new AbortController()
-    const { fetchImpl, callsOf } = answeringUnavailable()
+    const { fetchImpl, callsOf, thirdCall } = answeringUnavailable()
     const client = liveAgent37Client({
       apiKey: 'k',
       fetch: fetchImpl,
@@ -48,7 +50,8 @@ describe('daemon work past its deadline', () => {
     let daemonWork: Promise<boolean> | undefined
     try {
       const failure = await withinDeadline({
-        work: (signal) => {
+        work: (signal, hold) => {
+          void hold(thirdCall)
           daemonWork = repairAgent37IfWedged({ client, id: 'inst-1', signal })
           return daemonWork
         },
