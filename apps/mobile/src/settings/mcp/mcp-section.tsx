@@ -9,7 +9,7 @@ import { EResourceState } from '../api-resource-state'
 import { InheritedLayers } from '../inherited-layers'
 import { ActionRow, Section, StatusRows } from '../settings-parts'
 import { NoteRow } from '../note-row'
-import { mcpAddParamsOf } from './mcp-add-scope'
+import { mcpAddParamsOf, mcpMoveParamsOf } from './mcp-add-scope'
 import { ServerRow } from './mcp-rows'
 import { useMcp, useMcpLayers } from './use-mcp'
 
@@ -54,6 +54,8 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
   const own = scope.kind === 'group' ? EConfigLayer.Group : EConfigLayer.Project
   const { layers } = useMcpLayers({ api, scope })
   const handleAdd = () => router.push(addHrefOf(scope))
+  const handleMove = (name: string) =>
+    router.push({ pathname: '/settings/mcp-move', params: mcpMoveParamsOf({ scope, name }) })
 
   return (
     <>
@@ -91,7 +93,9 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
           {mcp.rows.length === 0 ? (
             <NoteRow text="No MCP servers yet. Add one to give threads extra tools." />
           ) : (
-            mcp.rows.map((row) => <ServerRow key={row.id} mcp={mcp} row={row} />)
+            mcp.rows.map((row) => (
+              <ServerRow key={row.id} mcp={mcp} row={row} onMove={() => handleMove(row.id)} />
+            ))
           )}
           <ActionRow label="Add MCP server" onPress={handleAdd} />
         </Section>

@@ -292,6 +292,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `McpScope`, `mcpServersInputOf(scope)`, `mcpServerPutInputOf({ scope, draft })` and
   `mcpOauthScreenOfScope(scope)`: the layer an MCP page reads and writes, and the screen its sign-in
   returns to, at user, project or group scope. A project or group `McpScope` names its owner as `id`.
+- `mcpMoveBranchesOf({ scope, groups, projects })`, `McpMoveBranch`, `McpMoveTarget` and
+  `mcpServerMoveInputOf({ name, scope, target })`: the scopes a server can move to and the payload of
+  `mcpServers.move`, which keeps the server's sign-in.
 - `McpOauthScope`, `mcpOauthServersInputOf(scope)` and `mcpOauthScreenOf(scope)`: the same for the sign-in
   calls. A project or group `McpOauthScope` names its owner as `projectId` or `groupId`.
 - `transportKindOf(value)` defaults to stdio unless the value names HTTP.

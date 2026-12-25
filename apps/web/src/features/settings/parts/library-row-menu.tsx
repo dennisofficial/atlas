@@ -27,7 +27,7 @@ export type LibraryMenuSubmenu = {
 
 export type LibraryMenuEntry = LibraryMenuAction | LibraryMenuSubmenu
 
-function LibraryMenuItem({ entry }: { entry: LibraryMenuEntry }) {
+export function LibraryMenuItem({ entry }: { entry: LibraryMenuEntry }) {
   if ('items' in entry) {
     return (
       <DropdownMenuSub>

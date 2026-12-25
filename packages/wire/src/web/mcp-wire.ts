@@ -74,6 +74,11 @@ export const scopedMcpServerKeySchema = z.strictObject({
 })
 export type ScopedMcpServerKey = z.infer<typeof scopedMcpServerKeySchema>
 
+export const scopedMcpServerMoveSchema = scopedMcpServerKeySchema.extend({
+  target: mcpServerScopeSchema,
+})
+export type ScopedMcpServerMove = z.infer<typeof scopedMcpServerMoveSchema>
+
 export const mcpServerLayerItemSchema = mcpServerSchema.extend({
   overriddenBy: configLayerSchema.nullable(),
 })

@@ -13,7 +13,7 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
       { path: "references/artifacts.md", digest: "f09f6ee586ad0112f2297aa179e8944faaac4e08b84035239fab7408259d34ec", sizeBytes: 5413, isText: true },
       { path: "references/cloud-config.md", digest: "a85d7f839f2f6ba0a1d1ea6fafc0683a5efc16e54b65a0601af172eedc7420ef", sizeBytes: 4184, isText: true },
       { path: "references/cloud.md", digest: "2602b30d0c6d6f27031d41447f244c2731931fbf5744183f36edba350bea7a23", sizeBytes: 8493, isText: true },
-      { path: "references/config.md", digest: "80806ed8cfe20058962ab011cdb45ad4270f8c1315cb03a2b5a5fdea8d4d6bc9", sizeBytes: 8971, isText: true },
+      { path: "references/config.md", digest: "06813129b28a0e0a4d23163a26809ec51c67b617e71a0eb5d78d3e0d0e6a0161", sizeBytes: 9141, isText: true },
       { path: "references/memory.md", digest: "6ddd29d1190cee36defadf20ee1630b8b1ca5df93c4540ec0377923d57858779", sizeBytes: 2313, isText: true },
       { path: "references/services.md", digest: "4bf156c3e14d5c68d4137205f3fcdced15fbc782c18c0fe26f95d4b4f8cdb975", sizeBytes: 12885, isText: true },
       { path: "references/subscriptions.md", digest: "ce614b05662caca98d3fb5d54565cafa82d94e46ee659a391118851cf0ceb3f0", sizeBytes: 2517, isText: true },

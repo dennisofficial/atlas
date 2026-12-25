@@ -1,5 +1,6 @@
-import { EAccessScope } from '@dltech/atlas-wire/web'
+import { EAccessScope, type EMcpServerScope } from '@dltech/atlas-wire/web'
 
+import { EMcpServerMove } from '../../../_lib/mcp-server-move'
 import type { GrantView } from '../../config/cloud-config-grants'
 import type {
   CloudConfigClient,
@@ -140,8 +141,11 @@ export const fakePersonalConfig = (): FakePersonalConfig => {
   return { client: { ...configOf(state) }, state }
 }
 
+export type FakeMcpMove = { name: string; from: EMcpServerScope; to: EMcpServerScope }
+
 export type FakeCloudConfig = {
   client: ProjectCloudConfigClient
+  moves: FakeMcpMove[]
   settings: Map<string, string>
   secrets: Map<string, SecretRow>
   servers: Map<string, McpServerWrite>
@@ -152,6 +156,7 @@ export type FakeCloudConfig = {
 export const fakeCloudConfig = (args: { projectId?: string } = {}): FakeCloudConfig => {
   const state = stateOf()
   const servers = new Map<string, McpServerWrite>()
+  const moves: FakeMcpMove[] = []
   const base = configOf(state)
   const client: ProjectCloudConfigClient = {
     ...base,
@@ -181,9 +186,16 @@ export const fakeCloudConfig = (args: { projectId?: string } = {}): FakeCloudCon
       servers.set(server.name, server)
     },
     removeMcpServer: async (name) => servers.delete(name),
+    moveMcpServer: async (move) => {
+      if (move.from === move.to) return EMcpServerMove.SameOwner
+      if (!servers.has(move.name)) return EMcpServerMove.Missing
+      moves.push(move)
+      return EMcpServerMove.Moved
+    },
   }
   return {
     client,
+    moves,
     settings: state.settings,
     secrets: state.secrets,
     servers,
