@@ -2,6 +2,8 @@ const ANSWERED_LIMIT = 256
 
 const failureOf = (message) => ({ ok: false, message })
 
+export const outboundOf = ({ observeLines: _inMessage, ...answer }) => answer
+
 export const createAnsweredCalls = () => {
   const answered = new Set()
   const remember = (callId) => {

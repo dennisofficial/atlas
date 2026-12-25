@@ -1,4 +1,4 @@
-import { createAnsweredCalls, resultOf } from './browser-control-calls.js'
+import { createAnsweredCalls, outboundOf, resultOf } from './browser-control-calls.js'
 import { inputProblemOf, pageUrlOf } from './browser-control-input.js'
 import { createOpenCall } from './browser-control-open.js'
 import { createRuns } from './browser-control-run.js'
@@ -217,7 +217,7 @@ export function createBrowserControl({
       if (call.activeId !== undefined && call.activeId !== call.id)
         emit({ id: call.activeId, kind: 'end', human: false, callId })
     }
-    return withPopupNote(result, call.popups)
+    return withPopupNote(outboundOf(result), call.popups)
   }
 
   const control = (request) => {

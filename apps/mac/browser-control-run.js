@@ -62,8 +62,7 @@ export const createRuns = ({
   const actCall = async ({ request, input, call, onStarted }) => {
     const problem = startCall({ request, input, call, onStarted })
     if (problem !== undefined) return problem
-    const { observeLines: _inMessage, ...answer } = await runOnTarget({ request, input, call })
-    return answer
+    return runOnTarget({ request, input, call })
   }
 
   const batchCall = async ({ request, input, call, onStarted }) => {

@@ -12,6 +12,7 @@ import {
   ROOT,
   rowsOf,
   settle,
+  until,
 } from './context-mirror-rig'
 
 const LATENCY_MS = 20
@@ -86,6 +87,30 @@ describe('ContextMirror publishing', () => {
         extra: { 'mirror.changed': 0, 'mirror.removed': 1, 'mirror.capped': false },
       },
     ])
+  })
+
+  it('keeps the bytes of a file when its duplicate changes before its own upload', async () => {
+    const fs = fakeFs()
+    putFile({ fs, path: 'a.md', text: 'same' })
+    putFile({ fs, path: 'b.md', text: 'same' })
+    const { mirror, plane, content } = await rig({ fs })
+    const presign = content.presignPut.bind(content)
+    let presigned = 0
+    content.presignPut = async (args) => {
+      presigned += 1
+      if (presigned > 1) {
+        await until(async () => (await rowsOf({ plane })).length === 1)
+        putFile({ fs, path: 'b.md', text: 'different' })
+      }
+      return presign(args)
+    }
+
+    await mirror.rescanNow()
+
+    const rows = await rowsOf({ plane })
+    expect(rows.map((row) => row.path)).toEqual(['a.md', 'b.md'])
+    for (const row of rows) expect(await content.exists({ hash: row.digest ?? '' })).toBe(true)
+    expect(content.puts).toHaveLength(1)
   })
 
   it('stops starting uploads once it is stopped', async () => {

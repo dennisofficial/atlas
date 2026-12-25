@@ -25,6 +25,29 @@ describe('the answer of a browser action', () => {
     })
   })
 
+  test('is readable when an opened page showed an alert', async () => {
+    const h = harness({
+      run: async () => ({
+        ok: true,
+        message: 'Now on Example.\nAn alert said: "hi"',
+        observeLines: ['An alert said: "hi"'],
+      }),
+      openTab: async ({ sessionId, url }) => h.registry.openBackground({ sessionId, url }),
+    })
+
+    const parsed = browserResultSchema.safeParse(
+      await h.execute({
+        sessionId: 's1',
+        callId: 'c1',
+        input: { action: 'open', url: 'https://c.example/' },
+      }),
+    )
+
+    expect(parsed.success).toBe(true)
+    expect(parsed.data.ok).toBe(true)
+    expect(parsed.data.message).toContain('An alert said: "hi"')
+  })
+
   test('is readable when the last step of a batch logged an error', async () => {
     const h = harness({ run: async () => LOGGED })
 

@@ -22,6 +22,7 @@ import {
   SESSION,
   statOf,
 } from './context-mirror-fs'
+import { Gauge } from './gauge'
 
 export {
   announceChanged,
@@ -40,21 +41,6 @@ export {
 } from './context-mirror-fs'
 
 const relativeOf = (fs: FakeFs, path: string): string => path.slice(fs.root.length + 1)
-
-class Gauge {
-  private active = 0
-  peak = 0
-
-  async during<T>(work: () => Promise<T>): Promise<T> {
-    this.active += 1
-    this.peak = Math.max(this.peak, this.active)
-    try {
-      return await work()
-    } finally {
-      this.active -= 1
-    }
-  }
-}
 
 const filesGroup =
   (args: { fs: FakeFs; order: string[]; digests: Gauge }): DaemonGroupFactory =>
