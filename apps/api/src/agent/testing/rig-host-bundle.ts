@@ -32,6 +32,9 @@ const keepSourceLocations: BunPlugin = {
   },
 }
 
+const bundlePathOf = (args: { entry: string; outdir: string }): string =>
+  join(args.outdir, `${basename(args.entry, extname(args.entry))}.js`)
+
 export const bundleEntry = async (args: { entry: string; outdir: string }): Promise<string> => {
   await Bun.build({
     entrypoints: [args.entry],
@@ -39,7 +42,24 @@ export const bundleEntry = async (args: { entry: string; outdir: string }): Prom
     target: 'bun',
     plugins: [keepSourceLocations],
   })
-  return join(args.outdir, `${basename(args.entry, extname(args.entry))}.js`)
+  return bundlePathOf(args)
+}
+
+const builderScript = join(import.meta.dir, 'build-rig-host-bundle.ts')
+
+/** bundling in this process would record every source file as text the spec read, so a type-only edit would rerun it */
+export const bundleEntryInChild = async (args: {
+  entry: string
+  outdir: string
+}): Promise<string> => {
+  const child = Bun.spawn({
+    cmd: ['bun', builderScript, args.entry, args.outdir],
+    stdout: 'ignore',
+    stderr: 'pipe',
+  })
+  const [stderr, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited])
+  if (exitCode !== 0) throw new Error(`could not bundle ${args.entry}: ${stderr}`)
+  return bundlePathOf(args)
 }
 
 const BUNDLE_DIR = /^atlas-fault-rig-bundle-(\d+)-/
@@ -70,7 +90,7 @@ export const hostBundleOf = (entry: string): Promise<string> => {
   if (known !== undefined) return known
   removeEndedBundles(tmpdir())
   const outdir = mkdtempSync(join(tmpdir(), `atlas-fault-rig-bundle-${process.pid}-`))
-  const bundle = bundleEntry({ entry, outdir })
+  const bundle = bundleEntryInChild({ entry, outdir })
   bundles.set(entry, bundle)
   return bundle
 }

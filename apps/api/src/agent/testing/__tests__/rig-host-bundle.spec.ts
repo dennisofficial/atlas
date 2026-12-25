@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterAll, describe, expect, it } from 'bun:test'
 
-import { bundleEntry, removeEndedBundles } from '../rig-host-bundle'
+import { bundleEntry, bundleEntryInChild, removeEndedBundles } from '../rig-host-bundle'
 import { hostCommandOf } from '../rig-process'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-host-bundle-spec-')))
@@ -44,6 +44,29 @@ describe('bundleEntry', () => {
       '<home>/nested/module.ts',
       '<home>/nested/module.ts',
     ])
+  })
+})
+
+describe('bundleEntryInChild', () => {
+  it('builds the same bundle as this process does', async () => {
+    const home = mkdtempSync(join(root, 'child-'))
+    const entry = join(home, 'entry.ts')
+    writeFileSync(entry, 'console.log(import.meta.path)\n')
+
+    const built = await bundleEntryInChild({ entry, outdir: join(home, 'child') })
+    const expected = await bundleEntry({ entry, outdir: join(home, 'own') })
+
+    expect(await Bun.file(built).text()).toBe(await Bun.file(expected).text())
+  })
+
+  it('names the entry and the reason when the build fails', async () => {
+    const home = mkdtempSync(join(root, 'broken-'))
+    const entry = join(home, 'entry.ts')
+    writeFileSync(entry, "import './missing'\n")
+
+    const built = bundleEntryInChild({ entry, outdir: join(home, 'out') })
+
+    await expect(built).rejects.toThrow(/could not bundle .*entry\.ts: [\s\S]*missing/)
   })
 })
 

@@ -5,7 +5,9 @@
  *    name no repo path (ssh-keygen -f /tmp/k, git in a temp dir), cannot read repo inputs;
  *    binaries and files under node_modules are covered by the project's lockfile closure in the
  *    global key;
- *  - `bun|node <repo script>` reads that script's static import graph, which is recorded;
+ *  - `bun|node <repo script>` reads the static import graph of every script it names, which is
+ *    recorded as the spec's own imports are: by the code it runs, so a type-only edit is not a
+ *    change;
  *  - `setsid`, `nohup`, the sandbox workload prelude (`sh -c '…exec "$@"' sh cmd`) and a
  *    `sh -c` of plain words are classified by the command they wrap;
  *  - `git -C <dir>` runs in `<dir>`; `ln`, `mkdir`, `touch` and `cp` read only the paths they name;
@@ -18,7 +20,7 @@
 import fs from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { SKIPPED_IN_TREES } from './fingerprint'
-import { traceImports } from './import-graph'
+import { traceImports, type TracedImports } from './import-graph'
 import { unwrapShell } from './shell-wrappers'
 
 const realpathSync = fs.realpathSync.bind(fs)
@@ -109,9 +111,10 @@ function gitDirectory(params: { argv: string[]; cwd: string }) {
 export function createSpawnClassifier(params: {
   repoRoot: string | undefined
   recordFile: (path: string) => void
+  recordModules: (graph: TracedImports) => void
   recordTree: (path: string) => void
 }) {
-  const { repoRoot, recordFile, recordTree } = params
+  const { repoRoot, recordFile, recordModules, recordTree } = params
   const insideRepo = (path: string) =>
     Boolean(repoRoot) && (path === repoRoot || path.startsWith(`${repoRoot}/`))
 
@@ -151,11 +154,11 @@ export function createSpawnClassifier(params: {
       for (const file of filesBelow(cwd)) recordFile(file)
       return { command, uncacheable: false }
     }
-    const script = named.find((path) => SCRIPT.test(path))
-    if (SCRIPT_RUNNERS.has(program) && script && repoRoot) {
-      const graph = traceImports({ entry: realpath(script), repoRoot })
-      if (!graph.failure) {
-        for (const file of graph.files) recordFile(file)
+    const scripts = named.filter((path) => SCRIPT.test(path))
+    if (SCRIPT_RUNNERS.has(program) && scripts.length > 0 && repoRoot) {
+      const graphs = scripts.map((script) => traceImports({ entry: realpath(script), repoRoot }))
+      if (graphs.every((graph) => !graph.failure)) {
+        for (const graph of graphs) recordModules(graph)
         return { command, uncacheable: false }
       }
     }
