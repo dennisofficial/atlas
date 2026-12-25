@@ -12,6 +12,11 @@ const BROWSER_METHOD = 'browser'
 
 const MAX_LINE_BYTES = 16 * 1024 * 1024
 
+const NO_RESULT = 'The Mac did not answer the browser action'
+
+export const UNREADABLE_RESULT =
+  'The Mac sent a browser result it could not read back, so it is unknown whether the action happened'
+
 const cancelled = (id: JsonRpcMessage['id'], message: string): JsonRpcMessage => ({
   jsonrpc: '2.0',
   id,
@@ -69,12 +74,13 @@ export const openBrowserChannel = (
       return
     }
     if (response.body === null) {
-      reply(cancelled(id, 'The Mac did not answer the browser action'))
+      reply(cancelled(id, NO_RESULT))
       return
     }
     const decoder = new TextDecoder()
     let buffer = ''
     let answered = false
+    let unreadable = false
     const handleLine = (line: string): void => {
       if (line.trim() === '') return
       let parsed: unknown
@@ -97,6 +103,7 @@ export const openBrowserChannel = (
       }
       const outcome = browserResultSchema.safeParse(Reflect.get(parsed, 'result'))
       if (!outcome.success) {
+        unreadable = true
         args.log('dropped a browser result that is not parseable')
         return
       }
@@ -118,7 +125,7 @@ export const openBrowserChannel = (
       args.log(`the browser stream failed: ${errnoReason(error)}`)
     }
     if (!answered && !controller.signal.aborted) {
-      reply(cancelled(id, 'The Mac did not answer the browser action'))
+      reply(cancelled(id, unreadable ? UNREADABLE_RESULT : NO_RESULT))
     }
   }
 

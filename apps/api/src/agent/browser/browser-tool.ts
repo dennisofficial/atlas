@@ -20,6 +20,7 @@ import {
   type BrowserResult,
 } from '@dltech/atlas-protocol/mac-link'
 
+import { browserFaultOf } from './browser-fault'
 import type { BrowserActor } from './browser-port'
 
 const description = [
@@ -99,7 +100,10 @@ const quotedFailureOf = (args: {
     source: args.host ?? `browser ${args.action}`,
     body: args.reason,
   },
-  spanDetail: { 'browser.action': args.action },
+  spanDetail: {
+    'browser.action': args.action,
+    'browser.fault': browserFaultOf(args.reason),
+  },
 })
 
 const uploadFilesOf = async (args: {

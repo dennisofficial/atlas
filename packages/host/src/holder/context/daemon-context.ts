@@ -1,6 +1,10 @@
 import type { FileStat, FileSystemEntry } from '@dltech/atlas-core'
 
+import { pooledMap } from '../crew/pooled-map'
+
 export const CONTEXT_SCAN_LIMIT = 2_000
+
+export const CONTEXT_READS_AT_ONCE = 32
 
 export type ContextReader = {
   readDirectory(args: { path: string }): Promise<readonly FileSystemEntry[]>
@@ -33,72 +37,76 @@ const statOfFile = async (args: {
   return { size: stat.size, mtimeMs: stat.mtimeMs }
 }
 
-type WalkState = { found: ScannedFile[]; incomplete: Set<string>; capped: boolean }
+type Directory = { path: string; prefix: string }
 
-const walkDirectory = async (args: {
+type Listing = { files: { path: string; prefix: string }[]; incomplete: string[]; capped: boolean }
+
+const entriesOf = async (args: {
   files: ContextReader
-  directory: string
-  prefix: string
-  state: WalkState
-}): Promise<void> => {
-  const state = args.state
-  if (state.found.length >= CONTEXT_SCAN_LIMIT) {
-    state.capped = true
-    return
-  }
-  const entries = await args.files
-    .readDirectory({ path: args.directory })
-    .catch((error: unknown) => {
-      if (args.prefix === '') throw error
-      state.incomplete.add(args.prefix)
-      return []
+  directory: Directory
+}): Promise<readonly FileSystemEntry[] | 'unreadable'> => {
+  const { path, prefix } = args.directory
+  return args.files.readDirectory({ path }).catch((error: unknown) => {
+    if (prefix === '') throw error
+    return 'unreadable' as const
+  })
+}
+
+const listShallowFirst = async (args: { files: ContextReader; root: string }): Promise<Listing> => {
+  const listing: Listing = { files: [], incomplete: [], capped: false }
+  let level: Directory[] = [{ path: args.root, prefix: '' }]
+  while (level.length > 0) {
+    const listed = await pooledMap({
+      items: level,
+      limit: CONTEXT_READS_AT_ONCE,
+      work: async (directory) => ({
+        directory,
+        entries: await entriesOf({ files: args.files, directory }),
+      }),
     })
-  for (const entry of entries) {
-    if (state.found.length >= CONTEXT_SCAN_LIMIT) {
-      state.capped = true
-      return
+    level = []
+    for (const { directory, entries } of listed) {
+      if (entries === 'unreadable') {
+        listing.incomplete.push(directory.prefix)
+        continue
+      }
+      for (const entry of entries) {
+        const path = `${directory.prefix}${entry.name}`
+        if (entry.isDirectory()) {
+          level.push({ path: joinPath(directory.path, entry.name), prefix: `${path}/` })
+          continue
+        }
+        if (!entry.isFile()) continue
+        if (listing.files.length >= CONTEXT_SCAN_LIMIT) return { ...listing, capped: true }
+        listing.files.push({ path, prefix: directory.prefix })
+      }
     }
-    const relative = `${args.prefix}${entry.name}`
-    if (entry.isDirectory()) {
-      await walkDirectory({
-        files: args.files,
-        directory: joinPath(args.directory, entry.name),
-        prefix: `${relative}/`,
-        state,
-      })
-      continue
-    }
-    if (!entry.isFile()) continue
-    const stat = await statOfFile({
-      files: args.files,
-      absolute: joinPath(args.directory, entry.name),
-    })
-    if (stat === 'unreadable') {
-      state.incomplete.add(args.prefix)
-      continue
-    }
-    if (stat === 'skipped') continue
-    state.found.push({ ...stat, path: relative })
   }
+  return listing
 }
 
 export const scanContextDir = async (args: {
   files: ContextReader
   root: string
 }): Promise<ContextScan> => {
-  const state: WalkState = { found: [], incomplete: new Set(), capped: false }
-  await walkDirectory({
-    files: args.files,
-    directory: args.root,
-    prefix: '',
-    state,
+  const listing = await listShallowFirst(args)
+  const stats = await pooledMap({
+    items: listing.files,
+    limit: CONTEXT_READS_AT_ONCE,
+    work: async ({ path, prefix }) => ({
+      path,
+      prefix,
+      stat: await statOfFile({ files: args.files, absolute: joinPath(args.root, path) }),
+    }),
   })
-  if (state.capped) return { files: state.found, complete: false, incompleteDirs: [] }
-  return {
-    files: state.found,
-    complete: state.incomplete.size === 0,
-    incompleteDirs: [...state.incomplete],
+  const files: ScannedFile[] = []
+  const incomplete = new Set(listing.incomplete)
+  for (const { path, prefix, stat } of stats) {
+    if (stat === 'unreadable') incomplete.add(prefix)
+    else if (stat !== 'skipped') files.push({ ...stat, path })
   }
+  if (listing.capped) return { files, complete: false, incompleteDirs: [] }
+  return { files, complete: incomplete.size === 0, incompleteDirs: [...incomplete] }
 }
 
 export const contextRemovableFrom = (args: { scan: ContextScan; path: string }): boolean => {

@@ -1,6 +1,6 @@
 import { ContextContentStore, ControlPlane } from '@dltech/atlas-control'
 import { FakeContextContentStore, InMemoryControlStore } from '@dltech/atlas-control/testing'
-import { ELogSeverity, LogPort, type LogEntry } from '@dltech/atlas-observability'
+import { ELogSeverity, LogPort, type LogEntry, type TracePort } from '@dltech/atlas-observability'
 import { defineOp, type DaemonGroupFactory } from '@dltech/atlas-protocol/engine'
 import {
   createInMemoryDaemon,
@@ -39,89 +39,112 @@ export {
   SESSION,
 } from './context-mirror-fs'
 
+const relativeOf = (fs: FakeFs, path: string): string => path.slice(fs.root.length + 1)
+
+class Gauge {
+  private active = 0
+  peak = 0
+
+  async during<T>(work: () => Promise<T>): Promise<T> {
+    this.active += 1
+    this.peak = Math.max(this.peak, this.active)
+    try {
+      return await work()
+    } finally {
+      this.active -= 1
+    }
+  }
+}
+
 const filesGroup =
-  (fs: FakeFs): DaemonGroupFactory =>
-  () => ({
-    name: 'files',
-    ops: [
-      defineOp({
-        op: 'stat',
-        run: async ({ op }) => {
-          if (fs.failStats.has(op.path)) throw new Error(`EIO: ${op.path}`)
-          return statOf(fs, op.path)
-        },
-      }),
-      defineOp({
-        op: 'readDirectory',
-        run: async ({ op }) => {
-          fs.scans += 1
-          if (fs.failDirs.has(op.path)) throw new Error(`EACCES: ${op.path}`)
-          if (!fs.dirs.has(op.path)) throw new Error(`ENOENT: ${op.path}`)
-          const entries = entriesOf(fs, op.path)
-          fs.onScan?.()
-          return entries
-        },
-      }),
-      defineOp({
-        op: 'readBytes',
-        run: async ({ op }) => {
-          fs.reads.push(op.path)
-          const file = fs.files.get(op.path)
-          if (file === undefined) throw new Error(`ENOENT: ${op.path}`)
-          return Buffer.from(file.bytes).toString('base64')
-        },
-      }),
-      defineOp({
-        op: 'digestFile',
-        run: async ({ op }) => {
-          fs.digests.push(op.path)
-          if (fs.failDigests.has(op.path)) throw new Error(`EIO: ${op.path}`)
-          const file = fs.files.get(op.path)
-          if (file === undefined) throw new Error(`ENOENT: ${op.path}`)
-          const hasher = new Bun.CryptoHasher('sha256')
-          hasher.update(file.bytes)
-          return {
-            sha256: hasher.digest('hex'),
-            size: file.size ?? file.bytes.byteLength,
-            head: Buffer.from(file.bytes.subarray(0, HEAD_BYTES)).toString('base64'),
-          }
-        },
-      }),
-      defineOp({
-        op: 'fetchToFile',
-        run: async ({ op }) => {
-          fs.fetches.push(op.path)
-          if (fs.files.has(op.path)) return null
-          const bytes = await fs.download?.(op.url)
-          if (bytes === undefined || bytes === null) throw new Error(`no object at ${op.url}`)
-          if (bytes.byteLength !== op.size) throw new Error(`fetched ${bytes.byteLength} bytes`)
-          let directory = parentOf(op.path)
-          while (directory.startsWith(fs.root) && !fs.dirs.has(directory)) {
-            fs.dirs.add(directory)
-            directory = parentOf(directory)
-          }
-          fs.files.set(op.path, { bytes, mtimeMs: NOW })
-          return null
-        },
-      }),
-      defineOp({
-        op: 'putFile',
-        run: async ({ op }) => {
-          const file = fs.files.get(op.path)
-          if (file === undefined) throw new Error(`ENOENT: ${op.path}`)
-          const hasher = new Bun.CryptoHasher('sha256')
-          hasher.update(file.bytes)
-          const response = await fetch(op.url, {
-            method: 'PUT',
-            body: file.bytes,
-            headers: { 'content-type': 'application/octet-stream' },
-          })
-          if (!response.ok) throw new Error(`the store answered ${response.status}`)
-          return { sha256: hasher.digest('hex'), size: file.bytes.byteLength }
-        },
-      }),
-    ],
-  })
+  (args: { fs: FakeFs; order: string[]; digests: Gauge }): DaemonGroupFactory =>
+  () => {
+    const { fs, order } = args
+    return {
+      name: 'files',
+      ops: [
+        defineOp({
+          op: 'stat',
+          run: async ({ op }) => {
+            if (fs.failStats.has(op.path)) throw new Error(`EIO: ${op.path}`)
+            return statOf(fs, op.path)
+          },
+        }),
+        defineOp({
+          op: 'readDirectory',
+          run: async ({ op }) => {
+            fs.scans += 1
+            if (fs.failDirs.has(op.path)) throw new Error(`EACCES: ${op.path}`)
+            if (!fs.dirs.has(op.path)) throw new Error(`ENOENT: ${op.path}`)
+            const entries = entriesOf(fs, op.path)
+            fs.onScan?.()
+            return entries
+          },
+        }),
+        defineOp({
+          op: 'readBytes',
+          run: async ({ op }) => {
+            fs.reads.push(op.path)
+            const file = fs.files.get(op.path)
+            if (file === undefined) throw new Error(`ENOENT: ${op.path}`)
+            return Buffer.from(file.bytes).toString('base64')
+          },
+        }),
+        defineOp({
+          op: 'digestFile',
+          run: ({ op }) =>
+            args.digests.during(async () => {
+              fs.digests.push(op.path)
+              if (fs.latencyMs > 0) await settle(fs.latencyMs)
+              if (fs.failDigests.has(op.path)) throw new Error(`EIO: ${op.path}`)
+              const file = fs.files.get(op.path)
+              if (file === undefined) throw new Error(`ENOENT: ${op.path}`)
+              const hasher = new Bun.CryptoHasher('sha256')
+              hasher.update(file.bytes)
+              return {
+                sha256: hasher.digest('hex'),
+                size: file.size ?? file.bytes.byteLength,
+                head: Buffer.from(file.bytes.subarray(0, HEAD_BYTES)).toString('base64'),
+              }
+            }),
+        }),
+        defineOp({
+          op: 'fetchToFile',
+          run: async ({ op }) => {
+            fs.fetches.push(op.path)
+            if (fs.files.has(op.path)) return null
+            const bytes = await fs.download?.(op.url)
+            if (bytes === undefined || bytes === null) throw new Error(`no object at ${op.url}`)
+            if (bytes.byteLength !== op.size) throw new Error(`fetched ${bytes.byteLength} bytes`)
+            let directory = parentOf(op.path)
+            while (directory.startsWith(fs.root) && !fs.dirs.has(directory)) {
+              fs.dirs.add(directory)
+              directory = parentOf(directory)
+            }
+            fs.files.set(op.path, { bytes, mtimeMs: NOW })
+            return null
+          },
+        }),
+        defineOp({
+          op: 'putFile',
+          run: async ({ op }) => {
+            const file = fs.files.get(op.path)
+            if (file === undefined) throw new Error(`ENOENT: ${op.path}`)
+            const hasher = new Bun.CryptoHasher('sha256')
+            hasher.update(file.bytes)
+            const response = await fetch(op.url, {
+              method: 'PUT',
+              body: file.bytes,
+              headers: { 'content-type': 'application/octet-stream' },
+            })
+            if (!response.ok) throw new Error(`the store answered ${response.status}`)
+            order.push(`put:${relativeOf(fs, op.path)}`)
+            return { sha256: hasher.digest('hex'), size: file.bytes.byteLength }
+          },
+        }),
+      ],
+    }
+  }
 
 const watchGroup =
   (fs: FakeFs): DaemonGroupFactory =>
@@ -149,12 +172,17 @@ const watchGroup =
     }
   }
 
-const connect = async (fs: FakeFs): Promise<RemoteCalls> => {
+const connect = async (args: {
+  fs: FakeFs
+  order: string[]
+  digests: Gauge
+}): Promise<RemoteCalls> => {
+  const { fs } = args
   const daemon = await createInMemoryDaemon({
     version: 'test',
     sandboxName: SANDBOX,
     secret: SECRET,
-    groups: () => [filesGroup(fs), watchGroup(fs)],
+    groups: () => [filesGroup(args), watchGroup(fs)],
   })
   const calls = new RemoteCalls({
     sessionId: SESSION,
@@ -195,6 +223,7 @@ export type ContextRig = {
   announces: string[][]
   errors: string[]
   order: string[]
+  peaks: { digests: number; commits: number }
 }
 
 class RigLog extends LogPort {
@@ -211,20 +240,26 @@ class RigLog extends LogPort {
 export const rig = async (args: {
   fs?: FakeFs | undefined
   content?: ContextContentStore | undefined
+  trace?: TracePort | undefined
+  commitMs?: number | undefined
 }): Promise<ContextRig> => {
   const fs = args.fs ?? fakeFs()
   const store = new InMemoryControlStore({ clock: () => new Date(0).toISOString() })
   const plane = new ControlPlane({ store })
   const order: string[] = []
+  const digests = new Gauge()
+  const commits = new Gauge()
   const commit = plane.commitContextFile.bind(plane)
-  plane.commitContextFile = async (params) => {
-    const committed = await commit(params)
-    order.push(`upsert:${params.write.path}`)
-    return committed
-  }
+  plane.commitContextFile = (params) =>
+    commits.during(async () => {
+      if (args.commitMs !== undefined) await settle(args.commitMs)
+      const committed = await commit(params)
+      order.push(`upsert:${params.write.path}`)
+      return committed
+    })
   const content = new RecordingContextContentStore(order)
   fs.download = (url) => content.read({ hash: new URL(url).pathname.replace(/^\//, '') })
-  const calls = await connect(fs)
+  const calls = await connect({ fs, order, digests })
   const announces: string[][] = []
   const errors: string[] = []
   const mirror = new ContextMirror({
@@ -237,6 +272,7 @@ export const rig = async (args: {
       announces.push([...paths])
     },
     log: new RigLog(errors),
+    trace: args.trace,
     now: () => NOW,
   })
   return {
@@ -248,6 +284,9 @@ export const rig = async (args: {
     announces,
     errors,
     order,
+    get peaks() {
+      return { digests: digests.peak, commits: commits.peak }
+    },
   }
 }
 

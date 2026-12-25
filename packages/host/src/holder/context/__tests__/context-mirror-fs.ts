@@ -12,6 +12,7 @@ export type FakeFs = {
   digests: string[]
   reads: string[]
   scans: number
+  latencyMs: number
   failDigests: Set<string>
   failDirs: Set<string>
   failStats: Set<string>
@@ -35,6 +36,7 @@ export const fakeFs = (): FakeFs => ({
   digests: [],
   reads: [],
   scans: 0,
+  latencyMs: 0,
   failDigests: new Set(),
   failDirs: new Set(),
   failStats: new Set(),
