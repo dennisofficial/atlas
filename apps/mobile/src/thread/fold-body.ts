@@ -18,7 +18,6 @@ import {
   ERowKind,
   type FoldCollapseRow,
   type FoldRow,
-  type ImagesRow,
   type MessageRow,
   type ThreadRow,
   type WorkItem,
@@ -29,7 +28,7 @@ import { stepsOf } from './work-rows'
 export const FOLD_PREFIX = 'fold:'
 const KEPT_PREFIX = 'kept:'
 
-export type RunRow = WorkRow | ImagesRow | MessageRow
+export type RunRow = WorkRow | MessageRow
 
 export const toolCallsOf = (row: WorkRow): readonly ToolCall[] =>
   row.items.flatMap((item) => (item.kind === EEntryKind.ToolsRan ? item.run.calls : []))
@@ -62,7 +61,6 @@ export const partOf = (row: RunRow): TurnPart => {
       calls: callsOf(row),
     }
   }
-  if (row.kind === ERowKind.Images) return { kind: ETurnPart.Images }
   return {
     kind: ETurnPart.Message,
     at: row.at,

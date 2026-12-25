@@ -87,6 +87,12 @@ describe('context and discretion', () => {
     expect(text).not.toContain('xychart-beta')
   })
 
+  it('tells the agent that only a Markdown image reaches the operator', () => {
+    const text = new OutputShapeFragment().text()
+    expect(text).toContain('The operator does not see an image you read or generate')
+    expect(text).toContain('To show one, write ![alt](path) in your reply')
+  })
+
   it('keeps images out of sentences and puts compared images in a table', () => {
     const text = new OutputShapeFragment().text()
     expect(text).toContain('Put each image on its own line')

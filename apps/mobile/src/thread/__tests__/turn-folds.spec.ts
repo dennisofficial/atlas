@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { ECallState, EEntryKind } from '@dltech/atlas-client/transcript'
 
-import { ERowKind, type ThreadRow } from '../rows'
+import { ERowKind } from '../rows'
 import { foldedRowsOf, foldHidingRowOf } from '../turn-folds'
 import {
   NONE,
@@ -125,52 +125,6 @@ describe('foldedRowsOf', () => {
       kind: ERowKind.Fold,
       files: { count: 2, added: 4, removed: 0 },
     })
-  })
-
-  it('keeps images in the folded body', () => {
-    const images: ThreadRow = { kind: ERowKind.Images, id: 'images:x', images: [] }
-    const rows = [you('u1'), work('a', 1), images, work('b', 5), message('answer', 9)]
-    expect(
-      idsOf(foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:work:a']) })),
-    ).toEqual([
-      'u1',
-      'fold:work:a',
-      'work:a',
-      'images:x',
-      'work:b',
-      'answer',
-      'fold:work:a:collapse',
-    ])
-  })
-
-  it('keeps images in view while the fold is closed', () => {
-    const images: ThreadRow = { kind: ERowKind.Images, id: 'images:x', images: [] }
-    const rows = [you('u1'), work('a', 1), images, work('b', 5), message('answer', 9)]
-    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
-      'u1',
-      'fold:work:a',
-      'images:x',
-      'answer',
-    ])
-  })
-
-  it('keeps the message right after an image in view as its caption', () => {
-    const images: ThreadRow = { kind: ERowKind.Images, id: 'images:x', images: [] }
-    const rows = [
-      you('u1'),
-      work('a', 1),
-      images,
-      message('caption', 3),
-      work('b', 5),
-      message('answer', 9),
-    ]
-    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
-      'u1',
-      'fold:work:a',
-      'images:x',
-      'caption',
-      'answer',
-    ])
   })
 
   it('labels a stopped turn and keeps its stopped row past the divider', () => {

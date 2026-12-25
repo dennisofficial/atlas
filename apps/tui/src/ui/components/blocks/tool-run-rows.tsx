@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react'
 
 import type { ToolCall } from '../../../store'
-import type { Read, ToolView } from '@dltech/atlas-client/transcript'
+import { EDetail, type Read, type ToolView } from '@dltech/atlas-client/transcript'
 import { cloudNoteOf, cloudTextOf } from '@dltech/atlas-client/transcript'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { useHighWater } from '../../hooks/use-high-water'
@@ -19,6 +19,11 @@ export const GAP = 2
 export const STREAM_TAIL = 3
 
 const LANE = 8
+
+export const detailExpanded = (args: { read: Read; opened: ReadonlySet<string> }): boolean => {
+  const toggled = args.opened.has(moreKey(args.read.call.callId))
+  return args.read.view.detail.kind === EDetail.Image ? !toggled : toggled
+}
 
 export const RunDetail = React.memo(function RunDetail(props: {
   view: ToolView
@@ -92,7 +97,7 @@ export function Row(props: {
           call={call}
           inner={props.inner}
           cwd={props.cwd}
-          expanded={props.opened.has(moreKey(call.callId))}
+          expanded={detailExpanded({ read: props.read, opened: props.opened })}
           onToggle={props.onToggle}
         />
       ) : null}

@@ -83,14 +83,10 @@ describe('keptCallsOf', () => {
     ])
   })
 
-  it('ignores message and images parts', () => {
-    const body: TurnPart[] = [
-      { kind: ETurnPart.Images },
-      message('done'),
-      work([{ name: 'bash', failed: true }]),
-    ]
+  it('ignores message parts', () => {
+    const body: TurnPart[] = [message('done'), work([{ name: 'bash', failed: true }])]
 
-    expect(keptCallsOf(body)).toEqual([{ part: 2, call: 0 }])
+    expect(keptCallsOf(body)).toEqual([{ part: 1, call: 0 }])
   })
 
   it('is empty for a body with no failed calls', () => {

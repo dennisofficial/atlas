@@ -179,7 +179,7 @@ describe('ThreadTranscript work groups', () => {
 })
 
 describe('ThreadTranscript read images', () => {
-  it('breaks the work group at a picture a read returned', async () => {
+  it('keeps a picture a read returned inside one collapsed work group', async () => {
     const at = (second: number) => `2026-10-28T10:00:0${second}.000Z`
     await mount(null, [
       { kind: ETranscriptKind.User, id: 'u1', text: 'look at it', at: at(0) },
@@ -246,28 +246,10 @@ describe('ThreadTranscript read images', () => {
       },
     ])
 
-    expect(document.body.querySelectorAll('[data-slot="tool-picture"]')).toHaveLength(1)
+    expect(document.body.textContent).toContain('Seen it')
+    expect(document.body.querySelector('[data-slot="tool-picture"]')).toBeNull()
     expect(document.body.textContent).not.toContain('ran c2')
-    await openFold()
-
-    const picture = document.body.querySelector('[data-slot="tool-picture"]')
-    expect(picture).not.toBeNull()
-    expect(document.body.textContent).not.toContain('Read shot.png')
-    const text = document.body.textContent ?? ''
-    expect(text.match(/Worked for/g)).toHaveLength(3)
-    const groups = [...document.body.querySelectorAll('*')].filter(
-      (node) =>
-        node.children.length === 0 &&
-        node.textContent?.startsWith('Worked for') &&
-        node.closest('[data-slot="worked-divider"]') === null,
-    )
-    const [first, second] = groups
-    const follows = (a: Node | undefined, b: Node | undefined) =>
-      a !== undefined &&
-      b !== undefined &&
-      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    expect(follows(first, picture ?? undefined)).toBe(true)
-    expect(follows(picture ?? undefined, second)).toBe(true)
+    expect(document.body.textContent?.match(/Worked for/g)).toHaveLength(1)
   })
 })
 

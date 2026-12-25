@@ -68,18 +68,16 @@ const items: TranscriptItem[] = [
 ]
 
 describe('galleryOf', () => {
-  it('lists every image of the thread in transcript order and skips files', () => {
+  it('lists every shown image in transcript order and skips files and tool pictures', () => {
     const gallery = galleryOf(turnsOf({ items, working: false }))
 
     expect(gallery.map((entry) => [entry.turnId, entry.id, entry.alt])).toEqual([
       ['u1', 'att-shot', 'shot.png'],
-      ['turn:u1', 'call-1#image', 'read.png'],
       ['turn:u1', 'att-plot', 'plot'],
       ['turn:u1', 'docs/diagram.png', 'diagram'],
     ])
     expect(gallery.map((entry) => entry.source.kind)).toEqual([
       EGallerySource.Attachment,
-      EGallerySource.Picture,
       EGallerySource.Attachment,
       EGallerySource.Context,
     ])
@@ -121,7 +119,6 @@ describe('galleryOf', () => {
       galleryOf(turnsOf({ items: named, working: false })).map((entry) => [entry.alt, entry.path]),
     ).toEqual([
       ['shot.png', undefined],
-      ['read.png', '/work/read.png'],
       ['Variant A', '/work/plot.png'],
       ['Variant B', 'mocks/b.png'],
     ])
@@ -253,7 +250,7 @@ describe('galleryOf', () => {
       {
         kind: ETranscriptKind.Agent,
         id: 'a1',
-        text: 'done',
+        text: 'done ![final](final.png)',
         streaming: false,
         at: '2026-12-07T10:00:03.000Z',
       },
@@ -263,7 +260,7 @@ describe('galleryOf', () => {
       galleryOf(turnsOf({ items: ended, working: false })).map((entry) => [entry.id, entry.folded]),
     ).toEqual([
       ['draft.png', true],
-      ['call-1#image', false],
+      ['final.png', false],
     ])
   })
 })

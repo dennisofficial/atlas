@@ -38,8 +38,6 @@ export function gallerySourceUrlOf(args: {
 }): Promise<string | undefined> {
   const { sessionId, source } = args
   switch (source.kind) {
-    case EGallerySource.Picture:
-      return mediaUrls.urlOf({ sessionId, hash: source.picture.media.hash })
     case EGallerySource.Attachment:
       return attachmentUrlOf({ sessionId, attachment: source.attachment })
     case EGallerySource.Context:

@@ -105,17 +105,7 @@ const rowPhotosOf = (row: ThreadRow): GalleryPhoto[] => {
   if (row.kind === ERowKind.Message) return messagePhotosOf(row)
   if (row.kind === ERowKind.Notice)
     return attachmentPhotosOf({ rowId: row.id, attachments: row.attachments ?? [] })
-  if (row.kind !== ERowKind.Images) return []
-  return row.images.map((image) => ({
-    id: image.id,
-    rowId: row.id,
-    name: image.alt,
-    source: { kind: EGallerySource.Media, hash: image.hash },
-    mediaType: image.mediaType,
-    size: image.size,
-    width: image.width,
-    height: image.height,
-  }))
+  return []
 }
 
 export const galleryOf = (rows: readonly ThreadRow[]): GalleryPhoto[] => {

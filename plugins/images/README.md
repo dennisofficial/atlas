@@ -1,8 +1,9 @@
 # @dltech/atlas-plugin-images
 
 One tool that generates or edits an image through the Vercel AI Gateway: `image_generate`. The
-image is written under the session directory and returned inline, so web and TUI show it in the
-thread. The API composes it as the `images` plugin.
+image is written under the session directory and returned to the model. The operator sees it only
+when the reply shows it as a Markdown image, or in the expanded tool call. The API composes it as
+the `images` plugin.
 
 ## Owns
 

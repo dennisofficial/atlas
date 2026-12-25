@@ -49,8 +49,6 @@ const message = (
   stopped: extra.stopped ?? false,
 })
 
-const images = (second: number): TurnPart => ({ kind: ETurnPart.Images, at: at(second) })
-
 const endedParts: TurnPart[] = [work(5), message(10), work(15), message(20), work(25), message(170)]
 
 const spanOf = (
@@ -99,22 +97,17 @@ describe('turnFoldSpanOf body selection', () => {
   })
 
   it('does not fold a body that holds no work part', () => {
-    expect(spanOf([images(2), message(10)])).toBeNull()
-  })
-
-  it('does not fold a turn whose last part is images', () => {
-    expect(spanOf([work(5), images(10)])).toBeNull()
+    expect(spanOf([message(2), message(10)])).toBeNull()
   })
 
   it('leaves a turn open when the fold would hide one part', () => {
     expect(spanOf([work(5), message(10)])).toBeNull()
-    expect(spanOf([work(5), images(8), message(10)])).toBeNull()
   })
 
   it('folds once two parts would hide', () => {
-    expect(spanOf([work(5), images(8), work(9), message(10)])).toMatchObject({
-      bodyLength: 3,
-      shownWhenFolded: [1],
+    expect(spanOf([work(5), work(9), message(10)])).toMatchObject({
+      bodyLength: 2,
+      shownWhenFolded: [],
     })
   })
 })
@@ -212,9 +205,8 @@ describe('turnFoldSpanOf timing', () => {
     })
   })
 
-  it('starts at an opening message or images part', () => {
+  it('starts at an opening message', () => {
     expect(spanOf([message(3), work(5), message(10)])?.startedAt).toBe(at(3))
-    expect(spanOf([work(1), images(2), work(5), message(10)])?.startedAt).toBe(at(1))
   })
 
   it('ends on the latest body end when there is no answer', () => {
@@ -243,33 +235,6 @@ describe('turnFoldSpanOf timing', () => {
 
   it('never has a negative duration', () => {
     expect(spanOf([work(30), work(31), message(10)])?.durationMs).toBe(0)
-  })
-})
-
-describe('turnFoldSpanOf shownWhenFolded', () => {
-  it('keeps the images the model read in view while folded', () => {
-    expect(
-      spanOf([work(5), images(12), work(15), images(18), message(20)])?.shownWhenFolded,
-    ).toEqual([1, 3])
-  })
-
-  it('keeps the message right after an image in view as its caption', () => {
-    expect(
-      spanOf([work(2), images(5), message(6), work(15), message(16), message(20)])?.shownWhenFolded,
-    ).toEqual([1, 2])
-  })
-
-  it('unions images, captions and retained replies in ascending order', () => {
-    const parts = [
-      images(2),
-      message(3, { text: 'caption' }),
-      work(5),
-      message(6, { text: 'x'.repeat(130) }),
-      work(7),
-    ]
-    const span = spanOf(parts, { closing: ETurnClosing.Steer })
-
-    expect(span?.shownWhenFolded).toEqual([0, 1, 3])
   })
 })
 

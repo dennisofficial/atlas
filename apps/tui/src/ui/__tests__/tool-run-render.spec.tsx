@@ -108,11 +108,14 @@ const read = (path: string, lines: number): ToolCall =>
     output: { path: `${CWD}/${path}`, lines },
   })
 
+const openedCallsOf = (run: ToolRun): ReadonlySet<string> =>
+  new Set(run.calls.map((entry) => entry.callId))
+
 async function paintedFrameOf(run: ToolRun): Promise<string> {
-  const setup = await testRender(<ToolRunBlock run={run} width={WIDTH} cwd={CWD} />, {
-    width: WIDTH,
-    height: HEIGHT,
-  })
+  const setup = await testRender(
+    <ToolRunBlock run={run} width={WIDTH} cwd={CWD} opened={openedCallsOf(run)} />,
+    { width: WIDTH, height: HEIGHT },
+  )
   return frameWhen({
     setup,
     holds: painted,
@@ -568,7 +571,7 @@ describe('a run of tool calls in the transcript', () => {
     )
   })
 
-  it('shows a picture where it was read, never behind a click, and folds on its header', async () => {
+  it('folds a picture into the sentence and shows it once its row is opened', async () => {
     const shot = call({
       name: 'read',
       input: { path: `${CWD}/docs/shot.png` },
@@ -596,15 +599,17 @@ describe('a run of tool calls in the transcript', () => {
     const run = runOf([shot, other])
 
     const frame = await frameOf(run)
-    expect(frame).not.toContain('Read 2 files')
-    expect(frame).toContain('Read docs/shot.png')
-    expect(frame).toContain('Read docs/stripe.jpg')
-    expect(frame).toContain('▾ docs/shot.png, 60×30, 412 KB')
-    expect(frame).toContain('▾ docs/stripe.jpg, 120×80, 4 KB')
+    expect(frame).toContain('Read 2 files')
+    expect(frame).not.toContain('docs/shot.png')
 
-    const folded = await frameOf(run, new Set([`more:${shot.callId}`]))
-    expect(folded).toContain('▸ docs/shot.png, 60×30, 412 KB')
-    expect(folded).toContain('▾ docs/stripe.jpg, 120×80, 4 KB')
+    const sentence = `sentence:${shot.callId}`
+    const listed = await frameOf(run, new Set([sentence]))
+    expect(listed).toContain('docs/shot.png')
+    expect(listed).not.toContain('60×30, 412 KB')
+
+    const opened = await frameOf(run, new Set([sentence, shot.callId]))
+    expect(opened).toContain('▾ docs/shot.png, 60×30, 412 KB')
+    expect(opened).not.toContain('docs/stripe.jpg, 120×80, 4 KB')
   })
 
   it('opens an image read onto what the picture is, not onto its bytes', async () => {
@@ -625,6 +630,7 @@ describe('a run of tool calls in the transcript', () => {
     const shut = await frameOf(run)
     expect(shut).toContain('Read docs/shot.png')
     expect(shut).toContain('1024\u00d7768')
+    expect(shut).not.toContain('412 KB')
 
     const open = await frameOf(run, new Set([shot.callId]))
     expect(open).toContain('docs/shot.png, 1024\u00d7768, 412 KB')
@@ -687,7 +693,7 @@ describe('a run of tool calls in the transcript', () => {
     })
     const run = runOf([declined])
 
-    const frame = await frameOf(run)
+    const frame = await frameOf(run, openedCallsOf(run))
     expect(frame).toContain('▾ docs/huge.png, 4000×3000, 20.0 MB')
     expect(frame).toContain('Not sent to the model: 20.0 MB is too large to inline')
     expect(painted(frame)).toBe(false)
@@ -705,7 +711,8 @@ describe('a run of tool calls in the transcript', () => {
       },
     })
 
-    const frame = await frameOf(runOf([silent]))
+    const run = runOf([silent])
+    const frame = await frameOf(run, openedCallsOf(run))
     expect(frame).toContain('Not sent to the model: the tool kept it text-only')
   })
 
@@ -724,7 +731,7 @@ describe('a run of tool calls in the transcript', () => {
     })
     const run = runOf([shot])
 
-    const frame = await frameOf(run)
+    const frame = await frameOf(run, openedCallsOf(run))
     expect(frame).toContain('▾ docs/shot.png, 8×8, 412 KB')
     expect(frame).not.toContain('Not sent to the model')
   })

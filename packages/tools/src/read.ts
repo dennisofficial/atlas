@@ -37,7 +37,7 @@ export { readInputSchema } from './inputs'
 
 const description = [
   'Read a file from the filesystem. A relative path resolves against the project directory.',
-  'A PNG, JPEG, GIF or WebP file comes back as a picture you can look at when it is small enough to send. The operator may see the picture rendered inline.',
+  'A PNG, JPEG, GIF or WebP file comes back as a picture you can look at when it is small enough to send.',
   'A PDF comes back as a file you can read natively, when it is small enough to send.',
   'Output is line-numbered and tab-separated, one output line per line of the file. Use offset to start at a given 1-based line, and limit to cap how many come back.',
   `At most ${DEFAULT_LINE_LIMIT} lines come back at a time, each clipped at ${MAX_LINE_CHARS} characters. When that happens, the result says so and names the line to resume from.`,

@@ -1,9 +1,12 @@
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
-import { EWorkAction } from '@dltech/atlas-client/transcript'
+import { EWorkAction, ECallState } from '@dltech/atlas-client/transcript'
+import { toCallId } from '@dltech/atlas-core'
 
 import { ETranscriptKind, type ToolCallItem, type TranscriptRow } from '../data/transcript-items'
+import { toolCallItemOf } from '../data/transcript-tools'
 import { turnsOf } from '../data/transcript-turns'
 import { turnFoldsOf } from '../data/turn-fold'
+import { ToolPictureSessionProvider } from './tool-picture-session'
 import { TurnView, type TranscriptActions } from './transcript-turn'
 
 const meta = {
@@ -183,5 +186,41 @@ export const OnePartStaysOpen = {
         agent('a1', 'It formats a duration in milliseconds as a short label.', 6),
       ]}
     />
+  ),
+}
+
+const SHOT_HASH = 'a'.repeat(64)
+
+const imageRead = (id: string, path: string): ToolCallItem =>
+  toolCallItemOf({
+    callId: toCallId(id),
+    name: 'read',
+    input: { path },
+    output: { path, mediaType: 'image/png', width: 640, height: 360 },
+    modelText: `${path} is a PNG image, 640 by 360.`,
+    image: {
+      kind: 'media',
+      media: { hash: SHOT_HASH, mediaType: 'image/png', size: 4, width: 640, height: 360 },
+    },
+    state: ECallState.Ok,
+    note: null,
+    at: at(4),
+    settledAt: at(5),
+    attachments: [],
+  })
+
+export const ImageReadsFold = {
+  render: () => (
+    <ToolPictureSessionProvider value="ses_story">
+      <TurnList
+        rows={[
+          user('u1', 'check the settings page', 0),
+          tools('t1', 3, [shell('c1', 'bun run dev'), imageRead('c2', 'shots/before.png')]),
+          agent('a1', 'The spacing is off, so I will fix it.', 8),
+          tools('t2', 12, [imageRead('c3', 'shots/after.png'), shell('c4', 'bun test')]),
+          agent('a2', 'Fixed the spacing.', 20),
+        ]}
+      />
+    </ToolPictureSessionProvider>
   ),
 }

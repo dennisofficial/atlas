@@ -3,8 +3,9 @@ import { describe, expect, it } from 'bun:test'
 import type { ToolRun, TranscriptEntry } from '@dltech/atlas-client/transcript'
 import { EAuthor, EEntryKind } from '@dltech/atlas-client/transcript'
 
+import { toolRowModelOf } from '../components/tool-row-model'
 import { ERowKind, rowsOf } from '../rows'
-import { pictureBoxOf, picturesIn, TOOL_PICTURE_MAX_HEIGHT } from '../tool-pictures'
+import { pictureBoxOf, pictureOf, TOOL_PICTURE_MAX_HEIGHT } from '../tool-pictures'
 
 type Call = ToolRun['calls'][number]
 
@@ -63,24 +64,32 @@ const reply = (key: string, text: string): TranscriptEntry => ({
 
 const rowsNow = (entries: TranscriptEntry[]) => rowsOf({ entries, working: false })
 
-describe('picturesIn', () => {
-  it('keeps the media picture of an image read, named by its file', () => {
-    expect(picturesIn(runOf('r1', [textCall, pictureCall]))).toEqual([
-      {
-        id: 'call_pic#image',
-        hash: 'h1',
-        alt: 'shot.png',
-        width: 1600,
-        height: 800,
-        mediaType: 'image/png',
-        size: 10,
-      },
-    ])
+describe('pictureOf', () => {
+  it('gives the media picture of an image read, named by its file', () => {
+    expect(pictureOf(pictureCall)).toEqual({
+      id: 'call_pic#image',
+      hash: 'h1',
+      alt: 'shot.png',
+      width: 1600,
+      height: 800,
+      mediaType: 'image/png',
+      size: 10,
+    })
+    expect(pictureOf(textCall)).toBeUndefined()
   })
 
   it('skips a media part whose output does not describe an image', () => {
     const odd = callOf({ id: 'call_odd', output: 'ok', image: picture })
-    expect(picturesIn(runOf('r1', [odd]))).toEqual([])
+    expect(pictureOf(odd)).toBeUndefined()
+  })
+
+  it('lets the tool row open on a picture that came without text, and keeps it closed', () => {
+    const model = toolRowModelOf({
+      call: pictureCall,
+      change: undefined,
+      picture: pictureOf(pictureCall),
+    })
+    expect(model).toMatchObject({ canOpen: true, startsOpen: false })
   })
 })
 
@@ -98,23 +107,12 @@ describe('pictureBoxOf', () => {
 })
 
 describe('rowsOf with pictures', () => {
-  it('shows a tool picture as its own row between the work and the reply', () => {
+  it('keeps a tool picture inside the work row', () => {
     const rows = rowsNow([
       tools('t1', runOf('r1', [pictureCall])),
       tools('t2', runOf('r2', [textCall])),
       reply('m1', 'done'),
     ])
-    expect(rows.map((row) => row.kind)).toEqual([
-      ERowKind.Work,
-      ERowKind.Images,
-      ERowKind.Work,
-      ERowKind.Message,
-    ])
-    expect(rows[1]).toMatchObject({ id: 'images:t1', images: [{ hash: 'h1' }] })
-  })
-
-  it('adds no picture row for a run without pictures', () => {
-    const rows = rowsNow([tools('t1', runOf('r1', [textCall]))])
-    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Work])
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Work, ERowKind.Message])
   })
 })

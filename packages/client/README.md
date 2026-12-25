@@ -554,7 +554,7 @@ The headless client library that web, the TUI and the mobile app share.
   A fold requires work and at least two parts to hide. Active turns, unsettled calls and incomplete messages prevent a fold.
   A normal end leaves the final reply visible. A turn without a reply can fold after stopped work, a steer or a request.
 - `ETurnClosing` determines `bodyLength`: a steer, a request or a final stopped work item puts the whole turn in the body.
-  `shownWhenFolded` keeps images, their captions and retained replies visible. `keptCalls` identifies failures to show separately.
+  `shownWhenFolded` keeps retained replies visible. `keptCalls` identifies failures to show separately.
   `ETurnOpening` distinguishes new work from a continuation unless the turn stopped. Use `turnFoldLabelText({ label, duration })` with the `ETurnFoldLabel`.
 - `retainedReplyIndexes({ body, closing, answer, stopped })` keeps the last message before a request if only work follows it.
   A steer also requires at least 120 characters after trim and a negative `isShortInterimNarration` test.

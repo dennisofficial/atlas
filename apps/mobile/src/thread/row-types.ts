@@ -11,7 +11,6 @@ import type {
 } from '@dltech/atlas-client/transcript'
 
 import type { ENoticeTone } from './notice-fields'
-import type { ToolPictureView } from './tool-pictures'
 
 export enum ERowKind {
   Message = 'message',
@@ -21,7 +20,6 @@ export enum ERowKind {
   Shell = 'shell',
   SpawnGroup = 'spawn-group',
   Notice = 'notice',
-  Images = 'images',
   SignIn = 'sign-in',
   Fold = 'fold',
   FoldCollapse = 'fold-collapse',
@@ -141,12 +139,6 @@ export type WakeWaiting = {
   latest: boolean
 }
 
-export type ImagesRow = {
-  kind: ERowKind.Images
-  id: string
-  images: readonly ToolPictureView[]
-}
-
 export type SignInRow = {
   kind: ERowKind.SignIn
   id: string
@@ -192,7 +184,6 @@ export type ThreadRow =
   | ShellRow
   | SpawnGroupRow
   | NoticeRow
-  | ImagesRow
   | SignInRow
   | FoldRow
   | FoldCollapseRow

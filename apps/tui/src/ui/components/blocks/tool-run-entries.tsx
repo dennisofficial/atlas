@@ -17,8 +17,8 @@ import { markPaint, type EMark } from '../../tool-marks'
 import { SpinnerGlyph } from '../shimmer-line'
 import { ElapsedNote, elapsedCellsOf } from './tool-elapsed'
 import { Attachments } from './tool-run-attachments'
-import { moreKey, sentenceKey } from './tool-run-expansion'
-import { GAP, Row, RunDetail, STREAM_TAIL, Streaming } from './tool-run-rows'
+import { sentenceKey } from './tool-run-expansion'
+import { detailExpanded, GAP, Row, RunDetail, STREAM_TAIL, Streaming } from './tool-run-rows'
 
 const RUNNING = ' '
 const WAITING_GLYPH = '○'
@@ -136,7 +136,6 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   const label = tailOfPath({ path: said, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
   const opened = props.opened.has(call.callId)
-  const shows = view.detail.kind === EDetail.Image || opened
   const dictatingFile = running && view.detail.kind === EDetail.Created
   const dictating = (dictatingFile && opened) || (running && view.detail.kind === EDetail.Terminal)
 
@@ -166,17 +165,13 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
           onToggle={props.onToggle}
         />
       )}
-      {dictating || (!running && shows) ? (
+      {dictating || (!running && opened) ? (
         <RunDetail
           view={view}
           call={call}
           inner={props.inner}
           cwd={cwd}
-          expanded={
-            view.detail.kind === EDetail.Image
-              ? !props.opened.has(moreKey(call.callId))
-              : props.opened.has(moreKey(call.callId))
-          }
+          expanded={detailExpanded({ read: props.read, opened: props.opened })}
           onToggle={props.onToggle}
         />
       ) : null}

@@ -32,6 +32,8 @@ import { AgentOpenLink } from './agent-open-link'
 import { ChangeBody } from './change-body'
 import { changeOf, pathOf } from './change-rows'
 import { toolRowModelOf } from './tool-row-model'
+import { ToolPicture } from './tool-picture'
+import { pictureOf } from '../tool-pictures'
 import { agentIdOfSpawnCall } from '../session/agent-links'
 
 const OUTPUT_MAX_HEIGHT = 240
@@ -60,14 +62,21 @@ const ContextChevron = () => {
 
 export const ToolRowView = ({
   call,
+  sessionId,
   onOpenAgent,
 }: {
   call: ToolCallInput
+  sessionId: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
-  const { view, title, description, output, canOpen, startsOpen } = toolRowModelOf({ call, change })
+  const picture = pictureOf(call)
+  const { view, title, description, output, canOpen, startsOpen } = toolRowModelOf({
+    call,
+    change,
+    picture,
+  })
   const { failed, mcp } = view
   const Glyph = ICON_OF_KIND[view.kind]
   const running = view.live && view.waiting !== true
@@ -101,7 +110,15 @@ export const ToolRowView = ({
                 }
               />
             </ToolCall.Trigger>
-            {change === undefined ? (
+            {change !== undefined ? (
+              <ToolCall.Content style={styles.change}>
+                <ChangeBody body={change} path={pathOf({ call, cwd: call.cwd ?? '' })} />
+              </ToolCall.Content>
+            ) : picture !== undefined ? (
+              <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
+                <ToolPicture picture={picture} sessionId={sessionId} />
+              </ToolCall.Content>
+            ) : (
               <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
                 <ScrollView
                   scrollsToTop={false}
@@ -113,10 +130,6 @@ export const ToolRowView = ({
                     {output}
                   </Text>
                 </ScrollView>
-              </ToolCall.Content>
-            ) : (
-              <ToolCall.Content style={styles.change}>
-                <ChangeBody body={change} path={pathOf({ call, cwd: call.cwd ?? '' })} />
               </ToolCall.Content>
             )}
           </>

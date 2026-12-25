@@ -32,7 +32,7 @@ const boxStyleOf = (box: Box): CSSProperties => ({
   maxWidth: '100%',
 })
 
-export function TranscriptToolPicture({ id, picture, alt, width, height }: ToolPictureItem) {
+export function TranscriptToolPicture({ id, picture, alt, path, width, height }: ToolPictureItem) {
   const sessionId = useToolPictureSession()
   const [resolved, setResolved] = useState<Resolved>({ kind: 'pending' })
   const box = toolPictureBox({
@@ -63,7 +63,7 @@ export function TranscriptToolPicture({ id, picture, alt, width, height }: ToolP
     return (
       <div data-slot="tool-picture" className="overflow-hidden" style={style}>
         <MessageImageThumb
-          image={{ id, src: resolved.src, alt }}
+          image={{ id, src: resolved.src, alt, path }}
           size={EMessageImageSize.Preview}
         />
       </div>

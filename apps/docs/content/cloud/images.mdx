@@ -13,7 +13,7 @@ keywords:
   - Zero Data Retention
 ---
 
-The agent can make an image or change one you give it. Ask in the thread and the picture arrives where you typed, saved with the session.
+The agent can make an image or change one you give it. Ask in the thread and the picture arrives in the reply, saved with the session.
 
 Images need a **Vercel AI Gateway** API key. Connect one in [Providers](/cloud/providers); without it the tool refuses the call with "This session has no Vercel AI Gateway account."
 
@@ -25,7 +25,7 @@ Describe the picture and what it is for. The image model sees only your prompt a
 Generate a 1200 by 630 image for a changelog header. A soft graphite background, a single white folder icon at the left, and the words Release notes in a clean sans serif at 64 pixels. No logos, no border.
 ```
 
-The reply shows the picture inline with its width and height. The tool writes the file under `generated-images/` in the session and returns its path, so you can name that path in a later turn.
+The agent shows the picture in its reply. An image the agent only reads or generates stays inside the collapsed tool call: open the work group, then the call, to see it with its width and height. The tool writes the file under `generated-images/` in the session and returns its path, so you can name that path in a later turn.
 
 Ask for two versions in one message when you want a choice:
 
@@ -67,8 +67,8 @@ When the gateway enforces Zero Data Retention, a model that does not support it 
 
 ## Check that it worked
 
-- The picture appears inline under your message with its dimensions.
-- A picture too large to show inline comes back as text with the reason and the saved path.
+- The picture appears in the reply.
+- A picture too large to send to the agent comes back as text with the reason and the saved path.
 - The file is in the session's `generated-images/` folder.
 
-If no picture arrives and the tool reports a missing gateway account, connect **Vercel AI Gateway** in [Providers](/cloud/providers) and send the request again. If the model is refused, pick one of the models the refusal lists as the image model on **Settings → Behaviour**, or name it in the task.
+If the reply shows no picture, open the `image_generate` call in the work group, or ask the agent to show the image. If the tool reports a missing gateway account, connect **Vercel AI Gateway** in [Providers](/cloud/providers) and send the request again. If the model is refused, pick one of the models the refusal lists as the image model on **Settings → Behaviour**, or name it in the task.

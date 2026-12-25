@@ -30,7 +30,6 @@ import {
   teammatePoolOf,
   withSpawnRows,
 } from './spawn-rows'
-import { picturesIn } from './tool-pictures'
 import { type Building, latestStamp, workRowOf } from './work-rows'
 
 export { ENoticeTone } from './notice-fields'
@@ -40,7 +39,6 @@ export {
   type BrowserRow,
   type CommandRow,
   type FoldRow,
-  type ImagesRow,
   type MessageRow,
   type NoticeRow,
   type RotationRow,
@@ -287,10 +285,6 @@ export function rowsOf(args: {
           if (entry.streaming) work.running = true
           segmentIndex += 1
         }
-        const images = picturesIn(entry.run)
-        if (images.length === 0) continue
-        flush()
-        push({ kind: ERowKind.Images, id: `images:${entry.key}`, images })
         continue
       }
       case EEntryKind.TurnEnded:

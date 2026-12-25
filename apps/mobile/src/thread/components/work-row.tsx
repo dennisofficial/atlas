@@ -44,16 +44,23 @@ const Failures = ({ count }: { count: number }) => {
 
 const ItemView = ({
   item,
+  sessionId,
   onOpenAgent,
 }: {
   item: WorkItem
+  sessionId: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   if (item.kind === EEntryKind.ToolsRan) {
     return (
       <View style={styles.tools}>
         {item.run.calls.map((call) => (
-          <ToolRowView key={call.callId} call={call} onOpenAgent={onOpenAgent} />
+          <ToolRowView
+            key={call.callId}
+            call={call}
+            sessionId={sessionId}
+            onOpenAgent={onOpenAgent}
+          />
         ))}
       </View>
     )
@@ -63,10 +70,12 @@ const ItemView = ({
 
 export const WorkRowView = ({
   row,
+  sessionId,
   onOpenAgent,
   hint,
 }: {
   row: WorkRow
+  sessionId: string | undefined
   hint?: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
@@ -89,7 +98,7 @@ export const WorkRowView = ({
         trailing={row.summary.failures > 0 ? <Failures count={row.summary.failures} /> : undefined}
       >
         {row.items.map((item) => (
-          <ItemView key={item.id} item={item} onOpenAgent={onOpenAgent} />
+          <ItemView key={item.id} item={item} sessionId={sessionId} onOpenAgent={onOpenAgent} />
         ))}
       </Step>
     </Trace>

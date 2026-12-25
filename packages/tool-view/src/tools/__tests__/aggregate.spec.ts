@@ -96,18 +96,9 @@ describe('a picture the run read', () => {
       },
     })
 
-  it('leaves the sentence, because it shows itself rather than counting', () => {
-    expect(rowsOf([picture('shot.png'), picture('stripe.jpg')])).toEqual([
-      'Read shot.png',
-      'Read stripe.jpg',
-    ])
-  })
-
-  it('breaks the sentence where it fell rather than folding into it', () => {
+  it('joins the sentence like any other file', () => {
     expect(rowsOf([read('a.ts', 5), picture('shot.png'), read('b.ts', 5)])).toEqual([
-      'Read a.ts',
-      'Read shot.png',
-      'Read b.ts',
+      'Read 3 files, 10 lines',
     ])
   })
 })

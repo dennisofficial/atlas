@@ -86,9 +86,7 @@ const openWith = async (args: {
     args.gallery === undefined ? (
       children
     ) : (
-      <TranscriptGalleryProvider
-        value={{ open: args.gallery.open, reportImageCentre: () => undefined }}
-      >
+      <TranscriptGalleryProvider value={{ open: args.gallery.open }}>
         {children}
       </TranscriptGalleryProvider>
     )

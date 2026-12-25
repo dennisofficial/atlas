@@ -5,7 +5,6 @@ import type { MessageActionHandlers, QueuedMessageActions } from '../message-act
 import { ERowKind, type SessionNameOf, type ThreadRow } from '../rows'
 import { isStoppedRow, type RowResume } from '../stopped-line'
 import type { AgentLinks } from '../session/agent-links'
-import { ImagesRowView } from './images-row'
 import { BrowserRowView } from './browser-row'
 import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
@@ -60,7 +59,7 @@ const ThreadRowContent = ({
       />
     ) : null}
     {row.kind === ERowKind.Work ? (
-      <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
+      <WorkRowView row={row} sessionId={sessionId} onOpenAgent={onOpenAgent} hint={workHint} />
     ) : null}
     {row.kind === ERowKind.Browser ? <BrowserRowView row={row} /> : null}
     {row.kind === ERowKind.Spawn ? <SpawnRowView row={row} onOpenAgent={onOpenAgent} /> : null}
@@ -88,7 +87,6 @@ const ThreadRowContent = ({
     {row.kind === ERowKind.FoldCollapse ? (
       <RunCollapse onCollapse={() => onToggleFold?.(row.foldId)} />
     ) : null}
-    {row.kind === ERowKind.Images ? <ImagesRowView row={row} sessionId={sessionId} /> : null}
     {row.kind === ERowKind.SignIn ? <SignInRowView row={row} /> : null}
     {row.kind === ERowKind.Rotation ? <RotationRowView row={row} /> : null}
     {row.kind === ERowKind.Notice ? (

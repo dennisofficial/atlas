@@ -22,7 +22,7 @@ import { EMessageAuthor, ERowKind, type ThreadRow } from './row-types'
 const EMPTY_ANSWERS: ReadonlySet<string> = new Set()
 
 const isRunRow = (row: ThreadRow): row is RunRow => {
-  if (row.kind === ERowKind.Work || row.kind === ERowKind.Images) return true
+  if (row.kind === ERowKind.Work) return true
   return row.kind === ERowKind.Message && row.author === EMessageAuthor.Atlas && row.report !== true
 }
 

@@ -74,7 +74,6 @@ export function turnPartOf(segment: Segment): TurnPart {
       stopped: segment.item.stopped === true,
     }
   }
-  if (segment.kind === ESegmentKind.Images) return { kind: ETurnPart.Images, at: segment.at }
   if (segment.kind === ESegmentKind.Browser) {
     return {
       kind: ETurnPart.Work,

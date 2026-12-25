@@ -7,6 +7,8 @@ import {
   type ToolView,
 } from '@dltech/atlas-client/transcript'
 
+import type { ToolPictureView } from '../tool-pictures'
+
 const NOTE_GAP = '   '
 const WAITING = 'Waiting'
 
@@ -22,9 +24,11 @@ export type ToolRowModel = {
 export const toolRowModelOf = ({
   call,
   change,
+  picture,
 }: {
   call: ToolCall
   change: EditBody | undefined
+  picture?: ToolPictureView | undefined
 }): ToolRowModel => {
   const view = toolViewOf({ call, cwd: call.cwd ?? '' })
   const text = cloudTextOf(view)
@@ -39,7 +43,7 @@ export const toolRowModelOf = ({
     title: text.line,
     description: view.waiting === true ? WAITING : settledNote,
     output,
-    canOpen: hasOutput || change !== undefined,
+    canOpen: hasOutput || change !== undefined || picture !== undefined,
     startsOpen: view.failed && hasOutput,
   }
 }

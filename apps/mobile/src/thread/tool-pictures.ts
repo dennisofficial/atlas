@@ -1,4 +1,4 @@
-import { imageOf, type ToolRun } from '@dltech/atlas-client/transcript'
+import { imageOf, type ToolCall } from '@dltech/atlas-client/transcript'
 
 export type ToolPictureView = {
   id: string
@@ -14,22 +14,20 @@ export const TOOL_PICTURE_MAX_HEIGHT = 320
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) || path
 
-export const picturesIn = (run: ToolRun): ToolPictureView[] =>
-  run.calls.flatMap((call) => {
-    const read = imageOf(call)
-    if (call.image === undefined || read === null) return []
-    return [
-      {
-        id: `${call.callId}#image`,
-        hash: call.image.media.hash,
-        alt: fileNameOf(read.path),
-        width: call.image.media.width,
-        height: call.image.media.height,
-        mediaType: call.image.media.mediaType,
-        size: call.image.media.size,
-      },
-    ]
-  })
+export const pictureOf = (call: ToolCall): ToolPictureView | undefined => {
+  const read = imageOf(call)
+  if (call.image === undefined || read === null) return undefined
+  const { media } = call.image
+  return {
+    id: `${call.callId}#image`,
+    hash: media.hash,
+    alt: fileNameOf(read.path),
+    width: media.width,
+    height: media.height,
+    mediaType: media.mediaType,
+    size: media.size,
+  }
+}
 
 export const pictureBoxOf = (picture: {
   width: number

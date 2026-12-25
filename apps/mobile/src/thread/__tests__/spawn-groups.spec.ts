@@ -5,7 +5,8 @@ import { EShellTone, type SpawnItem } from '@dltech/atlas-client/transcript'
 
 import {
   ERowKind,
-  type ImagesRow,
+  type MessageRow,
+  EMessageAuthor,
   type SpawnGroupRow,
   type SpawnRow,
   type ThreadRow,
@@ -23,7 +24,16 @@ const spawnOf = (extra: Partial<SpawnRow> = {}): SpawnRow => ({
   ...extra,
 })
 
-const imagesOf = (id: string): ImagesRow => ({ kind: ERowKind.Images, id, images: [] })
+const messageOf = (id: string): MessageRow => ({
+  kind: ERowKind.Message,
+  id,
+  author: EMessageAuthor.Atlas,
+  at: undefined,
+  text: 'Here it is',
+  streaming: false,
+  steer: false,
+  attachments: [],
+})
 
 const overrideNever = () => undefined
 
@@ -89,13 +99,13 @@ describe('groupedSpawnRowsOf', () => {
 
   it('keeps a run apart when another row separates it', () => {
     const rows = groupedSpawnRowsOf({
-      rows: [spawnOf({ id: 's1' }), imagesOf('img'), spawnOf({ id: 's2' })],
+      rows: [spawnOf({ id: 's1' }), messageOf('msg'), spawnOf({ id: 's2' })],
       overrideOf: overrideNever,
     })
 
     expect(rows.map((row) => row.kind)).toEqual([
       ERowKind.SpawnGroup,
-      ERowKind.Images,
+      ERowKind.Message,
       ERowKind.SpawnGroup,
     ])
   })
@@ -167,7 +177,7 @@ describe('groupedSpawnRowsOf on cards of one spawn step that end apart', () => {
     const rows = groupedSpawnRowsOf({
       rows: [
         spawnOf({ id: 's1', agentId: 'first', status: EAgentStatus.Finished }),
-        imagesOf('img'),
+        messageOf('msg'),
         spawnOf({ id: 's2', agentId: 'second', status: EAgentStatus.Finished }),
       ],
       overrideOf: overrideNever,
@@ -178,7 +188,7 @@ describe('groupedSpawnRowsOf on cards of one spawn step that end apart', () => {
     ).toEqual(['s1', 's2'])
     expect(rows.map((row) => row.kind)).toEqual([
       ERowKind.SpawnGroup,
-      ERowKind.Images,
+      ERowKind.Message,
       ERowKind.SpawnGroup,
     ])
   })
