@@ -3,7 +3,7 @@ import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
-import { EContextTone, EEffort, EMeterBand } from '@dltech/atlas-core'
+import { EContextTone, EEffort } from '@dltech/atlas-core'
 
 import { Footer } from '../components/footer'
 import { FOOTER_GUTTER } from '../footer-layout'
@@ -16,17 +16,11 @@ const MODEL = 'haiku-4-5'
 
 const WIDTHS = [24, 40, 60, 80, 120, 200] as const
 
-const METERS = [
-  { label: '5h', band: EMeterBand.Normal, text: '34%' },
-  { label: 'wk', band: EMeterBand.Spent, text: '2h14m' },
-] as const
-
 const footer = (props: {
   width: number
-  percent?: number
+  percent?: number | null
   tokensUsed?: number
   tone?: EContextTone
-  meters?: readonly { label: string; band: EMeterBand; text: string }[]
 }): React.ReactNode => (
   <Footer
     width={props.width}
@@ -39,7 +33,6 @@ const footer = (props: {
             percent: props.percent,
             tone: props.tone ?? EContextTone.Neutral,
             ...(props.tokensUsed === undefined ? {} : { tokensUsed: props.tokensUsed }),
-            ...(props.meters === undefined ? {} : { meters: props.meters }),
           },
         })}
   />
@@ -48,10 +41,15 @@ const footer = (props: {
 const rgbOf = (colour: { r: number; g: number; b: number }): string =>
   [colour.r, colour.g, colour.b].map((channel) => Math.round(channel * 255)).join(',')
 
-const readingInkOf = async (args: { tone: EContextTone; reading: string }): Promise<string> => {
+const readingInkOf = async (args: {
+  tone: EContextTone
+  reading: string
+  percent?: number | null
+}): Promise<string> => {
+  const { tone, percent = 40 } = args
   const setup = await testRender(
     <box flexDirection="column" width={140} height={HEIGHT}>
-      {footer({ width: 140, percent: 40, tokensUsed: 400_000, tone: args.tone })}
+      {footer({ width: 140, percent, tokensUsed: 400_000, tone })}
     </box>,
     { width: 140, height: HEIGHT },
   )
@@ -98,17 +96,6 @@ describe('the footer', () => {
     expect(cellsOf(row)).toBe(width - FOOTER_GUTTER)
   })
 
-  it('reports the account windows alongside the context one', async () => {
-    const frame = await frameOf(
-      footer({ width: 160, percent: 62, tokensUsed: 124_000, meters: METERS }),
-      160,
-    )
-    const row = rowsOf(frame)[0] ?? ''
-    expect(row).toContain('124.0k')
-    expect(row).toContain('5h 34%')
-    expect(row).toEndWith('wk 2h14m')
-  })
-
   it('names no keyboard shortcut — `?` on an empty draft does that', async () => {
     const frame = await frameOf(footer({ width: 140, percent: 62 }), 140)
     expect(frame).not.toContain('send')
@@ -141,7 +128,15 @@ describe('the footer', () => {
     )
   })
 
-  it('keeps to one row with no meter at all when there is nothing to report', async () => {
+  it('inks the em dash quietly when no call has reported usage, whatever the tone', async () => {
+    for (const tone of [EContextTone.Unknown, EContextTone.Danger]) {
+      expect(await readingInkOf({ tone, reading: '—', percent: null })).toBe(
+        rgbOf(parseColor(theme.meta)),
+      )
+    }
+  })
+
+  it('keeps to one row with no reading at all when there is nothing to report', async () => {
     const frame = await frameOf(<Footer width={100} model={MODEL} />, 100)
     const rows = rowsOf(frame)
     expect(rows).toHaveLength(1)

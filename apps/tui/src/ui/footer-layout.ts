@@ -5,7 +5,6 @@ import { EFFORT_ABBREVIATION } from './effort-label'
 import { footerItemCells, itemLadder, NO_FOOTER_ITEMS, type FooterItem } from './footer-item'
 import { cellsOf, HINT_SEPARATOR } from './hint-layout'
 import { formatTokens, glyph } from './theme'
-import type { FooterMeter } from './usage-meters'
 
 export const FOOTER_GUTTER = 1
 
@@ -15,24 +14,13 @@ export type FooterContext = {
   percent: number | null
   tone: EContextTone
   tokensUsed?: number
-  meters?: readonly FooterMeter[]
-  measured?: boolean
 }
 
-export const UNMEASURED_CONTEXT = 'ctx ?'
-
 export const UNMEASURED_READING = '—'
-
-export const isMeasured = (context: FooterContext): boolean => context.measured !== false
 
 export type FooterReadout = {
   full: boolean
   text: string
-  meters: readonly FooterMeter[]
-}
-
-export function meterText(meter: FooterMeter): string {
-  return `${meter.label} ${meter.text}`
 }
 
 export type FooterInstruments = {
@@ -55,73 +43,30 @@ export function effortSegment(effort: FooterEffort, fast?: boolean): string {
 }
 
 export function readouts(context: FooterContext): readonly FooterReadout[] {
-  const meters = context.meters ?? []
-
-  /**
-   * A window nothing measured is a standing condition, not a reading, so the slot says so rather
-   * than going blank — an absent meter reads as a layout choice and a zero reads as real data.
-   */
-  if (!isMeasured(context)) {
-    const spelled = `${glyph.warning} ${UNMEASURED_CONTEXT}`
-    return [
-      ...(meters.length === 0 ? [] : [{ full: true, text: spelled, meters }]),
-      { full: true, text: spelled, meters: [] },
-      { full: false, text: UNMEASURED_CONTEXT, meters: [] },
-    ]
-  }
-
-  if (context.percent === null) {
-    return [
-      ...(meters.length === 0 ? [] : [{ full: true, text: UNMEASURED_READING, meters }]),
-      { full: true, text: UNMEASURED_READING, meters: [] },
-      { full: false, text: UNMEASURED_READING, meters: [] },
-    ]
-  }
+  if (context.percent === null) return [{ full: false, text: UNMEASURED_READING }]
 
   const percent = `${Math.round(context.percent)}%`
   const used = context.tokensUsed === undefined ? null : formatTokens(context.tokensUsed)
   const head = used === null ? percent : `${used} ${percent}`
 
   if (isContextWarning(context.tone)) {
-    const spelled = `context ${head} — ${ROTATE_COMMAND} to rotate`
     return [
-      ...(meters.length === 0 ? [] : [{ full: true, text: spelled, meters }]),
-      { full: true, text: spelled, meters: [] },
-      { full: false, text: spelled, meters: [] },
-      { full: false, text: `context ${head}`, meters: [] },
-      { full: false, text: head, meters: [] },
-      { full: false, text: percent, meters: [] },
+      { full: false, text: `context ${head} — ${ROTATE_COMMAND} to rotate` },
+      { full: false, text: `context ${head}` },
+      { full: false, text: head },
+      { full: false, text: percent },
     ]
   }
 
-  const withMeters = meters.map((unused, index) => ({
-    full: true,
-    text: head,
-    meters: meters.slice(0, meters.length - index),
-  }))
-
-  return [
-    ...withMeters,
-    ...(used === null ? [] : [{ full: true, text: head, meters: [] }]),
-    { full: false, text: percent, meters: [] },
-  ]
-}
-
-export function readoutCells(args: { readout: FooterReadout }): number {
-  const meters = args.readout.meters.reduce(
-    (total, meter) => total + 1 + cellsOf(meterText(meter)),
-    0,
-  )
-
-  return cellsOf(args.readout.text) + meters
+  return [...(used === null ? [] : [{ full: true, text: head }]), { full: false, text: percent }]
 }
 
 const CHIP_GAP_CELLS = 1
 
 /**
- * Everything on a row is a single space apart — facts, chips, the read-out and its meters. The
- * one separator dot left is the one between the facts and the chips, marking where the
- * instruments end and the pressable row begins; it only exists when they share one.
+ * Everything on a row is a single space apart — facts, chips, the read-out. The one separator dot
+ * left is the one between the facts and the chips, marking where the instruments end and the
+ * pressable row begins; it only exists when they share one.
  *
  * On two rows the facts and the read-out take the head and the chips take the tail, so the count
  * is the wider of the two rather than their sum.
@@ -140,7 +85,7 @@ export function instrumentCells(args: { instruments: FooterInstruments }): numbe
     items.reduce((total, item) => total + footerItemCells(item), 0) +
     Math.max(0, items.length - 1) * CHIP_GAP_CELLS
 
-  const contextCells = context === null ? 0 : readoutCells({ readout: context })
+  const contextCells = context === null ? 0 : cellsOf(context.text)
 
   if (rows === 2) return Math.max(factsCells + contextCells, itemsCells)
 
@@ -159,10 +104,10 @@ const BARE: FooterInstruments = {
 }
 
 /**
- * Widest first, each rung strictly narrower than the one above it: the read-out gives up its tail
- * and then its meter, then effort leaves, then the model. A read-out that is still spelling out a
+ * Widest first, each rung strictly narrower than the one above it: the read-out gives up its
+ * token count, then effort leaves, then the model. A read-out that is still spelling out a
  * warning outranks both facts — what it says is why the footer is worth reading at all — so the
- * forms are split at the first one that has dropped its meter, and the facts leave in between.
+ * forms are split at the first one that is not full, and the facts leave in between.
  */
 function instrumentLadder(args: {
   facts: Facts
