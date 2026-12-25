@@ -1,10 +1,10 @@
 import Link from 'next/link'
 
 import { dateAt, ROUTINE_RUN_OUTCOME_WORD } from '@dltech/atlas-client/routines'
-import type { RoutineRunRow } from '@dltech/atlas-protocol'
+import type { RoutineRunRow as RoutineRun } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-type Outcome = RoutineRunRow['outcome']
+type Outcome = RoutineRun['outcome']
 
 const OUTCOME_TONE: Record<Outcome, string> = {
   started: 'text-clay-600 dark:text-clay-400',
@@ -13,7 +13,7 @@ const OUTCOME_TONE: Record<Outcome, string> = {
   failed: 'text-destructive',
 }
 
-export function RoutineRunRow({ run, timeZone }: { run: RoutineRunRow; timeZone: string }) {
+export function RoutineRunRow({ run, timeZone }: { run: RoutineRun; timeZone: string }) {
   return (
     <div
       data-routine-run={run.runId}
@@ -45,7 +45,7 @@ export function RoutineRunList({
   timeZone,
   limit,
 }: {
-  runs: readonly RoutineRunRow[]
+  runs: readonly RoutineRun[]
   timeZone: string
   limit?: number
 }) {

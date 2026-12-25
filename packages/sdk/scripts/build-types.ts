@@ -13,6 +13,6 @@ const run = (command: string, args: readonly string[]): void => {
   })
 }
 
-run('bunx', ['tsc', '-p', 'tsconfig.dts.json'])
-run('bunx', ['tsc', '-p', 'tsconfig.dts.react.json'])
+run('bunx', ['tsc6', '-p', 'tsconfig.dts.json'])
+run('bunx', ['tsc6', '-p', 'tsconfig.dts.react.json'])
 run('bunx', ['rollup', '-c', 'rollup.dts.config.mjs'])
