@@ -43,6 +43,8 @@ const callDeps = (call: ToolCall): unknown[] => [
   call.state,
   call.note,
   call.at,
+  call.startedAt,
+  call.waiting,
   call.settledAt,
   call.liveOutput,
   ...call.attachments,

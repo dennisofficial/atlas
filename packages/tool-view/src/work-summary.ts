@@ -73,8 +73,9 @@ function actionsOf(calls: readonly WorkCall[]): string {
 }
 
 function liveOf(steps: readonly WorkStep[]): string | null {
-  const running = steps.findLast((step) => step.kind === EWorkStep.Call && step.call.running)
-  if (running?.kind === EWorkStep.Call) return running.call.live
+  const open = callsIn(steps).filter((call) => call.running)
+  const shown = open.findLast((call) => call.waiting !== true) ?? open.at(-1)
+  if (shown !== undefined) return shown.live
   const last = steps.at(-1)
   return last?.kind === EWorkStep.Thought && last.live ? thinkingLabel : null
 }

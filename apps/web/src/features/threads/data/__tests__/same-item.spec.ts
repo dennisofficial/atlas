@@ -12,6 +12,7 @@ import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { isSameItem } from '../same-item'
 import { ENoticeTone } from '../transcript-kind'
 import type { NoticeItem } from '../transcript-notices'
+import { viewOfItem } from '../transcript-tools'
 import {
   EToolFamily,
   ETranscriptKind,
@@ -61,6 +62,13 @@ describe('isSameItem', () => {
     expect(isSameItem({ previous: agent(), next: agent({ at: '2026-10-22T10:00:01.000Z' }) })).toBe(
       false,
     )
+  })
+
+  it('differs when a held call starts', () => {
+    const held = call({ view: { ...viewOfItem(call()), waiting: true } })
+    const started = call({ view: viewOfItem(call()) })
+
+    expect(isSameItem({ previous: tools([held]), next: tools([started]) })).toBe(false)
   })
 
   it('compares each tool call field', () => {

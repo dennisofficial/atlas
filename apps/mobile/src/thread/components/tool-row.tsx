@@ -79,12 +79,15 @@ export const ToolRowView = ({
   const hasOutput = change === undefined && output.length > 0
   const Glyph = ICON_OF_KIND[view.kind]
   const elapsed = cloudElapsedOf(view) ?? ''
-  const description = elapsed.length > 0 ? elapsed : change === undefined ? text.note : ''
-  const status = failed ? ETraceStatus.Error : view.live ? ETraceStatus.Running : undefined
+  const waiting = view.waiting === true
+  const running = view.live && !waiting
+  const settledNote = elapsed.length > 0 ? elapsed : change === undefined ? text.note : ''
+  const description = waiting ? 'Waiting' : settledNote
+  const status = failed ? ETraceStatus.Error : running ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)
   const handleOpenAgent =
     agentId === undefined || onOpenAgent === undefined ? undefined : () => onOpenAgent(agentId)
-  const icon = view.live ? (
+  const icon = running ? (
     <Spinner color={theme.mutedForeground} />
   ) : mcp !== undefined ? (
     <TranscriptMcpMark server={mcp.key} />

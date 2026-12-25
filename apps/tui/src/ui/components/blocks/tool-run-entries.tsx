@@ -21,6 +21,19 @@ import { moreKey, sentenceKey } from './tool-run-expansion'
 import { GAP, Row, RunDetail, STREAM_TAIL, Streaming } from './tool-run-rows'
 
 const RUNNING = ' '
+const WAITING_GLYPH = '○'
+
+function OpenGlyph(props: { waiting: boolean; fg: string }): React.ReactNode {
+  return (
+    <>
+      {props.waiting ? (
+        <span fg={props.fg}>{WAITING_GLYPH}</span>
+      ) : (
+        <SpinnerGlyph fg={props.fg} />
+      )}{' '}
+    </>
+  )
+}
 
 export const SentenceBlock = React.memo(function SentenceBlock(props: {
   reads: readonly Read[]
@@ -32,7 +45,9 @@ export const SentenceBlock = React.memo(function SentenceBlock(props: {
   opened: ReadonlySet<string>
   onToggle: (key: string) => void
 }): React.ReactNode {
-  const running = props.reads.find((read) => !settled(read.call))
+  const unsettled = props.reads.filter((read) => !settled(read.call))
+  const running = unsettled.find((read) => read.call.waiting !== true) ?? unsettled[0]
+  const waiting = running?.call.waiting === true
   const done = props.reads.filter((read) => settled(read.call))
   const open = props.opened.has(props.blockKey)
   const region = useClickRegion(
@@ -54,12 +69,14 @@ export const SentenceBlock = React.memo(function SentenceBlock(props: {
             {paint.glyph}
           </span>
         ) : (
-          <>
-            <SpinnerGlyph fg={paint.fg} />{' '}
-          </>
+          <OpenGlyph waiting={waiting} fg={paint.fg} />
         )}
         <span fg={paint.text} {...region.wash}>
-          {done.length === 0 ? 'Working…' : cloudSentenceOf(done.map((read) => read.view))}
+          {done.length === 0
+            ? waiting
+              ? 'Waiting…'
+              : 'Working…'
+            : cloudSentenceOf(done.map((read) => read.view))}
         </span>
         <span fg={theme.rule} {...region.wash}>
           {cloudMeasureOf(done.map((read) => read.view))}
@@ -130,9 +147,7 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
     <box flexDirection="column" marginBottom={1} width={props.inner} flexShrink={0}>
       <text wrapMode="none" width={props.inner} flexShrink={0} {...region.handlers}>
         {running ? (
-          <>
-            <SpinnerGlyph fg={paint.fg} />{' '}
-          </>
+          <OpenGlyph waiting={call.waiting === true} fg={paint.fg} />
         ) : (
           <span fg={paint.fg} {...region.wash}>
             {paint.glyph}

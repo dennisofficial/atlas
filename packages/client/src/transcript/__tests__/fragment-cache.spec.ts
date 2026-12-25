@@ -63,6 +63,28 @@ const toolCall = (over: Partial<ToolCall>): ToolCall => ({
 })
 
 describe('fragment cache tracks everything a fragment reads', () => {
+  it('re-reads a held call when the call before it settles and it starts', () => {
+    const second = { ...called(2), callId: toCallId('c2') } as Event
+    const started = (args: { seq: number; id: string }): Event =>
+      ({
+        ...envelope(args.seq),
+        type: 'tool-dispatched',
+        callId: toCallId(args.id),
+        name: 'read',
+      }) as Event
+    const held = [called(1), second, started({ seq: 3, id: 'c1' })]
+    const fold = createTranscriptFold()
+    fold({ events: held })
+
+    const released = [
+      ...held,
+      resulted({ seq: 4, output: { path: 'file.ts', lines: 1 } }),
+      started({ seq: 5, id: 'c2' }),
+    ]
+    expect(durableEntries({ events: released })).not.toEqual(durableEntries({ events: held }))
+    expect(fold({ events: released })).toEqual(durableEntries({ events: released }))
+  })
+
   it('re-reads a run whose cwd changes when a directory change is prepended', () => {
     const core = [called(1), resulted({ seq: 2, output: { path: '/repo/file.ts', lines: 1 } })]
     const fold = createTranscriptFold()

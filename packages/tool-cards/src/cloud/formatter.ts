@@ -13,8 +13,14 @@ const targetValueOf = (view: ToolView): string => {
   return view.name
 }
 
-const lineOf = (args: { kind: EToolKind; state: ECallState; label: string }): string => {
+const lineOf = (args: {
+  kind: EToolKind
+  state: ECallState
+  label: string
+  waiting: boolean
+}): string => {
   const appearance = TOOL_KINDS[args.kind]
+  if (args.waiting) return `Waiting to ${appearance.ask.toLowerCase()} ${args.label}`
   if (args.state === ECallState.Pending) return `${appearance.running} ${args.label}`
   if (args.state === ECallState.AwaitingApproval) return `${appearance.ask} ${args.label}?`
   if (args.state === ECallState.Failed) return `${appearance.error} ${args.label}`
@@ -25,9 +31,10 @@ const lineOf = (args: { kind: EToolKind; state: ECallState; label: string }): st
 export function cloudCardTitle(view: ToolView): string {
   const label = targetValueOf(view)
   const kind = toolKindOf(view)
-  if (kind !== undefined) return lineOf({ kind, state: view.state, label })
+  const waiting = view.waiting === true
+  if (kind !== undefined) return lineOf({ kind, state: view.state, label, waiting })
   if (TITLED_STATES.includes(view.state)) return cloudTextOf(view).line
-  return lineOf({ kind: EToolKind.Shell, state: view.state, label })
+  return lineOf({ kind: EToolKind.Shell, state: view.state, label, waiting })
 }
 
 export const cloudCardFormatter: ToolFormatter = { ...cloudFormatter, title: cloudCardTitle }

@@ -21,11 +21,13 @@ export type WorkCall = {
   action: EWorkAction
   path: string | null
   running: boolean
+  waiting?: boolean | undefined
   failed: boolean
   live: string
 }
 
 const LIVE_LIMIT = 48
+const WAITING_LIVE = 'Waiting for an earlier call'
 const BROWSER_COMMAND = /^\s*(?:cd\s+\S+\s*&&\s*)?agent-browser\b/
 const LEADING_CD = /^\s*cd\s+\S+\s*&&\s*/
 
@@ -122,7 +124,8 @@ export function workCallOf(args: { call: ToolCall; cwd: string }): WorkCall {
     action,
     path,
     running: !settled(call),
+    ...(call.waiting === true ? { waiting: true } : {}),
     failed: failedOf({ call, cwd }),
-    live: liveOf({ call, action, path }),
+    live: call.waiting === true ? WAITING_LIVE : liveOf({ call, action, path }),
   }
 }
