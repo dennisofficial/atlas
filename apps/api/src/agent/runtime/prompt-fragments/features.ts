@@ -9,7 +9,7 @@ export class FeaturesFragment extends PromptFragment {
       '',
       '- Skills: Load a procedure with `skill`. For Atlas details, use `name: "atlas"` and the relevant `path` under `references/`.',
       '- Atlas Cloud: Use available tools for settings and access only on request. MCP configuration requires a project.',
-      '- Context rotation: When a context notice asks for it, finish the current task and its checks, then call `rotate_context` before you start the next task. If no work remains, finish without rotating. A tool finishing is not a reason to rotate.',
+      '- Context rotation: After a context notice, keep working until the whole current request is delivered, then call `rotate_context` before you start a different request. If the notice says the limit is close, finish the current task and its checks, then call it. A completed task-list item or a wait is not a reason to rotate. If no work remains, finish without rotating.',
     ].join('\n')
   }
 }

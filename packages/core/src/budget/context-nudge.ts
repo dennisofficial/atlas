@@ -23,10 +23,10 @@ const sizeText = (contextTokens: number): string =>
 export function contextNudgeText(contextTokens: number): string {
   return [
     sizeText(contextTokens),
-    'Do not stop what you are doing.',
-    'Finish the current task first, including its checks, logs and test results.',
-    `Then, before you start the next task, call ${ROTATE_CONTEXT_TOOL_NAME}.`,
-    'The next task is planned work that remains, or a new request that does not build on the current work.',
+    'There is still room, so do not rotate now.',
+    'Keep working until the whole current request is delivered: every planned step, its checks and your answer.',
+    'A completed task-list item, a wait for CI or a sub-agent, and a follow-up, correction or approval from the operator are all part of the current request.',
+    `Call ${ROTATE_CONTEXT_TOOL_NAME} only after that, when you start a different request.`,
     'If no work remains, finish without rotating.',
   ].join(' ')
 }

@@ -44,20 +44,23 @@ describe('contextNudgeText', () => {
     expect(contextNudgeText(312_400)).toContain('312k tokens')
   })
 
-  it('asks to finish the current task before the rotation, not to stop for it', () => {
+  it('asks to deliver the whole request before the rotation', () => {
     const text = contextNudgeText(300_000)
 
-    expect(text).toContain('Do not stop what you are doing')
-    expect(text.indexOf('Finish the current task')).toBeLessThan(text.indexOf('rotate_context'))
-    expect(text).toContain('its checks, logs and test results')
+    expect(text).toContain('do not rotate now')
+    expect(text.indexOf('whole current request is delivered')).toBeLessThan(
+      text.indexOf('rotate_context'),
+    )
+    expect(text).toContain('rotate_context only after that, when you start a different request')
   })
 
-  it('asks to rotate before the next task, also when the operator sends it later', () => {
+  it('counts task-list items, waits and follow-ups as the current request', () => {
     const text = contextNudgeText(300_000)
 
-    expect(text).toContain('before you start the next task, call rotate_context')
-    expect(text).toContain('a new request that does not build on the current work')
-    expect(text).not.toContain('No action is needed')
+    expect(text).toContain('A completed task-list item')
+    expect(text).toContain('a wait for CI or a sub-agent')
+    expect(text).toContain('a follow-up, correction or approval from the operator')
+    expect(text).toContain('part of the current request')
   })
 
   it('lets an agent with no work left finish', () => {
