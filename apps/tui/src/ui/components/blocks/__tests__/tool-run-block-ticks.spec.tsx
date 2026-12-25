@@ -85,11 +85,13 @@ const READING = call({
 
 const LIVE_RUN: ToolRun = { key: 'tools:edited', openedBy: EDITED.callId, calls: [EDITED, READING] }
 
+const OPENED: ReadonlySet<string> = new Set([EDITED.callId])
+
 describe('a shimmer tick on a live tool run', () => {
   it('redraws the spinner without re-rendering the settled detail beneath it', async () => {
     const setup = await testRender(
       <box flexDirection="column" width={WIDTH} height={HEIGHT}>
-        <ToolRunBlock run={LIVE_RUN} width={WIDTH} cwd={CWD} />
+        <ToolRunBlock run={LIVE_RUN} width={WIDTH} cwd={CWD} opened={OPENED} />
       </box>,
       { width: WIDTH, height: HEIGHT },
     )

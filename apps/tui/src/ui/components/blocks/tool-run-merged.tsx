@@ -1,5 +1,6 @@
 /**
- * The card a merged segment draws: one row for the file, one panel holding every pass at it.
+ * The card a merged segment draws: one row for the file, opening onto one panel that
+ * holds every pass at it.
  *
  * The label and glyph are the first read's — every read in the segment names the same file — while
  * the measure is the sum, because `+1 −1` twice is what it is.
@@ -70,7 +71,9 @@ export const MergedBlock = React.memo(function MergedBlock(props: {
         opened={props.opened}
         onToggle={props.onToggle}
       />
-      <MergedDiff calls={props.reads.map((read) => read.call)} inner={props.inner} cwd={cwd} />
+      {props.opened.has(first.call.callId) ? (
+        <MergedDiff calls={props.reads.map((read) => read.call)} inner={props.inner} cwd={cwd} />
+      ) : null}
     </box>
   )
 })

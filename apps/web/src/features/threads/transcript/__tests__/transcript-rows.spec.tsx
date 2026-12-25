@@ -2,8 +2,13 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
-import { EAgentStatus } from '@dltech/atlas-core'
-import { agentMembersOf, ECardMemberKind, EShellTone } from '@dltech/atlas-client/transcript'
+import { EAgentStatus, toCallId } from '@dltech/atlas-core'
+import {
+  agentMembersOf,
+  ECallState,
+  ECardMemberKind,
+  EShellTone,
+} from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { loadHighlighter } from '@dltech/atlas-ui/lib/highlighter'
 
@@ -13,6 +18,7 @@ import {
   type ReportItem,
   type SpawnItem,
 } from '../../data/transcript-items'
+import { toolCallItemOf } from '../../data/transcript-tools'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../../panel/thread-panel-context'
 import { SpawnGroupDisclosureProvider } from '../spawn-group-disclosure'
 import { SpawnGroupView, SpawnRowView } from '../transcript-agents'
@@ -72,6 +78,8 @@ const buttonNamed = (name: string) =>
 
 const groupHeader = () => document.body.querySelector('button[aria-expanded]')
 
+const editToggle = () => document.body.querySelector('button[data-part="trigger"]')
+
 const groupRows = () => document.body.querySelector('[data-slot="subagent-group-rows"]')
 
 const spawn: SpawnItem = {
@@ -120,7 +128,7 @@ describe('ToolRow', () => {
     expect(openChanges).toHaveBeenCalledWith('/repo/src/a.ts')
   })
 
-  it('renders dictated content while running and still opens Changes', async () => {
+  it('keeps dictated content closed while running and still opens Changes', async () => {
     const openChanges = mock((_path?: string) => undefined)
     await mount({
       panel: panelOf({ openChanges }),
@@ -143,9 +151,13 @@ describe('ToolRow', () => {
         />
       ),
     })
-    expect(document.body.textContent).toContain('const a = 1')
+    expect(document.body.textContent).not.toContain('const a = 1')
     await click(document.querySelector('button[aria-label^="Open"]'))
     expect(openChanges).toHaveBeenCalledWith('/repo/src/a.ts')
+    expect(document.body.textContent).not.toContain('const a = 1')
+    await click(editToggle())
+    expect(document.body.textContent).toContain('const a = 1')
+    expect(openChanges).toHaveBeenCalledTimes(1)
   })
 
   it('highlights dictated content by the language of its path', async () => {
@@ -170,13 +182,14 @@ describe('ToolRow', () => {
         />
       ),
     })
+    await click(editToggle())
     const lines = document.querySelectorAll('[data-slot="code-block-line"]')
     expect(lines).toHaveLength(2)
     expect(lines[0]?.innerHTML).toContain('--shiki-dark')
     expect(lines[1]?.textContent).toContain('const b =')
   })
 
-  it('renders the diff of a settled edit', async () => {
+  it('opens and closes the diff of a settled edit from its arrow', async () => {
     await mount({
       panel: panelOf({}),
       element: (
@@ -198,8 +211,41 @@ describe('ToolRow', () => {
         />
       ),
     })
+    expect(document.body.textContent).not.toContain('added line')
+    expect(editToggle()?.getAttribute('aria-expanded')).toBe('false')
+    await click(editToggle())
     expect(document.body.textContent).toContain('added line')
     expect(document.querySelector('[data-kind="add"]')).not.toBeNull()
+    await click(editToggle())
+    expect(document.body.textContent).not.toContain('added line')
+  })
+
+  it('says how many lines a closed edit changed', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <ToolRow
+          onOpenChanges={() => undefined}
+          call={toolCallItemOf({
+            callId: toCallId('c1'),
+            name: 'edit',
+            input: { path: 'src/a.ts' },
+            output: {
+              path: 'src/a.ts',
+              diff: '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,2 @@\n one\n+const two = 2\n',
+            },
+            modelText: '',
+            state: ECallState.Ok,
+            note: null,
+            at: null,
+            settledAt: null,
+            attachments: [],
+          })}
+        />
+      ),
+    })
+    expect(document.body.textContent).toContain('+1 \u22120')
+    expect(document.body.textContent).not.toContain('const two = 2')
   })
 
   it('renders an edit without a path as a plain row', async () => {
@@ -222,6 +268,33 @@ describe('ToolRow', () => {
 })
 
 describe('ToolRow without actions', () => {
+  it('opens the diff from the whole line', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <ToolRow
+          onOpenChanges={null}
+          call={{
+            id: 'c1',
+            kind: EToolKind.Edit,
+            state: EToolState.Done,
+            label: 'src/a.ts',
+            path: '/repo/src/a.ts',
+            change: {
+              kind: EEditBody.Diff,
+              added: 1,
+              removed: 0,
+              lines: [{ kind: 'add', text: 'added line', newNumber: 1 }],
+            },
+          }}
+        />
+      ),
+    })
+    expect(document.body.textContent).not.toContain('added line')
+    await click(buttonNamed('src/a.ts'))
+    expect(document.body.textContent).toContain('added line')
+  })
+
   it('renders an edit without a navigation button', async () => {
     await mount({
       panel: panelOf({}),

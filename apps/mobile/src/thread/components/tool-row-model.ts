@@ -1,0 +1,43 @@
+import {
+  cloudElapsedOf,
+  cloudTextOf,
+  toolViewOf,
+  type EditBody,
+  type ToolCall,
+  type ToolView,
+} from '@dltech/atlas-client/transcript'
+
+const NOTE_GAP = '   '
+
+export type ToolRowModel = {
+  view: ToolView
+  title: string
+  description: string
+  output: string
+  canOpen: boolean
+  startsOpen: boolean
+}
+
+export const toolRowModelOf = ({
+  call,
+  change,
+}: {
+  call: ToolCall
+  change: EditBody | undefined
+}): ToolRowModel => {
+  const view = toolViewOf({ call, cwd: call.cwd ?? '' })
+  const text = cloudTextOf(view)
+  const elapsed = cloudElapsedOf(view) ?? ''
+  const output = change === undefined ? (call.liveOutput ?? call.modelText) : ''
+  const hasOutput = output.length > 0
+  const editNote = [text.note, elapsed].filter((part) => part.length > 0).join(NOTE_GAP)
+
+  return {
+    view,
+    title: text.line,
+    description: change === undefined ? elapsed || text.note : editNote,
+    output,
+    canOpen: hasOutput || change !== undefined,
+    startsOpen: view.failed && hasOutput,
+  }
+}
