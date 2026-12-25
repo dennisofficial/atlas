@@ -5,21 +5,26 @@ import {
   withNativeHistory,
   type BrowserState,
 } from '../../../data/preview-browser/browser-model'
+import { pageTitleOf } from '../../../data/preview-browser/tab-title'
 import type { PaneEventState } from './pane-events'
 
 export function appliedPaneState(args: {
   state: BrowserState
   tabId: string
   event: PaneEventState
+  previousUrl?: string | undefined
 }): BrowserState {
-  const { state, tabId, event } = args
-  const tab = state.tabs.find((held) => held.id === tabId)
-  if (tab === undefined) return state
-  const title = event.title.trim() === '' ? undefined : event.title
+  const { state, tabId, event, previousUrl } = args
+  const reported = pageTitleOf(event)
+  const leftPage = Boolean(previousUrl) && previousUrl !== event.url
   return updateTab({
     state,
     id: tabId,
-    change: (held) => withNativeHistory({ tab: { ...held, title }, history: event.history }),
+    change: (held) => {
+      const title = reported ?? (leftPage ? undefined : held.title)
+      const tab = title === held.title ? held : { ...held, title }
+      return withNativeHistory({ tab, history: event.history })
+    },
   })
 }
 
