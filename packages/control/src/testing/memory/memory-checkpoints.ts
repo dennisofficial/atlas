@@ -1,12 +1,14 @@
 import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../../checkpoint-ops'
 import type {
-  CheckpointHeader,
   CheckpointKey,
+  CheckpointRead,
   CheckpointRow,
   CheckpointWrite,
+  ReadCheckpointsParams,
   ThreadSummaryRow,
 } from '../../port'
 import type { State } from './memory-state'
+import { readThreadIn } from './memory-threads'
 
 const rowsOf = (params: { state: State; threadId: string }): CheckpointRow[] =>
   params.state.checkpoints.get(params.threadId) ?? []
@@ -23,12 +25,23 @@ export const readCheckpointRowsIn = (params: {
     .slice(0, params.limit)
     .map((row) => ({ ...row }))
 
-export const readCheckpointHeadersIn = (params: {
-  state: State
-  threadId: string
-  foldVersion: string
-  limit: number
-}): CheckpointHeader[] => readCheckpointRowsIn(params).map(({ state: _state, ...header }) => header)
+export const readCheckpointsIn = (
+  params: ReadCheckpointsParams & { state: State },
+): CheckpointRead | undefined => {
+  const thread = readThreadIn(params)
+  if (thread === undefined) return undefined
+  const events = params.state.events.get(params.threadId) ?? []
+  const usable = readCheckpointRowsIn(params).filter((row) =>
+    events.some((event) => event.seq === row.atSeq && event.hash === row.headHash),
+  )
+  const [newest] = usable
+  return {
+    head: { seq: thread.headSeq, hash: thread.headHash },
+    visibility: thread.visibility,
+    rows: usable.map(({ state: _state, ...header }) => header),
+    ...(newest === undefined ? {} : { newest }),
+  }
+}
 
 export const readCheckpointRowIn = (params: {
   state: State

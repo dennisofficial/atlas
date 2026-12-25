@@ -12,6 +12,7 @@ import {
   type ListDueRoutinesParams,
   type ListRoutineRunsParams,
   type ListRoutinesParams,
+  type ReadCheckpointsParams,
   type ReadRoutineForUserParams,
   type RoutineRow,
   type RoutineRunRow,
@@ -30,6 +31,10 @@ class JoinedStore extends ControlStorePort {
 
   transact<T>(work: (tx: ControlTx) => Promise<T>): Promise<T> {
     return work(this.tx)
+  }
+
+  readCheckpoints(params: ReadCheckpointsParams) {
+    return this.owner.readCheckpoints(params)
   }
 
   listDueRoutines(params: ListDueRoutinesParams): Promise<RoutineRow[]> {

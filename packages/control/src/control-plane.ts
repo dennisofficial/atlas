@@ -1,4 +1,5 @@
 import {
+  KEPT_CHECKPOINT_ROWS,
   type Attachment,
   type ESubscriptionActor,
   type ESubscriptionEnd,
@@ -24,10 +25,8 @@ import type { z } from 'zod'
 import type { AppendHook } from './append-hooks'
 import { appendIn } from './append-ops'
 import {
-  readCheckpointsIn,
   readThreadSummariesIn,
   writeCheckpointIn,
-  type CheckpointRead,
   type CheckpointWriteResult,
 } from './checkpoint-ops'
 import { onceInReceipt } from './effect-receipts'
@@ -70,6 +69,7 @@ import {
   type EndTerminalParams,
   type TerminalEndedReason,
   type CheckpointKey,
+  type CheckpointRead,
   type CheckpointRow,
   type CheckpointWrite,
   type ThreadSummaryRow,
@@ -643,7 +643,9 @@ export class ControlPlane {
     threadId: string
     foldVersion: string
   }): Promise<CheckpointRead> {
-    return this.store.transact((tx) => readCheckpointsIn({ tx, ...params }))
+    const read = await this.store.readCheckpoints({ ...params, limit: KEPT_CHECKPOINT_ROWS })
+    if (read === undefined) throw new UnknownThreadError(params.threadId)
+    return read
   }
 
   async readCheckpoint(key: CheckpointKey): Promise<CheckpointRow | undefined> {

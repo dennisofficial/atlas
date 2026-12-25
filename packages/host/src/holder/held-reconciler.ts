@@ -5,6 +5,7 @@ import type { HeldActions } from './held-actions'
 import type { Lapped } from './held-action-args'
 import type { HeldSessionDeps } from './held-session-deps'
 import { logReconcileFault } from './held-runner'
+import { ETakeoverLap } from './held-takeover'
 import { Reconciler } from './reconciler'
 import type { HeldRotation } from './rotation'
 
@@ -21,7 +22,10 @@ export const heldReconcilerOf = (args: {
   new Reconciler({
     timers: args.deps.timers,
     step: async () => {
-      await args.rotation.releasePending()
+      await args.lap({
+        lap: ETakeoverLap.Context,
+        work: () => args.rotation.releasePending(),
+      })
       await args.actions.step({ runner: args.runner, threadId: args.threadId, lap: args.lap })
     },
     onError: (error) => logReconcileFault({ deps: args.deps, error }),

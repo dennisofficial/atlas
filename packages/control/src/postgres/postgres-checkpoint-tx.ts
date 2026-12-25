@@ -3,7 +3,6 @@ import type { Tx } from '@dltech/atlas-db'
 import type { CheckpointTx } from '../checkpoint-port'
 import {
   pruneCheckpointsIn,
-  readCheckpointHeadersIn,
   readCheckpointRowIn,
   readThreadSummariesIn,
   sweepStaleCheckpointsIn,
@@ -11,9 +10,6 @@ import {
 } from './postgres-checkpoints'
 
 export const checkpointTxOf = (tx: Tx): CheckpointTx => ({
-  async readCheckpointHeaders(params) {
-    return readCheckpointHeadersIn({ tx, ...params })
-  },
   async readCheckpointRow(key) {
     return readCheckpointRowIn({ tx, key })
   },

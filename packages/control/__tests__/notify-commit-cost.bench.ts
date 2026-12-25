@@ -13,6 +13,7 @@ import {
   type ListDueRoutinesParams,
   type ListRoutineRunsParams,
   type ListRoutinesParams,
+  type ReadCheckpointsParams,
   type ReadRoutineForUserParams,
   type RoutineRow,
   type RoutineRunRow,
@@ -37,6 +38,10 @@ class SilentStore extends ControlStorePort {
 
   listDueRoutines(params: ListDueRoutinesParams): Promise<RoutineRow[]> {
     return this.inner.listDueRoutines(params)
+  }
+
+  readCheckpoints(params: ReadCheckpointsParams) {
+    return this.inner.readCheckpoints(params)
   }
 
   listTerminals(params: { sessionId: string }) {

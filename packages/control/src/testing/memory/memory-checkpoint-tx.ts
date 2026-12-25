@@ -1,7 +1,6 @@
 import type { CheckpointTx } from '../../port'
 import {
   pruneCheckpointsIn,
-  readCheckpointHeadersIn,
   readCheckpointRowIn,
   readThreadSummariesIn,
   sweepStaleCheckpointsIn,
@@ -10,9 +9,6 @@ import {
 import type { MemoryTxScope } from './memory-tx-scope'
 
 export const checkpointTxOf = ({ state, clock }: MemoryTxScope): CheckpointTx => ({
-  async readCheckpointHeaders(params) {
-    return readCheckpointHeadersIn({ state, ...params })
-  },
   async readCheckpointRow(key) {
     return readCheckpointRowIn({ state, key })
   },

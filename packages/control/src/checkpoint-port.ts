@@ -1,3 +1,5 @@
+import type { LogHead } from '@dltech/atlas-core'
+
 export type CheckpointRow = {
   threadId: string
   atSeq: number
@@ -19,6 +21,15 @@ export type CheckpointKey = Pick<CheckpointRow, 'threadId' | 'foldVersion' | 'at
 
 export type CheckpointWrite = Omit<CheckpointRow, 'createdAt'>
 
+export type CheckpointRead = {
+  head: LogHead
+  visibility: string
+  rows: CheckpointHeader[]
+  newest?: CheckpointRow | undefined
+}
+
+export type ReadCheckpointsParams = { threadId: string; foldVersion: string; limit: number }
+
 export type CheckpointMeta = Pick<
   CheckpointRow,
   'atSeq' | 'headHash' | 'pendingInputs' | 'owesEnding'
@@ -32,11 +43,6 @@ export type ThreadSummaryRow = {
 }
 
 export interface CheckpointTx {
-  readCheckpointHeaders(params: {
-    threadId: string
-    foldVersion: string
-    limit: number
-  }): Promise<CheckpointHeader[]>
   readCheckpointRow(key: CheckpointKey): Promise<CheckpointRow | undefined>
   upsertCheckpoint(row: CheckpointWrite): Promise<boolean>
   pruneCheckpoints(params: {

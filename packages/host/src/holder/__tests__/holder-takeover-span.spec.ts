@@ -25,6 +25,7 @@ describe('take-over span', () => {
     expect(spans[0]?.fields.timings?.firstStep).toBeGreaterThanOrEqual(0)
     expect(spans[0]?.fields.timings?.claim).toBeGreaterThanOrEqual(0)
     expect(spans[0]?.fields.timings?.config).toBeGreaterThanOrEqual(0)
+    expect(spans[0]?.fields.timings?.context).toBeGreaterThanOrEqual(0)
     expect(spans[0]?.fields.timings?.record).toBeGreaterThanOrEqual(0)
     expect(spans[0]?.fields.timings?.recordRead).toBeGreaterThanOrEqual(0)
     expect(spans[0]?.fields.timings?.recordDecode).toBeGreaterThanOrEqual(0)

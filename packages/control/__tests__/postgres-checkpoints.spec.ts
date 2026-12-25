@@ -69,6 +69,12 @@ const rowsOf = async (args: {
   foldVersion: string
 }): Promise<number[]> => (await args.plane.readCheckpoints(args)).rows.map((row) => row.atSeq)
 
+const storeState = (args: { state: string }) =>
+  testDb().pool.query(`UPDATE "public"."ThreadCheckpoint" SET "state" = $2 WHERE "threadId" = $1`, [
+    THREAD,
+    args.state,
+  ])
+
 describe('thread checkpoints (postgres)', () => {
   it('cascades the rows with their thread, as the event rows do', async () => {
     const { rows } = await testDb().pool.query(
@@ -77,14 +83,66 @@ describe('thread checkpoints (postgres)', () => {
     expect(rows.map((row) => row.confdeltype)).toEqual(['c'])
   })
 
-  it('claims a record in a bounded number of statements', async () => {
+  it('reads the head, the headers and the newest state in one statement', async () => {
     const { plane, epoch, events } = await sealed()
     for (const atSeq of [6, 8, 10]) await plane.writeCheckpoint(rowOf({ events, epoch, atSeq }))
     const counter = countQueries()
     const read = await plane.readCheckpoints({ threadId: THREAD, foldVersion: '1' })
     const statements = counter.stop()
     expect(read.rows.map((row) => row.atSeq)).toEqual([10, 8, 6])
-    expect(statements.length).toBeLessThanOrEqual(8)
+    expect(read.newest?.state).toBe(JSON.stringify({ at: 10 }))
+    expect(statements).toHaveLength(1)
+  })
+
+  it('skips a newer row whose event hash changed and reads the state of the next one', async () => {
+    const { plane, epoch, events } = await sealed()
+    for (const atSeq of [6, 8]) await plane.writeCheckpoint(rowOf({ events, epoch, atSeq }))
+    await testDb().pool.query(
+      `UPDATE "public"."ThreadCheckpoint" SET "headHash" = $2 WHERE "threadId" = $1 AND "atSeq" = 8`,
+      [THREAD, 'f'.repeat(64)],
+    )
+    const read = await plane.readCheckpoints({ threadId: THREAD, foldVersion: '1' })
+    expect(read.rows.map((row) => row.atSeq)).toEqual([6])
+    expect(read.newest).toMatchObject({ atSeq: 6, state: JSON.stringify({ at: 6 }) })
+  })
+
+  it('stores a repetitive state in a fraction of its size', async () => {
+    const { plane, epoch, events } = await sealed()
+    const state = JSON.stringify({ tools: Array.from({ length: 5000 }, () => 'same schema') })
+    await plane.writeCheckpoint({
+      ...rowOf({ events, epoch, atSeq: 10 }),
+      state,
+      digest: digestOf(state),
+      stateBytes: state.length,
+    })
+    const { rows } = await testDb().pool.query(
+      `SELECT octet_length("state") AS stored, "stateBytes" FROM "public"."ThreadCheckpoint"`,
+    )
+    expect(rows[0].stateBytes).toBe(state.length)
+    expect(rows[0].stored).toBeLessThan(state.length / 10)
+    const read = await plane.readCheckpoints({ threadId: THREAD, foldVersion: '1' })
+    expect(read.newest?.state).toBe(state)
+  })
+
+  it('reads a state an older release stored as plain JSON', async () => {
+    const { plane, epoch, events } = await sealed()
+    await plane.writeCheckpoint(rowOf({ events, epoch, atSeq: 10 }))
+    const state = JSON.stringify({ at: 10 })
+    await storeState({ state })
+    const key = { threadId: THREAD, foldVersion: '1', atSeq: 10 }
+    expect((await plane.readCheckpoints(key)).newest?.state).toBe(state)
+    expect((await plane.readCheckpoint(key))?.state).toBe(state)
+  })
+
+  it('reads no state from a damaged row and still answers its header', async () => {
+    const { plane, epoch, events } = await sealed()
+    await plane.writeCheckpoint(rowOf({ events, epoch, atSeq: 10 }))
+    await storeState({ state: 'zstd:bm90IGEgZnJhbWU=' })
+    const key = { threadId: THREAD, foldVersion: '1', atSeq: 10 }
+    const read = await plane.readCheckpoints(key)
+    expect(read.rows.map((row) => row.atSeq)).toEqual([10])
+    expect(read.newest).toBeUndefined()
+    expect(await plane.readCheckpoint(key)).toBeUndefined()
   })
 
   it('sweeps the aged rows of a fold version no thread writes any more', async () => {
