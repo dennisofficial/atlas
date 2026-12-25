@@ -14,7 +14,7 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R3  | Value-union enums are `E`-prefixed                                                                       | `AGENTS.md:58`                             | grep `enum [^E]`                                                                                     |
 | R4  | No tsyringe decorators outside `apps/api`                                                                | `AGENTS.md:64`                             | grep `@injectable(` / `@inject(`                                                                     |
 | R5  | No comments / no JSDoc on internal code                                                                  | `AGENTS.md:59`                             | grep `//`, `/**` in non-test source                                                                  |
-| R6  | No npm/pnpm/yarn lockfiles                                                                               | `AGENTS.md:119`                            | `git ls-files`                                                                                       |
+| R6  | No npm/pnpm/yarn lockfiles                                                                               | `AGENTS.md:120`                            | `git ls-files`                                                                                       |
 | R7  | `apps/api` app code never reads `process.env` (except `auth.server.ts`, loaders)                         | `apps/api/AGENTS.md:293`                   | grep                                                                                                 |
 | R8  | Every `.prisma` model file starts `// use prisma-8`, one model per file                                  | `packages/db/AGENTS.md:13`                 | head/grep                                                                                            |
 | R9  | Every lexical language has `languages/__tests__/<ft>.spec.ts`                                            | `packages/syntax/AGENTS.md:5`              | file listing                                                                                         |
@@ -50,12 +50,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R40 | Upsert conflict targets must be primary or unique constraints                                            | `packages/db/AGENTS.md:27`                 | compare `conflictOn` targets to schema                                                               |
 | R41 | JSON cap 8 MB, artifact value 1 MiB, Codex cache 300 s, archive grace 6 h                                | `apps/api/AGENTS.md:32,39,119,160`         | trace body parser, artifact writes, catalogue TTL and orphan sweep                                   |
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
+| R43 | `tsc` does every typecheck; the SDK emits its published types with `tsc6`                                | `AGENTS.md:124-126`                        | grep `typecheck` in `package.json` files; `packages/sdk/scripts/build-types.ts:16-17`                |
 
-2026-12-24: rows as on 2026-12-17. Re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82` (pre-push checks) is process, not code. No instruction edits since 2026-12-21.
+2026-12-25: added R43. Re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28, R43: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82-86` (pre-push checks) is process, not code.
 
 ## Backlog (ranked)
 
-1. R1 — 38 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 40 before this run). Next: the seven pod size and wait operations can leave `packages/control/src/session-ops.ts:276-376` (376). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1203). Split one responsibility per run.
+1. R1 — 37 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 38 before this run). Next: the pod, sandbox and status output can leave `packages/control/src/session-view-read.ts:151-263` (430). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1205). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -84,6 +85,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-25
+
+- Instruction edits since 2026-12-24: root `AGENTS.md` only (#3920): two TypeScript versions (added R43, clean) and the pre-push commands (process).
+- Fixed R1 at `packages/control/src/session-ops.ts:301` (376 → 274). The seven pod size and wait operations moved to `pod-size-ops.ts` (103) without an edit. Only the imports of `control-plane.ts` changed (+2 lines). Public exports did not change.
+- New `pod-size-ops.spec.ts` (9 cases) runs the operations through `ControlPlane` on the in-memory store and passed on main's file (sha256 `3056586b`). It compares the answer, the changed fields of the session row, the wakes and the announcements. 29 mutants each failed a pin and were restored by sha256.
+- Control passes 1030 tests on main and 1039 on the branch. tsc is clean in control and its seven consumers.
 
 ### 2026-12-24
 
