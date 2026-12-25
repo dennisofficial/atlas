@@ -79,6 +79,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - The per-head verdict ledger announces a verdict once per settlement. The outbox holds a green
   verdict until a read of the head's check suites shows no queued workflow. A running read after an
   announced verdict sends one `ci-restarted` event.
+- The first failed check of a head whose checks still run sends a `failed` verdict with
+  `settled: false`. A user whose `github.prEvents.verdictTiming` setting is `settled` does not get
+  it.
 - `readCommitChecks` and `commitChecksTally` read and tally check runs and statuses,
   `failedChecksOfRows` gives the failed ones, and `pruneCommitChecks({ now })` deletes the rows
   older than the retention window.

@@ -25,12 +25,12 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 ## Entry points
 
-| Import                             | Use it for                                                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-mcp/core`    | The entry schemas (`mcpSpecSchema`, `McpEntry`), the source merge, the row schema, the view fold, and the sign-in events. |
-| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.                                   |
-| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                                                      |
-| `@dltech/atlas-plugin-mcp/client`  | `mcpClient`, `mcpSignInEntries` and `mcpIconsOfView`: the client hook, the sign-in fold and the icons.                    |
+| Import                             | Use it for                                                                                                                                      |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-mcp/core`    | The entry schemas (`mcpSpecSchema`, `mcpTransportSchema`, `McpEntry`), the source merge, the row schema, the view fold, and the sign-in events. |
+| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.                                                         |
+| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                                                                            |
+| `@dltech/atlas-plugin-mcp/client`  | `mcpClient`, `mcpSignInEntries` and `mcpIconsOfView`: the client hook, the sign-in fold and the icons.                                          |
 
 ## Capabilities
 

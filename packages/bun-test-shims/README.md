@@ -59,7 +59,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-stubGlobal('fetch', fakeFetch)
+stubGlobal('fetch', async () => new Response('{}'))
 ```
 
 ## Rules

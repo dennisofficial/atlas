@@ -5,7 +5,7 @@
 ## Owns
 
 - The HTTP request and response schemas that the API and its clients share.
-- The pod boot progress events and the pod status.
+- The type of the pod boot progress event.
 
 ## Does not own
 
@@ -15,10 +15,10 @@
 
 ## Entry points
 
-| Import                   | Use it for                                                                                                                                                                                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                                                                                                                                        |
-| `@dltech/atlas-wire/web` | The browser-safe subset. It omits the server and pod schemas, such as the composer upload, session stream, pod lease and signing key schemas. Only this entry gives the settings registry and its codec, the pinned models, the sandbox sizes and the desktop navigation names. |
+| Import                   | Use it for                                                                                                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                                                                                                                  |
+| `@dltech/atlas-wire/web` | The browser-safe subset. It omits the composer upload, session stream, pod lease and signing key schemas, among others. Only this entry gives the settings registry and its codec, the pinned models, the sandbox sizes and the desktop navigation names. |
 
 ## Capabilities
 
@@ -92,7 +92,8 @@
   key names its `project` for a project scope or its `groupId` for a group scope, and `EMemoryScope`
   is `global`, `group` or `project`.
 - `artifactCreateInputSchema`, `artifactCreateOutputSchema`, `artifactSummarySchema`: mint an
-  artifact from its unique `name`, and the summary that every artifact reply carries.
+  artifact from its unique `name`, and the summary that the create, list and get
+  replies carry.
 - `artifactEntrySchema`, `artifactBeginPublishInputSchema`, `artifactBeginPublishOutputSchema`,
   `artifactCommitPublishInputSchema`, `artifactCommitPublishOutputSchema`: a publish in two steps.
   The begin takes the files of the artifact and answers a token, a version and the uploads that it
@@ -144,20 +145,11 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 - `groupIdInputSchema`, `groupSecretSetSchema`, `groupFileMountSetSchema`,
   `groupSettingsPatchSchema`: the writes of a group's secrets, files and settings.
 
-### Provision a sandbox
+### Read the boot progress of a pod
 
-- `EBootStep`, `EBootStepState`, `EBootStepOutcome`, `BOOT_STEP_ORDER`: the boot progress the pod
-  reports. `@dltech/atlas-core` owns them, and wire re-exports them.
-- `BOOT_STEP_EVENT_TYPE`: the event that carries one boot step. `bootStepEventSchema` is its body.
-- `createBootReporter({ sink, log? })`: returns a `BootReporter`. `report(event)` queues an event.
-  `track({ step, work, detail?, outcomeOf? })` reports `running`, then `done` or `error`. `flush()`
-  waits for delivery. `NOOP_BOOT_REPORTER` reports nothing.
-- `bootStepsPostSchema`: the batch of at most 50 steps that a pod posts. `foldBootSteps(events)`:
-  the last status of each step.
-- `recordedBootStepSchema`, `bootAttemptsOf(steps)`, `latestBootAttemptOf(steps)`: the stored steps,
-  split into boot attempts by the `provision` step.
-- `podStatusSchema`, `EPodState`: the state, resources and boot steps of a pod.
-  `podResizeInputSchema` and `podResizeReplySchema` resize its vCPUs.
+- `BOOT_STEP_EVENT_TYPE`: the type of the event that carries one boot step.
+- `EBootStep`, `EBootStepState`: the step and its state. `@dltech/atlas-core` owns them, and wire
+  re-exports them.
 
 ## Usage
 
