@@ -81,7 +81,7 @@ where the compiler should enforce a dependency rule.
   repair).
 - Before a push, run `bun test`, `bunx biome check` and `bunx tsc --noEmit` inside each package you
   touched. Do not use `turbo run typecheck` for this: it also checks every dependency, so three
-  packages become 47 and one minute becomes seven. CI runs the full suite. Do not run `bun run ci:local` before a push: on a cold cache it takes
+  packages become 47. CI runs the full suite. Do not run `bun run ci:local` before a push: on a cold cache it takes
   longer than CI. It runs the same plan as the `ci` check (`scripts/ci-local-plan.ts`), so use it
   only to reproduce a CI failure, with the `test-postgres` and `test-redis` services started.
 - A v2 feature whose work outlives a turn or a prepare (a background setup script, a bash call)
@@ -121,6 +121,9 @@ where the compiler should enforce a dependency rule.
 - Biome formats and lints (`biome.json`); there is no Prettier. Format only the files you touched,
   with `bunx biome check --write <files>`. Never use `prettier`. Never format the whole project
   directory.
+- Two TypeScript versions are installed. `tsc` is the native TypeScript 7 (`@typescript/native`) and
+  does every typecheck. `import 'typescript'` and `tsc6` are TypeScript 6, because version 7 has no
+  compatible JavaScript API. The SDK emits its published types with `tsc6`.
 - The isolated linker means an undeclared dependency will not resolve. `typescript`, `react`,
   `react-dom` and their types are pinned in the root `overrides`. Never bump them in one package.
   A blocked postinstall goes in the root `trustedDependencies` with the reason.
