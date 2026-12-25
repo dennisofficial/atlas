@@ -16,7 +16,7 @@ import { createFragments, type FragmentCache } from './fragments'
 import { withPodOomsGrouped } from './pod-oom-entry'
 import { droppedShellEndingIds } from './shell-endings'
 import { summariesAtTarget } from './summary-placement'
-import { attachmentsOf, toolRuns, type ToolRun } from '@dltech/atlas-tool-view'
+import { attachmentsOf, landingCallOf, toolRuns, type ToolRun } from '@dltech/atlas-tool-view'
 import type { TranscriptEntry } from './transcript-model'
 import { turnsBySeq } from './turn-rows'
 import type { TurnSpend } from './turn-spend'
@@ -42,7 +42,7 @@ export function durableEntries(args: {
   const events = summariesAtTarget(visibleEventsOf(args.events))
   const repeated = new Set([...redundantEndingIds(events), ...supersededEndingIds(events)])
   const dropped = droppedShellEndingIds({ events, repeated })
-  const opened = new Map<string, ToolRun>(toolRuns(events).map((run) => [run.openedBy, run]))
+  const opened = new Map<string, ToolRun>(toolRuns(events).map((run) => [landingCallOf(run), run]))
   const steers = saidWhileToolsWereOutstanding(events)
   const { attached, folded } = contextLoadedWith(events)
   const currentContext = new Set(currentContextEvents(events).map((event) => event.id))

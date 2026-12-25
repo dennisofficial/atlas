@@ -14,6 +14,8 @@ const breaksEveryRun = (event: Event): boolean =>
   event.type === 'pr-event' ||
   event.type === 'location-changed' ||
   event.type === 'parked' ||
+  event.type === 'rotated' ||
+  event.type === 'rotation-pending' ||
   event.type === 'history-compacted'
 
 export const transcriptNotice = (event: Event): boolean => breaksEveryRun(event)
