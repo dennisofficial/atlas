@@ -154,10 +154,22 @@ describe('ToolCallCard', () => {
     expect(decisions[0]?.approved).toBe(false)
   })
 
-  it('opens an edit on its diff', () => {
+  it('keeps an edit closed over its diff until its line is clicked', () => {
     render(<ToolCallCard view={aDiffView()} formatter={cloudCardFormatter} />)
+    const content = () => document.querySelector('[data-part="content"]')
     expect(document.body.textContent).toContain('Edited src/a.ts')
+    expect(document.querySelector('[data-part="stats"]')?.textContent).toBe(
+      cloudCardFormatter.stats(aDiffView()),
+    )
+    expect(content()?.hasAttribute('hidden')).toBe(true)
+
+    click(document.querySelector('[data-part="trigger"]'))
+    expect(content()?.hasAttribute('hidden')).toBe(false)
     expect(document.querySelector('[data-diff-viewer]')).not.toBeNull()
+  })
+
+  it('opens an edit on its diff when the caller asks for it', () => {
+    render(<ToolCallCard view={aDiffView()} formatter={cloudCardFormatter} defaultOpen />)
     expect(document.querySelector('[data-part="content"]')?.hasAttribute('hidden')).toBe(false)
   })
 
