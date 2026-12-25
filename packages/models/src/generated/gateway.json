@@ -3450,6 +3450,34 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "moonshotai/kimi-k3.2-flash"
+    },
+    "label": "Kimi K3.2 Flash",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1.2,
+      "cacheReadPerMillion": 0.006,
+      "cacheWritePerMillion": 0.3
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "nvidia/nemotron-3-super-120b-a12b"
     },
     "label": "NVIDIA Nemotron 3 Super 120B A12B",
