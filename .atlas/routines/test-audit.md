@@ -206,6 +206,8 @@ Ordered by value. Rechecked 2026-12-25.
   commits that rerun the fault specs 141 → 124 (keys alone 140, flags alone 136); static replay of all
   4,552 specs: 139,954 → 111,927 reruns. A new star line in `client/src/stream/index.ts`: before 2 of 2
   fault specs reran, after 0 of 2. 10 breaks red, listed in #3926.
+- **`agent37-daemon-deadline` was flaky** (PR run 51785480277 shard 8): three real retries had to fit in
+  30 ms. The deadline now starts at the third request. Retries slowed by 25 ms: old red, new green.
 - Main slowest shards: 51762755973 244s, 51751317864 367s, 51748671578 331s, 51743001883 158s,
   51741502691 328s. All 40 green. 0 env reruns, 13–17 never cached per run.
 
