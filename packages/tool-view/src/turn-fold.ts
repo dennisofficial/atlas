@@ -7,7 +7,6 @@ import { retainedReplyIndexes } from './turn-fold-replies'
 export enum ETurnPart {
   Work = 'work',
   Message = 'message',
-  Images = 'images',
 }
 
 export enum ETurnOpening {
@@ -49,7 +48,6 @@ export type TurnPart =
       streaming: boolean
       stopped: boolean
     }
-  | { kind: ETurnPart.Images; at?: string | undefined }
 
 export type KeptCall = { part: number; call: number }
 
@@ -111,14 +109,8 @@ const startOf = (part: TurnPart): string | undefined =>
 const endOf = (part: TurnPart): string | undefined =>
   part.kind === ETurnPart.Work ? (part.endedAt ?? part.startedAt) : part.at
 
-const isStoppedPart = (part: TurnPart): boolean =>
-  part.kind === ETurnPart.Images ? false : part.stopped
-
-const blocksFold = (part: TurnPart): boolean => {
-  if (part.kind === ETurnPart.Work) return part.unsettled
-  if (part.kind === ETurnPart.Message) return part.streaming
-  return false
-}
+const blocksFold = (part: TurnPart): boolean =>
+  part.kind === ETurnPart.Work ? part.unsettled : part.streaming
 
 const spanMsOf = (args: { startedAt: string | undefined; endedAt: string | undefined }): number => {
   const start = Date.parse(args.startedAt ?? '')
@@ -139,14 +131,6 @@ const latestEndOf = (parts: readonly TurnPart[]): string | undefined => {
   return latest?.raw
 }
 
-const isCaptionOf = (args: { part: TurnPart | undefined; before: TurnPart | undefined }): boolean =>
-  args.part?.kind === ETurnPart.Message && args.before?.kind === ETurnPart.Images
-
-const shownWhenFoldedOf = (body: readonly TurnPart[]): number[] =>
-  body.flatMap((part, index) =>
-    part.kind === ETurnPart.Images || isCaptionOf({ part, before: body[index - 1] }) ? [index] : [],
-  )
-
 type AnswerPart = Extract<TurnPart, { kind: ETurnPart.Message }>
 
 type FoldSelection = {
@@ -160,7 +144,7 @@ const endedSelectionOf = (args: TurnFoldArgs): FoldSelection | null => {
   const last = args.parts.at(-1)
   if (last === undefined) return null
   if (args.closing !== ETurnClosing.End) {
-    const stopped = isStoppedPart(last)
+    const stopped = last.stopped
     return {
       body: args.parts,
       answer: undefined,
@@ -172,7 +156,7 @@ const endedSelectionOf = (args: TurnFoldArgs): FoldSelection | null => {
     if (!last.stopped) return null
     return { body: args.parts, answer: undefined, stopped: true, endsOnStoppedWork: true }
   }
-  if (last.kind !== ETurnPart.Message || last.streaming) return null
+  if (last.streaming) return null
   return {
     body: args.parts.slice(0, -1),
     answer: last,
@@ -207,7 +191,7 @@ export function backgroundFoldSpanOf(args: {
   opening: ETurnOpening
 }): TurnFoldSpan {
   const last = args.answer ?? args.body.at(-1)
-  const stopped = last !== undefined && isStoppedPart(last)
+  const stopped = last?.stopped === true
   const keep = args.body.flatMap((part, index) => {
     if (part.kind === ETurnPart.Message && (part.streaming || !args.answer)) return [index]
     if (part.kind === ETurnPart.Work && part.unsettled) return [index]
@@ -241,7 +225,7 @@ function spanOf(
     answer,
     stopped,
   })
-  const visible = new Set([...shownWhenFoldedOf(body), ...retained, ...(args.keep ?? [])])
+  const visible = new Set([...retained, ...(args.keep ?? [])])
   const shownWhenFolded = [...visible].sort((left, right) => left - right)
   return {
     label: labelOf({ stopped, opening: args.opening }),

@@ -61,7 +61,7 @@ const inputSchema = z.strictObject({
 const description = [
   'Generate one image from a prompt, or edit the images it is given, through the Vercel AI Gateway.',
   'images are sandbox paths of pictures to edit, such as /atlas/home/uploads/photo.png; leave them out to draw from the prompt alone.',
-  'One image comes back per call, written under this session and returned inline with its dimensions and weight. Run several calls in parallel to compare models or to get variants.',
+  'One image comes back to you per call, written under this session, with its dimensions and weight. The operator sees it only when you write ![alt](path) in your reply. Run several calls in parallel to compare models or to get variants.',
   `Leave model out to use the operator's chosen image model, ${DEFAULT_MODEL} unless they changed it in Settings. Other ZDR models: microsoft/mai-image-2.7 for full source resolution, spacexai/grok-imagine-image-2.0 for a different look.`,
   'If the gateway enforces Zero Data Retention, a model without it is refused, and the refusal lists the models to use instead.',
   'The image model sees only the prompt and the images, never this conversation, so write the prompt out in full even when the request was two words.',

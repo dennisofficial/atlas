@@ -32,7 +32,6 @@ import { speechPluginsOf } from '../speech/speech-plugins'
 import { useSpeechPlayerOptional } from '../speech/speech-player-provider'
 import { useSpeechHighlight } from '../speech/use-speech-highlight'
 import { TranscriptMarkdown } from './transcript-markdown'
-import { TranscriptToolPicture } from './transcript-tool-picture'
 import { ToolRow } from './transcript-tool-row'
 import { cloudCardFormatter, ToolGroupCard } from '@dltech/atlas-tool-cards'
 import { viewOfItem } from '../data/transcript-tools'
@@ -188,15 +187,6 @@ export function SegmentView({
           <StoppedLine resume={item.resume ?? null} action={resume} />
         ) : null}
       </>
-    )
-  }
-  if (segment.kind === ESegmentKind.Images) {
-    return (
-      <div className="flex flex-col items-start gap-2">
-        {segment.images.map((image) => (
-          <TranscriptToolPicture key={image.id} {...image} />
-        ))}
-      </div>
     )
   }
   if (segment.kind === ESegmentKind.Browser) {

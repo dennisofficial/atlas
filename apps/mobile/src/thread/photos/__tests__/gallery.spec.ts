@@ -56,21 +56,6 @@ const messageOf = (patch: Partial<MessageRow> & { id: string }): MessageRow => (
 
 const rows: ThreadRow[] = [
   messageOf({ id: 'u1', author: EMessageAuthor.You, text: 'look', attachments: [screenshot, log] }),
-  {
-    kind: ERowKind.Images,
-    id: 'w1',
-    images: [
-      {
-        id: 'call-1#image',
-        hash: 'c'.repeat(64),
-        alt: 'a.png',
-        width: 100,
-        height: 50,
-        mediaType: 'image/png',
-        size: 30,
-      },
-    ],
-  },
   messageOf({
     id: 'a1',
     text: 'Here ![chart](/atlas/home/chart.png) and ![](https://x/y.png) and ![local](./z.png)',
@@ -92,7 +77,6 @@ describe('galleryOf', () => {
     const gallery = galleryOf(rows)
     expect(gallery.map((photo) => [photo.id, photo.rowId])).toEqual([
       [attachmentImageKeyOf('shot'), 'u1'],
-      ['call-1#image', 'w1'],
       [attachmentImageKeyOf('chart'), 'a1'],
       [markdownImageKeyOf({ rowId: 'a1', source: 'https://x/y.png' }), 'a1'],
       [attachmentImageKeyOf('shot-2'), 'n1'],
@@ -100,10 +84,9 @@ describe('galleryOf', () => {
   })
 
   it('keeps how each image loads and its size', () => {
-    const [shot, picture, referenced, remote] = galleryOf(rows)
+    const [shot, referenced, remote] = galleryOf(rows)
     expect(shot?.source).toEqual({ kind: EGallerySource.Upload, pathname: 'uploads/shot.png' })
     expect(shot?.width).toBe(40)
-    expect(picture?.source).toEqual({ kind: EGallerySource.Media, hash: 'c'.repeat(64) })
     expect(referenced?.source).toEqual({ kind: EGallerySource.Media, hash: HASH })
     expect(remote?.source).toEqual({ kind: EGallerySource.Ready, uri: 'https://x/y.png' })
     expect(remote?.name).toBe('Image')

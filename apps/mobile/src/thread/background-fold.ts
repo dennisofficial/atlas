@@ -10,7 +10,7 @@ export const backgroundKindOf = (args: {
   answerIds: ReadonlySet<string>
 }): EBackgroundRow => {
   const { row } = args
-  if (row.kind === ERowKind.Work || row.kind === ERowKind.Images) return EBackgroundRow.Work
+  if (row.kind === ERowKind.Work) return EBackgroundRow.Work
   if (row.kind === ERowKind.Notice) {
     return row.shellEnded === true ? EBackgroundRow.Settled : EBackgroundRow.Boundary
   }

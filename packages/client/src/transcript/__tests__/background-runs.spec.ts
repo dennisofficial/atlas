@@ -37,12 +37,10 @@ describe('backgroundFoldSpanOf', () => {
     expect(span.keptCalls).toEqual([{ part: 0, call: 0 }])
   })
 
-  it('keeps messages visible during work and images visible after it ends', () => {
-    const body = [work, message, work, { kind: ETurnPart.Images } as const]
-    expect(backgroundFoldSpanOf({ body, answer: undefined, opening }).shownWhenFolded).toEqual([
-      1, 3,
-    ])
-    expect(backgroundFoldSpanOf({ body, answer: message, opening }).shownWhenFolded).toEqual([3])
+  it('keeps messages visible during work and folds them after it ends', () => {
+    const body = [work, message, work]
+    expect(backgroundFoldSpanOf({ body, answer: undefined, opening }).shownWhenFolded).toEqual([1])
+    expect(backgroundFoldSpanOf({ body, answer: message, opening }).shownWhenFolded).toEqual([])
   })
 })
 

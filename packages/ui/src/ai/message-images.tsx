@@ -9,6 +9,7 @@ export interface MessageImage {
   id: string
   src: string
   alt: string
+  path?: string | undefined
 }
 
 export interface MessageFile {

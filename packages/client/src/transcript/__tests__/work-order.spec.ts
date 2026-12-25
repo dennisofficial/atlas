@@ -67,43 +67,15 @@ describe('work around a rotation', () => {
 })
 
 describe('work around pictures', () => {
-  it('starts a new run for the calls made after a picture', () => {
+  it('keeps the calls before and after a picture in one run', () => {
     expect(
       linesOf({ drafts: [...ran(1), ...viewed(2), thinking('looks right'), ...ran(3)] }),
-    ).toEqual(['tools 1,2', 'tools 3', 'thought looks right'])
+    ).toEqual(['tools 1,2,3', 'thought looks right'])
   })
 
-  it('keeps pictures read one after the other in one run', () => {
-    expect(linesOf({ drafts: [...ran(1), ...viewed(2), ...viewed(3)] })).toEqual(['tools 1,2,3'])
-  })
-
-  it('shows a call still running below the picture of the same step', () => {
+  it('keeps a call still running in the run of a picture of the same step', () => {
     const drafts = [called({ n: 1, name: 'read' }), called({ n: 2, name: 'bash' }), pictured(1)]
 
-    expect(linesOf({ drafts })).toEqual(['tools 1', 'tools 2'])
-  })
-
-  it('leaves the thoughts that led to a picture above it', () => {
-    const drafts = [thinking('first'), ...ran(1), thinking('second'), ...viewed(2)]
-
-    expect(linesOf({ drafts })).toEqual(['thought first\n\nsecond', 'tools 1,2'])
-  })
-
-  it('holds no finished thought open under a picture', () => {
-    const drafts = [thinking('first'), ...ran(1), thinking('second'), ...viewed(2)]
-
-    expect(linesOf({ drafts, thinking: EThinkingVisibility.Stream })).toEqual(['tools 1,2'])
-  })
-
-  it('does not split at an image the model was never sent', () => {
-    const unsent = result({
-      n: 1,
-      name: 'read',
-      output: { path: '/repo/1.png', mediaType: 'image/png', inlined: false },
-    })
-
-    expect(linesOf({ drafts: [called({ n: 1, name: 'read' }), unsent, ...ran(2)] })).toEqual([
-      'tools 1,2',
-    ])
+    expect(linesOf({ drafts })).toEqual(['tools 1,2'])
   })
 })

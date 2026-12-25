@@ -82,7 +82,6 @@ const signOffIndex = (args: { body: readonly TurnPart[]; answer: TurnPart }): nu
       const long = text.length >= answerText.length * 1.5
       return long && !isShortInterimNarration(text) ? [index] : []
     }
-    if (part.kind !== ETurnPart.Work) return []
     if (part.calls.length === 0) continue
     if (!part.calls.every((call) => isHousekeepingCall(call.name))) return []
     const total = housekeeping + part.calls.length

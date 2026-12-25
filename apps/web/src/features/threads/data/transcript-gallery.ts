@@ -1,4 +1,4 @@
-import { attachmentIsImage, type ToolPicture } from '@dltech/atlas-client/transcript'
+import { attachmentIsImage } from '@dltech/atlas-client/transcript'
 import { type Attachment, captureSourceOf, ECaptureKind, isTeammateType } from '@dltech/atlas-core'
 
 import { markdownImagesOf, type MarkdownImage } from './markdown-images'
@@ -12,13 +12,11 @@ import {
 import { turnFoldsOf, type TurnFold } from './turn-fold'
 
 export enum EGallerySource {
-  Picture = 'picture',
   Attachment = 'attachment',
   Context = 'context',
 }
 
 export type GallerySource =
-  | { kind: EGallerySource.Picture; picture: ToolPicture }
   | { kind: EGallerySource.Attachment; attachment: Attachment }
   | { kind: EGallerySource.Context; path: string }
 
@@ -93,18 +91,10 @@ const messageImagesOf = (args: {
   return [...inline, ...cards]
 }
 
-const segmentImagesOf = (segment: Segment): Found[] => {
-  if (segment.kind === ESegmentKind.Images)
-    return segment.images.map((image) => ({
-      id: image.id,
-      alt: image.alt,
-      ...(image.path === undefined ? {} : { path: image.path }),
-      source: { kind: EGallerySource.Picture, picture: image.picture },
-    }))
-  if (segment.kind === ESegmentKind.Message)
-    return messageImagesOf({ text: segment.item.text, attachments: segment.item.attachments })
-  return []
-}
+const segmentImagesOf = (segment: Segment): Found[] =>
+  segment.kind === ESegmentKind.Message
+    ? messageImagesOf({ text: segment.item.text, attachments: segment.item.attachments })
+    : []
 
 const agentTurnImagesOf = (args: { turn: AgentTurn; fold: TurnFold | null }): Found[] => {
   const { fold } = args

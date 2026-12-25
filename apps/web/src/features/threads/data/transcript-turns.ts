@@ -11,7 +11,6 @@ import {
   type SpawnItem,
   type TranscriptRow,
 } from './transcript-items'
-import type { ToolPictureItem } from './transcript-tools'
 
 type ItemOf<TKind extends ETranscriptKind> = Extract<TranscriptRow, { kind: TKind }>
 type AgentItem = ItemOf<ETranscriptKind.Agent>
@@ -31,7 +30,6 @@ export enum ETurnKind {
 export enum ESegmentKind {
   Work = 'work',
   Message = 'message',
-  Images = 'images',
   Browser = 'browser',
 }
 
@@ -52,13 +50,6 @@ export type MessageSegment = {
   final: boolean
 }
 
-export type ImagesSegment = {
-  kind: ESegmentKind.Images
-  id: string
-  images: ToolPictureItem[]
-  at?: string
-}
-
 export type BrowserSegment = {
   kind: ESegmentKind.Browser
   id: string
@@ -67,7 +58,7 @@ export type BrowserSegment = {
   at?: string
 }
 
-export type Segment = WorkSegment | MessageSegment | ImagesSegment | BrowserSegment
+export type Segment = WorkSegment | MessageSegment | BrowserSegment
 
 export type UserTurn = {
   kind: ETurnKind.User
@@ -164,11 +155,6 @@ const finishedAtOf = (item: WorkItem): string | undefined =>
     ? latestOf([item.at, ...item.calls.flatMap((call) => [call.at, call.settledAt])])
     : item.at
 
-const imagesReadIn = (item: WorkItem): ToolPictureItem[] =>
-  item.kind === ETranscriptKind.Tools
-    ? item.calls.flatMap((call) => (call.image === undefined ? [] : [call.image]))
-    : []
-
 function workSegmentOf(args: {
   turnId: string
   after: string
@@ -230,19 +216,6 @@ function segmentsOf(args: {
     }
     if (item.kind !== ETranscriptKind.Agent) {
       pending.push(item)
-      const images = imagesReadIn(item)
-      if (images.length === 0) return
-      const at = finishedAtOf(item)
-      flush(at)
-      const id = `${args.turnId}:images:${item.id}`
-      segments.push({
-        kind: ESegmentKind.Images,
-        id,
-        images,
-        ...(at === undefined ? {} : { at }),
-      })
-      after = id
-      startedAt = at
       return
     }
     flush(item.at)
@@ -260,7 +233,6 @@ function workStartAfter(args: {
   fallback: string | undefined
 }): string | undefined {
   if (args.tail?.kind === ESegmentKind.Message) return args.tail.item.at
-  if (args.tail?.kind === ESegmentKind.Images) return args.tail.at
   if (args.tail?.kind === ESegmentKind.Browser) return args.tail.at
   return args.fallback
 }
@@ -312,7 +284,6 @@ const isAgentSaid = (item: TranscriptRow): item is AgentItem =>
 const settlesCard = (segment: Segment): boolean =>
   segment.kind === ESegmentKind.Message ||
   segment.kind === ESegmentKind.Browser ||
-  segment.kind === ESegmentKind.Images ||
   (segment.kind === ESegmentKind.Work &&
     segment.items.some((item) => item.kind !== ETranscriptKind.Thought))
 

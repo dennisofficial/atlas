@@ -56,11 +56,18 @@ const readOf = (id: string, seed: string): TranscriptItem => ({
   ],
 })
 
+const shown = (name: string): TranscriptItem => ({
+  kind: ETranscriptKind.Agent,
+  id: name,
+  text: `![${name}](${name}.png)`,
+  streaming: false,
+})
+
 const items: TranscriptItem[] = [
   { kind: ETranscriptKind.User, id: 'u1', text: 'look' },
-  readOf('one', 'a'),
-  readOf('two', 'b'),
-  readOf('three', 'c'),
+  shown('one'),
+  shown('two'),
+  shown('three'),
 ]
 
 beforeAll(() => {
@@ -99,7 +106,7 @@ describe('the transcript gallery', () => {
           <TranscriptGallery sessionId="ses_1" turns={turns} chatRef={chatRef}>
             <GalleryTurn turnId="turn:u1">
               <MessageImageThumb
-                image={{ id: 'two#image', src: 'https://media.test/two.png', alt: 'two.png' }}
+                image={{ id: 'two.png', src: 'https://media.test/two.png', alt: 'two.png' }}
               />
             </GalleryTurn>
           </TranscriptGallery>,
@@ -108,14 +115,14 @@ describe('the transcript gallery', () => {
     await render(turnsOf({ items, working: false }))
     expect(turnFolds.mock.calls.length).toBe(0)
 
-    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="two#image"]')
+    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="two.png"]')
     if (trigger === null) throw new Error('no gallery thumb')
     await act(async () => trigger.click())
     expect(turnFolds.mock.calls.length).toBeGreaterThan(0)
     expect(counter()).toBe('2 / 3')
 
     const indexedOnOpen = turnFolds.mock.calls.length
-    const grown = [...items, readOf('four', 'd')]
+    const grown = [...items, shown('four')]
     await render(turnsOf({ items: grown, working: false }))
     expect(turnFolds.mock.calls.length).toBeGreaterThan(indexedOnOpen)
     expect(counter()).toBe('2 / 4')
@@ -123,7 +130,7 @@ describe('the transcript gallery', () => {
     const close = document.body.querySelector<HTMLElement>('[data-slot="dialog-close"]')
     await act(async () => close?.click())
     const indexedOnceClosed = turnFolds.mock.calls.length
-    await render(turnsOf({ items: [...grown, readOf('five', 'e')], working: false }))
+    await render(turnsOf({ items: [...grown, shown('five')], working: false }))
     expect(turnFolds.mock.calls.length).toBe(indexedOnceClosed)
     await act(async () => root.unmount())
     host.remove()
@@ -144,14 +151,14 @@ describe('the transcript gallery', () => {
         >
           <GalleryTurn turnId="turn:u1">
             <MessageImageThumb
-              image={{ id: 'two#image', src: 'https://media.test/two.png', alt: 'two.png' }}
+              image={{ id: 'two.png', src: 'https://media.test/two.png', alt: 'two.png' }}
             />
           </GalleryTurn>
         </TranscriptGallery>,
       ),
     )
 
-    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="two#image"]')
+    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="two.png"]')
     if (trigger === null) throw new Error('no gallery thumb')
     await act(async () => trigger.click())
     expect(counter()).toBe('2 / 3')
@@ -169,7 +176,7 @@ describe('the transcript gallery', () => {
     expect(centerWithinItem).toHaveBeenCalledTimes(1)
     expect(centerWithinItem.mock.calls[0]?.[0]).toEqual({
       itemId: 'turn:u1',
-      selector: '[data-gallery-image="three\\#image"]',
+      selector: '[data-gallery-image="three\\.png"]',
     })
     await act(async () => root.unmount())
     host.remove()
@@ -187,11 +194,11 @@ describe('the transcript gallery', () => {
         streaming: false,
         at: '2026-12-07T10:00:01.000Z',
       },
-      { ...readOf('one', 'a'), at: '2026-12-07T10:00:02.000Z' },
+      { ...readOf('shot', 'a'), at: '2026-12-07T10:00:02.000Z' },
       {
         kind: ETranscriptKind.Agent,
         id: 'a1',
-        text: 'done',
+        text: 'done ![one](one.png)',
         streaming: false,
         at: '2026-12-07T10:00:03.000Z',
       },
@@ -208,6 +215,9 @@ describe('the transcript gallery', () => {
           <TranscriptGallery sessionId="ses_1" turns={turns} chatRef={chatRef}>
             <GalleryTurn turnId={agentTurn.id}>
               <TurnView turn={agentTurn} now={0} userName={undefined} actions={ACTIONS} />
+              <MessageImageThumb
+                image={{ id: 'one.png', src: 'https://media.test/one.png', alt: 'one' }}
+              />
             </GalleryTurn>
           </TranscriptGallery>
         </ToolPictureSessionProvider>,
@@ -215,7 +225,7 @@ describe('the transcript gallery', () => {
     )
     expect(host.textContent).not.toContain('drafted')
 
-    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="one#image"]')
+    const trigger = host.querySelector<HTMLElement>('[data-gallery-image="one.png"]')
     if (trigger === null) throw new Error('no gallery thumb')
     await act(async () => trigger.click())
     expect(counter()).toBe('2 / 2')

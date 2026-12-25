@@ -15,11 +15,8 @@ import { subscribeGalleryClose } from '../photos/gallery-close'
 import { openGallery, openPhoto } from '../photos/open-photo'
 import { type Photo, updateGalleryPhotos } from '../photos/photo-store'
 
-export type GalleryCentre = { rowId: string; focusY: number | undefined }
-
 type TranscriptGalleryValue = {
   open: (args: { id: string; uri: string | undefined }) => boolean
-  reportImageCentre: (args: { id: string; y: number }) => void
 }
 
 const TranscriptGalleryContext = createContext<TranscriptGalleryValue | undefined>(undefined)
@@ -39,7 +36,7 @@ export const useTranscriptGallery = ({
   sessionId: string | undefined
   threadId: string | undefined
   onOpenFold: (foldId: string) => void
-  onCentre: (centre: GalleryCentre) => void
+  onCentre: (centre: { rowId: string }) => void
 }): TranscriptGalleryValue => {
   const owner = useMemo(() => {
     ownerSequence += 1
@@ -48,9 +45,8 @@ export const useTranscriptGallery = ({
   const photos = useMemo(() => galleryOf(rows), [rows])
   const latest = useRef({ photos, rows, visibleRows, onOpenFold, onCentre })
   latest.current = { photos, rows, visibleRows, onOpenFold, onCentre }
-  const centres = useRef(new Map<string, number>())
   const openedId = useRef<string | undefined>(undefined)
-  const pendingCentre = useRef<GalleryCentre | undefined>(undefined)
+  const pendingCentre = useRef<{ rowId: string } | undefined>(undefined)
 
   useEffect(() => {
     if (openedId.current !== undefined) updateGalleryPhotos({ id: openedId.current, photos })
@@ -72,7 +68,7 @@ export const useTranscriptGallery = ({
         const current = latest.current
         const photo = current.photos.find((candidate) => candidate.id === close.photoId)
         if (photo === undefined) return
-        const centre = { rowId: photo.rowId, focusY: centres.current.get(photo.id) }
+        const centre = { rowId: photo.rowId }
         const fold = foldHidingRowOf({
           rows: current.rows,
           visible: current.visibleRows,
@@ -100,11 +96,7 @@ export const useTranscriptGallery = ({
     [owner, photos, sessionId, threadId],
   )
 
-  const reportImageCentre = useCallback((args: { id: string; y: number }) => {
-    centres.current.set(args.id, args.y)
-  }, [])
-
-  return useMemo(() => ({ open, reportImageCentre }), [open, reportImageCentre])
+  return useMemo(() => ({ open }), [open])
 }
 
 export const TranscriptGalleryProvider = ({
@@ -116,8 +108,6 @@ export const TranscriptGalleryProvider = ({
 }) => (
   <TranscriptGalleryContext.Provider value={value}>{children}</TranscriptGalleryContext.Provider>
 )
-
-export const useImageCentreReport = () => useContext(TranscriptGalleryContext)?.reportImageCentre
 
 export const useImageOpener = () => {
   const gallery = useContext(TranscriptGalleryContext)

@@ -26,8 +26,6 @@ const message = (text: string): TurnPart => ({
   stopped: false,
 })
 
-const images = (): TurnPart => ({ kind: ETurnPart.Images })
-
 const retained = (args: {
   body: TurnPart[]
   closing: ETurnClosing
@@ -114,12 +112,6 @@ describe('retainedReplyIndexes after a request', () => {
     expect(retained({ body, closing: ETurnClosing.Request })).toEqual([1])
   })
 
-  it('does not retain a message that something other than work follows', () => {
-    const body = [work(), message('ok'), { kind: ETurnPart.Images } as TurnPart]
-
-    expect(retained({ body, closing: ETurnClosing.Request })).toEqual([])
-  })
-
   it('does not retain anything when no message is in the body', () => {
     expect(retained({ body: [work()], closing: ETurnClosing.Request })).toEqual([])
   })
@@ -198,12 +190,6 @@ describe('retainedReplyIndexes sign-off after a thin answer', () => {
 
   it('stops at a work part that is not housekeeping', () => {
     const body = [work(), message(long(200)), work([{ name: 'bash', failed: false }]), work()]
-
-    expect(retained({ body, closing: ETurnClosing.End, answer })).toEqual([])
-  })
-
-  it('stops at an images part', () => {
-    const body = [message(long(200)), images(), work()]
 
     expect(retained({ body, closing: ETurnClosing.End, answer })).toEqual([])
   })

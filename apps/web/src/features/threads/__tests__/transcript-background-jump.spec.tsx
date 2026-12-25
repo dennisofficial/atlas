@@ -11,7 +11,6 @@ import {
   ESegmentKind,
   ETurnKind,
   type AgentTurn,
-  type ImagesSegment,
   type MessageSegment,
   type WorkSegment,
 } from '../data/transcript-turns'
@@ -33,13 +32,6 @@ const messageSegment = (args: { id: string; text: string }): MessageSegment => (
     at: at(2),
   },
   final: true,
-})
-
-const imagesSegment = (id: string): ImagesSegment => ({
-  kind: ESegmentKind.Images,
-  id,
-  images: [],
-  at: at(1),
 })
 
 const workSegment = (id: string): WorkSegment => ({
@@ -104,10 +96,13 @@ const shellEndTurn = (id: string): FeedRow => ({
   },
 })
 
-const caption = messageSegment({ id: 'caption', text: 'Look at this' })
+const findings = messageSegment({
+  id: 'findings',
+  text: 'The full findings of the run. '.repeat(8),
+})
 const answer = messageSegment({ id: 'answer', text: 'Final answer' })
 const rows: FeedRow[] = [
-  turnRow(agentTurn({ id: 'turn1', segments: [workSegment('w1'), imagesSegment('i1'), caption] })),
+  turnRow(agentTurn({ id: 'turn1', segments: [workSegment('w1'), findings] })),
   shellEndTurn('n1'),
   turnRow(agentTurn({ id: 'turn2', segments: [answer] })),
   cardRow,
@@ -174,21 +169,21 @@ describe('background run navigation', () => {
     const collapsed = childrenOf(view(false))
     const turns = collapsed.filter((node) => node.type === GalleryTurn)
     const segmentViews = collapsed.filter((node) => node.type === SegmentView)
-    const captionView = segmentViews.find((node) => node.props.segment === caption)
+    const findingsView = segmentViews.find((node) => node.props.segment === findings)
     const answerView = segmentViews.find((node) => node.props.segment === answer)
-    expect(captionView).toBeDefined()
+    expect(findingsView).toBeDefined()
     expect(answerView).toBeDefined()
 
     const contains = (turn: AnyElement, target: AnyElement | undefined): boolean =>
       childrenOf(turn.props.children).includes(target as AnyElement)
 
-    const captionTurn = turns.find(
-      (node) => node.props.turnId === 'turn1' && contains(node, captionView),
+    const findingsTurn = turns.find(
+      (node) => node.props.turnId === 'turn1' && contains(node, findingsView),
     )
     const answerTurn = turns.find(
       (node) => node.props.turnId === 'turn2' && contains(node, answerView),
     )
-    expect(captionTurn).toBeDefined()
+    expect(findingsTurn).toBeDefined()
     expect(answerTurn).toBeDefined()
   })
 })
