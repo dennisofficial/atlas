@@ -1,12 +1,7 @@
-import { AgentSandboxProvider } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-import type {
-  SandboxOpenOptions,
-  SandboxRuntime,
-  SandboxState,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-
 import { LocalFileSystemPort } from './ports/local-files'
 import { LocalProcessPort } from './ports/local-process'
+import { AgentSandboxProvider } from './provider'
+import type { SandboxOpenOptions, SandboxRuntime, SandboxState } from './provider'
 
 export type LocalSandboxOptions = {
   /** The directory the workspace root resolves from. Defaults to the session's workspace. */

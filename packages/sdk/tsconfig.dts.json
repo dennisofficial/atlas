@@ -29,7 +29,6 @@
       "@dltech/atlas-plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
       "@dltech/atlas-plugin-web/core": ["../../plugins/web/src/core/index.ts"],
       "@dltech/atlas-plugin-web/pod": ["../../plugins/web/src/pod/index.ts"],
-      "@dltech/atlas-pods/*": ["../../packages/pods/src/*"],
       "@dltech/atlas-tools/*": ["../../packages/tools/src/*"],
       "@dltech/atlas-tool-view": ["../../packages/tool-view/src/index.ts"],
       "@dltech/atlas-tool-view/react": ["../../packages/tool-view/src/react/index.ts"],

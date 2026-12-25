@@ -64,10 +64,6 @@ const plugins = [
         replacement: `${root}packages/sdk/dist/types/packages/tools/src/$1`,
       },
       {
-        find: /^@dltech\/atlas-pods\/(.+)$/,
-        replacement: `${root}packages/sdk/dist/types/packages/pods/src/$1`,
-      },
-      {
         find: /^\.\/prisma\/schema\/contract$/,
         replacement: `${root}packages/db/src/prisma/schema/contract.d.ts`,
       },

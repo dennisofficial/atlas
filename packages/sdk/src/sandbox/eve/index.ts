@@ -1,12 +1,10 @@
-import { AgentSandboxProvider } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+import { AgentSandboxProvider, SandboxGoneError } from '../provider'
 import type {
   SandboxOpenOptions,
   SandboxRuntime,
   SandboxState,
   SandboxStopOptions,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-
-import { SandboxGoneError } from '../types'
+} from '../provider'
 import { EveFileSystemPort } from './files'
 import { EveProcessPort } from './processes'
 import { prepareContextOf, runtimeOf, sessionContextOf } from './runtime'

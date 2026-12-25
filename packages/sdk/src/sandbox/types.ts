@@ -1,9 +1,6 @@
 import type { FileSystemPort, ProcessPort } from '@dltech/atlas-core'
-import type {
-  AgentSandboxProvider,
-  SandboxRuntime,
-  SandboxState,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+
+import type { AgentSandboxProvider, SandboxRuntime, SandboxState } from './provider'
 
 export type {
   AgentSandboxProvider,
@@ -11,9 +8,9 @@ export type {
   SandboxRuntime,
   SandboxState,
   SandboxStopOptions,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-export { SandboxGoneError } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-export { AgentSandboxProvider as SandboxProvider } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+} from './provider'
+export { SandboxGoneError } from './provider'
+export { AgentSandboxProvider as SandboxProvider } from './provider'
 
 export type SandboxSessionEndReason = 'completed' | 'expired' | 'failed' | 'deleted'
 

@@ -2,12 +2,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import type { FileSystemPort, ProcessHandle, ProcessPort } from '@dltech/atlas-core'
-import { SandboxGoneError } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-import type {
-  SandboxRuntime,
-  SandboxState,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
 
+import { SandboxGoneError } from './provider'
+import type { SandboxRuntime, SandboxState } from './provider'
 import type {
   CreateSandboxSessionOptions,
   SandboxSession,

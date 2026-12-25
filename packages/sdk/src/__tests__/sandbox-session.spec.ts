@@ -4,20 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { FileSystemPort, type FileStat, type FileSystemEntry } from '@dltech/atlas-core'
-import {
-  AgentSandboxProvider,
-  SandboxGoneError,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-import type {
-  SandboxOpenOptions,
-  SandboxRuntime,
-  SandboxState,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 
 import { createAgent, fileStore } from '../index'
 import { createSandboxSession, memorySandboxStateStore } from '../sandbox/handle'
 import { LocalFileSystemPort } from '../sandbox/ports/local-files'
+import { AgentSandboxProvider, SandboxGoneError } from '../sandbox/provider'
+import type { SandboxOpenOptions, SandboxRuntime, SandboxState } from '../sandbox/provider'
 import { LocalProcessPort } from '../sandbox/ports/local-process'
 
 const runtimeOf = (root: string, files?: FileSystemPort): SandboxRuntime => ({
