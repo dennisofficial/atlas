@@ -40,7 +40,7 @@ Fill **Environment** as `KEY=value` lines for stdio, or **Headers** as `Header: 
 
 ### Save it
 
-Choose **Add server**. Each row has an **Enable** switch and a menu with **Remove**.
+Choose **Add server**. Each row has an **Enable** switch and a menu with **Move to** and **Remove**.
 
 </Steps>
 
@@ -69,6 +69,12 @@ In a session, a server that needs a sign-in appears as a card in the transcript,
 - **Project** servers reach that project only.
 
 A project server overrides a group server, which overrides a personal server with the same name. An inherited row that a narrower layer replaces is marked as overridden, so you can tell which definition a session uses. To override an inherited server, add one in the narrower layer with the same name.
+
+### Move a server to another layer
+
+Open the menu on the server's row, choose **Move to**, and pick your account (**Personal**), a group or a project. In the iOS app, **Move to…** opens a list of the same places. The server keeps its settings and its sign-in, so you do not sign in again. Atlas refuses the move when the other layer already has a server with that name.
+
+You can also ask the agent to move a server between the project, its group and your account. Do not remove a server and add it again to move it, because removing it deletes its sign-in.
 
 ## Use the tools
 

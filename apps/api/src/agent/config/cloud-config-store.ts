@@ -3,6 +3,7 @@ import type { McpTransport } from '@dltech/atlas-plugin-mcp/core'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { EAccessScope, EMcpServerScope } from '@dltech/atlas-wire/web'
 
+import type { EMcpServerMove } from '../../_lib/mcp-server-move'
 import type { GrantView, GrantWrite } from './cloud-config-grants'
 import { groupConfigClientOf } from './cloud-config-group'
 import { personalConfigClientOf } from './cloud-config-personal'
@@ -67,12 +68,17 @@ export type McpConfigClient = {
   readMcpServer(name: string, scope?: EMcpServerScope): Promise<McpServerView | null>
   putMcpServer(server: McpServerWrite, scope?: EMcpServerScope): Promise<void>
   removeMcpServer(name: string, scope?: EMcpServerScope): Promise<boolean>
+  moveMcpServer(args: {
+    name: string
+    from: EMcpServerScope
+    to: EMcpServerScope
+  }): Promise<EMcpServerMove>
 }
 
 export type ProjectCloudConfigClient = CloudConfigClient & McpConfigClient
 
 export type CloudConfigStore = {
-  forProject(projectId: string): ProjectCloudConfigClient
+  forProject(args: { projectId: string; userId: string }): ProjectCloudConfigClient
   forGroupOfProject(projectId: string): CloudConfigClient
   forPersonal(userId: string): CloudConfigClient
 }
@@ -94,7 +100,8 @@ export const cloudConfigStore = (
     return { db, cipher }
   }
   return {
-    forProject: (projectId) => projectConfigClientOf({ ...opened(), projectId }),
+    forProject: ({ projectId, userId }) =>
+      projectConfigClientOf({ ...opened(), projectId, userId }),
     forGroupOfProject: (projectId) => groupConfigClientOf({ ...opened(), projectId }),
     forPersonal: (userId) => personalConfigClientOf({ ...opened(), userId }),
   }

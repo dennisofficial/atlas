@@ -6,12 +6,17 @@ import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { EMcpServerScope } from '@dltech/atlas-wire/web'
 
 import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
+import { moveMcpServer, type McpServerOwner } from '../../_lib/mcp-server-move'
 import { sealedOf } from './cloud-config-seal'
 import type { McpConfigClient, McpServerView, McpServerWrite } from './cloud-config-store'
 
-type Owner = { projectId: string } | { groupId: string }
-
 type ServerKey = { name: string }
+
+const ID_PREFIX: Readonly<Record<EMcpServerScope, string>> = {
+  [EMcpServerScope.Personal]: 'mcp',
+  [EMcpServerScope.Group]: 'gmcp',
+  [EMcpServerScope.Project]: 'pmcp',
+}
 
 const SERVER_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/
 
@@ -58,11 +63,13 @@ export const mcpConfigClientOf = (args: {
   db: Db
   cipher: SecretCipher
   projectId: string
+  userId: string
 }): McpConfigClient => {
-  const { db, cipher, projectId } = args
+  const { db, cipher, projectId, userId } = args
   const servers = db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
 
-  const ownerOf = async (scope: EMcpServerScope): Promise<Owner> => {
+  const ownerOf = async (scope: EMcpServerScope): Promise<McpServerOwner> => {
+    if (scope === EMcpServerScope.Personal) return { userId }
     if (scope === EMcpServerScope.Project) return { projectId }
     const project = await db.orm.public.Project.first({ id: projectId })
     const groupId = project?.groupId ?? null
@@ -73,7 +80,7 @@ export const mcpConfigClientOf = (args: {
   const keyOf = async (args: {
     name: string
     scope: EMcpServerScope
-  }): Promise<ServerKey & Owner> => ({
+  }): Promise<ServerKey & McpServerOwner> => ({
     ...(await ownerOf(args.scope)),
     name: args.name,
   })
@@ -106,7 +113,7 @@ export const mcpConfigClientOf = (args: {
       await servers.upsert({
         conflictOn: key,
         create: {
-          id: `${scope === EMcpServerScope.Group ? 'gmcp' : 'pmcp'}_${randomUUID()}`,
+          id: `${ID_PREFIX[scope]}_${randomUUID()}`,
           ...key,
           sealedSpec,
         },
@@ -118,5 +125,7 @@ export const mcpConfigClientOf = (args: {
       if (problem !== undefined) throw new Error(problem)
       return (await servers.where(await keyOf({ name, scope })).deleteAndCount()) > 0
     },
+    moveMcpServer: async ({ name, from, to }) =>
+      moveMcpServer({ db, name, from: await ownerOf(from), to: await ownerOf(to) }),
   }
 }

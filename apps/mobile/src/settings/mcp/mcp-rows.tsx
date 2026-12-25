@@ -65,7 +65,9 @@ const SignInControl = ({
   )
 }
 
-const ServerActions = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => {
+type ServerRowProps = { mcp: McpControls; row: McpRow; onMove: () => void }
+
+const ServerActions = ({ mcp, row, onMove }: ServerRowProps) => {
   const theme = useTheme()
   const cloudServer = mcp.cloudServerOf(row.id)
   const signedIn =
@@ -87,6 +89,7 @@ const ServerActions = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => {
             },
           ]
         : []),
+      { text: 'Move to…', onPress: onMove },
       {
         text: 'Remove',
         style: 'destructive' as const,
@@ -107,7 +110,7 @@ const ServerActions = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => {
   )
 }
 
-export const ServerRow = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => (
+export const ServerRow = ({ mcp, row, onMove }: ServerRowProps) => (
   <CardRow>
     <View style={styles.copy}>
       <View style={styles.head}>
@@ -137,7 +140,7 @@ export const ServerRow = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => (
         value={row.enabled}
         onValueChange={(enabled) => void mcp.toggle({ id: row.id, enabled }).catch(() => undefined)}
       />
-      <ServerActions mcp={mcp} row={row} />
+      <ServerActions mcp={mcp} row={row} onMove={onMove} />
     </View>
   </CardRow>
 )

@@ -4,11 +4,13 @@ import {
   mcpServerScopeSchema,
   personalMcpServerListSchema,
   scopedMcpServerKeySchema,
+  scopedMcpServerMoveSchema,
   scopedMcpServerPutSchema,
   type McpServerLayers,
   type McpServerScope,
   type PersonalMcpServerList,
   type ScopedMcpServerKey,
+  type ScopedMcpServerMove,
   type ScopedMcpServerPut,
 } from '@dltech/atlas-wire'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
@@ -65,6 +67,20 @@ export class McpServersRouter {
     await this.servers.remove({
       userId: ctx.auth.userId,
       ...scopeOf({ scope, projectId, groupId }),
+      name,
+    })
+  }
+
+  @Mutation({
+    input: scopedMcpServerMoveSchema,
+    output: z.void(),
+  })
+  async move(@Input() input: ScopedMcpServerMove, @Ctx() ctx: SessionTrpcCtx): Promise<void> {
+    const { name, target, ...source } = input
+    await this.servers.move({
+      userId: ctx.auth.userId,
+      from: scopeOf(source),
+      to: scopeOf(target),
       name,
     })
   }

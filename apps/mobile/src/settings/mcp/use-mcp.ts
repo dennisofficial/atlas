@@ -65,6 +65,16 @@ const oauthInputOf = (scope: McpScope): { projectId?: string; groupId?: string }
 
 const scopeKeyOf = (scope: McpScope): string => (scope.kind === 'user' ? 'user' : scope.id)
 
+const useReloadOnReturn = (reload: () => void): void => {
+  const focusedOnce = useRef(false)
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnce.current) reload()
+      focusedOnce.current = true
+    }, [reload]),
+  )
+}
+
 export const useMcp = ({
   api,
   scope,
@@ -101,13 +111,7 @@ export const useMcp = ({
 
   const loaded = data ?? EMPTY
 
-  const focusedOnce = useRef(false)
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedOnce.current) reload()
-      focusedOnce.current = true
-    }, [reload]),
-  )
+  useReloadOnReturn(reload)
 
   const add = useCallback(
     async (draft: McpServerDraft) => {
@@ -201,12 +205,13 @@ export const useMcpLayers = ({
   scope: McpScope
 }): { state: EResourceState; layers: readonly McpServerLayer[] } => {
   const scopeKey = scopeKeyOf(scope)
-  const { state, data } = useApiResource<McpServerLayer[]>({
+  const { state, data, reload } = useApiResource<McpServerLayer[]>({
     load: async () => {
       const layers = await apiOf(api).mcpServers.layered.query(mcpServersInputOf(scope))
       return layers.layers
     },
     deps: [api, scope.kind, scopeKey],
   })
+  useReloadOnReturn(reload)
   return { state, layers: data ?? [] }
 }

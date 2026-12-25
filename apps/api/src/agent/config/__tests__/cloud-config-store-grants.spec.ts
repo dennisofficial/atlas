@@ -18,7 +18,7 @@ const clientsOf = async () => {
   const cipher = new SecretCipher('a'.repeat(64))
   return {
     db,
-    project: projectConfigClientOf({ db, cipher, projectId: PROJECT }),
+    project: projectConfigClientOf({ db, cipher, projectId: PROJECT, userId: USER }),
     personal: personalConfigClientOf({ db, cipher, userId: USER }),
   }
 }

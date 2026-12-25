@@ -4,6 +4,7 @@ import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import { ECloudSetting, toThreadId, type ToolOutcome } from '@dltech/atlas-core'
 import { EMcpServerScope } from '@dltech/atlas-wire/web'
 
+import { EMcpServerMove } from '../../../_lib/mcp-server-move'
 import { McpEditTool } from '../mcp-edit'
 import { fakeCloudConfig, type FakeCloudConfig } from './support-cloud-config'
 
@@ -42,7 +43,7 @@ describe('McpEditTool', () => {
   it('names the mcp servers setting as changed by every action but list', () => {
     const tool = toolFor()
 
-    for (const action of ['add', 'remove', 'enable', 'disable']) {
+    for (const action of ['add', 'remove', 'enable', 'disable', 'move']) {
       expect(tool.cloudSettingsChangedBy({ action, name: 'docs' })).toEqual([
         ECloudSetting.McpServers,
       ])
@@ -77,6 +78,7 @@ describe('McpEditTool', () => {
         }
       },
       removeMcpServer: async () => false,
+      moveMcpServer: async () => EMcpServerMove.Missing,
     }
     const tool = new McpEditTool({ client, projectId: 'proj-1' })
 
@@ -170,6 +172,36 @@ describe('McpEditTool', () => {
     expect(await invoke(tool, { action: 'remove', name: 'docs' })).toEqual({
       ok: false,
       reason: 'there is no mcp server "docs"',
+    })
+  })
+
+  it('moves a server to the scope named in to', async () => {
+    const fake = fakeCloudConfig()
+    const tool = toolFor(fake)
+    await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
+
+    expect(textOf(await invoke(tool, { action: 'move', name: 'docs', to: 'personal' }))).toBe(
+      `Moved mcp server docs from project to personal with its sign-in. ${APPLIES}`,
+    )
+    expect(fake.moves).toEqual([
+      { name: 'docs', from: EMcpServerScope.Project, to: EMcpServerScope.Personal },
+    ])
+  })
+
+  it('refuses a move with no target, no such server, or no change of scope', async () => {
+    const tool = toolFor()
+
+    expect(await invoke(tool, { action: 'move', name: 'docs' })).toEqual({
+      ok: false,
+      reason: 'to is required to move a server',
+    })
+    expect(await invoke(tool, { action: 'move', name: 'docs', to: 'personal' })).toEqual({
+      ok: false,
+      reason: 'there is no project mcp server "docs"',
+    })
+    expect(await invoke(tool, { action: 'move', name: 'docs', to: 'project' })).toEqual({
+      ok: false,
+      reason: 'mcp server "docs" is already at the project scope',
     })
   })
 

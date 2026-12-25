@@ -68,6 +68,8 @@
 - `mcpServerSchema`, `mcpServerIconSchema`, `McpServerIconWire`: a configured MCP server, with its
   optional `icon`: a `light` and a `dark` url. `lightEdge` or `darkEdge` is true when that variant
   nearly blends into the page, and the surface draws an edge around it.
+- `scopedMcpServerMoveSchema`, `ScopedMcpServerMove`: `mcpServers.move` takes the server's `name` and
+  scope, and the `target` scope. The server keeps its sign-in.
 - `modelsResponseSchema`: the model list of the providers, with the live error.
 - `classifierTestOutputSchema`: the outcome of a classifier connection test, a pass with its model
   and duration or a fault with its detail.

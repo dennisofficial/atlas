@@ -10,6 +10,7 @@ import { mcpTransportSchema, type McpTransport } from '@dltech/atlas-plugin-mcp/
 import { EMcpServerScope } from '@dltech/atlas-wire/web'
 import { z } from 'zod'
 
+import { EMcpServerMove } from '../../_lib/mcp-server-move'
 import type { McpConfigClient, McpServerView } from '../config/cloud-config-store'
 import { done, fail, foreignProject, listing, reasonOf } from './cloud-outcome'
 
@@ -19,6 +20,7 @@ export enum EMcpEditAction {
   Remove = 'remove',
   Enable = 'enable',
   Disable = 'disable',
+  Move = 'move',
 }
 
 export const mcpEditInputSchema = z.strictObject({
@@ -27,19 +29,21 @@ export const mcpEditInputSchema = z.strictObject({
   transport: mcpTransportSchema.optional(),
   proxy: z.boolean().optional(),
   scope: z.enum(EMcpServerScope).default(EMcpServerScope.Project),
+  to: z.enum(EMcpServerScope).optional(),
 })
 
 type Input = z.output<typeof mcpEditInputSchema>
 
 const description = [
   'List and change the MCP servers this project’s sessions load from Atlas.',
-  'action is list, add, remove, disable or enable.',
-  'scope is project or group. project servers load for this project alone; group servers load for every project of this project’s group.',
+  'action is list, add, remove, disable, enable or move.',
+  'scope is project, group or personal. project servers load for this project alone; group servers load for every project of this project’s group; personal servers load for every project of the operator.',
   'name is the server name.',
   'transport is stdio {command, args, env} or http {url, headers}.',
   'add writes a server with a transport.',
   'disable keeps the transport of a server and stops it loading.',
   'enable re-enables a server that still carries a transport.',
+  'move takes a server from scope to the scope named in to, and keeps its sign-in. Never remove and add a server to move it, because that loses the sign-in.',
   'proxy runs the server on your Mac instead of in the sandbox.',
   'A change applies to this session before the call returns, and to other sessions at their next turn.',
 ].join(' ')
@@ -74,6 +78,26 @@ const APPLIES = 'This session has the change now; other sessions get it at their
 
 const ADDED = `${APPLIES} Find its tools with tool_search. If it needs a sign-in, call operator_mcp_sign_in.`
 
+const move = async (args: {
+  client: McpConfigClient
+  input: Input
+  name: string
+}): Promise<ToolOutcome> => {
+  const { client, name } = args
+  const { scope: from, to } = args.input
+  if (to === undefined) return fail('to is required to move a server')
+  const outcome = await client.moveMcpServer({ name, from, to })
+  if (outcome === EMcpServerMove.SameOwner)
+    return fail(`mcp server "${name}" is already at the ${to} scope`)
+  if (outcome === EMcpServerMove.Missing) return fail(`there is no ${from} mcp server "${name}"`)
+  if (outcome === EMcpServerMove.NameTaken) {
+    return fail(`there is already a ${to} mcp server "${name}"`)
+  }
+  return done({
+    text: `Moved mcp server ${name} from ${from} to ${to} with its sign-in. ${APPLIES}`,
+  })
+}
+
 const change = async (args: {
   client: McpConfigClient
   input: Input
@@ -99,6 +123,7 @@ const change = async (args: {
     )
     return done({ text: `Set mcp server ${name}. ${ADDED}` })
   }
+  if (input.action === EMcpEditAction.Move) return move(args)
   const existing = await client.readMcpServer(name, input.scope)
   if (existing === null) return fail(`there is no mcp server "${name}"`)
   if (input.action === EMcpEditAction.Disable) {

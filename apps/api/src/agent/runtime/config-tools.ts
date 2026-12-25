@@ -16,7 +16,7 @@ export const configToolsOf = (args: {
   const personal = args.store.forPersonal(args.userId)
   if (args.projectId === null) return [new CloudConfigTool({ personal })]
   const projectId = args.projectId
-  const project = args.store.forProject(projectId)
+  const project = args.store.forProject({ projectId, userId: args.userId })
   const group = args.store.forGroupOfProject(projectId)
   const photo =
     args.photos === undefined

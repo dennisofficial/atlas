@@ -72,7 +72,9 @@ describe('database-backed config ports', () => {
 
   it('opens the cloud config store on the host env database', async () => {
     expectOpensHostEnvDatabase(
-      await failureOf(() => cloudConfigStore(hostEnv).forProject('project-1')),
+      await failureOf(() =>
+        cloudConfigStore(hostEnv).forProject({ projectId: 'project-1', userId: 'user-1' }),
+      ),
     )
   })
 

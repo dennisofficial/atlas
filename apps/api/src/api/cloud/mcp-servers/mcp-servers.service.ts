@@ -1,10 +1,18 @@
 import { EConfigLayer, type LayerItems } from '@dltech/atlas-core'
 import { iconHostOf } from '@dltech/atlas-plugin-mcp/core'
-import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common'
 import { db, type Row } from '@dltech/atlas-db'
 import { EMcpServerScope, type McpServerLayers } from '@dltech/atlas-wire'
 import { MCP_ICONS, type McpIconService } from '../../../agent'
 import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
+import { EMcpServerMove, moveMcpServer, type McpServerOwner } from '../../../_lib/mcp-server-move'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { PERSONAL_LAYER_OWNER } from '../../../_lib/config-layers/layer-owner'
 import { layeredItemsOf } from '../layers/layered-items'
@@ -40,8 +48,6 @@ type Scope = {
   projectId?: string | undefined
   groupId?: string | undefined
 }
-
-type Owner = { userId: string } | { projectId: string } | { groupId: string }
 
 type Placement = {
   group: { id: string; name: string } | null
@@ -156,6 +162,23 @@ export class McpServersService {
     }).deleteAndCount()
   }
 
+  async move(args: { userId: string; from: Scope; to: Scope; name: string }): Promise<void> {
+    assertValidName(args.name)
+    const outcome = await moveMcpServer({
+      db,
+      from: await this.ownerOf({ ...args.from, userId: args.userId }),
+      to: await this.ownerOf({ ...args.to, userId: args.userId }),
+      name: args.name,
+    })
+    if (outcome === EMcpServerMove.SameOwner) {
+      throw new BadRequestException('the server is already in that layer')
+    }
+    if (outcome === EMcpServerMove.Missing) throw new NotFoundException('mcp server not found')
+    if (outcome === EMcpServerMove.NameTaken) {
+      throw new ConflictException('a server with that name already exists there')
+    }
+  }
+
   async layered(args: Scope & { userId: string }): Promise<McpServerLayers> {
     const placement = await this.placementOf(args)
     const layers: LayerItems<McpServerDto>[] = [
@@ -194,7 +217,7 @@ export class McpServersService {
     }
   }
 
-  private async ownerOf(args: Scope & { userId: string }): Promise<Owner> {
+  private async ownerOf(args: Scope & { userId: string }): Promise<McpServerOwner> {
     if (args.scope === EMcpServerScope.Personal) return { userId: args.userId }
     if (args.scope === EMcpServerScope.Group) {
       if (args.groupId === undefined) throw new BadRequestException(GROUP_MISSING)
@@ -225,7 +248,7 @@ export class McpServersService {
     }
   }
 
-  private async rowsOf(args: { owner: Owner }): Promise<McpServerDto[]> {
+  private async rowsOf(args: { owner: McpServerOwner }): Promise<McpServerDto[]> {
     const rows = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
       .where(args.owner)
       .orderBy((row) => row.name.asc())

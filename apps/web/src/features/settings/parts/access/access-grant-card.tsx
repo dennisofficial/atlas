@@ -19,13 +19,13 @@ import { CloudApiError } from '@/lib/cloud-api'
 
 import { AddSecretDialog, BulkAddDialog, type SecretPair } from '../env-secrets-dialogs'
 import { LibraryConfirmDialog } from '../library-confirm-dialog'
-import { LibraryRowMenu, type LibraryMenuAction, type LibraryMenuEntry } from '../library-row-menu'
+import { LibraryRowMenu, type LibraryMenuEntry } from '../library-row-menu'
+import { moveMenuEntriesOf } from '../move-menu-entries'
 import { ReauthDialog } from '../reauth-dialog'
 import { AccessFileDialog, type AccessFileDraft, type EditingFile } from './access-file-dialog'
 import {
   grantMoveBranchesOf,
   moveTargetsOf,
-  type GrantMoveBranch,
   type GrantMoveScopeOption,
   type GrantMoveTarget,
 } from './access-grant-helpers'
@@ -70,19 +70,12 @@ export function AccessGrantCard({
       success: `Moved ${grant.name} to ${target.name}`,
     })
   }
-  const targetEntryOf = (target: GrantMoveTarget): LibraryMenuAction => ({
-    label: target.name,
-    onSelect: () => handleMoveGrant(target),
-  })
-  const branchEntryOf = (branch: GrantMoveBranch): LibraryMenuEntry => {
-    const [only] = branch.targets
-    if (branch.label === 'Personal' && only !== undefined) return targetEntryOf(only)
-    return { label: branch.label, items: branch.targets.map(targetEntryOf) }
-  }
-  const moveEntries = grantMoveBranchesOf({ scope, groups, projects }).map(branchEntryOf)
   const grantEntries: LibraryMenuEntry[] = [
     { label: 'Edit grant', onSelect: onEditGrant },
-    ...(moveEntries.length === 0 ? [] : [{ label: 'Move to', items: moveEntries }]),
+    ...moveMenuEntriesOf({
+      branches: grantMoveBranchesOf({ scope, groups, projects }),
+      onSelect: handleMoveGrant,
+    }),
     { label: 'Delete grant', onSelect: onDeleteGrant, destructive: true },
   ]
   const [editingSecret, setEditingSecret] = useState<string | null>(null)

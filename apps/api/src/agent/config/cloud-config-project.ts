@@ -39,8 +39,9 @@ export const projectConfigClientOf = (args: {
   db: Db
   cipher: SecretCipher
   projectId: string
+  userId: string
 }): ProjectCloudConfigClient => {
-  const { db, cipher, projectId } = args
+  const { db, cipher, projectId, userId } = args
   const settings = db.orm.public.ProjectSetting
   const secrets = db.orm.public.ProjectSecret
   const mounts = db.orm.public.ProjectFileMount
@@ -54,7 +55,7 @@ export const projectConfigClientOf = (args: {
     )
 
   return {
-    ...mcpConfigClientOf({ db, cipher, projectId }),
+    ...mcpConfigClientOf({ db, cipher, projectId, userId }),
     scope: EAccessScope.Project,
     listSettings: async () =>
       (
