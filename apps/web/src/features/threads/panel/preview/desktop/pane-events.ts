@@ -11,6 +11,7 @@ const paneStateSchema = paneTargetSchema.extend({
   kind: z.literal('state'),
   url: z.string(),
   title: z.string(),
+  favicon: z.string().nullish(),
   loading: z.boolean(),
   canGoBack: z.boolean(),
   canGoForward: z.boolean(),

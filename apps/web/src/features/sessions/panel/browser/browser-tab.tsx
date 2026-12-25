@@ -28,8 +28,12 @@ import { titleOf } from '@/features/threads/data/preview-browser/tab-title'
 import { usePreviewBrowser } from '@/features/threads/data/preview-browser/use-preview-browser'
 import { previewPortForUrl } from '@/features/threads/data/preview-ports'
 import { useFrameRegistry } from '@/features/threads/panel/preview/frame-registry'
+import { faviconOf } from '@/features/threads/panel/preview/desktop/favicon-cache'
 import { paneTargetIdOf } from '@/features/threads/panel/preview/desktop/pane-target'
-import { usePaneStates } from '@/features/threads/panel/preview/desktop/pane-state'
+import {
+  usePaneStates,
+  type PaneStateRecord,
+} from '@/features/threads/panel/preview/desktop/pane-state'
 import { PreviewTabBody } from '@/features/threads/panel/preview/preview-tab-body'
 import { ETabPage, tabPageOf } from '@/features/threads/panel/preview/tab-page'
 
@@ -49,12 +53,14 @@ export const chromeTabOf = (args: {
   tab: HeldBrowserTab
   ports: PreviewPort[]
   loading: boolean
+  native: PaneStateRecord | undefined
 }): PreviewBrowserTab => {
   const url = currentUrlOf(args.tab)
   return {
     id: args.tab.id,
     title: titleOf({ url, title: args.tab.title }),
     url,
+    favicon: faviconOf({ url, native: args.native }),
     status: previewPortForUrl({ url, ports: args.ports })?.status,
     loading: args.loading,
   }
@@ -232,6 +238,7 @@ export function BrowserTab(props: {
             tab: heldTab,
             ports,
             loading: heldTab.id === tab.id ? activeLoading : isLoading(heldTab.id),
+            native: stateOf(heldTab.id),
           }),
         )}
         activeId={tab.id}

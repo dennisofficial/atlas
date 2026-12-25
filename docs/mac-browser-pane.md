@@ -62,11 +62,13 @@ Commands identify their native pane and use these operations:
 Effectful commands are ordered. Only replaceable geometry updates coalesce. A resize cannot replace a navigation or reload request. Stale cleanup from a previous slot owner cannot hide its replacement.
 
 Native events report:
-- `state`: actual URL, title, loading, Back/Forward capability, committed history, error and crash state.
+- `state`: actual URL, title, favicon, loading, Back/Forward capability, committed history, error and crash state.
 - `popup`: the adopted native pane id, its opener and initial destination.
 - `closed`: a page actually closed; remove its saved tab.
 - `discarded`: runtime disposal; keep its saved tab for restoration.
 - `find-result`: the current page search text, active match, match count and completion state. Find reports do not clear page state or change saved tabs.
+
+The favicon is an inline image. The main process reads it through the session of the page, so an icon behind a sign-in or a preview works, and the Atlas interface never requests a website address. The interface remembers the last icon per site in local storage, so a restored tab shows it before its page loads. The iframe adapter in web clients cannot read a cross-origin favicon and keeps the globe.
 
 The old URL/title listeners remain for installed web payloads. The client distinguishes shell availability from support for the new native event stream, so an older released Mac host does not show a permanent loading indicator. The full browser changes require the new Mac binary, not only a web payload update.
 
@@ -144,6 +146,7 @@ Mac supplies the full native browser. Web and mobile web use the shared workspac
 - `apps/api/src/api/platform/sessions/session-browser.*`: owned-session persistence, outside the agent log.
 - `apps/mac/app-window.js`, `browser-runtime.js`, `pane-create.js`, `panes.js`: trusted host window, native view construction, app-owned pages and lifecycle.
 - `apps/mac/pane-history.js`, `pane-state.js`, `pane-command.js`: native navigation snapshots and interface validation.
+- `apps/mac/pane-favicon.js`: reads the favicon of a page; `favicon-cache.ts` in the web client remembers it.
 - `apps/mac/window-layers.js`, `pane-view.js`: native ordering versus measured page placement.
 - `apps/mac/desktop-controls.js`, `app-menu.js`, `shortcuts.js`, `quit-gate.js`: native shortcut routing and confirmed application quit.
 - `apps/web/src/features/desktop/desktop-controls.tsx`, `quit-confirmation.tsx`: trusted renderer dispatch and the React quit confirmation.

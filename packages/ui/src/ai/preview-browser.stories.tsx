@@ -105,6 +105,20 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="seagreen"/><circle cx="8" cy="8" r="3" fill="white"/></svg>',
+)}`
+
+export const Favicons: Story = {
+  args: {
+    tabs: [
+      { id: 't1', title: 'With a favicon', url: 'https://example.com', favicon: FAVICON },
+      { id: 't2', title: 'Without one', url: 'https://example.org' },
+      { id: 't3', title: 'Broken', url: 'https://example.net', favicon: 'data:image/png,broken' },
+    ],
+  },
+}
+
 export const WithTabAction: Story = {
   args: {
     tabAction: (

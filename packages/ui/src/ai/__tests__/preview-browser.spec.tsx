@@ -112,6 +112,17 @@ describe('PreviewBrowser', () => {
     expect(loading).toContain('data-slot="spinner"')
   })
 
+  it('shows the favicon of a reachable page once it has loaded', () => {
+    const favicon = 'data:image/png;base64,AAAA'
+    const withFavicon = (overrides: Partial<PreviewBrowserTab> = {}) =>
+      render({ tabs: [{ ...TABS[0]!, favicon, ...overrides }] })
+    expect(render()).not.toContain('<img')
+    expect(withFavicon()).toContain(`src="${favicon}"`)
+    expect(withFavicon({ status: undefined })).toContain(`src="${favicon}"`)
+    expect(withFavicon({ loading: true })).not.toContain('<img')
+    expect(withFavicon({ status: EPreviewStatus.Stopped })).not.toContain('<img')
+  })
+
   it('scales the device box to fit the stage', () => {
     const html = render({ viewport: TABLET })
     expect(html).toContain('width:768px;height:1024px;transform:scale(')

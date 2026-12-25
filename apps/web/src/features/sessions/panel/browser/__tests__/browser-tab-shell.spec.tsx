@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:
 import { act } from 'react'
 
 import { resetPreviewBrowsers } from '@/features/threads/data/preview-browser/use-preview-browser'
+import { resetFaviconCache } from '@/features/threads/panel/preview/desktop/favicon-cache'
 import { resetPaneAvailability } from '@/features/threads/panel/preview/desktop/pane-client'
 import { resetPaneStates } from '@/features/threads/panel/preview/desktop/pane-state'
 
@@ -129,6 +130,7 @@ afterEach(() => {
   window.localStorage.clear()
   resetPreviewBrowsers()
   resetPaneStates()
+  resetFaviconCache()
   resetPaneAvailability()
   Reflect.set(window, 'atlasDesktop', { ...bridge })
 })
@@ -153,6 +155,20 @@ describe('the browser controls against a native shell', () => {
     expect(sent).toContainEqual({ kind: 'reload', id: 'pane:s1:tab-1' })
     expect(sent).toContainEqual({ kind: 'stop', id: 'pane:s1:tab-1' })
     expect(sent).toContainEqual({ kind: 'close', id: 'pane:s1:tab-1' })
+    await act(async () => root.unmount())
+  })
+
+  it('shows the favicon the page reports and keeps it once the native page is gone', async () => {
+    const favicon = 'data:image/png;base64,AAAA'
+    const { click, host, root } = await mountBrowser()
+    if (host.querySelector('[role="tab"]') === null) await click('New tab')
+    await showPage(URL_A)
+    await emit(nativeState({ url: URL_A }))
+    expect(host.querySelector('[role="tab"] img')).toBeNull()
+    await emit(nativeState({ url: URL_A, favicon }))
+    expect(host.querySelector('[role="tab"] img')?.getAttribute('src')).toBe(favicon)
+    await emit(nativeState({ url: URL_A, favicon: null }))
+    expect(host.querySelector('[role="tab"] img')?.getAttribute('src')).toBe(favicon)
     await act(async () => root.unmount())
   })
 

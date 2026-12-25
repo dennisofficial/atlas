@@ -21,6 +21,13 @@ describe('parsePaneEvent', () => {
     expect(parsePaneEvent(state())).toEqual(state() as PaneEventState)
   })
 
+  it('reads a favicon, no favicon, and an older app that reports neither', () => {
+    const favicon = 'data:image/png;base64,AAAA'
+    expect(parsePaneEvent(state({ favicon }))).toMatchObject({ favicon })
+    expect(parsePaneEvent(state({ favicon: null }))).toMatchObject({ favicon: null })
+    expect(parsePaneEvent(state())).not.toBeNull()
+  })
+
   it('keeps an about:blank popup it can read', () => {
     const popup = {
       kind: 'popup',

@@ -1,16 +1,31 @@
-import type { KeyboardEvent, MouseEvent } from 'react'
+import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { GlobeIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { Button } from '#components/button'
 import { cn } from '#lib/utils'
 import { PreviewStatusDot } from './preview-status-dot'
+import { EPreviewStatus } from '../preview-ports'
 import type { PreviewBrowserTab } from './preview-browser-types'
 import { InlineSpinner } from './status-dot'
 
 const MIDDLE_BUTTON = 1
 
 function TabFavicon({ tab }: { tab: PreviewBrowserTab }) {
+  const [broken, setBroken] = useState<string>()
+  const handleError = () => setBroken(tab.favicon)
+  const reachable = tab.status === undefined || tab.status === EPreviewStatus.Live
   if (tab.loading) return <InlineSpinner />
+  if (reachable && tab.favicon !== undefined && tab.favicon !== broken) {
+    return (
+      <img
+        src={tab.favicon}
+        alt=""
+        draggable={false}
+        onError={handleError}
+        className="size-3.5 shrink-0 object-contain"
+      />
+    )
+  }
   if (tab.status) return <PreviewStatusDot status={tab.status} />
   return <GlobeIcon aria-hidden className="size-3.5 shrink-0" />
 }
