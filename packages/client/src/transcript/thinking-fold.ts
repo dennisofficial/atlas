@@ -1,3 +1,5 @@
+import { endsOnPicture } from '@dltech/atlas-tool-view'
+
 import {
   EAuthor,
   EEntryKind,
@@ -61,7 +63,7 @@ export function toolsAboveThoughts(entries: readonly TranscriptEntry[]): Transcr
       continue
     }
 
-    if (entry.kind === EEntryKind.ToolsRan && sinking.length > 0) {
+    if (entry.kind === EEntryKind.ToolsRan && !endsOnPicture(entry.run) && sinking.length > 0) {
       ordered.push(entry)
       continue
     }

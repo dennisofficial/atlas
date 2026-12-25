@@ -14,6 +14,7 @@ import {
   type ContextAttachment,
 } from './tool-attachments'
 import { firstPictureIn, type ToolPicture } from './tool-picture'
+import { imageOf } from './tools/images'
 
 export { attachmentsOf, brokenBy, type ContextAttachment }
 export { firstPictureIn, type ToolPicture }
@@ -181,6 +182,32 @@ function runOf(args: {
   }
 }
 
+const showsPicture = (call: ToolCall | undefined): boolean =>
+  call?.image !== undefined && imageOf(call) !== null
+
+export const endsOnPicture = (run: ToolRun): boolean => showsPicture(run.calls.at(-1))
+
+export const landingCallOf = (run: ToolRun): CallId =>
+  endsOnPicture(run) ? (run.calls.at(-1)?.callId ?? run.openedBy) : run.openedBy
+
+function splitAfterPictures(run: ToolRun): ToolRun[] {
+  const groups: ToolCall[][] = []
+  for (const call of run.calls) {
+    const open = groups.at(-1)
+    if (open === undefined || (showsPicture(open.at(-1)) && !showsPicture(call))) {
+      groups.push([call])
+      continue
+    }
+    open.push(call)
+  }
+  if (groups.length < 2) return [run]
+  return groups.flatMap((calls) => {
+    const first = calls[0]
+    if (first === undefined) return []
+    return [{ key: `tools:${first.callId}`, openedBy: first.callId, calls }]
+  })
+}
+
 export function toolRuns(events: readonly Event[]): ToolRun[] {
   const settles = settlesOf(events)
   const awaiting = awaitingApprovalIn(events)
@@ -204,7 +231,9 @@ export function toolRuns(events: readonly Event[]): ToolRun[] {
     open = true
   }
 
-  return runs.map((seeds) => runOf({ seeds, settles, awaiting, attachments }))
+  return runs.flatMap((seeds) =>
+    splitAfterPictures(runOf({ seeds, settles, awaiting, attachments })),
+  )
 }
 
 const NO_SETTLES: ReadonlyMap<CallId, Settle> = new Map()
