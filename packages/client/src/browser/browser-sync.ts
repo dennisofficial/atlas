@@ -200,7 +200,11 @@ export function createBrowserSync(args: {
   }
 
   const observe: BrowserSync['observe'] = (state) => {
-    if (disposed || !hydrated) return
+    if (disposed) return
+    if (!hydrated) {
+      if (editedWhileLoading) pending = state
+      return
+    }
     queue(state)
   }
 

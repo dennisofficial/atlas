@@ -5,7 +5,6 @@ import { GlobeIcon } from 'lucide-react'
 
 import {
   PreviewBrowser,
-  type PreviewBrowserTab,
   type PreviewPort,
   type Viewport,
 } from '@dltech/atlas-ui/ai/preview-browser'
@@ -24,24 +23,19 @@ import {
   type BrowserTab as HeldBrowserTab,
 } from '@/features/threads/data/preview-browser/browser-model'
 import { liveKeyOf } from '@/features/threads/data/preview-browser/live-tabs'
-import { titleOf } from '@/features/threads/data/preview-browser/tab-title'
 import { usePreviewBrowser } from '@/features/threads/data/preview-browser/use-preview-browser'
-import { previewPortForUrl } from '@/features/threads/data/preview-ports'
 import { useFrameRegistry } from '@/features/threads/panel/preview/frame-registry'
-import { faviconOf } from '@/features/threads/panel/preview/desktop/favicon-cache'
 import { paneTargetIdOf } from '@/features/threads/panel/preview/desktop/pane-target'
-import {
-  usePaneStates,
-  type PaneStateRecord,
-} from '@/features/threads/panel/preview/desktop/pane-state'
+import { usePaneStates } from '@/features/threads/panel/preview/desktop/pane-state'
 import { PreviewTabBody } from '@/features/threads/panel/preview/preview-tab-body'
 import { ETabPage, tabPageOf } from '@/features/threads/panel/preview/tab-page'
 
 import { BrowserControl } from './browser-control'
 import { BrowserFind } from './browser-find'
+import { chromeTabOf, tabTitleOf } from './chrome-tab'
 import { ProfileAddress } from './profile-address'
 import { ProfileSwitcher } from './profile-switcher'
-import type { ProfileControls } from './profile-types'
+import type { BrowserLink, ProfileControls } from './profile-types'
 import { useShellPane } from './browser-shell'
 import { useBrowserCommands } from './use-browser-commands'
 import { useBrowserEscape } from './use-browser-escape'
@@ -49,22 +43,7 @@ import { useBrowserFind } from './use-browser-find'
 import { useBrowserShortcuts } from './use-browser-shortcuts'
 import { useTabFocus } from './use-tab-focus'
 
-export const chromeTabOf = (args: {
-  tab: HeldBrowserTab
-  ports: PreviewPort[]
-  loading: boolean
-  native: PaneStateRecord | undefined
-}): PreviewBrowserTab => {
-  const url = currentUrlOf(args.tab)
-  return {
-    id: args.tab.id,
-    title: titleOf({ url, title: args.tab.title }),
-    url,
-    favicon: faviconOf({ url, native: args.native }),
-    status: previewPortForUrl({ url, ports: args.ports })?.status,
-    loading: args.loading,
-  }
-}
+const NO_VISITS: readonly BrowserLink[] = []
 
 export function BrowserTab(props: {
   sessionId: string
@@ -73,6 +52,7 @@ export function BrowserTab(props: {
   controls?: ProfileControls
 }) {
   const { sessionId, loaded, controls } = props
+  const visits = controls?.history ?? NO_VISITS
   const ports = useMemo(() => [...props.ports], [props.ports])
   const { state, update, syncStatus, retrySync } = usePreviewBrowser(sessionId)
   const { opened, loading } = useFrameRegistry()
@@ -226,7 +206,7 @@ export function BrowserTab(props: {
               key={`${tab.id}|${url}`}
               controls={controls}
               address={isNewTab ? '' : url}
-              title={titleOf({ url, title: tab.title })}
+              title={tabTitleOf({ tab, native, visits })}
               ports={ports}
               inputRef={addressInput}
               onNavigate={commands.navigate}
@@ -239,6 +219,7 @@ export function BrowserTab(props: {
             ports,
             loading: heldTab.id === tab.id ? activeLoading : isLoading(heldTab.id),
             native: stateOf(heldTab.id),
+            visits,
           }),
         )}
         activeId={tab.id}

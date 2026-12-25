@@ -155,6 +155,34 @@ describe('createBrowserSync on the workspace state', () => {
     test.sync.dispose()
   })
 
+  it('saves the title that arrives after an edit made before hydration', async () => {
+    const untitled = workspaceOn(URL_B)
+    const titled = {
+      ...untitled,
+      tabs: untitled.tabs.map((tab) => (tab.id === 'tab-2' ? { ...tab, title: 'Pentests' } : tab)),
+    }
+    const test = harness({ local: workspaceOn(URL_A) })
+    test.sync.change(untitled)
+    test.sync.observe(titled)
+    test.sync.start()
+    test.gets[0]!.resolve(stored(workspaceOn(URL_A)))
+    await settle()
+    test.timer.tick()
+    expect(test.puts.map((put) => put.state)).toEqual([titled])
+    test.sync.dispose()
+  })
+
+  it('never lets an observation alone win over the stored workspace', async () => {
+    const test = harness({ local: workspaceOn(URL_A) })
+    test.sync.observe(workspaceOn(URL_A))
+    test.sync.start()
+    test.gets[0]!.resolve(stored(workspaceOn(URL_B)))
+    await settle()
+    expect(test.applied).toEqual([workspaceOn(URL_B)])
+    expect(test.puts).toHaveLength(0)
+    test.sync.dispose()
+  })
+
   it('stops a flush after one failed write and resends the same state on retry', async () => {
     const test = harness({ local: workspaceOn(URL_A) })
     test.sync.start()

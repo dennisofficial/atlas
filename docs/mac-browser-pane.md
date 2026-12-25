@@ -78,7 +78,9 @@ The browser engine drives tab loading feedback. While loading, Stop replaces Rel
 
 An initial page load has visible loading feedback. Ordinary navigation retains the previous page where Chromium permits it while the tab shows loading. Failed commands retain their destination for Retry; load failures and renderer crashes produce explicit retryable states instead of an indefinite blank panel. Stopping a load is not presented as a load error.
 
-An engine that has not committed its initial or requested navigation does not erase saved history with an empty or stale snapshot. Observed location/title/history updates share the durable queue but do not count as user edits that overwrite an authoritative workspace during hydration.
+An engine that has not committed its initial or requested navigation does not erase saved history with an empty or stale snapshot. Observed location/title/history updates share the durable queue but do not count as user edits that overwrite an authoritative workspace during hydration. An observation that follows an edit made before hydration travels with that edit, so a tab opened in the background is saved with its title.
+
+While a page restores or fails to load, Chromium names it by its address. Such a title never replaces the saved one. A tab saved without a title shows the title of the live page, then the last one in the visit history of the profile, then the path.
 
 ## Keyboard focus
 

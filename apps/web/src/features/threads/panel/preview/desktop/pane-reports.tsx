@@ -9,7 +9,7 @@ import { watchPaneEvents, watchPaneNavigations, watchPaneTitles } from './pane-b
 import { notePaneLocation } from './pane-locations'
 import { appliedPaneState, adoptedPaneTab, closedPaneTab } from './pane-model-sync'
 import { clearPaneOverlay } from './pane-overlay'
-import { applyPaneState, removePaneState } from './pane-state'
+import { applyPaneState, paneStateOf, removePaneState } from './pane-state'
 import { paneTargetOf } from './pane-target'
 
 export function PaneReports() {
@@ -43,6 +43,7 @@ export function PaneReports() {
       host: window,
       onEvent: (event) => {
         if (event.kind === 'state') {
+          const previousUrl = paneStateOf(event.id)?.url
           rememberFavicon(event)
           applyPaneState(event)
           notePaneLocation({ id: event.id, url: event.url })
@@ -51,7 +52,8 @@ export function PaneReports() {
           updatePreviewBrowser({
             threadId: target.threadId,
             observed: true,
-            change: ({ state }) => appliedPaneState({ state, tabId: target.tabId, event }),
+            change: ({ state }) =>
+              appliedPaneState({ state, tabId: target.tabId, event, previousUrl }),
           })
           return
         }
