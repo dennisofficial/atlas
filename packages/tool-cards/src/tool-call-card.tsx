@@ -68,6 +68,15 @@ function DecisionCard({ icon, title }: { icon?: ReactNode; title?: ReactNode }) 
   )
 }
 
+function DiffNote() {
+  return (
+    <span className="inline-flex gap-2">
+      <ToolCall.Stats />
+      <ToolCall.Elapsed />
+    </span>
+  )
+}
+
 export function ToolCallCard({
   view,
   formatter,
@@ -91,6 +100,7 @@ export function ToolCallCard({
   }
 
   const hasDiff = view.detail.diff !== undefined
+  const note = description ?? (hasDiff ? <DiffNote /> : undefined)
   const output =
     showOutput === false
       ? undefined
@@ -112,17 +122,17 @@ export function ToolCallCard({
         <ToolCall.Root
           view={view}
           formatter={formatter}
-          defaultOpen={defaultOpen ?? (view.state === ECallState.Failed || hasDiff)}
+          defaultOpen={defaultOpen ?? view.state === ECallState.Failed}
           open={open}
           onOpenChange={onOpenChange}
           onDecision={onDecision}
         >
           {output === undefined ? (
-            <CallLine icon={icon} title={title} description={description} />
+            <CallLine icon={icon} title={title} description={note} />
           ) : (
             <>
               <ToolCall.Trigger className={TRIGGER}>
-                <CallLine icon={icon} title={title} description={description} />
+                <CallLine icon={icon} title={title} description={note} />
                 <TraceIcon className="transition-transform group-aria-expanded/trace:rotate-90">
                   <ChevronRightIcon />
                 </TraceIcon>

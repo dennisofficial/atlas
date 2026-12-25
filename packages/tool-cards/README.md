@@ -28,7 +28,7 @@ Atlas Cloud's styled tool-call cards. It draws the headless `@dltech/atlas-tool-
 
 ### Draw a call
 
-- `ToolCallCard({ view, formatter?, onDecision?, defaultOpen?, open?, onOpenChange?, icon?, title?, description?, body?, outputText?, showOutput? })`: one call. Running shows the shimmer, a failed call or a call with a diff opens by default, an approval renders the confirmation card and calls `onDecision`, and output, if any, opens under the trigger.
+- `ToolCallCard({ view, formatter?, onDecision?, defaultOpen?, open?, onOpenChange?, icon?, title?, description?, body?, outputText?, showOutput? })`: one call. Running shows the shimmer, a failed call opens by default, a call with a diff stays closed and shows its added and removed lines (pass `defaultOpen` to open it), an approval renders the confirmation card and calls `onDecision`, and output, if any, opens under the trigger.
 - `ToolCallLine({ view, formatter?, icon?, title?, description?, status?, defaultOpen?, onDecision? })`: the bare line, for a surface that wraps it in its own button.
 - `ToolEditCard({ view, formatter?, defaultOpen?, onDecision?, icon?, title?, description?, status?, body? })`: an edit line with its diff under it.
 - `ToolOutput({ view, text?, wrap? })`: the body in a `CodeBlock`; `text` replaces the view's lines.

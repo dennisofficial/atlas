@@ -135,13 +135,10 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   )
   const label = tailOfPath({ path: said, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
-  const shows =
-    view.detail.kind === EDetail.Diff ||
-    view.detail.kind === EDetail.Created ||
-    view.detail.kind === EDetail.Image ||
-    props.opened.has(call.callId)
-  const dictating =
-    running && (view.detail.kind === EDetail.Created || view.detail.kind === EDetail.Terminal)
+  const opened = props.opened.has(call.callId)
+  const shows = view.detail.kind === EDetail.Image || opened
+  const dictatingFile = running && view.detail.kind === EDetail.Created
+  const dictating = (dictatingFile && opened) || (running && view.detail.kind === EDetail.Terminal)
 
   return (
     <box flexDirection="column" marginBottom={1} width={props.inner} flexShrink={0}>
@@ -157,7 +154,9 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
         <span fg={paint.note} {...region.wash}>{`${' '.repeat(GAP)}${reading.note}`}</span>
         <ElapsedNote call={call} separator={separator} fg={theme.rule} wash={region.wash} />
       </text>
-      {running && !dictating ? <Streaming call={call} inner={props.inner} /> : null}
+      {running && !dictating && !dictatingFile ? (
+        <Streaming call={call} inner={props.inner} />
+      ) : null}
       {running ? null : (
         <Attachments
           calls={[call]}
@@ -192,7 +191,8 @@ export const rowsOf = (segment: Segment, opened: ReadonlySet<string>): number =>
   if (segment.kind === 'merged') return 2 + attachedRows(segment.reads.map((read) => read.call))
   if (segment.kind === 'alone') {
     const extra = attachedRows([segment.read.call])
-    return settled(segment.read.call) ? 2 + extra : 2 + STREAM_TAIL
+    if (settled(segment.read.call)) return 2 + extra
+    return segment.read.view.detail.kind === EDetail.Created ? 2 : 2 + STREAM_TAIL
   }
   if (segment.reads.some((read) => !settled(read.call))) return 2 + STREAM_TAIL
   const listed = segment.reads.length + attachedRows(segment.reads.map((read) => read.call))

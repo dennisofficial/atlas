@@ -68,7 +68,7 @@ export function Row({ view }: { view: ToolView }) {
 }
 ```
 
-The card picks the state from the view. A failed call opens by default. An edit opens its diff. An approval shows the confirmation card with Approve and Deny, and `onDecision` receives the exact approval the view holds.
+The card picks the state from the view. A failed call opens by default. An edit stays closed and shows how many lines it added and removed; click it to read the diff, or pass `defaultOpen` to start it open. An approval shows the confirmation card with Approve and Deny, and `onDecision` receives the exact approval the view holds.
 
 Every card file starts with `'use client'`. Render the cards from a server component; keep your formatter and your `onDecision` handler inside a client component, because functions cannot cross the server-to-client boundary.
 
@@ -157,4 +157,4 @@ The cards work with both shadcn bases, `base-nova` (Base UI) and `radix-nova` (R
 
 ## Check
 
-Run your typecheck and open the page. A failed call opens, a running call shimmers, an approval answers, and an edit shows its diff. If a class is missing, confirm that Tailwind v4 is installed and that the diff variables reached your global CSS.
+Run your typecheck and open the page. A failed call opens, a running call shimmers, an approval answers, and an edit shows its diff when you click it. If a class is missing, confirm that Tailwind v4 is installed and that the diff variables reached your global CSS.

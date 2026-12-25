@@ -200,21 +200,22 @@ describe('a run of tool calls in the transcript', () => {
     expect(mixed.split('\n').filter((row) => row.includes(BULLET))).toHaveLength(2)
   })
 
-  it('shows a change and its diff without being asked', async () => {
-    const frame = await frameOf(
-      runOf([
-        call({
-          name: 'edit',
-          output: {
-            path: `${CWD}/src/a.ts`,
-            diff: '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,2 @@\n one\n+const two = 2\n',
-          },
-        }),
-      ]),
-    )
+  it('keeps the diff of a change closed until its row is opened', async () => {
+    const edited = call({
+      name: 'edit',
+      output: {
+        path: `${CWD}/src/a.ts`,
+        diff: '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,2 @@\n one\n+const two = 2\n',
+      },
+    })
+    const run = runOf([edited])
 
-    expect(frame).toContain('Edited src/a.ts')
-    expect(frame).toContain('const two = 2')
+    const shut = await frameOf(run)
+    expect(shut).toContain('Edited src/a.ts')
+    expect(shut).toContain('+1 −0')
+    expect(shut).not.toContain('const two = 2')
+
+    expect(await frameOf(run, new Set([edited.callId]))).toContain('const two = 2')
   })
 
   it('labels each call by the directory it ran in, though the run moved mid-way', async () => {
@@ -246,7 +247,13 @@ describe('a run of tool calls in the transcript', () => {
           diff: `--- a/src/a.ts\n+++ b/src/a.ts\n@@ -${at},1 +${at},1 @@\n-before\n+${marker}\n`,
         },
       })
-    const frame = await frameOf(runOf([pass('newRef', 10), pass('newTarget', 20)]), undefined, TALL)
+    const run = runOf([pass('newRef', 10), pass('newTarget', 20)])
+    const shut = await frameOf(run, undefined, TALL)
+    expect(shut).toContain('+2 −2')
+    expect(shut).not.toContain('newRef')
+    expect(shut).not.toContain('newTarget')
+
+    const frame = await frameOf(run, new Set([run.openedBy]), TALL)
 
     expect(frame.split('\n').filter((row) => row.includes('Edited src/a.ts'))).toHaveLength(1)
     expect(frame).toContain('+2 −2')
@@ -275,40 +282,41 @@ describe('a run of tool calls in the transcript', () => {
     expect(frame).toContain('Edited src/b.ts')
   })
 
-  it('shows a created file in the panel a diff would have taken, without the diff colours', async () => {
-    const frame = await frameOf(
-      runOf([
-        call({
-          name: 'write',
-          input: {
-            path: `${CWD}/src/new.ts`,
-            content: 'export const two = 2\nexport const three = 3\n',
-          },
-          output: { path: `${CWD}/src/new.ts`, created: true, bytes: 44 },
-        }),
-      ]),
-    )
+  it('opens a created file in the panel a diff would have taken, without the diff colours', async () => {
+    const wrote = call({
+      name: 'write',
+      input: {
+        path: `${CWD}/src/new.ts`,
+        content: 'export const two = 2\nexport const three = 3\n',
+      },
+      output: { path: `${CWD}/src/new.ts`, created: true, bytes: 44 },
+    })
+    const run = runOf([wrote])
 
-    expect(frame).toContain('Created src/new.ts')
+    const shut = await frameOf(run)
+    expect(shut).toContain('Created src/new.ts')
+    expect(shut).not.toContain('export const three = 3')
+
+    const frame = await frameOf(run, new Set([wrote.callId]))
     expect(frame).toContain('export const three = 3')
     expect(frame).toContain('2 lines')
     // Nothing is signed: every line of a new file is new, so the `+` column would say it of all of them.
     expect(frame).not.toContain('+ export')
   })
 
-  it('shows the file as it is being dictated, before the write has run', async () => {
-    const frame = await frameOf(
-      runOf([
-        call({
-          name: 'write',
-          state: ECallState.Pending,
-          input: { path: `${CWD}/src/new.ts`, content: 'export const two = 2\nexport const th' },
-        }),
-      ]),
-    )
+  it('shows the file as it is being dictated only once its row is opened', async () => {
+    const writing = call({
+      name: 'write',
+      state: ECallState.Pending,
+      input: { path: `${CWD}/src/new.ts`, content: 'export const two = 2\nexport const th' },
+    })
+    const run = runOf([writing])
 
-    expect(frame).toContain('Writing src/new.ts')
-    expect(frame).toContain('export const th')
+    const shut = await frameOf(run)
+    expect(shut).toContain('Writing src/new.ts')
+    expect(shut).not.toContain('export const th')
+
+    expect(await frameOf(run, new Set([writing.callId]))).toContain('export const th')
   })
 
   it('says nothing extra when a write reported no content to show', async () => {
@@ -325,19 +333,19 @@ describe('a run of tool calls in the transcript', () => {
     expect(frame).toContain('Created src/new.ts')
   })
 
-  it('shows an edit’s replacement text as it is dictated, before the edit has run', async () => {
-    const frame = await frameOf(
-      runOf([
-        call({
-          name: 'edit',
-          state: ECallState.Pending,
-          input: { path: `${CWD}/src/a.ts`, oldString: 'const one = 1', newString: 'const two' },
-        }),
-      ]),
-    )
+  it('shows an edit’s replacement text as it is dictated only once its row is opened', async () => {
+    const editing = call({
+      name: 'edit',
+      state: ECallState.Pending,
+      input: { path: `${CWD}/src/a.ts`, oldString: 'const one = 1', newString: 'const two' },
+    })
+    const run = runOf([editing])
 
-    expect(frame).toContain('Editing src/a.ts')
-    expect(frame).toContain('const two')
+    const shut = await frameOf(run)
+    expect(shut).toContain('Editing src/a.ts')
+    expect(shut).not.toContain('const two')
+
+    expect(await frameOf(run, new Set([editing.callId]))).toContain('const two')
   })
 
   it('draws an opened command as a terminal — the command above what it printed', async () => {
@@ -751,11 +759,11 @@ describe('a run of tool calls in the transcript', () => {
     })
     const run = runOf([wrote])
 
-    const shut = await frameOf(run, undefined, TALL)
+    const shut = await frameOf(run, new Set([wrote.callId]), TALL)
     expect(shut).toContain('… +4 more')
     expect(shut).not.toContain('line 24')
 
-    const open = await frameOf(run, new Set([`more:${wrote.callId}`]), TALL)
+    const open = await frameOf(run, new Set([wrote.callId, `more:${wrote.callId}`]), TALL)
     expect(open).toContain('line 24')
     expect(open).toContain('… show less')
   })
@@ -778,7 +786,7 @@ describe('a run of tool calls in the transcript', () => {
     expect(open).toContain('… show less')
   })
 
-  it('opens the rest of a created file when the count itself is clicked', async () => {
+  it('opens a created file from its row, then the rest of it from the count', async () => {
     const numbered = Array.from({ length: 24 }, (_unused, index) => `line ${index + 1}`)
     const wrote = call({
       name: 'write',
@@ -792,6 +800,16 @@ describe('a run of tool calls in the transcript', () => {
     await setup.flush()
 
     try {
+      const head = setup.captureCharFrame().split('\n')
+      expect(head.join('\n')).not.toContain('line 1')
+      await act(async () => {
+        await setup.mockMouse.click(
+          4,
+          head.findIndex((line) => line.includes('Created spec.md')),
+        )
+      })
+      await setup.flush()
+
       const lines = setup.captureCharFrame().split('\n')
       const row = lines.findIndex((line) => line.includes('+4 more'))
       const column = lines[row]?.indexOf('…') ?? -1

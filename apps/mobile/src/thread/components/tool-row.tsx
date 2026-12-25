@@ -1,11 +1,5 @@
 import { ToolCall, useToolCall } from '@dltech/atlas-tool-view/react-native'
-import {
-  cloudElapsedOf,
-  cloudTextOf,
-  ECallKind,
-  toolViewOf,
-  type ToolCall as ToolCallInput,
-} from '@dltech/atlas-client/transcript'
+import { ECallKind, type ToolCall as ToolCallInput } from '@dltech/atlas-client/transcript'
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import {
   EFontFamily,
@@ -37,6 +31,7 @@ import { TranscriptMcpMark } from './mcp-icons'
 import { AgentOpenLink } from './agent-open-link'
 import { ChangeBody } from './change-body'
 import { changeOf, pathOf } from './change-rows'
+import { toolRowModelOf } from './tool-row-model'
 import { agentIdOfSpawnCall } from '../session/agent-links'
 
 const OUTPUT_MAX_HEIGHT = 240
@@ -71,18 +66,11 @@ export const ToolRowView = ({
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
-  const view = toolViewOf({ call, cwd: call.cwd ?? '' })
-  const text = cloudTextOf(view)
-  const { failed, mcp } = view
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
-  const output = call.liveOutput ?? call.modelText
-  const hasOutput = change === undefined && output.length > 0
+  const { view, title, description, output, canOpen, startsOpen } = toolRowModelOf({ call, change })
+  const { failed, mcp } = view
   const Glyph = ICON_OF_KIND[view.kind]
-  const elapsed = cloudElapsedOf(view) ?? ''
-  const waiting = view.waiting === true
-  const running = view.live && !waiting
-  const settledNote = elapsed.length > 0 ? elapsed : change === undefined ? text.note : ''
-  const description = waiting ? 'Waiting' : settledNote
+  const running = view.live && view.waiting !== true
   const status = failed ? ETraceStatus.Error : running ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)
   const handleOpenAgent =
@@ -94,12 +82,11 @@ export const ToolRowView = ({
   ) : (
     <Glyph size={16} color={failed ? theme.destructive : theme.mutedForeground} />
   )
-  const title = text.line
 
   return (
     <Trace>
-      <ToolCall.Root view={view} defaultOpen={failed && hasOutput}>
-        {hasOutput ? (
+      <ToolCall.Root view={view} defaultOpen={startsOpen}>
+        {canOpen ? (
           <>
             <ToolCall.Trigger hitSlop={{ top: space(3), bottom: space(3) }}>
               <TraceLine
@@ -114,26 +101,29 @@ export const ToolRowView = ({
                 }
               />
             </ToolCall.Trigger>
-            <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
-              <ScrollView
-                scrollsToTop={false}
-                nestedScrollEnabled
-                style={[styles.output, { backgroundColor: theme.muted }]}
-                contentContainerStyle={styles.outputContent}
-              >
-                <Text size={ETextRole.Xs} family={EFontFamily.Mono} leading={1.625} selectable>
-                  {output}
-                </Text>
-              </ScrollView>
-            </ToolCall.Content>
+            {change === undefined ? (
+              <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
+                <ScrollView
+                  scrollsToTop={false}
+                  nestedScrollEnabled
+                  style={[styles.output, { backgroundColor: theme.muted }]}
+                  contentContainerStyle={styles.outputContent}
+                >
+                  <Text size={ETextRole.Xs} family={EFontFamily.Mono} leading={1.625} selectable>
+                    {output}
+                  </Text>
+                </ScrollView>
+              </ToolCall.Content>
+            ) : (
+              <ToolCall.Content style={styles.change}>
+                <ChangeBody body={change} path={pathOf({ call, cwd: call.cwd ?? '' })} />
+              </ToolCall.Content>
+            )}
           </>
         ) : (
           <TraceLine icon={icon} title={title} description={description} status={status} />
         )}
       </ToolCall.Root>
-      {change === undefined ? null : (
-        <ChangeBody body={change} path={pathOf({ call, cwd: call.cwd ?? '' })} />
-      )}
       {handleOpenAgent === undefined ? null : <AgentOpenLink onPress={handleOpenAgent} />}
     </Trace>
   )
@@ -145,6 +135,9 @@ const styles = StyleSheet.create({
     maxHeight: OUTPUT_MAX_HEIGHT,
     paddingHorizontal: space(2),
     paddingVertical: space(2),
+  },
+  change: {
+    marginTop: space(2),
   },
   outputContent: {
     flexGrow: 0,
