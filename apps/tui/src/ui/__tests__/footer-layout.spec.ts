@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EContextTone, EEffort, EMeterBand } from '@dltech/atlas-core'
+import { EContextTone, EEffort } from '@dltech/atlas-core'
 
 import { EFooterItemReach, type FooterItem } from '../footer-item'
 import {
@@ -8,28 +8,19 @@ import {
   footerLayout,
   instrumentCells,
   readouts,
-  UNMEASURED_CONTEXT,
   UNMEASURED_READING,
   type FooterLayout,
 } from '../footer-layout'
 
 const MODEL = 'haiku-4-5'
 
-const METERS = [
-  { label: '5h', band: EMeterBand.Normal, text: '34%' },
-  { label: 'wk', band: EMeterBand.Normal, text: '61%' },
-] as const
-
 const at = (width: number): FooterLayout =>
   footerLayout({
     width,
     model: MODEL,
     effort: EEffort.Medium,
-    context: { percent: 62, tokensUsed: 124_000, meters: METERS, tone: EContextTone.Neutral },
+    context: { percent: 62, tokensUsed: 124_000, tone: EContextTone.Neutral },
   })
-
-const meterLabels = (layout: FooterLayout): readonly string[] =>
-  (layout.instruments.context?.meters ?? []).map((meter) => meter.label)
 
 const innerOf = (width: number): number => Math.max(0, width - FOOTER_GUTTER * 2)
 
@@ -43,23 +34,20 @@ const widthWhereLost = (present: (layout: FooterLayout) => boolean): number => {
 const hasTail = (layout: FooterLayout): boolean =>
   layout.instruments.context?.text.includes('124.0k') === true
 
-const hasWeekly = (layout: FooterLayout): boolean => meterLabels(layout).includes('wk')
-
-const hasSession = (layout: FooterLayout): boolean => meterLabels(layout).includes('5h')
-
 const hasEffort = (layout: FooterLayout): boolean => layout.instruments.effort !== null
 
 const hasModel = (layout: FooterLayout): boolean => layout.instruments.model !== null
 
 describe('footerLayout at ease', () => {
   it('shows model, effort and the read-out when the terminal is wide', () => {
-    expect(at(200).instruments).toEqual({
+    const { model, effort, items, context, rows } = at(200).instruments
+    expect({ model, effort, items, rows }).toEqual({
       model: MODEL,
       effort: 'med',
       items: [],
-      context: { full: true, text: '124.0k 62%', meters: METERS },
       rows: 1,
     })
+    expect(context?.text).toBe('124.0k 62%')
   })
 
   it('rides the fast bolt on the effort segment, so the two drop together', () => {
@@ -87,11 +75,7 @@ describe('footerLayout at ease', () => {
       effort: EEffort.Medium,
       context: { percent: 86, tone: EContextTone.Warning },
     })
-    expect(layout.instruments.context).toEqual({
-      full: true,
-      text: 'context 86% — /rotate to rotate',
-      meters: [],
-    })
+    expect(layout.instruments.context?.text).toBe('context 86% — /rotate to rotate')
   })
 
   it('keeps a high percent quiet while the tone is neutral', () => {
@@ -121,47 +105,9 @@ describe('footerLayout at ease', () => {
   })
 })
 
-describe('footerLayout meters', () => {
-  it('sheds the weekly window before the session one', () => {
-    expect(meterLabels(at(widthWhereLost(hasWeekly)))).toEqual(['5h'])
-  })
-
-  it('carries no meters when it was given none', () => {
-    const layout = footerLayout({
-      width: 200,
-      model: MODEL,
-      context: { percent: 62, tokensUsed: 124_000, tone: EContextTone.Neutral },
-    })
-    expect(layout.instruments.context).toEqual({
-      full: true,
-      text: '124.0k 62%',
-      meters: [],
-    })
-  })
-
-  it('still reports the windows when the context window is the thing under pressure', () => {
-    const warned = footerLayout({
-      width: 200,
-      model: MODEL,
-      effort: EEffort.Medium,
-      context: { percent: 86, meters: METERS, tone: EContextTone.Warning },
-    })
-    expect(warned.instruments.context?.text).toBe('context 86% — /rotate to rotate')
-    expect(meterLabels(warned)).toEqual(['5h', 'wk'])
-  })
-})
-
 describe('footerLayout under pressure', () => {
-  it('drops in order: weekly, session, the tail, effort, then the model', () => {
-    const order = [
-      widthWhereLost(hasWeekly),
-      widthWhereLost(hasSession),
-      widthWhereLost(hasTail),
-      widthWhereLost(hasEffort),
-      widthWhereLost(hasModel),
-    ]
-    expect(order).toEqual([...order].sort((left, right) => right - left))
-    expect(new Set(order).size).toBe(order.length)
+  it('drops the tail, then effort, then the model, each at the width that no longer fits it', () => {
+    expect([hasTail, hasEffort, hasModel].map(widthWhereLost)).toEqual([24, 17, 13])
   })
 
   it('drops the bolt with the effort it rides on', () => {
@@ -171,7 +117,7 @@ describe('footerLayout under pressure', () => {
         model: MODEL,
         effort: EEffort.Medium,
         fast: true,
-        context: { percent: 62, tokensUsed: 124_000, meters: METERS, tone: EContextTone.Neutral },
+        context: { percent: 62, tokensUsed: 124_000, tone: EContextTone.Neutral },
       })
     for (const width of WIDTHS) {
       const effort = fastAt(width).instruments.effort
@@ -218,23 +164,25 @@ describe('footerLayout under pressure', () => {
     expect(at(4).instrumentCells).toBe(0)
   })
 
-  it('keeps the warning sentence after every other instrument has left', () => {
+  it('keeps the warning sentence after the facts have left, then shortens it rung by rung', () => {
     const warned = (width: number): FooterLayout =>
       footerLayout({
         width,
         model: MODEL,
         effort: EEffort.Medium,
-        context: { percent: 86, tone: EContextTone.Danger },
+        context: { percent: 86, tokensUsed: 172_000, tone: EContextTone.Danger },
       })
-    const spelled = (layout: FooterLayout): boolean =>
-      layout.instruments.context?.text.includes('/rotate to rotate') === true
-    for (let width = 200; width >= 40; width -= 1) {
-      const layout = warned(width)
-      if (!spelled(layout)) {
-        expect(layout.instruments.model).toBeNull()
-        expect(layout.instruments.effort).toBeNull()
-        break
-      }
+    const forms = [
+      'context 172.0k 86% — /rotate to rotate',
+      'context 172.0k 86%',
+      '172.0k 86%',
+      '86%',
+    ]
+    for (const form of forms) {
+      const { instruments } = warned(form.length + FOOTER_GUTTER * 2)
+      expect(instruments.context?.text).toBe(form)
+      expect(instruments.model).toBeNull()
+      expect(instruments.effort).toBeNull()
     }
   })
 })
@@ -258,7 +206,7 @@ const withItems = (width: number): FooterLayout =>
     model: MODEL,
     effort: EEffort.Medium,
     items: PILLS,
-    context: { percent: 62, tokensUsed: 124_000, meters: METERS, tone: EContextTone.Neutral },
+    context: { percent: 62, tokensUsed: 124_000, tone: EContextTone.Neutral },
   })
 
 const itemIds = (layout: FooterLayout): readonly string[] =>
@@ -276,22 +224,23 @@ describe('footerLayout carrying items', () => {
   })
 
   it('keeps everything on one row while the row fits it all', () => {
-    expect(withItems(55).instruments.rows).toBe(1)
-    expect(itemIds(withItems(55))).toEqual(['pr', 'shells'])
+    expect(withItems(41).instruments.rows).toBe(1)
+    expect(itemIds(withItems(41))).toEqual(['pr', 'shells'])
   })
 
   it('wraps the pills beneath the facts and the read-out the moment one row runs out', () => {
-    const wrapped = withItems(54)
+    const wrapped = withItems(40)
     expect(wrapped.instruments.rows).toBe(2)
     expect(itemIds(wrapped)).toEqual(['pr', 'shells'])
-    expect(meterLabels(wrapped)).toEqual(['5h', 'wk'])
+    expect(wrapped.instruments.context?.text).toBe('124.0k 62%')
   })
 
-  it('sheds the weekly meter on the head row before the session one, pills untouched', () => {
-    const squeezed = withItems(32)
+  it('shortens the read-out on the head row first, pills untouched', () => {
+    expect(withItems(25).instruments.context?.text).toBe('124.0k 62%')
+    const squeezed = withItems(24)
     expect(squeezed.instruments.rows).toBe(2)
     expect(itemIds(squeezed)).toEqual(['pr', 'shells'])
-    expect(meterLabels(squeezed)).toEqual(['5h'])
+    expect(squeezed.instruments.context?.text).toBe('62%')
   })
 
   it('keeps every pill until the head row itself runs out of room', () => {
@@ -365,45 +314,24 @@ describe('footerLayout carrying items', () => {
   })
 })
 
-describe('a context window nothing measured', () => {
-  it('says the slot is unknown rather than reading zero', () => {
-    const forms = readouts({ percent: 0, measured: false, meters: [], tone: EContextTone.Unknown })
-    for (const form of forms) expect(form.text).toContain(UNMEASURED_CONTEXT)
-    expect(forms.some((form) => form.text.includes('0%'))).toBe(false)
+describe('a context window no call has reported on', () => {
+  const unread = { percent: null, tone: EContextTone.Unknown } as const
+
+  it('shows an em dash rather than reading zero', () => {
+    const forms = readouts(unread)
+    expect(forms.length).toBeGreaterThan(0)
+    for (const form of forms) expect(form.text).toBe(UNMEASURED_READING)
   })
 
-  it('outranks the model and the effort, the way a warning does', () => {
+  it('keeps the em dash after the model and the effort have left', () => {
     const laid = footerLayout({
-      width: 40,
+      width: FOOTER_GUTTER * 2 + UNMEASURED_READING.length,
       model: MODEL,
       effort: EEffort.Medium,
-      context: { percent: 0, measured: false, meters: [], tone: EContextTone.Unknown },
+      context: unread,
     })
-    expect(laid.instruments.context?.text).toContain(UNMEASURED_CONTEXT)
-  })
-
-  it('keeps a form narrow enough to survive a cramped row', () => {
-    const laid = footerLayout({
-      width: FOOTER_GUTTER * 2 + UNMEASURED_CONTEXT.length,
-      model: MODEL,
-      context: { percent: 0, measured: false, meters: [], tone: EContextTone.Unknown },
-    })
-    expect(laid.instruments.context?.text).toBe(UNMEASURED_CONTEXT)
-    expect(laid.instrumentCells).toBeLessThanOrEqual(UNMEASURED_CONTEXT.length)
-  })
-
-  it('leaves an ordinary reading alone', () => {
-    const forms = readouts({
-      percent: 42,
-      tokensUsed: 1200,
-      meters: [],
-      tone: EContextTone.Neutral,
-    })
-    for (const form of forms) expect(form.text).not.toContain(UNMEASURED_CONTEXT)
-  })
-
-  it('shows an em dash while no call has reported usage', () => {
-    const forms = readouts({ percent: null, meters: [], tone: EContextTone.Unknown })
-    for (const form of forms) expect(form.text).toBe(UNMEASURED_READING)
+    expect(laid.instruments.context?.text).toBe(UNMEASURED_READING)
+    expect(laid.instruments.model).toBeNull()
+    expect(laid.instrumentCells).toBe(1)
   })
 })

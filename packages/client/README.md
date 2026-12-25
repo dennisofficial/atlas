@@ -525,7 +525,7 @@ The headless client library that web, the TUI and the mobile app share.
   `workSummaryOf(steps)` reads `WorkStep` items by `EWorkStep`. The `WorkSegmentSummary` names at most two action groups in order of first use.
   Edits and commands have priority, then reads, searches, web, browser and other tools. The remaining count includes each omitted call.
 - Reads and edits count distinct paths and each call without a path. Thoughts alone give `Thought`.
-  `live` names the last active tool or a live thought. Pass the count of failed calls, including commands with nonzero exits, to `failuresLabelOf`.
+  `live` names the last open call that does not wait for an earlier call, or a live thought. Pass the count of failed calls, including commands with nonzero exits, to `failuresLabelOf`.
 - `podStartFactsOf(status)` preserves `agent37Status`, as a `PodStartFacts`. `wakeRowViewOf({ entry, latest, pod, now })` supplies the `EWakeRowTone` and `EWakeRowAction`.
   Only a live failure changes the latest open row to `POD_START_FAILED_TITLE`. A timer never fails it.
   `podStartFailedBodyOf(reason)` includes `POD_FILES_SAFE`. Setup and other generic failures use the recorded reason.

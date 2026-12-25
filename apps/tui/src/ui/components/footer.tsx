@@ -5,7 +5,6 @@ import type { FooterItem } from '../footer-item'
 import {
   FOOTER_GUTTER,
   footerLayout,
-  isMeasured,
   type FooterContext,
   type FooterEffort,
   type FooterInstruments,
@@ -14,9 +13,7 @@ import {
 } from '../footer-layout'
 import type { FooterStripState } from '../footer-strip'
 import { useAppearance } from '../hooks/use-appearance'
-import { meterTone } from '../meter-tone'
 import { theme } from '../theme'
-import type { FooterMeter } from '../usage-meters'
 import { FooterStrip } from './footer-strip'
 import { Spans, type Span } from './spans'
 
@@ -28,22 +25,9 @@ function separated(groups: readonly (readonly Span[])[]): Span[] {
     .flatMap((group, index) => [...(index === 0 ? [] : [{ text: ' ' }]), ...group])
 }
 
-function meterSpans(meters: readonly FooterMeter[]): Span[] {
-  return meters.flatMap((meter) => [
-    { text: ' ' },
-    { text: `${meter.label} `, fg: theme.rule },
-    { text: meter.text, fg: meterTone(meter.band) },
-  ])
-}
-
 function readoutSpans(args: { readout: FooterReadout; context: FooterContext }): Span[] {
-  const fg =
-    args.context.percent === null
-      ? theme.meta
-      : isMeasured(args.context)
-        ? contextToneColorOf(args.context.tone)
-        : theme.warn
-  return [{ text: args.readout.text, fg }, ...meterSpans(args.readout.meters)]
+  const fg = args.context.percent === null ? theme.meta : contextToneColorOf(args.context.tone)
+  return [{ text: args.readout.text, fg }]
 }
 
 function factSpans(args: { instruments: FooterInstruments }): Span[][] {
