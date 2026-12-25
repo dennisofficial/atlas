@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { JsonRpcMessage, MacClientFrame } from '@dltech/atlas-protocol/mac-link'
 
-import { openBrowserChannel } from '../browser-channel'
+import { openBrowserChannel, UNREADABLE_RESULT } from '../browser-channel'
 
 const SESSION = 's1'
 
@@ -242,6 +242,19 @@ describe('openBrowserChannel', () => {
         id: 'call-8',
         result: { ok: false, message: 'That browser call is already running' },
       },
+    })
+  })
+
+  test('says the answer was unreadable when it cannot parse the result', async () => {
+    const stream = streaming()
+    const h = await harness({ fetch: stream.fetch })
+    h.channel.send(request('call-10'))
+    await waitFor(() => stream.reached())
+    stream.push({ result: { ok: true, message: 'Clicked', unexpected: ['a'] } })
+    stream.end()
+    await waitFor(() => h.frames.length === 1)
+    expect(h.frames[0]).toMatchObject({
+      message: { id: 'call-10', result: { ok: false, message: UNREADABLE_RESULT } },
     })
   })
 

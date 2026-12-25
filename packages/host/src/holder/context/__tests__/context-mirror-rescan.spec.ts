@@ -1,17 +1,130 @@
 import { describe, expect, it } from 'bun:test'
 
-import { fakeFs, putFile, removeFile, rig, ROOT, rowsOf } from './context-mirror-rig'
+import { ESpan } from '@dltech/atlas-observability'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
+
+import {
+  bytesOf,
+  fakeFs,
+  putFile,
+  removeFile,
+  rig,
+  ROOT,
+  rowsOf,
+  settle,
+  until,
+} from './context-mirror-rig'
+
+const LATENCY_MS = 20
+
+const manyFiles = (count: number) => {
+  const fs = fakeFs()
+  for (let index = 0; index < count; index += 1) {
+    putFile({ fs, path: `file-${index}.md`, bytes: bytesOf(`text ${index}`) })
+  }
+  return fs
+}
 
 describe('ContextMirror publishing', () => {
-  it('stores each file before it indexes the next one', async () => {
-    const fs = fakeFs()
-    putFile({ fs, path: 'a.md', text: 'one' })
-    putFile({ fs, path: 'b.md', text: 'two' })
+  it('indexes each file only after its own bytes are stored', async () => {
+    const fs = manyFiles(12)
     const { mirror, order } = await rig({ fs })
 
     await mirror.rescanNow()
 
-    expect(interleaved(order)).toEqual(['store', 'upsert', 'store', 'upsert'])
+    const upserts = order.filter((entry) => entry.startsWith('upsert:'))
+    expect(upserts).toHaveLength(12)
+    for (const upsert of upserts) {
+      const path = upsert.slice('upsert:'.length)
+      const stored = order.indexOf(`put:${path}`)
+      expect(stored).toBeGreaterThanOrEqual(0)
+      expect(stored).toBeLessThan(order.indexOf(upsert))
+    }
+  })
+
+  it('uploads several files at once and commits at most two at a time', async () => {
+    const fs = manyFiles(24)
+    fs.latencyMs = LATENCY_MS
+    const context = await rig({ fs, commitMs: LATENCY_MS })
+
+    await context.mirror.rescanNow()
+
+    expect(await rowsOf({ plane: context.plane })).toHaveLength(24)
+    expect(context.peaks.digests).toBeGreaterThan(2)
+    expect(context.peaks.digests).toBeLessThanOrEqual(8)
+    expect(context.peaks.commits).toBe(2)
+  })
+
+  it('publishes shallow files before the files of a deep tree', async () => {
+    const fs = fakeFs()
+    for (let index = 0; index < 20; index += 1) {
+      putFile({ fs, path: `app/node_modules/lib/file-${index}.js`, text: `${index}` })
+    }
+    putFile({ fs, path: 'report.md', text: 'the result' })
+    const { mirror } = await rig({ fs })
+
+    await mirror.rescanNow()
+
+    expect(fs.digests[0]).toBe(`${ROOT}/report.md`)
+  })
+
+  it('records the size and result of each rescan', async () => {
+    const fs = manyFiles(3)
+    const trace = new RecordingTracer()
+    const { mirror } = await rig({ fs, trace })
+    await mirror.rescanNow()
+    removeFile({ fs, path: 'file-0.md' })
+
+    await mirror.rescanNow()
+
+    expect(trace.named(ESpan.ContextMirror).map((span) => span.fields)).toEqual([
+      {
+        files: 3,
+        extra: { 'mirror.changed': 3, 'mirror.removed': 0, 'mirror.capped': false },
+      },
+      {
+        files: 2,
+        extra: { 'mirror.changed': 0, 'mirror.removed': 1, 'mirror.capped': false },
+      },
+    ])
+  })
+
+  it('keeps the bytes of a file when its duplicate changes before its own upload', async () => {
+    const fs = fakeFs()
+    putFile({ fs, path: 'a.md', text: 'same' })
+    putFile({ fs, path: 'b.md', text: 'same' })
+    const { mirror, plane, content } = await rig({ fs })
+    const presign = content.presignPut.bind(content)
+    let presigned = 0
+    content.presignPut = async (args) => {
+      presigned += 1
+      if (presigned > 1) {
+        await until(async () => (await rowsOf({ plane })).length === 1)
+        putFile({ fs, path: 'b.md', text: 'different' })
+      }
+      return presign(args)
+    }
+
+    await mirror.rescanNow()
+
+    const rows = await rowsOf({ plane })
+    expect(rows.map((row) => row.path)).toEqual(['a.md', 'b.md'])
+    for (const row of rows) expect(await content.exists({ hash: row.digest ?? '' })).toBe(true)
+    expect(content.puts).toHaveLength(1)
+  })
+
+  it('stops starting uploads once it is stopped', async () => {
+    const fs = manyFiles(40)
+    fs.latencyMs = LATENCY_MS
+    const { mirror, announces } = await rig({ fs })
+    const rescan = mirror.rescanNow()
+    while (fs.digests.length === 0) await settle(1)
+
+    mirror.quiesce()
+    await rescan
+
+    expect(fs.digests.length).toBeLessThan(40)
+    expect(announces).toEqual([])
   })
 })
 
@@ -64,13 +177,3 @@ describe('ContextMirror removing rows', () => {
     expect((await rowsOf({ plane })).map((row) => row.path)).toEqual(['notes.md'])
   })
 })
-
-const interleaved = (order: readonly string[]): readonly string[] => {
-  const steps: string[] = []
-  for (const entry of order) {
-    const kind = entry.startsWith('upsert:') ? 'upsert' : 'store'
-    if (steps.at(-1) === kind) continue
-    steps.push(kind)
-  }
-  return steps
-}

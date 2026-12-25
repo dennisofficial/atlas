@@ -1,9 +1,24 @@
+import { Sema } from 'async-sema'
+
 import { contextFileKindOf, contextMediaKindOf, contextMimeOf } from '@dltech/atlas-core'
-import type { ContextContentStore, ContextFileWrite, ControlPlane } from '@dltech/atlas-control'
-import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
+import type {
+  ContextContentStore,
+  ContextFileRow,
+  ContextFileWrite,
+  ControlPlane,
+} from '@dltech/atlas-control'
+import {
+  ESpan,
+  logFieldsOf,
+  spanWith,
+  type LogPort,
+  type SpanHandle,
+  type TracePort,
+} from '@dltech/atlas-observability'
 
 import { newKey, type RemoteCalls } from '../../calls/remote-calls'
 import { DaemonFileSystemPort } from '../../calls/ports/filesystem'
+import { pooledMap } from '../crew/pooled-map'
 import {
   contextFilePathOf,
   contextRemovableFrom,
@@ -13,6 +28,8 @@ import {
 
 const WATCH_DEBOUNCE_MS = 1000
 const PRESIGN_PUT_TTL_MS = 15 * 60 * 1000
+const UPLOADS_AT_ONCE = 8
+const COMMIT_TRANSACTIONS_AT_ONCE = 2
 
 export enum EContextMirrorPhase {
   Scan = 'scan',
@@ -29,13 +46,26 @@ export type ContextMirrorArgs = {
   remoteCalls: RemoteCalls
   announce(paths: readonly string[]): Promise<void>
   log?: LogPort | undefined
+  trace?: TracePort | undefined
   now(): number
+}
+
+type StoredFile = { path: string; sha256: string; size: number }
+
+const isStale = (args: { file: ScannedFile; row: ContextFileRow | undefined }): boolean => {
+  const { file, row } = args
+  if (row === undefined || row.size !== file.size || row.mtimeMs !== file.mtimeMs) return true
+  if (row.mime !== contextMimeOf(file.path)) return true
+  const mediaKind = contextMediaKindOf(file.path)
+  return mediaKind !== null && row.kind !== mediaKind
 }
 
 export class ContextMirror {
   private readonly args: ContextMirrorArgs
   private readonly watchId: string
   private readonly files: DaemonFileSystemPort
+  private readonly commits = new Sema(COMMIT_TRANSACTIONS_AT_ONCE)
+  private readonly storing = new Map<string, Promise<void>>()
   private turning: Promise<void> | undefined
   private queued = false
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -105,29 +135,40 @@ export class ContextMirror {
     }, WATCH_DEBOUNCE_MS)
   }
 
-  private async rescan(): Promise<void> {
+  private rescan(): Promise<void> {
+    return spanWith(this.args.trace, {
+      name: ESpan.ContextMirror,
+      root: true,
+      run: (span) => this.rescanWithin(span),
+    })
+  }
+
+  private async rescanWithin(span: SpanHandle): Promise<void> {
     const scan = await scanContextDir({ files: this.files, root: this.args.root })
     const rows = await this.args.plane.listContextFiles({ sessionId: this.args.sessionId })
     const byPath = new Map(rows.map((row) => [row.path, row]))
     const scannedPaths = new Set(scan.files.map((file) => file.path))
-    const changed = scan.files.filter((file) => {
-      const row = byPath.get(file.path)
-      if (row === undefined || row.size !== file.size || row.mtimeMs !== file.mtimeMs) return true
-      if (row.mime !== contextMimeOf(file.path)) return true
-      const mediaKind = contextMediaKindOf(file.path)
-      return mediaKind !== null && row.kind !== mediaKind
-    })
-    const mirrored: string[] = []
-    for (const file of changed) {
-      if (this.stopped) return
-      const path = await this.publish(file)
-      if (path !== undefined) mirrored.push(path)
-    }
+    const changed = scan.files.filter((file) => isStale({ file, row: byPath.get(file.path) }))
     const removed = rows
       .filter(
         (row) => !scannedPaths.has(row.path) && contextRemovableFrom({ scan, path: row.path }),
       )
       .map((row) => row.path)
+    span.set({
+      files: scan.files.length,
+      extra: {
+        'mirror.changed': changed.length,
+        'mirror.removed': removed.length,
+        'mirror.capped': !scan.complete && scan.incompleteDirs.length === 0,
+      },
+    })
+    const published = await pooledMap({
+      items: changed,
+      limit: UPLOADS_AT_ONCE,
+      work: async (file) => (this.stopped ? undefined : this.publish(file)),
+    })
+    if (this.stopped) return
+    const mirrored = published.filter((path) => path !== undefined)
     if (removed.length > 0) {
       await this.args.plane.removeContextFiles({ sessionId: this.args.sessionId, paths: removed })
     }
@@ -145,6 +186,7 @@ export class ContextMirror {
       return undefined
     })
     if (write === undefined) return undefined
+    await this.commits.acquire()
     try {
       const committed = await this.args.plane.commitContextFile({
         sessionId: this.args.sessionId,
@@ -155,22 +197,14 @@ export class ContextMirror {
     } catch (error: unknown) {
       this.fail({ phase: EContextMirrorPhase.Store, path: file.path, error })
       return undefined
+    } finally {
+      this.commits.release()
     }
   }
 
   private async mirror(file: ScannedFile, path: string): Promise<ContextFileWrite> {
     const digest = await this.files.digestFile({ path })
-    if (!(await this.args.content.exists({ hash: digest.sha256 }))) {
-      const url = await this.args.content.presignPut({
-        hash: digest.sha256,
-        ttlMs: PRESIGN_PUT_TTL_MS,
-      })
-      const put = await this.files.putFile({ path, url, size: digest.size })
-      if (put.sha256 !== digest.sha256) {
-        await this.args.content.removing([digest.sha256])
-        throw new Error(`the store kept ${put.sha256} where the file hashes to ${digest.sha256}`)
-      }
-    }
+    await this.storeInTurn({ path, sha256: digest.sha256, size: digest.size })
     return {
       path: file.path,
       digest: digest.sha256,
@@ -179,6 +213,27 @@ export class ContextMirror {
       kind: contextFileKindOf({ path: file.path, head: digest.head }),
       mtimeMs: file.mtimeMs,
     }
+  }
+
+  private async storeInTurn(args: StoredFile): Promise<void> {
+    const { sha256 } = args
+    const previous = this.storing.get(sha256) ?? Promise.resolve()
+    const storing = previous.catch(() => undefined).then(() => this.storeMissing(args))
+    this.storing.set(sha256, storing)
+    try {
+      await storing
+    } finally {
+      if (this.storing.get(sha256) === storing) this.storing.delete(sha256)
+    }
+  }
+
+  private async storeMissing({ path, sha256, size }: StoredFile): Promise<void> {
+    if (await this.args.content.exists({ hash: sha256 })) return
+    const url = await this.args.content.presignPut({ hash: sha256, ttlMs: PRESIGN_PUT_TTL_MS })
+    const put = await this.files.putFile({ path, url, size })
+    if (put.sha256 === sha256) return
+    await this.args.content.removing([sha256])
+    throw new Error(`the store kept ${put.sha256} where the file hashes to ${sha256}`)
   }
 
   private arm(): void {

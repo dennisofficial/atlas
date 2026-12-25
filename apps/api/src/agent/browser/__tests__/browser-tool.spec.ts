@@ -234,7 +234,7 @@ describe('the browser tool', () => {
         source: 'example.com',
         body: 'the presented tab is not tab-1, so the action was not run',
       },
-      spanDetail: { 'browser.action': EBrowserAction.Inspect },
+      spanDetail: { 'browser.action': EBrowserAction.Inspect, 'browser.fault': 'other' },
     })
   })
 

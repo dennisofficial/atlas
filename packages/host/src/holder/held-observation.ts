@@ -81,6 +81,7 @@ const createContextMirror = (args: {
       })
     },
     ...(deps.log === undefined ? {} : { log: deps.log }),
+    trace: args.runtime.trace,
     now: () => deps.timers.now(),
   })
 }

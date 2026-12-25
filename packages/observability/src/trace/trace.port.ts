@@ -23,6 +23,7 @@ export enum ESpan {
   Drain = 'holder.drain',
   Release = 'holder.release',
   ReleasePrepare = 'holder.release.prepare',
+  ContextMirror = 'context.mirror',
   Cleanup = 'holder.cleanup',
   ResourceStatus = 'resource.status',
   ResourceVersions = 'resource.versions',
