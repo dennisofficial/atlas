@@ -491,7 +491,7 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.544,
+      "inputPerMillion": 0.566,
       "outputPerMillion": 2
     },
     "effort": {
@@ -541,7 +541,7 @@
     "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0.9,
-      "outputPerMillion": 2.7
+      "outputPerMillion": 2.1
     }
   },
   {
@@ -931,7 +931,8 @@
     "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
-      "text"
+      "text",
+      "image"
     ],
     "maxOutputTokens": 943718,
     "cost": {
