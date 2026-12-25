@@ -3322,68 +3322,17 @@
     },
     "label": "Kimi K2.6",
     "api": "ai-gateway",
-    "contextWindow": 262000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video"
-    ],
-    "maxOutputTokens": 262000,
-    "cost": {
-      "inputPerMillion": 0.95,
-      "outputPerMillion": 4,
-      "cacheReadPerMillion": 0.16
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "moonshotai/kimi-k2.7-code"
-    },
-    "label": "Kimi K2.7 Code",
-    "api": "ai-gateway",
-    "contextWindow": 256000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf",
-      "video"
-    ],
-    "maxOutputTokens": 32768,
-    "cost": {
-      "inputPerMillion": 0.95,
-      "outputPerMillion": 4,
-      "cacheReadPerMillion": 0.19
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "moonshotai/kimi-k2.7-code-highspeed"
-    },
-    "label": "Kimi K2.7 Code High Speed",
-    "api": "ai-gateway",
     "contextWindow": 262144,
     "imageTier": "standard",
     "inputModalities": [
       "text",
-      "image",
-      "pdf",
-      "video"
+      "image"
     ],
-    "maxOutputTokens": 32768,
+    "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 1.9,
-      "outputPerMillion": 8,
-      "cacheReadPerMillion": 0.38
+      "inputPerMillion": 0.95,
+      "outputPerMillion": 4,
+      "cacheReadPerMillion": 0.19
     },
     "effort": {
       "off": "none",
