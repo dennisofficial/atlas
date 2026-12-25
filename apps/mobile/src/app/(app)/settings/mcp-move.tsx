@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { useAuth } from '../../../auth/auth-provider'
 import { FormMessage } from '../../../settings/form-message'
 import { mcpScopeOfParams, type McpMoveParams } from '../../../settings/mcp/mcp-add-scope'
+import { NoteRow } from '../../../settings/note-row'
 import { ActionRow, Section, StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { useApiResource } from '../../../settings/use-api-resource'
@@ -58,6 +59,11 @@ export default function MoveMcpServerScreen() {
         onRetry={branches.reload}
         failure="Move destinations could not be loaded."
       />
+      {branches.data?.length === 0 ? (
+        <Section>
+          <NoteRow text="There is nowhere to move this server yet. Create a project or a group first." />
+        </Section>
+      ) : null}
       {branches.data?.map((branch) => (
         <Section key={branch.label} title={branch.label}>
           {branch.targets.map((target) => (
