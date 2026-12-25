@@ -82,7 +82,7 @@ consume it. The package ships TypeScript source with no build step.
 
 ### Embed a browser viewport
 
-`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action. `addressInputRef` reaches the address input without an autofocus of its own, so a host focuses and selects it when it chooses. `toolbarExtra` renders between the toolbar and the stage, for a bar a host owns. The module also exports `EPreviewStatus`, `PREVIEW_STATUS_LABEL`, `PreviewPort` and `PreviewBrowserTab`, for the ports and tabs a host lists. `EViewportKind` and the `Viewport` type describe the viewport that the host stores.
+`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action. `addressInputRef` reaches the address input without an autofocus of its own, so a host focuses and selects it when it chooses. `toolbarExtra` renders between the toolbar and the stage, for a bar a host owns. The module also exports `EPreviewStatus`, `PREVIEW_STATUS_LABEL`, `PreviewPort` and `PreviewBrowserTab`, for the ports and tabs a host lists. A tab shows its `favicon` only when its `status` is `Live` or absent. `EViewportKind` and the `Viewport` type describe the viewport that the host stores.
 
 ### Compose an AI pattern
 

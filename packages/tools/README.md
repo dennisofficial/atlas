@@ -1,7 +1,7 @@
 # @dltech/atlas-tools
 
 The workspace tools every agent runs: read, write, edit, multi-edit, glob, grep and bash. Atlas
-Cloud and the SDK use these classes over `FileSystemPort`, `ProcessPort` and `ShellLauncher`.
+Cloud and the SDK compose these classes over the ports that the host supplies.
 
 ## Owns
 
@@ -15,8 +15,9 @@ Cloud and the SDK use these classes over `FileSystemPort`, `ProcessPort` and `Sh
 
 - The tool base class, effects and path claims: `@dltech/atlas-core`.
 - The loop that dispatches a tool: `@dltech/atlas-agent`.
-- Filesystem and process implementations: a host supplies `FileSystemPort`, `ProcessPort` and
-  `ShellLauncher`. The SDK ships local, unprivileged and Vercel Sandbox implementations.
+- Filesystem and process implementations. A host supplies `AgentFileSystemPort` to the file and
+  search tools, `ProcessPort` to grep and bash, and `FileSystemPort` and `ShellLauncher` to bash.
+  The SDK ships local, unprivileged and Vercel Sandbox implementations.
 
 ## Entry points
 

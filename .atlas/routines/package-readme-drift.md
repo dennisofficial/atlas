@@ -134,6 +134,9 @@
 - `plugins/instructions`: "declares no views" holds; the two host views are a separate slot (`src/core/index.ts:8-14`).
 - `plugins/mcp`: `themedIconOf` returns `undefined` only when no variant exists, so "always fills both slots" holds (`src/core/icon-contrast.ts:81-95`).
 - `packages/client`: about 35 row and port types with outside consumers (`ArrivingStep`, `BootStepView`, `McpServerDraft` and the like) stay unlisted (Keep it lean).
+- `packages/wire`: `createBootReporter`, `bootStepsPostSchema`, `foldBootSteps`, `bootAttemptsOf`, `podStatusSchema`, `podResize*Schema` and wire's own `EPodState` have no consumer outside wire; they stay unlisted.
+- `packages/bun-test-shims`: only `stubGlobal` and `unstubAllGlobals` have importers; the other shims stay listed, because each spec can use them.
+- `packages/ui`: the blank `Import` cells under `@dltech/atlas-ui/lib/*` continue that row.
 
 ## Runs
 
@@ -313,3 +316,11 @@
 - Also: client Cloud group wording and row types, instructions nested helpers, mcp `mcpSpecSchema` and `McpServerIcon`, skills `SkillListRow`. Bloat: the second "Chrome stays open" fact (web), the dead-host reason (agent).
 - No drift: core (sampled, all names resolve), control, host, observability, models, model-runtime, plugins/artifacts, services.
 - Possible bugs: `bun-test-incremental run` still fails; bare `/rename` plain `Error`; sdk `engines.node` `>=20`; `@dltech/atlas-artifacts/node` has no caller outside its specs.
+
+### 2026-12-25
+
+- 26 h, 19 commits (left out README-only #3909), 20 changed directories. Rotation: `packages/bun-test-incremental` (no drift), `packages/bun-test-shims` (N is 51). Left `sdk` and `pods` to #3922.
+- #3927 corrects 11 READMEs: tools ports (`AgentFileSystemPort`), tool-cards and client text for a call that waits (#3917), core `latestCheckAttempts` and `pullStateOfSample` (#3906), github fail-fast verdict, model-runtime `card` and `auth`, ui tab `favicon`, mcp `mcpTransportSchema`, wire `/web` contents, shims example.
+- Bloat: the wire boot reporter and pod status exports that nothing imports; `ThreadTx.readOpenCallSeqs` (control).
+- No drift: agent, api-router, db, host, models, tool-view, plugins/artifacts, images, skills.
+- Possible bugs: `bun-test-incremental run`, bare `/rename` and sdk `engines.node` still open; `ToolEditCard` ignores `defaultOpen` and `onDecision`; `fake-timers.ts` in `apps/api/test` and `packages/github` copies the shims.
