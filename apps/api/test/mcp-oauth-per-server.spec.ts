@@ -206,4 +206,38 @@ describe('per-server mcp oauth over real PostgreSQL', () => {
     expect(cleared?.oauthStatus).toBeNull()
     expect(cleared?.oauthGeneration).toBe(2)
   })
+
+  it('a move to the personal layer keeps the grant usable from every project', async () => {
+    await seedUser({ db: database().db, id: ownerId })
+    await seedProject({ id: projectA, ownerUserId: ownerId })
+    await seedProject({ id: projectB, ownerUserId: ownerId })
+    const { store, servers } = services()
+    const from = { scope: EMcpServerScope.Project, projectId: projectA }
+    await servers.put({
+      ...from,
+      userId: ownerId,
+      name: 'posthog',
+      spec: { transport: { kind: EMcpTransportKind.Http, url: SERVER_URL } },
+    })
+    const row = await store.findByName({ projectId: projectA, name: 'posthog' })
+    if (row === null) throw new Error('no server')
+    await store.writeGrant({
+      id: row.id,
+      serverUrl: new URL(SERVER_URL).toString(),
+      sealed: sealedTokens('token-moved'),
+    })
+
+    await servers.move({
+      userId: ownerId,
+      from,
+      to: { scope: EMcpServerScope.Personal },
+      name: 'posthog',
+    })
+
+    for (const projectId of [projectA, projectB]) {
+      expect(
+        await gateway().refresh({ userId: ownerId, projectId, name: 'posthog', url: SERVER_URL }),
+      ).toMatchObject({ ok: true, accessToken: 'token-moved' })
+    }
+  })
 })

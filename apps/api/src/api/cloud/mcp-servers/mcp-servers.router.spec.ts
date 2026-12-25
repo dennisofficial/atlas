@@ -100,6 +100,66 @@ describe('McpServersRouter', () => {
     expect((await servers()).map((row) => row.userId)).toEqual(['user-b'])
   })
 
+  const move = (input: object, token = 'session-a') =>
+    trpcMutate({ app, procedure: 'mcpServers.move', token, input })
+
+  it('moves a project server to the personal layer as the same row, sign-in included', async () => {
+    await createProject({ id: 'prj-1', ownerUserId: 'user-a' })
+    const source = { scope: 'project', projectId: 'prj-1' }
+    await put({
+      name: 'docs',
+      transport: { kind: 'http', url: 'https://a.example.com/mcp' },
+      ...source,
+    }).expect(200)
+    await db.orm.public.McpServer.where({ name: 'docs' }).updateAndCount({
+      oauthServerUrl: 'https://a.example.com/mcp',
+      oauthSealed: 'sealed-grant',
+      oauthStatus: 'active',
+      oauthGeneration: 7,
+    })
+    const [before] = await servers()
+    if (before === undefined) throw new Error('no server')
+
+    await move({ name: 'docs', ...source, target: { scope: 'personal' } }).expect(200)
+
+    expect(await servers()).toEqual([
+      { ...before, userId: 'user-a', projectId: null, updatedAt: expect.any(Date) },
+    ])
+  })
+
+  it('refuses a move onto a taken name and leaves both servers alone', async () => {
+    await createProject({ id: 'prj-1', ownerUserId: 'user-a' })
+    const source = { scope: 'project', projectId: 'prj-1' }
+    await put({ name: 'docs', disabled: true }).expect(200)
+    await put({ name: 'docs', disabled: true, ...source }).expect(200)
+    const before = await servers()
+
+    await move({ name: 'docs', ...source, target: { scope: 'personal' } }).expect(409)
+
+    expect(await servers()).toEqual(before)
+  })
+
+  it('refuses a move of a missing server or into the layer it is already in', async () => {
+    await createProject({ id: 'prj-1', ownerUserId: 'user-a' })
+    const target = { scope: 'project', projectId: 'prj-1' }
+    await move({ name: 'docs', target }).expect(404)
+    await put({ name: 'docs', disabled: true }).expect(200)
+    await move({ name: 'docs', target: { scope: 'personal' } }).expect(400)
+  })
+
+  it('refuses a move from or into a project of another user', async () => {
+    await createProject({ id: 'prj-b', ownerUserId: 'user-b' })
+    const foreign = { scope: 'project', projectId: 'prj-b' }
+    await put({ name: 'mine', disabled: true }).expect(200)
+    await put({ name: 'theirs', disabled: true, ...foreign }, 'session-b').expect(200)
+    const before = await servers()
+
+    await move({ name: 'mine', target: foreign }).expect(404)
+    await move({ name: 'theirs', ...foreign, target: { scope: 'personal' } }).expect(404)
+
+    expect(await servers()).toEqual(before)
+  })
+
   it('requires a session on every procedure', async () => {
     await trpcQuery({ app, procedure: 'mcpServers.list' }).expect(401)
     await trpcMutate({ app, procedure: 'mcpServers.remove', input: { name: 'fs' } }).expect(401)

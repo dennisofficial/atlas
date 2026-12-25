@@ -21,7 +21,9 @@ import {
 } from '@dltech/atlas-ui/components/empty'
 import { Switch } from '@dltech/atlas-ui/components/switch'
 
+import { McpMoveItem } from './mcp-move-item'
 import { McpOauthControl, McpSignOutItem } from './mcp-oauth-control'
+import type { McpMove } from '../data/shared/use-mcp-move'
 import type { McpOauth } from '../data/shared/use-mcp-oauth'
 import type { McpServer } from '../fixtures/settings-mcp'
 import { Mono, SettingsRow } from '../settings-layout'
@@ -30,11 +32,13 @@ export function McpServerList({
   servers,
   onToggle,
   onRemove,
+  move,
   auth,
 }: {
   servers: McpServer[]
   onToggle: (change: { id: string; enabled: boolean }) => void
   onRemove: (id: string) => void
+  move: McpMove
   auth: McpOauth
 }) {
   if (servers.length === 0) {
@@ -92,6 +96,7 @@ export function McpServerList({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-40">
                     <McpSignOutItem server={auth.cloudServer(server.id)} auth={auth} />
+                    <McpMoveItem name={server.id} move={move} />
                     <DropdownMenuItem variant="destructive" onClick={() => onRemove(server.id)}>
                       Remove
                     </DropdownMenuItem>

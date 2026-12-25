@@ -114,7 +114,8 @@ Group entries override user entries, and project entries override group ones.
 
 Values are literal: `${VAR}` is not expanded. Stdio inherits only `PATH`, `HOME`, and its explicit
 `env`. Keep credentials out of repository files. `/mcp signin <name>` handles HTTP OAuth.
-Prefer `mcp-edit` to modify one named server in the chosen layer; inspect its current entry first.
+Prefer `mcp-edit` to modify one named server in the chosen layer (`project`, `group` or `personal`); inspect its current entry first.
+To change a server's layer, use `mcp-edit` with action `move` and `to`: it keeps the OAuth sign-in, and a remove plus an add loses it.
 Enable/disable replace the entry, so supply its transport to preserve it. Restart after config edits;
 `/mcp` reports each server's status, tool count, and layer. Available tools use `mcp__<server>__<tool>`.
 

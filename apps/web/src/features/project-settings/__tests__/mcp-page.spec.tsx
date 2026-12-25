@@ -15,6 +15,8 @@ const WISPR: McpRow = {
   enabled: true,
 }
 
+const noMove = { branches: [], move: async () => {} }
+
 let root: Root | null = null
 let container: HTMLDivElement | null = null
 
@@ -48,7 +50,13 @@ async function render(node: ReactNode): Promise<HTMLDivElement> {
 describe('the project MCP server row', () => {
   it('names the server by its display name above the target line', async () => {
     const view = await render(
-      <ServerRow server={WISPR} onToggle={() => {}} onRemove={() => {}} auth={null} />,
+      <ServerRow
+        server={WISPR}
+        onToggle={() => {}}
+        onRemove={() => {}}
+        move={noMove}
+        auth={null}
+      />,
     )
 
     expect(view.textContent).toContain('Wispr Flow')
@@ -58,7 +66,13 @@ describe('the project MCP server row', () => {
 
   it('labels its controls with the display name', async () => {
     const view = await render(
-      <ServerRow server={WISPR} onToggle={() => {}} onRemove={() => {}} auth={null} />,
+      <ServerRow
+        server={WISPR}
+        onToggle={() => {}}
+        onRemove={() => {}}
+        move={noMove}
+        auth={null}
+      />,
     )
 
     expect(view.querySelector('[aria-label="Enable Wispr Flow"]')).not.toBeNull()

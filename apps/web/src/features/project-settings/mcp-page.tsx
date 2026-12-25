@@ -29,11 +29,13 @@ import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { rowOfServer, type McpRow } from '@/features/settings/data/shared/mcp-mapping'
 import { runAction } from '@/features/settings/data/shared/run-action'
 import { useMcpLayers } from '@/features/settings/data/shared/use-layers'
+import { useMcpMove, type McpMove } from '@/features/settings/data/shared/use-mcp-move'
 import { useMcpOauth, type McpOauth } from '@/features/settings/data/shared/use-mcp-oauth'
 import {
   InheritedLayers,
   InheritedRow,
 } from '@/features/settings/parts/layers/inherited-layer-section'
+import { McpMoveItem } from '@/features/settings/parts/mcp-move-item'
 import { McpOauthControl, McpSignOutItem } from '@/features/settings/parts/mcp-oauth-control'
 import { McpOauthResult } from '@/features/settings/parts/mcp-oauth-result'
 import { useSettingsScope, type SettingsScope } from '@/features/settings/scope/settings-scope'
@@ -48,11 +50,13 @@ export function ServerRow({
   server,
   onToggle,
   onRemove,
+  move,
   auth,
 }: {
   server: McpRow
   onToggle: (enabled: boolean) => void
   onRemove: () => void
+  move: McpMove
   auth: McpOauth | null
 }) {
   const title = mcpServerTitleOf(server.id)
@@ -82,6 +86,7 @@ export function ServerRow({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <McpSignOutItem server={connected} auth={auth} />
+          <McpMoveItem name={server.id} move={move} />
           <DropdownMenuItem variant="destructive" onClick={onRemove}>
             Remove
           </DropdownMenuItem>
@@ -147,6 +152,11 @@ function McpContent({
   mcp: ScopedMcp
   auth: McpOauth | null
 }) {
+  const move = useMcpMove(
+    scope.kind === 'group'
+      ? { kind: 'group', id: scope.groupId }
+      : { kind: 'project', id: scope.projectId },
+  )
   const handleAdd = (draft: McpServerDraft) =>
     void runAction({ work: () => mcp.add(draft), success: `Saved ${mcpServerTitleOf(draft.id)}` })
   const handleToggle = (args: { id: string; enabled: boolean }) =>
@@ -180,6 +190,7 @@ function McpContent({
             key={server.id}
             server={server}
             auth={auth}
+            move={move}
             onToggle={(enabled) => handleToggle({ id: server.id, enabled })}
             onRemove={() => handleRemove(server.id)}
           />

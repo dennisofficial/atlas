@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { mcpAddParamsOf, mcpScopeOfParams } from '../mcp-add-scope'
+import { mcpAddParamsOf, mcpMoveParamsOf, mcpScopeOfParams } from '../mcp-add-scope'
 
 describe('mcpScopeOfParams', () => {
   it('reads the scope the add sheet was opened for', () => {
@@ -19,6 +19,15 @@ describe('mcpScopeOfParams', () => {
     expect(mcpScopeOfParams({})).toEqual({ kind: 'user' })
     expect(mcpScopeOfParams({ scope: 'project' })).toEqual({ kind: 'user' })
     expect(mcpScopeOfParams({ scope: 'group' })).toEqual({ kind: 'user' })
+  })
+})
+
+describe('mcpMoveParamsOf', () => {
+  it('carries the server name and the scope it leaves to the move sheet', () => {
+    const scope = { kind: 'project' as const, id: 'proj_1' }
+    const params = mcpMoveParamsOf({ scope, name: 'docs' })
+    expect(params.name).toBe('docs')
+    expect(mcpScopeOfParams(params)).toEqual(scope)
   })
 })
 
