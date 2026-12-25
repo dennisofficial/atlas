@@ -117,11 +117,6 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   `running` write that landed after that read wins the guard (`seedFailedStartOf` in
   `sandbox/agent37/agent37-provider-failure`). It never seeds a status Agent37 did not report.
 
-### Open an SDK sandbox
-
-- `AgentSandboxProvider`: the sandbox lifecycle that the Atlas Agent SDK uses. `start(args)` answers a `SandboxRuntime` and the `SandboxState` to keep. `resume(args)` reconnects to that state, and throws `SandboxGoneError` when the sandbox no longer exists. `stop(args)` releases the compute. The optional `idle(args)` and `delete(args)` stop or delete without a start. Set `stateProtocolVersion` to discard state of another version.
-- `SandboxOpenOptions` holds `sessionId`, `workspaceRoot`, `storagePath` and an optional `threadId`. `SandboxRuntime` holds `sessionId`, `workspaceRoot`, `files` and `processes`.
-
 ### Call the Agent37 API
 
 - `liveAgent37Client({ apiKey })`: the Agent37 API client, for a consumer that lists instances or

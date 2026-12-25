@@ -916,7 +916,6 @@
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-plugin-skills": "workspace:*",
         "@dltech/atlas-plugin-web": "workspace:*",
-        "@dltech/atlas-pods": "workspace:*",
         "@dltech/atlas-tool-view": "workspace:*",
         "@dltech/atlas-tools": "workspace:*",
         "@types/json-schema": "7.0.15",

@@ -1,13 +1,12 @@
-import { AgentSandboxProvider } from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
+import { LocalProcessPort, type CommandPrefix } from './ports/local-process'
+import { UidFileSystemPort } from './ports/uid-files'
+import { AgentSandboxProvider } from './provider'
 import type {
   SandboxOpenOptions,
   SandboxRuntime,
   SandboxState,
   SandboxStopOptions,
-} from '@dltech/atlas-pods/sandbox/agent-sandbox-provider'
-
-import { LocalProcessPort, type CommandPrefix } from './ports/local-process'
-import { UidFileSystemPort } from './ports/uid-files'
+} from './provider'
 
 export type UnprivilegedSandboxOptions = {
   /** The user id every command and file call runs as. */
