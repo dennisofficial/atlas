@@ -3,14 +3,13 @@
 ## Backlog (ranked)
 
 Found by the 2026-12-23 sweep; recheck callers before you start.
-1. TUI footer meters (`ui/usage-meters.ts`, `ui/meter-tone.ts`, `meters` in `footer-layout.ts`/`footer.tsx`): nothing in production sets `meters`; same leftover as the 2026-12-14 account meters.
-2. Web `pull-request-row.tsx` table layout and `cellReveal`, plus `threads/data/pull-request-rows.ts`: only specs use them since #3179.
-3. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
-4. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
-5. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
-6. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
-7. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
-8. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. Web `pull-request-row.tsx` table layout and `cellReveal`, plus `threads/data/pull-request-rows.ts`: only specs use them since #3179.
+2. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
+3. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`, `isPressured`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
+4. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
+5. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
+6. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
+7. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -227,3 +226,11 @@ Found by the 2026-12-23 sweep; recheck callers before you start.
 - Pinned the stored conflict and merged rows (payload and dedupe key) in `github-delivery.transitions.mergeability.spec.ts` before the change.
 - Mutation-checked 14 breaks across both files, each fails at least one case. Restored byte for byte.
 - Open PRs #3904/#3903/#3902 touched none of these files.
+
+### 2026-12-25
+
+- Deleted the TUI footer's usage meters (`usage-meters.ts`, `meter-tone.ts`, `FooterContext.meters`) and the `measured` flag with its `ctx ?` read-out: `footerContextOf` is the only production source of a footer context and sets neither.
+- `readouts` lost the rungs that differed only in the `full` flag; `readoutCells` and `isMeasured` are inlined.
+- Rewrote the footer specs to pin exact drop widths and the em dash; they passed before the change. 33,768 layouts (context, pills, effort, width 0-200) are identical before and after.
+- Mutation-checked 13 breaks, each fails at least one case.
+- Open PRs #3922-#3928 touched none of these files.
