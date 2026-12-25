@@ -23,6 +23,7 @@ const isSameCall = (previous: ToolCallItem, next: ToolCallItem): boolean =>
   previous.image?.id === next.image?.id &&
   previous.at === next.at &&
   previous.settledAt === next.settledAt &&
+  previous.view?.waiting === next.view?.waiting &&
   previous.output === next.output &&
   previous.errorText === next.errorText &&
   previous.elapsed === next.elapsed

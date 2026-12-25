@@ -65,6 +65,13 @@ describe('toolRowModelOf', () => {
     expect(row.startsOpen).toBe(true)
   })
 
+  it('says a held call waits', () => {
+    const held = { state: ECallState.Pending, settledAt: null, output: undefined, modelText: '' }
+
+    expect(rowOf(editCall({ ...held, waiting: true })).description).toBe('Waiting')
+    expect(rowOf(editCall(held)).description).toBe('')
+  })
+
   it('gives a call with nothing to show no toggle', () => {
     const row = rowOf(editCall({ name: 'read', output: { path: 'src/a.ts' }, modelText: '' }))
 

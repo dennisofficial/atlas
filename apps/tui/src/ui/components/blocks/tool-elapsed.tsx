@@ -17,18 +17,22 @@ const TICK_MS = 1_000
 
 const WIDEST_READING = '999h 59m'
 
+const WAITING = 'Waiting'
+
 const parseMs = (stamp: string | null): number | null => {
   if (stamp === null) return null
   const ms = Date.parse(stamp)
   return Number.isNaN(ms) ? null : ms
 }
 
+const startedMsOf = (call: ToolCall): number | null => parseMs(call.startedAt ?? call.at)
+
 /**
  * The final reading: result time minus call time. A call whose stamps the log never kept — one
  * reconstructed from an old session — says nothing rather than inventing a zero.
  */
 export function durationLabelOf(call: ToolCall): string | null {
-  const started = parseMs(call.at)
+  const started = startedMsOf(call)
   const ended = parseMs(call.settledAt)
   if (started === null || ended === null) return null
   return formatElapsed(Math.max(0, ended - started))
@@ -46,12 +50,23 @@ export function elapsedCellsOf(args: { call: ToolCall; separator: string }): num
   return args.separator.length + [...duration].length
 }
 
-export function ElapsedNote(props: {
+type ElapsedNoteProps = {
   call: ToolCall
   separator: string
   fg: string
   wash: { bg?: string }
-}): React.ReactNode {
+}
+
+export function ElapsedNote(props: ElapsedNoteProps): React.ReactNode {
+  if (props.call.waiting !== true) return <ElapsedReading {...props} />
+  return (
+    <span fg={props.fg} {...props.wash}>
+      {`${props.separator}${WAITING}`}
+    </span>
+  )
+}
+
+function ElapsedReading(props: ElapsedNoteProps): React.ReactNode {
   const ref = useRef<TextNodeRenderable>(null)
   const latest = useRef(props)
   latest.current = props
@@ -67,7 +82,7 @@ export function ElapsedNote(props: {
     const write = (now: number): void => {
       const node = ref.current
       if (node === null) return
-      const started = parseMs(latest.current.call.at) ?? firstSeenAt.current
+      const started = startedMsOf(latest.current.call) ?? firstSeenAt.current
       const reading = formatElapsed(Math.max(0, now - started))
       lastReading.current = reading
       node.children = [`${latest.current.separator}${reading}`]
@@ -85,7 +100,7 @@ export function ElapsedNote(props: {
     )
   }
 
-  const started = parseMs(props.call.at) ?? firstSeenAt.current
+  const started = startedMsOf(props.call) ?? firstSeenAt.current
   return (
     <span ref={ref} fg={props.fg} {...props.wash}>
       {`${props.separator}${formatElapsed(Math.max(0, Date.now() - started))}`}

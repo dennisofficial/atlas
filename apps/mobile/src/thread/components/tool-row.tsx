@@ -70,11 +70,12 @@ export const ToolRowView = ({
   const { view, title, description, output, canOpen, startsOpen } = toolRowModelOf({ call, change })
   const { failed, mcp } = view
   const Glyph = ICON_OF_KIND[view.kind]
-  const status = failed ? ETraceStatus.Error : view.live ? ETraceStatus.Running : undefined
+  const running = view.live && view.waiting !== true
+  const status = failed ? ETraceStatus.Error : running ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)
   const handleOpenAgent =
     agentId === undefined || onOpenAgent === undefined ? undefined : () => onOpenAgent(agentId)
-  const icon = view.live ? (
+  const icon = running ? (
     <Spinner color={theme.mutedForeground} />
   ) : mcp !== undefined ? (
     <TranscriptMcpMark server={mcp.key} />

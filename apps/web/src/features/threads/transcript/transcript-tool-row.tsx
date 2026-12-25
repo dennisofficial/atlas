@@ -32,6 +32,9 @@ const iconOf = (call: ToolCallItem): ReactNode => {
   return Icon === undefined ? undefined : <Icon />
 }
 
+const descriptionOf = (call: ToolCallItem): string | undefined =>
+  call.mcp !== undefined && call.view?.waiting === true ? 'Waiting' : call.elapsed
+
 const titleOf = (call: ToolCallItem): ReactNode | undefined => {
   if (call.mcp === undefined) return undefined
   return (
@@ -73,7 +76,7 @@ export function ToolRow({
       formatter={cloudCardFormatter}
       onDecision={onDecision}
       icon={iconOf(call)}
-      description={call.elapsed}
+      description={descriptionOf(call)}
       showOutput={showOutput}
       {...(title === undefined ? {} : { title })}
       {...(outputText === undefined ? {} : { outputText })}

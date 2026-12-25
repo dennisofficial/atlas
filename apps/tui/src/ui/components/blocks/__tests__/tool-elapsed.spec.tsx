@@ -125,6 +125,30 @@ describe('the final duration of a settled call', () => {
 })
 
 describe('a tool block with its call still running', () => {
+  it('says a held call waits, and counts no time for it', async () => {
+    const at = new Date(Date.now() - 90_000).toISOString()
+    const running = bash({ description: 'Run the checks', state: ECallState.Pending, at })
+    const held: ToolCall = { ...read('c.ts', ECallState.Pending), at, waiting: true }
+    const setup = await testRender(
+      <box flexDirection="column" width={WIDTH} height={HEIGHT}>
+        <ToolRunBlock run={runOf([running, held])} width={WIDTH} cwd={CWD} />
+      </box>,
+      { width: WIDTH, height: HEIGHT },
+    )
+    try {
+      await setup.flush()
+      const rows = setup.captureCharFrame().split('\n')
+
+      expect(rows.some((row) => row.includes('Run the checks') && row.includes('1m 30s'))).toBe(
+        true,
+      )
+      expect(rows.some((row) => row.startsWith('○ c.ts') && row.includes('Waiting'))).toBe(true)
+      expect(rows.filter((row) => row.includes('1m 30s'))).toHaveLength(1)
+    } finally {
+      await teardown(setup)
+    }
+  })
+
   it('shows the elapsed time beside a lone running call and counts up each second', async () => {
     const running = bash({
       description: 'Build the workspace',

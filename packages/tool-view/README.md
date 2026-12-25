@@ -27,7 +27,7 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 
 ### Read a tool call
 
-- `toolRuns(events)`: pair `tool-called` with `tool-result`/`tool-denied` and split runs at a boundary, such as a reply, a notice or a rotation. A run also ends after its pictures, so later calls stand below them.
+- `toolRuns(events)`: pair `tool-called` with `tool-result`/`tool-denied` and split runs at a boundary, such as a reply, a notice or a rotation. A run also ends after its pictures, so later calls stand below them. A call carries `startedAt` once it runs, and `waiting: true` while an earlier open call holds it back.
 - `endsOnPicture(run)`, `landingCallOf(run)`: whether pictures are drawn under the run, and the call whose place in the log the run takes.
 - `liveToolRuns({ calls, cwd })`: the runs of the calls that a stream pushes before the log reaches them.
 - `settled(call)`, `succeeded(call)`: whether a call has finished, and whether it is neither failed nor denied.
@@ -35,7 +35,7 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 - `toolViewOf({ call, cwd? })`, `toolViewsOf(calls)`: the structured view a renderer draws.
 - `attachmentsOf(events)`: the context each call attached, by call id.
 - `mergedCall(first, later)`, `pairedKeyOf(call)`: merge a called row with the row that settles it.
-- `elapsedOf(call)`: the call's duration in milliseconds, `null` while it is open.
+- `elapsedOf(call)`: the call's duration in milliseconds from its start, `null` while it is open.
 - `formatElapsed(ms)`: `4s`, `2m 3s`, `1h 0m`.
 
 ### Group and summarise

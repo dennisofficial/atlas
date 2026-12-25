@@ -61,6 +61,24 @@ describe('ToolCallCard', () => {
     expect(document.querySelector('[data-part="content"]')).toBeNull()
   })
 
+  it('shows a held call as waiting, without the running shimmer', () => {
+    render(
+      <ToolCallCard
+        view={aReadView({
+          state: ECallState.Pending,
+          tone: ETone.Muted,
+          live: true,
+          waiting: true,
+        })}
+        formatter={cloudCardFormatter}
+      />,
+    )
+    expect(document.body.textContent).toContain('Waiting to read src/a.ts')
+    expect(document.querySelector('[data-slot="trace-line"]')?.getAttribute('data-status')).toBe(
+      'pending',
+    )
+  })
+
   it('shows the done sentence and no body when the call has no output', () => {
     render(<ToolCallCard view={aReadView()} formatter={cloudCardFormatter} />)
     expect(document.body.textContent).toContain('Read src/a.ts')

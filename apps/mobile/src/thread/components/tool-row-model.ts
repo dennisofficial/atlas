@@ -8,6 +8,7 @@ import {
 } from '@dltech/atlas-client/transcript'
 
 const NOTE_GAP = '   '
+const WAITING = 'Waiting'
 
 export type ToolRowModel = {
   view: ToolView
@@ -31,11 +32,12 @@ export const toolRowModelOf = ({
   const output = change === undefined ? (call.liveOutput ?? call.modelText) : ''
   const hasOutput = output.length > 0
   const editNote = [text.note, elapsed].filter((part) => part.length > 0).join(NOTE_GAP)
+  const settledNote = change === undefined ? elapsed || text.note : editNote
 
   return {
     view,
     title: text.line,
-    description: change === undefined ? elapsed || text.note : editNote,
+    description: view.waiting === true ? WAITING : settledNote,
     output,
     canOpen: hasOutput || change !== undefined,
     startsOpen: view.failed && hasOutput,

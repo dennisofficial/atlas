@@ -17,7 +17,7 @@ import {
 import { ETone, type ToolApproval, type ToolDetail, type ToolView } from './types'
 
 export function elapsedOf(call: ToolCallInput): number | null {
-  const started = Date.parse(call.at ?? '')
+  const started = Date.parse(call.startedAt ?? call.at ?? '')
   const ended = Date.parse(call.settledAt ?? '')
   if (Number.isNaN(started) || Number.isNaN(ended)) return null
   return Math.max(0, ended - started)
@@ -25,6 +25,7 @@ export function elapsedOf(call: ToolCallInput): number | null {
 
 export const toneOf = (call: ToolCallInput, failed: boolean): ETone => {
   if (call.state === ECallState.Denied) return ETone.Denied
+  if (call.waiting === true) return ETone.Muted
   if (!settled(call)) return ETone.Running
   if (failed || call.state === ECallState.Failed) return ETone.Error
   return ETone.Ok
@@ -136,6 +137,7 @@ export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolVie
     approval: approvalOf(call),
     elapsedMs,
     live: !settled(call),
+    ...(call.waiting === true ? { waiting: true } : {}),
   }
 }
 

@@ -60,6 +60,8 @@ export type ToolView = {
   approval: ToolApproval | undefined
   elapsedMs: number | null
   live: boolean
+  /** Open, but held back by an earlier call that is still open. */
+  waiting?: boolean | undefined
 }
 
 export type ToolSegment =
