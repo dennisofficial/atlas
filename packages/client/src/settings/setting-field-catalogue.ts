@@ -38,7 +38,7 @@ export const CONTEXT_FIELDS: ISettingField[] = [
     key: 'context.subAgentNudgeAt',
     title: 'Invite a sub-agent to rotate at',
     description:
-      'Thousands of context tokens at which a sub-agent is asked to finish its current task and then rotate itself. It is reminded once, halfway to the rotation limit below. Zero never asks it.',
+      'Thousands of context tokens at which a sub-agent is asked to deliver its current request and then rotate itself before it starts a different one. It is reminded once, halfway to the rotation limit below. Zero never asks it.',
     fallback: 300,
     min: 0,
     max: 1000,
@@ -62,7 +62,7 @@ export const CONTEXT_FIELDS: ISettingField[] = [
     key: 'context.teammateNudgeAt',
     title: 'Invite a teammate to rotate at',
     description:
-      'Thousands of context tokens at which a teammate session is asked to finish its current task and then rotate itself. It is reminded once, halfway to the rotation limit below. Zero never asks it.',
+      'Thousands of context tokens at which a teammate session is asked to deliver its current request and then rotate itself before it starts a different one. It is reminded once, halfway to the rotation limit below. Zero never asks it.',
     fallback: 300,
     min: 0,
     max: 1000,
@@ -86,7 +86,7 @@ export const CONTEXT_FIELDS: ISettingField[] = [
     key: 'context.mainNudgeAt',
     title: 'Invite a main thread to rotate at',
     description:
-      'Ask the main thread to finish its current task and then rotate at this many thousand tokens. It is reminded once, halfway to the rotation limit below. Applies to top-level, spawned and routine sessions. Zero turns off the request.',
+      'At this many thousand tokens, ask the main thread to deliver its current request and then rotate before it starts a different one. It is reminded once, halfway to the rotation limit below. Applies to top-level, spawned and routine sessions. Zero turns off the request.',
     fallback: 300,
     min: 0,
     max: 1000,

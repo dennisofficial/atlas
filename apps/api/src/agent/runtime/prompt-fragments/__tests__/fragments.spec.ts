@@ -93,11 +93,12 @@ describe('context and discretion', () => {
     expect(text).toContain('side by side in a table')
   })
 
-  it('asks for rotation between tasks rather than between tool calls', () => {
+  it('asks for rotation between requests rather than between task-list items', () => {
     const text = new FeaturesFragment().text()
-    expect(text).toContain('finish the current task and its checks, then call `rotate_context`')
-    expect(text).toContain('before you start the next task')
+    expect(text).toContain('keep working until the whole current request is delivered')
+    expect(text).toContain('call `rotate_context` before you start a different request')
+    expect(text).toContain('If the notice says the limit is close, finish the current task')
+    expect(text).toContain('A completed task-list item or a wait is not a reason to rotate')
     expect(text).toContain('If no work remains, finish without rotating')
-    expect(text).toContain('A tool finishing is not a reason to rotate')
   })
 })
