@@ -31,11 +31,13 @@ export { idleReleaseGuardOf } from './idle-guard'
 export type { IdleReleaseGuard } from './idle-guard'
 export { ControlStorePort, SeqConflictError } from './port'
 export { ECheckpointRefusal } from './checkpoint-ops'
-export type { CheckpointRead, CheckpointWriteResult } from './checkpoint-ops'
+export type { CheckpointWriteResult } from './checkpoint-ops'
 export type {
   CheckpointHeader,
   CheckpointKey,
   CheckpointMeta,
+  CheckpointRead,
+  ReadCheckpointsParams,
   CheckpointRow,
   CheckpointWrite,
   ThreadSummaryRow,

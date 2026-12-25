@@ -1,15 +1,9 @@
 import { createHash } from 'node:crypto'
 
-import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS, type LogHead } from '@dltech/atlas-core'
+import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS } from '@dltech/atlas-core'
 
 import { UnknownThreadError } from './errors'
-import type {
-  CheckpointHeader,
-  CheckpointWrite,
-  ControlTx,
-  ThreadRow,
-  ThreadSummaryRow,
-} from './port'
+import type { CheckpointWrite, ControlTx, ThreadRow, ThreadSummaryRow } from './port'
 
 export const STALE_CHECKPOINT_AGE_MS = 60 * 60 * 1000
 
@@ -23,36 +17,12 @@ export enum ECheckpointRefusal {
 
 export type CheckpointWriteResult = { written: boolean; refusal?: ECheckpointRefusal | undefined }
 
-export type CheckpointRead = { head: LogHead; visibility: string; rows: CheckpointHeader[] }
-
 const encoder = new TextEncoder()
-
-const headOf = (row: ThreadRow): LogHead => ({ seq: row.headSeq, hash: row.headHash })
 
 const requireThread = async (params: { tx: ControlTx; threadId: string }): Promise<ThreadRow> => {
   const row = await params.tx.readThread(params.threadId)
   if (row === undefined) throw new UnknownThreadError(params.threadId)
   return row
-}
-
-export const readCheckpointsIn = async (params: {
-  tx: ControlTx
-  threadId: string
-  foldVersion: string
-}): Promise<CheckpointRead> => {
-  const { tx, threadId } = params
-  const thread = await requireThread({ tx, threadId })
-  const candidates = await tx.readCheckpointHeaders({
-    threadId,
-    foldVersion: params.foldVersion,
-    limit: KEPT_CHECKPOINT_ROWS,
-  })
-  const rows: CheckpointHeader[] = []
-  for (const row of candidates) {
-    const cursor = await tx.readEventCursor({ threadId, seq: row.atSeq })
-    if (cursor !== undefined && cursor.hash === row.headHash) rows.push(row)
-  }
-  return { head: headOf(thread), visibility: thread.visibility, rows }
 }
 
 const refusalOf = async (params: {

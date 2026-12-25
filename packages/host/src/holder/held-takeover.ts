@@ -21,6 +21,7 @@ type Timed<T> = { value: T; ms: number }
 export enum ETakeoverLap {
   Branches = 'branches',
   Commands = 'commands',
+  Context = 'context',
   Decide = 'decide',
   Seed = 'seed',
   Settle = 'settle',
@@ -109,7 +110,7 @@ export class TakeOver {
   }
 
   private lap(args: { lap: ETakeoverLap; ms: number }): void {
-    this.laps.set(args.lap, args.ms)
+    this.laps.set(args.lap, (this.laps.get(args.lap) ?? 0) + args.ms)
     if (args.lap === ETakeoverLap.Branches && this.logged) this.logBranchesTail(args.ms)
   }
 

@@ -1,13 +1,8 @@
 import { and, type Tx } from '@dltech/atlas-db'
 
 import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../checkpoint-ops'
-import type {
-  CheckpointHeader,
-  CheckpointKey,
-  CheckpointRow,
-  CheckpointWrite,
-  ThreadSummaryRow,
-} from '../port'
+import type { CheckpointKey, CheckpointRow, CheckpointWrite, ThreadSummaryRow } from '../port'
+import { packState, unpackState } from './packed-state'
 import { iso } from './postgres-rows'
 
 type CheckpointModelRow = {
@@ -25,53 +20,23 @@ type CheckpointModelRow = {
   createdAt: Date
 }
 
-const HEADER_COLUMNS = [
-  'threadId',
-  'atSeq',
-  'headHash',
-  'foldVersion',
-  'digest',
-  'stateBytes',
-  'eventsFolded',
-  'pendingInputs',
-  'owesEnding',
-  'epoch',
-  'createdAt',
-] as const
-
-const toCheckpointHeader = (row: Omit<CheckpointModelRow, 'state'>): CheckpointHeader => ({
-  threadId: row.threadId,
-  atSeq: row.atSeq,
-  headHash: row.headHash,
-  foldVersion: row.foldVersion,
-  digest: row.digest,
-  stateBytes: row.stateBytes,
-  eventsFolded: row.eventsFolded,
-  pendingInputs: row.pendingInputs,
-  owesEnding: row.owesEnding,
-  epoch: row.epoch,
-  createdAt: iso(row.createdAt),
-})
-
-const toCheckpointRow = (row: CheckpointModelRow): CheckpointRow => ({
-  ...toCheckpointHeader(row),
-  state: row.state,
-})
-
-export const readCheckpointHeadersIn = async (params: {
-  tx: Tx
-  threadId: string
-  foldVersion: string
-  limit: number
-}): Promise<CheckpointHeader[]> => {
-  const rows = await params.tx.orm.public.ThreadCheckpoint.where((row) =>
-    and(row.threadId.eq(params.threadId), row.foldVersion.eq(params.foldVersion)),
-  )
-    .select(...HEADER_COLUMNS)
-    .orderBy((row) => row.atSeq.desc())
-    .limit(params.limit)
-    .all()
-  return rows.map(toCheckpointHeader)
+const toCheckpointRow = async (row: CheckpointModelRow): Promise<CheckpointRow | undefined> => {
+  const state = await unpackState(row.state)
+  if (state === undefined) return undefined
+  return {
+    threadId: row.threadId,
+    atSeq: row.atSeq,
+    headHash: row.headHash,
+    foldVersion: row.foldVersion,
+    digest: row.digest,
+    state,
+    stateBytes: row.stateBytes,
+    eventsFolded: row.eventsFolded,
+    pendingInputs: row.pendingInputs,
+    owesEnding: row.owesEnding,
+    epoch: row.epoch,
+    createdAt: iso(row.createdAt),
+  }
 }
 
 export const readCheckpointRowIn = async (params: {
@@ -106,7 +71,7 @@ export const upsertCheckpointIn = async (params: {
     headHash: row.headHash,
     foldVersion: row.foldVersion,
     digest: row.digest,
-    state: row.state,
+    state: await packState(row.state),
     stateBytes: row.stateBytes,
     eventsFolded: row.eventsFolded,
     pendingInputs: row.pendingInputs,

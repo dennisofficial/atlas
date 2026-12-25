@@ -20,10 +20,11 @@ import {
   type ThreadId,
   type VisibilityState,
 } from '@dltech/atlas-core'
-import type { CheckpointHeader, ControlPlane } from '@dltech/atlas-control'
+import type { CheckpointHeader, CheckpointRow, ControlPlane } from '@dltech/atlas-control'
 
 import { nativeChainHash, nativeSha256Hex } from './native-hash'
 import { ERecordLoadPath, type RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
+import { checkpointRowOf } from './record-checkpoint-row'
 import { resolveSpilledFacts } from './record-claim-facts'
 import { ContextPrefetch, contextFrom, type ContextRead } from './record-context-prefetch'
 import { readPagesOf } from './record-pages'
@@ -220,17 +221,12 @@ type RowTry =
 const tryRow = async (args: {
   port: ClaimPort
   header: CheckpointHeader
+  newest: CheckpointRow | undefined
   head: LogHead
   rank: number
 }): Promise<RowTry> => {
-  const { port, header } = args
-  const row = await port.meter.head(() =>
-    port.plane.readCheckpoint({
-      threadId: port.threadId,
-      foldVersion: header.foldVersion,
-      atSeq: header.atSeq,
-    }),
-  )
+  const { port, header, newest } = args
+  const row = await checkpointRowOf({ plane: port.plane, meter: port.meter, header, newest })
   if (row === undefined) return { kind: 'unusable' }
   const decoded = decodeHostState({
     json: row.state,
@@ -279,7 +275,13 @@ export const claimRecord = async (port: ClaimPort): Promise<Claimed> => {
   let cutoff: number | undefined
   for (const [rank, header] of read.rows.entries()) {
     if (cutoff !== undefined && header.atSeq > cutoff) continue
-    const tried = await tryRow({ port, header, head: read.head, rank })
+    const tried = await tryRow({
+      port,
+      header,
+      newest: read.newest,
+      head: read.head,
+      rank,
+    })
     if (tried.kind === 'claimed') return tried.claimed
     if (tried.kind === 'older') cutoff = tried.cutoff
   }

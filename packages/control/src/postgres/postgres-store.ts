@@ -2,6 +2,7 @@ import { retryOnConnectionLoss, type Db } from '@dltech/atlas-db'
 
 import {
   ControlStorePort,
+  type CheckpointRead,
   type ControlTerminalRow,
   type ControlTx,
   type CreateTerminalParams,
@@ -9,11 +10,13 @@ import {
   type ListDueRoutinesParams,
   type ListRoutineRunsParams,
   type ListRoutinesParams,
+  type ReadCheckpointsParams,
   type ReadRoutineForUserParams,
   type RoutineRow,
   type RoutineRunRow,
   type TerminalEndedReason,
 } from '../port'
+import { readCheckpointsIn } from './postgres-checkpoint-claim'
 import { controlTxOf } from './postgres-control-tx'
 import { dueRoutinesIn, routineRunsIn, userRoutineIn, userRoutinesIn } from './postgres-routines'
 import {
@@ -34,6 +37,10 @@ export class PostgresControlStore extends ControlStorePort {
 
   transact<T>(work: (tx: ControlTx) => Promise<T>): Promise<T> {
     return retryOnConnectionLoss(() => this.db.transaction((tx) => work(controlTxOf(tx))))
+  }
+
+  readCheckpoints(params: ReadCheckpointsParams): Promise<CheckpointRead | undefined> {
+    return retryOnConnectionLoss(() => readCheckpointsIn({ db: this.db, ...params }))
   }
 
   listDueRoutines(params: ListDueRoutinesParams): Promise<RoutineRow[]> {

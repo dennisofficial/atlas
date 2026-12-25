@@ -90,7 +90,6 @@ const CONTENT_METHODS = [
 ] as const
 
 const CHECKPOINT_METHODS = [
-  'readCheckpointHeaders',
   'readCheckpointRow',
   'upsertCheckpoint',
   'pruneCheckpoints',
@@ -165,6 +164,7 @@ const STORE_METHODS = [
   'listRoutines',
   'readRoutineForUser',
   'listRoutineRuns',
+  'readCheckpoints',
 ] as const
 
 type ControlTxMethod =

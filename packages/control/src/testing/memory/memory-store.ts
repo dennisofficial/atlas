@@ -3,11 +3,13 @@ import type { SessionChange } from '@dltech/atlas-protocol'
 import type { ChangeFeed } from '../../change-feed'
 import {
   ControlStorePort,
+  type CheckpointRead,
   type ControlTx,
   type InsertRoutineRunParams,
   type ListDueRoutinesParams,
   type ListRoutineRunsParams,
   type ListRoutinesParams,
+  type ReadCheckpointsParams,
   type ReadRoutineForUserParams,
   type PrStateRow,
   type RoutineRow,
@@ -21,6 +23,7 @@ import type {
   EndTerminalParams,
   TerminalEndedReason,
 } from '../../terminal-rows'
+import { readCheckpointsIn } from './memory-checkpoints'
 import { controlTxOf } from './memory-control-tx'
 import { dueRoutinesIn, routineRunsIn, userRoutineIn, userRoutinesIn } from './memory-routines'
 import { MemoryTestControls } from './memory-test-controls'
@@ -57,6 +60,10 @@ export class InMemoryControlStore extends ControlStorePort implements ChangeFeed
     const next = this.tail.then(run, run)
     this.tail = next.catch(() => undefined)
     return next
+  }
+
+  readCheckpoints(params: ReadCheckpointsParams): Promise<CheckpointRead | undefined> {
+    return Promise.resolve(readCheckpointsIn({ state: this.state, ...params }))
   }
 
   listDueRoutines(params: ListDueRoutinesParams): Promise<RoutineRow[]> {

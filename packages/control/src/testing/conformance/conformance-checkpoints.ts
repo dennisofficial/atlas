@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { chainHash, digestOf, toThreadId, type RecordEvent } from '@dltech/atlas-core'
 
 import { ECheckpointRefusal } from '../../checkpoint-ops'
+import { UnknownThreadError } from '../../errors'
 import type { CheckpointWrite } from '../../port'
 import type { ConformanceParams } from './conformance'
 import {
@@ -60,10 +61,12 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
     const write = (atSeq: number, overrides: Partial<CheckpointWrite> = {}) =>
       harness.plane.writeCheckpoint(rowAt(atSeq, overrides))
 
-    const readRows = (foldVersion: string) =>
-      params
+    const readRows = async (foldVersion: string) => {
+      const read = await params
         .makeStore()
-        .transact((tx) => tx.readCheckpointHeaders({ threadId: THREAD, foldVersion, limit: 10 }))
+        .readCheckpoints({ threadId: THREAD, foldVersion, limit: 10 })
+      return read?.rows ?? []
+    }
 
     it('reads back what it wrote with the head and the visibility', async () => {
       expect(await write(10)).toEqual({ written: true })
@@ -79,6 +82,30 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
       })
       expect(row?.state).toBe(JSON.stringify({ at: 10 }))
       expect(row?.digest).toBe(read.rows[0]?.digest)
+    })
+
+    it('hands the newest row out with its state and the others as headers', async () => {
+      await write(10)
+      await write(12)
+      const read = await harness.plane.readCheckpoints({ threadId: THREAD, foldVersion: VERSION })
+      expect(read.rows.map((row) => row.atSeq)).toEqual([12, 10])
+      expect(read.rows.some((row) => 'state' in row)).toBe(false)
+      expect(read.newest).toEqual(
+        await harness.plane.readCheckpoint({ threadId: THREAD, foldVersion: VERSION, atSeq: 12 }),
+      )
+      expect(read.newest?.state).toBe(JSON.stringify({ at: 12 }))
+    })
+
+    it('answers the head of a thread without a row and refuses an unknown thread', async () => {
+      const read = await harness.plane.readCheckpoints({ threadId: THREAD, foldVersion: VERSION })
+      expect(read).toMatchObject({
+        head: await harness.plane.head({ threadId: THREAD }),
+        rows: [],
+      })
+      expect(read.newest).toBeUndefined()
+      await expect(
+        harness.plane.readCheckpoints({ threadId: 'missing', foldVersion: VERSION }),
+      ).rejects.toBeInstanceOf(UnknownThreadError)
     })
 
     it('reads no row at a sequence or fold version it never wrote', async () => {

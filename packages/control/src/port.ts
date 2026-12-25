@@ -1,7 +1,7 @@
 import type { InboxEntry, JsonValue, Lease, ThreadId } from '@dltech/atlas-core'
 import type { SessionChange } from '@dltech/atlas-protocol'
 
-import type { CheckpointTx } from './checkpoint-port'
+import type { CheckpointRead, CheckpointTx, ReadCheckpointsParams } from './checkpoint-port'
 import type { ContentTx } from './content-port'
 import type { PullRequestTx } from './pull-request-port'
 import type {
@@ -123,6 +123,7 @@ export interface ControlTx
 
 export abstract class ControlStorePort {
   abstract transact<T>(work: (tx: ControlTx) => Promise<T>): Promise<T>
+  abstract readCheckpoints(params: ReadCheckpointsParams): Promise<CheckpointRead | undefined>
   abstract listTerminals(params: { sessionId: string }): Promise<ControlTerminalRow[]>
   abstract readTerminal(params: {
     sessionId: string
