@@ -75,6 +75,15 @@ import {
   type ThreadSummaryRow,
 } from './port'
 import { claimNextIn, wakeIn } from './claim-ops'
+import {
+  cancelPodWaitIn,
+  claimPodWaitIn,
+  recordPodAppliedIn,
+  recordPodDesiredIn,
+  recordPodDiskIn,
+  recordPodFailedIn,
+  recordPodWaitingIn,
+} from './pod-size-ops'
 import { digestPullRequestIn, markReadSnapshotIn, type MarkReadSnapshot } from './digest-reads'
 import { markDigestPhase, withDigestViews, type DigestTimings } from './session-digest-view'
 import { ViewCatchUpQueue, type ViewCatchUpFailure } from './digest-catch-up'
@@ -115,15 +124,8 @@ import {
 import { AppendAbort, type AppendOutcome } from './refusal'
 import {
   archiveIn,
-  cancelPodWaitIn,
-  claimPodWaitIn,
   createSessionIn,
   markReadIn,
-  recordPodAppliedIn,
-  recordPodDesiredIn,
-  recordPodDiskIn,
-  recordPodFailedIn,
-  recordPodWaitingIn,
   renameIn,
   setSessionModelIn,
   titleUntitledIn,
