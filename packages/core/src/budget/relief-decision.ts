@@ -2,6 +2,7 @@ import type { Event } from '../events/envelope'
 import type { CallId } from '../events/ids'
 import { autoRotateBeforeStep, EAutoRotate } from './auto-rotate'
 import { type ContextNudge, contextNudgeDue } from './context-nudge'
+import type { EContextThreadKind } from './context-thread-kind'
 import type { ReliefPolicy } from './relief-policy'
 import { rotateRequestOf } from './rotate-request'
 
@@ -61,12 +62,13 @@ const nudgeOf = (args: {
   events: readonly Event[]
   used: number | null
   policy: ReliefPolicy
+  threadKind: EContextThreadKind
 }): ReliefChoice | undefined => {
   const { used, policy } = args
   const tokens = policy.tokens
   if (used === null || tokens === undefined || tokens.nudgeAtTokens <= 0) return undefined
   if (tokens.rotateAtTokens > 0 && used >= tokens.rotateAtTokens) return undefined
-  const due = contextNudgeDue({ events: args.events, used, tokens })
+  const due = contextNudgeDue({ events: args.events, used, tokens, threadKind: args.threadKind })
   return due === undefined ? undefined : { kind: EReliefDecision.Nudge, ...due }
 }
 
@@ -75,6 +77,7 @@ export function reliefDecisionOf(args: {
   used: number | null
   window: number | null
   policy: ReliefPolicy
+  threadKind: EContextThreadKind
   failures: ReliefFailures
   allowNudge: boolean
 }): ReliefChoice {
@@ -101,5 +104,5 @@ export function reliefDecisionOf(args: {
     return { kind: EReliefDecision.Rotate, trigger: EReliefTrigger.Auto }
 
   if (!args.allowNudge) return HOLD
-  return nudgeOf({ events, used, policy }) ?? HOLD
+  return nudgeOf({ events, used, policy, threadKind: args.threadKind }) ?? HOLD
 }

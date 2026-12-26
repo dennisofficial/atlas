@@ -78,6 +78,8 @@ The old transcript stays readable above the divider. You need new work in the th
 
 When the context gets large, a nudge asks Atlas to deliver the whole current request, and then to rotate before it starts a different one. A completed task-list item, a wait or a follow-up from you does not end the request. Atlas does not rotate if no work remains. Halfway to the hard token limit, Atlas gets one reminder that names the limit and asks it to rotate after the current task.
 
+A sub-agent has one brief, so its nudge asks it to finish the piece it is on and rotate before the next piece.
+
 At a hard token limit or the configured percentage of the window, Atlas can still rotate mid-task. If that happens, Atlas keeps your messages from the active turn alongside the brief. They do not start a new turn.
 
 You can change the thresholds in **Settings → Agent**. Setting the percentage to zero does not disable the token limits or `/rotate`.

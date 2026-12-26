@@ -8,7 +8,9 @@ import {
   CONTEXT_NUDGE_LIFETIME_STEPS,
   contextNudgeText,
   contextReminderText,
+  subAgentNudgeText,
 } from '../context-nudge'
+import { EContextThreadKind } from '../context-thread-kind'
 import {
   EReliefDecision,
   EReliefTrigger,
@@ -23,7 +25,7 @@ const WINDOW = 1_000_000
 
 const TOKENS = { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 }
 
-const SUB_AGENT: ReliefPolicy = { atPercent: 85, tokens: TOKENS }
+const WITH_TOKENS: ReliefPolicy = { atPercent: 85, tokens: TOKENS }
 
 const PERCENT_ONLY: ReliefPolicy = { atPercent: 85 }
 
@@ -51,6 +53,7 @@ const decide = (args: {
   events?: readonly Event[]
   used: number | null
   policy?: ReliefPolicy
+  threadKind?: EContextThreadKind
   failures?: ReliefFailures
   allowNudge?: boolean
 }) =>
@@ -58,7 +61,8 @@ const decide = (args: {
     events: args.events ?? quiet,
     used: args.used,
     window: WINDOW,
-    policy: args.policy ?? SUB_AGENT,
+    policy: args.policy ?? WITH_TOKENS,
+    threadKind: args.threadKind ?? EContextThreadKind.TopLevel,
     failures: args.failures ?? {},
     allowNudge: args.allowNudge ?? true,
   })
@@ -123,7 +127,8 @@ describe('reliefDecisionOf', () => {
       events: quiet,
       used: 180_000,
       window: 200_000,
-      policy: SUB_AGENT,
+      policy: WITH_TOKENS,
+      threadKind: EContextThreadKind.TopLevel,
       failures: {},
       allowNudge: true,
     })
@@ -136,6 +141,15 @@ describe('reliefDecisionOf', () => {
       contextTokens: 300_000,
       thresholdTokens: 300_000,
       text: contextNudgeText(300_000),
+    })
+  })
+
+  it('nudges a sub-agent with the text for a sub-agent', () => {
+    expect(decide({ used: 300_000, threadKind: EContextThreadKind.SubAgent })).toEqual({
+      kind: EReliefDecision.Nudge,
+      contextTokens: 300_000,
+      thresholdTokens: 300_000,
+      text: subAgentNudgeText(300_000),
     })
   })
 

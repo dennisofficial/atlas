@@ -38,7 +38,7 @@ export const CONTEXT_FIELDS: ISettingField[] = [
     key: 'context.subAgentNudgeAt',
     title: 'Invite a sub-agent to rotate at',
     description:
-      'Thousands of context tokens at which a sub-agent is asked to deliver its current request and then rotate itself before it starts a different one. It is reminded once, halfway to the rotation limit below. Zero never asks it.',
+      'Thousands of context tokens at which a sub-agent is asked to finish the piece of its brief it is on and then rotate itself before the next piece. It is reminded once, halfway to the rotation limit below. Zero never asks it.',
     fallback: 300,
     min: 0,
     max: 1000,

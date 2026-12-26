@@ -1,5 +1,6 @@
 import type { Event, EventOfType } from '../events/envelope'
 import { latestReliefSeq } from '../record/rotation'
+import { EContextThreadKind } from './context-thread-kind'
 import { TOKENS_PER_SETTING_UNIT, type TokenThresholds } from './relief-policy'
 import { ROTATE_CONTEXT_TOOL_NAME } from './rotate-request'
 
@@ -44,6 +45,36 @@ export function contextReminderText(args: {
   ].join(' ')
 }
 
+const SAVE_THE_BRIEF =
+  "Your parent's brief leaves with your history. First write its requirements, what is done and what remains to a file in $ATLAS_CONTEXT_DIR, and name that file in the instructions."
+
+const FINISH_WHEN_NEARLY_DONE =
+  'If only the final checks and your report remain, finish without rotating.'
+
+export function subAgentNudgeText(contextTokens: number): string {
+  return [
+    sizeText(contextTokens),
+    'Every step sends all of them again.',
+    'Your whole brief is one request, so do not wait for a different one: rotate inside the brief.',
+    `Finish the piece you are on now, such as one fix, one file or one check with its result. Then call ${ROTATE_CONTEXT_TOOL_NAME} before you start the next piece.`,
+    SAVE_THE_BRIEF,
+    FINISH_WHEN_NEARLY_DONE,
+  ].join(' ')
+}
+
+export function subAgentReminderText(args: {
+  contextTokens: number
+  rotateAtTokens: number
+}): string {
+  return [
+    sizeText(args.contextTokens),
+    `At ${thousands(args.rotateAtTokens)}k tokens Atlas rotates it in the middle of your work.`,
+    `Do not start another piece of the brief. Finish the step you are on, read its result, then call ${ROTATE_CONTEXT_TOOL_NAME}.`,
+    SAVE_THE_BRIEF,
+    FINISH_WHEN_NEARLY_DONE,
+  ].join(' ')
+}
+
 const reminderAtTokensOf = (tokens: TokenThresholds): number =>
   tokens.rotateAtTokens <= 0
     ? Number.POSITIVE_INFINITY
@@ -53,8 +84,10 @@ export function contextNudgeDue(args: {
   events: readonly Event[]
   used: number
   tokens: TokenThresholds
+  threadKind: EContextThreadKind
 }): ContextNudge | undefined {
   const { used, tokens } = args
+  const forSubAgent = args.threadKind === EContextThreadKind.SubAgent
   if (used < tokens.nudgeAtTokens) return undefined
 
   const nudgedAtTokens = contextNudgeSince(args.events)?.contextTokens
@@ -64,14 +97,15 @@ export function contextNudgeDue(args: {
     return {
       contextTokens: used,
       thresholdTokens: tokens.nudgeAtTokens,
-      text: contextNudgeText(used),
+      text: forSubAgent ? subAgentNudgeText(used) : contextNudgeText(used),
     }
   }
 
   if (nudgedAtTokens !== undefined && nudgedAtTokens >= reminderAtTokens) return undefined
+  const reminder = { contextTokens: used, rotateAtTokens: tokens.rotateAtTokens }
   return {
     contextTokens: used,
     thresholdTokens: reminderAtTokens,
-    text: contextReminderText({ contextTokens: used, rotateAtTokens: tokens.rotateAtTokens }),
+    text: forSubAgent ? subAgentReminderText(reminder) : contextReminderText(reminder),
   }
 }

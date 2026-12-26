@@ -85,7 +85,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     group: 'Context window',
     label: 'Nudge a sub-agent at',
     description:
-      'Thousands of context tokens at which a system notice asks a sub-agent to deliver its current request and then rotate itself with the rotate_context tool before it starts a different one: a handoff brief replaces its history and it goes on from the brief. It is reminded once, halfway to the rotation limit below. Zero never tells it.',
+      'Thousands of context tokens at which a system notice asks a sub-agent to finish the piece of its brief it is on and then rotate itself with the rotate_context tool before the next piece: a handoff brief replaces its history and it goes on from the brief. It is reminded once, halfway to the rotation limit below. Zero never tells it.',
     kind: ESettingKind.Range,
     fallback: 300,
     minimum: 0,

@@ -11,6 +11,7 @@ import {
   ROTATE_CONTEXT_TOOL_NAME,
   ROTATION_REFUSED_NOTICE_STEPS,
   rotationRefusedText,
+  subAgentNudgeText,
   toCallId,
   type Event,
   type EventDraft,
@@ -214,7 +215,7 @@ describe('HeldRotation contextRelief: the nudge', () => {
     expect(nudged).toBe(EReliefOutcome.Nudged)
     expect(appended[0]).toEqual({
       type: 'nudge',
-      text: expect.stringContaining('350k'),
+      text: subAgentNudgeText(350_000),
       lifetimeSteps: CONTEXT_NUDGE_LIFETIME_STEPS,
       contextTokens: 350_000,
     })
