@@ -1878,9 +1878,9 @@
     ],
     "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.089,
-      "outputPerMillion": 0.148,
-      "cacheReadPerMillion": 0.044
+      "inputPerMillion": 0.069,
+      "outputPerMillion": 0.116,
+      "cacheReadPerMillion": 0.034
     }
   },
   {
@@ -5991,6 +5991,30 @@
       "inputPerMillion": 0.035,
       "outputPerMillion": 0.1405,
       "cacheReadPerMillion": 0.0015
+    },
+    "effort": {
+      "off": "none",
+      "high": "high"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "tencent/hy4.1-flash:tee"
+    },
+    "label": "Hy4.1 flash (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "off": "none",
