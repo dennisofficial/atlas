@@ -2,12 +2,15 @@ import { describe, expect, it } from 'bun:test'
 
 import { log } from '../../assembly/__tests__/log-fixture'
 import type { EventDraft } from '../../events/body'
+import { EContextThreadKind } from '../context-thread-kind'
 import {
   CONTEXT_NUDGE_LIFETIME_STEPS,
   contextNudgeDue,
   contextNudgeSince,
   contextNudgeText,
   contextReminderText,
+  subAgentNudgeText,
+  subAgentReminderText,
 } from '../context-nudge'
 
 const contextNudge: EventDraft = {
@@ -82,14 +85,59 @@ describe('contextReminderText', () => {
   })
 })
 
+describe('subAgentNudgeText', () => {
+  const text = subAgentNudgeText(312_400)
+
+  it('puts the rotation inside the brief, not after it', () => {
+    expect(text).toContain('312k tokens')
+    expect(text).toContain('Your whole brief is one request')
+    expect(text).toContain('rotate inside the brief')
+    expect(text).not.toContain('do not rotate now')
+    expect(text).not.toContain('when you start a different request')
+  })
+
+  it('asks to finish the current piece first', () => {
+    expect(text.indexOf('Finish the piece you are on now')).toBeLessThan(
+      text.indexOf('rotate_context'),
+    )
+    expect(text).toContain('before you start the next piece')
+  })
+
+  it('asks to save the brief, which does not survive the rotation', () => {
+    expect(text).toContain("Your parent's brief leaves with your history")
+    expect(text).toContain('$ATLAS_CONTEXT_DIR')
+  })
+
+  it('lets a sub-agent that is nearly done finish', () => {
+    expect(text).toContain('If only the final checks and your report remain, finish')
+  })
+})
+
+describe('subAgentReminderText', () => {
+  const text = subAgentReminderText({ contextTokens: 401_000, rotateAtTokens: 500_000 })
+
+  it('names the deadline and stops the next piece', () => {
+    expect(text).toContain('401k tokens')
+    expect(text).toContain('At 500k tokens Atlas rotates it in the middle of your work')
+    expect(text).toContain('Do not start another piece of the brief')
+    expect(text).toContain('$ATLAS_CONTEXT_DIR')
+  })
+})
+
 describe('contextNudgeDue', () => {
   const tokens = { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 }
   const nudgedAt = (contextTokens: number): EventDraft => ({ ...contextNudge, contextTokens })
-  const due = (args: { drafts?: EventDraft[]; used: number; rotateAtTokens?: number }) =>
+  const due = (args: {
+    drafts?: EventDraft[]
+    used: number
+    rotateAtTokens?: number
+    threadKind?: EContextThreadKind
+  }) =>
     contextNudgeDue({
       events: log(args.drafts ?? []),
       used: args.used,
       tokens: { ...tokens, rotateAtTokens: args.rotateAtTokens ?? tokens.rotateAtTokens },
+      threadKind: args.threadKind ?? EContextThreadKind.TopLevel,
     })
 
   it('is nothing under the soft threshold', () => {
@@ -122,6 +170,25 @@ describe('contextNudgeDue', () => {
   it('has no reminder without a hard threshold', () => {
     expect(due({ used: 700_000, rotateAtTokens: 0 })?.thresholdTokens).toBe(300_000)
     expect(due({ drafts: [nudgedAt(300_000)], used: 700_000, rotateAtTokens: 0 })).toBeUndefined()
+  })
+
+  it('gives a sub-agent its own nudge and reminder', () => {
+    const threadKind = EContextThreadKind.SubAgent
+    expect(due({ used: 300_000, threadKind })?.text).toBe(subAgentNudgeText(300_000))
+    expect(due({ drafts: [nudgedAt(300_000)], used: 400_000, threadKind })?.text).toBe(
+      subAgentReminderText({ contextTokens: 400_000, rotateAtTokens: 500_000 }),
+    )
+  })
+
+  it('gives every session thread the request-based nudge', () => {
+    for (const threadKind of [
+      EContextThreadKind.TopLevel,
+      EContextThreadKind.Teammate,
+      EContextThreadKind.Spawned,
+      EContextThreadKind.Routine,
+    ]) {
+      expect(due({ used: 300_000, threadKind })?.text).toBe(contextNudgeText(300_000))
+    }
   })
 
   it('starts over after a rotation', () => {

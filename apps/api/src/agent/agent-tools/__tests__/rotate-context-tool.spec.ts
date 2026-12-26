@@ -64,6 +64,12 @@ describe('RotateContextTool', () => {
     expect(tool.description).toContain('so do not call it for them')
   })
 
+  it('lets a sub-agent rotate between two pieces of its brief', () => {
+    expect(tool.description).toContain('A sub-agent has one brief')
+    expect(tool.description).toContain('after the piece of work it is on, before the next piece')
+    expect(tool.description).toContain('Any other thread calls it only in two cases')
+  })
+
   it('allows the end of a task or a step when the limit is close', () => {
     const [, limit = ''] = tool.description.split('a notice says the limit is close')
 

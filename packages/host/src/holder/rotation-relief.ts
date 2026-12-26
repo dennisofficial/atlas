@@ -74,6 +74,7 @@ export class RotationRelief {
         used: args.used,
         window: windowOrNull(args.window),
         policy: this.policyOf(runtime),
+        threadKind: this.threadKind(runtime),
         failures: this.failures,
         allowNudge: args.allowNudge,
       })

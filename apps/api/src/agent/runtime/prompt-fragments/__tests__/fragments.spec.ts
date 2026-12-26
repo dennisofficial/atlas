@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
+import {
+  ALL_PROMPT_GROUPS,
+  SUB_AGENT_PROMPT_GROUPS,
+  type EPromptGroup,
+  type PromptContext,
+} from '@dltech/atlas-core'
+
 import { AdvisorFragment } from '../advisor'
 import { DelegationFragment } from '../agents'
 import { ContextFolderFragment } from '../context-folder'
@@ -9,6 +16,12 @@ import { OutputShapeFragment } from '../output'
 import { TaskListFragment } from '../plan'
 import { DestructiveActionsFragment, GitEtiquetteFragment } from '../safety'
 import { WorkLoopFragment } from '../scope'
+
+const promptOf = (groups: readonly EPromptGroup[]): PromptContext => ({
+  groups: [...groups],
+  provider: { id: 'anthropic', modelId: 'claude-sonnet-4-5' },
+  projectDirectory: '/work',
+})
 
 describe('message authority', () => {
   it('identifies the actual outer tags and keeps evidence separate from authority', () => {
@@ -100,11 +113,19 @@ describe('context and discretion', () => {
   })
 
   it('asks for rotation between requests rather than between task-list items', () => {
-    const text = new FeaturesFragment().text()
+    const text = new FeaturesFragment().text(promptOf(ALL_PROMPT_GROUPS))
     expect(text).toContain('keep working until the whole current request is delivered')
     expect(text).toContain('call `rotate_context` before you start a different request')
     expect(text).toContain('If the notice says the limit is close, finish the current task')
     expect(text).toContain('A completed task-list item or a wait is not a reason to rotate')
     expect(text).toContain('If no work remains, finish without rotating')
+  })
+
+  it('asks a sub-agent to rotate between two pieces of its brief', () => {
+    const text = new FeaturesFragment().text(promptOf(SUB_AGENT_PROMPT_GROUPS))
+    expect(text).toContain('Your whole brief is one request')
+    expect(text).toContain('call `rotate_context` before the next piece')
+    expect(text).toContain('$ATLAS_CONTEXT_DIR')
+    expect(text).not.toContain('different request')
   })
 })
