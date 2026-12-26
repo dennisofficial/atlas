@@ -2754,6 +2754,25 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "mistralai/mistral-nemo:tee"
+    },
+    "label": "Mistral Nemo (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 131072,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.03,
+      "outputPerMillion": 0.03,
+      "cacheReadPerMillion": 0.015
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "mistralai/mistral-small-2603"
     },
     "label": "Mistral Small 4",
@@ -2942,11 +2961,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 1048576,
+    "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 4,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.4
+      "inputPerMillion": 2,
+      "outputPerMillion": 10,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "off": "none",
@@ -4824,6 +4843,25 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "qwen/qwen3-30b-a3b-instruct-2507:tee"
+    },
+    "label": "Qwen3 30B A3B Instruct 2507 (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 0.32,
+      "cacheReadPerMillion": 0.05
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "qwen/qwen3-32b"
     },
     "label": "Qwen3 32B",
@@ -4918,6 +4956,25 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "qwen/qwen3-coder-next:tee"
+    },
+    "label": "Qwen3 Coder Next (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.11,
+      "outputPerMillion": 0.8,
+      "cacheReadPerMillion": 0.0495
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "qwen/qwen3-next-80b-a3b-instruct"
     },
     "label": "Qwen3-Next 80B-A3B Instruct",
@@ -4970,6 +5027,26 @@
     "cost": {
       "inputPerMillion": 0.15,
       "outputPerMillion": 0.6
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "qwen/qwen3-vl-30b-a3b-instruct:tee"
+    },
+    "label": "Qwen3 VL 30B A3B Instruct (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 262144,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.17,
+      "outputPerMillion": 0.65,
+      "cacheReadPerMillion": 0.085
     }
   },
   {
@@ -7342,11 +7419,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 4,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.4
+      "inputPerMillion": 2,
+      "outputPerMillion": 10,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "off": "none",
