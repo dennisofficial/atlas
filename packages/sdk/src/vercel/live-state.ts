@@ -103,17 +103,25 @@ export const appendBlock = (state: LiveState, kind: 'text' | 'reasoning', text: 
   blocks[last] = (blocks[last] ?? '') + text
 }
 
-/** Take a stored block off the streamed list when the live deltas already drew all of it or a prefix. */
+/**
+ * Take a stored block off the streamed list when the live deltas already drew all of it or a
+ * prefix. The longest prefix wins, so a blank or abandoned block before it never hides the block
+ * that did stream the text.
+ */
 export const takeStreamed = (
   state: LiveState,
   kind: 'text' | 'reasoning',
   text: string,
 ): string | undefined => {
   const blocks = state.streamed.get(kind) ?? []
-  const first = blocks[0]
-  if (first === undefined || !text.startsWith(first)) return undefined
-  blocks.shift()
-  return text.slice(first.length)
+  let best = -1
+  for (const [index, block] of blocks.entries()) {
+    if (!text.startsWith(block)) continue
+    if (best === -1 || block.length > (blocks[best] ?? '').length) best = index
+  }
+  if (best === -1) return undefined
+  const [taken = ''] = blocks.splice(best, 1)
+  return text.slice(taken.length)
 }
 
 export const closeBlock = (state: LiveState): UIMessageChunk[] => {
