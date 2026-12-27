@@ -5,8 +5,8 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 
 ## Owns
 
-- Seven tools: `send_message`, `archive_session`, `spawn_session`, `spawn_teammate`,
-  `list_sessions`, `list_projects` and `list_teammates`.
+- Eight tools: `send_message`, `archive_session`, `rename_session`, `spawn_session`,
+  `spawn_teammate`, `list_sessions`, `list_projects` and `list_teammates`.
 - The `plan` view, which folds the plan tasks the model keeps for its turn.
 - The `sessions.peers` prompt fragment. It tells the main thread what `spawn_session` and
   `spawn_teammate` create, and to ask for a report in the brief. In a session that another session
@@ -18,14 +18,15 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 - The session store and the sandbox of a spawned session. The `PodSessions` port owns them.
 - The `nestPeers` tree of teammates under each spawner. `@dltech/atlas-core` owns it, and the client tier re-exports it.
 - Stopping a session. The operator does that.
-- The title of a session. The `rename` command sets it (`@dltech/atlas-native-commands`).
+- The title of a session. The control plane stores it. The `rename_session` tool and the `rename`
+  command (`@dltech/atlas-native-commands`) both set it through `renameSession`.
 
 ## Entry points
 
 | Import                                  | Use it for                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | `@dltech/atlas-plugin-sessions/core`    | `sessionsCoreSlots` with the `plan` view, `PLAN_VIEW` and `planViewSchema`. |
-| `@dltech/atlas-plugin-sessions/pod`     | `sessionsPod`: the seven tools and the `sessions.peers` prompt fragment.    |
+| `@dltech/atlas-plugin-sessions/pod`     | `sessionsPod`: the eight tools and the `sessions.peers` prompt fragment.    |
 | `@dltech/atlas-plugin-sessions/control` | `sessionsControl`, an empty control slot.                                   |
 | `@dltech/atlas-plugin-sessions/client`  | `nestPeers` and `planOfView`.                                               |
 
@@ -50,6 +51,7 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `send_message`    | Send `{to, text, files?}` to any agent or session of the operator's, or to `parent` for whoever started you. `files` names sandbox paths that arrive as durable attachments.                                                                                                                         |
 | `archive_session` | Archive a session this session spawned, once its work is done. Same archive as the operator's button.                                                                                                                                                                                                |
+| `rename_session`  | Rename this session to `title`, only when the operator asks. It reaches no other session, and a sub-agent cannot call it.                                                                                                                                                                            |
 | `spawn_session`   | Create an independent session at the top level, like the new-session button. `brief` is its first message. `projectId` creates it in another project of the operator's instead of this one.                                                                                                          |
 | `spawn_teammate`  | Create a teammate nested under this session. It reaches you with `send_message` to `parent`.                                                                                                                                                                                                         |
 | `list_sessions`   | List the sessions of this session's project, with the current one marked and each teammate indented under its spawner. `allProjects: true` lists every project the operator owns, grouped by project with its id, empty projects included. Archived sessions show only with `includeArchived: true`. |
@@ -69,7 +71,7 @@ The tools read each file before the spawn. The new session gets its own copy at 
 
 ### The slots
 
-`SESSION_TOOLS` holds the seven tool names, and `SESSION_CHILD_DENIED` names the two a sub-agent may not call. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
+`SESSION_TOOLS` holds the eight tool names, and `SESSION_CHILD_DENIED` names the three a sub-agent may not call. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
 
 `sessionsCoreSlots` gives the `plan` view and no events or commands. The client tier gives
 functions, not a slot object; the API passes `client: { hooks: [] }`. The control tier is empty,

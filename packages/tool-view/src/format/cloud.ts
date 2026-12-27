@@ -111,6 +111,7 @@ const AGENT_VERB: Record<EAgentAction, string> = {
 const SESSION_VERB: Record<ESessionAction, string> = {
   [ESessionAction.Archive]: 'Archived',
   [ESessionAction.Message]: 'Messaged',
+  [ESessionAction.Rename]: 'Renamed this session to',
   [ESessionAction.Spawn]: 'Started',
   [ESessionAction.Teammate]: 'Started teammate',
 }
@@ -122,6 +123,7 @@ const inQuotes = (value: string): string => `"${value}"`
 const SESSION_UNNAMED: Record<ESessionAction, string> = {
   [ESessionAction.Archive]: 'Archived an unnamed session',
   [ESessionAction.Message]: 'Messaged an unnamed agent or session',
+  [ESessionAction.Rename]: 'Renamed this session',
   [ESessionAction.Spawn]: 'Started an unnamed session',
   [ESessionAction.Teammate]: 'Started an unnamed teammate',
 }

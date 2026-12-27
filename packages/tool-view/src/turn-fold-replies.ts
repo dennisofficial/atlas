@@ -17,6 +17,7 @@ export const HOUSEKEEPING_TOOLS: readonly string[] = [
   'send_message',
   'memory',
   'archive_session',
+  'rename_session',
   'agent_list',
   'shell_list',
   'worktree_list',

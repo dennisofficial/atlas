@@ -5,11 +5,12 @@ import { sessionsPod } from '..'
 import { fakeSessions, invoke, promptCtx, rig, textOf } from './sessions-rig'
 
 describe('the sessions pod', () => {
-  it('declares its seven tools and a fragment, and denies a child the two spawn tools', () => {
+  it('declares its eight tools and a fragment, and denies a child the rename and spawn tools', () => {
     const { ctx } = rig(fakeSessions().port)
     expect(sessionsPod.tools?.(ctx).map((tool) => tool.name)).toEqual([
       'send_message',
       'archive_session',
+      'rename_session',
       'spawn_session',
       'spawn_teammate',
       'list_sessions',
@@ -17,16 +18,17 @@ describe('the sessions pod', () => {
       'list_teammates',
     ])
     expect(sessionsPod.prompts.map((fragment) => fragment.id)).toEqual(['sessions.peers'])
-    expect(sessionsPod.childDeny).toEqual(['spawn_session', 'spawn_teammate'])
+    expect(sessionsPod.childDeny).toEqual(['rename_session', 'spawn_session', 'spawn_teammate'])
     expect(sessionsPod.childDeny).not.toContain('send_message')
   })
 
-  it('writes with send and spawn and reads with list', () => {
+  it('writes with send, archive, rename and spawn and reads with list', () => {
     const { ctx } = rig(fakeSessions().port)
     const effects = (sessionsPod.tools?.(ctx) ?? []).map((tool) => [tool.name, tool.effect])
     expect(effects).toEqual([
       ['send_message', 'write'],
       ['archive_session', 'write'],
+      ['rename_session', 'write'],
       ['spawn_session', 'write'],
       ['spawn_teammate', 'write'],
       ['list_sessions', 'read'],

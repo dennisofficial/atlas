@@ -52,6 +52,7 @@ export enum EAgentAction {
 export enum ESessionAction {
   Archive = 'archive',
   Message = 'message',
+  Rename = 'rename',
   Spawn = 'spawn',
   Teammate = 'teammate',
 }

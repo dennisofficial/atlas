@@ -42,6 +42,12 @@ const SESSION_ACTION: Record<string, SessionAction> = {
     note: (call) => (outputOf(call).already === true ? EStatus.AlreadyArchived : EStatus.Done),
     titlesFromInput: false,
   },
+  rename_session: {
+    action: ESessionAction.Rename,
+    recipient: false,
+    note: () => EStatus.Done,
+    titlesFromInput: true,
+  },
   send_message: {
     action: ESessionAction.Message,
     recipient: true,
