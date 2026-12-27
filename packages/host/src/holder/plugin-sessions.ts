@@ -97,6 +97,9 @@ export const podSessionsOf = (args: {
     }
     return { archived: true, already: archived.already, title: archived.title }
   },
+  rename: async ({ title }) => {
+    await args.plane.renameSession({ sessionId: args.sessionId, title })
+  },
   list: async ({ allProjects, includeArchived }) => {
     const roster = await args.plane.sessionsOf({
       sessionId: args.sessionId,

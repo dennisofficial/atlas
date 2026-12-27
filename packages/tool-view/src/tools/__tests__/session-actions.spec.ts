@@ -51,6 +51,16 @@ const cases: readonly { title: string; call: ToolCall; line: string; note: strin
     note: 'done',
   },
   {
+    title: 'quotes the new name of this session',
+    call: aCall({
+      name: 'rename_session',
+      input: { title: 'Lexer rewrite' },
+      output: { name: 'Lexer rewrite' },
+    }),
+    line: 'Renamed this session to "Lexer rewrite"',
+    note: 'done',
+  },
+  {
     title: 'quotes the receiver of a message and ignores the id it was sent to',
     call: aCall({
       name: 'send_message',

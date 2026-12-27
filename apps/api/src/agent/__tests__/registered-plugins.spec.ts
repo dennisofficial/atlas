@@ -30,6 +30,7 @@ describe('the agent host plugin composition', () => {
 
   it('keeps the session-spawning and session-scoped tools off a child', () => {
     for (const name of [
+      'rename_session',
       'spawn_session',
       'spawn_teammate',
       'routine',

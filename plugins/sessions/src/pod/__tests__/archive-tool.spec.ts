@@ -34,6 +34,9 @@ const fakeSessions = (
     },
     list: async () => ({ project: null, projects: [], sessions: [] }),
     teammates: async () => [],
+    rename: async () => {
+      throw new Error('this rig renames no session')
+    },
     archive: async (args) => {
       calls.push({ sessionId: args.sessionId })
       return answer()

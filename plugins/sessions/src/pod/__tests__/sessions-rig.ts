@@ -74,6 +74,9 @@ export const fakeSessions = (
       calls.push({ method: 'archive', args: archiveArgs })
       return { archived: true, already: false, title: null }
     },
+    rename: async (renameArgs) => {
+      calls.push({ method: 'rename', args: renameArgs })
+    },
     teammates: async () => {
       calls.push({ method: 'teammates', args: {} })
       return args.teammateBriefs ?? []

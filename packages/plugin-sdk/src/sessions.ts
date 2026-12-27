@@ -36,6 +36,7 @@ export type PodSessions = {
   list(args: { allProjects: boolean; includeArchived: boolean }): Promise<SessionRoster>
   teammates(): Promise<readonly SessionBrief[]>
   archive(args: { sessionId: string }): Promise<SessionArchive>
+  rename(args: { title: string }): Promise<void>
 }
 
 export const EMPTY_SESSIONS: PodSessions = Object.freeze({
@@ -45,4 +46,7 @@ export const EMPTY_SESSIONS: PodSessions = Object.freeze({
   list: async () => ({ project: null, projects: [], sessions: [] }),
   teammates: async () => [],
   archive: async () => ({ refused: 'this session cannot archive sessions' }),
+  rename: async () => {
+    throw new Error('this session cannot be renamed')
+  },
 })
