@@ -6,6 +6,7 @@ import type { Event } from '../../events/envelope'
 import { toCallId } from '../../events/ids'
 import {
   CONTEXT_NUDGE_LIFETIME_STEPS,
+  contextLastReminderText,
   contextNudgeText,
   contextReminderText,
   subAgentNudgeText,
@@ -163,6 +164,17 @@ describe('reliefDecisionOf', () => {
       contextTokens: 400_000,
       thresholdTokens: 400_000,
       text: contextReminderText({ contextTokens: 400_000, rotateAtTokens: 500_000 }),
+    })
+  })
+
+  it('reminds a reminded thread a last time before the hard threshold', () => {
+    const events = log([nudged, { ...nudged, contextTokens: 400_000 }])
+    expect(decide({ events, used: 449_999 }).kind).toBe(EReliefDecision.Hold)
+    expect(decide({ events, used: 450_000 })).toEqual({
+      kind: EReliefDecision.Nudge,
+      contextTokens: 450_000,
+      thresholdTokens: 450_000,
+      text: contextLastReminderText({ contextTokens: 450_000, rotateAtTokens: 500_000 }),
     })
   })
 
