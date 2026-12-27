@@ -44,6 +44,24 @@ describe('toolCallOf', () => {
     )
   })
 
+  test('reads an approved answer as a running call, not a request', () => {
+    const call = toolCallOf(
+      part({ state: 'approval-responded', approval: { id: 'a', approved: true } }),
+    )
+    expect(call?.state).toBe(ECallState.Pending)
+  })
+
+  test('reads a denied answer as denied and keeps its reason', () => {
+    const call = toolCallOf(
+      part({
+        state: 'approval-responded',
+        approval: { id: 'a', approved: false, reason: 'Not on this branch.' },
+      }),
+    )
+    expect(call?.state).toBe(ECallState.Denied)
+    expect(call?.note).toBe('Not on this branch.')
+  })
+
   test('reads a stored failed row as failed and keeps its message', () => {
     const call = toolCallOf({
       type: 'event',

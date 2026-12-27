@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 
 import { toCallId } from '@dltech/atlas-core'
+import { ToolCall, type ToolDecision } from '@dltech/atlas-tool-view/react'
 import { ECallState, type ToolCallInput, type ToolView } from '@dltech/atlas-tool-view'
 
 import { toolCallsIn, toolViewsIn } from '../../calls'
@@ -202,6 +203,70 @@ describe('the SDK reader', () => {
       }),
     ])
     expect(view?.approval?.reason).toBe('Needs permission to publish')
+  })
+
+  test('reads an approved answer as a running call with no approval to offer', () => {
+    const [view] = toolViewsIn([
+      message({
+        type: 'tool-bash',
+        toolCallId: 'c5',
+        state: 'approval-responded',
+        input: { command: 'bun run release' },
+        approval: { id: 'approval-7', approved: true },
+      }),
+    ])
+
+    expect(view?.state).toBe(ECallState.Pending)
+    expect(view?.live).toBe(true)
+    expect(view?.approval).toBeUndefined()
+  })
+
+  test('reads a denied answer as a settled denial that keeps its reason', () => {
+    const [view] = toolViewsIn([
+      message({
+        type: 'tool-bash',
+        toolCallId: 'c6',
+        state: 'approval-responded',
+        input: { command: 'bun run release' },
+        approval: { id: 'approval-8', approved: false, reason: 'It publishes.' },
+      }),
+    ])
+
+    expect(view?.state).toBe(ECallState.Denied)
+    expect(view?.live).toBe(false)
+    expect(view?.detail.lines).toEqual(['It publishes.'])
+    expect(view?.approval).toBeUndefined()
+  })
+
+  test('offers no actionable approval buttons after either answer', () => {
+    const decisions: ToolDecision[] = []
+    const renderCard = (view: ToolView) =>
+      renderToString(
+        createElement(
+          ToolCall.Root,
+          { view, onDecision: (decision) => decisions.push(decision) },
+          createElement(ToolCall.Approval),
+          createElement(ToolCall.Approve, null, 'Approve'),
+          createElement(ToolCall.Deny, null, 'Deny'),
+        ),
+      )
+    const answered = (approved: boolean) =>
+      toolViewsIn([
+        message({
+          type: 'tool-bash',
+          toolCallId: 'c7',
+          state: 'approval-responded',
+          input: { command: 'bun run release' },
+          approval: { id: 'approval-9', approved },
+        }),
+      ])[0]
+
+    for (const approved of [true, false]) {
+      const html = renderCard(answered(approved) as ToolView)
+      expect(html).not.toContain('data-part="approval"')
+      expect(html).toContain('disabled=""')
+    }
+    expect(decisions).toHaveLength(0)
   })
 
   test('marks every nonzero-exit command failed', () => {

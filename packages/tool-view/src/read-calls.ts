@@ -69,12 +69,20 @@ const exitCodeOf = (output: unknown): number | undefined => {
   return typeof code === 'number' && code !== 0 ? code : undefined
 }
 
+const approvedOf = (row: Row): boolean | undefined => {
+  const approval = row['approval']
+  return isRecord(approval) && typeof approval['approved'] === 'boolean'
+    ? approval['approved']
+    : undefined
+}
+
 const stateOf = (row: Row): ECallState => {
   const state = row['state']
   const note = noteOf(row)
   if (state === 'input-streaming' || state === 'input-available') return ECallState.Pending
-  if (state === 'approval-requested' || state === 'approval-responded') {
-    return ECallState.AwaitingApproval
+  if (state === 'approval-requested') return ECallState.AwaitingApproval
+  if (state === 'approval-responded') {
+    return approvedOf(row) === false ? ECallState.Denied : ECallState.Pending
   }
   if (state === 'output-denied') return ECallState.Denied
   if (state === 'output-error') {

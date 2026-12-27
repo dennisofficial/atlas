@@ -127,3 +127,50 @@ describe('reading parts without an id', () => {
     expect(toolViewsFrom(named).map((view) => view.callId)).toEqual(['call-9', 'part-1'])
   })
 })
+
+const answered = (approved: boolean): Record<string, unknown> => ({
+  id: 'm1',
+  role: 'assistant',
+  parts: [
+    {
+      type: 'tool-bash',
+      toolCallId: 'c1',
+      state: 'approval-responded',
+      input: { command: 'bun run release' },
+      approval: { id: 'approval-1', approved, reason: 'It publishes.' },
+    },
+  ],
+})
+
+describe('reading an answered approval part', () => {
+  it('runs the call after an approval, with no approval left to offer', () => {
+    const [view] = toolViewsFrom([answered(true)])
+
+    expect(view?.state).toBe(ECallState.Pending)
+    expect(view?.live).toBe(true)
+    expect(view?.approval).toBeUndefined()
+  })
+
+  it('settles a denial as denied and keeps its reason', () => {
+    const [view] = toolViewsFrom([answered(false)])
+
+    expect(view?.state).toBe(ECallState.Denied)
+    expect(view?.live).toBe(false)
+    expect(view?.detail.lines).toEqual(['It publishes.'])
+    expect(view?.approval).toBeUndefined()
+  })
+
+  it('still waits on a request nobody answered', () => {
+    const [call] = toolCallsFrom([
+      {
+        type: 'tool-bash',
+        toolCallId: 'c2',
+        state: 'approval-requested',
+        input: { command: 'bun run release' },
+        approval: { id: 'approval-2' },
+      },
+    ])
+
+    expect(call?.state).toBe(ECallState.AwaitingApproval)
+  })
+})

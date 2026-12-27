@@ -144,7 +144,7 @@ Send that to your own approval route, or to the agent: `agent.respondToApproval(
 
 ## Check the result
 
-Render one AI SDK message with a `tool-bash` part whose state is `output-available` and whose output has `exitCode: 1`. The row reads as failed, in the error tone, and the group summary counts it as failed. Then render a part with `policy: { input: 'withheld' }`: the input is gone and the title falls back to the tool name. An `approval-requested` part with `approval: { id }` gives a view whose `approval.approvalId` is that id.
+Render one AI SDK message with a `tool-bash` part whose state is `output-available` and whose output has `exitCode: 1`. The row reads as failed, in the error tone, and the group summary counts it as failed. Then render a part with `policy: { input: 'withheld' }`: the input is gone and the title falls back to the tool name. An `approval-requested` part with `approval: { id }` gives a view whose `approval.approvalId` is that id. Answer it: the same part in state `approval-responded` with `approved: true` reads as running, and with `approved: false` reads as denied with the answer's reason; neither carries an approval, so no button is offered.
 
 ## See a working example
 
