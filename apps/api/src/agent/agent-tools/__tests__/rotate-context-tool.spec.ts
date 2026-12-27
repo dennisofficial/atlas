@@ -76,4 +76,10 @@ describe('RotateContextTool', () => {
     expect(limit).toContain('finish the current task and its checks, then call it')
     expect(limit).toContain('at the end of the current step')
   })
+
+  it('puts a notice to rotate now above the current task', () => {
+    expect(tool.description).toContain(
+      'If a notice says to rotate now, finish only the current step, then call it',
+    )
+  })
 })

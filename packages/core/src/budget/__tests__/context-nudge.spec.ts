@@ -7,6 +7,7 @@ import {
   CONTEXT_NUDGE_LIFETIME_STEPS,
   contextNudgeDue,
   contextNudgeSince,
+  contextLastReminderText,
   contextNudgeText,
   contextReminderText,
   subAgentNudgeText,
@@ -85,6 +86,29 @@ describe('contextReminderText', () => {
   })
 })
 
+describe('contextLastReminderText', () => {
+  const text = contextLastReminderText({ contextTokens: 451_000, rotateAtTokens: 500_000 })
+
+  it('names the size and the deadline, and refuses to leave it to Atlas', () => {
+    expect(text).toContain('451k tokens')
+    expect(text).toContain('At 500k tokens Atlas rotates it in the middle of your work')
+    expect(text).toContain('Do not leave it to that rotation')
+  })
+
+  it('asks for the rotation after the current step, even inside a request', () => {
+    expect(text).toContain('Rotate now, even in the middle of a request')
+    expect(text.indexOf('Finish only the step you are on')).toBeLessThan(
+      text.indexOf('rotate_context'),
+    )
+    expect(text).not.toContain('Finish the current task')
+  })
+
+  it('counts a wait as work that remains, and lets a finished agent stop', () => {
+    expect(text).toContain('A wait for CI or a sub-agent counts as work that remains')
+    expect(text).toContain('If no work remains, finish without rotating')
+  })
+})
+
 describe('subAgentNudgeText', () => {
   const text = subAgentNudgeText(312_400)
 
@@ -159,12 +183,30 @@ describe('contextNudgeDue', () => {
       thresholdTokens: 400_000,
       text: contextReminderText({ contextTokens: 400_000, rotateAtTokens: 500_000 }),
     })
-    expect(due({ drafts: [nudgedAt(300_000), nudgedAt(400_000)], used: 499_000 })).toBeUndefined()
+    expect(due({ drafts: [nudgedAt(300_000), nudgedAt(400_000)], used: 449_999 })).toBeUndefined()
   })
 
-  it('goes straight to the reminder when the context jumps past both', () => {
-    expect(due({ used: 450_000 })?.thresholdTokens).toBe(400_000)
-    expect(due({ drafts: [nudgedAt(450_000)], used: 460_000 })).toBeUndefined()
+  it('is the last reminder halfway from the reminder to the hard threshold, once', () => {
+    const reminded = [nudgedAt(300_000), nudgedAt(400_000)]
+    expect(due({ drafts: reminded, used: 450_000 })).toEqual({
+      contextTokens: 450_000,
+      thresholdTokens: 450_000,
+      text: contextLastReminderText({ contextTokens: 450_000, rotateAtTokens: 500_000 }),
+    })
+    expect(due({ drafts: [...reminded, nudgedAt(450_000)], used: 499_000 })).toBeUndefined()
+  })
+
+  it('sends only the latest notice when the context jumps past several', () => {
+    expect(due({ used: 420_000 })?.thresholdTokens).toBe(400_000)
+    expect(due({ used: 470_000 })?.thresholdTokens).toBe(450_000)
+    expect(due({ drafts: [nudgedAt(470_000)], used: 480_000 })).toBeUndefined()
+  })
+
+  it('gives a sub-agent no last reminder', () => {
+    const threadKind = EContextThreadKind.SubAgent
+    const drafts = [nudgedAt(300_000), nudgedAt(400_000)]
+    expect(due({ drafts, used: 499_000, threadKind })).toBeUndefined()
+    expect(due({ used: 470_000, threadKind })?.thresholdTokens).toBe(400_000)
   })
 
   it('has no reminder without a hard threshold', () => {

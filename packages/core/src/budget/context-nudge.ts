@@ -45,6 +45,21 @@ export function contextReminderText(args: {
   ].join(' ')
 }
 
+export function contextLastReminderText(args: {
+  contextTokens: number
+  rotateAtTokens: number
+}): string {
+  return [
+    sizeText(args.contextTokens),
+    `At ${thousands(args.rotateAtTokens)}k tokens Atlas rotates it in the middle of your work.`,
+    'Do not leave it to that rotation.',
+    'Rotate now, even in the middle of a request.',
+    `Finish only the step you are on, read its results and save your state, then call ${ROTATE_CONTEXT_TOOL_NAME} before anything else.`,
+    'A wait for CI or a sub-agent counts as work that remains, so rotate before you end the turn to wait.',
+    'If no work remains, finish without rotating.',
+  ].join(' ')
+}
+
 const SAVE_THE_BRIEF =
   "Your parent's brief leaves with your history. First write its requirements, what is done and what remains to a file in $ATLAS_CONTEXT_DIR, and name that file in the instructions."
 
@@ -75,10 +90,38 @@ export function subAgentReminderText(args: {
   ].join(' ')
 }
 
-const reminderAtTokensOf = (tokens: TokenThresholds): number =>
-  tokens.rotateAtTokens <= 0
-    ? Number.POSITIVE_INFINITY
-    : (tokens.nudgeAtTokens + tokens.rotateAtTokens) / 2
+type NudgeStage = { atTokens: number; text: string }
+
+const halfwayBetween = (from: number, to: number): number => (from + to) / 2
+
+function subAgentStagesOf(args: { used: number; tokens: TokenThresholds }): NudgeStage[] {
+  const { nudgeAtTokens, rotateAtTokens } = args.tokens
+  const nudge = { atTokens: nudgeAtTokens, text: subAgentNudgeText(args.used) }
+  if (rotateAtTokens <= 0) return [nudge]
+  return [
+    nudge,
+    {
+      atTokens: halfwayBetween(nudgeAtTokens, rotateAtTokens),
+      text: subAgentReminderText({ contextTokens: args.used, rotateAtTokens }),
+    },
+  ]
+}
+
+function sessionStagesOf(args: { used: number; tokens: TokenThresholds }): NudgeStage[] {
+  const { nudgeAtTokens, rotateAtTokens } = args.tokens
+  const nudge = { atTokens: nudgeAtTokens, text: contextNudgeText(args.used) }
+  if (rotateAtTokens <= 0) return [nudge]
+  const size = { contextTokens: args.used, rotateAtTokens }
+  const reminderAtTokens = halfwayBetween(nudgeAtTokens, rotateAtTokens)
+  return [
+    nudge,
+    { atTokens: reminderAtTokens, text: contextReminderText(size) },
+    {
+      atTokens: halfwayBetween(reminderAtTokens, rotateAtTokens),
+      text: contextLastReminderText(size),
+    },
+  ]
+}
 
 export function contextNudgeDue(args: {
   events: readonly Event[]
@@ -87,25 +130,12 @@ export function contextNudgeDue(args: {
   threadKind: EContextThreadKind
 }): ContextNudge | undefined {
   const { used, tokens } = args
-  const forSubAgent = args.threadKind === EContextThreadKind.SubAgent
-  if (used < tokens.nudgeAtTokens) return undefined
+  const stagesOf =
+    args.threadKind === EContextThreadKind.SubAgent ? subAgentStagesOf : sessionStagesOf
+  const stage = stagesOf({ used, tokens }).findLast(({ atTokens }) => used >= atTokens)
+  if (stage === undefined) return undefined
 
   const nudgedAtTokens = contextNudgeSince(args.events)?.contextTokens
-  const reminderAtTokens = reminderAtTokensOf(tokens)
-  if (used < reminderAtTokens) {
-    if (nudgedAtTokens !== undefined) return undefined
-    return {
-      contextTokens: used,
-      thresholdTokens: tokens.nudgeAtTokens,
-      text: forSubAgent ? subAgentNudgeText(used) : contextNudgeText(used),
-    }
-  }
-
-  if (nudgedAtTokens !== undefined && nudgedAtTokens >= reminderAtTokens) return undefined
-  const reminder = { contextTokens: used, rotateAtTokens: tokens.rotateAtTokens }
-  return {
-    contextTokens: used,
-    thresholdTokens: reminderAtTokens,
-    text: forSubAgent ? subAgentReminderText(reminder) : contextReminderText(reminder),
-  }
+  if (nudgedAtTokens !== undefined && nudgedAtTokens >= stage.atTokens) return undefined
+  return { contextTokens: used, thresholdTokens: stage.atTokens, text: stage.text }
 }
