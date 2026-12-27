@@ -2194,7 +2194,7 @@
     },
     "label": "Gemini 4 Neon",
     "api": "ai-gateway",
-    "contextWindow": 1000000,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text",
@@ -2202,7 +2202,7 @@
       "pdf",
       "video"
     ],
-    "maxOutputTokens": 1000000,
+    "maxOutputTokens": 1048576,
     "cost": {
       "inputPerMillion": 3,
       "outputPerMillion": 15,
@@ -2222,7 +2222,7 @@
     },
     "label": "Gemini 4 Neon (Fast)",
     "api": "ai-gateway",
-    "contextWindow": 1000000,
+    "contextWindow": 1048576,
     "imageTier": "standard",
     "inputModalities": [
       "text",
@@ -2230,7 +2230,7 @@
       "pdf",
       "video"
     ],
-    "maxOutputTokens": 1000000,
+    "maxOutputTokens": 1048576,
     "cost": {
       "inputPerMillion": 6,
       "outputPerMillion": 30,
@@ -6609,7 +6609,7 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 1000000,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 1.4,
       "outputPerMillion": 4.4,

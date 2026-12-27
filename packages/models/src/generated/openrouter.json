@@ -137,9 +137,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.85,
-      "outputPerMillion": 2.65,
-      "cacheReadPerMillion": 0.028475
+      "inputPerMillion": 1.6,
+      "outputPerMillion": 5.05,
+      "cacheReadPerMillion": 0.0544
     }
   },
   {
@@ -1055,9 +1055,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.26,
-      "outputPerMillion": 0.42,
-      "cacheReadPerMillion": 0.13
+      "inputPerMillion": 1.42,
+      "outputPerMillion": 4.7,
+      "cacheReadPerMillion": 0.2982
     }
   },
   {
@@ -1937,11 +1937,11 @@
       "text",
       "video"
     ],
-    "maxOutputTokens": 32768,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.096,
-      "outputPerMillion": 0.296,
-      "cacheReadPerMillion": 0.05664
+      "inputPerMillion": 0.095,
+      "outputPerMillion": 0.29,
+      "cacheReadPerMillion": 0.05605
     }
   },
   {
@@ -2272,11 +2272,38 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.29,
+      "outputPerMillion": 1.2,
+      "cacheReadPerMillion": 0.039
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "meta/muse-glimmer-1.5:tee"
+    },
+    "label": "Muse Glimmer 1.5 (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 65536,
     "cost": {
       "inputPerMillion": 0.3,
       "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.04
+      "cacheReadPerMillion": 0.039
     },
     "effort": {
       "low": "low",
@@ -2415,7 +2442,7 @@
       "pdf",
       "audio"
     ],
-    "maxOutputTokens": 262144,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 1.25,
       "outputPerMillion": 4.25,
@@ -2982,9 +3009,9 @@
     ],
     "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 10,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 2.7,
+      "outputPerMillion": 13.5,
+      "cacheReadPerMillion": 0.27
     },
     "effort": {
       "off": "none",
@@ -4459,9 +4486,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.09,
-      "outputPerMillion": 0.36,
-      "cacheReadPerMillion": 0.0315
+      "inputPerMillion": 0.12,
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.042
     },
     "effort": {
       "low": "low",
@@ -6105,9 +6132,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.015
+      "inputPerMillion": 0.6,
+      "outputPerMillion": 2.4,
+      "cacheReadPerMillion": 0.06
     },
     "effort": {
       "off": "none",
@@ -6680,11 +6707,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 128000,
+    "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 0.966,
-      "outputPerMillion": 3.036,
-      "cacheReadPerMillion": 0.1794
+      "inputPerMillion": 1.95,
+      "outputPerMillion": 6.2,
+      "cacheReadPerMillion": 0.312
     }
   },
   {
@@ -6701,9 +6728,9 @@
     ],
     "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 1.25,
-      "outputPerMillion": 4,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 1.95,
+      "outputPerMillion": 6.2,
+      "cacheReadPerMillion": 0.312
     }
   },
   {
@@ -7410,9 +7437,9 @@
     ],
     "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 10,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 2.7,
+      "outputPerMillion": 13.5,
+      "cacheReadPerMillion": 0.27
     },
     "effort": {
       "off": "none",
