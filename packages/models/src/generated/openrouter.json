@@ -1044,6 +1044,25 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "deepseek/deepseek-v3.2:tee"
+    },
+    "label": "DeepSeek V3.2 (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 163840,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.26,
+      "outputPerMillion": 0.42,
+      "cacheReadPerMillion": 0.13
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "deepseek/deepseek-v4-flash"
     },
     "label": "DeepSeek V4 Flash",
@@ -1230,11 +1249,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.21,
-      "outputPerMillion": 1.1,
-      "cacheReadPerMillion": 0.0021
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1.2,
+      "cacheReadPerMillion": 0.006
     },
     "effort": {
       "off": "none",
@@ -1794,10 +1813,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0.08,
-      "outputPerMillion": 0.16
+      "outputPerMillion": 0.45,
+      "cacheReadPerMillion": 0.04
     }
   },
   {
@@ -2680,8 +2700,7 @@
     "maxOutputTokens": 209715,
     "cost": {
       "inputPerMillion": 0.5,
-      "outputPerMillion": 1.5,
-      "cacheReadPerMillion": 0.05
+      "outputPerMillion": 1.5
     }
   },
   {
@@ -2999,33 +3018,6 @@
       "medium": "medium",
       "high": "high",
       "xhigh": "xhigh",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "moonshotai/kimi-k3:tee"
-    },
-    "label": "Kimi K3 (TEE)",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video"
-    ],
-    "maxOutputTokens": 65535,
-    "cost": {
-      "inputPerMillion": 2.3,
-      "outputPerMillion": 12,
-      "cacheReadPerMillion": 0.17411
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "high": "high",
       "max": "max"
     }
   },
@@ -4456,6 +4448,30 @@
   {
     "ref": {
       "providerId": "openrouter",
+      "modelId": "openai/gpt-oss-120b:tee"
+    },
+    "label": "gpt-oss-120b (TEE)",
+    "api": "openai-completions",
+    "contextWindow": 131072,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.09,
+      "outputPerMillion": 0.36,
+      "cacheReadPerMillion": 0.0315
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
       "modelId": "openai/gpt-oss-20b"
     },
     "label": "GPT OSS 20B",
@@ -5042,7 +5058,7 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 16384,
     "cost": {
       "inputPerMillion": 0.17,
       "outputPerMillion": 0.65,
@@ -5446,9 +5462,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 1.96,
-      "cacheReadPerMillion": 0.059
+      "inputPerMillion": 0.035,
+      "outputPerMillion": 1.5,
+      "cacheReadPerMillion": 0.0175
     },
     "effort": {
       "off": "none",
@@ -7343,33 +7359,6 @@
       "inputPerMillion": 0.192,
       "outputPerMillion": 15.9,
       "cacheReadPerMillion": 0.182
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "high": "high",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "~moonshotai/kimi-latest:tee"
-    },
-    "label": "Kimi Latest (TEE)",
-    "api": "openai-completions",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video"
-    ],
-    "maxOutputTokens": 65535,
-    "cost": {
-      "inputPerMillion": 2.3,
-      "outputPerMillion": 12,
-      "cacheReadPerMillion": 0.17411
     },
     "effort": {
       "off": "none",
