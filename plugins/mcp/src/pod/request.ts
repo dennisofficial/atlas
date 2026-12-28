@@ -6,6 +6,27 @@ import { asRecord, callResultOf, McpTransportError, type McpCallResult } from '.
 
 export type Exit = { exitCode: number | null; signal: string | null }
 
+export type ReadLine = { seq: number; line: string }
+
+type ReadResult = {
+  lines: readonly ReadLine[]
+  stderr: readonly string[]
+  ended: Exit | null
+}
+
+export const readServer = async (args: {
+  ctx: PluginPodContext
+  serverId: string
+  afterSeq: number
+}): Promise<ReadResult | null> => {
+  const result = await args.ctx
+    .call({ op: 'mcp.read', serverId: args.serverId, afterSeq: args.afterSeq })
+    .catch(() => null)
+  if (result === null) return null
+  if (result.status !== ECallStatus.Ok || result.op !== 'mcp.read') return null
+  return result.value
+}
+
 export const exitReasonOf = (ended: Exit): string =>
   ended.signal === null
     ? `the server exited with code ${ended.exitCode ?? 'unknown'}`
