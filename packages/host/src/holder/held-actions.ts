@@ -63,6 +63,8 @@ export class HeldActions {
     const turnRunning = this.args.turns.turnRunning
     if (this.args.draining()) return turnRunning ? undefined : ending.finish(EHeldOutcome.Drained)
     const rotationPending = await this.args.rotationPending()
+    const { wakePrompts } = this.args.turns
+    const waitingAtRead = wakePrompts.waiting
     const snapshot = await this.decide.read({
       deps: this.args.deps,
       threadId: args.threadId,
@@ -164,6 +166,7 @@ export class HeldActions {
         return
       }
       case EHeldAction.Wait: {
+        if (turnRunning && snapshot.promptWaiting) wakePrompts.offer({ queuedAt, waitingAtRead })
         if (rotationPending) {
           this.args.takeOverFirstStep({ action: EFirstAction.Wait, ...waiting })
         }

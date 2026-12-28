@@ -69,6 +69,7 @@ export const heldSessionWiringOf = (args: {
     restore.retryAtTurnStart()
     void args.observation()?.turnStarted()
   }
+  turns.wakePrompts.onWanted = request
   turns.onTurnEnd = async () => {
     void args.observation()?.turnEnded()
     await rotation.maybeAutoRotate()

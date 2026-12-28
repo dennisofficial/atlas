@@ -1,5 +1,4 @@
 import {
-  enterThread,
   ETurnStatus,
   type AgentOutput,
   type LoopTurnRunner,
@@ -20,6 +19,7 @@ import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
 import { announceTurnEndOf, notifyTurnOf, turnEndBodiesOf } from './held-turn-notify'
 import { abandonTurnWake, startTurnWake, type SettledWake, type TurnWake } from './held-turn-wake'
 import { EWakeWait, wakeEndingOf } from './held-wake'
+import { enterWhileWaking, WakePrompts } from './held-wake-prompts'
 import type { SessionRuntime } from './ports'
 import { liveOutputOf } from './live-output'
 import type { HeldSessionDeps } from './held-session-deps'
@@ -55,6 +55,7 @@ export class HeldTurns {
   private turnAbort: AbortController | undefined
   private turnAborted = ETurnAborted.Other
   turnRunning = false
+  readonly wakePrompts = new WakePrompts()
   onTurnEnd: (() => void | Promise<void>) | undefined
   onTurnStart: (() => void) | undefined
 
@@ -79,6 +80,7 @@ export class HeldTurns {
     this.turnAborted = ETurnAborted.Other
     const turnAbort = new AbortController()
     this.turnAbort = turnAbort
+    this.wakePrompts.reset()
     this.turnRunning = true
     let turnId: string | undefined
     let started: StartedTurn | undefined
@@ -120,9 +122,10 @@ export class HeldTurns {
           return
         }
       }
-      const outcome = await enterThread({
-        ...args,
-        signal: turnAbort.signal,
+      const outcome = await enterWhileWaking({
+        entry: { ...args, signal: turnAbort.signal },
+        wake,
+        prompts: this.wakePrompts,
       })
       await started.recorded
       const woke = await wake.settled
