@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EPullRequestStateWire, type GithubPrState, type PrStateWire } from '@dltech/atlas-wire/web'
+import { EPullRequestStateWire, type GithubPrState } from '@dltech/atlas-wire/web'
 
 import { threadOf } from '@/features/shell/__tests__/fixtures'
 
 import { prStateWireOfApi } from '../pr-state-of-api'
 import { pullRequestEntriesOf } from '../pull-request-entries'
-import { pullRequestListOf } from '../pull-request-rows'
 
 const apiState = (over: Partial<GithubPrState> = {}): GithubPrState => ({
   repoFullName: 'o/r',
@@ -22,19 +21,6 @@ const apiState = (over: Partial<GithubPrState> = {}): GithubPrState => ({
   mergeable: true,
   version: 1,
   updatedAt: '2026-10-29T00:00:00.000Z',
-  ...over,
-})
-
-const podState = (over: Partial<PrStateWire> = {}): PrStateWire => ({
-  repo: 'o/r',
-  number: 760,
-  url: 'https://github.com/o/r/pull/760',
-  branch: 'dennis/fix',
-  state: EPullRequestStateWire.Open,
-  checksRunning: 0,
-  checksPassed: 9,
-  checksFailed: 0,
-  mergeable: null,
   ...over,
 })
 
@@ -71,24 +57,5 @@ describe('prStateWireOfApi', () => {
 
   it('drops states the wire does not know', () => {
     expect(prStateWireOfApi(apiState({ state: 'weird' }))).toBeUndefined()
-  })
-})
-
-describe('parked pod pull request row', () => {
-  it('shows a checks tally from api states when the pod reports none', () => {
-    const thread = threadOf({
-      id: 't',
-      pullRequests: [
-        {
-          number: 760,
-          url: 'https://github.com/o/r/pull/760',
-          repo: 'o/r',
-          branch: 'dennis/fix',
-        },
-      ],
-    })
-    const states = [podState({ checksFailed: 2 })]
-    const list = pullRequestListOf({ thread, states })
-    expect(list.rows[0]?.checks).toEqual({ running: 0, passed: 9, failed: 2, expected: 0 })
   })
 })

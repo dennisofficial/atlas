@@ -10,7 +10,6 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { TableCell, TableRow } from '@dltech/atlas-ui/components/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dltech/atlas-ui/components/tooltip'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -19,7 +18,6 @@ import { Row } from '@/features/sessions/panel/details/rows'
 import { ChecksTally } from '../../checks-tally'
 import { PullRequestMergeMarker, mergeMarkerOf } from '../../pull-request-merge-marker'
 import type { PullRequestRow } from '@dltech/atlas-session-details'
-import { BODY_CELL, MID_COLUMN } from './table-parts'
 
 const STATE_ICON: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
   open: { icon: GitPullRequestIcon, tone: 'text-pr-open', label: 'Open' },
@@ -73,17 +71,14 @@ function ChecksAndConflicts({ row }: { row: PullRequestRow }) {
   )
 }
 
-function PullRequestLink({ row, className }: { row: PullRequestRow; className?: string }) {
+function PullRequestLink({ row }: { row: PullRequestRow }) {
   return (
     <a
       href={row.url}
       target="_blank"
       rel="noreferrer"
       title={row.title}
-      className={cn(
-        'truncate rounded-sm outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring/50',
-        className,
-      )}
+      className="truncate rounded-sm outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       {row.title === undefined ? (
         <span className="tabular-nums">{row.label}</span>
@@ -96,95 +91,36 @@ function PullRequestLink({ row, className }: { row: PullRequestRow; className?: 
   )
 }
 
-export enum EPullRequestRowLayout {
-  Table = 'table',
-  Row = 'row',
-}
-
 export function PullRequestRowItem(props: {
   row: PullRequestRow
   checkoutBranch?: string
-  cellReveal?: (children: ReactNode) => ReactNode
   bell?: ReactNode
-  layout?: EPullRequestRowLayout
   watching?: boolean
 }) {
   const { row } = props
-  const bodyCell = props.cellReveal === undefined ? BODY_CELL : 'px-1 py-0'
-  const cell = (children: ReactNode) => props.cellReveal?.(children) ?? children
   const branchShown = row.branch !== props.checkoutBranch
-  if (props.layout === EPullRequestRowLayout.Row) {
-    return (
-      <Row
-        leading={<StateIcon state={row.state} queued={row.mergeQueued} />}
-        title={
-          <span className="flex min-w-0 items-baseline gap-1.5">
-            <PullRequestLink row={row} />
-            {row.polled ? (
-              <span className="shrink-0 text-xs text-muted-foreground">polled</span>
-            ) : null}
-          </span>
-        }
-        meta={
-          branchShown || row.via !== undefined ? (
-            <>
-              {branchShown ? <span className="block truncate font-mono">{row.branch}</span> : null}
-              {row.via === undefined ? null : <span className="block truncate">{row.via}</span>}
-            </>
-          ) : undefined
-        }
-        trailing={<ChecksAndConflicts row={row} />}
-        actions={props.bell}
-        actionsVisible={props.watching}
-      />
-    )
-  }
   return (
-    <TableRow className="group">
-      <TableCell className={`${bodyCell} w-5.5 [&>[data-details-reveal]]:min-w-max`}>
-        {cell(
-          <span className="flex size-3.5 items-center justify-center">
-            <StateIcon state={row.state} queued={row.mergeQueued} />
-          </span>,
-        )}
-      </TableCell>
-      <TableCell className={`${bodyCell} w-full max-w-0`}>
-        {cell(
+    <Row
+      leading={<StateIcon state={row.state} queued={row.mergeQueued} />}
+      title={
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <PullRequestLink row={row} />
+          {row.polled ? (
+            <span className="shrink-0 text-xs text-muted-foreground">polled</span>
+          ) : null}
+        </span>
+      }
+      meta={
+        branchShown || row.via !== undefined ? (
           <>
-            <div className="flex min-w-0 items-baseline gap-1.5">
-              <PullRequestLink row={row} className="block text-[13px] leading-4" />
-              {row.polled ? (
-                <span className="shrink-0 text-xs text-muted-foreground">polled</span>
-              ) : null}
-            </div>
-            {branchShown ? (
-              <span className="block truncate font-mono text-[11px] leading-4 text-muted-foreground">
-                {row.branch}
-              </span>
-            ) : null}
-            {row.via === undefined ? null : (
-              <span className="block truncate text-[11px] leading-4 text-muted-foreground">
-                {row.via}
-              </span>
-            )}
-          </>,
-        )}
-      </TableCell>
-      <TableCell
-        className={`${bodyCell} ${MID_COLUMN} text-right [&>[data-details-reveal]]:min-w-max`}
-      >
-        {cell(<ChecksAndConflicts row={row} />)}
-      </TableCell>
-      <TableCell className={`${bodyCell} text-right [&>[data-details-reveal]]:min-w-max`}>
-        {cell(
-          <span className="relative flex min-h-5 items-center justify-end gap-1 pr-6">
-            <span className="@[480px]:hidden">
-              <ChecksAndConflicts row={row} />
-            </span>
-            {props.bell}
-          </span>,
-        )}
-      </TableCell>
-    </TableRow>
+            {branchShown ? <span className="block truncate font-mono">{row.branch}</span> : null}
+            {row.via === undefined ? null : <span className="block truncate">{row.via}</span>}
+          </>
+        ) : undefined
+      }
+      trailing={<ChecksAndConflicts row={row} />}
+      actions={props.bell}
+      actionsVisible={props.watching}
+    />
   )
 }

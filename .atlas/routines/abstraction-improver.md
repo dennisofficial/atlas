@@ -3,13 +3,12 @@
 ## Backlog (ranked)
 
 Found by the 2026-12-23 sweep; recheck callers before you start.
-1. Web `pull-request-row.tsx` table layout and `cellReveal`, plus `threads/data/pull-request-rows.ts`: only specs use them since #3179.
-2. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
-3. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`, `isPressured`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
-4. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
-5. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
-6. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
-7. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+1. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
+2. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`, `isPressured`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
+3. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
+4. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
+5. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
+6. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -234,3 +233,12 @@ Found by the 2026-12-23 sweep; recheck callers before you start.
 - Rewrote the footer specs to pin exact drop widths and the em dash; they passed before the change. 33,768 layouts (context, pills, effort, width 0-200) are identical before and after.
 - Mutation-checked 13 breaks, each fails at least one case.
 - Open PRs #3922-#3928 touched none of these files.
+
+### 2026-12-28
+
+- Web `PullRequestRowItem` lost its unused table layout: `EPullRequestRowLayout`, `cellReveal` and the `layout` prop. `github-section.tsx`, the only production caller, always passed `Row`.
+- Deleted the rest of the v1 details card: `table-parts.tsx`, `section.tsx`, `details-model.ts`, `pull-request-rows.ts` and `CrewLoading`. No production caller.
+- Pinned the row (watched bell, hidden branch, teammate, queue colour, checks) before the change; 9,216 rendered prop combinations are byte-identical before and after.
+- Moved the draft-conflict and unknown-state cases to `packages/session-details` `pull-request-row.spec.ts`.
+- Mutation-checked 22 breaks, each fails at least one case. Restored byte for byte.
+- Open PRs #3948/#3944 touched none of these files.

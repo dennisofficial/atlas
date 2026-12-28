@@ -3,10 +3,7 @@
 import { useMemo, useState } from 'react'
 
 import { pullRequestRowOf, subscriptionOf, withPolledCoverage } from '@dltech/atlas-session-details'
-import {
-  EPullRequestRowLayout,
-  PullRequestRowItem,
-} from '@/features/threads/panel/details/pull-request-row'
+import { PullRequestRowItem } from '@/features/threads/panel/details/pull-request-row'
 import { useRepoCoverage } from '@/features/repo-tracking/repo-tracking-source'
 
 import { useSessionPaneValue } from '../pane-value'
@@ -43,7 +40,6 @@ export function SessionGithubSection() {
                   <PullRequestRowItem
                     key={row.key}
                     row={row}
-                    layout={EPullRequestRowLayout.Row}
                     checkoutBranch={view.branch}
                     watching={subscriptionOf({ entry, rows: view.subscriptionRows }) !== undefined}
                     bell={<PullRequestBell entry={entry} />}
