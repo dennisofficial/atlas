@@ -14,7 +14,7 @@ import {
   splitRangeOf,
   splitStateOf,
   splitWindowOf,
-  summaryDueOf,
+  summaryDecisionOf,
   summaryThresholdOf,
   SPLIT_TIMEOUT_MS,
   transcriptForWindow,
@@ -166,13 +166,16 @@ export class AutoSummary {
     const settings = this.settings()
     if (settings === undefined) return false
     if (this.args.threadKind() === EContextThreadKind.SubAgent) return false
-    return summaryDueOf({
+    const decided = summaryDecisionOf({
       used: reading.used,
       window: reading.window,
       settings,
       failedAtTokens: this.failedAtTokens,
       doneAtTokens: this.doneAtUsed,
     })
+    this.failedAtTokens = decided.gates.failedAtTokens
+    this.doneAtUsed = decided.gates.doneAtTokens
+    return decided.due
   }
 
   private settings(): SummarySettings | undefined {
@@ -260,6 +263,7 @@ export class AutoSummary {
           return
         }
         report({ status: ESummaryStatus.Summarised })
+        this.failedAtTokens = undefined
         this.doneAtUsed = reading.used ?? undefined
         this.doneAtSeq = record.eventCache().visibleRecords().at(-1)?.seq
         this.landed += 1

@@ -44,3 +44,25 @@ export function nearlyFullOf(args: { used: number | null; window: number | null 
   if (args.used === null || args.window === null || args.window <= 0) return false
   return args.used >= Math.floor((args.window * 9) / 10)
 }
+
+export type SummaryGates = {
+  failedAtTokens?: number | undefined
+  doneAtTokens?: number | undefined
+}
+
+export type SummaryDecision = { due: boolean; gates: SummaryGates }
+
+export function summaryDecisionOf(args: {
+  used: number | null
+  window: number | null
+  settings: SummarySettings
+  failedAtTokens?: number | undefined
+  doneAtTokens?: number | undefined
+}): SummaryDecision {
+  const threshold = summaryThresholdOf({ settings: args.settings, window: args.window })
+  const belowThreshold = threshold !== undefined && args.used !== null && args.used < threshold
+  const gates: SummaryGates = belowThreshold
+    ? {}
+    : { failedAtTokens: args.failedAtTokens, doneAtTokens: args.doneAtTokens }
+  return { due: summaryDueOf({ ...args, ...gates }), gates }
+}

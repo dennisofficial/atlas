@@ -4,8 +4,10 @@ import {
   nearlyFullOf,
   SUMMARY_RETRY_GROWTH_TOKENS,
   SUMMARY_WINDOW_PERCENT,
+  summaryDecisionOf,
   summaryDueOf,
   summaryThresholdOf,
+  type SummaryGates,
 } from '../summary-policy'
 
 const ON = { enabled: true, atTokens: 400_000 }
@@ -122,6 +124,81 @@ describe('summaryDueOf after a summary landed', () => {
   it('does not wait for growth once the request is nearly full', () => {
     expect(
       summaryDueOf({ used: 950_000, window: 1_000_000, settings: ON, doneAtTokens: 949_000 }),
+    ).toBe(true)
+  })
+})
+
+type Step = { used: number; lands: boolean }
+
+const cyclesOf = (steps: readonly Step[]): number[] => {
+  let gates: SummaryGates = {}
+  const ran: number[] = []
+  for (const step of steps) {
+    const decided = summaryDecisionOf({
+      used: step.used,
+      window: 1_000_000,
+      settings: ON,
+      ...gates,
+    })
+    gates = decided.gates
+    if (!decided.due) continue
+    ran.push(step.used)
+    gates = step.lands
+      ? { failedAtTokens: undefined, doneAtTokens: step.used }
+      : { failedAtTokens: step.used }
+  }
+  return ran
+}
+
+describe('summaryDecisionOf', () => {
+  it('summarises at the threshold again on every cycle once the reading falls below it', () => {
+    expect(
+      cyclesOf([
+        { used: 400_000, lands: true },
+        { used: 320_000, lands: false },
+        { used: 400_000, lands: true },
+        { used: 300_000, lands: false },
+        { used: 401_000, lands: true },
+        { used: 280_000, lands: false },
+        { used: 400_000, lands: true },
+        { used: 250_000, lands: false },
+        { used: 400_000, lands: true },
+      ]),
+    ).toEqual([400_000, 400_000, 401_000, 400_000, 400_000])
+  })
+
+  it('clears a failure once the reading falls below the threshold', () => {
+    expect(
+      cyclesOf([
+        { used: 400_000, lands: false },
+        { used: 430_000, lands: false },
+        { used: 380_000, lands: false },
+        { used: 400_000, lands: true },
+      ]),
+    ).toEqual([400_000, 400_000])
+  })
+
+  it('clears the gates only below the threshold', () => {
+    const gates: SummaryGates = { failedAtTokens: 400_000, doneAtTokens: 400_000 }
+    expect(
+      summaryDecisionOf({ used: 400_000, window: 1_000_000, settings: ON, ...gates }).gates,
+    ).toEqual(gates)
+    expect(
+      summaryDecisionOf({ used: 399_999, window: 1_000_000, settings: ON, ...gates }).gates,
+    ).toEqual({})
+  })
+
+  it('keeps the growth gap when a landed summary did not bring the size down', () => {
+    const decided = summaryDecisionOf({
+      used: 430_000,
+      window: 1_000_000,
+      settings: ON,
+      doneAtTokens: 400_000,
+    })
+    expect(decided.due).toBe(false)
+    expect(decided.gates.doneAtTokens).toBe(400_000)
+    expect(
+      summaryDecisionOf({ used: 450_000, window: 1_000_000, settings: ON, ...decided.gates }).due,
     ).toBe(true)
   })
 })

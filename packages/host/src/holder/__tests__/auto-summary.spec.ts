@@ -651,6 +651,52 @@ describe('AutoSummary', () => {
     )
     expect(harness.model.requests).toHaveLength(1)
   })
+
+  it('summarises again at the same threshold on every cycle', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([
+        { text: 'first' },
+        { text: 'second' },
+        { text: 'third' },
+        { text: 'fourth' },
+      ]),
+    })
+
+    const bodies = [...WINDOW]
+    for (const reading of [
+      { used: 400_000, window: 1_000_000 },
+      { used: 300_000, window: 1_000_000 },
+      { used: 400_000, window: 1_000_000 },
+      { used: 250_000, window: 1_000_000 },
+      { used: 401_000, window: 1_000_000 },
+      { used: 280_000, window: 1_000_000 },
+      { used: 400_000, window: 1_000_000 },
+      { used: 240_000, window: 1_000_000 },
+      { used: 400_000, window: 1_000_000 },
+    ]) {
+      harness.setEvents(bodies)
+      await harness.summary.settle(reading)
+      await harness.summary.wait()
+      bodies.push(reply(400))
+    }
+
+    expect(harness.appended).toHaveLength(4)
+  })
+
+  it('clears a failure once the reading falls below the threshold', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([{ throws: new Error('boom') }, { text: 'the summary' }]),
+    })
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+    await harness.summary.settle({ used: 300_000, window: 1_000_000 })
+    await harness.summary.wait()
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.appended).toHaveLength(1)
+  })
 })
 
 const toBody = (event: RecordEvent): RecordEventBody => {
