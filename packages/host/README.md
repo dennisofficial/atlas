@@ -242,7 +242,8 @@ only what it can rebuild or drop.
   starts at `ContextRelief.beforeStep`, on the projected request the step will send (and waits there
   only at 90% of the window, then says so through `beforeStep`'s answer), or at a turn end. It never
   starts twice for the same record head. A summary running when the session would go idle holds the
-  idle release until it lands, and a drain, a fence or a lost lease abandons it without appending.
+  idle release until it lands, and a drain, a fence, a lost lease or an archive abandons it without
+  appending (the archive waits for it at most `DRAIN_STREAM_ABORT_CAP_MS` before releasing).
 - `summarySpan`: the `context.summary` span. `thresholdTokens`, `splitKind`, `percent`,
   `decidedBy`, the tokens before and `status`; it never carries text.
 

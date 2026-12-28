@@ -206,10 +206,18 @@ that message and the reply it answers, added by code to what the summariser read
 last message is never lost.
 
 The range also runs over the summary events before it: a later summary starts at the last kept
-floor, so it covers the earlier summary's own event. That marker stays visible (the span keeps
-`history-summarised`) and keeps speaking for content the new range does not touch, so consecutive
-summaries keep moving forward instead of stopping a few dozen events past the last one. The writer
-is shown the range without those summaries, so it never repeats one that stays in the context.
+floor, so it covers the earlier summary's own event. That marker stays visible (an automatic
+summary's spans leave a hole at each earlier marker) and keeps speaking for content the new range
+does not touch, so consecutive summaries keep moving forward instead of stopping a few dozen events
+past the last one. The writer is shown the range without those summaries, so it never repeats one
+that stays in the context.
+
+The carried exchange comes from one source of truth that reads the record's visibility: a message a
+rewind removed is never carried, while a message hidden only by an earlier summary still counts. A
+rotation also runs when a summary covers the whole request: a visible `history-compacted` counts as
+content, and the operator's message and the reply it answers stay word for word through the turn
+fold. An archive abandons a running summary at once, bounded like the drain, so nothing is appended
+after the archive is latched.
 
 ### Writing it
 

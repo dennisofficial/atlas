@@ -160,11 +160,15 @@ visibleEvents(events): V2Event[]                 // fold from genesis; tests and
 ```
 
 Step rules: `history-rewound{toSeq}` at seq R drops every span created after `toSeq` and adds
-`{ createdAt: R, fromSeq: toSeq+1, throughSeq: R, keepSurvivors: false }` (the marker itself is
-hidden). `history-summarised{fromSeq, throughSeq}` at seq S adds `{ createdAt: S, fromSeq,
-throughSeq, keepSurvivors: true }`; the summary event itself is visible at S (placement by
-`anchor` is assembly, slice 2/3). Other events leave the state unchanged. Adjacent spans with equal
-`keepSurvivors` may coalesce. State grows with live history edits, never with log length.
+`{ createdAt: R, fromSeq: toSeq+1, throughSeq: R, keepSurvivors: false, keepTurns: true }` (the
+marker itself is hidden). `history-summarised{fromSeq, throughSeq}` at seq S adds `{ createdAt: S,
+fromSeq, throughSeq, keepSurvivors: true, keepTurns: false }`; the summary event itself is visible
+at S (placement by `anchor` is assembly, slice 2/3). An automatic summary (`auto: true`) instead
+adds several such spans that leave out the seq of every summary marker already inside its range
+(read from those spans' `createdAt`), all with `createdAt: S`, so a rewind still removes them
+together and an older host that decodes the state cannot lose the earlier marker. Other events
+leave the state unchanged. Adjacent spans with equal kept types may coalesce. State grows with live
+history edits, never with log length.
 `visibleSegments` turns the state into seq windows so the adapter skips hidden ranges instead of
 reading and discarding them.
 

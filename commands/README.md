@@ -76,7 +76,9 @@ The native session commands. The API adds them to the command registry of every 
   that stay word for word. `/summarise` and the automatic summary both use it, and
   `SUMMARY_TIMEOUT_MS` (10 minutes) is its default deadline.
 - `rotateNow({model, visibleEvents, append, instructions, auto, inboxId, signal, log})`: ask the
-  model for a handoff brief, then append one `rotated` event. The transcript starts at the previous
+  model for a handoff brief, then append one `rotated` event. A visible operator message or a
+  visible `history-compacted` counts as content, so a thread whose request a summary covered still
+  rotates; an empty thread is refused. The transcript starts at the previous
   boundary itself, so the brief is written with the previous brief in view. The automatic rotation after a turn
   calls it too, and so does the pre-step relief of a running turn, which passes its abort `signal`.
   The brief prioritizes the operator's unanswered question. The optional instructions guide the brief, not the next task.
