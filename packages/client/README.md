@@ -440,6 +440,9 @@ The headless client library that web, the TUI and the mobile app share.
   query string or page contents.
 - `mcpToolOf(name)`, `toolLabelOf(tool)`, `McpTool`: the server and tool in a
   `mcp__<server>__<tool>` name, and a tool name as a sentence.
+- `openTaskCallIdsOf(tasks)`, `isOpenTaskCall`, `McpTaskCall`, `MCP_TASK_RUNNING_NOTE`: the call ids
+  of the open MCP tasks as one set, held between frames whose tasks are the same, whether a call is
+  one of them, and the words its row shows in the elapsed slot: `Running on the server`.
 - `imageOf(call)`, `imageSummary({ call, cwd })`, `humanBytes(byteLength)`, `ReadImage`: the picture
   a call read, its one-line summary and a byte count. `isMemoryTool(name)` says whether a call is a
   memory tool.
@@ -448,7 +451,7 @@ The headless client library that web, the TUI and the mobile app share.
   `targetOf({ call, cwd })`, `writtenContentOf(call)`, `dictatedContentOf(call)`, `diffOf(call)`,
   `diffStatOf(call)`, `reasonOf(call)`, `relativise(path, cwd)`, `hostOf(url)`: the text that a row
   shows for the call.
-- `toolViewOf({ call, cwd? })`, `ToolView`: one call as the shared view row, with its kind, class, tone, target, measure, detail, approval and elapsed time. `cloudTextOf(view)`, `cloudNoteOf(measure)` and `cloudElapsedOf(view)` give its Cloud wording, and `cloudImageReasonOf(image)` the reason an image was not sent. For a group of views, `cloudSentenceOf(views)` gives the sentence. `cloudMeasureOf(views)` gives the totals to append to it, with a leading `, `.
+- `toolViewOf({ call, cwd?, openTaskCallIds? })`, `ToolView`: one call as the shared view row, with its kind, class, tone, target, measure, detail, approval and elapsed time. A call whose id is in `openTaskCallIds` carries `serverTask: true`, and `cloudElapsedOf` gives it `MCP_TASK_RUNNING_NOTE`. `cloudTextOf(view)`, `cloudNoteOf(measure)` and `cloudElapsedOf(view)` give its Cloud wording, and `cloudImageReasonOf(image)` the reason an image was not sent. For a group of views, `cloudSentenceOf(views)` gives the sentence. `cloudMeasureOf(views)` gives the totals to append to it, with a leading `, `.
 
 ### Build the transcript
 
@@ -472,10 +475,17 @@ The headless client library that web, the TUI and the mobile app share.
   when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
   reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
-- `OperatorSaidEntry`, `PrEventEntry`, `OperatorRequestEntry`, `OperatorRequestState`, `SignInEntry`,
+- `OperatorSaidEntry`, `PrEventEntry`, `McpTaskEndedEntry`, `OperatorRequestEntry`, `OperatorRequestState`, `SignInEntry`,
   `SystemContextEntry`, `SystemContextItem`, `ServiceEndedEntry`, `SandboxWakeEntry`: the row types a surface
-  reads for an operator message, a pull request event, an operator request, a sign-in, the system context,
+  reads for an operator message, a pull request event, an MCP task ending, an operator request, a sign-in, the system context,
   an ended service and a sandbox wake.
+- `mcpTaskEndedLine(ending)`, `mcpTaskEndingToneOf(outcome)`, `mcpTaskEndingFailed(outcome)`,
+  `mcpTaskEndingOpens(text)`, `EMcpTaskEndingTone`, `McpTaskEnding`: the `mcp-task-ended` line in the
+  words of the contract: `<Server> finished <tool>`, `<Server>: <tool> failed`,
+  `<Server> cancelled <tool>`, `You stopped tracking <tool> on <Server>`, and
+  `Atlas lost track of <tool> on <Server>` for `unknown` or an outcome this client does not know. Its
+  tone is `ok`, `failed`, `quiet` or `attention`. The entry carries `output` (the server's `text`) and
+  `opens`, true only when that text is not blank.
 - `spawnItemsOf({ events, lifecycle? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result

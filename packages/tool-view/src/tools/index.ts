@@ -12,8 +12,12 @@ export {
   type Clause,
 } from './kinds'
 export {
+  isOpenTaskCall,
+  MCP_TASK_RUNNING_NOTE,
   mcpToolOf,
+  openTaskCallIdsOf,
   toolLabelOf,
+  type McpTaskCall,
   type McpTool,
 } from './mcp'
 export {

@@ -170,6 +170,7 @@ function DerivedEntryView(props: {
         />
       )
 
+    case EEntryKind.McpTaskEnded:
     case EEntryKind.ServiceEnded:
       return (
         <NoticeBlock

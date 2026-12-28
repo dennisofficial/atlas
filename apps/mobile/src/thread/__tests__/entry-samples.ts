@@ -1,6 +1,7 @@
 import {
   EAuthor,
   EEntryKind,
+  EMcpTaskEndingTone,
   type ToolRun,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
@@ -104,6 +105,19 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     serviceId: 'svc_1',
     output: '',
     failed: true,
+  },
+  [EEntryKind.McpTaskEnded]: {
+    kind: EEntryKind.McpTaskEnded,
+    ...model,
+    key: 'mcp-task-ended',
+    text: 'Cubix Hosts finished check_request',
+    server: 'Cubix Hosts',
+    tool: 'check_request',
+    toolCallId: 'call_1',
+    tone: EMcpTaskEndingTone.Ok,
+    output: 'Approved.',
+    opens: true,
+    failed: false,
   },
   [EEntryKind.PodOom]: {
     kind: EEntryKind.PodOom,

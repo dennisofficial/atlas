@@ -60,6 +60,8 @@ export type ToolView = {
   approval: ToolApproval | undefined
   elapsedMs: number | null
   live: boolean
+  /** Open on the server as an MCP task, so the row says so in its elapsed slot. */
+  serverTask?: true | undefined
   /** Open, but held back by an earlier call that is still open. */
   waiting?: boolean | undefined
 }

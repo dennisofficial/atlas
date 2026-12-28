@@ -39,3 +39,33 @@ export function toolLabelOf(tool: string): string {
   if (first === undefined) return tool
   return [capitalised(first), ...rest].join(' ')
 }
+
+/** What a call row says in place of its elapsed time while its task runs on the server. */
+export const MCP_TASK_RUNNING_NOTE = 'Running on the server'
+
+export type McpTaskCall = { toolCallId: string }
+
+const NO_OPEN_TASKS: ReadonlySet<string> = new Set()
+
+let heldOpenTasks: { key: string; ids: ReadonlySet<string> } | null = null
+
+/**
+ * The call ids of the open tasks, as one set a consumer can compare by identity.
+ *
+ * A surface rebuilds its view every frame, so the set is held between frames whose tasks are the
+ * same. A memoized classification then keeps its entry instead of recomputing every call.
+ */
+export const openTaskCallIdsOf = (tasks: readonly McpTaskCall[]): ReadonlySet<string> => {
+  if (tasks.length === 0) return NO_OPEN_TASKS
+  const ids = [...new Set(tasks.map((task) => task.toolCallId))].sort()
+  const key = ids.join('\u0000')
+  if (heldOpenTasks?.key === key) return heldOpenTasks.ids
+  const opened = new Set(ids)
+  heldOpenTasks = { key, ids: opened }
+  return opened
+}
+
+export const isOpenTaskCall = (args: {
+  callId: string | undefined
+  openTaskCallIds: ReadonlySet<string> | undefined
+}): boolean => args.callId !== undefined && args.openTaskCallIds?.has(args.callId) === true

@@ -7,7 +7,7 @@ decides nothing.
 ## Owns
 
 - The session view model: pull requests, subscriptions, shells, services, crew, previews, MCP
-  server icons, plan, context and spend, read from one `SessionViewOutput`.
+  server icons, MCP task rows, plan, context and spend, read from one `SessionViewOutput`.
 - The pull request entry, its row, its checks tally and its bell command.
 - The repository tracking index over the same entries: `withPolledCoverage` stamps the coverage
   onto an entry. The index itself (`repoTrackingIndexOf`, `pollingNoticeOf`,
@@ -18,6 +18,7 @@ decides nothing.
 - The context file tree and the context change feed.
 - The context file helpers: markdown detection and file size labels.
 - The service rows' name and paused rule, and the stop and restart commands.
+- The open MCP tasks as rows, and the stop command with its idle, stopping and failed states.
 - The pod section view: state, shape, disk, resize request, and the power state machine.
 - The pod metrics series.
 
@@ -25,7 +26,8 @@ decides nothing.
 
 - The tRPC client, query keys and hooks. `apps/web` and `apps/mobile` own them. The commands that
   stop, restart and resize take an injected api port (`ServiceActionApi`, `PodResizeApi`) and make
-  the one `command` call themselves.
+  the one `command` call themselves. `stopMcpTask` takes `McpTaskStopApi`, which calls the tRPC
+  `stopMcpTask` mutation.
 - Tailwind classes, icons and DOM. The surface owns every pixel.
 - The thread-based pull request builders. They read `WireThread` from `@dltech/atlas-wire/web`, and
   stay in `apps/web`.
@@ -67,6 +69,19 @@ decides nothing.
 - `stopService({ api, sessionId, serviceId })`, `restartService(...)`: send the `service` command
   (`SERVICE_COMMAND`) through the injected `ServiceActionApi`, which only needs
   `command(input)`.
+- `mcpTaskRows` on the `SessionViewModel`: one `McpTaskRow` per open MCP task, newest first, apart
+  from the shells and services the header counts. Each row has the task `id`, the `server` title and
+  its `serverKey` for the icon, the `tool`, the `statusMessage` when the server sent one, and the
+  `startedAt` a surface ticks with `crewElapsedOf`. `orderedMcpTaskRows(tasks)` and
+  `mcpTaskRowOf(task)` build them. The section exists while the list is not empty.
+- `stopMcpTask({ api, sessionId, taskId })`: send the task stop through the injected
+  `McpTaskStopApi`, which only needs `stopMcpTask(input)`. A `{ stopped: false }` answer means the
+  task had already ended, so it is a success.
+- `EMcpTaskStop`, `nextMcpTaskStop({ state, step })`, `mcpTaskStopViewOf(state)`, `McpTaskStopView`:
+  the row's stop state. `press` is `stopping`, `answered` is `idle`, a failed call is `failed`. The
+  view gives the button `label` (`Stop`, then `Stopping…`), the `note` (`Couldn't stop. Try again.`
+  when it failed), `busy`, and `repeat`: whether it can be pressed again. `MCP_TASK_STOPPING` and
+  `MCP_TASK_STOP_FAILED` are the two sentences.
 
 ### Show pull requests
 
@@ -149,7 +164,8 @@ decides nothing.
   `PodPowerEvent`, `ContextChange`, `ContextTreeEntry`, `SubscriptionRow`, `SubscriptionTitle`,
   `UsageSummary`, `TokenStats`, `BellCommand`, `SessionViewModel`, `SessionContextModel`,
   `ChecksTally`, `PodChipStatus`, `SessionPodChipArgs`, `PodDeclaredState`, `PodPowerDeadline`,
-  `PodResizePhase` and `ServiceVerb` describe what these return.
+  `PodResizePhase`, `ServiceVerb`, `McpTaskRow`, `McpTaskStopApi` and `McpTaskStopView` describe
+  what these return.
 - The constants `DEFAULT_POD_SHAPE`, `POD_DISK_GROW_SIZES`, `IDLE_POD_RESIZE_REQUEST` and
   `POD_SLEEP_FAILURE`.
 - `nextPodPower`, `podPowerSettled`, `podPowerDeadlineOf`: the sleep and wake state machine, with
@@ -173,6 +189,26 @@ const pod = podSectionViewOf({
   pod: snapshot.status?.pod,
   live: snapshot.status?.lease.live ?? false,
 })
+```
+
+### Show and stop an open MCP task
+
+```ts
+import {
+  crewElapsedOf,
+  EMcpTaskStop,
+  mcpTaskStopViewOf,
+  stopMcpTask,
+} from '@dltech/atlas-session-details'
+
+const model = sessionViewModelOf(snapshot.view)
+const rows = model.mcpTaskRows.map((row) => ({
+  ...row,
+  elapsed: crewElapsedOf({ startedAt: row.startedAt, endedAt: undefined, now }),
+}))
+
+await stopMcpTask({ api: sessionsApi, sessionId, taskId: rows[0].id })
+const stop = mcpTaskStopViewOf(EMcpTaskStop.Failed)
 ```
 
 ## Rules

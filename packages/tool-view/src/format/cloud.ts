@@ -1,6 +1,7 @@
 import { formatElapsed } from '../format-elapsed'
 import { ECallState } from '../tool-runs'
 import { CLAUSES, EGather } from '../tools/kinds'
+import { MCP_TASK_RUNNING_NOTE } from '../tools/mcp'
 import type { ReadImage } from '../tools/images'
 import { plural } from '../tools/reading'
 import {
@@ -233,7 +234,11 @@ export function cloudNoteOf(measure: ToolMeasure): string {
 }
 
 export const cloudElapsedOf = (view: ToolView): string | null =>
-  view.elapsedMs === null ? null : formatElapsed(view.elapsedMs)
+  view.serverTask === true
+    ? MCP_TASK_RUNNING_NOTE
+    : view.elapsedMs === null
+      ? null
+      : formatElapsed(view.elapsedMs)
 
 const TEXT_ONLY_REASON = 'the tool kept it text-only'
 
