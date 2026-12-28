@@ -16,7 +16,6 @@ import {
   splitWindowOf,
   summaryDueOf,
   summaryThresholdOf,
-  projectedRequestTokens,
   SPLIT_TIMEOUT_MS,
   transcriptForWindow,
   withoutEarlierSummaries,
@@ -65,14 +64,6 @@ const CANCELLED_ERROR_NAMES: ReadonlySet<string> = new Set(['AbortError'])
 const cancelledOf = (error: unknown): boolean =>
   error instanceof Error && CANCELLED_ERROR_NAMES.has(error.name)
 
-const contextTokensAfterOf = (record: AutoSummaryRecord): { contextTokensAfter?: number } => {
-  const after = projectedRequestTokens({
-    events: record.eventCache().visibleLoopEvents(),
-    nextRequestChars: 0,
-  })
-  return after === null ? {} : { contextTokensAfter: after }
-}
-
 export type AutoSummaryArgs = {
   record(): AutoSummaryRecord | undefined
   runtime(): AutoSummaryRuntime | undefined
@@ -89,6 +80,8 @@ export class AutoSummary {
   private flight: Promise<void> | undefined
   private failedAtTokens: number | undefined
   private doneAtUsed: number | undefined
+  private doneAtSeq: number | undefined
+  private landed = 0
   private readonly stop = new AbortController()
   private readonly stopSignal: AbortSignal
 
@@ -108,10 +101,17 @@ export class AutoSummary {
     await this.flight?.catch(() => undefined)
   }
 
-  async beforeStep(args: { reading: Reading; signal?: AbortSignal | undefined }): Promise<void> {
+  async beforeStep(args: {
+    reading: Reading
+    wait?: boolean | undefined
+    signal?: AbortSignal | undefined
+  }): Promise<boolean> {
+    const landedBefore = this.landed
     this.start(args.reading)
-    if (!nearlyFullOf(args.reading)) return
+    if (args.wait === false) return false
+    if (!nearlyFullOf(args.reading)) return false
     await this.settledOrStopped(args.signal)
+    return this.landed > landedBefore
   }
 
   start(reading: Reading): void {
@@ -166,12 +166,12 @@ export class AutoSummary {
     const settings = this.settings()
     if (settings === undefined) return false
     if (this.args.threadKind() === EContextThreadKind.SubAgent) return false
-    if (this.doneAtUsed !== undefined && reading.used === this.doneAtUsed) return false
     return summaryDueOf({
       used: reading.used,
       window: reading.window,
       settings,
       failedAtTokens: this.failedAtTokens,
+      doneAtTokens: this.doneAtUsed,
     })
   }
 
@@ -203,6 +203,7 @@ export class AutoSummary {
     if (record === undefined || runtime === undefined || settings === undefined) return
     if (!(await this.ready())) return
     const records = record.eventCache().visibleRecords()
+    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq) return
     const window = splitWindowOf(records)
     if (this.summarisedNewerThanSpoke(records)) return
     if (window.points.length === 0) return
@@ -258,11 +259,10 @@ export class AutoSummary {
           })
           return
         }
-        report({
-          status: ESummaryStatus.Summarised,
-          ...contextTokensAfterOf(record),
-        })
+        report({ status: ESummaryStatus.Summarised })
         this.doneAtUsed = reading.used ?? undefined
+        this.doneAtSeq = record.eventCache().visibleRecords().at(-1)?.seq
+        this.landed += 1
         this.args.log?.info({
           source: 'holder.summary',
           message: `summarised seq ${range.fromSeq} through ${range.throughSeq} automatically`,

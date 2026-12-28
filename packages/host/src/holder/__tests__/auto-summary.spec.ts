@@ -18,6 +18,7 @@ import {
   toThreadId,
   visibleLoopEvents,
   type ClassifierOutcome,
+  type Event,
   type RecordEvent,
   type RecordEventBody,
 } from '@dltech/atlas-core'
@@ -136,7 +137,7 @@ const harnessOf = (args: {
       appendChecked: async ({ drafts, stillValid }) => {
         if (!(await stillValid())) return []
         for (const draft of drafts) appended.push(draft as RecordEventBody)
-        return []
+        return drafts as unknown as Event[]
       },
     }),
     runtime: () => ({
@@ -424,6 +425,64 @@ describe('AutoSummary', () => {
     const sent = JSON.stringify(harness.model.requests[0]?.assembled.messages)
     expect(sent).not.toContain('x'.repeat(20_000))
     expect(sent.length).toBeLessThanOrEqual(17_000)
+  })
+
+  it('says a summary landed when the wait let one through', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+    })
+
+    harness.summary.start({ used: 720_000, window: 1_000_000 })
+    expect(harness.summary.running()).toBe(true)
+    const waited = harness.summary.beforeStep({
+      reading: { used: 950_000, window: 1_000_000 },
+      wait: true,
+    })
+    release()
+
+    expect(await waited).toBe(true)
+    expect(harness.appended).toHaveLength(1)
+  })
+
+  it('does not wait again for the same step after a summary landed', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+    })
+
+    harness.summary.start({ used: 720_000, window: 1_000_000 })
+
+    expect(
+      await harness.summary.beforeStep({
+        reading: { used: 950_000, window: 1_000_000 },
+        wait: false,
+      }),
+    ).toBe(false)
+
+    release()
+    await harness.summary.wait()
+  })
+
+  it('lets the step go on when the summary fails while the request is nearly full', async () => {
+    const harness = harnessOf({ model: new ScriptedModel([{ throws: new Error('off') }]) })
+
+    const waited = harness.summary.beforeStep({
+      reading: { used: 950_000, window: 1_000_000 },
+      wait: true,
+    })
+
+    expect(await waited).toBe(false)
+    expect(harness.appended).toEqual([])
+    expect(harness.summary.running()).toBe(false)
   })
 
   it('reports that it is running until the summary lands, then says so', async () => {

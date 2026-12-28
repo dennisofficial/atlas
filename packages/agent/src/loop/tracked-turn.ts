@@ -194,7 +194,7 @@ export async function runTrackedTurn(
     if (opened.kind === 'failed')
       return { status: ETurnStatus.Failed, runId, message: opened.message, cause: opened.cause }
     if (opened.kind === 'handoff-paused') return { status: ETurnStatus.HandoffPaused, runId }
-    if (opened.kind === 'rotated' || opened.kind === 'nudged') {
+    if (opened.kind === 'rotated' || opened.kind === 'nudged' || opened.kind === 'reopened') {
       position.resetAssembly()
       continue
     }

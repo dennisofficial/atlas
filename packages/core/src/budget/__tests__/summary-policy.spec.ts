@@ -82,3 +82,46 @@ describe('nearlyFullOf', () => {
     expect(nearlyFullOf({ used: 900_000, window: null })).toBe(false)
   })
 })
+
+describe('the growth gap on a small window', () => {
+  it('is a twentieth of the window, up to the full gap', () => {
+    const failedAtTokens = 95_000
+
+    expect(summaryDueOf({ used: 99_999, window: 100_000, settings: ON, failedAtTokens })).toBe(
+      false,
+    )
+    expect(summaryDueOf({ used: 100_000, window: 100_000, settings: ON, failedAtTokens })).toBe(
+      true,
+    )
+  })
+
+  it('stays the full gap on a wide window', () => {
+    const failedAtTokens = 950_000
+
+    expect(summaryDueOf({ used: 999_999, window: 2_000_000, settings: ON, failedAtTokens })).toBe(
+      false,
+    )
+    expect(summaryDueOf({ used: 1_000_000, window: 2_000_000, settings: ON, failedAtTokens })).toBe(
+      true,
+    )
+  })
+})
+
+describe('summaryDueOf after a summary landed', () => {
+  it('waits for the growth gap below the nearly-full line', () => {
+    const doneAtTokens = 710_000
+
+    expect(summaryDueOf({ used: 720_000, window: 1_000_000, settings: ON, doneAtTokens })).toBe(
+      false,
+    )
+    expect(summaryDueOf({ used: 760_000, window: 1_000_000, settings: ON, doneAtTokens })).toBe(
+      true,
+    )
+  })
+
+  it('does not wait for growth once the request is nearly full', () => {
+    expect(
+      summaryDueOf({ used: 950_000, window: 1_000_000, settings: ON, doneAtTokens: 949_000 }),
+    ).toBe(true)
+  })
+})

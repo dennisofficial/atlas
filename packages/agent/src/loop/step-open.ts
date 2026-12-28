@@ -22,6 +22,7 @@ export type OpenedStep =
   | { kind: 'handoff-paused' }
   | { kind: 'rotated' }
   | { kind: 'nudged' }
+  | { kind: 'reopened' }
   | { kind: 'ready'; assembled: Assembled; tools: readonly ToolDeclaration[] }
 
 type Relief = 'ready' | 'rotated' | 'nudged' | 'handoff-paused'
@@ -73,12 +74,23 @@ const reliefOutcomeOf = async (args: {
 const settleRelief = async (args: {
   deps: TrackedTurnDeps
   events: readonly Event[]
+  projected: number | null
+  window: number
+  wait: boolean
   signal: AbortSignal
-}): Promise<void> => {
+}): Promise<boolean> => {
   try {
-    await args.deps.contextRelief?.beforeStep?.({ events: args.events, signal: args.signal })
+    return (
+      (await args.deps.contextRelief?.beforeStep?.({
+        events: args.events,
+        projected: args.projected,
+        window: args.window,
+        wait: args.wait,
+        signal: args.signal,
+      })) === true
+    )
   } catch {
-    return
+    return false
   }
 }
 
@@ -93,7 +105,6 @@ export async function openStep(args: {
   pause: PauseSignal | undefined
   onSpend: ((usage: ModelUsage | undefined, billedUsd?: number | undefined) => void) | undefined
 }): Promise<OpenedStep> {
-  await settleRelief({ deps: args.deps, events: args.events, signal: args.signal })
   const prepared = await prepareStepAssembly(args.preparedAssembly, {
     threadId: args.threadId,
     step: args.position.modelSteps,
@@ -105,6 +116,22 @@ export async function openStep(args: {
   args.position.previous = assembled
   const tools = args.deps.tools()
   const sizes = requestSizeOf({ assembled, tools })
+  const landed = await settleRelief({
+    deps: args.deps,
+    events: args.events,
+    projected: projectedRequestTokens({
+      events: args.events,
+      nextRequestChars: sizes.total ?? 0,
+    }),
+    window: contextWindowOf(args.deps.model),
+    wait: args.position.summaryWaited !== true,
+    signal: args.signal,
+  })
+  if (landed) {
+    args.position.summaryWaited = true
+    return { kind: 'reopened' }
+  }
+  args.position.summaryWaited = false
   const relief = await reliefOutcomeOf({
     deps: args.deps,
     events: args.events,

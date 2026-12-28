@@ -14,6 +14,7 @@ export type TurnPosition = {
   loopCuts: number
   watch: WatchState
   committedCalls: CommittedCall[]
+  summaryWaited: boolean
   resetAssembly: () => void
 }
 
@@ -29,6 +30,7 @@ export function openPosition(): TurnPosition {
     loopCuts: 0,
     watch: { warned: false, cutAnchors: [] },
     committedCalls: [],
+    summaryWaited: false,
     resetAssembly: () => {
       position.previous = undefined
       position.seenThrough = undefined

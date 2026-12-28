@@ -95,9 +95,11 @@ export class RotationRelief {
 
   contextRelief(): ContextRelief {
     return {
-      beforeStep: async ({ signal }) => {
-        await this.autoSummary.beforeStep({
-          reading: meterReadingOf(this.args.record()),
+      beforeStep: async ({ projected, window, wait, signal }) => {
+        const reading = meterReadingOf(this.args.record())
+        return await this.autoSummary.beforeStep({
+          reading: { used: projected ?? reading.used, window: windowOrNull(window) },
+          wait,
           signal,
         })
       },
