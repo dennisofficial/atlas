@@ -315,6 +315,37 @@ describe('visibility', () => {
     expect(segments[4]?.onlyTypes).not.toContain('user-said')
   })
 
+  it('keeps a summary whose range held only an earlier summary', () => {
+    const summary = (args: { fromSeq: number; throughSeq: number }): RecordEventBody => ({
+      type: 'history-summarised',
+      ...args,
+      anchor: ECompactionAnchor.Prefix,
+      summary: 's',
+      auto: true,
+    })
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        summary({ fromSeq: 1, throughSeq: 1 }),
+        { type: 'user-said', text: 'c' },
+        summary({ fromSeq: 3, throughSeq: 3 }),
+        { type: 'user-said', text: 'd' },
+        summary({ fromSeq: 1, throughSeq: 5 }),
+      ],
+    })
+    const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([3, 5, 6, 7])
+    expect(readThroughSegments({ log, state, fromSeq: 1, throughSeq: 7 })).toEqual(
+      visibleEvents(log),
+    )
+  })
+
   it('a rewind before the second summary removes its pieces together', () => {
     const log = chainEvents({
       threadId,

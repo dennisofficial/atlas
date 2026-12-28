@@ -50,7 +50,12 @@ const piecesAround = (params: {
     cursor = Math.max(cursor, hole + 1)
   }
   if (cursor <= params.throughSeq) pieces.push({ fromSeq: cursor, throughSeq: params.throughSeq })
-  return pieces
+  if (pieces.length > 0) return pieces
+  const emptyPieceThatRemembersTheMarker = {
+    fromSeq: params.throughSeq + 1,
+    throughSeq: params.throughSeq,
+  }
+  return [emptyPieceThatRemembersTheMarker]
 }
 
 export function stepVisibility(state: VisibilityState, event: RecordEvent): VisibilityState {
