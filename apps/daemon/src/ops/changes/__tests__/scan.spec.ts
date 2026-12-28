@@ -146,6 +146,34 @@ describe('changes.scan', () => {
     expect(manifest.base).toBe(git(dir, ['rev-parse', 'HEAD~1']).trim())
   })
 
+  it('leaves out the base branch work that an uncommitted merge brings in', async () => {
+    const dir = repoDir()
+    git(dir, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(dir, 'shared.txt'), 'start\n')
+    commit(dir, 'start')
+    git(dir, ['checkout', '-q', '-b', 'feature'])
+    writeFileSync(join(dir, 'own.txt'), 'mine\n')
+    writeFileSync(join(dir, 'shared.txt'), 'feature\n')
+    commit(dir, 'own')
+    git(dir, ['checkout', '-q', 'main'])
+    writeFileSync(join(dir, 'theirs.txt'), 'someone else\n')
+    writeFileSync(join(dir, 'shared.txt'), 'main\n')
+    commit(dir, 'theirs')
+    const mainTip = git(dir, ['rev-parse', 'HEAD']).trim()
+    git(dir, ['checkout', '-q', 'feature'])
+    const identity = ['-c', 'user.email=a@b.c', '-c', 'user.name=t']
+    expect(() => git(dir, [...identity, 'merge', '--no-commit', 'main'])).toThrow()
+    writeFileSync(join(dir, 'shared.txt'), 'main\nfeature\n')
+
+    const midMerge = await scan({ repoPath: dir, base: 'main' })
+    expect(midMerge.base).toBe(mainTip)
+    expect(midMerge.files.map((file) => file.path)).toEqual(['own.txt', 'shared.txt'])
+    expect(midMerge.files[1]).toMatchObject({ additions: 1, deletions: 0 })
+
+    commit(dir, 'merge main')
+    expect(await scan({ repoPath: dir, base: 'main' })).toEqual(midMerge)
+  })
+
   it('hashes a symlink by its target and leaves a submodule without sides', async () => {
     const dir = repoDir()
     git(dir, ['init', '-q', '-b', 'main'])

@@ -61,16 +61,30 @@ const gitMaybe = async (args: {
   }
 }
 
+const incomingMergeOf = async (args: {
+  deps: DaemonOpsDeps
+  repoPath: string
+}): Promise<string | null> => {
+  const incoming = await gitMaybe({
+    ...args,
+    argv: ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'],
+  })
+  const sha = incoming?.trim() ?? ''
+  return sha === '' ? null : sha
+}
+
 const forkPointOf = async (args: {
   deps: DaemonOpsDeps
   repoPath: string
   candidates: readonly string[]
 }): Promise<string | null> => {
+  const incoming = await incomingMergeOf({ deps: args.deps, repoPath: args.repoPath })
+  const workingTreeParents = incoming === null ? ['HEAD'] : ['HEAD', incoming]
   for (const candidate of args.candidates) {
     const merged = await gitMaybe({
       deps: args.deps,
       repoPath: args.repoPath,
-      argv: ['merge-base', 'HEAD', candidate],
+      argv: ['merge-base', candidate, ...workingTreeParents],
     })
     const sha = merged?.trim() ?? ''
     if (sha !== '') return sha
