@@ -271,6 +271,10 @@ describe('survivingRequestLines', () => {
     expect(carriedOf([said('the request'), reply('the answer'), said('kept')], 2)).toEqual([])
   })
 
+  it('carries the answered reply when the kept part holds the operator message', () => {
+    expect(carriedOf([reply('the answer'), said('kept')], 1, 1)).toEqual(['Atlas: the answer'])
+  })
+
   it('returns nothing for a thread without an operator message', () => {
     expect(carriedOf([reply('the answer')], 0)).toEqual([])
   })

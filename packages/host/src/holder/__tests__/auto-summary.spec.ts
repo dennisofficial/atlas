@@ -181,16 +181,17 @@ describe('AutoSummary', () => {
     await harness.summary.settle(reading)
     await harness.summary.wait()
 
-    expect(harness.appended).toEqual([
-      {
-        type: 'history-summarised',
-        fromSeq: 1,
-        throughSeq: 1,
-        anchor: ECompactionAnchor.Prefix,
-        summary: 'the summary',
-        auto: true,
-      },
-    ])
+    expect(harness.appended).toHaveLength(1)
+    expect(harness.appended[0]).toMatchObject({
+      type: 'history-summarised',
+      fromSeq: 1,
+      throughSeq: 1,
+      anchor: ECompactionAnchor.Prefix,
+      auto: true,
+    })
+    const text =
+      harness.appended[0]?.type === 'history-summarised' ? harness.appended[0].summary : ''
+    expect(text).toContain('the summary')
     expect(harness.model.requests[0]?.call?.purpose).toBe(EModelPurpose.Summary)
   })
 

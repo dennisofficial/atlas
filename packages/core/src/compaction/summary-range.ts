@@ -121,7 +121,7 @@ function currentRequestLines(args: {
   carryReplySeq?: number | undefined
 }): string[] {
   const kept = args.events.some((event) => event.seq > args.throughSeq && isOperatorMessage(event))
-  if (kept) return []
+  if (kept) return carriedReplyOf({ events: args.events, seq: args.carryReplySeq, lines: [] })
   const lastIndex = args.events.findLastIndex(isOperatorMessage)
   const last = args.events[lastIndex]
   if (last === undefined || last.type !== 'user-said') return []
