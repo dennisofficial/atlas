@@ -46,6 +46,7 @@ const run = async ({
     model,
     visibleEvents,
     logEvents: () => [],
+    visibility: () => ({ spans: [] }),
     append: async (drafts) => {
       appended.push(...drafts)
     },

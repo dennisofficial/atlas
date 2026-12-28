@@ -1,6 +1,9 @@
 import type { Event, EventOfType } from '../events/envelope'
 import { transcriptOfRange } from './render-range'
 import { splitsToolCall } from '../record/summary-target'
+import { isSurviving, type VisibilityState } from '../record/visibility'
+import type { RecordEvent } from '../record/event'
+import { loopEventsOf } from '../record/loop-events'
 import { assistantReplyOf, isOperatorMessage, type SplitWindow } from './split-window'
 
 export type SummaryRange = { fromSeq: number; throughSeq: number }
@@ -65,10 +68,16 @@ const replyBefore = (args: {
       event.type === 'assistant-said' && event.seq < args.seq && assistantReplyOf(event) !== '',
   )
 
-export function currentRequestLines(args: {
-  events: readonly Event[]
+export function survivingRequestLines(args: {
+  events: readonly RecordEvent[]
+  visibility: VisibilityState
   throughSeq: number
 }): string[] {
+  const surviving = args.events.filter((event) => isSurviving(args.visibility, event))
+  return currentRequestLines({ events: loopEventsOf(surviving), throughSeq: args.throughSeq })
+}
+
+function currentRequestLines(args: { events: readonly Event[]; throughSeq: number }): string[] {
   const kept = args.events.some((event) => event.seq > args.throughSeq && isOperatorMessage(event))
   if (kept) return []
   const lastIndex = args.events.findLastIndex(isOperatorMessage)

@@ -14,6 +14,7 @@ import {
   splitBatchesOf,
   splitRangeOf,
   splitWindowOf,
+  stepVisibility,
   toRunId,
   toCallId,
   toThreadId,
@@ -131,6 +132,7 @@ const harnessOf = (args: {
         visibleRecords: () => events,
         visibleLoopEvents: () => visibleLoopEvents(events),
         windowEvents: () => events,
+        hostState: () => ({ visibility: events.reduce(stepVisibility, { spans: [] }) }),
         ready: async () => undefined,
       }),
       append: async ({ drafts, stillValid }) => {
@@ -213,6 +215,37 @@ describe('AutoSummary', () => {
 
     const sent = JSON.stringify(harness.model.requests[0]?.assembled.messages)
     expect(sent).toContain('Operator: ship the parser')
+  })
+
+  it('does not show the summariser a message that a rewind removed', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      window: [
+        said('the request'),
+        said('the rewound message'),
+        { type: 'history-rewound', toSeq: 1 },
+        reply(2_000),
+        {
+          type: 'agent-ended',
+          agentId: toThreadId('thread-child'),
+          agentType: 'Explore',
+          intent: 'look',
+          status: EAgentStatus.Finished,
+          prose: 'found it',
+          turns: 1,
+          toolCalls: 0,
+          relayed: false,
+        },
+        reply(2_000),
+      ],
+    })
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    const sent = JSON.stringify(harness.model.requests[0]?.assembled.messages)
+    expect(sent).toContain('Operator: the request')
+    expect(sent).not.toContain('the rewound message')
   })
 
   it('does nothing below the threshold', async () => {

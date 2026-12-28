@@ -7,6 +7,7 @@ import {
   EModelPurpose,
   SUMMARY_REFUSAL_CANNOT,
   SUMMARY_REFUSAL_NOTHING,
+  stepVisibility,
   toRunId,
   toThreadId,
   visibleLoopEvents,
@@ -15,6 +16,7 @@ import {
   type ModelPort,
   type RecordBody,
   type RecordEvent,
+  type VisibilityState,
 } from '@dltech/atlas-core'
 
 import {
@@ -34,11 +36,13 @@ const run = async ({
   model,
   visibleEvents = conversation,
   logEvents = () => [],
+  visibility = () => ({ spans: [] }),
 }: {
   throughSeq?: number | undefined
   model?: ModelPort | undefined
   visibleEvents?: () => readonly Event[]
   logEvents?: () => readonly RecordEvent[]
+  visibility?: () => VisibilityState
 }) => {
   const appended: (EventDraft | RecordBody)[] = []
   const result = await summariseHandler({
@@ -48,6 +52,7 @@ const run = async ({
     model,
     visibleEvents,
     logEvents,
+    visibility,
     runningChildren: () => 0,
     runningAgents: () => [],
     append: async (drafts) => {
@@ -190,6 +195,47 @@ describe('summariseHandler', () => {
     expect(sent).toContain('Operator: 1. Yes')
   })
 
+  it('does not carry a message that a rewind removed', async () => {
+    const bodies = [
+      { type: 'user-said' as const, text: 'the request' },
+      { type: 'user-said' as const, text: 'the rewound message' },
+      { type: 'history-rewound' as const, toSeq: 1 },
+      {
+        type: 'agent-reported' as const,
+        agentId: toThreadId('thread-sub'),
+        agentType: 'teammate',
+        intent: 'keep working',
+        prose: 'a first report',
+      },
+      { type: 'assistant-said' as const, parts: [{ type: 'text' as const, text: 'the answer' }] },
+      {
+        type: 'user-said' as const,
+        via: EMessageOrigin.PeerAgent,
+        text: 'a teammate wrote',
+      },
+    ]
+    const records = chainEvents({
+      threadId: toThreadId('thread-1'),
+      runId: toRunId('run-1'),
+      epoch: 1,
+      at: '2026-01-01T00:00:00.000Z',
+      bodies,
+    })
+    const model = new ScriptedModel([{ text: 'the notes' }])
+    const { result } = await run({
+      throughSeq: 5,
+      model,
+      visibleEvents: () => visibleLoopEvents(records),
+      logEvents: () => records,
+      visibility: () => records.reduce(stepVisibility, { spans: [] }),
+    })
+
+    expect(result).toEqual({ kind: 'done' })
+    const sent = JSON.stringify(model.requests[0]?.assembled.messages[0]?.message)
+    expect(sent).toContain('Operator: the request')
+    expect(sent).not.toContain('the rewound message')
+  })
+
   it('refuses unparsable args', async () => {
     const result = await summariseHandler({
       args: { throughSeq: 'x' },
@@ -197,6 +243,7 @@ describe('summariseHandler', () => {
       inboxId: 7,
       visibleEvents: conversation,
       logEvents: () => [],
+      visibility: () => ({ spans: [] }),
       runningChildren: () => 0,
       runningAgents: () => [],
       append: async () => undefined,

@@ -12,6 +12,7 @@ const contextOf = (args: unknown): CommandContext<unknown> => ({
   inboxId: 9,
   visibleEvents: () => [],
   logEvents: () => [],
+  visibility: () => ({ spans: [] }),
   runningChildren: () => 0,
   runningAgents: () => [],
   append: async () => undefined,

@@ -1,10 +1,9 @@
 import type { CommandHandler } from '@dltech/atlas-commands'
 import {
-  currentRequestLines,
   ECompactionAnchor,
-  loopEventsOf,
   SUMMARY_REFUSAL_NOTHING,
   summaryTargetOf,
+  survivingRequestLines,
   transcriptForWindow,
   type Event,
 } from '@dltech/atlas-core'
@@ -30,6 +29,7 @@ export const summariseHandler: CommandHandler<unknown> = async ({
   model,
   visibleEvents,
   logEvents,
+  visibility,
   windowTokens,
   append,
   log,
@@ -46,8 +46,9 @@ export const summariseHandler: CommandHandler<unknown> = async ({
   const last = events.findLast((event) => event.seq <= throughSeq)
   if (last === undefined) return { kind: 'refused', reason: SUMMARY_REFUSAL_NOTHING }
   const origin = { eventId: last.id, seq: last.seq }
-  const carried = currentRequestLines({
-    events: loopEventsOf(logEvents()),
+  const carried = survivingRequestLines({
+    events: logEvents(),
+    visibility: visibility(),
     throughSeq,
   })
   const transcript = transcriptForWindow({

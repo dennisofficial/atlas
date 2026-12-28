@@ -19,6 +19,7 @@ import {
   type RecordBody,
   type RecordEvent,
   type RotationPendingAgent,
+  type VisibilityState,
 } from '@dltech/atlas-core'
 import type { PodSlash } from '@dltech/atlas-plugin-sdk'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
@@ -48,6 +49,7 @@ export type CommandIntakeArgs = {
   model?: ModelPort | undefined
   visibleEvents(): readonly Event[]
   logEvents(): readonly RecordEvent[]
+  visibility(): VisibilityState
   windowTokens?: (() => number | null) | undefined
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
@@ -268,6 +270,7 @@ export class CommandIntake {
       model: this.args.model,
       visibleEvents: this.args.visibleEvents,
       logEvents: this.args.logEvents,
+      visibility: this.args.visibility,
       ...(this.args.windowTokens === undefined ? {} : { windowTokens: this.args.windowTokens }),
       runningChildren: () => this.args.childrenRunning?.() ?? 0,
       runningAgents: () => this.args.childrenAgents?.() ?? [],

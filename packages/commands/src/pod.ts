@@ -7,6 +7,7 @@ import type {
   RecordBody,
   RecordEvent,
   RotationPendingAgent,
+  VisibilityState,
 } from '@dltech/atlas-core'
 
 export type CommandCheckpoints = {
@@ -24,6 +25,7 @@ export type CommandContext<Args> = {
   model?: ModelPort | undefined
   visibleEvents(): readonly Event[]
   logEvents(): readonly RecordEvent[]
+  visibility(): VisibilityState
   windowTokens?(): number | null
   runningChildren(): number
   runningAgents(): readonly RotationPendingAgent[]

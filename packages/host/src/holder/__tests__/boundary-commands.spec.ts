@@ -92,6 +92,7 @@ const intakeFixture = () => {
     sessionId: 'session',
     visibleEvents: () => [],
     logEvents: () => [],
+    visibility: () => ({ spans: [] }),
     isLogged: () => false,
     append: async (drafts) => {
       appends.push([...drafts])

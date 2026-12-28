@@ -1,6 +1,5 @@
 import {
-  currentRequestLines,
-  loopEventsOf,
+  survivingRequestLines,
   transcriptForWindow,
   withoutEarlierSummaries,
   type Event,
@@ -31,8 +30,9 @@ export type WriteSummaryArgs = {
 }
 
 export async function writeAutoSummary(args: WriteSummaryArgs): Promise<string> {
-  const carried = currentRequestLines({
-    events: loopEventsOf(args.record.eventCache().windowEvents()),
+  const carried = survivingRequestLines({
+    events: args.record.eventCache().windowEvents(),
+    visibility: args.record.eventCache().hostState().visibility,
     throughSeq: args.range.throughSeq,
   })
   const transcript = transcriptForWindow({

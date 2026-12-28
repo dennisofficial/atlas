@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ScriptedModel, SequentialIds } from '@dltech/atlas-agent/testing'
 import {
   EContextThreadKind,
+  stepVisibility,
   type Event,
   type RecordEvent,
   type RecordEventBody,
@@ -45,6 +46,7 @@ const fakeCacheOf = (args: {
   visibleRecords: () => args.events,
   visibleLoopEvents: () => args.events as readonly Event[],
   windowEvents: () => args.events,
+  hostState: () => ({ visibility: args.events.reduce(stepVisibility, { spans: [] }) }),
   ready: args.ready,
 })
 

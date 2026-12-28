@@ -17,6 +17,7 @@ import {
   type SplitChoice,
   type SplitWindow,
   type SummarySettings,
+  type VisibilityState,
 } from '@dltech/atlas-core'
 import { logFieldsOf, type LogPort, type TracePort } from '@dltech/atlas-observability'
 
@@ -29,6 +30,7 @@ export type AutoSummaryCache = {
   visibleRecords(): readonly RecordEvent[]
   visibleLoopEvents(): readonly Event[]
   windowEvents(): readonly RecordEvent[]
+  hostState(): { visibility: VisibilityState }
   ready(): Promise<void>
 }
 

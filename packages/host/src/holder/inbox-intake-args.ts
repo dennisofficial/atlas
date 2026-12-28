@@ -70,6 +70,7 @@ export const commandIntakeOf = ({
     model: args.model,
     visibleEvents: () => args.record.eventCache().visibleLoopEvents(),
     logEvents,
+    visibility: () => args.record.eventCache().hostState().visibility,
     windowTokens: () => meterReadingOf(args.record).window,
     ...(args.crew === undefined ? {} : { crew: args.crew }),
     ...(args.mainThreadId === undefined ? {} : { mainThreadId: args.mainThreadId }),

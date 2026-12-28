@@ -4,11 +4,16 @@ import { EAgentStatus } from '../../agents/status'
 import { ECompactionAnchor } from '../../events/body'
 import { toThreadId } from '../../events/ids'
 import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
-import type { RecordEventBody } from '../../record/event'
-import { visibleEvents } from '../../record/visibility'
+import type { RecordEvent, RecordEventBody } from '../../record/event'
+import {
+  EMPTY_VISIBILITY,
+  stepVisibility,
+  visibleEvents,
+  type VisibilityState,
+} from '../../record/visibility'
 import { visibleLoopEvents } from '../../record/loop-events'
 import { splitWindowOf } from '../split-window'
-import { currentRequestLines, splitRangeOf } from '../summary-range'
+import { splitRangeOf, survivingRequestLines } from '../summary-range'
 
 const bodiesOf = (bodies: RecordEventBody[]) => chainBodies(bodies)
 
@@ -138,45 +143,110 @@ describe('splitRangeOf', () => {
   })
 })
 
-describe('currentRequestLines', () => {
+const stateOf = (events: readonly RecordEvent[]): VisibilityState =>
+  events.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+const carriedOf = (bodies: RecordEventBody[], throughSeq: number): string[] => {
+  const events = bodiesOf(bodies)
+  return survivingRequestLines({ events, visibility: stateOf(events), throughSeq })
+}
+
+const reported = (prose: string): RecordEventBody => ({
+  type: 'agent-reported',
+  agentId: toThreadId('thread-sub'),
+  agentType: 'teammate',
+  intent: 'keep working',
+  prose,
+})
+
+describe('survivingRequestLines', () => {
   it('adds the reply before the operator message, then the operator message', () => {
-    const events = loopEventsOf([
+    const bodies = [
       said('first request'),
       reply('the first answer'),
       said('the current request'),
       reply('the current answer'),
       reply('more work'),
-    ])
+    ]
 
-    expect(currentRequestLines({ events, throughSeq: 3 })).toEqual([
+    expect(carriedOf(bodies, 3)).toEqual([
       'Atlas: the first answer',
       'Operator: the current request',
     ])
   })
 
   it('carries the reply the operator answers, not the reply after it', () => {
-    const events = loopEventsOf([
+    const bodies = [
       said('which two changes?'),
       reply('1. Add the toggle\n2. Ship it'),
       said('1. Yes\n2. Do it'),
       reply('done'),
-    ])
+    ]
 
-    expect(currentRequestLines({ events, throughSeq: 3 })).toEqual([
+    expect(carriedOf(bodies, 3)).toEqual([
       'Atlas: 1. Add the toggle\n2. Ship it',
       'Operator: 1. Yes\n2. Do it',
     ])
   })
 
   it('stays out of the way when the kept part holds an operator message', () => {
-    const events = loopEventsOf([said('the request'), reply('the answer'), said('kept')])
-
-    expect(currentRequestLines({ events, throughSeq: 2 })).toEqual([])
+    expect(carriedOf([said('the request'), reply('the answer'), said('kept')], 2)).toEqual([])
   })
 
   it('returns nothing for a thread without an operator message', () => {
-    const events = loopEventsOf([reply('the answer')])
+    expect(carriedOf([reply('the answer')], 0)).toEqual([])
+  })
 
-    expect(currentRequestLines({ events, throughSeq: 0 })).toEqual([])
+  it('does not carry a message that a rewind removed inside the summarised range', () => {
+    const bodies = [
+      said('the request'),
+      said('the rewound message'),
+      { type: 'history-rewound' as const, toSeq: 1 },
+      reported('first report'),
+      reported('second report'),
+      reported('third report'),
+    ]
+
+    expect(carriedOf(bodies, 5)).toEqual(['Operator: the request'])
+  })
+
+  it('carries the surviving request when a rewound message sits after the cut', () => {
+    const bodies = [
+      said('the request'),
+      said('the rewound message'),
+      { type: 'history-rewound' as const, toSeq: 1 },
+      reported('first report'),
+      reported('second report'),
+    ]
+
+    expect(carriedOf(bodies, 1)).toEqual(['Operator: the request'])
+  })
+
+  it('still carries a request that earlier summaries hid', () => {
+    const bodies = [
+      said('the request'),
+      reply('the answer'),
+      {
+        type: 'history-summarised' as const,
+        fromSeq: 1,
+        throughSeq: 2,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the first summary',
+        auto: true,
+      },
+      reported('first report'),
+      reported('second report'),
+      {
+        type: 'history-summarised' as const,
+        fromSeq: 1,
+        throughSeq: 6,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the second summary',
+        auto: true,
+      },
+      reported('third report'),
+    ]
+
+    expect(carriedOf(bodies, 7)).toEqual(['Operator: the request'])
   })
 })
