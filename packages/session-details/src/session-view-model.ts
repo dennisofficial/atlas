@@ -180,7 +180,7 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
     crewRows: subagentRows,
     agentRows,
     previews: previewsOfView(view.pluginViews),
-    mcpTaskRows: orderedMcpTaskRows(view.mcpTasks),
+    mcpTaskRows: orderedMcpTaskRows(view.mcpTasks ?? []),
     mcpIcons: mcpIconsOfView(view.pluginViews),
     plan: planOfView(view.pluginViews),
     context: contextOfView(view),

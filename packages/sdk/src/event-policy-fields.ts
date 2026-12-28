@@ -117,6 +117,7 @@ export const BODY = {
   'location-changed': ['from', 'to', 'cwd', 'remoteUrl', 'branch', 'cause'],
   'loop-watch-verdict': ['consulted', 'looping', 'probability', 'loopStartSeq', 'steps'],
   'mcp-sign-in-granted': ['server'],
+  'mcp-task-ended': ['server', 'tool', 'toolCallId', 'startedAt', 'outcome', 'reason'],
   'model-fell-back': ['role', 'agentId', 'from', 'to', 'reason'],
   'model-wait-cleared': ['episode', 'cause'],
   'model-waiting': ['waiting'],
