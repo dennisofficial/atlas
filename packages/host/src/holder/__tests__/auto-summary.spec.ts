@@ -49,14 +49,16 @@ const reply = (size: number): RecordEventBody => ({
 
 const said = (text: string): RecordEventBody => ({ type: 'user-said', text })
 
-const WINDOW = bodiesToEvents([
+const WINDOW_BODIES: readonly RecordEventBody[] = [
   reply(800),
   said('o'.repeat(100)),
   reply(400),
   said('p'.repeat(100)),
   reply(400),
   said('q'.repeat(100)),
-])
+]
+
+const WINDOW = bodiesToEvents(WINDOW_BODIES)
 
 const SETTINGS = { autoRotateAtPercent: 0, summary: { enabled: true, atTokens: 400_000 } }
 
@@ -705,7 +707,7 @@ describe('AutoSummary', () => {
       ]),
     })
 
-    const bodies = [...WINDOW]
+    const bodies = [...WINDOW_BODIES]
     for (const reading of [
       { used: 400_000, window: 1_000_000 },
       { used: 300_000, window: 1_000_000 },
@@ -730,11 +732,11 @@ describe('AutoSummary', () => {
     const harness = harnessOf({
       model: new ScriptedModel([{ text: '' }, { text: 'the summary' }]),
     })
-    const bodies = [...WINDOW]
+    const bodies = [...WINDOW_BODIES]
 
     await harness.summary.settle(reading)
     await harness.summary.wait()
-    harness.setEvents([...bodies, reply(400)])
+    harness.setEvents([...bodies, reply(400)] as RecordEventBody[])
     await harness.summary.settle(reading)
     await harness.summary.wait()
 

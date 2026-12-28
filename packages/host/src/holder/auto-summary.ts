@@ -1,25 +1,12 @@
 import {
-  bandPointsOf,
-  currentRequestLines,
   ECompactionAnchor,
   EContextThreadKind,
-  EModelPurpose,
-  fallbackSplitOf,
-  loopEventsOf,
   nearlyFullOf,
-  scoredSplitOf,
-  splitBatchesOf,
   splitFloorOf,
-  splitQuestionsOf,
   splitRangeOf,
-  splitStateOf,
   splitWindowOf,
   summaryDecisionOf,
   summaryThresholdOf,
-  SPLIT_TIMEOUT_MS,
-  transcriptForWindow,
-  withoutEarlierSummaries,
-  type ClassifierOutcome,
   type ClassifierPort,
   type ClassifierStatus,
   type Event,
@@ -28,15 +15,15 @@ import {
   type RecordEvent,
   type RotationSettings,
   type SplitChoice,
-  type SplitPoint,
   type SplitWindow,
   type SummarySettings,
 } from '@dltech/atlas-core'
-import { withCarriedRequest, writeSummary } from '@dltech/atlas-native-commands'
 import { logFieldsOf, type LogPort, type TracePort } from '@dltech/atlas-observability'
 
 import type { SessionRecord } from './record/record-adapter'
-import { summarySpan, ESummaryStatus } from './summary-telemetry'
+import { chooseSplitOf } from './summary-split'
+import { ESummaryStatus, summarySpan } from './summary-telemetry'
+import { EMPTY_SUMMARY, EmptySummaryError, writeAutoSummary } from './summary-write'
 
 export type AutoSummaryCache = {
   visibleRecords(): readonly RecordEvent[]
@@ -57,15 +44,6 @@ export type AutoSummaryRuntime = {
   trace?: TracePort | undefined
   classifier?: ClassifierPort | undefined
   classifierStatus?: ClassifierStatus | undefined
-}
-
-const EMPTY_SUMMARY = 'the model answered with an empty summary, so the history stays as it is'
-
-class EmptySummaryError extends Error {
-  constructor() {
-    super(EMPTY_SUMMARY)
-    this.name = 'EmptySummaryError'
-  }
 }
 
 export type AutoSummaryArgs = {
@@ -148,8 +126,8 @@ export class AutoSummary {
     if (signal.aborted) return
     let handleStop: (() => void) | undefined
     const stopped = new Promise<void>((settle) => {
-      handleStop = settle
-      signal.addEventListener('abort', settle, { once: true })
+      handleStop = () => settle()
+      signal.addEventListener('abort', handleStop, { once: true })
     })
     try {
       await Promise.race([flight, stopped])
@@ -243,7 +221,7 @@ export class AutoSummary {
       choice,
       thresholdTokens: threshold,
       run: async (report) => {
-        const summary = await this.write({
+        const summary = await writeAutoSummary({
           runtime,
           record,
           loopEvents,
@@ -289,38 +267,6 @@ export class AutoSummary {
     })
   }
 
-  private async write(args: {
-    runtime: AutoSummaryRuntime
-    record: AutoSummaryRecord
-    loopEvents: readonly Event[]
-    range: { fromSeq: number; throughSeq: number }
-    target: RecordEvent
-    window: number | null
-    signal: AbortSignal
-  }): Promise<string> {
-    const carried = currentRequestLines({
-      events: loopEventsOf(args.record.eventCache().windowEvents()),
-      throughSeq: args.range.throughSeq,
-    })
-    const transcript = transcriptForWindow({
-      events: withoutEarlierSummaries(args.loopEvents),
-      fromSeq: args.range.fromSeq,
-      throughSeq: args.range.throughSeq,
-      windowTokens: args.window,
-      carriedChars: carried.join('\n').length,
-    })
-    const summary = await writeSummary({
-      model: args.runtime.model,
-      origin: { eventId: args.target.id, seq: args.target.seq },
-      threadId: args.record.threadId,
-      transcript,
-      carried,
-      signal: args.signal,
-    })
-    if (summary === '') throw new EmptySummaryError()
-    return withCarriedRequest({ summary, carried })
-  }
-
   private stillValid(args: {
     record: AutoSummaryRecord
     window: SplitWindow
@@ -341,65 +287,6 @@ export class AutoSummary {
     window: SplitWindow
     runtime: AutoSummaryRuntime
   }): Promise<SplitChoice | undefined> {
-    const classifier = args.runtime.classifier
-    if (classifier === undefined || args.runtime.classifierStatus?.on !== true) {
-      return fallbackSplitOf(args.window.points)
-    }
-    const state = splitStateOf(args.window.points)
-    const scores: Record<string, number> = {}
-    const batches = splitBatchesOf(
-      bandPointsOf(args.window.points).filter((point) => point.toolOnly !== true),
-    )
-    let failures = 0
-    for (const batch of batches) {
-      const outcome = await this.classifyBatch({ classifier, state, batch })
-      if (outcome === undefined || !outcome.ok) {
-        failures += 1
-        this.args.log?.warn({
-          source: 'holder.summary',
-          message: 'a split batch failed twice, so its points could not be scored',
-          data: {
-            fault: outcome?.fault ?? 'unavailable',
-            detail: outcome?.detail ?? 'no answer',
-          },
-        })
-        continue
-      }
-      for (const [name, answer] of Object.entries(outcome.answers)) {
-        if (typeof answer.noul === 'number') scores[name] = answer.noul
-      }
-    }
-    if (Object.keys(scores).length === 0) {
-      this.args.log?.info({
-        source: 'holder.summary',
-        message:
-          batches.length === 0
-            ? 'the split fell back to the middle because the band had no point to ask about'
-            : 'the split fell back to the middle because no point was scored',
-        data: { batches: batches.length, failures },
-      })
-      return fallbackSplitOf(args.window.points)
-    }
-    return scoredSplitOf({ points: args.window.points, scores })
-  }
-
-  private async classifyBatch(args: {
-    classifier: ClassifierPort
-    state: string
-    batch: readonly SplitPoint[]
-  }): Promise<ClassifierOutcome | undefined> {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const outcome = await args.classifier
-        .classify({
-          state: args.state,
-          questions: splitQuestionsOf({ points: args.batch, state: args.state }),
-          signal: AbortSignal.timeout(SPLIT_TIMEOUT_MS),
-          purpose: EModelPurpose.SummarySplit,
-        })
-        .catch(() => undefined)
-      if (outcome?.ok === true) return outcome
-      if (attempt === 1) return outcome
-    }
-    return undefined
+    return chooseSplitOf({ window: args.window, runtime: args.runtime, log: this.args.log })
   }
 }
