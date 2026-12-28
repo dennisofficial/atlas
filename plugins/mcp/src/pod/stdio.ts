@@ -3,7 +3,7 @@ import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { type DaemonEvent, ECallStatus, EDaemonCapability } from '@dltech/atlas-protocol'
 
 import type { McpStdioTransport } from '../core'
-import { exitReasonOf, requestCall, type Exit } from './request'
+import { exitReasonOf, readServer, requestCall, type Exit, type ReadLine } from './request'
 import { serverInfoOf } from './server-info'
 import {
   asRecord,
@@ -28,10 +28,6 @@ const INITIALIZATION = {
 
 type Pending = { resolve(value: unknown): void; reject(reason: Error): void }
 
-type ReadLine = { seq: number; line: string }
-
-type ReadResult = { lines: readonly ReadLine[]; stderr: readonly string[]; ended: Exit | null }
-
 export class StdioClient implements McpTransportClient {
   private readonly pending = new Map<string, Pending>()
   private afterSeq = 0
@@ -41,6 +37,7 @@ export class StdioClient implements McpTransportClient {
   private exitError: McpTransportError | null = null
   private off: (() => void) | null = null
   private catching: Promise<void> | null = null
+  private behind = false
   private attached = false
 
   constructor(
@@ -212,34 +209,40 @@ export class StdioClient implements McpTransportClient {
   }
 
   private catchUp(): Promise<void> {
+    this.behind = true
     if (this.catching !== null) return this.catching
-    this.catching = this.readMissed().finally(() => {
+    this.catching = this.readUntilLevel().finally(() => {
       this.catching = null
     })
     return this.catching
   }
 
+  private async readUntilLevel(): Promise<void> {
+    while (this.behind) {
+      this.behind = false
+      await this.readMissed()
+    }
+  }
+
   private async readMissed(): Promise<void> {
     const read = await this.read()
     if (read === null) return
-    for (const entry of read.lines) {
+    this.receiveMissed(read.lines)
+    if (read.ended !== null) await this.finish(read.ended)
+  }
+
+  private receiveMissed(lines: readonly ReadLine[]): void {
+    for (const entry of lines) {
       if (entry.seq <= this.afterSeq) continue
       this.afterSeq = entry.seq
       this.receive(entry.line)
     }
-    if (read.ended !== null) await this.finish(read.ended)
   }
 
   private async finish(exit: Exit): Promise<void> {
     if (this.exitError !== null) return
     const read = await this.read()
-    if (read !== null) {
-      for (const entry of read.lines) {
-        if (entry.seq <= this.afterSeq) continue
-        this.afterSeq = entry.seq
-        this.receive(entry.line)
-      }
-    }
+    this.receiveMissed(read?.lines ?? [])
     this.markExited(new McpTransportError(exitReasonOf(exit), read?.stderr ?? []))
   }
 
@@ -251,17 +254,9 @@ export class StdioClient implements McpTransportClient {
     this.args.onExit?.(error.message)
   }
 
-  private async read(): Promise<ReadResult | null> {
-    const result = await this.args.ctx
-      .call({
-        op: 'mcp.read',
-        serverId: this.args.serverId,
-        afterSeq: this.afterSeq,
-      })
-      .catch(() => null)
-    if (result === null) return null
-    if (result.status !== ECallStatus.Ok || result.op !== 'mcp.read') return null
-    return result.value
+  private async read() {
+    const { ctx, serverId } = this.args
+    return await readServer({ ctx, serverId, afterSeq: this.afterSeq })
   }
 
   private receive(line: string): void {
