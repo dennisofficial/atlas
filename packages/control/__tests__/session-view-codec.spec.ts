@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { initialSessionViewState, type PluginViewFold } from '@dltech/atlas-core'
 
-import { decodeViewState, encodeViewState } from '../src/session-view-codec'
+import { decodeViewState, digestViewStateOf, encodeViewState } from '../src/session-view-codec'
 import { sessionViewKeyFor } from '../src/session-view-key'
 import { usableState } from '../src/session-view-ops'
 
@@ -40,6 +40,21 @@ describe('session view codec', () => {
 
   it('rejects text that is not JSON', () => {
     expect(decodeViewState('x')).toBeUndefined()
+  })
+
+  it('empties the plugin views in the digest copy only', () => {
+    const state = { ...STATE, pluginViews: { crew: { prose: 'kept' } } }
+    const copy = JSON.parse(digestViewStateOf(encodeViewState(state)))
+
+    expect(copy).toEqual({ ...state, pluginViews: {} })
+    expect(decodeViewState(encodeViewState(state))?.pluginViews).toEqual({
+      crew: { prose: 'kept' },
+    })
+  })
+
+  it('keeps text it cannot read as the digest copy', () => {
+    expect(digestViewStateOf('x')).toBe('x')
+    expect(digestViewStateOf('{"at":3}')).toBe('{"at":3}')
   })
 })
 

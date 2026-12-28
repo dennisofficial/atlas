@@ -7,6 +7,7 @@ import {
   type AppendOpening,
   type SessionViewRow,
 } from '../port'
+import { digestViewStateOf } from '../session-view-codec'
 import { toLease, toThreadRow } from './postgres-rows'
 
 const openingRow = {
@@ -106,6 +107,8 @@ const NO_VIEW = { threadId: '', atSeq: 0, foldKey: '', state: '' }
 export const commitAppendIn = async (params: { tx: Tx } & AppendCommit): Promise<boolean> => {
   const { tx, head } = params
   const view = params.view ?? NO_VIEW
+  const digestState =
+    params.view === undefined ? NO_VIEW.state : digestViewStateOf(params.view.state)
   try {
     const rows = await tx.query(
       tx.raw.sql`WITH inserted AS (
@@ -122,17 +125,20 @@ export const commitAppendIn = async (params: { tx: Tx } & AppendCommit): Promise
               "visibility" = ${head.visibility}
             WHERE "id" = ${head.threadId} AND "headSeq" = ${head.expectedHeadSeq}
             RETURNING "id", "sessionId"
+        ), written AS (
+          SELECT clock_timestamp() AS "at"
         ), view AS (
           INSERT INTO "public"."SessionView" ("sessionId", "threadId", "atSeq", "foldKey", "state",
-            "updatedAt")
+            "digestState", "updatedAt", "digestAt")
           SELECT h."sessionId", ${view.threadId}, ${view.atSeq}, ${view.foldKey}, ${view.state},
-            clock_timestamp()
-            FROM head h
+            ${digestState}, w."at", w."at"
+            FROM head h, written w
             WHERE ${params.view !== undefined}::boolean
             ON CONFLICT ("sessionId") DO UPDATE
               SET "threadId" = EXCLUDED."threadId", "atSeq" = EXCLUDED."atSeq",
                 "foldKey" = EXCLUDED."foldKey", "state" = EXCLUDED."state",
-                "updatedAt" = EXCLUDED."updatedAt"
+                "digestState" = EXCLUDED."digestState",
+                "updatedAt" = EXCLUDED."updatedAt", "digestAt" = EXCLUDED."digestAt"
         ), notified AS (
           SELECT h."id" AS "id", (pg_notify(${PG_CHANGE_CHANNEL}, ${JSON.stringify(
             params.change,
