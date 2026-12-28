@@ -34,10 +34,21 @@ export const askablePointsOf = ({
 }): readonly SplitPoint[] => points.filter((point) => point.toolOnly !== true)
 
 export function tierPointsOf({ points }: { points: readonly SplitPoint[] }): readonly SplitPoint[] {
+  const kind = askedKindsOf({ points })
+  if (kind === undefined) return []
   const band = bandPointsOf(askablePointsOf({ points }))
-  const tier = SPLIT_TIERS.find((kinds) => band.some((point) => kinds.includes(point.kind)))
-  if (tier === undefined) return []
-  return band.filter((point) => tier.includes(point.kind))
+  return band.filter((point) => kind.includes(point.kind))
+}
+
+export function askedKindsOf({
+  points,
+}: {
+  points: readonly SplitPoint[]
+}): readonly ESplitKind[] | undefined {
+  const band = bandPointsOf(askablePointsOf({ points }))
+  const index = SPLIT_TIERS.findIndex((kinds) => band.some((point) => kinds.includes(point.kind)))
+  if (index < 0) return undefined
+  return SPLIT_TIERS.slice(0, index + 1).flat()
 }
 
 const nearestMiddle = (points: readonly SplitPoint[]): SplitPoint | undefined =>

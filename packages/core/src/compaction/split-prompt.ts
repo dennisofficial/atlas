@@ -3,22 +3,36 @@ import { distanceFromMiddle } from './split-choice'
 
 export const SPLIT_TIMEOUT_MS = 2_000
 
-export const SPLIT_STATE_BUDGET_CHARS = 50_000
+export const SPLIT_PER_POINT_BUDGET_CHARS = 50_000
+
+export const SPLIT_POINT_TEXT_SHARE = 1.4
+
+export const SPLIT_STATE_CEILING_CHARS = 85_000
+
+export const SPLIT_REQUEST_CEILING_CHARS = 165_000
 
 export const SPLIT_POINT_CHAR_LIMIT = 420
 
 export const SPLIT_BATCH_SIZE = 8
 
+export const ALL_SPLIT_KINDS: readonly ESplitKind[] = [
+  ESplitKind.Message,
+  ESplitKind.Turn,
+  ESplitKind.Notice,
+  ESplitKind.Step,
+]
+
 const WHAT_ARRIVED: Readonly<Record<ESplitKind, string>> = {
   [ESplitKind.Message]: 'Operator',
-  [ESplitKind.Turn]: 'The agent woke up',
+  [ESplitKind.Turn]: 'The agent woke up by itself',
   [ESplitKind.Notice]: 'Arrived while the agent worked',
   [ESplitKind.Step]: 'The agent went on to its next step',
 }
 
 const DETAIL_CHARS = { lastRequest: 700, before: 1_800, arrived: 1_200, next: 500 } as const
 
-const STATE_HEAD = 'The state is an outline of a coding session: numbered points, oldest first.'
+export const SPLIT_STATE_HEAD =
+  'The state is an outline of a coding session: numbered points, oldest first.'
 
 const flat = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
@@ -53,29 +67,26 @@ const pointLine = (point: SplitPoint, label: number, limit: number): string =>
     `${WHAT_ARRIVED[point.kind]}${point.arrived === '' ? '.' : `: ${excerptOf(point.arrived, limit)}`}`,
   ].join('\n')
 
-const POINT_OVERHEAD_CHARS = 240
+export const splitPointLimitOf = (count: number): number =>
+  count === 0
+    ? SPLIT_POINT_CHAR_LIMIT
+    : Math.min(
+        SPLIT_POINT_CHAR_LIMIT,
+        Math.floor(SPLIT_PER_POINT_BUDGET_CHARS / count / SPLIT_POINT_TEXT_SHARE),
+      )
 
-const pointLimitOf = (count: number): number =>
-  Math.max(
-    0,
-    Math.min(
-      SPLIT_POINT_CHAR_LIMIT,
-      Math.floor((SPLIT_STATE_BUDGET_CHARS / count - POINT_OVERHEAD_CHARS) / 2),
-    ),
-  )
-
-const stateWith = (points: readonly SplitPoint[], limit = pointLimitOf(points.length)): string => {
+const stateWith = (points: readonly SplitPoint[], limit: number): string => {
   const lines = points.map((point) => pointLine(point, point.label, limit))
-  return [`${STATE_HEAD}`, ...lines].join('\n\n')
+  return [SPLIT_STATE_HEAD, ...lines].join('\n\n')
 }
 
 const largestStateLimit = (points: readonly SplitPoint[]): number | undefined => {
   let low = 0
-  let high = SPLIT_POINT_CHAR_LIMIT
+  let high = splitPointLimitOf(points.length)
   let best: number | undefined
   while (low <= high) {
     const middle = Math.floor((low + high) / 2)
-    if (stateWith(points, middle).length <= SPLIT_STATE_BUDGET_CHARS) {
+    if (stateWith(points, middle).length <= SPLIT_STATE_CEILING_CHARS) {
       best = middle
       low = middle + 1
     } else {
@@ -85,40 +96,59 @@ const largestStateLimit = (points: readonly SplitPoint[]): number | undefined =>
   return best
 }
 
-const outlinedOf = (points: readonly SplitPoint[]): readonly SplitPoint[] =>
-  points.filter((point) => point.label > 0 && point.toolOnly !== true)
+const outlinedOf = (
+  points: readonly SplitPoint[],
+  kinds: readonly ESplitKind[],
+): readonly SplitPoint[] =>
+  points.filter((point) => point.label > 0 && point.toolOnly !== true && kinds.includes(point.kind))
 
-export function splitStateOf(all: readonly SplitPoint[]): string {
-  const points = outlinedOf(all)
-  if (points.length === 0) return STATE_HEAD
+const fittedStateOf = (points: readonly SplitPoint[]): string | undefined => {
+  const rendered = stateWith(points, splitPointLimitOf(points.length))
+  if (rendered.length <= SPLIT_STATE_CEILING_CHARS) return rendered
+  const limit = largestStateLimit(points)
+  return limit === undefined ? undefined : stateWith(points, limit)
+}
+
+const keptAfter = (args: {
+  points: readonly SplitPoint[]
+  droppable: readonly SplitPoint[]
+  dropCount: number
+}): readonly SplitPoint[] => {
+  const dropped = new Set(args.droppable.slice(0, args.dropCount).map((point) => point.label))
+  return args.points.filter((point) => !dropped.has(point.label))
+}
+
+const shortenedStateOf = (points: readonly SplitPoint[]): string => {
   const askedLabels = new Set(bandPointsOf(points).map((point) => point.label))
   const droppable = [...points].sort((left, right) => {
     const asked = Number(askedLabels.has(left.label)) - Number(askedLabels.has(right.label))
     if (asked !== 0) return asked
     return distanceFromMiddle(right.percent) - distanceFromMiddle(left.percent)
   })
-  const keptAfter = (dropCount: number): readonly SplitPoint[] => {
-    const dropped = new Set(droppable.slice(0, dropCount).map((point) => point.label))
-    return points.filter((point) => !dropped.has(point.label))
-  }
-  if (stateWith(points).length <= SPLIT_STATE_BUDGET_CHARS) return stateWith(points)
   let low = 1
   let high = droppable.length
   let best: readonly SplitPoint[] | undefined
   while (low <= high) {
     const middle = Math.floor((low + high) / 2)
-    const kept = keptAfter(middle)
-    if (stateWith(kept).length <= SPLIT_STATE_BUDGET_CHARS) {
+    const kept = keptAfter({ points, droppable, dropCount: middle })
+    if (fittedStateOf(kept) !== undefined) {
       best = kept
       high = middle - 1
     } else {
       low = middle + 1
     }
   }
-  const kept = best ?? keptAfter(droppable.length)
-  const rendered = stateWith(kept)
-  if (rendered.length <= SPLIT_STATE_BUDGET_CHARS) return rendered
-  return stateWith(kept, largestStateLimit(kept) ?? 0)
+  const kept = best ?? keptAfter({ points, droppable, dropCount: droppable.length })
+  return fittedStateOf(kept) ?? stateWith(kept, 0)
+}
+
+export function splitStateOf(args: {
+  points: readonly SplitPoint[]
+  kinds?: readonly ESplitKind[] | undefined
+}): string {
+  const points = outlinedOf(args.points, args.kinds ?? ALL_SPLIT_KINDS)
+  if (points.length === 0) return SPLIT_STATE_HEAD
+  return fittedStateOf(points) ?? shortenedStateOf(points)
 }
 
 const pointDetail = (point: SplitPoint): string =>
@@ -146,7 +176,7 @@ export function splitQuestionsOf(args: {
     args.points.flatMap((point) => {
       const detail = pointDetail(point)
       const instructionsOf = (question: string): string =>
-        `${STATE_HEAD}\n\n${question}\n\n${detail}`
+        `${SPLIT_STATE_HEAD}\n\n${question}\n\n${detail}`
       return [
         [
           `start_${point.seq}`,

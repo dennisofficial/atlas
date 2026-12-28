@@ -5,8 +5,11 @@ import {
   excerptOf,
   factsLineOf,
   SPLIT_FACTS_MIN_LIMIT,
-  SPLIT_STATE_BUDGET_CHARS,
+  SPLIT_POINT_CHAR_LIMIT,
+  SPLIT_REQUEST_CEILING_CHARS,
+  SPLIT_STATE_CEILING_CHARS,
   splitBatchesOf,
+  splitPointLimitOf,
   splitQuestionsOf,
   splitStateOf,
 } from '../split-prompt'
@@ -24,10 +27,12 @@ const point = (args: { seq: number; label: number; kind: ESplitKind }): SplitPoi
 
 describe('splitStateOf', () => {
   it('names every point oldest first', () => {
-    const state = splitStateOf([
-      point({ seq: 4, label: 1, kind: ESplitKind.Message }),
-      point({ seq: 9, label: 2, kind: ESplitKind.Turn }),
-    ])
+    const state = splitStateOf({
+      points: [
+        point({ seq: 4, label: 1, kind: ESplitKind.Message }),
+        point({ seq: 9, label: 2, kind: ESplitKind.Turn }),
+      ],
+    })
 
     expect(state).toContain('outline of a coding session')
     expect(state.indexOf('[1]')).toBeLessThan(state.indexOf('[2]'))
@@ -42,7 +47,7 @@ describe('splitStateOf', () => {
       arrived: 'y'.repeat(5_000),
     }))
 
-    expect(splitStateOf(points).length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS + 1_000)
+    expect(splitStateOf({ points }).length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
   })
 })
 
@@ -76,24 +81,95 @@ describe('the work since the last point', () => {
   })
 
   it('appears in the outline when the point has room', () => {
-    const state = splitStateOf([{ ...point({ seq: 4, label: 1, kind: ESplitKind.Turn }), facts }])
+    const state = splitStateOf({
+      points: [{ ...point({ seq: 4, label: 1, kind: ESplitKind.Turn }), facts }],
+    })
 
     expect(state).toContain('Work since the last point: 3 edits')
   })
 
   it('stays out of the outline when the budget leaves no room for it', () => {
-    const points = Array.from({ length: 400 }, (_, index) => ({
+    const points = Array.from({ length: 700 }, (_, index) => ({
       ...point({ seq: index + 1, label: index + 1, kind: ESplitKind.Turn }),
       percent: 50,
       before: 'b'.repeat(5_000),
       facts: { ...facts, tasks: undefined },
     }))
 
-    const state = splitStateOf(points)
+    const state = splitStateOf({ points })
 
-    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
     expect(state).not.toContain('Work since the last point')
     expect(SPLIT_FACTS_MIN_LIMIT).toBeGreaterThan(0)
+  })
+})
+
+describe('the tiers the outline tells', () => {
+  const tiered = (): SplitPoint[] => [
+    point({ seq: 1, label: 1, kind: ESplitKind.Message }),
+    point({ seq: 2, label: 2, kind: ESplitKind.Turn }),
+    point({ seq: 3, label: 3, kind: ESplitKind.Notice }),
+    point({ seq: 4, label: 4, kind: ESplitKind.Step }),
+  ]
+
+  it('holds the asked tier and the tiers above it, and no others', () => {
+    const messages = splitStateOf({
+      points: tiered(),
+      kinds: [ESplitKind.Message, ESplitKind.Turn],
+    })
+    const notices = splitStateOf({
+      points: tiered(),
+      kinds: [ESplitKind.Message, ESplitKind.Turn, ESplitKind.Notice],
+    })
+    const steps = splitStateOf({ points: tiered(), kinds: [ESplitKind.Step] })
+
+    expect(messages).toContain('[2]')
+    expect(messages).not.toContain('[3]')
+    expect(messages).not.toContain('[4]')
+    expect(notices).toContain('[3]')
+    expect(notices).not.toContain('[4]')
+    expect(steps).toContain('[4]')
+    expect(steps).not.toContain('[3]')
+    expect(splitStateOf({ points: tiered() })).toContain('[4]')
+  })
+})
+
+describe('the room each point gets', () => {
+  it('gives every point the smaller of 420 characters and 50,000 over the points, over 1.4', () => {
+    expect(splitPointLimitOf(0)).toBe(SPLIT_POINT_CHAR_LIMIT)
+    expect(splitPointLimitOf(1)).toBe(SPLIT_POINT_CHAR_LIMIT)
+    expect(splitPointLimitOf(85)).toBe(SPLIT_POINT_CHAR_LIMIT)
+    expect(splitPointLimitOf(100)).toBe(357)
+    expect(splitPointLimitOf(500)).toBe(71)
+  })
+
+  it('lets a hundred points hold more text than the old 50,000-character state did', () => {
+    const points = Array.from({ length: 100 }, (_, index) => ({
+      ...point({ seq: index + 1, label: index + 1, kind: ESplitKind.Turn }),
+      percent: 50,
+      before: `${'b'.repeat(2_000)} ${index}`,
+      arrived: 'a'.repeat(2_000),
+    }))
+
+    const state = splitStateOf({ points })
+    const lines = state.split('\n\n').filter((line) => line.includes('Agent, just before'))
+
+    expect(state.length).toBeGreaterThan(50_000)
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
+    for (const line of lines) expect(line.length).toBeGreaterThan(357 + 357)
+  })
+
+  it('shrinks every point only when the whole request would go past its ceiling', () => {
+    const points = Array.from({ length: 4_000 }, (_, index) => ({
+      ...point({ seq: index + 1, label: index + 1, kind: ESplitKind.Step }),
+      percent: 50,
+      before: 'b'.repeat(5_000),
+    }))
+
+    const state = splitStateOf({ points })
+
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
+    expect(splitPointLimitOf(4_000)).toBe(8)
   })
 })
 
@@ -106,11 +182,13 @@ describe('splitStateOf with tool-only points', () => {
   })
 
   it('leaves an unnumbered point out of the outline', () => {
-    const state = splitStateOf([
-      point({ seq: 2, label: 1, kind: ESplitKind.Message }),
-      toolOnly({ seq: 5, kind: ESplitKind.Step }),
-      point({ seq: 8, label: 2, kind: ESplitKind.Turn }),
-    ])
+    const state = splitStateOf({
+      points: [
+        point({ seq: 2, label: 1, kind: ESplitKind.Message }),
+        toolOnly({ seq: 5, kind: ESplitKind.Step }),
+        point({ seq: 8, label: 2, kind: ESplitKind.Turn }),
+      ],
+    })
 
     expect(state).not.toContain('[0]')
     expect(state).not.toContain('a tool call in the middle of a run')
@@ -129,9 +207,9 @@ describe('splitStateOf with tool-only points', () => {
       toolOnly({ seq: 10 + index, kind: ESplitKind.Step }),
     )
 
-    const state = splitStateOf([...real, ...noise])
+    const state = splitStateOf({ points: [...real, ...noise] })
 
-    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
     const kept = state.split('\n\n').filter((line) => line.includes('Agent, just before'))
     for (const line of kept) expect(line.length).toBeGreaterThan(300)
   })
@@ -191,10 +269,10 @@ describe('a full split request', () => {
 
   it('keeps a 1,000-point state inside its budget and asks about the 40 band points', () => {
     const points = many()
-    const state = splitStateOf(points)
+    const state = splitStateOf({ points })
     const band = points.filter((point) => point.percent === 50)
 
-    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
     expect(band.every((point) => state.includes(`[${point.label}]`))).toBe(true)
   })
 
@@ -203,9 +281,9 @@ describe('a full split request', () => {
       point({ seq: index + 1, label: index + 1, kind: ESplitKind.Step }),
     )
 
-    const state = splitStateOf(points)
+    const state = splitStateOf({ points })
 
-    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_CEILING_CHARS)
     expect([...state.matchAll(/^\[\d+\]$/gm)].length).toBeLessThan(3_000)
   })
 
@@ -213,12 +291,12 @@ describe('a full split request', () => {
     const points = many()
       .filter((point) => point.percent === 50)
       .slice(0, 8)
-    const state = splitStateOf(many())
+    const state = splitStateOf({ points: many() })
     const questions = splitQuestionsOf({ points, state })
     const instructions = Object.values(questions).map((question) => question.instructions)
 
     expect(instructions.every((text) => text.length < 6_000)).toBe(true)
     expect(instructions.every((text) => text.startsWith('The state is an outline'))).toBe(true)
-    expect(JSON.stringify({ state, questions }).length).toBeLessThan(150_000)
+    expect(JSON.stringify({ state, questions }).length).toBeLessThan(SPLIT_REQUEST_CEILING_CHARS)
   })
 })

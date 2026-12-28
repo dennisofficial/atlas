@@ -1,5 +1,6 @@
 import { EClassifierFault, type ClassifierOutcome } from '../ports/classifier.port'
 import {
+  askedKindsOf,
   ESplitDecidedBy,
   fallbackSplitOf,
   scoredSplitOf,
@@ -108,7 +109,8 @@ export async function decideSplit(args: {
       faults: [],
     })
   }
-  const state = splitStateOf(args.window.points)
+  const kinds = askedKindsOf({ points: args.window.points })
+  const state = splitStateOf({ points: args.window.points, kinds })
   const scores: Record<string, number> = {}
   const faults: SplitFault[] = []
   for (const batch of batches) {
