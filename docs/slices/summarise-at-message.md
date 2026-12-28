@@ -156,6 +156,18 @@ with no operator message in the band: Jev on turn starts scored 53% / 96% across
 harmful, and mixing in notices or steps made it worse. Across 255 rotations, operator messages alone
 left 126 with no split, turn starts added 33, notices 6 and steps 2.
 
+One moment gives one point. A turn start and the operator message that belongs to it, in either
+order, are one message point that shows the message, so Jev never judges a blind "the agent woke
+up" with nothing to show; several operator messages that arrive together are one point as well. A
+turn that starts because of notices is one turn point that says what woke the agent ("a sub-agent
+finished: …"), and those notices are not points of their own. Several notices the agent worked
+through are one notice point. A turn point exists only once the agent has replied since the point
+before it, so a window never opens on a wake with nothing before it that could settle.
+
+The outline holds the points of the tier being asked about and of the tiers above it, never the ones
+below: asking about operator messages and turn starts leaves every notice and step out, so the state
+is not diluted by points nothing will choose.
+
 A point at a single tool call exists only as a fallback: it is unnumbered, stays out of the outline
 and the drop order, and Jev is never asked about it, so a long run of tool calls does not shrink the
 text of the real points. Jev is asked only about the points of the winning kind, never every band
@@ -169,9 +181,13 @@ first when the outline has no room for it.
 Jev, through the classifier role, answers two yes/no questions per point (start of new work, work
 before it settled) and the product picks the highest, ties to the point nearest 50%. Input is a
 budgeted outline of the whole window plus the point in full (last operator request, the reply just
-before, the message or notice, what the agent said next), in batches of 8, one retry per batch. The
-provider caps a request at 64k tokens, so the outline is the only text shortened to fit, and its
-50,000 characters are shared by the numbered points alone. `SPLIT_TIMEOUT_MS` is 2 s per request;
+before, the message or notice, what the agent said next), in batches of 8, one retry per batch. Each
+field of an outline entry gets the smaller of 420 characters and `50,000 / points / 1.4`, so a
+hundred points hold 357 characters each rather than shrinking to a bare label, and the state may
+pass 50,000 characters. The provider caps a request at 64k tokens, so a hard ceiling still holds:
+the state stays under 85,000 characters and the whole request under 165,000, about 55,000 tokens at
+three characters per token, and the text shrinks only past that — first every point, then the points
+farthest from the middle. `SPLIT_TIMEOUT_MS` is 2 s per request;
 on the 60 largest real windows a whole decision took p50 0.8 s and p95 2.2 s over 3.2 batches on
 average, with no retry needed, one classifier call answered in p95 385 ms, and the largest request
 was 27,300 tokens. Classifier off, unavailable
