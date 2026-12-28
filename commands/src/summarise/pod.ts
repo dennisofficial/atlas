@@ -18,7 +18,7 @@ export const REFUSAL_NO_MODEL = 'This session has no model to summarise with'
 export const REFUSAL_EMPTY_SUMMARY = 'The summary came back empty'
 export const REFUSAL_SUMMARY_FAILED = 'The summary could not be written'
 
-export const SUMMARY_TIMEOUT_MS = 120_000
+export const SUMMARY_TIMEOUT_MS = 600_000
 
 const summaryFrom = async ({
   model,

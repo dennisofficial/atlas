@@ -65,6 +65,7 @@ export const hostStateSchema = z.object({
   turn: z.object({
     prompts: z.array(promptSchema),
     rotationPrompts: z.array(promptSchema),
+    lastOperatorPrompt: promptSchema.optional(),
     open: z.array(
       z.object({
         turnId: z.string(),

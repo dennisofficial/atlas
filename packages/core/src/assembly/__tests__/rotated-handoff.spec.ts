@@ -55,7 +55,6 @@ describe('rotatedHandoff', () => {
       { type: 'user-said', text: 'carry on' },
     ])
     const assembled = assembledWith({ events })
-    const boundary = events[2]?.seq ?? 0
     const text = textOf(assembled)
 
     expect(assembled.messages[0]?.message.role).toBe('user')
@@ -64,10 +63,20 @@ describe('rotatedHandoff', () => {
     expect(text).toContain('plan.md')
     expect(text).toContain('decisions.md')
     expect(text).toContain('evidence/')
-    expect(text).not.toContain('before the boundary')
-    expect(text).not.toContain('also before')
     expect(text).toContain('carry on')
-    expect(assembled.messages.slice(1).every((entry) => entry.origin.seq >= boundary)).toBe(true)
+  })
+
+  it('keeps the last operator message and the reply it answers word for word', () => {
+    const texts = projectedTexts([
+      { type: 'user-said', text: 'before the boundary' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'also before' }] },
+      { type: 'rotated', handoff: 'the plan, the files and the branch' },
+      { type: 'user-said', text: 'carry on' },
+    ])
+
+    expect(texts[1]).toEqual(operatorSaidAs('before the boundary'))
+    expect(texts[2]).toEqual('also before')
+    expect(texts[3]).toEqual(operatorSaidAs('carry on'))
   })
 
   it('keeps the question and follow-up together, with a stable prefix through turn end', () => {
@@ -89,10 +98,9 @@ describe('rotatedHandoff', () => {
       { type: 'rotated', handoff: 'waiting for a key' },
     ]
     const texts = projectedTexts(before)
-    expect(texts).toHaveLength(3)
+    expect(texts).toHaveLength(2)
     expect(texts[0]).toContain('waiting for a key')
-    expect(texts[1]).toEqual(operatorSaidAs('Will legacy products be safe?'))
-    expect(texts[2]).toEqual(operatorSaidAs('and subscriptions?'))
+    expect(texts[1]).toEqual(operatorSaidAs('and subscriptions?'))
     const after: RecordEventBody[] = [
       ...before,
       { type: 'assistant-said', parts: [{ type: 'text', text: 'answer' }] },
@@ -105,7 +113,7 @@ describe('rotatedHandoff', () => {
       { type: 'user-said', text: 'new' },
     ]
     expect(projectedTexts(after)).toEqual([...texts, 'answer', operatorSaidAs('new')])
-    expect(projectedTexts([...after, { type: 'rotated', handoff: 'done' }])).toHaveLength(1)
+    expect(projectedTexts([...after, { type: 'rotated', handoff: 'done' }])).toHaveLength(2)
   })
 
   it('prepends exactly one brief when the thread rotated twice', () => {
@@ -161,6 +169,25 @@ describe('rotatedHandoff', () => {
     expect(texts[1]).toContain('first')
     expect(texts[2]).toContain('second')
     expect(texts[3]).toEqual(operatorSaidAs('carry on'))
+  })
+
+  it('keeps the operator message from an earlier turn and the reply it answers', () => {
+    const bodies: RecordEventBody[] = [
+      { type: 'turn-started', turnId: 'one', cause: ETurnCause.Input },
+      { type: 'user-said', text: 'ship the migration' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'the migration is shipped' }] },
+      {
+        type: 'turn-ended',
+        turnId: 'one',
+        outcome: ETurnOutcome.Completed,
+        by: ETurnEndedBy.Agent,
+      },
+      { type: 'rotated', handoff: 'the brief' },
+    ]
+    const texts = projectedTexts(bodies)
+
+    expect(texts[1]).toEqual(operatorSaidAs('ship the migration'))
+    expect(texts[2]).toEqual('the migration is shipped')
   })
 
   it('does not bring back context the log has since replaced', () => {

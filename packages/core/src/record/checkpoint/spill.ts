@@ -70,6 +70,10 @@ export const spillHostState = (state: HostState): HostState => ({
     ...state.turn,
     prompts: spillPrompts(state.turn.prompts),
     rotationPrompts: spillPrompts(state.turn.rotationPrompts),
+    lastOperatorPrompt:
+      state.turn.lastOperatorPrompt === undefined
+        ? undefined
+        : spillPrompts([state.turn.lastOperatorPrompt])[0],
   },
   loop: spillLoop(state.loop),
   pending: spillPending(state.pending),

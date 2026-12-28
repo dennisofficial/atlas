@@ -97,7 +97,7 @@ describe('rotateHandler', () => {
     expect(sent).toContain('second')
     expect(sent).toContain('two')
     expect(sent).not.toContain('first')
-    expect(sent).not.toContain('old brief')
+    expect(sent).toContain('Handoff brief from the previous rotation: the old brief')
   })
 
   it('puts the operator instruction in the request and on the event', async () => {
@@ -315,7 +315,7 @@ describe('rotateHandler', () => {
     expect(handoff).toContain('second')
     expect(handoff).toContain('two')
     expect(handoff).not.toContain('I cannot help with')
-    expect(handoff).not.toContain('old brief')
+    expect(handoff).toContain('Handoff brief from the previous rotation: old brief')
     expect(appended[0]).toMatchObject({ instructions: 'ship the migration first', inboxId: 7 })
   })
 

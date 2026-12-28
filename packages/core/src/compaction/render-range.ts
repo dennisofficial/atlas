@@ -14,7 +14,11 @@ import type { SummarisedType } from './disposition'
 import { podOomLine } from '../pod/pod-oom'
 import { podResizedLine } from '../pod/pod-resize-notice'
 
-const PAYLOAD_CHARACTER_LIMIT = 600
+const PAYLOAD_CHARACTER_LIMIT = 20_000
+
+const PROSE_CHARACTER_LIMIT = Number.POSITIVE_INFINITY
+
+const PROSE_CHARACTER_LIMIT_FOR_NAMING = 600
 
 const ELLIPSIS = '…'
 
@@ -100,6 +104,7 @@ const SUMMARISED_LINES: {
 }
 
 type KeptLineType =
+  | 'rotated'
   | 'location-changed'
   | 'worktree-entered'
   | 'worktree-exited'
@@ -109,6 +114,7 @@ type KeptLineType =
 type KeptLineArgs<TType extends KeptLineType> = { event: EventOfType<TType>; limit: number }
 
 const KEPT_LINES: { [TType in KeptLineType]: (args: KeptLineArgs<TType>) => string } = {
+  rotated: ({ event }) => `Handoff brief from the previous rotation: ${event.handoff}`,
   'location-changed': ({ event }) => {
     const base = `Atlas moved this session's processing to ${locationPhrase(event.to)}. Earlier tool results came from ${locationPhrase(event.from)}`
     return event.cwd === undefined ? base : `${base} — the working directory is now ${event.cwd}`
@@ -140,10 +146,21 @@ function render<TType extends LineType>(args: {
   return LINES[args.type]({ event: args.event, limit: args.limit })
 }
 
-function lineOf(event: Event, payloadLimit: number, fullProse: boolean): string | undefined {
+const PROSE_TYPES: ReadonlySet<Event['type']> = new Set<Event['type']>([
+  'user-said',
+  'assistant-said',
+  'agent-ended',
+  'agent-reported',
+  'history-compacted',
+])
+
+function lineOf(event: Event, payloadLimit: number, proseLimit: number): string | undefined {
   if (!reachesModel(event) || !isLined(event)) return undefined
-  const limit = fullProse && event.type !== 'tool-result' ? Number.POSITIVE_INFINITY : payloadLimit
-  return render({ type: event.type, event, limit })
+  return render({
+    type: event.type,
+    event,
+    limit: PROSE_TYPES.has(event.type) ? proseLimit : payloadLimit,
+  })
 }
 
 function saidLine(event: EventOfType<'user-said'>, limit: number): string {
@@ -156,9 +173,12 @@ const isProse = (event: Event): boolean =>
   event.type === 'user-said' ||
   event.type === 'assistant-said'
 
-export function proseLinesOf(events: readonly Event[]): string[] {
+export function proseLinesOf(
+  events: readonly Event[],
+  { limit = PROSE_CHARACTER_LIMIT_FOR_NAMING }: { limit?: number | undefined } = {},
+): string[] {
   return events.filter(isProse).flatMap((event) => {
-    const line = lineOf(event, PAYLOAD_CHARACTER_LIMIT, false)
+    const line = lineOf(event, limit, limit)
     return line === undefined ? [] : [line]
   })
 }
@@ -169,20 +189,20 @@ export function transcriptOfRange({
   throughSeq,
   proseOnly = false,
   payloadLimit = PAYLOAD_CHARACTER_LIMIT,
-  fullProse = false,
+  proseLimit = PROSE_CHARACTER_LIMIT,
 }: {
   events: readonly Event[]
   fromSeq?: number | undefined
   throughSeq: number
   proseOnly?: boolean | undefined
   payloadLimit?: number | undefined
-  fullProse?: boolean | undefined
+  proseLimit?: number | undefined
 }): string {
   return events
     .filter((event) => event.seq >= fromSeq && event.seq <= throughSeq)
     .filter((event) => !proseOnly || isProse(event))
     .flatMap((event) => {
-      const line = lineOf(event, payloadLimit, fullProse)
+      const line = lineOf(event, payloadLimit, proseLimit)
       return line === undefined ? [] : [line]
     })
     .join('\n')

@@ -23,7 +23,7 @@ export const REFUSAL_ROTATE_NO_MODEL = 'This session has no model to rotate with
 export const REFUSAL_ROTATE_FAILED = 'The handoff could not be written'
 export const REFUSAL_ROTATE_UNCHANGED = 'This thread has nothing since the last rotation.'
 
-export const ROTATE_TIMEOUT_MS = 120_000
+export const ROTATE_TIMEOUT_MS = 600_000
 
 const NOT_WORK: ReadonlySet<Event['type']> = new Set<Event['type']>([
   'rotated',
@@ -90,7 +90,7 @@ export async function rotateNow(args: {
   if (boundary !== undefined && !hasWorkSince({ events, seq: boundary.seq })) {
     return { kind: 'refused', reason: REFUSAL_ROTATE_UNCHANGED }
   }
-  const fromSeq = boundary === undefined ? 0 : boundary.seq + 1
+  const fromSeq = boundary === undefined ? 0 : boundary.seq
   const transcript = transcriptOfRange({ events, fromSeq, throughSeq: head.seq })
   const timeout = AbortSignal.timeout(ROTATE_TIMEOUT_MS)
   const signal = args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout])

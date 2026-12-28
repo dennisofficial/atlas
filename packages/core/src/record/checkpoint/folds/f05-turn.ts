@@ -14,6 +14,7 @@ type Prompt = EventOfType<'user-said'> | SeqRef
 export type TurnFold = {
   prompts: readonly Prompt[]
   rotationPrompts: readonly Prompt[]
+  lastOperatorPrompt: Prompt | undefined
   open: readonly OpenTurnFold[]
   lastPromptSeq: number
   lastStopSeq: number
@@ -27,6 +28,7 @@ export type TurnFold = {
 export const initial: TurnFold = {
   prompts: [],
   rotationPrompts: [],
+  lastOperatorPrompt: undefined,
   open: [],
   lastPromptSeq: -1,
   lastStopSeq: -1,
@@ -40,7 +42,8 @@ export const initial: TurnFold = {
 const withTurnBoundary = (fold: TurnFold, input: StepInput): TurnFold => {
   const { event } = input
   if (event.type === 'rotated') {
-    return { ...fold, rotationPrompts: fold.open.length === 0 ? [] : fold.prompts }
+    const carried = fold.lastOperatorPrompt
+    return { ...fold, rotationPrompts: carried === undefined ? [] : [carried] }
   }
   if (event.type === 'turn-started') {
     const started = {
@@ -92,6 +95,7 @@ const stepCached = (fold: TurnFold, input: StepInput): TurnFold => {
     ...turn,
     prompts: prompt?.type === 'user-said' ? [...turn.prompts, prompt] : turn.prompts,
     lastAt: event.at,
+    lastOperatorPrompt: prompt?.type === 'user-said' ? prompt : turn.lastOperatorPrompt,
     operatorSinceLastEnd: turn.operatorSinceLastEnd || said,
     work: work.step(turn.work, event),
   }

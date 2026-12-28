@@ -18,6 +18,10 @@ export const refSeqsOf = (state: HostState): number[] => {
   for (const prompt of [...state.turn.prompts, ...state.turn.rotationPrompts]) {
     if (isSeqRef(prompt)) seqs.add(prompt.ref)
   }
+  const lastOperatorPrompt = state.turn.lastOperatorPrompt
+  if (lastOperatorPrompt !== undefined && isSeqRef(lastOperatorPrompt)) {
+    seqs.add(lastOperatorPrompt.ref)
+  }
   return [...seqs]
 }
 
@@ -41,12 +45,16 @@ export const patchRefs = (args: {
       const loop = event && toLoopEvent({ event })
       return loop?.type === 'user-said' ? loop : prompt
     })
+  const lastOperatorPrompt = state.turn.lastOperatorPrompt
+  const resolvedLastOperator =
+    lastOperatorPrompt === undefined ? undefined : resolvePrompts([lastOperatorPrompt])[0]
   return {
     ...state,
     turn: {
       ...state.turn,
       prompts: resolvePrompts(state.turn.prompts),
       rotationPrompts: resolvePrompts(state.turn.rotationPrompts),
+      lastOperatorPrompt: resolvedLastOperator,
     },
     loop: {
       ...state.loop,

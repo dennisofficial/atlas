@@ -47,7 +47,6 @@ const keptCharsOf = (args: {
     fromSeq: args.throughSeq + 1,
     throughSeq: args.events.at(-1)?.seq ?? args.throughSeq,
     payloadLimit: args.toolResultChars,
-    fullProse: true,
   }).length
 
 const keepBudgetOf = (args: { settings: CompactionSettings; window: number }): number =>

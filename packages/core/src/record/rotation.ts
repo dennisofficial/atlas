@@ -23,14 +23,52 @@ export type RotationProjection = {
   rotationPromptIds?: ReadonlySet<EventId>
 }
 
+const sourceOf = (args: { events: readonly Event[]; prompt: EventOfType<'user-said'> }): Event =>
+  args.events.find(
+    (event): event is EventOfType<'user-said'> =>
+      event.type === 'user-said' && event.seq === args.prompt.seq,
+  ) ?? args.prompt
+
+const saidText = (event: EventOfType<'assistant-said'>): string =>
+  event.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
+
+const answeredReplyOf = (args: {
+  events: readonly Event[]
+  prompt: EventOfType<'user-said'>
+  boundary: number
+}): EventOfType<'assistant-said'> | undefined =>
+  args.events.findLast(
+    (event): event is EventOfType<'assistant-said'> =>
+      event.type === 'assistant-said' &&
+      event.seq > args.prompt.seq &&
+      event.seq < args.boundary &&
+      saidText(event).trim() !== '',
+  )
+
+function carriedPromptsOf(args: {
+  events: readonly Event[]
+  turn: TurnFold
+  boundary: EventOfType<'rotated'> | undefined
+}): readonly Event[] {
+  const said = args.turn.rotationPrompts.flatMap((prompt) =>
+    isSeqRef(prompt) ? [] : [sourceOf({ events: args.events, prompt })],
+  )
+  const last = said.at(-1)
+  if (last === undefined || last.type !== 'user-said' || args.boundary === undefined) return said
+  const reply = answeredReplyOf({ events: args.events, prompt: last, boundary: args.boundary.seq })
+  return reply === undefined ? said : [...said, reply]
+}
+
 export function rotationProjection(args: {
   events: readonly Event[]
   turn: TurnFold
 }): RotationProjection {
   const events = projectedEvents(args.events)
-  const prompts = args.turn.rotationPrompts.filter(
-    (prompt): prompt is EventOfType<'user-said'> => !isSeqRef(prompt),
-  )
+  const prompts = carriedPromptsOf({
+    events: args.events,
+    turn: args.turn,
+    boundary: latestRotationOf(args.events),
+  })
   if (prompts.length === 0) return { events }
   return {
     events: [...prompts, ...events],

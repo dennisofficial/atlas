@@ -109,10 +109,33 @@ describe('transcriptOfRange', () => {
     expect(transcriptOfRange({ events, throughSeq: 2 })).toBe('Operator: build the parser')
   })
 
-  it('clips a tool payload so one huge result cannot dominate the summariser prompt', () => {
+  it('keeps a tool payload under the payload limit whole', () => {
     const events = eventsFrom([resultedWith('call-1', 'x'.repeat(5_000))])
 
-    expect(transcriptOfRange({ events, throughSeq: 1 }).length).toBeLessThan(1_000)
+    expect(transcriptOfRange({ events, throughSeq: 1 })).toContain('x'.repeat(5_000))
+  })
+
+  it('clips a tool payload at the payload limit so one huge result cannot dominate', () => {
+    const events = eventsFrom([resultedWith('call-1', 'x'.repeat(50_000))])
+
+    expect(transcriptOfRange({ events, throughSeq: 1 }).length).toBeLessThan(20_100)
+  })
+
+  it('renders the previous handoff brief so a new brief can build on it', () => {
+    const events = eventsFrom([{ type: 'rotated', handoff: 'the plan, the files and the branch' }])
+
+    expect(transcriptOfRange({ events, throughSeq: 1 })).toBe(
+      'Handoff brief from the previous rotation: the plan, the files and the branch',
+    )
+  })
+
+  it('leaves an operator message and an agent reply uncut at any length', () => {
+    const long = 'y'.repeat(50_000)
+    const events = eventsFrom([said(long), replied(long)])
+
+    const transcript = transcriptOfRange({ events, throughSeq: 2 })
+    expect(transcript).toContain(`Operator: ${long}`)
+    expect(transcript).toContain(`Atlas: ${long}`)
   })
 
   it('renders a move to the cloud as a cloud sandbox, not the host', () => {
