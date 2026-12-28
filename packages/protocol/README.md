@@ -164,8 +164,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   its optional `power`.
 - `sessionCreateInputSchema`, `sessionPostInputSchema`, `sessionEventsInputSchema`,
   `sessionEventsOutputSchema`: create a session, post a message and read its events.
-- `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts
-  and linked pull requests of one session.
+- `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts,
+  linked pull requests, subscriptions and open MCP tasks (`mcpTasks`) of one session.
+- `sessionMcpTaskSchema` and `SessionMcpTask`: one open MCP task as the view carries it — `id`, `threadId`, `toolCallId`, `server`, `tool`, `status`, an optional `statusMessage` and `startedAt`.
+- `sessionStopMcpTaskInputSchema`, `sessionStopMcpTaskOutputSchema`: stop one open task of a session and answer whether it stopped.
 - `promptMarkSchema`, `sessionPromptsOutputSchema`: the visible operator messages of a thread as the
   `prompts` part of a stream view, which travels on its own so the marks are not resent with every
   context meter change.
