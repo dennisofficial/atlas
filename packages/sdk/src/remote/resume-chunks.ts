@@ -2,9 +2,16 @@ import { asSchema, uiMessageChunkSchema } from 'ai'
 import type { UIMessageChunk } from 'ai'
 
 import { parseResumeToken } from '../vercel/resume-token'
+import { isRecord } from './http'
+
+/** JSON drops the `input` of a call whose input is hidden or unknown, and the AI SDK's schema needs the key. */
+const withInput = (value: unknown): unknown =>
+  isRecord(value) && value.type === 'tool-input-available' && !('input' in value)
+    ? { ...value, input: undefined }
+    : value
 
 const decodeChunk = async (data: string): Promise<UIMessageChunk> => {
-  const value: unknown = JSON.parse(data)
+  const value = withInput(JSON.parse(data))
   const result = await asSchema(uiMessageChunkSchema).validate?.(value)
   if (result === undefined) throw new Error('the UI message chunk schema has no validator')
   if (!result.success) throw result.error

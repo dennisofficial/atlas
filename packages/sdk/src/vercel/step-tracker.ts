@@ -9,6 +9,7 @@ export type StepTrackerData = {
   calls: number
   leading: boolean
   open: string[]
+  ahead?: number | undefined
 }
 
 export type StepTracker = {
@@ -21,6 +22,8 @@ export type StepTracker = {
   /** The run opened on results, which belong to the step its first model output draws. */
   leading: boolean
   open: Set<string>
+  /** How far the live step keys run ahead of the steps drawn: a step that left no row has no number. */
+  ahead: number
 }
 
 /** A record row as the step derivation reads it, without the envelope it arrived in. */
@@ -52,6 +55,7 @@ export const emptyStepTracker = (): StepTracker => ({
   calls: 0,
   leading: false,
   open: new Set(),
+  ahead: 0,
 })
 
 export const dataOfSteps = (steps: StepTracker): StepTrackerData => ({
@@ -60,6 +64,7 @@ export const dataOfSteps = (steps: StepTracker): StepTrackerData => ({
   calls: steps.calls,
   leading: steps.leading,
   open: [...steps.open],
+  ahead: steps.ahead,
 })
 
 export const stepsOfData = (data: StepTrackerData | undefined): StepTracker => ({
@@ -68,6 +73,7 @@ export const stepsOfData = (data: StepTrackerData | undefined): StepTracker => (
   calls: data?.calls ?? 0,
   leading: data?.leading ?? false,
   open: new Set(data?.open ?? []),
+  ahead: data?.ahead ?? 0,
 })
 
 export const isStepRow = (row: { type: string }): boolean => STEP_ROWS.has(row.type)
@@ -87,7 +93,10 @@ export const messageIdOf = (args: {
   return stepMessageIdOf(at?.runId === args.runId ? at : { runId: args.runId, step: 0 })
 }
 
+const hasRows = (steps: StepTracker): boolean => steps.said || steps.calls > 0
+
 const begin = (steps: StepTracker, position: StepPosition): void => {
+  if (steps.at?.runId !== position.runId) steps.ahead = 0
   steps.at = position
   steps.said = false
   steps.calls = 0
@@ -103,8 +112,7 @@ export const beginsStep = (args: { steps: StepTracker; row: StepRow }): boolean 
   if (!isStepRow(row)) return false
   if (steps.at === undefined || steps.at.runId !== runIdOfRow(row)) return true
   if (steps.leading) return false
-  if (row.type === 'assistant-said')
-    return row.placeholder === undefined && (steps.said || steps.calls > 0)
+  if (row.type === 'assistant-said') return row.placeholder === undefined && hasRows(steps)
   if (row.type === 'tool-called') return steps.open.size === 0 && steps.calls > 0
   return false
 }
@@ -155,11 +163,25 @@ export const noteStepKey = (args: {
   const at = steps.at
   if (at === undefined || at.runId !== args.runId) {
     begin(steps, { runId: args.runId, step: 0 })
+    steps.ahead = args.step
     return steps.at ?? { runId: args.runId, step: 0 }
   }
-  if (args.step <= at.step) return at
-  if (steps.said || steps.calls > 0) begin(steps, { runId: at.runId, step: at.step + 1 })
-  return steps.at ?? at
+  if (args.step <= at.step + steps.ahead) return at
+  if (hasRows(steps)) begin(steps, { runId: at.runId, step: at.step + 1 })
+  const reached = steps.at ?? at
+  steps.ahead = args.step - reached.step
+  return reached
+}
+
+/**
+ * Whether the log already holds the rows of the step a live event belongs to. Those rows draw the
+ * step, so a sender that fell behind must not draw it again on the step the log has reached.
+ */
+export const isLateMark = (args: { steps: StepTracker; mark: StepMark }): boolean => {
+  const { steps, mark } = args
+  if (steps.at === undefined || steps.at.runId !== mark.runId) return false
+  const reached = steps.at.step + steps.ahead
+  return mark.step < reached || (mark.step === reached && hasRows(steps))
 }
 
 const copyOf = (steps: StepTracker): StepTracker => ({
@@ -168,6 +190,7 @@ const copyOf = (steps: StepTracker): StepTracker => ({
   calls: steps.calls,
   leading: steps.leading,
   open: new Set(steps.open),
+  ahead: steps.ahead,
 })
 
 /** The derivation after this row, without folding it in. */

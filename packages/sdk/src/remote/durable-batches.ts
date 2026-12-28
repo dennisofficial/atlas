@@ -1,14 +1,15 @@
+import type { LiveItem } from './durable-live'
 import { MAX_BATCH_BYTES } from './http'
 import type { DurableLogRow, RemoteEvent } from './types'
 
 const TOO_LARGE_TEXT = 'A stored event was too large to send.'
 
-export const byteLengthOf = (value: unknown): number =>
+const byteLengthOf = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).byteLength
 
 export const bytesOf = (event: RemoteEvent): number => byteLengthOf(event)
 
-export const envelopeBytesOf = (args: { streamId: string; epoch: string; seq: number }): number =>
+const envelopeBytesOf = (args: { streamId: string; epoch: string; seq: number }): number =>
   byteLengthOf({
     streamId: args.streamId,
     epoch: args.epoch,
@@ -24,69 +25,58 @@ const markerOf = (row: DurableLogRow): RemoteEvent => ({
   seq: row.seq,
 })
 
-/** Split live events into bodies the receiver accepts, by serialized bytes. */
-export const liveBatchesOf = (args: {
-  events: readonly RemoteEvent[]
-  streamId: string
-  epoch: string
-  firstSeq: number
-}): RemoteEvent[][] => {
-  const batches: RemoteEvent[][] = []
-  let current: RemoteEvent[] = []
-  let bytes = envelopeBytesOf({ ...args, seq: args.firstSeq })
-  for (const event of args.events) {
-    const eventBytes = bytesOf(event) + 1
-    if (current.length > 0 && bytes + eventBytes > MAX_BATCH_BYTES) {
-      batches.push(current)
-      current = []
-      bytes = envelopeBytesOf({ ...args, seq: args.firstSeq + batches.length })
-    }
-    current.push(event)
-    bytes += eventBytes
-  }
-  if (current.length > 0) batches.push(current)
-  return batches
-}
-
-export type RowPlan = {
+export type BatchPlan = {
   events: RemoteEvent[]
   /** The last row this batch accounts for, whether or not it produced an event. */
   lastSeq: number
+  /** How many live events this batch takes from the front of the tail. */
+  live: number
   dropped: number
 }
 
-/** Build one durable batch that fits the receiver, marking a single row too large to send. */
-export const planRowsOf = (args: {
+/**
+ * Merge the waiting rows and the live tail into one batch that fits the receiver. A live event goes
+ * after every row announced before it, and a row past `rowLimit` waits for the live text held back.
+ */
+export const planBatchOf = (args: {
   rows: readonly DurableLogRow[]
+  /** The log holds rows past the last one in `rows`. */
+  more: boolean
+  live: readonly LiveItem[]
+  /** How many live events waited when the log was read; a later one may follow a row it missed. */
+  known: number
+  rowLimit: number
   cursor: number
   streamId: string
   epoch: string
   seq: number
-  convert: (rows: readonly DurableLogRow[]) => RemoteEvent[]
-}): RowPlan => {
-  const events: RemoteEvent[] = []
-  let lastSeq = args.cursor
-  let dropped = 0
+  convert: (row: DurableLogRow) => RemoteEvent[]
+}): BatchPlan => {
+  const plan: BatchPlan = { events: [], lastSeq: args.cursor, live: 0, dropped: 0 }
   let bytes = envelopeBytesOf(args)
-  for (const row of args.rows) {
-    const rowEvents = args.convert([row])
-    if (rowEvents.length === 0) {
-      lastSeq = row.seq
+  let next = 0
+  for (;;) {
+    const row = args.rows[next]
+    const item = args.live[plan.live]
+    if (row !== undefined && (item === undefined || row.seq <= item.after)) {
+      if (row.seq > args.rowLimit) return plan
+      const events = args.convert(row)
+      const size = events.reduce((sum, event) => sum + bytesOf(event) + 1, 0)
+      const fits = bytes + size <= MAX_BATCH_BYTES
+      if (!fits && plan.events.length > 0) return plan
+      plan.events.push(...(fits ? events : [markerOf(row)]))
+      plan.dropped += fits ? 0 : 1
+      bytes += fits ? size : bytesOf(markerOf(row)) + 1
+      plan.lastSeq = row.seq
+      next += 1
       continue
     }
-    const rowBytes = rowEvents.reduce((sum, event) => sum + bytesOf(event) + 1, 0)
-    if (bytes + rowBytes > MAX_BATCH_BYTES) {
-      if (events.length > 0) break
-      const marker = markerOf(row)
-      events.push(marker)
-      bytes += bytesOf(marker) + 1
-      lastSeq = row.seq
-      dropped += 1
-      continue
-    }
-    events.push(...rowEvents)
-    bytes += rowBytes
-    lastSeq = row.seq
+    if (item === undefined) return plan
+    const unread = args.more || plan.live >= args.known
+    if (row === undefined && unread && item.after > plan.lastSeq) return plan
+    if (bytes + item.bytes + 1 > MAX_BATCH_BYTES && plan.events.length > 0) return plan
+    plan.events.push(item.event)
+    bytes += item.bytes + 1
+    plan.live += 1
   }
-  return { events, lastSeq, dropped }
 }

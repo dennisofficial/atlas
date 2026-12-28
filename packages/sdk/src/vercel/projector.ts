@@ -8,7 +8,7 @@ import { textStreamOf, type RedactStreamData } from '../redact-stream'
 import { rowHashOf } from './row-hash'
 import type { UiStreamOptions } from './ui-chunks'
 
-export const PROJECTION_VERSION = 4
+export const PROJECTION_VERSION = 5
 
 const OPENING_MESSAGE_ID = 'atlas-stream-start'
 const GENESIS_ROW = rowHashOf(undefined)
