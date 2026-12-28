@@ -2,7 +2,7 @@ import type { Event } from '../events/envelope'
 import type { CallId } from '../events/ids'
 import { autoRotateBeforeStep, EAutoRotate } from './auto-rotate'
 import { type ContextNudge, contextNudgeDue } from './context-nudge'
-import type { EContextThreadKind } from './context-thread-kind'
+import { EContextThreadKind } from './context-thread-kind'
 import type { ReliefPolicy } from './relief-policy'
 import { rotateRequestOf } from './rotate-request'
 
@@ -94,6 +94,7 @@ export function reliefDecisionOf(args: {
   }
 
   const rotateAtTokens = policy.tokens?.rotateAtTokens ?? 0
+  if (policy.rotateEnabled === false && args.threadKind !== EContextThreadKind.SubAgent) return HOLD
   if (forcedDue({ used, rotateAtTokens, failures })) {
     return { kind: EReliefDecision.Rotate, trigger: EReliefTrigger.Forced }
   }
