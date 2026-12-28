@@ -1,6 +1,6 @@
 import type { PodMcpControl } from '@dltech/atlas-plugin-sdk'
 import { EMcpToken, EMPTY_MCP_CONTROL, type McpToken } from '@dltech/atlas-plugin-sdk'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'bun:test'
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import { InMemoryTaskStore, TasksExtension } from '@modelcontextprotocol/server/ext/tasks'
 import * as z from 'zod'
@@ -9,6 +9,7 @@ import type { McpCloudRow } from '../../core'
 import { modernCallOf } from '..'
 import { McpUnavailableError, McpUnauthorizedError } from '../types'
 import { mcpPod } from '..'
+import { MCP_PROBE_TIMEOUT_MS } from '../connect-modern'
 import { MCP_TOOLS } from '../resources'
 import { EMcpServerStatus } from '../snapshot'
 import { invocation } from './rig'
@@ -53,6 +54,18 @@ afterAll(async () => {
   await wire?.stop()
   await upstream.stop(true)
 })
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const QUIET_TURNS = 200
+
+const quietTurns = async (): Promise<void> => {
+  for (let turn = 0; turn < QUIET_TURNS; turn += 1) {
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
 
 const granted = async (): Promise<McpToken> => ({
   kind: EMcpToken.Granted,
@@ -225,16 +238,23 @@ describe('a modern call and the token it uses', () => {
 })
 
 describe('the modern probe', () => {
-  it('caps the probe at ten seconds so a legacy server loads at once after it', async () => {
+  it('stops a silent probe at its cap, then loads the legacy server at once', async () => {
+    vi.useFakeTimers()
+    const probed = Promise.withResolvers<void>()
+    const asked: unknown[] = []
     const silentProbe = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
       fetch: async (request: Request) => {
         const body = JSON.parse(await request.text()) as Record<string, unknown>
         const method = body['method']
+        asked.push(method)
         const answer = (result: unknown): Response =>
           Response.json({ jsonrpc: '2.0', id: body['id'], result })
-        if (method === 'server/discover') return await new Promise<Response>(() => {})
+        if (method === 'server/discover') {
+          probed.resolve()
+          return await new Promise<Response>(() => {})
+        }
         if (method === 'initialize')
           return answer({
             protocolVersion: '2025-06-18',
@@ -246,9 +266,8 @@ describe('the modern probe', () => {
         return new Response(null, { status: 202 })
       },
     })
-    const started = Date.now()
     try {
-      const { snapshot } = await loadTools({
+      const loading = loadTools({
         daemon: fakeDaemon(),
         rows: [
           {
@@ -259,13 +278,20 @@ describe('the modern probe', () => {
             },
           },
         ],
-        connectTimeoutMs: 30_000,
+        connectTimeoutMs: 3 * MCP_PROBE_TIMEOUT_MS,
       })
-      expect(Date.now() - started).toBeLessThan(15_000)
+      await probed.promise
+
+      vi.advanceTimersByTime(MCP_PROBE_TIMEOUT_MS - 1)
+      await quietTurns()
+      expect(asked).toEqual(['server/discover'])
+
+      vi.advanceTimersByTime(1)
+      const { snapshot } = await loading
       expect(snapshot.servers[0]?.status).toBe(EMcpServerStatus.Connected)
       expect(snapshot.servers[0]?.protocol).toBeUndefined()
     } finally {
       await silentProbe.stop(true)
     }
-  }, 30_000)
+  })
 })

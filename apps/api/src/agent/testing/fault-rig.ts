@@ -43,6 +43,8 @@ export type FaultRig = {
     want: (events: readonly ReadEvent[]) => boolean
     timeoutMs?: number
   }): Promise<ReadEvent[]>
+  /** ends the leases a dead host left on the session's MCP tasks, and tells whose they were */
+  endMcpTaskLeases(sessionId: string): Promise<{ owner: string; leftMs: number }[]>
   panelBeats(args: { sessionId: string; ttlMs: number; everyMs: number }): PanelBeats
   spawnDaemonFor(args: { sessionId: string }): Promise<RigDaemon>
   spawnHost(args: {
@@ -150,6 +152,16 @@ export const startRig = async (args: {
       throw new Error(
         `timed out; last events: ${last.map((row) => `${row.seq}:${row.type}`).join(', ')}`,
       )
+    },
+
+    async endMcpTaskLeases(sessionId) {
+      const ended = await pool.query<{ owner: string; until: Date }>(
+        `WITH held AS (SELECT * FROM "public"."McpTask" WHERE "sessionId" = $1 AND "leaseUntil" IS NOT NULL)
+         UPDATE "public"."McpTask" task SET "leaseUntil" = now() - interval '1 second'
+         FROM held WHERE task."id" = held."id" RETURNING held."leaseOwner" AS owner, held."leaseUntil" AS until`,
+        [sessionId],
+      )
+      return ended.rows.map((row) => ({ owner: row.owner, leftMs: +row.until - Date.now() }))
     },
 
     panelBeats({ sessionId, ttlMs, everyMs }) {

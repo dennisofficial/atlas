@@ -5,9 +5,11 @@ import { join } from 'node:path'
 import { EMcpTaskEndReason, EMcpTaskOutcome } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
+import { MCP_TASK_LEASE_MS } from '../../mcp-tasks/poller'
 import type { HostKnobs, HostProcess, ReadEvent } from '../../testing/fault-rig'
 import {
   describeHandoff,
+  EHandoffFault,
   POD_EFFECT_WAIT_MS,
   waitUntil,
   type HandoffContext,
@@ -27,7 +29,7 @@ const KNOBS: HostKnobs = {
   mcpServersFile: MCP_SERVERS_FILE,
   modelRequestsFile: REQUESTS,
 }
-const LEASE_WAIT_MS = 120_000
+const TASK_END_WAIT_MS = 45_000
 
 const tagOf = (name: string): string => `<${name}>`
 
@@ -158,12 +160,23 @@ const scenarioOf = (args: { name: string }): void =>
     knobs: KNOBS,
     start: startTask,
 
+    async hostGone({ ctx, fault }) {
+      const leases = await ctx.rig.endMcpTaskLeases(ctx.sessionId)
+      if (fault === EHandoffFault.Drain) {
+        expect(leases).toEqual([])
+        return
+      }
+      expect(leases).toHaveLength(1)
+      expect(leases[0]?.leftMs).toBeGreaterThan(0)
+      expect(leases[0]?.leftMs).toBeLessThanOrEqual(MCP_TASK_LEASE_MS)
+    },
+
     async beforeClaim(ctx) {
       await taskServerOf().complete(createdTaskIdOf())
       await waitUntil({
         what: 'the other host to find the task ended',
         check: async () => (await openTasksOf(ctx)).length === 0,
-        timeoutMs: LEASE_WAIT_MS,
+        timeoutMs: TASK_END_WAIT_MS,
       })
     },
 
@@ -171,7 +184,7 @@ const scenarioOf = (args: { name: string }): void =>
       await waitUntil({
         what: 'the ending to reach the record once',
         check: async () => (await rowsOf({ ctx, type: 'mcp-task-ended' })).length === 1,
-        timeoutMs: LEASE_WAIT_MS,
+        timeoutMs: TASK_END_WAIT_MS,
       })
       expect(await openTasksOf(ctx)).toEqual([])
     },
