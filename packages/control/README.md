@@ -92,6 +92,7 @@ a thread's event log.
 - `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame. It includes each open call and never reads the body of a call that finished before the last resumable turn.
 - `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row seeds a fold only when its `foldKey` matches. A null or another key is stale, and the next read catches that one session up. Digest listings can display its last readable core projection while repair runs, but never fold from it. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
 - `SessionViewRow` has `foldKey: string | null` and no `version`.
+- `readDigestViews({ sessionIds, threadIds })` and the mark-read snapshot serve each view's last readable core projection: `state` with `pluginViews` emptied, which the digest reads and never folds. A row is served that way only while its `digestAt` equals its `updatedAt`; a row an older writer touched, or one written before the columns existed, serves the full `state`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
 
 ### Read the operator messages
@@ -104,7 +105,7 @@ a thread's event log.
   with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`
   cuts a message to a title of `FALLBACK_TITLE_CHARS` characters, or returns `null` for blank text.
 - `readSessionStatus({ plane, sessionId, threadId })`: returns the status of a session view.
-  `STATUS_EVENT_LIMIT` is the default event count of a status read.
+  `STATUS_EVENT_LIMIT` (1,000) is the default page size of the API's session events read.
 - `idleReleaseGuardOf({ entries, failure, wantsHolder })`: returns an `IdleReleaseGuard` with the
   inbox head, the reasons, and the `heldIds` that a failed start holds back.
 
@@ -140,7 +141,7 @@ a thread's event log.
 
 - `startMcpTask({ sessionId, threadId, toolCallId, server, serverUrl, tool, serverTaskId, discover, pollIntervalMs })` opens one row under the session lock, reusing the open row for the same server and task id, and announces the session view. `claimMcpTasks({ owner, leaseMs, limit })` hands due rows to one owner with a `SKIP LOCKED` claim, cancel rows included once their `nextPollAt` is due; `updateMcpTask(update)` writes fenced on the lease owner; `nextMcpTaskPollAt()` names the earliest upcoming check.
 - `finishMcpTask({ taskId, leaseOwner, outcome, text, reason? })` ends the row and posts the `mcp-task-ended` inbox event in the same transaction. `text` is server-supplied only. `stopMcpTask({ sessionId, taskId })` ends it at once with outcome `stopped` and leaves a best-effort `tasks/cancel` for the poller, given up 10 minutes after the ending. Archiving a session ends its open tasks without posting a wake.
-- `listMcpTasks({ sessionId })` is the session view's `mcpTasks`: the open rows only. `releaseMcpTasks({ owner })` frees the leases of a host that stops claiming. `McpTaskRow`, `McpTaskDraft` and `McpTaskUpdate` describe the row.
+- `listMcpTasks({ sessionId })` is the session view's `mcpTasks`: the open rows only. `releaseMcpTasks({ owner })` frees the leases of a host that stops claiming. `McpTaskRow` is a claimed row, and `McpTaskUpdate` is a fenced write.
 
 ### Track the worktree changes and the context mirror
 

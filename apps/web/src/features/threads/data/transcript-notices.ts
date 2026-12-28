@@ -125,8 +125,15 @@ function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
       }
     case EEntryKind.ModelFellBack:
       return { title: entry.text, body: entry.content, tone: ENoticeTone.Attention }
-    case EEntryKind.OperatorInput:
     case EEntryKind.HistoryCompacted:
+      return entry.automatic === true
+        ? {
+            title: 'Older context summarized automatically',
+            body: entry.text,
+            tone: ENoticeTone.Quiet,
+          }
+        : { title: entry.text, body: '', tone: ENoticeTone.Quiet }
+    case EEntryKind.OperatorInput:
     case EEntryKind.RotationPending:
       return { title: entry.text, body: '', tone: ENoticeTone.Quiet }
     case EEntryKind.SandboxNotice: {

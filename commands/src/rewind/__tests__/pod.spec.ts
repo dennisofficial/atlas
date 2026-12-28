@@ -44,6 +44,7 @@ const run = async (args: {
     visibleEvents: () =>
       eventsFrom([said('first'), replied('one'), said('second'), replied('two')]),
     logEvents: () => [],
+    visibility: () => ({ spans: [] }),
     runningChildren: () => 0,
     runningAgents: () => [],
     ...(args.checkpoints === undefined ? {} : { checkpoints: args.checkpoints }),

@@ -133,3 +133,120 @@ before the summary brings the messages back. v1 keeps its copy, because v1 reall
 
 Fork-from-here (a separate command), auto-compaction (assembly, L4), GC of hidden rows (P5 storage
 policy).
+
+## Automatic summaries (2026-12-28)
+
+Dennis approved automatic summaries the same day: "automatically summarize maybe like the first 20%
+or up to a specific chapter … so that the tail is still fresh but the context is lower", written by
+Jev's cheap classifier and the session's own model. Settings:
+`context.autoSummary` (Toggle, on), `context.summaryAt` (Range, 400k, capped at 70% of the window).
+
+### Choosing the split
+
+Pure code in `packages/core/src/compaction`: `splitWindowOf` measures the visible events after the
+latest rotation and after the last summary's `throughSeq`, in percent of context weight (a character
+proxy), not event counts. Allowed band 30% to 70%. Three kinds of point, in strict order:
+1. a turn start or an operator message;
+2. a notice that arrived while the agent worked (sub-agent ended or reported, teammate message,
+   background command, PR or CI event);
+3. a step boundary.
+
+A lower kind is used only when the band holds none of a higher one. Measured on 70 long sessions
+with no operator message in the band: Jev on turn starts scored 53% / 96% across two graders with 0%
+harmful, and mixing in notices or steps made it worse. Across 255 rotations, operator messages alone
+left 126 with no split, turn starts added 33, notices 6 and steps 2.
+
+One moment gives one point. A turn start and the operator message that belongs to it, in either
+order, are one message point that shows the message, so Jev never judges a blind "the agent woke
+up" with nothing to show; several operator messages that arrive together are one point as well. A
+turn that starts because of notices is one turn point that says what woke the agent ("a sub-agent
+finished: …"), and those notices are not points of their own. Several notices the agent worked
+through are one notice point. A turn point exists only once the agent has replied since the point
+before it, so a window never opens on a wake with nothing before it that could settle.
+
+The outline holds the points of the tier being asked about and of the tiers above it, never the ones
+below: asking about operator messages and turn starts leaves every notice and step out, so the state
+is not diluted by points nothing will choose.
+
+A point at a single tool call exists only as a fallback: it is unnumbered, stays out of the outline
+and the drop order, and Jev is never asked about it, so a long run of tool calls does not shrink the
+text of the real points. Jev is asked only about the points of the winning kind, never every band
+point.
+
+Each outline entry also says the work since the point before it — edits, commands, reads and agents
+started, a gap of 20 minutes or more, and the agent's task list when it wrote one — because Jev
+judges a break better when it can see whether a run of work had just finished. That line is dropped
+first when the outline has no room for it.
+
+Jev, through the classifier role, answers two yes/no questions per point (start of new work, work
+before it settled) and the product picks the highest, ties to the point nearest 50%. Input is a
+budgeted outline of the whole window plus the point in full (last operator request, the reply just
+before, the message or notice, what the agent said next), in batches of 8, one retry per batch. Each
+field of an outline entry gets the smaller of 420 characters and `50,000 / points / 1.4`, so a
+hundred points hold 357 characters each rather than shrinking to a bare label, and the state may
+pass 50,000 characters. The provider caps a request at 64k tokens, so a hard ceiling still holds:
+the state stays under 85,000 characters and the whole request under 165,000, about 55,000 tokens at
+three characters per token, and the text shrinks only past that — first every point, then the points
+farthest from the middle. `SPLIT_TIMEOUT_MS` is 2 s per request;
+on the 60 largest real windows 55 of 60 were decided by Jev and 5 fell back with `no-points` (the
+band held only tool calls), with no faults. A whole decision took p50 0.7 s and p95 3.1 s over 2.7
+batches on average, one classifier call was answered in p50 0.4 s and p95 0.5 s, the largest request
+was 130,000 characters, about 43,000 tokens at three characters per token, and the last operator
+message and the last reply before the split were kept every time. Classifier off, unavailable
+or failing: the point nearest 50% of the highest kind present. A tool call is never split from its result. The whole decision — which points
+to ask about, the state, the batches, the retry, the fallback with its reason — is
+`decideSplit` in `packages/core/src/compaction/split-decision.ts`, which the host and the replay
+script both call.
+
+### What stays word for word
+
+Everything from the split on, the agent's last visible reply before it (the range ends just before
+that reply unless that splits a tool call), and — when the range covers the last operator message —
+that message and the reply it answers, added by code to what the summariser reads. The operator's
+last message is never lost.
+
+The range also runs over the summary events before it: a later summary starts at the last kept
+floor, so it covers the earlier summary's own event. That marker stays visible (an automatic
+summary's spans leave a hole at each earlier marker) and keeps speaking for content the new range
+does not touch, so consecutive summaries keep moving forward instead of stopping a few dozen events
+past the last one. The writer is shown the range without those summaries, so it never repeats one
+that stays in the context.
+
+The carried exchange comes from one source of truth that reads the record's visibility: a message a
+rewind removed is never carried, while a message hidden only by an earlier summary still counts. A
+rotation also runs when a summary covers the whole request: a visible `history-compacted` counts as
+content, and the operator's message and the reply it answers stay word for word through the turn
+fold. An archive abandons a running summary at once, bounded like the drain, so nothing is appended
+after the archive is latched.
+
+### Writing it
+
+The session's own model writes the summary in the background while the agent keeps working; it lands
+between two steps (`ContextRelief.beforeStep`) or at a turn end. It never pauses the agent, except
+when the request the step is about to send is at 90% of the window, where that step waits for it and
+is then assembled again so the model sees the summary. A Stop that has already fired skips that
+wait, and the wait's listener goes when the wait ends. One at a time per thread. Before the append
+the range is checked again: a rotation, another summary or a rewind that touched it drops the write,
+which is logged and retried once the context grows 5% of the window past the failure, at most 50k
+tokens. An empty answer counts as that failure. A reading that falls back below the threshold after
+a summary landed — the usual case, since the summary is what shrank it — clears both gates, so the
+next summary runs at the threshold again rather than one growth gap higher; a landed summary also
+clears the failure gate. A successful summary is not repeated for the same record head, and below
+90% waits for the same growth. The transcript budget counts 3 characters per token and leaves room
+for the carried request in front of it, so JSON-heavy ranges do not fail the summary on size. A summary started at a turn end holds the idle release until it lands; a drain, a fence
+or a lost lease abandons it without appending anything. Earlier summaries stay; the next covers the
+next chapter. The `history-summarised` event gains `auto: true`, and the row says it was automatic
+on web, mobile, Mac (the web UI) and the TUI.
+
+### What was wrong before
+
+`transcriptOfRange` cut every line to 600 characters; the writer saw cut messages, replies and
+results. A rotation brief started after the previous boundary, so it never read the previous brief.
+A rotation between turns carried no operator message, and never the reply it answered.
+
+### Faults and spans
+
+`handoff-auto-summary.fault.spec.ts` runs the summary through a host drain, a SIGKILL and a pod
+restart, and asserts exactly one `history-summarised` with `auto: true` each time. `context.summary`
+on the agent trace carries `thresholdTokens`, `splitKind`, `percent`, `decidedBy`, the tokens before,
+`windowTokens` and `status`; no text goes on a span.

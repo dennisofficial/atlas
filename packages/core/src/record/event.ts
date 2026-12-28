@@ -98,6 +98,7 @@ export type RecordBody =
       anchor: ECompactionAnchor
       summary: string
       inboxId?: number | undefined
+      auto?: boolean | undefined
     }
   | {
       type: 'input-consumed'
@@ -175,6 +176,7 @@ const recordBodySchema: z.ZodType<RecordBody> = z.discriminatedUnion('type', [
     anchor: z.enum(ECompactionAnchor),
     summary: z.string(),
     inboxId: z.number().int().min(1).optional(),
+    auto: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('input-consumed'),

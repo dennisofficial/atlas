@@ -14,7 +14,11 @@ const drainFor = (order: string[], trace = new RecordingTracer()): HeldDrain =>
     deps: {
       sessionId: 'session-1',
       plane: { readInbox: async () => [] },
-      timers: { now: () => 0 },
+      timers: {
+        now: () => 0,
+        setTimeout: (work: () => void, ms: number) => setTimeout(work, ms),
+        clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+      },
     } as unknown as HeldSessionDeps,
     sessionId: 'session-1',
     pause: new PauseSignal(),
@@ -31,6 +35,9 @@ const drainFor = (order: string[], trace = new RecordingTracer()): HeldDrain =>
       order.push('children-paused')
     },
     childrenRunning: () => 2,
+    abandonSummary: async () => {
+      order.push('summary-abandoned')
+    },
     pendingHandoff: () => {
       order.push('settled-pending')
     },
@@ -43,7 +50,7 @@ describe('a holder handing off', () => {
 
     await drainFor(order).handoff()
 
-    expect(order).toEqual(['children-paused', 'settled-pending', 'ended'])
+    expect(order).toEqual(['children-paused', 'summary-abandoned', 'settled-pending', 'ended'])
   })
 
   it('records one holder.drain span with each wait of the hand-off', async () => {
@@ -56,6 +63,7 @@ describe('a holder handing off', () => {
     expect(span?.fields.sessionId).toBe('session-1')
     expect(span?.fields.extra).toEqual({ turnRunning: false, children: 2, inFlightCapped: false })
     expect(span?.fields.timings).toEqual({
+      summary: 0,
       inFlight: 0,
       children: 0,
       recordTail: 0,

@@ -37,6 +37,24 @@ describe('pullRequestRowOf', () => {
     }
   })
 
+  it('flags conflicts on a draft', () => {
+    expect(pullRequestRowOf(entryOf({ state: 'draft' })).conflicts).toBe(true)
+  })
+
+  it('leaves checks and conflicts out until they are known', () => {
+    const row = pullRequestRowOf(
+      entryOf({
+        checksRunning: undefined,
+        checksPassed: undefined,
+        checksFailed: undefined,
+        checksExpected: undefined,
+        mergeable: undefined,
+      }),
+    )
+    expect(row.checks).toBeUndefined()
+    expect(row.conflicts).toBe(false)
+  })
+
   it('labels a teammate row with its title, or nothing when untitled', () => {
     expect(pullRequestRowOf(entryOf({ via: { threadId: 'm', title: 'fix it' } })).via).toBe(
       'via fix it',

@@ -162,6 +162,7 @@ export function entriesOfEvent(args: {
         key: event.id,
         text: event.summary,
         compactedEntries: event.replaced,
+        ...(event.auto === true ? { automatic: true } : {}),
       },
     ]
   }

@@ -15,11 +15,11 @@ Use Bun or Node 22+ with AI SDK 7. The SQLite runtime and the SQLite event store
 - Typed tool parts for a live stream and a stored row: `isToolPart`, `isToolEvent`, `isToolFailure`, `toolEventOf`, `toolTitleOf`, `toolGroupSummaryOf` and `parseUnifiedDiff`.
 - A tool-call view model with a typed target, measure and detail for any renderer: `toolViewOf`, `toolSegmentsOf` and `toolSummaryOf` on `@byatlas/agent-sdk/tool-view`.
 - Unstyled tool-call parts for React and React Native. They own the open state, the approvals and the accessibility.
-- UI message chunks from live, stored or remote events: `toUIMessageStream`. It can add user-message markers and a chosen tool-input summary. `messagePer: 'step'` gives one message per model step for a long turn.
+- UI message chunks from live, stored or remote events: `toUIMessageStream`. It can add user-message markers and a chosen tool-input summary. `messagePer: 'step'` gives one message per model step for a long turn. On a live stream, a failed turn gives one `error` chunk and then `finish`.
 - Resumable UI streams: `resumableUIMessageStream`, `resumePointOf` and `ResumableChatTransport`. An opaque message token replays the open message after a dropped connection or a reload.
 - A stream store port with memory, SQL, KV, SQLite and Postgres adapters on `@byatlas/agent-sdk/store`. The adapters keep snapshots, so a long conversation resumes without a read of the whole log.
 - The readers of that store on `@byatlas/agent-sdk/remote`: `resumableRoute`, `resumePointOfStore` and `messagesBefore`.
-- UI messages from the same stored events: `uiMessagesOf`, at parity with `restoreChat`. A failed turn gives one `error` chunk and then `finish`.
+- UI messages from the same stored events: `uiMessagesOf`, at parity with `restoreChat`.
 - Secret redaction before the UI and the wire. The loop keeps its raw tool input.
 - An event policy that rebuilds every event and stored row from an allowlist before a sink posts it. Tool input, results, reasoning, user messages, error text, assistant text and paths stay in the VM when their flags are off.
 - An HTTP event transport on `@byatlas/agent-sdk/remote`, with a sink that resends the agent's durable log, so a crash or an outage loses no row. With a SQL runtime, the acknowledged cursor stays on the agent's thread row, and a new stream to the same destination sends only new rows.

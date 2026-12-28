@@ -1,8 +1,5 @@
-import {
-  SandboxUnavailableError,
-  webSocketConnector,
-  type DaemonConnector,
-} from '@dltech/atlas-host'
+import { SandboxUnavailableError } from '@dltech/atlas-core'
+import { webSocketConnector, type DaemonConnector } from '@dltech/atlas-host'
 
 import type { DaemonEndpoint } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 

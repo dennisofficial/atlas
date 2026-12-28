@@ -33,6 +33,7 @@ const drainOf = (args: { pause: PauseSignal; handedBack: string[] }): HeldDrain 
     record: () => undefined,
     childrenPause: () => undefined,
     childrenRunning: () => 0,
+    abandonSummary: async () => undefined,
     pendingHandoff: () => undefined,
     trace: () => undefined,
   })

@@ -55,6 +55,7 @@ const intakeOver = (args: {
     sessionId: entry.sessionId,
     visibleEvents: () => [],
     logEvents: () => [],
+    visibility: () => ({ spans: [] }),
     isLogged: () => false,
     append: async (drafts) => {
       args.appends.push([...drafts])

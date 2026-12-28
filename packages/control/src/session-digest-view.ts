@@ -21,7 +21,7 @@ import type {
   TrackedPullRequestRow,
 } from './port'
 import { usableState } from './session-view-ops'
-import { messageAfterFailureIn } from './session-view-read'
+import { messageAfterFailureIn } from './live-view'
 
 export type DigestPhases = {
   transactionMs: number

@@ -2,13 +2,17 @@ import type { ContextRelief } from '@dltech/atlas-agent'
 import type { EventOfType, RotationPendingAgent } from '@dltech/atlas-core'
 import {
   contextPressure,
+  EContextThreadKind,
   EReliefDecision,
   EReliefTrigger,
   heldByRotationOf,
+  mainThreadKindOf,
   pendingRotationOf,
+  rotatesAutomatically,
 } from '@dltech/atlas-core'
 
-import { meterReadingOf, type MeterReading } from './rotation-inputs'
+import { AutoSummary } from './auto-summary'
+import { meterReadingOf, windowOrNull, type MeterReading } from './rotation-inputs'
 import { RotationRelief, type HeldRotationArgs } from './rotation-relief'
 import { ERotationReason, ERotationStatus } from './rotation-telemetry'
 
@@ -20,8 +24,23 @@ export class HeldRotation {
   private queue: Promise<unknown> = Promise.resolve()
   private failedPendingSeq: number | undefined
   private readonly relief: RotationRelief
+  private readonly autoSummary: AutoSummary
 
   constructor(private readonly args: HeldRotationArgs) {
+    this.autoSummary = new AutoSummary({
+      record: args.record,
+      runtime: args.runtime,
+      ids: args.ids,
+      threadKind: () => {
+        const runtime = args.runtime()
+        return runtime === undefined
+          ? EContextThreadKind.TopLevel
+          : (args.threadKind ?? mainThreadKindOf(runtime.rotation))
+      },
+      ...(args.log === undefined ? {} : { log: args.log }),
+      ...(args.lifetime === undefined ? {} : { signal: args.lifetime }),
+      ...(args.onSummarySettled === undefined ? {} : { settled: args.onSummarySettled }),
+    })
     this.relief = new RotationRelief(args)
   }
 
@@ -67,7 +86,25 @@ export class HeldRotation {
   }
 
   contextRelief(): ContextRelief {
-    return this.relief.contextRelief()
+    return {
+      ...this.relief.contextRelief(),
+      beforeStep: async ({ projected, window, wait, signal }) => {
+        const reading = meterReadingOf(this.args.record())
+        return await this.autoSummary.beforeStep({
+          reading: { used: projected ?? reading.used, window: windowOrNull(window) },
+          wait,
+          signal,
+        })
+      },
+    }
+  }
+
+  summaryRunning(): boolean {
+    return this.autoSummary.running()
+  }
+
+  async abandonSummary(): Promise<void> {
+    await this.autoSummary.abandon()
   }
 
   private blocked(): boolean {
@@ -89,6 +126,7 @@ export class HeldRotation {
     const record = this.args.record()
     if (record === undefined) return
     await record.eventCache().loopsReady()
+    await this.autoSummary.settle(meterReadingOf(record))
     const reading = meterReadingOf(record)
     const choice = this.relief.decide({
       events: record.eventCache().visibleLoopEvents(),
@@ -134,7 +172,18 @@ export class HeldRotation {
 
   private async live(): Promise<PendingRotation | undefined> {
     const pending = await this.pending()
-    return pending?.seq === this.failedPendingSeq ? undefined : pending
+    if (pending === undefined || pending.seq === this.failedPendingSeq) return undefined
+    if (pending.auto !== undefined && !this.automaticRotationAllowed()) return undefined
+    return pending
+  }
+
+  private automaticRotationAllowed(): boolean {
+    const runtime = this.args.runtime()
+    if (runtime === undefined) return false
+    return rotatesAutomatically({
+      settings: runtime.rotation,
+      threadKind: this.args.threadKind ?? mainThreadKindOf(runtime.rotation),
+    })
   }
 
   private async pending(): Promise<PendingRotation | undefined> {

@@ -14,11 +14,27 @@ describe('rotationConfigOf', () => {
   it('falls back to the registry values in tokens', () => {
     expect(rotationConfigOf({ settings: new Map(), session: TOP_LEVEL })).toEqual({
       autoRotateAtPercent: 85,
+      autoRotateEnabled: false,
+      summary: { enabled: true, atTokens: 400_000 },
       sessionKind: EContextThreadKind.TopLevel,
       subAgent: { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 },
       teammate: { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 },
       main: { nudgeAtTokens: 300_000, rotateAtTokens: 500_000 },
     })
+  })
+
+  it('reads the two toggles and the summary size', () => {
+    const config = rotationConfigOf({
+      settings: settingsOf({
+        [ESettingId.AutoRotateEnabled]: true,
+        [ESettingId.AutoSummary]: false,
+        [ESettingId.SummaryAt]: 250,
+      }),
+      session: TOP_LEVEL,
+    })
+
+    expect(config.autoRotateEnabled).toBe(true)
+    expect(config.summary).toEqual({ enabled: false, atTokens: 250_000 })
   })
 
   it('reads stored thresholds in thousands of tokens and keeps zero as off', () => {

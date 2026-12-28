@@ -52,11 +52,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 | R43 | `tsc` does every typecheck; the SDK emits its published types with `tsc6`                                | `AGENTS.md:124-126`                        | grep `typecheck` in `package.json` files; `packages/sdk/scripts/build-types.ts:16-17`                |
 
-2026-12-25: added R43. Re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28, R43: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82-86` (pre-push checks) is process, not code.
+2026-12-28: re-measured R1–4, R6–8, R12, R14–17, R20–25, R28, R29, R33, R43: only R1 has violations. The others were last checked on 2026-12-17 (R38 on 2026-12-21). `AGENTS.md:82-86` (pre-push checks) is process, not code.
 
 ## Backlog (ranked)
 
-1. R1 — 37 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 38 before this run). Next: the pod, sandbox and status output can leave `packages/control/src/session-view-read.ts:151-263` (430). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1205). Split one responsibility per run.
+1. R1 — 42 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 43 before this run and 37 on 2026-12-25). Next: the entry types at `packages/client/src/transcript/transcript-model.ts:50-370` (398) can leave by group (said, shells, agents, notices). New since 2026-12-25, all just over: `packages/plugin-sdk/src/slots.ts:301` (304), `packages/sdk/src/event-policy-fields.ts:301` (301), `apps/tui/src/app/chat-screen-host.tsx:301` (301), `apps/tui/src/ui/components/transcript.tsx:301` (302), `apps/api/src/agent/testing/host-process.ts:301` (320), `packages/control/src/testing/conformance/conformance-mcp-tasks.ts:301` (305). `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Largest: `packages/control/src/control-plane.ts:301` (1294). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -85,6 +85,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-28
+
+- Instruction edits since 2026-12-25: one table row in `docs/architecture.md` (MCP tasks, #3945): prose. Rule list unchanged.
+- Fixed R1 at `packages/control/src/session-view-read.ts:301` (434 → 222). The status, sandbox and pod output moved to `session-status-output.ts` (132), the pull request output to `session-pull-requests.ts` (45) and the live view to `live-view.ts` (51). The functions moved without an edit. Public exports did not change.
+- New `session-view-output.spec.ts` (9 cases) reads the view through `ControlPlane` on the in-memory store and passed on main's file (sha256 `d2fe15c5`). `pod-shape-view.spec.ts` gained one case: a recorded memory wins where the cpu implies another. 60 mutants each failed a pin and were restored by sha256.
+- Control passes 1081 tests on main and 1090 on the branch. tsc is clean in control and its seven consumers.
 
 ### 2026-12-25
 

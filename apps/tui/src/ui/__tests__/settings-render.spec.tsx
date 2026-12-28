@@ -42,8 +42,9 @@ describe('the settings page', () => {
     expect(rowWith(rows, 'LAYOUT')).not.toBe('')
     expect(rowWith(rows, 'Tallest image')).toContain('30 rows')
     expect(rowWith(rows, 'Sidebar width')).toContain('42 cols')
-    expect(rowWith(rows, 'Nudge a main thread at')).toContain('300k')
-    expect(rowWith(rows, 'Rotate a main thread at')).toContain('500k')
+    expect(rowWith(rows, 'Summarize older context aut')).toContain('toggle')
+    expect(rowWith(rows, 'Summarize at')).toContain('400k')
+    expect(rowWith(rows, 'Rotate the context automati')).toContain('toggle')
   })
 
   it('says what each kind of row responds to', async () => {

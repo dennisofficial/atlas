@@ -4,6 +4,7 @@ import {
   messageOf,
   prepareAttemptOfState,
   preparedBeforeOfState,
+  sandboxWakeFailureOf,
   setupInFlightOfState,
   workspaceStepsOfState,
   type RunId,
@@ -13,7 +14,6 @@ import {
 import { EPreparePhase, logFieldsOf } from '@dltech/atlas-observability'
 import { setupOutputCallId } from '@dltech/atlas-protocol'
 
-import { sandboxWakeFailureOf } from '../calls/errors'
 import { appendAttemptStarted, appendSetupStep } from './prepare-attempt'
 import type { HeldSessionDeps } from './held-session-deps'
 import {

@@ -131,9 +131,8 @@ export { RecordCorruptError } from './refusal'
 export { TAIL_BASE_ATTEMPTS } from './tail-base'
 export type { TailBase } from './tail-base'
 export type { AppendOutcome, BlobRefusal, ControlRefusal } from './refusal'
+export type { ControlPullRequest, ControlPullRequestState } from './session-pull-requests'
 export type {
-  ControlPullRequest,
-  ControlPullRequestState,
   ControlSessionViewValue,
   SessionBusyRead,
   SessionViewRead,

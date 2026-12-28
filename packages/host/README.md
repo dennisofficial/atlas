@@ -10,7 +10,7 @@ only what it can rebuild or drop.
 - The daemon-backed ports: filesystem, agent filesystem and process.
 - The record adapter, its cache, the once-ledger, and the live step buffer that flushes a streamed answer to the clients.
 - The change snapshotter, and the inbox intake of a held session.
-- The context mirror, which keeps a held session's context folder in the content store and index.
+- The context mirror, which keeps a held session's context folder in the content store and index. Each scan is one command in the pod and keeps the newest 2,000 files; a removed file leaves the index only after a scan that read the whole folder.
 - Seeding a session's context folder from the files a spawner attached, before its first turn. On a session prepared before whose sandbox still wakes, the turn starts at once and the seed holds the workspace gate, so every pod call sees the files.
 - Terminal and panel demand, which keep a pod awake.
 - The drain budget, and the errors a lost sandbox raises.
@@ -117,7 +117,7 @@ only what it can rebuild or drop.
 ### Call the daemon
 
 - `RemoteCalls`: the client of the daemon link. `open`, `ready`, `linked`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `handoff`, `bootId`, `close`. An `invoke` made outside a tool scope acks itself once its caller has the result, failed results included, because nothing can resume such a call; a caller that acks on its own passes `callerAcks`. A call inside a tool scope, and a call handed off, keep their record. Each `on*` method returns an unsubscribe function. `onEvent` hands each `EventFrame` to its listener, `onReady` gets the `RemoteHello` that opens the link, `onScopeCancelled` gets a `ScopeCancelled`, and `onClose` gets the `RemoteCloseReason`.
-- `ready()` waits for the link the wake promised under `DAEMON_READY_DEADLINE_MS` (2 minutes), the
+- `ready()` waits for the link the wake promised under core's `DAEMON_READY_DEADLINE_MS` (2 minutes), the
   same bound the pod's daemon has in `@dltech/atlas-pods`, and rejects with `ReadyTimeoutError`. A call
   made while the link is down waits `READY_TIMEOUT_MS` (60 s) instead.
 - `WorkspaceGate` (`result` is the current attempt; `markPodUp()` and `waitForPod(signal)`, answering `EPodWait`, split the pod being reachable from the whole prepare), `EPodWait`, `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
@@ -168,8 +168,10 @@ only what it can rebuild or drop.
   checkpoint-older), the checkpoint sequence, the suffix and window events, and the time spent
   reading, decoding, folding, fetching blobs, rebuilding and reading the head. The take-over span
   reports `recordPath`, `record*Ms` times and `record*` counts. Read `checkpointAtSeq`, `suffixEvents` and `windowEvents` without that prefix.
-- `SessionRecord.checkpoint()`: writes the thread's `ThreadCheckpoint` rows at a threshold, at turn
-  end, at drain and before an idle release; single-flight, capped on flush, never inside an append.
+- `SessionRecord.checkpoint()`: returns the writer of the thread's `ThreadCheckpoint` rows. The writer
+  writes at a threshold, and the host requests a write at turn end, at drain and before an idle
+  release. Writes are single-flight and never run inside an append. `flush({ capMs })` waits for the
+  write in progress, up to the cap.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
   so the event holds a `MediaPart`. One that the store does not take becomes `[picture not kept: …]`.
@@ -225,13 +227,33 @@ only what it can rebuild or drop.
 - `SessionHolderArgs.podCallBus`: the bus the router and the `PodCallResponder` share; the
   responder (`POD_RESPONDER_READY_WAIT_MS`) serves calls another host addresses to this one.
 
+### Keep the context small
+
+- `HeldRotation`: the percent and token thresholds of a main thread, sub-agent or teammate, the
+  `rotation-pending` event while sub-agents run, and the release of a pending rotation. A main
+  thread rotates automatically only while its runtime's `rotation.autoRotateEnabled` is on.
+- `AutoSummary`: the background automatic summary. When `rotation.summary` is on and the request is
+  at or past its threshold (capped at 70% of the window), it picks a split with the core's
+  `decideSplit` (the classifier answers `SummarySplit`, the fallback is the point nearest the middle
+  with the reason it fell back), writes the range with `writeSummary` in `summary-write.ts`,
+  re-checks that the range still ends at the same event, and appends one `history-summarised` with
+  `auto: true` through `append`'s `stillValid` check. One at a time. A failure, an empty answer
+  included, is logged and retried once the context grows 5% of the window past it, at most 50k
+  tokens; a reading back below the threshold clears both gates, so the next summary runs at the
+  threshold again. Sorting out the classifier's answer lives in `summary-split.ts`. It
+  starts at `ContextRelief.beforeStep`, on the projected request the step will send (and waits there
+  only at 90% of the window, then says so through `beforeStep`'s answer), or at a turn end. It never
+  starts twice for the same record head. A summary running when the session would go idle holds the
+  idle release until it lands, and a drain, a fence, a lost lease or an archive abandons it without
+  appending (the archive waits for it at most `DRAIN_STREAM_ABORT_CAP_MS` before releasing).
+- `summarySpan`: the `context.summary` span. `thresholdTokens`, `splitKind`, `percent`,
+  `decidedBy`, the tokens before and `status`; it never carries text.
+
 ### Drain and fail
 
 - `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. `DRAIN_HANDOFF_BUDGET_MS` bounds the whole clean-up of the hand-off, so it does not shrink with the 1 s model grace. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
-- `SandboxUnavailableError`, `SANDBOX_UNREACHABLE_GUIDANCE`, `ReadyTimeoutError`, `FencedError`,
-  `OpMismatchError`, `ProtocolViolationError`: the failures of a lost, fenced or broken sandbox.
-  `SandboxUnavailableError.wakeFailure` names why a wake failed (`provider`, `deadline` or `error`)
-  with the provider's own message, and `sandboxWakeFailureOf(error)` reads it off an unknown error.
+- `ReadyTimeoutError`, `FencedError`, `OpMismatchError`, `ProtocolViolationError`: the failures of a
+  slow, fenced or broken daemon link. `SandboxUnavailableError` lives in `@dltech/atlas-core`.
 - `isReadOnlyOp(op)`: whether an op reads only, so a retry is safe.
 
 ### Test a host

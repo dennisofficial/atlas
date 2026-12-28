@@ -19,6 +19,7 @@ import {
   markReadFactsColumn,
   queuedSinceColumn,
   scopeOfSessions,
+  stateForDigestColumn,
   threadsOfSessionsColumn,
   viewsColumn,
 } from './postgres-digest-view-sql'
@@ -151,7 +152,7 @@ export const readDigestViewsIn = async (params: {
   if (sessionIds.length === 1 && sessionId !== undefined) {
     const [row] = await tx.query(
       tx.raw.sql`SELECT ${facts},
-          v."sessionId", v."threadId", v."atSeq", v."foldKey", v."state"
+          v."sessionId", v."threadId", v."atSeq", v."foldKey", ${stateForDigestColumn({ tx })} AS "state"
         FROM (VALUES (${sessionId}::text)) AS requested(id)
         LEFT JOIN "public"."SessionView" v ON v."sessionId" = requested.id`
         .returnsRow({

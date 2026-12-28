@@ -33,7 +33,7 @@ Each page above is the place to learn one of these. [Writing a skill](/cloud/wri
 
 Open **Settings → Behaviour**.
 
-**Agent** sets which image model `image_generate` uses when the agent names none, the read-aloud voice and speed, the default timezone for new routines, and the context window controls. Those include **Suggest a skill per turn**, which lets the classifier propose at most one skill for a turn, and the thresholds at which a thread, a sub-agent or a teammate rotates its context.
+**Agent** sets which image model `image_generate` uses when the agent names none, the read-aloud voice and speed, the default timezone for new routines, and the context window controls. Those include **Suggest a skill per turn**, which lets the classifier propose at most one skill for a turn, the size at which Atlas summarizes older context, whether it rotates a main thread automatically (off by default), and the thresholds that apply while it does.
 
 **Classifier** sets the one small model that answers the yes or no questions behind skill suggestion. It is never your chat model, and it has its own credential row. With no classifier, skill suggestion is off and no request is made.
 

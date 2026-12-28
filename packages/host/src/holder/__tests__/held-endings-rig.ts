@@ -131,6 +131,7 @@ export const readOf = async (args: {
     childrenRunning: args.childrenRunning,
     runningAgents: args.runningAgents ?? [],
     rotationPending: args.rotationPending === true,
+    summaryRunning: false,
     shellsOwedSince: undefined,
     holdUntil: null,
     archiveLatched: false,

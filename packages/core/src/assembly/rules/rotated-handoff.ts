@@ -21,8 +21,10 @@ export function rotatedHandoff(): Rule {
       const carried = input.messages.filter(
         (entry) => entry.origin.seq < point.seq && current.has(entry.origin.eventId),
       )
-      const prompts = input.messages.filter((entry) =>
-        ctx.rotationPromptIds?.has(entry.origin.eventId),
+      const prompts = input.messages.filter(
+        (entry) =>
+          ctx.rotationCarriedIds?.has(entry.origin.eventId) === true ||
+          ctx.rotationPromptIds?.has(entry.origin.eventId) === true,
       )
       const kept = input.messages.filter((entry) => entry.origin.seq >= point.seq)
       const content = [HANDOFF_PREFACE, point.handoff, HANDOFF_GUIDANCE]

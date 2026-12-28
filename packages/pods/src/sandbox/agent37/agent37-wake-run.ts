@@ -1,8 +1,8 @@
-import { SandboxUnavailableError } from '@dltech/atlas-host'
+import { DAEMON_READY_DEADLINE_MS, SandboxUnavailableError } from '@dltech/atlas-core'
 
 import type { DaemonEndpoint, SandboxTarget } from '../sandbox-provider'
 import { EPodStart } from '../sandbox-provider'
-import { DAEMON_READY_DEADLINE_MS, withinDeadline, type DeadlineHold } from '../wake-deadline'
+import { withinDeadline, type DeadlineHold } from '../wake-deadline'
 import { EWakeStage, WakeFailedError } from '../wake-failure'
 import type { Agent37Client } from './agent37-client'
 import { agent37SeededEndpointOf } from './agent37-endpoint'

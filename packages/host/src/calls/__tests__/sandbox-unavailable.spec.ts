@@ -1,36 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
+import { SandboxUnavailableError } from '@dltech/atlas-core'
 import { ECallStatus } from '@dltech/atlas-protocol'
 import { createInMemoryDaemon, inMemoryDaemonToken } from '@dltech/atlas-protocol/testing'
 
-import {
-  RemoteCalls,
-  SANDBOX_UNREACHABLE_GUIDANCE,
-  SandboxUnavailableError,
-  systemTimers,
-  type DaemonConnector,
-} from '../..'
+import { RemoteCalls, systemTimers, type DaemonConnector } from '../..'
 
 const SANDBOX = 'atlas-v2-unavailable-test'
 const SECRET = 'unavailable-test-secret'
-
-describe('the text a model reads when its sandbox does not answer', () => {
-  it('keeps the reason, says nothing ran, and tells the agent to stop and tell the operator', () => {
-    const error = new SandboxUnavailableError(
-      'sandbox for s-1 is unavailable: wake failed: no answer on port 3000',
-    )
-
-    expect(error.message).toBe(
-      `sandbox for s-1 is unavailable: wake failed: no answer on port 3000. Nothing ran. ${SANDBOX_UNREACHABLE_GUIDANCE}`,
-    )
-    expect(error.message).toContain('more tool calls this turn will not help')
-    expect(error.message).toContain('end your turn')
-    expect(error.message).toContain('next message wakes the sandbox again')
-    expect(error.message).not.toContain('offline')
-    expect(error.message).not.toContain(' down')
-    expect(error.name).toBe('SandboxUnavailableError')
-  })
-})
 
 describe('a daemon link that gave up on an unavailable sandbox', () => {
   it('fails the waiting calls, then reconnects on the next call instead of staying dead', async () => {

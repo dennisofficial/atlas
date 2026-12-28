@@ -11,6 +11,7 @@ import type {
   SessionViewRow,
   TrackedPullRequestRow,
 } from '../port'
+import { digestViewStateOf } from '../session-view-codec'
 import { trackedPullRequestsOf } from '../tracked-pull-requests'
 import { announceIn } from './postgres-notify'
 
@@ -51,12 +52,15 @@ export const writeSessionViewIn = async (params: {
   row: SessionViewRow
 }): Promise<void> => {
   const { row } = params
+  const at = new Date()
   const fields = {
     threadId: row.threadId,
     atSeq: row.atSeq,
     foldKey: row.foldKey,
     state: row.state,
-    updatedAt: new Date(),
+    digestState: digestViewStateOf(row.state),
+    updatedAt: at,
+    digestAt: at,
   }
   await params.tx.orm.public.SessionView.select(...SESSION_VIEW_COLUMNS).upsert({
     conflictOn: { sessionId: row.sessionId },

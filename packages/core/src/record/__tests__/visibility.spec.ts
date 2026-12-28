@@ -50,6 +50,7 @@ const bodyFor = (params: { op: Op; nextSeq: number; targets: number[] }): Record
     throughSeq: Math.max(first, second),
     anchor: ECompactionAnchor.Prefix,
     summary: `s${nextSeq}`,
+    auto: op.a % 2 === 0,
   }
 }
 
@@ -90,7 +91,10 @@ const referenceVisible = (log: readonly RecordEvent[]): RecordEvent[] => {
     } else if (event.type === 'history-summarised') {
       current = current.filter(
         (shown) =>
-          shown.seq < event.fromSeq || shown.seq > event.throughSeq || survivor(shown.type),
+          shown.seq < event.fromSeq ||
+          shown.seq > event.throughSeq ||
+          survivor(shown.type) ||
+          (event.auto === true && shown.type === 'history-summarised'),
       )
       current.push(event)
     } else {
@@ -166,6 +170,257 @@ describe('visibility', () => {
     expect(visibleEvents(log).map((e) => e.seq)).toEqual([1, 2])
   })
 
+  it('an automatic summary keeps the summary it spans, a manual one hides it', () => {
+    const log = (auto: boolean | undefined): RecordEvent[] =>
+      chainEvents({
+        threadId,
+        runId,
+        epoch: 1,
+        at: NOW,
+        bodies: [
+          { type: 'user-said', text: 'a' },
+          { type: 'user-said', text: 'b' },
+          {
+            type: 'history-summarised',
+            fromSeq: 1,
+            throughSeq: 1,
+            anchor: ECompactionAnchor.Prefix,
+            summary: 'first',
+            ...(auto === undefined ? {} : { auto }),
+          },
+          { type: 'user-said', text: 'c' },
+          {
+            type: 'history-summarised',
+            fromSeq: 3,
+            throughSeq: 4,
+            anchor: ECompactionAnchor.Prefix,
+            summary: 'second',
+            ...(auto === undefined ? {} : { auto }),
+          },
+        ],
+      })
+
+    expect(visibleEvents(log(true)).map((e) => e.seq)).toEqual([2, 3, 5])
+    expect(visibleEvents(log(undefined)).map((e) => e.seq)).toEqual([2, 5])
+    const segments = visibleSegments({
+      state: log(true).reduce(stepVisibility, EMPTY_VISIBILITY),
+      fromSeq: 1,
+      throughSeq: 5,
+    })
+    expect(segments.map((segment) => [segment.fromSeq, segment.throughSeq])).toEqual([
+      [1, 1],
+      [2, 3],
+      [4, 4],
+      [5, 5],
+    ])
+    expect(segments[1]?.onlyTypes).toBeUndefined()
+    expect(segments[2]?.onlyTypes).toContain('permission-revoked')
+    expect(segments[2]?.onlyTypes).not.toContain('user-said')
+  })
+
+  it('hides the range around an earlier summary marker instead of keeping it by type', () => {
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 1,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'first',
+          auto: true,
+        },
+        { type: 'user-said', text: 'c' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 4,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'second',
+          auto: true,
+        },
+      ],
+    })
+    const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+    expect(state.spans.map((span) => [span.fromSeq, span.throughSeq, span.createdAt])).toEqual([
+      [1, 1, 3],
+      [1, 2, 5],
+      [4, 4, 5],
+    ])
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([3, 5])
+  })
+
+  it('leaves a hole at every earlier summary marker three summaries deep', () => {
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 1,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'first',
+          auto: true,
+        },
+        { type: 'user-said', text: 'c' },
+        { type: 'user-said', text: 'd' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 4,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'second',
+          auto: true,
+        },
+        { type: 'user-said', text: 'e' },
+        { type: 'user-said', text: 'f' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 7,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'third',
+          auto: true,
+        },
+      ],
+    })
+    const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([3, 6, 8, 9])
+    const segments = visibleSegments({ state, fromSeq: 1, throughSeq: 9 })
+    expect(readThroughSegments({ log, state, fromSeq: 1, throughSeq: 9 })).toEqual(
+      visibleEvents(log),
+    )
+    expect(segments.map((segment) => [segment.fromSeq, segment.throughSeq])).toEqual([
+      [1, 2],
+      [3, 3],
+      [4, 5],
+      [6, 6],
+      [7, 7],
+      [8, 9],
+    ])
+    expect(segments[1]?.onlyTypes).toBeUndefined()
+    expect(segments[4]?.onlyTypes).toContain('permission-revoked')
+    expect(segments[4]?.onlyTypes).not.toContain('user-said')
+  })
+
+  it('keeps a summary whose range held only an earlier summary', () => {
+    const summary = (args: { fromSeq: number; throughSeq: number }): RecordEventBody => ({
+      type: 'history-summarised',
+      ...args,
+      anchor: ECompactionAnchor.Prefix,
+      summary: 's',
+      auto: true,
+    })
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        summary({ fromSeq: 1, throughSeq: 1 }),
+        { type: 'user-said', text: 'c' },
+        summary({ fromSeq: 3, throughSeq: 3 }),
+        { type: 'user-said', text: 'd' },
+        summary({ fromSeq: 1, throughSeq: 5 }),
+      ],
+    })
+    const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([3, 5, 6, 7])
+    expect(readThroughSegments({ log, state, fromSeq: 1, throughSeq: 7 })).toEqual(
+      visibleEvents(log),
+    )
+  })
+
+  it('a rewind before the second summary removes its pieces together', () => {
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 1,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'first',
+          auto: true,
+        },
+        { type: 'user-said', text: 'c' },
+        { type: 'user-said', text: 'd' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 4,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'second',
+          auto: true,
+        },
+        { type: 'user-said', text: 'e' },
+        { type: 'history-rewound', toSeq: 3 },
+      ],
+    })
+
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([2, 3])
+  })
+
+  it('an automatic summary over a manual one keeps the manual marker hidden', () => {
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 1,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'first',
+          auto: true,
+        },
+        { type: 'user-said', text: 'c' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 4,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'second',
+        },
+        { type: 'user-said', text: 'd' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 5,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'third',
+          auto: true,
+        },
+      ],
+    })
+
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([5, 6, 7])
+  })
+
   it('segment-driven reads equal visibleEvents over every range', () => {
     fc.assert(
       fc.property(logArb, fc.nat(100), fc.nat(100), (log, x, y) => {
@@ -196,7 +451,8 @@ describe('visibility', () => {
           (e) => e.type === 'history-rewound' || e.type === 'history-summarised',
         )
         const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
-        expect(state.spans.length).toBeLessThanOrEqual(edits.length)
+        const markers = edits.filter((event) => event.type === 'history-summarised').length
+        expect(state.spans.length).toBeLessThanOrEqual(edits.length + markers * markers)
         const plain = chainEvents({
           threadId,
           runId,

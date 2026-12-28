@@ -19,6 +19,7 @@ import {
   type RecordBody,
   type RecordEvent,
   type RotationPendingAgent,
+  type VisibilityState,
 } from '@dltech/atlas-core'
 import type { PodSlash } from '@dltech/atlas-plugin-sdk'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
@@ -48,6 +49,8 @@ export type CommandIntakeArgs = {
   model?: ModelPort | undefined
   visibleEvents(): readonly Event[]
   logEvents(): readonly RecordEvent[]
+  visibility(): VisibilityState
+  windowTokens?: (() => number | null) | undefined
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
   checkpoints?: CommandCheckpoints | undefined
@@ -72,6 +75,8 @@ export type SkillDrafts =
   | { kind: ESkillDrafts.Loaded; drafts: readonly EventDraft[] }
   | { kind: ESkillDrafts.Refused; reason: string }
   | { kind: ESkillDrafts.Unavailable }
+
+const missingHandlerReason = (command: Command) => `/${command.spec.name} cannot run on this host`
 
 const payloadOf = (payload: string): unknown => {
   try {
@@ -139,7 +144,7 @@ export class CommandIntake {
       { type: 'input-consumed', inboxId, consumed: EInputConsumed.Command },
     ])
     if (params.handler === undefined) {
-      await this.refuse({ inboxId, reason: this.missingHandlerReason(params.command) })
+      await this.refuse({ inboxId, reason: missingHandlerReason(params.command) })
       return
     }
     const parsed = params.command.spec.args.safeParse(payloadOf(params.entry.payload))
@@ -210,10 +215,7 @@ export class CommandIntake {
       return
     }
     if (resolved.handler === undefined) {
-      await this.refuse({
-        inboxId: entry.inboxId,
-        reason: this.missingHandlerReason(resolved.command),
-      })
+      await this.refuse({ inboxId: entry.inboxId, reason: missingHandlerReason(resolved.command) })
       return
     }
     const parsed = resolved.command.spec.args.safeParse(payloadOf(entry.payload))
@@ -222,10 +224,6 @@ export class CommandIntake {
       return
     }
     await this.invoke({ entry, ...resolved, handler: resolved.handler, args: parsed.data })
-  }
-
-  private missingHandlerReason(command: Command): string {
-    return `/${command.spec.name} cannot run on this host`
   }
 
   private isLogged(inboxId: number): boolean {
@@ -269,6 +267,8 @@ export class CommandIntake {
       model: this.args.model,
       visibleEvents: this.args.visibleEvents,
       logEvents: this.args.logEvents,
+      visibility: this.args.visibility,
+      ...(this.args.windowTokens === undefined ? {} : { windowTokens: this.args.windowTokens }),
       runningChildren: () => this.args.childrenRunning?.() ?? 0,
       runningAgents: () => this.args.childrenAgents?.() ?? [],
       ...(this.args.crew === undefined ? {} : { crew: this.args.crew }),

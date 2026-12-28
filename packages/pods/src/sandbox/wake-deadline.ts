@@ -1,8 +1,6 @@
-import { DAEMON_READY_DEADLINE_MS, SandboxUnavailableError } from '@dltech/atlas-host'
+import { SandboxUnavailableError } from '@dltech/atlas-core'
 
 import { EWakeFailure, EWakeStage, WakeFailedError } from './wake-failure'
-
-export { DAEMON_READY_DEADLINE_MS }
 
 export const DAEMON_READY_DEADLINE_MESSAGE =
   'Agent37 reports the pod running, but the Atlas daemon in it did not answer within 2 minutes'

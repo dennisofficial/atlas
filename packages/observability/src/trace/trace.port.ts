@@ -34,6 +34,7 @@ export enum ESpan {
   ResourceRefresh = 'resource.refresh',
   ContextRotation = 'context.rotation',
   ContextNudge = 'context.nudge',
+  ContextSummary = 'context.summary',
   CloudSync = 'cloud.sync',
 }
 

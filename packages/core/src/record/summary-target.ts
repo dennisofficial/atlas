@@ -27,7 +27,7 @@ const spansOf = (events: readonly Event[]): Span[] =>
 const covered = ({ spans, seq }: { spans: readonly Span[]; seq: number }): boolean =>
   spans.some((span) => span.fromSeq <= seq && seq <= span.throughSeq)
 
-const splitsToolCall = ({
+export const splitsToolCall = ({
   events,
   fromSeq,
   throughSeq,

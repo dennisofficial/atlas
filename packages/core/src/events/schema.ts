@@ -191,6 +191,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     summary: z.string(),
     replaced: z.number().int().nonnegative(),
     usage: stepUsageSchema.optional(),
+    auto: z.boolean().optional(),
   }),
   z.object({ type: z.literal('permission-revoked'), grantId: z.string().min(1) }),
   z.object({
