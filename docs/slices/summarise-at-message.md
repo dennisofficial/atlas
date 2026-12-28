@@ -161,6 +161,11 @@ and the drop order, and Jev is never asked about it, so a long run of tool calls
 text of the real points. Jev is asked only about the points of the winning kind, never every band
 point.
 
+Each outline entry also says the work since the point before it — edits, commands, reads and agents
+started, a gap of 20 minutes or more, and the agent's task list when it wrote one — because Jev
+judges a break better when it can see whether a run of work had just finished. That line is dropped
+first when the outline has no room for it.
+
 Jev, through the classifier role, answers two yes/no questions per point (start of new work, work
 before it settled) and the product picks the highest, ties to the point nearest 50%. Input is a
 budgeted outline of the whole window plus the point in full (last operator request, the reply just
