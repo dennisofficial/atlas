@@ -135,7 +135,8 @@ describe('digest view state read (postgres)', () => {
     const statement = selects[0] ?? ''
     expect(statement.match(/"SessionView"/g)).toHaveLength(1)
     expect(statement).toContain('v."state"')
-    expect(statement).not.toContain(`'state', v."state"`)
+    expect(statement).toContain('CASE WHEN v."digestAt" = v."updatedAt"')
+    expect(statement).not.toContain(`'state', CASE`)
   }, 20_000)
 
   it('keeps the batch read aggregating the views in one statement', async () => {
@@ -161,6 +162,6 @@ describe('digest view state read (postgres)', () => {
     const selects = selectsOf(statements)
 
     expect(selects).toHaveLength(1)
-    expect(selects[0] ?? '').toContain(`'state', v."state"`)
+    expect(selects[0] ?? '').toContain(`'state', CASE WHEN v."digestAt" = v."updatedAt"`)
   }, 20_000)
 })

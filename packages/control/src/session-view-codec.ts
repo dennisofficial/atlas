@@ -15,6 +15,18 @@ const isViewState = (value: unknown): value is SessionViewState =>
 
 export const encodeViewState = (state: SessionViewState): string => JSON.stringify(state)
 
+const withoutPluginViews = (parsed: Record<string, unknown>): string =>
+  JSON.stringify({ ...parsed, pluginViews: {} })
+
+export const digestViewStateOf = (text: string): string => {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return isRecord(parsed) && isRecord(parsed.pluginViews) ? withoutPluginViews(parsed) : text
+  } catch {
+    return text
+  }
+}
+
 export const decodeViewState = (text: string): SessionViewState | undefined => {
   try {
     const parsed: unknown = JSON.parse(text)

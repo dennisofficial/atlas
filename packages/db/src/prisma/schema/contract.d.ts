@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d451ef41636532d6734e2a41df0e66cbd84e4b731d97ea2f3a5b170733aea4a8'>;
+  StorageHashBase<'1e259707e6020c61ba1c07f5fd30b7498b692cf3b21dbb13964e9eade1ac80de'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -1242,6 +1242,8 @@ export namespace Models {
   };
   export type public_SessionView = {
     atSeq: FieldOutputTypes['public']['SessionView']['atSeq'];
+    digestAt: FieldOutputTypes['public']['SessionView']['digestAt'];
+    digestState: FieldOutputTypes['public']['SessionView']['digestState'];
     foldKey: FieldOutputTypes['public']['SessionView']['foldKey'];
     sessionId: FieldOutputTypes['public']['SessionView']['sessionId'];
     state: FieldOutputTypes['public']['SessionView']['state'];
@@ -7784,6 +7786,19 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly digestAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly digestState: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly foldKey: {
@@ -14797,6 +14812,18 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly digestAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly digestState: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly foldKey: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14841,6 +14868,8 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly atSeq: { readonly column: 'atSeq' };
+                readonly digestAt: { readonly column: 'digestAt' };
+                readonly digestState: { readonly column: 'digestState' };
                 readonly foldKey: { readonly column: 'foldKey' };
                 readonly sessionId: { readonly column: 'sessionId' };
                 readonly state: { readonly column: 'state' };
