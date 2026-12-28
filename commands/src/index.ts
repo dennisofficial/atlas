@@ -90,9 +90,21 @@ export {
   CARRIED_REQUEST_HEADING,
   CARRIED_REQUEST_PREFACE,
   SUMMARY_TIMEOUT_MS,
+  summaryRequestCharsOf,
   withCarriedRequest,
   writeSummary,
 } from './summarise/write'
+export {
+  TranscriptOverflowError,
+  writeWithFittingTranscript,
+} from './compaction/transcript-retry'
+export type { FittingTranscriptWrite } from './compaction/transcript-retry'
+export {
+  FALLBACK_MESSAGES_CHARS,
+  FALLBACK_OVERFLOW_CAUSE,
+  FALLBACK_TRANSCRIPT_CHARS,
+  fallbackBriefOf,
+} from './rotate/fallback-brief'
 export {
   REFUSAL_ROTATE_FAILED,
   REFUSAL_ROTATE_NO_MODEL,
