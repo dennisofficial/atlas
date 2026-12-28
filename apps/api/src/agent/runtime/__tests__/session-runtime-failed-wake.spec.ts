@@ -1,8 +1,8 @@
-import { EEffort, ESandboxWakeFailure } from '@dltech/atlas-core'
+import { EEffort, ESandboxWakeFailure, SandboxUnavailableError } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 import { toThreadId } from '@dltech/atlas-core'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
-import { SandboxUnavailableError, systemTimers, type HostTimers } from '@dltech/atlas-host'
+import { systemTimers, type HostTimers } from '@dltech/atlas-host'
 
 import type { AgentHostConfig, ConfigSource } from '../../config/agent-host-config'
 import {

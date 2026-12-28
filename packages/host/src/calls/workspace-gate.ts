@@ -1,8 +1,7 @@
-import { messageOf } from '@dltech/atlas-core'
+import { messageOf, sandboxWakeFailureOf, type SandboxWakeFailure } from '@dltech/atlas-core'
 
 import type { PrepareResult } from '../holder/ports'
 import type { WakeWaitResult } from '../holder/held-wake'
-import { sandboxWakeFailureOf, type SandboxWakeFailure } from './errors'
 
 export type WorkspaceGateOutcome =
   | { state: 'prepared' }

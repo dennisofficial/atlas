@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
+import { SandboxUnavailableError, toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
 
 import { invalidInputDraft, markDispatchStarted } from '../dispatch-drafts'
 
@@ -69,18 +69,21 @@ describe('invalidInputDraft', () => {
   })
 })
 
+class FailedWake extends SandboxUnavailableError {}
+
 describe('the dispatch marker when the append fails', () => {
-  const sandboxDown =
-    "sandbox for s-1 is unavailable: wake failed: its daemon did not answer on port 3000 within 30s. Nothing ran. The sandbox did not answer, so more tool calls this turn will not help. Stop making sandbox tool calls, tell the operator what failed, and end your turn. The operator's next message wakes the sandbox again."
+  const reason =
+    'sandbox for s-1 is unavailable: wake failed: its daemon did not answer on port 3000 within 30s'
+  const sandboxDown = `${reason}. Nothing ran. The sandbox did not answer, so more tool calls this turn will not help. Stop making sandbox tool calls, tell the operator what failed, and end your turn. The operator's next message wakes the sandbox again.`
 
   const failingAppend = (error: Error) => async (): Promise<void> => {
     throw error
   }
 
-  it('hands an unavailable sandbox to the model as it stands, without blaming the marker', async () => {
-    const unavailable = new Error(sandboxDown)
-    unavailable.name = 'SandboxUnavailableError'
-
+  it.each([
+    ['an unavailable sandbox', new SandboxUnavailableError(reason)],
+    ['a failed wake', new FailedWake(reason)],
+  ])('hands %s to the model as it stands, without blaming the marker', async (_, unavailable) => {
     const failure = await markDispatchStarted({
       onDispatchStarted: failingAppend(unavailable),
       call,

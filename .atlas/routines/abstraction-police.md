@@ -8,7 +8,7 @@
 4. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
 5. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
 6. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
-7. `packages/pods` imports `SandboxUnavailableError` and `DAEMON_READY_DEADLINE_MS` from `packages/host` (4 files under `pods/src/sandbox`). They are the whole reason for that dependency; a lower layer should own them.
+7. `host/src/holder/command-failure.ts:7` matches `TurnAbortedError` by its name string, though the same package owns the class (`holder/record/append-drafts.ts`). Use `instanceof`; `AbortError` stays a name match.
 8. The daemon writes `/atlas` twice (`atlas-volume.ts:1`, `ops/metrics/cgroup.ts:9`). Use core `SANDBOX_VOLUME_PATH`, but check first whether it changes the daemon bundle version, which restarts daemons.
 9. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
 10. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
@@ -32,6 +32,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-28
+
+- `packages/pods` depended on `packages/host` for one error and one deadline, and `packages/agent` matched that error by its name string. Core now owns `SandboxUnavailableError`, `SandboxWakeFailure`, `sandboxWakeFailureOf`, `SANDBOX_UNREACHABLE_GUIDANCE` and `DAEMON_READY_DEADLINE_MS` in `core/src/sandbox`. Pods dropped the dependency; agent uses `instanceof`; host re-exports nothing.
+- The daemon bundle is byte-identical to one built from main, so no daemon restarts.
+- Pinned in `core/sandbox-unavailable.spec.ts`, `pods/wake-failure.spec.ts` and `agent/dispatch-drafts.spec.ts` (passed against main's code first) and new `pods/package.spec.ts`. The PR lists the mutations. Restored byte for byte (sha256 checked).
 
 ### 2026-12-25
 

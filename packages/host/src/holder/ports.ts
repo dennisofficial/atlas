@@ -15,6 +15,7 @@ import type {
   PromptSpawner,
   SaidUpload,
   RotationSettings,
+  SandboxWakeFailure,
   SpawnFile,
   ThreadId,
   WorkspaceStepReport,
@@ -30,7 +31,6 @@ import type { ComposedPlugins, PodAnalytics, PodRuntimeScope } from '@dltech/atl
 import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { RemoteCalls } from '../calls/remote-calls'
-import type { SandboxWakeFailure } from '../calls/errors'
 import type { FilesReadyGate } from '../calls/files-ready-gate'
 import type { WorkspaceGate } from '../calls/workspace-gate'
 import type { PictureStore } from './record/record-pictures'

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxWakeFailure, EPodOrigin, type PreparedOn } from '@dltech/atlas-core'
 import {
   DAEMON_READY_DEADLINE_MS,
-  ReadyTimeoutError,
-  systemTimers,
-  type HostTimers,
-} from '@dltech/atlas-host'
+  ESandboxWakeFailure,
+  EPodOrigin,
+  type PreparedOn,
+} from '@dltech/atlas-core'
+import { ReadyTimeoutError, systemTimers, type HostTimers } from '@dltech/atlas-host'
 import { DAEMON_READY_DEADLINE_MESSAGE } from '@dltech/atlas-pods/sandbox/wake-deadline'
 
 import type { WorkspaceConfig } from '../../config/agent-host-config'

@@ -4,9 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { SandboxUnavailableError } from '@dltech/atlas-core'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
-
-import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import { EPodStart, type SandboxTarget } from '../../sandbox-provider'
 import {

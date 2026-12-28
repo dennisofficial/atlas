@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { DAEMON_READY_DEADLINE_MS } from '@dltech/atlas-core'
 import { ECallStatus } from '@dltech/atlas-protocol'
 import { createInMemoryDaemon, inMemoryDaemonToken } from '@dltech/atlas-protocol/testing'
 import type { LogPort } from '@dltech/atlas-observability'
@@ -7,7 +8,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 import { RemoteCalls, type DaemonConnector, type DaemonSocket } from '../..'
 import type { DaemonLinkHandlers } from '../socket'
 import { DaemonLink, HANDSHAKE_MS } from '../link'
-import { DAEMON_READY_DEADLINE_MS, READY_TIMEOUT_MS } from '../ready-deadline'
+import { READY_TIMEOUT_MS } from '../ready-deadline'
 import { fakeTimers } from '../../testing'
 
 const SANDBOX = 'atlas-v2-health-test'

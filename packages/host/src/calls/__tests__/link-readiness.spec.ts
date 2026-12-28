@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
+import { DAEMON_READY_DEADLINE_MS } from '@dltech/atlas-core'
 import { LogPort, type LogEntry } from '@dltech/atlas-observability'
 import { ECallStatus } from '@dltech/atlas-protocol'
 import { createInMemoryDaemon, inMemoryDaemonToken } from '@dltech/atlas-protocol/testing'
 
 import { ReadyTimeoutError, RemoteCalls, type DaemonConnector } from '../..'
-import { DAEMON_READY_DEADLINE_MS, READY_TIMEOUT_MS } from '../ready-deadline'
+import { READY_TIMEOUT_MS } from '../ready-deadline'
 import { ACK_TIMEOUT_MS } from '../remote-calls-state'
 import { fakeTimers } from '../../testing'
 
