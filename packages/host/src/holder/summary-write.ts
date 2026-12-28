@@ -1,12 +1,17 @@
 import {
   survivingRequestLines,
-  transcriptForWindow,
   withoutEarlierSummaries,
   type Event,
   type RecordEvent,
   type SummaryRange,
 } from '@dltech/atlas-core'
-import { withCarriedRequest, writeSummary } from '@dltech/atlas-native-commands'
+import {
+  SUMMARY_TIMEOUT_MS,
+  summaryRequestCharsOf,
+  withCarriedRequest,
+  writeSummary,
+  writeWithFittingTranscript,
+} from '@dltech/atlas-native-commands'
 
 import type { AutoSummaryRecord, AutoSummaryRuntime } from './auto-summary'
 
@@ -37,21 +42,25 @@ export async function writeAutoSummary(args: WriteSummaryArgs): Promise<string> 
     throughSeq: args.range.throughSeq,
     ...(args.range.carryReplySeq === undefined ? {} : { carryReplySeq: args.range.carryReplySeq }),
   })
-  const transcript = transcriptForWindow({
+  const written = await writeWithFittingTranscript({
     events: withoutEarlierSummaries(args.loopEvents),
     fromSeq: args.range.fromSeq,
     throughSeq: args.range.throughSeq,
     windowTokens: args.window,
     carriedChars: carried.join('\n').length,
-  })
-  const summary = await writeSummary({
-    model: args.runtime.model,
-    origin: { eventId: args.target.id, seq: args.target.seq },
-    threadId: args.record.threadId,
-    transcript,
-    carried,
+    requestCharsOf: (transcript) => summaryRequestCharsOf({ transcript, carried }),
+    timeoutMs: SUMMARY_TIMEOUT_MS,
     signal: args.signal,
+    write: ({ transcript, signal }) =>
+      writeSummary({
+        model: args.runtime.model,
+        origin: { eventId: args.target.id, seq: args.target.seq },
+        threadId: args.record.threadId,
+        transcript,
+        carried,
+        signal,
+      }),
   })
-  if (summary === '') throw new EmptySummaryError()
-  return withCarriedRequest({ summary, carried })
+  if (written.result === '') throw new EmptySummaryError()
+  return withCarriedRequest({ summary: written.result, carried })
 }

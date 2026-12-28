@@ -809,6 +809,35 @@ operator message at all.
   state, appends a row and writes it back without hiding the earlier marker. An older row that still
   carries `keepSummaries` decodes to today's behaviour, with the field ignored.
 
+### A brief or a summary is written again when the text does not fit (2026-12-28)
+
+One step can be larger than the window on its own: 40 parallel bash calls of 25,000 characters made
+the next request 539,404 tokens on a 128k model. The automatic summary failed on its own request of
+179,742 tokens, and `/rotate` was refused with `ContextWindowExceededError … Got=179356`, so nothing
+could rescue the session. The cause was `transcriptForWindow`: it budgeted 3 characters per token,
+and that text tokenizes near 1.9.
+- All three writers — `rotateNow`, `/summarise` and the automatic summary — go through
+  `writeWithFittingTranscript` in `commands/src/compaction/transcript-retry.ts`. When the model
+  refuses the request as too long, it renders the transcript again with a smaller budget.
+- The next budget is pure core code (`nextCharsPerToken`, `overflow-budget.ts`). When the error
+  states `Got=`, the real characters per token come from the request size divided by that count,
+  times `TRANSCRIPT_OVERFLOW_MARGIN` (0.85). Otherwise the budget halves. A window the caller does
+  not know is taken from the error's `Max Input Tokens=`; with neither, the transcript itself halves.
+- `TRANSCRIPT_OVERFLOW_ATTEMPTS` is 3 in total, because the measured count makes the first retry
+  close. Any other error, an abort and a timeout stop at once, and the callers' 10-minute deadline
+  covers every attempt.
+- When every attempt overflows, `/rotate` still works: `rotateNow` builds the brief without a model
+  (`fallbackBriefOf`, the same one an empty answer uses) with the overflow named as its cause. The
+  brief is sized to the window with the ratio the provider measured, and the operator's messages are
+  cut only when they alone exceed the room. A summary that fails every attempt still fails, so the
+  history stays as it is.
+- The transcript budget now subtracts the `context-loaded` blocks the rotation appends, so the new
+  context after the rotation fits the window.
+- The gateway error is recognized as `EProviderFailureKind.ContextOverflow` from its message
+  (`ContextWindowExceededError`, or OpenAI's `maximum context length`), not only from an identifier
+  code, which the gateway does not send. The failed run reaches the operator as "The conversation is
+  too long" and its detail names `/rotate` as the way to get the session going again.
+
 ### The step decides on the request it is about to send (2026-12-28)
 
 - The pre-step summary reads the same `projectedRequestTokens` and `contextWindowOf` as the rotation
