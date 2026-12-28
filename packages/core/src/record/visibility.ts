@@ -121,6 +121,10 @@ export const isSurviving = (
   event: Pick<RecordEvent, 'seq' | 'type'>,
 ): boolean => !state.spans.some((span) => !span.keepSurvivors && covers({ span, seq: event.seq }))
 
+export const transcriptState = (state: VisibilityState): VisibilityState => ({
+  spans: state.spans.filter((span) => !span.keepSurvivors),
+})
+
 const intersectTypes = (lists: readonly (readonly RecordEventType[])[]): RecordEventType[] => {
   const [first, ...rest] = lists
   if (first === undefined) return []
@@ -202,6 +206,21 @@ export function visibleWithin(params: {
     if (start === undefined) return true
     return isVisible(params.state, { seq: start, type: 'turn-started' })
   })
+}
+
+export function transcriptSegments(params: {
+  state: VisibilityState
+  fromSeq: number
+  throughSeq: number
+}): VisibleSegment[] {
+  return visibleSegments({ ...params, state: transcriptState(params.state) })
+}
+
+export function transcriptWithin(params: {
+  state: VisibilityState
+  events: readonly RecordEvent[]
+}): RecordEvent[] {
+  return visibleWithin({ state: transcriptState(params.state), events: params.events })
 }
 
 export function visibleEvents(events: readonly RecordEvent[]): RecordEvent[] {
