@@ -55,6 +55,7 @@ mock.module('lucide-react-native', () => ({
 
 const opened: string[] = []
 mock.module('expo-web-browser', () => ({
+  openAuthSessionAsync: async () => ({ type: 'cancel' }),
   openBrowserAsync: async (url: string) => {
     opened.push(url)
   },
