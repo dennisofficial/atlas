@@ -197,6 +197,21 @@ describe('survivingRequestLines', () => {
     expect(carriedOf([reply('the answer')], 0)).toEqual([])
   })
 
+  it('carries several operator messages sent together as one request', () => {
+    const bodies = [
+      reply('the answer'),
+      said('first part'),
+      said('second part'),
+      reported('a first report'),
+      reported('a second report'),
+    ]
+
+    expect(carriedOf(bodies, 4)).toEqual([
+      'Atlas: the answer',
+      'Operator: first part\nOperator: second part',
+    ])
+  })
+
   it('does not carry a message that a rewind removed inside the summarised range', () => {
     const bodies = [
       said('the request'),
