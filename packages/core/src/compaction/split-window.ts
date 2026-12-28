@@ -65,6 +65,8 @@ export const assistantReplyOf = (event: {
     .join('')
     .trim()
 
+const str = (value: unknown): string => (typeof value === 'string' ? value : '')
+
 const described = (value: unknown): string => {
   if (typeof value === 'string') return value
   try {
@@ -77,33 +79,33 @@ const described = (value: unknown): string => {
 export function eventTextOf(event: RecordEvent): string {
   switch (event.type) {
     case 'user-said':
-      return event.text
+      return str(event.text)
     case 'assistant-said':
       return assistantReplyOf(event)
     case 'tool-called':
-      return `${event.name} ${described(event.input)}`
+      return `${str(event.name)} ${described(event.input)}`
     case 'tool-result':
-      return `${event.name} ${event.error?.message ?? described(event.modelText ?? event.output)}`
+      return `${str(event.name)} ${event.error?.message ?? described(event.modelText ?? event.output)}`
     case 'tool-denied':
-      return `${event.name} ${event.reason}`
+      return `${str(event.name)} ${str(event.reason)}`
     case 'agent-ended':
-      return `${event.agentType} ${event.intent} ${event.prose}`
+      return `${str(event.agentType)} ${str(event.intent)} ${str(event.prose)}`
     case 'agent-reported':
-      return `${event.agentId} ${event.prose}`
+      return `${str(event.agentId)} ${str(event.prose)}`
     case 'background-shell-ended':
-      return `${event.command} ${event.output}`
+      return `${str(event.command)} ${str(event.output)}`
     case 'background-shell-matched':
-      return `${event.command} ${event.pattern} ${event.lines}`
+      return `${str(event.command)} ${str(event.pattern)} ${str(event.lines)}`
     case 'background-shell-awaiting-input':
-      return `${event.command} ${event.output}`
+      return `${str(event.command)} ${str(event.output)}`
     case 'service-ended':
-      return `${event.command} ${event.tail}`
+      return `${str(event.command)} ${str(event.tail)}`
     case 'history-summarised':
-      return event.summary
+      return str(event.summary)
     case 'nudge':
-      return event.text
+      return str(event.text)
     case 'context-loaded':
-      return event.content
+      return str(event.content)
     case 'pr-event':
     case 'run-event':
       return described(event)
