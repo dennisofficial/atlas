@@ -3,10 +3,14 @@ import { describe, expect, it } from 'bun:test'
 import { ELane } from '../../context/envelope'
 import { EContextSlot } from '../../context/slot'
 import { ECompactionAnchor, EMessageOrigin } from '../../events/body'
+import { toCallId } from '../../events/ids'
+import { decodeHostState, encodeHostState } from '../../record/checkpoint/codec'
 import { rotationProjection } from '../../record/rotation'
 import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
 import { foldHostState, initialHostState } from '../../record/checkpoint/host-state'
-import type { RecordEventBody } from '../../record/event'
+import { foldKeyOf } from '../../record/checkpoint/key'
+import type { TurnFold } from '../../record/checkpoint/folds/f05-turn'
+import { EInputConsumed, type RecordEventBody } from '../../record/event'
 import { visibleLoopEvents } from '../../record/loop-events'
 import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../../record/turns'
 import type { Assembled, AssembledMessage } from '../assembled'
@@ -34,9 +38,26 @@ const textOf = (assembled: Assembled): string => assembled.messages.map(messageT
 const projectedTexts = (bodies: RecordEventBody[]): string[] => {
   const events = chainBodies(bodies)
   const { turn } = foldHostState({ state: initialHostState, events })
-  const projection = rotationProjection({ events: visibleLoopEvents(events), turn })
+  return textsOfProjection({ events, turn })
+}
+
+const textsOfProjection = (args: { events: ReturnType<typeof log>; turn: TurnFold }): string[] => {
+  const projection = rotationProjection({ events: visibleLoopEvents(args.events), turn: args.turn })
   const ctx = { ...contextFor(projection), ...projection }
   return rotatedHandoff()(messagesFromEvents()(EMPTY, ctx), ctx).messages.map(messageTextOf)
+}
+
+const projectedTextsRounded = (bodies: RecordEventBody[]): string[] => {
+  const events = chainBodies(bodies)
+  const version = foldKeyOf({ views: [] })
+  const encoded = encodeHostState(foldHostState({ state: initialHostState, events }))
+  const decoded = decodeHostState({
+    json: encoded.json,
+    digest: encoded.digest,
+    foldVersion: version,
+    expected: version,
+  })
+  return decoded === undefined ? [] : textsOfProjection({ events, turn: decoded.turn })
 }
 
 describe('rotatedHandoff', () => {
@@ -339,6 +360,25 @@ describe('rotatedHandoff', () => {
 
     expect(texts[1]).toEqual('1. Add the toggle\n2. Ship it')
     expect(texts[2]).toEqual(operatorSaidAs('1. Yes\n2. Do it'))
+  })
+
+  it('carries the last reply with text when the operator stopped the agent in tool work', () => {
+    const bodies: RecordEventBody[] = [
+      { type: 'user-said', text: 'migrate the parser' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'reading the grammar first' }] },
+      { type: 'tool-called', name: 'read', callId: toCallId('call-1'), ordinal: 0 },
+      { type: 'input-consumed', consumed: EInputConsumed.Stop },
+      { type: 'assistant-said', parts: [{ type: 'reasoning', text: 'weighing the next read' }] },
+      { type: 'user-said', text: 'use the lexer instead' },
+      { type: 'rotated', handoff: 'the brief' },
+    ]
+
+    expect(projectedTexts(bodies)).toEqual([
+      expect.stringContaining('the brief'),
+      'reading the grammar first',
+      operatorSaidAs('use the lexer instead'),
+    ])
+    expect(projectedTextsRounded(bodies)).toEqual(projectedTexts(bodies))
   })
 
   it('does not bring back context the log has since replaced', () => {

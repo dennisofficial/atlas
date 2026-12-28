@@ -38,6 +38,9 @@ const sourceOf = (args: {
 const saidText = (event: EventOfType<'assistant-said'>): string =>
   event.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
 
+const saysSomething = (event: Event): boolean =>
+  event.type !== 'assistant-said' || saidText(event).trim() !== ''
+
 const textOnly = (event: EventOfType<'assistant-said'>): EventOfType<'assistant-said'> => ({
   ...event,
   parts: [{ type: 'text', text: saidText(event) }],
@@ -57,10 +60,12 @@ function carriedOf(args: {
   turn: TurnFold
   boundary: EventOfType<'rotated'> | undefined
 }): readonly Event[] {
-  const folded = args.turn.rotationPrompts.flatMap((prompt) => {
-    const source = sourceOf({ events: args.events, prompt })
-    return source === undefined ? [] : [source]
-  })
+  const folded = args.turn.rotationPrompts
+    .flatMap((prompt) => {
+      const source = sourceOf({ events: args.events, prompt })
+      return source === undefined ? [] : [source]
+    })
+    .filter(saysSomething)
   const first = folded.find((event) => event.type === 'user-said')
   if (first === undefined || args.boundary === undefined) return folded
   const carriedReply = folded.find(

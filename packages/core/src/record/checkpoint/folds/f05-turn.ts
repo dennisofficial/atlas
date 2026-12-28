@@ -50,6 +50,13 @@ const textOnly = (event: EventOfType<'assistant-said'>): EventOfType<'assistant-
   parts: event.parts.filter((part) => part.type === 'text'),
 })
 
+const replyTextOf = (event: EventOfType<'assistant-said'>): string =>
+  textOnly(event)
+    .parts.flatMap((part) => (part.type === 'text' ? [part.text] : []))
+    .join('')
+
+const hasText = (event: EventOfType<'assistant-said'>): boolean => replyTextOf(event).trim() !== ''
+
 const carriedRotation = (fold: TurnFold): readonly CarriedMessage[] => {
   const prompt = fold.lastOperatorPrompt
   const reply = fold.lastReplyBeforePrompt
@@ -101,7 +108,8 @@ const withCarriedReply = (fold: TurnFold, input: StepInput): TurnFold => {
   const { event } = input
   if (!input.surviving || event.type !== 'assistant-said') return fold
   const loop = toLoopEvent({ event })
-  return loop?.type === 'assistant-said' ? { ...fold, lastReply: textOnly(loop) } : fold
+  if (loop?.type !== 'assistant-said' || !hasText(loop)) return fold
+  return { ...fold, lastReply: textOnly(loop) }
 }
 
 export const step = (fold: TurnFold, input: StepInput): TurnFold =>
