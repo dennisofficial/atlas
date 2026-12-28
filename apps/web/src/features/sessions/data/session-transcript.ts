@@ -5,6 +5,7 @@ import {
 } from '@dltech/atlas-client/stream'
 import {
   EThinkingVisibility,
+  openTaskCallIdsOf,
   overlayStepOf,
   type RevealGate,
   type TranscriptFold,
@@ -78,12 +79,16 @@ const spawnFeedOfEvents = (args: {
 
 export const sessionTranscriptWith = (
   snapshot: Pick<SessionSnapshot, 'overlay' | 'toolOutputs' | 'status'> &
-    TranscriptExtras & { durable: ReturnType<typeof sessionDurableOf> },
+    TranscriptExtras & {
+      durable: ReturnType<typeof sessionDurableOf>
+      openTaskCallIds: ReadonlySet<string>
+    },
 ): SessionTranscript => {
   const view = transcriptViewOf({
     durable: snapshot.durable.transcript,
     live: overlayStepOf(snapshot.overlay),
     outputs: snapshot.toolOutputs,
+    openTaskCallIds: snapshot.openTaskCallIds,
     thinking: EThinkingVisibility.Keep,
     claimSpawns: false,
     resume: snapshot.durable.resume,
@@ -99,6 +104,14 @@ export const sessionTranscriptWith = (
 }
 
 export const sessionTranscriptOf = (
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status'> &
+  snapshot: Pick<
+    SessionSnapshot,
+    'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status' | 'view'
+  > &
     TranscriptExtras,
-): SessionTranscript => sessionTranscriptWith({ ...snapshot, durable: sessionDurableOf(snapshot) })
+): SessionTranscript =>
+  sessionTranscriptWith({
+    ...snapshot,
+    durable: sessionDurableOf(snapshot),
+    openTaskCallIds: openTaskCallIdsOf(snapshot.view?.mcpTasks ?? []),
+  })

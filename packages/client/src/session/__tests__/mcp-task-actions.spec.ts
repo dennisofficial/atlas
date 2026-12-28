@@ -57,9 +57,9 @@ describe('nextMcpTaskStop', () => {
     expect(nextMcpTaskStop({ state: EMcpTaskStop.Idle, step: 'press' })).toBe(EMcpTaskStop.Stopping)
   })
 
-  it('returns to idle when the server answered', () => {
+  it('keeps stopping when the server answered, because the row leaves with the next view', () => {
     expect(nextMcpTaskStop({ state: EMcpTaskStop.Stopping, step: 'answered' })).toBe(
-      EMcpTaskStop.Idle,
+      EMcpTaskStop.Stopping,
     )
   })
 

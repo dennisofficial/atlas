@@ -6,13 +6,18 @@ import { toolViewOf } from './tool-view'
 export type ToolSegmentsArgs = {
   calls: readonly ToolCallInput[]
   cwd?: string
+  openTaskCallIds?: ReadonlySet<string> | undefined
 }
 
 const viewOfRead = (read: { call: ToolCallInput; view?: ToolView | undefined }): ToolView =>
   read.view ?? toolViewOf({ call: read.call })
 
 export function toolSegmentsOf(args: ToolSegmentsArgs): readonly ToolSegment[] {
-  return segmentsOf({ calls: args.calls, cwd: args.cwd ?? '' }).map((segment): ToolSegment => {
+  return segmentsOf({
+    calls: args.calls,
+    cwd: args.cwd ?? '',
+    openTaskCallIds: args.openTaskCallIds,
+  }).map((segment): ToolSegment => {
     if (segment.kind === 'alone') {
       return {
         kind: 'alone',

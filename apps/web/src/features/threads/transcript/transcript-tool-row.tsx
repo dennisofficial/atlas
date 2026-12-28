@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { BotIcon, BrainIcon, ListChecksIcon, WrenchIcon } from 'lucide-react'
 
 import { cloudCardFormatter, ToolCallCard } from '@dltech/atlas-tool-cards'
@@ -34,17 +34,19 @@ const iconOf = (call: ToolCallItem): ReactNode => {
 }
 
 const descriptionOf = (call: ToolCallItem): string | undefined =>
-  call.mcp !== undefined && call.view?.waiting === true ? 'Waiting' : call.elapsed
+  call.mcp !== undefined && call.view?.waiting === true && !call.view.serverTask
+    ? 'Waiting'
+    : call.elapsed
 
 const titleOf = (call: ToolCallItem): ReactNode | undefined => {
   if (call.mcp === undefined) return undefined
   return (
-    <>
+    <span title={`${call.mcp.server} ${call.mcp.tool}`}>
       <span className={call.state === EToolState.Error ? 'text-destructive' : 'text-foreground'}>
         {call.mcp.server}
       </span>{' '}
       <span>{call.mcp.tool}</span>
-    </>
+    </span>
   )
 }
 
@@ -53,7 +55,7 @@ function OpenedPicture({ image }: { image: ToolPictureItem }) {
   return open ? <TranscriptToolPicture {...image} /> : null
 }
 
-export function ToolRow({
+export const ToolRow = memo(function ToolRow({
   call,
   onOpenChanges,
   onDecision,
@@ -77,7 +79,7 @@ export function ToolRow({
     return <EditToolRow call={call} icon={iconOf(call)} onOpenChanges={onOpenChanges} />
   }
 
-  return (
+  const card = (
     <ToolCallCard
       view={view}
       formatter={cloudCardFormatter}
@@ -90,4 +92,13 @@ export function ToolRow({
       {...(outputText === undefined ? {} : { outputText })}
     />
   )
-}
+  if (call.mcp === undefined) return card
+  return (
+    <div
+      data-server-task={view.serverTask}
+      className="contents data-server-task:[&_[data-slot=trace-description]]:flex-none"
+    >
+      {card}
+    </div>
+  )
+})

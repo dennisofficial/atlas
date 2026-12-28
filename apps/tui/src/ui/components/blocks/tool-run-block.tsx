@@ -30,6 +30,7 @@ export function ToolRunBlock(props: {
   onToggle?: (key: string) => void
   active?: boolean
   trailing?: boolean
+  openTaskCallIds?: ReadonlySet<string>
 }): React.ReactNode {
   const { calls } = props.run
   const live = calls.some((call) => !settled(call))
@@ -44,7 +45,13 @@ export function ToolRunBlock(props: {
           : {
               kind: 'calls' as const,
               key: segment.key,
-              segments: segmentsOf({ calls: segment.calls, cwd: props.cwd }),
+              segments: segmentsOf({
+                calls: segment.calls,
+                cwd: props.cwd,
+                ...(props.openTaskCallIds === undefined
+                  ? {}
+                  : { openTaskCallIds: props.openTaskCallIds }),
+              }),
             },
       ),
     [calls, props.cwd, props.active],

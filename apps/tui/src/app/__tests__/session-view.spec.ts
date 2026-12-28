@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EAgentStatus, EPlanStatus, EServiceStatus, EShellStatus } from '@dltech/atlas-core'
+import {
+  EAgentStatus,
+  EMcpTaskStatus,
+  EPlanStatus,
+  EServiceStatus,
+  EShellStatus,
+} from '@dltech/atlas-core'
 import { ESidebarTaskState } from '../../store/sidebar-model'
 import { contextReadingOf, panesOfView, planTasksOf } from '../session-view'
 import { viewFixture as viewOf } from './view-fixture'
@@ -122,6 +128,35 @@ describe('panesOfView', () => {
     })
 
     expect(contextReadingOf(view)).toBeNull()
+  })
+
+  test('open MCP tasks reach the panes newest first, titled by their server', () => {
+    const task = (args: { id: string; startedAt: string }) => ({
+      id: args.id,
+      threadId: 'thread-1',
+      toolCallId: `call-${args.id}`,
+      server: 'cubix',
+      tool: 'check_request',
+      status: EMcpTaskStatus.Working,
+      statusMessage: 'Waiting for approval',
+      startedAt: args.startedAt,
+    })
+    const panes = panesOfView(
+      viewOf({
+        mcpTasks: [
+          task({ id: 'older', startedAt: '2026-12-28T12:00:00.000Z' }),
+          task({ id: 'newer', startedAt: '2026-12-28T12:05:00.000Z' }),
+        ],
+      }),
+    )
+
+    expect(panes.mcpTasks.map((row) => row.id)).toEqual(['newer', 'older'])
+    expect(panes.mcpTasks[0]?.server).toBe('Cubix')
+    expect(panes.mcpTasks[0]?.statusMessage).toBe('Waiting for approval')
+  })
+
+  test('a session with no open task has none to render', () => {
+    expect(panesOfView(viewOf({})).mcpTasks).toEqual([])
   })
 })
 

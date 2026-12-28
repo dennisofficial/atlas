@@ -9,6 +9,7 @@ import type {
   SessionUnsubscribeOutput,
 } from '@dltech/atlas-protocol'
 
+import type { McpTaskStopApi } from '@dltech/atlas-session-details'
 import { api, cloudCall } from '@/lib/api-client'
 import {
   paneNativeEvents,
@@ -64,6 +65,7 @@ export const sessionsApi: SessionsApi &
   WithdrawApi &
   RetryApi &
   StopApi &
+  McpTaskStopApi &
   RewindApi &
   SubscriptionsApi = {
   create: (input) => cloudCall(api.sessions.create.mutate(input)),
@@ -71,6 +73,7 @@ export const sessionsApi: SessionsApi &
   withdraw: (input) => cloudCall(api.sessions.withdraw.mutate(input)),
   retry: (input) => cloudCall(api.sessions.retry.mutate(input)),
   stop: (input) => cloudCall(api.sessions.stop.mutate(input)),
+  stopMcpTask: (input) => cloudCall(api.sessions.stopMcpTask.mutate(input)),
   command: (input) => cloudCall(api.sessions.command.mutate(input)),
   subscribe: (input) => cloudCall(api.sessions.subscribe.mutate(input)),
   unsubscribe: (input) => cloudCall(api.sessions.unsubscribe.mutate(input)),

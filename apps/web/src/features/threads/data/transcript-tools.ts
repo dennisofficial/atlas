@@ -10,6 +10,7 @@ import {
   imageOf,
   inputOf,
   isMemoryTool,
+  isOpenTaskCall,
   labelOf,
   NO_MEASURE,
   str,
@@ -183,19 +184,34 @@ function pictureOf(call: ToolCall): ToolPictureItem | undefined {
 }
 
 const toolItems = new WeakMap<ToolCall, ToolCallItem>()
+const openTaskItems = new WeakMap<ToolCall, ToolCallItem>()
 
-export function toolCallItemOf(call: ToolCall): ToolCallItem {
-  const cached = toolItems.get(call)
+export const toolCallItemOf = (call: ToolCall): ToolCallItem => cachedToolItem({ call })
+
+export const toolCallItemsOf = ({
+  calls,
+  openTaskCallIds,
+}: {
+  calls: readonly ToolCall[]
+  openTaskCallIds: ReadonlySet<string> | undefined
+}): ToolCallItem[] => calls.map((call) => cachedToolItem({ call, openTaskCallIds }))
+
+type ToolItemInput = { call: ToolCall; openTaskCallIds?: ReadonlySet<string> | undefined }
+
+function cachedToolItem(args: ToolItemInput): ToolCallItem {
+  const { call, openTaskCallIds } = args
+  const items = isOpenTaskCall({ callId: call.callId, openTaskCallIds }) ? openTaskItems : toolItems
+  const cached = items.get(call)
   if (cached !== undefined) return cached
-  const item = buildToolItem(call)
-  toolItems.set(call, item)
+  const item = buildToolItem(args)
+  items.set(call, item)
   return item
 }
 
-function buildToolItem(call: ToolCall): ToolCallItem {
+function buildToolItem({ call, openTaskCallIds }: ToolItemInput): ToolCallItem {
   const state = STATE_OF_CALL[call.state]
   const note = call.note === null ? undefined : clipped(call.note)
-  const view = toolViewOf({ call: call, cwd: call.cwd ?? '' })
+  const view = toolViewOf({ call, cwd: call.cwd ?? '', openTaskCallIds })
   const elapsed = cloudElapsedOf(view) ?? undefined
   const kind = TOOL_KIND_OF_CALL[view.kind]
   const path = kind === EToolKind.Edit ? view.path : undefined

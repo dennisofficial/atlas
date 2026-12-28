@@ -48,6 +48,7 @@ export const SentenceBlock = React.memo(function SentenceBlock(props: {
   const unsettled = props.reads.filter((read) => !settled(read.call))
   const running = unsettled.find((read) => read.call.waiting !== true) ?? unsettled[0]
   const waiting = running?.call.waiting === true
+  const serverTask = running?.view.serverTask === true
   const done = props.reads.filter((read) => settled(read.call))
   const open = props.opened.has(props.blockKey)
   const region = useClickRegion(
@@ -82,7 +83,13 @@ export const SentenceBlock = React.memo(function SentenceBlock(props: {
           {cloudMeasureOf(done.map((read) => read.view))}
         </span>
         {running === undefined ? null : (
-          <ElapsedNote call={running.call} separator="   " fg={theme.rule} wash={region.wash} />
+          <ElapsedNote
+            call={running.call}
+            separator="   "
+            fg={theme.rule}
+            wash={region.wash}
+            serverTask={serverTask}
+          />
         )}
       </text>
 
@@ -119,6 +126,7 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   const cwd = call.cwd || props.cwd
   const region = useClickRegion(() => props.onToggle(call.callId))
   const running = !settled(call)
+  const serverTask = view.serverTask === true
   const standing = cloudTextOf(view).alone ?? cloudTextOf(view).line
   const said = props.repeats > 1 ? `${standing} × ${props.repeats}` : standing
   const paint = markPaint({
@@ -131,7 +139,7 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
   const separator = reading.note === '' ? '' : '   '
   const room = Math.max(
     8,
-    props.inner - 2 - reading.note.length - elapsedCellsOf({ call, separator }) - GAP,
+    props.inner - 2 - reading.note.length - elapsedCellsOf({ call, separator, serverTask }) - GAP,
   )
   const label = tailOfPath({ path: said, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
@@ -151,7 +159,13 @@ export const AloneBlock = React.memo(function AloneBlock(props: {
         )}
         <span fg={paint.text} {...region.wash}>{`${label}${pad}`}</span>
         <span fg={paint.note} {...region.wash}>{`${' '.repeat(GAP)}${reading.note}`}</span>
-        <ElapsedNote call={call} separator={separator} fg={theme.rule} wash={region.wash} />
+        <ElapsedNote
+          call={call}
+          separator={separator}
+          fg={theme.rule}
+          wash={region.wash}
+          serverTask={serverTask}
+        />
       </text>
       {running && !dictating && !dictatingFile ? (
         <Streaming call={call} inner={props.inner} />

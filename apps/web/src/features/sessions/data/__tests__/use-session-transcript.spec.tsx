@@ -4,16 +4,21 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 
 import type { SessionSnapshot } from '@dltech/atlas-client/stream'
-import { chainEvents, toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
+import { chainEvents, EMcpTaskStatus, toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
 import { EStreamBlockKind } from '@dltech/atlas-protocol'
+import { ETranscriptKind } from '@/features/threads/data/transcript-kind'
+import { STORY_VIEW as sessionViewFixture } from '../../panel/session-file-viewer.story-fixtures'
 
 import * as sessionTranscript from '../session-transcript'
 import { useSessionTranscript } from '../use-session-transcript'
 
-beforeAll(() => registerDom())
+beforeAll(() => {
+  registerDom()
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+})
 afterAll(() => unregisterDom())
 
-type Snapshot = Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay'>
+type Snapshot = Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay' | 'view'>
 
 const events = chainEvents({
   threadId: toThreadId('thread-1'),
@@ -31,10 +36,12 @@ const overlayOf = (text: string): Snapshot['overlay'] => ({
   ended: false,
 })
 
+const toolOutputs = new Map()
+
 const mount = async (snapshot: Snapshot) => {
   const views: sessionTranscript.SessionTranscript[] = []
   function Probe({ value }: { value: Snapshot }) {
-    views.push(useSessionTranscript({ snapshot: value }))
+    views.push(useSessionTranscript({ snapshot: { status: undefined, toolOutputs, ...value } }))
     return null
   }
   const { createRoot } = await import('react-dom/client')
@@ -48,6 +55,68 @@ const mount = async (snapshot: Snapshot) => {
 }
 
 describe('useSessionTranscript', () => {
+  it('updates only a task’s call when the view changes without new events', async () => {
+    const name = 'mcp__cubix-hosts__check_request'
+    const task = {
+      id: 'task-1',
+      threadId: 'thread-1',
+      toolCallId: 'c1',
+      server: 'cubix-hosts',
+      tool: 'check_request',
+      startedAt: '2026-11-05T10:00:00.000Z',
+      status: EMcpTaskStatus.Working,
+    }
+    const history = chainEvents({
+      threadId: toThreadId(task.threadId),
+      runId: toRunId('run-1'),
+      epoch: 1,
+      at: task.startedAt,
+      from: undefined,
+      bodies: [
+        { type: 'tool-called', callId: toCallId('c1'), name, input: {}, ordinal: 0 },
+        { type: 'tool-called', callId: toCallId('c2'), name, input: {}, ordinal: 1 },
+        { type: 'tool-result', callId: toCallId('c1'), name, output: {} },
+        { type: 'tool-result', callId: toCallId('c2'), name, output: {} },
+      ],
+    })
+    const snapshot = { events: history, foldable: history, overlay: undefined }
+    const probe = await mount(snapshot)
+    const calls = () =>
+      probe
+        .latest()
+        ?.items.flatMap((item) => (item.kind === ETranscriptKind.Tools ? item.calls : [])) ?? []
+    expect(calls().map((call) => call.id)).toEqual(['c1', 'c2'])
+    const [first, other] = calls()
+    expect(first?.view?.serverTask).toBeUndefined()
+    await probe.rerender({ ...snapshot, view: { ...sessionViewFixture, mcpTasks: [task] } })
+    const opened = probe.latest()
+    expect(calls()[0]).toMatchObject({
+      elapsed: 'Running on the server',
+      view: { serverTask: true },
+    })
+    expect(calls()[1]).toBe(other)
+    await probe.rerender({
+      ...snapshot,
+      view: { ...sessionViewFixture, mcpTasks: [{ ...task, statusMessage: 'Waiting' }] },
+    })
+    expect(probe.latest()).toBe(opened)
+    const openCall = calls()[0]
+    await probe.rerender({
+      ...snapshot,
+      view: {
+        ...sessionViewFixture,
+        mcpTasks: [task, { ...task, id: 'task-2', toolCallId: 'c2' }],
+      },
+    })
+    expect(calls()[0]).toBe(openCall)
+    expect(calls()[1]?.elapsed).toBe('Running on the server')
+    await probe.rerender({ ...snapshot, view: { ...sessionViewFixture, mcpTasks: [] } })
+    expect(calls()[0]?.view?.serverTask).toBeUndefined()
+    expect(calls()[0]?.elapsed).toBe(first?.elapsed)
+    expect(calls()[1]).toBe(other)
+    await probe.unmount()
+  })
+
   it('reuses the feed and tool details while the reply streams but not when history changes', async () => {
     const history = chainEvents({
       threadId: toThreadId('thread-1'),

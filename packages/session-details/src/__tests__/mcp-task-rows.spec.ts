@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { EMcpTaskStatus } from '@dltech/atlas-core'
 import type { SessionMcpTask } from '@dltech/atlas-protocol'
 
-import { orderedMcpTaskRows } from '../mcp-task-rows'
+import { orderedMcpTaskRows } from '@dltech/atlas-client/session'
 import { sessionViewModelOf } from '../session-view-model'
 import { sessionViewFixture } from './session-view.fixture'
 

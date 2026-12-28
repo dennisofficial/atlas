@@ -4,6 +4,7 @@ import { toCallId } from '@dltech/atlas-core'
 
 import { cloudElapsedOf } from '../../format/cloud'
 import { ECallState } from '../../tool-runs'
+import { toolSegmentsOf } from '../../view/segments'
 import { toolViewOf } from '../../view/tool-view'
 import { MCP_TASK_RUNNING_NOTE, openTaskCallIdsOf } from '../mcp'
 import { aCall, CWD } from './fixture'
@@ -61,6 +62,16 @@ describe('a call whose task is open on the server', () => {
     expect(view.serverTask).toBe(true)
     expect(cloudElapsedOf(view)).toBe(MCP_TASK_RUNNING_NOTE)
     expect(MCP_TASK_RUNNING_NOTE).toBe('Running on the server')
+  })
+
+  it('says so on a row that comes from the segments of a step', () => {
+    const [segment] = toolSegmentsOf({
+      calls: [runningCall()],
+      cwd: CWD,
+      openTaskCallIds: openTaskCallIdsOf([{ toolCallId: 'call-task' }]),
+    })
+
+    expect(segment?.kind === 'alone' && segment.view.serverTask).toBe(true)
   })
 
   it('is a normal finished call once no task carries its call id', () => {

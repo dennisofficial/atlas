@@ -282,6 +282,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         serviceFold={panes.serviceFold}
         shells={panes.shells}
         services={panes.services}
+        tasks={panes.tasks}
         context={panes.context}
         openUrl={props.openUrl}
         {...signIn}

@@ -17,7 +17,7 @@ import { shellRosterOf, shellsOfView, type ShellRoster } from '@dltech/atlas-plu
 import type { ShellRow } from '@dltech/atlas-plugin-shells/core'
 import type { SessionSummary, SessionViewOutput } from '@dltech/atlas-protocol'
 
-import { orderedMcpTaskRows, type McpTaskRow } from './mcp-task-rows'
+import { orderedMcpTaskRows, type McpTaskRow } from '@dltech/atlas-client/session'
 import type { PullRequestEntry } from './pull-request-entry'
 import { subscriptionRowsOf, type SubscriptionRow } from './subscription-rows'
 

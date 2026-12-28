@@ -28,11 +28,7 @@ const STOP_LABEL = 'Stop'
 export const nextMcpTaskStop = (args: {
   state: EMcpTaskStop
   step: McpTaskStopStep
-}): EMcpTaskStop => {
-  if (args.step === 'press') return EMcpTaskStop.Stopping
-  if (args.step === 'answered') return EMcpTaskStop.Idle
-  return EMcpTaskStop.Failed
-}
+}): EMcpTaskStop => (args.step === 'failed' ? EMcpTaskStop.Failed : EMcpTaskStop.Stopping)
 
 export const mcpTaskStopViewOf = (state: EMcpTaskStop): McpTaskStopView => {
   if (state === EMcpTaskStop.Stopping)

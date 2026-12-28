@@ -20,6 +20,7 @@ import type {
   SessionRetryInput,
   SessionStatusOutput,
   SessionStopInput,
+  SessionStopMcpTaskInput,
   SessionSubscribeInput,
   SessionSubscribeOutput,
   ServicesLogInput,
@@ -98,6 +99,7 @@ export type FakeCalls = {
   recentCommits: ProjectCommitsQuery[]
   withdraw: SessionWithdrawInput[]
   stop: SessionStopInput[]
+  stopMcpTask: SessionStopMcpTaskInput[]
   retry: SessionRetryInput[]
   wakePod: SessionWakeInput[]
   answerOperator: OperatorAnswerBody[]
@@ -346,6 +348,7 @@ export const fakeSessionClient = (args: {
     recentCommits: [],
     withdraw: [],
     stop: [],
+    stopMcpTask: [],
     retry: [],
     wakePod: [],
     answerOperator: [],
@@ -497,6 +500,10 @@ export const fakeSessionClient = (args: {
     stop: async (input) => {
       calls.stop.push(input)
       return { inboxId: nextInbox() }
+    },
+    stopMcpTask: async (input) => {
+      calls.stopMcpTask.push(input)
+      return { stopped: true }
     },
     retry: async (input) => {
       calls.retry.push(input)
