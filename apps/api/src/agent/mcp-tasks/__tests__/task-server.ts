@@ -3,6 +3,7 @@ export type StubTask = {
   pollIntervalMs?: number
   statusMessage?: string
   result?: unknown
+  inputRequests?: unknown
 }
 
 export const STUB_DISCOVER = {
@@ -24,6 +25,7 @@ const taskOf = (args: { taskId: string; task: StubTask }): Record<string, unknow
   ...(args.task.pollIntervalMs === undefined ? {} : { pollIntervalMs: args.task.pollIntervalMs }),
   ...(args.task.statusMessage === undefined ? {} : { statusMessage: args.task.statusMessage }),
   ...(args.task.result === undefined ? {} : { result: args.task.result }),
+  ...(args.task.inputRequests === undefined ? {} : { inputRequests: args.task.inputRequests }),
   _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'stub', version: '1' } },
 })
 

@@ -22,7 +22,7 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-25.
+Ordered by value. Rechecked 2026-12-28.
 1. **Restoring the eight shard caches takes 43–88s of every shard**, more than the tests on a cached
    run (51395546899: 61–88s against 5–10s). Each archive holds the whole record set, so every shard
    unpacks eight copies of it, and a record that one shard prunes comes back from the other seven
@@ -30,10 +30,15 @@ Ordered by value. Rechecked 2026-12-25.
    records of the files its shard loaded (`work/*/decisions*.log` lists them). First check runs that
    restore a mix of two runs' archives: a changed spec count moves files between shards, and a file in
    neither archive reruns. Outside this routine's scope, so it needs Dennis.
-2. **A take-over while the pod wakes waits 10s before its first step.** `readHeldAction`
-   (`host/src/holder/held-snapshot.ts:191`) awaits `countRunningShells`, which cannot answer until the
-   pod is up and gives up at `SHELL_COUNT_DEADLINE_MS`. A product delay; it also costs ~10s per case in
-   `handoff-wake`, `-long-wake`, `-prepared-reuse` and `-pod-replaced`. Needs Dennis.
+2. **Two product delays of 10s; both need Dennis.**
+   - A drain during a rotation waits out `DRAIN_STREAM_ABORT_CAP_MS`: `reliefOutcomeOf` in
+     `agent/src/loop/step-open.ts` gives the rotation only the turn's signal, so `pause.abortModelStep()` never reaches its model call.
+     Listening to `pause.onModelAbort` there (4 lines, tried 12-28) took the drain case of
+     `handoff-mid-turn-rotate` from 16.6 to 7.5s. Five drain cases pay it.
+   - A take-over while the pod wakes waits 10s before its first step. `readHeldAction`
+     (`host/src/holder/held-snapshot.ts:191`) awaits `countRunningShells`, which cannot answer until the
+     pod is up and gives up at `SHELL_COUNT_DEADLINE_MS`. It costs ~10s per case in `handoff-wake`,
+     `-long-wake`, `-prepared-reuse`, `-prepared-instance-changed` and `-pod-replaced`.
 3. **Each model catalogue regeneration reruns ~1,140 specs.** `models/src/generated/*.json` changed in
    24 of 223 main commits from 12-15 to 12-25: 27,336 of the 111,927 spec reruns a static replay counts,
    the largest single source left. 51391074521 reran 1,117 specs for it (slowest shard 377s, ~100s when
@@ -49,7 +54,8 @@ Ordered by value. Rechecked 2026-12-25.
    sets flags; try keying only `scripts.test` and the fields `bun test` reads.
 6. **A manifest dependency change reruns whole projects.** The project key holds its lockfile
    closure, so a new linked workspace or dependency moves the key: 1,478 `no cached result` on
-   50766035913 (new `packages/tool-view`: api 316, web 258, host 195, tui 190, client 139) and 493
+   50766035913 (new `packages/tool-view`: api 316, web 258, host 195, tui 190, client 139), 1,853 on
+   52266543964 (`plugins/mcp` gained the MCP client: api 563, web 460, host 345, tui 335) and 493
    on 50731430749 (`packages/artifacts/package.json`: api 473). Next: key each spec on the packages
    its trace resolves instead of the project's whole closure.
 7. **More packages can declare `sideEffects: false`.** Client and wire do since 2026-12-25. The same
@@ -83,7 +89,8 @@ Ordered by value. Rechecked 2026-12-25.
     `handoff-long-wake` 90–99s, `handoff-wake` 58–62s, `handoff-prepared-reuse` 56–62s,
     `handoff-forced-rotate` 45–58s, `handoff-pod-replaced` 55–56s, F37 34–37s. API files sum to ~2,000s.
     Beside backlog 2: `handoff-long-wake` holds the wake 6s twice per case (`PENDING_HOLD_MS`), and the
-    drain cases of `handoff-forced-rotate` wait ~11s for the drain (try the `drainCapMs` knob).
+    drain cases of `handoff-pane-command`, `-resume` and `-rotate` wait ~11s because
+    `EHostFault.CommandOutcomeHangs` never settles; only `handoff-drain-wedge` needs that wait.
     Also SDK `runtime-faults` and
     `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
     Expire the killed worker's SQLite lease in the fixture; don't shorten the live status window.
@@ -99,7 +106,7 @@ Ordered by value. Rechecked 2026-12-25.
     `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
     `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
     `ops/services/__tests__/port-probe.spec.ts:67`, `fold-key.spec.ts:90-97` (<100 ms budget, min of 5),
-    SDK `controls-stop.spec.ts:93` (25 ms sleep). Same shape: a fixed tick budget against an
+    SDK `controls-stop.spec.ts:93` (25 ms sleep), `refresh-lost-reply.spec.ts:46` (<3s). Same shape: a fixed tick budget against an
     async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
 15. **Notification sleeps:** `packages/control/__tests__/postgres.spec.ts:69`,
     `postgres-append-round-trips.spec.ts:40` and `postgres-change-domains.spec.ts:36` sleep 150 ms per
@@ -114,7 +121,7 @@ Ordered by value. Rechecked 2026-12-25.
     `handoff-pod-resize-idle.fault.spec.ts:139` (1s), `crew-takeover.spec.ts:354` (600 ms),
     `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
     `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
-    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
+    `held-observation-context.spec.ts:95`, TUI `mcp-task-running.spec.tsx:105` (1.1s). Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
 17. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
     `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
     `move-v2-tables.spec.ts:221` (180s budgets); eight shared case names in web/client `turn-fold`
@@ -131,6 +138,9 @@ Ordered by value. Rechecked 2026-12-25.
     to restore; try the job without it. A `ci.yml` change, so it needs Dennis.
 22. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
     time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
+23. **Misleading MCP task specs** (12-28): TUI `mcp-tasks-section.spec.tsx:71` finds its count `1` in
+    the elapsed time `2m 14s`; `mcp-task-running.spec.tsx:83` never checks the duration it names; mobile
+    `mcp-tasks-model.spec.ts:61` repeats the input of `:54`, and `mcp-tasks-wiring.spec.ts:9` reads source text.
 
 ## Ruled out — do not re-investigate
 
@@ -196,6 +206,17 @@ Ordered by value. Rechecked 2026-12-25.
 - **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
 - **Main 51751317864 reran all 4,171 specs** because #3920 swapped the root `typescript`, which every
   project resolves. One root dependency change since 12-01, so narrowing the root closure is not worth it.
+
+## 2026-12-28
+
+- **`handoff-mcp-task` was the slowest file on main (138s, new in #3945)**: two cases waited out the 60s
+  lease of the killed poller. The rig now ends it, after checking one was held and none after a drain.
+  `poller` (15s) and `modern-edge` (10s) use fake timers. MCP task specs of api, local: 206 → 38s.
+- New `check-cancel.spec.ts` covers the cancel of a stopped or input-required task. 13 breaks red (#3952).
+- `user-files.service.spec.ts` leaked a spy that overflowed the stack in `revisioned-files.spec.ts` when
+  both ran in one process. Screened 78 changed specs: no new skips.
+- Main slowest shards: 52270520088 367s, 52270016282 326s, 52266543964 348s, 52242638344 353s (254s of
+  it checkout; next 124s), 52229278216 291s, 52190586242 287s. All 48 green. 0 env, 17 never cached.
 
 ## 2026-12-25
 

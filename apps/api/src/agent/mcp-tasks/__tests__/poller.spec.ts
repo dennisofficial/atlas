@@ -1,11 +1,11 @@
 import type { ControlPlane, McpTaskRow, McpTaskUpdate } from '@dltech/atlas-control'
 import { EMcpTaskStatus, type JsonValue } from '@dltech/atlas-core'
-import type { McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
+import { MCP_TASK_CHECK_TIMEOUT_MS, type McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
 import { EMPTY_MCP_CONTROL, EMcpToken } from '@dltech/atlas-plugin-sdk'
 import { LogPort } from '@dltech/atlas-observability'
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, vi } from 'bun:test'
 
-import { McpTaskPoller } from '../poller'
+import { MCP_TASK_LEASE_MS, McpTaskPoller } from '../poller'
 import { mcpTaskRing } from '../ring'
 import { STUB_DISCOVER, gateOf, mcpTaskStubOf } from './task-server'
 
@@ -47,7 +47,12 @@ class SilentLog extends LogPort {
   record(): void {}
 }
 
-const rigOf = (args: { batches: McpTaskRow[][]; url: string; whileAsked?: () => void }) => {
+const rigOf = (args: {
+  batches: McpTaskRow[][]
+  url: string
+  whileAsked?: () => void
+  onUpdate?: () => void
+}) => {
   const seen = {
     claimed: [] as string[][],
     updates: [] as McpTaskUpdate[],
@@ -61,6 +66,7 @@ const rigOf = (args: { batches: McpTaskRow[][]; url: string; whileAsked?: () => 
     },
     updateMcpTask: async (update: McpTaskUpdate): Promise<boolean> => {
       seen.updates.push(update)
+      args.onUpdate?.()
       return true
     },
     finishMcpTask: async (params: { taskId: string }): Promise<boolean> => {
@@ -100,6 +106,18 @@ const waitFor = async (args: {
   }
   throw new Error(`timed out waiting for ${args.what}`)
 }
+
+const QUIET_TURNS = 200
+
+const quietTurns = async (): Promise<void> => {
+  for (let turn = 0; turn < QUIET_TURNS; turn += 1) {
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('the MCP task poller', () => {
   it('claims the next due task as soon as a check frees a slot, while another is still in flight', async () => {
@@ -175,29 +193,42 @@ describe('the MCP task poller', () => {
     }
   })
 
-  it('bounds one check well below the lease', async () => {
+  it('gives up on a check the server never answers at its timeout, well below the lease', async () => {
+    vi.useFakeTimers()
     const server = mcpTaskStubOf()
     const held = gateOf()
+    const asked = gateOf()
+    const updated = gateOf()
     server.holds('stuck', async () => {
+      asked.open()
       await held.opened
       return { status: 'working' }
     })
     const stuck = rowOf({ id: 'row-stuck', serverTaskId: 'stuck', url: server.url })
-    const { poller, seen } = rigOf({ batches: [[stuck]], url: server.url })
-    const started = Date.now()
+    const { poller, seen } = rigOf({
+      batches: [[stuck]],
+      url: server.url,
+      onUpdate: updated.open,
+    })
     try {
       poller.onApplicationBootstrap()
-      await waitFor({
-        what: 'the check to give up and release the lease',
-        timeoutMs: 40_000,
-        check: () => seen.updates.length > 0,
+      await asked.opened
+
+      vi.advanceTimersByTime(MCP_TASK_CHECK_TIMEOUT_MS - 1)
+      await quietTurns()
+      expect(seen.updates).toEqual([])
+
+      vi.advanceTimersByTime(1)
+      await updated.opened
+      expect(seen.updates[0]).toMatchObject({
+        statusMessage: "Can't reach the server",
+        releaseLease: true,
       })
-      expect(Date.now() - started).toBeLessThan(30_000)
-      expect(seen.updates[0]?.statusMessage).toBe("Can't reach the server")
+      expect(2 * MCP_TASK_CHECK_TIMEOUT_MS).toBeLessThan(MCP_TASK_LEASE_MS)
     } finally {
       held.open()
       await poller.beforeApplicationShutdown()
       await server.stop()
     }
-  }, 60_000)
+  })
 })
