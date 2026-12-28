@@ -6,10 +6,10 @@ slice 5 (client SDK). Anchors are `path:line` at `ac1dfb7e6`; re-check before re
 
 ## What the operator does
 
-Under any of their own messages, a **Summarise up to here** button opens a confirm dialog naming
-what becomes one summary. On confirm, the earlier messages and their replies leave the transcript
-and the model's context, replaced by one summary. This is the TUI rewind picker's
-`summarise up to here` verb (`apps/tui/src/ui/rewind-model.ts`), on every surface.
+Under any of their own messages, a **Summarize up to here** button opens a confirm dialog naming
+what becomes one summary. On confirm, the earlier messages and their replies leave the model's
+context, replaced by one summary; the transcript keeps them. This is the TUI rewind picker's
+`summarize up to here` verb (`apps/tui/src/ui/rewind-model.ts`), on every surface.
 - **Up to here** (`anchor: prefix`) covers everything before the message: `fromSeq` = first
   uncovered seq, `throughSeq` = message seq − 1. Offered when at least one earlier message is
   uncovered.
@@ -98,12 +98,24 @@ sequenceDiagram
 
 ### Rewind undoes a summary (decided 2026-11-03)
 
-In v1 summarising deletes rows, so a rewind can never reach back past the summary (the TUI copy
-says "deletes rows"). In v2 a `history-rewound{toSeq}` with `toSeq` before the summary drops the
-summary's span (`visibility.ts:23`), so the summarised rows come back. **Decided by the operator:**
+In v1 summarising deletes rows, so a rewind can never reach back past the summary. In v2 a
+`history-rewound{toSeq}` with `toSeq` before the summary drops the summary's span
+(`visibility.ts:23`), so the summarised rows come back to the agent. **Decided by the operator:**
 this is the v2 behaviour. A rewind to before a summary undoes it, and the v2 rewind guard does not
-keep v1's floor. The v2 confirm copy drops "can no longer be rewound to" and says a rewind to
-before the summary brings the messages back. v1 keeps its copy, because v1 really deletes the rows.
+keep v1's floor. The rows are not rewind points themselves, because the host refuses a rewind to a
+message a summary covers.
+
+### The transcript keeps what the summary covers (2026-12-28, decided by the operator)
+
+A summary changes what the agent reads, not what the operator sees. The transcript shows every row
+that survives a rewind, including the ones a summary covers, and the summary marker keeps its place
+between them and the recent part; several summaries each keep their place. A row a rewind removed
+stays hidden, even when a summary covers it too. `transcriptWithin` and `transcriptSegments`
+(`visibility.ts`) are the one rule: they read the log with the rewind spans only, while `isVisible`
+and `visibleSegments` remain the agent's view. The context meter, the rewind and summarize points,
+the summary target and the session view fold keep reading the agent's view; the transcript, its
+older paging, the local cache and the REST page read the operator's. The local cache carries a new
+structure version, so a cache filled before this change refetches and shows the old messages too.
 
 ### Command package (0019)
 
@@ -115,7 +127,7 @@ before the summary brings the messages back. v1 keeps its copy, because v1 reall
 | `pod.ts`    | The holder handler: guard, summarise with the compaction role's model, append outcome; reuses the v1 summariser prompt |
 | `client.ts` | `summarisePoints` over the v2 view, the pending/outcome state from inbox + log, the confirm copy (moved from web)      |
 | `web.tsx`   | The `UserMessage` summarise button and `SummariseDialog` already shipped in v1 web                                     |
-| `tui.tsx`   | The rewind picker's summarise-up-to verb                                                                               |
+| `tui.tsx`   | The rewind picker's summarize-up-to verb                                                                               |
 
 ## Validation
 

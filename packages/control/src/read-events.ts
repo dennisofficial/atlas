@@ -1,9 +1,11 @@
 import type { RecordEvent, RecordEventType, VisibleSegment } from '@dltech/atlas-core'
-import { visibleSegments } from '@dltech/atlas-core'
+import { transcriptSegments, visibleSegments } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
 import type { ControlTx, StoredEvent, ThreadRow } from './port'
 import { decodeStoredEvent, decodeVisibility } from './stored-event'
+
+export type EventReading = boolean | 'transcript'
 
 export type ReadEventsPage = {
   events: RecordEvent[]
@@ -107,17 +109,17 @@ const segmentsOf = (params: {
   row: ThreadRow
   fromSeq: number
   throughSeq: number
-  visible: boolean
+  visible: EventReading
   hiddenTypes: readonly RecordEventType[] | undefined
 }): VisibleSegment[] => {
   const { row, fromSeq, throughSeq } = params
   if (fromSeq > throughSeq) return []
-  if (!params.visible) return [{ fromSeq, throughSeq }]
-  const visible = visibleSegments({
-    state: decodeVisibility(row.visibility),
-    fromSeq,
-    throughSeq,
-  })
+  if (params.visible === false) return [{ fromSeq, throughSeq }]
+  const state = decodeVisibility(row.visibility)
+  const visible =
+    params.visible === 'transcript'
+      ? transcriptSegments({ state, fromSeq, throughSeq })
+      : visibleSegments({ state, fromSeq, throughSeq })
   if (params.hiddenTypes === undefined) return visible
   return withHiddenTypes({ visible, fromSeq, throughSeq, types: params.hiddenTypes })
 }
@@ -127,7 +129,7 @@ export const readEventsIn = async (params: {
   row: ThreadRow
   afterSeq: number
   limit: number
-  visible: boolean
+  visible: EventReading
   hiddenTypes?: readonly RecordEventType[] | undefined
   onlyTypes?: readonly RecordEventType[] | undefined
   onlySeqs?: readonly number[] | undefined

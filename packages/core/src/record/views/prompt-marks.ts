@@ -1,7 +1,13 @@
 import { EMessageOrigin, saidBy } from '../../events/body'
 import type { RecordEvent, RecordEventType } from '../event'
 import { oneLine } from '../../text/one-line'
-import { EMPTY_VISIBILITY, isVisible, stepVisibility, type VisibilityState } from '../visibility'
+import {
+  EMPTY_VISIBILITY,
+  isSurviving,
+  isVisible,
+  stepVisibility,
+  type VisibilityState,
+} from '../visibility'
 
 export type PromptMark = { key: string; seq: number; preview: string; text: string }
 
@@ -36,6 +42,9 @@ export const promptMarkOf = (event: RecordEvent): PromptMark | undefined => {
 
 export const visiblePromptMarks = (fold: PromptMarkFold): readonly PromptMark[] =>
   fold.marks.filter((mark) => isVisible(fold.visibility, { seq: mark.seq, type: 'user-said' }))
+
+export const shownPromptMarks = (fold: PromptMarkFold): readonly PromptMark[] =>
+  fold.marks.filter((mark) => isSurviving(fold.visibility, { seq: mark.seq, type: 'user-said' }))
 
 export const stepPromptMarks = (fold: PromptMarkFold, event: RecordEvent): PromptMarkFold => {
   const mark = promptMarkOf(event)

@@ -4,13 +4,14 @@ import {
   initialSessionViewState,
   isCommandLogEvent,
   retainedOf,
-  visibleWithin,
+  transcriptWithin,
   needsRebuild,
   rebuildEditSensitive,
   stepFailureMessage,
   stepPending,
   stepSessionViewWith,
   stepVisibility,
+  visibleWithin,
   type PluginViewFold,
   type SessionViewState,
   type RecordEvent,
@@ -81,7 +82,8 @@ const windowOf = async (
     (state, event) => stepSessionViewWith({ state, views, event }),
     base,
   )
-  const events = visibleWithin({ state: visibility, events: cached })
+  const events = transcriptWithin({ state: visibility, events: cached })
+  const agentEvents = visibleWithin({ state: visibility, events: cached })
   const durable = retainedOf({
     events: [...(saved.durable ?? []), ...cached],
     before: events[0]?.seq ?? Number.POSITIVE_INFINITY,
@@ -98,6 +100,7 @@ const windowOf = async (
   const commandLog = [...(saved.commandLog ?? []), ...gap.filter(isCommandLogEvent)]
   return {
     events,
+    agentEvents,
     visibility,
     pending,
     view,
@@ -161,7 +164,7 @@ export const olderVisibleOf = async (args: {
   const older = await log
     .readBefore({ sessionId, seq: oldest, count })
     .catch(() => [] as readonly RecordEvent[])
-  return visibleWithin({ state: window.visibility, events: older })
+  return transcriptWithin({ state: window.visibility, events: older })
 }
 
 export const cachedBelowOf = async (args: {
@@ -174,5 +177,5 @@ export const cachedBelowOf = async (args: {
   const cached = await args.log
     .readRange({ sessionId: args.sessionId, fromSeq: 1, toSeq: args.toSeq })
     .catch(() => [] as readonly RecordEvent[])
-  return visibleWithin({ state: args.visibility, events: cached })
+  return transcriptWithin({ state: args.visibility, events: cached })
 }

@@ -28,7 +28,7 @@ describe('UserMessage summarise action', () => {
 
     await act(async () =>
       document.body
-        .querySelector<HTMLElement>('button[aria-label="Summarise up to here"]')
+        .querySelector<HTMLElement>('button[aria-label="Summarize up to here"]')
         ?.click(),
     )
 

@@ -62,7 +62,7 @@ export const messageActionLabelOf = (action: EMessageAction): string => {
   if (action === EMessageAction.ReadAloud) return 'Read aloud'
   if (action === EMessageAction.Rewind) return 'Rewind to here'
   if (action === EMessageAction.Remove) return 'Remove'
-  return 'Summarise up to here'
+  return 'Summarize up to here'
 }
 
 const queuedActionsOf = (args: {

@@ -17,7 +17,7 @@ export type BlockingCommand = {
 export const BLOCKING_SEND_NOTE = 'Messages you send now wait for it'
 
 const BLOCKING_COPY: Readonly<Record<string, BlockingCopy>> = {
-  summarise: { label: 'Summarising history', queued: 'Waits for the summary' },
+  summarise: { label: 'Summarizing history', queued: 'Waits for the summary' },
   rewind: { label: 'Rewinding', queued: 'Waits for the rewind' },
   rotate: { label: 'Starting a fresh context', queued: 'Waits for the fresh context' },
   resume: { label: 'Resuming', queued: 'Waits for the resume' },

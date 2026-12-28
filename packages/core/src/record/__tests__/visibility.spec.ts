@@ -11,6 +11,8 @@ import {
   isSurviving,
   isVisible,
   stepVisibility,
+  transcriptSegments,
+  transcriptWithin,
   visibleEvents,
   visibleSegments,
 } from '../visibility'
@@ -485,6 +487,127 @@ describe('visibility', () => {
         expect(spans([...bodies, { type: 'history-rewound', toSeq: 0 }]).length).toBe(1)
       }),
     )
+  })
+})
+
+const referenceTranscript = (log: readonly RecordEvent[]): RecordEvent[] => {
+  const snapshots = new Map<number, RecordEvent[]>([[0, []]])
+  let current: RecordEvent[] = []
+  for (const event of log) {
+    current =
+      event.type === 'history-rewound'
+        ? [...(snapshots.get(event.toSeq) ?? [])]
+        : [...current, event]
+    snapshots.set(event.seq, current)
+  }
+  return current
+}
+
+const transcriptThroughSegments = (params: {
+  log: readonly RecordEvent[]
+  state: ReturnType<typeof stepVisibility>
+  fromSeq: number
+  throughSeq: number
+}): RecordEvent[] =>
+  transcriptSegments(params).flatMap((segment) =>
+    params.log.filter(
+      (event) =>
+        event.seq >= segment.fromSeq &&
+        event.seq <= segment.throughSeq &&
+        (segment.onlyTypes === undefined || segment.onlyTypes.includes(event.type)),
+    ),
+  )
+
+describe('the transcript', () => {
+  it('is the history with only the rewound parts removed', () => {
+    fc.assert(
+      fc.property(logArb, (log) => {
+        const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+        expect(transcriptWithin({ state, events: log }).map((event) => event.seq)).toEqual(
+          referenceTranscript(log).map((event) => event.seq),
+        )
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('reads the same rows through its segments over every range', () => {
+    fc.assert(
+      fc.property(logArb, fc.nat(100), fc.nat(100), (log, x, y) => {
+        const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+        const last = log.length
+        const fromSeq = (x % last) + 1
+        const throughSeq = fromSeq + (y % (last - fromSeq + 1))
+        const expected = transcriptWithin({ state, events: log }).filter(
+          (event) => event.seq >= fromSeq && event.seq <= throughSeq,
+        )
+        expect(transcriptThroughSegments({ log, state, fromSeq, throughSeq })).toEqual(expected)
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('gives the agent its own view back from the rows it shows', () => {
+    fc.assert(
+      fc.property(logArb, (log) => {
+        const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+        expect(visibleEvents(transcriptWithin({ state, events: log }))).toEqual(visibleEvents(log))
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('keeps what a manual summary covers and the agent loses', () => {
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'assistant-said', parts: [{ type: 'text', text: 'answer' }], stopped: true },
+        { type: 'user-said', text: 'b' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 2,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 's',
+        },
+        { type: 'user-said', text: 'c' },
+      ],
+    })
+    const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+    expect(visibleEvents(log).map((event) => event.seq)).toEqual([3, 4, 5])
+    expect(transcriptWithin({ state, events: log }).map((event) => event.seq)).toEqual([
+      1, 2, 3, 4, 5,
+    ])
+  })
+
+  it('hides the rows a rewind removes, even under a summary', () => {
+    const log = chainEvents({
+      threadId,
+      runId,
+      epoch: 1,
+      at: NOW,
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 2,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 's',
+        },
+        { type: 'user-said', text: 'c' },
+        { type: 'history-rewound', toSeq: 2 },
+      ],
+    })
+    const state = log.reduce(stepVisibility, EMPTY_VISIBILITY)
+
+    expect(transcriptWithin({ state, events: log }).map((event) => event.seq)).toEqual([1, 2])
   })
 })
 

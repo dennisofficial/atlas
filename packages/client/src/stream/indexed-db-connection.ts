@@ -25,25 +25,27 @@ export const requestPersistentStorage = async (): Promise<void> => {
   await storage.persist().catch(() => undefined)
 }
 
+const recreateStores = (db: IdbDatabase): void => {
+  for (const legacy of SESSION_LOG_LEGACY_STORES) {
+    if (db.objectStoreNames.contains(legacy)) db.deleteObjectStore(legacy)
+  }
+  for (const store of [
+    SESSION_LOG_EVENTS_STORE,
+    SESSION_LOG_SNAPSHOTS_STORE,
+    SESSION_LOG_META_STORE,
+  ]) {
+    if (db.objectStoreNames.contains(store)) db.deleteObjectStore(store)
+  }
+  db.createObjectStore(SESSION_LOG_EVENTS_STORE, { keyPath: ['sessionId', 'seq'] })
+  db.createObjectStore(SESSION_LOG_SNAPSHOTS_STORE, { keyPath: 'sessionId' })
+  db.createObjectStore(SESSION_LOG_META_STORE, { keyPath: 'key' })
+}
+
 const openDatabase = (factory: IdbFactory): Promise<IdbDatabase> =>
   new Promise((resolve, reject) => {
     const request = factory.open(SESSION_LOG_DB, SESSION_LOG_DB_VERSION)
     let failed = false
-    request.onupgradeneeded = () => {
-      const db = request.result
-      for (const legacy of SESSION_LOG_LEGACY_STORES) {
-        if (db.objectStoreNames.contains(legacy)) db.deleteObjectStore(legacy)
-      }
-      if (!db.objectStoreNames.contains(SESSION_LOG_EVENTS_STORE)) {
-        db.createObjectStore(SESSION_LOG_EVENTS_STORE, { keyPath: ['sessionId', 'seq'] })
-      }
-      if (!db.objectStoreNames.contains(SESSION_LOG_SNAPSHOTS_STORE)) {
-        db.createObjectStore(SESSION_LOG_SNAPSHOTS_STORE, { keyPath: 'sessionId' })
-      }
-      if (!db.objectStoreNames.contains(SESSION_LOG_META_STORE)) {
-        db.createObjectStore(SESSION_LOG_META_STORE, { keyPath: 'key' })
-      }
-    }
+    request.onupgradeneeded = () => recreateStores(request.result)
     request.onsuccess = () => {
       if (failed) request.result.close()
       else {

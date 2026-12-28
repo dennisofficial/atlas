@@ -134,7 +134,7 @@ describe('applyPage', () => {
     expect(after.cursor?.seq).toBe(5)
   })
 
-  it('folds a hidden setup ending from the durable log while the transcript stays visible-only', () => {
+  it('keeps a summarized setup ending in the transcript while the fold reads the agent view', () => {
     const setupStep = (
       state: EWorkspaceStepState,
     ): Extract<RecordEventBody, { type: 'workspace-step' }> => ({
@@ -164,7 +164,7 @@ describe('applyPage', () => {
     const window = applyPage({ window: EMPTY_WINDOW, page: page(events) })
     expect(
       window.events.some((event) => event.type === 'workspace-step' && event.state === 'done'),
-    ).toBe(false)
+    ).toBe(true)
     expect(
       window.foldable.some((event) => event.type === 'workspace-step' && event.state === 'done'),
     ).toBe(true)

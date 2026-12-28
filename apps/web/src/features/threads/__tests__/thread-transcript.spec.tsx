@@ -60,7 +60,7 @@ describe('ThreadTranscript failure card', () => {
 
 describe('ThreadTranscript summarise', () => {
   const summariseButton = () =>
-    document.body.querySelector('button[aria-label="Summarise up to here"]')
+    document.body.querySelector('button[aria-label="Summarize up to here"]')
 
   it('reports the picked message from its summarise button', async () => {
     const picked: string[] = []

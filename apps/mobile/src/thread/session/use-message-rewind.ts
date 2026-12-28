@@ -5,7 +5,7 @@ import {
   rewindLanded,
   rewindRefused,
   rewoundMessageOf,
-  seqByEventIdOf,
+  rewindPointsOf,
   type RewindApi,
   type RewoundMessage,
 } from '@dltech/atlas-client/session'
@@ -56,7 +56,7 @@ export const useMessageRewind = (args: {
   const { sessionId, events, api, onRestore, onNotice } = args
   const pending = useRef<Pending | undefined>(undefined)
   const rewindPoints = useStable({
-    value: useMemo(() => new Set(seqByEventIdOf(events).keys()), [events]),
+    value: useMemo(() => rewindPointsOf(events), [events]),
     same: sameSet,
   })
 

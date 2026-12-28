@@ -466,7 +466,7 @@ export class SessionsService {
       threadId,
       afterSeq: args.afterSeq ?? 0,
       limit: args.limit ?? STATUS_EVENT_LIMIT,
-      visible: true,
+      visible: 'transcript',
       maxBytes: args.maxBytes ?? EVENTS_DEFAULT_MAX_BYTES,
     })
     return {

@@ -8,13 +8,14 @@ import {
   type WorkspaceStepStatus,
 } from '@dltech/atlas-core'
 
+import type { EventReading } from '@dltech/atlas-control'
 import { makeFifo, releaseFifo, waitForFile } from '../__tests__/faults/fault-support'
 import type { FaultRig, ReadEvent, RigDaemon } from './fault-rig'
 
 const readAll = async (args: {
   plane: FaultRig['plane']
   threadId: string
-  visible: boolean
+  visible: EventReading
 }): Promise<ReadEvent[]> => {
   const page = await args.plane.readEvents({
     threadId: args.threadId,

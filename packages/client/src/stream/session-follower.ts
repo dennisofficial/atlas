@@ -1,4 +1,4 @@
-import { visibleWithin, type PluginViewFold, type RecordEvent } from '@dltech/atlas-core'
+import { transcriptWithin, type PluginViewFold, type RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 import { isSetupOutputCallId, type StreamServerMessage } from '@dltech/atlas-protocol'
 
@@ -115,15 +115,15 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     }, due - now)
   }
 
-  const prepend = (visible: readonly RecordEvent[]): void => {
-    commit({ ...inner, window: withOlderEvents({ window: inner.window, events: visible }) })
+  const prepend = (shown: readonly RecordEvent[]): void => {
+    commit({ ...inner, window: withOlderEvents({ window: inner.window, events: shown }) })
   }
 
   const extendOlder = (older: readonly RecordEvent[]): void => {
-    const visible = visibleWithin({ state: inner.window.visibility, events: older })
-    if (visible.length === 0) return
-    writer.append({ events: visible, head: inner.window.cursor })
-    prepend(visible)
+    const shown = transcriptWithin({ state: inner.window.visibility, events: older })
+    if (shown.length === 0) return
+    writer.append({ events: shown, head: inner.window.cursor })
+    prepend(shown)
   }
 
   const frames = createFollowerFrames({
@@ -244,7 +244,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
       if (events.length > 0) {
         cache.logHasEvents = true
         writer.append({ events, head: inner.window.cursor })
-        prepend(visibleWithin({ state: inner.window.visibility, events }))
+        prepend(transcriptWithin({ state: inner.window.visibility, events }))
       }
       writer.checkpoint()
     },

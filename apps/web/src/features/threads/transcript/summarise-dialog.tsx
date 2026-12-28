@@ -35,7 +35,7 @@ export function SummariseDialog(props: {
           <AlertDialogAction variant="outline" onClick={onCancel}>
             Cancel
           </AlertDialogAction>
-          <AlertDialogAction onClick={onConfirm}>Summarise</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm}>Summarize</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -167,7 +167,7 @@ describe('the rewind drawer', () => {
         within: WITHIN,
       })
       expect(frame).toContain('rewind chat only')
-      expect(frame).toContain('summarise up to here')
+      expect(frame).toContain('summarize up to here')
       expect(frame).not.toContain('fork')
     } finally {
       await teardown(mounted.setup)

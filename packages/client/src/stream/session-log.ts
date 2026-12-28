@@ -10,7 +10,7 @@ import type { QuickStopState } from '../session/quick-stop-state'
 import type { SessionArchiveState } from './session-log-gc'
 import type { SessionCursor } from './session-window'
 
-export const SESSION_LOG_STRUCTURE_VERSION = 8
+export const SESSION_LOG_STRUCTURE_VERSION = 9
 
 export type SessionLogSnapshot = {
   version: number
