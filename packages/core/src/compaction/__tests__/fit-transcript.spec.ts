@@ -77,6 +77,23 @@ describe('transcriptForWindow', () => {
     expect(text).toContain('the whole answer')
   })
 
+  it('budgets three characters per token, because JSON and code are denser', () => {
+    expect(budgetOf(12_000)).toBe(3 * (12_000 - 8_000))
+  })
+
+  it('leaves room for the carried request that goes before the transcript', () => {
+    const carriedChars = 4_000
+
+    const text = transcriptForWindow({
+      events: toolRun(50_000),
+      throughSeq: 2,
+      windowTokens: 12_000,
+      carriedChars,
+    })
+
+    expect(text.length).toBeLessThanOrEqual(budgetOf(12_000) - carriedChars)
+  })
+
   it('still returns text when the window is smaller than the reserve', () => {
     const events = log([{ type: 'user-said', text: 'the request' }])
     const text = transcriptForWindow({ events, throughSeq: 1, windowTokens: 1_000 })

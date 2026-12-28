@@ -1,4 +1,3 @@
-import { charsForTokens } from '../budget/tokens'
 import type { Event } from '../events/envelope'
 import { transcriptOfRange } from './render-range'
 
@@ -6,11 +5,15 @@ export const TRANSCRIPT_PAYLOAD_LIMIT = 20_000
 
 export const TRANSCRIPT_RESERVED_TOKENS = 8_000
 
+export const TRANSCRIPT_CHARS_PER_TOKEN = 3
+
 export function transcriptReserveCharsOf(args: {
   windowTokens: number | null | undefined
+  carriedChars?: number | undefined
 }): number {
   if (args.windowTokens === null || args.windowTokens === undefined) return Number.POSITIVE_INFINITY
-  return Math.max(0, charsForTokens(args.windowTokens - TRANSCRIPT_RESERVED_TOKENS))
+  const tokens = args.windowTokens - TRANSCRIPT_RESERVED_TOKENS
+  return Math.max(0, tokens * TRANSCRIPT_CHARS_PER_TOKEN - (args.carriedChars ?? 0))
 }
 
 export const withoutEarlierSummaries = (events: readonly Event[]): readonly Event[] =>
@@ -57,12 +60,16 @@ export function transcriptForWindow(args: {
   fromSeq?: number | undefined
   throughSeq: number
   windowTokens: number | null | undefined
+  carriedChars?: number | undefined
   payloadLimit?: number | undefined
 }): string {
   const payloadLimit = args.payloadLimit ?? TRANSCRIPT_PAYLOAD_LIMIT
   const unbounded = Number.POSITIVE_INFINITY
   const whole = render({ range: args, payloadLimit, proseLimit: unbounded })
-  const budget = transcriptReserveCharsOf({ windowTokens: args.windowTokens })
+  const budget = transcriptReserveCharsOf({
+    windowTokens: args.windowTokens,
+    carriedChars: args.carriedChars,
+  })
   if (whole.length <= budget) return whole
 
   const payload = largestFitting({

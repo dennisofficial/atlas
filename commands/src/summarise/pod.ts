@@ -46,15 +46,16 @@ export const summariseHandler: CommandHandler<unknown> = async ({
   const last = events.findLast((event) => event.seq <= throughSeq)
   if (last === undefined) return { kind: 'refused', reason: SUMMARY_REFUSAL_NOTHING }
   const origin = { eventId: last.id, seq: last.seq }
+  const carried = currentRequestLines({
+    events: loopEventsOf(logEvents()),
+    throughSeq,
+  })
   const transcript = transcriptForWindow({
     events,
     fromSeq,
     throughSeq,
     windowTokens: windowTokens?.() ?? null,
-  })
-  const carried = currentRequestLines({
-    events: loopEventsOf(logEvents()),
-    throughSeq,
+    carriedChars: carried.join('\n').length,
   })
   let summary: string
   try {
