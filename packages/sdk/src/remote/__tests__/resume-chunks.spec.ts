@@ -102,6 +102,22 @@ test('stops at DONE and drops what follows', async () => {
   expect(result.chunks).toEqual([{ type: 'text-start', id: 't1' }])
 })
 
+test('reads a tool call whose hidden input JSON left out', async () => {
+  const result = await read([
+    'data: {"type":"tool-input-available","toolCallId":"c1","toolName":"bash","dynamic":true}\n\n',
+    DONE,
+  ])
+  expect(result.chunks).toEqual([
+    {
+      type: 'tool-input-available',
+      toolCallId: 'c1',
+      toolName: 'bash',
+      dynamic: true,
+      input: undefined,
+    },
+  ])
+})
+
 test('rejects a body that is not a UI message chunk', async () => {
   const stream = resumeChunks({ body: bodyOf(['data: {"type":"nope"}\n\n']), onResume: () => {} })
   const readAll = async (): Promise<void> => {

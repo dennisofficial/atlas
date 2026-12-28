@@ -45,6 +45,11 @@ const ensureCall = (args: {
   })
 }
 
+/** Forget a settled call. An open one keeps its input, for a result that lands in a later message. */
+const settle = (args: { state: LiveState; callId: string; options: UiStreamOptions }): void => {
+  if (args.options.messagePer === 'step') args.state.known.delete(args.callId)
+}
+
 const userChunks = (args: {
   state: LiveState
   row: Extract<StoredRow, { type: 'user-said' }>
@@ -183,12 +188,14 @@ export const handleRow = (args: {
     const callId = String(row.callId)
     const known = state.known.get(callId)
     const call = ensureCall({ state, callId, name: row.name, input: known?.input, options })
+    settle({ state, callId, options })
     return [...call, { type: 'tool-output-denied', toolCallId: callId }]
   }
   if (row.type === 'tool-result') {
     const callId = String(row.callId)
     const known = state.known.get(callId)
     const call = ensureCall({ state, callId, name: row.name, input: known?.input, options })
+    settle({ state, callId, options })
     if (row.error !== undefined) {
       const errorText = shownErrorOf({
         policy: options.includeToolResults,

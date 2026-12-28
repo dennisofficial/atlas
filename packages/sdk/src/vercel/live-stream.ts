@@ -6,6 +6,7 @@ import { appendBlock, closeMessage, startMessage, type LiveState } from './live-
 import {
   advanceStep,
   beginsStep,
+  isLateMark,
   messageIdOf,
   noteStepKey,
   stepMessageIdOf,
@@ -110,7 +111,15 @@ const storedOutcomeOf = (item: { type: string }): OutcomeRead | undefined => {
 const droppedForStep = (state: LiveState, options: UiStreamOptions): void => {
   if (options.messagePer !== 'step') return
   state.calls.clear()
-  state.known.clear()
+  for (const [callId, call] of state.known) if (call.input === undefined) state.known.delete(callId)
+}
+
+/** A step the log already drew. An error chunk still counts: no row repeats it. */
+const isLate = (args: { state: LiveState; item: { type: string } }): boolean => {
+  const mark = markOf(args.item)
+  if (mark === undefined) return false
+  const chunk = (args.item as { chunk?: { type?: unknown } }).chunk
+  return chunk?.type !== 'error' && isLateMark({ steps: args.state.steps, mark })
 }
 
 /** Fold the step a marker or a chunk belongs to in, and drop what the step before it held. */
@@ -154,6 +163,7 @@ export const mayStartMessage = (args: {
     return outcome?.status === 'failed' && (outcome.runId ?? 'atlas') !== args.state.messageId
   }
   if (args.item.type === 'chunk') {
+    if (isLate(args)) return false
     const runId = runIdOf(args.item)
     if (runId === undefined) return false
     if (args.options.messagePer !== 'step') return runId !== args.state.messageId
@@ -249,12 +259,12 @@ export const handle = (args: {
     ]
   }
   if (item.type === 'step-start') {
-    noteMark({ state: args.state, options: args.options, item })
+    if (!isLate(args)) noteMark({ state: args.state, options: args.options, item })
     return []
   }
   if (item.type === 'step-end') return []
   if (item.type === 'turn-end') return closeTurn(args)
-  if (item.type !== 'chunk') return []
+  if (item.type !== 'chunk' || isLate(args)) return []
   noteMark({ state: args.state, options: args.options, item })
   const runId = runIdOf(item)
   const started = runId === undefined ? [] : startFor({ ...args, runId })
