@@ -238,6 +238,13 @@ const reported = (prose: string): RecordEventBody => ({
 })
 
 describe('survivingRequestLines', () => {
+  it('carries the last reply of a thread that has no operator message', () => {
+    const bodies = [reported('start'), reply('the plan so far'), ...toolStep(1, 10)]
+
+    expect(carriedOf(bodies, 4, 2)).toEqual(['Atlas: the plan so far'])
+    expect(carriedOf(bodies, 4)).toEqual([])
+  })
+
   it('adds the reply before the operator message, then the operator message', () => {
     const bodies = [
       said('first request'),

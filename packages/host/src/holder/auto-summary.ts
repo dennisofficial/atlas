@@ -32,7 +32,7 @@ export type {
   Reading,
 } from './summary-types'
 
-const SKIP: Readonly<Record<string, string>> = {
+const SKIP = {
   missing: 'its record or settings are missing',
   head: 'the record head is already summarised',
   work: 'it waits for work after the last summary',
@@ -40,7 +40,7 @@ const SKIP: Readonly<Record<string, string>> = {
   split: 'it found no usable split',
   range: 'it found no range worth summarising',
   target: 'it found no target event in its range',
-}
+} as const
 
 export class AutoSummary {
   private flight: Promise<void> | undefined
@@ -180,21 +180,21 @@ export class AutoSummary {
     const runtime = this.args.runtime()
     const settings = this.settings()
     if (record === undefined || runtime === undefined || settings === undefined)
-      return this.note(SKIP.missing!)
+      return this.note(SKIP.missing)
     if (!(await this.ready())) return
     const records = record.eventCache().visibleRecords()
     if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq)
-      return this.note(SKIP.head!)
+      return this.note(SKIP.head)
     const window = splitWindowOf(records)
-    if (this.summarisedNewerThanWork(records)) return this.note(SKIP.work!)
-    if (window.points.length === 0) return this.defer(reading, SKIP.points!)
+    if (this.summarisedNewerThanWork(records)) return this.note(SKIP.work)
+    if (window.points.length === 0) return this.defer(reading, SKIP.points)
     const choice = await this.chooseSplit({ window, runtime })
-    if (choice === undefined) return this.defer(reading, SKIP.split!)
+    if (choice === undefined) return this.defer(reading, SKIP.split)
     const loopEvents = record.eventCache().visibleLoopEvents()
     const range = splitRangeOf({ events: loopEvents, window, splitSeq: choice.seq })
-    if (range === undefined) return this.defer(reading, SKIP.range!)
+    if (range === undefined) return this.defer(reading, SKIP.range)
     const target = records.findLast((event) => event.seq <= range.throughSeq)
-    if (target === undefined) return this.defer(reading, SKIP.target!)
+    if (target === undefined) return this.defer(reading, SKIP.target)
     const threshold = summaryThresholdOf({ settings, window: reading.window }) ?? 0
     await summarySpan({
       trace: runtime.trace,

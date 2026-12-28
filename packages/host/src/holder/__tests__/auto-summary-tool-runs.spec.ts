@@ -122,6 +122,75 @@ const simOf = (model: ScriptedModel): Sim => {
   }
 }
 
+class LaggingModel extends ScriptedModel {
+  private permits = 0
+  private waiting: (() => void) | undefined
+  constructor(script: ConstructorParameters<typeof ScriptedModel>[0]) {
+    super(script)
+    const answer = this.step
+    this.step = async (args) => {
+      await this.turn()
+      return answer(args)
+    }
+  }
+
+  private async turn(): Promise<void> {
+    if (this.permits > 0) {
+      this.permits -= 1
+      return
+    }
+    await new Promise<void>((resolve) => {
+      this.waiting = resolve
+    })
+  }
+
+  finish(): void {
+    if (this.waiting === undefined) this.permits += 1
+    else this.waiting()
+    this.waiting = undefined
+  }
+}
+
+const NEARLY_FULL = WINDOW * 0.9
+
+const runWhileSummarising = async (args: {
+  steps: number
+  resultChars: number
+  lagSteps: number
+}): Promise<{ highestSent: number; summaries: number; waits: number }> => {
+  const model = new LaggingModel(
+    Array.from({ length: 24 }, (_held, index) => ({ text: `summary ${index + 1}` })),
+  )
+  const sim = simOf(model)
+  appendExchange(sim)
+  const summary = sim.summary()
+  let highestSent = 0
+  let behind = 0
+  let waits = 0
+  for (let index = 0; index < args.steps; index += 1) {
+    const used = sim.tokens()
+    const opened = summary.beforeStep({ reading: { used, window: WINDOW } })
+    if (used >= NEARLY_FULL) model.finish()
+    if (await opened) {
+      waits += 1
+      behind = 0
+    }
+    const sent = sim.tokens()
+    expect(sent).toBeLessThan(WINDOW)
+    expectCarried(sim)
+    highestSent = Math.max(highestSent, sent)
+    appendStep({ sim, index, resultChars: args.resultChars, text: false })
+    if (!summary.running()) continue
+    behind += 1
+    if (behind < args.lagSteps) continue
+    model.finish()
+    await summary.wait()
+    behind = 0
+  }
+  await summary.abandon()
+  return { highestSent, summaries: sim.summaries(), waits }
+}
+
 const modelOf = (): ScriptedModel =>
   new ScriptedModel(
     Array.from({ length: 24 }, (_held, index) => ({ text: `summary ${index + 1}` })),
@@ -200,6 +269,23 @@ const run = async (args: {
 }
 
 describe('automatic summaries across a tool-only run', () => {
+  it('stays inside the window while the agent works on during each summary', async () => {
+    const result = await runWhileSummarising({ steps: 60, resultChars: 25_000, lagSteps: 2 })
+
+    expect(result.summaries).toBeGreaterThanOrEqual(3)
+    expect(result.highestSent).toBeGreaterThan(89_600)
+    expect(result.waits).toBe(0)
+  }, 60_000)
+
+  it('waits for a slow summary before the request would overflow', async () => {
+    const result = await runWhileSummarising({ steps: 60, resultChars: 25_000, lagSteps: 50 })
+
+    expect(result.summaries).toBeGreaterThanOrEqual(3)
+    expect(result.highestSent).toBeGreaterThan(89_600)
+    expect(result.highestSent).toBeLessThan(NEARLY_FULL)
+    expect(result.waits).toBeGreaterThanOrEqual(3)
+  }, 60_000)
+
   it('summarises several times and keeps the operator exchange word for word', async () => {
     const result = await run({ steps: 60, resultChars: 25_000 })
 

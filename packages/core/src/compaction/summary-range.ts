@@ -120,11 +120,10 @@ function currentRequestLines(args: {
   throughSeq: number
   carryReplySeq?: number | undefined
 }): string[] {
-  const kept = args.events.some((event) => event.seq > args.throughSeq && isOperatorMessage(event))
-  if (kept) return carriedReplyOf({ events: args.events, seq: args.carryReplySeq, lines: [] })
   const lastIndex = args.events.findLastIndex(isOperatorMessage)
   const last = args.events[lastIndex]
-  if (last === undefined || last.type !== 'user-said') return []
+  if (last === undefined || last.type !== 'user-said' || last.seq > args.throughSeq)
+    return carriedReplyOf({ events: args.events, seq: args.carryReplySeq, lines: [] })
   const start = args.events[requestStartOf({ events: args.events, index: lastIndex })]
   const reply = replyBefore({ events: args.events, seq: last.seq })
   const said = transcriptOfRange({
