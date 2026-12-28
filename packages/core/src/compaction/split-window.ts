@@ -175,14 +175,20 @@ const isTeammateMessage = (event: RecordEvent): boolean =>
   event.type === 'user-said' && saidBy(event) !== EMessageOrigin.Operator
 
 type Staged = {
-  event: RecordEvent
+  seq: number
   kind: ESplitKind
   arrived: string
   lastRequest: string
   before: string
   percent: number
   facts: SplitFacts
+  toolOnly: boolean
 }
+
+const joinLabel = (held: string, label: string): string =>
+  held === '' ? label : `${held}; ${label}`
+
+const joinText = (held: string, text: string): string => (held === '' ? text : `${held}\n${text}`)
 
 export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
   const floor = splitFloorOf(events)
@@ -197,70 +203,176 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
   let lastRequest = ''
   let before = ''
   let lastReplyAt: string | undefined
-  let replies = 0
+  let lastReplySeq = 0
   let work: SplitWork = NO_WORK
   let tasks: TaskList | undefined
+  let replied = false
+  let answered = false
   const staged: Staged[] = []
-  const reset = (): void => {
+  let open: Staged | undefined
+
+  const stage = (item: Staged): void => {
+    let at = staged.length
+    while (at > 0 && (staged[at - 1]?.seq ?? 0) > item.seq) at -= 1
+    staged.splice(at, 0, item)
+    if (item.toolOnly) return
+    open = item
     work = NO_WORK
+    replied = false
+  }
+
+  const stageOf = (args: {
+    event: RecordEvent
+    kind: ESplitKind
+    arrived: string
+    percent: number
+    toolOnly?: boolean
+  }): Staged => ({
+    seq: args.event.seq,
+    kind: args.kind,
+    arrived: args.arrived,
+    lastRequest,
+    before,
+    percent: args.percent,
+    facts: factsOf({
+      work,
+      gapMinutes: gapMinutesOf({ at: args.event.at, lastReplyAt }),
+      tasks,
+    }),
+    toolOnly: args.toolOnly === true,
+  })
+
+  const absorb = (label: string): void => {
+    if (open === undefined) return
+    open.kind = open.kind === ESplitKind.Step ? ESplitKind.Notice : open.kind
+    open.arrived = joinLabel(open.arrived, label)
+  }
+
+  const notice = (args: { event: RecordEvent; percent: number; label: string }): void => {
+    const absorbing =
+      !replied &&
+      open !== undefined &&
+      open.kind !== ESplitKind.Message &&
+      open.seq < args.event.seq
+    if (!absorbing) {
+      stage(
+        stageOf({
+          event: args.event,
+          kind: ESplitKind.Notice,
+          arrived: args.label,
+          percent: args.percent,
+        }),
+      )
+      return
+    }
+    absorb(args.label)
+  }
+
+  const wokenBy = (): string => {
+    const waking = staged.filter(
+      (point) => point.seq > lastReplySeq && point.kind === ESplitKind.Notice,
+    )
+    for (const point of waking) staged.splice(staged.indexOf(point), 1)
+    open = [...staged].reverse().find((point) => !point.toolOnly)
+    return waking.map((point) => point.arrived).join('; ')
+  }
+
+  const message = (args: { event: RecordEvent; text: string; percent: number }): void => {
+    const replaced = open?.kind === ESplitKind.Turn && !answered ? open : undefined
+    if (replaced !== undefined) staged.splice(staged.indexOf(replaced), 1)
+    const merged = replaced === undefined ? open : undefined
+    if (merged?.kind === ESplitKind.Message && !answered) {
+      merged.arrived = joinText(merged.arrived, args.text)
+      lastRequest = merged.arrived
+      return
+    }
+    stage(
+      stageOf({
+        event: args.event,
+        kind: ESplitKind.Message,
+        arrived: args.text,
+        percent: args.percent,
+      }),
+    )
+    answered = false
+    lastRequest = args.text
+  }
+
+  const turnStart = (args: { event: RecordEvent; percent: number }): void => {
+    if (open?.kind === ESplitKind.Turn && !answered) return
+    if (before === '' || !answered) return
+    const wake = wokenBy()
+    stage(
+      stageOf({
+        event: args.event,
+        kind: ESplitKind.Turn,
+        arrived: wake,
+        percent: args.percent,
+      }),
+    )
+    answered = false
+  }
+
+  const step = (args: { event: RecordEvent; percent: number }): void => {
+    stage(
+      stageOf({
+        event: args.event,
+        kind: ESplitKind.Step,
+        arrived: '',
+        percent: args.percent,
+        toolOnly: args.event.type === 'tool-called',
+      }),
+    )
+  }
+
+  const reply = (args: { event: RecordEvent; percent: number }): void => {
+    if (args.event.type !== 'assistant-said') return
+    const text = assistantReplyOf(args.event)
+    if (text === '') return
+    const continued = replied
+    if (continued) {
+      stage(
+        stageOf({ event: args.event, kind: ESplitKind.Step, arrived: '', percent: args.percent }),
+      )
+    }
+    replied = true
+    answered = true
+    before = text
+    lastReplyAt = args.event.at
+    lastReplySeq = args.event.seq
   }
 
   for (const event of window) {
     const percent = weight === 0 ? 0 : Math.round((100 * running) / weight)
-    const push = (kind: ESplitKind, arrived: string): void => {
-      const toolOnly = kind === ESplitKind.Step && event.type === 'tool-called'
-      staged.push({
-        event,
-        kind,
-        arrived,
-        lastRequest,
-        before,
-        percent,
-        facts: factsOf({
-          work,
-          gapMinutes: gapMinutesOf({ at: event.at, lastReplyAt }),
-          tasks,
-        }),
-      })
-      if (!toolOnly) reset()
-    }
     if (isOperatorMessage(event) && event.type === 'user-said') {
-      push(ESplitKind.Message, event.text)
-      lastRequest = event.text
+      message({ event, text: event.text, percent })
     } else if (event.type === 'turn-started') {
-      push(ESplitKind.Turn, '')
+      turnStart({ event, percent })
     } else if (NOTICE_TYPES.has(event.type)) {
-      push(ESplitKind.Notice, noticeLabelOf(event))
+      notice({ event, percent, label: noticeLabelOf(event) })
     } else if (isTeammateMessage(event) && event.type === 'user-said') {
-      push(ESplitKind.Notice, `a teammate sent: ${event.text}`)
+      notice({ event, percent, label: `a teammate sent: ${event.text}` })
     } else if (event.type === 'tool-called') {
-      push(ESplitKind.Step, '')
+      step({ event, percent })
+    } else if (event.type === 'assistant-said') {
+      reply({ event, percent })
     }
     work = plusWork(work, workOf(event))
     tasks = taskListOf(event) ?? tasks
-    const reply = event.type === 'assistant-said' ? assistantReplyOf(event) : ''
-    if (reply !== '') {
-      if (replies > 0) push(ESplitKind.Step, '')
-      replies += 1
-      before = reply
-      lastReplyAt = event.at
-    }
     running += eventWeightOf(event)
   }
 
   const points = staged.map((point) => ({
     label: 0,
-    seq: point.event.seq,
+    seq: point.seq,
     kind: point.kind,
     percent: point.percent,
     lastRequest: point.lastRequest,
     before: point.before,
     arrived: point.arrived,
-    next: nextReplyOf({ window, seq: point.event.seq }),
+    next: nextReplyOf({ window, seq: point.seq }),
     facts: point.facts,
-    ...(point.kind === ESplitKind.Step && point.event.type === 'tool-called'
-      ? { toolOnly: true }
-      : {}),
+    ...(point.toolOnly ? { toolOnly: true } : {}),
   }))
 
   return {

@@ -66,7 +66,7 @@ describe('splitWindowOf', () => {
     expect(second?.next).toBe('the second answer')
   })
 
-  it('marks a turn start, a notice and a progress step as their own kinds', () => {
+  it('marks a turn start, a notice and a step boundary as their own kinds', () => {
     const window = splitWindowOf(
       eventsOf([
         reply(400),
@@ -74,12 +74,12 @@ describe('splitWindowOf', () => {
         reply(400),
         noticed(),
         reply(400),
+        { type: 'assistant-said', parts: [{ type: 'text', text: 'a second reply' }] },
       ]),
     )
 
     expect(window.points.map((point) => point.kind)).toEqual([
       ESplitKind.Turn,
-      ESplitKind.Step,
       ESplitKind.Notice,
       ESplitKind.Step,
     ])
@@ -129,7 +129,7 @@ describe('splitWindowOf', () => {
       ]),
     )
 
-    expect(window.points.map((point) => point.kind)).toEqual([ESplitKind.Notice, ESplitKind.Step])
+    expect(window.points.map((point) => point.kind)).toEqual([ESplitKind.Notice])
   })
 
   it('starts the window at the tail the last summary kept, not at its own event', () => {
@@ -252,7 +252,9 @@ describe('splitWindowOf', () => {
   })
 
   it('numbers the points oldest first so a question can name one', () => {
-    const window = splitWindowOf(eventsOf([reply(400), said('one'), reply(400), said('two')]))
+    const window = splitWindowOf(
+      eventsOf([reply(400), said('one'), reply(400), reply(400), said('two')]),
+    )
 
     expect(window.points.map((point) => point.label)).toEqual([1, 2, 3])
   })
