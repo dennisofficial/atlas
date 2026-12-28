@@ -18,13 +18,9 @@ import {
 
 import { newKey, type RemoteCalls } from '../../calls/remote-calls'
 import { DaemonFileSystemPort } from '../../calls/ports/filesystem'
+import { DaemonProcessPort } from '../../calls/ports/process'
 import { pooledMap } from '../crew/pooled-map'
-import {
-  contextFilePathOf,
-  contextRemovableFrom,
-  scanContextDir,
-  type ScannedFile,
-} from './daemon-context'
+import { contextFilePathOf, scanContextDir, type ScannedFile } from './daemon-context'
 
 const WATCH_DEBOUNCE_MS = 1000
 const PRESIGN_PUT_TTL_MS = 15 * 60 * 1000
@@ -64,6 +60,7 @@ export class ContextMirror {
   private readonly args: ContextMirrorArgs
   private readonly watchId: string
   private readonly files: DaemonFileSystemPort
+  private readonly processes: DaemonProcessPort
   private readonly commits = new Sema(COMMIT_TRANSACTIONS_AT_ONCE)
   private readonly storing = new Map<string, Promise<void>>()
   private turning: Promise<void> | undefined
@@ -77,6 +74,7 @@ export class ContextMirror {
     this.args = args
     this.watchId = `context-${args.sessionId}`
     this.files = new DaemonFileSystemPort({ calls: args.remoteCalls })
+    this.processes = new DaemonProcessPort({ calls: args.remoteCalls })
   }
 
   start(): void {
@@ -144,22 +142,19 @@ export class ContextMirror {
   }
 
   private async rescanWithin(span: SpanHandle): Promise<void> {
-    const scan = await scanContextDir({ files: this.files, root: this.args.root })
+    const scan = await scanContextDir({ processes: this.processes, root: this.args.root })
     const rows = await this.args.plane.listContextFiles({ sessionId: this.args.sessionId })
     const byPath = new Map(rows.map((row) => [row.path, row]))
     const scannedPaths = new Set(scan.files.map((file) => file.path))
     const changed = scan.files.filter((file) => isStale({ file, row: byPath.get(file.path) }))
-    const removed = rows
-      .filter(
-        (row) => !scannedPaths.has(row.path) && contextRemovableFrom({ scan, path: row.path }),
-      )
-      .map((row) => row.path)
+    const gone = rows.map((row) => row.path).filter((path) => !scannedPaths.has(path))
+    const removed = scan.complete ? gone : []
     span.set({
       files: scan.files.length,
       extra: {
         'mirror.changed': changed.length,
         'mirror.removed': removed.length,
-        'mirror.capped': !scan.complete && scan.incompleteDirs.length === 0,
+        'mirror.capped': scan.capped,
       },
     })
     const published = await pooledMap({
