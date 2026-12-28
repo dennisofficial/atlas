@@ -122,6 +122,17 @@ describe('begin', () => {
     expect(result.expiresAt).toBe(row.expiresAt.toISOString())
   })
 
+  it('asks for a refresh token when the authorization server offers offline access', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedCloudServer({ db, name: 'posthog' })
+    stubFetch(discoveryFetch({ scopes: ['read'], authServerScopes: ['read', 'offline_access'] }))
+
+    const url = beginUrlOf(await gatewayOver(db).begin(cloudArgs))
+
+    expect(url.searchParams.get('scope')).toBe('read offline_access')
+  })
+
   it('pins the resource to the server url when the metadata declares none', async () => {
     const { db } = testDb()
     await seedOwner(db)

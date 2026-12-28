@@ -122,11 +122,26 @@ export const discoverAuthorizationServerMetadata = async (args: {
   })
 }
 
-export const selectScope = (args: {
+const REFRESH_TOKEN_SCOPE = 'offline_access'
+
+const resourceScopeOf = (args: {
   challengeScope?: string | undefined
   protectedResourceMetadata?: ProtectedResourceMetadata | undefined
 }): string | undefined => {
   if (args.challengeScope !== undefined && args.challengeScope !== '') return args.challengeScope
   const supported = args.protectedResourceMetadata?.scopes_supported
   return supported === undefined || supported.length === 0 ? undefined : supported.join(' ')
+}
+
+// MCP leaves this scope to the client: servers do not name it in the challenge (SEP-2207)
+// https://modelcontextprotocol.io/seps/2207-oidc-refresh-token-guidance
+export const selectScope = (args: {
+  challengeScope?: string | undefined
+  protectedResourceMetadata?: ProtectedResourceMetadata | undefined
+  authorizationServerMetadata: AuthorizationServerMetadata
+}): string | undefined => {
+  const scope = resourceScopeOf(args)
+  if (scope === undefined || scope.split(' ').includes(REFRESH_TOKEN_SCOPE)) return scope
+  const offered = args.authorizationServerMetadata.scopes_supported?.includes(REFRESH_TOKEN_SCOPE)
+  return offered === true ? `${scope} ${REFRESH_TOKEN_SCOPE}` : scope
 }
