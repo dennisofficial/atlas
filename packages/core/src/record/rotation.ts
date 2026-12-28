@@ -71,7 +71,7 @@ export function rotationProjection(args: {
   })
   if (prompts.length === 0) return { events }
   return {
-    events: [...prompts, ...events],
+    events: [...events, ...prompts],
     rotationPromptIds: new Set(prompts.map((prompt) => prompt.id)),
   }
 }
