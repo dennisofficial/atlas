@@ -203,9 +203,9 @@ script both call.
 
 ### What stays word for word
 
-Everything from the split on, the agent's last visible reply before it, and — when the range covers
-the last operator message — that message and the reply it answers, added by code to what the
-summariser reads. The operator's last message is never lost. The range ends just before the agent's
+Everything from the split on, the agent's last visible reply before it, and — when the range covers the
+reply the last operator message answers — that reply, with the operator message too when the range
+covers it, added by code to what the summariser reads. The operator's last message is never lost. The range ends just before the agent's
 last reply only when that still keeps 30% of the window's weight; a tool-only run leaves the reply
 far back, so the range ends at the split point instead and the reply is carried word for word
 beside the operator exchange, once. A split inside a long tool call moves back to the call's own
