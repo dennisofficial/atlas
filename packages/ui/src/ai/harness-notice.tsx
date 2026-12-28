@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import {
   BellIcon,
   CircleAlertIcon,
@@ -9,6 +9,7 @@ import {
 
 import { Button } from '#components/button'
 import { Trace } from '#components/trace'
+import { NoticeMarkdown } from './internal/notice-markdown'
 import { Step } from './internal/step'
 
 export enum ENoticeTone {
@@ -34,6 +35,7 @@ export interface HarnessNoticeProps {
   title: string
   tone: ENoticeTone
   body?: string
+  markdown?: ComponentType<{ children: string }> | undefined
   emptyNote?: string
   sections?: HarnessNoticeSection[]
   action?: HarnessNoticeAction | undefined
@@ -114,6 +116,7 @@ export function HarnessNotice({
   title,
   tone,
   body,
+  markdown: Markdown,
   emptyNote,
   sections,
   action,
@@ -126,7 +129,13 @@ export function HarnessNotice({
   const content =
     hasBody || hasSections ? (
       <>
-        {hasBody ? <Mono>{body}</Mono> : null}
+        {!hasBody ? null : Markdown === undefined ? (
+          <Mono>{body}</Mono>
+        ) : (
+          <NoticeMarkdown label={title}>
+            <Markdown>{body}</Markdown>
+          </NoticeMarkdown>
+        )}
         {hasSections
           ? sections.map((section) => <SectionStep key={section.id} section={section} />)
           : null}
