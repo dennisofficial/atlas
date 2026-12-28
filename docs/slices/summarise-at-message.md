@@ -188,9 +188,11 @@ pass 50,000 characters. The provider caps a request at 64k tokens, so a hard cei
 the state stays under 85,000 characters and the whole request under 165,000, about 55,000 tokens at
 three characters per token, and the text shrinks only past that — first every point, then the points
 farthest from the middle. `SPLIT_TIMEOUT_MS` is 2 s per request;
-on the 60 largest real windows a whole decision took p50 0.8 s and p95 2.2 s over 3.2 batches on
-average, with no retry needed, one classifier call answered in p95 385 ms, and the largest request
-was 27,300 tokens. Classifier off, unavailable
+on the 60 largest real windows 55 of 60 were decided by Jev and 5 fell back with `no-points` (the
+band held only tool calls), with no faults. A whole decision took p50 0.7 s and p95 3.1 s over 2.7
+batches on average, one classifier call was answered in p50 0.4 s and p95 0.5 s, the largest request
+was 130,000 characters, about 43,000 tokens at three characters per token, and the last operator
+message and the last reply before the split were kept every time. Classifier off, unavailable
 or failing: the point nearest 50% of the highest kind present. A tool call is never split from its result. The whole decision — which points
 to ask about, the state, the batches, the retry, the fallback with its reason — is
 `decideSplit` in `packages/core/src/compaction/split-decision.ts`, which the host and the replay
