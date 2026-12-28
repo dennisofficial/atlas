@@ -72,9 +72,11 @@ const largestStateLimit = (points: readonly SplitPoint[]): number | undefined =>
 export function splitStateOf(points: readonly SplitPoint[]): string {
   if (points.length === 0) return STATE_HEAD
   const askedLabels = new Set(bandPointsOf(points).map((point) => point.label))
-  const droppable = points
-    .filter((point) => !askedLabels.has(point.label))
-    .sort((left, right) => distanceFromMiddle(right.percent) - distanceFromMiddle(left.percent))
+  const droppable = [...points].sort((left, right) => {
+    const asked = Number(askedLabels.has(left.label)) - Number(askedLabels.has(right.label))
+    if (asked !== 0) return asked
+    return distanceFromMiddle(right.percent) - distanceFromMiddle(left.percent)
+  })
   const keptAfter = (dropCount: number): readonly SplitPoint[] => {
     const dropped = new Set(droppable.slice(0, dropCount).map((point) => point.label))
     return points.filter((point) => !dropped.has(point.label))

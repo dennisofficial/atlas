@@ -105,6 +105,17 @@ describe('a full split request', () => {
     expect(band.every((point) => state.includes(`[${point.label}]`))).toBe(true)
   })
 
+  it('drops band points from the outline when the band alone will not fit', () => {
+    const points = Array.from({ length: 3_000 }, (_, index) =>
+      point({ seq: index + 1, label: index + 1, kind: ESplitKind.Step }),
+    )
+
+    const state = splitStateOf(points)
+
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect([...state.matchAll(/^\[\d+\]$/gm)].length).toBeLessThan(3_000)
+  })
+
   it('keeps the outline out of the questions and the whole request under 150k characters', () => {
     const points = many()
       .filter((point) => point.percent === 50)
