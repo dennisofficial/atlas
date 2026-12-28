@@ -1,4 +1,4 @@
-import { EInputKind } from '@dltech/atlas-core'
+import { EInputKind, EMcpTaskLinkAction, EMcpTaskStatus } from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
 import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
@@ -85,6 +85,16 @@ export const queuedSinceColumn = (args: DigestViewScope) =>
     queuedSince: 'pg/text@1',
   })
 
+export const openLinkSessionsColumn = (args: DigestViewScope) =>
+  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(DISTINCT m."sessionId"), '[]'::jsonb)::text
+    FROM "public"."McpTask" m
+    WHERE m."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))
+      AND m."endedAt" IS NULL AND m."status" = ${EMcpTaskStatus.InputRequired}
+      AND m."link" IS NOT NULL
+      AND NOT coalesce(m."linkAnswer" @> jsonb_build_object(
+        'key', m."link" -> 'key', 'action', ${EMcpTaskLinkAction.Decline}::text), false))
+    AS "openLinkSessionIds"`.returnsRow({ openLinkSessionIds: 'pg/text@1' })
+
 const branchesColumn = (args: DigestViewScope) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'sessionId', b."sessionId", 'headRepo', b."headRepo", 'branch', b."branch",
@@ -149,6 +159,7 @@ export const digestFactsCodecs = {
   threads: 'pg/text@1',
   leases: 'pg/text@1',
   liveSessionIds: 'pg/text@1',
+  openLinkSessionIds: 'pg/text@1',
   queuedSince: 'pg/text@1',
   branches: 'pg/text@1',
   subscriptions: 'pg/text@1',
@@ -159,6 +170,7 @@ export const digestFactsColumns = (args: DigestViewScope & { threads: string }) 
   args.tx.raw.sql`${threadsOfIdsColumn(args)},
       ${leasesColumn(args)},
       ${liveSessionsColumn(args)},
+      ${openLinkSessionsColumn(args)},
       ${queuedSinceColumn(args)},
       ${branchesColumn(args)},
       ${subscriptionsColumn(args)},

@@ -1,0 +1,106 @@
+[
+  {
+    "id": "column.public.McpTask.link",
+    "label": "Add column \"link\" to \"McpTask\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "link",
+        "table": "McpTask"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"link\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpTask",
+          "link"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"link\"",
+        "sql": "ALTER TABLE \"public\".\"McpTask\" ADD COLUMN \"link\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"link\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpTask",
+          "link"
+        ]
+      },
+      {
+        "description": "verify column \"link\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "McpTask",
+          "link",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.McpTask.linkAnswer",
+    "label": "Add column \"linkAnswer\" to \"McpTask\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "linkAnswer",
+        "table": "McpTask"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"linkAnswer\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpTask",
+          "linkAnswer"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"linkAnswer\"",
+        "sql": "ALTER TABLE \"public\".\"McpTask\" ADD COLUMN \"linkAnswer\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"linkAnswer\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpTask",
+          "linkAnswer"
+        ]
+      },
+      {
+        "description": "verify column \"linkAnswer\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "McpTask",
+          "linkAnswer",
+          "jsonb"
+        ]
+      }
+    ]
+  }
+]

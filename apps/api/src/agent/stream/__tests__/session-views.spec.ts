@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { EMcpTaskStatus, ESessionStatus } from '@dltech/atlas-core'
 import { parseServerMessage } from '@dltech/atlas-protocol'
 
 import { VIEW_COALESCE_MS } from '../session-views'
@@ -196,6 +196,37 @@ describe('session view', () => {
     expect(keysOf('new')).toContain('mcpTasks')
     expect(keysOf('installed')).toContain('subscriptions')
     expect(keysOf('installed')).not.toContain('mcpTasks')
+  })
+
+  it('puts the link in the message for a client that cannot show it', async () => {
+    await rig.seed({ events: 1 })
+    const { task } = await rig.plane.startMcpTask({
+      sessionId: SESSION,
+      threadId: THREAD,
+      toolCallId: 'call-1',
+      server: 'hosts',
+      serverUrl: 'https://hosts.example.com/mcp',
+      tool: 'create_node',
+      serverTaskId: 'server-task-1',
+      discover: {},
+      pollIntervalMs: 2_000,
+    })
+    await rig.plane.claimMcpTasks({ owner: 'a', leaseMs: 60_000, limit: 1 })
+    const url = 'https://hosts.example.com/go/abc'
+    await rig.plane.updateMcpTask({
+      id: task.id,
+      leaseOwner: 'a',
+      status: EMcpTaskStatus.InputRequired,
+      link: { key: 'approval', url, message: 'Approve the node' },
+    })
+    await rig.subscribe({ session: rig.open('user-a', 6), id: 'new' })
+    await rig.subscribe({ session: rig.open('user-a', 5), id: 'installed' })
+    await rig.settled()
+    const taskOf = (id: string) => views().findLast((frame) => frame.id === id)?.value.mcpTasks?.[0]
+
+    expect(taskOf('new')?.link).toMatchObject({ url, opened: false })
+    expect(taskOf('installed')).not.toHaveProperty('link')
+    expect(taskOf('installed')?.statusMessage).toBe(`Approve the node ${url}`)
   })
 
   const prompts = () =>

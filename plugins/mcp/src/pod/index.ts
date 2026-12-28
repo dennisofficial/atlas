@@ -47,11 +47,10 @@ export {
   MCP_TASK_CHECK_TIMEOUT_MS,
   MCP_TASK_PROTOCOL,
   modernCallOf,
-  modernCancelOf,
   modernPlainCallOf,
   modernServerOf,
-  modernTaskOf,
 } from './modern'
+export { modernAnswerOf, modernCancelOf, modernTaskOf } from './modern-task'
 export { isUnknownTask } from './task-answer'
 export { HttpClient } from './http'
 export { ProxyClient } from './proxy'

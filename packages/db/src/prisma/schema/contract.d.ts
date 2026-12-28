@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'1e259707e6020c61ba1c07f5fd30b7498b692cf3b21dbb13964e9eade1ac80de'>;
+  StorageHashBase<'ad748210d1474b56d07b2c4cc6886619cf0e5d8e1d8e6031f4a07407060edce1'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -852,6 +852,8 @@ export namespace Models {
     id: FieldOutputTypes['public']['McpTask']['id'];
     leaseOwner: FieldOutputTypes['public']['McpTask']['leaseOwner'];
     leaseUntil: FieldOutputTypes['public']['McpTask']['leaseUntil'];
+    link: FieldOutputTypes['public']['McpTask']['link'];
+    linkAnswer: FieldOutputTypes['public']['McpTask']['linkAnswer'];
     nextPollAt: FieldOutputTypes['public']['McpTask']['nextPollAt'];
     outcome: FieldOutputTypes['public']['McpTask']['outcome'];
     pollIntervalMs: FieldOutputTypes['public']['McpTask']['pollIntervalMs'];
@@ -5435,6 +5437,18 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: true;
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly link: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly linkAnswer: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly nextPollAt: {
@@ -12562,6 +12576,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly link: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly linkAnswer: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly nextPollAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -12642,6 +12664,8 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly leaseOwner: { readonly column: 'leaseOwner' };
                 readonly leaseUntil: { readonly column: 'leaseUntil' };
+                readonly link: { readonly column: 'link' };
+                readonly linkAnswer: { readonly column: 'linkAnswer' };
                 readonly nextPollAt: { readonly column: 'nextPollAt' };
                 readonly outcome: { readonly column: 'outcome' };
                 readonly pollIntervalMs: { readonly column: 'pollIntervalMs' };

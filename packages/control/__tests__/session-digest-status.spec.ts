@@ -113,6 +113,7 @@ const txOf = (): ControlTx =>
       views: [],
       leases: [],
       liveSessionIds: new Set<string>(),
+      openLinkSessionIds: new Set<string>(),
       queuedSince: new Map<string, string>(),
       pullRequests: [],
     }),
@@ -124,11 +125,18 @@ describe('the status the session list derives', () => {
     const starting = digestStatusOf({
       state,
       live: true,
+      openLink: false,
       queuedSince: null,
       podStarting: true,
       now: AT,
     })
-    const settledPod = digestStatusOf({ state, live: true, queuedSince: null, now: AT })
+    const settledPod = digestStatusOf({
+      state,
+      live: true,
+      openLink: false,
+      queuedSince: null,
+      now: AT,
+    })
 
     expect(starting.state).toBe(ESessionStatus.WaitingForSandbox)
     expect(settledPod.state).toBe(ESessionStatus.RunningTool)

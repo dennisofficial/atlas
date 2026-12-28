@@ -167,6 +167,16 @@ export function useChatKeys(args: {
       if (replace.handleKey(key)) return true
       if (operator.state !== null) return operator.handleKey(key)
       if (menu.handleKey(key)) return true
+      if (
+        menu.state === null &&
+        rewind.state === null &&
+        chatPressHandled({
+          press: key,
+          bindings: panes.tasks.links.keys.snapshot(),
+          match: chordMatches,
+        })
+      )
+        return true
       if (args.footerStrip.handleEnter()) return true
       if (args.speech.handleKey(key)) return true
       if (composer.handleKey(key)) return true

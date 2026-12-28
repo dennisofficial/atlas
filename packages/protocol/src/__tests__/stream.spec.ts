@@ -27,7 +27,7 @@ const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 
 describe('stream constants', () => {
   it('pins the protocol version, limits and close codes', () => {
-    expect(STREAM_PROTOCOL_VERSION).toBe(5)
+    expect(STREAM_PROTOCOL_VERSION).toBe(6)
     expect(STREAM_SESSION_VIEW_VERSION).toBe(2)
     expect(STREAM_PROMPTS_VERSION).toBe(4)
     expect(STREAM_MCP_TASKS_VERSION).toBe(5)

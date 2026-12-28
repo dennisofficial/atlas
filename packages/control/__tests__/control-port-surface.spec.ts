@@ -128,6 +128,7 @@ const MCP_TASK_METHODS = [
   'endSessionMcpTasks',
   'releaseMcpTasks',
   'requestMcpTaskCancel',
+  'answerMcpTaskLink',
   'nextMcpTaskPollAt',
 ] as const
 

@@ -17,6 +17,7 @@ import {
   digestFactsColumns,
   liveSessionsColumn,
   markReadFactsColumn,
+  openLinkSessionsColumn,
   queuedSinceColumn,
   scopeOfSessions,
   stateForDigestColumn,
@@ -100,6 +101,7 @@ const emptyRows = (): DigestViewRows => ({
   views: [],
   leases: [],
   liveSessionIds: new Set(),
+  openLinkSessionIds: new Set(),
   queuedSince: new Map(),
   pullRequests: [],
 })
@@ -117,7 +119,7 @@ const queuedOf = (rows: string): Map<string, string> =>
       .map((entry) => [entry.sessionId, entry.postedAt]),
   )
 
-const liveOf = (rows: string): Set<string> => new Set(z.array(z.string()).parse(JSON.parse(rows)))
+const idSetOf = (rows: string): Set<string> => new Set(z.array(z.string()).parse(JSON.parse(rows)))
 
 const rowsOf = (args: {
   columns: Record<keyof typeof digestFactsCodecs, string>
@@ -131,7 +133,8 @@ const rowsOf = (args: {
     threads: threadsOf(rows.threads),
     views: args.views,
     leases: z.array(leaseSchema).parse(JSON.parse(rows.leases)),
-    liveSessionIds: liveOf(rows.liveSessionIds),
+    liveSessionIds: idSetOf(rows.liveSessionIds),
+    openLinkSessionIds: idSetOf(rows.openLinkSessionIds),
     queuedSince: queuedOf(rows.queuedSince),
     pullRequests: trackedPullRequestsOf({ branches, subscriptions, states: prStates }),
   }
@@ -187,12 +190,14 @@ export const readMarkReadViewsIn = async (params: {
       ${threadsOfSessionsColumn(scope)},
       ${viewsColumn(scope)},
       ${liveSessionsColumn(scope)},
+      ${openLinkSessionsColumn(scope)},
       ${queuedSinceColumn(scope)},
       ${markReadFactsColumn({ tx: params.tx, sessionId: params.sessionId })}`
       .returnsRow({
         threads: 'pg/text@1',
         views: 'pg/text@1',
         liveSessionIds: 'pg/text@1',
+        openLinkSessionIds: 'pg/text@1',
         queuedSince: 'pg/text@1',
         facts: { codecId: 'pg/text@1', nullable: true },
       })
@@ -208,7 +213,8 @@ export const readMarkReadViewsIn = async (params: {
     },
     thread: threadsOf(row.threads)[0],
     view: viewsOf(row.views)[0],
-    live: liveOf(row.liveSessionIds).has(params.sessionId),
+    live: idSetOf(row.liveSessionIds).has(params.sessionId),
+    openLink: idSetOf(row.openLinkSessionIds).has(params.sessionId),
     queuedSince: queuedOf(row.queuedSince).get(params.sessionId) ?? null,
   }
 }

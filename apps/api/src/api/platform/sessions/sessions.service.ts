@@ -28,6 +28,7 @@ import {
   INBOX_KIND_WAKE_RETRY,
   startHoldUntil,
   type Attachment,
+  type EMcpTaskLinkAction,
 } from '@dltech/atlas-core'
 import { MediaStore } from '@dltech/atlas-media'
 import type { ProductAnalytics, TracePort } from '@dltech/atlas-observability'
@@ -48,6 +49,7 @@ import {
   type SessionMessageDraft,
   type SessionRetryOutput,
   type SessionStatusOutput,
+  type SessionAnswerMcpTaskOutput,
   type SessionStopMcpTaskOutput,
   type SessionStopOutput,
   type SessionSubscribeOutput,
@@ -407,7 +409,11 @@ export class SessionsService {
         momentSeq,
       })
       this.background.keepAlive(
-        this.dispatchClear({ userId: args.userId, sessionId: args.sessionId, momentSeq }),
+        this.dispatchClear({
+          userId: args.userId,
+          sessionId: args.sessionId,
+          idempotencyKey: notifyClearIdempotencyKey({ sessionId: args.sessionId, momentSeq }),
+        }),
       )
     }
     return { readSeq }
@@ -437,13 +443,13 @@ export class SessionsService {
   private async dispatchClear(args: {
     userId: string
     sessionId: string
-    momentSeq: number
+    idempotencyKey: string
   }): Promise<void> {
     try {
       await this.dispatcher.dispatch({
         task: notifyClearTaskContract,
         payload: { userId: args.userId, sessionId: args.sessionId },
-        idempotencyKey: notifyClearIdempotencyKey(args),
+        idempotencyKey: args.idempotencyKey,
       })
     } catch (failure) {
       this.logger.warn(
@@ -585,6 +591,33 @@ export class SessionsService {
     })
     if (stopped.stopped) ringMcpTasks()
     return stopped
+  }
+
+  async answerMcpTask(args: {
+    userId: string
+    sessionId: string
+    taskId: string
+    key: string
+    action: EMcpTaskLinkAction
+  }): Promise<SessionAnswerMcpTaskOutput> {
+    await this.requireOwnedSession(args)
+    const answered = await this.plane.answerMcpTaskLink({
+      sessionId: args.sessionId,
+      taskId: args.taskId,
+      key: args.key,
+      action: args.action,
+    })
+    if (answered.answered) {
+      ringMcpTasks()
+      this.background.keepAlive(
+        this.dispatchClear({
+          userId: args.userId,
+          sessionId: args.sessionId,
+          idempotencyKey: `notify-clear:mcp-task-link:${args.taskId}:${args.key}`,
+        }),
+      )
+    }
+    return answered
   }
 
   async wake(args: { userId: string; sessionId: string }): Promise<SessionWakeOutput> {

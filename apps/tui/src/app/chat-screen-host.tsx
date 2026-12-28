@@ -273,7 +273,6 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         onReconnect={wake.handleWake}
         menu={menu}
         rewind={rewind}
-        onMenuSelect={menu.handleSelectRow}
         sidebar={sidebarOpen ? panes.sidebar : null}
         sidebarRoot={panes.panes.repo ?? props.cwd}
         clientVersion={props.clientVersion}

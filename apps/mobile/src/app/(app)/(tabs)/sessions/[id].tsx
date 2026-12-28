@@ -27,6 +27,7 @@ import { StaleCard } from '../../../../thread/composer/stale-card'
 import { BlockingStatus } from '../../../../thread/components/blocking-status'
 import { useAttachments } from '../../../../thread/composer/use-attachments'
 import { usePlanUsage } from '../../../../thread/composer/use-plan-usage'
+import { McpTaskLinkDock } from '../../../../thread/components/mcp-task-link-dock'
 import { OperatorRequestDock } from '../../../../thread/components/operator-request-card'
 import { RunFailureCard } from '../../../../thread/components/run-failure-card'
 import { StartFailedCard } from '../../../../thread/components/start-failed-card'
@@ -85,7 +86,6 @@ export default function SessionScreen() {
     () => [...session.rows, ...session.stagedRows],
     [session.rows, session.stagedRows],
   )
-
   const queuedTurns = useMemo(
     () => ({
       queued: session.queued,
@@ -191,6 +191,7 @@ export default function SessionScreen() {
                   </View>
                 )}
                 <OperatorRequestDock operator={session.operator} />
+                <McpTaskLinkDock sessionId={id} tasks={session.view?.mcpTasks} />
                 {session.stale ? (
                   <View style={styles.operator}>
                     <StaleCard />

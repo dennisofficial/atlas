@@ -1,4 +1,10 @@
-import type { EMcpTaskOutcome, EMcpTaskStatus, JsonValue } from '@dltech/atlas-core'
+import type {
+  EMcpTaskOutcome,
+  EMcpTaskStatus,
+  JsonValue,
+  McpTaskLink,
+  McpTaskLinkAnswer,
+} from '@dltech/atlas-core'
 
 export type McpTaskRow = {
   id: string
@@ -12,6 +18,8 @@ export type McpTaskRow = {
   discover: JsonValue | null
   status: EMcpTaskStatus
   statusMessage: string | null
+  link: McpTaskLink | null
+  linkAnswer: McpTaskLinkAnswer | null
   startedAt: string
   pollIntervalMs: number
   nextPollAt: string
@@ -25,7 +33,15 @@ export type McpTaskRow = {
 
 export type McpTaskDraft = Omit<
   McpTaskRow,
-  'id' | 'leaseOwner' | 'leaseUntil' | 'unknownSince' | 'cancelPending' | 'endedAt' | 'outcome'
+  | 'id'
+  | 'link'
+  | 'linkAnswer'
+  | 'leaseOwner'
+  | 'leaseUntil'
+  | 'unknownSince'
+  | 'cancelPending'
+  | 'endedAt'
+  | 'outcome'
 >
 
 export type McpTaskUpdate = {
@@ -33,8 +49,11 @@ export type McpTaskUpdate = {
   leaseOwner: string
   status?: EMcpTaskStatus | undefined
   statusMessage?: string | null | undefined
+  link?: McpTaskLink | undefined
+  linkAnswer?: McpTaskLinkAnswer | undefined
   pollIntervalMs?: number | undefined
   nextPollAt?: string | undefined
+  claimedPollAt?: string | undefined
   unknownSince?: string | null | undefined
   cancelPending?: boolean | undefined
   releaseLease?: boolean | undefined
@@ -69,5 +88,6 @@ export interface McpTaskTx {
   }): Promise<McpTaskRow[]>
   releaseMcpTasks(owner: string): Promise<void>
   requestMcpTaskCancel(params: { id: string; at: string }): Promise<void>
+  answerMcpTaskLink(params: { id: string; answer: McpTaskLinkAnswer; at: string }): Promise<void>
   nextMcpTaskPollAt(now: string): Promise<string | undefined>
 }

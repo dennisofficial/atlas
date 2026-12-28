@@ -1,12 +1,8 @@
-import { writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import { EMcpTaskEndReason, EMcpTaskOutcome } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
 import { MCP_TASK_LEASE_MS } from '../../mcp-tasks/poller'
-import type { HostKnobs, HostProcess, ReadEvent } from '../../testing/fault-rig'
+import type { HostProcess } from '../../testing/fault-rig'
 import {
   describeHandoff,
   EHandoffFault,
@@ -16,35 +12,15 @@ import {
 } from '../../testing/handoff-suite'
 import { recordedRequestsOf, type RecordedModelRequest } from '../../testing/model-requests'
 import { TASK_ANSWER, TASK_SERVER, TASK_TOOL, taskServerOf } from './mcp-task-server'
+import { openTasksOf, rowsOf, startTaskTurn, taskTurnKnobsOf } from './mcp-task-turn'
 
 process.env.ATLAS_API_ORIGIN ??= 'http://127.0.0.1:3400'
 
-const TOOL = `mcp__${TASK_SERVER}__${TASK_TOOL}`
-const MCP_SERVERS_FILE = 'cloud-mcp-servers.json'
-const RUN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-const REQUESTS = join(tmpdir(), `atlas-mcp-task-requests-${RUN}.jsonl`)
-const KNOBS: HostKnobs = {
-  plugins: true,
-  drainCapMs: 1_000,
-  mcpServersFile: MCP_SERVERS_FILE,
-  modelRequestsFile: REQUESTS,
-}
+const KNOBS = taskTurnKnobsOf('mcp-task')
+const REQUESTS = KNOBS.modelRequestsFile
 const TASK_END_WAIT_MS = 45_000
 
 const tagOf = (name: string): string => `<${name}>`
-
-const rowsOf = async (args: { ctx: HandoffContext; type: string }): Promise<readonly ReadEvent[]> =>
-  (await args.ctx.record()).filter((row) => row.type === args.type)
-
-const openTasksOf = async (ctx: HandoffContext) =>
-  await ctx.rig.plane.listMcpTasks({ sessionId: ctx.sessionId })
-
-const snapshotsOf = async (ctx: HandoffContext): Promise<number> =>
-  (await ctx.record()).filter((row) => {
-    if (row.type !== 'resource-loaded') return false
-    const loaded = row.event as { resource?: string; fingerprint?: string }
-    return loaded.resource === 'mcp-tools' && loaded.fingerprint !== undefined
-  }).length
 
 const foldedOf = (text: string): string =>
   text.replaceAll('&lt;', '<').replaceAll('\\"', '"').replace(/\s+/g, ' ')
@@ -93,64 +69,21 @@ const createdTaskIdOf = (): string => {
 const startTask = async (ctx: HandoffContext): Promise<HostProcess> => {
   const server = taskServerOf()
   server.reset()
-  writeFileSync(REQUESTS, '')
-  writeFileSync(
-    ctx.path(MCP_SERVERS_FILE),
-    `${JSON.stringify([
-      { source: 'user', spec: { name: TASK_SERVER, transport: { kind: 'http', url: server.url } } },
-    ])}\n`,
-  )
-  const ready = ctx.gate('ready')
-  const hostA = await ctx.rig.spawnHost({
-    label: 'host-a',
-    daemonUrl: ctx.daemon.url,
-    workspace: ctx.workspace,
+  return await startTaskTurn({
+    ctx,
     knobs: KNOBS,
-    scripts: {
-      [ctx.sessionId]: [
-        {
-          calls: [
-            {
-              callId: 'c1',
-              name: 'bash',
-              input: { description: 'wait for the tool list', command: `cat '${ready}'` },
-            },
-          ],
-        },
-        { calls: [{ callId: 'c2', name: TOOL, input: {} }] },
-        { text: 'the docs index is running as a task' },
-      ],
+    server: TASK_SERVER,
+    url: server.url,
+    tool: TASK_TOOL,
+    inFlight: async () => {
+      const before = server.checks
+      server.holdChecks()
+      await waitUntil({
+        what: 'host A to have a check in flight',
+        check: async () => server.checks > before,
+      })
     },
   })
-  await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 30_000 })
-  try {
-    await waitUntil({
-      what: 'the MCP tool snapshot to load',
-      check: async () => (await snapshotsOf(ctx)) >= 1,
-      timeoutMs: POD_EFFECT_WAIT_MS,
-    })
-    await ctx.release('ready')
-    await waitUntil({
-      what: 'the open task row',
-      check: async () => (await openTasksOf(ctx)).length === 1,
-      timeoutMs: POD_EFFECT_WAIT_MS,
-    })
-    await waitUntil({
-      what: 'the turn that started the task to end',
-      check: async () => (await rowsOf({ ctx, type: 'turn-ended' })).length === 1,
-      timeoutMs: POD_EFFECT_WAIT_MS,
-    })
-    const before = server.checks
-    server.holdChecks()
-    await waitUntil({
-      what: 'host A to have a check in flight',
-      check: async () => server.checks > before,
-    })
-    return hostA
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`${message}\nhostA logs:\n${hostA.logs().join('\n')}`)
-  }
 }
 
 const scenarioOf = (args: { name: string }): void =>

@@ -26,6 +26,7 @@ export type MarkReadViews = {
   thread: ThreadRow | undefined
   view: SessionViewRow | undefined
   live: boolean
+  openLink: boolean
   queuedSince: string | null
 }
 

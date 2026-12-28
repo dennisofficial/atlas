@@ -81,6 +81,7 @@ export const readSessionViewIn = async (args: {
     queuedSince: queuedSinceOfInbox(inbox),
     eventSchema: args.eventSchema,
   })
+  const mcpTasks = await mcpTasksOf({ tx, sessionId })
   return {
     at: state.at,
     value: {
@@ -96,10 +97,11 @@ export const readSessionViewIn = async (args: {
           eventSchema: args.eventSchema,
         }),
         session: await tx.readSession({ sessionId }),
+        openLink: mcpTasks.some((task) => task.link !== undefined),
       }),
       pullRequests: await trackedPullRequestsOf({ tx, sessionId }),
       subscriptions: await listSubscriptionsIn({ tx, sessionId }),
-      mcpTasks: await mcpTasksOf({ tx, sessionId }),
+      mcpTasks,
     },
   }
 }

@@ -26,6 +26,7 @@ export type DigestViewRows = {
   views: SessionViewRow[]
   leases: Lease[]
   liveSessionIds: ReadonlySet<string>
+  openLinkSessionIds: ReadonlySet<string>
   queuedSince: ReadonlyMap<string, string>
   pullRequests: TrackedPullRequestRow[]
 }

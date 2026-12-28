@@ -70,6 +70,7 @@ const podOf = (args: { session: ControlSessionRow | undefined; live?: LiveView }
     inbox: [],
     running: [],
     session: args.session,
+    openLink: false,
   }).pod
 
 describe('the pod power phase in the session view', () => {
@@ -116,6 +117,7 @@ describe('the pod power phase in the session view', () => {
       inbox: [],
       running: [],
       session: row,
+      openLink: false,
     })
 
     expect(output.pod?.power).toEqual({ phase: EPodPowerPhase.Starting, since: AT })

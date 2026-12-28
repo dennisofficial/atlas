@@ -1,9 +1,13 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { ERepoTracking, pollingNoticeOf } from '@dltech/atlas-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, createElement, type ReactNode, useState } from 'react'
+import { act, useState } from 'react'
 
-import { reactNativeMock } from '../../thread/__tests__/react-native-mock'
+import {
+  lucideNativeMock,
+  reactNativeMock,
+  uiNativeMock,
+} from '../../thread/__tests__/react-native-mock'
 
 const appStateListeners = new Set<(state: string) => void>()
 
@@ -20,38 +24,10 @@ mock.module('react-native', () => ({
     },
     currentState: 'active',
   },
-  Pressable: ({
-    accessibilityLabel,
-    onPress,
-    children,
-  }: {
-    accessibilityLabel?: string
-    onPress?: () => void
-    children?: ReactNode
-  }) =>
-    createElement(
-      'button',
-      { 'aria-label': accessibilityLabel, onClick: onPress, type: 'button' },
-      children,
-    ),
 }))
 
-mock.module('@dltech/atlas-ui-native', () => ({
-  EFontWeight: { Medium: 'medium' },
-  ETextRole: { Xs: 'xs' },
-  ETextTone: { Muted: 'muted' },
-  Icon: () => null,
-  Spinner: () => null,
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
-  useTheme: () => ({ foreground: '#e5e5e5', mutedForeground: '#8a8a8a', warning: '#c9a227' }),
-  withAlpha: () => 'transparent',
-}))
-
-mock.module('lucide-react-native', () => ({
-  ArrowUpRight: () => null,
-  ClockArrowDown: () => null,
-  X: () => null,
-}))
+mock.module('@dltech/atlas-ui-native', uiNativeMock)
+mock.module('lucide-react-native', lucideNativeMock)
 
 const opened: string[] = []
 mock.module('expo-web-browser', () => ({

@@ -2,6 +2,7 @@ import {
   AGENT37_POD_SHAPES,
   podPowerOf,
   podSizingOf,
+  statusWithOpenLink,
   type InboxEntry,
   type PendingInputsState,
   type PodShape,
@@ -110,11 +111,12 @@ export const statusOutputOf = (args: {
   inbox: readonly InboxEntry[]
   running: readonly SessionCommandRow[]
   session: ControlSessionRow | undefined
+  openLink: boolean
 }): SessionStatusOutput => {
   const { live } = args
   const sandbox = sandboxOf(args.session)
   const pod = podWithPowerOf({ session: args.session, sandbox })
-  const { status } = live.value
+  const status = statusWithOpenLink({ status: live.value.status, openLink: args.openLink })
   const queued = queuedRowsOf({ pending: args.pending, inbox: args.inbox })
   const commands = [...args.running, ...commandsOf(args.pending)]
   return {

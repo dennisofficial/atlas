@@ -363,10 +363,11 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Follow an MCP task
 
-- `EMcpTaskStatus`, `EMcpTaskOutcome` and `EMcpTaskEndReason`: the states a server-side task and its ending take. A task that asks for input ends as `failed`. A task that expires, or whose server is gone, ends as `unknown`.
-- `decideMcpTaskCheck({ task, nowMs, startedAtMs, unknownSinceMs, server })`: the one decision after a poll — wait with a cadence and a status message, or end with an outcome and a reason. `McpTaskCheck` is `{ kind: 'wait' }` or `{ kind: 'end' }`.
+- `EMcpTaskStatus`, `EMcpTaskOutcome` and `EMcpTaskEndReason`: the states a server-side task and its ending take. A task that asks for input other than a link ends as `failed`. A task that expires, or whose server is gone, ends as `unknown`.
+- `decideMcpTaskCheck({ task, nowMs, startedAtMs, unknownSinceMs, server })`: the one decision after a poll — wait with a cadence, a status message and the `link` the task asks for, or end with an outcome and a reason. `McpTaskCheck` is `{ kind: 'wait' }` or `{ kind: 'end' }`.
 - `mcpTaskPollIntervalOf(ms)`, `MCP_TASK_POLL_MIN_MS` (1 s), `MCP_TASK_POLL_MAX_MS` (30 s), `MCP_TASK_POLL_DEFAULT_MS` (2 s), `MCP_TASK_POLL_BACKOFF_MS` (30 s), `MCP_TASK_UNKNOWN_GRACE_MS` (5 min) and `MCP_TASK_MAX_OPEN_MS` (7 days): the cadence and the limits.
 - `mcpTaskAnswerSchema`, `McpTaskAnswer`: one `tasks/get` answer. Only `taskId` and `status` are required.
+- `mcpTaskLinkOf(inputRequests)`: the `McpTaskLink` of a single URL elicitation, or `undefined` for a form, a URL that is not plain `https`, or more than one request. `McpTaskLinkAnswer` is the operator's `EMcpTaskLinkAction` for one key. `openMcpTaskLinkOf({ status, link, answer })` gives the link that still waits, `mcpTaskLinkAnswerOf({ link, answer })` the answer that belongs to it, and `statusWithOpenLink({ status, openLink })` turns a quiet session into `waiting-for-operator`.
 - `mcpTaskServerTextOf({ answer, resultText })`: the text the server itself supplied when a task ends — its result, its error message or its question.
 - The `mcp-task-ended` event body: its `text` comes from the server and may be empty. The model reads Atlas's own notice in the system lane, and the server's `text` in an untrusted envelope for `mcp:<server>`.
 

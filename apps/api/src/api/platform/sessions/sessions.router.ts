@@ -50,6 +50,8 @@ import {
   sessionStatusInputSchema,
   sessionStatusOutputSchema,
   sessionStopInputSchema,
+  sessionAnswerMcpTaskInputSchema,
+  sessionAnswerMcpTaskOutputSchema,
   sessionStopMcpTaskInputSchema,
   sessionStopMcpTaskOutputSchema,
   sessionStopOutputSchema,
@@ -93,6 +95,8 @@ import {
   type SessionStatusInput,
   type SessionStatusOutput,
   type SessionStopInput,
+  type SessionAnswerMcpTaskInput,
+  type SessionAnswerMcpTaskOutput,
   type SessionStopMcpTaskInput,
   type SessionStopMcpTaskOutput,
   type SessionStopOutput,
@@ -221,6 +225,14 @@ export class SessionsRouter {
       sessionId: input.sessionId,
       taskId: input.taskId,
     })
+  }
+
+  @Mutation({ input: sessionAnswerMcpTaskInputSchema, output: sessionAnswerMcpTaskOutputSchema })
+  answerMcpTask(
+    @Input() input: SessionAnswerMcpTaskInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<SessionAnswerMcpTaskOutput> {
+    return this.sessions.answerMcpTask({ userId: ctx.auth.userId, ...input })
   }
 
   @Mutation({ input: sessionCommandInputSchema, output: sessionCommandOutputSchema })

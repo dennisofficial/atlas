@@ -34,7 +34,8 @@ operator can see and stop an open task.
    is kept for the next one), stops claiming on shutdown, waits for the checks in flight and releases
    its leases. An idle fleet costs one indexed query per 20 s per instance. One check is bounded by
    `MCP_TASK_CHECK_TIMEOUT_MS` (15 s) per server request, well under the lease.
-5. **The check.** `checkMcpTask` (`check.ts`, split into `check-write.ts` and `check-cancel.ts`)
+5. **The check.** `checkMcpTask` (`check.ts`, split into `check-write.ts`, `check-cancel.ts` and
+   `check-link.ts`)
    resolves the server entry and the token by session id at each check, never from the row. A token
    that is `unavailable` or `refused` keeps the task open with the reason. A `sign-in` token is not a
    refusal: the check goes out with no bearer, exactly as a live call does, so a header-authenticated
@@ -42,8 +43,11 @@ operator can see and stop an open task.
    `pollIntervalMs` (1–30 s, default 2 s), backs off to 30 s after a failure, and keeps network
    errors, 5xx and a needed sign-in as a status message on an open task. A removed server, a changed
    URL, an unknown task for 5 minutes and an open task at 7 days end as `unknown`; `input_required`
-   ends as failed with the server's question and a `tasks/cancel`. The 7-day limit is checked before
-   the network attempt, so a task that only ever fails still ends.
+   with a link keeps the task open (see "A task that asks for a page"), and any other
+   `input_required` ends as failed with the server's question and a `tasks/cancel`. The 7-day limit is checked before
+   the network attempt, so a task that only ever fails still ends. A server may deliver a result once
+   (Cubix does this for a one-time secret), so a failed save of the ending is tried again for about
+   4 s in the same check. A host that dies between the read and the save still loses such a secret.
 6. **The ending.** `finishMcpTask` ends the row and posts the `mcp-task-ended` inbox event in one
    transaction, so the row and the wake cannot disagree. The event carries server, tool, task id,
    tool call id, start, outcome, an optional `reason` and the server's own `text`. The thread reads
@@ -64,21 +68,50 @@ operator can see and stop an open task.
 
 The single writer and the replica are in the `docs/architecture.md` §6 table.
 
+## A task that asks for a page
+
+A server may answer `tasks/get` with `input_required` and a URL elicitation: the operator must open an
+`https` page, for example to approve a change. Atlas shows the link and keeps following the task.
+- **What counts as a link.** `mcpTaskLinkOf` accepts exactly one `elicitation/create` with `mode: 'url'`
+  and an `https` URL without a user name or password. Any other request, or more than one at once, makes
+  the whole task fail as before, because the task cannot finish without it. Forms are not supported.
+- **The row.** `McpTask.link` holds the key, URL and message. `McpTask.linkAnswer` holds the key, the
+  action and whether the server has it. A key is answered once: the server may keep the task on
+  `input_required` with the same key after `accept`, and the poller does not answer or notify again.
+- **The answer.** `sessions.answerMcpTask` is owner-checked, saves the answer and rings the poller,
+  which sends `tasks/update` before its next `tasks/get`. An answer that arrives during a check is
+  sent right after it (`claimedPollAt`). A failed send is tried again at each check.
+  `accept` means that the operator opened the page. A decline after an `accept` ends the task as
+  `stopped` with a `tasks/cancel`, because the key is already answered. No agent tool reaches this.
+- **What the operator sees.** A card above the composer on web, Mac, iOS and the TUI: the server, the
+  tool, the message as plain text, the host, the full URL, Open and Decline. The card stays after a
+  click and goes when the task moves on. The operator's own browser opens the page. Atlas never
+  fetches it.
+- **Needs you.** An idle session with an open link has the status `waiting-for-operator`
+  (`statusWithOpenLink`), in the list and in the session. The first check that finds a link sends one
+  `waiting-for-you` notification.
+- **An installed client older than `STREAM_MCP_TASK_LINKS_VERSION`** gets the message and the URL as
+  the status message of the task in its details panel.
+- **What Atlas declares.** Each `tasks/*` request declares `elicitation.url`. `tools/call` does not
+  declare it yet. An API instance from before this change cancels a task on `input_required`, which
+  denies the request, so the declaration ships only after every instance can follow a link.
+
 ## Where the code is
 
-| Piece                    | Path                                                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| States and decisions     | `packages/core/src/mcp/task.ts`                                                                                  |
-| Ending copy              | `packages/core/src/mcp/task-copy.ts`                                                                             |
-| Ending block             | `packages/core/src/assembly/rules/mcp-task-ended-block.ts`                                                       |
-| View schemas             | `packages/protocol/src/session-mcp-tasks.ts`                                                                     |
-| Row and transaction port | `packages/control/src/mcp-task-port.ts`, `packages/control/src/mcp-task-ops.ts`                                  |
-| Stores                   | `packages/control/src/postgres/postgres-mcp-task*.ts`, `packages/control/src/testing/memory/memory-mcp-task*.ts` |
-| Control plane methods    | `packages/control/src/control-plane.ts`                                                                          |
-| Modern client and calls  | `plugins/mcp/src/pod/{modern,connect-modern,task-answer,resources,bridge-tool}.ts`                               |
-| Host wiring              | `apps/api/src/agent/config/mcp-control.ts`, `compose.ts`                                                         |
-| Poller and its check     | `apps/api/src/agent/mcp-tasks/{check,check-write,check-cancel,poller,ring,mcp-tasks.module}.ts`                  |
-| Stop procedure           | `apps/api/src/api/platform/sessions/sessions.router.ts`                                                          |
+| Piece                    | Path                                                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| States and decisions     | `packages/core/src/mcp/{task,task-status,task-link}.ts`                                                                |
+| Ending copy              | `packages/core/src/mcp/task-copy.ts`                                                                                   |
+| Ending block             | `packages/core/src/assembly/rules/mcp-task-ended-block.ts`                                                             |
+| View schemas             | `packages/protocol/src/session-mcp-tasks.ts`                                                                           |
+| Row and transaction port | `packages/control/src/mcp-task-port.ts`, `packages/control/src/mcp-task-ops.ts`                                        |
+| Stores                   | `packages/control/src/postgres/postgres-mcp-task*.ts`, `packages/control/src/testing/memory/memory-mcp-task*.ts`       |
+| Control plane methods    | `packages/control/src/control-plane.ts`                                                                                |
+| Modern client and calls  | `plugins/mcp/src/pod/{modern,modern-task,connect-modern,task-answer,resources,bridge-tool}.ts`                         |
+| Host wiring              | `apps/api/src/agent/config/mcp-control.ts`, `compose.ts`                                                               |
+| Poller and its check     | `apps/api/src/agent/mcp-tasks/{check,check-write,check-cancel,check-link,link-notice,poller,ring,mcp-tasks.module}.ts` |
+| Stop and answer          | `apps/api/src/api/platform/sessions/sessions.router.ts`                                                                |
+| Link card wording        | `packages/client/src/session/mcp-task-link.ts`                                                                         |
 
 ## Proof
 
@@ -108,6 +141,11 @@ The single writer and the replica are in the `docs/architecture.md` §6 table.
   is SIGKILLed with a check in flight, or the pod restarts, and the thread wakes exactly once with the
   result. The woken turn's assembled prompt is asserted to carry Atlas's notice without the server's
   text and that text inside the `mcp:docs` envelope.
+- A link is followed end to end against a local server that behaves like Cubix
+  (`apps/api/src/agent/mcp-tasks/__tests__/link-flow.spec.ts`): approved, denied on the page, declined,
+  expired, stopped, the same key seen again after `accept`, a server that is down for the answer, and
+  an API restart. `handoff-mcp-task-link.fault.spec.ts` drains, SIGKILLs and restarts the pod while the
+  link waits. The stores share `conformance-mcp-task-links.ts`.
 
 ## Out of scope
 
@@ -115,4 +153,4 @@ A host that predates this slice refuses the `mcp-task-ended` inbox event and con
 lose a result only when a task starts and ends while the first deploy replaces the old instances.
 
 `packages/sdk` (it does not declare the extension), `subscriptions/listen`, an
-agent-facing stop tool, and answering `input_required`.
+agent-facing stop tool, and answering a form or any other `input_required` that is not a link.

@@ -8,6 +8,7 @@ import type {
   MediaConfirmInput,
   MediaPresignInput,
   MediaUrlInput,
+  SessionAnswerMcpTaskInput,
   SessionArchiveInput,
   SessionListInput,
   SessionSummary,
@@ -100,6 +101,7 @@ export type FakeCalls = {
   withdraw: SessionWithdrawInput[]
   stop: SessionStopInput[]
   stopMcpTask: SessionStopMcpTaskInput[]
+  answerMcpTask: SessionAnswerMcpTaskInput[]
   retry: SessionRetryInput[]
   wakePod: SessionWakeInput[]
   answerOperator: OperatorAnswerBody[]
@@ -349,6 +351,7 @@ export const fakeSessionClient = (args: {
     withdraw: [],
     stop: [],
     stopMcpTask: [],
+    answerMcpTask: [],
     retry: [],
     wakePod: [],
     answerOperator: [],
@@ -504,6 +507,10 @@ export const fakeSessionClient = (args: {
     stopMcpTask: async (input) => {
       calls.stopMcpTask.push(input)
       return { stopped: true }
+    },
+    answerMcpTask: async (input) => {
+      calls.answerMcpTask.push(input)
+      return { answered: true }
     },
     retry: async (input) => {
       calls.retry.push(input)

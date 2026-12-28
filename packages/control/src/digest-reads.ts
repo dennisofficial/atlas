@@ -56,6 +56,7 @@ export const markReadSnapshotIn = async (args: {
   const status = digestStatusOf({
     state,
     live: read.live,
+    openLink: read.openLink,
     queuedSince: read.queuedSince,
     now: args.now,
   })

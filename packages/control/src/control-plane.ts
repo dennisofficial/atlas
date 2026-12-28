@@ -2,6 +2,7 @@ import {
   KEPT_CHECKPOINT_ROWS,
   type Attachment,
   type EMcpTaskEndReason,
+  type EMcpTaskLinkAction,
   type EMcpTaskOutcome,
   type ESubscriptionActor,
   type ESubscriptionEnd,
@@ -141,7 +142,13 @@ import { archiveSpawnedOf, type SpawnedArchive } from './spawned-archive'
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
 import { endSubscriptionsIn, unsubscribeIn } from './subscription-endings'
 import { listSubscriptionsIn } from './subscription-ops'
-import { finishMcpTaskIn, mcpTasksOf, startMcpTaskIn, stopMcpTaskIn } from './mcp-task-ops'
+import {
+  finishMcpTaskIn,
+  mcpTasksOf,
+  startMcpTaskIn,
+  stopMcpTaskIn,
+  answerMcpTaskLinkIn,
+} from './mcp-task-ops'
 import type { McpTaskRow, McpTaskUpdate } from './mcp-task-port'
 import { subscribeToStateIn, type SubscribeToStateResult } from './subscription-completion'
 import type { SubscriptionLeaseInput } from './subscription-rows'
@@ -1063,6 +1070,18 @@ export class ControlPlane {
     return this.store.transact(async (tx) => {
       const session = await this.requireSession({ tx, sessionId: params.sessionId })
       return stopMcpTaskIn({ tx, session, taskId: params.taskId, at: await this.nowIn(tx) })
+    })
+  }
+
+  async answerMcpTaskLink(params: {
+    sessionId: string
+    taskId: string
+    key: string
+    action: EMcpTaskLinkAction
+  }): Promise<{ answered: boolean }> {
+    return this.store.transact(async (tx) => {
+      const session = await this.requireSession({ tx, sessionId: params.sessionId })
+      return answerMcpTaskLinkIn({ tx, session, ...params, at: await this.nowIn(tx) })
     })
   }
 
