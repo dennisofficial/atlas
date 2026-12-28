@@ -333,8 +333,8 @@
 
 ### 2026-12-28
 
-- 74 h (Monday), 26 commits, 19 changed directories. Rotation: `packages/classifier`, `packages/client` (N is 51). Left `host` to #3954 and `control` to #3953, with the wording sent to their sessions.
-- #3955 corrects 13 READMEs. Wrong claims: client pod phases, classifier key lifetime and refusals, mcp 401 retry and `modernServerOf`, pods `error` seed, protocol `tabs`, sdk live `error` chunk, sessions files-only spawn, session-details example.
+- 74 h (Monday), 26 commits, 19 changed directories. Rotation: `packages/classifier`, `packages/client` (N is 51).
+- #3955 corrects 15 READMEs. Wrong claims: host `checkpoint()`, control `STATUS_EVENT_LIMIT`, client pod phases, classifier key lifetime and refusals, mcp 401 retry and `modernServerOf`, pods `error` seed, protocol `tabs`, sdk live `error` chunk, sessions files-only spawn, session-details example.
 - Bloat: the enum and field dumps of the #3945 MCP task lines (core, client, protocol), session-details type list, `CallLedger`, db option lists, plugin-sdk repeated rules.
 - No drift: api-router, bun-test-incremental, models, observability, wire.
 - Possible bugs: legacy MCP HTTP asks for a sign-in on a token outage (`plugins/mcp/src/pod/http.ts:116`); session-details matches a subscription by PR number only (`src/subscription-rows.ts:80`); core labels its own "no question given" as server text (`src/mcp/task-copy.ts:22`).

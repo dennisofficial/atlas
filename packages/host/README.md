@@ -168,8 +168,10 @@ only what it can rebuild or drop.
   checkpoint-older), the checkpoint sequence, the suffix and window events, and the time spent
   reading, decoding, folding, fetching blobs, rebuilding and reading the head. The take-over span
   reports `recordPath`, `record*Ms` times and `record*` counts. Read `checkpointAtSeq`, `suffixEvents` and `windowEvents` without that prefix.
-- `SessionRecord.checkpoint()`: writes the thread's `ThreadCheckpoint` rows at a threshold, at turn
-  end, at drain and before an idle release; single-flight, capped on flush, never inside an append.
+- `SessionRecord.checkpoint()`: returns the writer of the thread's `ThreadCheckpoint` rows. The writer
+  writes at a threshold, and the host requests a write at turn end, at drain and before an idle
+  release. Writes are single-flight and never run inside an append. `flush({ capMs })` waits for the
+  write in progress, up to the cap.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
   so the event holds a `MediaPart`. One that the store does not take becomes `[picture not kept: …]`.
