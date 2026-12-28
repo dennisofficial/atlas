@@ -14,6 +14,7 @@ const SESSION = 'ses_refresh'
 const USER = 'usr_refresh'
 const INSTANCE = 'ins_refresh'
 const AT_START = '2026-12-03T19:24:00.000Z'
+const RUN_AGE_MS = 3_600_000
 
 type Deferred = { resolve: (value: Agent37InstanceObservation | undefined) => void }
 
@@ -92,7 +93,7 @@ const seedOpenRun = async (): Promise<void> => {
     vcpus: 4,
     memoryGb: 8,
     diskGb: 32,
-    startedAt: new Date(AT_START),
+    startedAt: new Date(Date.now() - RUN_AGE_MS),
     endedAt: null,
   })
 }
