@@ -94,7 +94,7 @@ describe('deciding what one check of an MCP task means', () => {
     })
   })
 
-  it('ends an input_required task as failed, because Atlas cannot answer it', () => {
+  it('ends an input_required task with no link as failed, because Atlas cannot answer it', () => {
     expect(check({ task: answerOf({ status: EMcpTaskStatus.InputRequired }) })).toEqual({
       kind: 'end',
       outcome: EMcpTaskOutcome.Failed,

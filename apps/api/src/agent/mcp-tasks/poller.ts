@@ -6,6 +6,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import type { McpControlPort } from '../config/mcp-control'
 import { checkMcpTask, type McpTaskCheckDeps } from './check'
+import type { McpTaskLinkNotice } from './link-notice'
 import { mcpTaskRing } from './ring'
 
 export const MCP_TASK_LEASE_MS = 60_000
@@ -36,6 +37,7 @@ export class McpTaskPoller implements OnApplicationBootstrap, BeforeApplicationS
     config: McpConfigPort
     mcp: McpControlPort
     log: LogPort
+    linkNotice?: McpTaskLinkNotice | undefined
   }) {
     this.plane = args.plane
     this.deps = { ...args, now: () => Date.now() }

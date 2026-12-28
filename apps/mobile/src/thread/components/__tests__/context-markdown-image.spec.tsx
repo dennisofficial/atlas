@@ -1,8 +1,8 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
-import { act, createElement, type ReactNode } from 'react'
-import { reactNativeMock } from '../../__tests__/react-native-mock'
+import { act, createElement } from 'react'
+import { reactNativeMock, uiNativeMock } from '../../__tests__/react-native-mock'
 
 const PATH = 'artifacts/choose.png'
 const IMAGE_URL = 'https://files.example/choose.png'
@@ -24,14 +24,7 @@ const api = {
 
 mock.module('react-native', reactNativeMock)
 
-mock.module('@dltech/atlas-ui-native', () => ({
-  ETextRole: { Sm: 'sm' },
-  ETextTone: { Muted: 'muted' },
-  Spinner: () => null,
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
-  useTheme: () => ({ foreground: '#000000', mutedForeground: '#888888' }),
-  withAlpha: () => 'transparent',
-}))
+mock.module('@dltech/atlas-ui-native', uiNativeMock)
 
 mock.module('expo-image', () => ({
   Image: ({ source }: { source: { uri: string } }) => {

@@ -168,6 +168,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   linked pull requests, subscriptions and open MCP tasks (`mcpTasks`) of one session.
 - `sessionMcpTaskSchema` and `SessionMcpTask`: one open MCP task as the view carries it. Its `id` is the `taskId` of a stop.
 - `sessionStopMcpTaskInputSchema`, `sessionStopMcpTaskOutputSchema`: stop one open task of a session and answer whether it stopped.
+- `sessionMcpTaskLinkSchema`, `SessionMcpTaskLink`: the page a task asks the operator to open, with its `host` and whether it was `opened`. `sessionAnswerMcpTaskInputSchema`, `sessionAnswerMcpTaskOutputSchema`: accept or decline it by `key`.
 - `promptMarkSchema`, `sessionPromptsOutputSchema`: the visible operator messages of a thread as the
   `prompts` part of a stream view, which travels on its own so the marks are not resent with every
   context meter change.
@@ -227,7 +228,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `STREAM_PROTOCOL_VERSION`, `STREAM_PROMPTS_VERSION` (4), `STREAM_MAX_CLIENT_FRAME_BYTES`,
   `STREAM_TAIL_EVENTS`: the limits. A server sends the `prompts` view only to a client that declares
   `STREAM_PROMPTS_VERSION` or a higher version, and `mcpTasks` on the `session` view only from
-  `STREAM_MCP_TASKS_VERSION` (5), because an older client refuses a view with an unknown field.
+  `STREAM_MCP_TASKS_VERSION` (5), because an older client refuses a view with an unknown field. A
+  client below `STREAM_MCP_TASK_LINKS_VERSION` (6) gets the `link` of a task as words in its
+  `statusMessage`.
 - `EStreamClose`, `EStreamErrorCode`, `EStreamSurface`: the close reason, error and surface. An
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored
   position at the head of the thread. A client resumes from `cursor` or `head`, not from a hash of

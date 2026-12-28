@@ -2,9 +2,12 @@ import type { Tx } from '@dltech/atlas-db'
 import { and, or, type Row } from '@dltech/atlas-db'
 import {
   MCP_TASK_CANCEL_GIVE_UP_MS,
+  mcpTaskLinkAnswerSchema,
+  mcpTaskLinkSchema,
   type EMcpTaskOutcome,
   type EMcpTaskStatus,
   type JsonValue,
+  type McpTaskLinkAnswer,
 } from '@dltech/atlas-core'
 
 import type { McpTaskDraft, McpTaskRow, McpTaskUpdate } from '../mcp-task-port'
@@ -25,6 +28,8 @@ const toRow = (row: Held): McpTaskRow => ({
   discover: row.discover === null ? null : (row.discover as JsonValue),
   status: row.status as EMcpTaskStatus,
   statusMessage: row.statusMessage,
+  link: mcpTaskLinkSchema.nullable().catch(null).parse(row.link),
+  linkAnswer: mcpTaskLinkAnswerSchema.nullable().catch(null).parse(row.linkAnswer),
   startedAt: row.startedAt.toISOString(),
   pollIntervalMs: row.pollIntervalMs,
   nextPollAt: row.nextPollAt.toISOString(),
@@ -133,19 +138,35 @@ export const claimMcpTasksIn = async (params: {
   }))
 }
 
+const movedPollIn = async (params: { tx: Tx; update: McpTaskUpdate }): Promise<boolean> => {
+  const { id, leaseOwner, nextPollAt, claimedPollAt } = params.update
+  if (nextPollAt === undefined || claimedPollAt === undefined) return false
+  const kept = await params.tx.orm.public.McpTask.where({
+    id,
+    leaseOwner,
+    nextPollAt: new Date(claimedPollAt),
+  }).updateAndCount({ nextPollAt: new Date(nextPollAt) })
+  return kept === 0
+}
+
 export const updateMcpTaskIn = async (params: {
   tx: Tx
   update: McpTaskUpdate
 }): Promise<boolean> => {
   const { update } = params
+  const moved = await movedPollIn(params)
   const changed = await params.tx.orm.public.McpTask.where({
     id: update.id,
     leaseOwner: update.leaseOwner,
   }).updateAndCount({
     ...(update.status === undefined ? {} : { status: update.status }),
     ...(update.statusMessage === undefined ? {} : { statusMessage: update.statusMessage }),
+    ...(update.link === undefined ? {} : { link: update.link }),
+    ...(update.linkAnswer === undefined ? {} : { linkAnswer: update.linkAnswer }),
     ...(update.pollIntervalMs === undefined ? {} : { pollIntervalMs: update.pollIntervalMs }),
-    ...(update.nextPollAt === undefined ? {} : { nextPollAt: new Date(update.nextPollAt) }),
+    ...(update.nextPollAt === undefined || moved
+      ? {}
+      : { nextPollAt: new Date(update.nextPollAt) }),
     ...(update.unknownSince === undefined ? {} : { unknownSince: timeOfText(update.unknownSince) }),
     ...(update.cancelPending === undefined ? {} : { cancelPending: update.cancelPending }),
     ...(update.releaseLease === true ? { leaseOwner: null, leaseUntil: null } : {}),
@@ -220,6 +241,18 @@ export const requestMcpTaskCancelIn = async (params: {
 }): Promise<void> => {
   await params.tx.orm.public.McpTask.where({ id: params.id }).updateAndCount({
     cancelPending: true,
+    nextPollAt: new Date(params.at),
+  })
+}
+
+export const answerMcpTaskLinkIn = async (params: {
+  tx: Tx
+  id: string
+  answer: McpTaskLinkAnswer
+  at: string
+}): Promise<void> => {
+  await params.tx.orm.public.McpTask.where({ id: params.id, endedAt: null }).updateAndCount({
+    linkAnswer: params.answer,
     nextPollAt: new Date(params.at),
   })
 }

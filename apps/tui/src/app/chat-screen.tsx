@@ -9,10 +9,7 @@ import { ArchivedBanner } from '../ui/components/archived-banner'
 import { NoticeStack } from '../ui/components/notice-stack'
 import { Footer } from '../ui/components/footer'
 import { HeaderBar } from '../ui/components/header-bar'
-import { OperatorInputOverlay } from '../ui/components/operator-input'
-import { Rewind } from '../ui/components/rewind'
 import { Sidebar } from '../ui/components/sidebar'
-import { Spans, type Span } from '../ui/components/spans'
 import { Transcript } from '../ui/components/transcript'
 import { useRailMarks } from '../ui/hooks/use-rail-marks'
 import { createKeyRegistry, KeyRegistryContext } from '../ui/keys'
@@ -20,15 +17,16 @@ import { MIN_TRANSCRIPT_WIDTH, theme } from '../ui/theme'
 import { sidebarWidth } from '../ui/sidebar-width-store'
 import type { PendingRow, SidebarModel } from '../store'
 import { isDrawerShellRunning } from './drawer-shells'
-import { ChatOverlays } from './chat-overlays'
+import { ChatInputOverlays, ChatOverlays } from './chat-overlays'
 import type { ConnectionView } from './connection-view'
-import { SlashMenu } from './slash-menu-view'
 import type { CommandMenu } from './use-command-menu'
 import type { ContextTreeControl } from './use-context-tree'
 import type { OperatorInputControl } from './use-operator-input'
 import type { RewindControl } from './use-rewind'
 import type { ServicesDrawer } from './use-services-drawer'
-import type { McpTasksControl } from './use-mcp-tasks'
+import type { SessionPanesControl } from './use-session-panes'
+import { ChatTitle } from './chat-title'
+import { McpTaskLinks } from './mcp-task-links'
 import type { SessionComposer } from './use-session-composer'
 import type { SessionTranscript } from './use-session-transcript'
 import type { ShellsDrawer } from './use-shells-drawer'
@@ -40,23 +38,10 @@ import { modelWithAttentionFailure, type RunAttentionControl } from './use-run-a
 import { EPodWake, type PodWake } from './use-session-wake'
 import { podStartSignalOf, WAKE_RETRY_HINT, WAKE_RETRY_HINT_WITH_KEY } from '../ui/pod-start-signal'
 import { ComposerPane } from './composer-pane'
-import { SpeechPlayerLine } from '../ui/components/speech-player-line'
 import type { SpeechPlayerControl } from './use-speech-player'
 import { eventTypes } from './registered-plugins'
-import { ReplacePodConfirm } from './replace-pod-confirm'
-
-const BACK_HINT = '   esc back'
 
 const RESTORE_HINT = 'Archived. Unarchive this conversation to send another message.'
-
-const RAIL_HINT = '   ctrl+↑↓ your messages'
-
-const noop = (): void => undefined
-
-const controlHints = (args: { working: boolean; wake: PodWake }): readonly Span[] => [
-  ...(args.working ? [{ text: '   esc stop', fg: theme.hint }] : []),
-  ...(args.wake.state === EPodWake.Asleep ? [] : [{ text: '   r wake', fg: theme.hint }]),
-]
 
 export function ChatScreen(props: {
   transcript: SessionTranscript
@@ -78,7 +63,6 @@ export function ChatScreen(props: {
   choosingModel: boolean
   menu: CommandMenu
   rewind: RewindControl
-  onMenuSelect: (index: number) => void
   sidebar: SidebarModel | null
   sidebarRoot: string
   clientVersion: string
@@ -87,7 +71,7 @@ export function ChatScreen(props: {
   serviceFold: { hidden: number; hiddenFailed: boolean }
   shells: ShellsDrawer
   services: ServicesDrawer
-  tasks: McpTasksControl
+  tasks: SessionPanesControl['tasks']
   context: ContextTreeControl
   openUrl: (url: string) => void
   onBeginSignIn: (entry: SignInEntry) => void
@@ -103,7 +87,6 @@ export function ChatScreen(props: {
   const { composer, transcript, attention, operator, connection, wake, archive } = props
   const { menu, rewind, shells, services } = props
   const registry = useMemo(() => createKeyRegistry(), [])
-  const hints = controlHints({ working: props.working, wake })
   const podStart = podStartSignalOf({
     status: transcript.status,
     entries: transcript.model.entries,
@@ -116,10 +99,9 @@ export function ChatScreen(props: {
     working: props.working,
   })
 
+  const availableWidth = props.sidebar === null ? props.width : props.width - sidebarWidth()
   const contentWidth =
-    props.sidebar === null
-      ? props.width
-      : Math.max(MIN_TRANSCRIPT_WIDTH, props.width - sidebarWidth())
+    props.sidebar === null ? props.width : Math.max(MIN_TRANSCRIPT_WIDTH, availableWidth)
 
   const sidebarShells = useMemo(() => shells.rows.filter(isDrawerShellRunning), [shells.rows])
   const selectedShell = useMemo(() => shells.selected, [shells.selected])
@@ -128,7 +110,6 @@ export function ChatScreen(props: {
     entries: transcript.model.entries,
     events: transcript.rawEvents,
   })
-  const railed = railMarks.length > 0
   const spawns = useMemo(
     () =>
       spawnItemsOf({
@@ -174,18 +155,12 @@ export function ChatScreen(props: {
             flexBasis={0}
             width={contentWidth}
           >
-            <box flexShrink={0} paddingLeft={2} paddingRight={2}>
-              <text>
-                <Spans
-                  spans={[
-                    { text: transcript.name ?? transcript.sessionId, fg: theme.body },
-                    { text: BACK_HINT, fg: theme.hint },
-                    ...(railed ? [{ text: RAIL_HINT, fg: theme.hint }] : []),
-                    ...hints,
-                  ]}
-                />
-              </text>
-            </box>
+            <ChatTitle
+              name={transcript.name ?? transcript.sessionId}
+              railed={railMarks.length > 0}
+              working={props.working}
+              wake={wake}
+            />
             <Transcript
               model={model}
               width={contentWidth}
@@ -221,35 +196,20 @@ export function ChatScreen(props: {
               openTaskCallIds={openTaskCallIds}
               onOpenAgent={props.onSelectSubagent}
             />
-            {operator.state === null ? null : (
-              <OperatorInputOverlay
-                width={contentWidth}
-                state={operator.state}
-                editor={operator.editor}
-                onChange={operator.handleChange}
-                onPaste={operator.handlePaste}
-                onSubmit={operator.handleSubmit}
-                onOpenUrl={noop}
-              />
-            )}
-            {rewind.state === null ? null : (
-              <Rewind
-                width={contentWidth}
-                state={rewind.state}
-                overlay
-                onPick={rewind.handlePick}
-                onDismiss={rewind.handleDismiss}
-              />
-            )}
-            {props.replacing ? <ReplacePodConfirm width={contentWidth} /> : null}
-            {menu.state === null ? null : (
-              <SlashMenu width={contentWidth} state={menu.state} onSelect={props.onMenuSelect} />
-            )}
-            {props.speech.state.messageId === null ? null : (
-              <SpeechPlayerLine
-                state={props.speech.state}
-                width={contentWidth}
-                positionMs={props.speech.positionMs}
+            <ChatInputOverlays
+              operator={operator}
+              width={contentWidth}
+              rewind={rewind}
+              menu={menu}
+              replacing={props.replacing}
+              speech={props.speech}
+            />
+            {archive.archived ? null : (
+              <McpTaskLinks
+                links={props.tasks.links}
+                openUrl={props.openUrl}
+                width={availableWidth}
+                height={props.height}
               />
             )}
             {archive.archived ? (

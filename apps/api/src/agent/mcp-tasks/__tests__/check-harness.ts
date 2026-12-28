@@ -29,6 +29,8 @@ export const rowOf = (over: Partial<McpTaskRow> = {}): McpTaskRow => ({
   discover: DISCOVER,
   status: EMcpTaskStatus.Working,
   statusMessage: null,
+  link: null,
+  linkAnswer: null,
   startedAt: STARTED_AT,
   pollIntervalMs: 2_000,
   nextPollAt: new Date(NOW - 1).toISOString(),

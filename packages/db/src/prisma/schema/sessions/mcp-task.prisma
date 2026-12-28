@@ -11,6 +11,8 @@ model McpTask {
   discover       Jsonb?
   status         String              @default("working")
   statusMessage  String?
+  link           Jsonb?
+  linkAnswer     Jsonb?
   startedAt      TimestamptzJsDate(3) @default(now())
   pollIntervalMs Int                 @default(2000)
   nextPollAt     TimestamptzJsDate(3) @default(now())

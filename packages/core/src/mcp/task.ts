@@ -1,12 +1,9 @@
 import { z } from 'zod'
 
-export enum EMcpTaskStatus {
-  Working = 'working',
-  InputRequired = 'input_required',
-  Completed = 'completed',
-  Cancelled = 'cancelled',
-  Failed = 'failed',
-}
+import { mcpTaskLinkOf, type McpTaskLink } from './task-link'
+import { EMcpTaskStatus } from './task-status'
+
+export { EMcpTaskStatus } from './task-status'
 
 export enum EMcpTaskOutcome {
   Completed = 'completed',
@@ -58,7 +55,12 @@ export type McpTaskAnswer = z.infer<typeof mcpTaskAnswerSchema>
 export type McpTaskServerState = 'present' | 'gone'
 
 export type McpTaskCheck =
-  | { kind: 'wait'; pollIntervalMs: number; statusMessage: string | undefined }
+  | {
+      kind: 'wait'
+      pollIntervalMs: number
+      statusMessage: string | undefined
+      link?: McpTaskLink | undefined
+    }
   | { kind: 'end'; outcome: EMcpTaskOutcome; reason: EMcpTaskEndReason }
 
 export const mcpTaskPollIntervalOf = (ms: number | undefined): number =>
@@ -78,6 +80,18 @@ export const mcpTaskExpiryOf = (args: {
   args.nowMs - args.startedAtMs >= MCP_TASK_MAX_OPEN_MS
     ? ended({ outcome: EMcpTaskOutcome.Unknown, reason: EMcpTaskEndReason.Expired })
     : undefined
+
+const inputRequiredOf = (task: McpTaskAnswer): McpTaskCheck => {
+  const link = mcpTaskLinkOf(task.inputRequests)
+  if (link === undefined)
+    return ended({ outcome: EMcpTaskOutcome.Failed, reason: EMcpTaskEndReason.InputRequired })
+  return {
+    kind: 'wait',
+    pollIntervalMs: mcpTaskPollIntervalOf(task.pollIntervalMs),
+    statusMessage: task.statusMessage,
+    link,
+  }
+}
 
 const isErrorResultOf = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && Reflect.get(value, 'isError') === true
@@ -120,6 +134,6 @@ export const decideMcpTaskCheck = (args: {
     case EMcpTaskStatus.Cancelled:
       return ended({ outcome: EMcpTaskOutcome.Cancelled, reason: EMcpTaskEndReason.Answered })
     case EMcpTaskStatus.InputRequired:
-      return ended({ outcome: EMcpTaskOutcome.Failed, reason: EMcpTaskEndReason.InputRequired })
+      return inputRequiredOf(task)
   }
 }

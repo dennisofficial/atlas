@@ -1,4 +1,4 @@
-import { MCP_TASK_CANCEL_GIVE_UP_MS } from '@dltech/atlas-core'
+import { MCP_TASK_CANCEL_GIVE_UP_MS, type McpTaskLinkAnswer } from '@dltech/atlas-core'
 
 import type { McpTaskDraft, McpTaskRow, McpTaskUpdate } from '../../mcp-task-port'
 import type { MemoryTxScope } from './memory-tx-scope'
@@ -31,6 +31,8 @@ export const insertMcpTaskIn = (params: {
   const row: McpTaskRow = {
     ...params.row,
     id: crypto.randomUUID(),
+    link: null,
+    linkAnswer: null,
     leaseOwner: null,
     leaseUntil: null,
     unknownSince: null,
@@ -98,12 +100,15 @@ export const updateMcpTaskIn = (params: {
   const { update } = params
   const held = params.scope.state.mcpTasks.get(update.id)
   if (held === undefined || held.leaseOwner !== update.leaseOwner) return false
+  const moved = update.claimedPollAt !== undefined && held.nextPollAt !== update.claimedPollAt
   const next: McpTaskRow = {
     ...held,
     ...(update.status === undefined ? {} : { status: update.status }),
     ...(update.statusMessage === undefined ? {} : { statusMessage: update.statusMessage }),
+    ...(update.link === undefined ? {} : { link: update.link }),
+    ...(update.linkAnswer === undefined ? {} : { linkAnswer: update.linkAnswer }),
     ...(update.pollIntervalMs === undefined ? {} : { pollIntervalMs: update.pollIntervalMs }),
-    ...(update.nextPollAt === undefined ? {} : { nextPollAt: update.nextPollAt }),
+    ...(update.nextPollAt === undefined || moved ? {} : { nextPollAt: update.nextPollAt }),
     ...(update.unknownSince === undefined ? {} : { unknownSince: update.unknownSince }),
     ...(update.cancelPending === undefined ? {} : { cancelPending: update.cancelPending }),
     ...(update.releaseLease === true ? { leaseOwner: null, leaseUntil: null } : {}),
@@ -172,6 +177,21 @@ export const requestMcpTaskCancelIn = (params: {
   params.scope.state.mcpTasks.set(params.id, {
     ...held,
     cancelPending: true,
+    nextPollAt: params.at,
+  })
+}
+
+export const answerMcpTaskLinkIn = (params: {
+  scope: MemoryTxScope
+  id: string
+  answer: McpTaskLinkAnswer
+  at: string
+}): void => {
+  const held = params.scope.state.mcpTasks.get(params.id)
+  if (held === undefined || held.endedAt !== null) return
+  params.scope.state.mcpTasks.set(params.id, {
+    ...held,
+    linkAnswer: params.answer,
     nextPollAt: params.at,
   })
 }

@@ -1,10 +1,20 @@
 'use client'
 
+import type { ReactNode } from 'react'
+
 import type { Event, RecordEvent } from '@dltech/atlas-core'
 
 import { OperatorInputCard } from '@/features/threads/operator-input-card'
 
 import { useOperatorRequestAnswer } from './data/use-operator-request'
+
+export function SessionRequestStack({ children }: { children: ReactNode }) {
+  return (
+    <div className="-m-px grid max-h-[50dvh] auto-rows-max grid-cols-1 gap-2 overflow-y-auto p-px empty:hidden">
+      {children}
+    </div>
+  )
+}
 
 export function OperatorRequestDock({
   sessionId,

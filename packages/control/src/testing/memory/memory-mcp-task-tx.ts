@@ -1,5 +1,6 @@
 import type { McpTaskTx } from '../../mcp-task-port'
 import {
+  answerMcpTaskLinkIn,
   claimMcpTasksIn,
   endMcpTaskIn,
   endSessionMcpTasksIn,
@@ -44,6 +45,9 @@ export const mcpTaskTxOf = (scope: MemoryTxScope): McpTaskTx => ({
   },
   async requestMcpTaskCancel(params) {
     requestMcpTaskCancelIn({ scope, ...params })
+  },
+  async answerMcpTaskLink(params) {
+    answerMcpTaskLinkIn({ scope, ...params })
   },
   async nextMcpTaskPollAt(now) {
     return nextMcpTaskPollAtIn({ scope, now })

@@ -7,6 +7,7 @@ import {
   messageAfterFailureOf,
   pendingMessagesOf,
   runningCommandEntriesOf,
+  statusWithOpenLink,
   type SpendTally,
 } from '@dltech/atlas-core'
 import {
@@ -100,7 +101,7 @@ export const deriveStatusOf = (args: {
   now: number
 }): SessionStatusOutput => {
   const unlogged = unloggedQueuedOf({ window: args.window, queued: args.frame.queued })
-  const status = deriveStatus({
+  const derived = deriveStatus({
     facts: args.window.view.facts,
     live: args.frame.lease.live,
     queuedSince: queuedSinceOf(unlogged),
@@ -108,6 +109,10 @@ export const deriveStatusOf = (args: {
     messageAfterFailure: messageAfterFailureOf(args.window.failureMessage),
     podStarting: args.frame.pod?.power?.phase === EPodPowerPhase.Starting,
     now: new Date(args.now).toISOString(),
+  })
+  const status = statusWithOpenLink({
+    status: derived,
+    openLink: args.frame.mcpTasks.some((task) => task.link !== undefined),
   })
   const commands = commandsOf(args.window)
   return {

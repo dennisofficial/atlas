@@ -6,6 +6,7 @@ export { describeControlPlaneContextRestore } from './conformance-context-restor
 export { describeControlPlaneClaimCommands } from './conformance-claim-commands'
 export { describeControlPlaneClaimNext } from './conformance-claim-next'
 export { describeControlPlaneClaims } from './conformance-claims'
+export { describeControlPlaneMcpTaskLinks } from './conformance-mcp-task-links'
 export { describeControlPlaneMcpTasks } from './conformance-mcp-tasks'
 export { describeControlPlaneConformance } from './conformance'
 export { describeControlPlanePeerMessages } from './conformance-peer-messages'

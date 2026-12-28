@@ -2,6 +2,7 @@ import type { Tx } from '@dltech/atlas-db'
 
 import type { McpTaskTx } from '../mcp-task-port'
 import {
+  answerMcpTaskLinkIn,
   claimMcpTasksIn,
   endMcpTaskIn,
   endSessionMcpTasksIn,
@@ -45,6 +46,9 @@ export const mcpTaskTxOf = (tx: Tx): McpTaskTx => ({
   },
   async requestMcpTaskCancel(params) {
     await requestMcpTaskCancelIn({ tx, ...params })
+  },
+  async answerMcpTaskLink(params) {
+    await answerMcpTaskLinkIn({ tx, ...params })
   },
   async nextMcpTaskPollAt(now) {
     return nextMcpTaskPollAtIn({ tx, now })

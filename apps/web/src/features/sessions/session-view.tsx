@@ -63,7 +63,8 @@ import { useSessionRunFailure } from './data/use-session-run-failure'
 import { useCredentialRepair } from './data/use-credential-repair'
 import { sessionViewModelOf } from '@dltech/atlas-session-details'
 import { retrySessionNow } from './data/use-retry-session'
-import { OperatorRequestDock } from './operator-request-dock'
+import { McpTaskLinkDock } from './mcp-task-link-dock'
+import { OperatorRequestDock, SessionRequestStack } from './operator-request-dock'
 import { RepairKeyDialog } from './repair-key-dialog'
 import { RepairSignInDialog } from './repair-sign-in-dialog'
 import { SessionUpdateCard } from './session-update-card'
@@ -472,12 +473,15 @@ function ActiveSessionView({
                           <div
                             className={`mx-auto flex w-full ${readingClasses.measure} shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--safe-area-bottom))] ${COMPOSER_MORPH_CLASS}`}
                           >
-                            <OperatorRequestDock
-                              sessionId={sessionId}
-                              request={operatorRequest}
-                              events={snapshot.foldable}
-                              sandboxWaking={isWakingSandbox(snapshot.status)}
-                            />
+                            <SessionRequestStack>
+                              <OperatorRequestDock
+                                sessionId={sessionId}
+                                request={operatorRequest}
+                                events={snapshot.foldable}
+                                sandboxWaking={isWakingSandbox(snapshot.status)}
+                              />
+                              <McpTaskLinkDock tasks={snapshot.view?.mcpTasks} />
+                            </SessionRequestStack>
                             {snapshot.skipped > 0 ? (
                               <SessionUpdateCard
                                 skipped={snapshot.skipped}

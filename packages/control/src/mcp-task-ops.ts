@@ -1,10 +1,13 @@
 import {
+  EMcpTaskLinkAction,
   EMcpTaskOutcome,
   type EMcpTaskEndReason,
   EMcpTaskStatus,
   INBOX_KIND_EVENT,
   inboxEventPayloadOf,
   jsonValueSchema,
+  mcpTaskLinkAnswerOf,
+  openMcpTaskLinkOf,
   toThreadId,
   type JsonValue,
 } from '@dltech/atlas-core'
@@ -134,6 +137,31 @@ export const stopMcpTaskIn = async (args: {
   return { stopped: true }
 }
 
+export const answerMcpTaskLinkIn = async (args: {
+  tx: ControlTx
+  session: ControlSessionRow
+  taskId: string
+  key: string
+  action: EMcpTaskLinkAction
+  at: string
+}): Promise<{ answered: boolean }> => {
+  await args.tx.lockSession(args.session.sessionId)
+  const task = await args.tx.readMcpTask({ id: args.taskId })
+  if (task === undefined || task.sessionId !== args.session.sessionId) return { answered: false }
+  if (task.endedAt !== null || openLinkOf(task)?.key !== args.key) return { answered: false }
+  if (mcpTaskLinkAnswerOf({ link: task.link, answer: task.linkAnswer }) !== undefined) {
+    if (args.action === EMcpTaskLinkAction.Accept) return { answered: true }
+    return { answered: (await stopMcpTaskIn(args)).stopped }
+  }
+  await args.tx.answerMcpTaskLink({
+    id: task.id,
+    answer: { key: args.key, action: args.action, sent: false },
+    at: args.at,
+  })
+  await args.tx.announce({ sessionId: args.session.sessionId })
+  return { answered: true }
+}
+
 export const endOpenMcpTasksIn = async (args: {
   tx: ControlTx
   sessionId: string
@@ -145,6 +173,16 @@ export const endOpenMcpTasksIn = async (args: {
     outcome: EMcpTaskOutcome.Stopped,
   })
   return ended.length
+}
+
+const openLinkOf = (row: McpTaskRow) =>
+  openMcpTaskLinkOf({ status: row.status, link: row.link, answer: row.linkAnswer })
+
+const linkViewOf = (row: McpTaskRow): Pick<SessionMcpTask, 'link'> => {
+  const link = openLinkOf(row)
+  if (link === undefined) return {}
+  const opened = mcpTaskLinkAnswerOf({ link, answer: row.linkAnswer }) !== undefined
+  return { link: { ...link, host: new URL(link.url).host, opened } }
 }
 
 export const mcpTasksOf = async (args: {
@@ -161,5 +199,6 @@ export const mcpTasksOf = async (args: {
     status: row.status,
     ...(row.statusMessage === null ? {} : { statusMessage: row.statusMessage }),
     startedAt: row.startedAt,
+    ...linkViewOf(row),
   }))
 }

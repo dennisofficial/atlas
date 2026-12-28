@@ -5658,6 +5658,20 @@
                   }
                 }
               },
+              "link": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "linkAnswer": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "nextPollAt": {
                 "nullable": false,
                 "type": {
@@ -5786,6 +5800,12 @@
                 },
                 "leaseUntil": {
                   "column": "leaseUntil"
+                },
+                "link": {
+                  "column": "link"
+                },
+                "linkAnswer": {
+                  "column": "linkAnswer"
                 },
                 "nextPollAt": {
                   "column": "nextPollAt"
@@ -16264,6 +16284,16 @@
                     "precision": 3
                   }
                 },
+                "link": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "linkAnswer": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "nextPollAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -20511,7 +20541,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1e259707e6020c61ba1c07f5fd30b7498b692cf3b21dbb13964e9eade1ac80de"
+    "storageHash": "ad748210d1474b56d07b2c4cc6886619cf0e5d8e1d8e6031f4a07407060edce1"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

@@ -20,7 +20,7 @@ import { archiveSessionWithBrowser } from './archive-session'
 
 import type { SessionsApi } from './create-session'
 import type { RetryApi } from './retry-session'
-import type { RewindApi, WithdrawApi } from '@dltech/atlas-client/session'
+import type { McpTaskLinkApi, RewindApi, WithdrawApi } from '@dltech/atlas-client/session'
 import type { StopApi } from './stop-session'
 
 const SESSIONS_LIMIT = 100
@@ -66,6 +66,7 @@ export const sessionsApi: SessionsApi &
   RetryApi &
   StopApi &
   McpTaskStopApi &
+  McpTaskLinkApi &
   RewindApi &
   SubscriptionsApi = {
   create: (input) => cloudCall(api.sessions.create.mutate(input)),
@@ -74,6 +75,7 @@ export const sessionsApi: SessionsApi &
   retry: (input) => cloudCall(api.sessions.retry.mutate(input)),
   stop: (input) => cloudCall(api.sessions.stop.mutate(input)),
   stopMcpTask: (input) => cloudCall(api.sessions.stopMcpTask.mutate(input)),
+  answerMcpTask: (input) => cloudCall(api.sessions.answerMcpTask.mutate(input)),
   command: (input) => cloudCall(api.sessions.command.mutate(input)),
   subscribe: (input) => cloudCall(api.sessions.subscribe.mutate(input)),
   unsubscribe: (input) => cloudCall(api.sessions.unsubscribe.mutate(input)),

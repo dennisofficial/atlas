@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { mcpTaskLinkCardsOf } from '@dltech/atlas-client/session'
 import { EServiceStatus, EShellStatus } from '@dltech/atlas-core'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type { SidebarModel } from '../store/sidebar-model'
+import { createKeyRegistry } from '../ui/keys'
 import type { SidebarSection } from '../ui/sidebar-section'
+import type { McpTaskLinksControl } from './mcp-task-links'
 import { drawerServicesOf, serviceFoldOf, serviceRowsOf } from './drawer-services'
 import type { PaneOwner } from './pane-keys'
 import type { SessionApi } from './session-api'
@@ -39,7 +42,7 @@ export type SessionPanesControl = {
   crew: CrewControl
   shells: ShellsDrawer
   services: ServicesDrawer
-  tasks: McpTasksControl
+  tasks: McpTasksControl & { links: McpTaskLinksControl }
   context: ContextTreeControl
   sidebar: SidebarModel
   paneNow: number
@@ -111,6 +114,16 @@ export function useSessionPanes(args: {
   })
 
   const tasks = useMcpTasks({ rows: panes.mcpTasks, api: args.api, sessionId })
+  const keys = useMemo(createKeyRegistry, [sessionId])
+  const links = useMemo(
+    () => ({
+      keys,
+      api: args.api,
+      sessionId,
+      cards: mcpTaskLinkCardsOf(transcript.view?.mcpTasks),
+    }),
+    [keys, args.api, sessionId, transcript.view?.mcpTasks],
+  )
 
   const sidebar = useMemo(
     () =>
@@ -159,7 +172,7 @@ export function useSessionPanes(args: {
       crew,
       shells: { ...shells, handleToggle: handleToggleShells },
       services,
-      tasks,
+      tasks: { ...tasks, links },
       context,
       sidebar,
       paneNow,
@@ -170,6 +183,7 @@ export function useSessionPanes(args: {
       context,
       crew,
       handleToggleShells,
+      links,
       owners,
       paneNow,
       panes,

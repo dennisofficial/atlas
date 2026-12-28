@@ -7,12 +7,10 @@ import {
   type DiscoverResult,
 } from '@modelcontextprotocol/client'
 import { TasksClientExtension } from '@modelcontextprotocol/client/ext/tasks'
-import type { McpTaskAnswer } from '@dltech/atlas-core'
 import { EMcpToken, type McpToken, type PodMcpServerInfo } from '@dltech/atlas-plugin-sdk'
 
 import { HTTP_TIMEOUT_MS } from './http'
 import { serverInfoOf } from './server-info'
-import { isUnknownTask, taskAnswerOf } from './task-answer'
 import type { McpCallResult, McpToolInfo } from './types'
 import { McpTransportError, McpUnauthorizedError, McpUnavailableError, callResultOf } from './types'
 
@@ -58,13 +56,14 @@ const connectOf = async (args: {
   discover?: unknown
   timeoutMs?: number
   tasks: boolean
+  links?: boolean | undefined
 }): Promise<ModernConnection> => {
   const tasks = args.tasks ? new TasksClientExtension() : undefined
   const client = new Client(
     { name: 'atlas', version: '0.1.0' },
     {
       ...(tasks === undefined ? {} : { extensions: [tasks] }),
-      capabilities: {},
+      capabilities: args.links === true ? { elicitation: { url: {} } } : {},
       versionNegotiation: { mode: { pin: MCP_TASK_PROTOCOL } },
     },
   )
@@ -81,13 +80,14 @@ const connectOf = async (args: {
   return { client, tasks, close: async () => await client.close() }
 }
 
-const taskConnectionOf = async (args: {
+export const taskConnectionOf = async (args: {
   url: string
   headers: Readonly<Record<string, string>> | undefined
   token: McpTokenSource
   server: string
   discover?: unknown
   timeoutMs?: number
+  links: boolean
 }): Promise<ModernConnection & { tasks: TasksClientExtension }> => {
   const opened = await connectOf({ ...args, tasks: true })
   if (opened.tasks === undefined)
@@ -97,7 +97,10 @@ const taskConnectionOf = async (args: {
   return { ...opened, tasks: opened.tasks }
 }
 
-const modernErrorsOf = async <T>(args: { server: string; run: () => Promise<T> }): Promise<T> => {
+export const modernErrorsOf = async <T>(args: {
+  server: string
+  run: () => Promise<T>
+}): Promise<T> => {
   try {
     return await args.run()
   } catch (error) {
@@ -207,7 +210,7 @@ export const modernCallOf = async (args: {
   await modernErrorsOf({
     server: args.server,
     run: async () => {
-      const opened = await taskConnectionOf(args)
+      const opened = await taskConnectionOf({ ...args, links: false })
       try {
         const outcome = await opened.tasks.callTool(callParamsOf(args), {
           ...(args.signal === undefined ? {} : { signal: args.signal }),
@@ -222,53 +225,6 @@ export const modernCallOf = async (args: {
             pollIntervalMs: outcome.task.pollIntervalMs,
           },
         }
-      } finally {
-        await opened.close().catch(() => undefined)
-      }
-    },
-  })
-
-export const modernTaskOf = async (args: {
-  server: string
-  url: string
-  headers: Readonly<Record<string, string>> | undefined
-  token: McpTokenSource
-  discover: unknown
-  taskId: string
-  timeoutMs?: number
-}): Promise<McpTaskAnswer | undefined> =>
-  await modernErrorsOf({
-    server: args.server,
-    run: async () => {
-      const opened = await taskConnectionOf(args)
-      try {
-        return taskAnswerOf(
-          await opened.tasks.get(args.taskId, { timeout: args.timeoutMs ?? HTTP_TIMEOUT_MS }),
-        )
-      } catch (error) {
-        if (isUnknownTask(error)) return undefined
-        throw error
-      } finally {
-        await opened.close().catch(() => undefined)
-      }
-    },
-  })
-
-export const modernCancelOf = async (args: {
-  server: string
-  url: string
-  headers: Readonly<Record<string, string>> | undefined
-  token: McpTokenSource
-  discover: unknown
-  taskId: string
-  timeoutMs?: number
-}): Promise<void> =>
-  await modernErrorsOf({
-    server: args.server,
-    run: async () => {
-      const opened = await taskConnectionOf(args)
-      try {
-        await opened.tasks.cancel(args.taskId, { timeout: args.timeoutMs ?? HTTP_TIMEOUT_MS })
       } finally {
         await opened.close().catch(() => undefined)
       }

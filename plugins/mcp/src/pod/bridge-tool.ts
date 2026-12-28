@@ -56,7 +56,7 @@ export type McpToolCaller = {
 }
 
 const ACCEPTED_AS_TASK = (args: { server: string; tool: string; serverTaskId: string }): string =>
-  `The '${args.server}' MCP server accepted this '${args.tool}' call as a task (task ${args.serverTaskId}). The result is not here yet: Atlas follows the task on its own and wakes this thread with the result when it ends. Do not call the tool again to check, and do not wait on it. Continue with other work, or end the turn.`
+  `The '${args.server}' MCP server accepted this '${args.tool}' call as a task (task ${args.serverTaskId}). The result is not here yet: Atlas follows the task on its own and wakes this thread with the result when it ends. If the server needs the operator to open a page, such as an approval, Atlas shows the operator that page and learns the answer by itself: do not ask the operator to report back. Do not call the tool again to check, and do not wait on it. Continue with other work, or end the turn.`
 
 const effectOf = (info: McpToolInfo): EToolEffect => {
   if (info.annotations?.readOnlyHint === true) return EToolEffect.Read

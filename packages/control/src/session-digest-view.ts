@@ -4,6 +4,7 @@ import {
   initialSessionViewState,
   EPodPowerPhase,
   podPowerOf,
+  statusWithOpenLink,
   type PodPower,
   type PluginViewFold,
   type SessionViewState,
@@ -133,23 +134,28 @@ export const pullRequestViewOf = (
 export const digestStatusOf = (args: {
   state: SessionViewState
   live: boolean
+  openLink: boolean
   queuedSince: string | null
   podStarting?: boolean | undefined
   now: string
 }): ControlDigestView['status'] =>
-  deriveStatus({
-    facts: args.state.facts,
-    live: args.live,
-    queuedSince: args.queuedSince,
-    pending: args.state.pending,
-    messageAfterFailure: messageAfterFailureIn({ state: args.state }),
-    podStarting: args.podStarting === true,
-    now: args.now,
+  statusWithOpenLink({
+    openLink: args.openLink,
+    status: deriveStatus({
+      facts: args.state.facts,
+      live: args.live,
+      queuedSince: args.queuedSince,
+      pending: args.state.pending,
+      messageAfterFailure: messageAfterFailureIn({ state: args.state }),
+      podStarting: args.podStarting === true,
+      now: args.now,
+    }),
   })
 
 type DigestViewInput = {
   state: SessionViewState
   live: boolean
+  openLink: boolean
   queuedSince: string | null
   podStarting: boolean
   pullRequest: TrackedPullRequestRow | undefined
@@ -218,6 +224,7 @@ export const withDigestViews = async (args: {
     const input: DigestViewInput = {
       state,
       live: read.liveSessionIds.has(row.sessionId),
+      openLink: read.openLinkSessionIds.has(row.sessionId),
       queuedSince: read.queuedSince.get(row.sessionId) ?? null,
       podStarting: digestPowerOf(row).phase === EPodPowerPhase.Starting,
       pullRequest: pullRequests.get(row.sessionId)?.[0],
