@@ -21,6 +21,7 @@ export type InMemoryDaemonOptions = {
 export type InMemoryDaemon = {
   bootId(): string
   runCount(): number
+  callStore(): MemoryCallStore
   connect(): DaemonSession
   connectRaw(handlers: {
     onText(text: string): void
@@ -134,6 +135,7 @@ export const createInMemoryDaemon = async (
   return {
     bootId: () => boot,
     runCount: () => engine.runCount(),
+    callStore: () => store,
     connect,
     connectRaw,
     restart: async () => {

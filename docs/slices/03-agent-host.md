@@ -459,10 +459,15 @@ deadline writes it: a call that the daemon cannot answer waits.
    key it already has never spawns again: it attaches (running) or returns the result (done). `run` is
    the only way to ask about a call: sent again, it attaches or returns, so there is no separate
    collect.
-3. **Record before ack.** The agent host sends `ack(key)` only after the `tool-result` has committed.
-   The daemon deletes the key on `ack`. Until then the result waits on disk. Unacknowledged results
-   are pruned only when the daemon boots, so a pruned key comes with a new `bootId` and reads as a
-   sandbox restart, never as "never arrived".
+3. **Record before ack.** The agent host sends `ack(key)` only after the `tool-result` has committed,
+   and the daemon deletes the key on `ack`. A call made outside a tool scope has no record to resume,
+   so `RemoteCalls.invoke` acks it itself once its caller has the result, failed results included; a
+   caller that acks on its own (the observers that commit an event first, the operator answer, a
+   handoff) sets `callerAcks`. Unacknowledged results survive for an hour of pod uptime (a sleeping pod does
+   not age them), then the running daemon
+   evicts them from memory and disk in the background, so a long-lived pod does not carry every call
+   it has ever served. Eviction never touches a running call, and a re-run of an evicted key answers
+   interrupted rather than running again.
 4. **The daemon follows the highest epoch.** A connection at a higher epoch closes the older one, and
    `run`, `ack` and `cancel` from an older epoch are refused, so a late `ack` from a zombie cannot
    delete a result the new holder has not recorded yet. Rule 2 makes even a late duplicate harmless.
@@ -563,7 +568,16 @@ agent host can work it out and nothing is stored.
 | Health   | ping, `bootId`, daemon version, cgroup memory and OOM events                                               | Liveness, the watchdog (point 10)           |
 
 **Results survive.** The daemon writes each call's state and result to disk under its key, so a
-finished result survives an agent host death and a reconnect. It deletes it on `ack`; unacknowledged results are pruned only at daemon boot (rule 3). A second `run` with a known key never runs it again; it returns or attaches.
+finished result survives an agent host death and a reconnect. It deletes it on `ack`. Unacknowledged
+results are pruned at daemon boot and again whenever the running daemon sweeps records past the
+hour limit (rule 3); the boot prune runs behind the first answer and skips a key the ledger holds. A
+second `run` with a known key never runs it again; it returns or attaches.
+
+**A call costs what one call costs.** The ledger keeps a map of per-key states and steps a state that
+holds only the key in question, so neither a step nor an ack copies the calls that came before it.
+In a benchmark on 2026-12-28, stepping every call against the whole record took hundreds of
+milliseconds per call at 360k finished records, the count on a pod that had been up 27 h; a one-key
+window took 0.005 ms.
 
 **What the agent host wires in slice 3:** bash, read, write, edit, multi_edit, grep and glob, which
 together are about 90% of production tool calls ([prod-tool-calls](../research/d8/prod-tool-calls.md)).

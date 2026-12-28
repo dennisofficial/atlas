@@ -18,6 +18,7 @@ export type OpenCallArgs = {
   attachOnly?: boolean | undefined
   detachOnHandoff?: boolean | undefined
   replayed?: boolean | undefined
+  callerAcks?: boolean | undefined
 }
 
 export type AnswerAsker = { ask(key: string): Promise<DaemonAnswer> }

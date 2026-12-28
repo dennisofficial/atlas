@@ -97,6 +97,7 @@ export class BranchObserver {
     const result = await this.args.remoteCalls.invoke({
       key,
       op: { op: 'git.read', repoPath },
+      callerAcks: true,
     })
     await this.ackQuietly(key)
     if (result.status === 'ok' && result.op === 'git.read') await this.observe(result.value)

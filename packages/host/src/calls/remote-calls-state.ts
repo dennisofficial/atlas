@@ -17,6 +17,7 @@ import {
   rejectPending,
   type FrameSink,
   type Pending,
+  wasHandedOff,
 } from './remote-calls-frames'
 import { settleCall, settleFailed } from './remote-calls-settle'
 import { frameSinkOf } from './remote-calls-sink'
@@ -62,7 +63,10 @@ export class RemoteCallsState {
       ...(args.handshakeMs === undefined ? {} : { handshakeMs: args.handshakeMs }),
       events: {
         onFrame: (frame) => handleDaemonFrame(this.sink(), frame),
-        onDown: () => this.handleLinkDown(),
+        onDown: () => {
+          this.gate.rearm()
+          this.answers.refuseAll()
+        },
         onSuperseded: (reason) => {
           this.fencedAt = this.epoch
           args.onFenced()
@@ -122,9 +126,13 @@ export class RemoteCallsState {
   }
 
   open(args: { epoch: number }): void {
-    const tookOver = this.leaseTookOver(args.epoch)
+    const tookOver = this.fencedAt !== undefined && args.epoch > this.fencedAt
     this.epoch = args.epoch
-    if (tookOver) this.gate.rearm()
+    if (tookOver) {
+      this.fencedAt = undefined
+      this.down = null
+      this.gate.rearm()
+    }
     this.link.start({
       connector: this.args.connector,
       hello: () => ({
@@ -134,13 +142,6 @@ export class RemoteCallsState {
         token: typeof this.args.token === 'function' ? this.args.token() : this.args.token,
       }),
     })
-  }
-
-  private leaseTookOver(epoch: number): boolean {
-    if (this.fencedAt === undefined || epoch <= this.fencedAt) return false
-    this.fencedAt = undefined
-    this.down = null
-    return true
   }
 
   private get fenced(): boolean {
@@ -200,7 +201,13 @@ export class RemoteCallsState {
     if (this.closed) {
       throw new FencedError(`session ${this.args.sessionId} closed its daemon link`)
     }
-    return await openCall({ lane: this.lane, request: args, dispatchedBootId })
+    const result = await openCall({ lane: this.lane, request: args, dispatchedBootId })
+    this.acks.ackWhenSettled({
+      key: args.key,
+      callerAcks: args.callerAcks,
+      handedOff: wasHandedOff(result),
+    })
+    return result
   }
 
   ack(args: { key: string }): Promise<void> {
@@ -253,11 +260,6 @@ export class RemoteCallsState {
     if (call.controller.signal.aborted) {
       this.link.send({ kind: 'cancel', key: call.key, epoch: this.epoch })
     }
-  }
-
-  private handleLinkDown(): void {
-    this.gate.rearm()
-    this.answers.refuseAll()
   }
 
   private reopenIfDown(): void {

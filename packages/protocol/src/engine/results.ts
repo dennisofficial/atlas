@@ -28,6 +28,13 @@ export const interruptedByRestart = (op: OpName): CallResult =>
     message: interruptedByRestartMessage(op),
   })
 
+export const expiredRecordResult = (args: { key: string; op: OpName }): CallResult =>
+  failedResult({
+    op: args.op,
+    code: ECallFailure.Interrupted,
+    message: `The pod dropped the record of ${args.key} because nothing collected its result in time, so it did not run again. Its effect is unknown — check before repeating it.`,
+  })
+
 export const deadlineMessage = (args: { op: OpName; deadlineMs: number }): string =>
   `${args.op} did not finish within ${Math.ceil(args.deadlineMs / 1000)} s, so the pod stopped it. Narrow the path, glob or pattern and try again.`
 

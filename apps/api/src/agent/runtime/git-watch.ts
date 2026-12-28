@@ -54,7 +54,11 @@ export const watchWorkspaceRepos = (args: {
   const watchRepo = async (repoPath: string): Promise<void> => {
     if (repos.has(repoPath)) return
     const key = newKey()
-    const result = await args.calls.invoke({ key, op: { op: 'git.watch', repoPath } })
+    const result = await args.calls.invoke({
+      key,
+      op: { op: 'git.watch', repoPath },
+      callerAcks: true,
+    })
     await ackQuietly(key)
     if (result.status !== 'ok' || result.op !== 'git.watch') return
     repos.add(repoPath)
@@ -68,6 +72,7 @@ export const watchWorkspaceRepos = (args: {
     const result = await args.calls.invoke({
       key,
       op: { op: 'git.discover', root: dirname(args.launchDirectory) },
+      callerAcks: true,
     })
     await ackQuietly(key)
     if (result.status !== 'ok' || result.op !== 'git.discover') return

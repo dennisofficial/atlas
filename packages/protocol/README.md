@@ -247,6 +247,11 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `invokeOp({handler, op, ctx})`: runs one registered op to a `CallResult`, deadline included.
 - `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
   a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery.
+- `CallLedger` keeps one state per key, steps a state that holds only the key in question, and so
+  costs the same whether it has served one call or a million. It evicts finished, unacknowledged
+  records past `CALL_RETENTION` (one hour of pod uptime, 256 MiB) from memory and from the store, in the
+  background, and never evicts a running call. It starts its startup prune without awaiting it, so a
+  pod holding a large `calls` directory answers its first call at once.
 - `daemonToken({secret, sandboxName})`, `daemonTokenMatches({want, token})`: the token the host
   presents, derived from the sandbox name.
 - `mintTerminalTicket({daemonToken, sessionId, userId, ttlSeconds, nowMs})`,

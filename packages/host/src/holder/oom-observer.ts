@@ -71,7 +71,11 @@ export class OomObserver {
 
   private async readIncidents(): Promise<void> {
     const key = newKey()
-    const result = await this.args.remoteCalls.invoke({ key, op: { op: 'oom.list' } })
+    const result = await this.args.remoteCalls.invoke({
+      key,
+      op: { op: 'oom.list' },
+      callerAcks: true,
+    })
     await this.ackQuietly(key)
     if (result.status !== 'ok' || result.op !== 'oom.list') return
 
