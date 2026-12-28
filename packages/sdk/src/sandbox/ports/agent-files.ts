@@ -7,10 +7,8 @@ import {
 } from '@dltech/atlas-core'
 import { isAbsolute, normalize, sep } from 'node:path'
 
+import { isPathInside } from '../../path-inside'
 import { PathOutsideRootError } from '../../prebuilt/paths'
-
-const insideOf = (root: string, target: string): boolean =>
-  target === root || target.startsWith(`${root}${sep}`)
 
 type Access = 'read' | 'write'
 
@@ -32,8 +30,11 @@ export class AgentFileSystemAdapter extends AgentFileSystemPort {
   private inside(path: string, access: Access): string {
     if (isAbsolute(path)) {
       const target = normalize(path)
-      if (insideOf(this.root, target)) return target
-      if (access === 'read' && this.readRoots.some((root) => insideOf(normalize(root), target))) {
+      if (isPathInside({ root: this.root, path: target })) return target
+      if (
+        access === 'read' &&
+        this.readRoots.some((root) => isPathInside({ root: normalize(root), path: target }))
+      ) {
         return target
       }
       throw new PathOutsideRootError(path, this.root)

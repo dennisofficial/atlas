@@ -10,8 +10,9 @@ import {
 import { expandSkillBody, skillBodyOf } from '@dltech/atlas-plugin-skills/core'
 import { z } from 'zod'
 
+import { isPathInside } from '../path-inside'
 import { workspaceEntry } from '../workspace-files'
-import { discoverSkills, insideOf, skillRootsOf, type SkillEntry } from './discovery'
+import { discoverSkills, skillRootsOf, type SkillEntry } from './discovery'
 import { filesOf, type SkillsPluginOptions } from './options'
 
 const inputSchema = z.strictObject({
@@ -55,7 +56,7 @@ const bundledTargetOf = (args: { directory: string; path: string }): string | un
   if (isAbsolute(args.path)) return undefined
   const directory = resolve(args.directory)
   const target = resolve(directory, args.path)
-  return insideOf(directory, target) ? target : undefined
+  return isPathInside({ root: directory, path: target }) ? target : undefined
 }
 
 export class SkillTool extends SchemaTool<typeof inputSchema> {
