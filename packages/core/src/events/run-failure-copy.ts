@@ -84,7 +84,7 @@ function wordsOf(args: {
       return {
         title: 'The conversation is too long',
         detail:
-          "This conversation no longer fits the model's context window. Compact it to summarise the older turns, or switch to a model with a larger window.",
+          "This conversation no longer fits the model's context window. `/rotate` writes a handoff and starts a new context, which gets the session going again; compacting the older turns or switching to a model with a larger window also works.",
       }
     case ERunFailureKind.RequestTooLarge:
       return {

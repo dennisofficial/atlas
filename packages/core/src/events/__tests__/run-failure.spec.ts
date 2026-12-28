@@ -22,6 +22,15 @@ describe('runFailureKindOf', () => {
     [{ statusCode: 404 }, ERunFailureKind.ModelDenied],
     [{ statusCode: 413 }, ERunFailureKind.RequestTooLarge],
     [{ providerCode: 'context_length_exceeded' }, ERunFailureKind.ContextOverflow],
+    [
+      {
+        statusCode: 400,
+        providerCode: '400',
+        providerMessage:
+          'AI_APICallError: litellm.ContextWindowExceededError: litellm.BadRequestError: litellm._pre_call_checks: Context Window exceeded for given call.\nModel=azure/gpt-4o-mini, Max Input Tokens=128000, Got=179356',
+      },
+      ERunFailureKind.ContextOverflow,
+    ],
     [{ statusCode: 401, authorizationDelivered: false }, ERunFailureKind.Delivery],
     [
       {
@@ -237,6 +246,14 @@ describe('runFailureCopy', () => {
 
     expect(copy.title).toBe('The request was too large')
     expect(copy.detail).not.toContain('context window')
+  })
+
+  it('tells the operator that /rotate gets an over-window session going again', () => {
+    const copy = runFailureCopy({ failure: failure(ERunFailureKind.ContextOverflow) })
+
+    expect(copy.title).toBe('The conversation is too long')
+    expect(copy.detail).toContain('/rotate')
+    expect(copy.detail).toContain('new context')
   })
 
   it('uses the message for other failures', () => {
