@@ -8,6 +8,8 @@ import type { LiveCall } from './live-call'
 const SWEEP_INTERVAL_MS = 60_000
 const EXPIRED_KEYS_KEPT = 4_096
 
+const awakeNow = (): number => performance.now()
+
 export type FinishedRecord = { key: string; at: number; bytes: number }
 
 export class CallAges {
@@ -20,7 +22,7 @@ export class CallAges {
 
   constructor(args: { retention?: CallRetention | undefined; now?: (() => number) | undefined }) {
     this.retention = args.retention ?? CALL_RETENTION
-    this.now = args.now ?? (() => Date.now())
+    this.now = args.now ?? awakeNow
   }
 
   size(): number {

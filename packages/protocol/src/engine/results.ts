@@ -32,7 +32,7 @@ export const expiredRecordResult = (args: { key: string; op: OpName }): CallResu
   failedResult({
     op: args.op,
     code: ECallFailure.Interrupted,
-    message: `The pod dropped the record of ${args.key} an hour after it finished without a collection, so it did not run again. Its effect is unknown — check before repeating it.`,
+    message: `The pod dropped the record of ${args.key} because nothing collected its result in time, so it did not run again. Its effect is unknown — check before repeating it.`,
   })
 
 export const deadlineMessage = (args: { op: OpName; deadlineMs: number }): string =>

@@ -76,6 +76,7 @@ export const pluginCallOf = (args: {
     detachOnHandoff?: boolean | undefined
     dispatchedBootId?: string | undefined
     replayed?: boolean | undefined
+    callerAcks?: boolean | undefined
   }) => Promise<CallResult>
   env?: (() => Promise<Record<string, string>>) | undefined
   gate?: WorkspaceWait | undefined
@@ -161,6 +162,7 @@ export const pluginCallOf = (args: {
         signal: options?.signal,
         onOutput: options?.onOutput,
         detachOnHandoff: planned.step,
+        ...(planned.read && args.ack !== undefined ? { callerAcks: true } : {}),
         ...(planned.replayed ? { replayed: true } : {}),
         ...(planned.bootId === undefined ? {} : { dispatchedBootId: planned.bootId }),
       })

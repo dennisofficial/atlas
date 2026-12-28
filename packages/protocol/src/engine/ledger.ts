@@ -168,12 +168,12 @@ export class CallLedger {
 
   private async runWithin(args: CallRunArgs & { arrival: number }): Promise<LedgerOutcome> {
     this.sweepIfDue()
-    if (this.ages.isExpired(args.key)) return this.refuseExpired(args)
     const stepped = stepCalls({
       state: this.window(args.key),
       input: { type: 'run', key: args.key, dispatched: true, epoch: args.epoch },
     })
     if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
+    if (this.ages.isExpired(args.key)) return this.refuseExpired(args)
     const spawns = stepped.effects.spawned.includes(args.key)
     if (spawns) {
       let stored: CallJournal | undefined

@@ -463,7 +463,8 @@ deadline writes it: a call that the daemon cannot answer waits.
    and the daemon deletes the key on `ack`. A call made outside a tool scope has no record to resume,
    so `RemoteCalls.invoke` acks it itself once its caller has the result, failed results included; a
    caller that acks on its own (the observers that commit an event first, the operator answer, a
-   handoff) sets `callerAcks`. Unacknowledged results survive for an hour, then the running daemon
+   handoff) sets `callerAcks`. Unacknowledged results survive for an hour of pod uptime (a sleeping pod does
+   not age them), then the running daemon
    evicts them from memory and disk in the background, so a long-lived pod does not carry every call
    it has ever served. Eviction never touches a running call, and a re-run of an evicted key answers
    interrupted rather than running again.
@@ -574,8 +575,9 @@ second `run` with a known key never runs it again; it returns or attaches.
 
 **A call costs what one call costs.** The ledger keeps a map of per-key states and steps a state that
 holds only the key in question, so neither a step nor an ack copies the calls that came before it.
-Stepping every call against the whole record cost 322 ms per call at 360k finished records on
-2026-12-28, on the pod that had been up 27 h; a one-key window costs 0.005 ms at the same count.
+In a benchmark on 2026-12-28, stepping every call against the whole record took hundreds of
+milliseconds per call at 360k finished records, the count on a pod that had been up 27 h; a one-key
+window took 0.005 ms.
 
 **What the agent host wires in slice 3:** bash, read, write, edit, multi_edit, grep and glob, which
 together are about 90% of production tool calls ([prod-tool-calls](../research/d8/prod-tool-calls.md)).
