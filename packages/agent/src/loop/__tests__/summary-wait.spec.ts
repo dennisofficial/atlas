@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  ECompactionAnchor,
   EFinishReason,
   EReliefDecision,
   ModelPort,
   projectedEvents,
   toCallId,
+  toRunId,
   type Assembled,
   type ModelStepResult,
   type ModelTraits,
@@ -52,6 +54,7 @@ class MeasuredModel extends ModelPort {
 
 const LONG = 'x'.repeat(4_000)
 const HOLD: ReliefChoice = { kind: EReliefDecision.Hold }
+const SUMMARY = 'the handoff summary of the long request'
 
 const turnWithSummary = async () => {
   const model = new MeasuredModel([
@@ -61,6 +64,7 @@ const turnWithSummary = async () => {
   const waits: boolean[] = []
   const landed: boolean[] = []
   const cursor = { written: false }
+  let writeSummary: () => Promise<void> = async () => undefined
   const relief: ContextRelief = {
     beforeStep: async ({ projected, window, wait }) => {
       waits.push(wait)
@@ -69,6 +73,7 @@ const turnWithSummary = async () => {
         return false
       }
       cursor.written = true
+      await writeSummary()
       landed.push(true)
       return true
     },
@@ -82,6 +87,25 @@ const turnWithSummary = async () => {
     window: projectedEvents,
     overrides: { contextRelief: relief },
   })
+  writeSummary = async () => {
+    const events = rig.record.eventsOf(THREAD)
+    const lastMessage = events.findLast((event) => event.type === 'user-said')
+    if (lastMessage === undefined) return
+    await rig.record.append({
+      threadId: THREAD,
+      runId: toRunId('run-summary'),
+      drafts: [
+        {
+          type: 'history-compacted',
+          anchor: ECompactionAnchor.Prefix,
+          fromSeq: 1,
+          throughSeq: lastMessage.seq,
+          summary: SUMMARY,
+          replaced: lastMessage.seq,
+        },
+      ],
+    })
+  }
   const outcome = await rig.runner.say({ threadId: THREAD, text: LONG })
   return { outcome, model, waits, landed }
 }
@@ -98,6 +122,9 @@ describe('the summary the step waits for', () => {
     expect(waits).toEqual([true, true, false])
     expect(model.requests).toHaveLength(2)
     expect(sent(model, 0)).toContain(LONG)
+    expect(sent(model, 1)).toContain(SUMMARY)
+    expect(sent(model, 1)).not.toContain(LONG)
+    expect(sent(model, 1)).toContain('the result')
   })
 
   it('sends the request it assembled when no summary lands during the wait', async () => {
