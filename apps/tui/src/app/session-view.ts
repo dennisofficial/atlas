@@ -11,6 +11,7 @@ import { shellsOfView } from '@dltech/atlas-plugin-shells/client'
 import type { ServiceRow as ServiceViewRow } from '@dltech/atlas-plugin-services/core'
 import type { ShellRow } from '@dltech/atlas-plugin-shells/core'
 import type { SessionViewOutput } from '@dltech/atlas-protocol'
+import { orderedMcpTaskRows, type McpTaskRow } from '@dltech/atlas-client/session'
 
 import { TASK_STATE_OF, type SidebarTask } from '../store/sidebar-model'
 
@@ -24,6 +25,7 @@ export type SessionPanes = {
   crew: readonly CrewRow[]
   shells: readonly ShellRow[]
   services: readonly ServiceViewRow[]
+  mcpTasks: readonly McpTaskRow[]
   previews: readonly PreviewItem[]
   plan: readonly PlanTask[]
   spend: SpendTally | null
@@ -36,6 +38,7 @@ const EMPTY_PANES: SessionPanes = {
   crew: [],
   shells: [],
   services: [],
+  mcpTasks: [],
   previews: [],
   plan: [],
   spend: null,
@@ -89,6 +92,7 @@ export const panesOfView = (view: SessionViewOutput | undefined): SessionPanes =
     crew: orderedCrewRows(crewOfView(view.pluginViews)),
     shells: orderedShellRows(shellsOfView(view.pluginViews)),
     services: orderedServiceRows(servicesOfView(view.pluginViews)),
+    mcpTasks: orderedMcpTaskRows(view.mcpTasks ?? []),
     previews: previewsOfView(view.pluginViews),
     plan: planOfView(view.pluginViews),
     spend: view.spend.tally,

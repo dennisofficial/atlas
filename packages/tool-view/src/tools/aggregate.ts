@@ -82,13 +82,17 @@ const joinsMerged = (open: Segment | undefined, reading: Classification): boolea
  * Aggregation is allowed to summarise; it is not allowed to reorder. So the classification decides
  * the boundary and the boundary is where it actually fell.
  */
-export function segmentsOf(args: { calls: readonly ToolCall[]; cwd: string }): Segment[] {
+export function segmentsOf(args: {
+  calls: readonly ToolCall[]
+  cwd: string
+  openTaskCallIds?: ReadonlySet<string> | undefined
+}): Segment[] {
   const segments: Segment[] = []
 
   for (const call of args.calls) {
     const cwd = call.cwd || args.cwd
     const reading = classify({ call, cwd })
-    const view = toolViewOf({ call, cwd })
+    const view = toolViewOf({ call, cwd, openTaskCallIds: args.openTaskCallIds })
     const read: Read = { call, reading, view }
     const open = segments.at(-1)
 

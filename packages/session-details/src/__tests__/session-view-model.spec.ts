@@ -162,6 +162,7 @@ describe('sessionViewModelOf', () => {
       crewRows: [],
       agentRows: [],
       previews: [],
+      mcpTaskRows: [],
       mcpIcons: new Map(),
       plan: [],
       context: null,

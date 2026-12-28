@@ -1,5 +1,6 @@
 import {
   EEntryKind,
+  EMcpTaskEndingTone,
   type PrEventEntry,
   type SandboxWakeEntry,
   type TranscriptEntry,
@@ -34,6 +35,13 @@ export type NoticeItem = {
   at?: string | undefined
   wake?: SandboxWakeEntry
   wakeLatest?: boolean
+}
+
+const MCP_TASK_TONE: Record<EMcpTaskEndingTone, ENoticeTone> = {
+  [EMcpTaskEndingTone.Ok]: ENoticeTone.Ok,
+  [EMcpTaskEndingTone.Failed]: ENoticeTone.Failed,
+  [EMcpTaskEndingTone.Quiet]: ENoticeTone.Quiet,
+  [EMcpTaskEndingTone.Attention]: ENoticeTone.Attention,
 }
 
 const PRINTED_NOTHING = 'printed nothing'
@@ -96,6 +104,12 @@ function shellNoticeOf(entry: TranscriptEntry): NoticeFields | null {
 
 function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
   switch (entry.kind) {
+    case EEntryKind.McpTaskEnded:
+      return {
+        title: entry.text,
+        body: entry.opens ? entry.output : '',
+        tone: MCP_TASK_TONE[entry.tone],
+      }
     case EEntryKind.SystemNotice:
       return {
         title: `${NOTICED_PREFIX}${entry.text}`,

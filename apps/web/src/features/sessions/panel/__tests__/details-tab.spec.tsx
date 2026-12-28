@@ -64,6 +64,22 @@ describe('SessionDetailsTab', () => {
     expect(html).toContain('tick 1')
   })
 
+  it('puts open MCP tasks directly below the running shells', () => {
+    const value = populatedPaneValue()
+    const task = {
+      id: 'task-1',
+      server: 'Cubix Hosts',
+      serverKey: 'cubix-hosts',
+      tool: 'check_request',
+      startedAt: '2026-12-28T15:01:46.000Z',
+    }
+    const html = render({ ...value, view: { ...value.view, mcpTaskRows: [task] } })
+    expect(html.indexOf('aria-label="MCP tasks"')).toBeGreaterThan(
+      html.indexOf('aria-label="Background"'),
+    )
+    expect(html).toContain('aria-label="Stop check_request on Cubix Hosts"')
+  })
+
   it('shows the plan above every other list when the session has one', () => {
     const plan: readonly PlanTask[] = [
       { ordinal: 1, text: 'Read the v2 pane brief', status: EPlanStatus.Completed },
@@ -115,6 +131,7 @@ describe('SessionDetailsTab', () => {
       'Services',
       'Sub-agents',
       'Background',
+      'MCP tasks',
     ]) {
       expect(html).not.toContain(`aria-label="${label}"`)
     }

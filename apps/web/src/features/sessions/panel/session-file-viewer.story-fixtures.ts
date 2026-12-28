@@ -112,6 +112,7 @@ export const STORY_VIEW: SessionViewOutput = sessionViewOutputSchema.parse({
   },
   pullRequests: [],
   subscriptions: [],
+  mcpTasks: [],
   pluginViews: {},
 })
 

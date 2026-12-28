@@ -25,9 +25,10 @@ import {
   Wrench,
 } from 'lucide-react-native'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 
 import { TranscriptMcpMark } from './mcp-icons'
+import { useOpenTaskCallIds } from './open-task-calls'
 import { AgentOpenLink } from './agent-open-link'
 import { ChangeBody } from './change-body'
 import { changeOf, pathOf } from './change-rows'
@@ -60,15 +61,21 @@ const ContextChevron = () => {
   )
 }
 
-export const ToolRowView = ({
-  call,
-  sessionId,
-  onOpenAgent,
-}: {
+type ToolRowBodyProps = {
   call: ToolCallInput
   sessionId: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
-}) => {
+  openTaskCallIds: ReadonlySet<string>
+  serverTask: boolean
+}
+
+const ToolRowBodyContent = ({
+  call,
+  sessionId,
+  onOpenAgent,
+  openTaskCallIds,
+  serverTask,
+}: ToolRowBodyProps) => {
   const theme = useTheme()
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
   const picture = pictureOf(call)
@@ -76,10 +83,11 @@ export const ToolRowView = ({
     call,
     change,
     picture,
+    openTaskCallIds,
   })
   const { failed, mcp } = view
   const Glyph = ICON_OF_KIND[view.kind]
-  const running = view.live && view.waiting !== true
+  const running = serverTask || (view.live && view.waiting !== true)
   const status = failed ? ETraceStatus.Error : running ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)
   const handleOpenAgent =
@@ -139,6 +147,36 @@ export const ToolRowView = ({
       </ToolCall.Root>
       {handleOpenAgent === undefined ? null : <AgentOpenLink onPress={handleOpenAgent} />}
     </Trace>
+  )
+}
+
+const sameToolRow = (prev: ToolRowBodyProps, next: ToolRowBodyProps): boolean =>
+  prev.call === next.call &&
+  prev.sessionId === next.sessionId &&
+  prev.onOpenAgent === next.onOpenAgent &&
+  prev.serverTask === next.serverTask
+
+const ToolRowBody = memo(ToolRowBodyContent, sameToolRow)
+
+export const ToolRowView = ({
+  call,
+  sessionId,
+  onOpenAgent,
+}: {
+  call: ToolCallInput
+  sessionId: string | undefined
+  onOpenAgent?: ((agentId: string) => void) | undefined
+}) => {
+  const openTaskCallIds = useOpenTaskCallIds()
+  const serverTask = call.callId !== undefined && openTaskCallIds.has(call.callId)
+  return (
+    <ToolRowBody
+      call={call}
+      sessionId={sessionId}
+      onOpenAgent={onOpenAgent}
+      openTaskCallIds={openTaskCallIds}
+      serverTask={serverTask}
+    />
   )
 }
 

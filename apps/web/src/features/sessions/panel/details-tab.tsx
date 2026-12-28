@@ -10,6 +10,7 @@ import { SessionContextSection } from './details/context-section'
 import { SessionCrewSection } from './details/crew-section'
 import { SessionGithubSection } from './details/github-section'
 import { SessionDetailsHeader } from './details/header-section'
+import { SessionMcpTasksSection } from './details/mcp-tasks-section'
 import { SessionPodSection } from './details/pod-section'
 import { SessionServicesSection } from './details/services-section'
 import { SessionSubscriptionsSection } from './details/subscriptions-section'
@@ -61,6 +62,7 @@ export function SessionDetailsTab(props: {
         <SessionServicesSection />
         <SessionCrewSection />
         <SessionBackgroundSection />
+        <SessionMcpTasksSection />
       </div>
     </DetailsMotion>
   )

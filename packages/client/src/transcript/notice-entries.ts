@@ -16,6 +16,12 @@ import {
   agentReportedLine,
 } from './agent-ended-line'
 import { prEventFailed, prEventLine } from './pr-event-line'
+import {
+  mcpTaskEndedLine,
+  mcpTaskEndingFailed,
+  mcpTaskEndingOpens,
+  mcpTaskEndingToneOf,
+} from './mcp-task-ended-line'
 import { serviceEndedLine } from './service-ended-line'
 import { shellAwaitingInputLine, shellEndedLine, shellEndingFailed } from './shell-ended-line'
 import { shellMatchedLine, shellStillRunningEntryLine } from './shell-lines'
@@ -86,6 +92,24 @@ export function noticeEntriesOf(event: Event): TranscriptEntry[] | null {
         serviceId: event.serviceId,
         output: event.tail,
         failed: serviceFailed(event),
+      },
+    ]
+  }
+
+  if (event.type === 'mcp-task-ended') {
+    return [
+      {
+        kind: EEntryKind.McpTaskEnded,
+        author: EAuthor.Model,
+        key: event.id,
+        text: mcpTaskEndedLine(event),
+        server: event.server,
+        tool: event.tool,
+        toolCallId: event.toolCallId,
+        tone: mcpTaskEndingToneOf(event.outcome),
+        output: event.text,
+        opens: mcpTaskEndingOpens(event.text),
+        failed: mcpTaskEndingFailed(event.outcome),
       },
     ]
   }

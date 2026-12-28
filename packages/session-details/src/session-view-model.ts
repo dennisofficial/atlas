@@ -17,6 +17,7 @@ import { shellRosterOf, shellsOfView, type ShellRoster } from '@dltech/atlas-plu
 import type { ShellRow } from '@dltech/atlas-plugin-shells/core'
 import type { SessionSummary, SessionViewOutput } from '@dltech/atlas-protocol'
 
+import { orderedMcpTaskRows, type McpTaskRow } from '@dltech/atlas-client/session'
 import type { PullRequestEntry } from './pull-request-entry'
 import { subscriptionRowsOf, type SubscriptionRow } from './subscription-rows'
 
@@ -40,6 +41,7 @@ export type SessionViewModel = {
   crewRows: readonly CrewRow[]
   agentRows: readonly CrewRow[]
   previews: readonly PreviewItem[]
+  mcpTaskRows: readonly McpTaskRow[]
   mcpIcons: ReadonlyMap<string, McpServerIcon>
   plan: readonly PlanTask[]
   context: SessionContextModel | null
@@ -151,6 +153,7 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
       crewRows: [],
       agentRows: [],
       previews: [],
+      mcpTaskRows: [],
       mcpIcons: new Map(),
       plan: [],
       context: null,
@@ -177,6 +180,7 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
     crewRows: subagentRows,
     agentRows,
     previews: previewsOfView(view.pluginViews),
+    mcpTaskRows: orderedMcpTaskRows(view.mcpTasks),
     mcpIcons: mcpIconsOfView(view.pluginViews),
     plan: planOfView(view.pluginViews),
     context: contextOfView(view),

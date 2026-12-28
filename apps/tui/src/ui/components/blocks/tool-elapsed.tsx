@@ -10,6 +10,7 @@ import type { TextNodeRenderable } from '@opentui/core'
 import React, { useEffect, useRef } from 'react'
 
 import { settled, type ToolCall } from '../../../store'
+import { MCP_TASK_RUNNING_NOTE } from '@dltech/atlas-client/transcript'
 import { subscribeTicker } from '../../hooks/use-shimmer-clock'
 import { formatElapsed } from '../../theme'
 
@@ -43,7 +44,12 @@ export function durationLabelOf(call: ToolCall): string | null {
  * and the row's padding is computed once at render time, so the reservation is the widest reading
  * the format produces rather than the width the reading happens to have this second.
  */
-export function elapsedCellsOf(args: { call: ToolCall; separator: string }): number {
+export function elapsedCellsOf(args: {
+  call: ToolCall
+  separator: string
+  serverTask?: boolean
+}): number {
+  if (args.serverTask === true) return args.separator.length + MCP_TASK_RUNNING_NOTE.length
   if (!settled(args.call)) return args.separator.length + WIDEST_READING.length
   const duration = durationLabelOf(args.call)
   if (duration === null) return 0
@@ -55,9 +61,17 @@ type ElapsedNoteProps = {
   separator: string
   fg: string
   wash: { bg?: string }
+  serverTask?: boolean
 }
 
 export function ElapsedNote(props: ElapsedNoteProps): React.ReactNode {
+  if (props.serverTask === true) {
+    return (
+      <span fg={props.fg} {...props.wash}>
+        {`${props.separator}${MCP_TASK_RUNNING_NOTE}`}
+      </span>
+    )
+  }
   if (props.call.waiting !== true) return <ElapsedReading {...props} />
   return (
     <span fg={props.fg} {...props.wash}>
