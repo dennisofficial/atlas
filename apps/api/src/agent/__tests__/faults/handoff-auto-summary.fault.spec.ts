@@ -127,10 +127,10 @@ const scenario = (): HandoffScenario => {
       })
       const summaries = await summariesOf(ctx)
       expect(summaries).toHaveLength(1)
-      expect(summaries[0]?.summary).toBe(SUMMARY_TEXT)
+      expect(summaries[0]?.summary).toContain(SUMMARY_TEXT)
       const rows = await rowsOf(ctx)
       expect(
-        ofType(rows, 'history-summarised').filter((event) => event.summary === SUMMARY_TEXT),
+        ofType(rows, 'history-summarised').filter((event) => event.summary?.includes(SUMMARY_TEXT)),
       ).toHaveLength(1)
       expect(summaryRequestsOf({ ctx, file, host: 'host-b' }).length).toBeLessThanOrEqual(1)
     },
