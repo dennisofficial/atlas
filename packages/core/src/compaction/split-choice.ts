@@ -21,6 +21,8 @@ export const SPLIT_TIERS: readonly (readonly ESplitKind[])[] = [
 
 export const SPLIT_MIDDLE_PERCENT = 50
 
+export const SPLIT_MIN_RANGE_PERCENT = 20
+
 export const distanceFromMiddle = (percent: number): number =>
   Math.abs(percent - SPLIT_MIDDLE_PERCENT)
 
@@ -74,7 +76,9 @@ const choiceOf = (args: {
 
 export function fallbackSplitOf(points: readonly SplitPoint[]): SplitChoice | undefined {
   const tier = tierPointsOf({ points })
-  const point = nearestMiddle(tier.length > 0 ? tier : bandPointsOf(points))
+  const point =
+    nearestMiddle(tier.length > 0 ? tier : bandPointsOf(points)) ??
+    nearestMiddle(points.filter((held) => held.percent >= SPLIT_MIN_RANGE_PERCENT))
   return point === undefined ? undefined : choiceOf({ point, decidedBy: ESplitDecidedBy.Fallback })
 }
 

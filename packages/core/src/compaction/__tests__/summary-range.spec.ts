@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus } from '../../agents/status'
 import { ECompactionAnchor } from '../../events/body'
-import { toThreadId } from '../../events/ids'
+import { toCallId, toThreadId } from '../../events/ids'
 import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
 import type { RecordEvent, RecordEventBody } from '../../record/event'
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../record/visibility'
 import { visibleLoopEvents } from '../../record/loop-events'
 import { splitWindowOf } from '../split-window'
+import { eventWeightOf } from '../split-text'
 import { splitRangeOf, survivingRequestLines } from '../summary-range'
 
 const bodiesOf = (bodies: RecordEventBody[]) => chainBodies(bodies)
@@ -44,16 +45,17 @@ describe('splitRangeOf', () => {
     expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 1, throughSeq: 3 })
   })
 
-  it('never splits a tool call from its result', () => {
+  it('never splits a tool call from its result, and carries the reply it covers', () => {
     const bodies = [
-      said('first request'),
+      said('the request'),
       { type: 'tool-called' as const, name: 'read', callId: 'call-1', input: { path: 'a.ts' } },
       reply('working on it'),
       { type: 'tool-result' as const, name: 'read', callId: 'call-1', output: 'export {}' },
       said('second request'),
     ] as RecordEventBody[]
 
-    expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 1, throughSeq: 4 })
+    expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 1, throughSeq: 4, carryReplySeq: 3 })
+    expect(splitCallsIn(bodies, 4)).toEqual([])
   })
 
   it('summarises up to the split when there is no reply before it', () => {
@@ -141,14 +143,90 @@ describe('splitRangeOf', () => {
 
     expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 2, throughSeq: 4 })
   })
+
+  it('cuts at the split when moving back to the last reply would lose most of the weight', () => {
+    const bodies = probeBodies()
+
+    const range = rangeOf(bodies, 78)
+
+    expect(range).toEqual({ fromSeq: 1, throughSeq: 77, carryReplySeq: 43 })
+    expect(shareOf(bodies, range?.throughSeq ?? 0, 78)).toBeGreaterThan(0.4)
+    expect(shareOf(bodies, range?.throughSeq ?? 0, 78)).toBeLessThan(0.7)
+    expect(splitCallsIn(bodies, range?.throughSeq ?? 0)).toEqual([])
+  })
 })
 
 const stateOf = (events: readonly RecordEvent[]): VisibilityState =>
   events.reduce(stepVisibility, EMPTY_VISIBILITY)
 
-const carriedOf = (bodies: RecordEventBody[], throughSeq: number): string[] => {
+const toolStep = (index: number, size: number): RecordEventBody[] => [
+  {
+    type: 'tool-called',
+    name: 'bash',
+    ordinal: 0,
+    callId: toCallId(`call-${index}`),
+    input: { command: `echo ${index}` },
+  },
+  {
+    type: 'tool-result',
+    name: 'bash',
+    callId: toCallId(`call-${index}`),
+    output: { text: 'x'.repeat(size) },
+  },
+]
+
+const nudge = (): RecordEventBody => ({ type: 'nudge', text: '', lifetimeSteps: 1 })
+
+const probeBodies = (): RecordEventBody[] => {
+  const head = Array.from({ length: 20 }, (_held, index) => toolStep(index, 0)).flat()
+  const tail = Array.from({ length: 30 }, (_held, index) => toolStep(index + 20, 3_000)).flat()
+  return [
+    ...head,
+    ...toolStep(50, 0),
+    reply('the last words'),
+    nudge(),
+    nudge(),
+    nudge(),
+    said('the operator request'),
+    ...tail,
+    nudge(),
+  ]
+}
+
+const shareOf = (bodies: RecordEventBody[], throughSeq: number, splitSeq: number): number => {
+  const events = loopEventsOf(bodies)
+  const total = events.reduce((sum, event) => sum + eventWeightOf(event), 0)
+  const covered = events
+    .filter((event) => event.seq >= 1 && event.seq <= throughSeq && event.seq < splitSeq)
+    .reduce((sum, event) => sum + eventWeightOf(event), 0)
+  return total === 0 ? 0 : covered / total
+}
+
+const splitCallsIn = (bodies: RecordEventBody[], throughSeq: number): string[] => {
   const events = bodiesOf(bodies)
-  return survivingRequestLines({ events, visibility: stateOf(events), throughSeq })
+  const calls = events.flatMap((event) =>
+    event.type === 'tool-called' ? [{ callId: event.callId, seq: event.seq }] : [],
+  )
+  const results = events.flatMap((event) =>
+    event.type === 'tool-result' ? [{ callId: event.callId, seq: event.seq }] : [],
+  )
+  return calls.flatMap((call) => {
+    const result = results.find((held) => held.callId === call.callId)
+    if (result === undefined) return []
+    const inside = call.seq <= throughSeq && result.seq <= throughSeq
+    const outside = call.seq > throughSeq && result.seq > throughSeq
+    return inside || outside ? [] : [call.callId]
+  })
+}
+
+const carriedOf = (bodies: RecordEventBody[], throughSeq: number, carryReplySeq?: number) => {
+  const events = bodiesOf(bodies)
+  return survivingRequestLines({
+    events,
+    visibility: stateOf(events),
+    throughSeq,
+    ...(carryReplySeq === undefined ? {} : { carryReplySeq }),
+  })
 }
 
 const reported = (prose: string): RecordEventBody => ({
@@ -263,5 +341,21 @@ describe('survivingRequestLines', () => {
     ]
 
     expect(carriedOf(bodies, 7)).toEqual(['Operator: the request'])
+  })
+
+  it("carries the agent's last reply when the range covers it", () => {
+    const bodies = [reply('the earlier answer'), said('the request'), reply('the latest'), nudge()]
+
+    expect(carriedOf(bodies, 3, 3)).toEqual([
+      'Atlas: the earlier answer',
+      'Operator: the request',
+      'Atlas: the latest',
+    ])
+  })
+
+  it('does not carry the same reply twice', () => {
+    const bodies = [reply('the answer'), said('the request'), nudge()]
+
+    expect(carriedOf(bodies, 2, 1)).toEqual(['Atlas: the answer', 'Operator: the request'])
   })
 })
