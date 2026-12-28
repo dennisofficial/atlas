@@ -50,6 +50,7 @@ const bodyFor = (params: { op: Op; nextSeq: number; targets: number[] }): Record
     throughSeq: Math.max(first, second),
     anchor: ECompactionAnchor.Prefix,
     summary: `s${nextSeq}`,
+    auto: op.a % 2 === 0,
   }
 }
 
@@ -90,7 +91,10 @@ const referenceVisible = (log: readonly RecordEvent[]): RecordEvent[] => {
     } else if (event.type === 'history-summarised') {
       current = current.filter(
         (shown) =>
-          shown.seq < event.fromSeq || shown.seq > event.throughSeq || survivor(shown.type),
+          shown.seq < event.fromSeq ||
+          shown.seq > event.throughSeq ||
+          survivor(shown.type) ||
+          (event.auto === true && shown.type === 'history-summarised'),
       )
       current.push(event)
     } else {
@@ -164,6 +168,53 @@ describe('visibility', () => {
       ],
     })
     expect(visibleEvents(log).map((e) => e.seq)).toEqual([1, 2])
+  })
+
+  it('an automatic summary keeps the summary it spans, a manual one hides it', () => {
+    const log = (auto: boolean | undefined): RecordEvent[] =>
+      chainEvents({
+        threadId,
+        runId,
+        epoch: 1,
+        at: NOW,
+        bodies: [
+          { type: 'user-said', text: 'a' },
+          { type: 'user-said', text: 'b' },
+          {
+            type: 'history-summarised',
+            fromSeq: 1,
+            throughSeq: 1,
+            anchor: ECompactionAnchor.Prefix,
+            summary: 'first',
+            ...(auto === undefined ? {} : { auto }),
+          },
+          { type: 'user-said', text: 'c' },
+          {
+            type: 'history-summarised',
+            fromSeq: 3,
+            throughSeq: 4,
+            anchor: ECompactionAnchor.Prefix,
+            summary: 'second',
+            ...(auto === undefined ? {} : { auto }),
+          },
+        ],
+      })
+
+    expect(visibleEvents(log(true)).map((e) => e.seq)).toEqual([2, 3, 5])
+    expect(visibleEvents(log(undefined)).map((e) => e.seq)).toEqual([2, 5])
+    const segments = visibleSegments({
+      state: log(true).reduce(stepVisibility, EMPTY_VISIBILITY),
+      fromSeq: 1,
+      throughSeq: 5,
+    })
+    expect(segments.map((segment) => [segment.fromSeq, segment.throughSeq])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 4],
+      [5, 5],
+    ])
+    expect(segments[2]?.onlyTypes).toContain('history-summarised')
+    expect(segments[2]?.onlyTypes).not.toContain('user-said')
   })
 
   it('segment-driven reads equal visibleEvents over every range', () => {

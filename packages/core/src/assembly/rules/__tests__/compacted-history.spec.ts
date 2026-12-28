@@ -209,6 +209,32 @@ describe('compactedHistory', () => {
     expect(texts.some((text) => text.includes('the grant conversation'))).toBe(true)
   })
 
+  it('keeps each summary once and in order when a later one spans an earlier', () => {
+    const events = eventsFrom([
+      said('one'),
+      replied('answer one'),
+      compactedRange({ fromSeq: 1, throughSeq: 2, summary: 'the opening' }),
+      said('two'),
+      replied('answer two'),
+      compactedRange({ fromSeq: 4, throughSeq: 5, summary: 'the middle' }),
+      said('three'),
+      replied('answer three'),
+      compactedRange({ fromSeq: 6, throughSeq: 8, summary: 'the recent part' }),
+      said('four'),
+    ])
+
+    const texts = promptOf(events).map((entry) => entry.text)
+    const at = (phrase: string): number => texts.findIndex((text) => text.includes(phrase))
+
+    expect(at('the opening')).toBeGreaterThanOrEqual(0)
+    expect(at('the opening')).toBeLessThan(at('the middle'))
+    expect(at('the middle')).toBeLessThan(at('the recent part'))
+    expect(at('the recent part')).toBeLessThan(texts.length - 1)
+    expect(texts.at(-1)).toContain('four')
+    expect(texts.join('\n').match(/the middle/g)).toHaveLength(1)
+    expect(texts.some((text) => text.includes('answer two'))).toBe(false)
+  })
+
   it('hides a said turn inside the compacted range from the model', () => {
     const events = eventsFrom([
       said('secret from the past'),

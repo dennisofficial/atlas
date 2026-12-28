@@ -20,6 +20,7 @@ const visibilitySchema: z.ZodType<VisibilityState> = z.object({
       throughSeq: z.number().int(),
       keepSurvivors: z.boolean(),
       keepTurns: z.boolean().default(false),
+      keepSummaries: z.boolean().optional(),
     }),
   ),
 })

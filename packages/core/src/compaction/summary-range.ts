@@ -24,11 +24,6 @@ export function splitRangeOf(args: {
     const cut = lastReply.seq - 1
     if (!splitsToolCall({ events: args.events, fromSeq, throughSeq: cut })) throughSeq = cut
   }
-  const summary = args.events.find(
-    (event) =>
-      event.type === 'history-compacted' && event.seq >= fromSeq && event.seq < args.splitSeq,
-  )
-  if (summary !== undefined) throughSeq = summary.seq - 1
   const safe = safeCutOf({ events: args.events, fromSeq, throughSeq })
   return safe === undefined ? undefined : { fromSeq, throughSeq: safe }
 }

@@ -13,6 +13,9 @@ export function transcriptReserveCharsOf(args: {
   return Math.max(0, charsForTokens(args.windowTokens - TRANSCRIPT_RESERVED_TOKENS))
 }
 
+export const withoutEarlierSummaries = (events: readonly Event[]): readonly Event[] =>
+  events.filter((event) => event.type !== 'history-compacted')
+
 type Range = {
   events: readonly Event[]
   fromSeq?: number | undefined

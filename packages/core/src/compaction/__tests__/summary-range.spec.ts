@@ -75,7 +75,7 @@ describe('splitRangeOf', () => {
     expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 3, throughSeq: 3 })
   })
 
-  it('summarises the kept tail and stops before the earlier summary', () => {
+  it('summarises past an earlier summary, which stays in context', () => {
     const bodies = [
       said('the request'),
       reply('the first answer'),
@@ -95,7 +95,7 @@ describe('splitRangeOf', () => {
       reply('the last answer'),
     ] as RecordEventBody[]
 
-    expect(rangeOf(bodies, 9)).toEqual({ fromSeq: 3, throughSeq: 5 })
+    expect(rangeOf(bodies, 9)).toEqual({ fromSeq: 3, throughSeq: 7 })
   })
 
   it('moves the cut back until it no longer splits a tool call', () => {
@@ -119,7 +119,7 @@ describe('splitRangeOf', () => {
     expect(rangeOf(bodies, 4)).toEqual({ fromSeq: 1, throughSeq: 1 })
   })
 
-  it('moves the cut back until it no longer splits a tool call around a summary', () => {
+  it('keeps a tool call together when the range spans a summary', () => {
     const bodies = [
       said('the request'),
       { type: 'tool-called' as const, name: 'read', callId: 'call-1', input: { path: 'a.ts' } },
@@ -134,7 +134,7 @@ describe('splitRangeOf', () => {
       said('the next request'),
     ] as RecordEventBody[]
 
-    expect(rangeOf(bodies, 5)).toBeUndefined()
+    expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 2, throughSeq: 4 })
   })
 })
 

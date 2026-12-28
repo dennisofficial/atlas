@@ -33,6 +33,28 @@ describe('the host state codec', () => {
     expect(decoded?.book.firstFacts).toBeInstanceOf(Map)
   })
 
+  it('round trips a visibility span that keeps an earlier summary', () => {
+    const state = {
+      ...initialHostState,
+      visibility: {
+        spans: [
+          {
+            createdAt: 9,
+            fromSeq: 1,
+            throughSeq: 4,
+            keepSurvivors: true,
+            keepTurns: false,
+            keepSummaries: true,
+          },
+        ],
+      },
+    }
+
+    const decoded = decodeWith(encodeHostState(state))
+
+    expect(decoded?.visibility.spans).toEqual(state.visibility.spans)
+  })
+
   it('refuses a body that does not match its digest', () => {
     const encoded = encodedOf()
     expect(decodeWith({ json: `${encoded.json} `, digest: encoded.digest })).toBeUndefined()

@@ -8,6 +8,7 @@ export type HiddenSpan = {
   throughSeq: number
   keepSurvivors: boolean
   keepTurns: boolean
+  keepSummaries?: boolean | undefined
 }
 
 export type VisibilityState = { spans: HiddenSpan[] }
@@ -19,6 +20,8 @@ export const EMPTY_VISIBILITY: VisibilityState = { spans: [] }
 const SURVIVOR_TYPES: readonly RecordEventType[] = KEPT_THROUGH_COMPACTION
 
 const TURN_END_TYPES: readonly RecordEventType[] = ['turn-ended']
+
+const SUMMARY_TYPES: readonly RecordEventType[] = ['history-summarised']
 
 export function stepVisibility(state: VisibilityState, event: RecordEvent): VisibilityState {
   if (event.type === 'history-rewound') {
@@ -33,13 +36,14 @@ export function stepVisibility(state: VisibilityState, event: RecordEvent): Visi
     return { spans: [...kept, span] }
   }
   if (event.type === 'history-summarised') {
-    const span = {
+    const span: HiddenSpan = {
       createdAt: event.seq,
       fromSeq: event.fromSeq,
       throughSeq: event.throughSeq,
       keepSurvivors: true,
       keepTurns: false,
     }
+    if (event.auto === true) span.keepSummaries = true
     return { spans: [...state.spans, span] }
   }
   return state
@@ -51,12 +55,14 @@ const covers = (params: { span: HiddenSpan; seq: number }): boolean =>
 const keptTypesOf = (span: HiddenSpan): readonly RecordEventType[] => {
   const survivors = span.keepSurvivors ? SURVIVOR_TYPES : []
   const turns = span.keepTurns ? TURN_END_TYPES : []
-  return [...survivors, ...turns]
+  const summaries = span.keepSummaries === true ? SUMMARY_TYPES : []
+  return [...survivors, ...turns, ...summaries]
 }
 
 const keptBy = (params: { span: HiddenSpan; type: RecordEventType }): boolean =>
   (params.span.keepSurvivors && SURVIVOR_TYPES.includes(params.type)) ||
-  (params.span.keepTurns && TURN_END_TYPES.includes(params.type))
+  (params.span.keepTurns && TURN_END_TYPES.includes(params.type)) ||
+  (params.span.keepSummaries === true && SUMMARY_TYPES.includes(params.type))
 
 export const isVisible = (
   state: VisibilityState,

@@ -354,12 +354,49 @@ describe('AutoSummary', () => {
     await harness.summary.wait()
 
     const appended = harness.appended[0]
-    expect(appended).toMatchObject({ fromSeq: 4, throughSeq: 6 })
+    expect(appended).toMatchObject({ fromSeq: 4, throughSeq: 7 })
     const text = appended?.type === 'history-summarised' ? appended.summary : ''
     expect(text).toContain('the second summary')
     expect(text).toContain('Operator: 1. Yes 2. Do it')
     expect(text).toContain(`Atlas: ${'r'.repeat(300)}`)
-    expect(appended?.type === 'history-summarised' ? appended.throughSeq : 0).toBeLessThan(7)
+    expect(appended?.type === 'history-summarised' ? appended.throughSeq : 0).toBeLessThan(8)
+  })
+
+  it('spans an earlier summary without showing it to the summariser again', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      window: [
+        said('the first request'),
+        reply(2_000),
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 1,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'the first summary',
+          auto: true,
+        },
+        reply(2_000),
+        said('a'),
+        reply(2_000),
+        said('b'),
+        reply(2_000),
+        said('c'),
+        reply(2_000),
+        said('the current request'),
+        reply(2_000),
+      ],
+    })
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    const appended = harness.appended[0]
+    expect(appended).toMatchObject({ fromSeq: 2 })
+    expect(appended?.type === 'history-summarised' ? appended.throughSeq : 0).toBeGreaterThan(3)
+    const sent = JSON.stringify(harness.model.requests[0]?.assembled.messages)
+    expect(sent).not.toContain('the first summary')
+    expect(sent).toContain('Operator: a')
   })
 
   it('fits the transcript to the window without failing the summary', async () => {

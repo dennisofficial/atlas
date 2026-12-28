@@ -19,6 +19,7 @@ import {
   projectedRequestTokens,
   SPLIT_TIMEOUT_MS,
   transcriptForWindow,
+  withoutEarlierSummaries,
   type ClassifierOutcome,
   type ClassifierPort,
   type ClassifierStatus,
@@ -257,7 +258,7 @@ export class AutoSummary {
     window: number | null
   }): Promise<string | undefined> {
     const transcript = transcriptForWindow({
-      events: args.loopEvents,
+      events: withoutEarlierSummaries(args.loopEvents),
       fromSeq: args.range.fromSeq,
       throughSeq: args.range.throughSeq,
       windowTokens: args.window,
