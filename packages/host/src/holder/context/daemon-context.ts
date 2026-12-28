@@ -1,116 +1,60 @@
-import type { FileStat, FileSystemEntry } from '@dltech/atlas-core'
-
-import { pooledMap } from '../crew/pooled-map'
+import type { ProcessPort } from '@dltech/atlas-core'
 
 export const CONTEXT_SCAN_LIMIT = 2_000
 
-export const CONTEXT_READS_AT_ONCE = 32
+const SCAN_TIMEOUT_MS = 60_000
 
-export type ContextReader = {
-  readDirectory(args: { path: string }): Promise<readonly FileSystemEntry[]>
-  stat(args: { path: string }): Promise<FileStat>
-}
+const NEWEST_FILES_SCRIPT = `set -o pipefail
+find "$1/" -ignore_readdir_race -type f -printf '%C@ %T@ %s %P\\0' 2>/dev/null |
+  LC_ALL=C sort -zrn |
+  { head -zn "$2"; cat >/dev/null; }`
+
+export type ContextScanner = Pick<ProcessPort, 'spawn'>
 
 export type ScannedFile = { path: string; size: number; mtimeMs: number }
 
 export type ContextScan = {
   files: readonly ScannedFile[]
+  capped: boolean
   complete: boolean
-  incompleteDirs: readonly string[]
 }
-
-const joinPath = (root: string, relative: string): string =>
-  root.endsWith('/') ? `${root}${relative}` : `${root}/${relative}`
 
 export const contextFilePathOf = (args: { root: string; path: string }): string =>
-  joinPath(args.root, args.path)
+  args.root.endsWith('/') ? `${args.root}${args.path}` : `${args.root}/${args.path}`
 
-type StatOutcome = { size: number; mtimeMs: number } | 'unreadable' | 'skipped'
-
-const statOfFile = async (args: {
-  files: ContextReader
-  absolute: string
-}): Promise<StatOutcome> => {
-  const stat = await args.files.stat({ path: args.absolute }).catch(() => 'unreadable' as const)
-  if (stat === 'unreadable') return 'unreadable'
-  if (!stat.isFile()) return 'skipped'
-  return { size: stat.size, mtimeMs: stat.mtimeMs }
+const millisecondsOf = (time: string): number => {
+  const [seconds = '', fraction = ''] = time.split('.')
+  const nanoseconds = Number(fraction.slice(0, 9).padEnd(9, '0'))
+  return Number(seconds) * 1000 + nanoseconds / 1_000_000
 }
 
-type Directory = { path: string; prefix: string }
+const RECORD = /^\S+ (\S+) (\d+) (.+)$/s
 
-type Listing = { files: { path: string; prefix: string }[]; incomplete: string[]; capped: boolean }
-
-const entriesOf = async (args: {
-  files: ContextReader
-  directory: Directory
-}): Promise<readonly FileSystemEntry[] | 'unreadable'> => {
-  const { path, prefix } = args.directory
-  return args.files.readDirectory({ path }).catch((error: unknown) => {
-    if (prefix === '') throw error
-    return 'unreadable' as const
-  })
-}
-
-const listShallowFirst = async (args: { files: ContextReader; root: string }): Promise<Listing> => {
-  const listing: Listing = { files: [], incomplete: [], capped: false }
-  let level: Directory[] = [{ path: args.root, prefix: '' }]
-  while (level.length > 0) {
-    const listed = await pooledMap({
-      items: level,
-      limit: CONTEXT_READS_AT_ONCE,
-      work: async (directory) => ({
-        directory,
-        entries: await entriesOf({ files: args.files, directory }),
-      }),
-    })
-    level = []
-    for (const { directory, entries } of listed) {
-      if (entries === 'unreadable') {
-        listing.incomplete.push(directory.prefix)
-        continue
-      }
-      for (const entry of entries) {
-        const path = `${directory.prefix}${entry.name}`
-        if (entry.isDirectory()) {
-          level.push({ path: joinPath(directory.path, entry.name), prefix: `${path}/` })
-          continue
-        }
-        if (!entry.isFile()) continue
-        if (listing.files.length >= CONTEXT_SCAN_LIMIT) return { ...listing, capped: true }
-        listing.files.push({ path, prefix: directory.prefix })
-      }
-    }
-  }
-  return listing
+const scannedFileOf = (record: string): ScannedFile | undefined => {
+  const [, modifiedAt, size, path] = RECORD.exec(record) ?? []
+  if (modifiedAt === undefined || size === undefined || path === undefined) return undefined
+  return { path, size: Number(size), mtimeMs: millisecondsOf(modifiedAt) }
 }
 
 export const scanContextDir = async (args: {
-  files: ContextReader
+  processes: ContextScanner
   root: string
+  limit?: number | undefined
 }): Promise<ContextScan> => {
-  const listing = await listShallowFirst(args)
-  const stats = await pooledMap({
-    items: listing.files,
-    limit: CONTEXT_READS_AT_ONCE,
-    work: async ({ path, prefix }) => ({
-      path,
-      prefix,
-      stat: await statOfFile({ files: args.files, absolute: joinPath(args.root, path) }),
-    }),
+  const limit = args.limit ?? CONTEXT_SCAN_LIMIT
+  const handle = args.processes.spawn({
+    cmd: ['bash', '-c', NEWEST_FILES_SCRIPT, 'context-scan', args.root, `${limit + 1}`],
+    cwd: '/',
+    timeoutMs: SCAN_TIMEOUT_MS,
   })
-  const files: ScannedFile[] = []
-  const incomplete = new Set(listing.incomplete)
-  for (const { path, prefix, stat } of stats) {
-    if (stat === 'unreadable') incomplete.add(prefix)
-    else if (stat !== 'skipped') files.push({ ...stat, path })
+  const [output, code] = await Promise.all([new Response(handle.stdout).text(), handle.exited])
+  const found = output
+    .split('\0')
+    .map(scannedFileOf)
+    .filter((file) => file !== undefined)
+  if (code !== 0 && found.length === 0) {
+    throw new Error(`the scan of ${args.root} exited ${code}`)
   }
-  if (listing.capped) return { files, complete: false, incompleteDirs: [] }
-  return { files, complete: incomplete.size === 0, incompleteDirs: [...incomplete] }
-}
-
-export const contextRemovableFrom = (args: { scan: ContextScan; path: string }): boolean => {
-  if (args.scan.complete) return true
-  if (args.scan.incompleteDirs.length === 0) return false
-  return !args.scan.incompleteDirs.some((dir) => args.path.startsWith(dir))
+  const capped = found.length > limit
+  return { files: found.slice(0, limit), capped, complete: code === 0 && !capped }
 }

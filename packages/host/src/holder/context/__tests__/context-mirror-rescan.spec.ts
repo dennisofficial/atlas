@@ -3,9 +3,11 @@ import { describe, expect, it } from 'bun:test'
 import { ESpan } from '@dltech/atlas-observability'
 import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
+import { CONTEXT_SCAN_LIMIT } from '../daemon-context'
 import {
   bytesOf,
   fakeFs,
+  NOW,
   putFile,
   removeFile,
   rig,
@@ -55,17 +57,49 @@ describe('ContextMirror publishing', () => {
     expect(context.peaks.commits).toBe(2)
   })
 
-  it('publishes shallow files before the files of a deep tree', async () => {
+  it('publishes the newest file before the older files of a big tree', async () => {
     const fs = fakeFs()
     for (let index = 0; index < 20; index += 1) {
-      putFile({ fs, path: `app/node_modules/lib/file-${index}.js`, text: `${index}` })
+      putFile({ fs, path: `file-${index}.js`, text: `${index}` })
     }
-    putFile({ fs, path: 'report.md', text: 'the result' })
+    putFile({ fs, path: 'round-2/shots/report.md', text: 'the result', mtimeMs: NOW + 1000 })
     const { mirror } = await rig({ fs })
 
     await mirror.rescanNow()
 
-    expect(fs.digests[0]).toBe(`${ROOT}/report.md`)
+    expect(fs.digests[0]).toBe(`${ROOT}/round-2/shots/report.md`)
+  })
+
+  it('mirrors a new deep file in a folder that is already over the scan limit', async () => {
+    const fs = fakeFs()
+    for (let index = 0; index < CONTEXT_SCAN_LIMIT + 5; index += 1) {
+      putFile({ fs, path: `file-${index}.png`, text: 'same' })
+    }
+    const trace = new RecordingTracer()
+    const { mirror, plane } = await rig({ fs, trace })
+    await mirror.rescanNow()
+    putFile({ fs, path: 'round-7/shots/new.png', text: 'new', mtimeMs: NOW + 1000 })
+
+    await mirror.rescanNow()
+
+    const paths = (await rowsOf({ plane })).map((row) => row.path)
+    expect(paths).toContain('round-7/shots/new.png')
+    expect(paths).toHaveLength(CONTEXT_SCAN_LIMIT + 1)
+    expect(trace.named(ESpan.ContextMirror).at(-1)?.fields).toEqual({
+      files: CONTEXT_SCAN_LIMIT,
+      extra: { 'mirror.changed': 1, 'mirror.removed': 0, 'mirror.capped': true },
+    })
+  })
+
+  it('asks the pod once per scan, whatever the number of files', async () => {
+    const fs = manyFiles(200)
+    const { mirror } = await rig({ fs })
+    await mirror.rescanNow()
+    const before = fs.scans
+
+    await mirror.rescanNow()
+
+    expect(fs.scans - before).toBe(1)
   })
 
   it('records the size and result of each rescan', async () => {
@@ -149,31 +183,24 @@ describe('ContextMirror rescanning', () => {
 })
 
 describe('ContextMirror removing rows', () => {
-  it('keeps the rows under a directory it could not read', async () => {
+  it('keeps every row until a scan has read the whole tree', async () => {
     const fs = fakeFs()
     putFile({ fs, path: 'notes.md', text: 'one' })
     putFile({ fs, path: 'locked/kept.md', text: 'two' })
     const { mirror, plane, announces } = await rig({ fs })
     await mirror.rescanNow()
-    removeFile({ fs, path: 'notes.md' })
     removeFile({ fs, path: 'locked/kept.md' })
-    fs.failDirs.add(`${ROOT}/locked`)
+    fs.partialScan = true
 
     await mirror.rescanNow()
 
-    expect((await rowsOf({ plane })).map((row) => row.path)).toEqual(['locked/kept.md'])
-    expect(announces.at(-1)).toEqual(['notes.md'])
-  })
-
-  it('keeps the row of a file whose stat failed', async () => {
-    const fs = fakeFs()
-    putFile({ fs, path: 'notes.md', text: 'one' })
-    const { mirror, plane } = await rig({ fs })
-    await mirror.rescanNow()
-    fs.failStats.add(`${ROOT}/notes.md`)
+    const paths = (await rowsOf({ plane })).map((row) => row.path)
+    expect(paths).toEqual(['locked/kept.md', 'notes.md'])
+    fs.partialScan = false
 
     await mirror.rescanNow()
 
     expect((await rowsOf({ plane })).map((row) => row.path)).toEqual(['notes.md'])
+    expect(announces.at(-1)).toEqual(['locked/kept.md'])
   })
 })

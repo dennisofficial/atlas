@@ -14,8 +14,7 @@ export type FakeFs = {
   scans: number
   latencyMs: number
   failDigests: Set<string>
-  failDirs: Set<string>
-  failStats: Set<string>
+  partialScan: boolean
   onScan: (() => void) | undefined
   watchRoots: string[][]
   armed: string[]
@@ -38,8 +37,7 @@ export const fakeFs = (): FakeFs => ({
   scans: 0,
   latencyMs: 0,
   failDigests: new Set(),
-  failDirs: new Set(),
-  failStats: new Set(),
+  partialScan: false,
   onScan: undefined,
   watchRoots: [],
   armed: [],
@@ -93,30 +91,15 @@ export const announceChanged = (args: {
   args.fs.changed?.({ watchId: args.watchId, paths: [...(args.paths ?? [])] })
 }
 
-export const entriesOf = (fs: FakeFs, directory: string) => {
-  const entries: { name: string; isFile: boolean; isDirectory: boolean }[] = []
-  for (const path of fs.files.keys()) {
-    if (parentOf(path) !== directory) continue
-    entries.push({ name: path.slice(path.lastIndexOf('/') + 1), isFile: true, isDirectory: false })
-  }
-  for (const path of fs.dirs) {
-    if (path === directory || parentOf(path) !== directory) continue
-    entries.push({ name: path.slice(path.lastIndexOf('/') + 1), isFile: false, isDirectory: true })
-  }
-  return entries
-}
-
-export const statOf = (fs: FakeFs, path: string) => {
-  const file = fs.files.get(path)
-  if (file !== undefined) {
-    return {
-      size: file.size ?? file.bytes.byteLength,
-      mode: 0o644,
-      mtimeMs: file.mtimeMs,
-      isFile: true,
-      isDirectory: false,
-    }
-  }
-  if (!fs.dirs.has(path)) throw new Error(`ENOENT: ${path}`)
-  return { size: 0, mode: 0o755, mtimeMs: NOW, isFile: false, isDirectory: true }
+export const scanOutputOf = (args: { fs: FakeFs; limit: number }): string => {
+  const { fs } = args
+  return [...fs.files]
+    .sort(([, left], [, right]) => right.mtimeMs - left.mtimeMs)
+    .slice(0, args.limit)
+    .map(([path, file]) => {
+      const changedAt = (file.mtimeMs / 1000).toFixed(10)
+      const size = file.size ?? file.bytes.byteLength
+      return `${changedAt} ${changedAt} ${size} ${path.slice(fs.root.length + 1)}\0`
+    })
+    .join('')
 }
