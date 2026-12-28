@@ -29,6 +29,7 @@ export class HeldDecide {
     childrenRunning: number
     runningAgents: readonly string[]
     rotationPending: boolean
+    summaryRunning: boolean
     shellsOwedSince: number | undefined
     holdUntil: string | null
     lap: Lapped
@@ -54,6 +55,7 @@ export class HeldDecide {
             childrenRunning: args.childrenRunning,
             runningAgents: args.runningAgents,
             rotationPending: args.rotationPending,
+            summaryRunning: args.summaryRunning,
             shellsOwedSince: args.shellsOwedSince,
             holdUntil: args.holdUntil,
             archiveLatched: args.archiveLatched,

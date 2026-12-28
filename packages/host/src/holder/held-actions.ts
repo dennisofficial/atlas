@@ -76,6 +76,7 @@ export class HeldActions {
       childrenRunning: this.args.childrenRunning(),
       runningAgents: this.args.runningAgents(),
       rotationPending,
+      summaryRunning: this.args.summaryRunning(),
       shellsOwedSince: this.shellsOwedSince,
       holdUntil: this.args.holdUntil(),
       lap: args.lap,

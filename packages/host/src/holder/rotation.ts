@@ -38,6 +38,8 @@ export class HeldRotation {
           : (args.threadKind ?? mainThreadKindOf(runtime.rotation))
       },
       ...(args.log === undefined ? {} : { log: args.log }),
+      ...(args.lifetime === undefined ? {} : { signal: args.lifetime }),
+      ...(args.onSummarySettled === undefined ? {} : { settled: args.onSummarySettled }),
     })
     this.relief = new RotationRelief(args, this.autoSummary)
   }
@@ -85,6 +87,14 @@ export class HeldRotation {
 
   contextRelief(): ContextRelief {
     return this.relief.contextRelief()
+  }
+
+  summaryRunning(): boolean {
+    return this.autoSummary.running()
+  }
+
+  async abandonSummary(): Promise<void> {
+    await this.autoSummary.abandon()
   }
 
   private blocked(): boolean {

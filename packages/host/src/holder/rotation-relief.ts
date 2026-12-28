@@ -45,6 +45,8 @@ export type HeldRotationArgs = {
   draining(): boolean
   log?: LogPort | undefined
   threadKind?: EContextThreadKind | undefined
+  lifetime?: AbortSignal | undefined
+  onSummarySettled?: (() => void) | undefined
 }
 
 export type RotateChoice = Extract<ReliefChoice, { kind: EReliefDecision.Rotate }>

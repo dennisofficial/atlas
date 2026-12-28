@@ -17,6 +17,7 @@ describe('idleReleaseDue with terminal demand', () => {
         runningChildren: 0,
         terminalStreams: 1,
         panelHolds: 0,
+        summaryRunning: false,
       }),
     ).toBe(false)
   })
@@ -31,6 +32,7 @@ describe('idleReleaseDue with terminal demand', () => {
         runningChildren: 0,
         terminalStreams: 0,
         panelHolds: 0,
+        summaryRunning: false,
       }),
     ).toBe(true)
   })

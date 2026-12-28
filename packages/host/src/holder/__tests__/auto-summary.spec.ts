@@ -108,6 +108,7 @@ const harnessOf = (args: {
   threadKind?: EContextThreadKind | undefined
   window?: RecordEventBody[] | undefined
   onStep?: (() => Promise<void> | void) | undefined
+  onSettled?: (() => void) | undefined
 }): Harness => {
   const appended: RecordEventBody[] = []
   let events = bodiesToEvents(args.window ?? WINDOW)
@@ -149,6 +150,7 @@ const harnessOf = (args: {
     ids: new SequentialIds(),
     threadKind: () => args.threadKind ?? EContextThreadKind.TopLevel,
     log,
+    ...(args.onSettled === undefined ? {} : { settled: args.onSettled }),
   })
   return {
     summary,
@@ -422,6 +424,50 @@ describe('AutoSummary', () => {
     const sent = JSON.stringify(harness.model.requests[0]?.assembled.messages)
     expect(sent).not.toContain('x'.repeat(20_000))
     expect(sent.length).toBeLessThanOrEqual(17_000)
+  })
+
+  it('reports that it is running until the summary lands, then says so', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
+    let settled = 0
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+      onSettled: () => {
+        settled += 1
+      },
+    })
+
+    await harness.summary.settle(reading)
+    expect(harness.summary.running()).toBe(true)
+    expect(settled).toBe(0)
+    release()
+    await harness.summary.wait()
+
+    expect(harness.summary.running()).toBe(false)
+    expect(settled).toBe(1)
+  })
+
+  it('abandons the summary without appending when the host hands off', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+    })
+
+    await harness.summary.settle(reading)
+    const abandoning = harness.summary.abandon()
+    release()
+    await abandoning
+
+    expect(harness.appended).toEqual([])
+    expect(harness.summary.running()).toBe(false)
+    expect(harness.log.warnings()).toEqual([])
   })
 
   it('keeps a background summary running when the operator stops the turn', async () => {

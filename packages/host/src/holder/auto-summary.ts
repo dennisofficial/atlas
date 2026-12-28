@@ -79,6 +79,8 @@ export type AutoSummaryArgs = {
   ids: IdPort
   threadKind(): EContextThreadKind
   log?: LogPort | undefined
+  signal?: AbortSignal | undefined
+  settled?: (() => void) | undefined
 }
 
 export type Reading = { used: number | null; window: number | null }
@@ -87,8 +89,24 @@ export class AutoSummary {
   private flight: Promise<void> | undefined
   private failedAtTokens: number | undefined
   private doneAtUsed: number | undefined
+  private readonly stop = new AbortController()
+  private readonly stopSignal: AbortSignal
 
-  constructor(private readonly args: AutoSummaryArgs) {}
+  constructor(private readonly args: AutoSummaryArgs) {
+    this.stopSignal =
+      args.signal === undefined
+        ? this.stop.signal
+        : AbortSignal.any([args.signal, this.stop.signal])
+  }
+
+  running(): boolean {
+    return this.flight !== undefined
+  }
+
+  async abandon(): Promise<void> {
+    this.stop.abort()
+    await this.flight?.catch(() => undefined)
+  }
 
   async beforeStep(args: { reading: Reading; signal?: AbortSignal | undefined }): Promise<void> {
     this.start(args.reading)
@@ -98,11 +116,13 @@ export class AutoSummary {
 
   start(reading: Reading): void {
     if (this.flight !== undefined) return
+    if (this.stopSignal.aborted) return
     if (!this.due(reading)) return
     this.flight = this.run(reading)
       .catch((error: unknown) => this.fail(reading, error))
       .finally(() => {
         this.flight = undefined
+        this.args.settled?.()
       })
   }
 
@@ -211,8 +231,10 @@ export class AutoSummary {
           range,
           target,
           window: reading.window,
+          signal: this.stopSignal,
         })
         if (summary === undefined) return
+        if (this.stopSignal.aborted) return
         const appended = await record.appendChecked({
           threadId: record.threadId,
           runId: this.args.ids.nextRunId(),
@@ -256,6 +278,7 @@ export class AutoSummary {
     range: { fromSeq: number; throughSeq: number }
     target: RecordEvent
     window: number | null
+    signal: AbortSignal
   }): Promise<string | undefined> {
     const transcript = transcriptForWindow({
       events: withoutEarlierSummaries(args.loopEvents),
@@ -273,6 +296,7 @@ export class AutoSummary {
       threadId: args.record.threadId,
       transcript,
       carried,
+      signal: args.signal,
     })
     return summary === '' ? undefined : withCarriedRequest({ summary, carried })
   }
