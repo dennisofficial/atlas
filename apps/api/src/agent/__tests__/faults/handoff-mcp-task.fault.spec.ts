@@ -161,14 +161,14 @@ const scenarioOf = (args: { name: string }): void =>
     start: startTask,
 
     async hostGone({ ctx, fault }) {
-      const leases = await ctx.rig.endMcpTaskLeases(ctx.sessionId)
+      const leftMs = await ctx.rig.endMcpTaskLeases(ctx.sessionId)
       if (fault === EHandoffFault.Drain) {
-        expect(leases).toEqual([])
+        expect(leftMs).toEqual([])
         return
       }
-      expect(leases).toHaveLength(1)
-      expect(leases[0]?.leftMs).toBeGreaterThan(0)
-      expect(leases[0]?.leftMs).toBeLessThanOrEqual(MCP_TASK_LEASE_MS)
+      expect(leftMs).toHaveLength(1)
+      expect(leftMs[0]).toBeGreaterThan(0)
+      expect(leftMs[0]).toBeLessThanOrEqual(MCP_TASK_LEASE_MS)
     },
 
     async beforeClaim(ctx) {

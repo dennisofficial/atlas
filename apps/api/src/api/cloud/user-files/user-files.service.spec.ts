@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { BadRequestException, ConflictException } from '@nestjs/common'
-import { beforeEach, describe, expect, it, vi } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import { UserFilesService } from './user-files.service'
@@ -42,6 +42,10 @@ describe('UserFilesService', () => {
   beforeEach(async () => {
     for (const id of [USER_A, USER_B]) await seedUser({ db: database().db, id })
     service = new UserFilesService()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   describe('put', () => {

@@ -31,8 +31,8 @@ Ordered by value. Rechecked 2026-12-28.
    restore a mix of two runs' archives: a changed spec count moves files between shards, and a file in
    neither archive reruns. Outside this routine's scope, so it needs Dennis.
 2. **Two product delays of 10s; both need Dennis.**
-   - A drain during a rotation waits out `DRAIN_STREAM_ABORT_CAP_MS`: `agent/src/loop/step-open.ts:58`
-     gives the rotation only the turn's signal, so `pause.abortModelStep()` never reaches its model call.
+   - A drain during a rotation waits out `DRAIN_STREAM_ABORT_CAP_MS`: `reliefOutcomeOf` in
+     `agent/src/loop/step-open.ts` gives the rotation only the turn's signal, so `pause.abortModelStep()` never reaches its model call.
      Listening to `pause.onModelAbort` there (4 lines, tried 12-28) took the drain case of
      `handoff-mid-turn-rotate` from 16.6 to 7.5s. Five drain cases pay it.
    - A take-over while the pod wakes waits 10s before its first step. `readHeldAction`
@@ -209,15 +209,14 @@ Ordered by value. Rechecked 2026-12-28.
 
 ## 2026-12-28
 
-- **`handoff-mcp-task` was the slowest file on main at 138s** (new in #3945): two cases waited out the
-  60s lease of the killed poller. The rig now ends that lease in the database, after checking that one
-  lease was held and that a drained host holds none. `poller.spec.ts` (15s timeout) and
-  `modern-edge.spec.ts` (10s probe cap) use fake timers. The MCP task specs of api, local: 206 → 38s.
-- New `check-cancel.spec.ts`: a stopped or input-required task is cancelled on its server; no spec
-  covered it. 13 breaks red, listed in #3952. Screened 78 changed specs: no new skips.
-- Main slowest shards: 52270520088 367s, 52270016282 326s, 52266543964 348s, 52242638344 353s (254s
-  of it a slow checkout; next 124s), 52229278216 291s, 52190586242 287s. All 48 green. 0 env reruns,
-  17 never cached per run.
+- **`handoff-mcp-task` was the slowest file on main (138s, new in #3945)**: two cases waited out the 60s
+  lease of the killed poller. The rig now ends it, after checking one was held and none after a drain.
+  `poller` (15s) and `modern-edge` (10s) use fake timers. MCP task specs of api, local: 206 → 38s.
+- New `check-cancel.spec.ts` covers the cancel of a stopped or input-required task. 13 breaks red (#3952).
+- `user-files.service.spec.ts` leaked a spy that overflowed the stack in `revisioned-files.spec.ts` when
+  both ran in one process. Screened 78 changed specs: no new skips.
+- Main slowest shards: 52270520088 367s, 52270016282 326s, 52266543964 348s, 52242638344 353s (254s of
+  it checkout; next 124s), 52229278216 291s, 52190586242 287s. All 48 green. 0 env, 17 never cached.
 
 ## 2026-12-25
 
