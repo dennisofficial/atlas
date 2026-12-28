@@ -69,7 +69,11 @@ const largestStateLimit = (points: readonly SplitPoint[]): number | undefined =>
   return best
 }
 
-export function splitStateOf(points: readonly SplitPoint[]): string {
+const outlinedOf = (points: readonly SplitPoint[]): readonly SplitPoint[] =>
+  points.filter((point) => point.label > 0 && point.toolOnly !== true)
+
+export function splitStateOf(all: readonly SplitPoint[]): string {
+  const points = outlinedOf(all)
   if (points.length === 0) return STATE_HEAD
   const askedLabels = new Set(bandPointsOf(points).map((point) => point.label))
   const droppable = [...points].sort((left, right) => {

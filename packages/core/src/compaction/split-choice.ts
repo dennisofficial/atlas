@@ -27,13 +27,17 @@ export const distanceFromMiddle = (percent: number): number =>
 export const splitTierOf = (kind: ESplitKind): number =>
   SPLIT_TIERS.findIndex((tier) => tier.includes(kind))
 
+export const askablePointsOf = ({
+  points,
+}: {
+  points: readonly SplitPoint[]
+}): readonly SplitPoint[] => points.filter((point) => point.toolOnly !== true)
+
 export function tierPointsOf({ points }: { points: readonly SplitPoint[] }): readonly SplitPoint[] {
-  const band = bandPointsOf(points)
-  const asked = band.filter((point) => point.toolOnly !== true)
-  const usable = asked.length === 0 ? band : asked
-  const tier = SPLIT_TIERS.find((kinds) => usable.some((point) => kinds.includes(point.kind)))
+  const band = bandPointsOf(askablePointsOf({ points }))
+  const tier = SPLIT_TIERS.find((kinds) => band.some((point) => kinds.includes(point.kind)))
   if (tier === undefined) return []
-  return usable.filter((point) => tier.includes(point.kind))
+  return band.filter((point) => tier.includes(point.kind))
 }
 
 const nearestMiddle = (points: readonly SplitPoint[]): SplitPoint | undefined =>
@@ -58,7 +62,8 @@ const choiceOf = (args: {
 })
 
 export function fallbackSplitOf(points: readonly SplitPoint[]): SplitChoice | undefined {
-  const point = nearestMiddle(tierPointsOf({ points }))
+  const tier = tierPointsOf({ points })
+  const point = nearestMiddle(tier.length > 0 ? tier : bandPointsOf(points))
   return point === undefined ? undefined : choiceOf({ point, decidedBy: ESplitDecidedBy.Fallback })
 }
 

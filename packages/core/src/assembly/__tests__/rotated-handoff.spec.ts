@@ -10,6 +10,7 @@ import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
 import { foldHostState, initialHostState } from '../../record/checkpoint/host-state'
 import { foldKeyOf } from '../../record/checkpoint/key'
 import type { TurnFold } from '../../record/checkpoint/folds/f05-turn'
+import type { RecordEvent } from '../../record/event'
 import { EInputConsumed, type RecordEventBody } from '../../record/event'
 import { visibleLoopEvents } from '../../record/loop-events'
 import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../../record/turns'
@@ -41,7 +42,7 @@ const projectedTexts = (bodies: RecordEventBody[]): string[] => {
   return textsOfProjection({ events, turn })
 }
 
-const textsOfProjection = (args: { events: ReturnType<typeof log>; turn: TurnFold }): string[] => {
+const textsOfProjection = (args: { events: readonly RecordEvent[]; turn: TurnFold }): string[] => {
   const projection = rotationProjection({ events: visibleLoopEvents(args.events), turn: args.turn })
   const ctx = { ...contextFor(projection), ...projection }
   return rotatedHandoff()(messagesFromEvents()(EMPTY, ctx), ctx).messages.map(messageTextOf)
@@ -367,7 +368,7 @@ describe('rotatedHandoff', () => {
       { type: 'user-said', text: 'migrate the parser' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'reading the grammar first' }] },
       { type: 'tool-called', name: 'read', callId: toCallId('call-1'), ordinal: 0 },
-      { type: 'input-consumed', consumed: EInputConsumed.Stop },
+      { type: 'input-consumed', inboxId: 1, consumed: EInputConsumed.Stop },
       { type: 'assistant-said', parts: [{ type: 'reasoning', text: 'weighing the next read' }] },
       { type: 'user-said', text: 'use the lexer instead' },
       { type: 'rotated', handoff: 'the brief' },

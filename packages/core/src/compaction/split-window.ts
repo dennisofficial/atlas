@@ -228,8 +228,17 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
     fromSeq: window.find((event) => event.type !== 'history-summarised')?.seq ?? last.seq + 1,
     throughSeq: last.seq,
     weight,
-    points: points.map((point, index) => ({ ...point, label: index + 1 })),
+    points: labelledOf(points),
   }
+}
+
+const labelledOf = (points: readonly SplitPoint[]): readonly SplitPoint[] => {
+  let label = 0
+  return points.map((point) => {
+    if (point.toolOnly === true) return point
+    label += 1
+    return { ...point, label }
+  })
 }
 
 function nextReplyOf(args: { window: readonly RecordEvent[]; seq: number }): string {

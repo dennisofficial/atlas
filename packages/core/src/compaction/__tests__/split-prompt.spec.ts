@@ -44,6 +44,46 @@ describe('splitStateOf', () => {
   })
 })
 
+describe('splitStateOf with tool-only points', () => {
+  const toolOnly = (args: { seq: number; kind: ESplitKind }): SplitPoint => ({
+    ...point({ seq: args.seq, label: 0, kind: args.kind }),
+    before: 'a tool call in the middle of a run',
+    arrived: '',
+    toolOnly: true,
+  })
+
+  it('leaves an unnumbered point out of the outline', () => {
+    const state = splitStateOf([
+      point({ seq: 2, label: 1, kind: ESplitKind.Message }),
+      toolOnly({ seq: 5, kind: ESplitKind.Step }),
+      point({ seq: 8, label: 2, kind: ESplitKind.Turn }),
+    ])
+
+    expect(state).not.toContain('[0]')
+    expect(state).not.toContain('a tool call in the middle of a run')
+    expect(state).toContain('[1]')
+    expect(state).toContain('[2]')
+  })
+
+  it('keeps each real point long when the window is full of tool calls', () => {
+    const long = 'z'.repeat(3_000)
+    const real = [
+      { ...point({ seq: 1, label: 1, kind: ESplitKind.Message }), before: long },
+      { ...point({ seq: 2, label: 2, kind: ESplitKind.Turn }), before: long },
+      { ...point({ seq: 3, label: 3, kind: ESplitKind.Turn }), before: long },
+    ]
+    const noise = Array.from({ length: 80 }, (_, index) =>
+      toolOnly({ seq: 10 + index, kind: ESplitKind.Step }),
+    )
+
+    const state = splitStateOf([...real, ...noise])
+
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    const kept = state.split('\n\n').filter((line) => line.includes('Agent, just before'))
+    for (const line of kept) expect(line.length).toBeGreaterThan(300)
+  })
+})
+
 describe('excerptOf', () => {
   it('keeps a short text whole and shortens a long one from both ends', () => {
     expect(excerptOf('a  b\nc', 20)).toBe('a b c')

@@ -15,6 +15,7 @@ const point = (args: {
   kind: ESplitKind
   percent: number
   label?: number
+  toolOnly?: boolean
 }): SplitPoint => ({
   label: args.label ?? args.seq,
   seq: args.seq,
@@ -24,6 +25,7 @@ const point = (args: {
   before: '',
   arrived: '',
   next: '',
+  ...(args.toolOnly === true ? { toolOnly: true } : {}),
 })
 
 describe('splitTierOf', () => {
@@ -57,6 +59,27 @@ describe('tierPointsOf', () => {
   })
 })
 
+describe('the points Jev is asked about', () => {
+  it('never asks about a tool-only point while the band holds a real one', () => {
+    const points = [
+      point({ seq: 1, kind: ESplitKind.Step, percent: 45, toolOnly: true }),
+      point({ seq: 2, kind: ESplitKind.Step, percent: 50 }),
+      point({ seq: 3, kind: ESplitKind.Step, percent: 55, toolOnly: true }),
+    ]
+
+    expect(tierPointsOf({ points }).map((held) => held.seq)).toEqual([2])
+  })
+
+  it('drops the step tier when only tool-only step points sit in it', () => {
+    const points = [
+      point({ seq: 1, kind: ESplitKind.Step, percent: 45, toolOnly: true }),
+      point({ seq: 2, kind: ESplitKind.Notice, percent: 20 }),
+    ]
+
+    expect(tierPointsOf({ points })).toEqual([])
+  })
+})
+
 describe('fallbackSplitOf', () => {
   it('takes the point nearest the middle of the band', () => {
     const points = [
@@ -78,6 +101,15 @@ describe('fallbackSplitOf', () => {
     ]
 
     expect(fallbackSplitOf(points)).toBeUndefined()
+  })
+
+  it('takes a tool-only point when the band holds nothing else', () => {
+    const points = [
+      point({ seq: 1, kind: ESplitKind.Step, percent: 42, toolOnly: true }),
+      point({ seq: 2, kind: ESplitKind.Step, percent: 56, toolOnly: true }),
+    ]
+
+    expect(fallbackSplitOf(points)).toMatchObject({ seq: 2 })
   })
 })
 
@@ -114,6 +146,18 @@ describe('scoredSplitOf', () => {
     })
 
     expect(choice?.seq).toBe(12)
+  })
+
+  it('ignores a high score on a tool-only point', () => {
+    const choice = scoredSplitOf({
+      points: [
+        point({ seq: 1, kind: ESplitKind.Turn, percent: 45 }),
+        point({ seq: 2, kind: ESplitKind.Step, percent: 50, toolOnly: true }),
+      ],
+      scores: { start_1: 0.4, settled_1: 0.4, start_2: 1, settled_2: 1 },
+    })
+
+    expect(choice).toMatchObject({ seq: 1, decidedBy: ESplitDecidedBy.Jev })
   })
 
   it('falls back to the point nearest the middle when the classifier answered nothing', () => {

@@ -184,6 +184,24 @@ describe('splitWindowOf', () => {
     expect(window.points.find((point) => point.seq === choice?.seq)?.toolOnly).toBe(true)
   })
 
+  it('numbers only the points Jev can be asked about, and leaves a tool-only point unnumbered', () => {
+    const bodies: RecordEventBody[] = [said('go'), reply(400)]
+    for (let index = 0; index < 6; index += 1) {
+      const callId = toCallId(`call-${index}`)
+      bodies.push({ type: 'tool-called', name: 'bash', callId, ordinal: 0 })
+      bodies.push({ type: 'tool-result', name: 'bash', callId, output: 'y'.repeat(600) })
+      if (index === 2) bodies.push(reply(600))
+    }
+    const window = splitWindowOf(eventsOf(bodies))
+
+    expect(
+      window.points.filter((point) => point.toolOnly === true).map((point) => point.label),
+    ).toEqual([0, 0, 0, 0, 0, 0])
+    expect(
+      window.points.filter((point) => point.toolOnly !== true).map((point) => point.label),
+    ).toEqual([1, 2])
+  })
+
   it('numbers the points oldest first so a question can name one', () => {
     const window = splitWindowOf(eventsOf([reply(400), said('one'), reply(400), said('two')]))
 
