@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { getEventListeners } from 'node:events'
 
 import { ScriptedModel, SequentialIds } from '@dltech/atlas-agent/testing'
 import {
@@ -576,11 +577,51 @@ describe('AutoSummary', () => {
     expect(harness.appended).toHaveLength(1)
   })
 
-  it('does not hold off after a shutdown abort', async () => {
-    const shutdown = new Error('the host is shutting down')
-    shutdown.name = 'AbortError'
+  it('does not wait when the Stop signal has already fired', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
     const harness = harnessOf({
-      model: new ScriptedModel([{ throws: shutdown }, { throws: shutdown }]),
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+    })
+    const stop = new AbortController()
+    stop.abort()
+
+    const waited = await Promise.race([
+      harness.summary.beforeStep({
+        reading: { used: 950_000, window: 1_000_000 },
+        signal: stop.signal,
+      }),
+      Bun.sleep(50).then(() => 'still waiting'),
+    ])
+
+    expect(waited).toBe(false)
+    release()
+    await harness.summary.wait()
+  })
+
+  it('removes its Stop listener when the wait ends', async () => {
+    const harness = harnessOf({ model: new ScriptedModel([{ text: 'the summary' }]) })
+    const stop = new AbortController()
+    const before = getEventListeners(stop.signal, 'abort').length
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+    await harness.summary.beforeStep({
+      reading: { used: 950_000, window: 1_000_000 },
+      signal: stop.signal,
+    })
+
+    expect(getEventListeners(stop.signal, 'abort')).toHaveLength(before)
+  })
+
+  it('counts a provider error named AbortError as a failure', async () => {
+    const aborted = new Error('the provider aborted the request')
+    aborted.name = 'AbortError'
+    const harness = harnessOf({
+      model: new ScriptedModel([{ throws: aborted }, { text: 'the summary' }]),
     })
 
     await harness.summary.settle(reading)
@@ -588,8 +629,10 @@ describe('AutoSummary', () => {
     await harness.summary.settle(reading)
     await harness.summary.wait()
 
-    expect(harness.model.requests).toHaveLength(2)
-    expect(harness.appended).toEqual([])
+    expect(harness.model.requests).toHaveLength(1)
+    expect(harness.log.warnings()).toContain(
+      'the automatic summary failed, so the history stays as it is',
+    )
   })
 
   it('keeps the scores of the batches that answered when one batch fails twice', async () => {
@@ -681,6 +724,31 @@ describe('AutoSummary', () => {
     }
 
     expect(harness.appended).toHaveLength(4)
+  })
+
+  it('treats an empty answer as a failure and waits for growth before the next try', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: '' }, { text: 'the summary' }]),
+    })
+    const bodies = [...WINDOW]
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+    harness.setEvents([...bodies, reply(400)])
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.appended).toEqual([])
+    expect(harness.model.requests).toHaveLength(1)
+    expect(harness.log.warnings()).toContain(
+      'the model answered with an empty summary, so the history stays as it is',
+    )
+
+    harness.setEvents([...bodies, reply(400), reply(400)])
+    await harness.summary.settle({ used: 550_000, window: 1_000_000 })
+    await harness.summary.wait()
+
+    expect(harness.appended).toHaveLength(1)
   })
 
   it('clears a failure once the reading falls below the threshold', async () => {

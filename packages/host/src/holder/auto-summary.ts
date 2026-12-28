@@ -59,10 +59,14 @@ export type AutoSummaryRuntime = {
   classifierStatus?: ClassifierStatus | undefined
 }
 
-const CANCELLED_ERROR_NAMES: ReadonlySet<string> = new Set(['AbortError'])
+const EMPTY_SUMMARY = 'the model answered with an empty summary, so the history stays as it is'
 
-const cancelledOf = (error: unknown): boolean =>
-  error instanceof Error && CANCELLED_ERROR_NAMES.has(error.name)
+class EmptySummaryError extends Error {
+  constructor() {
+    super(EMPTY_SUMMARY)
+    this.name = 'EmptySummaryError'
+  }
+}
 
 export type AutoSummaryArgs = {
   record(): AutoSummaryRecord | undefined
@@ -127,7 +131,7 @@ export class AutoSummary {
   }
 
   async settle(reading: Reading): Promise<void> {
-    if (!(await this.ready())) return
+    if (!this.due(reading)) return
     this.start(reading)
   }
 
@@ -136,14 +140,22 @@ export class AutoSummary {
   }
 
   private async settledOrStopped(signal: AbortSignal | undefined): Promise<void> {
+    const flight = this.flight ?? Promise.resolve()
     if (signal === undefined) {
-      await this.flight
+      await flight
       return
     }
+    if (signal.aborted) return
+    let handleStop: (() => void) | undefined
     const stopped = new Promise<void>((settle) => {
-      signal.addEventListener('abort', () => settle(), { once: true })
+      handleStop = settle
+      signal.addEventListener('abort', settle, { once: true })
     })
-    await Promise.race([this.flight, stopped])
+    try {
+      await Promise.race([flight, stopped])
+    } finally {
+      if (handleStop !== undefined) signal.removeEventListener('abort', handleStop)
+    }
   }
 
   private async ready(): Promise<boolean> {
@@ -184,7 +196,7 @@ export class AutoSummary {
   }
 
   private fail(reading: Reading, error: unknown): void {
-    if (cancelledOf(error)) {
+    if (this.stopSignal.aborted) {
       this.args.log?.info({
         source: 'holder.summary',
         message: 'the automatic summary stopped because the host is shutting down',
@@ -194,7 +206,10 @@ export class AutoSummary {
     this.failedAtTokens = reading.used ?? undefined
     this.args.log?.warn({
       source: 'holder.summary',
-      message: 'the automatic summary failed, so the history stays as it is',
+      message:
+        error instanceof EmptySummaryError
+          ? EMPTY_SUMMARY
+          : 'the automatic summary failed, so the history stays as it is',
       ...logFieldsOf({ error }),
     })
   }
@@ -237,7 +252,6 @@ export class AutoSummary {
           window: reading.window,
           signal: this.stopSignal,
         })
-        if (summary === undefined) return
         if (this.stopSignal.aborted) return
         const appended = await record.appendChecked({
           threadId: record.threadId,
@@ -283,16 +297,17 @@ export class AutoSummary {
     target: RecordEvent
     window: number | null
     signal: AbortSignal
-  }): Promise<string | undefined> {
+  }): Promise<string> {
+    const carried = currentRequestLines({
+      events: loopEventsOf(args.record.eventCache().windowEvents()),
+      throughSeq: args.range.throughSeq,
+    })
     const transcript = transcriptForWindow({
       events: withoutEarlierSummaries(args.loopEvents),
       fromSeq: args.range.fromSeq,
       throughSeq: args.range.throughSeq,
       windowTokens: args.window,
-    })
-    const carried = currentRequestLines({
-      events: loopEventsOf(args.record.eventCache().windowEvents()),
-      throughSeq: args.range.throughSeq,
+      carriedChars: carried.join('\n').length,
     })
     const summary = await writeSummary({
       model: args.runtime.model,
@@ -302,7 +317,8 @@ export class AutoSummary {
       carried,
       signal: args.signal,
     })
-    return summary === '' ? undefined : withCarriedRequest({ summary, carried })
+    if (summary === '') throw new EmptySummaryError()
+    return withCarriedRequest({ summary, carried })
   }
 
   private stillValid(args: {
