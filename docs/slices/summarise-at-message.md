@@ -166,9 +166,10 @@ before it settled) and the product picks the highest, ties to the point nearest 
 budgeted outline of the whole window plus the point in full (last operator request, the reply just
 before, the message or notice, what the agent said next), in batches of 8, one retry per batch. The
 provider caps a request at 64k tokens, so the outline is the only text shortened to fit, and its
-50,000 characters are shared by the numbered points alone. `SPLIT_TIMEOUT_MS` is 2 s; measured p95
-for a whole split was 0.5 s. Classifier off, unavailable or failing: the point nearest 50% of the
-highest kind present. A tool call is never split from its result. The whole decision — which points
+50,000 characters are shared by the numbered points alone. `SPLIT_TIMEOUT_MS` is 2 s per request;
+on the 60 largest real windows a whole decision took p50 0.9 s and p95 2.2 s over 3.2 batches on
+average, with no retry needed, and the largest request was 25,900 tokens. Classifier off, unavailable
+or failing: the point nearest 50% of the highest kind present. A tool call is never split from its result. The whole decision — which points
 to ask about, the state, the batches, the retry, the fallback with its reason — is
 `decideSplit` in `packages/core/src/compaction/split-decision.ts`, which the host and the replay
 script both call.
