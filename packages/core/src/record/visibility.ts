@@ -8,7 +8,6 @@ export type HiddenSpan = {
   throughSeq: number
   keepSurvivors: boolean
   keepTurns: boolean
-  keepSummaries?: boolean | undefined
 }
 
 export type VisibilityState = { spans: HiddenSpan[] }
@@ -21,7 +20,38 @@ const SURVIVOR_TYPES: readonly RecordEventType[] = KEPT_THROUGH_COMPACTION
 
 const TURN_END_TYPES: readonly RecordEventType[] = ['turn-ended']
 
-const SUMMARY_TYPES: readonly RecordEventType[] = ['history-summarised']
+const isSummarySpan = (span: HiddenSpan): boolean => span.keepSurvivors && !span.keepTurns
+
+const summarySeqsIn = (params: {
+  state: VisibilityState
+  fromSeq: number
+  throughSeq: number
+}): number[] => {
+  const seqs = params.state.spans
+    .filter(
+      (span) =>
+        isSummarySpan(span) &&
+        span.createdAt >= params.fromSeq &&
+        span.createdAt <= params.throughSeq,
+    )
+    .map((span) => span.createdAt)
+  return [...new Set(seqs)].sort((left, right) => left - right)
+}
+
+const piecesAround = (params: {
+  fromSeq: number
+  throughSeq: number
+  holes: readonly number[]
+}): { fromSeq: number; throughSeq: number }[] => {
+  const pieces: { fromSeq: number; throughSeq: number }[] = []
+  let cursor = params.fromSeq
+  for (const hole of params.holes) {
+    if (hole > cursor) pieces.push({ fromSeq: cursor, throughSeq: hole - 1 })
+    cursor = Math.max(cursor, hole + 1)
+  }
+  if (cursor <= params.throughSeq) pieces.push({ fromSeq: cursor, throughSeq: params.throughSeq })
+  return pieces
+}
 
 export function stepVisibility(state: VisibilityState, event: RecordEvent): VisibilityState {
   if (event.type === 'history-rewound') {
@@ -36,15 +66,26 @@ export function stepVisibility(state: VisibilityState, event: RecordEvent): Visi
     return { spans: [...kept, span] }
   }
   if (event.type === 'history-summarised') {
-    const span: HiddenSpan = {
-      createdAt: event.seq,
-      fromSeq: event.fromSeq,
-      throughSeq: event.throughSeq,
-      keepSurvivors: true,
-      keepTurns: false,
+    const range = { fromSeq: event.fromSeq, throughSeq: event.throughSeq }
+    if (event.auto !== true) {
+      const span: HiddenSpan = {
+        createdAt: event.seq,
+        ...range,
+        keepSurvivors: true,
+        keepTurns: false,
+      }
+      return { spans: [...state.spans, span] }
     }
-    if (event.auto === true) span.keepSummaries = true
-    return { spans: [...state.spans, span] }
+    const holes = summarySeqsIn({ state, ...range })
+    const pieces = piecesAround({ ...range, holes }).map(
+      (piece): HiddenSpan => ({
+        createdAt: event.seq,
+        ...piece,
+        keepSurvivors: true,
+        keepTurns: false,
+      }),
+    )
+    return { spans: [...state.spans, ...pieces] }
   }
   return state
 }
@@ -55,14 +96,12 @@ const covers = (params: { span: HiddenSpan; seq: number }): boolean =>
 const keptTypesOf = (span: HiddenSpan): readonly RecordEventType[] => {
   const survivors = span.keepSurvivors ? SURVIVOR_TYPES : []
   const turns = span.keepTurns ? TURN_END_TYPES : []
-  const summaries = span.keepSummaries === true ? SUMMARY_TYPES : []
-  return [...survivors, ...turns, ...summaries]
+  return [...survivors, ...turns]
 }
 
 const keptBy = (params: { span: HiddenSpan; type: RecordEventType }): boolean =>
   (params.span.keepSurvivors && SURVIVOR_TYPES.includes(params.type)) ||
-  (params.span.keepTurns && TURN_END_TYPES.includes(params.type)) ||
-  (params.span.keepSummaries === true && SUMMARY_TYPES.includes(params.type))
+  (params.span.keepTurns && TURN_END_TYPES.includes(params.type))
 
 export const isVisible = (
   state: VisibilityState,

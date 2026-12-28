@@ -36,7 +36,6 @@ export const hostStateSchema = z.object({
         throughSeq: seqSchema,
         keepSurvivors: z.boolean(),
         keepTurns: z.boolean(),
-        keepSummaries: z.boolean().optional(),
       }),
     ),
   }),

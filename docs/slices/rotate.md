@@ -789,10 +789,13 @@ operator message at all.
 ### Consecutive summaries keep moving forward (2026-12-28)
 
 - **A summary may span the summaries before it.** The next summary starts at the floor the last one
-  kept, so its range covers the earlier summary's own event. That marker stays visible: a
-  `history-summarised` with `auto: true` gives its hidden span `keepSummaries`, and the earlier
-  summary keeps speaking for content the new one never touches. A manual `/summarise` writes no
-  `keepSummaries` and hides an earlier marker as before. A rewind still hides everything it covers.
+  kept, so its range covers the earlier summary's own event. That marker stays visible: instead of
+  one hidden span, a `history-summarised` with `auto: true` writes several ordinary spans that leave
+  out the seq of each summary already hidden inside its range. The state knows those seqs because
+  every summary's span carries its event seq as `createdAt`. The pieces share the new summary's
+  `createdAt`, so a rewind still removes them together, and empty pieces are skipped. A manual
+  `/summarise` keeps its single span and hides an earlier marker as before. A rewind still hides
+  everything it covers.
 - The writer is shown the range without the earlier summaries inside it, so a summary never repeats
   a summary that stays in context, and their characters do not count against its budget.
 - **The range no longer stops at an earlier marker.** Before, a cut at `summary.seq - 1` limited a
@@ -800,9 +803,9 @@ operator message at all.
   Jev split, the kept reply and the tool-call-safe cut now decide alone.
 - An earlier summary standing inside a later range does not make the range look as if its rows are
   still underneath, so rewind still treats the range as replaced.
-- The checkpoint and the control plane carry `keepSummaries` as an optional span field, so a row
-  written before it decodes to today's behaviour, and an older host reading a newer row ignores the
-  field and hides the marker as it used to.
+- The pieces carry only the fields a span had before, so a host on the previous version decodes the
+  state, appends a row and writes it back without hiding the earlier marker. An older row that still
+  carries `keepSummaries` decodes to today's behaviour, with the field ignored.
 
 ### The step decides on the request it is about to send (2026-12-28)
 

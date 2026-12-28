@@ -33,7 +33,7 @@ describe('the host state codec', () => {
     expect(decoded?.book.firstFacts).toBeInstanceOf(Map)
   })
 
-  it('round trips a visibility span that keeps an earlier summary', () => {
+  it('round trips the pieces an automatic summary leaves around an earlier marker', () => {
     const state = {
       ...initialHostState,
       visibility: {
@@ -44,7 +44,20 @@ describe('the host state codec', () => {
             throughSeq: 4,
             keepSurvivors: true,
             keepTurns: false,
-            keepSummaries: true,
+          },
+          {
+            createdAt: 12,
+            fromSeq: 1,
+            throughSeq: 8,
+            keepSurvivors: true,
+            keepTurns: false,
+          },
+          {
+            createdAt: 12,
+            fromSeq: 10,
+            throughSeq: 11,
+            keepSurvivors: true,
+            keepTurns: false,
           },
         ],
       },
