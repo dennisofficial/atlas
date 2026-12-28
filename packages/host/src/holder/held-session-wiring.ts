@@ -131,6 +131,7 @@ export const heldSessionWiringOf = (args: {
         ?.runningAgents()
         .map((agent) => agent.agentId) ?? [],
     summaryRunning: () => rotation.summaryRunning(),
+    abandonSummary: () => rotation.abandonSummary(),
     settleCrew: () =>
       settleArchivedCrewOf({
         deps: args.deps,

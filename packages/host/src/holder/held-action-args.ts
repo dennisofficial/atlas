@@ -27,6 +27,7 @@ export type HeldActionArgs = {
   childrenRunning(): number
   runningAgents(): readonly string[]
   summaryRunning(): boolean
+  abandonSummary(): Promise<void>
   settleCrew(): Promise<boolean>
   rotationPending(): Promise<boolean>
   holdUntil(): string | null

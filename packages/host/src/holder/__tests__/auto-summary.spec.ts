@@ -248,6 +248,18 @@ describe('AutoSummary', () => {
     expect(sent).not.toContain('the rewound message')
   })
 
+  it('starts nothing after it is abandoned for an archive', async () => {
+    const harness = harnessOf({ model: new ScriptedModel([{ text: 'the summary' }]) })
+
+    await harness.summary.abandon()
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.model.requests).toHaveLength(0)
+    expect(harness.appended).toEqual([])
+    expect(harness.summary.running()).toBe(false)
+  })
+
   it('does nothing below the threshold', async () => {
     const harness = harnessOf({ model: new ScriptedModel([]) })
 
