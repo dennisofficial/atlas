@@ -79,8 +79,8 @@ const simOf = (model: ScriptedModel): Sim => {
   const append = (body: RecordEventBody): void => {
     records.push(stamped({ body, seq: records.length + 1 }))
   }
-  const text = () => {
-    const { assembled } = assemble({
+  const assembledOf = () =>
+    assemble({
       rules: pipeline.rules,
       ctx: {
         events: visibleLoopEvents(records),
@@ -88,9 +88,7 @@ const simOf = (model: ScriptedModel): Sim => {
         step: 0,
         provider: { id: 'scripted', modelId: 'scripted-1' },
       },
-    })
-    return JSON.stringify(assembled.messages)
-  }
+    }).assembled
   return {
     records,
     append,
@@ -116,20 +114,9 @@ const simOf = (model: ScriptedModel): Sim => {
         threadKind: () => EContextThreadKind.TopLevel,
         log,
       }),
-    tokens: () => {
-      const { assembled } = assemble({
-        rules: pipeline.rules,
-        ctx: {
-          events: visibleLoopEvents(records),
-          threadId: THREAD,
-          step: 0,
-          provider: { id: 'scripted', modelId: 'scripted-1' },
-        },
-      })
-      const sizes = requestSizeOf({ assembled, tools: [] })
-      return Math.ceil((sizes.total ?? 0) / 3)
-    },
-    assembled: text,
+    tokens: () =>
+      Math.ceil((requestSizeOf({ assembled: assembledOf(), tools: [] }).total ?? 0) / 3),
+    assembled: () => JSON.stringify(assembledOf().messages),
     summaries: () => records.filter((event) => event.type === 'history-summarised').length,
     log,
   }
@@ -298,7 +285,7 @@ describe('automatic summaries across a tool-only run', () => {
 
     expect(sim.summaries()).toBe(1)
     expect(sim.log.infos()).not.toContain(
-      'the automatic summary found no usable split, so it waits for the context to grow',
+      'the automatic summary stopped: it found no usable split, so it waits for the context to grow',
     )
   })
 })

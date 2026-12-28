@@ -7,57 +7,40 @@ import {
   splitWindowOf,
   summaryDecisionOf,
   summaryThresholdOf,
-  type ClassifierPort,
-  type ClassifierStatus,
-  type Event,
-  type IdPort,
-  type ModelPort,
   type RecordEvent,
-  type RotationSettings,
   type SplitChoice,
   type SplitWindow,
   type SummarySettings,
-  type VisibilityState,
 } from '@dltech/atlas-core'
-import { logFieldsOf, type LogPort, type TracePort } from '@dltech/atlas-observability'
+import { logFieldsOf } from '@dltech/atlas-observability'
 
-import type { SessionRecord } from './record/record-adapter'
 import { chooseSplitOf } from './summary-split'
 import { ESummaryStatus, summarySpan } from './summary-telemetry'
+import type {
+  AutoSummaryArgs,
+  AutoSummaryRecord,
+  AutoSummaryRuntime,
+  Reading,
+} from './summary-types'
 import { EMPTY_SUMMARY, EmptySummaryError, writeAutoSummary } from './summary-write'
 
-export type AutoSummaryCache = {
-  visibleRecords(): readonly RecordEvent[]
-  visibleLoopEvents(): readonly Event[]
-  windowEvents(): readonly RecordEvent[]
-  hostState(): { visibility: VisibilityState }
-  ready(): Promise<void>
-}
+export type {
+  AutoSummaryArgs,
+  AutoSummaryCache,
+  AutoSummaryRecord,
+  AutoSummaryRuntime,
+  Reading,
+} from './summary-types'
 
-export type AutoSummaryRecord = {
-  threadId: SessionRecord['threadId']
-  eventCache(): AutoSummaryCache
-  append: SessionRecord['append']
+const SKIP: Readonly<Record<string, string>> = {
+  missing: 'its record or settings are missing',
+  head: 'the record head is already summarised',
+  work: 'it waits for work after the last summary',
+  points: 'it found no split point',
+  split: 'it found no usable split',
+  range: 'it found no range worth summarising',
+  target: 'it found no target event in its range',
 }
-export type AutoSummaryRuntime = {
-  model: ModelPort
-  rotation: RotationSettings
-  trace?: TracePort | undefined
-  classifier?: ClassifierPort | undefined
-  classifierStatus?: ClassifierStatus | undefined
-}
-
-export type AutoSummaryArgs = {
-  record(): AutoSummaryRecord | undefined
-  runtime(): AutoSummaryRuntime | undefined
-  ids: IdPort
-  threadKind(): EContextThreadKind
-  log?: LogPort | undefined
-  signal?: AbortSignal | undefined
-  settled?: (() => void) | undefined
-}
-
-export type Reading = { used: number | null; window: number | null }
 
 export class AutoSummary {
   private flight: Promise<void> | undefined
@@ -196,62 +179,22 @@ export class AutoSummary {
     const record = this.args.record()
     const runtime = this.args.runtime()
     const settings = this.settings()
-    if (record === undefined || runtime === undefined || settings === undefined) {
-      this.args.log?.info({
-        source: 'holder.summary',
-        message: 'the automatic summary could not start because its record or settings are missing',
-      })
-      return
-    }
+    if (record === undefined || runtime === undefined || settings === undefined)
+      return this.note(SKIP.missing!)
     if (!(await this.ready())) return
     const records = record.eventCache().visibleRecords()
-    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq) {
-      this.args.log?.info({
-        source: 'holder.summary',
-        message: 'the automatic summary already covers this record head',
-      })
-      return
-    }
+    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq)
+      return this.note(SKIP.head!)
     const window = splitWindowOf(records)
-    if (this.summarisedNewerThanWork(records)) {
-      this.args.log?.info({
-        source: 'holder.summary',
-        message: 'the automatic summary waits for work after the last summary',
-      })
-      return
-    }
-    if (window.points.length === 0) {
-      this.defer(
-        reading,
-        'the automatic summary found no split point, so it waits for the context to grow',
-      )
-      return
-    }
+    if (this.summarisedNewerThanWork(records)) return this.note(SKIP.work!)
+    if (window.points.length === 0) return this.defer(reading, SKIP.points!)
     const choice = await this.chooseSplit({ window, runtime })
-    if (choice === undefined) {
-      this.defer(
-        reading,
-        'the automatic summary found no usable split, so it waits for the context to grow',
-      )
-      return
-    }
+    if (choice === undefined) return this.defer(reading, SKIP.split!)
     const loopEvents = record.eventCache().visibleLoopEvents()
     const range = splitRangeOf({ events: loopEvents, window, splitSeq: choice.seq })
-    if (range === undefined) {
-      this.defer(
-        reading,
-        'the automatic summary found no range worth summarising, so it waits for the context to grow',
-      )
-      return
-    }
+    if (range === undefined) return this.defer(reading, SKIP.range!)
     const target = records.findLast((event) => event.seq <= range.throughSeq)
-    if (target === undefined) {
-      this.defer(
-        reading,
-        'the automatic summary found no target event in its range, so it waits for the context to grow',
-      )
-      return
-    }
+    if (target === undefined) return this.defer(reading, SKIP.target!)
     const threshold = summaryThresholdOf({ settings, window: reading.window }) ?? 0
     await summarySpan({
       trace: runtime.trace,
@@ -327,9 +270,16 @@ export class AutoSummary {
     return summary > work
   }
 
-  private defer(reading: Reading, message: string): void {
+  private note(reason: string): void {
+    this.args.log?.info({
+      source: 'holder.summary',
+      message: `the automatic summary stopped: ${reason}`,
+    })
+  }
+
+  private defer(reading: Reading, reason: string): void {
     this.failedAtTokens = reading.used ?? this.failedAtTokens
-    this.args.log?.info({ source: 'holder.summary', message })
+    this.note(`${reason}, so it waits for the context to grow`)
   }
 
   private async chooseSplit(args: {
