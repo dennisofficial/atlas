@@ -193,17 +193,23 @@ band held only tool calls), with no faults. A whole decision took p50 0.7 s and 
 batches on average, one classifier call was answered in p50 0.4 s and p95 0.5 s, the largest request
 was 130,000 characters, about 43,000 tokens at three characters per token, and the last operator
 message and the last reply before the split were kept every time. Classifier off, unavailable
-or failing: the point nearest 50% of the highest kind present. A tool call is never split from its result. The whole decision — which points
+or failing: the point nearest 50% of the highest kind present. When the band holds no point at all,
+the nearest point outside it whose percent still leaves at least 20% of the window in the range, so
+one step whose parallel calls hold most of the weight still splits; if no point passes that floor,
+the run logs why once and waits for the context to grow before trying again. A tool call is never split from its result. The whole decision — which points
 to ask about, the state, the batches, the retry, the fallback with its reason — is
 `decideSplit` in `packages/core/src/compaction/split-decision.ts`, which the host and the replay
 script both call.
 
 ### What stays word for word
 
-Everything from the split on, the agent's last visible reply before it (the range ends just before
-that reply unless that splits a tool call), and — when the range covers the last operator message —
-that message and the reply it answers, added by code to what the summariser reads. The operator's
-last message is never lost.
+Everything from the split on, the agent's last visible reply before it, and — when the range covers the
+reply the last operator message answers — that reply, with the operator message too when the range
+covers it, added by code to what the summariser reads. The operator's last message is never lost. The range ends just before the agent's
+last reply only when that still keeps 30% of the window's weight; a tool-only run leaves the reply
+far back, so the range ends at the split point instead and the reply is carried word for word
+beside the operator exchange, once. A split inside a long tool call moves back to the call's own
+safe boundary.
 
 The range also runs over the summary events before it: a later summary starts at the last kept
 floor, so it covers the earlier summary's own event. That marker stays visible (an automatic
@@ -232,7 +238,12 @@ tokens. An empty answer counts as that failure. A reading that falls back below 
 a summary landed — the usual case, since the summary is what shrank it — clears both gates, so the
 next summary runs at the threshold again rather than one growth gap higher; a landed summary also
 clears the failure gate. A successful summary is not repeated for the same record head, and below
-90% waits for the same growth. The transcript budget counts 3 characters per token and leaves room
+90% waits for the same growth. Nothing starts until a model call has finished after the last
+summary — the agent's reply or a tool call — because the usage meter is stale until then, so a
+stale reading cannot start a second summary at a turn end or after a takeover by a new host. When
+no point is worth splitting (no point at all, no usable split, or no range), the run logs one line
+with the reason and sets the growth gate instead of trying again at every step. The transcript
+budget counts 3 characters per token and leaves room
 for the carried request in front of it, so JSON-heavy ranges do not fail the summary on size. A summary started at a turn end holds the idle release until it lands; a drain, a fence
 or a lost lease abandons it without appending anything. Earlier summaries stay; the next covers the
 next chapter. The `history-summarised` event gains `auto: true`, and the row says it was automatic

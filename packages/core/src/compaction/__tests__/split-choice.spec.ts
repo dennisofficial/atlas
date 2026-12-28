@@ -94,10 +94,19 @@ describe('fallbackSplitOf', () => {
     })
   })
 
-  it('is undefined when no kind has a point in the band', () => {
+  it('takes the point nearest the middle outside the band when no kind has a point in it', () => {
     const points = [
-      point({ seq: 1, kind: ESplitKind.Message, percent: 20 }),
+      point({ seq: 1, kind: ESplitKind.Message, percent: 10 }),
       point({ seq: 2, kind: ESplitKind.Step, percent: 85 }),
+    ]
+
+    expect(fallbackSplitOf(points)).toMatchObject({ seq: 2, decidedBy: ESplitDecidedBy.Fallback })
+  })
+
+  it('takes no point outside the band when none leaves a range worth summarising', () => {
+    const points = [
+      point({ seq: 1, kind: ESplitKind.Message, percent: 5 }),
+      point({ seq: 2, kind: ESplitKind.Step, percent: 10 }),
     ]
 
     expect(fallbackSplitOf(points)).toBeUndefined()

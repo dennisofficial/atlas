@@ -19,7 +19,7 @@ const FALLBACK_MESSAGES: Readonly<Record<ESplitFallback, string>> = {
   [ESplitFallback.ClassifierOff]:
     'the split fell back to the middle because the classifier is off or unavailable',
   [ESplitFallback.NoPoints]:
-    'the split fell back to the middle because the band had no point to ask about',
+    'the split fell back to the nearest point outside the band because the band had no point to ask about',
   [ESplitFallback.NoScores]: 'the split fell back to the middle because no point was scored',
 }
 

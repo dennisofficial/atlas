@@ -7,57 +7,40 @@ import {
   splitWindowOf,
   summaryDecisionOf,
   summaryThresholdOf,
-  type ClassifierPort,
-  type ClassifierStatus,
-  type Event,
-  type IdPort,
-  type ModelPort,
   type RecordEvent,
-  type RotationSettings,
   type SplitChoice,
   type SplitWindow,
   type SummarySettings,
-  type VisibilityState,
 } from '@dltech/atlas-core'
-import { logFieldsOf, type LogPort, type TracePort } from '@dltech/atlas-observability'
+import { logFieldsOf } from '@dltech/atlas-observability'
 
-import type { SessionRecord } from './record/record-adapter'
 import { chooseSplitOf } from './summary-split'
 import { ESummaryStatus, summarySpan } from './summary-telemetry'
+import type {
+  AutoSummaryArgs,
+  AutoSummaryRecord,
+  AutoSummaryRuntime,
+  Reading,
+} from './summary-types'
 import { EMPTY_SUMMARY, EmptySummaryError, writeAutoSummary } from './summary-write'
 
-export type AutoSummaryCache = {
-  visibleRecords(): readonly RecordEvent[]
-  visibleLoopEvents(): readonly Event[]
-  windowEvents(): readonly RecordEvent[]
-  hostState(): { visibility: VisibilityState }
-  ready(): Promise<void>
-}
+export type {
+  AutoSummaryArgs,
+  AutoSummaryCache,
+  AutoSummaryRecord,
+  AutoSummaryRuntime,
+  Reading,
+} from './summary-types'
 
-export type AutoSummaryRecord = {
-  threadId: SessionRecord['threadId']
-  eventCache(): AutoSummaryCache
-  append: SessionRecord['append']
-}
-export type AutoSummaryRuntime = {
-  model: ModelPort
-  rotation: RotationSettings
-  trace?: TracePort | undefined
-  classifier?: ClassifierPort | undefined
-  classifierStatus?: ClassifierStatus | undefined
-}
-
-export type AutoSummaryArgs = {
-  record(): AutoSummaryRecord | undefined
-  runtime(): AutoSummaryRuntime | undefined
-  ids: IdPort
-  threadKind(): EContextThreadKind
-  log?: LogPort | undefined
-  signal?: AbortSignal | undefined
-  settled?: (() => void) | undefined
-}
-
-export type Reading = { used: number | null; window: number | null }
+const SKIP = {
+  missing: 'its record or settings are missing',
+  head: 'the record head is already summarised',
+  work: 'it waits for work after the last summary',
+  points: 'it found no split point',
+  split: 'it found no usable split',
+  range: 'it found no range worth summarising',
+  target: 'it found no target event in its range',
+} as const
 
 export class AutoSummary {
   private flight: Promise<void> | undefined
@@ -196,20 +179,22 @@ export class AutoSummary {
     const record = this.args.record()
     const runtime = this.args.runtime()
     const settings = this.settings()
-    if (record === undefined || runtime === undefined || settings === undefined) return
+    if (record === undefined || runtime === undefined || settings === undefined)
+      return this.note(SKIP.missing)
     if (!(await this.ready())) return
     const records = record.eventCache().visibleRecords()
-    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq) return
+    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq)
+      return this.note(SKIP.head)
     const window = splitWindowOf(records)
-    if (this.summarisedNewerThanSpoke(records)) return
-    if (window.points.length === 0) return
+    if (this.summarisedNewerThanWork(records)) return this.note(SKIP.work)
+    if (window.points.length === 0) return this.defer(reading, SKIP.points)
     const choice = await this.chooseSplit({ window, runtime })
-    if (choice === undefined) return
+    if (choice === undefined) return this.defer(reading, SKIP.split)
     const loopEvents = record.eventCache().visibleLoopEvents()
     const range = splitRangeOf({ events: loopEvents, window, splitSeq: choice.seq })
-    if (range === undefined) return
+    if (range === undefined) return this.defer(reading, SKIP.range)
     const target = records.findLast((event) => event.seq <= range.throughSeq)
-    if (target === undefined) return
+    if (target === undefined) return this.defer(reading, SKIP.target)
     const threshold = summaryThresholdOf({ settings, window: reading.window }) ?? 0
     await summarySpan({
       trace: runtime.trace,
@@ -277,10 +262,24 @@ export class AutoSummary {
     return splitFloorOf(fresh) === args.window.floor && freshTarget?.id === args.target.id
   }
 
-  private summarisedNewerThanSpoke(records: readonly RecordEvent[]): boolean {
+  private summarisedNewerThanWork(records: readonly RecordEvent[]): boolean {
     const summary = records.findLast((event) => event.type === 'history-summarised')?.seq ?? 0
-    const reply = records.findLast((event) => event.type === 'assistant-said')?.seq ?? 0
-    return summary > reply
+    const work =
+      records.findLast((event) => event.type === 'assistant-said' || event.type === 'tool-called')
+        ?.seq ?? 0
+    return summary > work
+  }
+
+  private note(reason: string): void {
+    this.args.log?.info({
+      source: 'holder.summary',
+      message: `the automatic summary stopped: ${reason}`,
+    })
+  }
+
+  private defer(reading: Reading, reason: string): void {
+    this.failedAtTokens = reading.used ?? this.failedAtTokens
+    this.note(`${reason}, so it waits for the context to grow`)
   }
 
   private async chooseSplit(args: {

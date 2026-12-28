@@ -73,6 +73,11 @@ class RecordingLog extends LogPort {
       .filter((entry) => entry.severity === ELogSeverity.Warn)
       .map((entry) => entry.message)
   }
+  infos(): string[] {
+    return this.entries
+      .filter((entry) => entry.severity === ELogSeverity.Info)
+      .map((entry) => entry.message)
+  }
 }
 
 class FakeClassifier extends ClassifierPort {
@@ -176,16 +181,17 @@ describe('AutoSummary', () => {
     await harness.summary.settle(reading)
     await harness.summary.wait()
 
-    expect(harness.appended).toEqual([
-      {
-        type: 'history-summarised',
-        fromSeq: 1,
-        throughSeq: 1,
-        anchor: ECompactionAnchor.Prefix,
-        summary: 'the summary',
-        auto: true,
-      },
-    ])
+    expect(harness.appended).toHaveLength(1)
+    expect(harness.appended[0]).toMatchObject({
+      type: 'history-summarised',
+      fromSeq: 1,
+      throughSeq: 1,
+      anchor: ECompactionAnchor.Prefix,
+      auto: true,
+    })
+    const text =
+      harness.appended[0]?.type === 'history-summarised' ? harness.appended[0].summary : ''
+    expect(text).toContain('the summary')
     expect(harness.model.requests[0]?.call?.purpose).toBe(EModelPurpose.Summary)
   })
 
@@ -288,6 +294,62 @@ describe('AutoSummary', () => {
 
     expect(harness.appended).toEqual([])
     expect(harness.model.requests).toEqual([])
+  })
+
+  it('counts a tool call after the summary as work that makes the meter fresh', async () => {
+    const harness = harnessOf({ model: new ScriptedModel([{ text: 'the summary' }]) })
+    const summarised: RecordEventBody = {
+      type: 'history-summarised',
+      fromSeq: 1,
+      throughSeq: 2,
+      anchor: ECompactionAnchor.Prefix,
+      summary: 'what happened',
+      auto: true,
+    }
+
+    harness.setEvents([...WINDOW.map(toBody), summarised])
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+    expect(harness.appended).toEqual([])
+
+    harness.setEvents([
+      ...WINDOW.map(toBody),
+      summarised,
+      {
+        type: 'tool-called',
+        name: 'bash',
+        ordinal: 0,
+        callId: toCallId('call-9'),
+        input: { command: 'run' },
+      },
+    ])
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.appended).toHaveLength(1)
+  })
+
+  it('logs why it found no usable split and waits for the context to grow', async () => {
+    const harness = harnessOf({ model: new ScriptedModel([]) })
+    harness.setEvents([
+      {
+        type: 'tool-called',
+        name: 'bash',
+        ordinal: 0,
+        callId: toCallId('call-only'),
+        input: { command: 'run' },
+      },
+    ])
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.model.requests).toEqual([])
+    expect(
+      harness.log.infos().filter((message) => message.includes('found no usable split')),
+    ).toHaveLength(1)
   })
 
   it('never summarises a sub-agent', async () => {

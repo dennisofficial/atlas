@@ -1,4 +1,7 @@
-import type { RecordEvent } from '../record/event'
+import type { EventBody } from '../events/body'
+import type { RecordEventBody } from '../record/event'
+
+type Weighable = EventBody | RecordEventBody
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -19,7 +22,7 @@ export const assistantReplyOf = (event: {
     .join('')
     .trim()
 
-export function eventTextOf(event: RecordEvent): string {
+export function eventTextOf(event: Weighable): string {
   switch (event.type) {
     case 'user-said':
       return str(event.text)
@@ -57,7 +60,7 @@ export function eventTextOf(event: RecordEvent): string {
   }
 }
 
-const ZERO_WEIGHT: ReadonlySet<RecordEvent['type']> = new Set<RecordEvent['type']>([
+const ZERO_WEIGHT: ReadonlySet<string> = new Set<string>([
   'turn-started',
   'turn-ended',
   'rotated',
@@ -65,7 +68,7 @@ const ZERO_WEIGHT: ReadonlySet<RecordEvent['type']> = new Set<RecordEvent['type'
   'nudge',
 ])
 
-export function eventWeightOf(event: RecordEvent): number {
+export function eventWeightOf(event: Weighable): number {
   if (ZERO_WEIGHT.has(event.type)) return 0
   const length = eventTextOf(event).length
   if (event.type === 'assistant-said' || event.type === 'user-said') return length

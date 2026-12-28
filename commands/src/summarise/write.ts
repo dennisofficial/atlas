@@ -4,11 +4,10 @@ import { SUMMARY_INSTRUCTION } from './prompt'
 
 export const SUMMARY_TIMEOUT_MS = 600_000
 
-export const CARRIED_REQUEST_HEADING =
-  "The operator's latest message and the reply it answers, kept word for word:"
+export const CARRIED_REQUEST_HEADING = 'The latest messages from this range, kept word for word:'
 
 export const CARRIED_REQUEST_PREFACE =
-  "The operator's latest message and the reply it answers, shown word for word because the summary must not lose them. Do not repeat them in the summary; they stay in the context after it:"
+  'The latest messages from this range, shown word for word because the summary must not lose them. Do not repeat them in the summary; they stay in the context after it:'
 
 const contentOf = (args: { transcript: string; carried: readonly string[] }): string =>
   args.carried.length === 0

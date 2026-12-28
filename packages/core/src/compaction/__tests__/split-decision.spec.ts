@@ -148,9 +148,19 @@ describe('decideSplit', () => {
     expect(decision.choice).toMatchObject({ seq: 5, decidedBy: ESplitDecidedBy.Fallback })
   })
 
-  it('is undefined when the band holds no point at all', async () => {
+  it('takes the nearest point outside the band when the band holds no point at all', async () => {
     const decision = await decideSplit({
       window: windowOf([point({ seq: 1, label: 1, kind: ESplitKind.Turn, percent: 90 })]),
+      classify: answering({}).classify,
+    })
+
+    expect(decision.choice).toMatchObject({ seq: 1, decidedBy: ESplitDecidedBy.Fallback })
+    expect(decision.fallback).toBe(ESplitFallback.NoPoints)
+  })
+
+  it('is undefined when no point outside the band leaves a range worth summarising', async () => {
+    const decision = await decideSplit({
+      window: windowOf([point({ seq: 1, label: 1, kind: ESplitKind.Turn, percent: 10 })]),
       classify: answering({}).classify,
     })
 
