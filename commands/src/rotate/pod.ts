@@ -69,6 +69,9 @@ const handoffFrom = async ({
   return { text, finishReason: result.finishReason }
 }
 
+const hasContent = (events: readonly Event[]): boolean =>
+  events.some((event) => event.type === 'user-said' || event.type === 'history-compacted')
+
 export async function rotateNow(args: {
   model: ModelPort | undefined
   visibleEvents(): readonly Event[]
@@ -81,7 +84,7 @@ export async function rotateNow(args: {
   log?: ((message: string) => void) | undefined
 }): Promise<CommandResult> {
   const events = args.visibleEvents()
-  if (!events.some((event) => event.type === 'user-said')) {
+  if (!hasContent(events)) {
     return { kind: 'refused', reason: REFUSAL_ROTATE_NOTHING }
   }
   if (args.model === undefined) return { kind: 'refused', reason: REFUSAL_ROTATE_NO_MODEL }

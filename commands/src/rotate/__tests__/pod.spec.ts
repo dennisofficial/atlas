@@ -225,6 +225,52 @@ describe('rotateHandler', () => {
     expect(model.requests).toHaveLength(0)
   })
 
+  it('rotates a thread whose only content is the summary that covered the request', async () => {
+    const model = new ScriptedModel([{ text: 'the brief' }])
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          {
+            type: 'history-compacted',
+            anchor: ECompactionAnchor.Prefix,
+            fromSeq: 1,
+            throughSeq: 2,
+            summary: 'the summary that covered the request',
+            replaced: 2,
+          },
+          replied('the long run'),
+        ]),
+    })
+    expect(result).toEqual({ kind: 'done' })
+    expect(textOf(model)).toContain('the long run')
+    expect(appended).toEqual([{ type: 'rotated', handoff: 'the brief', inboxId: 7 }])
+  })
+
+  it('writes the fallback brief without a visible operator message', async () => {
+    const model = new ScriptedModel([{ text: '' }])
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          {
+            type: 'history-compacted',
+            anchor: ECompactionAnchor.Prefix,
+            fromSeq: 1,
+            throughSeq: 2,
+            summary: 'the summary that covered the request',
+            replaced: 2,
+          },
+          replied('the long run'),
+        ]),
+    })
+    expect(result).toEqual({ kind: 'done' })
+    const handoff = handoffOf(appended)
+    expect(handoff).toContain('End of the transcript')
+    expect(handoff).toContain('the long run')
+    expect(handoff).not.toContain('Messages since the last rotation')
+  })
+
   it('refuses a thread without a message', async () => {
     const model = new ScriptedModel([{ text: 'x' }])
     const { appended, result } = await run({
