@@ -26,7 +26,11 @@ const toolAnswering = (args: { result: McpCallResult; save?: ResultSaver }) =>
   new McpBridgeTool({
     server: 'wispr',
     info: { name: 'get_meeting' },
-    caller: () => ({ name: 'wispr', call: async () => args.result, save: args.save }),
+    caller: () => ({
+      name: 'wispr',
+      call: async () => ({ kind: 'result', result: args.result }),
+      save: args.save,
+    }),
   })
 
 const modelTextOf = (outcome: ToolOutcome): string => {

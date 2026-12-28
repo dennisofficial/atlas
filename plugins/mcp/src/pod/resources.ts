@@ -22,6 +22,7 @@ import {
 } from '../core'
 import { connectOf, releaseClient, withCeiling, type McpOpen } from './clients'
 import { loadMcpConfig, type McpConfigPort } from './config'
+import { modernAttemptOf } from './connect-modern'
 import { mcpInstructionsDraftsOf } from './instructions'
 import { mcpRosterDraftsOf, rowsOf } from './roster'
 import { configHashOf, configuredServerOf } from './sanitize'
@@ -188,13 +189,40 @@ export const mcpToolsResource = (args: {
     const previous = previousToolsOf(ctx)
     const servers = await Promise.all(
       merged.servers.map(async (entry): Promise<McpServerTools> => {
+        const configHash = configHashOf(entry)
+        const modern = await modernAttemptOf({ ctx, entry, timeoutMs: args.connectTimeoutMs })
+        if (modern.kind === 'modern' && modern.server.discover !== undefined) {
+          return {
+            name: entry.name,
+            origin: entry.origin,
+            transportKind: 'http',
+            configHash,
+            status: EMcpServerStatus.Connected,
+            tools: modern.server.tools,
+            ...(modern.server.instructions === undefined
+              ? {}
+              : { instructions: modern.server.instructions }),
+            protocol: 'modern',
+            discover: modern.server.discover,
+          }
+        }
+        if (modern.kind === 'sign-in') {
+          return {
+            name: entry.name,
+            origin: entry.origin,
+            transportKind: 'http',
+            configHash,
+            status: EMcpServerStatus.NeedsAuth,
+            reason: modern.reason,
+            tools: [],
+          }
+        }
         const opened = await connectOf({
           ctx,
           entry,
           timeoutMs: args.connectTimeoutMs,
         })
         await releaseOf(opened)
-        const configHash = configHashOf(entry)
         const carried = carriedOf({ previous, name: entry.name, configHash, opened })
         if (carried !== undefined) return carried
         const identity = await identityOf({

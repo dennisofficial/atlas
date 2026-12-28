@@ -96,6 +96,8 @@ export const mcpServerToolsSchema = z.object({
   serverInfo: mcpServerInfoSchema.optional(),
   icon: mcpServerIconSchema.optional(),
   retry: z.boolean().optional(),
+  protocol: z.literal('modern').optional(),
+  discover: z.unknown().optional(),
 })
 
 export type McpServerTools = z.infer<typeof mcpServerToolsSchema>

@@ -49,7 +49,7 @@ export const withCeiling = async <T>(args: {
   }
 }
 
-const tokenOf = async (args: {
+export const mcpTokenOf = async (args: {
   ctx: PluginPodContext
   entry: LoadedMcpEntry
   url: string
@@ -72,7 +72,7 @@ const tokenSourceOf = (args: {
 }): McpTokenSource => {
   let next: McpToken | undefined = args.connectToken
   return async () => {
-    const token = next ?? (await tokenOf({ ctx: args.ctx, entry: args.entry, url: args.url }))
+    const token = next ?? (await mcpTokenOf({ ctx: args.ctx, entry: args.entry, url: args.url }))
     next = undefined
     return token
   }
@@ -102,7 +102,7 @@ export const openClient = async (args: {
     const url = transport.url
     const connectToken: McpToken =
       entry.accessToken === undefined
-        ? await tokenOf({ ctx, entry, url })
+        ? await mcpTokenOf({ ctx, entry, url })
         : { kind: EMcpToken.Granted, accessToken: entry.accessToken }
     if (connectToken.kind === EMcpToken.Unavailable) return { blocked: connectToken.reason }
     return {

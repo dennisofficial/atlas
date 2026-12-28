@@ -104,3 +104,15 @@ const withoutInlineData = (block: unknown): unknown => {
 
 export const contentWithoutPictureData = (raw: unknown): unknown =>
   Array.isArray(raw) ? raw.map(withoutInlineData) : raw
+
+const pictureNote = (count: number): string =>
+  `[${count} picture${count === 1 ? '' : 's'} came back with this MCP task result. Atlas delivers pictures only inside a live call, so ${count === 1 ? 'it is' : 'they are'} not here.]`
+
+export const taskResultTextOf = (result: McpCallResult): string => {
+  const rendered = renderContent(result.structuredContent ?? result.content)
+  const pictures = rendered.parts.filter((part) => part.type === 'image').length
+  const sections = [rendered.text.trimEnd()]
+  if (pictures > 0) sections.push(pictureNote(pictures))
+  const text = sections.filter((section) => section !== '').join('\n\n')
+  return cappedOf(text === '' ? '[The task ended without a result.]' : text)
+}
