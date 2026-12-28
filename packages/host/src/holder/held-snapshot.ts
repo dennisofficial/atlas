@@ -96,6 +96,7 @@ export const readHeldAction = async (args: {
   childrenRunning: number
   runningAgents: readonly string[]
   rotationPending: boolean
+  summaryRunning: boolean
   shellsOwedSince: number | undefined
   holdUntil: string | null
   archiveLatched: boolean
@@ -181,6 +182,7 @@ export const readHeldAction = async (args: {
     runningChildren: args.childrenRunning,
     terminalStreams: args.runtime?.terminalStreams?.() ?? 0,
     panelHolds: args.runtime?.panelHolds?.() ?? 0,
+    summaryRunning: args.summaryRunning,
   })
   const probeAt = deps.timers.now()
   const holdSpent =

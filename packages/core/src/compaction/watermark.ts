@@ -17,6 +17,9 @@ export function compactionWatermark(events: readonly Event[]): CompactionWaterma
   )
 }
 
+const replacedRow = (event: Event): boolean =>
+  event.type !== 'history-compacted' && !keptThroughCompaction(event.type)
+
 const rowsSurviveBelow = ({
   events,
   watermark,
@@ -29,7 +32,7 @@ const rowsSurviveBelow = ({
       event.seq >= watermark.fromSeq &&
       event.seq <= watermark.throughSeq &&
       event.seq !== watermark.seq &&
-      !keptThroughCompaction(event.type),
+      replacedRow(event),
   )
 
 const prefixWatermarks = (events: readonly Event[]): readonly CompactionWatermark[] =>

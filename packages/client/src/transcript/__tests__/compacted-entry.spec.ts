@@ -79,4 +79,25 @@ describe('the transcript across a compaction', () => {
 
     expect(compacted?.kind === EEntryKind.HistoryCompacted && compacted.compactedEntries).toBe(3)
   })
+
+  it('says a summary written by Atlas itself is automatic', () => {
+    const events = log([
+      { type: 'user-said', text: 'first' },
+      {
+        type: 'history-compacted',
+        anchor: ECompactionAnchor.Prefix,
+        fromSeq: 1,
+        throughSeq: 1,
+        summary: 'written in the background',
+        replaced: 1,
+        auto: true,
+      },
+    ])
+
+    const compacted = deriveTranscript({ events, signals: [] }).entries.find(
+      (entry) => entry.kind === EEntryKind.HistoryCompacted,
+    )
+
+    expect(compacted?.kind === EEntryKind.HistoryCompacted && compacted.automatic).toBe(true)
+  })
 })

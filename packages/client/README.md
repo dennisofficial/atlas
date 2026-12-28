@@ -754,3 +754,6 @@ connection.connect()
 
 - `docs/decisions/0024-v2-realtime.md`: the stream, the resume by sequence and hash, the overlay.
 - `docs/decisions/0020-v2-sub-agent-worktrees-and-peer-sessions.md` describes the crew.
+
+The `history-compacted` row carries `automatic: true` when Atlas wrote the summary by
+itself, which every surface uses to say so.

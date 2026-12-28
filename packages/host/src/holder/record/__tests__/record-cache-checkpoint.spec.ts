@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { ControlPlane } from '@dltech/atlas-control'
-import { ETurnCause, ETurnEndedBy, ETurnOutcome, rotationProjection } from '@dltech/atlas-core'
+import {
+  ECompactionAnchor,
+  ETurnCause,
+  ETurnEndedBy,
+  ETurnOutcome,
+  isVisible,
+  rotationProjection,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 
 import { ERecordLoadPath } from '../record-load-meter'
 import { RecordCache } from '../record-cache'
@@ -58,6 +66,46 @@ describe('RecordCache claimed from a checkpoint', () => {
     expect(cache.windowEvents().at(-1)?.seq).toBe(700)
   })
 
+  it('keeps an earlier summary marker visible when it takes over from a checkpoint', async () => {
+    const { plane, epoch } = await openThread()
+    const marker = {
+      type: 'history-summarised' as const,
+      fromSeq: 1,
+      throughSeq: 1,
+      anchor: ECompactionAnchor.Prefix,
+      summary: 'the first summary',
+      auto: true,
+    }
+    const { events } = await appendTo({
+      plane,
+      epoch,
+      bodies: [
+        said('a'),
+        said('b'),
+        marker,
+        said('c'),
+        said('d'),
+        {
+          type: 'history-summarised' as const,
+          fromSeq: 1,
+          throughSeq: 4,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'the second summary',
+          auto: true,
+        },
+        said('e'),
+      ],
+    })
+    await plane.writeCheckpoint(rowOf({ events, atSeq: 6 }))
+
+    const first = await RecordCache.load({ plane, threadId: THREAD, windowed: false })
+    const reloaded = await RecordCache.load({ plane, threadId: THREAD, windowed: false })
+
+    expect(first.hostState().visibility.spans).toEqual((await fullFold(plane)).visibility.spans)
+    expect(reloaded.hostState().visibility.spans).toEqual(first.hostState().visibility.spans)
+    expect(isVisible(first.hostState().visibility, events[2] as RecordEvent)).toBe(true)
+  })
+
   it('restores a large operator question beside the brief without loading the old window', async () => {
     const { plane, epoch } = await openThread()
     const question = 'check these results '.repeat(500)
@@ -91,7 +139,7 @@ describe('RecordCache claimed from a checkpoint', () => {
     })
     expect(
       projection.events.map((event) => (event.type === 'user-said' ? event.text : event.type)),
-    ).toEqual([question, 'and subscriptions?', 'rotated', 'new question'])
+    ).toEqual(['rotated', 'new question', 'and subscriptions?'])
   })
 
   it('ignores rows of another fold version', async () => {

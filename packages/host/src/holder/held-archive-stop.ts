@@ -10,7 +10,7 @@ import {
 
 import { scopeKeyOf } from '../calls/call-scope'
 import { settledWithin } from './crew/child-turns'
-import { ARCHIVE_SETTLE_CAP_MS } from './drain-cap'
+import { DRAIN_STREAM_ABORT_CAP_MS, ARCHIVE_SETTLE_CAP_MS } from './drain-cap'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { SessionRuntime } from './ports'
 import type { AppendBody } from './record/append-drafts'
@@ -82,6 +82,24 @@ export const closeArchivedTurnOf = async (args: {
     runId: deps.ids.nextRunId(),
     drafts: [...ended, ...consumed],
   })
+}
+
+export const settleArchivedSummaryOf = async (args: {
+  deps: HeldSessionDeps
+  abandon(): Promise<void>
+}): Promise<boolean> => {
+  const settled = await settledWithin({
+    timers: args.deps.timers,
+    ms: DRAIN_STREAM_ABORT_CAP_MS,
+    done: args.abandon().catch(() => undefined),
+  })
+  if (!settled) {
+    args.deps.log?.warn({
+      source: 'holder.archive',
+      message: `the summary of ${args.deps.sessionId} outlived its ${DRAIN_STREAM_ABORT_CAP_MS}ms abort; releasing without it`,
+    })
+  }
+  return settled
 }
 
 export const settleArchivedCrewOf = async (args: {

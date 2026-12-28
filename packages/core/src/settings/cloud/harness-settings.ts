@@ -130,6 +130,24 @@ export const HARNESS_SETTING_ENTRIES = [
     consumer: ESettingConsumer.Harness,
   }),
   settingEntry({
+    key: 'context.rotateAutomatically',
+    schema: z.boolean(),
+    fallback: false,
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
+    key: 'context.autoSummary',
+    schema: z.boolean(),
+    fallback: true,
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
+    key: 'context.summaryAt',
+    schema: z.number().int().min(0).max(1000),
+    fallback: 400,
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
     key: 'context.subAgentNudgeAt',
     schema: z.number().int().min(0).max(1000),
     fallback: 300,

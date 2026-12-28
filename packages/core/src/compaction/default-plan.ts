@@ -1,5 +1,6 @@
 import type { Event } from '../events/envelope'
 import { contextPressure } from '../models/pressure'
+import { CHARS_PER_TOKEN } from '../budget/tokens'
 import { compactionTarget } from './compaction-target'
 import { transcriptOfRange } from './render-range'
 import { compactedThrough, compactionWatermark } from './watermark'
@@ -18,8 +19,6 @@ export const DEFAULT_COMPACTION: CompactionSettings = {
   keepRecentTokens: 20_000,
   toolResultChars: 2_000,
 }
-
-const CHARS_PER_TOKEN = 4
 
 export type CompactionDue = { throughSeq: number; fromSeq: number; replaced: number }
 
@@ -47,7 +46,6 @@ const keptCharsOf = (args: {
     fromSeq: args.throughSeq + 1,
     throughSeq: args.events.at(-1)?.seq ?? args.throughSeq,
     payloadLimit: args.toolResultChars,
-    fullProse: true,
   }).length
 
 const keepBudgetOf = (args: { settings: CompactionSettings; window: number }): number =>

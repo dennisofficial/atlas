@@ -34,6 +34,7 @@ turn                            root, one fresh trace per turn
 ├ uploads.wait                  what a pending tool call or the final reply waited for those files (files)
 ├ context.rotation              a rotation before a step (reason self, forced or auto)
 ├ context.nudge                 the request to call rotate_context, or one of its reminders
+├ context.summary               an automatic summary of older context, between steps or at turn end
 ├ model.call                    one per attempt, retries included
 │ └ model.resolve               the branch-model read (provider, model, phase)
 ├ model.backoff                 the retry wait between attempts (delayMs, reason, attempt)
@@ -99,11 +100,13 @@ context.mirror                  one per copy of the context folder to the store 
 holder.cleanup                  one per holder's post-scope cleanup before teardown
 resource.refresh                one per plugin-resource refresh that no turn started (reason)
 context.rotation                one per rotation at turn end or on a pending release, outside any turn
+context.summary                 one per automatic summary, wherever it started
 ```
 
-A rotation or nudge before a model step nests under `turn`, in the turn of the thread it
+A rotation, nudge or summary before a model step nests under `turn`, in the turn of the thread it
 relieves; a sub-agent's sits in the sub-agent's own turn trace. A rotation at turn end, or the
-release of a `rotation-pending`, is a root `context.rotation`.
+release of a `rotation-pending`, is a root `context.rotation`. A summary started at a turn end is
+a root `context.summary`, and so is one whose turn ended while it was still writing.
 
 A new session's first prompt waits for `holder.prepare`, so it dominates cold `queuedMs`.
 `prepareMs` minus the step laps is work the steps do not cover (token, signing, secrets, Cloud
@@ -189,6 +192,8 @@ one back.
 | `windowTokens`, `thresholdTokens`, `atPercent` | `context.rotation`, `context.nudge` | The model's window, the token threshold that applied (`rotateAtTokens` for forced, `nudgeAtTokens` on a nudge, the halfway point to `rotateAtTokens` on a reminder, the three-quarter point on the last reminder) and the percent for auto |
 | `afterNudge`, `runningAgents`, `instructed` | `context.rotation` | Whether a context nudge was live in this window, how many sub-agents still ran, and whether the brief got instructions. Instruction and brief text are never on a span |
 | `contextTokens`, `rotateAtTokens` | `context.nudge` | Context tokens when the nudge was sent, and the hard threshold that follows it |
+| `thresholdTokens`, `splitKind`, `percent`, `decidedBy` | `context.summary` | The size that made the summary due, the kind of point it split at (`message`, `turn`, `notice` or `step`), that point's percent of the window, and whether `jev` picked it or the `fallback` took the point nearest the middle |
+| `status`, `windowTokens` | `context.summary` | `summarised`, `skipped` or `failed`, and the model's window. A summary carries no `contextTokensAfter`: nothing was sent after it landed. Summary text is never on a span |
 | `error.class` | any failed span | Error constructor name only; the message is never exported |
 | `service.version` | resource | The Atlas release. Read it as `resource_attributes['service.version']` |
 

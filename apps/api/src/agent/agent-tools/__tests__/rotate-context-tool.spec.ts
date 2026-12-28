@@ -56,7 +56,7 @@ describe('RotateContextTool', () => {
   })
 
   it('rotates between requests, not between task-list items', () => {
-    expect(tool.description).toContain('Call it only after a context notice')
+    expect(tool.description).toContain('calls it only in two cases')
     expect(tool.description).toContain(
       'the whole current request is delivered and you start a different request',
     )

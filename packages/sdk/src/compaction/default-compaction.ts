@@ -84,7 +84,6 @@ const coveredTranscript = (args: {
     events: rows,
     throughSeq: args.throughSeq,
     payloadLimit: args.toolResultChars,
-    fullProse: true,
   })
 }
 

@@ -227,6 +227,28 @@ only what it can rebuild or drop.
 - `SessionHolderArgs.podCallBus`: the bus the router and the `PodCallResponder` share; the
   responder (`POD_RESPONDER_READY_WAIT_MS`) serves calls another host addresses to this one.
 
+### Keep the context small
+
+- `HeldRotation`: the percent and token thresholds of a main thread, sub-agent or teammate, the
+  `rotation-pending` event while sub-agents run, and the release of a pending rotation. A main
+  thread rotates automatically only while its runtime's `rotation.autoRotateEnabled` is on.
+- `AutoSummary`: the background automatic summary. When `rotation.summary` is on and the request is
+  at or past its threshold (capped at 70% of the window), it picks a split with the core's
+  `decideSplit` (the classifier answers `SummarySplit`, the fallback is the point nearest the middle
+  with the reason it fell back), writes the range with `writeSummary` in `summary-write.ts`,
+  re-checks that the range still ends at the same event, and appends one `history-summarised` with
+  `auto: true` through `append`'s `stillValid` check. One at a time. A failure, an empty answer
+  included, is logged and retried once the context grows 5% of the window past it, at most 50k
+  tokens; a reading back below the threshold clears both gates, so the next summary runs at the
+  threshold again. Sorting out the classifier's answer lives in `summary-split.ts`. It
+  starts at `ContextRelief.beforeStep`, on the projected request the step will send (and waits there
+  only at 90% of the window, then says so through `beforeStep`'s answer), or at a turn end. It never
+  starts twice for the same record head. A summary running when the session would go idle holds the
+  idle release until it lands, and a drain, a fence, a lost lease or an archive abandons it without
+  appending (the archive waits for it at most `DRAIN_STREAM_ABORT_CAP_MS` before releasing).
+- `summarySpan`: the `context.summary` span. `thresholdTokens`, `splitKind`, `percent`,
+  `decidedBy`, the tokens before and `status`; it never carries text.
+
 ### Drain and fail
 
 - `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. `DRAIN_HANDOFF_BUDGET_MS` bounds the whole clean-up of the hand-off, so it does not shrink with the 1 s model grace. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
