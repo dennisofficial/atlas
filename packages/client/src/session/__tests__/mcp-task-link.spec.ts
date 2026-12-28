@@ -6,7 +6,9 @@ import {
   answerMcpTaskLink,
   EMcpTaskLinkStep,
   MCP_TASK_LINK_DECLINE_FAILED,
+  MCP_TASK_LINK_LOOKALIKE,
   MCP_TASK_LINK_OPENED,
+  MCP_TASK_LINK_UNOPENED,
   mcpTaskLinkCardsOf,
   mcpTaskLinkViewOf,
 } from '../mcp-task-link'
@@ -57,6 +59,17 @@ describe('what a card says', () => {
   it('stays usable after the page was opened', () => {
     const view = mcpTaskLinkViewOf({ card: cardOf({ opened: true }), step: EMcpTaskLinkStep.Idle })
     expect(view).toMatchObject({ openLabel: 'Open again', note: MCP_TASK_LINK_OPENED, busy: false })
+  })
+
+  it('warns about a host that can imitate another site, until the page was opened', () => {
+    const host = 'xn--pple-43d.com'
+    const noteOf = (opened: boolean) =>
+      mcpTaskLinkViewOf({ card: cardOf({ host, opened }), step: EMcpTaskLinkStep.Idle }).note
+    expect(noteOf(false)).toBe(MCP_TASK_LINK_LOOKALIKE)
+    expect(noteOf(true)).toBe(MCP_TASK_LINK_OPENED)
+    expect(mcpTaskLinkViewOf({ card: cardOf(), step: EMcpTaskLinkStep.Idle }).note).toBe(
+      MCP_TASK_LINK_UNOPENED,
+    )
   })
 
   it('holds the buttons while it declines and frees them after a failure', () => {
