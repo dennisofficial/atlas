@@ -1,4 +1,4 @@
-import { visiblePromptMarks, type PromptMark, type PromptMarkFold } from '@dltech/atlas-core'
+import { shownPromptMarks, type PromptMark, type PromptMarkFold } from '@dltech/atlas-core'
 
 import type { FollowPlane } from './follow-types'
 
@@ -26,7 +26,7 @@ export const createPromptMarksReader = (args: {
     const known = held.get(input.sessionId)
     const state = known !== undefined && known.threadId === input.threadId ? known : undefined
     if (state !== undefined && state.throughSeq >= input.throughSeq)
-      return visiblePromptMarks(state.fold)
+      return shownPromptMarks(state.fold)
     const next = await args.plane.readPrompts({
       sessionId: input.sessionId,
       threadId: input.threadId,
@@ -38,7 +38,7 @@ export const createPromptMarksReader = (args: {
       throughSeq: next.throughSeq,
       fold: next.fold,
     })
-    return visiblePromptMarks(next.fold)
+    return shownPromptMarks(next.fold)
   }
 
   return {

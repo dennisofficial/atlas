@@ -7,7 +7,7 @@ import { toRunId, toThreadId } from '../../../events/ids'
 import { EFinishReason } from '../../../stream/chunk'
 import { chainEvents } from '../../chain-events'
 import type { RecordEvent, RecordEventBody } from '../../event'
-import { visibleEvents } from '../../visibility'
+import { EMPTY_VISIBILITY, stepVisibility, transcriptWithin, visibleEvents } from '../../visibility'
 import {
   EMPTY_PROMPT_FOLD,
   PROMPT_PREVIEW_LIMIT,
@@ -15,6 +15,7 @@ import {
   promptMarkOf,
   type PromptMark,
   stepPromptMarks,
+  shownPromptMarks,
   visiblePromptMarks,
 } from '../prompt-marks'
 
@@ -137,13 +138,27 @@ describe('prompt marks', () => {
     expect(marks.map((mark) => mark.preview)).toEqual(['one', 'two', 'three'])
   })
 
-  it('gives the operator messages the transcript shows, whatever the rewinds and summaries', () => {
+  it('gives the agent the operator messages it reads, whatever the rewinds and summaries', () => {
     fc.assert(
       fc.property(fc.array(fc.integer({ min: 0, max: 99 }), { maxLength: 24 }), (steps) => {
         const sequence = events(scriptOf(steps))
         const marks = visiblePromptMarks(sequence.reduce(stepPromptMarks, EMPTY_PROMPT_FOLD))
         const visible = visibleEvents(sequence).flatMap((event) => promptMarkOf(event) ?? [])
         expect(marks).toEqual(visible)
+      }),
+    )
+  })
+
+  it('gives the transcript every operator message that survives a rewind', () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 0, max: 99 }), { maxLength: 24 }), (steps) => {
+        const sequence = events(scriptOf(steps))
+        const marks = shownPromptMarks(sequence.reduce(stepPromptMarks, EMPTY_PROMPT_FOLD))
+        const state = sequence.reduce(stepVisibility, EMPTY_VISIBILITY)
+        const shown = transcriptWithin({ state, events: sequence }).flatMap(
+          (event) => promptMarkOf(event) ?? [],
+        )
+        expect(marks).toEqual(shown)
       }),
     )
   })

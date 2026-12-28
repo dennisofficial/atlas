@@ -95,7 +95,12 @@ import {
   type SessionBusyRead,
   type SessionViewRead,
 } from './session-view-read'
-import { readEventsIn, type ReadEventsPage, type ReadEventsTimings } from './read-events'
+import {
+  readEventsIn,
+  type EventReading,
+  type ReadEventsPage,
+  type ReadEventsTimings,
+} from './read-events'
 import { readPromptsIn, type PromptMarksRead } from './prompts-read'
 import { sessionViewKeyFor } from './session-view-key'
 import { readTailBaseIn, TAIL_BASE_ATTEMPTS, type TailBase } from './tail-base'
@@ -713,7 +718,7 @@ export class ControlPlane {
     threadId: string
     afterSeq: number
     limit: number
-    visible: boolean
+    visible: EventReading
     hiddenTypes?: readonly RecordEventType[] | undefined
     onlyTypes?: readonly RecordEventType[] | undefined
     onlySeqs?: readonly number[] | undefined
