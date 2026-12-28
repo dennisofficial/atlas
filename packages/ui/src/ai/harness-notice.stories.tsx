@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
+import { MessageResponse } from './message-response'
 import { ENoticeTone, HarnessNotice } from './harness-notice'
 
 const meta = {
@@ -31,6 +32,16 @@ export const Quiet: Story = {
     tone: ENoticeTone.Quiet,
     body: 'Check the build before replying.',
   },
+}
+
+export const Markdown: Story = {
+  args: {
+    title: 'Older context summarized automatically',
+    tone: ENoticeTone.Quiet,
+    body: '## Current work\n\n- Fix **missing rows** in `orders.csv`.\n- Verify the import.',
+    markdown: MessageResponse,
+  },
+  parameters: { layout: 'padded' },
 }
 
 export const Context: Story = {

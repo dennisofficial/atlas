@@ -42,6 +42,7 @@ const noticeOf = (args: {
   title: args.fields.title,
   body: args.fields.body,
   tone: args.fields.tone,
+  ...(args.fields.markdown ? { markdown: true as const } : {}),
   ...(args.report ? { report: true as const } : {}),
   ...(args.agentId === undefined ? {} : { agentId: args.agentId }),
   ...(args.fields.working === undefined ? {} : { working: true as const }),

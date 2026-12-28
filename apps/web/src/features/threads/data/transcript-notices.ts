@@ -25,6 +25,7 @@ export type NoticeItem = {
   id: string
   title: string
   body: string
+  markdown?: true
   emptyNote?: string
   tone: ENoticeTone
   contexts?: NoticeContext[]
@@ -126,13 +127,14 @@ function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
     case EEntryKind.ModelFellBack:
       return { title: entry.text, body: entry.content, tone: ENoticeTone.Attention }
     case EEntryKind.HistoryCompacted:
-      return entry.automatic === true
-        ? {
-            title: 'Older context summarized automatically',
-            body: entry.text,
-            tone: ENoticeTone.Quiet,
-          }
-        : { title: entry.text, body: '', tone: ENoticeTone.Quiet }
+      return {
+        title: entry.automatic
+          ? 'Older context summarized automatically'
+          : 'Older context summarized',
+        body: entry.text,
+        markdown: true,
+        tone: ENoticeTone.Quiet,
+      }
     case EEntryKind.OperatorInput:
     case EEntryKind.RotationPending:
       return { title: entry.text, body: '', tone: ENoticeTone.Quiet }

@@ -24,6 +24,7 @@ export interface IMarkdownProps {
   value: string
   selectable?: boolean
   breaks?: boolean
+  compact?: boolean
   tone?: ETextTone
   renderDiagram?: (args: IRenderDiagramArgs) => ReactNode
   sources?: IMarkdownSources
@@ -52,7 +53,7 @@ const Skipped = ({ active, children }: { active: boolean; children: ReactNode })
 const Block = ({
   block,
   selectable,
-  tone,
+  body,
   renderDiagram,
   sources,
   onCopyCode,
@@ -61,7 +62,7 @@ const Block = ({
 }: {
   block: MdBlock
   selectable: boolean
-  tone: ETextTone
+  body: IInlineStyle
   renderDiagram: RenderDiagram
   sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
@@ -69,13 +70,12 @@ const Block = ({
   speechIndex: ISpeechIndex | undefined
 }) => {
   const theme = useTheme()
-  const style: IInlineStyle = { ...BODY, tone }
   if (block.type === EMdBlock.Paragraph || block.type === EMdBlock.Heading) {
     return (
       <Inline
         spans={block.spans}
         selectable={selectable}
-        style={proseStyleOf({ block, tone })}
+        style={proseStyleOf({ block, body })}
         sources={sources}
         speech={speech}
         sentences={speechIndex?.sentences.get(block)}
@@ -86,7 +86,7 @@ const Block = ({
     const rendered = sources?.math?.({ source: block.value, display: true })
     if (rendered !== undefined) return <>{rendered}</>
     return (
-      <Text size={BODY.size} tone={tone} selectable={selectable}>
+      <Text size={body.size} tone={body.tone} selectable={selectable}>
         {`$$${block.value}$$`}
       </Text>
     )
@@ -96,7 +96,7 @@ const Block = ({
       <List
         block={block}
         selectable={selectable}
-        style={style}
+        style={body}
         sources={sources}
         speech={speech}
         speechIndex={speechIndex}
@@ -121,7 +121,7 @@ const Block = ({
   if (block.type === EMdBlock.Table) {
     return (
       <Skipped active={skipped}>
-        <Table block={block} selectable={selectable} style={style} sources={sources} />
+        <Table block={block} selectable={selectable} style={body} sources={sources} />
       </Skipped>
     )
   }
@@ -133,7 +133,7 @@ const Block = ({
       <Pieces
         blocks={block.blocks}
         selectable={selectable}
-        tone={ETextTone.Muted}
+        body={{ ...body, tone: ETextTone.Muted }}
         renderDiagram={renderDiagram}
         sources={sources}
         onCopyCode={onCopyCode}
@@ -147,7 +147,7 @@ const Block = ({
 const Pieces = ({
   blocks,
   selectable,
-  tone,
+  body,
   renderDiagram,
   sources,
   onCopyCode,
@@ -156,7 +156,7 @@ const Pieces = ({
 }: {
   blocks: readonly MdBlock[]
   selectable: boolean
-  tone: ETextTone
+  body: IInlineStyle
   renderDiagram: RenderDiagram
   sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
@@ -167,7 +167,7 @@ const Pieces = ({
     if (piece.kind === EMdPiece.Image) {
       const rendered = sources?.image?.({ source: piece.source, alt: piece.alt })
       return (
-        <Text key={`image-${index}`} size={BODY.size} tone={tone} selectable={selectable}>
+        <Text key={`image-${index}`} size={body.size} tone={body.tone} selectable={selectable}>
           {rendered ?? piece.alt}
         </Text>
       )
@@ -176,7 +176,7 @@ const Pieces = ({
       <ProseRun
         key={`prose-${index}`}
         blocks={piece.blocks}
-        tone={tone}
+        body={body}
         selectable={selectable}
         sources={sources}
         speech={speech}
@@ -187,7 +187,7 @@ const Pieces = ({
         key={`${piece.block.type}-${index}`}
         block={piece.block}
         selectable={selectable}
-        tone={tone}
+        body={body}
         renderDiagram={renderDiagram}
         sources={sources}
         onCopyCode={onCopyCode}
@@ -201,6 +201,7 @@ const MarkdownContent = ({
   value,
   selectable = false,
   breaks = false,
+  compact = false,
   tone = ETextTone.Foreground,
   renderDiagram,
   sources,
@@ -233,7 +234,7 @@ const MarkdownContent = ({
         <Pieces
           blocks={blocks}
           selectable={selectable}
-          tone={tone}
+          body={{ ...BODY, tone, size: compact ? ETextRole.Sm : BODY.size }}
           renderDiagram={renderDiagram}
           sources={sources}
           onCopyCode={onCopyCode}

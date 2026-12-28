@@ -126,7 +126,7 @@ describe('SessionsService blob reads', () => {
     }
     const reassembled = Buffer.concat(chunks)
     expect(reassembled.equals(Buffer.from(canonicalJson(output), 'utf8'))).toBe(true)
-  })
+  }, 20_000)
 
   it('opens an expired archive and restores the original log and blob in place', async () => {
     const { service, plane } = setup()

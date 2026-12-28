@@ -5,6 +5,7 @@ import {
   type WakeRowView,
   wakeRowViewOf,
 } from '@dltech/atlas-client/transcript'
+import { summaryPartsOf } from '@dltech/atlas-core'
 import {
   ENoticeTone as EUiTone,
   HarnessNotice,
@@ -21,6 +22,7 @@ import {
   type NoticeItem,
 } from '../data/transcript-items'
 import { useToolPictureSession } from './tool-picture-session'
+import { TranscriptMarkdown } from './transcript-markdown'
 
 const SUPERSEDED = 'superseded'
 
@@ -84,6 +86,16 @@ function actionsOf(args: {
   return actions
 }
 
+function SummaryMarkdown({ children }: { children: string }) {
+  const { markdown, verbatim } = summaryPartsOf(children)
+  return (
+    <>
+      <TranscriptMarkdown repairDiagrams={false}>{markdown}</TranscriptMarkdown>
+      {verbatim === undefined ? null : <p className="mt-4 whitespace-pre-wrap">{verbatim}</p>}
+    </>
+  )
+}
+
 export function TranscriptNotice({
   item,
   now,
@@ -122,6 +134,7 @@ export function TranscriptNotice({
         title={row?.title ?? item.title}
         tone={row === undefined ? TONE[item.tone] : WAKE_TONE[row.tone]}
         body={replace.error === undefined ? body : [body, replace.error].filter(Boolean).join(' ')}
+        markdown={item.markdown ? SummaryMarkdown : undefined}
         emptyNote={item.emptyNote}
         working={row?.working ?? item.working === true}
         sections={item.contexts?.map((context) => ({
