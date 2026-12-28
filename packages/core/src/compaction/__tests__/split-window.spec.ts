@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'bun:test'
+
+import { EAgentStatus } from '../../agents/status'
+import { ECompactionAnchor, EMessageOrigin } from '../../events/body'
+import { toThreadId } from '../../events/ids'
+import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
+import type { RecordEventBody } from '../../record/event'
+import { visibleEvents } from '../../record/visibility'
+import { ESplitKind, splitWindowOf } from '../split-window'
+
+const eventsOf = (bodies: RecordEventBody[]) => visibleEvents(chainBodies(bodies))
+
+const reply = (size: number): RecordEventBody => ({
+  type: 'assistant-said',
+  parts: [{ type: 'text', text: 'r'.repeat(size) }],
+})
+
+const said = (text: string): RecordEventBody => ({ type: 'user-said', text })
+
+const noticed = (): RecordEventBody => ({
+  type: 'agent-ended',
+  agentId: toThreadId('thread-child'),
+  agentType: 'Explore',
+  intent: 'find the router',
+  status: EAgentStatus.Finished,
+  prose: 'found it',
+  turns: 1,
+  toolCalls: 0,
+  relayed: false,
+})
+
+describe('splitWindowOf', () => {
+  it('is empty for a thread with no events after the boundary', () => {
+    const window = splitWindowOf(eventsOf([{ type: 'rotated', handoff: 'the brief' }]))
+
+    expect(window.points).toEqual([])
+    expect(window.weight).toBe(0)
+  })
+
+  it('measures a point in percent of the context weight, not of the event count', () => {
+    const window = splitWindowOf(
+      eventsOf([reply(500), said('o'.repeat(100)), reply(500), said('p'.repeat(100)), reply(500)]),
+    )
+    const messages = window.points.filter((point) => point.kind === ESplitKind.Message)
+
+    expect(messages.map((point) => point.percent)).toEqual([29, 65])
+    expect(window.weight).toBe(1_700)
+  })
+
+  it('carries the last operator request, the reply just before and the reply next', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        reply(500),
+        said('first request'),
+        reply(1_000),
+        { type: 'assistant-said', parts: [{ type: 'text', text: 'the answer' }] },
+        said('second request'),
+        { type: 'assistant-said', parts: [{ type: 'text', text: 'the second answer' }] },
+      ]),
+    )
+    const second = window.points.find((point) => point.arrived === 'second request')
+
+    expect(second?.lastRequest).toBe('first request')
+    expect(second?.before).toBe('the answer')
+    expect(second?.next).toBe('the second answer')
+  })
+
+  it('marks a turn start, a notice and a progress step as their own kinds', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        reply(400),
+        { type: 'turn-started', turnId: 'one', cause: 'input' as never },
+        reply(400),
+        noticed(),
+        reply(400),
+      ]),
+    )
+
+    expect(window.points.map((point) => point.kind)).toEqual([
+      ESplitKind.Turn,
+      ESplitKind.Step,
+      ESplitKind.Notice,
+      ESplitKind.Step,
+    ])
+  })
+
+  it('starts the window after the latest rotation', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        said('before the rotation'),
+        reply(100),
+        { type: 'rotated', handoff: 'the brief' },
+        reply(500),
+        said('after the rotation'),
+      ]),
+    )
+
+    expect(window.points.map((point) => point.arrived)).toEqual(['after the rotation'])
+  })
+
+  it('starts the window after the last summary', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        reply(500),
+        said('summarised away'),
+        reply(500),
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 3,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'what happened',
+        },
+        reply(500),
+        said('after the summary'),
+      ]),
+    )
+
+    expect(window.points.map((point) => point.arrived)).toEqual(['after the summary'])
+  })
+
+  it('counts a teammate message as a notice, not an operator message', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        reply(400),
+        { type: 'user-said', via: EMessageOrigin.PeerAgent, text: 'the migration is green' },
+        reply(400),
+      ]),
+    )
+
+    expect(window.points.map((point) => point.kind)).toEqual([ESplitKind.Notice, ESplitKind.Step])
+  })
+
+  it('numbers the points oldest first so a question can name one', () => {
+    const window = splitWindowOf(eventsOf([reply(400), said('one'), reply(400), said('two')]))
+
+    expect(window.points.map((point) => point.label)).toEqual([1, 2, 3])
+  })
+})
