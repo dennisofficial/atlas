@@ -120,9 +120,10 @@ export const approvalServerOf = () => {
           ttlMs: 0,
           cacheScope: 'private',
         }
-      case 'tools/call': {
+      case 'tools/call':
+        if (!declaresLinks(body))
+          return { resultType: 'complete', content: [{ type: 'text', text: APPROVAL_PAGE }] }
         return { ...taskOf(open()), resultType: 'task', status: 'working' }
-      }
       case 'tasks/get':
         state.gets += 1
         await Bun.sleep(state.slowGetMs)

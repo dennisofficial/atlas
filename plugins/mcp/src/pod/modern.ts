@@ -1,5 +1,6 @@
 import {
   Client,
+  SdkError,
   SdkErrorCode,
   SdkHttpError,
   StreamableHTTPClientTransport,
@@ -64,6 +65,7 @@ const connectOf = async (args: {
     {
       ...(tasks === undefined ? {} : { extensions: [tasks] }),
       capabilities: args.links === true ? { elicitation: { url: {} } } : {},
+      inputRequired: { autoFulfill: false },
       versionNegotiation: { mode: { pin: MCP_TASK_PROTOCOL } },
     },
   )
@@ -196,7 +198,14 @@ export const modernPlainCallOf = async (args: {
     },
   })
 
-export const modernCallOf = async (args: {
+const asksInTheCall = (error: unknown): boolean => {
+  if (!(error instanceof SdkError) || error.code !== SdkErrorCode.UnsupportedResultType)
+    return false
+  const data = error.data as { resultType?: unknown } | undefined
+  return data?.resultType === 'input_required'
+}
+
+type McpModernCallArgs = {
   server: string
   url: string
   headers: Readonly<Record<string, string>> | undefined
@@ -206,27 +215,34 @@ export const modernCallOf = async (args: {
   input: unknown
   signal?: AbortSignal | undefined
   timeoutMs?: number
-}): Promise<McpModernCall> =>
+}
+
+const taskCallOf = async (args: McpModernCallArgs & { links: boolean }): Promise<McpModernCall> => {
+  const opened = await taskConnectionOf(args)
+  try {
+    const outcome = await opened.tasks.callTool(callParamsOf(args), {
+      ...(args.signal === undefined ? {} : { signal: args.signal }),
+      timeout: args.timeoutMs ?? HTTP_TIMEOUT_MS,
+    })
+    if (outcome.kind === 'result') return { kind: 'result', result: callResultOf(outcome.result) }
+    return {
+      kind: 'task',
+      task: { serverTaskId: outcome.task.taskId, pollIntervalMs: outcome.task.pollIntervalMs },
+    }
+  } finally {
+    await opened.close().catch(() => undefined)
+  }
+}
+
+export const modernCallOf = async (args: McpModernCallArgs): Promise<McpModernCall> =>
   await modernErrorsOf({
     server: args.server,
     run: async () => {
-      const opened = await taskConnectionOf({ ...args, links: false })
       try {
-        const outcome = await opened.tasks.callTool(callParamsOf(args), {
-          ...(args.signal === undefined ? {} : { signal: args.signal }),
-          timeout: args.timeoutMs ?? HTTP_TIMEOUT_MS,
-        })
-        if (outcome.kind === 'result')
-          return { kind: 'result', result: callResultOf(outcome.result) }
-        return {
-          kind: 'task',
-          task: {
-            serverTaskId: outcome.task.taskId,
-            pollIntervalMs: outcome.task.pollIntervalMs,
-          },
-        }
-      } finally {
-        await opened.close().catch(() => undefined)
+        return await taskCallOf({ ...args, links: true })
+      } catch (error) {
+        if (!asksInTheCall(error)) throw error
+        return await taskCallOf({ ...args, links: false })
       }
     },
   })
