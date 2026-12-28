@@ -333,8 +333,10 @@ export async function rotateNow(args: {
 ```
 
 Steps:
-1. `visibleEvents()`. Require at least one `user-said`. Otherwise refuse with
-   "There is nothing to rotate: this thread has no messages yet."
+1. `visibleEvents()`. Require at least one `user-said` or one `history-compacted`. Otherwise refuse
+   with "There is nothing to rotate: this thread has no messages yet." A summary that covered the
+   whole request is content, so `/rotate`, the agent's `rotate_context` and the automatic rotation
+   still run in a long single-request thread.
 2. `model === undefined` → refuse "This session has no model to rotate with."
 3. Build the transcript with the core helper the summariser already uses for a range
    (`transcriptOfRange`, `commands/src/summarise/pod.ts:76`), from the seq after the previous
