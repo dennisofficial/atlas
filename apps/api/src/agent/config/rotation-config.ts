@@ -25,6 +25,23 @@ const rangeFallbackOf = (id: ESettingId): number => {
   return held.fallback
 }
 
+const toggleFallbackOf = (id: ESettingId): boolean => {
+  const held = ATLAS_SETTINGS.find((definition) => definition.id === id)
+  if (held === undefined || held.kind !== ESettingKind.Toggle) {
+    throw new Error(`the registry no longer holds ${id} as a toggle to read its fallback`)
+  }
+  return held.fallback
+}
+
+const toggleSettingOf = (args: {
+  settings: ReadonlyMap<string, string>
+  id: ESettingId
+}): boolean => {
+  const stored = args.settings.get(args.id)
+  const decoded = stored === undefined ? undefined : decodeSettingValue(stored)
+  return typeof decoded === 'boolean' ? decoded : toggleFallbackOf(args.id)
+}
+
 const rangeSettingOf = (args: {
   settings: ReadonlyMap<string, string>
   id: ESettingId
@@ -54,6 +71,11 @@ export function rotationConfigOf(args: {
   const { settings } = args
   return {
     autoRotateAtPercent: rangeSettingOf({ settings, id: ESettingId.AutoRotate }),
+    autoRotateEnabled: toggleSettingOf({ settings, id: ESettingId.AutoRotateEnabled }),
+    summary: {
+      enabled: toggleSettingOf({ settings, id: ESettingId.AutoSummary }),
+      atTokens: rangeSettingOf({ settings, id: ESettingId.SummaryAt }) * TOKENS_PER_SETTING_UNIT,
+    },
     sessionKind: sessionThreadKindOf(args.session),
     subAgent: thresholdsOf({
       settings,

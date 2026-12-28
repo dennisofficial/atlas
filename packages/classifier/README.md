@@ -49,14 +49,11 @@ the classifier from it, and a plugin reaches it through the pod context.
   and the model's prices when the config carries them.
 - `classifierConfigFrom(availability)`: the `ClassifierConfig` of an availability, with the prices of
   its table row. An api-key credential without its key becomes off `NotConnected`.
-- `ClassifierConfig`: `{ on: true; transport; endpoint; model; apiKey; pricing? }` or
-  `{ on: false; reason }`.
 
 ### The model table
 
-- `DECISION_MODELS`: the `DecisionModel` rows. A row holds the ref, the label, the transport, the
-  endpoint, the request model, the `EAuthProvider` whose account holds the key, and the input and
-  output price per million tokens.
+- `DECISION_MODELS`: the `DecisionModel` rows. The `EAuthProvider` of a row names the account that
+  holds its key. The prices are per million tokens.
 - `decisionModelOf(stored)`: the table row a `classifier.model` value names, or `undefined`.
 - `refKeyOf(model)`: the stored form, such as `gateway/typesafe-ai/jev`.
 - `pricingOf(model)`: the row's endpoint and prices, as a core `ClassifierPricing`.
@@ -66,8 +63,8 @@ the classifier from it, and a plugin reaches it through the pod context.
 
 - `jevRequestOf({ questions })`, `decisionsRequestOf({ questions })`: the pure wire request.
 - `jevAnswersOf({ questions, body })`, `decisionsAnswersOf({ questions, body })`: a
-  `TranslatedAnswers` — the answers keyed by question name, or a fault. A refusal is `Rejected`
-  naming the question; a missing answer is `Malformed`.
+  `TranslatedAnswers` — the answers keyed by question name, or a fault. A missing answer is
+  `Malformed`. Only `decisionsAnswersOf` reads a refusal: it gives `Rejected` and names the question.
 - `JevClassifier`: `POST {endpoint}/v1/systemone`, 2 000 ms, no retry, `Rejected` on a non-2xx.
 - `OpenAiClassifier`: `POST {endpoint}`, 10 000 ms, no retry, the same fault mapping.
 - `classifierBaseUrl(url)`: strips a trailing slash and a doubled `/v1/systemone`.
@@ -104,4 +101,4 @@ const classifier = classifierOf(classifierConfigFrom(availability))
 - This package imports `@dltech/atlas-core` and `zod` only. The purity guard and the split guard
   enforce it: no model catalogue, no credentials, no harness.
 - A transport never retries and never caches. The caller sets a tighter deadline with its signal.
-- The API key lives in this package's config for one call. It is never logged.
+- A classifier keeps its API key while the instance exists. The package never logs the key.

@@ -114,10 +114,12 @@ describe('context and discretion', () => {
 
   it('asks for rotation between requests rather than between task-list items', () => {
     const text = new FeaturesFragment().text(promptOf(ALL_PROMPT_GROUPS))
-    expect(text).toContain('keep working until the whole current request is delivered')
-    expect(text).toContain('call `rotate_context` before you start a different request')
-    expect(text).toContain('If the notice says the limit is close, finish the current task')
-    expect(text).toContain('If a notice says to rotate now, finish only the current step')
+    expect(text).toContain('summarizes the older history or starts a fresh context by itself')
+    expect(text).toContain(
+      'call `rotate_context` yourself once the whole current request is delivered',
+    )
+    expect(text).toContain('If a context notice arrives, follow it')
+    expect(text).toContain('when it says to rotate now, finish only the current step')
     expect(text).toContain('A completed task-list item or a wait is not a reason to rotate')
     expect(text).toContain('If no work remains, finish without rotating')
   })

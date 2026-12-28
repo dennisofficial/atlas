@@ -89,6 +89,7 @@ export const snapshotOf = async (args: {
     childrenRunning: 0,
     runningAgents: args.runningAgents ?? [],
     rotationPending: args.rotationPending === true,
+    summaryRunning: false,
     shellsOwedSince: undefined,
     holdUntil: args.holdUntil ?? null,
     archiveLatched: false,

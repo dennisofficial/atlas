@@ -43,6 +43,7 @@ export type AppendArgs = {
   depth?: number | undefined
   drafts: readonly AppendBody[]
   signal?: AbortSignal | undefined
+  stillValid?: (() => boolean | Promise<boolean>) | undefined
 }
 
 export type SessionRecordArgs = RecordCacheArgs & {
@@ -198,7 +199,12 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   append(args: AppendArgs): Promise<Event[]> {
-    return this.gatedAppend(args)
+    const { stillValid, ...append } = args
+    if (stillValid === undefined) return this.gatedAppend(append)
+    return this.queue(async () => {
+      if (!(await stillValid())) return []
+      return (await this.appendSerial(append)) ?? []
+    })
   }
 
   flush(): Promise<void> {
@@ -221,7 +227,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
 
   private async gatedAppend(args: AppendArgs): Promise<Event[]> {
     if (!hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })) {
-      return (await this.enqueue(args)) ?? []
+      return (await this.queue(() => this.appendSerial(args))) ?? []
     }
     for (;;) {
       await this.admit(args.signal)
@@ -232,7 +238,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
         signal: args.signal,
       })
       await this.admit(args.signal)
-      const events = await this.enqueue({ ...args, drafts })
+      const events = await this.queue(() => this.appendSerial({ ...args, drafts }))
       if (events !== undefined) return events
     }
   }
@@ -241,20 +247,12 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     return admitAppend({ remoteCalls: this.args.remoteCalls, fenced: () => this.fenced, signal })
   }
 
-  private enqueue(args: AppendArgs): Promise<Event[] | undefined> {
-    return this.queue(() => this.appendSerial(args))
-  }
-
-  private resizeHeld(): boolean {
-    return this.args.remoteCalls.resizeHeld() !== undefined
-  }
-
   private async appendSerial(args: AppendArgs): Promise<Event[] | undefined> {
     if (this.fenced) {
       throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
     }
     const gated = hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })
-    if (gated && this.resizeHeld()) return undefined
+    if (gated && this.args.remoteCalls.resizeHeld() !== undefined) return undefined
     const { bodies, blobs, resolved, ackDaemons } = await prepareBatch({
       drafts: args.drafts,
       runId: args.runId,
@@ -263,7 +261,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
       draining: this.draining,
     })
     if (bodies.length === 0) return []
-    if (gated && this.resizeHeld()) return undefined
+    if (gated && this.args.remoteCalls.resizeHeld() !== undefined) return undefined
     const events = chainEvents({
       threadId: args.threadId,
       runId: args.runId,

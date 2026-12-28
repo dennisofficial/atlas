@@ -3,7 +3,7 @@
 ## Backlog (ranked)
 
 1. Bug, needs a behavior change (report it, do not fold it in silently): whether a skill file `isText` depends on who wrote it. API `skills.service` uses wire `SKILL_TEXT_EXTENSIONS`; agent `config/skill-writes` has its own list. `rb go rs mjs cjs xml svg` are text only by API, `markdown csv sql` only by agent; web and mobile open the editor from `isText`. The agent's `pathProblem` also accepts a segment with surrounding whitespace, which the API refuses. The plugin's `generate-skills` holds a third list.
-2. SDK path confinement: `insideOf` in `prebuilt/paths`, `skills/discovery` (exported), `instructions/files`, `sandbox/files-adapter`, `sandbox/ports/{agent-files,local-files}`, and `nearestExisting` in `paths` and `local-files`. It guards symlink escapes. #3922 claimed `sdk/src/sandbox` on 2026-12-25. `uid-worker` runs as a separate script and keeps its own copy. All are the same expression except `files-adapter`, which also handles a root ending in `/` (root `/` refuses every child in the others).
+2. Bug, needs a behavior change (report it): SDK `isPathInside` refuses every child of a root that ends in `/`. `fileTools({ root: '/etc/' })` refuses each absolute path (`AgentFileSystemAdapter` does not normalize its root), and root `/` refuses them in `LocalFileSystemPort` too. `sandbox/files-adapter` `insideOf` accepts such a root, so it stays separate until this is fixed.
 3. `ASLEEP_STATUSES` (`sleeping`, `stopped`): core `pod-power` and `sandbox-status-refresh`, pods `agent37-lifecycle` (exported), `agent37-provider-failure`, `pod-resize-run`, and api `agent37-instance-status` inline. Keep `deleted` out of it.
 4. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages` and tui `use-pending-take-back` are the same expression → `client/session`.
 5. Access-grant `list` mapper: api `access-grants/{group,personal,project}-access-grants.service` map rows to one wire shape three times.
@@ -23,6 +23,7 @@
 19. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
 20. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
 21. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
+22. Containment through `relative` (`..`, `../`, or absolute means outside): SDK `workspace-files` `workspaceEntry` and `prebuilt/bash` `workdirOf`, api `files-checkout` `resolveInside`. Same check, three failure shapes. It accepts a root of `/` and a relative root, so it is not `isPathInside`; fix item 2 first.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -45,6 +46,8 @@
 - `until-aborted` races work, not a timer. Agent `intake/wait-for-input` rejects on abort instead of resolving.
 - Plugin github `target-state` `pullRequestStateOf`: returns a subscription phase, summary and notice, not a PR state; the shared name is a coincidence.
 - Agent `config/skill-writes` `storeFile` vs api `revisioned-files`: same guarded write, but the agent returns `{ ok: false, reason, current }` with its own wording and `src/agent` must not import `src/api`.
+- SDK `sandbox/ports/uid-worker` `insideOf`, `nearestExisting` and `symlinkChain`: the script is a string run by a separate unprivileged process, so it cannot import the shared code.
+- `nearestExisting` in daemon `ops/git/discover` starts at the parent and never returns the path itself; SDK `local-files` starts at the path.
 
 ## Unified (caller details in runs)
 
@@ -55,6 +58,7 @@
 - Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), all plugins, TUI via re-export.
 - GitHub PR state: core `pullStateOfSample`; `packages/github` `pullRequestStateOf` is the one REST adapter.
 - Api `cloud/revisioned-files`: path check, content and hash check, and the `baseRevision` conflict rule for user files and skill files.
+- SDK `path-inside` `isPathInside`: skills, instructions, `AgentFileSystemAdapter`, `LocalFileSystemPort`.
 
 ## Runs
 
@@ -265,3 +269,11 @@
 - Pinned first with one spec that runs the same cases against both services on Postgres, races included; green on the old code.
 - Mutation-checked 40 ways: 39 fail a test, and every new case fails at least once. The survivor drops the early revision check, which the guarded write repeats. Restored by SHA-256.
 - An explore pass added backlog items 1–7.
+
+### 2026-12-28
+
+- Open PRs #3949, #3948, #3944 touch none of these files. #3950 is this run.
+- Backlog item 2: 4 live copies of SDK `insideOf` → `isPathInside`. Same expression, so the truth table matches for every input. A fifth copy and a second `nearestExisting` served only `resolveInside` in `prebuilt/paths`; it and `displayPath` had no callers, so they are deleted.
+- Pinned first through each caller (root itself, child, sibling that shares the root's name prefix, symlink into it); green on the old code. Then a table spec.
+- Mutation-checked 27 ways (8 on the old copies, 19 on the new code). The lexical write check survived at first; a link outside the root that points back in now covers it. Restored by SHA-256.
+- Found the trailing-slash root bug (item 2) and item 22.

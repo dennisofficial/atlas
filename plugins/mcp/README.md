@@ -14,7 +14,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 - The MCP instructions in the context slot `McpInstructions`.
 - A handoff that is invisible: a token the API could not fetch keeps the last recorded row and tools, marked `retry: true`, instead of showing `needs-auth`.
 - An outage that leaves the tools declared: a reload of a connected server that times out, answers 5xx or cannot be reached keeps the last recorded row and tools with the same `configHash`, marked `retry: true`. The declarations sent to the model stay byte-identical, and a call during the outage answers that the server is unreachable and to retry. Only a real sign-out, a config change or a removal drops the tools.
-- A live `http` connection that answers 401: the client asks `PodMcpControl` for a current token once, retries the request once, and reports a sign-in only when that second attempt also fails.
+- A live `http` connection that answers 401: the client asks `PodMcpControl` for a current token once and retries the request once. A second 401 reports a sign-in. When the API cannot give a token, a legacy connection reports a sign-in without a retry.
 - A 2026-07-28 server: the tools resource probes each non-proxied `http` server once with a pinned `server/discover`, records `protocol: 'modern'` and the discover result in the snapshot, and a call reads that from the snapshot. A server without the revision keeps the exact legacy requests it gets today.
 - A task answer: a main-thread call to a modern server that advertises `io.modelcontextprotocol/tasks` declares the extension and answers the model that the task is followed. `recordTask` writes the row through `PodMcpControl.task`. A sub-agent thread calls without the extension, so a task answer is today's failure.
 - A refused sign-in that stays visible: the API keeps the provider's reason on the server row, so the row reads `failed` with that reason, and a new attempt clears it.
@@ -52,12 +52,12 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
   `tools/call` through the daemon's `mcp.request` op when the daemon advertises it, so the call
   survives a host handoff; the handshake and `tools/list` stay on `mcp.send`.
 - `McpBridgeTool` and `MCP_NAME_PREFIX`: the model tool for one tool of one server, and the `mcp__` prefix of its name.
-- A result longer than `MAX_MODEL_TEXT_CHARACTERS` reaches the model as its front plus a note. The note names the file under `$ATLAS_SESSION_DIR/mcp-results/` that holds the whole result, with long text fields written out line by line (`readableTextOf`) and every line over `MAX_FILE_LINE_CHARACTERS` (1,000) wrapped at a space (`wrappedLinesOf`), so the model can read or grep it.
+- A result over 30,000 characters reaches the model as its front plus a note. The note names the file under `$ATLAS_SESSION_DIR/mcp-results/` that holds the whole result, or gives the reason the save failed. The file holds each long text field line by line, and wraps lines over 1,000 characters. An error result is cut at the same limit, and no file is saved.
 - `McpSignInTool`: the `operator_mcp_sign_in` tool.
 
 ### Follow a server-side task
 
-- `modernServerOf({ url, headers, token })`: the modern probe — the discover result, the tools and the instructions.
+- `modernServerOf({ server, url, headers, token, timeoutMs? })`: the modern probe — the discover result, the tools, the instructions and the server info.
 - `modernCallOf(args)`: a call through `tasks.callTool`; answers `{ kind: 'result' }` or `{ kind: 'task' }` with the server task id and its cadence. `modernPlainCallOf(args)` calls without the tasks extension.
 - `modernTaskOf(args)`, `modernCancelOf(args)` and `isUnknownTask(error)`: one `tasks/get`, one `tasks/cancel`, and the `-32602` unknown-task test.
 - `taskResultTextOf(result)` and `callResultOf(raw)`: a task result as the model reads it, with a picture replaced by a line that says so, and the `McpCallResult` shape from a raw result.

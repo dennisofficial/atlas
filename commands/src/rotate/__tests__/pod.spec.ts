@@ -46,6 +46,7 @@ const run = async ({
     model,
     visibleEvents,
     logEvents: () => [],
+    visibility: () => ({ spans: [] }),
     append: async (drafts) => {
       appended.push(...drafts)
     },
@@ -97,7 +98,7 @@ describe('rotateHandler', () => {
     expect(sent).toContain('second')
     expect(sent).toContain('two')
     expect(sent).not.toContain('first')
-    expect(sent).not.toContain('old brief')
+    expect(sent).toContain('Handoff brief from the previous rotation: the old brief')
   })
 
   it('puts the operator instruction in the request and on the event', async () => {
@@ -224,6 +225,52 @@ describe('rotateHandler', () => {
     expect(model.requests).toHaveLength(0)
   })
 
+  it('rotates a thread whose only content is the summary that covered the request', async () => {
+    const model = new ScriptedModel([{ text: 'the brief' }])
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          {
+            type: 'history-compacted',
+            anchor: ECompactionAnchor.Prefix,
+            fromSeq: 1,
+            throughSeq: 2,
+            summary: 'the summary that covered the request',
+            replaced: 2,
+          },
+          replied('the long run'),
+        ]),
+    })
+    expect(result).toEqual({ kind: 'done' })
+    expect(textOf(model)).toContain('the long run')
+    expect(appended).toEqual([{ type: 'rotated', handoff: 'the brief', inboxId: 7 }])
+  })
+
+  it('writes the fallback brief without a visible operator message', async () => {
+    const model = new ScriptedModel([{ text: '' }])
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          {
+            type: 'history-compacted',
+            anchor: ECompactionAnchor.Prefix,
+            fromSeq: 1,
+            throughSeq: 2,
+            summary: 'the summary that covered the request',
+            replaced: 2,
+          },
+          replied('the long run'),
+        ]),
+    })
+    expect(result).toEqual({ kind: 'done' })
+    const handoff = handoffOf(appended)
+    expect(handoff).toContain('End of the transcript')
+    expect(handoff).toContain('the long run')
+    expect(handoff).not.toContain('Messages since the last rotation')
+  })
+
   it('refuses a thread without a message', async () => {
     const model = new ScriptedModel([{ text: 'x' }])
     const { appended, result } = await run({
@@ -315,7 +362,7 @@ describe('rotateHandler', () => {
     expect(handoff).toContain('second')
     expect(handoff).toContain('two')
     expect(handoff).not.toContain('I cannot help with')
-    expect(handoff).not.toContain('old brief')
+    expect(handoff).toContain('Handoff brief from the previous rotation: old brief')
     expect(appended[0]).toMatchObject({ instructions: 'ship the migration first', inboxId: 7 })
   })
 

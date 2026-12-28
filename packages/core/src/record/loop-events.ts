@@ -30,7 +30,11 @@ export function toLoopEvent({ event }: { event: RecordEvent }): Event | undefine
 }
 
 export function visibleLoopEvents(log: readonly RecordEvent[]): Event[] {
-  return visibleEvents(log).flatMap((event) => {
+  return loopEventsOf(visibleEvents(log))
+}
+
+export function loopEventsOf(records: readonly RecordEvent[]): Event[] {
+  return records.flatMap((event) => {
     const loop = toLoopEvent({ event })
     return loop === undefined ? [] : [loop]
   })

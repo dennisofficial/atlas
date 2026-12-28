@@ -1,4 +1,4 @@
-import { SandboxUnavailableError } from '@dltech/atlas-host'
+import { SandboxUnavailableError } from '@dltech/atlas-core'
 
 import { abortedWake, daemonDeadlineFailureOf } from '../wake-deadline'
 import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'

@@ -400,9 +400,9 @@ The headless client library that web, the TUI and the mobile app share.
   or `tool-input-start` and `tool-input-delta` signals.
 - `derivedViewOf`, `deriveViewOf`, `deriveStatusOf`, `frameFactsOf`: the view of a followed session.
   `sessionDisplayOf({ state, power })`, `isSessionUnreadOf`, `startFailureOf`: the status, the unread
-  mark, and the start failure as a `StartFailureView`. `sessionDisplayOf` reads the pod's `power.phase` as the one pod state:
-  `starting` starts the row, `asleep` and `stopping` park it, `failed` is
-  `ESessionDisplay.PodFailed` unless a turn, command or setup still runs, and a session with no
+  mark, and the start failure as a `StartFailureView`. `sessionDisplayOf` reads the pod's `power.phase` as the one pod state.
+  For an `Idle` or `WaitingForBackground` session, `starting` starts the row, and `asleep` and `stopping` park it.
+  `failed` is `ESessionDisplay.PodFailed` unless a turn, command or setup still runs. A session with no
   status has no display;
   `blockingCommandOf`, `elapsedClockOf`: the command that holds the next turn, as a `BlockingCommand`, and its clock.
   `blockingCopyOf(name)` returns the `BlockingCopy` of the command label and queue text, or `undefined` for other commands.
@@ -480,11 +480,9 @@ The headless client library that web, the TUI and the mobile app share.
   reads for an operator message, a pull request event, an MCP task ending, an operator request, a sign-in, the system context,
   an ended service and a sandbox wake.
 - `mcpTaskEndedLine(ending)`, `mcpTaskEndingToneOf(outcome)`, `mcpTaskEndingFailed(outcome)`,
-  `mcpTaskEndingOpens(text)`, `EMcpTaskEndingTone`, `McpTaskEnding`: the `mcp-task-ended` line in the
-  words of the contract: `<Server> finished <tool>`, `<Server>: <tool> failed`,
-  `<Server> cancelled <tool>`, `You stopped tracking <tool> on <Server>`, and
-  `Atlas lost track of <tool> on <Server>` for `unknown` or an outcome this client does not know. Its
-  tone is `ok`, `failed`, `quiet` or `attention`. The entry carries `output` (the server's `text`) and
+  `mcpTaskEndingOpens(text)`, `EMcpTaskEndingTone`, `McpTaskEnding`: the shared wording and tone of the
+  `mcp-task-ended` line. An outcome this client does not know reads as `unknown`, with the `attention` tone.
+  Only the `failed` outcome counts as a failure. The entry carries `output` (the server's `text`) and
   `opens`, true only when that text is not blank.
 - `spawnItemsOf({ events, lifecycle? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
@@ -647,7 +645,7 @@ The headless client library that web, the TUI and the mobile app share.
   Backoff starts at 250 ms and doubles. Completion must name the signed pathname. `MultipartReply`,
   `MultipartRead`, `MultipartUploadArgs`: the types.
 - `sessionCreateInputOf(args)`, `initialProjectIdOf(args)`: a new session's create input and project. A `preselected` of `NO_PROJECT_PRESELECTION` starts the session without a project. `sessionBootViewOf(args)` gives the sandbox start steps, `bootViewAt(args)` ticks a running start to `now`, and `BootView` types them.
-- From `/session`, `orderedMcpTaskRows(tasks)` and `mcpTaskRowOf(task)` build one `McpTaskRow` per open MCP task, newest first: the task `id`, the `server` title, its `serverKey`, the `tool`, the `statusMessage` when the server sent one and `startedAt`. `stopMcpTask({ api, sessionId, taskId })` sends the stop through an injected `McpTaskStopApi`. A `{ stopped: false }` answer means the task had already ended, so it is a success. `nextMcpTaskStop({ state, step })` holds the row's `EMcpTaskStop`: it stays `stopping` until the row leaves the view, and a failed call is `failed`. `mcpTaskStopViewOf(state)` gives the button `label`, the `note`, `busy` and `repeat`.
+- From `/session`, `orderedMcpTaskRows(tasks)` and `mcpTaskRowOf(task)` build one `McpTaskRow` per open MCP task, newest first. `server` is the display title, and `serverKey` is the raw name. `stopMcpTask({ api, sessionId, taskId })` sends the stop through an injected `McpTaskStopApi`. A `{ stopped: false }` answer means the task had already ended, so it is a success. `nextMcpTaskStop({ state, step })` holds the row's `EMcpTaskStop`: it stays `stopping` until the row leaves the view, and a failed call is `failed`. `mcpTaskStopViewOf(state)` gives the stop button as an `McpTaskStopView`.
 - From `/session`, `archiveListRequestOf({ projectId, search, after, limit })` builds an `ArchiveListRequest` with `archivedOnly: true`. It trims `search` and omits a blank search, an empty project ID or a missing cursor.
 - `archiveLastCursorOf(page)` returns the last row's `sessionId` and `createdAt` as an `ArchiveCursor`, or `undefined` for an empty page. `archiveNextCursorOf({ page, limit })` returns that cursor only if `archiveHasMoreOf({ count, limit })` is true: the page has at least `limit` rows.
 - `archiveAppendPage({ items, page })` skips session IDs already in `items`. It returns the original list if no rows qualify.
@@ -671,7 +669,7 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `createBrowserSync({ sessionId, api, read, apply, dirty, delayMs?, timers? })`: the `BrowserSync` of one session's tab workspace, as a `BrowserWorkspaceState`. `start()` reads and applies the stored workspace. `change(state)` records a user edit; `observe(state)` saves committed engine observations after hydration; before hydration it only updates an edit that already waits. A dirty local workspace or user edit made during hydration wins over an older remote copy. When the server holds no workspace, `start()` writes a local workspace that shows an open page, and leaves a local workspace of empty tabs alone. `flush()` drains writes, `retry()` retries failed reads or writes, and `dispose()` stops coordination.
 - `SessionBrowserApi`: the `get(sessionId)` and `put({ sessionId, state })` transport supplied by a surface.
-- `EBrowserSyncStatus`: `Idle`, `Loading`, `Saving` and `Error`; `BrowserSyncStatus` is its public type. `status()` and `subscribe(listener)` expose the current state.
+- `EBrowserSyncStatus`, `BrowserSyncStatus`: the sync state. `status()` and `subscribe(listener)` expose the current one.
 - `BROWSER_SYNC_DELAY_MS`: the 400 ms write delay.
 - `relativeBrowserTabId({ tabs, activeId, offset })` and `numberedBrowserTabId({ tabs, index })`: the tab a next, previous or numbered shortcut selects. The cycle wraps at either end, a missing active tab starts at the first one forward and the last one backward, and index 8 is the last tab.
 - `BrowserSyncTimers`: the timer port a surface supplies. `after({ ms, run })` schedules `run` and returns a `BrowserTimer` that `cancel()` stops. `BrowserDirtyMarker` is the durable local cache of the dirty flag.
@@ -756,3 +754,6 @@ connection.connect()
 
 - `docs/decisions/0024-v2-realtime.md`: the stream, the resume by sequence and hash, the overlay.
 - `docs/decisions/0020-v2-sub-agent-worktrees-and-peer-sessions.md` describes the crew.
+
+The `history-compacted` row carries `automatic: true` when Atlas wrote the summary by
+itself, which every surface uses to say so.

@@ -33,8 +33,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - `LoopTurnRunner`: the runner. Construct it with `TurnDeps`.
 - `TurnRunner`: the abstract port with `say`, `runTurn` and `resume`.
-- `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer. The
-  package exports the type so a caller that supplies overrides (the SDK) picks the fields by name.
+- `TurnDeps`: the record, the model, the ids, the assembly, the tools, the hooks and the tracer.
 - `TurnOutcome`, `ETurnStatus`: how a turn ends. Read `outcome.status`:
   - `Paused` carries the `callId` and `reason` of a pending tool call, for example a request for approval.
   - `Parked` carries the `callId` of a call whose result arrives later from outside the turn. The
@@ -116,7 +115,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
-- `TurnDeps.contextRelief`, `ContextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal, countSpend})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. `countSpend` reports the tokens and the charge of the relief's own model call. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
+- `TurnDeps.contextRelief`, `ContextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal, countSpend})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. `countSpend` reports the tokens and the charge of the relief's own model call. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled. The optional `beforeStep({events, projected, window, wait, signal})` runs after the step is assembled, on the projection the rotation decision uses, so work it appends (an automatic summary) is seen by the request about to be sent; `wait` is false when this step already waited once. It answers whether a wait let that work land, and the loop then reopens the step (`opened.kind === 'reopened'`) to assemble it again from the fresh events.
 
 ### Record the spend and the failure
 

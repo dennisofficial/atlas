@@ -1,11 +1,6 @@
-import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
+import { DAEMON_READY_DEADLINE_MS, EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 
-import {
-  DAEMON_READY_DEADLINE_MS,
-  daemonDeadlineFailureOf,
-  withinDeadline,
-  type DeadlineHold,
-} from '../wake-deadline'
+import { daemonDeadlineFailureOf, withinDeadline, type DeadlineHold } from '../wake-deadline'
 import {
   SandboxProvider,
   type DaemonEndpoint,

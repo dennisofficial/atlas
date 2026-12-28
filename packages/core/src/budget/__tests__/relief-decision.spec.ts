@@ -225,4 +225,33 @@ describe('reliefDecisionOf', () => {
   it('holds on an unknown reading', () => {
     expect(decide({ used: null }).kind).toBe(EReliefDecision.Hold)
   })
+
+  it('holds a main thread above every threshold when the rotation toggle is off', () => {
+    const policy = { ...WITH_TOKENS, rotateEnabled: false }
+
+    expect(decide({ used: 880_000, policy }).kind).toBe(EReliefDecision.Hold)
+    expect(decide({ used: 880_000, policy, failures: { forcedAtTokens: 700_000 } }).kind).toBe(
+      EReliefDecision.Hold,
+    )
+  })
+
+  it('still rotates a sub-agent when the rotation toggle is off', () => {
+    const policy = { ...WITH_TOKENS, rotateEnabled: false }
+
+    expect(
+      decide({ used: 600_000, policy, threadKind: EContextThreadKind.SubAgent }),
+    ).toMatchObject({
+      kind: EReliefDecision.Rotate,
+      trigger: EReliefTrigger.Forced,
+    })
+  })
+
+  it('still takes the agent request when the rotation toggle is off', () => {
+    const policy = { ...WITH_TOKENS, rotateEnabled: false }
+
+    expect(decide({ events: log(request('call-2')), used: 10, policy })).toMatchObject({
+      kind: EReliefDecision.Rotate,
+      trigger: EReliefTrigger.Self,
+    })
+  })
 })

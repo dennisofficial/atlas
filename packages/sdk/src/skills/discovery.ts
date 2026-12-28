@@ -1,4 +1,4 @@
-import { basename, extname, join, resolve, sep } from 'node:path'
+import { basename, extname, join, resolve } from 'node:path'
 
 import {
   ESkillOrigin,
@@ -9,6 +9,7 @@ import {
   type SkillWarning,
 } from '@dltech/atlas-plugin-skills/core'
 
+import { isPathInside } from '../path-inside'
 import { workspaceEntry, type WorkspaceFiles } from '../workspace-files'
 
 export const DEFAULT_SKILLS_DIRECTORY = '.agents/skills'
@@ -31,9 +32,6 @@ export type SkillEntry = {
   entryPath: string
   warnings: readonly SkillWarning[]
 }
-
-export const insideOf = (root: string, target: string): boolean =>
-  target === root || target.startsWith(`${root}${sep}`)
 
 const childNameOf = (name: string): string | undefined =>
   name === '' || name === '.' || name === '..' || name.includes('/') || name.includes('\\')
@@ -133,7 +131,7 @@ export const skillRootsOf = (args: {
   const directories = args.directories ?? [DEFAULT_SKILLS_DIRECTORY]
   return directories.map((directory) => {
     const path = resolve(project, directory)
-    return { path, boundary: insideOf(project, path) ? project : path }
+    return { path, boundary: isPathInside({ root: project, path }) ? project : path }
   })
 }
 

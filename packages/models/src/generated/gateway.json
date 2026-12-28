@@ -2341,30 +2341,6 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "inception/mercury-3"
-    },
-    "label": "Mercury 3",
-    "api": "ai-gateway",
-    "contextWindow": 1000000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 131072,
-    "cost": {
-      "inputPerMillion": 0.1,
-      "outputPerMillion": 0.35,
-      "cacheReadPerMillion": 0.01
-    },
-    "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
       "modelId": "inclusionai/ling-3.0-flash"
     },
     "label": "Ling 3.0 Flash",

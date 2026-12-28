@@ -14,10 +14,11 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 import { FileSystemPort, type FileStat, type FileSystemEntry } from '@dltech/atlas-core'
 
+import { isPathInside } from '../../path-inside'
 import { matchesGlob } from '../../prebuilt/glob'
 import { PathOutsideRootError } from '../../prebuilt/paths'
 
@@ -35,9 +36,6 @@ const filesUnder = async (root: string, signal?: AbortSignal): Promise<readonly 
   return files.sort()
 }
 
-const insideOf = (root: string, target: string): boolean =>
-  target === root || target.startsWith(`${root}${sep}`)
-
 const nearestExisting = (target: string): string => {
   let probe = target
   while (!existsSync(probe)) {
@@ -53,9 +51,9 @@ const resolveUnder = async (roots: readonly string[], path: string): Promise<str
   const realTarget = await realpath(nearestExisting(target))
   for (const root of roots) {
     const absoluteRoot = resolve(root)
-    if (!insideOf(absoluteRoot, target)) continue
+    if (!isPathInside({ root: absoluteRoot, path: target })) continue
     const realRoot = await realpath(absoluteRoot)
-    if (insideOf(realRoot, realTarget)) return target
+    if (isPathInside({ root: realRoot, path: realTarget })) return target
     throw new PathOutsideRootError(path, absoluteRoot)
   }
   throw new PathOutsideRootError(path, resolve(roots[0] ?? '/'))
@@ -74,13 +72,19 @@ const symlinkChain = async (target: string): Promise<string> => {
 const resolveWriteUnder = async (root: string, path: string): Promise<string> => {
   const target = resolve(path)
   const absoluteRoot = resolve(root)
-  if (!insideOf(absoluteRoot, target)) throw new PathOutsideRootError(path, absoluteRoot)
+  if (!isPathInside({ root: absoluteRoot, path: target })) {
+    throw new PathOutsideRootError(path, absoluteRoot)
+  }
   if (target === absoluteRoot) return target
   const realRoot = await realpath(absoluteRoot)
   const realParent = await realpath(nearestExisting(dirname(target)))
-  if (!insideOf(realRoot, realParent)) throw new PathOutsideRootError(path, absoluteRoot)
+  if (!isPathInside({ root: realRoot, path: realParent })) {
+    throw new PathOutsideRootError(path, absoluteRoot)
+  }
   const realTarget = await realpath(nearestExisting(await symlinkChain(target)))
-  if (!insideOf(realRoot, realTarget)) throw new PathOutsideRootError(path, absoluteRoot)
+  if (!isPathInside({ root: realRoot, path: realTarget })) {
+    throw new PathOutsideRootError(path, absoluteRoot)
+  }
   return target
 }
 

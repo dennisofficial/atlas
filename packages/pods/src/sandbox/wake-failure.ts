@@ -1,5 +1,4 @@
-import { ESandboxWakeFailure } from '@dltech/atlas-core'
-import { SandboxUnavailableError } from '@dltech/atlas-host'
+import { ESandboxWakeFailure, SandboxUnavailableError } from '@dltech/atlas-core'
 
 export enum EWakeFailure {
   Deadline = 'deadline',

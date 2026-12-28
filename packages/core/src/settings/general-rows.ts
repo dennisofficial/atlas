@@ -5,8 +5,24 @@ import {
   DEFAULT_CONTEXT_WARN_AT_K,
 } from '../models/context-tone'
 import { ESettingPage, ESettingStorage, type SettingDefinition } from './definition'
+import type { SettingsResolution } from './resolve'
 import { ESettingId } from './setting-id'
 import { ESettingKind } from './value'
+
+const toggleOn = (args: {
+  resolution: SettingsResolution
+  id: ESettingId
+  fallback: boolean
+}): boolean => {
+  const held = args.resolution.settings.get(args.id)
+  return typeof held?.value === 'boolean' ? held.value : args.fallback
+}
+
+const autoSummaryOn = ({ resolution }: { resolution: SettingsResolution }): boolean =>
+  toggleOn({ resolution, id: ESettingId.AutoSummary, fallback: true })
+
+const autoRotateOn = ({ resolution }: { resolution: SettingsResolution }): boolean =>
+  toggleOn({ resolution, id: ESettingId.AutoRotateEnabled, fallback: false })
 
 export const GENERAL_ROWS: readonly SettingDefinition[] = [
   {
@@ -66,18 +82,54 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     fallback: true,
   },
   {
+    id: ESettingId.AutoSummary,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Summarize older context automatically',
+    description:
+      "When the context passes the size below, the thread summarizes its older history in the background while the agent keeps working: one summary replaces that range, and the newest part, the agent's last reply and the operator's latest message stay word for word. The session's own model writes it between two steps or at a turn end. It never pauses the agent, except when the context has nearly filled the window. Earlier summaries stay, and the next one covers the next chapter. A failure leaves the history alone and is not retried until the context has grown by 50k tokens. Sub-agents are not summarised.",
+    kind: ESettingKind.Toggle,
+    fallback: true,
+  },
+  {
+    id: ESettingId.SummaryAt,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Summarize at',
+    description:
+      "Thousands of context tokens at which Atlas summarizes the older part of a thread automatically. The point is chosen so roughly the oldest 30 to 70 percent becomes one summary and the tail stays fresh; a classifier from the Classifier settings page picks where a new piece of work begins. Capped at 70% of the model's window, so a small window is summarized earlier. Zero turns it off without touching the toggle above.",
+    kind: ESettingKind.Range,
+    fallback: 400,
+    minimum: 0,
+    maximum: 1000,
+    step: 50,
+    unit: 'k',
+    visibleWhen: autoSummaryOn,
+  },
+  {
+    id: ESettingId.AutoRotateEnabled,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Rotate the context automatically',
+    description:
+      'Off by default. When on, a main thread rotates itself at the percentage and the token thresholds below, and asks the agent to rotate when a threshold is near. When off, a main thread gets no context nudges and no automatic rotation of any kind; /rotate, the rotate_context tool and a summary still work. Sub-agents rotate as before whatever this says.',
+    kind: ESettingKind.Toggle,
+    fallback: false,
+  },
+  {
     id: ESettingId.AutoRotate,
     page: ESettingPage.General,
     group: 'Context window',
     label: 'Rotate automatically at',
     description:
-      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next step of the turn starts from the brief. It checks before each model step and when a turn ends, so the turn goes on from the brief. Zero turns off only this percentage: you can still rotate with /rotate, an agent can still rotate itself with rotate_context, and the token thresholds below still rotate main threads, sub-agents and teammates. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
+      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next step of the turn starts from the brief. It checks before each model step and when a turn ends, so the turn goes on from the brief. Applies only while "Rotate the context automatically" is on. Zero turns off only this percentage; the token thresholds below still rotate. Rotation is the backstop after a summary.',
     kind: ESettingKind.Range,
     fallback: 85,
     minimum: 0,
     maximum: 100,
     step: 5,
     unit: '%',
+    visibleWhen: autoRotateOn,
   },
   {
     id: ESettingId.SubAgentNudgeAt,
@@ -120,6 +172,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     maximum: 1000,
     step: 50,
     unit: 'k',
+    visibleWhen: autoRotateOn,
   },
   {
     id: ESettingId.TeammateRotateAt,
@@ -134,6 +187,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     maximum: 1000,
     step: 50,
     unit: 'k',
+    visibleWhen: autoRotateOn,
   },
   {
     id: ESettingId.MainNudgeAt,
@@ -148,6 +202,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     maximum: 1000,
     step: 50,
     unit: 'k',
+    visibleWhen: autoRotateOn,
   },
   {
     id: ESettingId.MainRotateAt,
@@ -162,6 +217,7 @@ export const GENERAL_ROWS: readonly SettingDefinition[] = [
     maximum: 1000,
     step: 50,
     unit: 'k',
+    visibleWhen: autoRotateOn,
   },
   {
     id: ESettingId.ContextWarnAt,

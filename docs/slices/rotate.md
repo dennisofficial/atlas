@@ -333,8 +333,10 @@ export async function rotateNow(args: {
 ```
 
 Steps:
-1. `visibleEvents()`. Require at least one `user-said`. Otherwise refuse with
-   "There is nothing to rotate: this thread has no messages yet."
+1. `visibleEvents()`. Require at least one `user-said` or one `history-compacted`. Otherwise refuse
+   with "There is nothing to rotate: this thread has no messages yet." A summary that covered the
+   whole request is content, so `/rotate`, the agent's `rotate_context` and the automatic rotation
+   still run in a long single-request thread.
 2. `model === undefined` → refuse "This session has no model to rotate with."
 3. Build the transcript with the core helper the summariser already uses for a range
    (`transcriptOfRange`, `commands/src/summarise/pod.ts:76`), from the seq after the previous
@@ -748,3 +750,81 @@ request plus the brief characters, times the thread's observed tokens per charac
 `context.nudge` carries `threadKind`, `contextTokens`, `thresholdTokens` (the soft threshold on a
 nudge, the halfway point on a reminder, the three-quarter point on the last reminder), `rotateAtTokens` and `windowTokens`. No span holds instruction or brief text. `.agents/skills/atlas-traces/SKILL.md` has
 a query.
+
+## 13. Rotation is a toggle, and a summary comes first (2026-12-28)
+
+Approved by Dennis 2026-12-28: "Let's not gut auto rotation yet. Just make it a toggle, turn it off,
+and have this turned on. Remove any character cutoff."
+- **`context.rotateAutomatically`** is a Toggle, off by default. Off means no context nudge, no
+  forced token rotation and no percent rotation for a main thread: top-level, spawned, routine and
+  teammate. `/rotate`, the `rotate_context` tool and a summary still work. On means exactly the
+  behaviour §12 describes. Sub-agents rotate as before whatever the toggle says.
+- The threshold rows of §12 stay. The main and teammate pairs apply only while the toggle is on
+  (they are hidden otherwise); the sub-agent pair always applies.
+- **A summary comes first.** `context.autoSummary` (a Toggle, on by default) and `context.summaryAt`
+  (a Range, 400k by default, capped at 70% of the model window) summarize the older history in the
+  background before a rotation is due. Both on: the summary keeps the context under the rotation
+  threshold, and rotation stays the later backstop. `docs/slices/summarise-at-message.md` has the
+  split rule and the writer.
+- **A main thread is never told to wait for a notice that cannot come.** The `Atlas features`
+  fragment and the `rotate_context` description say Atlas summarizes or rotates on its own, so the
+  agent never waits for a context notice.
+
+### The writer sees the previous brief, and the exchange survives
+
+- A rotation brief is written from the latest boundary itself, so the writer reads the previous
+  handoff brief (`rotateNow` uses `boundary.seq`, and `transcriptOfRange` renders a `rotated` event
+  as `Handoff brief from the previous rotation: …`).
+- The last operator message, from any turn, and the last visible agent reply before the boundary stay
+  word for word after the rotation. The turn fold keeps `lastOperatorPrompt` (one prompt field,
+  checkpointed), and `rotationProjection` appends the resolved prompt and the reply it precedes after
+  the brief. They are not new inputs; the selection is fixed until the next rotation, so the cached
+  prefix is stable.
+- Operator messages, agent replies, sub-agent reports and summaries are never cut in a summary or a
+  brief. Tool inputs and results are clipped at 20,000 characters each, lowered only when the whole
+  transcript would not fit the window. The summary and rotation timeouts are 10 minutes, to match.
+
+Measured on Dennis's real sessions: the 600-character clip cut messages, replies and results; a
+boundary that started after the previous one hid the earlier brief; a rotation between turns kept no
+operator message at all.
+
+### Consecutive summaries keep moving forward (2026-12-28)
+
+- **A summary may span the summaries before it.** The next summary starts at the floor the last one
+  kept, so its range covers the earlier summary's own event. That marker stays visible: instead of
+  one hidden span, a `history-summarised` with `auto: true` writes several ordinary spans that leave
+  out the seq of each summary already hidden inside its range. The state knows those seqs because
+  every summary's span carries its event seq as `createdAt`. The pieces share the new summary's
+  `createdAt`, so a rewind still removes them together, and empty pieces are skipped. A manual
+  `/summarise` keeps its single span and hides an earlier marker as before. A rewind still hides
+  everything it covers.
+- The writer is shown the range without the earlier summaries inside it, so a summary never repeats
+  a summary that stays in context, and their characters do not count against its budget.
+- **The range no longer stops at an earlier marker.** Before, a cut at `summary.seq - 1` limited a
+  third summary to the few dozen events between the last floor and the previous summary event. The
+  Jev split, the kept reply and the tool-call-safe cut now decide alone.
+- An earlier summary standing inside a later range does not make the range look as if its rows are
+  still underneath, so rewind still treats the range as replaced.
+- The pieces carry only the fields a span had before, so a host on the previous version decodes the
+  state, appends a row and writes it back without hiding the earlier marker. An older row that still
+  carries `keepSummaries` decodes to today's behaviour, with the field ignored.
+
+### The step decides on the request it is about to send (2026-12-28)
+
+- The pre-step summary reads the same `projectedRequestTokens` and `contextWindowOf` as the rotation
+  decision, not the last request's usage. Tool results a step adds after that reading are part of
+  the projection, so a 66k reading with a 40k result summarises instead of crossing the window
+  unseen. The meter is used only when the projection is null.
+- A step whose request is above 90% of the window waits for the running summary. When the wait let
+  one land, the step is assembled again from the fresh events before it sends, and the model sees
+  the summary. The step reopens through the rotation path, once per step.
+- A summary that lands while the step is assembling, without a wait, applies to the next step.
+- **Idle release waits for the summary.** A summary started at the turn boundary holds the idle
+  release until it lands, then asks the holder to look again. The summary timeout bounds the hold. A
+  drain, a fence or a lost lease abandons it at once: nothing is appended and it is not a failure.
+- **The growth gap follows the window.** A failed summary is retried after 5% of the window, at most
+  50k tokens. After a success, the same gap applies below the nearly-full line; above it a summary
+  may run again as soon as the record moved. Two summaries never start for the same record head.
+- The summary span (`context.summary`) carries `status`, `reason`, `splitKind`, `decidedBy`,
+  `percent`, `contextTokensBefore`, `windowTokens` and `thresholdTokens`. It carries no
+  `contextTokensAfter`: after a summary lands there is no request whose usage would describe it.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ARCHIVE_SETTLE_CAP_MS } from '../drain-cap'
-import { settleArchivedCrewOf } from '../held-archive-stop'
+import { ARCHIVE_SETTLE_CAP_MS, DRAIN_STREAM_ABORT_CAP_MS } from '../drain-cap'
+import { settleArchivedCrewOf, settleArchivedSummaryOf } from '../held-archive-stop'
 import type { HeldSessionDeps } from '../held-session-deps'
 import { FakeClock } from './rig-fakes'
 
@@ -11,6 +11,36 @@ const depsOf = (clock: FakeClock): HeldSessionDeps =>
     timers: clock,
     ids: { nextRunId: () => 'run-settle' },
   }) as unknown as HeldSessionDeps
+
+describe('settling the summary of an archived session', () => {
+  it('abandons the summary before the session is released', async () => {
+    const clock = new FakeClock()
+    let abandoned = false
+    const settled = await settleArchivedSummaryOf({
+      deps: depsOf(clock),
+      abandon: async () => {
+        abandoned = true
+      },
+    })
+
+    expect(settled).toBe(true)
+    expect(abandoned).toBe(true)
+  })
+
+  it('gives up after the drain abort cap so the session is still released', async () => {
+    const clock = new FakeClock()
+    const pending = settleArchivedSummaryOf({
+      deps: depsOf(clock),
+      abandon: () => new Promise<void>(() => undefined),
+    })
+
+    clock.advance(DRAIN_STREAM_ABORT_CAP_MS - 1)
+    await Promise.resolve()
+    clock.advance(1)
+
+    expect(await pending).toBe(false)
+  })
+})
 
 describe('settling the crew of an archived session', () => {
   it('reports settled once every sub-agent has stopped', async () => {

@@ -34,22 +34,20 @@ const optionsOf = (args: {
   next: () => Promise<{ ok: true; data: unknown } | { ok: false; error: unknown }>
   type?: 'query' | 'mutation' | 'subscription'
   path?: string
+  input?: unknown
 }): MiddlewareOptions =>
   ({
     ctx: ctxOf(),
     type: args.type ?? 'query',
     path: args.path ?? 'sessions.list',
     input: undefined,
-    getRawInput: async () => undefined,
+    getRawInput: async () => args.input,
     meta: undefined,
     signal: undefined,
     next: args.next,
   }) as unknown as MiddlewareOptions
 
-const flushMicrotasks = async (): Promise<void> => {
-  await Promise.resolve()
-  await Promise.resolve()
-}
+const flushMicrotasks = (): Promise<void> => Bun.sleep(0)
 
 const podNotReadyOf = (): TRPCError =>
   new TRPCError({
@@ -202,6 +200,44 @@ describe('ApiLatencyMiddleware', () => {
       error_code: 'BAD_REQUEST',
       pod_failure: 'permission-denied',
     })
+  })
+
+  it('names the session a failed call was for, and nothing else of its input', async () => {
+    const sessionId = 'e2df9fcf-7ca6-4077-b021-e796e67486d5'
+    const times = { at: 0 }
+    const { analytics, middleware } = setup(times)
+
+    await middleware.use(
+      optionsOf({
+        path: 'contextMirror.read',
+        input: { sessionId, path: 'private/plan.md' },
+        next: async () => ({ ok: false, error: { code: 'NOT_FOUND' } }),
+      }),
+    )
+    await flushMicrotasks()
+
+    expect(analytics.captured[0]?.properties).toEqual({
+      path: 'contextMirror.read',
+      duration_ms: 0,
+      status: 404,
+      failed: true,
+      session_id: sessionId,
+      error_code: 'NOT_FOUND',
+    })
+  })
+
+  it('drops a session id that is not a uuid', async () => {
+    const { analytics, middleware } = setup({ at: 0 })
+
+    await middleware.use(
+      optionsOf({
+        input: { sessionId: 'free text' },
+        next: async () => ({ ok: false, error: { code: 'BAD_REQUEST' } }),
+      }),
+    )
+    await flushMicrotasks()
+
+    expect(analytics.captured[0]?.properties).not.toHaveProperty('session_id')
   })
 
   it('never measures a subscription', async () => {

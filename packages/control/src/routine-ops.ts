@@ -12,7 +12,8 @@ import type { z } from 'zod'
 import { postIn } from './inbox-ops'
 import type { LeaseOps } from './lease-ops'
 import type { ControlTx, RoutineRow, RoutineRunOutcome } from './port'
-import { currentViewIn, liveViewIn } from './session-view-read'
+import { liveViewIn } from './live-view'
+import { currentViewIn } from './session-view-read'
 import { createSessionIn } from './session-ops'
 
 export type RunRoutineParams = {

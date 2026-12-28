@@ -1,5 +1,6 @@
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
+import { isPathInside } from '../path-inside'
 import { workspaceEntry, type WorkspaceFiles } from '../workspace-files'
 
 export const INSTRUCTION_FILE = 'AGENTS.md'
@@ -10,11 +11,8 @@ const GIT_MARK = '.git'
 
 const PATH_FIELDS = ['path', 'file_path', 'workdir'] as const
 
-const insideOf = (root: string, target: string): boolean =>
-  target === root || target.startsWith(`${root}${sep}`)
-
 const chainFrom = (args: { root: string; path: string }): readonly string[] => {
-  if (args.path === args.root || !insideOf(args.root, args.path)) return []
+  if (args.path === args.root || !isPathInside(args)) return []
   const directories: string[] = []
   let current = args.root
   for (const segment of relative(args.root, args.path).split(sep)) {
@@ -89,10 +87,10 @@ export const touchedPathsOf = (args: {
     const value = record[field]
     if (typeof value !== 'string' || value === '') continue
     const target = resolve(args.projectDirectory, value)
-    if (!insideOf(args.root, target)) continue
+    if (!isPathInside({ root: args.root, path: target })) continue
     paths.add(target)
     const parent = dirname(target)
-    if (insideOf(args.root, parent)) paths.add(parent)
+    if (isPathInside({ root: args.root, path: parent })) paths.add(parent)
   }
   return [...paths]
 }

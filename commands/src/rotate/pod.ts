@@ -3,7 +3,7 @@ import {
   EModelPurpose,
   contextCarriedAcrossRotation,
   latestRotationOf,
-  transcriptOfRange,
+  transcriptForWindow,
   type EFinishReason,
   type Event,
   type EventDraft,
@@ -23,7 +23,7 @@ export const REFUSAL_ROTATE_NO_MODEL = 'This session has no model to rotate with
 export const REFUSAL_ROTATE_FAILED = 'The handoff could not be written'
 export const REFUSAL_ROTATE_UNCHANGED = 'This thread has nothing since the last rotation.'
 
-export const ROTATE_TIMEOUT_MS = 120_000
+export const ROTATE_TIMEOUT_MS = 600_000
 
 const NOT_WORK: ReadonlySet<Event['type']> = new Set<Event['type']>([
   'rotated',
@@ -69,6 +69,9 @@ const handoffFrom = async ({
   return { text, finishReason: result.finishReason }
 }
 
+const hasContent = (events: readonly Event[]): boolean =>
+  events.some((event) => event.type === 'user-said' || event.type === 'history-compacted')
+
 export async function rotateNow(args: {
   model: ModelPort | undefined
   visibleEvents(): readonly Event[]
@@ -76,11 +79,12 @@ export async function rotateNow(args: {
   instructions?: string | undefined
   auto?: { percent: number } | undefined
   inboxId?: number | undefined
+  windowTokens?: number | null | undefined
   signal?: AbortSignal | undefined
   log?: ((message: string) => void) | undefined
 }): Promise<CommandResult> {
   const events = args.visibleEvents()
-  if (!events.some((event) => event.type === 'user-said')) {
+  if (!hasContent(events)) {
     return { kind: 'refused', reason: REFUSAL_ROTATE_NOTHING }
   }
   if (args.model === undefined) return { kind: 'refused', reason: REFUSAL_ROTATE_NO_MODEL }
@@ -90,8 +94,13 @@ export async function rotateNow(args: {
   if (boundary !== undefined && !hasWorkSince({ events, seq: boundary.seq })) {
     return { kind: 'refused', reason: REFUSAL_ROTATE_UNCHANGED }
   }
-  const fromSeq = boundary === undefined ? 0 : boundary.seq + 1
-  const transcript = transcriptOfRange({ events, fromSeq, throughSeq: head.seq })
+  const fromSeq = boundary === undefined ? 0 : boundary.seq
+  const transcript = transcriptForWindow({
+    events,
+    fromSeq,
+    throughSeq: head.seq,
+    windowTokens: args.windowTokens ?? null,
+  })
   const timeout = AbortSignal.timeout(ROTATE_TIMEOUT_MS)
   const signal = args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout])
   let written: Awaited<ReturnType<typeof handoffFrom>>
@@ -155,6 +164,7 @@ export const rotateHandler: CommandHandler<unknown> = async (context) => {
     visibleEvents: context.visibleEvents,
     append: context.append,
     inboxId: context.inboxId,
+    windowTokens: context.windowTokens?.() ?? null,
     ...(instructions === undefined ? {} : { instructions }),
     log: context.log,
   })

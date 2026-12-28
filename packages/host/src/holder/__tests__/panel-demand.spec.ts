@@ -77,6 +77,7 @@ describe('idleReleaseDue with a panel hold', () => {
       runningChildren: 0,
       terminalStreams: 0,
       panelHolds,
+      summaryRunning: false,
     })
 
   it('keeps a session whose files or terminal panel is open', () => {

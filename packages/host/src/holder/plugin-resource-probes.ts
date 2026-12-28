@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 
-import { messageOf } from '@dltech/atlas-core'
+import { messageOf, SandboxUnavailableError } from '@dltech/atlas-core'
 import { ECloudSetting, type PluginPodContext, type ResourceWatch } from '@dltech/atlas-plugin-sdk'
 import { ECallStatus } from '@dltech/atlas-protocol'
 
-import { ReadyTimeoutError, SandboxUnavailableError } from '../calls/errors'
+import { ReadyTimeoutError } from '../calls/errors'
 
 const WATCH_DEBOUNCE_MS = 150
 const UNKNOWN = 'unknown'

@@ -82,7 +82,7 @@ export class ApiLatencyMiddleware implements TRPCMiddleware {
     },
   ) {}
 
-  async use({ ctx, path, type, next }: MiddlewareOptions): MiddlewareResponse {
+  async use({ ctx, path, type, next, getRawInput }: MiddlewareOptions): MiddlewareResponse {
     if (type === 'subscription') return next()
     const now = this.args.now ?? (() => performance.now())
     const startedAt = now()
@@ -109,6 +109,7 @@ export class ApiLatencyMiddleware implements TRPCMiddleware {
         void captureApiRequest({
           analytics: this.args.analytics,
           request,
+          input: getRawInput,
           sample: {
             path,
             durationMs,

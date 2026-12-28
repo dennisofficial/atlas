@@ -115,7 +115,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - On that failure the provider seeds the session's sandbox status with the status Agent37 reported
   (`failed`, `sleeping` or `stopped`) and the `sandboxReason` stamped at `readStartedAt`, so a
   `running` write that landed after that read wins the guard (`seedFailedStartOf` in
-  `sandbox/agent37/agent37-provider-failure`). It never seeds a status Agent37 did not report.
+  `sandbox/agent37/agent37-provider-failure`). An Agent37 `error` seeds as `failed`. No other
+  status is seeded.
 
 ### Call the Agent37 API
 

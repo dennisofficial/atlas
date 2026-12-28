@@ -9,6 +9,7 @@ export enum EModelPurpose {
   DiagramRepair = 'diagram-repair',
   Classifier = 'classifier',
   SkillSuggest = 'skill-suggest',
+  SummarySplit = 'summary-split',
   ImageGeneration = 'image-generation',
   Unspecified = 'unspecified',
 }

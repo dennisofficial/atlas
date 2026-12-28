@@ -1,6 +1,7 @@
 import { ContextContentStore, ControlPlane } from '@dltech/atlas-control'
 import { FakeContextContentStore, InMemoryControlStore } from '@dltech/atlas-control/testing'
 import { ELogSeverity, LogPort, type LogEntry, type TracePort } from '@dltech/atlas-observability'
+import { EExecOutcome } from '@dltech/atlas-protocol'
 import { defineOp, type DaemonGroupFactory } from '@dltech/atlas-protocol/engine'
 import {
   createInMemoryDaemon,
@@ -13,14 +14,14 @@ import type { DaemonConnector } from '../../../calls/socket'
 import { FakeClock, SANDBOX, SECRET } from '../../__tests__/rig-fakes'
 import { ContextMirror } from '../context-mirror'
 import {
-  entriesOf,
+  bytesOf,
   type FakeFs,
   fakeFs,
   HEAD_BYTES,
   NOW,
   parentOf,
+  scanOutputOf,
   SESSION,
-  statOf,
 } from './context-mirror-fs'
 import { Gauge } from './gauge'
 
@@ -50,21 +51,18 @@ const filesGroup =
       name: 'files',
       ops: [
         defineOp({
-          op: 'stat',
-          run: async ({ op }) => {
-            if (fs.failStats.has(op.path)) throw new Error(`EIO: ${op.path}`)
-            return statOf(fs, op.path)
-          },
-        }),
-        defineOp({
-          op: 'readDirectory',
-          run: async ({ op }) => {
+          op: 'exec',
+          run: async ({ op, ctx }) => {
             fs.scans += 1
-            if (fs.failDirs.has(op.path)) throw new Error(`EACCES: ${op.path}`)
-            if (!fs.dirs.has(op.path)) throw new Error(`ENOENT: ${op.path}`)
-            const entries = entriesOf(fs, op.path)
+            const output = bytesOf(scanOutputOf({ fs, limit: Number(op.argv.at(-1)) }))
             fs.onScan?.()
-            return entries
+            ctx.output(output)
+            return {
+              exitCode: fs.partialScan ? 1 : 0,
+              signal: null,
+              outcome: EExecOutcome.Exited,
+              outputBytes: output.byteLength,
+            }
           },
         }),
         defineOp({

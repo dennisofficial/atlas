@@ -11,6 +11,7 @@ import {
   type PluginViewFold,
   type RecordEvent,
   type ThreadId,
+  visibleEvents,
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
@@ -248,6 +249,10 @@ export class RecordCache {
 
   visibleLoopEvents(): Event[] {
     return this.window.loopEvents()
+  }
+
+  visibleRecords(): RecordEvent[] {
+    return visibleEvents(this.window.all())
   }
 
   loopEventsAfter(seq: number): Event[] {

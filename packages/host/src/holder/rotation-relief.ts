@@ -41,6 +41,8 @@ export type HeldRotationArgs = {
   draining(): boolean
   log?: LogPort | undefined
   threadKind?: EContextThreadKind | undefined
+  lifetime?: AbortSignal | undefined
+  onSummarySettled?: (() => void) | undefined
 }
 
 export type RotateChoice = Extract<ReliefChoice, { kind: EReliefDecision.Rotate }>
@@ -264,6 +266,7 @@ export class RotationRelief {
   private async rotateNowWith(args: {
     auto?: { percent: number } | undefined
     instructions?: string | undefined
+    window: number | null
     signal?: AbortSignal | undefined
   }): Promise<RotationAttempt> {
     const record = this.args.record()
@@ -279,6 +282,7 @@ export class RotationRelief {
           drafts,
         })
       },
+      windowTokens: args.window,
       ...(args.auto === undefined ? {} : { auto: args.auto }),
       ...(args.instructions === undefined ? {} : { instructions: args.instructions }),
       ...(args.signal === undefined ? {} : { signal: args.signal }),

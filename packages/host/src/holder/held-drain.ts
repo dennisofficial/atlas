@@ -42,6 +42,7 @@ export class HeldDrain {
       record(): SessionRecord | undefined
       childrenPause(): Promise<void> | undefined
       childrenRunning(): number
+      abandonSummary(): Promise<void>
       pendingHandoff(): void
       trace(): TracePort | undefined
     },
@@ -67,6 +68,7 @@ export class HeldDrain {
 
   private async drainOnce(laps: DrainLaps): Promise<boolean> {
     const children = this.args.childrenPause()
+    await laps.time('summary', () => this.settleSummary())
     this.args.pendingHandoff()
     const capped = await laps.time('inFlight', () => this.settleInFlight())
     await laps.time('children', () => children ?? Promise.resolve())
@@ -117,6 +119,19 @@ export class HeldDrain {
       })
     }
     return true
+  }
+
+  private async settleSummary(): Promise<void> {
+    const settled = await settledWithin({
+      timers: this.args.deps.timers,
+      ms: DRAIN_STREAM_ABORT_CAP_MS,
+      done: this.args.abandonSummary(),
+    })
+    if (!settled) {
+      this.warn({
+        message: `the summary outlived its ${DRAIN_STREAM_ABORT_CAP_MS}ms abort; draining without it`,
+      })
+    }
   }
 
   private async settleRecordTail(): Promise<void> {

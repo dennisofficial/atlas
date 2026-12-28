@@ -110,6 +110,7 @@ export type HistoryCompactedEntry = {
   key: string
   text: string
   compactedEntries: number
+  automatic?: boolean | undefined
 }
 
 export type BackgroundShellAwaitingInputEntry = {

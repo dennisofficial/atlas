@@ -64,6 +64,8 @@ export const heldSessionWiringOf = (args: {
     turnRunning: () => turns.turnRunning,
     draining: args.draining,
     log: args.deps.log,
+    lifetime: args.lifetimeAbort.signal,
+    onSummarySettled: request,
   })
   turns.onTurnStart = () => {
     restore.retryAtTurnStart()
@@ -129,6 +131,8 @@ export const heldSessionWiringOf = (args: {
         .crew()
         ?.runningAgents()
         .map((agent) => agent.agentId) ?? [],
+    summaryRunning: () => rotation.summaryRunning(),
+    abandonSummary: () => rotation.abandonSummary(),
     settleCrew: () =>
       settleArchivedCrewOf({
         deps: args.deps,
@@ -152,6 +156,7 @@ export const heldSessionWiringOf = (args: {
     record: args.record,
     childrenPause: () => args.crew()?.pauseAll(),
     childrenRunning: () => args.crew()?.runningCount() ?? 0,
+    abandonSummary: () => rotation.abandonSummary(),
     pendingHandoff: () => args.runtime()?.remoteCalls.handoff(),
     trace: () => args.runtime()?.trace,
   })
