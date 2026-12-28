@@ -2,8 +2,9 @@ import { describe, expect, it } from 'bun:test'
 
 import { EMPTY_PENDING, EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
 
+import type { LiveView } from '../src/live-view'
 import type { ControlSessionRow } from '../src/session-rows'
-import { type LiveView, statusOutputOf } from '../src/session-view-read'
+import { statusOutputOf } from '../src/session-status-output'
 
 const AT = '2026-11-26T10:00:00.000Z'
 
