@@ -4,6 +4,7 @@ import {
   withoutEarlierSummaries,
   type Event,
   type RecordEvent,
+  type SummaryRange,
 } from '@dltech/atlas-core'
 import { withCarriedRequest, writeSummary } from '@dltech/atlas-native-commands'
 
@@ -23,7 +24,7 @@ export type WriteSummaryArgs = {
   runtime: AutoSummaryRuntime
   record: AutoSummaryRecord
   loopEvents: readonly Event[]
-  range: { fromSeq: number; throughSeq: number }
+  range: SummaryRange
   target: RecordEvent
   window: number | null
   signal: AbortSignal
@@ -34,6 +35,7 @@ export async function writeAutoSummary(args: WriteSummaryArgs): Promise<string> 
     events: args.record.eventCache().windowEvents(),
     visibility: args.record.eventCache().hostState().visibility,
     throughSeq: args.range.throughSeq,
+    ...(args.range.carryReplySeq === undefined ? {} : { carryReplySeq: args.range.carryReplySeq }),
   })
   const transcript = transcriptForWindow({
     events: withoutEarlierSummaries(args.loopEvents),

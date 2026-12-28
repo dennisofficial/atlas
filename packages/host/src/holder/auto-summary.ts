@@ -196,20 +196,62 @@ export class AutoSummary {
     const record = this.args.record()
     const runtime = this.args.runtime()
     const settings = this.settings()
-    if (record === undefined || runtime === undefined || settings === undefined) return
+    if (record === undefined || runtime === undefined || settings === undefined) {
+      this.args.log?.info({
+        source: 'holder.summary',
+        message: 'the automatic summary could not start because its record or settings are missing',
+      })
+      return
+    }
     if (!(await this.ready())) return
     const records = record.eventCache().visibleRecords()
-    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq) return
+    if (this.doneAtSeq !== undefined && records.at(-1)?.seq === this.doneAtSeq) {
+      this.args.log?.info({
+        source: 'holder.summary',
+        message: 'the automatic summary already covers this record head',
+      })
+      return
+    }
     const window = splitWindowOf(records)
-    if (this.summarisedNewerThanSpoke(records)) return
-    if (window.points.length === 0) return
+    if (this.summarisedNewerThanWork(records)) {
+      this.args.log?.info({
+        source: 'holder.summary',
+        message: 'the automatic summary waits for work after the last summary',
+      })
+      return
+    }
+    if (window.points.length === 0) {
+      this.defer(
+        reading,
+        'the automatic summary found no split point, so it waits for the context to grow',
+      )
+      return
+    }
     const choice = await this.chooseSplit({ window, runtime })
-    if (choice === undefined) return
+    if (choice === undefined) {
+      this.defer(
+        reading,
+        'the automatic summary found no usable split, so it waits for the context to grow',
+      )
+      return
+    }
     const loopEvents = record.eventCache().visibleLoopEvents()
     const range = splitRangeOf({ events: loopEvents, window, splitSeq: choice.seq })
-    if (range === undefined) return
+    if (range === undefined) {
+      this.defer(
+        reading,
+        'the automatic summary found no range worth summarising, so it waits for the context to grow',
+      )
+      return
+    }
     const target = records.findLast((event) => event.seq <= range.throughSeq)
-    if (target === undefined) return
+    if (target === undefined) {
+      this.defer(
+        reading,
+        'the automatic summary found no target event in its range, so it waits for the context to grow',
+      )
+      return
+    }
     const threshold = summaryThresholdOf({ settings, window: reading.window }) ?? 0
     await summarySpan({
       trace: runtime.trace,
@@ -277,10 +319,17 @@ export class AutoSummary {
     return splitFloorOf(fresh) === args.window.floor && freshTarget?.id === args.target.id
   }
 
-  private summarisedNewerThanSpoke(records: readonly RecordEvent[]): boolean {
+  private summarisedNewerThanWork(records: readonly RecordEvent[]): boolean {
     const summary = records.findLast((event) => event.type === 'history-summarised')?.seq ?? 0
-    const reply = records.findLast((event) => event.type === 'assistant-said')?.seq ?? 0
-    return summary > reply
+    const work =
+      records.findLast((event) => event.type === 'assistant-said' || event.type === 'tool-called')
+        ?.seq ?? 0
+    return summary > work
+  }
+
+  private defer(reading: Reading, message: string): void {
+    this.failedAtTokens = reading.used ?? this.failedAtTokens
+    this.args.log?.info({ source: 'holder.summary', message })
   }
 
   private async chooseSplit(args: {
