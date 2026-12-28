@@ -6,6 +6,12 @@ const ISO_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'
 
 export type DigestViewScope = { tx: Tx; sessions: string }
 
+export const stateForDigestColumn = (args: { tx: Tx }) =>
+  args.tx.raw.sql`CASE WHEN v."digestAt" = v."updatedAt"
+    THEN coalesce(v."digestState", v."state") ELSE v."state" END`.returnsRow({
+    state: 'pg/text@1',
+  })
+
 export const scopeOfSessions = (args: {
   tx: Tx
   sessionIds: readonly string[]
@@ -36,7 +42,7 @@ export const threadsOfSessionsColumn = (args: DigestViewScope) =>
 export const viewsColumn = (args: DigestViewScope) =>
   args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'sessionId', v."sessionId", 'threadId', v."threadId", 'atSeq', v."atSeq",
-      'foldKey', v."foldKey", 'state', v."state")), '[]'::jsonb)::text
+      'foldKey', v."foldKey", 'state', ${stateForDigestColumn(args)})), '[]'::jsonb)::text
     FROM "public"."SessionView" v
     WHERE v."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) AS "views"`.returnsRow(
     { views: 'pg/text@1' },

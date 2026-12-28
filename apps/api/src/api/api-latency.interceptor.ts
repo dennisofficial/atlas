@@ -6,6 +6,7 @@ import { type Observable, catchError, tap, throwError } from 'rxjs'
 
 export const SLOW_REQUEST_MS = 1000
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
+const WHOLE_UUID = new RegExp(`^${UUID.source}$`, 'i')
 
 export type AuthenticatedRequest = Request & { user?: { id?: unknown } | null }
 
@@ -39,6 +40,12 @@ export const requestPathOf = (request: Pick<Request, 'path' | 'route'>): string 
   return (request.route?.path ?? raw).replace(UUID, ':id')
 }
 
+export const sessionIdOf = (input: unknown): string | undefined => {
+  if (typeof input !== 'object' || input === null) return undefined
+  const sessionId = Reflect.get(input, 'sessionId')
+  return typeof sessionId === 'string' && WHOLE_UUID.test(sessionId) ? sessionId : undefined
+}
+
 export const userIdOf = async (request: AuthenticatedRequest): Promise<string | undefined> => {
   const attached = request.user?.id
   if (typeof attached === 'string') return attached
@@ -59,11 +66,13 @@ export const captureApiRequest = async (args: {
   analytics: ProductAnalytics
   userIdOf?: ((request: AuthenticatedRequest) => Promise<string | undefined>) | undefined
   request: AuthenticatedRequest
+  input?: (() => Promise<unknown>) | undefined
   sample: ApiRequestSample
 }): Promise<void> => {
   try {
     const userId = await (args.userIdOf ?? userIdOf)(args.request)
     if (userId === undefined) return
+    const sessionId = sessionIdOf(await args.input?.().catch(() => undefined))
     args.analytics.capture({
       userId,
       event: 'api_request',
@@ -72,6 +81,7 @@ export const captureApiRequest = async (args: {
         duration_ms: args.sample.durationMs,
         status: args.sample.status,
         failed: args.sample.failed,
+        ...(sessionId === undefined ? {} : { session_id: sessionId }),
         ...errorPropertiesOf(args.sample.error),
       },
     })

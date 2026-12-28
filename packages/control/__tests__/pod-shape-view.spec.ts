@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ControlSessionRow } from '../src/session-rows'
-import { podStatusOf } from '../src/session-view-read'
+import { podStatusOf } from '../src/session-status-output'
 
 const rowOf = (overrides: Partial<ControlSessionRow>): ControlSessionRow => ({
   sessionId: 'session-1',
@@ -67,5 +67,9 @@ describe('the actual pod shape in the session view', () => {
     const pod = podStatusOf(rowOf({ podActualVcpus: 4, podActualMemoryGb: 32 }))
 
     expect(pod?.shape).toEqual({ vcpus: 4, memoryGb: 32 })
+    expect(podStatusOf(rowOf({ podActualVcpus: 8, podActualMemoryGb: 32 }))?.shape).toEqual({
+      vcpus: 8,
+      memoryGb: 32,
+    })
   })
 })

@@ -4,7 +4,9 @@ model SessionView {
   threadId  String
   atSeq     Int
   foldKey   String?
-  state     String
-  updatedAt TimestamptzJsDate(3)
+  state       String
+  digestState String?
+  updatedAt   TimestamptzJsDate(3)
+  digestAt    TimestamptzJsDate(3)?
   session   Session             @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 }
