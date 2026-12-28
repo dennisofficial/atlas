@@ -42,6 +42,12 @@ export const waitUntil = async (args: {
   throw new Error(`timed out waiting for ${args.what}`)
 }
 
+export enum EHandoffFault {
+  Drain = 'drain',
+  Kill = 'sigkill',
+  PodRestart = 'pod-restart',
+}
+
 export type HandoffScenario = {
   name: string
   /**
@@ -66,6 +72,8 @@ export type HandoffScenario = {
   }): Record<string, ScriptedModelStep[]>
   /** begins the work on host A, and waits until it is really in flight */
   start(ctx: HandoffContext): Promise<HostProcess>
+  /** runs once host A is gone and before host B starts */
+  hostGone?(args: { ctx: HandoffContext; fault: EHandoffFault }): Promise<void>
   /** runs once host B is up and before it claims: fault the pod link here so the takeover meets it down */
   beforeClaim?(ctx: HandoffContext, hostB: HostProcess): Promise<void>
   /** wakes a session that waits for the operator and wants no holder until then */
@@ -132,7 +140,12 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
       })
     }
 
-    const takeOver = async (ctx: HandoffContext): Promise<HostProcess> => {
+    const takeOver = async (args: {
+      ctx: HandoffContext
+      fault: EHandoffFault
+    }): Promise<HostProcess> => {
+      const { ctx } = args
+      await scenario.hostGone?.(args)
       await scenario.wake?.(ctx)
       const hostB = await ctx.rig.spawnHost({
         label: 'host-b',
@@ -187,14 +200,14 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
     }
 
     const ownFault = async (args: {
-      slug: string
+      fault: EHandoffFault.Drain | EHandoffFault.Kill
       apply(ctx: HandoffContext, hostA: HostProcess): Promise<void>
     }): Promise<void> =>
       withRig(async (rig, root) => {
-        const ctx = await fresh({ rig, root, slug: args.slug })
+        const ctx = await fresh({ rig, root, slug: args.fault })
         const hostA = await scenario.start(ctx)
         await args.apply(ctx, hostA)
-        const hostB = await takeOver(ctx)
+        const hostB = await takeOver({ ctx, fault: args.fault })
         try {
           await collectOnce(ctx)
         } catch (error: unknown) {
@@ -208,7 +221,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
       'survives host A draining cleanly mid-work',
       async () => {
         await ownFault({
-          slug: 'drain',
+          fault: EHandoffFault.Drain,
           apply: async (_ctx, hostA) => {
             hostA.kill('SIGTERM')
             await hostA.exited
@@ -222,7 +235,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
       'survives host A being SIGKILLed mid-work',
       async () => {
         await ownFault({
-          slug: 'sigkill',
+          fault: EHandoffFault.Kill,
           apply: async (_ctx, hostA) => {
             hostA.kill('SIGKILL')
             await hostA.exited
@@ -239,7 +252,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
           const ctx = await fresh({ rig, root, slug: 'restart' })
           const hostA = await scenario.start(ctx)
           await killAndRestartPod({ ctx, hostA })
-          const hostB = await takeOver(ctx)
+          const hostB = await takeOver({ ctx, fault: EHandoffFault.PodRestart })
           try {
             // give the new holder time to re-join the call and find it gone from the pod
             await sleep(1_000)
@@ -262,7 +275,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
           const hostA = await scenario.start(ctx)
           const before = await killAndRestartPod({ ctx, hostA })
           expect(ctx.daemon.bootId).not.toBe(before)
-          const hostB = await takeOver(ctx)
+          const hostB = await takeOver({ ctx, fault: EHandoffFault.PodRestart })
           try {
             await collectOnce(ctx)
           } catch (error: unknown) {

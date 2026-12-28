@@ -533,7 +533,9 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the turn runs at once: only a call into the pod
   (a tool, a resource load) waits on the workspace gate, so the first model call does not wait for the wake.
-  The turn end still waits for the wake, so the wake is recorded inside the turn it belongs to. A gate that
+  The turn end still waits for the wake, so the wake is recorded inside the turn it belongs to. A message
+  posted after the answer and before that turn end joins the same turn at once: the loop runs again for it
+  while the wake finishes (`WakePrompts`), so a slow wake never holds a later prompt. A gate that
   already failed when the turn starts runs no model call and ends the turn as failed at once. A wake that is
   still running after two seconds, on a session that prepared before, is recorded as
   `sandbox-wake-started{wakeId, provider, instanceId, wakeStartedAt, sleptForMs}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
