@@ -156,13 +156,22 @@ with no operator message in the band: Jev on turn starts scored 53% / 96% across
 harmful, and mixing in notices or steps made it worse. Across 255 rotations, operator messages alone
 left 126 with no split, turn starts added 33, notices 6 and steps 2.
 
+A point at a single tool call exists only as a fallback: it is unnumbered, stays out of the outline
+and the drop order, and Jev is never asked about it, so a long run of tool calls does not shrink the
+text of the real points. Jev is asked only about the points of the winning kind, never every band
+point.
+
 Jev, through the classifier role, answers two yes/no questions per point (start of new work, work
 before it settled) and the product picks the highest, ties to the point nearest 50%. Input is a
 budgeted outline of the whole window plus the point in full (last operator request, the reply just
-before, the message or notice, what the agent said next), in batches of 8. The provider caps a
-request at 64k tokens, so the outline is the only text shortened to fit. `SPLIT_TIMEOUT_MS` is 2 s;
-measured p95 for a whole split was 0.5 s. Classifier off, unavailable or failing: the point nearest
-50% of the highest kind present. A tool call is never split from its result.
+before, the message or notice, what the agent said next), in batches of 8, one retry per batch. The
+provider caps a request at 64k tokens, so the outline is the only text shortened to fit, and its
+50,000 characters are shared by the numbered points alone. `SPLIT_TIMEOUT_MS` is 2 s; measured p95
+for a whole split was 0.5 s. Classifier off, unavailable or failing: the point nearest 50% of the
+highest kind present. A tool call is never split from its result. The whole decision — which points
+to ask about, the state, the batches, the retry, the fallback with its reason — is
+`decideSplit` in `packages/core/src/compaction/split-decision.ts`, which the host and the replay
+script both call.
 
 ### What stays word for word
 
@@ -182,11 +191,16 @@ is shown the range without those summaries, so it never repeats one that stays i
 The session's own model writes the summary in the background while the agent keeps working; it lands
 between two steps (`ContextRelief.beforeStep`) or at a turn end. It never pauses the agent, except
 when the request the step is about to send is at 90% of the window, where that step waits for it and
-is then assembled again so the model sees the summary. One at a time per thread. Before the append
+is then assembled again so the model sees the summary. A Stop that has already fired skips that
+wait, and the wait's listener goes when the wait ends. One at a time per thread. Before the append
 the range is checked again: a rotation, another summary or a rewind that touched it drops the write,
 which is logged and retried once the context grows 5% of the window past the failure, at most 50k
-tokens. A successful summary is not repeated for the same record head, and below 90% waits for the
-same growth. A summary started at a turn end holds the idle release until it lands; a drain, a fence
+tokens. An empty answer counts as that failure. A reading that falls back below the threshold after
+a summary landed — the usual case, since the summary is what shrank it — clears both gates, so the
+next summary runs at the threshold again rather than one growth gap higher; a landed summary also
+clears the failure gate. A successful summary is not repeated for the same record head, and below
+90% waits for the same growth. The transcript budget counts 3 characters per token and leaves room
+for the carried request in front of it, so JSON-heavy ranges do not fail the summary on size. A summary started at a turn end holds the idle release until it lands; a drain, a fence
 or a lost lease abandons it without appending anything. Earlier summaries stay; the next covers the
 next chapter. The `history-summarised` event gains `auto: true`, and the row says it was automatic
 on web, mobile, Mac (the web UI) and the TUI.

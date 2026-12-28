@@ -231,11 +231,14 @@ only what it can rebuild or drop.
   `rotation-pending` event while sub-agents run, and the release of a pending rotation. A main
   thread rotates automatically only while its runtime's `rotation.autoRotateEnabled` is on.
 - `AutoSummary`: the background automatic summary. When `rotation.summary` is on and the request is
-  at or past its threshold (capped at 70% of the window), it picks a split in the core's
-  `splitWindowOf`/`scoredSplitOf` (the classifier answers `SummarySplit`, the fallback is the point
-  nearest the middle), writes the range with `writeSummary`, re-checks that the range still ends at
-  the same event, and appends one `history-summarised` with `auto: true`. One at a time. A failure
-  is logged and retried once the context grows 5% of the window past it, at most 50k tokens. It
+  at or past its threshold (capped at 70% of the window), it picks a split with the core's
+  `decideSplit` (the classifier answers `SummarySplit`, the fallback is the point nearest the middle
+  with the reason it fell back), writes the range with `writeSummary` in `summary-write.ts`,
+  re-checks that the range still ends at the same event, and appends one `history-summarised` with
+  `auto: true` through `append`'s `stillValid` check. One at a time. A failure, an empty answer
+  included, is logged and retried once the context grows 5% of the window past it, at most 50k
+  tokens; a reading back below the threshold clears both gates, so the next summary runs at the
+  threshold again. Sorting out the classifier's answer lives in `summary-split.ts`. It
   starts at `ContextRelief.beforeStep`, on the projected request the step will send (and waits there
   only at 90% of the window, then says so through `beforeStep`'s answer), or at a turn end. It never
   starts twice for the same record head. A summary running when the session would go idle holds the
