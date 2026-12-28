@@ -58,7 +58,7 @@ The values stay in Atlas Cloud with the server row. The agent sees the server's 
 
 ## Sign in to a hosted server
 
-A hosted server that uses OAuth shows **Sign in** on its row. Finish the sign-in in the browser, and the row then reads **Signed in** with a check mark. When the token expires, the row shows **Sign in again**.
+A hosted server that uses OAuth shows **Sign in** on its row. Finish the sign-in in the browser, and the row then reads **Signed in** with a check mark. When the token expires, Atlas renews it on its own if the server allows that. If it cannot, the row shows **Sign in again**.
 
 In a session, a server that needs a sign-in appears as a card in the transcript, and the agent can start the sign-in itself. In the terminal client, `/mcp` lists the servers and opens the browser for the one you pick.
 
@@ -79,6 +79,17 @@ You can also ask the agent to move a server between the project, its group and y
 ## Use the tools
 
 Start a task that needs the server. The agent calls its tools and the transcript shows each call. A call during an outage answers that the server is unreachable and to retry, so the agent can tell you rather than guess.
+
+### Tasks that keep running on the server
+
+Some HTTP servers answer a call with a task instead of a result, for example when a change waits for your approval on their website. The server must support the MCP Tasks extension.
+
+- The call ends at once and its row says **Running on the server**. The agent finishes its turn, and the sandbox can sleep.
+- The Details pane lists every open task under **MCP tasks**, with the time it has run and the server's latest message.
+- When the task ends, the transcript says so, and the agent continues with the result.
+- **Stop** ends the tracking at once. Atlas asks the server to cancel the task, but the server decides whether it does.
+
+Atlas follows a task for 7 days at most. A task that asks a question before it can finish is canceled, because Atlas cannot answer for you. Sub-agents, stdio servers and servers on your Mac do not use tasks: their calls wait for the result.
 
 <Callout type="tip">
 Keep a server at the broadest layer where it belongs. A ticket tracker is usually personal, while a browser that drives a project's dev server belongs to the project.

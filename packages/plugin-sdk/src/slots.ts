@@ -8,6 +8,7 @@ import type {
   EventBody,
   EventDraft,
   HookRegistrations,
+  JsonValue,
   PluginEventBody,
   PromptFragment,
   RecordBody,
@@ -127,6 +128,17 @@ export type PodMcpIcon = {
   darkEdge?: boolean | undefined
 }
 
+export type PodMcpTaskStart = {
+  threadId: string
+  toolCallId: string
+  server: string
+  serverUrl: string
+  tool: string
+  serverTaskId: string
+  discover?: JsonValue | undefined
+  pollIntervalMs: number
+}
+
 export type PodMcpControl = {
   token(args: { name: string; url: string }): Promise<McpToken>
   icon(args: {
@@ -141,6 +153,7 @@ export type PodMcpControl = {
     transport: PodMcpProxyTransport
     waitMs: number
   }): Promise<PodMcpProxyChannel>
+  task(args: PodMcpTaskStart): Promise<{ ok: true } | { ok: false; reason: string }>
 }
 
 export const EMPTY_MCP_CONTROL: PodMcpControl = {
@@ -150,6 +163,7 @@ export const EMPTY_MCP_CONTROL: PodMcpControl = {
   proxy: async () => {
     throw new MacOfflineError()
   },
+  task: async () => ({ ok: false, reason: 'this session cannot follow an MCP task' }),
 }
 
 export type PodControl = {

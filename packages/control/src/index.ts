@@ -30,6 +30,7 @@ export { LeaseConflictError, MainThreadOnlyKindError, UnknownThreadError } from 
 export { idleReleaseGuardOf } from './idle-guard'
 export type { IdleReleaseGuard } from './idle-guard'
 export { ControlStorePort, SeqConflictError } from './port'
+export type { McpTaskRow, McpTaskUpdate } from './mcp-task-port'
 export { ECheckpointRefusal } from './checkpoint-ops'
 export type { CheckpointWriteResult } from './checkpoint-ops'
 export type {

@@ -194,10 +194,13 @@ describe('bridge tools from a recorded snapshot', () => {
       caller: () => ({
         name: 'docs',
         call: async () => ({
-          content: [
-            { type: 'text', text: 'the artboard' },
-            { type: 'image', data: png, mimeType: 'image/png' },
-          ],
+          kind: 'result',
+          result: {
+            content: [
+              { type: 'text', text: 'the artboard' },
+              { type: 'image', data: png, mimeType: 'image/png' },
+            ],
+          },
         }),
       }),
     })

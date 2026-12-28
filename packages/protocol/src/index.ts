@@ -1,6 +1,7 @@
 export * from './frames'
 export * from './api'
 export * from './session-subscriptions'
+export * from './session-mcp-tasks'
 export * from './session-drafts'
 export * from './session-browser'
 export * from './files'

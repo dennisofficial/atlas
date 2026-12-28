@@ -117,6 +117,20 @@ const GITHUB_METHODS = [
   'deleteSubscriptionRowIfEndedBefore',
 ] as const
 
+const MCP_TASK_METHODS = [
+  'findOpenMcpTask',
+  'insertMcpTask',
+  'readMcpTask',
+  'readSessionMcpTasks',
+  'claimMcpTasks',
+  'updateMcpTask',
+  'endMcpTask',
+  'endSessionMcpTasks',
+  'releaseMcpTasks',
+  'requestMcpTaskCancel',
+  'nextMcpTaskPollAt',
+] as const
+
 const COORDINATION_METHODS = [
   'readLease',
   'readLeases',
@@ -173,6 +187,7 @@ type ControlTxMethod =
   | (typeof CONTENT_METHODS)[number]
   | (typeof CHECKPOINT_METHODS)[number]
   | (typeof GITHUB_METHODS)[number]
+  | (typeof MCP_TASK_METHODS)[number]
   | (typeof COORDINATION_METHODS)[number]
 
 describe('control port surface', () => {
@@ -205,6 +220,7 @@ describe('control port surface', () => {
       ...CONTENT_METHODS,
       ...CHECKPOINT_METHODS,
       ...GITHUB_METHODS,
+      ...MCP_TASK_METHODS,
       ...COORDINATION_METHODS,
     ]
     expect(new Set(all).size).toBe(all.length)

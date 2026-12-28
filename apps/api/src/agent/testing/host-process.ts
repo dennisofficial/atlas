@@ -41,6 +41,9 @@ import { JsonLog, testSource } from './rig-config'
 import { LogTracer } from './rig-tracer'
 import { rigPluginsOf } from './gated-tools'
 import { mcpConfigOfRig } from './rig-mcp-config'
+import { mcpControlPort, offlineMacLink } from '../config/mcp-control'
+import { mcpServerPort } from '../config/mcp-servers'
+import { McpTaskPoller } from '../mcp-tasks/poller'
 import { rigPodControlOf } from './rig-pod-control'
 import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
@@ -136,11 +139,16 @@ const main = async (): Promise<void> => {
   })
   const db = createDb(pool)
   const log = new JsonLog()
-  const composedPlugins = composedPluginsOf({
-    jinaApiKey: process.env.JINA_API_KEY,
+  const mcpEnv = {
     databaseUrl: requireEnv('DATABASE_URL'),
     secretsEncryptionKey: requireEnv('SECRETS_ENCRYPTION_KEY'),
-    ...mcpConfigOfRig(process.env.FAULT_MCP_SERVERS_FILE),
+  }
+  const mcpConfig =
+    mcpConfigOfRig(process.env.FAULT_MCP_SERVERS_FILE).mcpConfig ?? mcpServerPort(mcpEnv)
+  const composedPlugins = composedPluginsOf({
+    jinaApiKey: process.env.JINA_API_KEY,
+    ...mcpEnv,
+    mcpConfig,
   })
   const realPlane = new ControlPlane({
     store: new PostgresControlStore(db),
@@ -151,6 +159,15 @@ const main = async (): Promise<void> => {
   const hostViews = hostViewsOfComposed(composedPlugins)
   const fault = hostFaultOf(process.env.FAULT)
   const plane = faultedPlane({ plane: realPlane, fault, log })
+  const mcpControl = mcpControlPort({
+    env: {
+      ...mcpEnv,
+      publicUrl: process.env.ATLAS_API_ORIGIN ?? 'http://127.0.0.1:1',
+      trustedOrigins: [],
+    },
+    macLink: offlineMacLink,
+    plane,
+  })
   const liveFrames = createRedisLiveFrames({ url: requireEnv('REDIS_URL'), log })
   tapToolOutput(liveFrames)
   const podCalls = createRedisPodCallBus({ url: requireEnv('REDIS_URL'), log })
@@ -243,6 +260,7 @@ const main = async (): Promise<void> => {
     commandHandlers: nativeCommandHandlers,
     podCommands: [composedPlugins.pod.commands],
     control: rigPodControlOf({ db, plane }),
+    mcp: (sessionId) => mcpControl.of(sessionId),
     pluginViews: hostViews,
     foldVersion: hostFoldVersionOf(hostViews),
     controlHandlers: new Map([
@@ -258,6 +276,8 @@ const main = async (): Promise<void> => {
   })
   held = holder
   await holder.start()
+  const poller = new McpTaskPoller({ plane, config: mcpConfig, mcp: mcpControl, log })
+  poller.onApplicationBootstrap()
   if (process.env.NO_RING !== '1') {
     watch = startHostWatch({
       url: requireEnv('PRESENCE_DATABASE_URL'),
@@ -274,6 +294,7 @@ const main = async (): Promise<void> => {
     if (shuttingDown) process.exit(1)
     shuttingDown = true
     log.info({ source: 'host-process', message: 'draining' })
+    await poller.beforeApplicationShutdown()
     await holder.drain()
     await watch?.close()
     await pgPresence.close()

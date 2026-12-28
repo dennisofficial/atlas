@@ -9,6 +9,7 @@ import { jsonValueSchema } from '@dltech/atlas-core'
 import type { CheckpointTx } from '../checkpoint-port'
 import type { ContentTx } from '../content-port'
 import type { ControlTx } from '../port'
+import type { McpTaskTx } from '../mcp-task-port'
 import type { PullRequestTx } from '../pull-request-port'
 import type { SessionTx } from '../session-port'
 import type { SubscriptionTx } from '../subscription-port'
@@ -42,6 +43,7 @@ import { toLease } from './postgres-rows'
 import { sessionTxOf } from './postgres-session-tx'
 import { threadTxOf } from './postgres-thread-tx'
 import { pullRequestTxOf, subscriptionTxOf } from './postgres-tracking-tx'
+import { mcpTaskTxOf } from './postgres-mcp-task-tx'
 
 type CoordinationTx = Omit<
   ControlTx,
@@ -51,6 +53,7 @@ type CoordinationTx = Omit<
   | keyof CheckpointTx
   | keyof PullRequestTx
   | keyof SubscriptionTx
+  | keyof McpTaskTx
 >
 
 const leaseTxOf = (tx: Tx) =>
@@ -177,5 +180,6 @@ export const controlTxOf = (tx: Tx): ControlTx => ({
   ...checkpointTxOf(tx),
   ...pullRequestTxOf(tx),
   ...subscriptionTxOf(tx),
+  ...mcpTaskTxOf(tx),
   ...coordinationTxOf(tx),
 })

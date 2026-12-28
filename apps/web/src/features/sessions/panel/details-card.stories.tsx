@@ -20,7 +20,12 @@ import { panelValueOf } from '../data/panel-value'
 import { SessionPaneProvider } from './pane-value'
 
 const sessionId = 'f44fd175-c68e-4db3-a460-7d9648dd1040'
-const output = sessionViewOutputSchema.parse({ ...realSession, pluginViews, checkouts })
+const output = sessionViewOutputSchema.parse({
+  ...realSession,
+  pluginViews,
+  checkouts,
+  mcpTasks: [],
+})
 const view = sessionViewModelOf(output)
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: Infinity, enabled: false } },

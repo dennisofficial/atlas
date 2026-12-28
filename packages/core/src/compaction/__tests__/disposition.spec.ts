@@ -4,6 +4,7 @@ import { EAgentStatus } from '../../agents/status'
 import { ECompactionAnchor, EPrEventKind, EPrVerdict, type EventType } from '../../events/body'
 import { toCallId, toThreadId } from '../../events/ids'
 import { EExecutionLocation } from '../../execution/location'
+import { EMcpTaskOutcome } from '../../mcp/task'
 import { EOomScope } from '../../pod/pod-oom'
 import { EPodResizeNotice } from '../../pod/pod-resize-notice'
 import { EServiceStatus } from '../../services/status'
@@ -130,6 +131,16 @@ const SURVIVOR_MINIMAL = {
   },
   nudge: { type: 'nudge', text: 'wrap up soon', lifetimeSteps: 2 },
   'mcp-sign-in-granted': { type: 'mcp-sign-in-granted', server: 'docs' },
+  'mcp-task-ended': {
+    type: 'mcp-task-ended',
+    server: 'docs',
+    tool: 'search',
+    taskId: 'task-1',
+    toolCallId: 'call-1',
+    startedAt: '2026-12-01T10:00:00.000Z',
+    outcome: EMcpTaskOutcome.Completed,
+    text: 'found the page',
+  },
   'sandbox-setup-reported': {
     type: 'sandbox-setup-reported',
     text: 'installed the toolchain',

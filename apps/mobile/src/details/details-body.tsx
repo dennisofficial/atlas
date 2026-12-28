@@ -6,6 +6,7 @@ import { useRepoTracking } from '../sessions/use-repo-tracking'
 
 import { BackgroundSection } from './sections/background-section'
 import { ContextSection } from './sections/context-section'
+import { McpTasksSection } from './sections/mcp-tasks-section'
 import { CrewSection } from './sections/crew-section'
 import { PodSection } from './sections/pod-section'
 import { PullRequestsSection } from './sections/pull-requests-section'
@@ -55,6 +56,7 @@ export const DetailsBody = ({ sessionId, view, status, feed }: TDetailsBodyProps
       />
       <CrewSection sessionId={sessionId} rows={model.crewRows} roster={model.crew} />
       <BackgroundSection sessionId={sessionId} rows={model.shellRows} tails={feed.shellTails} />
+      <McpTasksSection sessionId={sessionId} rows={model.mcpTaskRows} />
     </>
   )
 }

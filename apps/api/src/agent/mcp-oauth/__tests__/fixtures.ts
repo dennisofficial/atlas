@@ -57,6 +57,7 @@ export const json = (
 export const discoveryFetch = (
   args: {
     scopes?: string[]
+    authServerScopes?: string[]
     resource?: string | null
     registration?: string | null
     protectedResource?: boolean
@@ -72,6 +73,7 @@ export const discoveryFetch = (
     authorization_endpoint: AUTHORIZE_ENDPOINT,
     token_endpoint: TOKEN_ENDPOINT,
     token_endpoint_auth_methods_supported: ['none'],
+    ...(args.authServerScopes === undefined ? {} : { scopes_supported: args.authServerScopes }),
     ...(args.metadataDocument === true ? { client_id_metadata_document_supported: true } : {}),
     ...(args.registration === null
       ? {}

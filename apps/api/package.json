@@ -105,6 +105,7 @@
     "@dltech/atlas-client": "workspace:*",
     "@dltech/atlas-daemon": "workspace:*",
     "@dltech/bun-test-shims": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
     "@nestjs/testing": "^12.2.0",
     "@trpc/client": "^11.19.0",
     "@types/bun": "latest",

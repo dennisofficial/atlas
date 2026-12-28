@@ -9,6 +9,7 @@ import type {
 } from '@dltech/atlas-core'
 
 import { runLabel, settled, type FilesChanged, type ToolRun } from '@dltech/atlas-tool-view'
+import type { EMcpTaskEndingTone } from './mcp-task-ended-line'
 
 export enum EAuthor {
   Operator = 'operator',
@@ -27,6 +28,7 @@ export enum EEntryKind {
   BackgroundShellMatched = 'background-shell-matched',
   BackgroundShellStillRunning = 'background-shell-still-running',
   ServiceEnded = 'service-ended',
+  McpTaskEnded = 'mcp-task-ended',
   PodOom = 'pod-oom',
   AgentEnded = 'agent-ended',
   AgentReported = 'agent-reported',
@@ -155,6 +157,20 @@ export type ServiceEndedEntry = {
   text: string
   serviceId: string
   output: string
+  failed: boolean
+}
+
+export type McpTaskEndedEntry = {
+  kind: EEntryKind.McpTaskEnded
+  author: EAuthor.Model
+  key: string
+  text: string
+  server: string
+  tool: string
+  toolCallId: string
+  tone: EMcpTaskEndingTone
+  output: string
+  opens: boolean
   failed: boolean
 }
 
@@ -364,6 +380,7 @@ export type TranscriptEntry =
   | BackgroundShellMatchedEntry
   | BackgroundShellStillRunningEntry
   | ServiceEndedEntry
+  | McpTaskEndedEntry
   | PodOomEntry
   | AgentEndedEntry
   | AgentReportedEntry

@@ -98,6 +98,7 @@ export const EVENT_RETENTION = {
   'model-fell-back': ERetention.None,
   nudge: ERetention.None,
   'mcp-sign-in-granted': ERetention.None,
+  'mcp-task-ended': ERetention.None,
   parked: ERetention.None,
   rotated: ERetention.None,
   'rotation-pending': ERetention.None,

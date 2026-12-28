@@ -1,5 +1,6 @@
 import {
   EEntryKind,
+  EMcpTaskEndingTone,
   EWakeRowAction,
   EWakeRowTone,
   type FilesChanged,
@@ -39,6 +40,13 @@ const WAKE_TONE: Record<EWakeRowTone, ENoticeTone> = {
   [EWakeRowTone.Ok]: ENoticeTone.Ok,
   [EWakeRowTone.Attention]: ENoticeTone.Attention,
   [EWakeRowTone.Failed]: ENoticeTone.Failed,
+}
+
+const MCP_TASK_TONE: Record<EMcpTaskEndingTone, ENoticeTone> = {
+  [EMcpTaskEndingTone.Ok]: ENoticeTone.Ok,
+  [EMcpTaskEndingTone.Failed]: ENoticeTone.Failed,
+  [EMcpTaskEndingTone.Attention]: ENoticeTone.Attention,
+  [EMcpTaskEndingTone.Quiet]: ENoticeTone.Quiet,
 }
 
 const NO_POD: PodStartFacts = {
@@ -122,6 +130,12 @@ export function noticeFieldsOf(args: {
       }
     case EEntryKind.ServiceEnded:
       return { title: entry.text, body: entry.output, tone: toneOfFailed(entry.failed) }
+    case EEntryKind.McpTaskEnded:
+      return {
+        title: entry.text,
+        body: entry.opens ? entry.output : '',
+        tone: MCP_TASK_TONE[entry.tone],
+      }
     case EEntryKind.BackgroundShellAwaitingInput:
       return { title: entry.text, body: entry.output, tone: ENoticeTone.Failed }
     case EEntryKind.BackgroundShellMatched:

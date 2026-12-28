@@ -11,6 +11,7 @@ import { EAgentRestart } from '../../../agents/restart'
 import { EAgentStart } from '../../../agents/start'
 import { EAgentStatus } from '../../../agents/status'
 import { EExecutionLocation } from '../../../execution/location'
+import { EMcpTaskEndReason, EMcpTaskOutcome } from '../../../mcp/task'
 import { EPodResizeNotice } from '../../../pod/pod-resize-notice'
 import { EOomScope } from '../../../pod/pod-oom'
 import { EResumePoint } from '../../resume-point'
@@ -41,6 +42,17 @@ export const SAMPLES_A = {
   },
   nudge: { type: 'nudge', text: 'keep going', lifetimeSteps: 3 },
   'mcp-sign-in-granted': { type: 'mcp-sign-in-granted', server: 'docs' },
+  'mcp-task-ended': {
+    type: 'mcp-task-ended',
+    server: 'docs',
+    tool: 'search',
+    taskId: 'task-1',
+    toolCallId: CALL,
+    startedAt: '2026-12-01T10:00:00.000Z',
+    outcome: EMcpTaskOutcome.Completed,
+    reason: EMcpTaskEndReason.Answered,
+    text: 'found the page',
+  },
   'sandbox-setup-reported': { type: 'sandbox-setup-reported', text: 'installed', failed: false },
   'session-archived': { type: 'session-archived', bySessionId: 'ses_2', byTitle: 'the parser' },
   'pod-ran-out-of-memory': {

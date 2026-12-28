@@ -21,6 +21,7 @@ export const VIEW_FIXTURE: SessionViewOutput = {
   checkouts: { repos: [], primary: null },
   pullRequests: [],
   subscriptions: [],
+  mcpTasks: [],
   pluginViews: {},
   compute: { costUsd: null, running: false, tick: null },
 }

@@ -177,6 +177,7 @@ export type ToolInvocation = {
   input: unknown
   signal: AbortSignal
   idempotencyKey: string
+  callId?: CallId | undefined
   projectDirectory: string
   homeDirectory?: string | undefined
   activeWorktree?: ActiveWorktree | undefined

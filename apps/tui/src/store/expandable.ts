@@ -16,6 +16,7 @@ export function isExpandable(entry: TranscriptEntry): boolean {
     return entry.output.trimEnd().length > 0
   }
   if (entry.kind === EEntryKind.ServiceEnded) return entry.output.trimEnd().length > 0
+  if (entry.kind === EEntryKind.McpTaskEnded) return entry.opens
   if (entry.kind === EEntryKind.AgentEnded) return entry.report.trim().length > 0
   if (entry.kind === EEntryKind.AgentReported) return entry.report.trim().length > 0
   if (entry.kind === EEntryKind.PrEvent) return entry.body.trim().length > 0

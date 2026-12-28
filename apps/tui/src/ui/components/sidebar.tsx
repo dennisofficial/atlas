@@ -8,6 +8,7 @@ import { collapseHome, compactPath } from '../paths'
 import { theme } from '../theme'
 import type { ServiceRow } from '../services-model'
 import type { ShellSnapshot } from '../shells-model'
+import type { McpTaskView } from '../mcp-tasks-model'
 
 import type { SidebarModel } from '../../store'
 import type { SidebarCrewFold } from '../../store/subagent-row'
@@ -23,6 +24,7 @@ import { HeadSection } from './sidebar/head'
 import type { NamingState } from './naming-line'
 import { ServicesSection } from './sidebar/services'
 import { ShellsSection } from './sidebar/shells'
+import { McpTasksSection } from './sidebar/mcp-tasks'
 import { TodoSection } from './sidebar/todo'
 import { useRelaxedThumb } from '../scrollbar-thumb'
 
@@ -110,6 +112,9 @@ function DerivedSidebar(props: {
   services?: readonly ServiceRow[]
   serviceNow?: number
   serviceFold?: SidebarCrewFold
+  tasks?: readonly McpTaskView[]
+  taskNow?: number
+  onStopTask?: (taskId: string) => void
   onOpenShell?: (shellId: string) => void
   onOpenService?: (key: string) => void
   context?: Omit<ContextSectionProps, 'cells'>
@@ -177,6 +182,12 @@ function DerivedSidebar(props: {
               cells={cells}
               fold={props.shellFold}
               {...(props.onOpenShell === undefined ? {} : { onOpen: props.onOpenShell })}
+            />
+            <McpTasksSection
+              rows={props.tasks ?? []}
+              now={props.taskNow ?? Date.now()}
+              cells={cells}
+              onStop={props.onStopTask}
             />
             <ServicesSection
               rows={props.services ?? []}

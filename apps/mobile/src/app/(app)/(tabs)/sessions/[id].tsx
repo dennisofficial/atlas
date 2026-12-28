@@ -32,6 +32,7 @@ import { RunFailureCard } from '../../../../thread/components/run-failure-card'
 import { StartFailedCard } from '../../../../thread/components/start-failed-card'
 import { SessionSkeleton } from '../../../../thread/components/session-skeleton'
 import { McpIconsProvider } from '../../../../thread/components/mcp-icons'
+import { OpenTaskCallIdsProvider } from '../../../../thread/components/open-task-calls'
 import { Transcript } from '../../../../thread/components/transcript'
 import { selectedSessionStore } from '../../../../sessions/selected-session'
 import { SessionBanners } from '../../../../thread/session/session-banner'
@@ -43,6 +44,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SpeechPillDock } from '../../../../thread/speech/speech-pill-dock'
 import { SpeechProvider } from '../../../../thread/speech/speech-provider'
 import type { SpawnItem } from '@dltech/atlas-client/transcript'
+import { openTaskCallIdsOf } from '@dltech/atlas-tool-view'
 import type { ThreadRow } from '../../../../thread/rows'
 
 const NO_ROWS: readonly ThreadRow[] = []
@@ -75,6 +77,10 @@ export default function SessionScreen() {
     keyboardInset,
     safeBottom: insets.bottom,
   })
+  const openTaskCallIds = useMemo(
+    () => openTaskCallIdsOf(session.view?.mcpTasks ?? []),
+    [session.view?.mcpTasks],
+  )
   const transcriptRows = useMemo(
     () => [...session.rows, ...session.stagedRows],
     [session.rows, session.stagedRows],
@@ -131,32 +137,34 @@ export default function SessionScreen() {
             sandboxRemoved={session.header.sandboxRemoved}
           />
           <McpIconsProvider icons={session.mcpIcons}>
-            <Transcript
-              rows={session.loaded ? transcriptRows : NO_ROWS}
-              answerIds={session.answerIds}
-              docked={session.loaded ? session.docked : NO_DOCKED}
-              shells={session.loaded ? session.shells : undefined}
-              working={session.loaded && session.turnRunning}
-              waking={session.loaded && session.waking}
-              placeholder={placeholder}
-              now={session.now}
-              boot={session.loaded ? session.boot : null}
-              onRetryBoot={() => void session.retry()}
-              threadId={id}
-              sessionId={id}
-              onLoadOlder={session.loadOlder}
-              agentLinks={session.agentLinks}
-              sessionNameOf={session.sessionNameOf}
-              onOpenAgent={handleOpenAgent}
-              bottomInset={bottomInset}
-              queued={session.loaded && banner.knownActive ? queuedTurns : undefined}
-              messageActions={banner.knownActive ? session.messageActions : undefined}
-              resume={banner.knownActive ? session.resume : undefined}
-              workHint={session.workHint}
-              marks={session.rail.marks}
-              onRevealMark={session.rail.revealMark}
-              onRetryWake={banner.knownActive ? retryWake : undefined}
-            />
+            <OpenTaskCallIdsProvider ids={openTaskCallIds}>
+              <Transcript
+                rows={session.loaded ? transcriptRows : NO_ROWS}
+                answerIds={session.answerIds}
+                docked={session.loaded ? session.docked : NO_DOCKED}
+                shells={session.loaded ? session.shells : undefined}
+                working={session.loaded && session.turnRunning}
+                waking={session.loaded && session.waking}
+                placeholder={placeholder}
+                now={session.now}
+                boot={session.loaded ? session.boot : null}
+                onRetryBoot={() => void session.retry()}
+                threadId={id}
+                sessionId={id}
+                onLoadOlder={session.loadOlder}
+                agentLinks={session.agentLinks}
+                sessionNameOf={session.sessionNameOf}
+                onOpenAgent={handleOpenAgent}
+                bottomInset={bottomInset}
+                queued={session.loaded && banner.knownActive ? queuedTurns : undefined}
+                messageActions={banner.knownActive ? session.messageActions : undefined}
+                resume={banner.knownActive ? session.resume : undefined}
+                workHint={session.workHint}
+                marks={session.rail.marks}
+                onRevealMark={session.rail.revealMark}
+                onRetryWake={banner.knownActive ? retryWake : undefined}
+              />
+            </OpenTaskCallIdsProvider>
           </McpIconsProvider>
           {session.loaded && banner.knownActive ? (
             <KeyboardDock overlay>

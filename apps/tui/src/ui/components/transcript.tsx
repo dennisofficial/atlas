@@ -79,6 +79,7 @@ function DerivedTranscript(props: {
   docked?: readonly SpawnItem[]
   landedIds?: ReadonlySet<string>
   shells?: ShellCards
+  openTaskCallIds?: ReadonlySet<string>
   onOpenAgent?: (agentId: string) => void
 }): React.ReactNode {
   useAppearance()
@@ -233,6 +234,7 @@ function DerivedTranscript(props: {
     now: props.now,
     ...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent }),
     ...(props.podStart === undefined ? {} : { podStart: props.podStart }),
+    ...(props.openTaskCallIds === undefined ? {} : { openTaskCallIds: props.openTaskCallIds }),
     faded: props.disconnected === true || props.stale === true,
     turnSummaries,
   })

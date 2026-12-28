@@ -351,6 +351,15 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `mcpServerTitleOf(name)`: the display name of an MCP server, shared by every surface. A known server gets its brand spelling (`posthog` gives `PostHog`, `wispr-flow` gives `Wispr Flow`), matched without case and without a `-mcp` or `_mcp` suffix. Any other name is title-cased word by word, split on `-`, `_` and spaces. Show it where a reader meets a server. Keep the raw name for keys, icon lookups and actions.
 
+### Follow an MCP task
+
+- `EMcpTaskStatus` (`working`, `input_required`, `completed`, `cancelled`, `failed`), `EMcpTaskOutcome` (`completed`, `failed`, `cancelled`, `stopped`, `unknown`) and `EMcpTaskEndReason` (`answered`, `input-required`, `unknown`, `expired`, `server-gone`): the states a server-side task and its ending take.
+- `decideMcpTaskCheck({ task, nowMs, startedAtMs, unknownSinceMs, server })`: the one decision after a poll — wait with a cadence and a status message, or end with an outcome and a reason. `McpTaskCheck` is `{ kind: 'wait' }` or `{ kind: 'end' }`.
+- `mcpTaskPollIntervalOf(ms)`, `MCP_TASK_POLL_MIN_MS` (1 s), `MCP_TASK_POLL_MAX_MS` (30 s), `MCP_TASK_POLL_DEFAULT_MS` (2 s), `MCP_TASK_POLL_BACKOFF_MS` (30 s), `MCP_TASK_UNKNOWN_GRACE_MS` (5 min) and `MCP_TASK_MAX_OPEN_MS` (7 days): the cadence and the limits.
+- `mcpTaskAnswerSchema`, `McpTaskAnswer`: one `tasks/get` answer, with `taskId`, `status`, an optional `statusMessage`, `pollIntervalMs`, `result`, `error` and `inputRequests`.
+- `mcpTaskServerTextOf({ answer, resultText })`: the text the server itself supplied when a task ends — its result, or its error message. Atlas's own wording for each ending lives in `mcpTaskEndedBlock`.
+- The `mcp-task-ended` event body: `{ server, tool, taskId, toolCallId, startedAt, outcome, reason?, text }`, where `text` is server-supplied only and may be empty. `mcpTaskEndedBlock` renders Atlas's notice as a system notice in its own lane and puts only the server's text in an untrusted envelope for `mcp:<server>`.
+
 ### Read a reply aloud
 
 - `splitSentences(text)`: the sentences of one block of display text. It keeps abbreviations, decimals, versions and file names whole, and splits a piece over 280 characters.

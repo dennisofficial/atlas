@@ -164,8 +164,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   its optional `power`.
 - `sessionCreateInputSchema`, `sessionPostInputSchema`, `sessionEventsInputSchema`,
   `sessionEventsOutputSchema`: create a session, post a message and read its events.
-- `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts
-  and linked pull requests of one session.
+- `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts,
+  linked pull requests, subscriptions and open MCP tasks (`mcpTasks`) of one session.
+- `sessionMcpTaskSchema` and `SessionMcpTask`: one open MCP task as the view carries it — `id`, `threadId`, `toolCallId`, `server`, `tool`, `status`, an optional `statusMessage` and `startedAt`.
+- `sessionStopMcpTaskInputSchema`, `sessionStopMcpTaskOutputSchema`: stop one open task of a session and answer whether it stopped.
 - `promptMarkSchema`, `sessionPromptsOutputSchema`: the visible operator messages of a thread as the
   `prompts` part of a stream view, which travels on its own so the marks are not resent with every
   context meter change.
@@ -224,7 +226,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `tailViewVersion` still parses and never opens a tail.
 - `STREAM_PROTOCOL_VERSION`, `STREAM_PROMPTS_VERSION` (4), `STREAM_MAX_CLIENT_FRAME_BYTES`,
   `STREAM_TAIL_EVENTS`: the limits. A server sends the `prompts` view only to a client that declares
-  `STREAM_PROMPTS_VERSION` or a higher version.
+  `STREAM_PROMPTS_VERSION` or a higher version, and `mcpTasks` on the `session` view only from
+  `STREAM_MCP_TASKS_VERSION` (5), because an older client refuses a view with an unknown field.
 - `EStreamClose`, `EStreamErrorCode`, `EStreamSurface`: the close reason, error and surface. An
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored
   position at the head of the thread. A client resumes from `cursor` or `head`, not from a hash of

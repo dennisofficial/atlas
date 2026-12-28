@@ -28,6 +28,8 @@ import type {
   SessionRetryInput,
   SessionRetryOutput,
   SessionStopInput,
+  SessionStopMcpTaskInput,
+  SessionStopMcpTaskOutput,
   SessionStopOutput,
   SessionSubscribeInput,
   SessionSubscribeOutput,
@@ -125,6 +127,7 @@ export type SessionApi = SessionMcpOauthApi &
     archive(input: SessionArchiveInput): Promise<SessionArchiveOutput>
     withdraw(input: SessionWithdrawInput): Promise<SessionWithdrawOutput>
     stop(input: SessionStopInput): Promise<SessionStopOutput>
+    stopMcpTask(input: SessionStopMcpTaskInput): Promise<SessionStopMcpTaskOutput>
     retry(input: SessionRetryInput): Promise<SessionRetryOutput>
     wakePod(input: SessionWakeInput): Promise<SessionWakeOutput>
     answerOperator(input: OperatorAnswerBody): Promise<void>
@@ -189,6 +192,7 @@ export const sessionApiOf = (args: {
     archive: (input) => guarded(() => args.api.sessions.archive.mutate(input)),
     withdraw: (input) => guarded(() => args.api.sessions.withdraw.mutate(input)),
     stop: (input) => guarded(() => args.api.sessions.stop.mutate(input)),
+    stopMcpTask: (input) => guarded(() => args.api.sessions.stopMcpTask.mutate(input)),
     retry: (input) => guarded(() => args.api.sessions.retry.mutate(input)),
     wakePod: (input) => guarded(() => args.api.sessions.wakePod.mutate(input)),
     answerOperator: (input) =>

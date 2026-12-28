@@ -3,6 +3,7 @@ import { callKindOf } from '../tools/call-kind'
 import { classify } from '../tools/classify'
 import { imageOf } from '../tools/images'
 import { EDetail } from '../tools/kinds'
+import { isOpenTaskCall } from '../tools/mcp'
 import {
   commandLines,
   detailOf,
@@ -111,11 +112,19 @@ const approvalOf = (call: ToolCallInput): ToolApproval | undefined =>
       }
     : undefined
 
-export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolView {
+export function toolViewOf(args: {
+  call: ToolCallInput
+  cwd?: string
+  openTaskCallIds?: ReadonlySet<string> | undefined
+}): ToolView {
   const { call } = args
   const cwd = (call.cwd ?? '') === '' ? (args.cwd ?? '') : (call.cwd ?? '')
   const reading = classify({ call, cwd })
   const elapsedMs = elapsedOf(call)
+  const serverTask = isOpenTaskCall({
+    callId: call.callId,
+    openTaskCallIds: args.openTaskCallIds,
+  })
 
   return {
     callId: call.callId,
@@ -137,6 +146,7 @@ export function toolViewOf(args: { call: ToolCallInput; cwd?: string }): ToolVie
     approval: approvalOf(call),
     elapsedMs,
     live: !settled(call),
+    ...(serverTask ? { serverTask: true as const } : {}),
     ...(call.waiting === true ? { waiting: true } : {}),
   }
 }

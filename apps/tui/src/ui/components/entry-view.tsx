@@ -1,6 +1,7 @@
 import React from 'react'
 
 import type { WorkSegmentSummary } from '@dltech/atlas-client/transcript'
+import { EMcpTaskEndingTone } from '@dltech/atlas-client/transcript'
 
 import { EEntryKind, type TranscriptEntry } from '../../store'
 import type { PodStartSignal } from '../pod-start-signal'
@@ -55,6 +56,7 @@ function DerivedEntryView(props: {
   mark?: EMark
   latestWake?: boolean
   podStart?: PodStartSignal
+  openTaskCallIds?: ReadonlySet<string>
   turnSummary?: WorkSegmentSummary | undefined
   onBeginSignIn?: React.ComponentProps<typeof SignInCard>['onBegin']
 }): React.ReactNode {
@@ -97,6 +99,9 @@ function DerivedEntryView(props: {
           {...(props.continues === undefined ? {} : { continues: props.continues })}
           {...(props.mark === undefined ? {} : { mark: props.mark })}
           {...(props.opened === undefined ? {} : { opened: props.opened })}
+          {...(props.openTaskCallIds === undefined
+            ? {}
+            : { openTaskCallIds: props.openTaskCallIds })}
           active={!entry.interrupted}
           trailing={props.trailing === true}
           {...(onToggle ? { onToggle } : {})}
@@ -166,6 +171,21 @@ function DerivedEntryView(props: {
           width={props.width}
           openHint={SHELL_OUTPUT_HINT}
           silentNote={PRINTED_NOTHING}
+          expanded={props.expanded ?? false}
+          {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
+        />
+      )
+
+    case EEntryKind.McpTaskEnded:
+      return (
+        <NoticeBlock
+          text={entry.text}
+          body={entry.output}
+          failed={entry.tone === EMcpTaskEndingTone.Failed}
+          quiet={entry.tone === EMcpTaskEndingTone.Quiet}
+          attention={entry.tone === EMcpTaskEndingTone.Attention}
+          width={props.width}
+          openHint={SHELL_OUTPUT_HINT}
           expanded={props.expanded ?? false}
           {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
         />
