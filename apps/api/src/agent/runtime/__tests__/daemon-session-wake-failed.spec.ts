@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { SandboxUnavailableError } from '@dltech/atlas-host'
+import { SandboxUnavailableError } from '@dltech/atlas-core'
 import { EWakeFailure, EWakeStage, WakeFailedError } from '@dltech/atlas-pods/sandbox/wake-failure'
 
 import type { WakeFailure } from '../daemon-session'

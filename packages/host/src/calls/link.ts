@@ -1,8 +1,8 @@
-import { messageOf } from '@dltech/atlas-core'
+import { messageOf, SandboxUnavailableError } from '@dltech/atlas-core'
 import { daemonFrameSchema, type DaemonFrame, type HostFrame } from '@dltech/atlas-protocol'
 import type { LogPort } from '@dltech/atlas-observability'
 
-import { ProtocolViolationError, SandboxUnavailableError } from './errors'
+import { ProtocolViolationError } from './errors'
 import { ExecDelivery } from './exec-delivery'
 import type { DaemonConnector, DaemonSocket } from './socket'
 import type { CallTimers } from './remote-calls'

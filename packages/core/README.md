@@ -239,6 +239,15 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `workspaceDirectoryOf({ remoteUrl })`: the clone directory of a project. A project with no
   repository gets `NO_REPO_WORKSPACE_PATH`.
 
+### Report a sandbox that does not answer
+
+- `SandboxUnavailableError`, `SANDBOX_UNREACHABLE_GUIDANCE`: the failure of a sandbox call that never
+  ran. Its message gives the reason and tells the model to end its turn. `wakeFailure`
+  (`SandboxWakeFailure`) names why the wake failed (`provider`, `deadline` or `error`), with the
+  provider's own message.
+- `sandboxWakeFailureOf(error)`: the `wakeFailure` of an unknown error, or `undefined`.
+- `DAEMON_READY_DEADLINE_MS` (2 minutes): how long the daemon of a running pod may take to answer.
+
 ### Refresh a stored sandbox status
 
 - `sandboxStatusIsStale({ sandboxStatus, sandboxStatusAt, wakeRequested, now })`,

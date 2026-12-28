@@ -1,5 +1,6 @@
 import {
   messageOf,
+  SandboxUnavailableError,
   toolTakesClause,
   type CallId,
   type EventDraft,
@@ -10,11 +11,6 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { DispatchableCall } from './dispatch'
 import type { LogPort } from '@dltech/atlas-observability'
-
-const SANDBOX_UNAVAILABLE_NAME = 'SandboxUnavailableError'
-
-const isSandboxUnavailable = (error: unknown): boolean =>
-  error instanceof Error && error.name === SANDBOX_UNAVAILABLE_NAME
 
 const MAX_REPORTED_ISSUES = 3
 
@@ -47,7 +43,7 @@ export async function markDispatchStarted(args: {
       data: { tool: args.call.name },
       ...logFieldsOf({ error }),
     })
-    if (isSandboxUnavailable(error)) return message
+    if (error instanceof SandboxUnavailableError) return message
     return `the dispatch marker for ${args.call.name} did not persist, so the call was not run: ${message}`
   }
 }

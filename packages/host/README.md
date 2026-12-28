@@ -117,7 +117,7 @@ only what it can rebuild or drop.
 ### Call the daemon
 
 - `RemoteCalls`: the client of the daemon link. `open`, `ready`, `linked`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `handoff`, `bootId`, `close`. An `invoke` made outside a tool scope acks itself once its caller has the result, failed results included, because nothing can resume such a call; a caller that acks on its own passes `callerAcks`. A call inside a tool scope, and a call handed off, keep their record. Each `on*` method returns an unsubscribe function. `onEvent` hands each `EventFrame` to its listener, `onReady` gets the `RemoteHello` that opens the link, `onScopeCancelled` gets a `ScopeCancelled`, and `onClose` gets the `RemoteCloseReason`.
-- `ready()` waits for the link the wake promised under `DAEMON_READY_DEADLINE_MS` (2 minutes), the
+- `ready()` waits for the link the wake promised under core's `DAEMON_READY_DEADLINE_MS` (2 minutes), the
   same bound the pod's daemon has in `@dltech/atlas-pods`, and rejects with `ReadyTimeoutError`. A call
   made while the link is down waits `READY_TIMEOUT_MS` (60 s) instead.
 - `WorkspaceGate` (`result` is the current attempt; `markPodUp()` and `waitForPod(signal)`, answering `EPodWait`, split the pod being reachable from the whole prepare), `EPodWait`, `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
@@ -228,10 +228,8 @@ only what it can rebuild or drop.
 ### Drain and fail
 
 - `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. `DRAIN_HANDOFF_BUDGET_MS` bounds the whole clean-up of the hand-off, so it does not shrink with the 1 s model grace. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
-- `SandboxUnavailableError`, `SANDBOX_UNREACHABLE_GUIDANCE`, `ReadyTimeoutError`, `FencedError`,
-  `OpMismatchError`, `ProtocolViolationError`: the failures of a lost, fenced or broken sandbox.
-  `SandboxUnavailableError.wakeFailure` names why a wake failed (`provider`, `deadline` or `error`)
-  with the provider's own message, and `sandboxWakeFailureOf(error)` reads it off an unknown error.
+- `ReadyTimeoutError`, `FencedError`, `OpMismatchError`, `ProtocolViolationError`: the failures of a
+  slow, fenced or broken daemon link. `SandboxUnavailableError` lives in `@dltech/atlas-core`.
 - `isReadOnlyOp(op)`: whether an op reads only, so a retry is safe.
 
 ### Test a host

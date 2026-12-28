@@ -1,3 +1,4 @@
+import { DAEMON_READY_DEADLINE_MS } from '@dltech/atlas-core'
 import type { LogPort } from '@dltech/atlas-observability'
 import type { CallResult } from '@dltech/atlas-protocol'
 
@@ -9,7 +10,7 @@ import { scopeDispatchedBootId } from './call-scope'
 import { FencedError, ProtocolViolationError } from './errors'
 import { handleHello } from './hello-reply'
 import { DaemonLink } from './link'
-import { DAEMON_READY_DEADLINE_MS, READY_TIMEOUT_MS, withReadyDeadline } from './ready-deadline'
+import { READY_TIMEOUT_MS, withReadyDeadline } from './ready-deadline'
 import { ReadyGate, type ReadyReply } from './ready-gate'
 import {
   handedOffResult,

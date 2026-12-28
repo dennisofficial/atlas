@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
+import { SandboxUnavailableError } from '@dltech/atlas-core'
 import { ECallFailure, ECallStatus, EExecOutcome } from '@dltech/atlas-protocol'
 
-import { FencedError, SandboxUnavailableError } from '..'
+import { FencedError } from '..'
 import { openCalls, uniqueKey, type RemoteCallsTarget } from './remote-calls-support'
 
 type Fence = { onFenced(): void; count(): number }

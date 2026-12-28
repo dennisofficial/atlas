@@ -1,13 +1,12 @@
 import { EEffort } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
-import { toThreadId } from '@dltech/atlas-core'
-import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import {
   SANDBOX_UNREACHABLE_GUIDANCE,
   SandboxUnavailableError,
-  systemTimers,
-  type HostTimers,
-} from '@dltech/atlas-host'
+  toThreadId,
+} from '@dltech/atlas-core'
+import { ScriptedModel } from '@dltech/atlas-agent/testing'
+import { systemTimers, type HostTimers } from '@dltech/atlas-host'
 
 import type { AgentHostConfig, ConfigSource } from '../../config/agent-host-config'
 import {
