@@ -64,16 +64,27 @@ const spillPrompts = (prompts: HostState['turn']['prompts']) =>
     isSeqRef(prompt) || sizeOf(prompt) <= INLINE_VALUE_BYTES ? prompt : seqRefOf(prompt.seq),
   )
 
+const spillCarried = (prompts: HostState['turn']['rotationPrompts']) =>
+  prompts.map((prompt) =>
+    isSeqRef(prompt) || sizeOf(prompt) <= INLINE_VALUE_BYTES ? prompt : seqRefOf(prompt.seq),
+  )
+
 export const spillHostState = (state: HostState): HostState => ({
   ...state,
   turn: {
     ...state.turn,
     prompts: spillPrompts(state.turn.prompts),
-    rotationPrompts: spillPrompts(state.turn.rotationPrompts),
+    rotationPrompts: spillCarried(state.turn.rotationPrompts),
     lastOperatorPrompt:
       state.turn.lastOperatorPrompt === undefined
         ? undefined
         : spillPrompts([state.turn.lastOperatorPrompt])[0],
+    lastReply:
+      state.turn.lastReply === undefined ? undefined : spillCarried([state.turn.lastReply])[0],
+    lastReplyBeforePrompt:
+      state.turn.lastReplyBeforePrompt === undefined
+        ? undefined
+        : spillCarried([state.turn.lastReplyBeforePrompt])[0],
   },
   loop: spillLoop(state.loop),
   pending: spillPending(state.pending),

@@ -1,4 +1,4 @@
-import type { TurnFold } from './checkpoint/folds/f05-turn'
+import type { CarriedMessage, TurnFold } from './checkpoint/folds/f05-turn'
 import { isSeqRef } from './checkpoint/types'
 import type { Event, EventOfType } from '../events/envelope'
 import type { EventId } from '../events/ids'
@@ -21,42 +21,61 @@ export function projectedEvents(events: readonly Event[]): readonly Event[] {
 export type RotationProjection = {
   events: readonly Event[]
   rotationPromptIds?: ReadonlySet<EventId>
+  rotationCarriedIds?: ReadonlySet<EventId>
 }
 
-const sourceOf = (args: { events: readonly Event[]; prompt: EventOfType<'user-said'> }): Event =>
-  args.events.find(
-    (event): event is EventOfType<'user-said'> =>
-      event.type === 'user-said' && event.seq === args.prompt.seq,
-  ) ?? args.prompt
+const sourceOf = (args: {
+  events: readonly Event[]
+  prompt: CarriedMessage
+}): Event | undefined => {
+  if (isSeqRef(args.prompt)) return undefined
+  const prompt = args.prompt
+  return (
+    args.events.find((event) => event.type === prompt.type && event.seq === prompt.seq) ?? prompt
+  )
+}
 
 const saidText = (event: EventOfType<'assistant-said'>): string =>
   event.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
 
-const answeredReplyOf = (args: {
+const textOnly = (event: EventOfType<'assistant-said'>): EventOfType<'assistant-said'> => ({
+  ...event,
+  parts: [{ type: 'text', text: saidText(event) }],
+})
+
+const replyBefore = (args: {
   events: readonly Event[]
-  prompt: EventOfType<'user-said'>
-  boundary: number
+  seq: number
 }): EventOfType<'assistant-said'> | undefined =>
   args.events.findLast(
     (event): event is EventOfType<'assistant-said'> =>
-      event.type === 'assistant-said' &&
-      event.seq > args.prompt.seq &&
-      event.seq < args.boundary &&
-      saidText(event).trim() !== '',
+      event.type === 'assistant-said' && event.seq < args.seq && saidText(event).trim() !== '',
   )
 
-function carriedPromptsOf(args: {
+function carriedOf(args: {
   events: readonly Event[]
   turn: TurnFold
   boundary: EventOfType<'rotated'> | undefined
 }): readonly Event[] {
-  const said = args.turn.rotationPrompts.flatMap((prompt) =>
-    isSeqRef(prompt) ? [] : [sourceOf({ events: args.events, prompt })],
+  const folded = args.turn.rotationPrompts.flatMap((prompt) => {
+    const source = sourceOf({ events: args.events, prompt })
+    return source === undefined ? [] : [source]
+  })
+  const first = folded.find((event) => event.type === 'user-said')
+  if (first === undefined || args.boundary === undefined) return folded
+  const carriedReply = folded.find(
+    (event): event is EventOfType<'assistant-said'> =>
+      event.type === 'assistant-said' && event.seq < first.seq,
   )
-  const last = said.at(-1)
-  if (last === undefined || last.type !== 'user-said' || args.boundary === undefined) return said
-  const reply = answeredReplyOf({ events: args.events, prompt: last, boundary: args.boundary.seq })
-  return reply === undefined ? said : [...said, reply]
+  const answered = carriedReply ?? replyBefore({ events: args.events, seq: first.seq })
+  const rest =
+    carriedReply === undefined ? folded : folded.filter((event) => event !== carriedReply)
+  const last = replyBefore({ events: args.events, seq: args.boundary.seq })
+  return [
+    ...(answered === undefined ? [] : [textOnly(answered)]),
+    ...rest,
+    ...(last === undefined || last.id === answered?.id ? [] : [textOnly(last)]),
+  ]
 }
 
 export function rotationProjection(args: {
@@ -64,15 +83,18 @@ export function rotationProjection(args: {
   turn: TurnFold
 }): RotationProjection {
   const events = projectedEvents(args.events)
-  const prompts = carriedPromptsOf({
+  const carried = carriedOf({
     events: args.events,
     turn: args.turn,
     boundary: latestRotationOf(args.events),
   })
-  if (prompts.length === 0) return { events }
+  if (carried.length === 0) return { events }
   return {
-    events: [...events, ...prompts],
-    rotationPromptIds: new Set(prompts.map((prompt) => prompt.id)),
+    events: [...events, ...carried],
+    rotationPromptIds: new Set(
+      carried.filter((event) => event.type === 'user-said').map((event) => event.id),
+    ),
+    rotationCarriedIds: new Set(carried.map((event) => event.id)),
   }
 }
 

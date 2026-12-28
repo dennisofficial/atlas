@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'bun:test'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import {
+  chainEvents,
   ECompactionAnchor,
+  EMessageOrigin,
   EModelPurpose,
   SUMMARY_REFUSAL_CANNOT,
   SUMMARY_REFUSAL_NOTHING,
+  toRunId,
+  toThreadId,
+  visibleLoopEvents,
   type Event,
   type EventDraft,
   type ModelPort,
   type RecordBody,
+  type RecordEvent,
 } from '@dltech/atlas-core'
 
 import {
@@ -17,6 +23,7 @@ import {
   REFUSAL_SUMMARY_FAILED,
   summariseHandler,
 } from '../pod'
+import { CARRIED_REQUEST_HEADING } from '../write'
 import { eventsFrom, replied, said } from '../../rewind/__tests__/fixture'
 
 const conversation = () =>
@@ -26,10 +33,12 @@ const run = async ({
   throughSeq,
   model,
   visibleEvents = conversation,
+  logEvents = () => [],
 }: {
   throughSeq?: number | undefined
   model?: ModelPort | undefined
   visibleEvents?: () => readonly Event[]
+  logEvents?: () => readonly RecordEvent[]
 }) => {
   const appended: (EventDraft | RecordBody)[] = []
   const result = await summariseHandler({
@@ -38,7 +47,7 @@ const run = async ({
     inboxId: 7,
     model,
     visibleEvents,
-    logEvents: () => [],
+    logEvents,
     runningChildren: () => 0,
     runningAgents: () => [],
     append: async (drafts) => {
@@ -140,6 +149,45 @@ describe('summariseHandler', () => {
     const model = new ScriptedModel([{ throws: new Error('boom') }])
     const { result } = await run({ throughSeq: 2, model })
     expect(result).toEqual({ kind: 'refused', reason: `${REFUSAL_SUMMARY_FAILED}: boom` })
+  })
+
+  it('keeps the operator exchange word for word in the stored summary', async () => {
+    const bodies = [
+      { type: 'user-said' as const, text: 'the request' },
+      { type: 'assistant-said' as const, parts: [{ type: 'text' as const, text: '1. the list' }] },
+      { type: 'user-said' as const, text: '1. Yes' },
+      {
+        type: 'user-said' as const,
+        via: EMessageOrigin.PeerAgent,
+        text: 'a teammate wrote',
+      },
+    ]
+    const records = chainEvents({
+      threadId: toThreadId('thread-1'),
+      runId: toRunId('run-1'),
+      epoch: 1,
+      at: '2026-01-01T00:00:00.000Z',
+      bodies,
+    })
+    const model = new ScriptedModel([{ text: 'the notes' }])
+    const { appended, result } = await run({
+      throughSeq: 3,
+      model,
+      visibleEvents: () => visibleLoopEvents(records),
+      logEvents: () => records,
+    })
+
+    expect(result).toEqual({ kind: 'done' })
+    const summary = appended[0]
+    expect(summary?.type).toBe('history-summarised')
+    const text = summary?.type === 'history-summarised' ? summary.summary : ''
+    expect(text).toContain('the notes')
+    expect(text).toContain(CARRIED_REQUEST_HEADING)
+    expect(text).toContain('Operator: 1. Yes')
+    expect(text).toContain('Atlas: 1. the list')
+    const sent = JSON.stringify(model.requests[0]?.assembled.messages[0]?.message)
+    expect(sent).toContain('Do not repeat them in the summary')
+    expect(sent).toContain('Operator: 1. Yes')
   })
 
   it('refuses unparsable args', async () => {

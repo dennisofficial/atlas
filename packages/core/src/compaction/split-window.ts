@@ -30,6 +30,7 @@ export type SplitPoint = {
   before: string
   arrived: string
   next: string
+  toolOnly?: boolean | undefined
 }
 
 export type SplitWindow = {
@@ -130,9 +131,13 @@ export function eventWeightOf(event: RecordEvent): number {
 }
 
 export function splitFloorOf(events: readonly RecordEvent[]): number {
-  const summary = events.findLast((event) => event.type === 'history-summarised')?.seq ?? 0
   const rotated = events.findLast((event) => event.type === 'rotated')?.seq ?? 0
-  return Math.max(rotated, summary)
+  const summarised = events.reduce(
+    (highest, event) =>
+      event.type === 'history-summarised' ? Math.max(highest, event.throughSeq) : highest,
+    0,
+  )
+  return Math.max(rotated, summarised)
 }
 
 const noticeLabelOf = (event: RecordEvent): string => {
@@ -192,6 +197,8 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
       push(ESplitKind.Notice, noticeLabelOf(event))
     } else if (isTeammateMessage(event) && event.type === 'user-said') {
       push(ESplitKind.Notice, `a teammate sent: ${event.text}`)
+    } else if (event.type === 'tool-called') {
+      push(ESplitKind.Step, '')
     }
     const reply = event.type === 'assistant-said' ? assistantReplyOf(event) : ''
     if (reply !== '') {
@@ -211,11 +218,14 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
     before: point.before,
     arrived: point.arrived,
     next: nextReplyOf({ window, seq: point.event.seq }),
+    ...(point.kind === ESplitKind.Step && point.event.type === 'tool-called'
+      ? { toolOnly: true }
+      : {}),
   }))
 
   return {
     floor,
-    fromSeq: window[0]?.seq ?? floor + 1,
+    fromSeq: window.find((event) => event.type !== 'history-summarised')?.seq ?? last.seq + 1,
     throughSeq: last.seq,
     weight,
     points: points.map((point, index) => ({ ...point, label: index + 1 })),

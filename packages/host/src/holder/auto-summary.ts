@@ -5,9 +5,11 @@ import {
   EContextThreadKind,
   EModelPurpose,
   fallbackSplitOf,
+  loopEventsOf,
   nearlyFullOf,
   scoredSplitOf,
   splitBatchesOf,
+  splitFloorOf,
   splitQuestionsOf,
   splitRangeOf,
   splitStateOf,
@@ -16,6 +18,8 @@ import {
   summaryThresholdOf,
   projectedRequestTokens,
   SPLIT_TIMEOUT_MS,
+  transcriptForWindow,
+  type ClassifierOutcome,
   type ClassifierPort,
   type ClassifierStatus,
   type Event,
@@ -24,11 +28,11 @@ import {
   type RecordEvent,
   type RotationSettings,
   type SplitChoice,
+  type SplitPoint,
   type SplitWindow,
   type SummarySettings,
-  transcriptOfRange,
 } from '@dltech/atlas-core'
-import { writeSummary } from '@dltech/atlas-native-commands'
+import { withCarriedRequest, writeSummary } from '@dltech/atlas-native-commands'
 import { logFieldsOf, type LogPort, type TracePort } from '@dltech/atlas-observability'
 
 import type { SessionRecord } from './record/record-adapter'
@@ -37,13 +41,15 @@ import { summarySpan, ESummaryStatus } from './summary-telemetry'
 export type AutoSummaryCache = {
   visibleRecords(): readonly RecordEvent[]
   visibleLoopEvents(): readonly Event[]
-  loopsReady?(): Promise<void>
+  windowEvents(): readonly RecordEvent[]
+  ready(): Promise<void>
 }
 
 export type AutoSummaryRecord = {
   threadId: SessionRecord['threadId']
   eventCache(): AutoSummaryCache
   append: SessionRecord['append']
+  appendChecked: SessionRecord['appendChecked']
 }
 export type AutoSummaryRuntime = {
   model: ModelPort
@@ -52,6 +58,11 @@ export type AutoSummaryRuntime = {
   classifier?: ClassifierPort | undefined
   classifierStatus?: ClassifierStatus | undefined
 }
+
+const CANCELLED_ERROR_NAMES: ReadonlySet<string> = new Set(['AbortError'])
+
+const cancelledOf = (error: unknown): boolean =>
+  error instanceof Error && CANCELLED_ERROR_NAMES.has(error.name)
 
 const contextTokensAfterOf = (record: AutoSummaryRecord): { contextTokensAfter?: number } => {
   const after = projectedRequestTokens({
@@ -79,14 +90,15 @@ export class AutoSummary {
   constructor(private readonly args: AutoSummaryArgs) {}
 
   async beforeStep(args: { reading: Reading; signal?: AbortSignal | undefined }): Promise<void> {
-    this.start(args.reading, args.signal)
-    if (nearlyFullOf(args.reading)) await this.flight
+    this.start(args.reading)
+    if (!nearlyFullOf(args.reading)) return
+    await this.settledOrStopped(args.signal)
   }
 
-  start(reading: Reading, signal?: AbortSignal | undefined): void {
+  start(reading: Reading): void {
     if (this.flight !== undefined) return
     if (!this.due(reading)) return
-    this.flight = this.run(reading, signal)
+    this.flight = this.run(reading)
       .catch((error: unknown) => this.fail(reading, error))
       .finally(() => {
         this.flight = undefined
@@ -94,7 +106,7 @@ export class AutoSummary {
   }
 
   async settle(reading: Reading): Promise<void> {
-    await this.ready()
+    if (!(await this.ready())) return
     this.start(reading)
   }
 
@@ -102,12 +114,30 @@ export class AutoSummary {
     await this.flight
   }
 
-  private async ready(): Promise<void> {
-    const cache = this.args.record()?.eventCache()
-    try {
-      await cache?.loopsReady?.()
-    } catch {
+  private async settledOrStopped(signal: AbortSignal | undefined): Promise<void> {
+    if (signal === undefined) {
+      await this.flight
       return
+    }
+    const stopped = new Promise<void>((settle) => {
+      signal.addEventListener('abort', () => settle(), { once: true })
+    })
+    await Promise.race([this.flight, stopped])
+  }
+
+  private async ready(): Promise<boolean> {
+    const cache = this.args.record()?.eventCache()
+    if (cache === undefined) return false
+    try {
+      await cache.ready()
+      return true
+    } catch (error) {
+      this.args.log?.info({
+        source: 'holder.summary',
+        message: 'the automatic summary was skipped because the record did not load',
+        ...logFieldsOf({ error }),
+      })
+      return false
     }
   }
 
@@ -130,6 +160,13 @@ export class AutoSummary {
   }
 
   private fail(reading: Reading, error: unknown): void {
+    if (cancelledOf(error)) {
+      this.args.log?.info({
+        source: 'holder.summary',
+        message: 'the automatic summary stopped because the host is shutting down',
+      })
+      return
+    }
     this.failedAtTokens = reading.used ?? undefined
     this.args.log?.warn({
       source: 'holder.summary',
@@ -138,11 +175,12 @@ export class AutoSummary {
     })
   }
 
-  private async run(reading: Reading, signal: AbortSignal | undefined): Promise<void> {
+  private async run(reading: Reading): Promise<void> {
     const record = this.args.record()
     const runtime = this.args.runtime()
     const settings = this.settings()
     if (record === undefined || runtime === undefined || settings === undefined) return
+    if (!(await this.ready())) return
     const records = record.eventCache().visibleRecords()
     const window = splitWindowOf(records)
     if (this.summarisedNewerThanSpoke(records)) return
@@ -165,16 +203,16 @@ export class AutoSummary {
       choice,
       thresholdTokens: threshold,
       run: async (report) => {
-        const summary = await this.write({ runtime, record, loopEvents, range, target, signal })
+        const summary = await this.write({
+          runtime,
+          record,
+          loopEvents,
+          range,
+          target,
+          window: reading.window,
+        })
         if (summary === undefined) return
-        if (!this.stillValid({ record, window, target })) {
-          this.args.log?.info({
-            source: 'holder.summary',
-            message: 'the summary was dropped: a rotation, a summary or a rewind touched the range',
-          })
-          return
-        }
-        await record.append({
+        const appended = await record.appendChecked({
           threadId: record.threadId,
           runId: this.args.ids.nextRunId(),
           drafts: [
@@ -187,7 +225,16 @@ export class AutoSummary {
               auto: true,
             },
           ],
+          stillValid: async () =>
+            (await this.ready()) && this.stillValid({ record, window, target }),
         })
+        if (appended.length === 0) {
+          this.args.log?.info({
+            source: 'holder.summary',
+            message: 'the summary was dropped: a rotation, a summary or a rewind touched the range',
+          })
+          return
+        }
         report({
           status: ESummaryStatus.Summarised,
           ...contextTokensAfterOf(record),
@@ -207,15 +254,16 @@ export class AutoSummary {
     loopEvents: readonly Event[]
     range: { fromSeq: number; throughSeq: number }
     target: RecordEvent
-    signal: AbortSignal | undefined
+    window: number | null
   }): Promise<string | undefined> {
-    const transcript = transcriptOfRange({
+    const transcript = transcriptForWindow({
       events: args.loopEvents,
       fromSeq: args.range.fromSeq,
       throughSeq: args.range.throughSeq,
+      windowTokens: args.window,
     })
     const carried = currentRequestLines({
-      events: args.loopEvents,
+      events: loopEventsOf(args.record.eventCache().windowEvents()),
       throughSeq: args.range.throughSeq,
     })
     const summary = await writeSummary({
@@ -224,9 +272,8 @@ export class AutoSummary {
       threadId: args.record.threadId,
       transcript,
       carried,
-      ...(args.signal === undefined ? {} : { signal: args.signal }),
     })
-    return summary === '' ? undefined : summary
+    return summary === '' ? undefined : withCarriedRequest({ summary, carried })
   }
 
   private stillValid(args: {
@@ -235,11 +282,8 @@ export class AutoSummary {
     target: RecordEvent
   }): boolean {
     const fresh = args.record.eventCache().visibleRecords()
-    const floor = fresh.findLast(
-      (event) => event.type === 'rotated' || event.type === 'history-summarised',
-    )?.seq
     const freshTarget = fresh.find((event) => event.seq === args.target.seq)
-    return (floor ?? 0) === args.window.floor && freshTarget?.id === args.target.id
+    return splitFloorOf(fresh) === args.window.floor && freshTarget?.id === args.target.id
   }
 
   private summarisedNewerThanSpoke(records: readonly RecordEvent[]): boolean {
@@ -258,21 +302,59 @@ export class AutoSummary {
     }
     const state = splitStateOf(args.window.points)
     const scores: Record<string, number> = {}
-    const batches = splitBatchesOf(bandPointsOf(args.window.points))
+    const batches = splitBatchesOf(
+      bandPointsOf(args.window.points).filter((point) => point.toolOnly !== true),
+    )
+    let failures = 0
     for (const batch of batches) {
-      const outcome = await classifier
-        .classify({
-          state,
-          questions: splitQuestionsOf({ points: batch, state }),
-          signal: AbortSignal.timeout(SPLIT_TIMEOUT_MS),
-          purpose: EModelPurpose.SummarySplit,
+      const outcome = await this.classifyBatch({ classifier, state, batch })
+      if (outcome === undefined || !outcome.ok) {
+        failures += 1
+        this.args.log?.warn({
+          source: 'holder.summary',
+          message: 'a split batch failed twice, so its points could not be scored',
+          data: {
+            fault: outcome?.fault ?? 'unavailable',
+            detail: outcome?.detail ?? 'no answer',
+          },
         })
-        .catch(() => undefined)
-      if (outcome === undefined || !outcome.ok) return fallbackSplitOf(args.window.points)
+        continue
+      }
       for (const [name, answer] of Object.entries(outcome.answers)) {
         if (typeof answer.noul === 'number') scores[name] = answer.noul
       }
     }
+    if (Object.keys(scores).length === 0) {
+      this.args.log?.info({
+        source: 'holder.summary',
+        message:
+          batches.length === 0
+            ? 'the split fell back to the middle because the band had no point to ask about'
+            : 'the split fell back to the middle because no point was scored',
+        data: { batches: batches.length, failures },
+      })
+      return fallbackSplitOf(args.window.points)
+    }
     return scoredSplitOf({ points: args.window.points, scores })
+  }
+
+  private async classifyBatch(args: {
+    classifier: ClassifierPort
+    state: string
+    batch: readonly SplitPoint[]
+  }): Promise<ClassifierOutcome | undefined> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const outcome = await args.classifier
+        .classify({
+          state: args.state,
+          questions: splitQuestionsOf({ points: args.batch, state: args.state }),
+          signal: AbortSignal.timeout(SPLIT_TIMEOUT_MS),
+          purpose: EModelPurpose.SummarySplit,
+        })
+        .catch(() => undefined)
+      if (outcome?.ok === true) return outcome
+      if (attempt === 1) return outcome
+    }
+    return undefined
   }
 }

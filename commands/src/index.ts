@@ -86,7 +86,13 @@ export {
   REFUSAL_NO_MODEL,
   REFUSAL_SUMMARY_FAILED,
 } from './summarise/pod'
-export { CARRIED_REQUEST_PREFACE, SUMMARY_TIMEOUT_MS, writeSummary } from './summarise/write'
+export {
+  CARRIED_REQUEST_HEADING,
+  CARRIED_REQUEST_PREFACE,
+  SUMMARY_TIMEOUT_MS,
+  withCarriedRequest,
+  writeSummary,
+} from './summarise/write'
 export {
   REFUSAL_ROTATE_FAILED,
   REFUSAL_ROTATE_NO_MODEL,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EAgentStatus } from '../../agents/status'
 import { ECompactionAnchor } from '../../events/body'
+import { toThreadId } from '../../events/ids'
 import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
 import type { RecordEventBody } from '../../record/event'
 import { visibleEvents } from '../../record/visibility'
@@ -72,10 +74,72 @@ describe('splitRangeOf', () => {
 
     expect(rangeOf(bodies, 5)).toEqual({ fromSeq: 3, throughSeq: 3 })
   })
+
+  it('summarises the kept tail and stops before the earlier summary', () => {
+    const bodies = [
+      said('the request'),
+      reply('the first answer'),
+      reply('kept tail one'),
+      reply('kept tail two'),
+      reply('kept tail three'),
+      {
+        type: 'history-summarised' as const,
+        fromSeq: 1,
+        throughSeq: 2,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the first summary',
+      },
+      reply('after the summary'),
+      reply('more'),
+      reply('more still'),
+      reply('the last answer'),
+    ] as RecordEventBody[]
+
+    expect(rangeOf(bodies, 9)).toEqual({ fromSeq: 3, throughSeq: 5 })
+  })
+
+  it('moves the cut back until it no longer splits a tool call', () => {
+    const bodies = [
+      said('the request'),
+      { type: 'tool-called' as const, name: 'read', callId: 'call-1', input: { path: 'a.ts' } },
+      {
+        type: 'agent-ended' as const,
+        agentId: toThreadId('thread-child'),
+        agentType: 'Explore',
+        intent: 'look',
+        status: EAgentStatus.Finished,
+        prose: 'found it',
+        turns: 1,
+        toolCalls: 0,
+        relayed: false,
+      },
+      { type: 'tool-result' as const, name: 'read', callId: 'call-1', output: 'export {}' },
+    ] as RecordEventBody[]
+
+    expect(rangeOf(bodies, 4)).toEqual({ fromSeq: 1, throughSeq: 1 })
+  })
+
+  it('moves the cut back until it no longer splits a tool call around a summary', () => {
+    const bodies = [
+      said('the request'),
+      { type: 'tool-called' as const, name: 'read', callId: 'call-1', input: { path: 'a.ts' } },
+      {
+        type: 'history-summarised' as const,
+        fromSeq: 1,
+        throughSeq: 1,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the first summary',
+      },
+      { type: 'tool-result' as const, name: 'read', callId: 'call-1', output: 'export {}' },
+      said('the next request'),
+    ] as RecordEventBody[]
+
+    expect(rangeOf(bodies, 5)).toBeUndefined()
+  })
 })
 
 describe('currentRequestLines', () => {
-  it('adds the operator message and the reply it answers when the kept part holds none', () => {
+  it('adds the reply before the operator message, then the operator message', () => {
     const events = loopEventsOf([
       said('first request'),
       reply('the first answer'),
@@ -85,8 +149,22 @@ describe('currentRequestLines', () => {
     ])
 
     expect(currentRequestLines({ events, throughSeq: 3 })).toEqual([
+      'Atlas: the first answer',
       'Operator: the current request',
-      'Atlas: the current answer',
+    ])
+  })
+
+  it('carries the reply the operator answers, not the reply after it', () => {
+    const events = loopEventsOf([
+      said('which two changes?'),
+      reply('1. Add the toggle\n2. Ship it'),
+      said('1. Yes\n2. Do it'),
+      reply('done'),
+    ])
+
+    expect(currentRequestLines({ events, throughSeq: 3 })).toEqual([
+      'Atlas: 1. Add the toggle\n2. Ship it',
+      'Operator: 1. Yes\n2. Do it',
     ])
   })
 

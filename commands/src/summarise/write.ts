@@ -4,13 +4,21 @@ import { SUMMARY_INSTRUCTION } from './prompt'
 
 export const SUMMARY_TIMEOUT_MS = 600_000
 
+export const CARRIED_REQUEST_HEADING =
+  "The operator's latest message and the reply it answers, kept word for word:"
+
 export const CARRIED_REQUEST_PREFACE =
-  "The operator's latest message and the reply it answers, kept word for word because they stay in the context after this summary:"
+  "The operator's latest message and the reply it answers, shown word for word because the summary must not lose them. Do not repeat them in the summary; they stay in the context after it:"
 
 const contentOf = (args: { transcript: string; carried: readonly string[] }): string =>
   args.carried.length === 0
     ? args.transcript
     : [CARRIED_REQUEST_PREFACE, ...args.carried, '', args.transcript].join('\n')
+
+export function withCarriedRequest(args: { summary: string; carried: readonly string[] }): string {
+  if (args.carried.length === 0) return args.summary
+  return [args.summary, CARRIED_REQUEST_HEADING, ...args.carried].join('\n\n')
+}
 
 export async function writeSummary(args: {
   model: ModelPort

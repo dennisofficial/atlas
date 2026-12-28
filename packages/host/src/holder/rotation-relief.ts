@@ -30,7 +30,10 @@ import {
 } from './rotation-refusal'
 import { ERotationReason, ERotationStatus, nudgeSpan, rotationSpan } from './rotation-telemetry'
 
-export type HeldRotationRecord = Pick<SessionRecord, 'threadId' | 'eventCache' | 'append'>
+export type HeldRotationRecord = Pick<
+  SessionRecord,
+  'threadId' | 'eventCache' | 'append' | 'appendChecked'
+>
 export type HeldRotationRuntime = Pick<SessionRuntime, 'model' | 'rotation' | 'trace'>
 
 export type HeldRotationArgs = {
@@ -274,6 +277,7 @@ export class RotationRelief {
   private async rotateNowWith(args: {
     auto?: { percent: number } | undefined
     instructions?: string | undefined
+    window: number | null
     signal?: AbortSignal | undefined
   }): Promise<RotationAttempt> {
     const record = this.args.record()
@@ -289,6 +293,7 @@ export class RotationRelief {
           drafts,
         })
       },
+      windowTokens: args.window,
       ...(args.auto === undefined ? {} : { auto: args.auto }),
       ...(args.instructions === undefined ? {} : { instructions: args.instructions }),
       ...(args.signal === undefined ? {} : { signal: args.signal }),

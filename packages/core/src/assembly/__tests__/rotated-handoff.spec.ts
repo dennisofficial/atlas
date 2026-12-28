@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { ELane } from '../../context/envelope'
 import { EContextSlot } from '../../context/slot'
-import { EMessageOrigin } from '../../events/body'
+import { ECompactionAnchor, EMessageOrigin } from '../../events/body'
 import { rotationProjection } from '../../record/rotation'
 import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
 import { foldHostState, initialHostState } from '../../record/checkpoint/host-state'
@@ -98,9 +98,10 @@ describe('rotatedHandoff', () => {
       { type: 'rotated', handoff: 'waiting for a key' },
     ]
     const texts = projectedTexts(before)
-    expect(texts).toHaveLength(2)
+    expect(texts).toHaveLength(3)
     expect(texts[0]).toContain('waiting for a key')
-    expect(texts[1]).toEqual(operatorSaidAs('and subscriptions?'))
+    expect(texts[1]).toEqual('I will check.')
+    expect(texts[2]).toEqual(operatorSaidAs('and subscriptions?'))
     const after: RecordEventBody[] = [
       ...before,
       { type: 'assistant-said', parts: [{ type: 'text', text: 'answer' }] },
@@ -113,7 +114,7 @@ describe('rotatedHandoff', () => {
       { type: 'user-said', text: 'new' },
     ]
     expect(projectedTexts(after)).toEqual([...texts, 'answer', operatorSaidAs('new')])
-    expect(projectedTexts([...after, { type: 'rotated', handoff: 'done' }])).toHaveLength(2)
+    expect(projectedTexts([...after, { type: 'rotated', handoff: 'done' }])).toHaveLength(3)
   })
 
   it('prepends exactly one brief when the thread rotated twice', () => {
@@ -188,6 +189,156 @@ describe('rotatedHandoff', () => {
 
     expect(texts[1]).toEqual(operatorSaidAs('ship the migration'))
     expect(texts[2]).toEqual('the migration is shipped')
+  })
+
+  it('keeps the reply the operator answers before the operator message', () => {
+    const bodies: RecordEventBody[] = [
+      { type: 'turn-started', turnId: 'one', cause: ETurnCause.Input },
+      { type: 'user-said', text: 'which two changes?' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: '1. Add the toggle\n2. Ship it' }] },
+      {
+        type: 'turn-ended',
+        turnId: 'one',
+        outcome: ETurnOutcome.Completed,
+        by: ETurnEndedBy.Agent,
+      },
+      { type: 'rotated', handoff: 'the brief' },
+      { type: 'user-said', text: '1. Yes\n2. Do it' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'on it' }] },
+      { type: 'rotated', handoff: 'the next brief' },
+    ]
+    const texts = projectedTexts(bodies)
+
+    expect(texts[0]).toContain('the next brief')
+    expect(texts[1]).toEqual('1. Add the toggle\n2. Ship it')
+    expect(texts[2]).toEqual(operatorSaidAs('1. Yes\n2. Do it'))
+    expect(texts[3]).toEqual('on it')
+  })
+
+  it('finds the reply it answers even from before an earlier rotation', () => {
+    const bodies: RecordEventBody[] = [
+      { type: 'user-said', text: 'which two changes?' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: '1. Add the toggle\n2. Ship it' }] },
+      { type: 'rotated', handoff: 'the first brief' },
+      { type: 'user-said', text: '1. Yes\n2. Do it' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'done' }] },
+      { type: 'rotated', handoff: 'the second brief' },
+    ]
+    const texts = projectedTexts(bodies)
+
+    expect(texts[0]).toContain('the second brief')
+    expect(texts[1]).toEqual('1. Add the toggle\n2. Ship it')
+    expect(texts[2]).toEqual(operatorSaidAs('1. Yes\n2. Do it'))
+    expect(texts[3]).toEqual('done')
+  })
+
+  it('carries the answered reply as text only', () => {
+    const events = chainBodies([
+      { type: 'user-said', text: 'which two changes?' },
+      {
+        type: 'assistant-said',
+        parts: [
+          { type: 'text', text: '1. Add the toggle\n2. Ship it' },
+          { type: 'reasoning', text: 'weighing the two' },
+        ],
+      },
+      { type: 'rotated', handoff: 'the brief' },
+      { type: 'user-said', text: '1. Yes\n2. Do it' },
+    ])
+    const { turn } = foldHostState({ state: initialHostState, events })
+    const projection = rotationProjection({ events: visibleLoopEvents(events), turn })
+    const answered = projection.events.find(
+      (event) => event.type === 'assistant-said' && event.seq < 3,
+    )
+
+    expect(answered?.type === 'assistant-said' ? answered.parts : []).toEqual([
+      { type: 'text', text: '1. Add the toggle\n2. Ship it' },
+    ])
+  })
+
+  it('keeps the operator message a summary hid, and the reply before it', () => {
+    const bodies: RecordEventBody[] = [
+      { type: 'assistant-said', parts: [{ type: 'text', text: '1. Add the toggle\n2. Ship it' }] },
+      { type: 'user-said', text: '1. Yes\n2. Do it' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'working' }] },
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 3,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the first summary',
+        auto: true,
+      },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'the long run' }] },
+      { type: 'rotated', handoff: 'the brief' },
+    ]
+    const events = chainBodies(bodies)
+    const state = foldHostState({
+      state: {
+        ...initialHostState,
+        visibility: {
+          spans: [
+            { createdAt: 4, fromSeq: 1, throughSeq: 3, keepSurvivors: true, keepTurns: false },
+          ],
+        },
+      },
+      events,
+    })
+    const projection = rotationProjection({ events: visibleLoopEvents(events), turn: state.turn })
+    const ctx = { ...contextFor(projection), ...projection }
+    const texts = rotatedHandoff()(messagesFromEvents()(EMPTY, ctx), ctx).messages.map(
+      messageTextOf,
+    )
+
+    expect(texts[1]).toEqual('1. Add the toggle\n2. Ship it')
+    expect(texts[2]).toEqual(operatorSaidAs('1. Yes\n2. Do it'))
+    expect(texts[3]).toEqual('the long run')
+  })
+
+  it('keeps the exchange through two summaries in a row', () => {
+    const bodies: RecordEventBody[] = [
+      { type: 'assistant-said', parts: [{ type: 'text', text: '1. Add the toggle\n2. Ship it' }] },
+      { type: 'user-said', text: '1. Yes\n2. Do it' },
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 2,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the first summary',
+        auto: true,
+      },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'the long run' }] },
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 4,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the second summary',
+        auto: true,
+      },
+      { type: 'rotated', handoff: 'the brief' },
+    ]
+    const events = chainBodies(bodies)
+    const state = foldHostState({
+      state: {
+        ...initialHostState,
+        visibility: {
+          spans: [
+            { createdAt: 3, fromSeq: 1, throughSeq: 2, keepSurvivors: true, keepTurns: false },
+            { createdAt: 5, fromSeq: 1, throughSeq: 4, keepSurvivors: true, keepTurns: false },
+          ],
+        },
+      },
+      events,
+    })
+    const projection = rotationProjection({ events: visibleLoopEvents(events), turn: state.turn })
+    const ctx = { ...contextFor(projection), ...projection }
+    const texts = rotatedHandoff()(messagesFromEvents()(EMPTY, ctx), ctx).messages.map(
+      messageTextOf,
+    )
+
+    expect(texts[1]).toEqual('1. Add the toggle\n2. Ship it')
+    expect(texts[2]).toEqual(operatorSaidAs('1. Yes\n2. Do it'))
   })
 
   it('does not bring back context the log has since replaced', () => {

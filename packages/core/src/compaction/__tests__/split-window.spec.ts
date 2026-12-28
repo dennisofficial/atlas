@@ -2,11 +2,12 @@ import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus } from '../../agents/status'
 import { ECompactionAnchor, EMessageOrigin } from '../../events/body'
-import { toThreadId } from '../../events/ids'
+import { toCallId, toThreadId } from '../../events/ids'
 import { chainBodies } from '../../record/checkpoint/__tests__/log-corpus'
 import type { RecordEventBody } from '../../record/event'
 import { visibleEvents } from '../../record/visibility'
 import { ESplitKind, splitWindowOf } from '../split-window'
+import { fallbackSplitOf } from '../split-choice'
 
 const eventsOf = (bodies: RecordEventBody[]) => visibleEvents(chainBodies(bodies))
 
@@ -129,6 +130,58 @@ describe('splitWindowOf', () => {
     )
 
     expect(window.points.map((point) => point.kind)).toEqual([ESplitKind.Notice, ESplitKind.Step])
+  })
+
+  it('starts the window at the tail the last summary kept, not at its own event', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        said('summarised away'),
+        reply(500),
+        reply(500),
+        reply(500),
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 1,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'what happened',
+        },
+        reply(500),
+      ]),
+    )
+
+    expect(window.floor).toBe(1)
+    expect(window.fromSeq).toBe(2)
+    expect(window.weight).toBe(2_000)
+    expect(window.points.map((point) => point.seq)).toEqual([3, 4, 6])
+  })
+
+  it('lets a rotation later than the summary win the floor', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        said('before'),
+        { type: 'rotated', handoff: 'the brief' },
+        reply(500),
+        said('after the rotation'),
+      ]),
+    )
+
+    expect(window.floor).toBe(2)
+    expect(window.fromSeq).toBe(3)
+  })
+
+  it('offers a tool-safe step boundary when a run holds only tool calls', () => {
+    const bodies: RecordEventBody[] = [said('go')]
+    for (let index = 0; index < 6; index += 1) {
+      const callId = toCallId(`call-${index}`)
+      bodies.push({ type: 'tool-called', name: 'bash', callId, ordinal: 0 })
+      bodies.push({ type: 'tool-result', name: 'bash', callId, output: 'y'.repeat(600) })
+    }
+    const window = splitWindowOf(eventsOf(bodies))
+    const choice = fallbackSplitOf(window.points)
+
+    expect(choice?.kind).toBe(ESplitKind.Step)
+    expect(window.points.find((point) => point.seq === choice?.seq)?.toolOnly).toBe(true)
   })
 
   it('numbers the points oldest first so a question can name one', () => {

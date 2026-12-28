@@ -24,7 +24,25 @@ export function splitRangeOf(args: {
     const cut = lastReply.seq - 1
     if (!splitsToolCall({ events: args.events, fromSeq, throughSeq: cut })) throughSeq = cut
   }
-  return throughSeq >= fromSeq ? { fromSeq, throughSeq } : undefined
+  const summary = args.events.find(
+    (event) =>
+      event.type === 'history-compacted' && event.seq >= fromSeq && event.seq < args.splitSeq,
+  )
+  if (summary !== undefined) throughSeq = summary.seq - 1
+  const safe = safeCutOf({ events: args.events, fromSeq, throughSeq })
+  return safe === undefined ? undefined : { fromSeq, throughSeq: safe }
+}
+
+const safeCutOf = (args: {
+  events: readonly Event[]
+  fromSeq: number
+  throughSeq: number
+}): number | undefined => {
+  for (let throughSeq = args.throughSeq; throughSeq >= args.fromSeq; throughSeq -= 1) {
+    if (!splitsToolCall({ events: args.events, fromSeq: args.fromSeq, throughSeq }))
+      return throughSeq
+  }
+  return undefined
 }
 
 const CARRIED: ReadonlySet<string> = new Set<string>(['nudge'])
@@ -43,13 +61,13 @@ function requestStartOf(args: { events: readonly Event[]; index: number }): numb
   return start
 }
 
-const firstReplyAfter = (args: {
+const replyBefore = (args: {
   events: readonly Event[]
   seq: number
 }): EventOfType<'assistant-said'> | undefined =>
-  args.events.find(
+  args.events.findLast(
     (event): event is EventOfType<'assistant-said'> =>
-      event.type === 'assistant-said' && event.seq > args.seq && assistantReplyOf(event) !== '',
+      event.type === 'assistant-said' && event.seq < args.seq && assistantReplyOf(event) !== '',
   )
 
 export function currentRequestLines(args: {
@@ -62,7 +80,7 @@ export function currentRequestLines(args: {
   const last = args.events[lastIndex]
   if (last === undefined || last.type !== 'user-said') return []
   const start = args.events[requestStartOf({ events: args.events, index: lastIndex })]
-  const reply = firstReplyAfter({ events: args.events, seq: last.seq })
+  const reply = replyBefore({ events: args.events, seq: last.seq })
   const said = transcriptOfRange({
     events: args.events,
     fromSeq: start?.seq ?? last.seq,
@@ -71,5 +89,5 @@ export function currentRequestLines(args: {
   })
   const answered =
     reply === undefined ? '' : transcriptOfRange({ events: [reply], throughSeq: reply.seq })
-  return [said, answered].filter((line) => line !== '')
+  return [answered, said].filter((line) => line !== '')
 }

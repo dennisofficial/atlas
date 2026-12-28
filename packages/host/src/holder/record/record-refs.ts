@@ -22,6 +22,9 @@ export const refSeqsOf = (state: HostState): number[] => {
   if (lastOperatorPrompt !== undefined && isSeqRef(lastOperatorPrompt)) {
     seqs.add(lastOperatorPrompt.ref)
   }
+  for (const reply of [state.turn.lastReply, state.turn.lastReplyBeforePrompt]) {
+    if (reply !== undefined && isSeqRef(reply)) seqs.add(reply.ref)
+  }
   return [...seqs]
 }
 
@@ -45,16 +48,31 @@ export const patchRefs = (args: {
       const loop = event && toLoopEvent({ event })
       return loop?.type === 'user-said' ? loop : prompt
     })
+  const resolveCarried = (prompts: HostState['turn']['rotationPrompts']) =>
+    prompts.map((prompt) => {
+      if (!isSeqRef(prompt)) return prompt
+      const event = eventAt.get(prompt.ref)
+      const loop = event && toLoopEvent({ event })
+      return loop?.type === 'user-said' || loop?.type === 'assistant-said' ? loop : prompt
+    })
   const lastOperatorPrompt = state.turn.lastOperatorPrompt
   const resolvedLastOperator =
     lastOperatorPrompt === undefined ? undefined : resolvePrompts([lastOperatorPrompt])[0]
+  const lastReply =
+    state.turn.lastReply === undefined ? undefined : resolveCarried([state.turn.lastReply])[0]
+  const lastReplyBeforePrompt =
+    state.turn.lastReplyBeforePrompt === undefined
+      ? undefined
+      : resolveCarried([state.turn.lastReplyBeforePrompt])[0]
   return {
     ...state,
     turn: {
       ...state.turn,
       prompts: resolvePrompts(state.turn.prompts),
-      rotationPrompts: resolvePrompts(state.turn.rotationPrompts),
+      rotationPrompts: resolveCarried(state.turn.rotationPrompts),
       lastOperatorPrompt: resolvedLastOperator,
+      lastReply,
+      lastReplyBeforePrompt,
     },
     loop: {
       ...state.loop,

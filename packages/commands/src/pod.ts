@@ -24,6 +24,7 @@ export type CommandContext<Args> = {
   model?: ModelPort | undefined
   visibleEvents(): readonly Event[]
   logEvents(): readonly RecordEvent[]
+  windowTokens?(): number | null
   runningChildren(): number
   runningAgents(): readonly RotationPendingAgent[]
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined

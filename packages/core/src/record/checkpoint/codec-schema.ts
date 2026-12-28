@@ -13,6 +13,15 @@ const promptSchema = z.union([
   z.object({ type: z.literal('user-said'), seq: seqSchema, text: z.string() }),
 ])
 
+const carriedSchema = z.union([
+  promptSchema,
+  z.object({
+    type: z.literal('assistant-said'),
+    seq: seqSchema,
+    parts: z.array(z.unknown()),
+  }),
+])
+
 const waitsSchema = z.object({ unresolved: mapOf, latest: mapOf })
 
 export const hostStateSchema = z.object({
@@ -64,8 +73,10 @@ export const hostStateSchema = z.object({
   }),
   turn: z.object({
     prompts: z.array(promptSchema),
-    rotationPrompts: z.array(promptSchema),
+    rotationPrompts: z.array(carriedSchema),
     lastOperatorPrompt: promptSchema.optional(),
+    lastReply: carriedSchema.optional(),
+    lastReplyBeforePrompt: carriedSchema.optional(),
     open: z.array(
       z.object({
         turnId: z.string(),

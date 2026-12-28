@@ -3,12 +3,18 @@ import { describe, expect, it } from 'bun:test'
 import { ScriptedModel, SequentialIds } from '@dltech/atlas-agent/testing'
 import {
   EAgentStatus,
+  bandPointsOf,
   EClassifierFault,
   ECompactionAnchor,
   ClassifierPort,
   EContextThreadKind,
   EModelPurpose,
+  scoredSplitOf,
+  splitBatchesOf,
+  splitRangeOf,
+  splitWindowOf,
   toRunId,
+  toCallId,
   toThreadId,
   visibleLoopEvents,
   type ClassifierOutcome,
@@ -66,8 +72,11 @@ class RecordingLog extends LogPort {
 
 class FakeClassifier extends ClassifierPort {
   readonly calls: { purpose?: EModelPurpose | undefined; questions: readonly string[] }[] = []
-  constructor(private readonly outcome: ClassifierOutcome) {
+  private readonly outcomes: readonly ClassifierOutcome[]
+  private index = 0
+  constructor(outcomes: ClassifierOutcome | readonly ClassifierOutcome[]) {
     super()
+    this.outcomes = Array.isArray(outcomes) ? outcomes : [outcomes]
   }
   async classify(args: {
     state: string
@@ -76,7 +85,10 @@ class FakeClassifier extends ClassifierPort {
     purpose?: EModelPurpose | undefined
   }): Promise<ClassifierOutcome> {
     this.calls.push({ purpose: args.purpose, questions: Object.keys(args.questions) })
-    return this.outcome
+    const outcome = this.outcomes[this.index] ?? this.outcomes.at(-1)
+    this.index += 1
+    if (outcome === undefined) throw new Error('no classifier outcome')
+    return outcome
   }
 }
 
@@ -92,10 +104,10 @@ type Harness = {
 
 const harnessOf = (args: {
   model: ScriptedModel
-  classifier?: ClassifierOutcome | undefined
+  classifier?: ClassifierOutcome | readonly ClassifierOutcome[] | undefined
   threadKind?: EContextThreadKind | undefined
   window?: RecordEventBody[] | undefined
-  onStep?: (() => void) | undefined
+  onStep?: (() => Promise<void> | void) | undefined
 }): Harness => {
   const appended: RecordEventBody[] = []
   let events = bodiesToEvents(args.window ?? WINDOW)
@@ -104,7 +116,7 @@ const harnessOf = (args: {
   const model = args.model
   const originalStep = model.step
   model.step = async (callArgs) => {
-    args.onStep?.()
+    await args.onStep?.()
     return originalStep(callArgs)
   }
   const summary = new AutoSummary({
@@ -113,8 +125,15 @@ const harnessOf = (args: {
       eventCache: () => ({
         visibleRecords: () => events,
         visibleLoopEvents: () => visibleLoopEvents(events),
+        windowEvents: () => events,
+        ready: async () => undefined,
       }),
       append: async ({ drafts }) => {
+        for (const draft of drafts) appended.push(draft as RecordEventBody)
+        return []
+      },
+      appendChecked: async ({ drafts, stillValid }) => {
+        if (!(await stillValid())) return []
         for (const draft of drafts) appended.push(draft as RecordEventBody)
         return []
       },
@@ -294,6 +313,185 @@ describe('AutoSummary', () => {
     await harness.summary.wait()
 
     expect(harness.appended[0]).toMatchObject({ fromSeq: 1, throughSeq: 1 })
+  })
+
+  it('keeps the operator exchange word for word in a second summary in a row', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the second summary' }]),
+      classifier: {
+        ok: true,
+        model: 'jev',
+        answers: {
+          start_9: { noul: 0.9 },
+          settled_9: { noul: 0.9 },
+          start_8: { noul: 0.1 },
+          settled_8: { noul: 0.1 },
+        },
+      },
+      window: [
+        reply(300),
+        said('1. Yes 2. Do it'),
+        reply(200),
+        reply(200),
+        reply(200),
+        reply(200),
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 3,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'the first summary',
+          auto: true,
+        },
+        reply(200),
+        reply(200),
+        reply(200),
+        reply(200),
+      ],
+    })
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    const appended = harness.appended[0]
+    expect(appended).toMatchObject({ fromSeq: 4, throughSeq: 6 })
+    const text = appended?.type === 'history-summarised' ? appended.summary : ''
+    expect(text).toContain('the second summary')
+    expect(text).toContain('Operator: 1. Yes 2. Do it')
+    expect(text).toContain(`Atlas: ${'r'.repeat(300)}`)
+    expect(appended?.type === 'history-summarised' ? appended.throughSeq : 0).toBeLessThan(7)
+  })
+
+  it('fits the transcript to the window without failing the summary', async () => {
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      window: [
+        said('the request'),
+        {
+          type: 'tool-result',
+          name: 'read',
+          callId: toCallId('call-1'),
+          output: 'x'.repeat(40_000),
+        },
+        reply(30_000),
+        reply(30_000),
+      ],
+    })
+
+    await harness.summary.settle({ used: 9_000, window: 12_000 })
+    await harness.summary.wait()
+
+    expect(harness.appended).toHaveLength(1)
+    const sent = JSON.stringify(harness.model.requests[0]?.assembled.messages)
+    expect(sent).not.toContain('x'.repeat(20_000))
+    expect(sent.length).toBeLessThanOrEqual(17_000)
+  })
+
+  it('keeps a background summary running when the operator stops the turn', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+    })
+    const stop = new AbortController()
+
+    await harness.summary.beforeStep({ reading, signal: stop.signal })
+    stop.abort()
+    release()
+    await harness.summary.wait()
+
+    expect(harness.appended).toHaveLength(1)
+  })
+
+  it('releases the nearly-full wait on Stop without ending the summary', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((settle) => {
+      release = settle
+    })
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      onStep: () => gate,
+    })
+    const stop = new AbortController()
+    let released = false
+    const waiting = harness.summary
+      .beforeStep({ reading: { used: 950_000, window: 1_000_000 }, signal: stop.signal })
+      .then(() => {
+        released = true
+      })
+
+    await Promise.resolve()
+    expect(released).toBe(false)
+    stop.abort()
+    await waiting
+    expect(harness.appended).toEqual([])
+
+    release()
+    await harness.summary.wait()
+    expect(harness.appended).toHaveLength(1)
+  })
+
+  it('does not hold off after a shutdown abort', async () => {
+    const shutdown = new Error('the host is shutting down')
+    shutdown.name = 'AbortError'
+    const harness = harnessOf({
+      model: new ScriptedModel([{ throws: shutdown }, { throws: shutdown }]),
+    })
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.model.requests).toHaveLength(2)
+    expect(harness.appended).toEqual([])
+  })
+
+  it('keeps the scores of the batches that answered when one batch fails twice', async () => {
+    const windowBodies = Array.from({ length: 24 }, () => reply(200))
+    const records = bodiesToEvents(windowBodies)
+    const splitWindow = splitWindowOf(records)
+    const second = splitBatchesOf(bandPointsOf(splitWindow.points))[1] ?? []
+    const values = Object.fromEntries(
+      second.flatMap((point) => [
+        [`start_${point.seq}`, 0.5],
+        [`settled_${point.seq}`, 0.5],
+      ]),
+    )
+    const answers = Object.fromEntries(Object.keys(values).map((name) => [name, { noul: 0.5 }]))
+    const harness = harnessOf({
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      window: windowBodies,
+      classifier: [
+        { ok: false, fault: EClassifierFault.Unavailable, detail: 'first batch off' },
+        { ok: false, fault: EClassifierFault.Unavailable, detail: 'first batch off' },
+        { ok: true, model: 'jev', answers },
+      ],
+    })
+
+    await harness.summary.settle(reading)
+    await harness.summary.wait()
+
+    expect(harness.classifier?.calls).toHaveLength(3)
+    expect(harness.log.warnings()).toContain(
+      'a split batch failed twice, so its points could not be scored',
+    )
+    const choice = scoredSplitOf({ points: splitWindow.points, scores: values })
+    const range =
+      choice === undefined
+        ? undefined
+        : splitRangeOf({
+            events: visibleLoopEvents(records),
+            window: splitWindow,
+            splitSeq: choice.seq,
+          })
+    expect(harness.appended[0]).toMatchObject({
+      fromSeq: range?.fromSeq,
+      throughSeq: range?.throughSeq,
+    })
   })
 
   it('leaves the history alone and waits for growth when the model fails', async () => {

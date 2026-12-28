@@ -1,14 +1,16 @@
 import type { CommandHandler } from '@dltech/atlas-commands'
 import {
+  currentRequestLines,
   ECompactionAnchor,
+  loopEventsOf,
   SUMMARY_REFUSAL_NOTHING,
   summaryTargetOf,
-  transcriptOfRange,
+  transcriptForWindow,
   type Event,
 } from '@dltech/atlas-core'
 
 import { summariseArgs } from './spec'
-import { SUMMARY_TIMEOUT_MS, writeSummary } from './write'
+import { SUMMARY_TIMEOUT_MS, withCarriedRequest, writeSummary } from './write'
 
 export { SUMMARY_TIMEOUT_MS }
 
@@ -27,6 +29,8 @@ export const summariseHandler: CommandHandler<unknown> = async ({
   inboxId,
   model,
   visibleEvents,
+  logEvents,
+  windowTokens,
   append,
   log,
 }) => {
@@ -42,10 +46,22 @@ export const summariseHandler: CommandHandler<unknown> = async ({
   const last = events.findLast((event) => event.seq <= throughSeq)
   if (last === undefined) return { kind: 'refused', reason: SUMMARY_REFUSAL_NOTHING }
   const origin = { eventId: last.id, seq: last.seq }
-  const transcript = transcriptOfRange({ events, fromSeq, throughSeq })
+  const transcript = transcriptForWindow({
+    events,
+    fromSeq,
+    throughSeq,
+    windowTokens: windowTokens?.() ?? null,
+  })
+  const carried = currentRequestLines({
+    events: loopEventsOf(logEvents()),
+    throughSeq,
+  })
   let summary: string
   try {
-    summary = await writeSummary({ model, origin, threadId: last.threadId, transcript })
+    summary = withCarriedRequest({
+      summary: await writeSummary({ model, origin, threadId: last.threadId, transcript, carried }),
+      carried,
+    })
   } catch (failure) {
     const detail = failure instanceof Error ? failure.message : String(failure)
     return { kind: 'refused', reason: `${REFUSAL_SUMMARY_FAILED}: ${detail}` }

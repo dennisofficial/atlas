@@ -11,10 +11,14 @@ export type OpenTurnFold = OpenTurn & { seq: number; prevEndSeq: number }
 
 type Prompt = EventOfType<'user-said'> | SeqRef
 
+export type CarriedMessage = EventOfType<'user-said'> | EventOfType<'assistant-said'> | SeqRef
+
 export type TurnFold = {
   prompts: readonly Prompt[]
-  rotationPrompts: readonly Prompt[]
+  rotationPrompts: readonly CarriedMessage[]
   lastOperatorPrompt: Prompt | undefined
+  lastReply: CarriedMessage | undefined
+  lastReplyBeforePrompt: CarriedMessage | undefined
   open: readonly OpenTurnFold[]
   lastPromptSeq: number
   lastStopSeq: number
@@ -29,6 +33,8 @@ export const initial: TurnFold = {
   prompts: [],
   rotationPrompts: [],
   lastOperatorPrompt: undefined,
+  lastReply: undefined,
+  lastReplyBeforePrompt: undefined,
   open: [],
   lastPromptSeq: -1,
   lastStopSeq: -1,
@@ -39,12 +45,21 @@ export const initial: TurnFold = {
   work: work.initial,
 }
 
+const textOnly = (event: EventOfType<'assistant-said'>): EventOfType<'assistant-said'> => ({
+  ...event,
+  parts: event.parts.filter((part) => part.type === 'text'),
+})
+
+const carriedRotation = (fold: TurnFold): readonly CarriedMessage[] => {
+  const prompt = fold.lastOperatorPrompt
+  const reply = fold.lastReplyBeforePrompt
+  if (reply === undefined) return prompt === undefined ? [] : [prompt]
+  return prompt === undefined ? [reply] : [reply, prompt]
+}
+
 const withTurnBoundary = (fold: TurnFold, input: StepInput): TurnFold => {
   const { event } = input
-  if (event.type === 'rotated') {
-    const carried = fold.lastOperatorPrompt
-    return { ...fold, rotationPrompts: carried === undefined ? [] : [carried] }
-  }
+  if (event.type === 'rotated') return { ...fold, rotationPrompts: carriedRotation(fold) }
   if (event.type === 'turn-started') {
     const started = {
       turnId: event.turnId,
@@ -76,26 +91,38 @@ const withPrompts = (fold: TurnFold, event: StepInput['event']): TurnFold => {
   return fold
 }
 
+const isOperatorSaid = (event: StepInput['event']): boolean =>
+  event.type === 'user-said' &&
+  saidBy(event) === EMessageOrigin.Operator &&
+  event.sender === undefined &&
+  (event.lane === undefined || event.lane === ELane.Operator)
+
+const withCarriedReply = (fold: TurnFold, input: StepInput): TurnFold => {
+  const { event } = input
+  if (!input.surviving || event.type !== 'assistant-said') return fold
+  const loop = toLoopEvent({ event })
+  return loop?.type === 'assistant-said' ? { ...fold, lastReply: textOnly(loop) } : fold
+}
+
 export const step = (fold: TurnFold, input: StepInput): TurnFold =>
-  isCached(input) ? stepCached(fold, input) : fold
+  isCached(input) ? stepCached(fold, input) : withCarriedReply(fold, input)
 
 const stepCached = (fold: TurnFold, input: StepInput): TurnFold => {
   const { event } = input
   const boundary = withTurnBoundary(fold, input)
   const turn = withPrompts(boundary, event)
   const said = event.type === 'user-said' && saidBy(event) === EMessageOrigin.Operator
-  const prompt =
-    input.visible &&
-    said &&
-    event.sender === undefined &&
-    (event.lane === undefined || event.lane === ELane.Operator)
-      ? toLoopEvent({ event })
-      : undefined
+  const prompt = input.visible && said && isOperatorSaid(event) ? toLoopEvent({ event }) : undefined
+  const operator = input.surviving && isOperatorSaid(event) ? toLoopEvent({ event }) : undefined
   return {
-    ...turn,
+    ...withCarriedReply(turn, input),
     prompts: prompt?.type === 'user-said' ? [...turn.prompts, prompt] : turn.prompts,
     lastAt: event.at,
-    lastOperatorPrompt: prompt?.type === 'user-said' ? prompt : turn.lastOperatorPrompt,
+    lastOperatorPrompt: operator?.type === 'user-said' ? operator : turn.lastOperatorPrompt,
+    lastReplyBeforePrompt:
+      operator === undefined
+        ? turn.lastReplyBeforePrompt
+        : (fold.lastReply ?? turn.lastReplyBeforePrompt),
     operatorSinceLastEnd: turn.operatorSinceLastEnd || said,
     work: work.step(turn.work, event),
   }

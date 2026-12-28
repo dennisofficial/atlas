@@ -18,6 +18,7 @@ import { CommandIntake, type CommandHandlers, type ControlHandlers } from './com
 import type { EIntakeScope } from './intake-scope'
 import type { OperatorAnswerIntake } from './operator-answer'
 import type { SessionRecord } from './record/record-adapter'
+import { meterReadingOf } from './rotation-inputs'
 
 export type RotationHold = {
   holdBeforeIntake(args: { delivering: readonly string[] }): Promise<ReadonlySet<string>>
@@ -69,6 +70,7 @@ export const commandIntakeOf = ({
     model: args.model,
     visibleEvents: () => args.record.eventCache().visibleLoopEvents(),
     logEvents,
+    windowTokens: () => meterReadingOf(args.record).window,
     ...(args.crew === undefined ? {} : { crew: args.crew }),
     ...(args.mainThreadId === undefined ? {} : { mainThreadId: args.mainThreadId }),
     ...(args.checkpoints === undefined ? {} : { checkpoints: args.checkpoints }),

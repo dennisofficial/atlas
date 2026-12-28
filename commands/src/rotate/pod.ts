@@ -3,7 +3,7 @@ import {
   EModelPurpose,
   contextCarriedAcrossRotation,
   latestRotationOf,
-  transcriptOfRange,
+  transcriptForWindow,
   type EFinishReason,
   type Event,
   type EventDraft,
@@ -76,6 +76,7 @@ export async function rotateNow(args: {
   instructions?: string | undefined
   auto?: { percent: number } | undefined
   inboxId?: number | undefined
+  windowTokens?: number | null | undefined
   signal?: AbortSignal | undefined
   log?: ((message: string) => void) | undefined
 }): Promise<CommandResult> {
@@ -91,7 +92,12 @@ export async function rotateNow(args: {
     return { kind: 'refused', reason: REFUSAL_ROTATE_UNCHANGED }
   }
   const fromSeq = boundary === undefined ? 0 : boundary.seq
-  const transcript = transcriptOfRange({ events, fromSeq, throughSeq: head.seq })
+  const transcript = transcriptForWindow({
+    events,
+    fromSeq,
+    throughSeq: head.seq,
+    windowTokens: args.windowTokens ?? null,
+  })
   const timeout = AbortSignal.timeout(ROTATE_TIMEOUT_MS)
   const signal = args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout])
   let written: Awaited<ReturnType<typeof handoffFrom>>
@@ -155,6 +161,7 @@ export const rotateHandler: CommandHandler<unknown> = async (context) => {
     visibleEvents: context.visibleEvents,
     append: context.append,
     inboxId: context.inboxId,
+    windowTokens: context.windowTokens?.() ?? null,
     ...(instructions === undefined ? {} : { instructions }),
     log: context.log,
   })

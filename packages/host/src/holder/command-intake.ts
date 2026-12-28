@@ -48,6 +48,7 @@ export type CommandIntakeArgs = {
   model?: ModelPort | undefined
   visibleEvents(): readonly Event[]
   logEvents(): readonly RecordEvent[]
+  windowTokens?: (() => number | null) | undefined
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
   checkpoints?: CommandCheckpoints | undefined
@@ -269,6 +270,7 @@ export class CommandIntake {
       model: this.args.model,
       visibleEvents: this.args.visibleEvents,
       logEvents: this.args.logEvents,
+      ...(this.args.windowTokens === undefined ? {} : { windowTokens: this.args.windowTokens }),
       runningChildren: () => this.args.childrenRunning?.() ?? 0,
       runningAgents: () => this.args.childrenAgents?.() ?? [],
       ...(this.args.crew === undefined ? {} : { crew: this.args.crew }),

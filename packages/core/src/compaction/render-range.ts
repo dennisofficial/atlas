@@ -14,7 +14,7 @@ import type { SummarisedType } from './disposition'
 import { podOomLine } from '../pod/pod-oom'
 import { podResizedLine } from '../pod/pod-resize-notice'
 
-const PAYLOAD_CHARACTER_LIMIT = 20_000
+export const PAYLOAD_CHARACTER_LIMIT = 20_000
 
 const PROSE_CHARACTER_LIMIT = Number.POSITIVE_INFINITY
 
@@ -154,13 +154,21 @@ const PROSE_TYPES: ReadonlySet<Event['type']> = new Set<Event['type']>([
   'history-compacted',
 ])
 
-function lineOf(event: Event, payloadLimit: number, proseLimit: number): string | undefined {
+function lineOf(args: {
+  event: Event
+  payloadLimit: number
+  proseLimit: number
+  operatorLimit: number
+}): string | undefined {
+  const { event } = args
   if (!reachesModel(event) || !isLined(event)) return undefined
-  return render({
-    type: event.type,
-    event,
-    limit: PROSE_TYPES.has(event.type) ? proseLimit : payloadLimit,
-  })
+  const limit =
+    event.type === 'user-said'
+      ? args.operatorLimit
+      : PROSE_TYPES.has(event.type)
+        ? args.proseLimit
+        : args.payloadLimit
+  return render({ type: event.type, event, limit })
 }
 
 function saidLine(event: EventOfType<'user-said'>, limit: number): string {
@@ -178,7 +186,7 @@ export function proseLinesOf(
   { limit = PROSE_CHARACTER_LIMIT_FOR_NAMING }: { limit?: number | undefined } = {},
 ): string[] {
   return events.filter(isProse).flatMap((event) => {
-    const line = lineOf(event, limit, limit)
+    const line = lineOf({ event, payloadLimit: limit, proseLimit: limit, operatorLimit: limit })
     return line === undefined ? [] : [line]
   })
 }
@@ -190,6 +198,7 @@ export function transcriptOfRange({
   proseOnly = false,
   payloadLimit = PAYLOAD_CHARACTER_LIMIT,
   proseLimit = PROSE_CHARACTER_LIMIT,
+  operatorProseLimit = proseLimit,
 }: {
   events: readonly Event[]
   fromSeq?: number | undefined
@@ -197,12 +206,13 @@ export function transcriptOfRange({
   proseOnly?: boolean | undefined
   payloadLimit?: number | undefined
   proseLimit?: number | undefined
+  operatorProseLimit?: number | undefined
 }): string {
   return events
     .filter((event) => event.seq >= fromSeq && event.seq <= throughSeq)
     .filter((event) => !proseOnly || isProse(event))
     .flatMap((event) => {
-      const line = lineOf(event, payloadLimit, proseLimit)
+      const line = lineOf({ event, payloadLimit, proseLimit, operatorLimit: operatorProseLimit })
       return line === undefined ? [] : [line]
     })
     .join('\n')

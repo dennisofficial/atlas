@@ -1,4 +1,5 @@
-import { ESplitKind, type SplitPoint } from './split-window'
+import { bandPointsOf, ESplitKind, type SplitPoint } from './split-window'
+import { distanceFromMiddle } from './split-choice'
 
 export const SPLIT_TIMEOUT_MS = 2_000
 
@@ -40,18 +41,62 @@ const POINT_OVERHEAD_CHARS = 80
 
 const pointLimitOf = (count: number): number =>
   Math.max(
-    40,
+    0,
     Math.min(
       SPLIT_POINT_CHAR_LIMIT,
       Math.floor((SPLIT_STATE_BUDGET_CHARS / count - POINT_OVERHEAD_CHARS) / 2),
     ),
   )
 
-export function splitStateOf(points: readonly SplitPoint[]): string {
-  if (points.length === 0) return STATE_HEAD
-  const limit = pointLimitOf(points.length)
+const stateWith = (points: readonly SplitPoint[], limit = pointLimitOf(points.length)): string => {
   const lines = points.map((point) => pointLine(point, point.label, limit))
   return [`${STATE_HEAD}`, ...lines].join('\n\n')
+}
+
+const largestStateLimit = (points: readonly SplitPoint[]): number | undefined => {
+  let low = 0
+  let high = SPLIT_POINT_CHAR_LIMIT
+  let best: number | undefined
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2)
+    if (stateWith(points, middle).length <= SPLIT_STATE_BUDGET_CHARS) {
+      best = middle
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  return best
+}
+
+export function splitStateOf(points: readonly SplitPoint[]): string {
+  if (points.length === 0) return STATE_HEAD
+  const askedLabels = new Set(bandPointsOf(points).map((point) => point.label))
+  const droppable = points
+    .filter((point) => !askedLabels.has(point.label))
+    .sort((left, right) => distanceFromMiddle(right.percent) - distanceFromMiddle(left.percent))
+  const keptAfter = (dropCount: number): readonly SplitPoint[] => {
+    const dropped = new Set(droppable.slice(0, dropCount).map((point) => point.label))
+    return points.filter((point) => !dropped.has(point.label))
+  }
+  if (stateWith(points).length <= SPLIT_STATE_BUDGET_CHARS) return stateWith(points)
+  let low = 1
+  let high = droppable.length
+  let best: readonly SplitPoint[] | undefined
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2)
+    const kept = keptAfter(middle)
+    if (stateWith(kept).length <= SPLIT_STATE_BUDGET_CHARS) {
+      best = kept
+      high = middle - 1
+    } else {
+      low = middle + 1
+    }
+  }
+  const kept = best ?? keptAfter(droppable.length)
+  const rendered = stateWith(kept)
+  if (rendered.length <= SPLIT_STATE_BUDGET_CHARS) return rendered
+  return stateWith(kept, largestStateLimit(kept) ?? 0)
 }
 
 const pointDetail = (point: SplitPoint): string =>
@@ -79,7 +124,7 @@ export function splitQuestionsOf(args: {
     args.points.flatMap((point) => {
       const detail = pointDetail(point)
       const instructionsOf = (question: string): string =>
-        `${args.state}\n\n${question}\n\n${detail}`
+        `${STATE_HEAD}\n\n${question}\n\n${detail}`
       return [
         [
           `start_${point.seq}`,

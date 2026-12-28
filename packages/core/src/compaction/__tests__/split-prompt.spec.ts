@@ -84,3 +84,37 @@ describe('splitBatchesOf', () => {
     expect(splitBatchesOf(points).map((batch) => batch.length)).toEqual([8, 8, 4])
   })
 })
+
+describe('a full split request', () => {
+  const many = (): SplitPoint[] =>
+    Array.from({ length: 1_000 }, (_, index) => ({
+      ...point({ seq: index + 1, label: index + 1, kind: ESplitKind.Step }),
+      percent: index % 100 < 40 ? 50 : 90,
+      before: 'b'.repeat(5_000),
+      arrived: 'a'.repeat(5_000),
+      lastRequest: 'l'.repeat(5_000),
+      next: 'n'.repeat(2_000),
+    }))
+
+  it('keeps a 1,000-point state inside its budget and asks about the 40 band points', () => {
+    const points = many()
+    const state = splitStateOf(points)
+    const band = points.filter((point) => point.percent === 50)
+
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect(band.every((point) => state.includes(`[${point.label}]`))).toBe(true)
+  })
+
+  it('keeps the outline out of the questions and the whole request under 150k characters', () => {
+    const points = many()
+      .filter((point) => point.percent === 50)
+      .slice(0, 8)
+    const state = splitStateOf(many())
+    const questions = splitQuestionsOf({ points, state })
+    const instructions = Object.values(questions).map((question) => question.instructions)
+
+    expect(instructions.every((text) => text.length < 6_000)).toBe(true)
+    expect(instructions.every((text) => text.startsWith('The state is an outline'))).toBe(true)
+    expect(JSON.stringify({ state, questions }).length).toBeLessThan(150_000)
+  })
+})

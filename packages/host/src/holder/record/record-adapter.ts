@@ -219,6 +219,16 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     })
   }
 
+  appendChecked(
+    args: AppendArgs & { stillValid: () => boolean | Promise<boolean> },
+  ): Promise<Event[]> {
+    const { stillValid, ...append } = args
+    return this.queue(async () => {
+      if (!(await stillValid())) return []
+      return (await this.appendSerial(append)) ?? []
+    })
+  }
+
   private async gatedAppend(args: AppendArgs): Promise<Event[]> {
     if (!hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })) {
       return (await this.enqueue(args)) ?? []

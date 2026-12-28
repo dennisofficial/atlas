@@ -8,6 +8,7 @@ import {
   heldByRotationOf,
   mainThreadKindOf,
   pendingRotationOf,
+  rotatesAutomatically,
 } from '@dltech/atlas-core'
 
 import { AutoSummary } from './auto-summary'
@@ -151,7 +152,18 @@ export class HeldRotation {
 
   private async live(): Promise<PendingRotation | undefined> {
     const pending = await this.pending()
-    return pending?.seq === this.failedPendingSeq ? undefined : pending
+    if (pending === undefined || pending.seq === this.failedPendingSeq) return undefined
+    if (pending.auto !== undefined && !this.automaticRotationAllowed()) return undefined
+    return pending
+  }
+
+  private automaticRotationAllowed(): boolean {
+    const runtime = this.args.runtime()
+    if (runtime === undefined) return false
+    return rotatesAutomatically({
+      settings: runtime.rotation,
+      threadKind: this.args.threadKind ?? mainThreadKindOf(runtime.rotation),
+    })
   }
 
   private async pending(): Promise<PendingRotation | undefined> {
