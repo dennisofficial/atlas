@@ -4,9 +4,9 @@ import type { HostKnobs } from './fault-rig'
 
 export const RIG_SECRET = 'fault-rig-secret'
 
+export const RIG_ENCRYPTION_KEY = 'YXRsYXMtZmF1bHQtcmlnLXVudXNlZC1rZXktMzJiISE='
+
 const PROD_PORT_ENV: Record<string, string> = {
-  SECRETS_ENCRYPTION_KEY: 'fault-rig-unused-key',
-  ATLAS_API_ORIGIN: 'http://127.0.0.1:1',
   CLOUDFLARE_API_TOKEN: 'fault-rig-unused',
   CLOUDFLARE_ACCOUNT_ID: 'fault-rig-unused',
   CLOUDFLARE_ZONE_ID: 'fault-rig-unused',
@@ -41,6 +41,8 @@ export const hostEnv = (args: {
     HOLDER_ID: args.label,
     DAEMON_URL: args.daemonUrl,
     DAEMON_SECRET: RIG_SECRET,
+    SECRETS_ENCRYPTION_KEY: RIG_ENCRYPTION_KEY,
+    ATLAS_API_ORIGIN: 'http://127.0.0.1:1',
     SCRIPT_FILE: args.scriptFile,
     WORKSPACE_DIR: args.workspace,
     ...(args.setupScript === undefined ? {} : { SETUP_SCRIPT: args.setupScript }),

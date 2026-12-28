@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { EMcpTaskOutcome, EMcpTaskStatus } from '@dltech/atlas-core'
+import { EMcpTaskEndReason, EMcpTaskOutcome, EMcpTaskStatus } from '@dltech/atlas-core'
 
 import { ControlPlane } from '../../control-plane'
 import type { ConformanceParams } from './conformance'
@@ -23,29 +23,29 @@ export function describeControlPlaneMcpTasks(params: ConformanceParams): void {
       await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
     })
 
-    const start = async (serverTaskId = 'task-1') =>
+    const start = async (args: { serverTaskId?: string; server?: string } = {}) =>
       await plane.startMcpTask({
         sessionId: SESSION,
         threadId: THREAD,
         toolCallId: 'call-1',
-        server: 'docs',
+        server: args.server ?? 'docs',
         serverUrl: SERVER_URL,
         tool: 'search',
-        serverTaskId,
+        serverTaskId: args.serverTaskId ?? 'task-1',
         discover: { resultType: 'complete' },
         pollIntervalMs: 2_000,
       })
 
-    const endedEvents = async (): Promise<number> =>
-      (await plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 100 })).filter((entry) => {
-        if (entry.kind !== 'event') return false
+    const endedPayloads = async (): Promise<Record<string, unknown>[]> =>
+      (await plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 100 })).flatMap((entry) => {
+        if (entry.kind !== 'event') return []
         const parsed: unknown = JSON.parse(entry.payload)
-        return (
-          typeof parsed === 'object' &&
-          parsed !== null &&
-          (parsed as { event?: { type?: string } }).event?.type === 'mcp-task-ended'
-        )
-      }).length
+        if (typeof parsed !== 'object' || parsed === null) return []
+        const event = (parsed as { event?: { type?: string } & Record<string, unknown> }).event
+        return event?.type === 'mcp-task-ended' ? [event] : []
+      })
+
+    const endedEvents = async (): Promise<number> => (await endedPayloads()).length
 
     it('opens one row for the first call, and reuses it for the same task', async () => {
       const first = await start()
@@ -149,15 +149,96 @@ export function describeControlPlaneMcpTasks(params: ConformanceParams): void {
       expect(await plane.claimMcpTasks({ owner: 'b', leaseMs: 60_000, limit: 10 })).toEqual([])
     })
 
-    it('ends open tasks on archive without telling the thread', async () => {
+    it('ends open tasks on archive without telling the thread, and still cancels at the server', async () => {
       const { task } = await start()
 
-      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: after(1_000) })
+      const archivedAt = after(1_000)
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt })
 
       expect(await endedEvents()).toBe(0)
       expect(await plane.listMcpTasks({ sessionId: SESSION })).toEqual([])
-      expect(await plane.claimMcpTasks({ owner: 'a', leaseMs: 60_000, limit: 10 })).toEqual([])
       expect(task.endedAt).toBeNull()
+      const claimed = await plane.claimMcpTasks({ owner: 'a', leaseMs: 60_000, limit: 10 })
+      expect(claimed.map((row) => ({ id: row.id, cancelPending: row.cancelPending }))).toEqual([
+        { id: task.id, cancelPending: true },
+      ])
+    })
+
+    it('keeps a cancel that is not due yet, and gives it up ten minutes after the task ended', async () => {
+      const { task } = await start()
+      await plane.stopMcpTask({ sessionId: SESSION, taskId: task.id })
+      await plane.claimMcpTasks({ owner: 'a', leaseMs: 60_000, limit: 10 })
+      await plane.updateMcpTask({
+        id: task.id,
+        leaseOwner: 'a',
+        nextPollAt: after(30_000),
+        releaseLease: true,
+      })
+
+      expect(await plane.claimMcpTasks({ owner: 'b', leaseMs: 60_000, limit: 10 })).toEqual([])
+
+      setNow(after(10 * 60_000 + 1))
+      expect(await plane.claimMcpTasks({ owner: 'b', leaseMs: 60_000, limit: 10 })).toEqual([])
+      expect(await plane.nextMcpTaskPollAt()).toBeUndefined()
+    })
+
+    it('treats the same task id on two servers as two tasks', async () => {
+      const first = await start()
+      const second = await start({ server: 'other' })
+
+      expect(second.existed).toBe(false)
+      expect(second.task.id).not.toBe(first.task.id)
+      expect(await plane.listMcpTasks({ sessionId: SESSION })).toHaveLength(2)
+    })
+
+    it('opens one row when two calls report the same task at once', async () => {
+      const [left, right] = await Promise.all([start(), start()])
+
+      expect([left.existed, right.existed].sort()).toEqual([false, true])
+      expect(await plane.listMcpTasks({ sessionId: SESSION })).toHaveLength(1)
+    })
+
+    it('tells the thread the server text and the reason, and none of its own words', async () => {
+      const { task } = await start()
+      await plane.claimMcpTasks({ owner: 'a', leaseMs: 60_000, limit: 10 })
+      await plane.finishMcpTask({
+        taskId: task.id,
+        leaseOwner: 'a',
+        outcome: EMcpTaskOutcome.Failed,
+        reason: EMcpTaskEndReason.InputRequired,
+        text: 'may I delete the index?',
+      })
+      expect(await endedPayloads()).toEqual([
+        {
+          type: 'mcp-task-ended',
+          server: 'docs',
+          tool: 'search',
+          taskId: 'task-1',
+          toolCallId: 'call-1',
+          startedAt: T0,
+          outcome: EMcpTaskOutcome.Failed,
+          reason: EMcpTaskEndReason.InputRequired,
+          text: 'may I delete the index?',
+        },
+      ])
+    })
+
+    it('leaves the operator stop without server words', async () => {
+      const { task } = await start()
+      await plane.stopMcpTask({ sessionId: SESSION, taskId: task.id })
+
+      expect(await endedPayloads()).toEqual([
+        {
+          type: 'mcp-task-ended',
+          server: 'docs',
+          tool: 'search',
+          taskId: 'task-1',
+          toolCallId: 'call-1',
+          startedAt: T0,
+          outcome: EMcpTaskOutcome.Stopped,
+          text: '',
+        },
+      ])
     })
 
     it('tells the poller when the next check is due, and nothing when the fleet is idle', async () => {

@@ -12,6 +12,8 @@ export const MCP_TASK_LEASE_MS = 60_000
 
 export const MCP_TASK_CLAIM_LIMIT = 10
 
+export const MCP_TASK_MAX_CHECKS = 8
+
 export const MCP_TASK_MAX_SLEEP_MS = 20_000
 
 const MIN_SLEEP_MS = 1_000
@@ -22,10 +24,12 @@ export class McpTaskPoller implements OnApplicationBootstrap, BeforeApplicationS
   private readonly plane: ControlPlane
   private readonly deps: McpTaskCheckDeps
   private readonly off: () => void
+  private readonly running = new Set<Promise<void>>()
   private stopped = false
   private timer: ReturnType<typeof setTimeout> | undefined
   private wake: (() => void) | undefined
-  private running: Promise<void> | undefined
+  private ringed = false
+  private loop: Promise<void> | undefined
 
   constructor(args: {
     plane: ControlPlane
@@ -35,18 +39,19 @@ export class McpTaskPoller implements OnApplicationBootstrap, BeforeApplicationS
   }) {
     this.plane = args.plane
     this.deps = { ...args, now: () => Date.now() }
-    this.off = mcpTaskRing.on(() => this.wake?.())
+    this.off = mcpTaskRing.on(() => this.ring())
   }
 
   onApplicationBootstrap(): void {
-    this.running = this.loop()
+    this.loop = this.main()
   }
 
   async beforeApplicationShutdown(): Promise<void> {
     this.stopped = true
-    this.wake?.()
+    this.ring()
     this.off()
-    await this.running?.catch(() => undefined)
+    await this.loop?.catch(() => undefined)
+    await Promise.allSettled([...this.running])
     try {
       await this.plane.releaseMcpTasks({ owner: this.owner })
     } catch (error) {
@@ -54,25 +59,46 @@ export class McpTaskPoller implements OnApplicationBootstrap, BeforeApplicationS
     }
   }
 
-  private async loop(): Promise<void> {
+  private ring(): void {
+    const wake = this.wake
+    if (wake !== undefined) {
+      wake()
+      return
+    }
+    this.ringed = true
+  }
+
+  private async main(): Promise<void> {
     while (!this.stopped) {
+      this.ringed = false
       await this.tick()
       if (this.stopped) return
+      if (this.ringed) continue
       await this.sleep(await this.delayOf())
     }
   }
 
   private async tick(): Promise<void> {
+    const room = MCP_TASK_MAX_CHECKS - this.running.size
+    if (room <= 0) return
     try {
       const tasks = await this.plane.claimMcpTasks({
         owner: this.owner,
         leaseMs: MCP_TASK_LEASE_MS,
-        limit: MCP_TASK_CLAIM_LIMIT,
+        limit: Math.min(room, MCP_TASK_CLAIM_LIMIT),
       })
-      await Promise.all(tasks.map((task) => this.checkOne(task)))
+      for (const task of tasks) this.start(task)
     } catch (error) {
       this.logger.error(error)
     }
+  }
+
+  private start(task: McpTaskRow): void {
+    const run = this.checkOne(task).finally(() => {
+      this.running.delete(run)
+      this.ring()
+    })
+    this.running.add(run)
   }
 
   private async checkOne(task: McpTaskRow): Promise<void> {

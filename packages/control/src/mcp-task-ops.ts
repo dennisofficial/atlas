@@ -1,14 +1,12 @@
 import {
-  EMcpTaskEndReason,
   EMcpTaskOutcome,
+  type EMcpTaskEndReason,
   EMcpTaskStatus,
   INBOX_KIND_EVENT,
   inboxEventPayloadOf,
   jsonValueSchema,
-  mcpTaskEndingTextOf,
   toThreadId,
   type JsonValue,
-  type McpTaskAnswer,
 } from '@dltech/atlas-core'
 import type { SessionMcpTask } from '@dltech/atlas-protocol'
 
@@ -38,8 +36,11 @@ export type StartMcpTaskArgs = {
 export const startMcpTaskIn = async (
   args: StartMcpTaskArgs,
 ): Promise<{ task: McpTaskRow; existed: boolean }> => {
+  const session = await args.tx.lockSession(args.sessionId)
+  if (session === undefined) throw new Error(`the session ${args.sessionId} does not exist`)
   const held = await args.tx.findOpenMcpTask({
     sessionId: args.sessionId,
+    server: args.server,
     serverTaskId: args.serverTaskId,
   })
   if (held !== undefined) return { task: held, existed: true }
@@ -75,8 +76,6 @@ export const finishMcpTaskIn = async (args: {
   outcome: EMcpTaskOutcome
   text: string
   reason?: EMcpTaskEndReason | undefined
-  answer?: McpTaskAnswer | undefined
-  resultFailed?: boolean | undefined
   leaseOwner?: string | undefined
   at: string
 }): Promise<boolean> => {
@@ -87,17 +86,6 @@ export const finishMcpTaskIn = async (args: {
     outcome: args.outcome,
   })
   if (!ended) return false
-  const text =
-    args.text.trim() === ''
-      ? mcpTaskEndingTextOf({
-          outcome: args.outcome,
-          reason: args.reason,
-          server: args.task.server,
-          answer: args.answer,
-          resultText: undefined,
-          resultFailed: args.resultFailed,
-        })
-      : args.text
   await postIn({
     tx: args.tx,
     sessionId: args.task.sessionId,
@@ -111,7 +99,8 @@ export const finishMcpTaskIn = async (args: {
         toolCallId: args.task.toolCallId,
         startedAt: args.task.startedAt,
         outcome: args.outcome,
-        text,
+        ...(args.reason === undefined ? {} : { reason: args.reason }),
+        text: args.text,
       },
       clientId: `mcp-task-ended:${args.task.id}`,
     }),
@@ -120,15 +109,6 @@ export const finishMcpTaskIn = async (args: {
   })
   return true
 }
-
-const stoppedTextOf = (server: string): string =>
-  mcpTaskEndingTextOf({
-    outcome: EMcpTaskOutcome.Stopped,
-    reason: undefined,
-    server,
-    answer: undefined,
-    resultText: undefined,
-  })
 
 export const stopMcpTaskIn = async (args: {
   tx: ControlTx
@@ -144,7 +124,7 @@ export const stopMcpTaskIn = async (args: {
     session: args.session,
     task,
     outcome: EMcpTaskOutcome.Stopped,
-    text: stoppedTextOf(task.server),
+    text: '',
     at: args.at,
   })
   if (!stopped) return { stopped: false }

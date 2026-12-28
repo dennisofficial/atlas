@@ -36,6 +36,8 @@ export const MCP_TASK_UNKNOWN_GRACE_MS = 5 * 60_000
 
 export const MCP_TASK_MAX_OPEN_MS = 7 * 24 * 60 * 60_000
 
+export const MCP_TASK_CANCEL_GIVE_UP_MS = 10 * 60_000
+
 const taskErrorSchema = z.object({
   code: z.number().optional(),
   message: z.string(),
@@ -69,6 +71,17 @@ const ended = (args: { outcome: EMcpTaskOutcome; reason: EMcpTaskEndReason }): M
   ...args,
 })
 
+export const mcpTaskExpiryOf = (args: {
+  nowMs: number
+  startedAtMs: number
+}): McpTaskCheck | undefined =>
+  args.nowMs - args.startedAtMs >= MCP_TASK_MAX_OPEN_MS
+    ? ended({ outcome: EMcpTaskOutcome.Unknown, reason: EMcpTaskEndReason.Expired })
+    : undefined
+
+const isErrorResultOf = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && Reflect.get(value, 'isError') === true
+
 export const decideMcpTaskCheck = (args: {
   task: McpTaskAnswer | undefined
   nowMs: number
@@ -78,8 +91,8 @@ export const decideMcpTaskCheck = (args: {
 }): McpTaskCheck => {
   if (args.server === 'gone')
     return ended({ outcome: EMcpTaskOutcome.Unknown, reason: EMcpTaskEndReason.ServerGone })
-  if (args.nowMs - args.startedAtMs >= MCP_TASK_MAX_OPEN_MS)
-    return ended({ outcome: EMcpTaskOutcome.Unknown, reason: EMcpTaskEndReason.Expired })
+  const expired = mcpTaskExpiryOf(args)
+  if (expired !== undefined) return expired
   const task = args.task
   if (task === undefined) {
     const since = args.unknownSinceMs
@@ -88,7 +101,7 @@ export const decideMcpTaskCheck = (args: {
     return {
       kind: 'wait',
       pollIntervalMs: MCP_TASK_POLL_BACKOFF_MS,
-      statusMessage: 'the server does not know this task yet',
+      statusMessage: 'The server does not know this task yet',
     }
   }
   switch (task.status) {
@@ -99,7 +112,9 @@ export const decideMcpTaskCheck = (args: {
         statusMessage: task.statusMessage,
       }
     case EMcpTaskStatus.Completed:
-      return ended({ outcome: EMcpTaskOutcome.Completed, reason: EMcpTaskEndReason.Answered })
+      return isErrorResultOf(task.result)
+        ? ended({ outcome: EMcpTaskOutcome.Failed, reason: EMcpTaskEndReason.Answered })
+        : ended({ outcome: EMcpTaskOutcome.Completed, reason: EMcpTaskEndReason.Answered })
     case EMcpTaskStatus.Failed:
       return ended({ outcome: EMcpTaskOutcome.Failed, reason: EMcpTaskEndReason.Answered })
     case EMcpTaskStatus.Cancelled:

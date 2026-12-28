@@ -24,7 +24,7 @@
     "execute": [
       {
         "description": "create table \"McpTask\"",
-        "sql": "CREATE TABLE \"public\".\"McpTask\" (\n  \"cancelPending\" bool DEFAULT false NOT NULL,\n  \"discover\" jsonb,\n  \"endedAt\" timestamptz(3),\n  \"failingSince\" timestamptz(3),\n  \"id\" text NOT NULL,\n  \"leaseOwner\" text,\n  \"leaseUntil\" timestamptz(3),\n  \"nextPollAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"outcome\" text,\n  \"pollIntervalMs\" int4 DEFAULT 2000 NOT NULL,\n  \"server\" text NOT NULL,\n  \"serverUrl\" text NOT NULL,\n  \"sessionId\" text NOT NULL,\n  \"startedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"status\" text DEFAULT 'working' NOT NULL,\n  \"statusMessage\" text,\n  \"taskId\" text NOT NULL,\n  \"threadId\" text NOT NULL,\n  \"tool\" text NOT NULL,\n  \"toolCallId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "sql": "CREATE TABLE \"public\".\"McpTask\" (\n  \"cancelPending\" bool DEFAULT false NOT NULL,\n  \"discover\" jsonb,\n  \"endedAt\" timestamptz(3),\n  \"id\" text NOT NULL,\n  \"leaseOwner\" text,\n  \"leaseUntil\" timestamptz(3),\n  \"nextPollAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"outcome\" text,\n  \"pollIntervalMs\" int4 DEFAULT 2000 NOT NULL,\n  \"server\" text NOT NULL,\n  \"serverUrl\" text NOT NULL,\n  \"sessionId\" text NOT NULL,\n  \"startedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"status\" text DEFAULT 'working' NOT NULL,\n  \"statusMessage\" text,\n  \"taskId\" text NOT NULL,\n  \"threadId\" text NOT NULL,\n  \"tool\" text NOT NULL,\n  \"toolCallId\" text NOT NULL,\n  \"unknownSince\" timestamptz(3),\n  PRIMARY KEY (\"id\")\n)",
         "params": []
       }
     ],

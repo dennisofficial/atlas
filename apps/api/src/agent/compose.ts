@@ -24,7 +24,8 @@ import { cloudConfigStore } from './config/cloud-config-store'
 import { accessSourceOf } from './config/access-grants'
 import { envSecretsReader } from './config/env-secrets'
 import { projectFilesSourceOf } from './config/project-files'
-import { mcpControlPort } from './config/mcp-control'
+import type { McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
+import type { McpControlPort } from './config/mcp-control'
 import type { MacLink } from './mac-link/port'
 import { macBrowserControlOf } from './browser/mac-browser-control'
 import type { McpIconService } from './mcp-icons/mcp-icon-service'
@@ -87,6 +88,8 @@ export type ComposeAgentHostArgs = {
   presence: HostPresence
   control: PodControlClient
   macLink: MacLink
+  mcpControl: McpControlPort
+  mcpConfig: McpConfigPort
   icons?: McpIconService | undefined
   projectPhotos?: ProjectPhotoPort | undefined
   dispatcher: JobsProjectDispatcher
@@ -100,16 +103,10 @@ export type ComposeAgentHostArgs = {
 
 export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
   const timers = args.timers ?? { now: () => Date.now(), ...systemTimers }
-  const mcpControl = mcpControlPort({
-    env: args.env,
-    macLink: args.macLink,
-    icons: args.icons,
-    plane: args.plane,
-  })
   const cipher = new SecretCipher(args.env.secretsEncryptionKey)
   const terminalDemand = new TerminalDemand()
   const panelDemand = new PanelDemand()
-  const composedPlugins = composedPluginsOf(args.env)
+  const composedPlugins = composedPluginsOf({ ...args.env, mcpConfig: args.mcpConfig })
   const pluginViews = hostViewsOfComposed(composedPlugins)
   return new SessionHolder({
     presence: args.presence,
@@ -167,7 +164,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       ],
     ]),
     control: args.control,
-    mcp: (sessionId) => mcpControl.of(sessionId),
+    mcp: (sessionId) => args.mcpControl.of(sessionId),
     operator: {
       sessionDir: () => SANDBOX_HOME_PATH,
       openValue: (sealed) => cipher.decrypt(sealed),

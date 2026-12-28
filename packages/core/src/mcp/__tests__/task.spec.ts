@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   decideMcpTaskCheck,
+  mcpTaskExpiryOf,
   EMcpTaskEndReason,
   EMcpTaskOutcome,
   EMcpTaskStatus,
@@ -51,6 +52,17 @@ describe('mcpTaskPollIntervalOf', () => {
   })
 })
 
+describe('mcpTaskExpiryOf', () => {
+  it('ends a task open for seven days and leaves an open one alone', () => {
+    expect(
+      mcpTaskExpiryOf({ nowMs: STARTED + MCP_TASK_MAX_OPEN_MS, startedAtMs: STARTED }),
+    ).toEqual({ kind: 'end', outcome: EMcpTaskOutcome.Unknown, reason: EMcpTaskEndReason.Expired })
+    expect(
+      mcpTaskExpiryOf({ nowMs: STARTED + MCP_TASK_MAX_OPEN_MS - 1, startedAtMs: STARTED }),
+    ).toBeUndefined()
+  })
+})
+
 describe('deciding what one check of an MCP task means', () => {
   it('waits at the cadence the server asked for', () => {
     expect(
@@ -94,7 +106,7 @@ describe('deciding what one check of an MCP task means', () => {
     expect(check({ task: undefined, nowMs: STARTED + 60_000 })).toEqual({
       kind: 'wait',
       pollIntervalMs: MCP_TASK_POLL_BACKOFF_MS,
-      statusMessage: 'the server does not know this task yet',
+      statusMessage: 'The server does not know this task yet',
     })
   })
 
@@ -124,6 +136,17 @@ describe('deciding what one check of an MCP task means', () => {
         nowMs: STARTED + MCP_TASK_MAX_OPEN_MS,
       }),
     ).toEqual({ kind: 'end', outcome: EMcpTaskOutcome.Unknown, reason: EMcpTaskEndReason.Expired })
+  })
+
+  it('ends a completed task whose result carries isError as failed', () => {
+    expect(
+      check({
+        task: answerOf({
+          status: EMcpTaskStatus.Completed,
+          result: { isError: true, content: [{ type: 'text', text: 'the index is corrupt' }] },
+        }),
+      }),
+    ).toEqual({ kind: 'end', outcome: EMcpTaskOutcome.Failed, reason: EMcpTaskEndReason.Answered })
   })
 
   it('ends the task as unknown once its server is gone', () => {

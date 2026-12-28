@@ -126,6 +126,18 @@ describe('server messages', () => {
     expect(parsed.type === 'events' && parsed.events.length).toBe(1)
   })
 
+  it('reads a session view one field ahead of this client, and a view with no task list', () => {
+    const fixture = streamServerFixtures.viewSession
+    const ahead = streamServerMessageSchema.parse({
+      ...fixture,
+      value: { ...fixture.value, mcpTasksLater: [{ id: 'row-1' }] },
+    })
+    expect(ahead.type === 'view' && Object.keys(ahead.value)).not.toContain('mcpTasksLater')
+
+    const { mcpTasks: _omitted, ...older } = fixture.value
+    expect(() => streamServerMessageSchema.parse({ ...fixture, value: older })).not.toThrow()
+  })
+
   it('rejects a negative delta offset', () => {
     expect(
       streamServerMessageSchema.safeParse({ ...streamServerFixtures.delta, from: -1 }).success,

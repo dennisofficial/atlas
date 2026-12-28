@@ -56,6 +56,7 @@ const untilOf = async (
 ): Promise<McpTaskAnswer> => {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const answer = await modernTaskOf({
+      server: 'tasks-test',
       url,
       headers: undefined,
       token: tokenOf,
@@ -85,7 +86,12 @@ afterAll(async () => {
 
 describe('a modern MCP server that answers a call with a task', () => {
   it('discovers the tasks extension and lists the tools', async () => {
-    const server = await modernServerOf({ url, headers: undefined, token: tokenOf })
+    const server = await modernServerOf({
+      server: 'tasks-test',
+      url,
+      headers: undefined,
+      token: tokenOf,
+    })
 
     expect(server.tools.map((tool) => tool.name)).toContain('work')
     expect(server.discover).toBeDefined()
@@ -93,6 +99,7 @@ describe('a modern MCP server that answers a call with a task', () => {
 
   it('returns the task id instead of a result, and follows it to the completed text', async () => {
     const called = await modernCallOf({
+      server: 'tasks-test',
       url,
       headers: undefined,
       token: tokenOf,
@@ -109,6 +116,7 @@ describe('a modern MCP server that answers a call with a task', () => {
 
   it('cancels a held task and reports it cancelled', async () => {
     const called = await modernCallOf({
+      server: 'tasks-test',
       url,
       headers: undefined,
       token: tokenOf,
@@ -119,6 +127,7 @@ describe('a modern MCP server that answers a call with a task', () => {
     if (called.kind !== 'task') throw new Error('expected the server to answer with a task')
 
     await modernCancelOf({
+      server: 'tasks-test',
       url,
       headers: undefined,
       token: tokenOf,
@@ -131,6 +140,7 @@ describe('a modern MCP server that answers a call with a task', () => {
 
   it('reports an unknown task as undefined', async () => {
     const answer = await modernTaskOf({
+      server: 'tasks-test',
       url,
       headers: undefined,
       token: tokenOf,

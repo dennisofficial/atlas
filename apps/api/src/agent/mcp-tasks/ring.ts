@@ -13,3 +13,7 @@ export const mcpTaskRing = {
     }
   },
 }
+
+export const ringMcpTasks = (): void => {
+  mcpTaskRing.ring()
+}

@@ -3,7 +3,6 @@ import {
   type Attachment,
   type EMcpTaskEndReason,
   type EMcpTaskOutcome,
-  type McpTaskAnswer,
   type ESubscriptionActor,
   type ESubscriptionEnd,
   type InboxEntry,
@@ -1037,8 +1036,6 @@ export class ControlPlane {
     outcome: EMcpTaskOutcome
     text: string
     reason?: EMcpTaskEndReason | undefined
-    answer?: McpTaskAnswer | undefined
-    resultFailed?: boolean | undefined
   }): Promise<boolean> {
     return this.store.transact(async (tx) => {
       const task = await tx.readMcpTask({ id: params.taskId })
@@ -1051,8 +1048,6 @@ export class ControlPlane {
         outcome: params.outcome,
         text: params.text,
         reason: params.reason,
-        answer: params.answer,
-        resultFailed: params.resultFailed,
         leaseOwner: params.leaseOwner,
         at: await this.nowIn(tx),
       })

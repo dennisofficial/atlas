@@ -11,7 +11,7 @@ import { EAgentRestart } from '../../../agents/restart'
 import { EAgentStart } from '../../../agents/start'
 import { EAgentStatus } from '../../../agents/status'
 import { EExecutionLocation } from '../../../execution/location'
-import { EMcpTaskOutcome } from '../../../mcp/task'
+import { EMcpTaskEndReason, EMcpTaskOutcome } from '../../../mcp/task'
 import { EPodResizeNotice } from '../../../pod/pod-resize-notice'
 import { EOomScope } from '../../../pod/pod-oom'
 import { EResumePoint } from '../../resume-point'
@@ -50,6 +50,7 @@ export const SAMPLES_A = {
     toolCallId: CALL,
     startedAt: '2026-12-01T10:00:00.000Z',
     outcome: EMcpTaskOutcome.Completed,
+    reason: EMcpTaskEndReason.Answered,
     text: 'found the page',
   },
   'sandbox-setup-reported': { type: 'sandbox-setup-reported', text: 'installed', failed: false },

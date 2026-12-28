@@ -17,7 +17,7 @@ export type McpTaskRow = {
   nextPollAt: string
   leaseOwner: string | null
   leaseUntil: string | null
-  failingSince: string | null
+  unknownSince: string | null
   cancelPending: boolean
   endedAt: string | null
   outcome: EMcpTaskOutcome | null
@@ -25,7 +25,7 @@ export type McpTaskRow = {
 
 export type McpTaskDraft = Omit<
   McpTaskRow,
-  'id' | 'leaseOwner' | 'leaseUntil' | 'failingSince' | 'cancelPending' | 'endedAt' | 'outcome'
+  'id' | 'leaseOwner' | 'leaseUntil' | 'unknownSince' | 'cancelPending' | 'endedAt' | 'outcome'
 >
 
 export type McpTaskUpdate = {
@@ -35,7 +35,7 @@ export type McpTaskUpdate = {
   statusMessage?: string | null | undefined
   pollIntervalMs?: number | undefined
   nextPollAt?: string | undefined
-  failingSince?: string | null | undefined
+  unknownSince?: string | null | undefined
   cancelPending?: boolean | undefined
   releaseLease?: boolean | undefined
 }
@@ -43,6 +43,7 @@ export type McpTaskUpdate = {
 export interface McpTaskTx {
   findOpenMcpTask(params: {
     sessionId: string
+    server: string
     serverTaskId: string
   }): Promise<McpTaskRow | undefined>
   insertMcpTask(row: McpTaskDraft): Promise<McpTaskRow>

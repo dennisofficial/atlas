@@ -74,6 +74,7 @@ export {
   type OperatorAnswerRequest,
 } from './operator-input/answer-service'
 export { McpIconService } from './mcp-icons/mcp-icon-service'
+export { mcpTaskRing, ringMcpTasks } from './mcp-tasks/ring'
 export {
   ProjectPhotoService,
   ProjectPhotoStorageMissingError,

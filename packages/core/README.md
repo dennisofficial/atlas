@@ -355,8 +355,8 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `decideMcpTaskCheck({ task, nowMs, startedAtMs, unknownSinceMs, server })`: the one decision after a poll — wait with a cadence and a status message, or end with an outcome and a reason. `McpTaskCheck` is `{ kind: 'wait' }` or `{ kind: 'end' }`.
 - `mcpTaskPollIntervalOf(ms)`, `MCP_TASK_POLL_MIN_MS` (1 s), `MCP_TASK_POLL_MAX_MS` (30 s), `MCP_TASK_POLL_DEFAULT_MS` (2 s), `MCP_TASK_POLL_BACKOFF_MS` (30 s), `MCP_TASK_UNKNOWN_GRACE_MS` (5 min) and `MCP_TASK_MAX_OPEN_MS` (7 days): the cadence and the limits.
 - `mcpTaskAnswerSchema`, `McpTaskAnswer`: one `tasks/get` answer, with `taskId`, `status`, an optional `statusMessage`, `pollIntervalMs`, `result`, `error` and `inputRequests`.
-- `mcpTaskEndingTextOf({ outcome, reason, server, answer, resultText, resultFailed })`: the text the thread reads when the task ends, including the stopped, expired and server-gone copy.
-- The `mcp-task-ended` event body: `{ server, tool, taskId, toolCallId, startedAt, outcome, text }`, rendered by `mcpTaskEndedBlock` as a system notice plus an untrusted envelope for `mcp:<server>`.
+- `mcpTaskServerTextOf({ answer, resultText })`: the text the server itself supplied when a task ends — its result, or its error message. Atlas's own wording for each ending lives in `mcpTaskEndedBlock`.
+- The `mcp-task-ended` event body: `{ server, tool, taskId, toolCallId, startedAt, outcome, reason?, text }`, where `text` is server-supplied only and may be empty. `mcpTaskEndedBlock` renders Atlas's notice as a system notice in its own lane and puts only the server's text in an untrusted envelope for `mcp:<server>`.
 
 ### Read a reply aloud
 

@@ -1,6 +1,6 @@
-# Slice: MCP tasks (backend)
+# Slice: MCP tasks
 
-Status: **built, not yet merged**. The client UI is a later step.
+Status: **built**.
 
 An MCP server that speaks revision `2026-07-28` may answer `tools/call` with a task instead of a
 result. Before this slice Atlas lost the task id and the work ran unseen. Now the call returns at
@@ -21,29 +21,46 @@ operator can see and stop an open task.
    answer stays a normal result. Stdio, Mac-proxied servers and sub-agent threads behave as before.
 3. **The row is the truth.** `McpTask` (`packages/db/src/prisma/schema/sessions/mcp-task.prisma`)
    holds the session, thread, tool call id, server, server URL, tool, task id, discover result,
-   status, status message, cadence, next poll, lease, failing-since, cancel flag and ending. A second
-   call that returns a task id already open in the session reuses that row. No token or header is
-   stored.
+   status, status message, cadence, next poll, lease, unknown-since, cancel flag and ending. A second
+   call that returns a task id already open in the session for the same server reuses that row; two
+   servers may hand out the same task id, so the open-row lookup is scoped by server. No token or
+   header is stored. `unknownSince` counts only consecutive unknown-task answers, so an outage never
+   eats into the 5-minute grace.
 4. **The poller.** `McpTaskPoller` (`apps/api/src/agent/mcp-tasks/poller.ts`) runs on every API
    instance with the agent host. It claims due rows with `FOR UPDATE SKIP LOCKED` and a 60 s lease,
-   polls outside the transaction, writes the outcome fenced on the lease owner, sleeps until the
-   earliest `nextPollAt` (at most 20 s), is rung locally when a task is started, stops claiming on
-   shutdown, lets the request in flight finish and releases its leases. An idle fleet costs one
-   indexed query per 20 s per instance.
-5. **The check.** `checkMcpTask` resolves the server entry and the token by session id at each check,
-   never from the row. It follows the server's `pollIntervalMs` (1–30 s, default 2 s), backs off to
-   30 s after a failure, and keeps network errors, 5xx and a needed sign-in as a status message on an
-   open task. A removed server, a changed URL, an unknown task for 5 minutes and an open task at 7
-   days end as `unknown`; `input_required` ends as failed with the server's question and a
-   `tasks/cancel`.
+   then runs each check on its own: it claims again as soon as a check slot is free (8 at a time, 10
+   rows a claim), so one slow server never delays the others. It writes the outcome fenced on the
+   lease owner, sleeps until the earliest `nextPollAt` at most 20 s (a ring that lands during a tick
+   is kept for the next one), stops claiming on shutdown, waits for the checks in flight and releases
+   its leases. An idle fleet costs one indexed query per 20 s per instance. One check is bounded by
+   `MCP_TASK_CHECK_TIMEOUT_MS` (15 s) per server request, well under the lease.
+5. **The check.** `checkMcpTask` (`check.ts`, split into `check-write.ts` and `check-cancel.ts`)
+   resolves the server entry and the token by session id at each check, never from the row. A token
+   that is `unavailable` or `refused` keeps the task open with the reason. A `sign-in` token is not a
+   refusal: the check goes out with no bearer, exactly as a live call does, so a header-authenticated
+   or local server is followed, and a 401 shows "Needs a sign-in". It follows the server's
+   `pollIntervalMs` (1–30 s, default 2 s), backs off to 30 s after a failure, and keeps network
+   errors, 5xx and a needed sign-in as a status message on an open task. A removed server, a changed
+   URL, an unknown task for 5 minutes and an open task at 7 days end as `unknown`; `input_required`
+   ends as failed with the server's question and a `tasks/cancel`. The 7-day limit is checked before
+   the network attempt, so a task that only ever fails still ends.
 6. **The ending.** `finishMcpTask` ends the row and posts the `mcp-task-ended` inbox event in one
    transaction, so the row and the wake cannot disagree. The event carries server, tool, task id,
-   tool call id, start, outcome and text. The thread reads a system notice plus the result in a
-   `mcp:<server>` untrusted envelope, rendered by the same renderer a normal call uses.
+   tool call id, start, outcome, an optional `reason` and the server's own `text`. The thread reads
+   `mcpTaskEndedBlock`: Atlas's notice (outcome, duration, and what to do about a stop, an expiry or
+   a vanished server) in the system-notice lane, and only the server's own text inside a
+   `mcp:<server>` untrusted envelope, rendered by the same renderer a normal call uses. Nothing the
+   server supplied is said without an envelope, and an empty result adds no envelope at all.
 7. **Stop and the view.** `sessions.stopMcpTask` ends the row at once with outcome `stopped` behind
    the same owner check as the other session procedures and leaves a best-effort `tasks/cancel` for
-   the poller. Archiving a session ends its open tasks without a wake. The session view carries
-   `mcpTasks` (open rows only) and is announced when a row opens, its status or its message changes.
+   the poller, rung at once through `ringMcpTasks()`. Archiving a session ends its open tasks without
+   a wake. The session view carries `mcpTasks` (open rows only, optional on the wire so an installed
+   client that predates the field still parses a view) and is announced when a row opens, its status
+   or its message changes.
+   clients read it: an own "MCP tasks" section in the details panel, "Running on the server" on the
+   call row, and one transcript line at the end. The rows, the stop state and the line are shared
+   (`packages/client/src/session/mcp-task-*.ts`, `packages/client/src/transcript/mcp-task-ended-line.ts`,
+   `packages/tool-view/src/tools/mcp.ts`); web, iOS and the TUI only render them.
 
 The single writer and the replica are in the `docs/architecture.md` §6 table.
 
@@ -58,9 +75,9 @@ The single writer and the replica are in the `docs/architecture.md` §6 table.
 | Row and transaction port | `packages/control/src/mcp-task-port.ts`, `packages/control/src/mcp-task-ops.ts`                                  |
 | Stores                   | `packages/control/src/postgres/postgres-mcp-task*.ts`, `packages/control/src/testing/memory/memory-mcp-task*.ts` |
 | Control plane methods    | `packages/control/src/control-plane.ts`                                                                          |
-| Modern client and calls  | `plugins/mcp/src/pod/modern.ts`, `connect-modern.ts`, `tools-of.ts`, `bridge-tool.ts`                            |
+| Modern client and calls  | `plugins/mcp/src/pod/{modern,connect-modern,task-answer,resources,bridge-tool}.ts`                               |
 | Host wiring              | `apps/api/src/agent/config/mcp-control.ts`, `compose.ts`                                                         |
-| Poller and its check     | `apps/api/src/agent/mcp-tasks/{check,poller,mcp-tasks.module}.ts`                                                |
+| Poller and its check     | `apps/api/src/agent/mcp-tasks/{check,check-write,check-cancel,poller,ring,mcp-tasks.module}.ts`                  |
 | Stop procedure           | `apps/api/src/api/platform/sessions/sessions.router.ts`                                                          |
 
 ## Proof
@@ -70,16 +87,29 @@ The single writer and the replica are in the `docs/architecture.md` §6 table.
   in-memory and the Postgres store (`packages/control/src/testing/conformance/conformance-mcp-tasks.ts`).
 - One check is spec'd against a stubbed `tasks/get` in `apps/api/src/agent/mcp-tasks/__tests__/check.spec.ts`:
   a completed result, an `isError` result, a working cadence with an announced message, an unavailable
-  token that keeps the task open and then polls with the fresh one, the unknown-task grace, and a
-  removed server.
+  token that keeps the task open and then polls with the fresh one, a sign-in token that polls with no
+  bearer, a 401 that names the sign-in, the unknown-task grace, and a removed server.
+- The poller is spec'd in `apps/api/src/agent/mcp-tasks/__tests__/poller.spec.ts` against a stub task
+  server: it claims the next task while another check is in flight, keeps a ring that lands mid-tick,
+  and bounds one check well below the lease.
+- Two pollers on one Postgres database check each task one at a time and end it once
+  (`apps/api/src/agent/mcp-tasks/__tests__/two-pollers.spec.ts`).
+- A task followed across expiring access tokens keeps going against a fake authorization server that
+  rotates refresh tokens and rejects reuse: the poller refreshes at each check, no refresh token is
+  ever sent twice, and the task ends with the result
+  (`apps/api/src/agent/mcp-tasks/__tests__/token-expiry.spec.ts`).
 - The plugin is spec'd against a real `@modelcontextprotocol/server/ext/tasks` modern server
-  (`plugins/mcp/src/pod/__tests__/modern-tasks.spec.ts`) and against a legacy server whose tool call
-  request sequence is asserted byte for byte, with the single discover probe confined to the load
+  (`plugins/mcp/src/pod/__tests__/modern-tasks.spec.ts`), against a plain call that must not carry the
+  extension (`plain-call-protocol.spec.ts`), and against a legacy server whose tool call request
+  sequence is asserted byte for byte, with the single discover probe confined to the load
   (`plugins/mcp/src/pod/__tests__/legacy-sequence.spec.ts`).
-- `apps/api/src/agent/__tests__/faults/handoff-mcp-task.fault.spec.ts` ends a task while no host holds
-  the session: the drain case and the SIGKILL case both wake the thread exactly once.
+- `apps/api/src/agent/__tests__/faults/handoff-mcp-task.fault.spec.ts` runs the real poller in the rig
+  host against a real local task server: the model starts a task and ends the turn, the host drains,
+  is SIGKILLed with a check in flight, or the pod restarts, and the thread wakes exactly once with the
+  result. The woken turn's assembled prompt is asserted to carry Atlas's notice without the server's
+  text and that text inside the `mcp:docs` envelope.
 
 ## Out of scope
 
-Client UI, `packages/sdk` (it does not declare the extension), `subscriptions/listen`, an
+`packages/sdk` (it does not declare the extension), `subscriptions/listen`, an
 agent-facing stop tool, and answering `input_required`.

@@ -126,7 +126,7 @@ export const sessionViewOutputSchema = z.strictObject({
   checkouts: sessionCheckoutsSchema,
   pullRequests: z.array(sessionLinkedPullRequestSchema),
   subscriptions: z.array(sessionSubscriptionSchema),
-  mcpTasks: z.array(sessionMcpTaskSchema),
+  mcpTasks: z.array(sessionMcpTaskSchema).optional(),
   pluginViews: z.record(z.string(), z.unknown()),
 })
 

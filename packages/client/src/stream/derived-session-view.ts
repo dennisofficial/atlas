@@ -25,7 +25,7 @@ export type FrameFacts = {
   spendTally: SpendTally
   pullRequests: SessionViewOutput['pullRequests']
   subscriptions: SessionViewOutput['subscriptions']
-  mcpTasks: SessionViewOutput['mcpTasks']
+  mcpTasks: NonNullable<SessionViewOutput['mcpTasks']>
   pod: SessionStatusOutput['pod']
   sandbox: SessionStatusOutput['sandbox']
   credentialSource: SessionStatusOutput['credentialSource']
@@ -58,7 +58,7 @@ export const frameFactsOf = (view: SessionViewOutput): FrameFacts => ({
   spendTally: view.spend.tally,
   pullRequests: view.pullRequests,
   subscriptions: view.subscriptions,
-  mcpTasks: view.mcpTasks,
+  mcpTasks: view.mcpTasks ?? [],
   pod: view.status.pod,
   sandbox: view.status.sandbox,
   credentialSource: view.status.credentialSource,

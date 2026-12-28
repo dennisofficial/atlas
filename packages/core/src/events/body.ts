@@ -3,7 +3,7 @@ import type { ELane } from '../context/envelope'
 import type { Attachment } from '../attachments/attachment'
 import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
 import type { DiagramRepairedBody } from '../diagrams/diagram-body'
-import type { EMcpTaskOutcome } from '../mcp/task'
+import type { EMcpTaskEndReason, EMcpTaskOutcome } from '../mcp/task'
 import type { ReasoningPart, TextPart } from '../message/parts'
 import type { EModelWaitCause, WaitEpisodeRef, WaitingForModel } from '../model-recovery/waiting'
 import type { EFinishReason, ModelUsage } from '../stream/chunk'
@@ -157,6 +157,7 @@ export type EventBody =
       toolCallId: string
       startedAt: string
       outcome: EMcpTaskOutcome
+      reason?: EMcpTaskEndReason | undefined
       text: string
     }
   | PodEventBody

@@ -16,7 +16,7 @@ model McpTask {
   nextPollAt     TimestamptzJsDate(3) @default(now())
   leaseOwner     String?
   leaseUntil     TimestamptzJsDate(3)?
-  failingSince   TimestamptzJsDate(3)?
+  unknownSince   TimestamptzJsDate(3)?
   cancelPending  Boolean             @default(false)
   endedAt        TimestamptzJsDate(3)?
   outcome        String?

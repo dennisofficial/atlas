@@ -1,8 +1,8 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/05c815c7110c718d0ebef02e3053f78beb1089de98c883d75dbef9c033334de1/contract';
-import endContract from '../../snapshots/05c815c7110c718d0ebef02e3053f78beb1089de98c883d75dbef9c033334de1/contract.json' with { type: 'json' };
 import type { Contract as Start } from '../../snapshots/589d999b6d328539340e406724aec059d4f3f1b95206d335e673ddd7fa7f8a7a/contract';
 import startContract from '../../snapshots/589d999b6d328539340e406724aec059d4f3f1b95206d335e673ddd7fa7f8a7a/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/d451ef41636532d6734e2a41df0e66cbd84e4b731d97ea2f3a5b170733aea4a8/contract';
+import endContract from '../../snapshots/d451ef41636532d6734e2a41df0e66cbd84e4b731d97ea2f3a5b170733aea4a8/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -30,9 +30,6 @@ export default class M extends Migration<Start, End> {
           }),
           col('discover', 'jsonb', { codecRef: { codecId: 'pg/jsonb@1' } }),
           col('endedAt', 'timestamptz(3)', {
-            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
-          }),
-          col('failingSince', 'timestamptz(3)', {
             codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
           }),
           col('id', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
@@ -69,6 +66,9 @@ export default class M extends Migration<Start, End> {
           col('threadId', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
           col('tool', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
           col('toolCallId', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('unknownSince', 'timestamptz(3)', {
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),

@@ -138,8 +138,8 @@ a thread's event log.
 
 ### Follow an MCP task
 
-- `startMcpTask({ sessionId, threadId, toolCallId, server, serverUrl, tool, serverTaskId, discover, pollIntervalMs })` opens one row, reusing the open row for the same `serverTaskId`, and announces the session view. `claimMcpTasks({ owner, leaseMs, limit })` hands due rows to one owner with a `SKIP LOCKED` claim; `updateMcpTask(update)` writes fenced on the lease owner; `nextMcpTaskPollAt()` names the earliest upcoming check.
-- `finishMcpTask({ taskId, leaseOwner, outcome, text, reason, answer, resultFailed })` ends the row and posts the `mcp-task-ended` inbox event in the same transaction. `stopMcpTask({ sessionId, taskId })` ends it at once with outcome `stopped` and leaves a best-effort `tasks/cancel` for the poller. Archiving a session ends its open tasks without posting a wake.
+- `startMcpTask({ sessionId, threadId, toolCallId, server, serverUrl, tool, serverTaskId, discover, pollIntervalMs })` opens one row under the session lock, reusing the open row for the same server and task id, and announces the session view. `claimMcpTasks({ owner, leaseMs, limit })` hands due rows to one owner with a `SKIP LOCKED` claim, cancel rows included once their `nextPollAt` is due; `updateMcpTask(update)` writes fenced on the lease owner; `nextMcpTaskPollAt()` names the earliest upcoming check.
+- `finishMcpTask({ taskId, leaseOwner, outcome, text, reason? })` ends the row and posts the `mcp-task-ended` inbox event in the same transaction. `text` is server-supplied only. `stopMcpTask({ sessionId, taskId })` ends it at once with outcome `stopped` and leaves a best-effort `tasks/cancel` for the poller, given up 10 minutes after the ending. Archiving a session ends its open tasks without posting a wake.
 - `listMcpTasks({ sessionId })` is the session view's `mcpTasks`: the open rows only. `releaseMcpTasks({ owner })` frees the leases of a host that stops claiming. `McpTaskRow`, `McpTaskDraft` and `McpTaskUpdate` describe the row.
 
 ### Track the worktree changes and the context mirror

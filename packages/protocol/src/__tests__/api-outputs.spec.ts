@@ -172,6 +172,11 @@ describe('session API outputs', () => {
     expect(sessionStatusOutputSchema.safeParse(badSandbox).success).toBe(false)
   })
 
+  test('the view parses without mcpTasks, as an api one release behind sends it', () => {
+    const { mcpTasks: _omitted, ...older } = view
+    expect(sessionViewOutputSchema.parse(older)).toEqual(older)
+  })
+
   test('the view refuses a key outside the contract', () => {
     expect(sessionViewOutputSchema.safeParse({ ...view, extra: 1 }).success).toBe(false)
   })

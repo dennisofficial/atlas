@@ -21,6 +21,8 @@ import { sessionNamerOf } from '../naming/session-namer'
 import { MacLinkModule } from '../mac-link/mac-link.module'
 import { MAC_LINK } from '../mac-link/port'
 import type { MacLink } from '../mac-link/port'
+import { mcpControlPort, type McpControlPort } from '../config/mcp-control'
+import { mcpServerPort } from '../config/mcp-servers'
 import { notifyDispatchOf } from './notify.port'
 import { parkArchivedDispatchOf } from './park-archived.port'
 import { podDiskGrowOf } from './pod-disk-grow.port'
@@ -57,6 +59,8 @@ import {
   HOST_BUS,
   HOST_WATCH,
   LOG,
+  MCP_CONFIG,
+  MCP_CONTROL,
   MCP_ICONS,
   MEDIA_SIGNER,
   MODEL_TOKENS,
@@ -74,6 +78,23 @@ const hostWatchProvider: Provider = {
   useFactory: (env: AgentHostEnv, wakes: PgWakeListener, log: LogPort): HostWatchService =>
     new HostWatchService({ env, wakes, log }),
   inject: [AGENT_HOST_ENV, WAKE_LISTENER, LOG],
+}
+
+const mcpControlProvider: Provider = {
+  provide: MCP_CONTROL,
+  useFactory: (
+    env: AgentHostEnv,
+    macLink: MacLink,
+    icons: McpIconService,
+    plane: ControlPlane,
+  ): McpControlPort => mcpControlPort({ env, macLink, icons, plane }),
+  inject: [AGENT_HOST_ENV, MAC_LINK, MCP_ICONS, CONTROL_PLANE],
+}
+
+const mcpConfigProvider: Provider = {
+  provide: MCP_CONFIG,
+  useFactory: (env: AgentHostEnv) => mcpServerPort(env),
+  inject: [AGENT_HOST_ENV],
 }
 
 const holderProvider: Provider = {
@@ -102,6 +123,8 @@ const holderProvider: Provider = {
     podCallBus: PodCallBus,
     icons: McpIconService,
     photos: ProjectPhotoService,
+    mcpControl: McpControlPort,
+    mcpConfig: ReturnType<typeof mcpServerPort>,
   ): SessionHolder =>
     composeAgentHost({
       env,
@@ -121,6 +144,8 @@ const holderProvider: Provider = {
       presence,
       control,
       macLink,
+      mcpControl,
+      mcpConfig,
       dispatcher,
       log,
       traceFor,
@@ -164,6 +189,8 @@ const holderProvider: Provider = {
     POD_CALL_BUS,
     MCP_ICONS,
     PROJECT_PHOTOS,
+    MCP_CONTROL,
+    MCP_CONFIG,
   ],
 }
 
@@ -197,6 +224,8 @@ const podMetricsRelayProvider: Provider = {
 @Module({
   imports: [ControlModule, RuntimeModule, MacLinkModule],
   providers: [
+    mcpControlProvider,
+    mcpConfigProvider,
     hostWatchProvider,
     holderProvider,
     podOpsProvider,
@@ -214,6 +243,8 @@ const podMetricsRelayProvider: Provider = {
     POD_METRICS_RELAY,
     TERMINAL_DEMAND,
     ContextContentStore,
+    MCP_CONTROL,
+    MCP_CONFIG,
   ],
 })
 export class HolderModule {}

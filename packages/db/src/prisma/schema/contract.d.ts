@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'05c815c7110c718d0ebef02e3053f78beb1089de98c883d75dbef9c033334de1'>;
+  StorageHashBase<'d451ef41636532d6734e2a41df0e66cbd84e4b731d97ea2f3a5b170733aea4a8'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -849,7 +849,6 @@ export namespace Models {
     cancelPending: FieldOutputTypes['public']['McpTask']['cancelPending'];
     discover: FieldOutputTypes['public']['McpTask']['discover'];
     endedAt: FieldOutputTypes['public']['McpTask']['endedAt'];
-    failingSince: FieldOutputTypes['public']['McpTask']['failingSince'];
     id: FieldOutputTypes['public']['McpTask']['id'];
     leaseOwner: FieldOutputTypes['public']['McpTask']['leaseOwner'];
     leaseUntil: FieldOutputTypes['public']['McpTask']['leaseUntil'];
@@ -866,6 +865,7 @@ export namespace Models {
     threadId: FieldOutputTypes['public']['McpTask']['threadId'];
     tool: FieldOutputTypes['public']['McpTask']['tool'];
     toolCallId: FieldOutputTypes['public']['McpTask']['toolCallId'];
+    unknownSince: FieldOutputTypes['public']['McpTask']['unknownSince'];
     readonly [RelationKeys]?: never;
   };
   export type public_Media = {
@@ -5416,13 +5416,6 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
-                readonly failingSince: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
                 readonly id: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -5530,6 +5523,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly unknownSince: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
               };
@@ -12531,14 +12531,6 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
-              readonly failingSince: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -12615,6 +12607,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly unknownSince: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
             };
             readonly relations: Record<string, never>;
             readonly storage: {
@@ -12624,7 +12624,6 @@ type ContractBase = Omit<
                 readonly cancelPending: { readonly column: 'cancelPending' };
                 readonly discover: { readonly column: 'discover' };
                 readonly endedAt: { readonly column: 'endedAt' };
-                readonly failingSince: { readonly column: 'failingSince' };
                 readonly id: { readonly column: 'id' };
                 readonly leaseOwner: { readonly column: 'leaseOwner' };
                 readonly leaseUntil: { readonly column: 'leaseUntil' };
@@ -12641,6 +12640,7 @@ type ContractBase = Omit<
                 readonly threadId: { readonly column: 'threadId' };
                 readonly tool: { readonly column: 'tool' };
                 readonly toolCallId: { readonly column: 'toolCallId' };
+                readonly unknownSince: { readonly column: 'unknownSince' };
               };
             };
           };

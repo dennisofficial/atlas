@@ -5634,16 +5634,6 @@
                   }
                 }
               },
-              "failingSince": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -5764,6 +5754,16 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "unknownSince": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
               }
             },
             "relations": {},
@@ -5777,9 +5777,6 @@
                 },
                 "endedAt": {
                   "column": "endedAt"
-                },
-                "failingSince": {
-                  "column": "failingSince"
                 },
                 "id": {
                   "column": "id"
@@ -5828,6 +5825,9 @@
                 },
                 "toolCallId": {
                   "column": "toolCallId"
+                },
+                "unknownSince": {
+                  "column": "unknownSince"
                 }
               },
               "namespaceId": "public",
@@ -16223,14 +16223,6 @@
                     "precision": 3
                   }
                 },
-                "failingSince": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": true,
-                  "typeParams": {
-                    "precision": 3
-                  }
-                },
                 "id": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -16335,6 +16327,14 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "unknownSince": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [],
@@ -20475,7 +20475,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "05c815c7110c718d0ebef02e3053f78beb1089de98c883d75dbef9c033334de1"
+    "storageHash": "d451ef41636532d6734e2a41df0e66cbd84e4b731d97ea2f3a5b170733aea4a8"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

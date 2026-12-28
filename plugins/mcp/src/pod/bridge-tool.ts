@@ -159,7 +159,7 @@ export class McpBridgeTool extends ToolDefinition {
       }
     const recorded = await args.caller.recordTask({
       threadId: args.args.threadId,
-      toolCallId: args.args.idempotencyKey,
+      toolCallId: args.args.callId ?? args.args.idempotencyKey,
       tool: this.tool,
       serverTaskId: args.task.serverTaskId,
       pollIntervalMs: args.task.pollIntervalMs,

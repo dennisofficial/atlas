@@ -118,6 +118,18 @@ describe('the session follower frame facts', () => {
     expect(view?.pluginViews).toEqual({})
   })
 
+  it('reads a view from an api that does not carry the task list', () => {
+    const follower = setup()
+    seed(follower)
+    const frame = sessionView({ at: 3 })
+    if (frame.type !== 'view' || frame.name !== 'session') throw new Error('not a session view')
+    const { mcpTasks: _omitted, ...older } = frame.value
+    follower.handleMessage({ ...frame, value: older })
+
+    expect(follower.getSnapshot().view?.mcpTasks).toEqual([])
+    expect(follower.getSnapshot().status?.state).toBe(ESessionStatus.Idle)
+  })
+
   it('keeps the pod and sandbox the control plane reports on the frame', () => {
     const follower = setup()
     seed(follower)

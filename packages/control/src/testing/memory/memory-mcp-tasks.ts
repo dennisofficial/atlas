@@ -1,3 +1,5 @@
+import { MCP_TASK_CANCEL_GIVE_UP_MS } from '@dltech/atlas-core'
+
 import type { McpTaskDraft, McpTaskRow, McpTaskUpdate } from '../../mcp-task-port'
 import type { MemoryTxScope } from './memory-tx-scope'
 
@@ -9,10 +11,14 @@ const openOf = (scope: MemoryTxScope): McpTaskRow[] =>
 export const findOpenMcpTaskIn = (params: {
   scope: MemoryTxScope
   sessionId: string
+  server: string
   serverTaskId: string
 }): McpTaskRow | undefined => {
   const held = openOf(params.scope).filter(
-    (row) => row.sessionId === params.sessionId && row.serverTaskId === params.serverTaskId,
+    (row) =>
+      row.sessionId === params.sessionId &&
+      row.server === params.server &&
+      row.serverTaskId === params.serverTaskId,
   )
   const row = held.sort((left, right) => right.startedAt.localeCompare(left.startedAt))[0]
   return row === undefined ? undefined : copyOf(row)
@@ -27,7 +33,7 @@ export const insertMcpTaskIn = (params: {
     id: crypto.randomUUID(),
     leaseOwner: null,
     leaseUntil: null,
-    failingSince: null,
+    unknownSince: null,
     cancelPending: false,
     endedAt: null,
     outcome: null,
@@ -53,10 +59,18 @@ export const readSessionMcpTasksIn = (params: {
     .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
     .map(copyOf)
 
+const dueOf = (params: { row: McpTaskRow; now: string }): boolean => {
+  const row = params.row
+  if (row.nextPollAt > params.now) return false
+  if (row.endedAt === null) return true
+  return (
+    row.cancelPending &&
+    Date.parse(row.endedAt) > Date.parse(params.now) - MCP_TASK_CANCEL_GIVE_UP_MS
+  )
+}
+
 const claimable = (params: { row: McpTaskRow; now: string }): boolean =>
-  (params.row.cancelPending ||
-    (params.row.endedAt === null && params.row.nextPollAt <= params.now)) &&
-  (params.row.leaseUntil === null || params.row.leaseUntil < params.now)
+  dueOf(params) && (params.row.leaseUntil === null || params.row.leaseUntil < params.now)
 
 export const claimMcpTasksIn = (params: {
   scope: MemoryTxScope
@@ -90,7 +104,7 @@ export const updateMcpTaskIn = (params: {
     ...(update.statusMessage === undefined ? {} : { statusMessage: update.statusMessage }),
     ...(update.pollIntervalMs === undefined ? {} : { pollIntervalMs: update.pollIntervalMs }),
     ...(update.nextPollAt === undefined ? {} : { nextPollAt: update.nextPollAt }),
-    ...(update.failingSince === undefined ? {} : { failingSince: update.failingSince }),
+    ...(update.unknownSince === undefined ? {} : { unknownSince: update.unknownSince }),
     ...(update.cancelPending === undefined ? {} : { cancelPending: update.cancelPending }),
     ...(update.releaseLease === true ? { leaseOwner: null, leaseUntil: null } : {}),
   }
@@ -133,7 +147,8 @@ export const endSessionMcpTasksIn = (params: {
       outcome: params.outcome,
       leaseOwner: null,
       leaseUntil: null,
-      cancelPending: false,
+      cancelPending: true,
+      nextPollAt: params.endedAt,
     }
     params.scope.state.mcpTasks.set(row.id, ended)
     return copyOf(ended)
@@ -168,7 +183,9 @@ export const nextMcpTaskPollAtIn = (params: {
   const upcoming = [...params.scope.state.mcpTasks.values()]
     .filter(
       (row) =>
-        (row.cancelPending || row.endedAt === null) &&
+        (row.endedAt === null ||
+          (row.cancelPending &&
+            Date.parse(row.endedAt) > Date.parse(params.now) - MCP_TASK_CANCEL_GIVE_UP_MS)) &&
         (row.leaseUntil === null || row.leaseUntil < params.now),
     )
     .sort((left, right) => left.nextPollAt.localeCompare(right.nextPollAt))

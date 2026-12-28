@@ -68,6 +68,7 @@ import {
   PRODUCT_ANALYTICS,
   TRACE_FOR,
   digestTimingProperties,
+  ringMcpTasks,
   sandboxComputeFor,
   sessionNameSuggesterOf,
   type PodOps,
@@ -578,7 +579,12 @@ export class SessionsService {
     taskId: string
   }): Promise<SessionStopMcpTaskOutput> {
     await this.requireOwnedSession(args)
-    return this.plane.stopMcpTask({ sessionId: args.sessionId, taskId: args.taskId })
+    const stopped = await this.plane.stopMcpTask({
+      sessionId: args.sessionId,
+      taskId: args.taskId,
+    })
+    if (stopped.stopped) ringMcpTasks()
+    return stopped
   }
 
   async wake(args: { userId: string; sessionId: string }): Promise<SessionWakeOutput> {

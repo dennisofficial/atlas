@@ -1,6 +1,11 @@
 import type { Tx } from '@dltech/atlas-db'
 import { and, or, type Row } from '@dltech/atlas-db'
-import type { EMcpTaskOutcome, EMcpTaskStatus, JsonValue } from '@dltech/atlas-core'
+import {
+  MCP_TASK_CANCEL_GIVE_UP_MS,
+  type EMcpTaskOutcome,
+  type EMcpTaskStatus,
+  type JsonValue,
+} from '@dltech/atlas-core'
 
 import type { McpTaskDraft, McpTaskRow, McpTaskUpdate } from '../mcp-task-port'
 
@@ -25,7 +30,7 @@ const toRow = (row: Held): McpTaskRow => ({
   nextPollAt: row.nextPollAt.toISOString(),
   leaseOwner: row.leaseOwner,
   leaseUntil: timeOf(row.leaseUntil),
-  failingSince: timeOf(row.failingSince),
+  unknownSince: timeOf(row.unknownSince),
   cancelPending: row.cancelPending,
   endedAt: timeOf(row.endedAt),
   outcome: row.outcome === null ? null : (row.outcome as EMcpTaskOutcome),
@@ -36,10 +41,12 @@ const timeOfText = (value: string | null): Date | null => (value === null ? null
 export const findOpenMcpTaskIn = async (params: {
   tx: Tx
   sessionId: string
+  server: string
   serverTaskId: string
 }): Promise<McpTaskRow | undefined> => {
   const row = await params.tx.orm.public.McpTask.where({
     sessionId: params.sessionId,
+    server: params.server,
     taskId: params.serverTaskId,
     endedAt: null,
   })
@@ -101,9 +108,13 @@ export const claimMcpTasksIn = async (params: {
 }): Promise<McpTaskRow[]> => {
   const now = new Date(params.now)
   if (params.limit <= 0) return []
+  const giveUpBefore = new Date(now.getTime() - MCP_TASK_CANCEL_GIVE_UP_MS)
   const due = await params.tx.orm.public.McpTask.where((task) =>
     and(
-      or(and(task.endedAt.isNull(), task.nextPollAt.lte(now)), task.cancelPending.eq(true)),
+      or(
+        and(task.endedAt.isNull(), task.nextPollAt.lte(now)),
+        and(task.cancelPending.eq(true), task.nextPollAt.lte(now), task.endedAt.gt(giveUpBefore)),
+      ),
       or(task.leaseUntil.isNull(), task.leaseUntil.lt(now)),
     ),
   )
@@ -135,7 +146,7 @@ export const updateMcpTaskIn = async (params: {
     ...(update.statusMessage === undefined ? {} : { statusMessage: update.statusMessage }),
     ...(update.pollIntervalMs === undefined ? {} : { pollIntervalMs: update.pollIntervalMs }),
     ...(update.nextPollAt === undefined ? {} : { nextPollAt: new Date(update.nextPollAt) }),
-    ...(update.failingSince === undefined ? {} : { failingSince: timeOfText(update.failingSince) }),
+    ...(update.unknownSince === undefined ? {} : { unknownSince: timeOfText(update.unknownSince) }),
     ...(update.cancelPending === undefined ? {} : { cancelPending: update.cancelPending }),
     ...(update.releaseLease === true ? { leaseOwner: null, leaseUntil: null } : {}),
   })
@@ -181,7 +192,8 @@ export const endSessionMcpTasksIn = async (params: {
     outcome: params.outcome,
     leaseOwner: null,
     leaseUntil: null,
-    cancelPending: false,
+    cancelPending: true,
+    nextPollAt: new Date(params.endedAt),
   })
   return open.map((held) => ({
     ...toRow(held),
@@ -189,7 +201,8 @@ export const endSessionMcpTasksIn = async (params: {
     outcome: params.outcome,
     leaseOwner: null,
     leaseUntil: null,
-    cancelPending: false,
+    cancelPending: true,
+    nextPollAt: params.endedAt,
   }))
 }
 
@@ -216,9 +229,10 @@ export const nextMcpTaskPollAtIn = async (params: {
   now: string
 }): Promise<string | undefined> => {
   const now = new Date(params.now)
+  const giveUpBefore = new Date(now.getTime() - MCP_TASK_CANCEL_GIVE_UP_MS)
   const row = await params.tx.orm.public.McpTask.where((task) =>
     and(
-      or(task.endedAt.isNull(), task.cancelPending.eq(true)),
+      or(task.endedAt.isNull(), and(task.cancelPending.eq(true), task.endedAt.gt(giveUpBefore))),
       or(task.leaseUntil.isNull(), task.leaseUntil.lt(now)),
     ),
   )

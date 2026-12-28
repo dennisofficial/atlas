@@ -114,5 +114,5 @@ export const taskResultTextOf = (result: McpCallResult): string => {
   const sections = [rendered.text.trimEnd()]
   if (pictures > 0) sections.push(pictureNote(pictures))
   const text = sections.filter((section) => section !== '').join('\n\n')
-  return cappedOf(text === '' ? '[The task ended without a result.]' : text)
+  return cappedOf(text)
 }

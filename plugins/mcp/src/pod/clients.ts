@@ -64,6 +64,16 @@ export const mcpTokenOf = async (args: {
   }
 }
 
+export const entryTokenSourceOf = (args: {
+  ctx: PluginPodContext
+  entry: LoadedMcpEntry
+  url: string
+}): McpTokenSource => {
+  const accessToken = args.entry.accessToken
+  if (accessToken !== undefined) return async () => ({ kind: EMcpToken.Granted, accessToken })
+  return async () => await mcpTokenOf(args)
+}
+
 const tokenSourceOf = (args: {
   ctx: PluginPodContext
   entry: LoadedMcpEntry

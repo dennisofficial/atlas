@@ -1,228 +1,71 @@
-import type { ControlPlane, McpTaskRow, McpTaskUpdate } from '@dltech/atlas-control'
+import type { McpTaskRow } from '@dltech/atlas-control'
 import {
   EMcpTaskEndReason,
   EMcpTaskOutcome,
-  EMcpTaskStatus,
-  MCP_TASK_POLL_BACKOFF_MS,
-  decideMcpTaskCheck,
-  mcpTaskEndingTextOf,
   messageOf,
+  mcpTaskExpiryOf,
+  mcpTaskServerTextOf,
+  decideMcpTaskCheck,
   type McpTaskAnswer,
 } from '@dltech/atlas-core'
 import {
-  callResultOf,
+  MCP_TASK_CHECK_TIMEOUT_MS,
+  McpUnauthorizedError,
+  cappedOf,
   loadMcpConfig,
-  modernCancelOf,
   modernTaskOf,
-  taskResultTextOf,
-  type McpConfigPort,
 } from '@dltech/atlas-plugin-mcp/pod'
-import { EMcpToken, type McpToken } from '@dltech/atlas-plugin-sdk'
-import type { LogPort } from '@dltech/atlas-observability'
+import { EMcpToken } from '@dltech/atlas-plugin-sdk'
 
-import type { McpControlPort } from '../config/mcp-control'
 import { sameServerUrl } from '../mcp-oauth/seal'
+import { cancelledStoppedOf, cancelOf, serverGoneOf } from './check-cancel'
+import {
+  deferOf,
+  finishOf,
+  renderedOf,
+  warnOf,
+  type Check,
+  type McpTaskCheckDeps,
+} from './check-write'
 
-export type McpTaskCheckPlane = Pick<
-  ControlPlane,
-  'updateMcpTask' | 'finishMcpTask' | 'announceSession'
->
+export type { McpTaskCheckDeps } from './check-write'
 
-export type McpTaskCheckDeps = {
-  plane: McpTaskCheckPlane
-  config: McpConfigPort
-  mcp: McpControlPort
-  now: () => number
-  log?: LogPort | undefined
-}
+export const MCP_TASK_NEEDS_SIGN_IN = 'Needs a sign-in'
 
-type Check = {
-  deps: McpTaskCheckDeps
-  task: McpTaskRow
-  owner: string
-  token: McpToken
-  headers: Readonly<Record<string, string>> | undefined
-}
+export const MCP_TASK_UNREACHABLE = "Can't reach the server"
 
-const signInMessageOf = (server: string): string =>
-  `the '${server}' MCP server needs a sign-in; call operator_mcp_sign_in to start one`
-
-const atOf = (nowMs: number, offsetMs: number): string => new Date(nowMs + offsetMs).toISOString()
-
-const warnOf = (args: { check: Check; message: string }): void => {
-  args.check.deps.log?.warn({ source: 'mcp-task', message: args.message })
-}
-
-const cancelOf = async (check: Check): Promise<boolean> => {
-  try {
-    await modernCancelOf({
-      url: check.task.serverUrl,
-      headers: check.headers,
-      token: async () => check.token,
-      discover: check.task.discover ?? undefined,
-      taskId: check.task.serverTaskId,
-    })
-    return true
-  } catch (error) {
-    warnOf({
-      check,
-      message: `cancelling '${check.task.serverTaskId}' failed: ${messageOf(error)}`,
-    })
-    return false
-  }
-}
-
-const writeOf = async (args: {
+const endAnsweredOf = async (args: {
   check: Check
-  update: Omit<McpTaskUpdate, 'id' | 'leaseOwner'>
-  announce: boolean
-}): Promise<void> => {
-  const written = await args.check.deps.plane.updateMcpTask({
-    id: args.check.task.id,
-    leaseOwner: args.check.owner,
-    ...args.update,
-  })
-  if (!written || !args.announce) return
-  try {
-    await args.check.deps.plane.announceSession({ sessionId: args.check.task.sessionId })
-  } catch (error) {
-    warnOf({ check: args.check, message: `announcing failed: ${messageOf(error)}` })
-  }
-}
-
-const releaseOf = async (args: {
-  check: Check
-  nextPollAt: string
-  cancelPending?: boolean
-}): Promise<void> => {
-  await writeOf({
-    check: args.check,
-    announce: false,
-    update: {
-      nextPollAt: args.nextPollAt,
-      ...(args.cancelPending === undefined ? {} : { cancelPending: args.cancelPending }),
-      releaseLease: true,
-    },
-  })
-}
-
-const deferOf = async (args: {
-  check: Check
-  nowMs: number
-  status?: EMcpTaskStatus | undefined
-  statusMessage: string | undefined
-  pollIntervalMs?: number | undefined
-  failingSince?: string | null | undefined
-}): Promise<void> => {
-  const task = args.check.task
-  const changed =
-    (args.status !== undefined && args.status !== task.status) ||
-    (args.statusMessage ?? null) !== task.statusMessage
-  await writeOf({
-    check: args.check,
-    announce: changed,
-    update: {
-      ...(args.status === undefined ? {} : { status: args.status }),
-      statusMessage: args.statusMessage ?? null,
-      ...(args.pollIntervalMs === undefined ? {} : { pollIntervalMs: args.pollIntervalMs }),
-      nextPollAt: atOf(args.nowMs, args.pollIntervalMs ?? MCP_TASK_POLL_BACKOFF_MS),
-      ...(args.failingSince === undefined ? {} : { failingSince: args.failingSince }),
-      releaseLease: true,
-    },
-  })
-}
-
-const endOf = async (args: {
-  check: Check
-  outcome: EMcpTaskOutcome
-  reason: EMcpTaskEndReason
-  answer: McpTaskAnswer | undefined
-  rendered?: { resultText: string; resultFailed: boolean } | undefined
-}): Promise<void> => {
-  const task = args.check.task
-  const text = mcpTaskEndingTextOf({
-    outcome: args.outcome,
-    reason: args.reason,
-    server: task.server,
-    answer: args.answer,
-    resultText: args.rendered?.resultText,
-    resultFailed: args.rendered?.resultFailed,
-  })
-  await args.check.deps.plane.finishMcpTask({
-    taskId: task.id,
-    leaseOwner: args.check.owner,
-    outcome: args.outcome,
-    text,
-    reason: args.reason,
-    ...(args.answer === undefined ? {} : { answer: args.answer }),
-    ...(args.rendered === undefined ? {} : { resultFailed: args.rendered.resultFailed }),
-  })
-}
-
-const renderedOf = (
-  answer: McpTaskAnswer,
-): { resultText: string; resultFailed: boolean } | undefined => {
-  if (answer.status !== EMcpTaskStatus.Completed) return undefined
-  const result = callResultOf(answer.result)
-  return { resultText: taskResultTextOf(result), resultFailed: result.isError === true }
-}
-
-const endForOf = async (args: {
-  check: Check
-  answer: McpTaskAnswer | undefined
+  answer: McpTaskAnswer
   outcome: EMcpTaskOutcome
   reason: EMcpTaskEndReason
 }): Promise<void> => {
   if (args.reason === EMcpTaskEndReason.InputRequired) await cancelOf(args.check)
-  await endOf({
+  const rendered = renderedOf(args.answer)
+  const text = mcpTaskServerTextOf({
+    answer: args.answer,
+    ...(rendered === undefined ? {} : { resultText: rendered.resultText }),
+  })
+  await finishOf({
     check: args.check,
     outcome: args.outcome,
     reason: args.reason,
-    answer: args.answer,
-    ...(args.answer === undefined ? {} : { rendered: renderedOf(args.answer) }),
+    text: cappedOf(text),
   })
 }
 
-const tokenMessageOf = (args: { task: McpTaskRow; token: McpToken }): string =>
-  args.token.kind === EMcpToken.Unavailable || args.token.kind === EMcpToken.Refused
-    ? args.token.reason
-    : signInMessageOf(args.task.server)
-
-const serverGoneOf = async (args: { check: Check; nowMs: number }): Promise<void> => {
-  if (args.check.task.endedAt !== null) {
-    await releaseOf({
-      check: args.check,
-      nextPollAt: atOf(args.nowMs, MCP_TASK_POLL_BACKOFF_MS),
-      cancelPending: false,
-    })
-    return
-  }
-  await endOf({
+const expiredOf = async (args: { check: Check; nowMs: number }): Promise<boolean> => {
+  const decision = mcpTaskExpiryOf({
+    nowMs: args.nowMs,
+    startedAtMs: Date.parse(args.check.task.startedAt),
+  })
+  if (decision === undefined || decision.kind !== 'end') return false
+  await finishOf({
     check: args.check,
-    outcome: EMcpTaskOutcome.Unknown,
-    reason: EMcpTaskEndReason.ServerGone,
-    answer: undefined,
+    outcome: decision.outcome,
+    reason: decision.reason,
+    text: '',
   })
-}
-
-const cancelledStoppedOf = async (args: { check: Check; nowMs: number }): Promise<void> => {
-  if (!(await cancelOf(args.check))) {
-    await releaseOf({ check: args.check, nextPollAt: atOf(args.nowMs, MCP_TASK_POLL_BACKOFF_MS) })
-    return
-  }
-  await releaseOf({
-    check: args.check,
-    nextPollAt: atOf(args.nowMs, MCP_TASK_POLL_BACKOFF_MS),
-    cancelPending: false,
-  })
-}
-
-const cancelledRunningOf = async (args: { check: Check; nowMs: number }): Promise<boolean> => {
-  if (!(await cancelOf(args.check))) {
-    await releaseOf({ check: args.check, nextPollAt: atOf(args.nowMs, MCP_TASK_POLL_BACKOFF_MS) })
-    return false
-  }
-  await writeOf({ check: args.check, announce: false, update: { cancelPending: false } })
   return true
 }
 
@@ -252,47 +95,55 @@ export const checkMcpTask = async (args: {
     if (task.cancelPending) await cancelledStoppedOf({ check, nowMs })
     return
   }
-  if (task.cancelPending && !(await cancelledRunningOf({ check, nowMs }))) return
-  if (token.kind !== EMcpToken.Granted) {
-    await deferOf({
-      check,
-      nowMs,
-      statusMessage: tokenMessageOf({ task, token }),
-      failingSince: task.failingSince ?? new Date(nowMs).toISOString(),
-    })
+  if (token.kind === EMcpToken.Unavailable || token.kind === EMcpToken.Refused) {
+    if (await expiredOf({ check, nowMs })) return
+    await deferOf({ check, nowMs, statusMessage: token.reason })
     return
   }
 
   let answer: McpTaskAnswer | undefined
   try {
     answer = await modernTaskOf({
+      server: task.server,
       url: task.serverUrl,
       headers: transport.headers,
       token: async () => token,
       discover: task.discover ?? undefined,
       taskId: task.serverTaskId,
+      timeoutMs: MCP_TASK_CHECK_TIMEOUT_MS,
     })
   } catch (error) {
+    if (await expiredOf({ check, nowMs })) return
+    warnOf({ check, message: `checking '${task.serverTaskId}' failed: ${messageOf(error)}` })
     await deferOf({
       check,
       nowMs,
-      statusMessage: messageOf(error),
-      failingSince: task.failingSince ?? new Date(nowMs).toISOString(),
+      statusMessage:
+        error instanceof McpUnauthorizedError ? MCP_TASK_NEEDS_SIGN_IN : MCP_TASK_UNREACHABLE,
     })
     return
   }
 
-  const failingSince =
-    answer === undefined ? (task.failingSince ?? new Date(nowMs).toISOString()) : null
+  const unknownSince =
+    answer === undefined ? (task.unknownSince ?? new Date(nowMs).toISOString()) : null
   const decision = decideMcpTaskCheck({
     task: answer,
     nowMs,
     startedAtMs: Date.parse(task.startedAt),
-    unknownSinceMs: failingSince === null ? null : Date.parse(failingSince),
+    unknownSinceMs: unknownSince === null ? null : Date.parse(unknownSince),
     server: 'present',
   })
   if (decision.kind === 'end') {
-    await endForOf({ check, answer, outcome: decision.outcome, reason: decision.reason })
+    if (answer === undefined) {
+      await finishOf({
+        check,
+        outcome: decision.outcome,
+        reason: decision.reason,
+        text: '',
+      })
+      return
+    }
+    await endAnsweredOf({ check, answer, outcome: decision.outcome, reason: decision.reason })
     return
   }
   await deferOf({
@@ -301,6 +152,6 @@ export const checkMcpTask = async (args: {
     ...(answer === undefined ? {} : { status: answer.status }),
     statusMessage: decision.statusMessage,
     pollIntervalMs: decision.pollIntervalMs,
-    failingSince,
+    unknownSince,
   })
 }

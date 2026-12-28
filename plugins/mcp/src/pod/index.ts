@@ -12,7 +12,7 @@ import type { McpConfigPort } from './config'
 import { mcpConfigResource, mcpToolsResource, resolveMcpServers } from './resources'
 import { McpSignInBook } from './sign-in-book'
 import { McpSignInTool } from './sign-in'
-import { CONNECT_TIMEOUT_MS, McpClients, mcpTokenOf } from './clients'
+import { CONNECT_TIMEOUT_MS, McpClients, entryTokenSourceOf } from './clients'
 import { modernCallOf, modernPlainCallOf } from './modern'
 import { bridgeToolsOf } from './tools-of'
 import { resultSaverOf } from './full-result'
@@ -41,9 +41,9 @@ export {
   type McpToolsSnapshot,
 } from './snapshot'
 export { McpClients, mcpTokenOf, serverIdOf } from './clients'
-export { taskResultTextOf } from './render'
+export { cappedOf, taskResultTextOf } from './render'
 export {
-  isUnknownTask,
+  MCP_TASK_CHECK_TIMEOUT_MS,
   MCP_TASK_PROTOCOL,
   modernCallOf,
   modernCancelOf,
@@ -51,6 +51,7 @@ export {
   modernServerOf,
   modernTaskOf,
 } from './modern'
+export { isUnknownTask } from './task-answer'
 export { HttpClient } from './http'
 export { ProxyClient } from './proxy'
 export { StdioClient } from './stdio'
@@ -104,8 +105,9 @@ export const mcpPod = (args: McpPodArgs): PodSlot => {
             const discover = modernOf(server)
             if (discover !== undefined && entry.transport?.kind === 'http') {
               const url = entry.transport.url
-              const token = () => mcpTokenOf({ ctx, entry, url })
+              const token = entryTokenSourceOf({ ctx, entry, url })
               const args = {
+                server,
                 url,
                 headers: entry.transport.headers,
                 token,

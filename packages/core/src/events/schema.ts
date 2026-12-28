@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { attachmentSchema } from '../attachments/attachment-schema'
 import { diagramRepairedSchema } from '../diagrams/diagram-body'
-import { EMcpTaskOutcome } from '../mcp/task'
+import { EMcpTaskEndReason, EMcpTaskOutcome } from '../mcp/task'
 import { EFinishReason } from '../stream/chunk'
 import { ETldrStatus } from '../tldr/status'
 import { ELane } from '../context/envelope'
@@ -113,6 +113,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     toolCallId: z.string().min(1),
     startedAt: z.string().min(1),
     outcome: z.enum(EMcpTaskOutcome),
+    reason: z.enum(EMcpTaskEndReason).optional(),
     text: z.string(),
   }),
   ...podEventSchemas,
