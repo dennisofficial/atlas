@@ -72,6 +72,8 @@ decides nothing.
 - `mcpTaskRows` on the `SessionViewModel`: one `McpTaskRow` per open MCP task, newest first, apart
   from the shells and services the header counts. The rows and the stop action live in
   `@dltech/atlas-client/session`, and this package exports them again.
+- `nextMcpTaskStop({ state, step })`: the next `EMcpTaskStop` of a row. Keep the state until the row
+  leaves the view, because an accepted stop stays `stopping`.
 
 ### Show pull requests
 
@@ -103,7 +105,7 @@ decides nothing.
 ### Show context files
 
 - `contextTreeOf({ files, directory })`: the folders and files of one directory, folders first.
-- `contextChangesOf(events)`: the newest `context-changed` seq and its paths.
+- `contextChangesOf(events)`: the newest `context-changed` seq, and the distinct paths of all the given events.
 - `isMarkdownPath(path)`: whether a file renders as markdown.
 - `fileSizeLabelOf(bytes)`: the size as `B`, `KiB` or `MiB`.
 
@@ -149,13 +151,6 @@ decides nothing.
   with their text and their timed `PodUsagePoint` percents. `podGigabytesOf(gb)` formats a size in GB.
 - `podShapesBelowDiskOf`, `podUnavailableShapesOf`, `podDiskUnavailableReasonOf`,
   `podDiskBasisGbOf`: which shapes hold the disk.
-- The types `PodSectionView`, `PodShape`, `UnavailablePodShape`, `PodShapeOption`, `PodUsage`, `PodUsageRow`, `PodUsagePoint`,
-  `PodUsageKey`, `PodMetricsSample`, `PodResizeRequest`, `PodResizeRequestState`, `PodPowerState`,
-  `PodPowerEvent`, `ContextChange`, `ContextTreeEntry`, `SubscriptionRow`, `SubscriptionTitle`,
-  `UsageSummary`, `TokenStats`, `BellCommand`, `SessionViewModel`, `SessionContextModel`,
-  `ChecksTally`, `PodChipStatus`, `SessionPodChipArgs`, `PodDeclaredState`, `PodPowerDeadline`,
-  `PodResizePhase`, `ServiceVerb`, `McpTaskRow`, `McpTaskStopApi` and `McpTaskStopView` describe
-  what these return.
 - The constants `DEFAULT_POD_SHAPE`, `POD_DISK_GROW_SIZES`, `IDLE_POD_RESIZE_REQUEST` and
   `POD_SLEEP_FAILURE`.
 - `nextPodPower`, `podPowerSettled`, `podPowerDeadlineOf`: the sleep and wake state machine, with
@@ -188,6 +183,7 @@ import {
   crewElapsedOf,
   EMcpTaskStop,
   mcpTaskStopViewOf,
+  sessionViewModelOf,
   stopMcpTask,
 } from '@dltech/atlas-session-details'
 
@@ -197,7 +193,8 @@ const rows = model.mcpTaskRows.map((row) => ({
   elapsed: crewElapsedOf({ startedAt: row.startedAt, endedAt: undefined, now }),
 }))
 
-await stopMcpTask({ api: sessionsApi, sessionId, taskId: rows[0].id })
+const [first] = rows
+if (first !== undefined) await stopMcpTask({ api: sessionsApi, sessionId, taskId: first.id })
 const stop = mcpTaskStopViewOf(EMcpTaskStop.Failed)
 ```
 
