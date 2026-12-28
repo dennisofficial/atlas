@@ -170,6 +170,25 @@ describe('a summarized transcript', () => {
     expect(seqsOf(after.window.agentEvents)).toEqual([5, 6, 7])
   })
 
+  it('gives the agent its messages back when a live rewind removes the summary', () => {
+    const events = mintEvents({
+      bodies: [
+        { type: 'user-said', text: 'a' },
+        { type: 'user-said', text: 'b' },
+        { type: 'user-said', text: 'c' },
+        summary({ fromSeq: 1, throughSeq: 2 }),
+        { type: 'user-said', text: 'd' },
+        { type: 'history-rewound', toSeq: 3 },
+      ],
+    })
+    const before = applyPageOutcome({ window: EMPTY_WINDOW, page: pageOf(events.slice(0, 5)) })
+    const after = applyPageOutcome({ window: before.window, page: pageOf(events.slice(5)) })
+
+    expect(seqsOf(before.window.agentEvents)).toEqual([3, 4, 5])
+    expect(seqsOf(after.window.agentEvents)).toEqual([1, 2, 3])
+    expect(seqsOf(after.window.events)).toEqual([1, 2, 3])
+  })
+
   it('hides a message a rewind removed even when a summary covered it', () => {
     const events = mintEvents({
       bodies: [

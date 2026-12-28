@@ -565,7 +565,7 @@ describe('the transcript', () => {
       at: NOW,
       bodies: [
         { type: 'user-said', text: 'a' },
-        { type: 'assistant-said', parts: [{ type: 'text', text: 'answer' }], stopped: false },
+        { type: 'assistant-said', parts: [{ type: 'text', text: 'answer' }], stopped: true },
         { type: 'user-said', text: 'b' },
         {
           type: 'history-summarised',

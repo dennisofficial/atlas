@@ -38,10 +38,10 @@ const row = (name: string, state: ECommandState, inboxId = 1): SessionCommandRow
 describe('commandRowLabelOf', () => {
   it('says a settled command waits for the turn, and names it while running', () => {
     expect(commandRowLabelOf(row('summarise', ECommandState.Queued))).toBe(
-      'Summarise after this turn',
+      'Summarize after this turn',
     )
     expect(commandRowLabelOf(row('rewind', ECommandState.Queued))).toBe('Rewind after this turn')
-    expect(commandRowLabelOf(row('summarise', ECommandState.Running))).toBe('Summarising…')
+    expect(commandRowLabelOf(row('summarise', ECommandState.Running))).toBe('Summarizing…')
     expect(commandRowLabelOf(row('rewind', ECommandState.Running))).toBe('Rewinding…')
   })
 
@@ -66,7 +66,7 @@ describe('CommandRows', () => {
     const lines = Array.from(document.body.querySelectorAll('[role="status"]')).map(
       (node) => node.textContent,
     )
-    expect(lines).toEqual(['Summarising…', 'Rewind after this turn'])
+    expect(lines).toEqual(['Summarizing…', 'Rewind after this turn'])
   })
 
   it('renders nothing without rows', async () => {

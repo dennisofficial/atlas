@@ -41,7 +41,7 @@ export const useMessageSummarise = (args: {
     Alert.alert(copy.title, copy.description, [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Summarise',
+        text: 'Summarize',
         onPress: () => {
           track({
             name: 'summarise',

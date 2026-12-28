@@ -180,7 +180,7 @@ const agentEventsOf = (args: {
   }
   return visibleWithin({
     state: args.visibility,
-    events: [...args.window.agentEvents, ...args.events],
+    events: [...args.window.events, ...args.events],
   })
 }
 

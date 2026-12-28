@@ -27,6 +27,7 @@ describe('session summarise', () => {
 
   it('tells the operator a rewind brings the messages back', () => {
     const { description } = summariseCopyOf({ throughSeq: 2, messages: 1 })
+    expect(description).toContain('stay in the transcript')
     expect(description).toContain('brings them back')
     expect(description).not.toContain('no longer be rewound')
   })

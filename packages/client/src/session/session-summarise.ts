@@ -18,7 +18,7 @@ export const summarisePointsOf = (
 
 export const summariseCopyOf = (pick: SummariseReach): SummariseCopy => ({
   title: 'Summarize everything before this message?',
-  description: `The ${pick.messages} earlier ${pick.messages === 1 ? 'message' : 'messages'} and every reply become one summary. They stay in the transcript, but the agent reads only the summary and you cannot rewind to them. Files are left as they are.`,
+  description: `The ${pick.messages} earlier ${pick.messages === 1 ? 'message' : 'messages'} and every reply become one summary. They stay in the transcript, but the agent reads only the summary. Rewinding to before the summary brings them back for the agent. Files are left as they are.`,
 })
 
 export const requestSummarise = async ({

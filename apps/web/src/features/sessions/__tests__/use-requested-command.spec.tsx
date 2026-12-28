@@ -88,7 +88,7 @@ describe('useRequestedCommand', () => {
     await act(async () => {
       tracked = latest?.track({ name: 'summarise', request: () => request.promise })
     })
-    expect(latest?.blocking?.copy.label).toBe('Summarising history')
+    expect(latest?.blocking?.copy.label).toBe('Summarizing history')
 
     await act(async () => {
       request.resolve(INBOX)

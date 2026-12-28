@@ -25,7 +25,7 @@ type Status = NonNullable<SessionSnapshot['status']>
 const REQUESTED = Date.parse('2026-11-28T10:00:00.000Z')
 const CONSUMED = '2026-11-28T10:00:02.000Z'
 const INBOX = 105
-const SUMMARISING = { label: 'Summarising history', queued: 'Waits for the summary' }
+const SUMMARISING = { label: 'Summarizing history', queued: 'Waits for the summary' }
 
 const statusWith = (commands: readonly SessionCommandRow[]): Status => ({
   state: commands.length === 0 ? ESessionStatus.Idle : ESessionStatus.RunningCommand,

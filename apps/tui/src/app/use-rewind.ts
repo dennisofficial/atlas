@@ -95,7 +95,7 @@ export function useRewind(args: {
             args: command.args,
           })
           .catch((failure: unknown) => {
-            latest.current.onProblem(`could not summarise — ${messageOf(failure)}`)
+            latest.current.onProblem(`could not summarize — ${messageOf(failure)}`)
           })
         return
       }

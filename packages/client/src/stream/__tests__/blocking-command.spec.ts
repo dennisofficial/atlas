@@ -37,7 +37,7 @@ describe('blockingCommandOf', () => {
       inboxId: 105,
       name: 'summarise',
       startedAt: CONSUMED,
-      copy: { label: 'Summarising history', queued: 'Waits for the summary' },
+      copy: { label: 'Summarizing history', queued: 'Waits for the summary' },
     })
   })
 
