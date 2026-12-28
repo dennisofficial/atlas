@@ -151,13 +151,12 @@ export class RemoteCallsState {
 
   async ready(): Promise<ReadyReply> {
     this.reopenIfDown()
-    const reply = await withReadyDeadline({
+    return withReadyDeadline({
       promise: this.gate.promise,
       timeoutMs: this.args.readyTimeoutMs ?? DAEMON_READY_DEADLINE_MS,
       timers: this.args.timers,
       ...(this.args.started === undefined ? {} : { armedAfter: this.args.started() }),
     })
-    return reply
   }
 
   bootId(): string | undefined {
