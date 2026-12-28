@@ -71,7 +71,9 @@ only what it can rebuild or drop.
   `sleptForMs()`, `lastWake()` as an `ELastWake`, and `wakeStartedAtMs()`, the wall-clock instant the
   current wake attempt began). The turn reads whether a wake is in flight from
   `workspaceGate` alone, starts the model without waiting for it, and fails the turn when the wake
-  fails; the watch names the provider, the instance and the sleep length, and says whether the wake
+  fails. The turn stays open until the wake settles, and a prompt posted in that time runs the loop again in
+  the same turn, so it does not wait for the wake. The watch names the provider, the instance and the sleep
+  length, and says whether the wake
   call or the setup after it failed (`stage` on `sandbox-wake-ended`) and which side failed it
   (`failure`: `provider`, `deadline` or `error`, with Agent37's own message as `sandboxReason`). A
   failed wake records `inboxHead`, which holds the messages up to it until a newer message arrives.

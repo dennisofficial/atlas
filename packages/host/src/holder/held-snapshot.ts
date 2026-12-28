@@ -112,6 +112,7 @@ export const readHeldAction = async (args: {
   failure: PrepareFailure | undefined
   preparedBefore: boolean
   promptWaiting: boolean
+  waitingPromptIds: readonly number[]
   queuedAt: string | undefined
   wakeRetryPending: boolean
 }> => {
@@ -144,14 +145,19 @@ export const readHeldAction = async (args: {
       ? heldByRotationIdsOf({ entries: actionable, running: args.runningAgents })
       : []),
   ])
-  const promptWaiting =
-    actionable.some((entry) => isMessageInputKind(entry.kind) && !heldEndings.has(entry.inboxId)) ||
-    waitingInputIdsOf({
-      ids: pendingMessagesOf(host.pending)
-        .map((input) => input.inboxId)
-        .filter((id) => !heldEndings.has(id)),
-      failure,
-    }).length > 0
+  const waitingPromptIds = [
+    ...new Set([
+      ...actionable
+        .filter((entry) => isMessageInputKind(entry.kind) && !heldEndings.has(entry.inboxId))
+        .map((entry) => entry.inboxId),
+      ...waitingInputIdsOf({
+        ids: pendingMessagesOf(host.pending)
+          .map((input) => input.inboxId)
+          .filter((id) => !heldEndings.has(id)),
+        failure,
+      }),
+    ]),
+  ].sort((left, right) => left - right)
   const repairHeld = repairHoldsResumeOfState(host)
   const failedHeld = repairHeld || failedRunHoldsResumeOfState(host)
   const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOfState(host) : [])
@@ -249,7 +255,8 @@ export const readHeldAction = async (args: {
     shellsOwedSince: hold.owedSince,
     failure,
     preparedBefore,
-    promptWaiting,
+    promptWaiting: waitingPromptIds.length > 0,
+    waitingPromptIds,
     queuedAt: queuedPromptAtOfState({ state: host, entries, threadId: args.threadId }),
     wakeRetryPending,
   }
