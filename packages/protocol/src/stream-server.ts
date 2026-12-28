@@ -29,6 +29,8 @@ export const streamSessionRowSchema = z.object(sessionSummarySchema.shape)
 
 const viewFrameShape = { type: z.literal('view'), id: idSchema, at: z.number().int().min(0) }
 
+const sessionViewFrameSchema = z.object(sessionViewOutputSchema.shape)
+
 export const streamViewMessageSchema = z.discriminatedUnion('name', [
   z.object({
     ...viewFrameShape,
@@ -38,7 +40,7 @@ export const streamViewMessageSchema = z.discriminatedUnion('name', [
   z.object({
     ...viewFrameShape,
     name: z.literal('session'),
-    value: sessionViewOutputSchema,
+    value: sessionViewFrameSchema,
   }),
   z.object({
     ...viewFrameShape,

@@ -116,6 +116,7 @@ export const fromTheModel = (model: TranscriptModel) =>
       | { kind: EEntryKind.BackgroundShellMatched }
       | { kind: EEntryKind.BackgroundShellStillRunning }
       | { kind: EEntryKind.ServiceEnded }
+      | { kind: EEntryKind.McpTaskEnded }
       | { kind: EEntryKind.AgentEnded }
       | { kind: EEntryKind.TldrWritten }
       | { kind: EEntryKind.TurnEnded }
@@ -142,6 +143,7 @@ export const fromTheModel = (model: TranscriptModel) =>
       entry.kind !== EEntryKind.BackgroundShellMatched &&
       entry.kind !== EEntryKind.BackgroundShellStillRunning &&
       entry.kind !== EEntryKind.ServiceEnded &&
+      entry.kind !== EEntryKind.McpTaskEnded &&
       entry.kind !== EEntryKind.AgentEnded &&
       entry.kind !== EEntryKind.TldrWritten &&
       entry.kind !== EEntryKind.TurnEnded &&

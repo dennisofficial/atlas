@@ -50,6 +50,8 @@ import {
   sessionStatusInputSchema,
   sessionStatusOutputSchema,
   sessionStopInputSchema,
+  sessionStopMcpTaskInputSchema,
+  sessionStopMcpTaskOutputSchema,
   sessionStopOutputSchema,
   sessionSubscribeInputSchema,
   sessionSubscribeOutputSchema,
@@ -91,6 +93,8 @@ import {
   type SessionStatusInput,
   type SessionStatusOutput,
   type SessionStopInput,
+  type SessionStopMcpTaskInput,
+  type SessionStopMcpTaskOutput,
   type SessionStopOutput,
   type SessionSubscribeInput,
   type SessionSubscribeOutput,
@@ -205,6 +209,18 @@ export class SessionsRouter {
   @Mutation({ input: sessionStopInputSchema, output: sessionStopOutputSchema })
   stop(@Input() input: SessionStopInput, @Ctx() ctx: SessionTrpcCtx): Promise<SessionStopOutput> {
     return this.sessions.stop({ userId: ctx.auth.userId, sessionId: input.sessionId })
+  }
+
+  @Mutation({ input: sessionStopMcpTaskInputSchema, output: sessionStopMcpTaskOutputSchema })
+  stopMcpTask(
+    @Input() input: SessionStopMcpTaskInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<SessionStopMcpTaskOutput> {
+    return this.sessions.stopMcpTask({
+      userId: ctx.auth.userId,
+      sessionId: input.sessionId,
+      taskId: input.taskId,
+    })
   }
 
   @Mutation({ input: sessionCommandInputSchema, output: sessionCommandOutputSchema })

@@ -1,6 +1,20 @@
 export * from './context-file-format'
 export * from './context-files'
 export * from './crew-elapsed'
+export {
+  EMcpTaskStop,
+  MCP_TASK_STOPPING,
+  MCP_TASK_STOP_FAILED,
+  mcpTaskRowOf,
+  mcpTaskStopViewOf,
+  nextMcpTaskStop,
+  orderedMcpTaskRows,
+  stopMcpTask,
+  type McpTaskRow,
+  type McpTaskStopApi,
+  type McpTaskStopStep,
+  type McpTaskStopView,
+} from '@dltech/atlas-client/session'
 export * from './pod-chip-status'
 export * from './pod-disk-limits'
 export * from './pod-metrics-series'

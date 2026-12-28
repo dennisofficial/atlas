@@ -1,6 +1,8 @@
 import {
   KEPT_CHECKPOINT_ROWS,
   type Attachment,
+  type EMcpTaskEndReason,
+  type EMcpTaskOutcome,
   type ESubscriptionActor,
   type ESubscriptionEnd,
   type InboxEntry,
@@ -20,7 +22,7 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
-import type { SessionSubscription } from '@dltech/atlas-protocol'
+import type { SessionMcpTask, SessionSubscription } from '@dltech/atlas-protocol'
 import type { z } from 'zod'
 import type { AppendHook } from './append-hooks'
 import { appendIn } from './append-ops'
@@ -134,6 +136,8 @@ import { archiveSpawnedOf, type SpawnedArchive } from './spawned-archive'
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
 import { endSubscriptionsIn, unsubscribeIn } from './subscription-endings'
 import { listSubscriptionsIn } from './subscription-ops'
+import { finishMcpTaskIn, mcpTasksOf, startMcpTaskIn, stopMcpTaskIn } from './mcp-task-ops'
+import type { McpTaskRow, McpTaskUpdate } from './mcp-task-port'
 import { subscribeToStateIn, type SubscribeToStateResult } from './subscription-completion'
 import type { SubscriptionLeaseInput } from './subscription-rows'
 
@@ -988,6 +992,89 @@ export class ControlPlane {
     threadId?: string | undefined
   }): Promise<readonly SessionSubscription[]> {
     return this.store.transact((tx) => listSubscriptionsIn({ tx, ...params }))
+  }
+
+  async startMcpTask(params: {
+    sessionId: string
+    threadId: string
+    toolCallId: string
+    server: string
+    serverUrl: string
+    tool: string
+    serverTaskId: string
+    discover: unknown
+    pollIntervalMs: number
+  }): Promise<{ task: McpTaskRow; existed: boolean }> {
+    return this.store.transact(async (tx) =>
+      startMcpTaskIn({ tx, ...params, at: await this.nowIn(tx) }),
+    )
+  }
+
+  async claimMcpTasks(params: {
+    owner: string
+    leaseMs: number
+    limit: number
+  }): Promise<McpTaskRow[]> {
+    return this.store.transact(async (tx) => {
+      const now = await this.nowIn(tx)
+      return tx.claimMcpTasks({
+        owner: params.owner,
+        now,
+        leaseUntil: new Date(Date.parse(now) + params.leaseMs).toISOString(),
+        limit: params.limit,
+      })
+    })
+  }
+
+  async updateMcpTask(update: McpTaskUpdate): Promise<boolean> {
+    return this.store.transact((tx) => tx.updateMcpTask(update))
+  }
+
+  async finishMcpTask(params: {
+    taskId: string
+    leaseOwner?: string | undefined
+    outcome: EMcpTaskOutcome
+    text: string
+    reason?: EMcpTaskEndReason | undefined
+  }): Promise<boolean> {
+    return this.store.transact(async (tx) => {
+      const task = await tx.readMcpTask({ id: params.taskId })
+      if (task === undefined) return false
+      const session = await this.requireSession({ tx, sessionId: task.sessionId })
+      return finishMcpTaskIn({
+        tx,
+        session,
+        task,
+        outcome: params.outcome,
+        text: params.text,
+        reason: params.reason,
+        leaseOwner: params.leaseOwner,
+        at: await this.nowIn(tx),
+      })
+    })
+  }
+
+  async stopMcpTask(params: { sessionId: string; taskId: string }): Promise<{ stopped: boolean }> {
+    return this.store.transact(async (tx) => {
+      const session = await this.requireSession({ tx, sessionId: params.sessionId })
+      return stopMcpTaskIn({ tx, session, taskId: params.taskId, at: await this.nowIn(tx) })
+    })
+  }
+
+  async listMcpTasks(params: { sessionId: string }): Promise<SessionMcpTask[]> {
+    return this.store.transact((tx) => mcpTasksOf({ tx, ...params }))
+  }
+
+  async nextMcpTaskPollAt(): Promise<string | undefined> {
+    return this.store.transact(async (tx) => tx.nextMcpTaskPollAt(await this.nowIn(tx)))
+  }
+
+  async releaseMcpTasks(params: { owner: string }): Promise<void> {
+    return this.store.transact((tx) => tx.releaseMcpTasks(params.owner))
+  }
+
+  async announceSession(params: { sessionId: string }): Promise<void> {
+    await this.store.transact((tx) => tx.announce({ sessionId: params.sessionId }))
   }
 
   async post(params: {

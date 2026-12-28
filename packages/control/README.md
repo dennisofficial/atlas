@@ -12,6 +12,8 @@ a thread's event log.
 - The holder leases, the claims, the pod wakes, the pod park state and the host presence.
 - The inbox, the subscriptions and their endings, and whether polling has to keep a subscription
   fresh (`pollBacked`, read from the App installations and active hooks that cover its repo).
+- The MCP task rows: one row per task a server answered a call with, its lease, its polling cadence
+  and its ending.
 - The terminals, the worktree changes and the change-blob garbage collection.
 - The routines: the rows, the runs and the due check.
 - The sandbox run rows and the compute sum.
@@ -133,6 +135,12 @@ a thread's event log.
 - `listTerminals`, `readTerminal`, `createTerminal`, `renameTerminal`, `markTerminalOpen`,
   `endTerminal`, `endTerminals`, `deleteTerminal`. Use `CreateTerminalParams` and `EndTerminalParams` to start and end a terminal.
   Read `TerminalState` and `TerminalEndedReason` from the `ControlTerminalRow`.
+
+### Follow an MCP task
+
+- `startMcpTask({ sessionId, threadId, toolCallId, server, serverUrl, tool, serverTaskId, discover, pollIntervalMs })` opens one row under the session lock, reusing the open row for the same server and task id, and announces the session view. `claimMcpTasks({ owner, leaseMs, limit })` hands due rows to one owner with a `SKIP LOCKED` claim, cancel rows included once their `nextPollAt` is due; `updateMcpTask(update)` writes fenced on the lease owner; `nextMcpTaskPollAt()` names the earliest upcoming check.
+- `finishMcpTask({ taskId, leaseOwner, outcome, text, reason? })` ends the row and posts the `mcp-task-ended` inbox event in the same transaction. `text` is server-supplied only. `stopMcpTask({ sessionId, taskId })` ends it at once with outcome `stopped` and leaves a best-effort `tasks/cancel` for the poller, given up 10 minutes after the ending. Archiving a session ends its open tasks without posting a wake.
+- `listMcpTasks({ sessionId })` is the session view's `mcpTasks`: the open rows only. `releaseMcpTasks({ owner })` frees the leases of a host that stops claiming. `McpTaskRow`, `McpTaskDraft` and `McpTaskUpdate` describe the row.
 
 ### Track the worktree changes and the context mirror
 

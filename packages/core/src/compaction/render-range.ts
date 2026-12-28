@@ -93,6 +93,8 @@ const SUMMARISED_LINES: {
   'run-event': ({ event }) => runEventContent(event),
   nudge: ({ event, limit }) => `Harness notice: ${clipped(event.text, limit)}`,
   'mcp-sign-in-granted': ({ event }) => mcpSignInGrantedContent(event),
+  'mcp-task-ended': ({ event, limit }) =>
+    `MCP task for "${event.tool}" on "${event.server}" ${event.outcome}: ${clipped(event.text, limit)}`,
   'sandbox-setup-reported': ({ event }) => `Atlas sandbox setup: ${event.text}`,
   'pod-ran-out-of-memory': ({ event }) => podOomLine(event),
   'pod-resized': ({ event }) => podResizedLine(event),

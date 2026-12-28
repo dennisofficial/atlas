@@ -27,15 +27,36 @@ import {
 
 export const MCP_NAME_PREFIX = MCP_TOOL_PREFIX
 
+export type McpTaskStarted = {
+  serverTaskId: string
+  pollIntervalMs: number | undefined
+}
+
+export type McpCallOutcome =
+  | { kind: 'result'; result: McpCallResult }
+  | { kind: 'task'; task: McpTaskStarted }
+
+export type McpTaskRecord = (args: {
+  threadId: string
+  toolCallId: string
+  tool: string
+  serverTaskId: string
+  pollIntervalMs: number | undefined
+}) => Promise<{ ok: true } | { ok: false; reason: string }>
+
 export type McpToolCaller = {
   name: string
   call(args: {
     tool: string
     input: unknown
     signal?: AbortSignal | undefined
-  }): Promise<McpCallResult>
+  }): Promise<McpCallOutcome>
+  recordTask?: McpTaskRecord | undefined
   save?: ResultSaver | undefined
 }
+
+const ACCEPTED_AS_TASK = (args: { server: string; tool: string; serverTaskId: string }): string =>
+  `The '${args.server}' MCP server accepted this '${args.tool}' call as a task (task ${args.serverTaskId}). The result is not here yet: Atlas follows the task on its own and wakes this thread with the result when it ends. Do not call the tool again to check, and do not wait on it. Continue with other work, or end the turn.`
 
 const effectOf = (info: McpToolInfo): EToolEffect => {
   if (info.annotations?.readOnlyHint === true) return EToolEffect.Read
@@ -79,9 +100,9 @@ export class McpBridgeTool extends ToolDefinition {
     if (caller === undefined)
       return { ok: false, reason: `the '${this.server}' MCP server is not connected` }
 
-    let result: McpCallResult
+    let outcome: McpCallOutcome
     try {
-      result = await caller.call({ tool: this.tool, input: args.input, signal: args.signal })
+      outcome = await caller.call({ tool: this.tool, input: args.input, signal: args.signal })
     } catch (error) {
       if (error instanceof McpUnauthorizedError)
         return {
@@ -94,6 +115,10 @@ export class McpBridgeTool extends ToolDefinition {
         reason: `the '${this.server}' MCP server rejected the call: ${messageOf(error)}`,
       }
     }
+
+    if (outcome.kind === 'task') return await this.followedOf({ caller, args, task: outcome.task })
+
+    const result = outcome.result
 
     const rendered = renderCall(result)
     if (result.isError === true) return { ok: false, reason: cappedOf(rendered.text) }
@@ -119,6 +144,39 @@ export class McpBridgeTool extends ToolDefinition {
       },
       modelText,
       ...(parts.length > 0 ? { modelParts: parts } : {}),
+    }
+  }
+
+  private async followedOf(args: {
+    caller: McpToolCaller
+    args: ToolInvocation
+    task: McpTaskStarted
+  }): Promise<ToolOutcome> {
+    if (args.caller.recordTask === undefined)
+      return {
+        ok: false,
+        reason: `the '${this.server}' MCP server started a task, but this session cannot follow it`,
+      }
+    const recorded = await args.caller.recordTask({
+      threadId: args.args.threadId,
+      toolCallId: args.args.callId ?? args.args.idempotencyKey,
+      tool: this.tool,
+      serverTaskId: args.task.serverTaskId,
+      pollIntervalMs: args.task.pollIntervalMs,
+    })
+    if (!recorded.ok)
+      return {
+        ok: false,
+        reason: `the '${this.server}' MCP server accepted this call as a task, but Atlas could not follow it (${recorded.reason}). The work may still run on the server; do not start it again.`,
+      }
+    return {
+      ok: true,
+      output: { server: this.server, tool: this.tool, taskId: args.task.serverTaskId },
+      modelText: ACCEPTED_AS_TASK({
+        server: this.server,
+        tool: this.tool,
+        serverTaskId: args.task.serverTaskId,
+      }),
     }
   }
 

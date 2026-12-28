@@ -165,7 +165,7 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
 - `MacOfflineError`, `PodMcpProxy*`, `McpToken` (`EMcpToken`): the Mac proxy and `mcp.token`. A
   token answer is `granted`, `sign-in`, `refused` (the provider's reason, kept until a new attempt)
   or `unavailable`.
-- `PodMcpControl` and `EMPTY_MCP_CONTROL`: `token`, `icon`, `begin` and `proxy` for one MCP server.
+- `PodMcpControl` and `EMPTY_MCP_CONTROL`: `token`, `icon`, `begin`, `proxy` and `task` for one MCP server. `task(PodMcpTaskStart)` records a task the server answered a call with, so the control plane follows it after the turn ends.
   `begin({name, url})` starts a sign-in and answers `McpSignInBegin`: a link with an optional
   `expiresAt`, or a refusal with a `reason`. `icon({name, layer, url, serverInfo})` answers the URLs
   of the server's light and dark icons, which the API resolves and caches, or `undefined`.

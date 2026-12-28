@@ -34,6 +34,7 @@ export async function invokeTool(args: {
       input: args.call.input,
       signal: args.signal,
       idempotencyKey: args.idempotencyKey,
+      callId: args.call.callId,
       projectDirectory: args.projectDirectory,
       homeDirectory: args.homeDirectory,
       activeWorktree: args.activeWorktree,

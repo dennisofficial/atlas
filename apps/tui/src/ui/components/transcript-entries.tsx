@@ -37,6 +37,7 @@ export function mountedEntriesOf(args: {
   now: number
   onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
+  openTaskCallIds?: ReadonlySet<string>
   turnSummaries?: ReadonlyMap<string, WorkSegmentSummary> | undefined
 }): React.ReactNode[] {
   const mounted: React.ReactNode[] = []
@@ -84,6 +85,9 @@ export function mountedEntriesOf(args: {
             {...(args.onBeginSignIn === undefined ? {} : { onBeginSignIn: args.onBeginSignIn })}
             {...(args.onOpenAgent === undefined ? {} : { onOpenAgent: args.onOpenAgent })}
             {...(args.podStart === undefined ? {} : { podStart: args.podStart })}
+            {...(args.openTaskCallIds === undefined
+              ? {}
+              : { openTaskCallIds: args.openTaskCallIds })}
             {...(args.turnSummaries === undefined ? {} : { turnSummaries: args.turnSummaries })}
           />
         </box>,
@@ -128,6 +132,7 @@ function DisplayView(props: {
   latestWakeKey: string | null
   onOpenAgent?: ((agentId: string) => void) | undefined
   podStart?: PodStartSignal
+  openTaskCallIds?: ReadonlySet<string>
   turnSummaries?: ReadonlyMap<string, WorkSegmentSummary> | undefined
   trailing: boolean
 }): React.ReactNode {
@@ -188,6 +193,9 @@ function DisplayView(props: {
       cwd={props.cwd}
       {...(entry.kind === EEntryKind.SandboxWake && props.podStart !== undefined
         ? { podStart: props.podStart }
+        : {})}
+      {...(entry.kind === EEntryKind.ToolsRan && props.openTaskCallIds !== undefined
+        ? { openTaskCallIds: props.openTaskCallIds }
         : {})}
       latestWake={entry.kind === EEntryKind.SandboxWake && entry.key === props.latestWakeKey}
       {...(entry.kind === EEntryKind.ToolsRan && props.trailing ? { trailing: true } : {})}

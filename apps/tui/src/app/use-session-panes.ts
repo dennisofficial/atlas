@@ -13,6 +13,7 @@ import { panesOfView } from './session-view'
 import { sidebarModelOf } from './sidebar-model'
 import { useCrew, useCrewNavigation, type CrewControl } from './use-crew'
 import { useContextTree, type ContextTreeControl } from './use-context-tree'
+import { useMcpTasks, type McpTasksControl } from './use-mcp-tasks'
 import { useServicesDrawer, type ServicesDrawer } from './use-services-drawer'
 import { useShellsDrawer, type ShellsDrawer } from './use-shells-drawer'
 import type { SessionTranscript } from './use-session-transcript'
@@ -38,6 +39,7 @@ export type SessionPanesControl = {
   crew: CrewControl
   shells: ShellsDrawer
   services: ServicesDrawer
+  tasks: McpTasksControl
   context: ContextTreeControl
   sidebar: SidebarModel
   paneNow: number
@@ -65,7 +67,8 @@ export function useSessionPanes(args: {
 
   const ticking =
     panes.shells.some((row) => row.status === EShellStatus.Running) ||
-    panes.services.some((row) => row.status === EServiceStatus.Running)
+    panes.services.some((row) => row.status === EServiceStatus.Running) ||
+    panes.mcpTasks.length > 0
   const paneNow = usePaneNow(ticking)
 
   const navigation = useCrewNavigation({ crew: panes.crew, sessionId })
@@ -106,6 +109,8 @@ export function useSessionPanes(args: {
     sessionId,
     head: transcript.events.length,
   })
+
+  const tasks = useMcpTasks({ rows: panes.mcpTasks, api: args.api, sessionId })
 
   const sidebar = useMemo(
     () =>
@@ -154,6 +159,7 @@ export function useSessionPanes(args: {
       crew,
       shells: { ...shells, handleToggle: handleToggleShells },
       services,
+      tasks,
       context,
       sidebar,
       paneNow,
@@ -171,6 +177,7 @@ export function useSessionPanes(args: {
       services,
       shells,
       sidebar,
+      tasks,
     ],
   )
 }

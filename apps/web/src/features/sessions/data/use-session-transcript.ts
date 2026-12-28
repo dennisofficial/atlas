@@ -1,5 +1,9 @@
 import type { SessionSnapshot } from '@dltech/atlas-client/stream'
-import { createTranscriptFold, type RevealGate } from '@dltech/atlas-client/transcript'
+import {
+  createTranscriptFold,
+  openTaskCallIdsOf,
+  type RevealGate,
+} from '@dltech/atlas-client/transcript'
 import { useMemo, useState } from 'react'
 
 import type { SessionNameOf } from '@/features/threads/data/transcript-items'
@@ -14,7 +18,10 @@ export const useSessionTranscript = ({
   reveal,
   sessionNameOf,
 }: {
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status'>
+  snapshot: Pick<
+    SessionSnapshot,
+    'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status' | 'view'
+  >
   reveal?: RevealGate | null | undefined
   sessionNameOf?: SessionNameOf | undefined
 }): SessionTranscript => {
@@ -23,16 +30,29 @@ export const useSessionTranscript = ({
     () => sessionDurableOf({ events: snapshot.events, foldable: snapshot.foldable, fold }),
     [snapshot.events, snapshot.foldable, fold],
   )
+  const openTaskCallIds = useMemo(
+    () => openTaskCallIdsOf(snapshot.view?.mcpTasks ?? []),
+    [snapshot.view?.mcpTasks],
+  )
   return useMemo(
     () =>
       sessionTranscriptWith({
         durable,
+        openTaskCallIds,
         overlay: snapshot.overlay,
         toolOutputs: snapshot.toolOutputs,
         status: snapshot.status,
         ...(reveal === undefined ? {} : { reveal }),
         sessionNameOf,
       }),
-    [durable, snapshot.overlay, snapshot.toolOutputs, snapshot.status, reveal, sessionNameOf],
+    [
+      durable,
+      openTaskCallIds,
+      snapshot.overlay,
+      snapshot.toolOutputs,
+      snapshot.status,
+      reveal,
+      sessionNameOf,
+    ],
   )
 }

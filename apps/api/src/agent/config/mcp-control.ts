@@ -1,4 +1,6 @@
 import { createDb, createPool, type Db } from '@dltech/atlas-db'
+import type { ControlPlane } from '@dltech/atlas-control'
+import { messageOf, mcpTaskPollIntervalOf } from '@dltech/atlas-core'
 import {
   EMcpToken,
   MacOfflineError,
@@ -19,6 +21,7 @@ import { browserReturnsOf } from '../browser-return/from-env'
 import { mcpOauthGatewayOf, type McpOauthGateway } from '../mcp-oauth'
 import { sameServerUrl } from '../mcp-oauth/seal'
 import { serverUrlOf, type ServerUrlRow } from '../mcp-oauth/server-url'
+import { mcpTaskRing } from '../mcp-tasks/ring'
 import { databaseUrlWithTls } from './database-url'
 import type { AgentHostEnv } from './env'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
@@ -81,6 +84,7 @@ export const mcpControlOf = (args: {
   gateway: McpOauthGateway
   macLink: MacLink
   icons?: McpIconService | undefined
+  plane?: ControlPlane | undefined
 }): McpControlPort => {
   const owners = new Map<string, Promise<Owner | null>>()
 
@@ -192,6 +196,27 @@ export const mcpControlOf = (args: {
       if (!begun.ok) return begun
       return { ok: true, url: begun.startUrl, expiresAt: begun.expiresAt }
     },
+    task: async (request) => {
+      if (args.plane === undefined)
+        return { ok: false, reason: 'this host cannot follow an MCP task' }
+      try {
+        await args.plane.startMcpTask({
+          sessionId,
+          threadId: request.threadId,
+          toolCallId: request.toolCallId,
+          server: request.server,
+          serverUrl: request.serverUrl,
+          tool: request.tool,
+          serverTaskId: request.serverTaskId,
+          discover: request.discover,
+          pollIntervalMs: mcpTaskPollIntervalOf(request.pollIntervalMs),
+        })
+        mcpTaskRing.ring()
+        return { ok: true }
+      } catch (error) {
+        return { ok: false, reason: messageOf(error) }
+      }
+    },
     proxy: async (request) => {
       const owner = await ownerFor(sessionId)
       if (owner === null) throw new MacOfflineError()
@@ -236,6 +261,7 @@ export const mcpControlPort = (args: {
   env: Pick<AgentHostEnv, 'databaseUrl' | 'secretsEncryptionKey' | 'publicUrl' | 'trustedOrigins'>
   macLink: MacLink
   icons?: McpIconService | undefined
+  plane?: ControlPlane | undefined
 }): McpControlPort => {
   let port: McpControlPort | undefined
   return {
@@ -258,6 +284,7 @@ export const mcpControlPort = (args: {
           }),
           macLink: args.macLink,
           icons: args.icons,
+          plane: args.plane,
         })
       }
       return port.of(sessionId)

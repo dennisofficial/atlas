@@ -129,6 +129,7 @@ const view: SessionViewOutput = {
     },
   ],
   subscriptions: [],
+  mcpTasks: [],
   pluginViews: { crew: { open: 1 } },
 }
 
@@ -169,6 +170,11 @@ describe('session API outputs', () => {
     const badSandbox = { ...status, sandbox: { ...sandbox, status: 'paused' } }
     expect(sessionStatusOutputSchema.safeParse(badPhase).success).toBe(false)
     expect(sessionStatusOutputSchema.safeParse(badSandbox).success).toBe(false)
+  })
+
+  test('the view parses without mcpTasks, as an api one release behind sends it', () => {
+    const { mcpTasks: _omitted, ...older } = view
+    expect(sessionViewOutputSchema.parse(older)).toEqual(older)
   })
 
   test('the view refuses a key outside the contract', () => {

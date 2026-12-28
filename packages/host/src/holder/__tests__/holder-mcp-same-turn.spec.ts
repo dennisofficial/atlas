@@ -81,6 +81,13 @@ const answerOf = (body: { id?: unknown; method?: unknown }): Response => {
       result: { content: [{ type: 'text', text: 'found it' }] },
     })
   }
+  if (body.id !== undefined) {
+    return json({
+      jsonrpc: '2.0',
+      id: body.id,
+      error: { code: -32601, message: 'Method not found' },
+    })
+  }
   return new Response(null, { status: 202 })
 }
 

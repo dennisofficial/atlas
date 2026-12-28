@@ -29,6 +29,7 @@ import {
   describeControlPlaneSessionBuckets,
   describeControlPlaneSessionArchive,
   describeControlPlaneSessionArchiveStop,
+  describeControlPlaneMcpTasks,
   describeControlPlaneSessions,
   describeControlPlaneSpawnedArchive,
   describeControlPlaneSessionTitles,
@@ -149,6 +150,7 @@ describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)
 describeControlPlaneSessionArchiveStop(conformanceParams)
+describeControlPlaneMcpTasks(conformanceParams)
 describeControlPlaneSpawnedArchive(conformanceParams)
 describeControlPlanePeers(conformanceParams)
 describeControlPlanePeerMessages(conformanceParams)

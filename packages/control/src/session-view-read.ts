@@ -20,6 +20,7 @@ import {
   sessionSandboxStatusSchema,
   type PodShapeViewOutput,
   type SessionCommandRow,
+  type SessionMcpTask,
   type SessionStatusOutput,
   type SessionSubscription,
 } from '@dltech/atlas-protocol'
@@ -39,6 +40,7 @@ import { runningCommandsIn } from './command-rows'
 import { commandsOf, queuedRowsOf } from './queued-messages'
 import { ensureSessionViewIn, usableState } from './session-view-ops'
 import { listSubscriptionsIn } from './subscription-ops'
+import { mcpTasksOf } from './mcp-task-ops'
 
 export type ControlPullRequestState = {
   title: string
@@ -63,6 +65,7 @@ export type ControlSessionViewValue = Omit<SessionViewValue, 'status' | 'pullReq
   status: SessionStatusOutput
   pullRequests: ControlPullRequest[]
   subscriptions: SessionSubscription[]
+  mcpTasks: SessionMcpTask[]
 }
 
 export type SessionViewRead = { at: number; value: ControlSessionViewValue }
@@ -308,6 +311,7 @@ export const readSessionViewIn = async (args: {
       }),
       pullRequests: await trackedPullRequestsOf({ tx, sessionId }),
       subscriptions: await listSubscriptionsIn({ tx, sessionId }),
+      mcpTasks: await mcpTasksOf({ tx, sessionId }),
     },
   }
 }

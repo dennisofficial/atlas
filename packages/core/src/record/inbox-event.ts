@@ -17,6 +17,7 @@ export const INBOX_EVENT_TYPES: ReadonlySet<string> = new Set([
   'model-fell-back',
   'nudge',
   'mcp-sign-in-granted',
+  'mcp-task-ended',
   'subscription-created',
   'subscription-ended',
   'pod-resize-started',

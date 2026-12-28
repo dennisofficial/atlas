@@ -97,7 +97,7 @@ const declarationsOf = (snapshot: McpToolsSnapshot | undefined): string =>
   JSON.stringify(
     bridgeToolsOf({
       snapshot,
-      call: async () => ({ content: [] }),
+      call: async () => ({ kind: 'result', result: { content: [] } }),
     }).map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -164,7 +164,10 @@ describe('a call during the outage', () => {
             }),
             ctx,
           )
-          return await client.callTool({ name: call.tool, input: call.input })
+          return {
+            kind: 'result' as const,
+            result: await client.callTool({ name: call.tool, input: call.input }),
+          }
         },
       }),
     })

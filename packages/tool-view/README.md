@@ -31,7 +31,8 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 - `liveToolRuns({ calls, cwd })`: the runs of the calls that a stream pushes before the log reaches them.
 - `settled(call)`, `succeeded(call)`: whether a call has finished, and whether it is neither failed nor denied.
 - `classify({ call, cwd })`: one classification per call, memoised.
-- `toolViewOf({ call, cwd? })`, `toolViewsOf(calls)`: the structured view a renderer draws.
+- `toolViewOf({ call, cwd?, openTaskCallIds? })`, `toolViewsOf(calls)`: the structured view a renderer draws. A call whose id is in `openTaskCallIds` carries `serverTask: true`.
+- `openTaskCallIdsOf(tasks)`, `isOpenTaskCall(args)`, `MCP_TASK_RUNNING_NOTE`: the open MCP tasks' call ids as one set that keeps its identity while the tasks do not change, whether a call is one of them, and the elapsed-slot words `Running on the server` that `cloudElapsedOf` gives it.
 - `attachmentsOf(events)`: the context each call attached, by call id.
 - `mergedCall(first, later)`, `pairedKeyOf(call)`: merge a called row with the row that settles it.
 - `elapsedOf(call)`: the call's duration in milliseconds from its start, `null` while it is open.
@@ -51,6 +52,12 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 - `cloudTextOf(view)`: Atlas Cloud's row text, byte-identical to the transcript before the split.
 - `ToolView.target` (a `ToolTarget`) and `ToolView.measure` (a `ToolMeasure`) are typed data. A formatter turns both into words.
 - `ToolView.approval` holds the approval that the run waits on, and is `undefined` once the call settles.
+- `cloudElapsedOf(view)` gives `Running on the server` while `view.serverTask` is set, and the elapsed time otherwise.
+
+```ts
+const openTaskCallIds = openTaskCallIdsOf(view.mcpTasks)
+const row = toolViewOf({ call, openTaskCallIds })
+```
 
 ### Draw with the parts
 

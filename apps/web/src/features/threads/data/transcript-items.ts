@@ -48,7 +48,7 @@ import {
   type NoticeContext,
   type NoticeItem,
 } from './transcript-notices'
-import { toolCallItemOf, type ToolCallItem } from './transcript-tools'
+import { toolCallItemsOf, type ToolCallItem } from './transcript-tools'
 
 export { ENoticeAction, ENoticeTone, ETranscriptKind }
 export type { NoticeContext, NoticeItem }
@@ -257,6 +257,7 @@ function rowsOfTools(args: {
   calls: readonly ToolCall[]
   pool: Map<string, SpawnItem>
   active: boolean
+  openTaskCallIds: ReadonlySet<string> | undefined
 }): TranscriptRow[] {
   const rows: TranscriptRow[] = []
   let position = 0
@@ -281,7 +282,7 @@ function rowsOfTools(args: {
       rows.push({
         kind: ETranscriptKind.Tools,
         id: position === 0 ? args.key : `${args.key}#${position}`,
-        calls: found.calls.map(toolCallItemOf),
+        calls: toolCallItemsOf({ calls: found.calls, openTaskCallIds: args.openTaskCallIds }),
       })
       position += 1
     })
@@ -388,6 +389,7 @@ export function transcriptViewOf(args: {
   durable: DurableTranscript
   live: readonly InFlightStep[]
   outputs?: ReadonlyMap<CallId, string>
+  openTaskCallIds?: ReadonlySet<string> | undefined
   claimSpawns?: boolean
   reveal?: RevealGate | null
   thinking?: EThinkingVisibility
@@ -423,6 +425,7 @@ export function transcriptViewOf(args: {
         ? rowsOfTools({
             key: entry.key,
             calls: entry.run.calls,
+            openTaskCallIds: args.openTaskCallIds,
             pool,
             active: args.activeBrowser ?? true,
           })

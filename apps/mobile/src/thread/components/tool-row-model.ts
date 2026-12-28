@@ -25,12 +25,18 @@ export const toolRowModelOf = ({
   call,
   change,
   picture,
+  openTaskCallIds,
 }: {
   call: ToolCall
   change: EditBody | undefined
   picture?: ToolPictureView | undefined
+  openTaskCallIds?: ReadonlySet<string> | undefined
 }): ToolRowModel => {
-  const view = toolViewOf({ call, cwd: call.cwd ?? '' })
+  const view = toolViewOf({
+    call,
+    cwd: call.cwd ?? '',
+    ...(openTaskCallIds === undefined ? {} : { openTaskCallIds }),
+  })
   const text = cloudTextOf(view)
   const elapsed = cloudElapsedOf(view) ?? ''
   const output = change === undefined ? (call.liveOutput ?? call.modelText) : ''

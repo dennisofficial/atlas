@@ -58,6 +58,7 @@ const sessionView = (params: { at: number; live: boolean }): StreamServerMessage
     checkouts: { repos: [], primary: null },
     pullRequests: [],
     subscriptions: [],
+    mcpTasks: [],
     pluginViews: {},
   },
 })

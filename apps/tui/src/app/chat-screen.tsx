@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
 import { shellCardsOf, spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/transcript'
+import { openTaskCallIdsOf } from '@dltech/atlas-client/transcript'
 import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 
 import { ArchivedBanner } from '../ui/components/archived-banner'
@@ -27,6 +28,7 @@ import type { ContextTreeControl } from './use-context-tree'
 import type { OperatorInputControl } from './use-operator-input'
 import type { RewindControl } from './use-rewind'
 import type { ServicesDrawer } from './use-services-drawer'
+import type { McpTasksControl } from './use-mcp-tasks'
 import type { SessionComposer } from './use-session-composer'
 import type { SessionTranscript } from './use-session-transcript'
 import type { ShellsDrawer } from './use-shells-drawer'
@@ -85,6 +87,7 @@ export function ChatScreen(props: {
   serviceFold: { hidden: number; hiddenFailed: boolean }
   shells: ShellsDrawer
   services: ServicesDrawer
+  tasks: McpTasksControl
   context: ContextTreeControl
   openUrl: (url: string) => void
   onBeginSignIn: (entry: SignInEntry) => void
@@ -135,6 +138,11 @@ export function ChatScreen(props: {
     [transcript.events, transcript.foldable],
   )
   const dock = useMemo(() => spawnDockOf({ items: spawns }), [spawns])
+
+  const openTaskCallIds = useMemo(
+    () => openTaskCallIdsOf(transcript.view?.mcpTasks ?? []),
+    [transcript.view],
+  )
 
   const shellCards = useMemo(
     () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),
@@ -210,6 +218,7 @@ export function ChatScreen(props: {
               docked={dock.docked}
               landedIds={dock.landedIds}
               shells={shellCards}
+              openTaskCallIds={openTaskCallIds}
               onOpenAgent={props.onSelectSubagent}
             />
             {operator.state === null ? null : (
@@ -283,6 +292,9 @@ export function ChatScreen(props: {
               services={services.rows}
               serviceNow={props.paneNow}
               serviceFold={props.serviceFold}
+              tasks={props.tasks.rows}
+              taskNow={props.paneNow}
+              onStopTask={props.tasks.handleStop}
               context={props.context.section}
               onOpenShell={shells.handleOpen}
               onOpenService={services.handleOpen}

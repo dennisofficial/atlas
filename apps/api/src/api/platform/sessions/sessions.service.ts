@@ -48,6 +48,7 @@ import {
   type SessionMessageDraft,
   type SessionRetryOutput,
   type SessionStatusOutput,
+  type SessionStopMcpTaskOutput,
   type SessionStopOutput,
   type SessionSubscribeOutput,
   type SessionUnsubscribeOutput,
@@ -67,6 +68,7 @@ import {
   PRODUCT_ANALYTICS,
   TRACE_FOR,
   digestTimingProperties,
+  ringMcpTasks,
   sandboxComputeFor,
   sessionNameSuggesterOf,
   type PodOps,
@@ -569,6 +571,20 @@ export class SessionsService {
   async stop(args: { userId: string; sessionId: string }): Promise<SessionStopOutput> {
     await this.requireOwnedSession(args)
     return this.plane.post({ sessionId: args.sessionId, kind: INBOX_KIND_STOP, payload: '{}' })
+  }
+
+  async stopMcpTask(args: {
+    userId: string
+    sessionId: string
+    taskId: string
+  }): Promise<SessionStopMcpTaskOutput> {
+    await this.requireOwnedSession(args)
+    const stopped = await this.plane.stopMcpTask({
+      sessionId: args.sessionId,
+      taskId: args.taskId,
+    })
+    if (stopped.stopped) ringMcpTasks()
+    return stopped
   }
 
   async wake(args: { userId: string; sessionId: string }): Promise<SessionWakeOutput> {

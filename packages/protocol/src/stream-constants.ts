@@ -1,10 +1,12 @@
-export const STREAM_PROTOCOL_VERSION = 4
+export const STREAM_PROTOCOL_VERSION = 5
 
 export const STREAM_PROTOCOL_MIN_VERSION = 1
 
 export const STREAM_SESSION_VIEW_VERSION = 2
 
 export const STREAM_PROMPTS_VERSION = 4
+
+export const STREAM_MCP_TASKS_VERSION = 5
 
 export const STREAM_EVENT_TYPES_VERSION = 3
 

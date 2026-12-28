@@ -22,7 +22,9 @@ import {
 } from '../core'
 import { connectOf, releaseClient, withCeiling, type McpOpen } from './clients'
 import { loadMcpConfig, type McpConfigPort } from './config'
+import { modernAttemptOf } from './connect-modern'
 import { mcpInstructionsDraftsOf } from './instructions'
+import type { McpModernServer } from './modern'
 import { mcpRosterDraftsOf, rowsOf } from './roster'
 import { configHashOf, configuredServerOf } from './sanitize'
 import type { McpSignInBook } from './sign-in-book'
@@ -158,6 +160,68 @@ const identityOf = async (args: {
   }
 }
 
+const modernOpenOf = (server: McpModernServer): McpOpen => ({
+  client: null,
+  status: EMcpServerStatus.Connected,
+  tools: server.tools,
+  instructions: server.instructions,
+  serverInfo: server.serverInfo,
+  reason: undefined,
+  retry: false,
+  transient: false,
+})
+
+const signInOpenOf = (reason: string): McpOpen => ({
+  client: null,
+  status: EMcpServerStatus.NeedsAuth,
+  tools: [],
+  instructions: undefined,
+  serverInfo: undefined,
+  reason,
+  retry: false,
+  transient: false,
+})
+
+const rowOf = async (args: {
+  ctx: PluginPodContext
+  entry: LoadedMcpEntry
+  configHash: string
+  previous: McpToolsSnapshot | undefined
+  opened: McpOpen
+  iconTimeoutMs: number
+}): Promise<McpServerTools> => {
+  const carried = carriedOf({
+    previous: args.previous,
+    name: args.entry.name,
+    configHash: args.configHash,
+    opened: args.opened,
+  })
+  if (carried !== undefined) return carried
+  const identity = await identityOf({
+    ctx: args.ctx,
+    entry: args.entry,
+    opened: args.opened,
+    iconTimeoutMs: args.iconTimeoutMs,
+    kept: keptOf({
+      previous: args.previous,
+      name: args.entry.name,
+      configHash: args.configHash,
+    }),
+  })
+  return {
+    name: args.entry.name,
+    origin: args.entry.origin,
+    transportKind: args.entry.transport?.kind ?? null,
+    configHash: args.configHash,
+    status: args.opened.status,
+    tools: args.opened.tools,
+    ...(args.opened.reason === undefined ? {} : { reason: args.opened.reason }),
+    ...(args.opened.instructions === undefined ? {} : { instructions: args.opened.instructions }),
+    ...identity,
+    ...(args.opened.retry ? { retry: true } : {}),
+  }
+}
+
 export const mcpToolsResource = (args: {
   config: McpConfigPort
   connectTimeoutMs: number
@@ -188,34 +252,42 @@ export const mcpToolsResource = (args: {
     const previous = previousToolsOf(ctx)
     const servers = await Promise.all(
       merged.servers.map(async (entry): Promise<McpServerTools> => {
+        const configHash = configHashOf(entry)
+        const iconTimeoutMs = args.iconTimeoutMs ?? ICON_TIMEOUT_MS
+        const modern = await modernAttemptOf({ ctx, entry, timeoutMs: args.connectTimeoutMs })
+        if (modern.kind === 'sign-in') {
+          return await rowOf({
+            ctx,
+            entry,
+            configHash,
+            previous,
+            opened: signInOpenOf(modern.reason),
+            iconTimeoutMs,
+          })
+        }
+        if (modern.kind === 'modern' && modern.server.discover !== undefined) {
+          const row = await rowOf({
+            ctx,
+            entry,
+            configHash,
+            previous,
+            opened: modernOpenOf(modern.server),
+            iconTimeoutMs,
+          })
+          return {
+            ...row,
+            transportKind: 'http',
+            protocol: 'modern',
+            discover: modern.server.discover,
+          }
+        }
         const opened = await connectOf({
           ctx,
           entry,
           timeoutMs: args.connectTimeoutMs,
         })
         await releaseOf(opened)
-        const configHash = configHashOf(entry)
-        const carried = carriedOf({ previous, name: entry.name, configHash, opened })
-        if (carried !== undefined) return carried
-        const identity = await identityOf({
-          ctx,
-          entry,
-          opened,
-          iconTimeoutMs: args.iconTimeoutMs ?? ICON_TIMEOUT_MS,
-          kept: keptOf({ previous, name: entry.name, configHash }),
-        })
-        return {
-          name: entry.name,
-          origin: entry.origin,
-          transportKind: entry.transport?.kind ?? null,
-          configHash,
-          status: opened.status,
-          tools: opened.tools,
-          ...(opened.reason === undefined ? {} : { reason: opened.reason }),
-          ...(opened.instructions === undefined ? {} : { instructions: opened.instructions }),
-          ...identity,
-          ...(opened.retry ? { retry: true } : {}),
-        }
+        return await rowOf({ ctx, entry, configHash, previous, opened, iconTimeoutMs })
       }),
     )
     return {

@@ -12,6 +12,7 @@ import { ECredentialSource } from '@dltech/atlas-protocol'
 
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
 import { postIn } from './inbox-ops'
+import { endOpenMcpTasksIn } from './mcp-task-ops'
 import { endSubscriptionsIn } from './subscription-endings'
 import type { ControlSessionRow, ControlTx, SessionModelRow } from './port'
 
@@ -210,6 +211,9 @@ export const archiveIn = async (params: {
     at: params.at,
   })
   await endSubscriptionsOfSessionsIn({ tx, sessionIds: [sessionId, ...descendants], at: params.at })
+  for (const archived of [sessionId, ...descendants]) {
+    await endOpenMcpTasksIn({ tx, sessionId: archived, at: params.at })
+  }
   return descendants
 }
 

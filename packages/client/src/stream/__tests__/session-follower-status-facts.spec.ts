@@ -41,6 +41,7 @@ const sessionView = (params: { at: number }): StreamServerMessage => ({
     checkouts: { repos: [], primary: null },
     pullRequests: [],
     subscriptions: [],
+    mcpTasks: [],
     pluginViews: {},
   },
 })
