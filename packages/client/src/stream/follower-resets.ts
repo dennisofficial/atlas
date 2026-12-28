@@ -1,4 +1,4 @@
-import { visibleWithin, type RecordEvent } from '@dltech/atlas-core'
+import { transcriptWithin, type RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 import { EStreamResetReason, type StreamServerMessage } from '@dltech/atlas-protocol'
 
@@ -29,7 +29,7 @@ export const createFollowerResets = (args: {
   eventSchema?: z.ZodType<RecordEvent> | undefined
   innerOf: () => FollowedState
   commit: (next: FollowedState) => void
-  prepend: (visible: readonly RecordEvent[]) => void
+  prepend: (shown: readonly RecordEvent[]) => void
   writer: Pick<FollowerLogWriter, 'drop' | 'checkpoint'>
   onUnreadableBase(): void
   onTailUnsupported?: (() => void) | undefined
@@ -66,8 +66,8 @@ export const createFollowerResets = (args: {
       visibility: inner.window.visibility,
     })
     if (seen !== generation) return
-    const visible = visibleWithin({ state: args.innerOf().window.visibility, events: cached })
-    if (visible.length > 0) args.prepend(visible)
+    const shown = transcriptWithin({ state: args.innerOf().window.visibility, events: cached })
+    if (shown.length > 0) args.prepend(shown)
   }
 
   const handleBase = (message: BaseMessage): void => {

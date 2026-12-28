@@ -6,10 +6,10 @@ import type { Attachment, ERewindScope, RecordEvent } from '@dltech/atlas-core'
 import {
   requestRewind,
   rewindKillsOf,
+  rewindPointsOf,
   rewindLanded,
   rewindRefused,
   rewoundMessageOf,
-  seqByEventIdOf,
   type RewindApi,
   type RewindKillRow,
   type RewoundMessage,
@@ -82,7 +82,7 @@ export function useSessionRewind(args: {
 
   const transcript = useMemo(
     () => ({
-      points: new Set(seqByEventIdOf(events).keys()),
+      points: rewindPointsOf(events),
       onRewind: ({ eventId }: { eventId: string; text: string }) => {
         const message = rewoundMessageOf({ events, eventId })
         if (message === undefined) return

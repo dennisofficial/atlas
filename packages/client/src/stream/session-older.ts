@@ -1,6 +1,6 @@
 import {
   recordEventSchema,
-  visibleWithin,
+  transcriptWithin,
   type RecordEvent,
   type VisibilityState,
 } from '@dltech/atlas-core'
@@ -43,14 +43,14 @@ export type OlderFetchArgs = {
   eventSchema?: z.ZodType<RecordEvent> | undefined
 }
 
-const visibleBetween = (args: {
+const transcriptBetween = (args: {
   page: OlderEventsPage
   afterSeq: number
   beforeSeq: number
   eventSchema: z.ZodType<RecordEvent>
   visibility: VisibilityState
 }): RecordEvent[] =>
-  visibleWithin({
+  transcriptWithin({
     state: args.visibility,
     events: args.page.events.flatMap((raw) => {
       const parsed = args.eventSchema.safeParse(raw)
@@ -83,7 +83,7 @@ export const readEventRange = async (args: {
       .catch(() => undefined)
     if (page === undefined) return { events, complete: false, requests }
     events.push(
-      ...visibleBetween({
+      ...transcriptBetween({
         page,
         afterSeq: cursor,
         beforeSeq: args.beforeSeq,

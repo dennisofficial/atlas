@@ -2,6 +2,7 @@ import {
   attachmentsOf,
   EAttachmentStore,
   shellName,
+  visibleEvents,
   type Attachment,
   type ERewindScope,
   type SaidImage,
@@ -42,6 +43,9 @@ export type RestorePlan = {
 
 export const seqByEventIdOf = (events: readonly RecordEvent[]): ReadonlyMap<string, number> =>
   new Map(events.flatMap((event) => (event.type === 'user-said' ? [[event.id, event.seq]] : [])))
+
+export const rewindPointsOf = (events: readonly RecordEvent[]): ReadonlySet<string> =>
+  new Set(seqByEventIdOf(visibleEvents(events)).keys())
 
 export const rewoundMessageOf = (args: {
   events: readonly RecordEvent[]

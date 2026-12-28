@@ -1,4 +1,9 @@
-import { summaryPointsOf, type SummariseReach, type RecordEvent } from '@dltech/atlas-core'
+import {
+  summaryPointsOf,
+  visibleEvents,
+  type SummariseReach,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 import type { SessionCommandInput, SessionCommandOutput } from '@dltech/atlas-protocol'
 
 export type SummariseApi = {
@@ -9,7 +14,7 @@ export type SummariseCopy = { title: string; description: string }
 
 export const summarisePointsOf = (
   events: readonly RecordEvent[],
-): ReadonlyMap<string, SummariseReach> => summaryPointsOf(events)
+): ReadonlyMap<string, SummariseReach> => summaryPointsOf(visibleEvents(events))
 
 export const summariseCopyOf = (pick: SummariseReach): SummariseCopy => ({
   title: 'Summarise everything before this message?',

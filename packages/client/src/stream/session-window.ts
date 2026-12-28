@@ -7,6 +7,7 @@ import {
   initialSessionViewState,
   isCommandLogEvent,
   retainedOf,
+  transcriptWithin,
   visibleWithin,
   needsRebuild,
   rebuildEditSensitive,
@@ -38,6 +39,7 @@ export type SessionCursor = { seq: number; hash: string }
 
 export type SessionWindow = {
   events: RecordEvent[]
+  agentEvents: RecordEvent[]
   visibility: VisibilityState
   pending: PendingInputsState
   view: SessionViewState
@@ -58,6 +60,7 @@ export type EventsPage = {
 
 export const EMPTY_WINDOW: SessionWindow = {
   events: [],
+  agentEvents: [],
   visibility: EMPTY_VISIBILITY,
   pending: EMPTY_PENDING,
   view: initialSessionViewState,
@@ -145,7 +148,7 @@ const durableAfterPage = (args: {
   return added.length === 0 ? args.window.durable : [...args.window.durable, ...added]
 }
 
-const visibleEventsOf = (args: {
+const transcriptEventsOf = (args: {
   window: SessionWindow
   events: readonly RecordEvent[]
   visibility: VisibilityState
@@ -154,12 +157,30 @@ const visibleEventsOf = (args: {
   if (!args.changed) {
     return [
       ...args.window.events,
+      ...transcriptWithin({ state: args.visibility, events: args.events }),
+    ]
+  }
+  return transcriptWithin({
+    state: args.visibility,
+    events: [...args.window.events, ...args.events],
+  })
+}
+
+const agentEventsOf = (args: {
+  window: SessionWindow
+  events: readonly RecordEvent[]
+  visibility: VisibilityState
+  changed: boolean
+}): RecordEvent[] => {
+  if (!args.changed) {
+    return [
+      ...args.window.agentEvents,
       ...visibleWithin({ state: args.visibility, events: args.events }),
     ]
   }
   return visibleWithin({
     state: args.visibility,
-    events: [...args.window.events, ...args.events],
+    events: [...args.window.agentEvents, ...args.events],
   })
 }
 
@@ -172,10 +193,12 @@ export const withOlderEvents = (args: {
   for (const event of args.events) bySeq.set(event.seq, event)
   for (const event of args.window.events) bySeq.set(event.seq, event)
   const events = [...bySeq.values()].sort((left, right) => left.seq - right.seq)
+  const agentEvents = visibleWithin({ state: args.window.visibility, events })
   return {
     ...args.window,
     events,
-    foldable: foldableOf({ visible: events, durable: args.window.durable }),
+    agentEvents,
+    foldable: foldableOf({ visible: agentEvents, durable: args.window.durable }),
   }
 }
 
@@ -219,8 +242,9 @@ export const applyPageOutcome = (args: {
   )
   const failureMessage = unfolded.reduce(stepFailureMessage, window.failureMessage)
   const changed = visibility !== window.visibility
-  const visible = visibleEventsOf({ window, events, visibility, changed })
-  const before = visible[0]?.seq ?? last.seq + 1
+  const transcript = transcriptEventsOf({ window, events, visibility, changed })
+  const agentEvents = agentEventsOf({ window, events, visibility, changed })
+  const before = agentEvents[0]?.seq ?? last.seq + 1
   const durable = durableAfterPage({
     window,
     events,
@@ -231,14 +255,19 @@ export const applyPageOutcome = (args: {
       before > 1 ||
       events.some((event) => RETENTION_SENSITIVE.has(event.type)),
   })
-  const foldable = foldableOf({ visible, durable })
+  const foldable = foldableOf({ visible: agentEvents, durable })
   return {
     window: {
-      events: visible,
+      events: transcript,
+      agentEvents,
       visibility,
       pending,
       view: unfolded.some(needsRebuild)
-        ? rebuildEditSensitive({ state: folded, visibleTail: visible, foldableTail: foldable })
+        ? rebuildEditSensitive({
+            state: folded,
+            visibleTail: agentEvents,
+            foldableTail: foldable,
+          })
         : folded,
       failureMessage,
       durable,

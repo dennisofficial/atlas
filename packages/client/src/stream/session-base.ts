@@ -33,6 +33,7 @@ export const windowOfBase = (args: {
   })
   return {
     events: [],
+    agentEvents: [],
     visibility: message.visibility,
     pending: message.view.pending,
     view: message.view,

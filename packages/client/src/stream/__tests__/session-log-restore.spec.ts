@@ -150,7 +150,7 @@ const setupStep = (state: EWorkspaceStepState): RecordEventBody => ({
 })
 
 describe('restoring the durable log', () => {
-  it('carries durable events across a save and refolds them with the visible tail', async () => {
+  it('carries durable events across a save and refolds them with the agent tail', async () => {
     const log = memorySessionLog()
     const events = mintEvents({
       bodies: [
@@ -196,6 +196,11 @@ describe('restoring the durable log', () => {
     expect(restored?.durable.map((event) => event.seq)).toEqual([1, 2, 4])
     expect(
       restored?.events.some((event) => event.type === 'workspace-step' && event.state === 'done'),
+    ).toBe(true)
+    expect(
+      restored?.agentEvents.some(
+        (event) => event.type === 'workspace-step' && event.state === 'done',
+      ),
     ).toBe(false)
     expect(workspaceStepsOf(restored?.foldable ?? [])[EWorkspaceStep.Setup]?.state).toBe(
       EWorkspaceStepState.Done,

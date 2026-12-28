@@ -55,18 +55,31 @@ const itemsOf = (window: SessionWindow, lifecycle: readonly Event[]) =>
   spawnItemsOf({ events: transcriptEventsOf(window.events), lifecycle })
 
 describe('a spawn whose ending a compaction span hides', () => {
-  it('hides the ending from the visible events but keeps it foldable', () => {
+  it('hides the ending from the agent but keeps it in the transcript', () => {
     const { window } = replay()
     expect(window.events.map((event) => event.type)).toEqual([
+      'agent-spawned',
+      'user-said',
+      'agent-ended',
+      'history-summarised',
+    ])
+    expect(window.agentEvents.map((event) => event.type)).toEqual([
       'agent-spawned',
       'history-summarised',
     ])
     expect(window.foldable.map((event) => event.type)).toContain('agent-ended')
   })
 
-  it('reports the spawn as running when only the visible events are folded', () => {
+  it('reports the spawn as done when the transcript supplies the ending', () => {
     const { window } = replay()
     const [item] = spawnItemsOf({ events: transcriptEventsOf(window.events) })
+    expect(item).toBeDefined()
+    expect(spawnRunning(item as NonNullable<typeof item>)).toBe(false)
+  })
+
+  it('reports the spawn as running when only the agent events are folded', () => {
+    const { window } = replay()
+    const [item] = spawnItemsOf({ events: transcriptEventsOf(window.agentEvents) })
     expect(item).toBeDefined()
     expect(spawnRunning(item as NonNullable<typeof item>)).toBe(true)
   })

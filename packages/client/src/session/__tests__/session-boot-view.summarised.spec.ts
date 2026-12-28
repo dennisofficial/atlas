@@ -24,7 +24,7 @@ const step = (name: EWorkspaceStep, state: EWorkspaceStepState): RecordEventBody
 })
 
 describe('sessionBootViewOf after a summary', () => {
-  it('reads the setup as done when a summary hid its ending from the transcript', () => {
+  it('reads the setup as done when only the agent lost its ending', () => {
     const events = chainEvents({
       threadId: toThreadId('t'),
       runId: toRunId('r'),
@@ -58,7 +58,10 @@ describe('sessionBootViewOf after a summary', () => {
       lease: { epoch: 1, holderHostId: 1, live: true },
     }
 
-    expect(sessionBootViewOf({ events: window.events, status })?.state).toBe(EBootStepState.Running)
+    expect(sessionBootViewOf({ events: window.agentEvents, status })?.state).toBe(
+      EBootStepState.Running,
+    )
+    expect(sessionBootViewOf({ events: window.events, status })?.state).toBe(EBootStepState.Done)
     const view = sessionBootViewOf({ events: window.foldable, status })
     expect(view?.steps[3]?.state).toBe(EBootStepState.Done)
     expect(view?.state).toBe(EBootStepState.Done)

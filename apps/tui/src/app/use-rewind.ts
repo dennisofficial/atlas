@@ -1,7 +1,7 @@
 import type { KeyEvent } from '@opentui/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { Attachment, RecordEvent } from '@dltech/atlas-core'
+import { visibleEvents, type Attachment, type RecordEvent } from '@dltech/atlas-core'
 import {
   mergedDraftOf,
   requestRewind,
@@ -70,7 +70,7 @@ export function useRewind(args: {
   }, [])
 
   const handleOpen = useCallback(() => {
-    const events = transcriptEventsOf(latest.current.rawEvents, eventTypes)
+    const events = transcriptEventsOf(visibleEvents(latest.current.rawEvents), eventTypes)
     const opened = openRewind({ events })
     if (opened === null) {
       latest.current.onProblem(NOTHING_TO_REWIND)
