@@ -119,7 +119,8 @@ describe('rotateNow over a context that does not fit', () => {
     const handoff = handoffOf(appended)
     expect(handoff).toContain('Atlas wrote this handoff without a model')
     expect(handoff).toContain('the context was too large for the model to write the handoff brief')
-    expect(tokensOf(handoff.length)).toBeLessThan(128_000)
+    expect(handoff).not.toContain('End of the transcript')
+    expect(tokensOf(handoff.length)).toBeLessThan(66_000)
     expect(logged[0]).toContain('the context overflowed')
   })
 

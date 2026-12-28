@@ -33,6 +33,25 @@ describe('measuredWindowTokensOf', () => {
   })
 })
 
+describe('the counts other providers state', () => {
+  it.each([
+    ['prompt is too long: 208310 tokens > 200000 maximum', 208_310, 200_000],
+    [
+      'input length and `max_tokens` exceed context limit: 198157 + 21333 > 200000, decrease input length',
+      198_157,
+      200_000,
+    ],
+    [
+      "This model's maximum context length is 128000 tokens. However, your messages resulted in 179356 tokens.",
+      179_356,
+      128_000,
+    ],
+  ])('reads both from "%s"', (message, tokens, window) => {
+    expect(measuredTokensOf(message)).toBe(tokens)
+    expect(measuredWindowTokensOf(message)).toBe(window)
+  })
+})
+
 describe('nextCharsPerToken', () => {
   it('computes the real characters per token from the measured count and keeps a margin', () => {
     const next = nextCharsPerToken({

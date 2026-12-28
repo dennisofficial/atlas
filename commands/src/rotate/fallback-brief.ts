@@ -7,6 +7,7 @@ import {
 
 export const FALLBACK_MESSAGES_CHARS = 20_000
 export const FALLBACK_TRANSCRIPT_CHARS = 60_000
+export const FALLBACK_WINDOW_SHARE = 0.5
 export const FALLBACK_OVERFLOW_CAUSE =
   'the context was too large for the model to write the handoff brief'
 const TRANSCRIPT_LINE_CHARS = 2_000
@@ -20,6 +21,7 @@ const causeOf = (finishReason: EFinishReason): string =>
     : 'the model returned an empty handoff brief'
 
 const tailOf = (args: { text: string; limit: number }): string => {
+  if (args.limit <= 0) return ''
   if (args.text.length <= args.limit) return args.text
   const cut = args.text.slice(-args.limit)
   const lineStart = cut.indexOf('\n')
@@ -46,11 +48,12 @@ export function fallbackBriefOf(args: {
     fromSeq,
     throughSeq,
   })
-  const room = transcriptReserveCharsOf({
+  const reserve = transcriptReserveCharsOf({
     windowTokens: args.windowTokens,
     carriedChars: args.carriedChars,
     charsPerToken: args.charsPerToken,
   })
+  const room = Math.floor(reserve * FALLBACK_WINDOW_SHARE)
   const messagesLimit = Math.min(
     messages.length,
     Number.isFinite(room) ? room : FALLBACK_MESSAGES_CHARS,

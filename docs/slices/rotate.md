@@ -820,22 +820,25 @@ and that text tokenizes near 1.9.
   `writeWithFittingTranscript` in `commands/src/compaction/transcript-retry.ts`. When the model
   refuses the request as too long, it renders the transcript again with a smaller budget.
 - The next budget is pure core code (`nextCharsPerToken`, `overflow-budget.ts`). When the error
-  states `Got=`, the real characters per token come from the request size divided by that count,
+  states a token count (`Got=` from the gateway, or Anthropic's and OpenAI's own wording), the real
+  characters per token come from the request size divided by that count,
   times `TRANSCRIPT_OVERFLOW_MARGIN` (0.85). Otherwise the budget halves. A window the caller does
-  not know is taken from the error's `Max Input Tokens=`; with neither, the transcript itself halves.
+  not know is taken from the same error; with neither, the transcript itself halves.
 - `TRANSCRIPT_OVERFLOW_ATTEMPTS` is 3 in total, because the measured count makes the first retry
   close. Any other error, an abort and a timeout stop at once, and the callers' 10-minute deadline
   covers every attempt.
 - When every attempt overflows, `/rotate` still works: `rotateNow` builds the brief without a model
   (`fallbackBriefOf`, the same one an empty answer uses) with the overflow named as its cause. The
-  brief is sized to the window with the ratio the provider measured, and the operator's messages are
+  brief takes at most half the window (`FALLBACK_WINDOW_SHARE`) at the ratio the provider measured,
+  so the system prompt, the tools and new work still fit, and the operator's messages are
   cut only when they alone exceed the room. A summary that fails every attempt still fails, so the
   history stays as it is.
 - The transcript budget now subtracts the `context-loaded` blocks the rotation appends, so the new
   context after the rotation fits the window.
-- The gateway error is recognized as `EProviderFailureKind.ContextOverflow` from its message
-  (`ContextWindowExceededError`, or OpenAI's `maximum context length`), not only from an identifier
-  code, which the gateway does not send. The failed run reaches the operator as "The conversation is
+- The provider errors are recognized as `EProviderFailureKind.ContextOverflow` from their message
+  (the gateway's `ContextWindowExceededError`, Anthropic's `prompt is too long`, OpenAI's `exceeds the
+  context window` and `maximum context length`), not only from an identifier
+  code, which most of them do not send. The failed run reaches the operator as "The conversation is
   too long" and its detail names `/rotate` as the way to get the session going again.
 
 ### The step decides on the request it is about to send (2026-12-28)

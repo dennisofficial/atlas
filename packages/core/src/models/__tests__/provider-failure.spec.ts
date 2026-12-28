@@ -150,6 +150,39 @@ describe('classifying provider failures: the table', () => {
       Request,
       Never,
     ],
+    [
+      'an anthropic prompt that is too long',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerMessage: 'prompt is too long: 208310 tokens > 200000 maximum',
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'an anthropic input plus output over the limit',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerMessage:
+          'input length and `max_tokens` exceed context limit: 198157 + 21333 > 200000, decrease input length or `max_tokens` and try again',
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'an openai responses input over the window',
+      {
+        providerMessage:
+          'Your input exceeds the context window of this model. Please adjust your input and try again.',
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
     ['413', { statusCode: 413 }, Kind.RequestTooLarge, Request, Never],
     ['429 without hard evidence', { statusCode: 429 }, Kind.RateLimited, Route, Transient],
     ['529', { statusCode: 529 }, Kind.Overloaded, Route, Transient],

@@ -78,7 +78,7 @@ The native session commands. The API adds them to the command registry of every 
 - `writeWithFittingTranscript({events, fromSeq, throughSeq, windowTokens, carriedChars,
   requestCharsOf, timeoutMs, signal, write})`: write from a transcript, and write again with a
   smaller one when the provider refuses the request as too long. It learns the real characters per
-  token from the error's `Got=` count (or halves the budget), tries `TRANSCRIPT_OVERFLOW_ATTEMPTS`
+  token from the count in the error (or halves the budget), tries `TRANSCRIPT_OVERFLOW_ATTEMPTS`
   times at most, and throws `TranscriptOverflowError` once they are spent. One deadline covers all
   attempts; any other error, an abort and a timeout stop at once. `/summarise`, the automatic
   summary and `rotateNow` use it.
