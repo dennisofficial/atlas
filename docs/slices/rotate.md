@@ -785,3 +785,41 @@ and have this turned on. Remove any character cutoff."
 Measured on Dennis's real sessions: the 600-character clip cut messages, replies and results; a
 boundary that started after the previous one hid the earlier brief; a rotation between turns kept no
 operator message at all.
+
+### Consecutive summaries keep moving forward (2026-12-28)
+
+- **A summary may span the summaries before it.** The next summary starts at the floor the last one
+  kept, so its range covers the earlier summary's own event. That marker stays visible: a
+  `history-summarised` with `auto: true` gives its hidden span `keepSummaries`, and the earlier
+  summary keeps speaking for content the new one never touches. A manual `/summarise` writes no
+  `keepSummaries` and hides an earlier marker as before. A rewind still hides everything it covers.
+- The writer is shown the range without the earlier summaries inside it, so a summary never repeats
+  a summary that stays in context, and their characters do not count against its budget.
+- **The range no longer stops at an earlier marker.** Before, a cut at `summary.seq - 1` limited a
+  third summary to the few dozen events between the last floor and the previous summary event. The
+  Jev split, the kept reply and the tool-call-safe cut now decide alone.
+- An earlier summary standing inside a later range does not make the range look as if its rows are
+  still underneath, so rewind still treats the range as replaced.
+- The checkpoint and the control plane carry `keepSummaries` as an optional span field, so a row
+  written before it decodes to today's behaviour, and an older host reading a newer row ignores the
+  field and hides the marker as it used to.
+
+### The step decides on the request it is about to send (2026-12-28)
+
+- The pre-step summary reads the same `projectedRequestTokens` and `contextWindowOf` as the rotation
+  decision, not the last request's usage. Tool results a step adds after that reading are part of
+  the projection, so a 66k reading with a 40k result summarises instead of crossing the window
+  unseen. The meter is used only when the projection is null.
+- A step whose request is above 90% of the window waits for the running summary. When the wait let
+  one land, the step is assembled again from the fresh events before it sends, and the model sees
+  the summary. The step reopens through the rotation path, once per step.
+- A summary that lands while the step is assembling, without a wait, applies to the next step.
+- **Idle release waits for the summary.** A summary started at the turn boundary holds the idle
+  release until it lands, then asks the holder to look again. The summary timeout bounds the hold. A
+  drain, a fence or a lost lease abandons it at once: nothing is appended and it is not a failure.
+- **The growth gap follows the window.** A failed summary is retried after 5% of the window, at most
+  50k tokens. After a success, the same gap applies below the nearly-full line; above it a summary
+  may run again as soon as the record moved. Two summaries never start for the same record head.
+- The summary span (`context.summary`) carries `status`, `reason`, `splitKind`, `decidedBy`,
+  `percent`, `contextTokensBefore`, `windowTokens` and `thresholdTokens`. It carries no
+  `contextTokensAfter`: after a summary lands there is no request whose usage would describe it.

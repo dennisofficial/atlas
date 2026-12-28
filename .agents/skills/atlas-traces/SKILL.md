@@ -193,7 +193,7 @@ one back.
 | `afterNudge`, `runningAgents`, `instructed` | `context.rotation` | Whether a context nudge was live in this window, how many sub-agents still ran, and whether the brief got instructions. Instruction and brief text are never on a span |
 | `contextTokens`, `rotateAtTokens` | `context.nudge` | Context tokens when the nudge was sent, and the hard threshold that follows it |
 | `thresholdTokens`, `splitKind`, `percent`, `decidedBy` | `context.summary` | The size that made the summary due, the kind of point it split at (`message`, `turn`, `notice` or `step`), that point's percent of the window, and whether `jev` picked it or the `fallback` took the point nearest the middle |
-| `status`, `contextTokensAfter` | `context.summary` | `summarised`, `skipped` or `failed`, and the projected tokens of the events left after the append. Summary text is never on a span |
+| `status`, `windowTokens` | `context.summary` | `summarised`, `skipped` or `failed`, and the model's window. A summary carries no `contextTokensAfter`: nothing was sent after it landed. Summary text is never on a span |
 | `error.class` | any failed span | Error constructor name only; the message is never exported |
 | `service.version` | resource | The Atlas release. Read it as `resource_attributes['service.version']` |
 

@@ -230,16 +230,18 @@ only what it can rebuild or drop.
 - `HeldRotation`: the percent and token thresholds of a main thread, sub-agent or teammate, the
   `rotation-pending` event while sub-agents run, and the release of a pending rotation. A main
   thread rotates automatically only while its runtime's `rotation.autoRotateEnabled` is on.
-- `AutoSummary`: the background automatic summary. When `rotation.summary` is on and the meter is at
-  or past its threshold (capped at 70% of the window), it picks a split in the core's
+- `AutoSummary`: the background automatic summary. When `rotation.summary` is on and the request is
+  at or past its threshold (capped at 70% of the window), it picks a split in the core's
   `splitWindowOf`/`scoredSplitOf` (the classifier answers `SummarySplit`, the fallback is the point
   nearest the middle), writes the range with `writeSummary`, re-checks that the range still ends at
   the same event, and appends one `history-summarised` with `auto: true`. One at a time. A failure
-  is logged and retried only after 50k more tokens. It starts at `ContextRelief.beforeStep` (and
-  waits there only at 90% of the window) or at a turn end, and the drain aborts the write it has
-  open so the next host does the work once.
+  is logged and retried once the context grows 5% of the window past it, at most 50k tokens. It
+  starts at `ContextRelief.beforeStep`, on the projected request the step will send (and waits there
+  only at 90% of the window, then says so through `beforeStep`'s answer), or at a turn end. It never
+  starts twice for the same record head. A summary running when the session would go idle holds the
+  idle release until it lands, and a drain, a fence or a lost lease abandons it without appending.
 - `summarySpan`: the `context.summary` span. `thresholdTokens`, `splitKind`, `percent`,
-  `decidedBy`, the tokens before and after, and `status`; it never carries text.
+  `decidedBy`, the tokens before and `status`; it never carries text.
 
 ### Drain and fail
 

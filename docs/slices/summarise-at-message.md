@@ -171,16 +171,25 @@ that reply unless that splits a tool call), and — when the range covers the la
 that message and the reply it answers, added by code to what the summariser reads. The operator's
 last message is never lost.
 
+The range also runs over the summary events before it: a later summary starts at the last kept
+floor, so it covers the earlier summary's own event. That marker stays visible (the span keeps
+`history-summarised`) and keeps speaking for content the new range does not touch, so consecutive
+summaries keep moving forward instead of stopping a few dozen events past the last one. The writer
+is shown the range without those summaries, so it never repeats one that stays in the context.
+
 ### Writing it
 
 The session's own model writes the summary in the background while the agent keeps working; it lands
 between two steps (`ContextRelief.beforeStep`) or at a turn end. It never pauses the agent, except
-when the context is at 90% of the window, where the next step waits for it. One at a time per
-thread. Before the append the range is checked again: a rotation, another summary or a rewind that
-touched it drops the write, which is logged and retried only after the context grows 50k tokens. A
-successful summary holds the next one until the agent says something new. Earlier summaries stay;
-the next covers the next chapter. The `history-summarised` event gains `auto: true`, and the row says
-it was automatic on web, mobile, Mac (the web UI) and the TUI.
+when the request the step is about to send is at 90% of the window, where that step waits for it and
+is then assembled again so the model sees the summary. One at a time per thread. Before the append
+the range is checked again: a rotation, another summary or a rewind that touched it drops the write,
+which is logged and retried once the context grows 5% of the window past the failure, at most 50k
+tokens. A successful summary is not repeated for the same record head, and below 90% waits for the
+same growth. A summary started at a turn end holds the idle release until it lands; a drain, a fence
+or a lost lease abandons it without appending anything. Earlier summaries stay; the next covers the
+next chapter. The `history-summarised` event gains `auto: true`, and the row says it was automatic
+on web, mobile, Mac (the web UI) and the TUI.
 
 ### What was wrong before
 
@@ -192,5 +201,5 @@ A rotation between turns carried no operator message, and never the reply it ans
 
 `handoff-auto-summary.fault.spec.ts` runs the summary through a host drain, a SIGKILL and a pod
 restart, and asserts exactly one `history-summarised` with `auto: true` each time. `context.summary`
-on the agent trace carries `thresholdTokens`, `splitKind`, `percent`, `decidedBy`, the tokens before
-and after, and `status`; no text goes on a span.
+on the agent trace carries `thresholdTokens`, `splitKind`, `percent`, `decidedBy`, the tokens before,
+`windowTokens` and `status`; no text goes on a span.
