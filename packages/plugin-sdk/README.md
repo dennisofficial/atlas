@@ -207,8 +207,7 @@ const shells = definePlugin({
 
 ## Rules
 
-- Declare all seven slots. Spread an `EMPTY_*` value instead of leaving one out.
-- Give each tool, prompt fragment, resource and command a unique name; the composer throws on two.
+- Spread an `EMPTY_*` value for a slot that contributes nothing.
 - Import the pod tier in pod code only. It opens the session's sandbox and reads its files.
 - Register a new plugin in every registry that composes it:
   - `apps/api/src/agent/registered-plugins.ts` (runtime).

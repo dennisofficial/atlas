@@ -137,6 +137,12 @@
 - `packages/wire`: `createBootReporter`, `bootStepsPostSchema`, `foldBootSteps`, `bootAttemptsOf`, `podStatusSchema`, `podResize*Schema` and wire's own `EPodState` have no consumer outside wire; they stay unlisted.
 - `packages/bun-test-shims`: only `stubGlobal` and `unstubAllGlobals` have importers; the other shims stay listed, because each spec can use them.
 - `packages/ui`: the blank `Import` cells under `@dltech/atlas-ui/lib/*` continue that row.
+- `packages/session-details`: the types its functions return stay unlisted; the signatures name them.
+- `packages/core`: `mcpTaskEndedBlock`; `packages/control`: `McpTaskDraft`; `packages/protocol`: `CallLedger` are not exported; do not name them.
+- `packages/client`: hydration is bounded at six seconds, a restore that never settles included (`src/stream/follower-hydrate.ts:10,27-42`).
+- `packages/protocol`: the long browser action line stays; `docs/mac-browser-pane.md` lacks its locator, `offset` and `files` facts.
+- `packages/plugin-sdk`: "seven slots" is right; `hostViews` is an optional eighth (`src/plugin.ts:14-22,39-47`).
+- `packages/pods`: it still owns the cloud `SandboxProvider`; #3922 moved only the SDK contract (`src/sandbox/sandbox-provider.ts:62`).
 
 ## Runs
 
@@ -324,3 +330,12 @@
 - Bloat: the wire boot reporter and pod status exports that nothing imports; `ThreadTx.readOpenCallSeqs` (control).
 - No drift: agent, api-router, db, host, models, tool-view, plugins/artifacts, images, skills.
 - Possible bugs: `bun-test-incremental run`, bare `/rename` and sdk `engines.node` still open; `ToolEditCard` ignores `defaultOpen` and `onDecision`; `fake-timers.ts` in `apps/api/test` and `packages/github` copies the shims.
+
+### 2026-12-28
+
+- 74 h (Monday), 26 commits, 19 changed directories. Rotation: `packages/classifier`, `packages/client` (N is 51). Left `host` to #3954 and `control` to #3953, with the wording sent to their sessions.
+- #3955 corrects 13 READMEs. Wrong claims: client pod phases, classifier key lifetime and refusals, mcp 401 retry and `modernServerOf`, pods `error` seed, protocol `tabs`, sdk live `error` chunk, sessions files-only spawn, session-details example.
+- Bloat: the enum and field dumps of the #3945 MCP task lines (core, client, protocol), session-details type list, `CallLedger`, db option lists, plugin-sdk repeated rules.
+- No drift: api-router, bun-test-incremental, models, observability, wire.
+- Possible bugs: legacy MCP HTTP asks for a sign-in on a token outage (`plugins/mcp/src/pod/http.ts:116`); session-details matches a subscription by PR number only (`src/subscription-rows.ts:80`); core labels its own "no question given" as server text (`src/mcp/task-copy.ts:22`).
+- Unproven: the daemon startup prune may remove a running journal before recovery (`apps/daemon/src/disk-store.ts:162-197`).

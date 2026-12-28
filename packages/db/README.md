@@ -36,8 +36,8 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 - `db.orm.public.<Model>`: the native ORM query. There is no Prisma 7 shim.
 - `db.transaction(async (tx) => …)`: one transaction. A helper takes `tx: Tx`.
 - `createDb(pool)`, `sharedPool()`, `closeSharedDb()`.
-- `createPool(url, options?)`: the pool. The options are `queryTimeoutMs`, `minIdle`,
-  `transactionTimeoutMs` and `onTransactionTimeout`.
+- `createPool(url, options?)`: the pool. `PoolOptions` sets the query and transaction deadlines, the
+  idle connections it keeps, and the handler of a transaction timeout.
 - `configureSharedPool(options)`: gives the shared pool its options. Call it before the first use
   of `db`, `sharedPool()` or better-auth.
 - `contract`, `contractStorageHash`, `Models`, `Row`, `Scalars`, `Shape`, `Db`, `Tx`.
@@ -58,8 +58,7 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 - `retryOnConnectionLoss`, `isRetryableConnectionLoss`: retry a lost connection. A transaction that
   hit its deadline is never retried.
 - `TransactionDeadlineError`: a transaction stayed open past the whole-transaction deadline. It
-  carries `durationMs`, `timeoutMs`, `statements`, `lastStatement`, `topStatement` and
-  `topStatementCount`.
+  carries the times and the statements that ran.
 - `DEFAULT_TRANSACTION_TIMEOUT_MS` (30 s), `transactionDeadlineMessage(report)`: the default the
   pool applies, and the message the error and the default reporter share.
 

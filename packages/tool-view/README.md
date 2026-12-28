@@ -49,7 +49,7 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 
 ### Format
 
-- `cloudTextOf(view)`: Atlas Cloud's row text, byte-identical to the transcript before the split.
+- `cloudTextOf(view)`: Atlas Cloud's row text: the `line`, the `alone` text of a target shown on its own, and the measure `note`.
 - `ToolView.target` (a `ToolTarget`) and `ToolView.measure` (a `ToolMeasure`) are typed data. A formatter turns both into words.
 - `ToolView.approval` holds the approval that the run waits on, and is `undefined` once the call settles.
 - `cloudElapsedOf(view)` gives `Running on the server` while `view.serverTask` is set, and the elapsed time otherwise.

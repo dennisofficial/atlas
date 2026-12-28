@@ -196,7 +196,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Read a diff
 
-- `FileChangeCounter.add(patch)` returns whether the totals changed. `totals()` returns a snapshot of distinct paths and cumulative added and removed lines, or `null` before the first file. `filesChangedOf(patches)` counts a whole batch. `agent-files-changed` carries the running totals for one sub-agent without taking a turn.
+- `FileChangeCounter.add(patch)` returns whether the totals changed. `totals()` returns a snapshot of distinct paths and cumulative added and removed lines, or `null` before the first file. `agent-files-changed` carries the running totals for one sub-agent without taking a turn.
 - `parseUnifiedDiff(patch, { headerless? })`, `ParseUnifiedDiffOptions`, `DiffFile`, `DiffHunk`, `DiffLine`, `EDiffLine`: the files of a unified diff, with the path, the line counts, the created and deleted flags, and the hunks. `headerless` keeps a patch that holds only hunks and no file header. A hunk carries the counts that its header declared as `oldLines` and `newLines`.
 - `capHunks({ hunks, cap })`, `collapseUnchanged({ hunk, context })`, `sideBySideRows(hunk)`, `DiffRow`: the hunks a view shows. The cap keeps the head of the diff and books the rest as one overflow elision. Unchanged runs collapse to `context` lines at each end. A split view pairs each line with its counterpart.
 - `filesChangedOf(patches)`, `FilesChanged`, `filesChangedSchema`: the `count`, `added` and `removed` of a set of patches, or `null` when no patch names a file.
@@ -351,12 +351,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Follow an MCP task
 
-- `EMcpTaskStatus` (`working`, `input_required`, `completed`, `cancelled`, `failed`), `EMcpTaskOutcome` (`completed`, `failed`, `cancelled`, `stopped`, `unknown`) and `EMcpTaskEndReason` (`answered`, `input-required`, `unknown`, `expired`, `server-gone`): the states a server-side task and its ending take.
+- `EMcpTaskStatus`, `EMcpTaskOutcome` and `EMcpTaskEndReason`: the states a server-side task and its ending take. A task that asks for input ends as `failed`. A task that expires, or whose server is gone, ends as `unknown`.
 - `decideMcpTaskCheck({ task, nowMs, startedAtMs, unknownSinceMs, server })`: the one decision after a poll — wait with a cadence and a status message, or end with an outcome and a reason. `McpTaskCheck` is `{ kind: 'wait' }` or `{ kind: 'end' }`.
 - `mcpTaskPollIntervalOf(ms)`, `MCP_TASK_POLL_MIN_MS` (1 s), `MCP_TASK_POLL_MAX_MS` (30 s), `MCP_TASK_POLL_DEFAULT_MS` (2 s), `MCP_TASK_POLL_BACKOFF_MS` (30 s), `MCP_TASK_UNKNOWN_GRACE_MS` (5 min) and `MCP_TASK_MAX_OPEN_MS` (7 days): the cadence and the limits.
-- `mcpTaskAnswerSchema`, `McpTaskAnswer`: one `tasks/get` answer, with `taskId`, `status`, an optional `statusMessage`, `pollIntervalMs`, `result`, `error` and `inputRequests`.
-- `mcpTaskServerTextOf({ answer, resultText })`: the text the server itself supplied when a task ends — its result, or its error message. Atlas's own wording for each ending lives in `mcpTaskEndedBlock`.
-- The `mcp-task-ended` event body: `{ server, tool, taskId, toolCallId, startedAt, outcome, reason?, text }`, where `text` is server-supplied only and may be empty. `mcpTaskEndedBlock` renders Atlas's notice as a system notice in its own lane and puts only the server's text in an untrusted envelope for `mcp:<server>`.
+- `mcpTaskAnswerSchema`, `McpTaskAnswer`: one `tasks/get` answer. Only `taskId` and `status` are required.
+- `mcpTaskServerTextOf({ answer, resultText })`: the text the server itself supplied when a task ends — its result, its error message or its question.
+- The `mcp-task-ended` event body: its `text` comes from the server and may be empty. The model reads Atlas's own notice in the system lane, and the server's `text` in an untrusted envelope for `mcp:<server>`.
 
 ### Read a reply aloud
 

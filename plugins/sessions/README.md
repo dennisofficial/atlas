@@ -62,8 +62,8 @@ Every line of a session list names whether the session is working, idle, failed 
 
 The `archive_session` output carries the archived session's `name` when its title is known.
 
-Both spawn tools take an optional `title`, the name of the new session. A session with no brief
-waits for a message.
+Both spawn tools take an optional `title`, the name of the new session. A session with
+no brief and no files waits for a message. With `files` alone, its first message names the files.
 
 Both spawn tools take `files`: text or binary files in `$ATLAS_CONTEXT_DIR`. Use absolute paths inside that folder or paths relative to it, not to the project directory. An unsafe, missing or oversized file stops the entire spawn.
 
