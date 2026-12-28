@@ -131,20 +131,21 @@ export const durableEventSink = (options: DurableEventSinkOptions): DurableEvent
       seq: sequence,
       convert: (row) => outward.ofRow(row).map((event) => truncatedEventOf(event, options)),
     })
-    const { events, lastSeq } = plan
+    const { events, lastSeq, durable } = plan
     const movesCursor = lastSeq > cursor
-    if (events.length === 0 && !movesCursor) return false
-    if (events.length > 0) {
-      tail.take(plan.live)
+    if (plan.live === 0 && !movesCursor) return false
+    tail.take(plan.live)
+    if (events.length === 0) counters.dropped += plan.dropped
+    else {
       const batch: RemoteBatch = { streamId: options.streamId, epoch, seq: sequence, events }
       sequence += 1
-      if (await (movesCursor ? post(batch) : postOnce(batch))) {
+      if (await (durable ? post(batch) : postOnce(batch))) {
         counters.batches += 1
         counters.events += events.length
         counters.dropped += plan.dropped
       } else {
         counters.dropped += plan.live
-        if (movesCursor) return false
+        if (durable) return false
       }
     }
     if (movesCursor) {

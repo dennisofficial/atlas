@@ -29,6 +29,8 @@ export type BatchPlan = {
   events: RemoteEvent[]
   /** The last row this batch accounts for, whether or not it produced an event. */
   lastSeq: number
+  /** The batch carries a row, so it is retried until the receiver takes it. */
+  durable: boolean
   /** How many live events this batch takes from the front of the tail. */
   live: number
   dropped: number
@@ -52,7 +54,13 @@ export const planBatchOf = (args: {
   seq: number
   convert: (row: DurableLogRow) => RemoteEvent[]
 }): BatchPlan => {
-  const plan: BatchPlan = { events: [], lastSeq: args.cursor, live: 0, dropped: 0 }
+  const plan: BatchPlan = {
+    events: [],
+    lastSeq: args.cursor,
+    durable: false,
+    live: 0,
+    dropped: 0,
+  }
   let bytes = envelopeBytesOf(args)
   let next = 0
   for (;;) {
@@ -68,15 +76,21 @@ export const planBatchOf = (args: {
       plan.dropped += fits ? 0 : 1
       bytes += fits ? size : bytesOf(markerOf(row)) + 1
       plan.lastSeq = row.seq
+      plan.durable ||= events.length > 0
       next += 1
       continue
     }
     if (item === undefined) return plan
     const unread = args.more || plan.live >= args.known
     if (row === undefined && unread && item.after > plan.lastSeq) return plan
-    if (bytes + item.bytes + 1 > MAX_BATCH_BYTES && plan.events.length > 0) return plan
+    const fits = bytes + item.bytes + 1 <= MAX_BATCH_BYTES
+    if (!fits && plan.events.length > 0) return plan
+    plan.live += 1
+    if (!fits) {
+      plan.dropped += 1
+      continue
+    }
     plan.events.push(item.event)
     bytes += item.bytes + 1
-    plan.live += 1
   }
 }

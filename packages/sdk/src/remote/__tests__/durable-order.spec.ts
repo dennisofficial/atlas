@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { redactValues } from '../../redact'
 import type { Redact } from '../../redact'
 import { durableEventSink } from '../durable-sink'
+import { MAX_BATCH_BYTES } from '../http'
 import type { DurableLogRow, RemoteBatch, RemoteEvent } from '../types'
 
 const LATENCY_MS = 15
@@ -76,6 +77,48 @@ test('a redactor that holds a live block back does not hold back the rows before
 test('a slow receiver gets what waited in one batch, so the sink keeps up with the agent', async () => {
   const run = await slowRun({})
   expect(run.batches.length).toBeLessThan(STEPS * 2)
+})
+
+test('a live event too large for the receiver is dropped and holds nothing back', async () => {
+  const posted: string[] = []
+  const rows = [1, 2].map((seq) => ({
+    id: `row-${seq}`,
+    seq,
+    threadId: 't',
+    type: seq === 1 ? 'user-said' : 'assistant-said',
+    ...(seq === 1 ? { text: 'hi' } : { parts: [] }),
+  }))
+  const log: DurableLogRow[] = []
+  const sink = durableEventSink({
+    url: 'https://x.test/events',
+    streamId: 's',
+    intervalMs: 0,
+    maxBufferBytes: MAX_BATCH_BYTES * 2,
+    maxEventBytes: MAX_BATCH_BYTES * 2,
+    maxStringBytes: MAX_BATCH_BYTES * 2,
+    policy: { includeUserMessages: false },
+    agent: { history: async ({ after = 0 } = {}) => log.filter((row) => row.seq > after) },
+    fetch: async (_url, init) => {
+      if (String(init?.body).length > MAX_BATCH_BYTES) return new Response(null, { status: 400 })
+      posted.push(...(JSON.parse(String(init?.body)) as RemoteBatch).events.map(labelOf))
+      return Response.json({ stored: true })
+    },
+  })
+  const add = (row: DurableLogRow): void => {
+    log.push(row)
+    sink.push({ type: 'event', event: row })
+  }
+  const text = 'x'.repeat(MAX_BATCH_BYTES + 10)
+  add(rows[0]!)
+  sink.push({
+    type: 'chunk',
+    key: { runId: 'r1', step: 0, attempt: 0 },
+    chunk: { type: 'text-delta', id: 't', text },
+  })
+  add(rows[1]!)
+  await sink.close({ timeoutMs: 200 })
+  expect(posted.at(-1)).toBe('row 2')
+  expect(sink.stats()).toMatchObject({ cursor: 2, pending: 0, dropped: 1 })
 })
 
 test('a row that lands mid-block waits for the block the redactor still holds', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { RemoteStoredEvent } from '../../remote/types'
+import { projectorOf } from '../projector'
 import { assistant, call, result } from './resume-fixture'
 import {
   OPTIONS,
@@ -87,6 +88,16 @@ describe('live events that arrive after the rows of their own step', () => {
     expect(stored.map((message) => message.id)).toEqual(['r1#0', 'r1#1'])
     expect(tersely(await replayedMessages({ rows, options: OPTIONS }))).toEqual(tersely(stored))
   })
+})
+
+test('a call the model never finished is forgotten when the next step begins', () => {
+  const projector = projectorOf({ options: OPTIONS })
+  for (let step = 0; step < 5; step += 1) {
+    projector.push(stepMarker({ cursor: 1, kind: 'step-start', step }).event)
+    for (const row of liveCall({ cursor: 1, step, callId: `c${step}` })) projector.push(row.event)
+    projector.push(assistant(step + 1, `say ${step}`, 'r1').event)
+  }
+  expect(projector.snapshot().state.known.map(([callId]) => callId)).toEqual(['c4'])
 })
 
 test('a result that lands after the next step began still carries the input of its call', () => {

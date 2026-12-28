@@ -109,7 +109,9 @@ const storedOutcomeOf = (item: { type: string }): OutcomeRead | undefined => {
 }
 
 const droppedForStep = (state: LiveState, options: UiStreamOptions): void => {
-  if (options.messagePer === 'step') state.calls.clear()
+  if (options.messagePer !== 'step') return
+  state.calls.clear()
+  for (const [callId, call] of state.known) if (call.input === undefined) state.known.delete(callId)
 }
 
 /** A step the log already drew. An error chunk still counts: no row repeats it. */
