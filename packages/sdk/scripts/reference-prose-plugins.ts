@@ -187,6 +187,8 @@ export const pluginGroups: readonly ReferenceGroupProse[] = [
         name: 'ContextRelief',
         summary: 'Supplies compaction when the thread nears the context window.',
         members: {
+          beforeStep:
+            'Runs before each model step with the projected request, and may wait for the summary it started.',
           decide:
             'Reads the projected token count and the window, and chooses to hold, nudge or rotate.',
           relieve: 'Applies the choice and reports whether it rotated, nudged or held.',
