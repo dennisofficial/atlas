@@ -26,6 +26,7 @@ const toneOfFailed = (failed: boolean): ENoticeTone =>
 export type NoticeFields = {
   title: string
   body: string
+  markdown?: true
   tone: ENoticeTone
   working?: true
   copyText?: string
@@ -94,13 +95,14 @@ export function noticeFieldsOf(args: {
         tone: ENoticeTone.Quiet,
       }
     case EEntryKind.HistoryCompacted:
-      return entry.automatic === true
-        ? {
-            title: 'Older context summarized automatically',
-            body: entry.text,
-            tone: ENoticeTone.Quiet,
-          }
-        : quiet
+      return {
+        title: entry.automatic
+          ? 'Older context summarized automatically'
+          : 'Older context summarized',
+        body: entry.text,
+        markdown: true,
+        tone: ENoticeTone.Quiet,
+      }
     case EEntryKind.SystemContext:
     case EEntryKind.OperatorInput:
     case EEntryKind.TldrWritten:

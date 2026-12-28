@@ -3,6 +3,7 @@ import { Bell, CircleAlert, CircleCheck, CircleX } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { NoticeMarkdown } from './notice-markdown'
 import { Text } from './text'
 import { EFontFamily, ETextRole, RELAXED_LEADING } from './text-style'
 import { Spinner } from './spinner'
@@ -20,6 +21,7 @@ export const HarnessNotice = ({
   title,
   tone,
   body,
+  markdown,
   emptyNote,
   meta,
   working = false,
@@ -27,6 +29,7 @@ export const HarnessNotice = ({
   title: string
   tone: EHarnessNoticeTone
   body?: string | undefined
+  markdown?: ((text: string) => ReactNode) | undefined
   emptyNote?: string | undefined
   meta?: ReactNode
   working?: boolean | undefined
@@ -58,7 +61,9 @@ export const HarnessNotice = ({
         meta={meta}
         {...(hasBody ? {} : emptyNote === undefined ? {} : { description: emptyNote })}
       >
-        {hasBody ? (
+        {!hasBody ? undefined : markdown !== undefined ? (
+          <NoticeMarkdown label={title}>{markdown(body)}</NoticeMarkdown>
+        ) : (
           <View style={[styles.mono, { backgroundColor: theme.muted }]}>
             <Text
               size={ETextRole.Xs}
@@ -69,7 +74,7 @@ export const HarnessNotice = ({
               {body}
             </Text>
           </View>
-        ) : undefined}
+        )}
       </Step>
     </Trace>
   )

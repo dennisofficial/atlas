@@ -36,7 +36,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `Card`, `CardList`, `CardRow`: a card, and the rows of a divided list.
 - `Alert` with `EAlertTone`: a short message with an icon.
 - `HarnessNotice` with `EHarnessNoticeTone`: a notice from the harness. `meta` is a node pinned to the
-  end of the notice's first line, such as a files-changed summary.
+  end of the notice's first line, such as a files-changed summary. Pass `markdown` to render the body in a labeled scroll view that fades at the bottom until you reach the end. Other bodies stay monospace.
 - `Separator`, `Rule`: a line between two items.
 - `AtlasMark`: the Atlas mark.
 - `BrandMark`: the mark of a brand from `@dltech/atlas-ui/brand`. It takes the brand, a `size` in
@@ -52,7 +52,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
   that inheriting span: it takes the React Native `TextProps`, so an inline node can carry its own press
   without changing the size or colour of the prose around it.
 - `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`: the values of those props.
-- `Markdown` with `IMarkdownProps`: a markdown `value` as native blocks, including code and tables.
+- `Markdown` with `IMarkdownProps`: a markdown `value` as native blocks, including code and tables. `compact` uses small text for prose, lists and headings in notices.
   It links bare URLs and email addresses. `selectable` and `tone` pass to the text runs. `breaks` keeps a newline inside a paragraph as a line break. `renderDiagram` takes
   `IRenderDiagramArgs`, `{ source, closed }`, for a fenced block whose language is `mermaid`, so the
   app can draw a real diagram in place of the code. Without it, a mermaid fence draws as code.

@@ -1,3 +1,4 @@
+import { summaryPartsOf } from '@dltech/atlas-core'
 import {
   Button,
   EButtonSize,
@@ -5,13 +6,17 @@ import {
   EHarnessNoticeTone,
   FilesChangedSummary,
   HarnessNotice,
+  Markdown,
   Text,
   ETextRole,
   ETextTone,
 } from '@dltech/atlas-ui-native'
 import * as Clipboard from 'expo-clipboard'
 
+import { copyCode } from '../../clipboard/copy-code'
 import { useClockNow } from '../clock'
+import { DiagramCard } from '../diagrams/diagram-card'
+import { useSessionFileLinkPress } from '../links/use-session-file-link-press'
 import { noticeFieldsOf } from '../notice-fields'
 import { REPLACE_POD_LABEL } from '../replace-pod/replace-pod-copy'
 import { useReplacePod } from '../replace-pod/use-replace-pod'
@@ -28,6 +33,28 @@ const toneOf = (tone: ENoticeTone): EHarnessNoticeTone => {
   if (tone === ENoticeTone.Failed) return EHarnessNoticeTone.Failed
   if (tone === ENoticeTone.Ok) return EHarnessNoticeTone.Ok
   return EHarnessNoticeTone.Quiet
+}
+
+function SummaryMarkdown({ text, sessionId }: { text: string; sessionId: string | undefined }) {
+  const { markdown, verbatim } = summaryPartsOf(text)
+  const onLinkPress = useSessionFileLinkPress({ sessionId })
+  return (
+    <>
+      <Markdown
+        value={markdown}
+        selectable
+        compact
+        onCopyCode={copyCode}
+        renderDiagram={({ source, closed }) => <DiagramCard source={source} closed={closed} />}
+        {...(onLinkPress === undefined ? {} : { onLinkPress })}
+      />
+      {verbatim === undefined ? null : (
+        <Text size={ETextRole.Sm} selectable>
+          {verbatim}
+        </Text>
+      )}
+    </>
+  )
 }
 
 export const NoticeRowView = ({
@@ -78,6 +105,9 @@ export const NoticeRowView = ({
         title={title}
         tone={toneOf(waiting?.tone ?? row.tone)}
         body={body}
+        markdown={
+          row.markdown ? (text) => <SummaryMarkdown text={text} sessionId={sessionId} /> : undefined
+        }
         meta={row.files === undefined ? undefined : <FilesChangedSummary files={row.files} />}
         working={working}
       />

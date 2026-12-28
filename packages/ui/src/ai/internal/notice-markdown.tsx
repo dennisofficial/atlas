@@ -2,26 +2,18 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-enum EScrollState {
-  Fits,
-  More,
-  End,
-}
+import { ENoticeScroll, noticeScrollOf } from '#lib/notice-scroll'
 
 export function NoticeMarkdown({ label, children }: { label: string; children: ReactNode }) {
   const viewport = useRef<HTMLElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const [scroll, setScroll] = useState(EScrollState.Fits)
+  const [scroll, setScroll] = useState(ENoticeScroll.Fits)
 
   useLayoutEffect(() => {
     const box = viewport.current
     const text = content.current
     if (box === null || text === null) return
-    const handleScroll = () => {
-      const limit = box.scrollHeight - box.clientHeight
-      if (limit <= 0) return setScroll(EScrollState.Fits)
-      setScroll(limit - box.scrollTop > 0.5 ? EScrollState.More : EScrollState.End)
-    }
+    const handleScroll = () => setScroll(noticeScrollOf(box))
     const observer = new ResizeObserver(handleScroll)
     observer.observe(box)
     observer.observe(text)
@@ -38,14 +30,14 @@ export function NoticeMarkdown({ label, children }: { label: string; children: R
       <section
         ref={viewport}
         aria-label={label}
-        tabIndex={scroll === EScrollState.Fits ? undefined : 0}
+        tabIndex={scroll === ENoticeScroll.Fits ? undefined : 0}
         className="max-h-64 scroll-pb-12 overflow-auto rounded-md p-2 text-sm leading-relaxed wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div ref={content} className="[&_:is(h1,h2,h3,h4,h5,h6)]:text-sm">
           {children}
         </div>
       </section>
-      {scroll === EScrollState.More ? (
+      {scroll === ENoticeScroll.More ? (
         <div
           aria-hidden
           data-slot="notice-scroll-fade"

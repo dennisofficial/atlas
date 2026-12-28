@@ -1,5 +1,5 @@
 import { Text } from '../text'
-import { ETextTone, RELAXED_LEADING } from '../text-style'
+import { RELAXED_LEADING } from '../text-style'
 import { EMdBlock } from './parse'
 import type { ProseBlock } from './runs'
 import type { IMarkdownSources } from './sources'
@@ -9,19 +9,20 @@ import { BODY, FALLBACK_HEADING, HEADINGS, type IInlineStyle, styles } from './s
 
 export const proseStyleOf = ({
   block,
-  tone,
+  body,
 }: {
   block: ProseBlock
-  tone: ETextTone
+  body: IInlineStyle
 }): IInlineStyle => {
-  if (block.type === EMdBlock.Paragraph) return { ...BODY, tone }
+  if (block.type === EMdBlock.Paragraph) return body
   const heading = HEADINGS[block.level - 1] ?? FALLBACK_HEADING
-  return { ...heading, uppercase: block.level === 6 }
+  const size = body.size === BODY.size ? heading.size : body.size
+  return { ...heading, size, uppercase: block.level === 6 }
 }
 
 const ProseLine = ({
   block,
-  tone,
+  body,
   selectable,
   last,
   sources,
@@ -29,14 +30,14 @@ const ProseLine = ({
   speechIndex,
 }: {
   block: ProseBlock
-  tone: ETextTone
+  body: IInlineStyle
   selectable: boolean
   last: boolean
   sources?: IMarkdownSources | undefined
   speech?: IMarkdownSpeech | undefined
   speechIndex?: ISpeechIndex | undefined
 }) => {
-  const style = proseStyleOf({ block, tone })
+  const style = proseStyleOf({ block, body })
   return (
     <>
       <Text
@@ -68,31 +69,31 @@ const ProseLine = ({
 
 export const ProseRun = ({
   blocks,
-  tone = ETextTone.Foreground,
+  body,
   selectable,
   sources,
   speech,
   speechIndex,
 }: {
   blocks: readonly ProseBlock[]
-  tone?: ETextTone
+  body: IInlineStyle
   selectable: boolean
   sources?: IMarkdownSources | undefined
   speech?: IMarkdownSpeech | undefined
   speechIndex?: ISpeechIndex | undefined
 }) => (
   <Text
-    size={BODY.size}
-    tone={tone}
-    weight={BODY.weight}
-    leading={BODY.leading ?? RELAXED_LEADING}
+    size={body.size}
+    tone={body.tone}
+    weight={body.weight}
+    leading={body.leading ?? RELAXED_LEADING}
     selectable={selectable}
   >
     {blocks.map((block, index) => (
       <ProseLine
         key={`${block.type}-${index}`}
         block={block}
-        tone={tone}
+        body={body}
         selectable={selectable}
         last={index === blocks.length - 1}
         sources={sources}

@@ -119,6 +119,7 @@ export type NoticeRow = {
   at: string | undefined
   title: string
   body: string
+  markdown?: true
   tone: ENoticeTone
   working?: true
   copyText?: string
